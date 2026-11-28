@@ -1,3 +1,4 @@
+parens 910 910
 /* The geographical maps: France ( with overseas territories ) and the
    European Union. The geometries come from the SQLite database, the
    rendering follows the colours of the web ( js/france, js/union ) in
@@ -1233,9 +1234,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     return box;
   }
 
-  /* the text of the bubble at a position of the map: the closest city
+  /* the view of the bubble at a position of the map: the closest city
      or the polygon under the pointer, nothing over the empty parts */
-  String? _infoAt(Offset? scene, Size size, bool light) {
+  Widget? _infoAt(Offset? scene, Size size, bool light) {
     if (scene == null) return null;
     final settings = _settings(light);
     final b = settings.bounds;
