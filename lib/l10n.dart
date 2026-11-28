@@ -27,6 +27,44 @@ String appLanguage = 'fr';
 String translate(String key) =>
     _glossaries[appLanguage]?[key] ?? _glossaries['fr']![key] ?? key;
 
+/* the thousands separator of the display language, the convention of
+   the reader: a comma for English and Chinese, a point for German,
+   Spanish and Italian, an unbreakable space for French and
+   Portuguese */
+String thousandsSeparator() {
+  switch (appLanguage) {
+    case 'en':
+    case 'zh-Hans':
+    case 'zh-Hant':
+      return ',';
+    case 'de':
+    case 'es':
+    case 'it':
+      return '.';
+    default:
+      return '\u00a0';
+  }
+}
+
+/* a whole number grouped by thousands, the reading of the display
+   language */
+String groupedNumber(int n) {
+  final digits = n.abs().toString();
+  final sep = thousandsSeparator();
+  final b = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) b.write(sep);
+    b.write(digits[i]);
+  }
+  return n < 0 ? '-$b' : b.toString();
+}
+
+/* the population of a city rounded to the nearest thousand, like the
+   web ( 57 795 reads 58 000, 12 783 reads 13 000 ): the crowds stay
+   legible, the small towns of the base keep their thousand */
+String populationLabel(int n) => translate('habitants')
+    .replaceFirst('{n}', groupedNumber((n / 1000).round() * 1000));
+
 /* Any key missing from a glossary falls back to French. */
 final Map<String, Map<String, String>> _glossaries = {
   'fr': {
@@ -117,6 +155,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-zee': 'Eaux territoriales',
     'grp-lacs': 'Lacs',
     'grp-lacs-fins': 'Lacs détaillés',
+    'habitants': '{n} habitants',
+    'statut-capitale': 'Capitale',
+    'statut-prefecture': 'Préfecture',
+    'statut-sous-prefecture': 'Sous-préfecture',
     'grp-villes': 'Villes',
     'grp-transports': 'Transports en Île-de-France',
     'grp-membres': 'États membres',
@@ -297,6 +339,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-zee': 'Territorial waters',
     'grp-lacs': 'Lakes',
     'grp-lacs-fins': 'Detailed lakes',
+    'habitants': '{n} inhabitants',
+    'statut-capitale': 'Capital',
+    'statut-prefecture': 'Prefecture',
+    'statut-sous-prefecture': 'Sub-prefecture',
     'grp-villes': 'Cities',
     'grp-transports': 'Île-de-France transport',
     'grp-membres': 'Member states',
@@ -462,6 +508,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'cadre-reinit': 'Restablecer la vista',
     'grp-lacs': 'Lagos',
     'grp-lacs-fins': 'Lagos detallados',
+    'habitants': '{n} habitantes',
+    'statut-capitale': 'Capital',
+    'statut-prefecture': 'Prefectura',
+    'statut-sous-prefecture': 'Subprefectura',
     'horloges-plus': '… y {n} más',
     'regle-latitude': 'Latitud',
     'regle-longitude': 'Longitud',
@@ -541,6 +591,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'cadre-reinit': 'Repor a vista',
     'grp-lacs': 'Lagos',
     'grp-lacs-fins': 'Lagos detalhados',
+    'habitants': '{n} habitantes',
+    'statut-capitale': 'Capital',
+    'statut-prefecture': 'Prefeitura',
+    'statut-sous-prefecture': 'Subprefeitura',
     'horloges-plus': '… e mais {n}',
     'regle-latitude': 'Latitude',
     'regle-longitude': 'Longitude',
@@ -620,6 +674,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'cadre-reinit': 'Reimposta la vista',
     'grp-lacs': 'Laghi',
     'grp-lacs-fins': 'Laghi dettagliati',
+    'habitants': '{n} abitanti',
+    'statut-capitale': 'Capitale',
+    'statut-prefecture': 'Prefettura',
+    'statut-sous-prefecture': 'Sottoprefettura',
     'horloges-plus': '… e altre {n}',
     'regle-latitude': 'Latitudine',
     'regle-longitude': 'Longitudine',
@@ -699,6 +757,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'cadre-reinit': 'Ansicht zurücksetzen',
     'grp-lacs': 'Seen',
     'grp-lacs-fins': 'Detaillierte Seen',
+    'habitants': '{n} Einwohner',
+    'statut-capitale': 'Hauptstadt',
+    'statut-prefecture': 'Präfektur',
+    'statut-sous-prefecture': 'Unterpräfektur',
     'horloges-plus': '… und {n} weitere',
     'regle-latitude': 'Breite',
     'regle-longitude': 'Länge',
@@ -793,6 +855,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-zee': '领海',
     'grp-lacs': '湖泊',
     'grp-lacs-fins': '详细湖泊',
+    'habitants': '人口 {n}',
+    'statut-capitale': '首都',
+    'statut-prefecture': '省会',
+    'statut-sous-prefecture': '副省会',
     'grp-villes': '城市',
     'grp-transports': '法兰西岛交通',
     'grp-membres': '成员国',
@@ -973,6 +1039,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-zee': '領海',
     'grp-lacs': '湖泊',
     'grp-lacs-fins': '詳細湖泊',
+    'habitants': '人口 {n}',
+    'statut-capitale': '首都',
+    'statut-prefecture': '省會',
+    'statut-sous-prefecture': '副省會',
     'grp-villes': '城市',
     'grp-transports': '法蘭西島交通',
     'grp-membres': '成員國',

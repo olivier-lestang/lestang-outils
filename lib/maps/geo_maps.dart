@@ -13,12 +13,13 @@ import 'package:flutter/material.dart';
 
 import '../database.dart' as db;
 import '../countries.dart' show countryName;
-import '../l10n.dart' show translate;
+import '../l10n.dart' show translate, populationLabel;
 import 'departments.dart';
 import 'map_settings.dart';
 import 'map_styles.dart';
 import 'union_palette.dart';
 import 'union_lakes.dart';
+import 'france_points.dart';
 import 'world_clocks.dart';
 import 'world_data.dart';
 import 'world_map.dart';
@@ -61,6 +62,9 @@ MapSettings franceSettings(bool light) => MapSettings(
         'chefs-lieux': PointStyle(
             light ? const Color(0xff495057) : const Color(0xffadb5bd), 1.6,
             minZoom: 1.2),
+        'sous-prefectures': PointStyle(
+            light ? const Color(0xff495057) : const Color(0xffadb5bd), 1.1,
+            minZoom: 2.5),
         'villes': PointStyle(
             light ? const Color(0xff495057) : const Color(0xffadb5bd), 1.2,
             minZoom: 2.5),
@@ -77,6 +81,7 @@ MapSettings franceSettings(bool light) => MapSettings(
       {
         'grandes-villes': -1,
         'chefs-lieux': 3,
+        'sous-prefectures': 8,
         'villes': 7,
         'lgv-stations': 5,
         'paris-stations': 30,
@@ -947,6 +952,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   DateTime _time = DateTime.now();
   String? _frame; // chosen overseas frame
   Map<String, bool> _groups = {}; // visible layers, settings dialog
+  /* the population of the towns by name: a prefecture or a
+     sub-prefecture carries no population of its own, the bubble reads
+     the one of the town of the same name */
+  Map<String, int> _townPops = {};
+  /* the status of the towns by name: a big city can be a prefecture
+     too, the bubble of the plainest point still tells it */
+  Map<String, String> _statusNames = {};
   String _worldStyle = 'ocean'; // style of the world map
   double _worldCenter = 0; // center meridian of the world map
   Set<String> _hiddenCities = {}; // hidden marked cities of the world
@@ -1121,6 +1133,32 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         layers['autres'] = db.GeoLayer(enriched);
       }
     }
+    if (widget.map == 'france') {
+      /* the sub-prefectures travel as a Dart constant
+         ( france_points.dart ), the embedded base holds the
+         prefectures only */
+      pts['sous-prefectures'] = plainPoints(franceSubPrefsStr);
+    }
+    /* the bubble of a town reads the population and the status by
+       name: the prefecture of a small department carries no population
+       of its own, the town of the same name does; a big city can be a
+       prefecture too, the plainest point still tells it */
+    _townPops = {
+      for (final v in [
+        ...(pts['villes'] ?? const <db.NamedPoint>[]),
+        ...(pts['grandes-villes'] ?? const <db.NamedPoint>[])
+      ])
+        if (v.info.startsWith('pop='))
+          v.name: int.tryParse(v.info.substring(4)) ?? 0
+    };
+    _statusNames = {
+      for (final v in pts['sous-prefectures'] ?? const <db.NamedPoint>[])
+        v.name: 'statut-sous-prefecture',
+      for (final v in pts['chefs-lieux'] ?? const <db.NamedPoint>[])
+        v.name: 'statut-prefecture',
+      for (final v in pts['capitales'] ?? const <db.NamedPoint>[])
+        v.name: 'statut-capitale',
+    };
     if (mounted) {
       setState(() {
         _layers = layers;
@@ -1326,23 +1364,42 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     /* the closest city within 14 px: several markers can sit inside
        the radius, the nearest one wins, the first of the list used
        to answer before the true city; a hidden group stays silent */
-    String? text;
+    db.NamedPoint? city;
+    String? cityLayer;
     var best = 14.0 * 14.0;
     for (final e in shown.entries) {
       for (final v in e.value) {
         final dd = (v.x - px) * (v.x - px) + (v.y - py) * (v.y - py);
         if (dd * scale * scale < best) {
           best = dd * scale * scale;
-          text = v.name + (v.info.isEmpty ? '' : ' · ${v.info}');
+          city = v;
+          cityLayer = e.key;
         }
       }
     }
-    if (text == null) {
-      /* polygon of the department or of the country under the finger;
-         the frame of the feature answers first, the ray casting only
-         runs inside it: the ring of Poland crosses itself and used to
-         claim the Channel, the pointer over Guernsey read Poland or
-         Slovakia */
+    if (city != null) {
+      /* the bubble of a city, like the web: the name, the status of
+         the point ( capital, prefecture, sub-prefecture ) when the
+         data knows one, the population rounded to the thousand with
+         the separators of the display language */
+      final status = _statusOf(cityLayer!, city.name);
+      final pop = _pointPop(city);
+      if (status == null && pop == null) {
+        /* a plain point ( a station, a shield index ) keeps its
+           one-line bubble */
+        return _bubbleText(
+            city.name + (city.info.isEmpty ? '' : ' · ${city.info}'),
+            light);
+      }
+      return _cityBubble(city.name, status, pop, light);
+    }
+    String? text;
+    /* polygon of the department or of the country under the finger;
+       the frame of the feature answers first, the ray casting only
+       runs inside it: the ring of Poland crosses itself and used to
+       claim the Channel, the pointer over Guernsey read Poland or
+       Slovakia */
+    {
       final layer =
           _layers?[widget.map == 'france' ? 'departements' : 'membres'];
       if (layer != null) {
@@ -1424,6 +1481,49 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     return inside;
   }
 
+  /* the status word of a hovered point: the layer tells it first ( the
+     capitals, the prefectures, the sub-prefectures ), the name of the
+     town answers for the layers without a status */
+  String? _statusOf(String layer, String name) {
+    if (layer == 'capitales') return translate('statut-capitale');
+    if (layer == 'chefs-lieux') return translate('statut-prefecture');
+    if (layer == 'sous-prefectures') {
+      return translate('statut-sous-prefecture');
+    }
+    final byName = _statusNames[name];
+    return byName == null ? null : translate(byName);
+  }
+
+  /* the population of a hovered point: the point carries it ( pop= )
+     or the town of the same name does */
+  int? _pointPop(db.NamedPoint v) {
+    if (v.info.startsWith('pop=')) {
+      final n = int.tryParse(v.info.substring(4));
+      if (n != null && n > 0) return n;
+    }
+    return _townPops[v.name];
+  }
+
+  /* the rich bubble of a city, like the tooltips of the web: the name
+     in bold, the status of the point, the population rounded to the
+     thousand and grouped the way of the display language */
+  Widget _cityBubble(String name, String? status, int? pop, bool light) {
+    final color = light ? const Color(0xfff1f3f5) : const Color(0xff212529);
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name,
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+          if (status != null)
+            Text(status, style: TextStyle(fontSize: 12, color: color)),
+          if (pop != null)
+            Text(populationLabel(pop),
+                style: TextStyle(fontSize: 12, color: color)),
+        ]);
+  }
+
   MapSettings _settings(bool light) {
     final r = widget.map == 'france'
         ? franceSettings(light)
@@ -1466,6 +1566,35 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         tooltip: translate('reglages-carte'),
         icon: const Icon(Icons.tune),
         onPressed: _openSettings,
+      );
+
+  /* the chips of the legend of the web above the map: one toggle per
+     group of layers, the very switches of the settings dialog, the
+     pressed chip lights its group, everything persists at once */
+  Widget _layerChips() => Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final e
+              in (cardGroups[widget.map] ?? const <String, CardGroup>{})
+                  .entries)
+            FilterChip(
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              showCheckmark: false,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+              label: Text(translate(e.value.title),
+                  style: const TextStyle(fontSize: 12)),
+              selected: _groups[e.key] ?? true,
+              onSelected: (value) {
+                writeVisibility(widget.map, e.key, value);
+                setState(() => _groups[e.key] = value);
+                /* a switched-on night, sun or clocks brings the minute
+                   back */
+                _armMinute();
+              },
+            ),
+        ],
       );
 
   /* the zoom of the buttons, like the ue-zoom-ui of the web: the
@@ -1687,6 +1816,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           ),
           _settingsButton(),
         ]),
+      /* the legend chips of the web, right above the map of the three
+         cards */
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: _layerChips(),
+      ),
       Expanded(
         child: LayoutBuilder(builder: (context, constraints) {
           final h = constraints.maxWidth /
