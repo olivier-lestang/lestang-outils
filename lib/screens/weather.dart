@@ -740,6 +740,14 @@ class _WeatherScreenState extends State<WeatherScreen> {
     });
   }
 
+  /* the search controller leaves with its screen, without this the
+     overlay kept a listener alive after the navigation */
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   /* the choice of the unit persists, the readings stay stored in °C
      and convert at the display only */
   Future<void> _setUnit(String u) async {

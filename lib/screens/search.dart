@@ -143,6 +143,14 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
+  /* the field controller leaves with its screen, without this it
+     lingered with its listener after every navigation */
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
   Future<void> _toggle(String id) async {
     final c = {...?_selected};
     if (!c.add(id)) c.remove(id);

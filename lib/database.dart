@@ -16,6 +16,12 @@ import 'workers.dart';
 Database? _db;
 final Map<String, ConjugTables> _conjCache = {};
 
+/* the geometry and the points decoded once, kept for the whole run:
+   the six megabytes of the three maps stay in memory, the version of
+   the base only changes with the application itself */
+final Map<String, GeoLayer> _layerCache = {};
+final Map<String, List<NamedPoint>> _pointCache = {};
+
 Future<String> databasePath() async {
   final dir = await getApplicationSupportDirectory();
   return p.join(dir.path, 'lestang_outils.db');
@@ -138,11 +144,18 @@ GeoFeature _decodeGeo(_RawGeo r) {
 }
 
 Future<GeoLayer> layer(String map, String layerName) async {
+  /* the decoded layers stay in memory once loaded: the geometry of
+     the three maps weighs about six megabytes decoded ( the heavy
+     mass of the base is the conjugation ), reloading a card used to
+     decode everything again on every visit */
+  final cacheKey = '$map/$layerName';
+  final cached = _layerCache[cacheKey];
+  if (cached != null) return cached;
   final db = await openDatabase();
   final rs = db.select(
       'SELECT etiquette, n, geom FROM geo WHERE carte=? AND couche=?',
       [map, layerName]);
-  if (rs.isEmpty) return GeoLayer(const []);
+  if (rs.isEmpty) return _layerCache[cacheKey] = GeoLayer(const []);
   final raw = [
     for (final r in rs)
       _RawGeo(r['etiquette'] as String, r['n'] as int, r['geom'] as Uint8List)
@@ -153,19 +166,22 @@ Future<GeoLayer> layer(String map, String layerName) async {
   AppWorkers.spawned++;
   try {
     final features = await Isolate.run(() => raw.map(_decodeGeo).toList());
-    return GeoLayer(features);
+    return _layerCache[cacheKey] = GeoLayer(features);
   } finally {
     AppWorkers.spawned--;
   }
 }
 
 Future<List<NamedPoint>> points(String map, String layerName) async {
+  final cacheKey = '$map/$layerName';
+  final cached = _pointCache[cacheKey];
+  if (cached != null) return cached;
   final db = await openDatabase();
   final rs = db.select(
       'SELECT nom, x, y, info FROM points WHERE carte=? AND couche=? '
       'ORDER BY nom',
       [map, layerName]);
-  return rs
+  return _pointCache[cacheKey] = rs
       .map((r) => NamedPoint(r['nom'] as String, (r['x'] as num).toDouble(),
           (r['y'] as num).toDouble(), (r['info'] ?? '') as String))
       .toList();

@@ -4,6 +4,7 @@
    lightweight libraries of the web, all under an MIT or related Apache
    license. SPDX-License-Identifier: MIT. */
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -123,9 +124,16 @@ class _PdfScreenState extends State<PdfScreen> {
       await for (final page
           in Printing.raster(inputBytes, dpi: _dpi.toDouble())) {
         final png = await page.toPng();
-        final image = img.decodePng(png);
-        if (image == null) continue;
-        final jpg = img.encodeJpg(image, quality: _quality);
+        /* the PNG decode and the JPEG encode run in a background
+           isolate: the image package is pure Dart and slow, the
+           interface froze on every page, the main isolate now only
+           collects the pages and builds the document */
+        final quality = _quality;
+        final jpg = await Isolate.run(() {
+          final image = img.decodePng(png);
+          return image == null ? null : img.encodeJpg(image, quality: quality);
+        });
+        if (jpg == null) continue;
         final w = page.width * 72.0 / _dpi;
         final h = page.height * 72.0 / _dpi;
         doc.addPage(

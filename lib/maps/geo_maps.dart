@@ -1462,7 +1462,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   /* the clocks of the marked cities at the chosen instant, like the
      web table: the visible cities sorted west to east then north to
      south, the real IANA zone of each city, the longitude estimate as
-     a fallback marked with a tilde */
+     a fallback marked with a tilde; the row stops at fifty clocks,
+     the rest counts itself in a last cell, the fifteen hundred
+     widgets rebuilt every minute weighed on the weak machines */
+  static const _maxClocks = 50;
   List<Widget> _cityClocks() {
     final cities = (_visiblePoints()['villes'] ?? const <db.NamedPoint>[])
         .toList()
@@ -1472,10 +1475,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         if ((ra - rb).abs() > 1e-9) return ra.compareTo(rb);
         return b.y.compareTo(a.y);
       });
+    final rest = cities.length - _maxClocks;
+    final shown = rest > 0 ? cities.sublist(0, _maxClocks) : cities;
     final nameColor =
         Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xff495057);
     return [
-      for (final v in cities)
+      for (final v in shown)
         () {
           final c = cityClock(v.name, v.info, v.x, _time);
           final hh = c.time.hour.toString().padLeft(2, '0');
@@ -1493,7 +1498,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   style: TextStyle(fontSize: 11, color: nameColor)),
             ],
           );
-        }()
+        }(),
+      if (rest > 0)
+        Text(translate('horloges-plus').replaceFirst('{n}', '$rest'),
+            style: TextStyle(fontSize: 11, color: nameColor)),
     ];
   }
 
@@ -1588,12 +1596,16 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _settingsButton(),
         ]),
         if ((_groups['horloges'] ?? false))
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 4,
-              children: [for (final cell in _cityClocks()) cell],
+          /* its own paint layer: the row redraws alone on its minute
+             tick, the map above keeps its raster */
+          RepaintBoundary(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 4,
+                children: [for (final cell in _cityClocks()) cell],
+              ),
             ),
           ),
       ],
