@@ -139,4 +139,3 @@ class InfoScreen extends StatelessWidget {
     ]));
   }
 }
-
