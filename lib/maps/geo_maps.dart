@@ -1,4 +1,3 @@
-parens 910 910
 /* The geographical maps: France ( with overseas territories ) and the
    European Union. The geometries come from the SQLite database, the
    rendering follows the colours of the web ( js/france, js/union ) in
