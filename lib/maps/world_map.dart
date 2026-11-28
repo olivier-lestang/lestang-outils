@@ -156,19 +156,15 @@ void drawNightZone(Canvas canvas, Offset Function(double, double) toPlane,
   canvas.drawPath(path, Paint()..color = style.nightShade);
 }
 
-/* the tooltip of the world: the city closest to the finger, otherwise
-   the inverted longitude and latitude of the projection; px and py are
-   the coordinates of the touched plane, limit bounds the city radius in
-   plane units */
-String worldTooltip(double px, double py, List<db.NamedPoint> cities,
+/* the closest marked city under the pointer, the shared half of the
+   tooltip: px and py are the coordinates of the touched plane, limit
+   bounds the city radius in plane units */
+db.NamedPoint? worldCityAt(double px, double py, List<db.NamedPoint> cities,
     double limit, double center,
     {bool equalEarth = true}) {
-  final inv = equalEarth
-      ? eeInv(px / eeAspect, py)
-      : <double>[px * 90.0, py * 90.0];
+  double recentered(double lon) => ((lon - center + 540) % 360) - 180;
   db.NamedPoint? closest;
   var best = 1e9;
-  double recentered(double lon) => ((lon - center + 540) % 360) - 180;
   for (final v in cities) {
     /* the plane of a candidate: Equal Earth stretches its normalised
        position to the aspect of the oval, the flat world halves the
@@ -185,6 +181,22 @@ String worldTooltip(double px, double py, List<db.NamedPoint> cities,
     }
   }
   if (closest != null && closest.name.isNotEmpty && best < limit) {
+    return closest;
+  }
+  return null;
+}
+
+/* the tooltip of the world: the city closest to the finger, otherwise
+   the inverted longitude and latitude of the projection */
+String worldTooltip(double px, double py, List<db.NamedPoint> cities,
+    double limit, double center,
+    {bool equalEarth = true}) {
+  final inv = equalEarth
+      ? eeInv(px / eeAspect, py)
+      : <double>[px * 90.0, py * 90.0];
+  final closest =
+      worldCityAt(px, py, cities, limit, center, equalEarth: equalEarth);
+  if (closest != null) {
     return closest.name + (closest.info.isEmpty ? '' : ' · ${closest.info}');
   }
   final lon = ((inv[0] + center + 540) % 360) - 180;

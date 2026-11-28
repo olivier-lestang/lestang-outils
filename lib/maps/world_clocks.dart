@@ -5,6 +5,7 @@
    the chosen instant, daylight saving included; the estimate from
    the longitude remains as a fallback, like on the web.
    SPDX-License-Identifier: MIT. */
+import 'package:flutter/material.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -81,4 +82,43 @@ String gmtLabel(int offsetMinutes) {
   final a = h.abs();
   final s = a % 1 == 0 ? a.toStringAsFixed(0) : a.toStringAsFixed(1);
   return 'GMT${h < 0 ? '-' : '+'}$s';
+}
+
+/* the bubble of a marked city of the world map, the template of the
+   tooltip of the web: the name of the city and the name of its
+   country, both already written in the language of the interface,
+   share the bold first line; the local clock with its zone between
+   parentheses, then the sunrise and the sunset of the city, one icon
+   per line */
+Widget worldCityBubble({
+  required String city,
+  required String country,
+  required CityClock clock,
+  required List<DateTime?> sun,
+  required bool light,
+}) {
+  final color = light ? const Color(0xfff1f3f5) : const Color(0xff212529);
+  final off = Duration(minutes: clock.offset);
+  String two(int n) => n.toString().padLeft(2, '0');
+  String at(DateTime? d) =>
+      d == null ? '—' : d.toUtc().add(off).toString().substring(11, 16);
+  Widget line(String icon, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(icon, style: const TextStyle(fontSize: 13)),
+        const SizedBox(width: 5),
+        Text(text, style: TextStyle(fontSize: 13, color: color)),
+      ]);
+  return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(country.isEmpty ? city : '$city, $country',
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+        line('🕐',
+            '${two(clock.time.hour)}:${two(clock.time.minute)} (${clock.estimated ? '~' : ''}${gmtLabel(clock.offset)})'),
+        line('🌅', at(sun[0])),
+        line('🌇', at(sun[1])),
+      ]);
 }

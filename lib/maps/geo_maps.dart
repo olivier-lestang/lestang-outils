@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../database.dart' as db;
+import '../countries.dart' show countryName;
 import '../l10n.dart' show translate;
 import 'departments.dart';
 import 'map_settings.dart';
@@ -781,28 +782,31 @@ class MapPainter extends CustomPainter {
     }
 
     /* the longitude: a tick every 15 degrees, a number every 30, at
-       the screen x of the meridian on the equator */
+       the screen x of the meridian on the equator; the ticks read in
+       the lower part of the strip, the numbers sit above them */
     for (var lon = -180.0; lon < 180.0; lon += 15) {
       final px = _worldPlane(lon, 0).dx;
       final x = toPlane(px, 0).dx;
-      canvas.drawLine(Offset(x, rect.top - rh * 0.55),
+      canvas.drawLine(Offset(x, rect.top - rh * 0.35),
           Offset(x, rect.top), stroke);
       if (lon % 30 != 0) continue;
       final real = ((lon + center + 540) % 360) - 180;
       num(real == 0 ? '0' : '${real.abs().round()}°${real > 0 ? 'E' : 'O'}',
-          Offset(x, rect.top - rh + 2.5 * inverseScale), true);
+          Offset(x, rect.top - rh + 1.5 * inverseScale), true);
     }
     /* the latitude: a tick every 10 degrees, a number every 30, at
-       the screen y of the parallel on the center meridian */
+       the screen y of the parallel on the center meridian; the ticks
+       live inside the strip of the ruler, the numbers sit above them
+       instead of over them */
     for (var lat = -80.0; lat <= 80.0; lat += 10) {
       final py = worldEqualEarth ? ee(lat, 0).dy : lat / 90;
       final y = toPlane(0, py).dy;
-      canvas.drawLine(Offset(rect.left, y),
-          Offset(rect.left + rw * 0.55, y), stroke);
+      canvas.drawLine(Offset(rect.left - rw * 0.55, y),
+          Offset(rect.left, y), stroke);
       if (lat % 30 != 0) continue;
       num(lat == 0 ? '0' : '${lat.abs().round()}°${lat > 0 ? 'N' : 'S'}',
           Offset(rect.left - rw + 2 * inverseScale,
-              y - 5 * inverseScale),
+              y - 10.5 * inverseScale),
           false);
     }
   }
@@ -1131,7 +1135,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      tooltip of the web site, a tap pins it for three seconds */
   OverlayEntry? _bubble;
   Timer? _bubbleTimer;
-  String? _bubbleText;
+  Widget? _bubbleChild;
   Offset? _bubbleAt;
   bool _bubbleLight = true;
 
@@ -1143,25 +1147,34 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
        twice crashed the overlay */
     final b = _bubble;
     _bubble = null;
-    _bubbleText = null;
+    _bubbleChild = null;
     b?.remove();
   }
 
-  /* the text and the place live in the fields: the entry rebuilds at
+  /* the text of a one-line bubble: the city of a french map, the
+     coordinates, the name of a hovered ruler */
+  Text _bubbleText(String s, bool light) => Text(s,
+      style: TextStyle(
+          fontSize: 13,
+          color: light
+              ? const Color(0xfff1f3f5)
+              : const Color(0xff212529)));
+
+  /* the view and the place live in the fields: the entry rebuilds at
      every move of the mouse, the bubble slides instead of blinking */
-  void _showBubble(Offset global, String? text, bool light,
+  void _showBubble(Offset global, Widget? child, bool light,
       {Duration? ttl}) {
     if (!mounted) return;
     _bubbleTimer?.cancel();
     _bubbleTimer = null;
-    if (text == null) {
+    if (child == null) {
       _hideBubble();
       return;
     }
     final overlay = Overlay.of(context);
     final box = overlay.context.findRenderObject() as RenderBox;
     _bubbleAt = box.globalToLocal(global);
-    _bubbleText = text;
+    _bubbleChild = child;
     _bubbleLight = light;
     if (_bubble == null) {
       /* the colours of the painter: a dark bubble on the light theme,
@@ -1192,12 +1205,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                               offset: Offset(0, 2)),
                         ],
                       ),
-                      child: Text(_bubbleText!,
-                          style: TextStyle(
-                              fontSize: 13,
-                              color: _bubbleLight
-                                  ? const Color(0xfff1f3f5)
-                                  : const Color(0xff212529))),
+                      child: _bubbleChild!,
                     ),
                   ),
                 ),
@@ -1235,15 +1243,33 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
        map into the bottom right corner, the pointer and the paint
        read the plane from the very same rectangle */
     final inverseScale = 1.0 / _transformation.value.getMaxScaleOnAxis();
+    final rulers = widget.map == 'monde' && (_groups['regles'] ?? true);
     final fit = mapFit(b, size,
-        rulers: widget.map == 'monde' && (_groups['regles'] ?? true),
-        inverseScale: inverseScale);
+        rulers: rulers, inverseScale: inverseScale);
     final scale = fit.scale;
     final px = (scene.dx - fit.dx) / scale;
     final py = (fit.dy - scene.dy) / scale;
-    String? text;
     final shown = _visiblePoints();
     if (widget.map == 'monde') {
+      /* the hover of a ruler names it, like the legend of a chart */
+      if (rulers) {
+        final aspect = b.width / 2;
+        final rect = Rect.fromLTRB(fit.dx - aspect * scale, fit.dy - scale,
+            fit.dx + aspect * scale, fit.dy + scale);
+        final rw = _rulerW * inverseScale, rh = _rulerH * inverseScale;
+        if (scene.dy >= rect.top - rh &&
+            scene.dy < rect.top &&
+            scene.dx >= rect.left - rw &&
+            scene.dx <= rect.right) {
+          return _bubbleText(translate('regle-longitude'), light);
+        }
+        if (scene.dx >= rect.left - rw &&
+            scene.dx < rect.left &&
+            scene.dy >= rect.top - rh &&
+            scene.dy <= rect.bottom) {
+          return _bubbleText(translate('regle-latitude'), light);
+        }
+      }
       /* the bubble lives on the globe itself: the inversion of the
          Equal Earth oval used to read nonsense in its corners and a
          NaN under the map, the empty parts of the window and the
@@ -1258,45 +1284,66 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         return null;
       }
       final cities = shown['villes'] ?? const <db.NamedPoint>[];
-      text = worldTooltip(px, py, cities, 20 * 20 / (scale * scale),
+      final city = worldCityAt(px, py, cities, 20 * 20 / (scale * scale),
           _worldCenter,
           equalEarth: _equalEarth);
-    } else {
-      /* the closest city within 14 px: several markers can sit inside
-         the radius, the nearest one wins, the first of the list used
-         to answer before the true city; a hidden group stays silent */
-      var best = 14.0 * 14.0;
-      for (final e in shown.entries) {
-        for (final v in e.value) {
-          final dd = (v.x - px) * (v.x - px) + (v.y - py) * (v.y - py);
-          if (dd * scale * scale < best) {
-            best = dd * scale * scale;
-            text = v.name + (v.info.isEmpty ? '' : ' · ${v.info}');
-          }
-        }
+      if (city != null) {
+        /* the rich bubble of the marked cities, like the tooltip of
+           the web: the city and its country in bold, the local clock
+           with its zone, the sunrise and the sunset of the day */
+        final clock = cityClock(city.name, city.info, city.x, _time);
+        final sun = sunriseSunset(city.y, city.x, clock.time);
+        return worldCityBubble(
+            city: city.name,
+            country: countryName(
+                city.info, worldCountryNames[city.info] ?? ''),
+            clock: clock,
+            sun: sun,
+            light: light);
       }
-      if (text == null) {
-        /* polygon of the department or of the country under the finger */
-        final layer =
-            _layers?[widget.map == 'france' ? 'departements' : 'membres'];
-        if (layer != null) {
-          for (final f in layer.features) {
-            if (!_pointInPolygon(px, py, f.points)) continue;
-            if (widget.map == 'france') {
-              final d = departments[f.label];
-              text = d == null
-                  ? f.label
-                  : '${f.label} · ${d[0]}'
-                      ' (${regionNames[d[1]] ?? d[1]})';
-            } else {
-              text = '${f.label} · ${euCountryNames[f.label] ?? ''}';
-            }
-            break;
-          }
+      final inv = _equalEarth
+          ? eeInv(px / eeAspect, py)
+          : <double>[px * 90.0, py * 90.0];
+      final lon = ((inv[0] + _worldCenter + 540) % 360) - 180;
+      return _bubbleText(
+          '${inv[1].toStringAsFixed(1)}°, ${lon.toStringAsFixed(1)}°',
+          light);
+    }
+    /* the closest city within 14 px: several markers can sit inside
+       the radius, the nearest one wins, the first of the list used
+       to answer before the true city; a hidden group stays silent */
+    String? text;
+    var best = 14.0 * 14.0;
+    for (final e in shown.entries) {
+      for (final v in e.value) {
+        final dd = (v.x - px) * (v.x - px) + (v.y - py) * (v.y - py);
+        if (dd * scale * scale < best) {
+          best = dd * scale * scale;
+          text = v.name + (v.info.isEmpty ? '' : ' · ${v.info}');
         }
       }
     }
-    return text;
+    if (text == null) {
+      /* polygon of the department or of the country under the finger */
+      final layer =
+          _layers?[widget.map == 'france' ? 'departements' : 'membres'];
+      if (layer != null) {
+        for (final f in layer.features) {
+          if (!_pointInPolygon(px, py, f.points)) continue;
+          if (widget.map == 'france') {
+            final d = departments[f.label];
+            text = d == null
+                ? f.label
+                : '${f.label} · ${d[0]}'
+                    ' (${regionNames[d[1]] ?? d[1]})';
+          } else {
+            text = '${f.label} · ${euCountryNames[f.label] ?? ''}';
+          }
+          break;
+        }
+      }
+    }
+    return text == null ? null : _bubbleText(text, light);
   }
 
   /* a tap pins the bubble for three seconds */
@@ -1573,6 +1620,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   key: _tapKey,
                   behavior: HitTestBehavior.opaque,
                   onTapUp: (d) => _handleTap(d.globalPosition, light),
+                  child: RepaintBoundary(
                   child: CustomPaint(
                   size: Size(constraints.maxWidth, h),
                   painter: MapPainter(
@@ -1599,6 +1647,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       worldBorders: _groups['frontieres'] ?? true,
                       worldRulers: _groups['regles'] ?? true,
                       center: _worldCenter),
+                  ),
                   ),
                 ),
               ),

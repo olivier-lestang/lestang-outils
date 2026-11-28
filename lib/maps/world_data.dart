@@ -531,6 +531,13 @@ final List<WorldCity> worldCities = [
       }()
 ];
 
+/* the English name of the country of a code, from the city list:
+   the bubble and the dialog translate it with countries.dart, this
+   list keeps the fallback */
+final Map<String, String> worldCountryNames = {
+  for (final c in worldCities) c.cc: c.country,
+};
+
 /* the IANA time zone of a country: a single name, or longitude
    bands for the multi-zone countries, like WM_TZ of the web */
 const worldTz = <String, Object> {
