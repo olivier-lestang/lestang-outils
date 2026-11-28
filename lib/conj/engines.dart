@@ -93,12 +93,39 @@ class ConjSet {
 
   final math.Random _hazard = math.Random();
   List<String>? _dictVerbs;
+  List<String>? _historicVerbs;
 
-  /// Random verb drawn only among the verbs of the dictionary: a verb
-  /// without a definition never comes out of the draw. The pool builds
-  /// once, on the first draw; the fallback keeps the draw alive for a
-  /// language whose verbs would all lack definitions.
+  /* the source labels of the meanings carry the name of their
+     dictionary: the historic editions quote their year ( Littré
+     1872-1877, Académie 1932-1935, Webster 1913, Real Academia
+     1913-1914, Sanders 1876, Petrocchi 1887, Figueiredo 1913,
+     Słownik warszawski 1900 ), the Wiktionary and the glossaries of
+     the project never do: the year alone tells the historic
+     dictionaries from the rest */
+  static final _year = RegExp(r'\d{4}');
+
+  bool _inHistoricDictionary(String v) {
+    final d = defs[v];
+    if (d == null) return false;
+    for (final m in d.split('\u0003')) {
+      final i = m.indexOf('\u0004');
+      if (i >= 0 && _year.hasMatch(m.substring(0, i))) return true;
+    }
+    return false;
+  }
+
+  /// Random verb drawn only among the verbs recorded by a historic
+  /// dictionary, the quality of the draw follows the editions of
+  /// reference; the languages whose definitions all come from the
+  /// Wiktionary ( Czech, Romanian ) fall back on the verbs that have
+  /// a definition, and the draw never dies: the full list answers if
+  /// even that pool is empty.
   String randomVerb() {
+    final historic = _historicVerbs ??=
+        [for (final v in verbs) if (_inHistoricDictionary(v)) v];
+    if (historic.isNotEmpty) {
+      return historic[_hazard.nextInt(historic.length)];
+    }
     final dict = _dictVerbs ??=
         [for (final v in verbs) if (defs.containsKey(v)) v];
     final pool = dict.isNotEmpty ? dict : verbs;
