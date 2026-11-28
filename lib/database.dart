@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
@@ -108,7 +109,25 @@ Future<ConjugTables> _parseConjugation(String language, String tpl,
 class GeoFeature {
   final String label;
   final Float32List points;
-  GeoFeature(this.label, this.points);
+  /* the frame of the points: the hit test of the pointer reads it
+     before the ray casting, an early exit skips the rings that lie
+     far away, and the self-crossing rings no longer answer outside
+     of their true extent */
+  final Rect bounds;
+  GeoFeature(this.label, this.points) : bounds = _bounds(points);
+
+  static Rect _bounds(Float32List pts) {
+    if (pts.isEmpty) return Rect.zero;
+    var x0 = pts[0], y0 = pts[1], x1 = x0, y1 = y0;
+    for (var i = 2; i + 1 < pts.length; i += 2) {
+      final x = pts[i], y = pts[i + 1];
+      if (x < x0) x0 = x;
+      if (y < y0) y0 = y;
+      if (x > x1) x1 = x;
+      if (y > y1) y1 = y;
+    }
+    return Rect.fromLTRB(x0, y0, x1, y1);
+  }
 }
 
 /// A complete layer of a map.

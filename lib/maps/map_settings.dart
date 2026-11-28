@@ -51,6 +51,8 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'autres': CardGroup('grp-autres',
         layers: ['hors-ue', 'hors-ue-2', 'hors-ue-3', 'autres']),
     'zee': CardGroup('grp-zee', layers: ['zee']),
+    'lacs': CardGroup('grp-lacs', layers: ['lacs']),
+    'lacs-fins': CardGroup('grp-lacs-fins', layers: ['lacs-fins']),
     'fleuves': CardGroup('grp-fleuves', layers: ['fleuves', 'grands-fleuves']),
     'eroutes': CardGroup('grp-eroutes', layers: ['eroutes']),
     'voisins': CardGroup('grp-voisins',
@@ -123,6 +125,12 @@ Future<Map<String, bool>> readVisibility(String map) async {
      time slider, the web opens its table on demand */
   if (map == 'monde' && !p.containsKey('visibilite-monde-horloges')) {
     m['horloges'] = false;
+  }
+  /* the fine lakes stay off until they are lit: the coarse level shows
+     the great lakes of the Union, the fine one adds the small ones,
+     the weak machines keep their first paint short */
+  if (map == 'union' && !p.containsKey('visibilite-union-lacs-fins')) {
+    m['lacs-fins'] = false;
   }
   return m;
 }

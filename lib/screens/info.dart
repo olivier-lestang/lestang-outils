@@ -11,7 +11,8 @@ class InfoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = const TextStyle(fontSize: 13);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Lestang Outils',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
@@ -39,10 +40,53 @@ class InfoScreen extends StatelessWidget {
           style: TextStyle(fontSize: 13)),
       const SizedBox(height: 8),
       Text(
-          'Cartes géographiques : départements, routes ( 2 461 autoroutes, '
-          '2 884 nationales, 50 984 départementales ), fleuves, ZEE et lignes '
-          'à grande vitesse de France ; membres et voisins de l Union '
-          'européenne, routes européennes ; frontières du monde.',
+          'Cartes géographiques : départements, régions, routes '
+          '( 2 461 autoroutes, 2 884 nationales, 50 984 départementales ), '
+          'fleuves, ZEE et lignes à grande vitesse de France ; membres et '
+          'voisins de l Union européenne, routes européennes, lacs et îles '
+          'Anglo-Normandes ; frontières du monde.',
+          style: style),
+      const SizedBox(height: 8),
+      const Text('Sources des cartes', style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(
+          'Contours des départements et régions de France : IGN, Admin '
+          'Express, via geo.api.gouv.fr. Régions et départements des autres '
+          'pays de l Union européenne : Eurostat, unités NUTS 2 et NUTS 3, '
+          'via le portail GISCO de la Commission européenne. Pays voisins : '
+          'Eurostat NUTS 0 1:1M via GISCO, complétés par Natural Earth '
+          '1:10M. Fleuves : HydroRIVERS v10, 15 arc-secondes, via '
+          'data.hydrosheds.org ( seuil 150 m³/s pour l Union, 80 m³/s pour '
+          'la France ). Routes européennes : UNECE, accord AGR, itinéraires '
+          'recalculés entre les ancrages UNECE. ZEE ( Zone Économique '
+          'Exclusive, 200 milles marins ) : MarineRegions, Flanders Marine '
+          'Institute ( VLIZ ). Villes de plus de 50 000 habitants : '
+          'GeoNames. Tracés des lignes à grande vitesse : OpenStreetMap, '
+          'extraits Geofabrik. Lacs : Natural Earth 1:50M et 1:10M '
+          '( domaine public ). Guernesey et Jersey : Natural Earth 1:10M '
+          '( domaine public ). Frontières du monde : Natural Earth 1:10M.',
+          style: style),
+      const SizedBox(height: 8),
+      const Text('Niveaux de précision',
+          style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(
+          'Les lacs de la carte de l Union offrent deux niveaux : « Lacs » '
+          'dessine les grands lacs de la feuille 1:50M de Natural Earth '
+          '( 82 lacs ), léger et allumé d office ; « Lacs détaillés » '
+          'ajoute les lacs de la feuille 1:10M ( 259 lacs ), éteint d '
+          'office pour épargner les machines modestes, allumable dans les '
+          'réglages de la carte. Les deux niveaux sont simplifiés par un '
+          'passage de Douglas-Peucker ( 0,004° pour le niveau simple, '
+          '0,002° pour le détaillé ) et arrondis au millième de degré.',
+          style: style),
+      const SizedBox(height: 8),
+      Text(
+          'Précision des tracés : contours administratifs, ZEE, fleuves, '
+          'autoroutes, routes nationales et départementales au millième de '
+          'degré ( environ 70 mètres en latitude, 110 en longitude au '
+          'centre de la carte ) ; lignes à grande vitesse et tranches fines '
+          'des routes européennes hors de France au dix-millième de degré '
+          '( environ 7 à 11 mètres ). Les traits du monde entier de la '
+          'carte du monde suivent les contours Natural Earth 1:10M.',
           style: style),
       const SizedBox(height: 8),
       Text(
@@ -71,6 +115,6 @@ class InfoScreen extends StatelessWidget {
       Text(
           'Météo : Météo-France, MET Norvège, IPMA Portugal, JMA Japon, NWS États-Unis, BOM Australie, HKO Hong Kong, Open-Meteo et wttr.in ; source nationale par pays, sans clé.',
           style: style),
-    ]);
+    ]));
   }
 }

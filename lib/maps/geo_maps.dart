@@ -18,6 +18,7 @@ import 'departments.dart';
 import 'map_settings.dart';
 import 'map_styles.dart';
 import 'union_palette.dart';
+import 'union_lakes.dart';
 import 'world_clocks.dart';
 import 'world_data.dart';
 import 'world_map.dart';
@@ -123,6 +124,14 @@ MapSettings unionSettings(bool light) => MapSettings(
             closes: true),
         'zee': StrokeStyle(const Color(0x00000000), 0,
             fill: light ? const Color(0x221c7ed6) : const Color(0x22191970)),
+        'lacs': StrokeStyle(
+            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.5,
+            fill: light ? const Color(0x331c7ed6) : const Color(0x33a5d8ff),
+            closes: true),
+        'lacs-fins': StrokeStyle(
+            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.4,
+            fill: light ? const Color(0x331c7ed6) : const Color(0x33a5d8ff),
+            closes: true),
         'fleuves': StrokeStyle(
             light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.7),
         'grands-fleuves': StrokeStyle(
@@ -475,12 +484,6 @@ class MapPainter extends CustomPainter {
     return toPlane(p.dx, p.dy);
   }
 
-  /* position in the plane ( database units, without screen scale ) */
-  Offset _toPlane(double x, double y) {
-    if (map != 'monde') return Offset(x, y);
-    return _worldPlane(_recentered(x), y);
-  }
-
   /* the shape of the world map in screen coordinates: the Equal Earth
      oval sampled two degrees at a time along its edge ( the pole
      lines, then the two curved flank meridians ), the whole rounded
@@ -813,27 +816,12 @@ class MapPainter extends CustomPainter {
 
   void _addFeatureToPath(
       Path p, db.GeoFeature f, Offset Function(double, double) v,
-      {bool close = false, double threshold = 1.5}) {
+      {bool close = false}) {
     final pts = f.points;
     if (pts.isEmpty) return;
-    Offset? lastPlane;
     var first = true;
     for (var i = 0; i + 1 < pts.length; i += 2) {
-      /* the jump is measured in the plane, not in pixels: at high zoom
-         every legitimate segment becomes long on screen */
-      final plane = _toPlane(pts[i], pts[i + 1]);
       final pos = _toScreen(pts[i], pts[i + 1], v);
-      /* a sudden jump between two neighbouring points betrays the
-         crossing of the antimeridian ( world map ): the segment drew a
-         straight line across the whole projection, as a horizontal
-         bar; a new sub-path starts instead */
-      if (lastPlane != null &&
-          (plane.dx - lastPlane.dx) * (plane.dx - lastPlane.dx) +
-                  (plane.dy - lastPlane.dy) * (plane.dy - lastPlane.dy) >
-              threshold * threshold) {
-        first = true;
-      }
-      lastPlane = plane;
       if (first) {
         p.moveTo(pos.dx, pos.dy);
         first = false;
@@ -843,7 +831,13 @@ class MapPainter extends CustomPainter {
     }
     /* the closing is drawn only for polygon layers: on an open polyline
        ( river, road ), close() drew a straight chord that appeared as a
-       bar when zoomed */
+       bar when zoomed; the segments of France and of the Union stay
+       joined as they are: their long straight lines ( the maritime
+       boundaries, the chords across the lagoons ) used to be read as
+       antimeridian crossings, cut, and closed, which drew triangles
+       in the Channel, over Poland, Finland, the Urals and Turkey;
+       only the world map splits its rings, with the ringClip passes
+       of the geometry */
     if (close) p.close();
   }
 
@@ -1107,6 +1101,26 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           .map((c) => db.NamedPoint(c.name, c.lon, c.lat, c.cc))
           .toList();
     }
+    if (widget.map == 'union') {
+      /* the lakes and the Channel Islands travel as Dart constants
+         ( union_lakes.dart ), the embedded base holds the geometry of
+         the web: two levels of detail answer the two switches of the
+         dialog, Guernsey and Jersey join the neighbouring countries */
+      layers['lacs'] = db.GeoLayer(plainFeatures(unionLakesStr));
+      layers['lacs-fins'] =
+          db.GeoLayer(plainFeatures(unionLakesFineStr));
+      final autres = layers['autres'];
+      if (autres != null) {
+        final enriched = [...autres.features];
+        for (final ring in guernseyRings) {
+          enriched.add(db.GeoFeature('GG', Float32List.fromList(ring)));
+        }
+        for (final ring in jerseyRings) {
+          enriched.add(db.GeoFeature('JE', Float32List.fromList(ring)));
+        }
+        layers['autres'] = db.GeoLayer(enriched);
+      }
+    }
     if (mounted) {
       setState(() {
         _layers = layers;
@@ -1324,12 +1338,19 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       }
     }
     if (text == null) {
-      /* polygon of the department or of the country under the finger */
+      /* polygon of the department or of the country under the finger;
+         the frame of the feature answers first, the ray casting only
+         runs inside it: the ring of Poland crosses itself and used to
+         claim the Channel, the pointer over Guernsey read Poland or
+         Slovakia */
       final layer =
           _layers?[widget.map == 'france' ? 'departements' : 'membres'];
       if (layer != null) {
         for (final f in layer.features) {
-          if (!_pointInPolygon(px, py, f.points)) continue;
+          if (!f.bounds.contains(Offset(px, py)) ||
+              !_pointInPolygon(px, py, f.points)) {
+            continue;
+          }
           if (widget.map == 'france') {
             final d = departments[f.label];
             text = d == null
@@ -1339,6 +1360,23 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           } else {
             text = '${f.label} · ${euCountryNames[f.label] ?? ''}';
           }
+          break;
+        }
+      }
+    }
+    if (text == null && widget.map == 'union') {
+      /* the grey neighbours answer in their turn: Guernsey and Jersey
+         sit between two members, the island under the finger names
+         itself, not the country around */
+      final layer = _layers?['autres'];
+      if (layer != null) {
+        for (final f in layer.features) {
+          if (!f.bounds.contains(Offset(px, py)) ||
+              !_pointInPolygon(px, py, f.points)) {
+            continue;
+          }
+          final n = euCountryNames[f.label];
+          text = n == null ? f.label : '${f.label} · $n';
           break;
         }
       }
@@ -1429,6 +1467,22 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         icon: const Icon(Icons.tune),
         onPressed: _openSettings,
       );
+
+  /* the zoom of the buttons, like the ue-zoom-ui of the web: the
+     scale grows and shrinks around the centre of the box, the point
+     under the eye stays under the eye; the InteractiveViewer keeps
+     the value within its own bounds */
+  void _zoomBy(double factor) {
+    final box = _tapBox();
+    if (box == null) return;
+    final c = box.size.center(Offset.zero);
+    final s = (_transformation.value.getMaxScaleOnAxis() * factor)
+        .clamp(0.8, 200.0);
+    _transformation.value = Matrix4.identity()
+      ..translate(c.dx, c.dy)
+      ..scale(s)
+      ..translate(-c.dx, -c.dy);
+  }
 
   /* the settings dialog of the map, like on the web: every switch
      lights or dims a group, the world picks its style; every change
@@ -1610,9 +1664,29 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           ),
       ],
       if (widget.map == 'union')
-        Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [_settingsButton()]),
+        /* the buttons of the web above the map: the zoom in, the zoom
+           out, the reset of the frame, then the settings; the full
+           window button of the web lives in the title bar, the whole
+           screen is one navigation away */
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          IconButton(
+            tooltip: translate('zoomer'),
+            icon: const Icon(Icons.zoom_in),
+            onPressed: () => _zoomBy(1.6),
+          ),
+          IconButton(
+            tooltip: translate('dezoomer'),
+            icon: const Icon(Icons.zoom_out),
+            onPressed: () => _zoomBy(1 / 1.6),
+          ),
+          IconButton(
+            tooltip: translate('cadre-reinit'),
+            icon: const Icon(Icons.filter_center_focus),
+            onPressed: () =>
+                setState(() => _transformation.value = Matrix4.identity()),
+          ),
+          _settingsButton(),
+        ]),
       Expanded(
         child: LayoutBuilder(builder: (context, constraints) {
           final h = constraints.maxWidth /
