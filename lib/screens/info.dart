@@ -66,6 +66,27 @@ class InfoScreen extends StatelessWidget {
           '( domaine public ). Frontières du monde : Natural Earth 1:10M.',
           style: style),
       const SizedBox(height: 8),
+      const Text('Pays et drapeaux',
+          style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(
+          'La base embarque une table des pays et territoires de la norme '
+          'ISO 3166-1 ( 255 entrées, code à deux lettres ) : nom anglais, '
+          'population, langues officielles, monnaies, superficie en km² '
+          'et indices téléphoniques internationaux, plus le drapeau en '
+          'SVG. Les faits viennent de Wikidata ( licence CC0 ), qui cite '
+          'les instituts statistiques nationaux ; chaque population est '
+          'le dernier décompte daté disponible. Les drapeaux viennent de '
+          'la collection flag-icons de lipis ( licence MIT ). Quelques '
+          'corrections manuelles documentées dans tools/merge_countries.py : '
+          'l anglais des États-Unis ( langue de fait, le fédéral n en '
+          'ayant aucune ), l euro retenu pour la France ( le franc CFP '
+          'n vaut que pour les collectivités du Pacifique ), l espagnol '
+          'de l Uruguay, le français de la Guadeloupe et de la '
+          'Martinique, et les indices de sept petits territoires '
+          '( ITU-T E.164 ). Trois territoires sans drapeau dans la '
+          'collection : Ascension, Sark et Tristan da Cunha.',
+          style: style),
+      const SizedBox(height: 8),
       const Text('Niveaux de précision',
           style: TextStyle(fontWeight: FontWeight.w600)),
       Text(
@@ -118,3 +139,4 @@ class InfoScreen extends StatelessWidget {
     ]));
   }
 }
+

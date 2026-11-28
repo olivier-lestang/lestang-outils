@@ -1,6 +1,7 @@
 /* Access to the embedded SQLite database: the database travels in the
    assets, the first opening copies it to the application folder.
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -30,7 +31,7 @@ Future<String> databasePath() async {
 
 /// The version of the embedded data, to keep in sync with the meta value
 /// written by tools/build_db.py.
-const databaseVersion = '1.5.65';
+const databaseVersion = '1.5.66';
 
 /// Opens the database: the first time, the asset is copied to disk.
 /// The installed copy is refreshed from the asset whenever its version
@@ -211,4 +212,48 @@ Future<String?> metaValue(String key) async {
   final db = await openDatabase();
   final rs = db.select('SELECT valeur FROM meta WHERE cle=?', [key]);
   return rs.isEmpty ? null : rs.first['valeur'] as String;
+}
+
+/* ---------------- countries ---------------- */
+
+/// A country or territory of the ISO 3166-1 list: English name,
+/// population, official languages, currencies, area in km2,
+/// telephone calling codes and flag. Built by tools/build_countries.py
+/// from Wikidata ( CC0 ) and the flag-icons collection ( MIT ).
+class Country {
+  final String code;
+  final String name;
+  final int? population;
+  final List<String> languages;
+  final List<Map> currencies;
+  final double? area;
+  final List<String> callingCodes;
+  final String? flagSvg;
+  Country(this.code, this.name, this.population, this.languages,
+      this.currencies, this.area, this.callingCodes, this.flagSvg);
+}
+
+/// Loads the country table, ordered by English name.
+Future<List<Country>> countries() async {
+  final db = await openDatabase();
+  final rs = db.select('SELECT code, nom, population, langues, monnaies,'
+      ' superficie, indicatifs, drapeau FROM pays ORDER BY nom');
+  List<dynamic> jsonArray(String? v) =>
+      (v == null || v.isEmpty) ? const [] : jsonDecode(v) as List<dynamic>;
+  return rs.map((r) {
+    final flag = (r['drapeau'] ?? '') as String;
+    return Country(
+      r['code'] as String,
+      r['nom'] as String,
+      r['population'] as int?,
+      [for (final v in jsonArray(r['langues'] as String?)) v as String],
+      [
+        for (final v in jsonArray(r['monnaies'] as String?))
+          Map.from(v as Map)
+      ],
+      (r['superficie'] as num?)?.toDouble(),
+      [for (final v in jsonArray(r['indicatifs'] as String?)) v as String],
+      flag.isEmpty ? null : flag,
+    );
+  }).toList();
 }
