@@ -200,29 +200,54 @@ List<Offset> nightPolygon(SubsolarPoint sun,
   return night;
 }
 
-/* sunrise and sunset time, standard formula; null when the sun never
-   rises ( polar night or polar day ). */
+/* the epoch of the low precision solar position: the julian day
+   2451545.0 falls on 2000-01-01 at noon */
+final DateTime _jd0 = DateTime.utc(2000, 1, 1, 12);
+
+/* the declination of the sun, in degrees, and the equation of time,
+   in minutes, at an instant ( low precision solar position ): the
+   old formula fed the mean anomaly with the day of the year instead
+   of the days since 2000, the sun stood where it stands in the first
+   days of January and every rise and set read hours away */
+List<double> _declEot(DateTime t) {
+  final n = t.difference(_jd0).inMilliseconds / 86400000.0;
+  final g = (357.529 + 0.98560028 * n) % 360.0;
+  final q = (280.459 + 0.98564736 * n) % 360.0;
+  final l =
+      (q + 1.915 * math.sin(g * _rad) + 0.020 * math.sin(2 * g * _rad)) %
+          360.0;
+  final e = 23.439 - 0.00000036 * n;
+  final decl = math.asin(math.sin(e * _rad) * math.sin(l * _rad)) / _rad;
+  final ra =
+      math.atan2(math.cos(e * _rad) * math.sin(l * _rad), math.cos(l * _rad)) /
+              _rad %
+          360.0;
+  final eot = (((q - ra + 180) % 360.0) - 180.0) * 4.0;
+  return [decl, eot];
+}
+
+/* sunrise and sunset time in UTC: the local noon starts at the mean
+   solar noon of the longitude, the equation of time refines it twice,
+   the half day of the declination places the rise and the set;
+   null when the sun never rises ( polar night or polar day ) */
 List<DateTime?> sunriseSunset(double lat, double lon, DateTime dayUtc) {
-  final n =
-      (dayUtc.difference(DateTime(dayUtc.year, 1, 1)).inHours / 24).floor();
-  final j = n + 0.5 - lon / 360 + 0.0009;
-  final m = (357.5291 + 0.98560028 * j) % 360;
-  final c = 1.9148 * math.sin(m * _rad) +
-      0.02 * math.sin(2 * m * _rad) +
-      0.0003 * math.sin(3 * m * _rad);
-  final lambda = (m + c + 180 + 102.9372) % 360;
-  final jt =
-      j + 0.0053 * math.sin(m * _rad) - 0.0069 * math.sin(2 * lambda * _rad);
-  final decl =
-      math.asin(math.sin(lambda * _rad) * math.sin(23.4397 * _rad)) / _rad;
+  final d = dayUtc.toUtc();
+  final midnight = DateTime.utc(d.year, d.month, d.day);
+  final meanNoon = (((12.0 - lon / 15.0) % 24.0) * 3600000).round();
+  var noon = midnight.add(Duration(milliseconds: meanNoon));
+  for (var i = 0; i < 2; i++) {
+    final eot = _declEot(noon)[1];
+    noon = midnight.add(
+        Duration(milliseconds: meanNoon - (eot * 60000).round()));
+  }
+  final decl = _declEot(noon)[0];
   final cosH =
       (math.sin(-0.833 * _rad) - math.sin(lat * _rad) * math.sin(decl * _rad)) /
           (math.cos(lat * _rad) * math.cos(decl * _rad));
   if (cosH < -1 || cosH > 1) return [null, null];
-  final h = math.acos(cosH) / _rad / 15;
-  final rise = DateTime.utc(dayUtc.year, 1, 1)
-      .add(Duration(milliseconds: ((jt - h) * 86400000).round()));
-  final set = DateTime.utc(dayUtc.year, 1, 1)
-      .add(Duration(milliseconds: ((jt + h) * 86400000).round()));
-  return [rise, set];
+  final ha = (math.acos(cosH) / _rad / 15.0 * 3600000).round();
+  return [
+    noon.subtract(Duration(milliseconds: ha)),
+    noon.add(Duration(milliseconds: ha)),
+  ];
 }
