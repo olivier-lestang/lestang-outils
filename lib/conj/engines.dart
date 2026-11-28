@@ -92,7 +92,18 @@ class ConjSet {
   }
 
   final math.Random _hazard = math.Random();
-  String randomVerb() => verbs[_hazard.nextInt(verbs.length)];
+  List<String>? _dictVerbs;
+
+  /// Random verb drawn only among the verbs of the dictionary: a verb
+  /// without a definition never comes out of the draw. The pool builds
+  /// once, on the first draw; the fallback keeps the draw alive for a
+  /// language whose verbs would all lack definitions.
+  String randomVerb() {
+    final dict = _dictVerbs ??=
+        [for (final v in verbs) if (defs.containsKey(v)) v];
+    final pool = dict.isNotEmpty ? dict : verbs;
+    return pool[_hazard.nextInt(pool.length)];
+  }
 }
 
 typedef Tpl = Map<String, dynamic>;
