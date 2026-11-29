@@ -90,9 +90,13 @@ python3 tools/build_db.py
 #   python3 tools/workshop.py verifier  # controle de concordance fina
 ```
 
+Le trajet complet des données, de chaque source à chaque table et
+chaque constante, est décrit dans [`tools/data_flow.md`](tools/data_flow.md).
+
 `extract.js` charge les scripts de données de `index.html` et vide toutes
 les constantes ; `build_db.py` décode chaque format (routes, contours,
-points, chaînes de conjugaison) et écrit `assets/lestang_outils.db` (~23 Mo).
+points, chaînes de conjugaison) et écrit `assets/lestang_outils.db`
+(~36 Mo avant les tables des pays et du HSK).
 
 Les filtres par dictionnaire du domaine public (Webster pour l'anglais,
 Figueiredo pour le portugais, Petrocchi et Crusca pour l'italien) ont été
