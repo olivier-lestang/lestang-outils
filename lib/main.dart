@@ -5,8 +5,10 @@ import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io' show File, Platform;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'card_registry.dart';
 import 'conj/conjugation_icons.dart';
@@ -23,7 +25,28 @@ import 'screens/hsk.dart';
 import 'screens/weather.dart';
 import 'workers.dart';
 
-void main() => runApp(const LestangOutilsApp());
+/* The window opens at the same logical size on every screen: a
+   physical size in the runner would shrink on the dense displays (
+   a 27 inch 4K panel shows the same panel twice as small as 1080p ),
+   windowManager sets the window in logical pixels and scales it with
+   the DPI of the monitor it opens on; the size and the minimum of
+   the template ( 1280x720, physical in the runner ) become logical,
+   the window stays hidden until it sits at its true size. */
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb &&
+      (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    await windowManager.ensureInitialized();
+    const options = WindowOptions(
+      size: Size(1280, 720),
+      minimumSize: Size(720, 560),
+    );
+    await windowManager.waitUntilReadyToShow(options, () async {
+      await windowManager.show();
+    });
+  }
+  runApp(const LestangOutilsApp());
+}
 
 /* the background isolates the app spawned live in workers.dart: the
    decoding of the heavy layers of the base, the status bar counts the
