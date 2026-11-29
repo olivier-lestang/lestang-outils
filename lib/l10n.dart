@@ -1178,4 +1178,3 @@ class Translator {
   /* the translator is used like a function : translate ( 'key' ) */
   String call(String key) => t(key);
 }
-

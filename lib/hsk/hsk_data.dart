@@ -1232,4 +1232,3 @@ List<HskWord> hskWords(int level) {
   }
   return out;
 }
-

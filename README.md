@@ -791,4 +791,3 @@ Détail du procédé :
   si son texte a change, et l'aller-retour sans edition est verifie
   octet pour octet ) ; `workshop.py verifier` compare sans ecrire.
   L'app continue de charger `conj_raw` dans la base embarquee :
-

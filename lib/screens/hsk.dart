@@ -145,4 +145,3 @@ class _WordList extends StatelessWidget {
     );
   }
 }
-
