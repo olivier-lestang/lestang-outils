@@ -75,7 +75,7 @@ class _StrokeDialogState extends State<_StrokeDialog>
   Widget build(BuildContext context) {
     final t = widget.translator;
     final scheme = Theme.of(context).colorScheme;
-    final side = 158.0;
+    const side = 158.0;
     return SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(
