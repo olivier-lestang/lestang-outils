@@ -80,9 +80,6 @@ class _ChinaPainter extends CustomPainter {
   bool shouldRepaint(_ChinaPainter oldDelegate) => false;
 }
 
-/* The blue of the frame of the flags of the panel, the blue of the
-   site every other icon of the panel wears. */
-const panelFlagBlue = Color(0xff2563eb);
 
 /* Spain, official: the red quarter top and bottom, the yellow half in
    the middle, and the coat of arms on the yellow stripe: the castle
@@ -159,20 +156,17 @@ class _PortugalPainter extends CustomPainter {
 }
 
 /* The frame of every flag of the panel: the same height for every
-   country, a blue border all around, square corners ( the flag fills
-   the 30x20 field inside the 1.5 px frame ). */
+   country, a soft drop shadow in place of the blue border ( the flag
+   fills the 30x20 field ). */
 Widget _framed(Widget flag) => Container(
-      width: 33,
-      height: 23,
+      width: 30,
+      height: 20,
       decoration: const BoxDecoration(
-          border: Border.fromBorderSide(
-              BorderSide(color: panelFlagBlue, width: 1.5))),
-      alignment: Alignment.center,
-      child: SizedBox(
-        width: 30,
-        height: 20,
-        child: FittedBox(fit: BoxFit.fill, child: flag),
-      ),
+          boxShadow: [BoxShadow(
+              color: Color(0x40000000),
+              blurRadius: 3,
+              offset: Offset(0, 1.5))]),
+      child: FittedBox(fit: BoxFit.fill, child: flag),
     );
 
 /* The plain flag of China, without the letters, for the HSK button. */
