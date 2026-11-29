@@ -1,8 +1,8 @@
-/* The HSK screen: the official vocabulary of the Chinese levels 1 to 6,
-   the simplified hanzi with its pinyin reading, one tab per level, a
-   search that filters both the hanzi and the pinyin, the radical
-   picker, the speaker button, and the tap on a word opens the stroke
-   dialog.
+/* The HSK screen: the official vocabulary of the 2021 Chinese standard
+   ( HSK 3.0 ), the simplified hanzi with its pinyin reading, seven
+   tabs ( levels 1 to 6 then the advanced band 7-9 ), a search that
+   filters both the hanzi and the pinyin, the radical picker, the
+   speaker button, and the tap on a word opens the stroke dialog.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 
@@ -22,7 +22,7 @@ class HskScreen extends StatefulWidget {
 
 class _HskScreenState extends State<HskScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 6, vsync: this);
+  late final TabController _tabs = TabController(length: 7, vsync: this);
   final _q = TextEditingController();
   /* every level parses its words once, then stays in the cache */
   final _cache = <int, List<HskWord>>{};
@@ -57,12 +57,12 @@ class _HskScreenState extends State<HskScreen>
     return w.hanzi.contains(needle) || w.pinyin.toLowerCase().contains(low);
   }
 
-  /* the radical picker: every radical of the six levels with its
+  /* the radical picker: every radical of the seven tabs with its
      count, the common ones first */
   Future<void> _pickRadical() async {
     final t = widget.translator;
     final counts = <String, int>{};
-    for (var level = 1; level <= 6; level++) {
+    for (var level = 1; level <= 7; level++) {
       for (final w in _words(level)) {
         if (w.radical.isNotEmpty) {
           counts[w.radical] = (counts[w.radical] ?? 0) + 1;
@@ -166,13 +166,14 @@ class _HskScreenState extends State<HskScreen>
           Tab(text: 'HSK 4'),
           Tab(text: 'HSK 5'),
           Tab(text: 'HSK 6'),
+          Tab(text: 'HSK 7-9'),
         ],
       ),
       Expanded(
         child: TabBarView(
           controller: _tabs,
           children: [
-            for (var level = 1; level <= 6; level++)
+            for (var level = 1; level <= 7; level++)
               _WordList(_words(level), _q, _radical, widget.translator,
                   (context, hanzi) => _speak(context, hanzi)),
           ],

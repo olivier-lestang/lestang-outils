@@ -1,10 +1,12 @@
 /* The voice of the HSK words: the text-to-speech engine of the system
    reads the hanzi, no audio file travels with the app ( a recorded
-   voice of 5 000 words would weigh some 30 megabytes and raise the
-   question of the redistribution rights of the speaker ). When the
+   voice of the 11 000 words would weigh some 70 megabytes and raise
+   the question of the redistribution rights of the speaker ). When the
    device has no Chinese voice the speaker stays silent and the screen
    says it.
    SPDX-License-Identifier: MIT. */
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_tts/flutter_tts.dart';
 
 /* one shared instance: the screen and the stroke dialog speak through
@@ -19,10 +21,15 @@ class HskSpeech {
   /* the Chinese voice of the system, checked once: the languages the
      engine lists tell whether a zh voice sits on the device; an empty
      list leaves the doubt, the reading is tried anyway; the rate sits
-     under the normal speed, the learner follows the tones */
+     under the normal speed, the learner follows the tones. The plugin
+     ships no Linux engine: the reading stays silent on that platform,
+     the message of the screen says it */
   Future<bool> ensureChineseVoice() async {
     if (_ready) return _available;
     _ready = true;
+    if (defaultTargetPlatform == TargetPlatform.linux) {
+      return _available = false;
+    }
     try {
       final languages = await _tts.getLanguages;
       final list = (languages as List).whereType<String>().toList();
