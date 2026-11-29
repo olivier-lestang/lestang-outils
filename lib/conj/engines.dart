@@ -16,15 +16,22 @@ class ConjSet {
   final Map<String, List<String>> parts; // de: stem, pp, aux, sep
   final List<String> folds;
   final Map<String, String> defs;
+  /* the two pools of the random draw, read from the definitions and
+     sources tables of the database of the language; empty when the
+     engine builds from the transport strings alone ( the tests ) */
+  final List<String> historic;
+  final List<String> defined;
   ConjSet(this.tpls, this.verbs, this.tplOf, this.stemOf, this.parts,
-      this.folds, this.defs);
+      this.folds, this.defs,
+      {this.historic = const [], this.defined = const []});
 
   static List<String> _field(String s) => s.split(',');
 
   /// Decodes the compact strings. The languages with an encoded stem
   /// ( portuguese, italian, german ) carry "verb:stem[:pp[:aux[:sep]]]".
   factory ConjSet.from(String tplStr, String verbsStr, String defsStr,
-      {bool stems = false}) {
+      {bool stems = false, List<String> historic = const [],
+      List<String> defined = const []}) {
     final tpls = <Map<String, dynamic>>[];
     for (final l in tplStr.split('\n')) {
       if (l.isEmpty) continue;
@@ -64,7 +71,8 @@ class ConjSet {
       final k = p.split('\u0001');
       if (k.length == 2 && k[0].isNotEmpty) defs[k[0]] = k[1];
     }
-    return ConjSet(tpls, verbs, tplOf, stemOf, parts, folds, defs);
+    return ConjSet(tpls, verbs, tplOf, stemOf, parts, folds, defs,
+        historic: historic, defined: defined);
   }
 
   List<String> suggest(String q) {
@@ -92,69 +100,35 @@ class ConjSet {
   }
 
   final math.Random _hazard = math.Random();
-  List<String>? _dictVerbs;
-  List<String>? _historicVerbs;
-  List<String>? _wiktVerbs;
+  List<String>? _pool;
 
-  /* the source labels of the meanings carry the name of their
-     dictionary: the historic editions quote their year ( Littré
-     1872-1877, Académie 1932-1935, Webster 1913, Real Academia
-     1913-1914, Sanders 1876, Petrocchi 1887, Figueiredo 1913,
-     Słownik warszawski 1900 ), the Wiktionary and the glossaries of
-     the project never do: the year alone tells the historic
-     dictionaries from the rest */
-  static final _year = RegExp(r'\d{4}');
-  static final _wikt = RegExp('Wiktionnaire|Wiktionary');
-
-  bool _inHistoricDictionary(String v) {
-    final d = defs[v];
-    if (d == null) return false;
-    for (final m in d.split('\u0003')) {
-      final i = m.indexOf('\u0004');
-      if (i >= 0 && _year.hasMatch(m.substring(0, i))) return true;
+  /* The pool of the draw, read once: first the verbs that carry a
+     meaning of a source other than the Wiktionaries ( the historic
+     editions, the glossaries of the project ), then every verb that
+     has a definition, then the full list. Both pools come from the
+     definitions and sources tables of the database of the language,
+     filled by tools/build_db.py from the workshop: the name of the
+     source alone tells the Wiktionaries ( which contain neither
+     « Wiktionary » nor « Wiktionnaire » ) from the rest. */
+  List<String> _drawPool() {
+    final cached = _pool;
+    if (cached != null) return cached;
+    for (final base in [historic, defined]) {
+      /* a definition never conjugates a verb that the engine does not
+         know: the pool keeps the verbs of the payload only */
+      final kept = [for (final v in base) if (tplOf.containsKey(v)) v];
+      if (kept.isNotEmpty) return _pool = kept;
     }
-    return false;
+    return _pool = verbs;
   }
 
-  /* Whether a verb carries at least one meaning of the Wiktionary,
-     the filter the setting "Wiktionary definitions only" applies to
-     the card; the historic dictionaries never match it */
-  bool _inWiktionary(String v) {
-    final d = defs[v];
-    if (d == null) return false;
-    for (final m in d.split('\u0003')) {
-      final i = m.indexOf('\u0004');
-      if (i >= 0 && _wikt.hasMatch(m.substring(0, i))) return true;
-    }
-    return false;
-  }
-
-  /// Random verb drawn only among the verbs recorded by a historic
-  /// dictionary, the quality of the draw follows the editions of
-  /// reference; the languages whose definitions all come from the
-  /// Wiktionary ( Czech, Romanian ) fall back on the verbs that have
-  /// a definition, and the draw never dies: the full list answers if
-  /// even that pool is empty. When [wiktionaryOnly] is set ( the
-  /// setting "Wiktionary definitions only" ), the draw picks among
-  /// the verbs that carry a meaning of the Wiktionary, so the card
-  /// never comes out with an empty or historic-only definition, and
-  /// the same fallbacks apply.
-  String randomVerb({bool wiktionaryOnly = false}) {
-    if (wiktionaryOnly) {
-      final wikt = _wiktVerbs ??=
-          [for (final v in verbs) if (_inWiktionary(v)) v];
-      if (wikt.isNotEmpty) {
-        return wikt[_hazard.nextInt(wikt.length)];
-      }
-    }
-    final historic = _historicVerbs ??=
-        [for (final v in verbs) if (_inHistoricDictionary(v)) v];
-    if (historic.isNotEmpty) {
-      return historic[_hazard.nextInt(historic.length)];
-    }
-    final dict = _dictVerbs ??=
-        [for (final v in verbs) if (defs.containsKey(v)) v];
-    final pool = dict.isNotEmpty ? dict : verbs;
+  /// Random verb drawn among the verbs that carry a meaning of a
+  /// source other than the Wiktionaries; the languages whose
+  /// definitions all come from the Wiktionary ( Czech, Romanian )
+  /// fall back on the verbs that have a definition, and the draw
+  /// never dies: the full list answers if even that pool is empty.
+  String randomVerb() {
+    final pool = _drawPool();
     return pool[_hazard.nextInt(pool.length)];
   }
 }
@@ -1117,7 +1091,9 @@ class ConjugTables {
   static const _stemmed = {'de': true, 'it': true, 'pt': true};
 
   factory ConjugTables.from(String language, String tplStr,
-      String verbsStr, String defsStr, String vsrcStr) {
+      String verbsStr, String defsStr, String vsrcStr,
+      {List<String> historic = const [],
+      List<String> defined = const []}) {
     if (language == 'pl' || language == 'cs' || language == 'ro') {
       final names = <String>[], toks = <String, SlTok>{};
       for (final grp in verbsStr.split('\n')) {
@@ -1140,7 +1116,7 @@ class ConjugTables {
         folds.add(conjNormalize(names[i]));
       }
       final set = ConjSet(const [], names, tplOf, const {}, const {},
-          folds, defs);
+          folds, defs, historic: historic, defined: defined);
       final fromWikit = <String>{};
       for (final l in vsrcStr.split('\n')) {
         if (l.isNotEmpty) fromWikit.add(l);
@@ -1148,7 +1124,8 @@ class ConjugTables {
       return ConjugTables(language, set, fromWikit, toks);
     }
     final set = ConjSet.from(tplStr, verbsStr, defsStr,
-        stems: _stemmed[language] ?? false);
+        stems: _stemmed[language] ?? false,
+        historic: historic, defined: defined);
     final fromWikit = <String>{};
     for (final l in vsrcStr.split('\n')) {
       if (l.isNotEmpty) fromWikit.add(l);

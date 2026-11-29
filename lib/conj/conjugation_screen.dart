@@ -51,22 +51,9 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
       if (!mounted) return;
       setState(() {
         tables = j;
+        _verb = j.set.randomVerb();
       });
-      _drawSetting();
     });
-  }
-
-  /* The random draw rereads the setting "Wiktionary definitions only"
-     at every click: the pool of the draw follows the setting that
-     filters the meanings of the card, so a verb drawn under the
-     setting always shows at least one meaning */
-  Future<void> _drawSetting() async {
-    final j = tables;
-    if (j == null) return;
-    final p = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    _take(j.set
-        .randomVerb(wiktionaryOnly: p.getBool('defs-wikt-seules') ?? false));
   }
 
   @override
@@ -141,7 +128,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
                     suffixIcon: IconButton(
                       tooltip: t('aleatoire'),
                       icon: const Icon(Icons.casino),
-                      onPressed: _drawSetting,
+                      onPressed: () => _take(j.set.randomVerb()),
                     ),
                   ),
                   onSubmitted: (v) {

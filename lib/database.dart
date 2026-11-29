@@ -83,12 +83,28 @@ Future<ConjugTables> conjugationTables(String language) async {
   final verbs = raw('verbs');
   final defs = raw('defs');
   final vsrc = raw('vsrc');
+  /* the two pools of the random draw, read from the normalized
+     tables of the workshop: the verbs that carry a meaning of a
+     source other than the Wiktionaries ( the source name contains
+     neither Wiktionary nor Wiktionnaire ), then every verb that has
+     a definition; cs and ro only know the Wiktionaries, their first
+     pool stays empty and the draw falls back on the second */
+  List<String> verbsOf(String sql) => [
+        for (final r in db.select(sql)) r['verb'] as String
+      ];
+  final historic = verbsOf(
+      'SELECT DISTINCT d.verb FROM definitions d JOIN sources s'
+      ' ON s.id = d.source_id WHERE s.name NOT LIKE \'%Wiktionary%\''
+      ' AND s.name NOT LIKE \'%Wiktionnaire%\'');
+  final defined =
+      verbsOf('SELECT DISTINCT verb FROM definitions');
   /* the four raw strings parse in a background isolate: the tables of
      a language build in one pass and the interface never freezes,
      the status bar counts the worker while it runs */
   AppWorkers.spawned++;
   try {
-    final set = await _parseConjugation(language, tpl, verbs, defs, vsrc);
+    final set = await _parseConjugation(
+        language, tpl, verbs, defs, vsrc, historic, defined);
     _conjCache[language] = set;
     return set;
   } finally {
@@ -99,12 +115,13 @@ Future<ConjugTables> conjugationTables(String language) async {
 /* the parsing runs in its own function: a closure sent to an isolate
    carries its whole context, the one of conjugationTables holds the
    sqlite database and its native finalizer, which never crosses the
-   boundary of an isolate; this scope only knows the five strings, so
-   the message stays clean and the isolate accepts it */
+   boundary of an isolate; this scope only knows plain data, so the
+   message stays clean and the isolate accepts it */
 Future<ConjugTables> _parseConjugation(String language, String tpl,
-    String verbs, String defs, String vsrc) {
-  return Isolate.run(
-      () => ConjugTables.from(language, tpl, verbs, defs, vsrc));
+    String verbs, String defs, String vsrc, List<String> historic,
+    List<String> defined) {
+  return Isolate.run(() => ConjugTables.from(language, tpl, verbs, defs,
+      vsrc, historic: historic, defined: defined));
 }
 
 /* ---------------- geography ---------------- */
