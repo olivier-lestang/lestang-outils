@@ -192,62 +192,106 @@ class InfoScreen extends StatelessWidget {
           'reste en dehors ), les écrans plus généreux gardent la '
           'taille de 1280 × 720 logiques. Sur Android il n y a pas de '
           'fenêtre : l application occupe l écran de l appareil, ce '
-          'réglage ne concerne que les ordinateurs.',
+          'réglage ne concerne que les ordinateurs. Le tableau donne '
+          'la mise à l échelle que Windows recommande pour chaque '
+          'diagonale de 8 à 32 pouces et chaque définition courante ; '
+          'la recommandation varie un peu selon le fabricant de '
+          'l écran, et le 1366 × 768 n existe pas au-delà des portables '
+          'de 16 pouces.',
           style: style),
       const SizedBox(height: 6),
       Table(
         border: TableBorder.all(width: 0.5, color: Colors.grey),
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
         columnWidths: const {
-          0: FlexColumnWidth(1.1),
-          1: FlexColumnWidth(1.3),
-          2: FlexColumnWidth(1.4),
-          3: FlexColumnWidth(1.4),
-          4: FlexColumnWidth(1.6),
+          0: FlexColumnWidth(1.2),
+          1: FlexColumnWidth(1.8),
+          2: FlexColumnWidth(1.1),
+          3: FlexColumnWidth(1.1),
+          4: FlexColumnWidth(1.1),
+          5: FlexColumnWidth(1.1),
         },
         children: [
           for (final row in const [
             [
               'Diagonale',
-              'Définition',
-              'Mise à l échelle',
-              'Écran logique',
-              'Fenêtre à l ouverture'
-            ],
-            [
-              '27 pouces',
+              'Fenêtre à l ouverture',
+              '1366 × 768',
               '1920 × 1080',
-              '100 %',
-              '1920 × 1080',
-              '1280 × hauteur utile'
-            ],
-            [
-              '27 pouces',
               '2560 × 1440',
-              '100 %',
-              '2560 × 1440',
-              '1280 × 720'
-            ],
-            [
-              '27 pouces',
               '3840 × 2160',
+            ],
+            [
+              '8 pouces\n(20,3 cm)',
+              '1280 × hauteur utile',
               '150 %',
-              '2560 × 1440',
-              '1280 × 720'
-            ],
-            [
-              '27 pouces',
-              '3840 × 2160',
+              '150 %',
               '200 %',
-              '1920 × 1080',
-              '1280 × hauteur utile'
+              '300 %',
             ],
             [
-              '13 pouces',
-              '1920 × 1080',
+              '10 pouces\n(25,4 cm)',
+              '1280 × hauteur utile',
               '125 %',
-              '1536 × 864',
-              '1280 × hauteur utile'
+              '150 %',
+              '200 %',
+              '300 %',
+            ],
+            [
+              '12 pouces\n(30,5 cm)',
+              '1280 × hauteur utile',
+              '100 %',
+              '150 %',
+              '200 %',
+              '250 %',
+            ],
+            [
+              '14 pouces\n(35,6 cm)',
+              '1280 × hauteur utile',
+              '100 %',
+              '125 %',
+              '150 %',
+              '200 %',
+            ],
+            [
+              '16 pouces\n(40,6 cm)',
+              '1280 × hauteur utile',
+              '100 %',
+              '125 %',
+              '150 %',
+              '200 %',
+            ],
+            [
+              '20 pouces\n(50,8 cm)',
+              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '—',
+              '100 %',
+              '125 %',
+              '150 %',
+            ],
+            [
+              '24 pouces\n(61,0 cm)',
+              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '—',
+              '100 %',
+              '125 %',
+              '150 %',
+            ],
+            [
+              '27 pouces\n(68,6 cm)',
+              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '—',
+              '100 %',
+              '100 %',
+              '150 %',
+            ],
+            [
+              '32 pouces\n(81,3 cm)',
+              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '—',
+              '100 %',
+              '100 %',
+              '150 %',
             ],
           ])
             TableRow(
