@@ -1,7 +1,8 @@
 /* The stroke order of every character of the HSK 3.0 vocabulary
    ( 2970 characters, 0 of them without a median table: they render as
-   plain text ): the medians live in the database ( table hsk_traits,
-   filled by tools/hsk_to_db.py from tools/hsk_traits.tsv ), one
+   plain text ): the medians live in their own database
+   ( assets/db/hsk.db, table hsk_strokes, written by
+   tools/migrate_dbs.py and tools/build_db.py ), one
    group of four base-36 digits per point, two digits per coordinate
    on the 1024 canvas, the strokes separated by points; the medians of
    Make Me a Hanzi ( skishore/makemeahanzi ), simplified by a
@@ -26,10 +27,10 @@ Map<String, List<List<Offset>>>? _strokesCache;
 Future<void> hskLoadStrokes(Database db) async {
   final out = <String, List<List<Offset>>>{};
   try {
-    final rows = db.select('SELECT car, traits FROM hsk_traits');
+    final rows = db.select('SELECT character, strokes FROM hsk_strokes');
     for (final row in rows) {
-      final strokes = _parseStrokes(row['traits'] as String);
-      if (strokes.isNotEmpty) out[row['car'] as String] = strokes;
+      final strokes = _parseStrokes(row['strokes'] as String);
+      if (strokes.isNotEmpty) out[row['character'] as String] = strokes;
     }
   } on SqliteException {
     /* an old base without the table: plain text characters */

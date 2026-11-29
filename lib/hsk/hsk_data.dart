@@ -1,7 +1,8 @@
 /* The vocabulary of the HSK 3.0, the official word lists of the 2021
-   standard ( GF 0025-2021 ): the words live in the database ( table
-   hsk_mots, filled by tools/hsk_to_db.py from the transport files of
-   tools/ ), the screen loads every level once at its first opening
+   standard ( GF 0025-2021 ): the words live in their own database
+   ( assets/db/hsk.db, table hsk_words, written by tools/migrate_dbs.py
+   and tools/build_db.py ), the screen loads every level once at its
+   first opening
    and keeps it sorted by plain pinyin. One word carries the
    simplified hanzi, its pinyin reading, the radical of its first
    character and its English meaning ( CC-CEDICT, CC BY-SA 4.0, via
@@ -65,7 +66,7 @@ bool _loaded = false;
    the screen then says how to fill them */
 Future<bool> hskLoadAll() async {
   if (_loaded) return true;
-  final db = await openDatabase();
+  final db = await openAssetDb('hsk.db');
   if (!await hskLoadWords(db)) return false;
   /* the French meanings and the medians degrade to an empty cache on
      an old base: the words stay readable, they fall back to English
@@ -83,12 +84,13 @@ Future<bool> hskLoadWords(Database db) async {
   final levels = <int, List<HskWord>>{};
   try {
     final rows =
-        db.select('SELECT niveau, hanzi, pinyin, radical, sens FROM hsk_mots');
+        db.select('SELECT level, hanzi, pinyin, radical, meaning'
+            ' FROM hsk_words');
     for (final row in rows) {
       levels
-          .putIfAbsent(row['niveau'] as int, () => <HskWord>[])
+          .putIfAbsent(row['level'] as int, () => <HskWord>[])
           .add(HskWord(row['hanzi'] as String, row['pinyin'] as String,
-              row['radical'] as String, row['sens'] as String));
+              row['radical'] as String, row['meaning'] as String));
     }
   } on SqliteException {
     return false;

@@ -17,17 +17,18 @@ void main() {
     /* no sqlite3 native library on this host: nothing to test */
     return;
   }
-  db.execute('CREATE TABLE hsk_mots(niveau INTEGER, hanzi TEXT, '
-      'pinyin TEXT, radical TEXT, sens TEXT, PRIMARY KEY(niveau, hanzi))');
-  db.execute('CREATE TABLE hsk_francais(hanzi TEXT PRIMARY KEY, sens TEXT)');
-  db.execute('CREATE TABLE hsk_traits(car TEXT PRIMARY KEY, traits TEXT)');
+  db.execute('CREATE TABLE hsk_words(level INTEGER, hanzi TEXT, '
+      'pinyin TEXT, radical TEXT, meaning TEXT, PRIMARY KEY(level, hanzi))');
+  db.execute('CREATE TABLE hsk_french(hanzi TEXT PRIMARY KEY, meaning TEXT)');
+  db.execute('CREATE TABLE hsk_strokes(character TEXT PRIMARY KEY, '
+      'strokes TEXT)');
   /* the everyday reading of 白 is bái, the surname form of 三 reads
      Sān: the capitals fold, the plain pinyin sorts bai before san */
-  db.execute("INSERT INTO hsk_mots VALUES(1, '三', 'Sān', '一', 'three')");
-  db.execute("INSERT INTO hsk_mots VALUES(1, '白', 'bái', '白', 'white')");
-  db.execute("INSERT INTO hsk_mots VALUES(2, '水', 'Shuǐ', '水', 'water')");
-  db.execute("INSERT INTO hsk_francais VALUES('白', 'blanc')");
-  db.execute("INSERT INTO hsk_traits VALUES('一', '3dax5dacblb6mzc2pkb5')");
+  db.execute("INSERT INTO hsk_words VALUES(1, '三', 'Sān', '一', 'three')");
+  db.execute("INSERT INTO hsk_words VALUES(1, '白', 'bái', '白', 'white')");
+  db.execute("INSERT INTO hsk_words VALUES(2, '水', 'Shuǐ', '水', 'water')");
+  db.execute("INSERT INTO hsk_french VALUES('白', 'blanc')");
+  db.execute("INSERT INTO hsk_strokes VALUES('一', '3dax5dacblb6mzc2pkb5')");
 
   test('the HSK tables load from the database', () async {
     expect(await hskLoadWords(db), true);

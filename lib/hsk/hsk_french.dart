@@ -1,7 +1,8 @@
 /* The French meanings of the HSK words that the human-curated CFDICT
    of Chine Informations covers ( 10633 of the 10969 words ): they
-   live in the database ( table hsk_francais, filled by
-   tools/hsk_to_db.py from tools/hsk_francais.tsv ), one entry per
+   live in their own database ( assets/db/hsk.db, table hsk_french,
+   written by tools/migrate_dbs.py and tools/build_db.py ), one entry
+   per
    word, up to three French senses joined by semicolons. The dictionary
    is distributed under the Creative Commons Attribution - Share Alike
    licence; the Information tab cites it, the words without an entry
@@ -19,9 +20,9 @@ Map<String, String>? _frenchCache;
 Future<void> hskLoadFrench(Database db) async {
   final out = <String, String>{};
   try {
-    final rows = db.select('SELECT hanzi, sens FROM hsk_francais');
+    final rows = db.select('SELECT hanzi, meaning FROM hsk_french');
     for (final row in rows) {
-      out[row['hanzi'] as String] = row['sens'] as String;
+      out[row['hanzi'] as String] = row['meaning'] as String;
     }
   } on SqliteException {
     /* an old base without the table: the English fallback answers */

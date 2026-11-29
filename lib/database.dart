@@ -1,5 +1,9 @@
-/* Access to the embedded SQLite database: the database travels in the
-   assets, the first opening copies it to the application folder.
+/* Access to the embedded SQLite databases: one database per domain,
+   the conjugations of each language ( conjugation_xx.db ), the maps
+   and the countries ( geo.db ), the Chinese vocabulary ( hsk.db ).
+   They travel in the assets under assets/db/, the first opening of
+   each copies it to the application folder; the copy is refreshed
+   whenever its version ( meta table ) differs from databaseVersion.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -15,40 +19,38 @@ import 'package:sqlite3/sqlite3.dart';
 import 'conj/engines.dart';
 import 'workers.dart';
 
-Database? _db;
+final Map<String, Database> _dbs = {};
 final Map<String, ConjugTables> _conjCache = {};
 
 /* the geometry and the points decoded once, kept for the whole run:
    the six megabytes of the three maps stay in memory, the version of
-   the base only changes with the application itself */
+   a base only changes with the application itself */
 final Map<String, GeoLayer> _layerCache = {};
 final Map<String, List<NamedPoint>> _pointCache = {};
 
-Future<String> databasePath() async {
-  final dir = await getApplicationSupportDirectory();
-  return p.join(dir.path, 'lestang_outils.db');
-}
-
 /// The version of the embedded data, to keep in sync with the meta value
-/// written by tools/build_db.py.
-const databaseVersion = '1.5.67';
+/// written by tools/migrate_dbs.py and tools/build_db.py.
+const databaseVersion = '1.6.0';
 
-/// Opens the database: the first time, the asset is copied to disk.
-/// The installed copy is refreshed from the asset whenever its version
-/// ( meta table ) differs: without this, the database of the first
-/// launch would stay forever, even after an application update.
-Future<Database> openDatabase() async {
-  if (_db != null) return _db!;
-  final path = await databasePath();
+/// Opens one of the embedded databases: the first time, the asset is
+/// copied to disk. The installed copy is refreshed from the asset
+/// whenever its version ( meta table ) differs: without this, the
+/// database of the first launch would stay forever, even after an
+/// application update.
+Future<Database> openAssetDb(String name) async {
+  final cached = _dbs[name];
+  if (cached != null) return cached;
+  final dir = await getApplicationSupportDirectory();
+  final path = p.join(dir.path, name);
   final f = File(path);
   if (f.existsSync()) {
     var upToDate = false;
     try {
       final probe = sqlite3.open(path, mode: OpenMode.readOnly);
       final rs =
-          probe.select('SELECT valeur FROM meta WHERE cle=?', ['version']);
+          probe.select('SELECT value FROM meta WHERE key=?', ['version']);
       upToDate =
-          rs.isNotEmpty && (rs.first['valeur'] as String) == databaseVersion;
+          rs.isNotEmpty && (rs.first['value'] as String) == databaseVersion;
       probe.dispose();
     } catch (_) {
       upToDate = false;
@@ -56,25 +58,26 @@ Future<Database> openDatabase() async {
     if (!upToDate) f.deleteSync();
   }
   if (!f.existsSync()) {
-    final bytes = await rootBundle.load('assets/lestang_outils.db');
+    final bytes = await rootBundle.load('assets/db/$name');
     await f.parent.create(recursive: true);
     await f.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
   }
-  _db = sqlite3.open(path, mode: OpenMode.readOnly);
-  return _db!;
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  _dbs[name] = db;
+  return db;
 }
 
 /* ---------------- conjugation ---------------- */
 
-/// Loads the three raw strings of a language then decodes them once.
+/// Loads the four compact strings of a language from its own database
+/// then decodes them once.
 Future<ConjugTables> conjugationTables(String language) async {
   final cache = _conjCache[language];
   if (cache != null) return cache;
-  final db = await openDatabase();
-  String raw(String what) {
-    final rs = db.select('SELECT valeur FROM conj_raw WHERE langue=? AND quoi=?',
-        [language, what]);
-    return rs.isEmpty ? '' : rs.first['valeur'] as String;
+  final db = await openAssetDb('conjugation_$language.db');
+  String raw(String kind) {
+    final rs = db.select('SELECT value FROM payload WHERE kind=?', [kind]);
+    return rs.isEmpty ? '' : rs.first['value'] as String;
   }
   final tpl = raw('tpl');
   final verbs = raw('verbs');
@@ -165,20 +168,19 @@ GeoFeature _decodeGeo(_RawGeo r) {
 
 Future<GeoLayer> layer(String map, String layerName) async {
   /* the decoded layers stay in memory once loaded: the geometry of
-     the three maps weighs about six megabytes decoded ( the heavy
-     mass of the base is the conjugation ), reloading a card used to
-     decode everything again on every visit */
+     the three maps weighs about six megabytes decoded, reloading a
+     card used to decode everything again on every visit */
   final cacheKey = '$map/$layerName';
   final cached = _layerCache[cacheKey];
   if (cached != null) return cached;
-  final db = await openDatabase();
+  final db = await openAssetDb('geo.db');
   final rs = db.select(
-      'SELECT etiquette, n, geom FROM geo WHERE carte=? AND couche=?',
+      'SELECT label, n, geom FROM features WHERE map=? AND layer=?',
       [map, layerName]);
   if (rs.isEmpty) return _layerCache[cacheKey] = GeoLayer(const []);
   final raw = [
     for (final r in rs)
-      _RawGeo(r['etiquette'] as String, r['n'] as int, r['geom'] as Uint8List)
+      _RawGeo(r['label'] as String, r['n'] as int, r['geom'] as Uint8List)
   ];
   /* a heavy layer ( the world borders of the 1:10M precision ) decodes
      in a background isolate: the UI thread never freezes, the status
@@ -196,22 +198,15 @@ Future<List<NamedPoint>> points(String map, String layerName) async {
   final cacheKey = '$map/$layerName';
   final cached = _pointCache[cacheKey];
   if (cached != null) return cached;
-  final db = await openDatabase();
+  final db = await openAssetDb('geo.db');
   final rs = db.select(
-      'SELECT nom, x, y, info FROM points WHERE carte=? AND couche=? '
-      'ORDER BY nom',
+      'SELECT name, x, y, info FROM places WHERE map=? AND layer=? '
+      'ORDER BY name',
       [map, layerName]);
   return _pointCache[cacheKey] = rs
-      .map((r) => NamedPoint(r['nom'] as String, (r['x'] as num).toDouble(),
+      .map((r) => NamedPoint(r['name'] as String, (r['x'] as num).toDouble(),
           (r['y'] as num).toDouble(), (r['info'] ?? '') as String))
       .toList();
-}
-
-/// A value of the meta table, or null.
-Future<String?> metaValue(String key) async {
-  final db = await openDatabase();
-  final rs = db.select('SELECT valeur FROM meta WHERE cle=?', [key]);
-  return rs.isEmpty ? null : rs.first['valeur'] as String;
 }
 
 /* ---------------- countries ---------------- */
@@ -233,26 +228,27 @@ class Country {
       this.currencies, this.area, this.callingCodes, this.flagSvg);
 }
 
-/// Loads the country table, ordered by English name.
+/// Loads the country table of geo.db, ordered by English name.
 Future<List<Country>> countries() async {
-  final db = await openDatabase();
-  final rs = db.select('SELECT code, nom, population, langues, monnaies,'
-      ' superficie, indicatifs, drapeau FROM pays ORDER BY nom');
+  final db = await openAssetDb('geo.db');
+  final rs = db.select('SELECT code, name, population, languages,'
+      ' currencies, area, calling_codes, flag FROM countries'
+      ' ORDER BY name');
   List<dynamic> jsonArray(String? v) =>
       (v == null || v.isEmpty) ? const [] : jsonDecode(v) as List<dynamic>;
   return rs.map((r) {
-    final flag = (r['drapeau'] ?? '') as String;
+    final flag = (r['flag'] ?? '') as String;
     return Country(
       r['code'] as String,
-      r['nom'] as String,
+      r['name'] as String,
       r['population'] as int?,
-      [for (final v in jsonArray(r['langues'] as String?)) v as String],
+      [for (final v in jsonArray(r['languages'] as String?)) v as String],
       [
-        for (final v in jsonArray(r['monnaies'] as String?))
+        for (final v in jsonArray(r['currencies'] as String?))
           Map.from(v as Map)
       ],
-      (r['superficie'] as num?)?.toDouble(),
-      [for (final v in jsonArray(r['indicatifs'] as String?)) v as String],
+      (r['area'] as num?)?.toDouble(),
+      [for (final v in jsonArray(r['calling_codes'] as String?)) v as String],
       flag.isEmpty ? null : flag,
     );
   }).toList();

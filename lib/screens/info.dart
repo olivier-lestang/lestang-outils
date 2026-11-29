@@ -69,7 +69,8 @@ class InfoScreen extends StatelessWidget {
       const Text('Pays et drapeaux',
           style: TextStyle(fontWeight: FontWeight.w600)),
       Text(
-          'La base embarque une table des pays et territoires de la norme '
+          'La base des cartes ( assets/db/geo.db ) embarque une table des '
+          'pays et territoires de la norme '
           'ISO 3166-1 ( 255 entrées, code à deux lettres ) : nom anglais, '
           'population, langues officielles, monnaies, superficie en km² '
           'et indices téléphoniques internationaux, plus le drapeau en '
@@ -106,10 +107,10 @@ class InfoScreen extends StatelessWidget {
           'gardent leur majuscule, les premières formes du dictionnaire '
           'sont souvent patronymiques ( Bái ou Sān comme nom de famille ) '
           'et restent de côté. Les mots, les traductions françaises et '
-          'les médianes des traits vivent dans la base embarquée '
-          '( tables hsk_mots, hsk_francais et hsk_traits, remplies par '
-          'le script tools/hsk_to_db.py depuis les fichiers transport '
-          'de tools ), l écran les charge en une passe à sa première '
+          'les médianes des traits vivent dans la base embarquée du '
+          'chinois ( assets/db/hsk.db, tables hsk_words, hsk_french '
+          'et hsk_strokes, écrites par tools/migrate_dbs.py ), '
+          'l écran les charge en une passe à sa première '
           'ouverture. '
           'Les listes officielles de mots sont des faits ; '
           'l édition électronique vérifiée vient du dépôt '
