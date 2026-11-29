@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'card_registry.dart';
+import 'cards_icons.dart';
 import 'conj/conjugation_icons.dart';
 import 'conj/conjugation_screen.dart';
 import 'l10n.dart';
@@ -398,9 +399,9 @@ class SidePanel extends StatelessWidget {
             _sep(),
             _category('cartes', light),
             _row([
-              button(10, const Icon(Icons.map), 'france', 'app-france'),
-              button(11, const Icon(Icons.public), 'europe', 'app-union'),
-              button(12, const Icon(Icons.terrain), 'monde', 'app-monde'),
+              button(10, const CardIcon('france'), 'france', 'app-france'),
+              button(11, const CardIcon('europe'), 'europe', 'app-union'),
+              button(12, const CardIcon('monde'), 'monde', 'app-monde'),
             ]),
             _sep(),
             _category('cat-internet', light),
