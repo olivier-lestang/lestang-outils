@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""Builds the application icon of every platform from the vector source
-   assets/icon/app-icon.svg, with the standard library alone: the SVG
-   of the icon is deliberately simple ( one rounded square with a
-   diagonal sky gradient, one white path on top ), the renderer parses
-   its two shapes and rasterizes them itself, no external dependency.
-   Outputs ( none of them goes to the repository, they are binaries:
-   the runner folders of the platforms live on the machine of the
-   author ) :
-   - build/icon/icon-1024.png : the master render, for the stores ;
-   - build/icon/icon.ico : the Windows icon, sizes 16 to 256 ;
-   - build/icon/mipmap-*/ic_launcher.png : the Android launchers.
+"""Builds and installs the application icon of every platform from the
+   vector source assets/icon/app-icon.svg, with the standard library
+   alone: the SVG of the icon is deliberately simple ( one rounded
+   square with a diagonal sky gradient, one white path on top ), the
+   renderer parses its two shapes and rasterizes them itself, no
+   external dependency.
+   The platform folders ( windows/, android/, ios/, macos/ ) are not
+   committed to the repository, they live on the machine of the
+   author: the script installs the icon in every one of them it finds
+   next to the repository, and reports the platforms it did not see:
+   - windows/runner/resources/app_icon.ico ( the .ico of the runner ) ;
+   - android/app/src/main/res/mipmap-*/ic_launcher.png ( densities
+     mdpi to xxxhdpi ) ;
+   - macos/Runner/Resources/app_icon.icns ( the .icns the AppInfo
+     configuration of the runner references ) ;
+   - ios/Runner/Assets.xcassets/AppIcon.appiconset/ ( the whole classic
+     set of the Xcode template, Contents.json included ) ;
+   - build/icon/ keeps the master render for the stores.
    Usage: python3 tools/make_icon.py
    SPDX-License-Identifier: MIT."""
 import math
@@ -25,6 +32,33 @@ SS = 2  # supersampling of the master render
 MASTER = 1024
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 MIPMAP_SIZES = [48, 72, 96, 144, 192]
+
+# the classic AppIcon set of the Xcode template of Flutter, for the
+# runners whose folder arrived without it
+_IOS_APPICON_JSON = '''{
+  "images" : [
+    {"size" : "20x20", "idiom" : "iphone", "filename" : "Icon-App-20x20@2x.png", "scale" : "2x"},
+    {"size" : "20x20", "idiom" : "iphone", "filename" : "Icon-App-20x20@3x.png", "scale" : "3x"},
+    {"size" : "29x29", "idiom" : "iphone", "filename" : "Icon-App-29x29@1x.png", "scale" : "1x"},
+    {"size" : "29x29", "idiom" : "iphone", "filename" : "Icon-App-29x29@3x.png", "scale" : "3x"},
+    {"size" : "40x40", "idiom" : "iphone", "filename" : "Icon-App-40x40@2x.png", "scale" : "2x"},
+    {"size" : "40x40", "idiom" : "iphone", "filename" : "Icon-App-40x40@3x.png", "scale" : "3x"},
+    {"size" : "60x60", "idiom" : "iphone", "filename" : "Icon-App-60x60@2x.png", "scale" : "2x"},
+    {"size" : "60x60", "idiom" : "iphone", "filename" : "Icon-App-60x60@3x.png", "scale" : "3x"},
+    {"size" : "20x20", "idiom" : "ipad", "filename" : "Icon-App-20x20@1x.png", "scale" : "1x"},
+    {"size" : "20x20", "idiom" : "ipad", "filename" : "Icon-App-20x20@2x.png", "scale" : "2x"},
+    {"size" : "29x29", "idiom" : "ipad", "filename" : "Icon-App-29x29@1x.png", "scale" : "1x"},
+    {"size" : "29x29", "idiom" : "ipad", "filename" : "Icon-App-29x29@2x.png", "scale" : "2x"},
+    {"size" : "40x40", "idiom" : "ipad", "filename" : "Icon-App-40x40@1x.png", "scale" : "1x"},
+    {"size" : "40x40", "idiom" : "ipad", "filename" : "Icon-App-40x40@2x.png", "scale" : "2x"},
+    {"size" : "76x76", "idiom" : "ipad", "filename" : "Icon-App-76x76@1x.png", "scale" : "1x"},
+    {"size" : "76x76", "idiom" : "ipad", "filename" : "Icon-App-76x76@2x.png", "scale" : "2x"},
+    {"size" : "83.5x83.5", "idiom" : "ipad", "filename" : "Icon-App-83.5x83.5@2x.png", "scale" : "2x"},
+    {"size" : "1024x1024", "idiom" : "ios-marketing", "filename" : "Icon-App-1024x1024@1x.png", "scale" : "1x"}
+  ],
+  "info" : {"version" : 1, "author" : "xcode"}
+}
+'''
 
 
 # ---------------- SVG parsing ----------------
@@ -228,24 +262,37 @@ def render(subpaths, size, stops, radius):
 
 
 def resize(px, size, n):
-    """the area average of a render, from size to n ( size % n == 0 )"""
-    k = size // n
+    """the area average of a render, from size to n, any ratio"""
     out = bytearray(n * n * 4)
-    for y in range(n):
-        for x in range(n):
-            r = g = b = a = count = 0
-            for dy in range(k):
-                base = ((y * k + dy) * size + x * k) * 4
-                for dx in range(k):
-                    r += px[base]; g += px[base + 1]
-                    b += px[base + 2]; a += px[base + 3]
-                    base += 4
-                    count += 1
-            o = (y * n + x) * 4
-            out[o] = r // count
-            out[o + 1] = g // count
-            out[o + 2] = b // count
-            out[o + 3] = a // count
+    inv = size / n
+    for ty in range(n):
+        sy0, sy1 = ty * inv, (ty + 1) * inv
+        iy0, iy1 = int(sy0), math.ceil(sy1)
+        for tx in range(n):
+            sx0, sx1 = tx * inv, (tx + 1) * inv
+            jx0, jx1 = int(sx0), math.ceil(sx1)
+            r = g = b = a = wsum = 0.0
+            for sy in range(iy0, iy1):
+                wy = min(sy1, sy + 1) - max(sy0, sy)
+                if wy <= 0:
+                    continue
+                base = sy * size
+                for sx in range(jx0, jx1):
+                    wx = min(sx1, sx + 1) - max(sx0, sx)
+                    if wx <= 0:
+                        continue
+                    wgt = wx * wy
+                    o = (base + sx) * 4
+                    r += px[o] * wgt
+                    g += px[o + 1] * wgt
+                    b += px[o + 2] * wgt
+                    a += px[o + 3] * wgt
+                    wsum += wgt
+            o = (ty * n + tx) * 4
+            out[o] = int(r / wsum + .5)
+            out[o + 1] = int(g / wsum + .5)
+            out[o + 2] = int(b / wsum + .5)
+            out[o + 3] = int(a / wsum + .5)
     return out
 
 
@@ -313,11 +360,79 @@ def main():
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, 'ic_launcher.png'), 'wb') as f:
             f.write(png(size, size, resize(master, MASTER, size)))
-    print('icones generees dans build/icon :')
-    print('  icon-1024.png, icon.ico, mipmap-*/ic_launcher.png')
-    print('Windows : remplacer windows/runner/resources/app_icon.ico')
-    print('Android : copier les mipmap-*/ic_launcher.png dans '
-          'android/app/src/main/res/')
+    installs = []
+
+    # Windows: the .ico of the runner, the template names it
+    # app_icon.ico and the resource file compiles it in
+    ico_target = os.path.join(HERE, '..', 'windows', 'runner', 'resources',
+                              'app_icon.ico')
+    if os.path.isdir(os.path.dirname(ico_target)):
+        with open(ico_target, 'wb') as f:
+            f.write(ico(entries))
+        installs.append('windows/runner/resources/app_icon.ico')
+
+    # Android: the launcher of every density, mdpi to xxxhdpi
+    densities = [('mdpi', 48), ('hdpi', 72), ('xhdpi', 96),
+                 ('xxhdpi', 144), ('xxxhdpi', 192)]
+    res = os.path.join(HERE, '..', 'android', 'app', 'src', 'main', 'res')
+    if os.path.isdir(res):
+        for name, size in densities:
+            folder = os.path.join(res, 'mipmap-' + name)
+            os.makedirs(folder, exist_ok=True)
+            data = png(size, size, resize(master, MASTER, size))
+            for launcher in ('ic_launcher.png', 'ic_launcher_round.png'):
+                with open(os.path.join(folder, launcher), 'wb') as f:
+                    f.write(data)
+        installs.append('android/.../res/mipmap-*/ic_launcher*.png')
+
+    # macOS: the .icns the AppInfo.xcconfig of the runner references,
+    # the container holds the sizes 16 to 1024 as embedded PNG entries
+    macos = os.path.join(HERE, '..', 'macos', 'Runner', 'Resources')
+    if os.path.isdir(macos):
+        with open(os.path.join(macos, 'app_icon.icns'), 'wb') as f:
+            body = b''
+            for tag, size in ((b'icp4', 16), (b'icp5', 32), (b'ic07', 128),
+                              (b'ic08', 256), (b'ic09', 512), (b'ic10', 1024)):
+                data = png(size, size, resize(master, MASTER, size))
+                body += tag + struct.pack('>I', len(data) + 8) + data
+            f.write(b'icns' + struct.pack('>I', len(body) + 8) + body)
+        installs.append('macos/Runner/Resources/app_icon.icns')
+
+    # iOS: the classic set of the Xcode template, Contents.json included
+    appicon = os.path.join(HERE, '..', 'ios', 'Runner', 'Assets.xcassets',
+                           'AppIcon.appiconset')
+    if os.path.isdir(os.path.dirname(appicon)):
+        os.makedirs(appicon, exist_ok=True)
+        path_json = os.path.join(appicon, 'Contents.json')
+        if os.path.exists(path_json):
+            json = open(path_json, encoding='utf-8').read()
+        else:
+            json = _IOS_APPICON_JSON
+            with open(path_json, 'w', encoding='utf-8', newline='\n') as f:
+                f.write(json)
+        # every file the Contents.json names: the pixel size of a file
+        # is the size of its entry times its scale ( 20x20 at 3x = 60 )
+        wanted = {}
+        for entry in re.findall(r'\{[^{}]*"filename"[^{}]*\}', json):
+            mm = re.search(r'"size"\s*:\s*"([\d.]+)x[\d.]+', entry)
+            sc = re.search(r'"scale"\s*:\s*"(\d+)x', entry)
+            fn = re.search(r'"filename"\s*:\s*"([^"]+)"', entry)
+            if mm and sc and fn:
+                wanted[fn.group(1)] = int(
+                    round(float(mm.group(1)) * int(sc.group(1))))
+        for fn, n in wanted.items():
+            with open(os.path.join(appicon, fn), 'wb') as f:
+                f.write(png(n, n, resize(master, MASTER, n)))
+        installs.append('ios/Runner/Assets.xcassets/AppIcon.appiconset/')
+
+    print('icones generees dans build/icon ( icon-1024.png, icon.ico )')
+    if installs:
+        for i in installs:
+            print('installe :', i)
+    else:
+        print('aucun dossier de plateforme a cote du depot '
+              '( windows, android, ios, macos ) : lancez le script '
+              'dans une copie de travail avec les runners generes')
 
 
 if __name__ == '__main__':
