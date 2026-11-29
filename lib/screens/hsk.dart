@@ -1,5 +1,6 @@
 /* The HSK screen: the official vocabulary of the 2021 Chinese standard
-   ( HSK 3.0 ): every line shows the simplified hanzi, its pinyin
+   ( HSK 3.0 ), read from the tables of the embedded database at the
+   first opening; every line shows the simplified hanzi, its pinyin
    reading, its meaning in the language of the user and the speaker
    button; seven tabs ( levels 1 to 6 then the advanced band 7-9 ), a
    search that filters both the hanzi and the pinyin, the radical
@@ -29,14 +30,26 @@ class _HskScreenState extends State<HskScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 7, vsync: this);
   final _q = TextEditingController();
-  /* every level parses its words once, then stays in the cache */
-  final _cache = <int, List<HskWord>>{};
   String? _radical;
+  /* the Chinese tables of the database load once at the first
+     opening of the screen */
+  bool _loading = true;
+  bool _ready = false;
 
   @override
   void initState() {
     super.initState();
     _tabs.addListener(_listen);
+    _load();
+  }
+
+  Future<void> _load() async {
+    final ok = await hskLoadAll();
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _ready = ok;
+    });
   }
 
   void _listen() {
@@ -51,7 +64,7 @@ class _HskScreenState extends State<HskScreen>
     super.dispose();
   }
 
-  List<HskWord> _words(int level) => _cache[level] ??= hskWords(level);
+  List<HskWord> _words(int level) => hskWords(level);
 
   /* one word passes when the radical filter and the search box both
      accept it: the radical matches the whole key, the search looks
@@ -119,6 +132,14 @@ class _HskScreenState extends State<HskScreen>
   @override
   Widget build(BuildContext context) {
     final t = widget.translator;
+    /* the screen waits for the tables of the database, then says how
+       to fill them when the base is too old to carry the Chinese */
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (!_ready) {
+      return Center(child: Text(t('hsk-sans-base')));
+    }
     final all = _words(_tabs.index + 1);
     final needle = _q.text.trim();
     final low = needle.toLowerCase();

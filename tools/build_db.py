@@ -21,6 +21,8 @@ import sqlite3
 import struct
 import sys
 
+import hsk_to_db
+
 ICI = os.path.dirname(os.path.abspath(__file__))
 COS = math.cos(46.245 * math.pi / 180.0)
 
@@ -364,9 +366,12 @@ CREATE INDEX points_cch ON points(carte, couche);
         if len(f) >= 4:
             pt('monde', 'villes', f[0], float(f[1]) / COS, float(f[2]), 'pop=' + f[3])
 
-    # meme valeur que versionBdd dans lib/bdd.dart : la copie installee
-    # par l application est reprise depuis l asset si elle differe.
-    db.execute('INSERT INTO meta VALUES(?,?)', ('version', '1.5.64'))
+    # le HSK suit le reste des donnees : les trois tables se remplissent
+    # depuis les tsv de tools, et inject() ecrit aussi la version de
+    # meta ( meme valeur que databaseVersion dans lib/database.dart : la
+    # copie installee par l application est reprise depuis l asset si
+    # elle differe ).
+    hsk_to_db.inject(db)
     db.commit()
     db.close()
 
