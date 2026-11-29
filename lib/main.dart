@@ -197,9 +197,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
         bottomNavigationBar: const StatusBar(),
         body: DecoratedBox(
           decoration: BoxDecoration(gradient: light ? _bgLight : _bgDark),
-          child: Row(children: [
-            /* the side panel goes up to the top of the window; the bar
-               with the name of the selected tool starts on its right */
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            /* the side panel fills the height of the window and starts
+               at the top left corner; the bar with the name of the
+               selected tool starts on its right */
             SidePanel(
               selected: _page,
               onSelect: (i) => setState(() => _page = i),
@@ -366,7 +367,7 @@ class SidePanel extends StatelessWidget {
           onTap: () => onSelect(index),
         );
     Widget conj(String language, int index) =>
-        button(index, conjugIcon(language), 'court-$language', 'conj-$language');
+        button(index, plainFlag(language), 'court-$language', 'conj-$language');
     return Container(
       width: 232,
       decoration: BoxDecoration(
@@ -392,10 +393,13 @@ class SidePanel extends StatelessWidget {
             _row([conj('es', 2), conj('de', 3)]),
             _row([conj('it', 4), conj('pt', 5)]),
             _row([conj('pl', 6), conj('cs', 7)]),
-            _row([conj('ro', 8)]),
+            /* Romania sits under Poland and China under Romania, in
+               the first column of their two-column rows */
+            _row([conj('ro', 8), const SizedBox.shrink()]),
             _sep(),
             _category('cat-hsk', light),
-            _row([button(9, chinaFlag(), 'court-zh', 'app-hsk')]),
+            _row([button(9, chinaFlag(), 'court-zh', 'app-hsk'),
+                  const SizedBox.shrink()]),
             _sep(),
             _category('cartes', light),
             _row([
@@ -451,6 +455,13 @@ class SideButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final light = Theme.of(context).brightness == Brightness.light;
+    /* the icons of the panel wear the blue of the web ( light ) or its
+       clear shade ( dark ), except the selected button which keeps the
+       tint of its container; the flags keep their own colours */
+    final iconColor = selected
+        ? scheme.onPrimaryContainer
+        : (light ? const Color(0xff2563eb) : const Color(0xff60a5fa));
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -466,12 +477,7 @@ class SideButton extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconTheme(
-                    data: IconThemeData(
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurface),
-                    child: icon),
+                IconTheme(data: IconThemeData(color: iconColor), child: icon),
                 const SizedBox(height: 4),
                 Text(label,
                     maxLines: 1,
