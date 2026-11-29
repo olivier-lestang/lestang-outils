@@ -45,9 +45,10 @@ Future<void> main() async {
     await windowManager.ensureInitialized();
     var size = const Size(1280, 720);
     try {
-      final display = await ScreenRetriever().getPrimaryDisplay();
-      final usable = display.visibleSize;
-      if (usable.height <= 1080) {
+      final display =
+          await ScreenRetriever.instance.getPrimaryDisplay();
+      final usable = display?.visibleSize;
+      if (usable != null && usable.height <= 1080) {
         size = Size(math.min(1280.0, usable.width), usable.height);
       }
     } catch (_) {
