@@ -9,19 +9,49 @@ l'ordre ; ici, on lit le trajet par famille de données.
 
 ```mermaid
 flowchart LR
-  WEB[projet web Vibetab] -->|extract.js| RAW[tools/raw.json<br>transport compact]
-  RAW -->|nettoyage, enrichissements| RAW
-  RAW -->|workshop.py import| ATELIER[tools/workshop.db<br>atelier SQL, source de vérité]
-  ATELIER -->|workshop.py export| RAW
-  RAW -->|build_db.py| CONJ[conj_raw]
-  NE[Natural Earth, HydroRIVERS,<br>UNECE, GISCO, IGN, GeoNames...] -->|scripts de préparation| GEO[geo, points]
-  WD[Wikidata CC0 + flag-icons] -->|fetch_wikidata.py, merge_countries.py| CJSON[tools/countries.json gelé]
-  CJSON -->|build_countries.py| PAYS[pays]
-  HSK[drkameleon, CFDICT,<br>Make Me a Hanzi] -->|générations du lot 81| TSV[tools/hsk_*.tsv]
-  TSV -->|hsk_to_db.py| HSKT[hsk_mots, hsk_francais, hsk_traits]
-  CONJ & GEO & PAYS & HSKT --> DB[(assets/lestang_outils.db<br>base livrée)]
-  DB --> APP[lib/database.dart<br>puis les écrans]
+  subgraph EXT["Sources externes"]
+    WEB["projet web Vibetab"]
+    NE["Natural Earth, HydroRIVERS, UNECE,<br>GISCO, IGN, GeoNames, OSM"]
+    WD["Wikidata CC0 + flag-icons"]
+    HS["drkameleon, CFDICT, Make Me a Hanzi"]
+  end
+  subgraph TR["Fichiers de transport du dépôt (tools/)"]
+    RAW["raw.json<br>conjugaisons compactes"]
+    CJ["countries.json gelé"]
+    TSV["hsk_mots.tsv, hsk_francais.tsv,<br>hsk_traits.tsv"]
+  end
+  subgraph ATL["tools/workshop.db : l'atelier SQL, jamais lu par l'app"]
+    direction LR
+    V[("verbes, verbes_lignes, modeles")]
+    D[("defs, vsrc, sources")]
+  end
+  subgraph LIV["assets/lestang_outils.db : la base livrée à l'app"]
+    C[("conj_raw")]
+    G[("geo, points")]
+    P[("pays")]
+    H[("hsk_mots, hsk_francais, hsk_traits")]
+    M[("meta : la version")]
+  end
+  APP["lib/database.dart puis les écrans"]
+  WEB -->|"extract.js"| RAW
+  RAW -->|"nettoyages, enrichissements"| RAW
+  RAW -->|"workshop.py import"| ATL
+  ATL -->|"workshop.py export"| RAW
+  RAW -->|"build_db.py"| C
+  NE -->|"scripts de préparation, build_db.py"| G
+  WD -->|"fetch_wikidata.py, merge_countries.py"| CJ
+  CJ -->|"build_countries.py"| P
+  HS -->|"générations du lot 81"| TSV
+  TSV -->|"hsk_to_db.py"| H
+  C --> APP
+  G --> APP
+  P --> APP
+  H --> APP
 ```
+
+La table `meta` de la base livrée n'est reliée à aucune source : les
+scripts de construction y écrivent la version, et l'application la lit
+pour décider si elle recopie l'asset au premier lancement.
 
 ## Les deux bases
 
