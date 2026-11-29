@@ -10,7 +10,10 @@ multi-sources (open-meteo, Météo-France, wttr, met.no, IPMA, JMA, NWS, BOM,
 HKO), compresseur de PDF (pdfium via `printing`, réencodage JPEG `image`),
 recherche web paramétrable (47 moteurs), générateur de mot de passe,
 raccourcis, réglages (langue, thème, ordre des cartes, sauvegarde).
-Les données vivent dans une base SQLite embarquée (`assets/lestang_outils.db`).
+Les données vivent dans des bases SQLite embarquées par domaine, sous
+`assets/db/` : `conjugation_xx.db` (une par langue de conjugation),
+`geo.db` (cartes et pays) et `hsk.db` (chinois), chacune recopiée au
+premier usage dans le dossier de l'application.
 
 ## Construire et lancer
 
@@ -35,7 +38,8 @@ utilisée (`file_selector`).
 
 ## Regénérer la base
 
-La base est reconstruite à partir des fichiers de données du projet web :
+Les bases par domaine ( `assets/db/` ) se reconstruisent à partir des
+fichiers de données du projet web :
 
 ```bash
 node tools/extract.js <chemin-du-projet-web>/web/ tools/raw.json
@@ -49,9 +53,16 @@ python3 tools/build_pl_cs.py
 python3 tools/build_ro.py
 python3 tools/complete_natives.py tools/raw.json
 python3 tools/build_db.py
-# les tables du HSK suivent le reste des donnees : build_db.py les
-# remplit déjà depuis les tsv de tools/ ; pour les ajouter à une base
-# déjà construite sans tout regénérer : python3 tools/hsk_to_db.py
+# build_db.py ecrit les onze bases de assets/db/ : geo.db ( features,
+# places, countries, frontieres du monde 1:10M ) et les neuf
+# conjugation_xx.db ( payload + tables normalisees de l atelier ) ;
+# hsk.db ne se regenere pas, la base du chinois est sa propre source
+# de verite et se recopie telle quelle.
+# La migration unique depuis l ancienne base unique :
+#   python3 tools/migrate_dbs.py
+# ( lit assets/lestang_outils.db et tools/workshop.db, ecrit les
+# onze bases de assets/db/ ; le glossaire de l interface suit sa
+# propre voie : lib/l10n/*.arb puis python3 tools/arb_to_l10n.py )
 
 # atelier SQL (optionnel) : tables normalisees editables dans un GUI
 # SQLite ; l'atelier devient la source de verite des donnees de
@@ -132,15 +143,23 @@ qu'avant enrichissement** dans `tools/raw_orig.json`, puis lancer
   polonais `Pl`, tchèque `Cs` et roumain `Ro` écrits pour l'app) ; la base ne stocke que
   les chaînes brutes, toutes les formes sont calculées sur l'appareil. `ecran_conjugaison.dart` est l'écran (recherche, planche de
   temps, définitions).
-- `lib/bdd.dart` : ouverture de la SQLite embarquée (copiée depuis les
-  assets au premier lancement), lectures de conjugaison et de géographie.
+- `lib/database.dart` : ouverture des SQLite embarquées par domaine
+  (recopiées depuis les assets au premier usage de chacune), lectures de
+  conjugaison et de géographie.
 - `lib/cartes/cartes_geo.dart` : cartes géographiques, rendu `CustomPaint`
   (zoom et déplacement), deux palettes clair/sombre fidèles au web.
 - `lib/ecrans/` : météo (Open-Meteo, sans clé), mot de passe (100 % local,
   tirage cryptographique), raccourcis, réglages, licences.
-- `lib/l10n.dart` : interface en six langues (fr, en, es, pt, it, de).
+- `lib/l10n.dart` : interface en huit langues (fr, en, es, pt, it, de,
+  zh-Hans, zh-Hant), régénérée depuis les fichiers ARB de `lib/l10n/`.
 
 ## Contenu de la base
+
+Depuis le lot 83, les données vivent dans onze bases par domaine sous
+`assets/db/` : `conjugation_xx.db` (une par langue, table `payload` lue
+par l'application + tables normalisées de l'atelier pour cette langue),
+`geo.db` (tables `features`, `places`, `countries`) et `hsk.db`
+(`hsk_words`, `hsk_french`, `hsk_strokes`).
 
 - Conjugaison : en 19 070, it 12 429, pl 9 064, ro 6 970, fr 8 535,
   es 8 957, pt 6 084, de 4 220, cs 4 143 ; aucun doublon ; tous les verbes du
@@ -188,7 +207,7 @@ qu'avant enrichissement** dans `tools/raw_orig.json`, puis lancer
   103 tronçons parisiens.
 - Union : 322 contours membres, ZEE, 17 routes européennes, LGV,
   capitales et villes.
-- Monde : 285 frontières, grandes villes.
+- Monde : 3 992 frontières (précision 1:10M), grandes villes.
 
 ## Licences
 
@@ -704,6 +723,8 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 83 des bases par domaine et du glossaire ARB ( code seul )** : la base unique lestang_outils.db se separe en onze bases de assets/db/, conjugation_xx.db pour les neuf langues de conjugaison ( la table payload, ex conj_raw, les quatre chaines compactes que l application lit, plus les tables normalisees de l atelier workshop.db pour la langue seule ), geo.db pour les cartes et les pays ( features, places, countries ) et hsk.db pour le chinois ( hsk_words, hsk_french, hsk_strokes ), toutes en noms anglais, chacune ouverte et recopiee au premier usage, la version passe a 1.6.0 ; tools/migrate_dbs.py fait la migration unique depuis l ancienne base, tools/build_db.py reconstruit tout depuis raw.json, l atelier et la base hsk.db ( sa propre source de verite ), les fichiers transport tools/hsk_*.tsv et tools/hsk_to_db.py disparaissent ; les traductions de l interface quittent le code ecrit a la main pour les fichiers ARB de lib/l10n/ ( huit langues, un fichier chacune, les cles gardent leur forme historique ), tools/arb_to_l10n.py regenere les huit blocs de lib/l10n.dart depuis les ARB, le tour complet rend le fichier identique.
+
 - **Lot 82 du HSK dans la base ( code seul )** : le vocabulaire chinois demenage des constantes Dart ( 1,7 Mo de source ) vers la base embarquee : trois tables, hsk_mots ( niveau, hanzi, pinyin, radical, sens anglais, 10 969 mots ), hsk_francais ( 10 633 traductions du CFDICT ) et hsk_traits ( les medians des 2 970 caracteres en base 36 ) ; tools/hsk_to_db.py les remplit depuis les fichiers transport tools/hsk_mots.tsv, tools/hsk_francais.tsv et tools/hsk_traits.tsv, build_db.py l appelle aussi a chaque reconstruction, la version de la base passe a 1.5.67 ( l application recopie l asset a la premiere execution ) ; l ecran charge les trois tables en une passe a sa premiere ouverture, un message traduit dans les huit langues dit de lancer le script quand la base est trop ancienne ; la liste, l ascenseur, les colonnes et la boite des traits ne changent pas.
 - **Lot 81 de la lecture courante ( code seul )** : la premiere generation du lot montrait la forme patronymique que le CC-CEDICT donne en tete de ses entrees ( 378 mots lisaient la majuscule du nom de famille, Bai ou San, alors que le mot commun se lit bai ou san ) et le sens anglais etait reste vide : la table regeneree prend la forme courante du mot, la premiere lecture en minuscules du dictionnaire, seuls les vrais noms propres gardent leur majuscule ( Beijing, China, Sunday, la Great Wall... 64 mots ) ; le sens anglais du CC-CEDICT remplit de nouveau sa colonne et la boite des traits ( jusqu a trois sens par mot ), le repli des majuscules de l ascenseur garde les noms propres sous leur lettre.
 - **Lot 81 des traductions et de l ecriture au pinceau ( code seul )** : les lignes de la liste HSK gagnent quatre colonnes, le mot en hanzi simplifie, sa lecture en pinyin, sa traduction dans la langue de l utilisateur et le bouton haut-parleur ; les traductions anglaises viennent du CC-CEDICT ( licence CC BY-SA 4.0 ), les francaises du CFDICT revu par Chine Informations ( 10 633 mots sur 10 969, licence CC BY-SA ), les autres langues de l interface retombent sur l anglais ; la liste se trie par pinyin sans accents ( les voyelles tonales se replient sur leur lettre ) et une barre de lettres a droite saute au premier mot de la lettre, la lettre tenue grossit en bulle ; l ecriture des traits corrige le retournement vertical ( l axe y des medians de Make Me a Hanzi pointe vers le haut, la lecture retourne chaque ordonnee en 900 - y ) et le trait devient un pinceau simule : le profil enfle a l attaque, s effile a la sortie et resserre les traits courts en points en feuille, sur les medians d Arphic et non sur les contours reels du Kaiti ; l onglet Informations documente les sources.
