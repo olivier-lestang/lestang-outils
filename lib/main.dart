@@ -14,8 +14,8 @@ import 'package:window_manager/window_manager.dart';
 
 import 'card_registry.dart';
 import 'cards_icons.dart';
-import 'conj/conjugation_icons.dart';
-import 'conj/conjugation_screen.dart';
+import 'panel_icons.dart';
+import 'conj/conjugation_icons.dart';import 'conj/conjugation_screen.dart';
 import 'l10n.dart';
 import 'maps/geo_maps.dart';
 import 'screens/info.dart';
@@ -417,16 +417,14 @@ class SidePanel extends StatelessWidget {
             _sep(),
             _category('cat-outils', light),
             _row([
-              button(14, const Icon(Icons.picture_as_pdf), 'compresseur',
-                  'app-pdf'),
+              button(14, pdfIcon(), 'compresseur', 'app-pdf'),
               button(17, const Icon(Icons.key), 'motdepasse', 'motdepasse'),
             ]),
             _sep(),
             _category('réglages', light),
             _row([
-              button(18, const Icon(Icons.settings), 'parametres',
-                  'parametres'),
-              button(19, const Icon(Icons.info), 'infos', 'infos'),
+              button(18, settingsIcon(), 'parametres', 'parametres'),
+              button(19, infoIcon(), 'infos', 'infos'),
             ]),
           ],
         ),
