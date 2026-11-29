@@ -96,7 +96,12 @@ class InfoScreen extends StatelessWidget {
           'simplifiés avec leur lecture en pinyin et le radical de leur '
           'premier caractère, en sept onglets ( niveaux 1 à 6, puis les '
           'trois niveaux avancés 7 à 9 que la liste officielle publie '
-          'ensemble ). Les listes officielles de mots sont des faits ; '
+          'ensemble ). Chaque mot porte sa traduction anglaise du '
+          'CC-CEDICT ( licence CC BY-SA 4.0 ) et, quand la revue humaine '
+          'du dictionnaire CFDICT de Chine Informations la couvre '
+          '( 10 633 mots, licence CC BY-SA ), une traduction française ; '
+          'les autres langues de l interface retombent sur l anglais. '
+          'Les listes officielles de mots sont des faits ; '
           'l édition électronique vérifiée vient du dépôt '
           'complete-hsk-vocabulary de drkameleon ( licence MIT ), qui '
           'compile les listes du standard. L ordre des traits anime les '
@@ -105,10 +110,16 @@ class InfoScreen extends StatelessWidget {
           'Technology a publiées en 1999 sous la Arphic Public License : '
           'les 2 970 caractères du vocabulaire, simplifiés par un passage '
           'de Douglas-Peucker, vivent dans une table compacte en base 36 '
-          '( lib/hsk/hanzi_strokes.dart ). La voix qui lit les mots est '
-          'celle de l appareil, via le paquet flutter_tts ( licence MIT '
-          ') : aucune piste audio ne voyage avec l application, il faut '
-          'une voix chinoise installée sur l appareil.',
+          '( lib/hsk/hanzi_strokes.dart ) ; l axe y des données sources '
+          'pointe vers le haut, la lecture retourne chaque ordonnée. Le '
+          'pinceau qui écrit est simulé : le profil de largeur enfle à '
+          'l attaque, s effile à la sortie et rétrécit les traits courts '
+          'en points en feuille sur les médianes, ce ne sont pas les '
+          'contours réels de la calligraphie Kaiti. La voix qui lit les '
+          'mots est celle de l appareil, via le paquet flutter_tts '
+          '( licence MIT ) : aucune piste audio ne voyage avec '
+          'l application, il faut une voix chinoise installée sur '
+          'l appareil.',
           style: style),
       const SizedBox(height: 8),
       const Text('Niveaux de précision',

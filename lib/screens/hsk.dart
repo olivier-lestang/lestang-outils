@@ -1,9 +1,14 @@
 /* The HSK screen: the official vocabulary of the 2021 Chinese standard
-   ( HSK 3.0 ), the simplified hanzi with its pinyin reading, seven
-   tabs ( levels 1 to 6 then the advanced band 7-9 ), a search that
-   filters both the hanzi and the pinyin, the radical picker, the
-   speaker button, and the tap on a word opens the stroke dialog.
+   ( HSK 3.0 ): every line shows the simplified hanzi, its pinyin
+   reading, its meaning in the language of the user and the speaker
+   button; seven tabs ( levels 1 to 6 then the advanced band 7-9 ), a
+   search that filters both the hanzi and the pinyin, the radical
+   picker, the letter bar on the right that scrolls to a section and
+   grows its bubble while the pointer holds, and the tap on a word
+   opens the stroke dialog.
    SPDX-License-Identifier: MIT. */
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../floating_box.dart';
@@ -183,9 +188,12 @@ class _HskScreenState extends State<HskScreen>
   }
 }
 
-/* one scroll of the words of a level; the search box and the radical
-   filter live above the tabs and narrow every level the same way */
-class _WordList extends StatelessWidget {
+/* one scroll of the words of a level: the lines show the hanzi, the
+   pinyin, the meaning in the language of the user and the speaker
+   button; the search box and the radical filter live above the tabs
+   and narrow every level the same way, and the letter bar on the
+   right jumps to the first word of a letter */
+class _WordList extends StatefulWidget {
   final List<HskWord> words;
   final TextEditingController q;
   final String? radical;
@@ -195,12 +203,61 @@ class _WordList extends StatelessWidget {
       this.onSpeak);
 
   @override
+  State<_WordList> createState() => _WordListState();
+}
+
+class _WordListState extends State<_WordList> {
+  /* a fixed row height keeps the scroll maths of the letter bar exact */
+  static const _rowExtent = 52.0;
+  final _scroll = ScrollController();
+  /* the section starts of the filtered list and the state of the bar */
+  List<int> _starts = const [];
+  int _barIndex = -1;
+  bool _pressed = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /* the plain first letter of a word: the tone marks fold back to
+     their vowel, anything but a to z gathers under the hash sign */
+  String _letter(String pinyin) {
+    final p = pinyinPlain(pinyin);
+    if (p.isEmpty) return '#';
+    final c = p.substring(0, 1);
+    return RegExp(r'[a-z]').hasMatch(c) ? c : '#';
+  }
+
+  /* a press or a drag on the bar scrolls to the first word of the
+     letter under the pointer */
+  void _press(double dy, double cell) {
+    if (_starts.isEmpty) return;
+    final i = (dy / cell).floor().clamp(0, _starts.length - 1);
+    setState(() {
+      _barIndex = i;
+      _pressed = true;
+    });
+    if (_scroll.hasClients) {
+      final target = (_starts[i] * _rowExtent)
+          .clamp(0.0, _scroll.position.maxScrollExtent)
+          .toDouble();
+      _scroll.jumpTo(target);
+    }
+  }
+
+  void _release() {
+    if (_pressed) setState(() => _pressed = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final needle = q.text.trim();
+    final needle = widget.q.text.trim();
     final low = needle.toLowerCase();
-    final shown = words
+    final shown = widget.words
         .where((w) =>
-            (radical == null || w.radical == radical) &&
+            (widget.radical == null || w.radical == widget.radical) &&
             (needle.isEmpty ||
                 w.hanzi.contains(needle) ||
                 w.pinyin.toLowerCase().contains(low)))
@@ -208,41 +265,147 @@ class _WordList extends StatelessWidget {
     if (shown.isEmpty) {
       return Center(child: Text(translate('aucun-mot')));
     }
-    return ListView.builder(
-      itemCount: shown.length,
-      itemBuilder: (context, i) {
-        final w = shown[i];
-        return InkWell(
-          onTap: () => showStrokeDialog(context, w, translator),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
-            child: Row(children: [
-              Expanded(
-                  child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(w.hanzi,
-                                style: const TextStyle(
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.w600)),
-                            const SizedBox(width: 14),
-                            Expanded(
-                                child: Text(w.pinyin,
-                                    style: TextStyle(
-                                        fontSize: 14,
-                                        color:
-                                            Theme.of(context).hintColor))),
-                          ]))),
-              IconButton(
-                  tooltip: translator('hsk-ecouter'),
-                  icon: const Icon(Icons.volume_up, size: 20),
-                  onPressed: () => onSpeak(context, w.hanzi)),
-            ]),
+    /* the sections follow the filtered list: the words come sorted
+       by plain pinyin, so one pass collects the letter changes */
+    final letters = <String>[];
+    final starts = <int>[];
+    var last = '';
+    for (var i = 0; i < shown.length; i++) {
+      final l = _letter(shown[i].pinyin);
+      if (l != last || i == 0) {
+        letters.add(l);
+        starts.add(i);
+        last = l;
+      }
+    }
+    _starts = starts;
+    final scheme = Theme.of(context).colorScheme;
+    final hint = Theme.of(context).hintColor;
+    final wide = MediaQuery.of(context).size.width > 640;
+    final hanziW = wide ? 150.0 : 108.0;
+    final pinyinW = wide ? 130.0 : 92.0;
+    return LayoutBuilder(builder: (context, box) {
+      final cell = box.maxHeight / letters.length;
+      final barFont = math.max(7.0, math.min(13.0, cell - 3));
+      return Stack(children: [
+        Row(children: [
+          Expanded(
+              child: ListView.builder(
+            controller: _scroll,
+            itemExtent: _rowExtent,
+            itemCount: shown.length,
+            itemBuilder: (context, i) {
+              final w = shown[i];
+              return InkWell(
+                onTap: () =>
+                    showStrokeDialog(context, w, widget.translator),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Row(children: [
+                    /* the hanzi, then the pinyin, then the meaning in
+                       the language of the user, then the speaker */
+                    SizedBox(
+                        width: hanziW,
+                        child: Text(w.hanzi,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600))),
+                    SizedBox(
+                        width: pinyinW,
+                        child: Text(w.pinyin,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: hint))),
+                    Expanded(
+                        child: Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Text(hskMeaning(w),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13)))),
+                    SizedBox(
+                        width: 36,
+                        height: _rowExtent,
+                        child: IconButton(
+                            padding: EdgeInsets.zero,
+                            tooltip: widget.translator('hsk-ecouter'),
+                            icon: const Icon(Icons.volume_up, size: 20),
+                            onPressed: () =>
+                                widget.onSpeak(context, w.hanzi))),
+                  ]),
+                ),
+              );
+            },
+          )),
+          /* the letter bar: one cell per section, the pressed letter
+             turns bold and primary */
+          SizedBox(
+              width: 26,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) => _press(d.localPosition.dy, cell),
+                onTapUp: (_) => _release(),
+                onTapCancel: () => _release(),
+                onVerticalDragStart: (d) =>
+                    _press(d.localPosition.dy, cell),
+                onVerticalDragUpdate: (d) =>
+                    _press(d.localPosition.dy, cell),
+                onVerticalDragEnd: (_) => _release(),
+                child: Column(children: [
+                  for (var i = 0; i < letters.length; i++)
+                    SizedBox(
+                        height: cell,
+                        child: Center(
+                            child: Text(letters[i],
+                                textScaler: TextScaler.noScaling,
+                                style: TextStyle(
+                                    fontSize: barFont,
+                                    fontWeight:
+                                        i == _barIndex && _pressed
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                    color:
+                                        i == _barIndex && _pressed
+                                            ? scheme.primary
+                                            : hint)))),
+                ]),
+              )),
+        ]),
+        /* the bubble of the current letter: it grows and shows while
+           the pointer holds, then shrinks away on release */
+        if (_barIndex >= 0)
+          Positioned(
+            right: 32,
+            top: ((_barIndex + 0.5) * cell - 24)
+                .clamp(0.0, math.max(0.0, box.maxHeight - 48.0))
+                .toDouble(),
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _pressed ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 100),
+                child: AnimatedScale(
+                  scale: _pressed ? 1.5 : 1.0,
+                  duration: const Duration(milliseconds: 150),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        color: scheme.primary, shape: BoxShape.circle),
+                    child: Text(letters[_barIndex],
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white)),
+                  ),
+                ),
+              ),
+            ),
           ),
-        );
-      },
-    );
+      ]);
+    });
   }
 }
