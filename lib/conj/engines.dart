@@ -94,6 +94,7 @@ class ConjSet {
   final math.Random _hazard = math.Random();
   List<String>? _dictVerbs;
   List<String>? _historicVerbs;
+  List<String>? _wiktVerbs;
 
   /* the source labels of the meanings carry the name of their
      dictionary: the historic editions quote their year ( Littré
@@ -103,6 +104,7 @@ class ConjSet {
      the project never do: the year alone tells the historic
      dictionaries from the rest */
   static final _year = RegExp(r'\d{4}');
+  static final _wikt = RegExp('Wiktionnaire|Wiktionary');
 
   bool _inHistoricDictionary(String v) {
     final d = defs[v];
@@ -114,13 +116,37 @@ class ConjSet {
     return false;
   }
 
+  /* Whether a verb carries at least one meaning of the Wiktionary,
+     the filter the setting "Wiktionary definitions only" applies to
+     the card; the historic dictionaries never match it */
+  bool _inWiktionary(String v) {
+    final d = defs[v];
+    if (d == null) return false;
+    for (final m in d.split('\u0003')) {
+      final i = m.indexOf('\u0004');
+      if (i >= 0 && _wikt.hasMatch(m.substring(0, i))) return true;
+    }
+    return false;
+  }
+
   /// Random verb drawn only among the verbs recorded by a historic
   /// dictionary, the quality of the draw follows the editions of
   /// reference; the languages whose definitions all come from the
   /// Wiktionary ( Czech, Romanian ) fall back on the verbs that have
   /// a definition, and the draw never dies: the full list answers if
-  /// even that pool is empty.
-  String randomVerb() {
+  /// even that pool is empty. When [wiktionaryOnly] is set ( the
+  /// setting "Wiktionary definitions only" ), the draw picks among
+  /// the verbs that carry a meaning of the Wiktionary, so the card
+  /// never comes out with an empty or historic-only definition, and
+  /// the same fallbacks apply.
+  String randomVerb({bool wiktionaryOnly = false}) {
+    if (wiktionaryOnly) {
+      final wikt = _wiktVerbs ??=
+          [for (final v in verbs) if (_inWiktionary(v)) v];
+      if (wikt.isNotEmpty) {
+        return wikt[_hazard.nextInt(wikt.length)];
+      }
+    }
     final historic = _historicVerbs ??=
         [for (final v in verbs) if (_inHistoricDictionary(v)) v];
     if (historic.isNotEmpty) {
