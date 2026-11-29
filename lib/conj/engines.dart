@@ -438,19 +438,19 @@ class Fr {
       _renamed('futur simple',
           _rowsSix(per1, clitic, f['fut']!, null, false, f['finFut']!)),
       _renamed('passé composé',
-          _rowsSix(per1, clitic, A['ind']!, f['pp'], true, A['finInd']!)),
+          _rowsSix(per1, clitic, A['ind']!, f['pp'], usesEtre, A['finInd']!)),
       _renamed('plus-que-parfait',
-          _rowsSix(per1, clitic, A['imp']!, f['pp'], true, A['finImp']!)),
+          _rowsSix(per1, clitic, A['imp']!, f['pp'], usesEtre, A['finImp']!)),
       _renamed('passé antérieur',
-          _rowsSix(per1, clitic, A['ps']!, f['pp'], true, A['finPs']!)),
+          _rowsSix(per1, clitic, A['ps']!, f['pp'], usesEtre, A['finPs']!)),
       _renamed('futur antérieur',
-          _rowsSix(per1, clitic, A['fut']!, f['pp'], true, A['finFut']!)),
+          _rowsSix(per1, clitic, A['fut']!, f['pp'], usesEtre, A['finFut']!)),
     ]));
     moods.add(Mood('Conditionnel', [
       _renamed('présent',
           _rowsSix(per1, clitic, f['cond']!, null, false, f['finCond']!)),
       _renamed('passé',
-          _rowsSix(per1, clitic, A['cond']!, f['pp'], true, A['finCond']!)),
+          _rowsSix(per1, clitic, A['cond']!, f['pp'], usesEtre, A['finCond']!)),
     ]));
     moods.add(Mood('Subjonctif', [
       _renamed('présent',
@@ -458,9 +458,9 @@ class Fr {
       _renamed('imparfait',
           _rowsSix(per2, clitic, f['subi']!, null, false, f['finSubi']!)),
       _renamed('passé',
-          _rowsSix(per2, clitic, A['sub']!, f['pp'], true, A['finSub']!)),
+          _rowsSix(per2, clitic, A['sub']!, f['pp'], usesEtre, A['finSub']!)),
       _renamed('plus-que-parfait',
-          _rowsSix(per2, clitic, A['subi']!, f['pp'], true, A['finSubi']!)),
+          _rowsSix(per2, clitic, A['subi']!, f['pp'], usesEtre, A['finSubi']!)),
     ]));
     moods.add(Mood('Impératif', [
       Tense('présent', impPer,
@@ -470,7 +470,7 @@ class Fr {
           impPer,
           clitic
               ? ['', '', '']
-              : _imperativeRows(A['impe']!, false, f['pp'], true),
+              : _imperativeRows(A['impe']!, false, f['pp'], usesEtre),
           A['finImpe']!),
     ]));
     moods.add(Mood('Participe', [
@@ -602,7 +602,13 @@ class Es {
       'pis': glueFullForms(stem, field(6), 6),
       'fts': glueFullForms(stem, field(7), 6),
       'imp': glueFullForms(stem, field(8), 5),
-      'ger': [field(9).join(',')],
+      /* the gerund piece is an ending glued to the stem, like the
+         other fields: "ando" alone was displayed without it */
+      'ger': [
+        field(9)
+            .map((x) => x.split('/').map((y) => stem + y).join('/'))
+            .join(',')
+      ],
       'gerBrut': field(9),
       'pp4': pp4,
       'finPp4': finPp4,
@@ -737,7 +743,19 @@ class IberianForms {
     }).toList();
   }
 
-  List<List<String>> get c => (tp['champs'] as List<List<String>>);
+  /* The generator marks the whole-form fields with "!" on the first
+     piece only: a field that opens with "!" carries full forms on
+     every piece, the missing marks are restored here ( the engine
+     would otherwise glue the stem in front of the complete forms,
+     "avere -> avhai" ). */
+  List<List<String>> get c {
+    final raw = (tp['champs'] as List<List<String>>);
+    return raw
+        .map((f) => f.isNotEmpty && f.first.startsWith('!')
+            ? f.map((x) => x.startsWith('!') ? x : '!$x').toList()
+            : f)
+        .toList();
+  }
 }
 
 /// The endings of an Iberian field: the piece is the ending; the whole
@@ -807,9 +825,9 @@ class It {
         auxFields.isNotEmpty && auxFields[0].contains('e') ? 'essere' : 'avere';
     List<String> aux(String field) => _aux(auxName, field);
     List<String> auxEnd(String field) {
-      final tp = set.tpls[set.tplOf[auxName]!];
-      return iberianEnds(set.stemOf[auxName] ?? '',
-          (tp['champs'] as List<List<String>>)[_ix[field]!]);
+      final r = IberianForms(
+          set.tpls[set.tplOf[auxName]!], set.stemOf[auxName] ?? '');
+      return iberianEnds(r.stem, r.c[_ix[field]!]);
     }
 
     List<String> compound(List<String> a) =>
@@ -896,9 +914,9 @@ class Pt {
     final pp = participle(r);
     List<String> aux(String field) => _auxTer(field);
     List<String> auxEnd(String field) {
-      final tp = set.tpls[set.tplOf['ter']!];
-      return iberianEnds(set.stemOf['ter'] ?? '',
-          (tp['champs'] as List<List<String>>)[_ix[field]!]);
+      final r = IberianForms(
+          set.tpls[set.tplOf['ter']!], set.stemOf['ter'] ?? '');
+      return iberianEnds(r.stem, r.c[_ix[field]!]);
     }
 
     List<String> compound(List<String> a) =>
@@ -999,8 +1017,12 @@ class De {
     final R = full(stem, c[1], sheet.sep);
     final IMP = full(stem, c.length > 2 ? c[2] : const [], sheet.sep);
     final k2 = c.length > 3 ? c[3].join(',') : 'w';
+    /* the Konjunktiv II of the verbs without a model of their own is
+       the common "wuerde" periphrasis, never a copy of the Futur I */
     final W = k2 == 'w'
-        ? _aux('werden', 0).map((x) => '$x $v').toList()
+        ? const ['würde', 'würdest', 'würde', 'würden', 'würdet', 'würden']
+            .map((x) => '$x $v')
+            .toList()
         : full(stem, k2.split(','), '');
     final auxName = sheet.aux == 's' ? 'sein' : 'haben';
     final auxK2 = sheet.aux == 's'
@@ -1546,8 +1568,8 @@ class Cs {
     final base = w.substring(0, w.length - 1); // without the final l
     final nv = v.substring(0, v.length - 1) + 'y';
     return [
-      '$w jsem', '$base la jsem', '$w jsi', '$base la jsi',
-      w, '$base la', '$base lo',
+      '$w jsem', '$base${'la'} jsem', '$w jsi', '$base${'la'} jsi',
+      w, '$base${'la'}', '$base${'lo'}',
       '$v jsme', '$nv jsme', '$v jste', '$nv jste', v, nv
     ];
   }
@@ -1586,8 +1608,8 @@ class Cs {
     final base = w.substring(0, w.length - 1);
     final nv = v.substring(0, v.length - 1) + 'y';
     return [
-      '$w bych', '$base la bych', '$w bys', '$base la bys',
-      '$w by', '$base la by', '$base lo by',
+      '$w bych', '$base${'la'} bych', '$w bys', '$base${'la'} bys',
+      '$w by', '$base${'la'} by', '$base${'lo'} by',
       '$v bychom', '$nv bychom', '$v byste', '$nv byste', '$v by', '$nv by'
     ];
   }

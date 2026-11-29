@@ -723,6 +723,18 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 98 des pieges de conjugaison ( code seul )** : audit des 9 langues
+  sur les verges piege connus, cinq corrections moteurs : les champs de
+  formes entieres marques « ! » sur la premiere personne ne collent plus
+  le radical devant les autres ( italien « avhai », portugais
+  « dormdormes », « estar »... restaures sur toutes les personnes ), le
+  gerondio espagnol garde son radical ( « llegando », « durmiendo » ),
+  le participe passe compose francais reste invariable avec avoir
+  ( « avons aime », « avons eu », « avons ete » ; l accord reste avec
+  etre ), le Konjunktiv II allemand sans modele propre devient la
+  periphrase « wurde » ( et non une copie du futur I ), et le feminin
+  tcheque du passe et du conditionnel perd son espace parasite
+  ( « psala jsem » ) ; 13 assertions de non-regression ajoutees au test ;
 - **Lot 97 de l ombre des drapeaux ( code seul )** : l encadre bleu autour des drapeaux du panneau laisse place a une ombre porte discrete ( noir a 25 %, flou 3 px, descente de 1.5 px ), le champ du drapeau garde sa taille 30x20 et la hauteur reste la meme pour tous les pays ;
 - **Lot 96 de l icone sous Linux ( code seul )** : tools/make_icon.py installe aussi l icone sous Linux, le systeme qui n a pas de dossier runner pour l icone : les lanceurs de 16 a 512 px entrent dans le theme hicolor de l utilisateur ( ~/.local/share/icons/hicolor/<taille>x<taille>/apps/lestang_outils.png ), le fichier linux/runner/my_application.cc du runner recoit la ligne gtk_window_set_icon_name( window, "lestang_outils" ) inseree devant gtk_window_set_title ( le patch ne s applique qu une fois, la fenetre prend l icone du theme a l ouverture ), et une entree .desktop ecrite dans ~/.local/share/applications/ nomme la meme icone pour les menus des environnements de bureau ( l Exec pointe vers le paquet de build/linux/x64/release/bundle quand il existe, sinon vers le nom lestang_outils attendu dans le PATH ) ; les cinq plateformes s installent d un seul lancement du script ;
 - **Lot 95 de l installation de l icone sur les quatre plateformes ( code seul )** : tools/make_icon.py n imprime plus de conseils a suivre a la main, il installe lui-meme l icone dans chaque dossier de plateforme qu il trouve a cote du depot ( les runners windows/, android/, ios/ et macos/ sont generes par flutter create et vivent hors depot, l icone elle-meme est binaire et ne passe pas la passerelle GitHub du bac a sable ) : windows/runner/resources/app_icon.ico remplace le fichier du runner, android/app/src/main/res/mipmap-mdpi a xxxhdpi recoit ic_launcher.png et ic_launcher_round.png, macos/Runner/Resources/app_icon.icns recoit un conteneur icns ecrit a la main ( entrees PNG embarquees 16 a 1024 ), ios/Runner/Assets.xcassets/AppIcon.appiconset/ recoit toutes les tailles que son Contents.json nomme ( la taille en pixels d un fichier est la taille de son entree fois son echelle, 20 a 3x = 60, 83.5 a 2x = 167 ), le jeu classique du modele Xcode est ecrit si le dossier arrive sans lui ; le redimensionnement du rendu maitre passe a la moyenne d aire ponderee a n importe quel rapport ( l ancienne division entiere echouait sur 48 et 167 et echantillonnait le coin haut gauche ) ; apres git pull : python3 tools/make_icon.py installe tout, build/icon garde le rendu 1024 pour les boutiques ;
