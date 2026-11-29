@@ -89,6 +89,13 @@ Widget chinaFlag() => FittedBox(
           child: CustomPaint(painter: _ChinaPainter())),
     );
 
+/* The plain flag of a conjugation language, without the two letters
+   and their badge, for the buttons of the side panel. */
+Widget plainFlag(String language) => FittedBox(
+      fit: BoxFit.contain,
+      child: _flag(language),
+    );
+
 /* The flag itself, in a small rounded rectangle. */
 Widget _flag(String language) {
   final rounding = BorderRadius.circular(3);
