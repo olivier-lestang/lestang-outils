@@ -1,17 +1,25 @@
 /* The stroke dialog: tap a word of the HSK list and every character
    sits in its practice square with the ghost of the strokes to come;
-   the medians of Make Me a Hanzi write themselves stroke by stroke,
-   like a hand holding the brush, the replay button restarts the
-   writing and the speaker reads the whole word with the voice of the
-   system.
+   the medians of Make Me a Hanzi feed a simulated brush, every stroke
+   swells and tapers like ink, the strokes write themselves one by one,
+   the replay button restarts the writing and the speaker reads the
+   whole word with the voice of the system.
    SPDX-License-Identifier: MIT. */
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../floating_box.dart';
 import '../l10n.dart';
 import 'hsk_data.dart';
+import 'hsk_french.dart';
 import 'hanzi_strokes.dart';
 import 'speech.dart';
+
+/* the word carries its meaning in the language of the user when the
+   French table covers it, in English otherwise */
+String hskMeaning(HskWord word) =>
+    appLanguage == 'fr' ? hskFrench(word.hanzi) ?? word.meaning : word.meaning;
 
 /* the writing of one word: the strokes of every character run on one
    controller, the characters without a median table stay plain */
@@ -76,25 +84,39 @@ class _StrokeDialogState extends State<_StrokeDialog>
     final t = widget.translator;
     final scheme = Theme.of(context).colorScheme;
     const side = 158.0;
+    final meaning = hskMeaning(widget.word);
     return SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-          child: Row(children: [
-            Text(widget.word.hanzi,
-                style: const TextStyle(
-                    fontSize: 26, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 12),
-            Text(widget.word.pinyin,
-                style: TextStyle(
-                    fontSize: 16, color: Theme.of(context).hintColor)),
-            if (widget.word.radical.isNotEmpty) ...[
-              const SizedBox(width: 12),
-              Text('${t('hsk-radicaux')} : ${widget.word.radical}',
-                  style: TextStyle(
-                      fontSize: 13, color: Theme.of(context).hintColor)),
-            ],
-          ])),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Text(widget.word.hanzi,
+                      style: const TextStyle(
+                          fontSize: 26, fontWeight: FontWeight.w600)),
+                  const SizedBox(width: 12),
+                  Text(widget.word.pinyin,
+                      style: TextStyle(
+                          fontSize: 16,
+                          color: Theme.of(context).hintColor)),
+                  if (widget.word.radical.isNotEmpty) ...[
+                    const SizedBox(width: 12),
+                    Text('${t('hsk-radicaux')} : ${widget.word.radical}',
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context).hintColor)),
+                  ],
+                ]),
+                if (meaning.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(meaning,
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).hintColor)),
+                ],
+              ])),
       Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: AnimatedBuilder(
@@ -145,7 +167,7 @@ class _StrokeDialogState extends State<_StrokeDialog>
 }
 
 /* one practice square: the rice grid of the copybook, the ghost of the
-   strokes to come, the strokes already written, and the pen running
+   strokes to come, the strokes already written, and the brush running
    along the current stroke */
 class _CharBox extends StatelessWidget {
   final String char;
@@ -182,9 +204,9 @@ class _CharBox extends StatelessWidget {
 }
 
 /* the painter of one character: the medians of Make Me a Hanzi live on
-   a 1024 canvas, the square scales them; every stroke already written
-   draws in full, the current one follows its own line up to the
-   running tip, the ones to come stay a thin ghost */
+   a 1024 canvas, the square scales them; the brush follows the median
+   of every stroke and lets the ink swell, every stroke keeps the width
+   profile of a hand writing with a soft brush */
 class _StrokePainter extends CustomPainter {
   final List<List<Offset>> strokes;
   final double progress;
@@ -215,86 +237,116 @@ class _StrokePainter extends CustomPainter {
       ..lineTo(0, 1024);
     canvas.drawPath(gridPath, grid);
 
-    final full = Paint()
+    final ink = Paint()
       ..color = dark
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 72
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final skeleton = Paint()
+      ..style = PaintingStyle.fill;
+    final ghostInk = Paint()
       ..color = ghost
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final pen = Paint()
-      ..color = accent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 74
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final tip = Paint()
+      ..style = PaintingStyle.fill;
+    final brush = Paint()
       ..color = accent
       ..style = PaintingStyle.fill;
 
     final done = progress.floor();
     for (var i = 0; i < strokes.length; i++) {
       if (i < done) {
-        canvas.drawPath(_path(strokes[i]), full);
+        canvas.drawPath(_brushPath(strokes[i], 1.0), ink);
       } else if (i > done) {
-        canvas.drawPath(_path(strokes[i]), skeleton);
+        canvas.drawPath(_brushPath(strokes[i], 1.0), ghostInk);
       }
     }
-    /* the stroke under the pen: the line grows along its own median,
-       the tip of the pen sits at its end */
+    /* the stroke under the brush: the ink fills the shape up to the
+       running tip, then the whole stroke sits with its taper */
     if (done >= 0 && done < strokes.length) {
       final f = progress - done;
       final pts = strokes[done];
       if (f >= 1) {
-        canvas.drawPath(_path(pts), full);
+        canvas.drawPath(_brushPath(pts, 1.0, taper: true), ink);
       } else {
-        final partial = _partial(pts, f);
-        if (partial.length > 1) {
-          canvas.drawPath(_path(partial), pen);
-        }
-        final end = partial.last;
-        canvas.drawCircle(Offset(end.dx, end.dy), 37, tip);
+        canvas.drawPath(_brushPath(pts, f), brush);
+        /* the wet tip of the brush at the end of the ink */
+        final tip = _pointAt(pts, f);
+        canvas.drawCircle(tip, _widthAt(pts, f) / 2, brush);
       }
     }
     canvas.restore();
   }
 
-  Path _path(List<Offset> pts) {
-    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-    for (var i = 1; i < pts.length; i++) {
-      path.lineTo(pts[i].dx, pts[i].dy);
+  /* the width of the brush at the fraction t of the stroke: the entry
+     swells over the first tenth, the exit tapers over the last fifth
+     of a completed stroke, a short stroke becomes a leaf-shaped dot */
+  double _widthAt(List<Offset> pts, double t, {bool taper = false}) {
+    final len = _length(pts);
+    final max = len < 45.0 ? 78.0 : 96.0;
+    final entry = math.min(1.0, t / 0.10);
+    var w = max * entry;
+    if (len < 45.0) {
+      /* a dot: both ends taper to a point */
+      w *= 1.0 - 0.8 * t;
+    } else if (taper && t > 0.80) {
+      w *= 1.0 - 0.70 * (t - 0.80) / 0.20;
     }
-    return path;
+    return w;
   }
 
-  /* the stroke cut at the fraction f of its own length: the whole
-     points before the cut, an interpolated point on the cut segment */
-  List<Offset> _partial(List<Offset> pts, double f) {
+  double _length(List<Offset> pts) {
     var total = 0.0;
-    final lengths = <double>[];
+    for (var i = 1; i < pts.length; i++) {
+      total += (pts[i] - pts[i - 1]).distance;
+    }
+    return total;
+  }
+
+  Offset _pointAt(List<Offset> pts, double t) {
+    final total = _length(pts);
+    var walk = t * total;
     for (var i = 1; i < pts.length; i++) {
       final d = (pts[i] - pts[i - 1]).distance;
-      lengths.add(d);
-      total += d;
-    }
-    var walk = f * total;
-    for (var i = 0; i < lengths.length; i++) {
-      if (walk <= lengths[i] || i == lengths.length - 1) {
-        final d = lengths[i] == 0 ? 0.0 : (walk / lengths[i]).clamp(0.0, 1.0);
-        return [
-          ...pts.sublist(0, i + 1),
-          Offset(pts[i].dx + (pts[i + 1].dx - pts[i].dx) * d,
-              pts[i].dy + (pts[i + 1].dy - pts[i].dy) * d),
-        ];
+      if (walk <= d) {
+        final k = d == 0 ? 0.0 : (walk / d).clamp(0.0, 1.0);
+        return Offset(pts[i - 1].dx + (pts[i].dx - pts[i - 1].dx) * k,
+            pts[i - 1].dy + (pts[i].dy - pts[i - 1].dy) * k);
       }
-      walk -= lengths[i];
+      walk -= d;
     }
-    return pts;
+    return pts.last;
+  }
+
+  /* the filled shape of the brush along the median, up to the fraction
+     tEnd: the line resamples every few units, the width follows the
+     profile, the two offset ribbons close into one polygon */
+  Path _brushPath(List<Offset> pts, double tEnd, {bool taper = false}) {
+    final total = _length(pts);
+    if (total < 1) {
+      return Path()..addOval(Rect.fromCircle(center: pts.first, radius: 12));
+    }
+    final steps = math.max(8, (total * tEnd / 6).ceil());
+    final left = <Offset>[];
+    final right = <Offset>[];
+    Offset? normal;
+    for (var i = 0; i <= steps; i++) {
+      final t = tEnd * i / steps;
+      final p = _pointAt(pts, t);
+      final ahead = _pointAt(pts, math.min(1.0, t + 0.02));
+      final behind = _pointAt(pts, math.max(0.0, t - 0.02));
+      final dir = ahead - behind;
+      if (dir.distance > 0.001) {
+        normal = Offset(-dir.dy, dir.dx) / dir.distance;
+      }
+      final n = normal ?? const Offset(0, 1);
+      final w = _widthAt(pts, t, taper: taper) / 2;
+      left.add(p + n * w);
+      right.add(p - n * w);
+    }
+    final path = Path()..moveTo(left.first.dx, left.first.dy);
+    for (var i = 1; i < left.length; i++) {
+      path.lineTo(left[i].dx, left[i].dy);
+    }
+    for (var i = right.length - 1; i >= 0; i--) {
+      path.lineTo(right[i].dx, right[i].dy);
+    }
+    path.close();
+    return path;
   }
 
   @override

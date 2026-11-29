@@ -3011,7 +3011,9 @@ Map<String, List<List<Offset>>> _parseStrokes(String raw) {
       for (var i = 0; i < s.length; i += 4) {
         final x = _b36.indexOf(s[i]) * 36 + _b36.indexOf(s[i + 1]);
         final y = _b36.indexOf(s[i + 2]) * 36 + _b36.indexOf(s[i + 3]);
-        pts.add(Offset(x.toDouble(), y.toDouble()));
+        /* the y axis of the source points up: the flip of the
+        reference rendering, the glyph sits on its baseline */
+        pts.add(Offset(x.toDouble(), (900 - y).toDouble()));
       }
       if (pts.length > 1) strokes.add(pts);
     }
