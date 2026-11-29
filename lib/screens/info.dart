@@ -189,8 +189,8 @@ class InfoScreen extends StatelessWidget {
           'd écran, seule la netteté change avec la définition. Un écran '
           'qui offre au plus 1080 pixels logiques de hauteur ouvre la '
           'fenêtre sur toute sa hauteur utile ( la barre des tâches '
-          'reste en dehors ), les écrans plus généreux gardent la '
-          'taille de 1280 × 720 logiques. Sur Android il n y a pas de '
+          'reste en dehors ), les écrans plus généreux ouvrent aux '
+          'trois quarts de leur taille utile. Sur Android il n y a pas de '
           'fenêtre : l application occupe l écran de l appareil, ce '
           'réglage ne concerne que les ordinateurs. Le tableau donne '
           'la mise à l échelle que Windows recommande pour chaque '
@@ -263,7 +263,7 @@ class InfoScreen extends StatelessWidget {
             ],
             [
               '20 pouces\n(50,8 cm)',
-              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '1080p : hauteur utile\nsinon : 3/4 de l écran',
               '—',
               '100 %',
               '125 %',
@@ -271,7 +271,7 @@ class InfoScreen extends StatelessWidget {
             ],
             [
               '24 pouces\n(61,0 cm)',
-              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '1080p : hauteur utile\nsinon : 3/4 de l écran',
               '—',
               '100 %',
               '125 %',
@@ -279,7 +279,7 @@ class InfoScreen extends StatelessWidget {
             ],
             [
               '27 pouces\n(68,6 cm)',
-              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '1080p : hauteur utile\nsinon : 3/4 de l écran',
               '—',
               '100 %',
               '100 %',
@@ -287,7 +287,7 @@ class InfoScreen extends StatelessWidget {
             ],
             [
               '32 pouces\n(81,3 cm)',
-              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '1080p : hauteur utile\nsinon : 3/4 de l écran',
               '—',
               '100 %',
               '100 %',

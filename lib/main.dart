@@ -37,7 +37,10 @@ import 'workers.dart';
    A screen that offers at most 1080 logical pixels of height (
    27 inch 1080p, 4K at 200 %, the laptop of 13 inch at 125 % )
    opens the window on its whole usable height, the taskbar stays
-   outside; the wider screens keep the template size. */
+   outside; the more generous screens open at three quarters of
+   their usable size, a fixed template would show less content on
+   them than the full height of a 1080p screen ( the 27 inch 1440p
+   of the author asked for the correction ). */
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb &&
@@ -48,8 +51,15 @@ Future<void> main() async {
       final display =
           await ScreenRetriever.instance.getPrimaryDisplay();
       final usable = display?.visibleSize;
-      if (usable != null && usable.height <= 1080) {
-        size = Size(math.min(1280.0, usable.width), usable.height);
+      if (usable != null) {
+        if (usable.height <= 1080) {
+          size = Size(math.min(1280.0, usable.width), usable.height);
+        } else {
+          /* three quarters of the usable size: the content of the
+             window grows with the generous screens, the center of
+             the screen keeps a margin all around */
+          size = Size(usable.width * 0.75, usable.height * 0.75);
+        }
       }
     } catch (_) {
       /* the screen stays silent: the template size answers */
