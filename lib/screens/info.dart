@@ -87,6 +87,18 @@ class InfoScreen extends StatelessWidget {
           'collection : Ascension, Sark et Tristan da Cunha.',
           style: style),
       const SizedBox(height: 8),
+      const Text('Chinois HSK',
+          style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(
+          'Le vocabulaire des niveaux HSK 1 à 4 du test officiel de chinois '
+          '( Hanyu Shuiping Kaoshi, programme 2.0 de 2012 ) : 1 193 mots '
+          'écrits en hanzi simplifiés avec leur lecture en pinyin. Les '
+          'listes officielles de mots sont des faits ; l édition '
+          'électronique vérifiée vient du dépôt complete-hsk-vocabulary de '
+          'drkameleon ( licence MIT ), qui compile les listes publiées par '
+          'le Hanban ( bureau chinois de l enseignement du chinois ).',
+          style: style),
+      const SizedBox(height: 8),
       const Text('Niveaux de précision',
           style: TextStyle(fontWeight: FontWeight.w600)),
       Text(
@@ -139,3 +151,4 @@ class InfoScreen extends StatelessWidget {
     ]));
   }
 }
+

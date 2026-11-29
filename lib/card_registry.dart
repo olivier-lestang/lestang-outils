@@ -13,6 +13,7 @@ const cardKeys = <String>[
   'conj-pl',
   'conj-cs',
   'conj-ro',
+  'hsk',
   'france',
   'union',
   'monde',
@@ -28,10 +29,22 @@ const cardKeys = <String>[
 Future<List<String>> readOrder() async {
   final p = await SharedPreferences.getInstance();
   final raw = p.getStringList('ordre-cartes') ?? const [];
-  /* unknown keys drop out, new cards line up at the end */
+  /* unknown keys drop out, a new card lines up at its registry place:
+     right after the last known card that precedes it, instead of the
+     end of the row */
   final filtered = raw.where(cardKeys.contains).toList();
-  for (final c in cardKeys) {
-    if (!filtered.contains(c)) filtered.add(c);
+  for (var i = 0; i < cardKeys.length; i++) {
+    final c = cardKeys[i];
+    if (filtered.contains(c)) continue;
+    var at = filtered.length;
+    for (var j = i - 1; j >= 0; j--) {
+      final k = filtered.indexOf(cardKeys[j]);
+      if (k >= 0) {
+        at = k + 1;
+        break;
+      }
+    }
+    filtered.insert(at, c);
   }
   return filtered;
 }

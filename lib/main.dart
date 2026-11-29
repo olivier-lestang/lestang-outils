@@ -19,6 +19,7 @@ import 'screens/pdf.dart';
 import 'screens/search.dart';
 import 'screens/settings.dart';
 import 'screens/shortcuts.dart';
+import 'screens/hsk.dart';
 import 'screens/weather.dart';
 import 'workers.dart';
 
@@ -81,6 +82,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
     'conj-pl': Icons.translate,
     'conj-cs': Icons.translate,
     'conj-ro': Icons.translate,
+    'hsk': Icons.school,
     'france': Icons.map,
     'union': Icons.public,
     'monde': Icons.terrain,
@@ -193,6 +195,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
            the screen of another language ( conjugation set already loaded ) */
         return ConjugationScreen(language, translator,
             key: ValueKey('conj-$language'));
+      case 'hsk':
+        return HskScreen(translator);
       case 'france':
       case 'union':
       case 'monde':
