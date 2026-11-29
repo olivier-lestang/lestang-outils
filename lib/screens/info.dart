@@ -179,6 +179,140 @@ class InfoScreen extends StatelessWidget {
           'licence MIT ou apparentee Apache.',
           style: style),
       const SizedBox(height: 8),
+      const Text('Taille de la fenêtre',
+          style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(
+          'La fenêtre s ouvre en pixels logiques, pas en pixels '
+          'physiques : la mise à l échelle du moniteur ( le DPI de '
+          'Windows ) convertit les uns en les autres, la taille '
+          'apparente de la fenêtre est la même pour une même diagonale '
+          'd écran, seule la netteté change avec la définition. Un écran '
+          'qui offre au plus 1080 pixels logiques de hauteur ouvre la '
+          'fenêtre sur toute sa hauteur utile ( la barre des tâches '
+          'reste en dehors ), les écrans plus généreux gardent la '
+          'taille de 1280 × 720 logiques. Sur Android il n y a pas de '
+          'fenêtre : l application occupe l écran de l appareil, ce '
+          'réglage ne concerne que les ordinateurs. Le tableau donne '
+          'la mise à l échelle que Windows recommande pour chaque '
+          'diagonale de 8 à 32 pouces et chaque définition courante ; '
+          'la recommandation varie un peu selon le fabricant de '
+          'l écran, et le 1366 × 768 n existe pas au-delà des portables '
+          'de 16 pouces.',
+          style: style),
+      const SizedBox(height: 6),
+      Table(
+        border: TableBorder.all(width: 0.5, color: Colors.grey),
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        columnWidths: const {
+          0: FlexColumnWidth(1.2),
+          1: FlexColumnWidth(1.8),
+          2: FlexColumnWidth(1.1),
+          3: FlexColumnWidth(1.1),
+          4: FlexColumnWidth(1.1),
+          5: FlexColumnWidth(1.1),
+        },
+        children: [
+          for (final row in const [
+            [
+              'Diagonale',
+              'Fenêtre à l ouverture',
+              '1366 × 768',
+              '1920 × 1080',
+              '2560 × 1440',
+              '3840 × 2160',
+            ],
+            [
+              '8 pouces\n(20,3 cm)',
+              '1280 × hauteur utile',
+              '150 %',
+              '150 %',
+              '200 %',
+              '300 %',
+            ],
+            [
+              '10 pouces\n(25,4 cm)',
+              '1280 × hauteur utile',
+              '125 %',
+              '150 %',
+              '200 %',
+              '300 %',
+            ],
+            [
+              '12 pouces\n(30,5 cm)',
+              '1280 × hauteur utile',
+              '100 %',
+              '150 %',
+              '200 %',
+              '250 %',
+            ],
+            [
+              '14 pouces\n(35,6 cm)',
+              '1280 × hauteur utile',
+              '100 %',
+              '125 %',
+              '150 %',
+              '200 %',
+            ],
+            [
+              '16 pouces\n(40,6 cm)',
+              '1280 × hauteur utile',
+              '100 %',
+              '125 %',
+              '150 %',
+              '200 %',
+            ],
+            [
+              '20 pouces\n(50,8 cm)',
+              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '—',
+              '100 %',
+              '125 %',
+              '150 %',
+            ],
+            [
+              '24 pouces\n(61,0 cm)',
+              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '—',
+              '100 %',
+              '125 %',
+              '150 %',
+            ],
+            [
+              '27 pouces\n(68,6 cm)',
+              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '—',
+              '100 %',
+              '100 %',
+              '150 %',
+            ],
+            [
+              '32 pouces\n(81,3 cm)',
+              '1080p : hauteur utile\nsinon : 1280 × 720',
+              '—',
+              '100 %',
+              '100 %',
+              '150 %',
+            ],
+          ])
+            TableRow(
+              decoration: row[0] == 'Diagonale'
+                  ? const BoxDecoration(
+                      color: Color.fromARGB(20, 128, 128, 128))
+                  : null,
+              children: [
+                for (final cell in row)
+                  Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Text(cell,
+                          style: row[0] == 'Diagonale'
+                              ? const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)
+                              : style)),
+              ],
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
       Text(
           'Météo : Météo-France, MET Norvège, IPMA Portugal, JMA Japon, NWS États-Unis, BOM Australie, HKO Hong Kong, Open-Meteo et wttr.in ; source nationale par pays, sans clé.',
           style: style),

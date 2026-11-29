@@ -4,9 +4,11 @@
 import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io' show File, Platform;
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -31,15 +33,30 @@ import 'workers.dart';
    windowManager sets the window in logical pixels and scales it with
    the DPI of the monitor it opens on; the size and the minimum of
    the template ( 1280x720, physical in the runner ) become logical,
-   the window stays hidden until it sits at its true size. */
+   the window stays hidden until it sits at its true size.
+   A screen that offers at most 1080 logical pixels of height (
+   27 inch 1080p, 4K at 200 %, the laptop of 13 inch at 125 % )
+   opens the window on its whole usable height, the taskbar stays
+   outside; the wider screens keep the template size. */
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb &&
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
     await windowManager.ensureInitialized();
-    const options = WindowOptions(
-      size: Size(1280, 720),
-      minimumSize: Size(720, 560),
+    var size = const Size(1280, 720);
+    try {
+      final display = await ScreenRetriever().getPrimaryDisplay();
+      final usable = display.visibleSize;
+      if (usable.height <= 1080) {
+        size = Size(math.min(1280.0, usable.width), usable.height);
+      }
+    } catch (_) {
+      /* the screen stays silent: the template size answers */
+    }
+    final options = WindowOptions(
+      size: size,
+      minimumSize: const Size(720, 560),
+      center: true,
     );
     await windowManager.waitUntilReadyToShow(options, () async {
       await windowManager.show();
