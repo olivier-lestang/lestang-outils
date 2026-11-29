@@ -232,9 +232,8 @@ class _WordList extends StatelessWidget {
                                 child: Text(w.pinyin,
                                     style: TextStyle(
                                         fontSize: 14,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .hintColor))),
+                                        color:
+                                            Theme.of(context).hintColor))),
                           ]))),
               IconButton(
                   tooltip: translator('hsk-ecouter'),

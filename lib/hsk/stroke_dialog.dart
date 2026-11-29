@@ -86,13 +86,13 @@ class _StrokeDialogState extends State<_StrokeDialog>
                     fontSize: 26, fontWeight: FontWeight.w600)),
             const SizedBox(width: 12),
             Text(widget.word.pinyin,
-                style:
-                    TextStyle(fontSize: 16, color: scheme.hintColor)),
+                style: TextStyle(
+                    fontSize: 16, color: Theme.of(context).hintColor)),
             if (widget.word.radical.isNotEmpty) ...[
               const SizedBox(width: 12),
               Text('${t('hsk-radicaux')} : ${widget.word.radical}',
-                  style:
-                      TextStyle(fontSize: 13, color: scheme.hintColor)),
+                  style: TextStyle(
+                      fontSize: 13, color: Theme.of(context).hintColor)),
             ],
           ])),
       Padding(
@@ -152,8 +152,13 @@ class _CharBox extends StatelessWidget {
   final List<List<Offset>>? strokes;
   final double progress;
   final Color dark, ghost, accent;
-  const _CharBox(this.char, this.strokes, this.progress,
-      {required this.dark, required this.ghost, required this.accent});
+  const _CharBox(
+      {required this.char,
+      required this.strokes,
+      required this.progress,
+      required this.dark,
+      required this.ghost,
+      required this.accent});
 
   @override
   Widget build(BuildContext context) {
