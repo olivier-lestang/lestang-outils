@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Regenerates the eight glossary blocks of lib/l10n.dart from the ARB
+   files of lib/l10n/ ( one per interface language: fr, en, es, pt, it,
+   de, zh-Hans, zh-Hant ). The ARB files are the source of truth of the
+   interface translations, this script writes the runtime glossary the
+   application reads; the rest of lib/l10n.dart ( the scaffold around
+   the blocks ) stays untouched.
+   The keys keep their historical form, hyphens and accents ( for
+   example 'hsk-mots' ): the glossary is read at runtime through the
+   translate() function, they are not Dart identifiers, so the official
+   gen_l10n code generator would ask for camelCase keys the day the app
+   adopts it.
+   An ARB file holds JSON: @@locale names the language, an entry
+   carries the text of its key, a key with a {placeholder} documents it
+   under @key, and the missing keys of a partial language ( es, pt,
+   it, de ) fall back to the French block at runtime.
+   Usage: python3 tools/arb_to_l10n.py
+   SPDX-License-Identifier: MIT."""
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+L10N = os.path.join(HERE, '..', 'lib', 'l10n.dart')
+ARBS = os.path.join(HERE, '..', 'lib', 'l10n')
+LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant']
+
+
+def dart_string(text):
+    """the text as a Dart single-quoted literal"""
+    return "'" + text.replace('\\', '\\\\').replace("'", "\\'") + "'"
+
+
+def block(locale):
+    """the glossary entries of one language, as Dart source"""
+    path = os.path.join(ARBS, locale + '.arb')
+    if not os.path.exists(path):
+        sys.exit('ARB file missing: %s' % path)
+    arb = json.load(open(path, encoding='utf-8'))
+    if arb.get('@@locale') != locale:
+        sys.exit('%s declares @@locale %s' % (path, arb.get('@@locale')))
+    out = ["  '%s': {" % locale]
+    for key, value in arb.items():
+        if key.startswith('@'):
+            continue
+        if not isinstance(value, str):
+            sys.exit('%s: the value of %s is not a string' % (path, key))
+        out.append('    %s: %s,' % (dart_string(key), dart_string(value)))
+    out.append('  },')
+    return '\n'.join(out)
+
+
+def main():
+    src = open(L10N, encoding='utf-8').read()
+    lines = src.split('\n')
+    starts = []
+    for i, l in enumerate(lines):
+        m = re.match(r"\s*'([^']+)':\s*\{\s*$", l)
+        if m and m.group(1) in LOCALES:
+            starts.append([i, m.group(1)])
+    if len(starts) != len(LOCALES):
+        sys.exit('expected %d glossary blocks, found %d'
+                 % (len(LOCALES), len(starts)))
+    # the blocks are replaced from the last one to the first: the
+    # offsets of the file stay valid while it is rewritten
+    for i, locale in reversed(starts):
+        end = i + 1
+        while not re.match(r'\s*\},\s*$', lines[end]):
+            end += 1
+        lines[i:end + 1] = block(locale).split('\n')
+    open(L10N, 'w', encoding='utf-8').write('\n'.join(lines))
+    print('lib/l10n.dart regenere depuis les ARB (%d langues)' % len(LOCALES))
+
+
+if __name__ == '__main__':
+    main()

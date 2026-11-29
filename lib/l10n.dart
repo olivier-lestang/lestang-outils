@@ -1,4 +1,8 @@
 /* Interface glossary: eight languages, the system one is followed.
+   The eight blocks below are generated: they come from the ARB files
+   of lib/l10n/ ( one per language, the source of truth of the
+   translations ), tools/arb_to_l10n.py rewrites them; the scaffold
+   around the blocks is hand-written.
    SPDX-License-Identifier: MIT. */
 import 'dart:ui' as ui;
 
@@ -111,8 +115,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'theme-systeme': 'Système',
     'pdf': 'Compression PDF',
     'pdf-titre': 'Compresser un PDF',
-    'pdf-aide':
-        'Le PDF est réduit en images JPEG page par page : plus léger, mais le texte devient une image. Choisissez un DPI élevé pour garder la netteté.',
+    'pdf-aide': 'Le PDF est réduit en images JPEG page par page : plus léger, mais le texte devient une image. Choisissez un DPI élevé pour garder la netteté.',
     'pdf-dpi': 'DPI',
     'pdf-qualite': 'Qualité JPEG',
     'pdf-choisir': 'Choisir un PDF…',
@@ -305,8 +308,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'theme-systeme': 'System',
     'pdf': 'PDF compression',
     'pdf-titre': 'Compress a PDF',
-    'pdf-aide':
-        'The PDF is turned page by page into JPEG images: lighter, but the text becomes an image. Pick a high DPI to keep sharpness.',
+    'pdf-aide': 'The PDF is turned page by page into JPEG images: lighter, but the text becomes an image. Pick a high DPI to keep sharpness.',
     'pdf-dpi': 'DPI',
     'pdf-qualite': 'JPEG quality',
     'pdf-choisir': 'Choose a PDF…',
@@ -499,8 +501,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'theme-systeme': 'Sistema',
     'pdf': 'Compresión PDF',
     'pdf-titre': 'Comprimir un PDF',
-    'pdf-aide':
-        'El PDF se convierte página a página en imágenes JPEG: más ligero, pero el texto se vuelve imagen. Elija un DPI alto para mantener la nitidez.',
+    'pdf-aide': 'El PDF se convierte página a página en imágenes JPEG: más ligero, pero el texto se vuelve imagen. Elija un DPI alto para mantener la nitidez.',
     'pdf-dpi': 'DPI',
     'pdf-qualite': 'Calidad JPEG',
     'pdf-choisir': 'Elegir un PDF…',
@@ -592,8 +593,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'theme-systeme': 'Sistema',
     'pdf': 'Compressão PDF',
     'pdf-titre': 'Comprimir um PDF',
-    'pdf-aide':
-        'O PDF é convertido página a página em imagens JPEG: mais leve, mas o texto torna-se imagem. Escolha um DPI alto para manter a nitidez.',
+    'pdf-aide': 'O PDF é convertido página a página em imagens JPEG: mais leve, mas o texto torna-se imagem. Escolha um DPI alto para manter a nitidez.',
     'pdf-dpi': 'DPI',
     'pdf-qualite': 'Qualidade JPEG',
     'pdf-choisir': 'Escolher um PDF…',
@@ -685,8 +685,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'theme-systeme': 'Sistema',
     'pdf': 'Compressione PDF',
     'pdf-titre': 'Comprimere un PDF',
-    'pdf-aide':
-        'Il PDF viene convertito pagina per pagina in immagini JPEG: più leggero, ma il testo diventa immagine. Scegliere un DPI alto per mantenere la nitidezza.',
+    'pdf-aide': 'Il PDF viene convertito pagina per pagina in immagini JPEG: più leggero, ma il testo diventa immagine. Scegliere un DPI alto per mantenere la nitidezza.',
     'pdf-dpi': 'DPI',
     'pdf-qualite': 'Qualità JPEG',
     'pdf-choisir': 'Scegliere un PDF…',
@@ -778,8 +777,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'theme-systeme': 'System',
     'pdf': 'PDF-Komprimierung',
     'pdf-titre': 'Ein PDF komprimieren',
-    'pdf-aide':
-        'Das PDF wird Seite für Seite in JPEG-Bilder umgewandelt: leichter, aber der Text wird zum Bild. Hoher DPI hält die Schärfe.',
+    'pdf-aide': 'Das PDF wird Seite für Seite in JPEG-Bilder umgewandelt: leichter, aber der Text wird zum Bild. Hoher DPI hält die Schärfe.',
     'pdf-dpi': 'DPI',
     'pdf-qualite': 'JPEG-Qualität',
     'pdf-choisir': 'Ein PDF wählen…',
@@ -871,8 +869,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'theme-systeme': '跟随系统',
     'pdf': 'PDF 压缩',
     'pdf-titre': '压缩 PDF',
-    'pdf-aide':
-        'PDF 会逐页转换为 JPEG 图片：文件更小，但文字会变成图像。请选择较高的 DPI 以保持清晰度。',
+    'pdf-aide': 'PDF 会逐页转换为 JPEG 图片：文件更小，但文字会变成图像。请选择较高的 DPI 以保持清晰度。',
     'pdf-dpi': 'DPI',
     'pdf-qualite': 'JPEG 质量',
     'pdf-choisir': '选择 PDF…',
@@ -1065,8 +1062,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'theme-systeme': '跟隨系統',
     'pdf': 'PDF 壓縮',
     'pdf-titre': '壓縮 PDF',
-    'pdf-aide':
-        'PDF 會逐頁轉換為 JPEG 圖片：檔案更小，但文字會變成圖像。請選擇較高的 DPI 以保持清晰度。',
+    'pdf-aide': 'PDF 會逐頁轉換為 JPEG 圖片：檔案更小，但文字會變成圖像。請選擇較高的 DPI 以保持清晰度。',
     'pdf-dpi': 'DPI',
     'pdf-qualite': 'JPEG 品質',
     'pdf-choisir': '選擇 PDF…',
