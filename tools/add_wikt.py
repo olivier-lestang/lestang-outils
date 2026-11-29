@@ -122,9 +122,9 @@ def main():
     rapport = {}
     for lg in ('it', 'pt', 'de'):
         avec = {v for (v,) in db.execute(
-            "SELECT DISTINCT verbe FROM defs WHERE langue=? AND etiquette LIKE 'angl. Wiktionary%'", (lg,))}
+            "SELECT DISTINCT verb FROM definitions WHERE language=? AND tag LIKE 'angl. Wiktionary%'", (lg,))}
         tous = {v for (v,) in db.execute(
-            "SELECT DISTINCT verbe FROM defs WHERE langue=?", (lg,))}
+            "SELECT DISTINCT verb FROM definitions WHERE language=?", (lg,))}
         sans = tous - avec
         rest = {v: old[lg][v] for v in sans if v in old[lg]}
         api_voulus = sorted(sans - set(rest))
@@ -139,26 +139,26 @@ def main():
             1 for v in api_voulus if api_gloses.get(v)),
             'api_absents': sum(1 for v in api_voulus if not api_gloses.get(v))}
         if not ecrire: continue
-        src_id = dict(db.execute('SELECT nom, id FROM sources'))
+        src_id = dict(db.execute('SELECT name, id FROM sources'))
         idw = src_id.get(WT)
         for v, gs in n_wikt.items():
             cur = list(db.execute(
-                'SELECT pos, rang, verbe, etiquette, texte, id_source, '
-                'date_ajout FROM defs WHERE langue=? AND verbe=? '
-                'ORDER BY rang', (lg, v)))
+                'SELECT pos, rank, verb, tag, text, source_id, '
+                'added FROM definitions WHERE language=? AND verb=? '
+                'ORDER BY rank', (lg, v)))
             if not cur: continue
             pos = cur[0][0]
             date = cur[0][6] or '2026-11-25'
-            db.execute('DELETE FROM defs WHERE langue=? AND verbe=?',
+            db.execute('DELETE FROM definitions WHERE language=? AND verb=?',
                        (lg, v))
             rg = 0
             for g in gs:
-                db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+                db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                            (lg, pos, rg, v, WT, g, idw, '2026-11-25'))
                 rg += 1
                 total_wikt += 1
             for c in cur:
-                db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+                db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                            (lg, pos, rg, v, c[3], c[4], c[5], date))
                 rg += 1
         db.commit()
@@ -166,7 +166,7 @@ def main():
     print('rapport :', json.dumps(rapport))
     print('sens Wikt ajoutes :', total_wikt if ecrire else '( lecture seule )')
     print('sens sans source :', db.execute(
-        'SELECT COUNT(*) FROM defs WHERE id_source IS NULL').fetchone()[0])
+        'SELECT COUNT(*) FROM definitions WHERE source_id IS NULL').fetchone()[0])
     db.close()
 
 if __name__ == '__main__':

@@ -222,21 +222,21 @@ def main():
     atelier = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ICI, 'workshop.db')
     db = sqlite3.connect(atelier)
     # colonnes ajoutees si absentes ( import fait avec un ancien schema )
-    deja = {r[1] for r in db.execute('PRAGMA table_info(verbes)')}
-    if 'groupe' not in deja:
-        db.execute('ALTER TABLE verbes ADD COLUMN groupe INTEGER')
-    if 'particularite' not in deja:
-        db.execute('ALTER TABLE verbes ADD COLUMN particularite TEXT')
+    deja = {r[1] for r in db.execute('PRAGMA table_info(verbs)')}
+    if 'verb_group' not in deja:
+        db.execute('ALTER TABLE verbs ADD COLUMN verb_group INTEGER')
+    if 'pattern' not in deja:
+        db.execute('ALTER TABLE verbs ADD COLUMN pattern TEXT')
     modeles = {}
     for lg, ligne, contenu in db.execute(
-            'SELECT langue, ligne, contenu FROM modeles'):
+            'SELECT language, line, content FROM models'):
         modeles.setdefault(lg, {})[ligne] = contenu
     classes_en_lignes = {ligne: classe_en_ligne(contenu)
                          for ligne, contenu in modeles['en'].items()}
     bilans = {}
     for lg in ('fr', 'en', 'es', 'de', 'it', 'pt', 'pl', 'cs', 'ro'):
         for ligne, verbe in db.execute(
-                'SELECT ligne, verbe FROM verbes WHERE langue=?', (lg,)):
+                'SELECT line, verb FROM verbs WHERE language=?', (lg,)):
             tpl = modeles.get(lg, {}).get(ligne, '')
             if lg == 'fr':
                 g, p = groupe_fr(tpl)
@@ -264,8 +264,8 @@ def main():
                 p = 'irregulier (auxiliaire)'
             if verbe in AUX.get(lg, set()) and lg == 'fr':
                 p = 'irregulier (auxiliaire)'
-            db.execute('UPDATE verbes SET groupe=?, particularite=? '
-                       'WHERE langue=? AND ligne=? AND verbe=?',
+            db.execute('UPDATE verbs SET verb_group=?, pattern=? '
+                       'WHERE language=? AND line=? AND verb=?',
                        (g, p, lg, ligne, verbe))
             bilans[(lg, g, p)] = bilans.get((lg, g, p), 0) + 1
     db.commit()

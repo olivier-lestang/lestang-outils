@@ -225,11 +225,11 @@ def main():
         if source == 'Webster 1913':
             # en realite 3 sens du glossaire angl. Wiktionary ( ligature
             # 'ae' codee en 'a<eum/' par l'extraction kaikki )
-            cond = ("langue='en' AND id_source=1 AND texte LIKE '%<eum%'")
+            cond = ("language='en' AND source_id=1 AND text LIKE '%<eum%'")
         else:
-            cond = 'etiquette=%s' % repr(source)
+            cond = 'tag=%s' % repr(source)
         rows = dict(db.execute(
-            'SELECT rowid, texte FROM defs WHERE ' + cond))
+            'SELECT rowid, text FROM definitions WHERE ' + cond))
         n = 0
         for src, old, new in OCR_FIX:
             if src != source:
@@ -242,21 +242,21 @@ def main():
             rows[rid] = rows[rid].replace(old, new)
             n += 1
             if ecrire:
-                db.execute('UPDATE defs SET texte=? WHERE rowid=?',
+                db.execute('UPDATE definitions SET text=? WHERE rowid=?',
                            (rows[rid], rid))
         print('%-22s : %d sens corriges' % (source, n))
         total += n
     # 2. templates it. Wiktionary
     n = 0
     for rid, t in db.execute(
-            "SELECT rowid, texte FROM defs WHERE langue='it' "
+            "SELECT rowid, text FROM definitions WHERE language='it' "
             "AND etiquette='it. Wiktionary'"):
         if '{' in t:
             new = nettoie_it(t)
             if new != t:
                 n += 1
                 if ecrire:
-                    db.execute('UPDATE defs SET texte=? WHERE rowid=?',
+                    db.execute('UPDATE definitions SET text=? WHERE rowid=?',
                                (new, rid))
     print('%-22s : %d gloses normalisees ( templates )' % ('it. Wiktionary', n))
     total += n
@@ -264,7 +264,7 @@ def main():
         db.commit()
     # controle : plus aucun template ni residu
     rest = db.execute(
-        "SELECT count(*) FROM defs WHERE langue='it' AND etiquette='it. Wiktionary' "
+        "SELECT count(*) FROM definitions WHERE language='it' AND tag='it. Wiktionary' "
         "AND texte LIKE '%{%'").fetchone()[0]
     print('it. Wiktionary restant avec accolades :', rest)
     print('total : %d, mode : %s' % (total, 'ECRITURE' if ecrire else 'lecture seule'))

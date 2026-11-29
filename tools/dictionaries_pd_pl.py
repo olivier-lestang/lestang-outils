@@ -116,8 +116,8 @@ def main():
 
     db = sqlite3.connect(atelier)
     cibles = {v for (v,) in db.execute(
-        "SELECT v.verbe FROM verbes v WHERE v.langue='pl' AND "
-        "v.verbe NOT IN (SELECT verbe FROM defs WHERE langue='pl' "
+        "SELECT v.verb FROM verbs v WHERE v.language='pl' AND "
+        "v.verb NOT IN (SELECT verb FROM definitions WHERE language='pl' "
         "AND etiquette='pl. Wiktionary')")}
     extraits = {}
     for tome in tomes:
@@ -133,21 +133,21 @@ def main():
     print('vedettes verbales Slownik warszawski : %d (cibles: %d)'
           % (len(extraits), len(cibles)))
 
-    deja = {n for (n,) in db.execute('SELECT nom FROM sources')}
+    deja = {n for (n,) in db.execute('SELECT name FROM sources')}
     caract = ('Jan Karłowicz, Adam Kryński, Władysław Niedźwiedzki, '
               'Słownik języka polskiego dit « Słownik warszawski » '
               '( 1900-1927, 8 vol. ), domaine public ; numerisation '
               'archive.org, OCR conserve tel quel')
     if SLOWNIK not in deja:
-        db.execute('INSERT INTO sources(nom, caract) VALUES(?,?)',
+        db.execute('INSERT INTO sources(name, characters) VALUES(?,?)',
                    (SLOWNIK, caract))
-    id_s = {n: i for i, n in db.execute('SELECT id, nom FROM sources')}
+    id_s = {n: i for i, n in db.execute('SELECT id, name FROM sources')}
     bilans, exemples = {}, []
     for (verbe,) in db.execute(
-            "SELECT v.verbe FROM verbes v WHERE v.langue='pl' "
-            "AND v.verbe NOT IN (SELECT verbe FROM defs WHERE "
-            "langue='pl' AND etiquette='pl. Wiktionary') "
-            'GROUP BY v.verbe'):
+            "SELECT v.verb FROM verbs v WHERE v.language='pl' "
+            "AND v.verb NOT IN (SELECT verb FROM definitions WHERE "
+            "language='pl' AND tag='pl. Wiktionary') "
+            'GROUP BY v.verb'):
         senss = extraits.get(verbe)
         if not senss:
             continue
@@ -157,12 +157,12 @@ def main():
                                                 ' | '.join(senss)[:110]))
             bilans[SLOWNIK] = bilans.get(SLOWNIK, 0) + 1
             continue
-        db.execute("DELETE FROM defs WHERE langue='pl' AND verbe=? "
+        db.execute("DELETE FROM definitions WHERE language='pl' AND verb=? "
                    "AND etiquette='angl. Wiktionary'", (verbe,))
-        pos = db.execute('SELECT COALESCE(MAX(pos),-1)+1 FROM defs '
-                         "WHERE langue='pl'").fetchone()[0]
+        pos = db.execute('SELECT COALESCE(MAX(pos),-1)+1 FROM definitions '
+                         "WHERE language='pl'").fetchone()[0]
         for rg, sens in enumerate(senss):
-            db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+            db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                        ('pl', pos, rg, verbe, SLOWNIK, sens,
                         id_s[SLOWNIK], JOUR))
         bilans[SLOWNIK] = bilans.get(SLOWNIK, 0) + 1

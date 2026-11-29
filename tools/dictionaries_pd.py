@@ -131,7 +131,7 @@ def main():
     print('vedettes verbales Figueiredo : %d' % len(pt))
 
     db = sqlite3.connect(atelier)
-    deja = {n for (n,) in db.execute('SELECT nom FROM sources')}
+    deja = {n for (n,) in db.execute('SELECT name FROM sources')}
     for nom, caract in (
             (PETROCCHI, 'Policarpo Petrocchi, Novo dizionario universale '
                         'della lingua italiana ( 1887, 2 vol. ), domaine '
@@ -141,16 +141,16 @@ def main():
                           ' Portuguesa ( 1913 ), domaine public ; '
                           'numerisation archive.org, OCR conserve tel quel')):
         if nom not in deja:
-            db.execute('INSERT INTO sources(nom, caract) VALUES(?,?)',
+            db.execute('INSERT INTO sources(name, characters) VALUES(?,?)',
                        (nom, caract))
-    id_s = {n: i for i, n in db.execute('SELECT id, nom FROM sources')}
+    id_s = {n: i for i, n in db.execute('SELECT id, name FROM sources')}
     bilans = {}
     exemples = []
     for lg, dictionnaire, clit in (('it', it, CLIT_IT), ('pt', pt, CLIT_ES)):
         nom = PETROCCHI if lg == 'it' else FIGUEIREDO
         remplacés = 0
-        for (verbe,) in db.execute('SELECT verbe FROM verbes WHERE langue=? '
-                                   'GROUP BY verbe', (lg,)):
+        for (verbe,) in db.execute('SELECT verb FROM verbs WHERE language=? '
+                                   'GROUP BY verb', (lg,)):
             cible = base_pronominale(verbe, clit) if lg == 'it' else verbe
             senss = dictionnaire.get(cible) or dictionnaire.get(verbe)
             if not senss:
@@ -161,13 +161,13 @@ def main():
                         lg, verbe, ' | '.join(senss)[:110]))
                 bilans[nom] = bilans.get(nom, 0) + 1
                 continue
-            db.execute('DELETE FROM defs WHERE langue=? AND verbe=?',
+            db.execute('DELETE FROM definitions WHERE language=? AND verb=?',
                         (lg, verbe))
             # une seule entree ( pos ) par verbe : rang = position du sens
-            pos = db.execute('SELECT COALESCE(MAX(pos),-1)+1 FROM defs '
-                             'WHERE langue=?', (lg,)).fetchone()[0]
+            pos = db.execute('SELECT COALESCE(MAX(pos),-1)+1 FROM definitions '
+                             'WHERE language=?', (lg,)).fetchone()[0]
             for rg, sens in enumerate(senss):
-                db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+                db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                            (lg, pos, rg, verbe, nom, sens, id_s[nom],
                             '2026-11-25'))
             remplacés += 1

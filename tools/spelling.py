@@ -154,14 +154,14 @@ def main():
     for source, fn in (('Sanders 1876', de_mod), ('Petrocchi 1887', it_mod_t),
                        ('Figueiredo 1913', pt_mod)):
         n = 0
-        lig = db.execute("SELECT rowid, texte FROM defs WHERE etiquette=?",
+        lig = db.execute("SELECT rowid, text FROM definitions WHERE tag=?",
                          (source,)).fetchall()
         for rid, texte in lig:
             new = fn(texte)
             if new != texte:
                 n += 1
                 if ecrire:
-                    db.execute('UPDATE defs SET texte=? WHERE rowid=?', (new, rid))
+                    db.execute('UPDATE definitions SET text=? WHERE rowid=?', (new, rid))
         print('%-15s : %d sens modernises sur %d' % (source, n, len(lig)))
         modifs += n
     if ecrire:

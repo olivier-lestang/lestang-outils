@@ -127,7 +127,7 @@ def main():
     cache_p = sys.argv[4] if len(sys.argv) > 4 else CACHE_DEF
     db = sqlite3.connect(atelier)
     verbes = [v for (v,) in db.execute(
-        'SELECT verbe FROM verbes WHERE langue=?', (lg,))]
+        'SELECT verb FROM verbs WHERE language=?', (lg,))]
     casse = {}
     for v in verbes:
         casse.setdefault(v[0].lower() + v[1:], []).append(v)

@@ -134,40 +134,40 @@ def main():
 
     db = sqlite3.connect(atelier)
     id_s = {n: i for i, n in
-            db.execute('SELECT id, nom FROM sources')}
+            db.execute('SELECT id, name FROM sources')}
     for nom, caract in NOUVELLES_SOURCES:
         if nom not in id_s:
-            cur = db.execute('INSERT INTO sources(nom, caract) VALUES(?,?)',
+            cur = db.execute('INSERT INTO sources(name, characters) VALUES(?,?)',
                              (nom, caract))
             id_s[nom] = cur.lastrowid
 
     # date par defaut selon le lot
-    db.execute("UPDATE verbes SET date_ajout=? WHERE langue!='ro'", (D_INIT,))
-    db.execute("UPDATE verbes SET date_ajout=? WHERE langue='ro'", (D_RO,))
+    db.execute("UPDATE verbs SET added=? WHERE language!='ro'", (D_INIT,))
+    db.execute("UPDATE verbs SET added=? WHERE language='ro'", (D_RO,))
     for lg in ('pl', 'cs', 'ro'):
         nats = natifs.get(lg, set())
         for mot in nats:
-            db.execute('UPDATE verbes SET date_ajout=? WHERE langue=? '
+            db.execute('UPDATE verbs SET added=? WHERE language=? '
                        'AND verbe=?', (D_RO, lg, mot))
-    db.execute("UPDATE defs SET date_ajout=? WHERE langue!='ro'", (D_INIT,))
-    db.execute("UPDATE defs SET date_ajout=? WHERE langue='ro'", (D_RO,))
+    db.execute("UPDATE definitions SET added=? WHERE language!='ro'", (D_INIT,))
+    db.execute("UPDATE definitions SET added=? WHERE language='ro'", (D_RO,))
     for lg in ('pl', 'cs', 'ro'):
         for mot in natifs.get(lg, set()):
-            db.execute('UPDATE defs SET date_ajout=? WHERE langue=? AND '
+            db.execute('UPDATE definitions SET added=? WHERE language=? AND '
                        'verbe=?', (D_RO, lg, mot))
     for lg in wikt_mots:
         for mot in wikt_mots[lg]:
-            db.execute('UPDATE defs SET date_ajout=? WHERE langue=? AND '
+            db.execute('UPDATE definitions SET added=? WHERE language=? AND '
                        'verbe=?', (D_INIT, lg, mot))
 
     # reattribution complete de es/it/pt/de ( lots herites melanges )
-    db.execute("UPDATE defs SET id_source=NULL WHERE langue IN "
+    db.execute("UPDATE definitions SET source_id=NULL WHERE language IN "
                "('es','it','pt','de')")
     # attribution des sources
     bilans = {}
     for langue, etiquette, texte, verbe, pos, rang in db.execute(
-            'SELECT langue, etiquette, texte, verbe, pos, rang FROM defs '
-            'WHERE id_source IS NULL'):
+            'SELECT language, tag, text, verb, pos, rank FROM definitions '
+            'WHERE source_id IS NULL'):
         if langue == 'fr':
             art = littre.get(verbe) or littre.get(verbe.split("'")[-1])
             if art and norme(texte) and norme(texte) in art:
@@ -198,13 +198,13 @@ def main():
             # lexique typique ( someone, the, pre-reform spelling... )
             src = 'angl. Wiktionary' if est_anglais_glossaire(texte) \
                 else 'Glossaire du générateur du projet'
-        db.execute('UPDATE defs SET id_source=? WHERE langue=? AND pos=? '
+        db.execute('UPDATE definitions SET source_id=? WHERE language=? AND pos=? '
                    'AND rang=?', (id_s[src], langue, pos, rang))
         bilans[src] = bilans.get(src, 0) + 1
     db.commit()
-    n = db.execute('SELECT COUNT(*) FROM defs WHERE id_source IS NULL'
+    n = db.execute('SELECT COUNT(*) FROM definitions WHERE source_id IS NULL'
                    ).fetchone()[0]
-    total = db.execute('SELECT COUNT(*) FROM defs').fetchone()[0]
+    total = db.execute('SELECT COUNT(*) FROM definitions').fetchone()[0]
     for src, c in sorted(bilans.items(), key=lambda x: -x[1]):
         print('%-38s %6d' % (src, c))
     print('sense sans source : %d / %d' % (n, total))

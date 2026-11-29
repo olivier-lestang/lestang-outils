@@ -178,41 +178,41 @@ def main():
     # verif que tout existe
     for v, rangs in SUPPR.items():
         for rg in rangs:
-            r = c.execute("select texte from defs where langue='de' and verbe=? and rang=? and etiquette='Sanders 1876' and date_ajout='2026-11-27'", (v, rg)).fetchone()
+            r = c.execute("select text from definitions where language='de' and verb=? and rank=? and tag='Sanders 1876' and added='2026-11-27'", (v, rg)).fetchone()
             if not r:
                 print(f"ABSENT: {v} rang {rg}")
             else:
                 ndel += 1
                 if ECRIRE:
-                    c.execute("delete from defs where langue='de' and verbe=? and rang=? and etiquette='Sanders 1876' and date_ajout='2026-11-27'", (v, rg))
+                    c.execute("delete from definitions where language='de' and verb=? and rank=? and tag='Sanders 1876' and added='2026-11-27'", (v, rg))
     for (v, rg), t in EDIT.items():
-        r = c.execute("select texte from defs where langue='de' and verbe=? and rang=? and etiquette='Sanders 1876'", (v, rg)).fetchone()
+        r = c.execute("select text from definitions where language='de' and verb=? and rank=? and tag='Sanders 1876'", (v, rg)).fetchone()
         if not r:
             print(f"EDIT ABSENT: {v} rang {rg}")
         else:
             nedit += 1
             if ECRIRE:
-                c.execute("update defs set texte=? where langue='de' and verbe=? and rang=? and etiquette='Sanders 1876'", (t, v, rg))
+                c.execute("update definitions set text=? where language='de' and verb=? and rank=? and tag='Sanders 1876'", (t, v, rg))
     for v, rg, t in AJOUT:
         if ECRIRE:
-            pos = c.execute("select MIN(pos) from defs where langue='de' and verbe=?", (v,)).fetchone()[0]
-            c.execute("insert into defs (langue, pos, rang, verbe, etiquette, texte, id_source, date_ajout) values ('de', ?, ?, ?, 'Sanders 1876', ?, 15, '2026-11-27')", (pos, rg, v, t))
+            pos = c.execute("select MIN(pos) from definitions where language='de' and verb=?", (v,)).fetchone()[0]
+            c.execute("insert into definitions (language, pos, rank, verb, tag, text, source_id, added) values ('de', ?, ?, ?, 'Sanders 1876', ?, 15, '2026-11-27')", (pos, rg, v, t))
     print(f"sens a supprimer: {ndel}, edits: {nedit}")
     # pas de renumerotation : le rang peut avoir des trous (cle unique langue+pos+rang),
     # et le blob est regenere sur l'ordre pos,rang, les trous sont sans effet.
     verbes_touches = set(list(SUPPR.keys()) + [x[0] for x in EDIT] + [a[0] for a in AJOUT])
     for v in sorted(verbes_touches):
-        rows = list(c.execute("select rang from defs where langue='de' and verbe=? order by rang", (v,)))
+        rows = list(c.execute("select rank from definitions where language='de' and verb=? order by rank", (v,)))
         if ECRIRE and rows:
             gaps = [i for i in range(1, len(rows)+1) if i not in [r[0] for r in rows]]
             print(f"{v}: rangs restants {[r[0] for r in rows]}")
     # verifie: aucun verbe de sans def
-    zero = list(c.execute("select distinct v.verbe from verbes v where v.langue='de' and not exists (select 1 from defs d where d.langue='de' and d.verbe=v.verbe)"))
+    zero = list(c.execute("select distinct v.verb from verbs v where v.language='de' and not exists (select 1 from definitions d where d.language='de' and d.verb=v.verb)"))
     print("verbes de sans aucune def:", [z[0] for z in zero][:30], len(zero))
     if ECRIRE:
         c.commit()
-        n = c.execute("select count(*) from defs").fetchone()[0]
-        ns = c.execute("select count(*) from defs where langue='de' and etiquette='Sanders 1876' and date_ajout='2026-11-27'").fetchone()[0]
+        n = c.execute("select count(*) from definitions").fetchone()[0]
+        ns = c.execute("select count(*) from definitions where language='de' and tag='Sanders 1876' and added='2026-11-27'").fetchone()[0]
         print(f"ecrit. defs total {n}, sens Sanders du 27-11: {ns}")
 
 main()

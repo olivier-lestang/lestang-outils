@@ -10,10 +10,10 @@
 #   python3 outils/workshop.py verifier [raw.json] [workshop.db] # compare sans écrire
 #   python3 outils/workshop.py stats [workshop.db]
 #
-# ATTENTION : la colonne defs.etiquette est ETIQUETTE AFFICHEE ; pour
+# ATTENTION : la colonne definitions.tag est ETIQUETTE AFFICHEE ; pour
 # pl/cs/ro et les glossaires anglais elle sert aussi de nom de source
-# (sources.nom). Une edition d'etiquette change donc l'affichage dans l'app.
-# id_source est rempli pour les etiquettes correspondant a une source
+# (sources.name). Une edition d'etiquette change donc l'affichage dans l'app.
+# source_id est rempli pour les etiquettes correspondant a une source
 # connue de SOURCES_CONNUES (y compris Academie, Littré, Webster 1913,
 # Real Academia 1913-1914...). IMPORTANT : un import recree l'atelier a
 # partir de raw.json, qui ne transporte pas les attributions calculees
@@ -100,51 +100,51 @@ SOURCES_CONNUES = {
 
 SCHEMA = """
 CREATE TABLE sources (
-    id      INTEGER PRIMARY KEY,
-    nom     TEXT UNIQUE NOT NULL,
-    caract  TEXT NOT NULL DEFAULT ''
+    id         INTEGER PRIMARY KEY,
+    name       TEXT UNIQUE NOT NULL,
+    characters TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE defs (
-    langue      TEXT NOT NULL,
-    pos         INTEGER NOT NULL,   -- rang de l entree dans le blob
-    rang        INTEGER NOT NULL,   -- rang du sens dans l entree
-    verbe       TEXT NOT NULL,
-    etiquette   TEXT,               -- NULL : pas d etiquette dans le brut
-    texte       TEXT NOT NULL,
-    id_source   INTEGER REFERENCES sources(id),
-    date_ajout  TEXT NOT NULL,
-    PRIMARY KEY (langue, pos, rang)
+CREATE TABLE definitions (
+    language   TEXT NOT NULL,
+    pos        INTEGER NOT NULL,   -- rang de l entree dans le blob
+    rank       INTEGER NOT NULL,   -- rang du sens dans l entree
+    verb       TEXT NOT NULL,
+    tag        TEXT,               -- NULL : pas d etiquette dans le brut
+    text       TEXT NOT NULL,
+    source_id  INTEGER REFERENCES sources(id),
+    added      TEXT NOT NULL,
+    PRIMARY KEY (language, pos, rank)
 );
-CREATE INDEX defs_verbe ON defs(langue, verbe);
-CREATE TABLE verbes (
-    langue      TEXT NOT NULL,
-    ligne       INTEGER NOT NULL,   -- groupe de modele dans le blob
-    col         INTEGER NOT NULL,
-    verbe       TEXT NOT NULL,
-    segment     TEXT NOT NULL,      -- morceau brut (formes inclues)
-    date_ajout  TEXT NOT NULL,
-    groupe      INTEGER,            -- fr/es/it/pt 1..3, ro I..IV (1..4)
-    particularite TEXT,             -- en: regulier/irregulier/double ;
+CREATE INDEX definitions_verb ON definitions(language, verb);
+CREATE TABLE verbs (
+    language   TEXT NOT NULL,
+    line       INTEGER NOT NULL,   -- groupe de modele dans le blob
+    col        INTEGER NOT NULL,
+    verb       TEXT NOT NULL,
+    segment    TEXT NOT NULL,      -- morceau brut (formes inclues)
+    added      TEXT NOT NULL,
+    verb_group INTEGER,            -- fr/es/it/pt 1..3, ro I..IV (1..4)
+    pattern    TEXT,               -- en: regulier/irregulier/double ;
                                      -- de: faible/forte ; pl/cs: -terminaison
-    PRIMARY KEY (langue, ligne, col)
+    PRIMARY KEY (language, line, col)
 );
-CREATE INDEX verbes_verbe ON verbes(langue, verbe);
-CREATE TABLE verbes_lignes (
-    langue TEXT NOT NULL,
-    ligne  INTEGER NOT NULL,
-    PRIMARY KEY (langue, ligne)
+CREATE INDEX verbs_verb ON verbs(language, verb);
+CREATE TABLE verb_lines (
+    language TEXT NOT NULL,
+    line    INTEGER NOT NULL,
+    PRIMARY KEY (language, line)
 );
-CREATE TABLE modeles (
-    langue  TEXT NOT NULL,
-    ligne   INTEGER NOT NULL,
-    contenu TEXT NOT NULL,          -- une ligne de la colonne tpl
-    PRIMARY KEY (langue, ligne)
+CREATE TABLE models (
+    language  TEXT NOT NULL,
+    line      INTEGER NOT NULL,
+    content   TEXT NOT NULL,       -- une ligne de la colonne tpl
+    PRIMARY KEY (language, line)
 );
-CREATE TABLE vsrc (
-    langue TEXT NOT NULL,
-    pos    INTEGER NOT NULL,
-    verbe  TEXT NOT NULL,
-    PRIMARY KEY (langue, pos)
+CREATE TABLE verb_sources (
+    language TEXT NOT NULL,
+    pos      INTEGER NOT NULL,
+    verb     TEXT NOT NULL,
+    PRIMARY KEY (language, pos)
 );
 """
 
@@ -172,25 +172,25 @@ def importer(chemin_brut, chemin_db):
     db.executescript(SCHEMA)
     aujourdhui = date.today().isoformat()
     for nom, (n, c) in SOURCES_CONNUES.items():
-        db.execute('INSERT INTO sources(nom, caract) VALUES(?,?)', (n, c))
+        db.execute('INSERT INTO sources(name, characters) VALUES(?,?)', (n, c))
     for lg in PR:
         p = PR[lg]
         # tpl (les lignes vides comptent : pl/cs/ro ont un tpl entierement vide)
         for i, ligne in enumerate(b[cle(p, 'TPL_STR')].split('\n')):
-            db.execute('INSERT INTO modeles VALUES(?,?,?)', (lg, i, ligne))
+            db.execute('INSERT INTO models VALUES(?,?,?)', (lg, i, ligne))
         # verbes (lignes de groupes, entrees separees par des virgules) ;
         # chaque ligne existe dans verbes_lignes, meme sans aucun verbe
         for i, grp in enumerate(b[cle(p, 'VERBS_STR')].split('\n')):
-            db.execute('INSERT INTO verbes_lignes VALUES(?,?)', (lg, i))
+            db.execute('INSERT INTO verb_lines VALUES(?,?)', (lg, i))
             for j, seg in enumerate(grp.split(',')):
                 if seg:
-                    db.execute('INSERT INTO verbes VALUES(?,?,?,?,?,?,?,?)',
+                    db.execute('INSERT INTO verbs VALUES(?,?,?,?,?,?,?,?)',
                                 (lg, i, j, seg.split(':')[0], seg,
                                  aujourdhui, None, None))
         # vsrc
         for i, v in enumerate(b[cle(p, 'VSRC_STR')].split('\n')):
             if v:
-                db.execute('INSERT INTO vsrc VALUES(?,?,?)', (lg, i, v))
+                db.execute('INSERT INTO verb_sources VALUES(?,?,?)', (lg, i, v))
         # defs
         d, _ = defs_txt(b, lg)
         for pos, entree in enumerate(d.split('\x02')):
@@ -202,9 +202,9 @@ def importer(chemin_brut, chemin_db):
                     et, _, tx = sens.partition(ETIQ)
                 else:
                     et, tx = None, sens
-                id_src = db.execute('SELECT id FROM sources WHERE nom=?',
+                id_src = db.execute('SELECT id FROM sources WHERE name=?',
                                     (et,)).fetchone() if et is not None else None
-                db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+                db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                             (lg, pos, rang, verbe, et, tx,
                              id_src[0] if id_src else None, aujourdhui))
     db.commit()
@@ -222,29 +222,29 @@ def exporter(chemin_db, chemin_brut):
         orig_str, etait_b64 = defs_txt(b, lg)
         # tpl
         lignes = [r[0] for r in db.execute(
-            'SELECT contenu FROM modeles WHERE langue=? ORDER BY ligne', (lg,))]
+            'SELECT content FROM models WHERE language=? ORDER BY line', (lg,))]
         b[cle(p, 'TPL_STR')] = '\n'.join(lignes)
         # verbes
         grps = {}
         for ligne, col, seg in db.execute(
-                'SELECT ligne, col, segment FROM verbes WHERE langue=? '
-                'ORDER BY ligne, col', (lg,)):
+                'SELECT line, col, segment FROM verbs WHERE language=? '
+                'ORDER BY line, col', (lg,)):
             grps.setdefault(ligne, {})[col] = seg
         lignes_verbes = [r[0] for r in db.execute(
-            'SELECT ligne FROM verbes_lignes WHERE langue=? ORDER BY ligne',
+            'SELECT line FROM verb_lines WHERE language=? ORDER BY line',
             (lg,))]
         b[cle(p, 'VERBS_STR')] = '\n'.join(
             ','.join(v for _, v in sorted(grps.get(l, {}).items()))
             for l in lignes_verbes)
         # vsrc
         vs = [r[0] for r in db.execute(
-            'SELECT verbe FROM vsrc WHERE langue=? ORDER BY pos', (lg,))]
+            'SELECT verb FROM verb_sources WHERE language=? ORDER BY pos', (lg,))]
         b[cle(p, 'VSRC_STR')] = '\n'.join(vs)
         # defs
         ent = {}
         for pos, rang, verbe, et, tx in db.execute(
-                'SELECT pos, rang, verbe, etiquette, texte FROM defs '
-                'WHERE langue=? ORDER BY pos, rang', (lg,)):
+                'SELECT pos, rank, verb, tag, text FROM definitions '
+                'WHERE language=? ORDER BY pos, rank', (lg,)):
             sens = (ETIQ.join([et, tx]) if et is not None else tx)
             ent.setdefault(pos, []).append((verbe, sens))
         morceaux = []
@@ -288,27 +288,27 @@ def verifier(chemin_brut, chemin_db):
         reconstruits = {}
         # tpl
         reconstruits['tpl'] = '\n'.join(r[0] for r in db.execute(
-            'SELECT contenu FROM modeles WHERE langue=? ORDER BY ligne', (lg,)))
+            'SELECT content FROM models WHERE language=? ORDER BY line', (lg,)))
         # verbes
         grps = {}
         for ligne, col, seg in db.execute(
-                'SELECT ligne, col, segment FROM verbes WHERE langue=? '
-                'ORDER BY ligne, col', (lg,)):
+                'SELECT line, col, segment FROM verbs WHERE language=? '
+                'ORDER BY line, col', (lg,)):
             grps.setdefault(ligne, {})[col] = seg
         lv = [r[0] for r in db.execute(
-            'SELECT ligne FROM verbes_lignes WHERE langue=? ORDER BY ligne',
+            'SELECT line FROM verb_lines WHERE language=? ORDER BY line',
             (lg,))]
         reconstruits['verbs'] = '\n'.join(
             ','.join(v for _, v in sorted(grps.get(l, {}).items()))
             for l in lv)
         # vsrc
         reconstruits['vsrc'] = '\n'.join(r[0] for r in db.execute(
-            'SELECT verbe FROM vsrc WHERE langue=? ORDER BY pos', (lg,)))
+            'SELECT verb FROM verb_sources WHERE language=? ORDER BY pos', (lg,)))
         # defs
         ent = {}
         for pos, rang, verbe, et, tx in db.execute(
-                'SELECT pos, rang, verbe, etiquette, texte FROM defs '
-                'WHERE langue=? ORDER BY pos, rang', (lg,)):
+                'SELECT pos, rank, verb, tag, text FROM definitions '
+                'WHERE language=? ORDER BY pos, rank', (lg,)):
             ent.setdefault(pos, []).append(
                 (verbe, ETIQ.join([et, tx]) if et is not None else tx))
         reconstruits['defs'] = '\x02'.join(
@@ -332,10 +332,10 @@ def stats(db):
     print('sources : %d' % db.execute(
         'SELECT COUNT(*) FROM sources').fetchone()[0])
     for lg in PR:
-        n = db.execute('SELECT COUNT(*) FROM defs WHERE langue=?', (lg,)).fetchone()[0]
-        v = db.execute('SELECT COUNT(*) FROM verbes WHERE langue=?', (lg,)).fetchone()[0]
-        s = db.execute('SELECT COUNT(*) FROM defs WHERE langue=? '
-                       'AND id_source IS NULL', (lg,)).fetchone()[0]
+        n = db.execute('SELECT COUNT(*) FROM definitions WHERE language=?', (lg,)).fetchone()[0]
+        v = db.execute('SELECT COUNT(*) FROM verbs WHERE language=?', (lg,)).fetchone()[0]
+        s = db.execute('SELECT COUNT(*) FROM definitions WHERE language=? '
+                       'AND source_id IS NULL', (lg,)).fetchone()[0]
         print('%s : %d verbes, %d sens, %d sens sans source rattachee'
               % (lg, v, n, s))
 

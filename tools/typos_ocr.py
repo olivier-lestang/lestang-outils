@@ -45,12 +45,12 @@ def main():
     for source in ('Sanders 1876', 'Petrocchi 1887', 'Figueiredo 1913'):
         n = 0
         for rid, texte in db.execute(
-                "SELECT rowid, texte FROM defs WHERE etiquette=?", (source,)):
+                "SELECT rowid, text FROM definitions WHERE tag=?", (source,)):
             new = corrige(texte)
             if new != texte:
                 n += 1
                 if ecrire:
-                    db.execute('UPDATE defs SET texte=? WHERE rowid=?', (new, rid))
+                    db.execute('UPDATE definitions SET text=? WHERE rowid=?', (new, rid))
         print('%-15s : %d sens corriges' % (source, n))
         total += n
     if ecrire:

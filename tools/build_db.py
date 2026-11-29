@@ -71,21 +71,21 @@ def copie_atelier(db, langue):
     """Recopie les tables normalisees d une langue depuis workshop.db."""
     ws = sqlite3.connect(os.path.join(ICI, 'workshop.db'))
     for src, dst in [
-        ('SELECT ligne, col, verbe, segment, date_ajout, groupe,'
-         ' particularite FROM verbes WHERE langue=?',
+        ('SELECT line, col, verb, segment, added, verb_group,'
+         ' pattern FROM verbs WHERE language=?',
          'INSERT INTO verbs VALUES(?,?,?,?,?,?,?)'),
-        ('SELECT ligne FROM verbes_lignes WHERE langue=?',
+        ('SELECT line FROM verb_lines WHERE language=?',
          'INSERT INTO verb_rows VALUES(?)'),
-        ('SELECT ligne, contenu FROM modeles WHERE langue=?',
+        ('SELECT line, content FROM models WHERE language=?',
          'INSERT INTO models VALUES(?,?)'),
-        ('SELECT pos, rang, verbe, etiquette, texte, id_source, date_ajout'
-         ' FROM defs WHERE langue=?',
+        ('SELECT pos, rank, verb, tag, text, source_id, added'
+         ' FROM definitions WHERE language=?',
          'INSERT INTO definitions VALUES(?,?,?,?,?,?,?)'),
-        ('SELECT pos, verbe FROM vsrc WHERE langue=?',
+        ('SELECT pos, verb FROM verb_sources WHERE language=?',
          'INSERT INTO verb_sources VALUES(?,?)')]:
         db.executemany(dst, ws.execute(src, (langue,)).fetchall())
     db.executemany('INSERT INTO sources VALUES(?,?,?)',
-                   ws.execute('SELECT id, nom, caract FROM sources').fetchall())
+                   ws.execute('SELECT id, name, characters FROM sources').fetchall())
     ws.close()
 
 

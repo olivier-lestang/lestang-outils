@@ -81,7 +81,7 @@ def main():
     bilans = {'etiquette': 0, 'texte': 0}
     exemples = {'etiquette': [], 'texte': []}
     rows = list(db.execute(
-        'SELECT langue, pos, rang, verbe, etiquette, texte FROM defs'))
+        'SELECT language, pos, rank, verb, tag, text FROM definitions'))
     for lg, pos, rang, verbe, et, tx in rows:
         ne = nettoie_etiquette(et) if et else et
         if ne != et:
@@ -96,8 +96,8 @@ def main():
             if len(exemples['texte']) < 12:
                 exemples['texte'].append(exempl)
         if ecrire and (ne != et or nt != tx):
-            db.execute('UPDATE defs SET etiquette=?, texte=? '
-                       'WHERE langue=? AND pos=? AND rang=?',
+            db.execute('UPDATE definitions SET tag=?, text=? '
+                       'WHERE language=? AND pos=? AND rank=?',
                        (ne, nt, lg, pos, rang))
     if ecrire:
         db.commit()

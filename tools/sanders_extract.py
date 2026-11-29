@@ -69,8 +69,8 @@ def main():
 
     db = sqlite3.connect(dbp)
     formes = {}
-    for (v,) in db.execute("SELECT verbe FROM verbes WHERE langue='de' "
-                           "GROUP BY verbe"):
+    for (v,) in db.execute("SELECT verb FROM verbs WHERE language='de' "
+                           "GROUP BY verb"):
         for x in variantes(v):
             formes.setdefault(x.lower(), v)
     inventaire = {v for v in formes.values()}
@@ -161,25 +161,25 @@ def main():
         print('   %-15s %s' % (v, res[v][0][:95]))
 
     if ecrire:
-        db.execute("INSERT OR IGNORE INTO sources(nom,caract) VALUES(?,?)",
+        db.execute("INSERT OR IGNORE INTO sources(name,characters) VALUES(?,?)",
                    (SANDERS, 'Daniel Sanders, Woerterbuch der deutschen '
                              'Sprache ( 1876, 3 vol. ), domaine public ; '
                              'OCR maison Tesseract modele frk ( 2026-11-25 )'))
-        id_s = dict((n, i) for i, n in db.execute('SELECT id, nom FROM sources'))
+        id_s = dict((n, i) for i, n in db.execute('SELECT id, name FROM sources'))
         n = 0
         for v, senss in res.items():
-            db.execute("DELETE FROM defs WHERE langue='de' AND verbe=?", (v,))
-            pos = db.execute("SELECT COALESCE(MAX(pos),-1)+1 FROM defs "
-                             "WHERE langue='de'").fetchone()[0]
+            db.execute("DELETE FROM definitions WHERE language='de' AND verb=?", (v,))
+            pos = db.execute("SELECT COALESCE(MAX(pos),-1)+1 FROM definitions "
+                             "WHERE language='de'").fetchone()[0]
             for rg, sens in enumerate(senss):
-                db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+                db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                            ('de', pos, rg, v, SANDERS, sens, id_s[SANDERS],
                             '2026-11-25'))
             n += 1
         db.commit()
         print('%d verbes de remplaces' % n)
         print('defs sans source : %d' % db.execute(
-            "SELECT COUNT(*) FROM defs WHERE id_source IS NULL").fetchone()[0])
+            "SELECT COUNT(*) FROM definitions WHERE source_id IS NULL").fetchone()[0])
     db.close()
     print('mode : %s' % ('ECRITURE' if ecrire else 'lecture seule'))
 

@@ -139,8 +139,8 @@ def main():
 
     db = sqlite3.connect('file:%s?mode=ro' % dbp, uri=True)
     formes = {}
-    for (v,) in db.execute("SELECT verbe FROM verbes WHERE langue='de' "
-                           "GROUP BY verbe"):
+    for (v,) in db.execute("SELECT verb FROM verbs WHERE language='de' "
+                           "GROUP BY verb"):
         for x in variantes(v):
             formes.setdefault(x.lower(), v)
     db.close()

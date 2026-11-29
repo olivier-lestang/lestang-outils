@@ -112,15 +112,15 @@ RENV = [
 ]
 
 MOTS = (
-    "SELECT DISTINCT pos, verbe FROM defs WHERE langue=? AND id_source=1 "
-    "AND (etiquette='angl. Wiktionary' OR etiquette IS NULL)")
+    "SELECT DISTINCT pos, verb FROM definitions WHERE language=? AND source_id=1 "
+    "AND (tag='angl. Wiktionary' OR tag IS NULL)")
 SENS = (
-    'SELECT rang, texte, date_ajout FROM defs WHERE langue=? AND verbe=? '
-    'AND id_source=1 AND (etiquette=\'angl. Wiktionary\' OR etiquette '
-    'IS NULL) ORDER BY rang')
+    'SELECT rank, text, added FROM definitions WHERE language=? AND verb=? '
+    'AND source_id=1 AND (tag=\'angl. Wiktionary\' OR tag '
+    'IS NULL) ORDER BY rank')
 EFFACE = (
-    'DELETE FROM defs WHERE langue=? AND pos=? AND verbe=? AND '
-    'id_source=1 AND (etiquette=\'angl. Wiktionary\' OR etiquette '
+    'DELETE FROM definitions WHERE language=? AND pos=? AND verb=? AND '
+    'source_id=1 AND (tag=\'angl. Wiktionary\' OR tag '
     'IS NULL)')
 
 
@@ -147,10 +147,10 @@ def main():
 
     db = sqlite3.connect(atelier)
     idt = {n: i for i, n in db.execute(
-        'SELECT id, nom FROM sources')}.get(ETIQ)
+        'SELECT id, name FROM sources')}.get(ETIQ)
     if idt is None:
         cur = db.execute(
-            'INSERT INTO sources(nom, caract) VALUES(?,?)',
+            'INSERT INTO sources(name, characters) VALUES(?,?)',
             (ETIQ, 'Glossaire anglais du Wiktionary traduit par le '
              'projet (traductions en cours, CC BY-SA 4.0)'))
         idt = cur.lastrowid
@@ -192,13 +192,13 @@ def main():
     ok = 0
     for lg, pos, v, rg, et, tx, date in tidy:
         db.execute(EFFACE, (lg, pos, v))
-        db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+        db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                    (lg, pos, rg, v, et, tx, idt, date))
         ok += 1
     db.commit()
     print('sens traduits ecrits : %d' % ok)
     print('sens sans source :', db.execute(
-        'SELECT COUNT(*) FROM defs WHERE id_source IS NULL').fetchone()[0])
+        'SELECT COUNT(*) FROM definitions WHERE source_id IS NULL').fetchone()[0])
     db.close()
 
 

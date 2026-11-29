@@ -49,10 +49,10 @@ def main():
     cache = json.load(open(cache_p, encoding='utf-8'))
 
     db = sqlite3.connect(atelier)
-    id_s = {n: i for i, n in db.execute('SELECT id, nom FROM sources')}
+    id_s = {n: i for i, n in db.execute('SELECT id, name FROM sources')}
     for nom, caract in CARACT.items():
         if nom not in id_s:
-            cur = db.execute('INSERT INTO sources(nom, caract) VALUES(?,?)',
+            cur = db.execute('INSERT INTO sources(name, characters) VALUES(?,?)',
                              (nom, caract))
             id_s[nom] = cur.lastrowid
 
@@ -60,7 +60,7 @@ def main():
     for lg, etiq in ETIQ.items():
         natifs[lg] = {}
         les_verbes = {v for (v,) in db.execute(
-            'SELECT verbe FROM verbes WHERE langue=?', (lg,))}
+            'SELECT verb FROM verbs WHERE language=?', (lg,))}
         for v, gloses in cache.get(lg, {}).items():
             if v not in les_verbes:
                 continue
@@ -84,17 +84,17 @@ def main():
         idw = id_s[etiq]
         for v, gs in natifs[lg].items():
             cur = list(db.execute(
-                'SELECT pos, rang, etiquette, texte, id_source, date_ajout '
-                'FROM defs WHERE langue=? AND verbe=? ORDER BY rang',
+                'SELECT pos, rank, tag, text, source_id, added '
+                'FROM definitions WHERE language=? AND verb=? ORDER BY rank',
                 (lg, v)))
             if not cur:
                 continue
             pos = cur[0][0]
             date = cur[0][5] or JOUR
-            db.execute('DELETE FROM defs WHERE langue=? AND verbe=?', (lg, v))
+            db.execute('DELETE FROM definitions WHERE language=? AND verb=?', (lg, v))
             rg = 0
             for g in gs:
-                db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+                db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                            (lg, pos, rg, v, etiq, g, idw, JOUR))
                 rg += 1
                 total += 1
@@ -104,7 +104,7 @@ def main():
                 if (c[2] or '') == 'angl. Wiktionary':
                     retires += 1
                     continue
-                db.execute('INSERT INTO defs VALUES(?,?,?,?,?,?,?,?)',
+                db.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                            (lg, pos, rg, v, c[2], c[3], c[4], date))
                 rg += 1
         db.commit()
@@ -112,7 +112,7 @@ def main():
     print('sens natifs ecrits : %d | sens anglais retires : %d'
           % (total, retires))
     print('sens sans source :', db.execute(
-        'SELECT COUNT(*) FROM defs WHERE id_source IS NULL').fetchone()[0])
+        'SELECT COUNT(*) FROM definitions WHERE source_id IS NULL').fetchone()[0])
     db.close()
 
 
