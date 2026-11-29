@@ -179,6 +179,96 @@ class InfoScreen extends StatelessWidget {
           'licence MIT ou apparentee Apache.',
           style: style),
       const SizedBox(height: 8),
+      const Text('Taille de la fenêtre',
+          style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(
+          'La fenêtre s ouvre en pixels logiques, pas en pixels '
+          'physiques : la mise à l échelle du moniteur ( le DPI de '
+          'Windows ) convertit les uns en les autres, la taille '
+          'apparente de la fenêtre est la même pour une même diagonale '
+          'd écran, seule la netteté change avec la définition. Un écran '
+          'qui offre au plus 1080 pixels logiques de hauteur ouvre la '
+          'fenêtre sur toute sa hauteur utile ( la barre des tâches '
+          'reste en dehors ), les écrans plus généreux gardent la '
+          'taille de 1280 × 720 logiques. Sur Android il n y a pas de '
+          'fenêtre : l application occupe l écran de l appareil, ce '
+          'réglage ne concerne que les ordinateurs.',
+          style: style),
+      const SizedBox(height: 6),
+      Table(
+        border: TableBorder.all(width: 0.5, color: Colors.grey),
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        columnWidths: const {
+          0: FlexColumnWidth(1.1),
+          1: FlexColumnWidth(1.3),
+          2: FlexColumnWidth(1.4),
+          3: FlexColumnWidth(1.4),
+          4: FlexColumnWidth(1.6),
+        },
+        children: [
+          for (final row in const [
+            [
+              'Diagonale',
+              'Définition',
+              'Mise à l échelle',
+              'Écran logique',
+              'Fenêtre à l ouverture'
+            ],
+            [
+              '27 pouces',
+              '1920 × 1080',
+              '100 %',
+              '1920 × 1080',
+              '1280 × hauteur utile'
+            ],
+            [
+              '27 pouces',
+              '2560 × 1440',
+              '100 %',
+              '2560 × 1440',
+              '1280 × 720'
+            ],
+            [
+              '27 pouces',
+              '3840 × 2160',
+              '150 %',
+              '2560 × 1440',
+              '1280 × 720'
+            ],
+            [
+              '27 pouces',
+              '3840 × 2160',
+              '200 %',
+              '1920 × 1080',
+              '1280 × hauteur utile'
+            ],
+            [
+              '13 pouces',
+              '1920 × 1080',
+              '125 %',
+              '1536 × 864',
+              '1280 × hauteur utile'
+            ],
+          ])
+            TableRow(
+              decoration: row[0] == 'Diagonale'
+                  ? const BoxDecoration(
+                      color: Color.fromARGB(20, 128, 128, 128))
+                  : null,
+              children: [
+                for (final cell in row)
+                  Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Text(cell,
+                          style: row[0] == 'Diagonale'
+                              ? const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)
+                              : style)),
+              ],
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
       Text(
           'Météo : Météo-France, MET Norvège, IPMA Portugal, JMA Japon, NWS États-Unis, BOM Australie, HKO Hong Kong, Open-Meteo et wttr.in ; source nationale par pays, sans clé.',
           style: style),
