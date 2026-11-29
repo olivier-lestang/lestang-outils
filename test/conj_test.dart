@@ -6,6 +6,31 @@ import 'package:lestang_outils/conj/engines.dart';
 
 void main() {
   test('the conjugation engines', _verify);
+  test('every cell is clean', _cleanScan);
+}
+
+void _cleanScan() {
+  final data =
+      jsonDecode(File('test/data.json').readAsStringSync()) as Map<String, dynamic>;
+  final langs = ['fr', 'es', 'it', 'pt', 'de', 'pl', 'cs', 'ro'];
+  var bad = <String>[];
+  for (final l in langs) {
+    final d = data[l] as Map<String, dynamic>;
+    final t = ConjugTables.from(l, d['tpl'] as String, d['verbs'] as String,
+        d['defs'] as String, d['vsrc'] as String);
+    for (final v in t.set.verbs) {
+      for (final m in t.render(v)) {
+        for (final tn in m.tenses) {
+          for (final x in tn.val) {
+            if (x == '-' || x != x.trim()) {
+              bad.add('$l $v ${m.name}|${tn.name}: "$x"');
+            }
+          }
+        }
+      }
+    }
+  }
+  expect(bad, isEmpty, reason: 'dash or untrimmed cells: ${bad.take(20).join(' ; ')}');
 }
 
 void _verify() {
@@ -55,6 +80,14 @@ void _verify() {
   expect_(games['fr']!.definition('aimer').isNotEmpty, 'fr def aimer');
   final cl = cell('fr', 'laver', 'Indicatif', 'présent', 0, clit: true);
   expect_(cl == 'me lave', 'fr se laver présent (got: $cl)');
+  // defective verbs: an empty participle yields an empty cell, never a
+  // trailing space after the auxiliary
+  final chInf = cell('fr', 'chaloir', 'Infinitif', 'passé', 0);
+  expect_(chInf == '', 'fr chaloir infinitif passé vide (got: "$chInf")');
+  expect_(
+      cell('fr', 'éclore', 'Indicatif', 'passé composé', 0) ==
+          'suis éclos (éclose)',
+      'fr éclore passé composé');
   expect_(
       games['fr']!.header('aller')['auxiliaire'] == 'être', 'fr aller être');
 
@@ -103,6 +136,13 @@ void _verify() {
   expect_(
       cell('es', 'ser', 'Participio', 'presente', 0) == 'siendo',
       'es gerundio ser');
+  // pronominal gerund: written accent on the suffix + attached clitic
+  expect_(
+      cell('es', 'alegrarse', 'Participio', 'presente', 0) == 'alegrándose',
+      'es gerundio alegrarse');
+  expect_(
+      cell('es', 'teñir', 'Participio', 'presente', 0) == 'tiñendo',
+      'es gerundio teñir (endo after ñ)');
 
   // IT
   expect_(cell('it', 'capire', 'Indicativo', 'presente', 1) == 'capisci',
@@ -123,6 +163,15 @@ void _verify() {
       'it essere present');
   expect_(cell('it', 'bere', 'Indicativo', 'presente', 1) == 'bevi',
       'it bere present');
+  // no dictionary-style stress marks on non-final syllables
+  final vz = cell('it', 'viziare', 'Indicativo', 'presente', 0);
+  expect_(vz == 'vizio', 'it viziare vizio (got: $vz)');
+  final sc = cell('it', 'scomparire', 'Indicativo', 'presente', 0);
+  expect_(sc == 'scompaio', 'it scomparire scompaio (got: $sc)');
+  // plural agreement with essere in compound tenses
+  final scPp = cell('it', 'scomparire', 'Indicativo', 'passato prossimo', 3);
+  expect_(scPp == 'siamo scomparsi',
+      'it scomparire pp noi plural (got: $scPp)');
 
   // PT
   final pnPt =
@@ -138,6 +187,15 @@ void _verify() {
       'pt dormir stem change');
   expect_(cell('pt', 'haver', 'Indicativo', 'presente', 1) == 'hás',
       'pt haver present');
+  // você/vocês imperative follows the present subjunctive
+  expect_(
+      cell('pt', 'tocar', 'Imperativo', 'presente', 1) == 'toque' &&
+          cell('pt', 'tocar', 'Imperativo', 'presente', 4) == 'toquem',
+      'pt tocar imperative voce/voces');
+  expect_(
+      cell('pt', 'ir', 'Imperativo', 'presente', 1) == 'vá' &&
+          cell('pt', 'ir', 'Imperativo', 'presente', 4) == 'vão',
+      'pt ir imperative');
   expect_(games['pt']!.definition('falar').isNotEmpty, 'pt def falar');
 
   // DE

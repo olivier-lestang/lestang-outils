@@ -334,7 +334,18 @@ class Fr {
       } else {
         f2 = fx;
       }
-      if (pp != null) f2 = '$f2 ${_part(i, pp, etre)}';
+      /* a compound without participle ( the generator leaves the
+         participle of some defective verbs empty ) displays nothing,
+         never a bare auxiliary with a trailing space */
+      if (pp != null) {
+        final part = _part(i, pp, etre);
+        if (part.isEmpty) {
+          vals.add('');
+          labels.add(pers[i]);
+          continue;
+        }
+        f2 = '$f2 $part';
+      }
       vals.add(f2);
       labels.add(_elide(pers[i], f2.split(' ').first));
     }
@@ -355,7 +366,12 @@ class Fr {
       }
       var cell = fx + (clitic ? '-${['toi', 'nous', 'vous'][i]}' : '');
       if (pp != null) {
-        cell = '$cell ${_part(i == 0 ? 0 : (i == 1 ? 3 : 4), pp, etre)}';
+        final part = _part(i == 0 ? 0 : (i == 1 ? 3 : 4), pp, etre);
+        if (part.isEmpty) {
+          out.add('');
+          continue;
+        }
+        cell = '$cell $part';
       }
       out.add(cell);
     }
@@ -416,14 +432,20 @@ class Fr {
       'féminin pluriel'
     ];
     final moods = <Mood>[];
+    /* the participle of the defective verbs can be empty: the past
+       infinitive then stays empty, without a trailing space */
+    final ppSing = _part(0, f['pp']!, clitic || usesEtre);
+    final ppres = f['ppres']![0];
     moods.add(Mood('Infinitif', [
       Tense('présent', ['—'], [clitic ? pronominalize(v) : v]),
       Tense('passé', [
         '—'
       ], [
-        clitic
-            ? '${pronominalize('être')} ${_part(0, f['pp']!, true)}'
-            : '${A['inf']![0]} ${_part(0, f['pp']!, usesEtre)}'
+        ppSing.isEmpty
+            ? ''
+            : (clitic
+                ? '${pronominalize('être')} $ppSing'
+                : '${A['inf']![0]} $ppSing')
       ], [
         f['finPp']!.isNotEmpty ? f['finPp']![0] : ''
       ])
@@ -477,7 +499,7 @@ class Fr {
       Tense(
           'présent',
           ['—'],
-          [clitic ? pronominalize(f['ppres']![0]) : f['ppres']![0]],
+          [ppres.isEmpty ? '' : (clitic ? pronominalize(ppres) : ppres)],
           f['finPpres']!),
       Tense('passé', P4, f['pp']!, f['finPp']!),
     ]));
@@ -676,6 +698,15 @@ class Es {
     return out;
   }
 
+  /* The reflexive gerund takes the clitic with the written accent:
+     "alegrando" -> "alegrándose". */
+  static String _gerundClitic(String g) {
+    if (g.endsWith('ando')) return '${g.substring(0, g.length - 4)}ándose';
+    if (g.endsWith('iendo')) return '${g.substring(0, g.length - 5)}iéndose';
+    if (g.endsWith('yendo')) return '${g.substring(0, g.length - 5)}yéndose';
+    return g.isEmpty ? g : '${g}se';
+  }
+
   List<Mood> render(String v) {
     final clitic = pronominal(v);
     final f = _forms(v), H = _haberAux();
@@ -712,8 +743,7 @@ class Es {
           f['finImp']!.take(5).toList()),
     ]));
     moods.add(Mood('Participio', [
-      Tense(
-          'pasado',
+      Tense('pasado',
           const [
             'masculino singular',
             'masculino plural',
@@ -722,7 +752,17 @@ class Es {
           ],
           (f['pp4']!),
           f['finPp4']),
-      Tense('presente', ['gerundio'], f['ger']!, f['gerBrut']),
+      Tense(
+          'presente',
+          ['gerundio'],
+          [
+            for (final g in f['ger']!)
+              clitic ? _gerundClitic(g) : g
+          ],
+          [
+            for (final g in f['gerBrut']!)
+              clitic ? _gerundClitic(g) : g
+          ]),
     ]));
     return moods;
   }
@@ -800,8 +840,48 @@ class It {
     return IberianForms(tp, set.stemOf[v] ?? '');
   }
 
-  String participle(IberianForms r, String v) {
-    final pp = r.c.length > 8 ? r.c[8].join(',') : '';
+  /* The generator of the project marks the stressed syllable of every
+     Italian form with a written accent, the way a pronunciation
+     dictionary does ( "vìzio", "viziàmo", "scompàrso" ). Standard
+     Italian writes only the accents of the final vowels ( "è",
+     "scomparirò", "può" ): the marks followed by a letter are stripped
+     here, the final ones and the apostrophed monosyllables like
+     "dì'" stay. The generator never marks the Spanish and the
+     Portuguese, whose accents are real, so only Italy strips. */
+  static const _stressed = {'à': 'a', 'è': 'e', 'é': 'e', 'ì': 'i',
+      'ò': 'o', 'ó': 'o', 'ù': 'u'};
+  static final _letter = RegExp(r'[A-Za-z]');
+  static String _plain(String s) {
+    if (!_letter.hasMatch(s)) return s;
+    final cs = s.split('');
+    var marked = false;
+    for (final c in cs) {
+      if (_stressed.containsKey(c)) {
+        marked = true;
+        break;
+      }
+    }
+    if (!marked) return s;
+    final out = StringBuffer();
+    for (var i = 0; i < cs.length; i++) {
+      final c = cs[i];
+      if (_stressed.containsKey(c) &&
+          i + 1 < cs.length &&
+          _letter.hasMatch(cs[i + 1])) {
+        out.write(_stressed[c]);
+      } else {
+        out.write(c);
+      }
+    }
+    return out.toString();
+  }
+
+  static List<String> _plainAll(List<String> xs) =>
+      [for (final x in xs) _plain(x)];
+
+  String participle(List<List<String>> c, IberianForms r, String v) {
+    final pp = c.length > 8 ? c[8].join(',') : '';
+    if (pp == '-') return '';
     if (pp.startsWith('+')) return '${r.stem}${pp.substring(1)}';
     if (pp.isNotEmpty) return pp;
     if (v.endsWith('are')) return '${r.stem}ato';
@@ -819,19 +899,41 @@ class It {
 
   List<Mood> render(String v) {
     final r = sheet(v);
-    final pp = participle(r, v);
-    final auxFields = r.c.length > 9 ? r.c[9] : const ['a'];
+    /* the fields of the verb carry the stress marks of the generator:
+     they leave the sheet stripped */
+    final c = [for (final f in r.c) _plainAll(f)];
+    final pp = _plain(participle(c, r, v));
+    final auxFields = c.length > 9 ? c[9] : const ['a'];
     final auxName =
         auxFields.isNotEmpty && auxFields[0].contains('e') ? 'essere' : 'avere';
     List<String> aux(String field) => _aux(auxName, field);
     List<String> auxEnd(String field) {
-      final r = IberianForms(
+      final ra = IberianForms(
           set.tpls[set.tplOf[auxName]!], set.stemOf[auxName] ?? '');
-      return iberianEnds(r.stem, r.c[_ix[field]!]);
+      return iberianEnds(ra.stem, ra.c[_ix[field]!]);
     }
 
-    List<String> compound(List<String> a) =>
-        a.map((h) => h.isEmpty ? '' : '$h $pp').toList();
+    /* the participle agrees with the plural persons of the compounds
+       of essere ( "siamo scomparso" was wrong ): the verbs that carry
+       a clitic ( "lavarsi", "andarsene" ) keep the citation form of
+       the generator, their clitic moves in front of the auxiliary and
+       the plain agreement would corrupt them */
+    final ppPlural = auxName == 'essere' && v.endsWith('re') &&
+            (pp.endsWith('o') || pp.endsWith('e'))
+        ? '${pp.substring(0, pp.length - 1)}i'
+        : pp;
+    List<String> compound(List<String> a) {
+      final out = <String>[];
+      for (var i = 0; i < a.length; i++) {
+        final h = a[i];
+        if (h.isEmpty || pp.isEmpty) {
+          out.add('');
+          continue;
+        }
+        out.add('$h ${i >= 3 ? ppPlural : pp}');
+      }
+      return out;
+    }
     const per1 = ['io', 'tu', 'lui·lei', 'noi', 'voi', 'loro'];
     const per2 = [
       'che io',
@@ -853,29 +955,30 @@ class It {
         : conjDerivedEnd(pp, v);
     moods.add(Mood('Infinito', [
       Tense('presente', ['—'], [v]),
-      Tense('passato', ['—'], ['${aux('P')[0]} $pp'], [finPp]),
+      Tense('passato', ['—'],
+          [pp.isEmpty ? '' : '${aux('P')[0]} $pp'], [finPp]),
     ]));
     moods.add(Mood('Indicativo', [
-      simple('presente', r.c[0]),
-      simple('imperfetto', r.c[1]),
-      simple('passato remoto', r.c[2]),
-      simple('futuro semplice', r.c[3]),
+      simple('presente', c[0]),
+      simple('imperfetto', c[1]),
+      simple('passato remoto', c[2]),
+      simple('futuro semplice', c[3]),
       Tense('passato prossimo', per1, compound(aux('P')), auxEnd('P')),
       Tense('trapassato', per1, compound(aux('I')), auxEnd('I')),
       Tense('futuro anteriore', per1, compound(aux('F')), auxEnd('F')),
     ]));
     moods.add(Mood('Condizionale', [
-      simple('presente', r.c[4]),
+      simple('presente', c[4]),
       Tense('passato', per1, compound(aux('C')), auxEnd('C')),
     ]));
     moods.add(Mood('Congiuntivo', [
-      simpleSub('presente', r.c[5]),
-      simpleSub('imperfetto', r.c[6]),
+      simpleSub('presente', c[5]),
+      simpleSub('imperfetto', c[6]),
       Tense('passato', per2, compound(aux('S1')), auxEnd('S1')),
       Tense('trapassato', per2, compound(aux('S2')), auxEnd('S2')),
     ]));
     moods.add(Mood('Imperativo', [
-      Tense('presente', impPer, r.full(r.c[7]), iberianEnds(r.stem, r.c[7])),
+      Tense('presente', impPer, r.full(c[7]), iberianEnds(r.stem, c[7])),
     ]));
     moods.add(Mood('Participio', [
       Tense('passato', ['participio passato'], [pp], [finPp]),
@@ -905,6 +1008,7 @@ class Pt {
 
   String participle(IberianForms r) {
     final pp = r.c.length > 8 ? r.c[8].join(',') : '';
+    if (pp == '-') return '';
     if (pp.startsWith('!')) return pp.substring(1);
     return '${r.stem}$pp';
   }
@@ -919,8 +1023,9 @@ class Pt {
       return iberianEnds(r.stem, r.c[_ix[field]!]);
     }
 
-    List<String> compound(List<String> a) =>
-        a.map((h) => h.isEmpty ? '' : '$h $pp').toList();
+    List<String> compound(List<String> a) => a
+        .map((h) => h.isEmpty || pp.isEmpty ? '' : '$h $pp')
+        .toList();
     const per1 = ['eu', 'tu', 'ele·ela', 'nós', 'vós', 'eles·elas'];
     const per2 = [
       'que eu',
@@ -936,13 +1041,37 @@ class Pt {
     Tense simpleSub(String name, List<String> pieces) =>
         Tense(name, per2, r.full(pieces), iberianEnds(r.stem, pieces));
 
+    /* você, nós and vocês of the affirmative imperative are always the
+       forms of the present subjunctive; some templates of the
+       generator had kept the plain endings of the indicative
+       ( "tocem" instead of "toquem" ): the subjunctive forms override
+       them, the tu and vós of the data stay untouched */
+    final impPieces = r.c.length > 7 ? r.c[7] : const <String>[];
+    final s1Pieces = r.c.length > 5 ? r.c[5] : const <String>[];
+    final impVal = r.full(impPieces);
+    final impEnd = iberianEnds(r.stem, impPieces);
+    final s1Val = r.full(s1Pieces);
+    final s1End = iberianEnds(r.stem, s1Pieces);
+    const kFrom = [2, 3, 5];
+    const kTo = [1, 2, 4];
+    for (var k = 0; k < 3; k++) {
+      final cv = kFrom[k] < s1Val.length ? s1Val[kFrom[k]] : '';
+      final iv = kTo[k] < impVal.length ? impVal[kTo[k]] : '';
+      if (cv.isEmpty || cv == '-' || iv.isEmpty || iv == '-') continue;
+      impVal[kTo[k]] = cv;
+      if (kTo[k] < impEnd.length && kFrom[k] < s1End.length) {
+        impEnd[kTo[k]] = s1End[kFrom[k]];
+      }
+    }
+
     final moods = <Mood>[];
     final finPp = r.stem.isNotEmpty && pp.startsWith(r.stem) && pp.length > r.stem.length
         ? pp.substring(r.stem.length)
         : conjDerivedEnd(pp, v);
     moods.add(Mood('Infinitivo', [
       Tense('impessoal', ['—'], [v]),
-      Tense('composto', ['—'], ['${aux('P')[0]} $pp'], [finPp]),
+      Tense('composto', ['—'],
+          [pp.isEmpty ? '' : '${aux('P')[0]} $pp'], [finPp]),
     ]));
     moods.add(Mood('Indicativo', [
       simple('presente', r.c[0]),
@@ -964,7 +1093,7 @@ class Pt {
       Tense('pretérito mais-que-perfeito composto', per2, compound(aux('S2')), auxEnd('S2')),
     ]));
     moods.add(Mood('Imperativo', [
-      Tense('presente', impPer, r.full(r.c[7]), iberianEnds(r.stem, r.c[7])),
+      Tense('presente', impPer, impVal, impEnd),
     ]));
     moods.add(Mood('Particípio', [
       Tense('passado', ['particípio passado'], [pp], [finPp]),

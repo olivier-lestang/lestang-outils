@@ -24,7 +24,8 @@ flutter build apk --release          # Android
 flutter build windows --release      # Windows, etc.
 ```
 
-Les tests (moteurs de conjugaison, 30 contrôles sur les données réelles) :
+Les tests (moteurs de conjugaison, plus de 100 contrôles sur les données
+réelles et un balayage des 60 402 verbes conjugues) :
 
 ```bash
 flutter test
@@ -723,6 +724,28 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 99 de la grande verification des conjugaisons ( code seul )** : les
+  60 402 verbes conjugues des huit langues a modele passent au balayage
+  complet ( plus les 19 070 verbes irreguliers anglais ), le constat :
+  l italien de la base ecrivait l accent de dictionnaire sur la syllabe
+  tonique dans presque tous ses modeles ( « vizio » s affichait avec un
+  accent grave sur sa premiere syllabe, « scompa- » tonique dans le
+  participe, tous les temps composes touches ), le moteur depouille ces
+  accents parasites et ne garde que les accents finaux legitimes
+  ( la troisieme personne de essere, les futurs, « puo » ), l accord du
+  pluriel avec essere revient dans les temps composes ( « siamo
+  scomparsi » ), l imperatif portugais de voce et voces suit le present
+  du conjuntivo ( tocar : « toque », « toquem », ir : « va », « vao » ),
+  le gerondio espagnol pronominal porte son accent ecrit et son
+  clitique attache ( « alegrandose » avec l accent ecrit sur le
+  a du suffixe ),
+  les cellules tiret des donnees ne s affichent plus et un participe
+  vide ne laisse plus d espace trainant apres l auxiliaire ( francais
+  deffectif « chaloir » ) ; le test ajoute un balayage des 60 402
+  verbes qui refuse toute cellule tiret ou mal coupee, plus 9
+  assertions ciblees ( italien « vizio » et « siamo scomparsi »,
+  portugais « toquem », espagnol « alegrandose » et « tinendo »,
+  francais « chaloir » et « eclore » ) ;
 - **Lot 98 des pieges de conjugaison ( code seul )** : audit des 9 langues
   sur les verges piege connus, cinq corrections moteurs : les champs de
   formes entieres marques « ! » sur la premiere personne ne collent plus
