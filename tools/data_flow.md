@@ -16,56 +16,80 @@ flowchart LR
     HS["drkameleon, CFDICT, Make Me a Hanzi"]
   end
   subgraph TR["Fichiers de transport du dépôt (tools/)"]
-    RAW["raw.json<br>conjugaisons compactes"]
+    RAW["raw.json<br>conjugaisons et cartes compactes"]
     CJ["countries.json gelé"]
-    TSV["hsk_mots.tsv, hsk_francais.tsv,<br>hsk_traits.tsv"]
+    WB["world-borders-10m.b64.part*"]
   end
-  subgraph ATL["tools/workshop.db : l'atelier SQL, jamais lu par l'app"]
+  subgraph ATL["tools/workshop.db : l'atelier SQL,<br>jamais lu par l'app"]
     direction LR
     V[("verbes, verbes_lignes, modeles")]
     D[("defs, vsrc, sources")]
   end
-  subgraph LIV["assets/lestang_outils.db : la base livrée à l'app"]
-    C[("conj_raw")]
-    G[("geo, points")]
-    P[("pays")]
-    H[("hsk_mots, hsk_francais, hsk_traits")]
-    M[("meta : la version")]
+  subgraph CJDB["assets/db/conjugation_{xx}.db : une par langue<br>( 9 bases, de conjugation_fr.db<br>à conjugation_ro.db )"]
+    direction LR
+    P[("payload : lu par l'app")]
+    N[("verbs, verb_rows, models,<br>definitions, verb_sources,<br>sources : atelier de la langue")]
+  end
+  subgraph GDB["assets/db/geo.db"]
+    direction LR
+    F[("features : lu par l'app")]
+    L[("places : lu par l'app")]
+    C[("countries : lu par l'app")]
+  end
+  subgraph HDB["assets/db/hsk.db"]
+    direction LR
+    W[("hsk_words : lu par l'app")]
+    FR[("hsk_french : lu par l'app")]
+    ST[("hsk_strokes : lu par l'app")]
   end
   APP["lib/database.dart puis les écrans"]
   WEB -->|"extract.js"| RAW
   RAW -->|"nettoyages, enrichissements"| RAW
   RAW -->|"workshop.py import"| ATL
   ATL -->|"workshop.py export"| RAW
-  RAW -->|"build_db.py"| C
-  NE -->|"scripts de préparation, build_db.py"| G
+  RAW -->|"build_db.py"| P
+  ATL -->|"build_db.py, migrate_dbs.py<br>( langue seule )"| N
+  NE -->|"scripts de préparation, build_db.py"| F
+  NE -->|"scripts de préparation, build_db.py"| L
   WD -->|"fetch_wikidata.py, merge_countries.py"| CJ
-  CJ -->|"build_countries.py"| P
-  HS -->|"générations du lot 81"| TSV
-  TSV -->|"hsk_to_db.py"| H
-  C --> APP
-  G --> APP
+  CJ -->|"build_countries.py"| C
+  NE -->|"world_borders_10m.py"| F
+  WB -->|"world_borders_10m.py"| F
+  HS -->|"générations du lot 81"| MIG["migrate_dbs.py<br>( migration unique )"]
+  MIG --> W
+  MIG --> FR
+  MIG --> ST
   P --> APP
-  H --> APP
+  F --> APP
+  L --> APP
+  C --> APP
+  W --> APP
+  FR --> APP
+  ST --> APP
 ```
 
-La table `meta` de la base livrée n'est reliée à aucune source : les
+La table `meta` de chaque base n'est reliée à aucune source : les
 scripts de construction y écrivent la version, et l'application la lit
-pour décider si elle recopie l'asset au premier lancement.
+pour décider si elle recopie l'asset au premier usage. Les tables du
+HSK de hsk.db ne sont plus alimentées par un fichier de transport :
+depuis la migration unique, hsk.db est sa propre source de vérité et
+`build_db.py` la recopie telle quelle.
 
-## Les deux bases
+## Les bases du dépôt
 
-| | `tools/workshop.db` | `assets/lestang_outils.db` |
-|---|---|---|
-| Rôle | atelier SQL des conjugaisons, source de vérité, tables normalisées éditables dans un GUI SQLite | base embarquée que l'application lit |
-| Contenu | conjugaisons seules, forme normalisée | conj_raw compact + cartes + pays + HSK |
-| Taille | 45,8 Mo | 36 Mo (avant pays et HSK) |
-| Lue par | les scripts `tools/` uniquement | `lib/database.dart` (lecture seule, copiée dans le dossier de l'application au premier lancement, recopiée quand `meta.version` diffère de `databaseVersion`) |
+| | `tools/workshop.db` | `assets/db/conjugation_{xx}.db` | `assets/db/geo.db` | `assets/db/hsk.db` |
+|---|---|---|---|---|
+| Rôle | atelier SQL des conjugaisons, source de vérité, tables normalisées éditables dans un GUI SQLite | livraison par langue : la charge utile compacte lue par l'app + l'atelier de cette langue | livraison des cartes et des pays | livraison du chinois, sa propre source de vérité |
+| Contenu | 9 langues, tables verbes, verbes_lignes, modeles, defs, vsrc, sources | payload ( tpl, verbs, defs, vsrc ) + verbs, verb_rows, models, definitions, verb_sources, sources | features, places, countries | hsk_words, hsk_french, hsk_strokes |
+| Lue par | les scripts `tools/` uniquement | `lib/database.dart` ( payload ), l'atelier de la langue reste à l'édition | `lib/database.dart` ( features, places, countries ) | `lib/hsk/` ( hsk_words, hsk_french, hsk_strokes ) |
 
-Les deux bases ne fusionnent pas : l'une est un atelier d'édition,
-l'autre un artefact de livraison. Le pont entre les deux est
-`tools/raw.json` : `workshop.py import` le lit, `workshop.py export`
-le régénère, `build_db.py` le compresse dans `conj_raw`.
+L'atelier `tools/workshop.db` garde ses noms de tables historiques en
+français ; les bases de livraison de `assets/db/` portent toutes des
+noms anglais. Les deux mondes se rencontrent dans
+`tools/build_db.py` et `tools/migrate_dbs.py`, qui recopient les
+tables normalisées d'une langue en renommant les colonnes au passage
+( langue implicite dans la base par langue, date_ajout en added,
+groupe en verb_group, particularite en pattern, etiquette en tag... ).
 
 ## Conjugaisons
 
@@ -86,16 +110,21 @@ le régénère, `build_db.py` le compresse dans `conj_raw`.
    le classement des verbes. Les éditions manuelles se font ici.
 4. `python3 tools/workshop.py export` régénère `tools/raw.json` depuis
    l'atelier.
-5. `python3 tools/build_db.py` écrit la table `conj_raw` de la base
-   livrée : 36 lignes, 9 langues × 4 chaînes. Côté application,
-   `lib/database.dart` charge les quatre chaînes d'une langue et les
-   décode en une passe dans un isolate (`ConjugTables.from`,
-   `lib/conj/engines.dart`).
+5. `python3 tools/build_db.py` écrit les neuf
+   `assets/db/conjugation_{xx}.db` : la table `payload` ( les quatre
+   chaînes compactes, l'ancienne conj_raw ) depuis raw.json, les
+   tables normalisées de la langue depuis l'atelier. Côté
+   application, `lib/database.dart` ouvre la base de la langue,
+   charge les quatre chaînes et les décode en une passe dans un
+   isolate (`ConjugTables.from`, `lib/conj/engines.dart`).
 
-`tools/raw_orig.json` est la copie de sauvegarde de l'extraction
-d'origine, avant tout enrichissement.
+`tools/raw.json` reste le pont entre l'atelier et la livraison : c'est
+le transport de l'extraction du web ( step 1 ), la cible des
+enrichissements, et la source de la charge utile. `tools/raw_orig.json`
+est la copie de sauvegarde de l'extraction d'origine, avant tout
+enrichissement.
 
-## Cartes (tables `geo` et `points`)
+## Cartes ( tables `features` et `places` de geo.db )
 
 Les sources externes (contours et routes IGN/geo.api.gouv.fr,
 Eurostat GISCO, Natural Earth, HydroRIVERS, UNECE, MarineRegions,
@@ -103,56 +132,65 @@ GeoNames, extraits OpenStreetMap de Geofabrik) passent par les scripts
 de préparation (`lakes_prepare.py`, `make_union_lakes.py`,
 `make_france_points.py`, `world_borders_10m.py` qui décode
 `world-borders-10m.b64.part*`) puis par `build_db.py`, qui écrit les
-géométries en BLOB float32 dans `geo` et les repères dans `points`.
-Les projections propres à chaque carte (cosinus de longitude pour la
-France et l'Union) sont appliquées au moment de la construction.
+géométries en BLOB float32 dans `features` et les repères dans
+`places`. Les projections propres à chaque carte (cosinus de
+longitude pour la France et l'Union) sont appliquées au moment de la
+construction.
 
-## Pays (table `pays`)
+## Pays ( table `countries` de geo.db )
 
 1. `tools/fetch_wikidata.py` collecte les faits des 255 pays et
    territoires ISO 3166-1 depuis Wikidata (CC0) ;
 2. `tools/merge_countries.py` y fusionne les drapeaux SVG de la
    collection flag-icons (MIT) et écrit le `tools/countries.json` gelé ;
-3. `python3 tools/build_countries.py` crée la table `pays` de la base
-   livrée (nom, population, langues, monnaies, superficie, indicatifs,
-   drapeau).
+3. `python3 tools/build_countries.py` crée la table `countries` de
+   `assets/db/geo.db` (name, population, languages, currencies,
+   area, calling_codes, flag) ; `build_db.py` l'appelle aussi, une
+   reconstruction complète inclut donc les pays.
 
 `lib/countries.dart` n'est pas engendré par un script du dépôt :
 c'est la constante des noms traduits des 255 pays dans les huit
 langues de l'interface (générée une fois, conservée comme source),
 utilisée par le dialogue des villes marquées de la carte du monde.
 
-## Chinois HSK (tables `hsk_mots`, `hsk_francais`, `hsk_traits`)
+## Chinois HSK ( tables `hsk_words`, `hsk_french`, `hsk_strokes` de hsk.db )
 
 1. Les sources externes : listes HSK 3.0, pinyin, radicaux et sens
    anglais du dépôt drkameleon (compilateur des listes officielles,
    sens du CC-CEDICT), traductions françaises du CFDICT revu par
    Chine Informations, médianes de Make Me a Hanzi (dérivées des
    polices Arphic PL KaitiM GB et UKai) ;
-2. les fichiers de transport : `tools/hsk_mots.tsv` (10 969 mots :
-   niveau, hanzi, pinyin, radical, sens anglais), `tools/hsk_francais.tsv`
-   (10 633 traductions), `tools/hsk_traits.tsv` (les médianes des
-   2 970 caractères en base 36, canvas 1024) ;
-3. `python3 tools/hsk_to_db.py` crée les trois tables dans la base
-   livrée et met à jour `meta.version` ; `build_db.py` l'appelle aussi,
-   une reconstruction complète inclut donc le HSK ;
+2. `tools/migrate_dbs.py` a fait entrer une bonne fois les trois
+   tables dans `assets/db/hsk.db` depuis l'ancienne base unique ( la
+   migration a lu les tables que `tools/hsk_to_db.py` y avait
+   remplies depuis les fichiers transport `hsk_*.tsv`, tous deux
+   retirés du dépôt depuis ) ;
+3. la base ne se régénère plus : `hsk.db` est sa propre source de
+   vérité, `build_db.py` la recopie telle quelle ; une correction se
+   fait directement dans la base ( un GUI SQLite suffit ) ;
 4. l'écran HSK charge les trois tables en une passe à sa première
    ouverture (`lib/hsk/hsk_data.dart` charge et trie les mots,
    `hsk_french.dart` les sens français, `hanzi_strokes.dart` décode
    les médianes et retourne l'axe y).
 
-## Glossaire de l'interface
+## Glossaire de l'interface ( fichiers ARB )
 
-`lib/l10n.dart` n'est engendré par rien : les huit blocs de traduction
-(fr, en, es, pt, it, de, zh-Hans, zh-Hant) sont écrits à la main dans
-le code, la classe `Translator` et la variable `appLanguage`
-choisissent le bloc. C'est le seul élément multilingue qui ne vit ni
-dans la base ni dans un fichier de transport.
+Les traductions de l'interface vivent dans les huit fichiers ARB de
+`lib/l10n/` (fr, en, es, pt, it, de, zh-Hans, zh-Hant) : un ARB est
+du JSON avec, en plus, `@@locale` pour la langue et des entrées `@clé`
+documentant les substituts ; les quatre langues partielles (es, pt,
+it, de) ne portent que leurs clés propres, les manquantes retombent
+sur le français à l'exécution. `python3 tools/arb_to_l10n.py`
+régénère les huit blocs du glossaire de `lib/l10n.dart` depuis les
+ARB : l'application lit toujours la constante, la source de vérité
+des textes est le fichier ARB. `lib/countries.dart` reste la seule
+constante multilingue écrite à la main.
 
-## La base du dépôt peut être en retard sur le code
+## Les bases du dépôt peuvent être en retard sur le code
 
-La base `assets/lestang_outils.db` du dépôt n'est pas réécrite à
-chaque lot : les scripts qui la complètent (`build_countries.py`,
-`hsk_to_db.py`) se lancent sur la machine de construction. Après un
-`git pull`, une base fraîchement clonée ne sert que de point de
-départ : les tables `pays` et `hsk_*` demandent les deux scripts.
+Les bases binaires de `assets/db/` ne se poussent pas par lots de
+code : `tools/migrate_dbs.py` et `tools/build_db.py` se lancent sur
+la machine de construction. Après un `git pull`, des bases
+fraîchement clonées ne servent que de point de départ : la migration
+unique puis, plus tard, les reconstructions complètes, se font
+localement, et les bases régénérées se committent avec le dépôt.

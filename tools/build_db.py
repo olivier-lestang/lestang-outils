@@ -1,7 +1,17 @@
 # -*- coding: utf-8 -*-
 """
-Construit vibetab.db (SQLite) depuis raw.json, l'extraction des constantes
-de donnees du projet vibetab. SPDX-License-Identifier: MIT.
+Construit les bases par domaine de assets/db/ depuis raw.json (l'extraction
+des constantes de donnees du projet vibetab) et l'atelier tools/workshop.db :
+  - geo.db : features, places puis countries ( via build_countries ) ;
+  - conjugation_{xx}.db : payload ( les quatre chaines compactes que
+    l application lit ) + tables normalisees de l atelier pour la
+    langue, en noms anglais ;
+  - hsk.db : recopie tel quel, la base du chinois est sa propre source
+    de verite ( les fichiers transport hsk_*.tsv n existent plus ).
+
+L'ancienne base unique assets/lestang_outils.db ne se reconstruit plus :
+tools/migrate_dbs.py l'a separee une fois, la reconstruction complete
+passe par ce script. SPDX-License-Identifier: MIT.
 
 Les geometries vivent dans le plan propre de chaque carte, comme dans le
 fichier HTML d origine :
@@ -17,13 +27,68 @@ import gzip
 import json
 import math
 import os
+import shutil
 import sqlite3
 import struct
 import sys
 
-import hsk_to_db
+import build_countries
+import world_borders_10m
 
 ICI = os.path.dirname(os.path.abspath(__file__))
+SORTIES = os.path.join(ICI, '..', 'assets', 'db')
+
+# meme valeur que databaseVersion dans lib/database.dart
+VERSION = '1.6.0'
+
+CONJ_SCHEMA = """
+PRAGMA journal_mode=OFF;
+CREATE TABLE payload(kind TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE verbs(line INTEGER, col INTEGER, verb TEXT, segment TEXT,
+    added TEXT, verb_group INTEGER, pattern TEXT, PRIMARY KEY(line, col));
+CREATE INDEX verbs_verb ON verbs(verb);
+CREATE TABLE verb_rows(line INTEGER PRIMARY KEY);
+CREATE TABLE models(line INTEGER PRIMARY KEY, content TEXT);
+CREATE TABLE definitions(pos INTEGER, rank INTEGER, verb TEXT, tag TEXT,
+    text TEXT, source_id INTEGER, added TEXT, PRIMARY KEY(pos, rank));
+CREATE INDEX definitions_verb ON definitions(verb);
+CREATE TABLE verb_sources(pos INTEGER PRIMARY KEY, verb TEXT);
+CREATE TABLE sources(id INTEGER PRIMARY KEY, name TEXT UNIQUE, characters TEXT);
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
+"""
+
+GEO_SCHEMA = """
+PRAGMA journal_mode=OFF;
+CREATE TABLE features(map TEXT, layer TEXT, label TEXT, n INTEGER, geom BLOB);
+CREATE INDEX features_map_layer ON features(map, layer);
+CREATE TABLE places(map TEXT, layer TEXT, name TEXT, x REAL, y REAL, info TEXT);
+CREATE INDEX places_map_layer ON places(map, layer);
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+def copie_atelier(db, langue):
+    """Recopie les tables normalisees d une langue depuis workshop.db."""
+    ws = sqlite3.connect(os.path.join(ICI, 'workshop.db'))
+    for src, dst in [
+        ('SELECT ligne, col, verbe, segment, date_ajout, groupe,'
+         ' particularite FROM verbes WHERE langue=?',
+         'INSERT INTO verbs VALUES(?,?,?,?,?,?,?)'),
+        ('SELECT ligne FROM verbes_lignes WHERE langue=?',
+         'INSERT INTO verb_rows VALUES(?)'),
+        ('SELECT ligne, contenu FROM modeles WHERE langue=?',
+         'INSERT INTO models VALUES(?,?)'),
+        ('SELECT pos, rang, verbe, etiquette, texte, id_source, date_ajout'
+         ' FROM defs WHERE langue=?',
+         'INSERT INTO definitions VALUES(?,?,?,?,?,?,?)'),
+        ('SELECT pos, verbe FROM vsrc WHERE langue=?',
+         'INSERT INTO verb_sources VALUES(?,?)')]:
+        db.executemany(dst, ws.execute(src, (langue,)).fetchall())
+    db.executemany('INSERT INTO sources VALUES(?,?,?)',
+                   ws.execute('SELECT id, nom, caract FROM sources').fetchall())
+    ws.close()
+
+
 COS = math.cos(46.245 * math.pi / 180.0)
 
 
@@ -141,25 +206,18 @@ def contour_pays(e, joint, cosmo):
     return cle, seg_avec_cordes(e[i + 1:], joint, 1000.0, cosmo)
 
 
-def principal(brut, sortie):
-    db = sqlite3.connect(sortie)
-    db.executescript("""
-PRAGMA journal_mode=OFF;
-CREATE TABLE meta(cle TEXT PRIMARY KEY, valeur TEXT);
-CREATE TABLE conj_raw(langue TEXT, quoi TEXT, valeur TEXT, PRIMARY KEY(langue, quoi));
-CREATE TABLE geo(carte TEXT, couche TEXT, etiquette TEXT, n INTEGER, geom BLOB);
-CREATE INDEX geo_cch ON geo(carte, couche);
-CREATE TABLE points(carte TEXT, couche TEXT, nom TEXT, x REAL, y REAL, info TEXT);
-CREATE INDEX points_cch ON points(carte, couche);
-""")
+def principal(brut, dossier):
+    os.makedirs(dossier, exist_ok=True)
+    db = sqlite3.connect(os.path.join(dossier, 'geo.db'))
+    db.executescript(GEO_SCHEMA)
 
     def geom(carte, couche, pts, etiquette=''):
         if len(pts) > 1:
-            db.execute('INSERT INTO geo VALUES(?,?,?,?,?)',
+            db.execute('INSERT INTO features VALUES(?,?,?,?,?)',
                        (carte, couche, etiquette, len(pts), blob(pts)))
 
     def pt(carte, couche, nom, x, y, info=''):
-        db.execute('INSERT INTO points VALUES(?,?,?,?,?,?)',
+        db.execute('INSERT INTO places VALUES(?,?,?,?,?,?)',
                    (carte, couche, nom, x, y, info))
 
     joint = cordes(brut)
@@ -180,19 +238,27 @@ CREATE INDEX points_cch ON points(carte, couche);
         ('ro', 'RO_TPL_STR', 'RO_VERBS_STR', None),
     ]
     for lg, tpl, verbs, defs_b64 in langues:
-        db.execute('INSERT INTO conj_raw VALUES(?,?,?)', (lg, 'tpl', brut[tpl]))
-        db.execute('INSERT INTO conj_raw VALUES(?,?,?)', (lg, 'verbs', brut[verbs]))
+        conj = sqlite3.connect(
+            os.path.join(dossier, 'conjugation_%s.db' % lg))
+        conj.executescript(CONJ_SCHEMA)
+        conj.execute('INSERT INTO payload VALUES(?,?)', ('tpl', brut[tpl]))
+        conj.execute('INSERT INTO payload VALUES(?,?)',
+                     ('verbs', brut[verbs]))
         txt = brut['%s_DEFS_STR' % lg.upper()] if defs_b64 is None else dezippe(defs_b64)
-        db.execute('INSERT INTO conj_raw VALUES(?,?,?)', (lg, 'defs', txt))
+        conj.execute('INSERT INTO payload VALUES(?,?)', ('defs', txt))
         nb = len([e for e in txt.split('\u0002') if e])
-        print('  conj %s : %d definitions' % (lg, nb))
         # source de chaque verbe : liste de ceux venus du Wiktionary
         cle_src = '%s_VSRC_STR' % lg.upper()
         if cle_src in brut:
             vsrc = brut[cle_src]
-            db.execute('INSERT INTO conj_raw VALUES(?,?,?)', (lg, 'vsrc', vsrc))
+            conj.execute('INSERT INTO payload VALUES(?,?)', ('vsrc', vsrc))
             print('  conj %s : %d verbes du Wiktionary' %
                   (lg, len([e for e in vsrc.split('\n') if e])))
+        copie_atelier(conj, lg)
+        conj.execute('INSERT INTO meta VALUES(?,?)', ('version', VERSION))
+        conj.commit()
+        conj.close()
+        print('  conjugation_%s.db : %d definitions' % (lg, nb))
 
     # ---------------------------------------------- carte de France
     # contours administratifs reels (milliemes, premier absolu puis deltas)
@@ -337,7 +403,7 @@ CREATE INDEX points_cch ON points(carte, couche);
                 pt('union', couche, 'index:' + f[0], 0.0, 0.0, f[1])
     noms_er = [n for n in brut['UE_ER_NAMES_STR'].split(',') if n]
     for i, n in enumerate(noms_er):
-        db.execute('INSERT INTO points VALUES(?,?,?,?,?,?)',
+        db.execute('INSERT INTO places VALUES(?,?,?,?,?,?)',
                    ('union', 'noms-eroutes', n, 0.0, 0.0, str(i)))
 
     # ---------------------------------------------- carte du monde
@@ -366,21 +432,38 @@ CREATE INDEX points_cch ON points(carte, couche);
         if len(f) >= 4:
             pt('monde', 'villes', f[0], float(f[1]) / COS, float(f[2]), 'pop=' + f[3])
 
-    # le HSK suit le reste des donnees : les trois tables se remplissent
-    # depuis les tsv de tools, et inject() ecrit aussi la version de
-    # meta ( meme valeur que databaseVersion dans lib/database.dart : la
-    # copie installee par l application est reprise depuis l asset si
-    # elle differe ).
-    hsk_to_db.inject(db)
+    # les pays suivent la geo : build_countries ecrit la table countries
+    # puis la version de meta ( meme valeur que databaseVersion dans
+    # lib/database.dart : la copie installee par l application est
+    # reprise depuis l asset si elle differe )
+    build_countries.fill(db)
+    db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)',
+               ('version', VERSION))
     db.commit()
     db.close()
+
+    # les frontieres du monde passent a la precision 1:10M : la couche
+    # ne vit pas dans raw.json, world_borders_10m la decode depuis ses
+    # fragments b64
+    nb, sommets = world_borders_10m.fill(os.path.join(dossier, 'geo.db'))
+    print('  Monde : %d contours 1:10M, %d sommets' % (nb, sommets))
+
+    # le HSK est sa propre source de verite : la base existante se
+    # recopie telle quelle, elle ne se regenere pas
+    hsk = os.path.join(dossier, 'hsk.db')
+    origine = os.path.join(ICI, '..', 'assets', 'db', 'hsk.db')
+    if os.path.abspath(hsk) != os.path.abspath(origine) or not os.path.exists(hsk):
+        if not os.path.exists(origine):
+            sys.exit('assets/db/hsk.db est absent : la base du chinois ne se '
+                     'regenere pas, elle doit voyager avec le depot')
+        shutil.copyfile(origine, hsk)
+    print('  hsk.db recopiee ( source de verite )')
 
 
 if __name__ == '__main__':
     entree = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ICI, 'raw.json')
-    sortie = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ICI, '..', 'assets', 'lestang_outils.db')
-    os.makedirs(os.path.dirname(sortie), exist_ok=True)
+    dossier = sys.argv[2] if len(sys.argv) > 2 else SORTIES
     with open(entree, encoding='utf-8') as f:
         brut = json.load(f)
-    principal(brut, sortie)
-    print('base ecrite :', sortie, os.path.getsize(sortie), 'octets')
+    principal(brut, dossier)
+    print('bases ecrites dans :', dossier)
