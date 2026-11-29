@@ -44,11 +44,62 @@ const _codes = <String, String>{
   'ro': 'RO',
 };
 
+/* China: the red field and the five yellow stars of the flag, drawn
+   with a CustomPaint sized like the other flags ( 24x16 ). */
+class _ChinaPainter extends CustomPainter {
+  const _ChinaPainter();
+
+  void _star(Canvas canvas, Offset c, double r) {
+    final p = Path();
+    for (var i = 0; i < 10; i++) {
+      final a = -math.pi / 2 + i * math.pi / 5;
+      final rr = i.isEven ? r : r * .382;
+      final o = Offset(c.dx + rr * math.cos(a), c.dy + rr * math.sin(a));
+      i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+    }
+    p.close();
+    canvas.drawPath(p, Paint()..color = const Color(0xffffde00));
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+        Offset.zero & size, Paint()..color = const Color(0xffde2910));
+    _star(canvas, const Offset(5, 5), 3);
+    for (final o in const [
+      Offset(10, 2),
+      Offset(12, 4),
+      Offset(12, 7),
+      Offset(10, 9)
+    ]) {
+      _star(canvas, o, 1);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ChinaPainter oldDelegate) => false;
+}
+
+/* The plain flag of China, without the letters, for the HSK button. */
+Widget chinaFlag() => FittedBox(
+      fit: BoxFit.contain,
+      child: SizedBox(
+          width: 30,
+          height: 20,
+          child: CustomPaint(painter: _ChinaPainter())),
+    );
+
 /* The flag itself, in a small rounded rectangle. */
 Widget _flag(String language) {
   final rounding = BorderRadius.circular(3);
   if (language == 'en') {
     return ClipRRect(borderRadius: rounding, child: _unionJack());
+  }
+  if (language == 'zh') {
+    return const SizedBox(
+        width: 24,
+        height: 16,
+        child: CustomPaint(painter: _ChinaPainter()));
   }
   Widget solid(List<Color> colors, bool horizontal) {
     final n = colors.length;

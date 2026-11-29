@@ -20,6 +20,28 @@
   "conj-pt": "葡萄牙语动词变位",
   "réglages": "设置",
   "infos": "关于",
+  "app-hsk": "HSK",
+  "app-france": "法国地图",
+  "app-union": "欧洲地图",
+  "app-monde": "世界地图",
+  "app-pdf": "PDF 压缩器",
+  "europe": "欧洲",
+  "signets": "书签",
+  "compresseur": "压缩器",
+  "parametres": "设置",
+  "cat-hsk": "HSK",
+  "cat-internet": "互联网",
+  "cat-outils": "工具",
+  "court-fr": "法语",
+  "court-en": "英语",
+  "court-es": "西班牙语",
+  "court-de": "德语",
+  "court-it": "意大利语",
+  "court-pt": "葡萄牙语",
+  "court-pl": "波兰语",
+  "court-cs": "捷克语",
+  "court-ro": "罗马尼亚语",
+  "court-zh": "中文",
   "chercher-verbe": "查找动词…",
   "dé-aux": "助动词",
   "dé-groupe": "分组",
@@ -86,25 +108,11 @@
   "grp-zee": "领海",
   "grp-lacs": "湖泊",
   "grp-lacs-fins": "详细湖泊",
-  "@habitants": {
-    "description": "runtime replacement of {n} by the caller",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
+  "@habitants": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
   "habitants": "人口 {n}",
   "hsk": "汉语 HSK",
   "hsk-chercher": "搜索词语…",
-  "@hsk-mots": {
-    "description": "runtime replacement of {n} by the caller",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
+  "@hsk-mots": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
   "hsk-mots": "{n} 个词",
   "aucun-mot": "没有匹配的词。",
   "hsk-sans-base": "内置数据库缺少中文数据：请运行 tools/hsk_to_db.py 后重新启动。",
@@ -132,14 +140,7 @@
   "grp-frontieres": "国界",
   "grp-horloges": "所选城市的时钟",
   "grp-regles": "标尺（纬度、经度）",
-  "@horloges-plus": {
-    "description": "runtime replacement of {n} by the caller",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
+  "@horloges-plus": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
   "horloges-plus": "…等{n}座",
   "regle-latitude": "纬度",
   "regle-longitude": "经度",

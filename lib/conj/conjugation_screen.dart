@@ -95,12 +95,8 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          /* the name of the conjugated language, always visible in the screen */
-          Text(t('conj-${widget.language}'),
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          /* bar: field, definition, pronominal (fr) */
+          /* bar: field, definition, pronominal (fr); the name of the
+             conjugated language sits in the bar of the tool zone */
           Row(
             children: [
               Expanded(

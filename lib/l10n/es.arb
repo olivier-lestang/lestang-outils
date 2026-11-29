@@ -20,6 +20,28 @@
   "conj-pt": "Conjugación portuguesa",
   "réglages": "Ajustes",
   "infos": "Información",
+  "app-hsk": "HSK",
+  "app-france": "Mapa de Francia",
+  "app-union": "Mapa de Europa",
+  "app-monde": "Mapa del mundo",
+  "app-pdf": "Compresor de PDF",
+  "europe": "Europa",
+  "signets": "Marcadores",
+  "compresseur": "Compresor",
+  "parametres": "Parámetros",
+  "cat-hsk": "HSK",
+  "cat-internet": "Internet",
+  "cat-outils": "Herramientas",
+  "court-fr": "Francesa",
+  "court-en": "Inglesa",
+  "court-es": "Española",
+  "court-de": "Alemana",
+  "court-it": "Italiana",
+  "court-pt": "Portuguesa",
+  "court-pl": "Polaca",
+  "court-cs": "Checa",
+  "court-ro": "Rumana",
+  "court-zh": "Chino",
   "chercher-verbe": "Buscar un verbo…",
   "dé-aux": "Auxiliar",
   "dé-groupe": "Grupo",
@@ -71,25 +93,11 @@
   "cadre-reinit": "Restablecer la vista",
   "grp-lacs": "Lagos",
   "grp-lacs-fins": "Lagos detallados",
-  "@habitants": {
-    "description": "runtime replacement of {n} by the caller",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
+  "@habitants": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
   "habitants": "{n} habitantes",
   "hsk": "Chino HSK",
   "hsk-chercher": "Buscar una palabra…",
-  "@hsk-mots": {
-    "description": "runtime replacement of {n} by the caller",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
+  "@hsk-mots": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
   "hsk-mots": "{n} palabras",
   "aucun-mot": "Ninguna palabra coincide.",
   "hsk-sans-base": "La base integrada no contiene el chino: ejecute tools/hsk_to_db.py y vuelva a iniciar.",
@@ -101,14 +109,7 @@
   "statut-capitale": "Capital",
   "statut-prefecture": "Prefectura",
   "statut-sous-prefecture": "Subprefectura",
-  "@horloges-plus": {
-    "description": "runtime replacement of {n} by the caller",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
+  "@horloges-plus": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
   "horloges-plus": "… y {n} más",
   "regle-latitude": "Latitud",
   "regle-longitude": "Longitud",

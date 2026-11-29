@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'card_registry.dart';
+import 'cards_icons.dart';
 import 'conj/conjugation_icons.dart';
 import 'conj/conjugation_screen.dart';
 import 'l10n.dart';
@@ -123,28 +124,28 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
   int _page = 0;
   List<String> _order = cardKeys;
 
-  static const _icons = <String, IconData>{
-    'conj-fr': Icons.tab,
-    'conj-en': Icons.translate,
-    'conj-es': Icons.translate,
-    'conj-de': Icons.translate,
-    'conj-it': Icons.translate,
-    'conj-pt': Icons.translate,
-    'conj-pl': Icons.translate,
-    'conj-cs': Icons.translate,
-    'conj-ro': Icons.translate,
-    'hsk': Icons.school,
-    'france': Icons.map,
-    'union': Icons.public,
-    'monde': Icons.terrain,
-    'météo': Icons.wb_sunny,
-    'pdf': Icons.compress,
-    'recherche': Icons.search,
-    'raccourcis': Icons.bookmarks,
-    'motdepasse': Icons.key,
-    'réglages': Icons.settings,
-    'infos': Icons.info,
-  };
+  /* the panel shows the cards in the fixed order of the registry: the
+     order of the settings screen no longer moves the navigation */
+  String _navKey() => cardKeys[_page.clamp(0, cardKeys.length - 1)];
+
+  /* the bar of the tool zone carries the full name of the tool */
+  String _toolTitle(Translator translator, String key) {
+    switch (key) {
+      case 'hsk':
+        return translator('app-hsk');
+      case 'france':
+        return translator('app-france');
+      case 'union':
+        return translator('app-union');
+      case 'monde':
+        return translator('app-monde');
+      case 'pdf':
+        return translator('app-pdf');
+      case 'réglages':
+        return translator('parametres');
+    }
+    return translator(key);
+  }
 
   @override
   void initState() {
@@ -193,44 +194,37 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
                   seedColor: const Color(0xff3b82f6),
                   brightness: Brightness.dark)),
       home: Scaffold(
-        appBar: gradientAppBar(translator('titre')),
         bottomNavigationBar: const StatusBar(),
         body: DecoratedBox(
-            decoration: BoxDecoration(gradient: light ? _bgLight : _bgDark),
-            child: Row(children: [
-          NavigationRail(
-            selectedIndex: _page.clamp(0, _order.length - 1),
-            onDestinationSelected: (i) => setState(() => _page = i),
-            labelType: NavigationRailLabelType.selected,
-            minWidth: 56,
-            groupAlignment: -1,
-            destinations: [
-              for (final c in _order)
-                NavigationRailDestination(
-                  /* conjugation : a coloured icon per language, with the
-                     flag and the two letters ; other cards : icon */
-                  icon: c.startsWith('conj-')
-                      ? conjugIcon(c.substring(5))
-                      : Icon(_icons[c] ?? Icons.extension),
-                  label: Text(translator(c)),
-                ),
-            ],
-          ),
-          const VerticalDivider(width: 0),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: _currentPage(translator),
+          decoration: BoxDecoration(gradient: light ? _bgLight : _bgDark),
+          child: Row(children: [
+            /* the side panel goes up to the top of the window; the bar
+               with the name of the selected tool starts on its right */
+            SidePanel(
+              selected: _page,
+              onSelect: (i) => setState(() => _page = i),
+              translator: translator,
             ),
-          ),
-        ])),
+            const VerticalDivider(width: 0),
+            Expanded(
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                appBar: gradientAppBar(_toolTitle(translator, _navKey())),
+                body: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: _currentPage(translator),
+                ),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
 
   Widget _currentPage(Translator translator) {
-    if (_page >= _order.length) _page = 0;
-    final key = _order[_page];
+    if (_page >= cardKeys.length) _page = 0;
+    final key = cardKeys[_page];
     switch (key) {
       case 'conj-fr':
       case 'conj-en':
@@ -251,20 +245,20 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
       case 'france':
       case 'union':
       case 'monde':
+        /* the name of the map sits in the bar of the tool zone: only
+           the full-screen button stays at the top of the content */
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Text(translator(key),
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 10),
-            IconButton(
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
               tooltip: translator('plein-ecran'),
               icon: const Icon(Icons.fullscreen),
               onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
                       builder: (context) => Scaffold(
-                          appBar: gradientAppBar(translator(key)),
+                          appBar:
+                              gradientAppBar(_toolTitle(translator, key)),
                           bottomNavigationBar: const StatusBar(),
                           body: DecoratedBox(
                               decoration: BoxDecoration(
@@ -278,7 +272,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
                                   child: MapScreen(key,
                                       key: ValueKey(key))))))),
             ),
-          ]),
+          ),
           const SizedBox(height: 10),
           Expanded(child: MapScreen(key, key: ValueKey(key))),
         ]);
@@ -318,6 +312,183 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
         return InfoScreen(translator);
     }
     return const SizedBox.shrink();
+  }
+}
+
+/* The side panel: the tools grouped in fixed categories, from the top
+   of the window down, with a horizontal line between the groups. The
+   buttons carry a 52 px touch target, the full name of the tool shows
+   as a tooltip. */
+class SidePanel extends StatelessWidget {
+  const SidePanel(
+      {super.key,
+      required this.selected,
+      required this.onSelect,
+      required this.translator});
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+  final Translator translator;
+
+  Widget _category(String key, bool light) => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+        child: Text(translator(key).toUpperCase(),
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: .6,
+                color: light ? const Color(0xff64748b) : Colors.white54)),
+      );
+
+  /* one row of the panel: two or three buttons side by side */
+  Widget _row(List<Widget> items) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: items[i]),
+              ]
+            ]),
+      );
+
+  Widget _sep() => const Divider(height: 1, indent: 6, endIndent: 6);
+
+  @override
+  Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    Widget button(int index, Widget icon, String labelKey, String tooltipKey) =>
+        SideButton(
+          selected: selected == index,
+          icon: icon,
+          label: translator(labelKey),
+          tooltip: translator(tooltipKey),
+          onTap: () => onSelect(index),
+        );
+    Widget conj(String language, int index) =>
+        button(index, conjugIcon(language), 'court-$language', 'conj-$language');
+    return Container(
+      width: 232,
+      decoration: BoxDecoration(
+          gradient: light
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xfff8fafc), Color(0xffeef2f7)])
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff0b1220), Color(0xff101c33)]),
+          border: Border(
+              right: BorderSide(
+                  color: light ? const Color(0xffdbe3ee) : Colors.white12))),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _category('conjugaison', light),
+            _row([conj('fr', 0), conj('en', 1)]),
+            _row([conj('es', 2), conj('de', 3)]),
+            _row([conj('it', 4), conj('pt', 5)]),
+            _row([conj('pl', 6), conj('cs', 7)]),
+            _row([conj('ro', 8)]),
+            _sep(),
+            _category('cat-hsk', light),
+            _row([button(9, chinaFlag(), 'court-zh', 'app-hsk')]),
+            _sep(),
+            _category('cartes', light),
+            _row([
+              button(10, const CardIcon('france'), 'france', 'app-france'),
+              button(11, const CardIcon('europe'), 'europe', 'app-union'),
+              button(12, const CardIcon('monde'), 'monde', 'app-monde'),
+            ]),
+            _sep(),
+            _category('cat-internet', light),
+            _row([
+              button(13, const Icon(Icons.wb_sunny), 'météo', 'météo'),
+              button(15, const Icon(Icons.search), 'recherche', 'recherche'),
+              button(16, const Icon(Icons.bookmarks), 'signets', 'raccourcis'),
+            ]),
+            _sep(),
+            _category('cat-outils', light),
+            _row([
+              button(14, const Icon(Icons.picture_as_pdf), 'compresseur',
+                  'app-pdf'),
+              button(17, const Icon(Icons.key), 'motdepasse', 'motdepasse'),
+            ]),
+            _sep(),
+            _category('réglages', light),
+            _row([
+              button(18, const Icon(Icons.settings), 'parametres',
+                  'parametres'),
+              button(19, const Icon(Icons.info), 'infos', 'infos'),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/* One button of the side panel: the icon centred over its short name,
+   a 52 px touch target, the full name of the tool as a tooltip. */
+class SideButton extends StatelessWidget {
+  const SideButton(
+      {super.key,
+      required this.selected,
+      required this.icon,
+      required this.label,
+      required this.tooltip,
+      required this.onTap});
+
+  final bool selected;
+  final Widget icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: selected ? scheme.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconTheme(
+                    data: IconThemeData(
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface),
+                    child: icon),
+                const SizedBox(height: 4),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: selected ? FontWeight.w600 : null,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
