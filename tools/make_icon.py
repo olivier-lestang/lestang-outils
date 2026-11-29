@@ -16,6 +16,11 @@
      configuration of the runner references ) ;
    - ios/Runner/Assets.xcassets/AppIcon.appiconset/ ( the whole classic
      set of the Xcode template, Contents.json included ) ;
+   - linux/ has no icon of its own, the session does: the launchers
+     go to the hicolor theme of the user, the runner asks GTK for the
+     window icon by name ( idempotent patch of my_application.cc ) and
+     a .desktop entry names the same icon for the menus of the
+     desktop environments ;
    - build/icon/ keeps the master render for the stores.
    Usage: python3 tools/make_icon.py
    SPDX-License-Identifier: MIT."""
@@ -424,6 +429,47 @@ def main():
             with open(os.path.join(appicon, fn), 'wb') as f:
                 f.write(png(n, n, resize(master, MASTER, n)))
         installs.append('ios/Runner/Assets.xcassets/AppIcon.appiconset/')
+
+    # Linux: no runner folder carries the icon, the session does. The
+    # launcher of every size goes to the hicolor theme of the user
+    # ( ~/.local/share/icons ), GTK picks it for the window by its name
+    # once my_application.cc of the runner asks for it ( the patch is
+    # idempotent, it only fires once ), and the desktop environments
+    # read a .desktop entry that points to the same name
+    linux = os.path.join(HERE, '..', 'linux')
+    if os.path.isdir(linux):
+        home = os.path.expanduser('~')
+        for size in (16, 24, 32, 48, 64, 96, 128, 256, 512):
+            folder = os.path.join(home, '.local', 'share', 'icons', 'hicolor',
+                                  '%dx%d' % (size, size), 'apps')
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, 'lestang_outils.png'), 'wb') as f:
+                f.write(png(size, size, resize(master, MASTER, size)))
+        runner = os.path.join(linux, 'runner', 'my_application.cc')
+        if os.path.exists(runner):
+            src = open(runner, encoding='utf-8').read()
+            if 'gtk_window_set_icon_name' not in src:
+                patched = re.sub(
+                    r'([ \t]*)(gtk_window_set_title\(window,)',
+                    r'\1gtk_window_set_icon_name(window, "lestang_outils");'
+                    r'\n\1\2', src, count=1)
+                if patched != src:
+                    with open(runner, 'w', encoding='utf-8',
+                              newline='\n') as f:
+                        f.write(patched)
+        bundle = os.path.join(HERE, '..', 'build', 'linux', 'x64', 'release',
+                              'bundle', 'lestang_outils')
+        desktop = os.path.join(home, '.local', 'share', 'applications',
+                               'lestang_outils.desktop')
+        os.makedirs(os.path.dirname(desktop), exist_ok=True)
+        entry = ('[Desktop Entry]\nType=Application\nName=Lestang Outils\n'
+                 'Exec=%s\nIcon=lestang_outils\n'
+                 'Categories=Utility;\n'
+                 % (bundle if os.path.exists(bundle) else 'lestang_outils'))
+        with open(desktop, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(entry)
+        installs.append('linux : ~/.local/share/icons/hicolor/ '
+                        '( + my_application.cc, + .desktop )')
 
     print('icones generees dans build/icon ( icon-1024.png, icon.ico )')
     if installs:
