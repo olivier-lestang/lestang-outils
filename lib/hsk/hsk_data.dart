@@ -11019,9 +11019,11 @@ const hskLevelStrs = [
   hsk79Str
 ];
 
-/* the tone marks fold back to their plain letter so that the word
-   list and its letter bar follow the plain a to z order: the accented
-   vowels of the pinyin would otherwise sort after the z of Unicode */
+/* the tone marks and the capitals fold back to their plain letter so
+   that the word list and its letter bar follow the plain a to z
+   order: the accented vowels of the pinyin would otherwise sort
+   after the z of Unicode, and the capitals of the proper nouns
+   before the a */
 const _plain = {
   '\u0101': 'a', '\u00e1': 'a', '\u01ce': 'a', '\u00e0': 'a',
   '\u0113': 'e', '\u00e9': 'e', '\u011b': 'e', '\u00e8': 'e',
@@ -11036,7 +11038,7 @@ const _plain = {
 
 String pinyinPlain(String pinyin) {
   final b = StringBuffer();
-  for (final c in pinyin.split('')) {
+  for (final c in pinyin.toLowerCase().split('')) {
     b.write(_plain[c] ?? c);
   }
   return b.toString();

@@ -339,39 +339,42 @@ class _WordListState extends State<_WordList> {
               );
             },
           )),
-          /* the letter bar: one cell per section, the pressed letter
-             turns bold and primary */
-          SizedBox(
+          /* the letter bar: a rounded pill from end to end, one cell
+             per section, the pressed letter turns bold and primary */
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => _press(d.localPosition.dy, cell),
+            onTapUp: (_) => _release(),
+            onTapCancel: () => _release(),
+            onVerticalDragStart: (d) => _press(d.localPosition.dy, cell),
+            onVerticalDragUpdate: (d) => _press(d.localPosition.dy, cell),
+            onVerticalDragEnd: (_) => _release(),
+            child: Container(
               width: 26,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (d) => _press(d.localPosition.dy, cell),
-                onTapUp: (_) => _release(),
-                onTapCancel: () => _release(),
-                onVerticalDragStart: (d) =>
-                    _press(d.localPosition.dy, cell),
-                onVerticalDragUpdate: (d) =>
-                    _press(d.localPosition.dy, cell),
-                onVerticalDragEnd: (_) => _release(),
-                child: Column(children: [
-                  for (var i = 0; i < letters.length; i++)
-                    SizedBox(
-                        height: cell,
-                        child: Center(
-                            child: Text(letters[i],
-                                textScaler: TextScaler.noScaling,
-                                style: TextStyle(
-                                    fontSize: barFont,
-                                    fontWeight:
-                                        i == _barIndex && _pressed
-                                            ? FontWeight.bold
-                                            : FontWeight.w500,
-                                    color:
-                                        i == _barIndex && _pressed
-                                            ? scheme.primary
-                                            : hint)))),
-                ]),
-              )),
+              decoration: BoxDecoration(
+                  color: scheme.onSurface.withOpacity(.08),
+                  borderRadius: BorderRadius.circular(13)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < letters.length; i++)
+                      SizedBox(
+                          height: cell,
+                          child: Center(
+                              child: Text(letters[i],
+                                  textScaler: TextScaler.noScaling,
+                                  style: TextStyle(
+                                      fontSize: barFont,
+                                      fontWeight:
+                                          i == _barIndex && _pressed
+                                              ? FontWeight.bold
+                                              : FontWeight.w500,
+                                      color: i == _barIndex && _pressed
+                                          ? scheme.primary
+                                          : hint)))),
+                  ]),
+            ),
+          ),
         ]),
         /* the bubble of the current letter: it grows and shows while
            the pointer holds, then shrinks away on release */
