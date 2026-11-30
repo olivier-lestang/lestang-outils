@@ -7,10 +7,17 @@
 # localement avec Tesseract ( modele ron, tessdata_best ), coquilles
 # conservees tel quel comme pour Petrocchi/Figueiredo/Sanders.
 #
+# Les verbes viennent de la base de langue du depot,
+# assets/db/conjugation_ro.db ( chaque langue a sa base, il n y a
+# plus d atelier workshop.db ), et les definitions DA y sont
+# gravees par « apply » ( table definitions + chaine payload defs
+# lue par l app, source « DA 1913-1949 », AJOUT en fin de liste,
+# la definition native ro. Wiktionary reste en tete ).
+#
 # Phases ( toutes reprises sur cache, chaque appel redemarre ou il
 # etait ) :
 #   index    charge l index des vedettes CLRE, matche les verbes
-#            roumains de l atelier ( orthographe moderne et
+#            roumains de la base ( orthographe moderne et
 #            variantes DA : « abori » -> « aborî », accents
 #            d intensite ABOLÍ, i/î, a/ă/â confondus au repli ),
 #            telecharge en // les fiches ( siglum DA, etiquette
@@ -20,10 +27,8 @@
 #   ocr4     idem en PSM 4 ( repli, melange parfois les colonnes )
 #   extract  decoupe les textes par vedette, garde 1-3 sens,
 #            coquilles conservees -> tools/da_verbes.json
-#   apply    ecrit les definitions dans l atelier ( source
-#            « DA 1913-1949 », AJOUT en fin de liste, la definition
-#            native ro. Wiktionary reste en tete ). Sans --ecrire :
-#            tour a blanc.
+#   apply    grave les definitions dans conjugation_ro.db.
+#            Sans --ecrire : tour a blanc.
 #
 # Parallelisme :
 #   - chaque process Tesseract est limite a UN fil via
@@ -37,14 +42,14 @@
 #   - un meme script peut tourner en plusieurs exemplaires
 #     simultanes, chacun sur sa tranche : « ocr 0 0/4 »,
 #     « ocr 0 1/4 »... n tranches se partagent les pages sans
-#     se toucher ( chaque page n est ecrite que par un ouvrier
-#     de sa tranche ; les deja-faites sont sautes ).
+#     se toucher ( chaque page n est ecrite que par l ouvrier
+#     de sa tranche ; les deja-faites sont sautees ).
 # Usage :
 #   python3 tools/ocr_da.py index
 #   python3 tools/ocr_da.py ocr [N] [k/n]     N pages max, tranche
 #   python3 tools/ocr_da.py ocr4 [N] [k/n]
 #   python3 tools/ocr_da.py extract
-#   python3 tools/ocr_da.py apply [workshop.db] [--ecrire]
+#   python3 tools/ocr_da.py apply [conjugation_ro.db] [--ecrire]
 # Variable d environnement TESSERACT : binaire tesseract si hors
 # PATH ( ex. Windows : C:\Program Files\Tesseract-OCR\tesseract.exe ).
 # SPDX-License-Identifier : MIT
@@ -61,6 +66,7 @@ import urllib.request
 ICI = os.path.dirname(os.path.abspath(__file__))
 DA = os.path.join(ICI, 'da_ocr')
 PAGES = os.path.join(DA, 'pages')
+BASE_RO = os.path.join(ICI, '..', 'assets', 'db', 'conjugation_ro.db')
 ENTREES = 'https://solirom-cflr.gitlab.io/data/'
 RECORDS = ('https://solirom-clre.gitlab.io/backends/dlr1/'
            'indexes/so-json-remote-fs/%s/%d.json')
@@ -140,13 +146,16 @@ def candidats(verbe):
     return out
 
 
-def verbes_atelier():
-    atelier = os.path.join(ICI, 'workshop.db')
-    db = sqlite3.connect(atelier)
-    vs = sorted({v for (v,) in db.execute(
-        "SELECT verb FROM verbs WHERE language='ro'")})
+def verbes_atelier(base=BASE_RO):
+    db = sqlite3.connect(base)
+    colonnes = {r[1] for r in db.execute('PRAGMA table_info(verbs)')}
+    if 'language' in colonnes:
+        vs = {v for (v,) in db.execute(
+            "SELECT verb FROM verbs WHERE language='ro'")}
+    else:
+        vs = {v for (v,) in db.execute('SELECT verb FROM verbs')}
     db.close()
-    return vs
+    return sorted(vs)
 
 
 # ---------------------------------------------------------------- index
@@ -470,10 +479,25 @@ def phase_extract():
 
 # ---------------------------------------------------------------- apply
 
-def phase_apply(atelier, ecrire):
+def phase_apply(base, ecrire):
+    """Grave les sens DA dans la base de langue roumaine ( par
+    defaut assets/db/conjugation_ro.db ) :
+      - table normalisee definitions ( pos, rank, verb, tag, text,
+        source_id ) ; le format avec colonne language de l ancien
+        atelier reste accepte ;
+      - chaine payload defs lue par l app : « verbe \\x01 eti-
+        quette \\x04 texte » puis chaque sens supplementaire en
+        « \\x03 etiquette \\x04 texte », entrees separees par
+        \\x02 ( cf. conjugation_fr.db : Wiktionnaire puis
+        Academie puis Littre ) ; l entree DA est AJOUTEE en fin
+        de liste, la definition native ro. Wiktionary reste en
+        tete ; vsrc : le verbe y est ajoute s il manque."""
     sens = lit('da_verbes.json')
-    db = sqlite3.connect(atelier)
+    db = sqlite3.connect(base)
     cur = db.cursor()
+    colonnes = [r[1] for r in cur.execute(
+        'PRAGMA table_info(definitions)')]
+    avec_langue = 'language' in colonnes
     deja = {n for (n,) in cur.execute('SELECT name FROM sources')}
     caract = ('Dictionarul Academiei ( DA, 1913-1949, dir. Sextil '
               'Pușcariu, Academia Romana ), domaine public ; edition '
@@ -484,28 +508,60 @@ def phase_apply(atelier, ecrire):
                     'VALUES(?,?)', (SOURCE, caract))
     id_s = {n: i for i, n in cur.execute('SELECT id, name FROM sources')}
     existants = {(v, s) for (v, s) in cur.execute(
-        "SELECT verb, tag FROM definitions WHERE language='ro'")}
-    bilans = 0
+        'SELECT verb, tag FROM definitions')}
+    a_ajouter = {v: sens[v] for v in sens if (v, SOURCE) not in existants}
+    bilans = len(a_ajouter)
     exemples = []
-    for v in sorted(sens):
-        if (v, SOURCE) in existants:
-            continue
-        bilans += 1
-        if not ecrire:
-            if len(exemples) < 5:
-                exemples.append('%s : %s'
-                                 % (v, ' | '.join(sens[v])[:100]))
-            continue
-        pos = cur.execute('SELECT COALESCE(MAX(pos),-1)+1 FROM '
-                          "definitions WHERE language='ro'").fetchone()[0]
-        for rg, s in enumerate(sens[v]):
-            cur.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
+    if not ecrire:
+        for v in sorted(a_ajouter)[:5]:
+            exemples.append('%s : %s'
+                            % (v, ' | '.join(a_ajouter[v])[:100]))
+    else:
+        for v, senss in sorted(a_ajouter.items()):
+            pos = cur.execute('SELECT COALESCE(MAX(pos),-1)+1 FROM '
+                              'definitions').fetchone()[0]
+            for rg, s in enumerate(senss):
+                if avec_langue:
+                    cur.execute(
+                        'INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
                         ('ro', pos, rg, v, SOURCE, s, id_s[SOURCE], JOUR))
-    if ecrire:
+                else:
+                    cur.execute(
+                        'INSERT INTO definitions VALUES(?,?,?,?,?,?)',
+                        (pos, rg, v, SOURCE, s, id_s[SOURCE]))
+        if not avec_langue:
+            # chaine defs du payload : l app ne lit qu elle
+            defs = cur.execute(
+                "SELECT value FROM payload WHERE kind='defs'"
+            ).fetchone()[0]
+            entrees = defs.split('\x02')
+            rang = {}
+            for i, e in enumerate(entrees):
+                rang[e.split('\x01', 1)[0]] = i
+            for v, senss in sorted(a_ajouter.items()):
+                morceaux = ['\x03%s\x04%s' % (SOURCE, s) for s in senss]
+                if v in rang:
+                    entrees[rang[v]] += ''.join(morceaux)
+                else:
+                    rang[v] = len(entrees)
+                    entrees.append(v + '\x01%s\x04%s' % (SOURCE, senss[0])
+                                   + ''.join(morceaux[1:]))
+            cur.execute("UPDATE payload SET value=? WHERE kind='defs'",
+                        ('\x02'.join(entrees),))
+            vsrc = cur.execute(
+                "SELECT value FROM payload WHERE kind='vsrc'"
+            ).fetchone()[0]
+            presents = set(vsrc.split('\n'))
+            manquants = sorted(v for v in a_ajouter
+                               if v not in presents)
+            if manquants:
+                cur.execute("UPDATE payload SET value=? WHERE "
+                            "kind='vsrc'",
+                            (vsrc + '\n' + '\n'.join(manquants),))
         db.commit()
     db.close()
     print('%s : %d definitions DA ( ajout, la def ro. Wiktionary '
-          'reste en tete )' % (SOURCE, bilans))
+          'reste en tete ) dans %s' % (SOURCE, bilans, base))
     for e in exemples:
         print('   ', e)
     print('mode : %s' % ('ECRITURE' if ecrire else 'lecture seule'))
@@ -530,6 +586,6 @@ if __name__ == '__main__':
     elif sys.argv[1] == 'extract':
         phase_extract()
     else:
-        phase_apply(sys.argv[2] if len(sys.argv) > 2
-                    else os.path.join(ICI, 'workshop.db'),
-                    '--ecrire' in sys.argv)
+        args = [a for a in sys.argv[2:] if a != '--ecrire']
+        base = args[0] if args else os.path.normpath(BASE_RO)
+        phase_apply(base, '--ecrire' in sys.argv)
