@@ -501,7 +501,15 @@ class Fr {
           ['—'],
           [ppres.isEmpty ? '' : (clitic ? pronominalize(ppres) : ppres)],
           f['finPpres']!),
-      Tense('passé', P4, f['pp']!, f['finPp']!),
+      /* "été" is invariable: the participle row fills its four
+         cells instead of the three empties of the data */
+      Tense(
+          'passé',
+          P4,
+          f['pp']!.isNotEmpty && f['pp']![0] == 'été'
+              ? List.filled(4, 'été')
+              : f['pp']!,
+          f['finPp']!),
     ]));
     return moods;
   }
@@ -571,6 +579,10 @@ class Es {
   final ConjSet set;
   Es(this.set);
   Tpl _modelOf(String v) => set.tpls[set.tplOf[v]!];
+  /* the enclitic cluster at the end of the infinitive: only the
+     combinations of a verb with a pronoun match it ( "freírsela",
+     "chingarle" ), no plain Spanish infinitive ends that way */
+  static final _clitRe = RegExp(r'r(selas|sela|selo|sene|se|le|la|lo|las|los|nos|te|me)$');
 
   String _one(String stem, String suf) =>
       suf.isEmpty ? '' : suf.split('/').map((x) => stem + x).join('/');
@@ -678,12 +690,33 @@ class Es {
     return out;
   }
 
-  List<String> _compound(List<String> aux6, String pp, bool clitic) {
+  List<String> _compound(
+      List<String> aux6, String pp, bool clitic, String? clit) {
+    /* the idiomatic combinations bake the object into the participle
+       of the data ( "la freído" of "freírsela" ): the compounds move
+       it in front of the auxiliary with the person pronoun of the
+       "se" ( "me la he freído" ), the combinations without "se" keep
+       it invariable ( "le he chingado" ) */
+    final m = RegExp(r'^(la|le|lo|las|los) (.+)$').firstMatch(pp);
+    final obj = clitic || clit == null ? null : m?.group(1);
+    final ppClean = obj != null ? m!.group(2)! : pp;
     final out = <String>[];
     for (var i = 0; i < 6; i++) {
       final h = i < aux6.length ? aux6[i] : '';
-      final rest = h.isEmpty ? '' : '$h $pp';
-      out.add(rest.isEmpty ? '' : (clitic ? '${_CLIT_ES[i]} ' : '') + rest);
+      if (h.isEmpty) {
+        out.add('');
+        continue;
+      }
+      String rest;
+      if (clitic) {
+        rest = '${_CLIT_ES[i]} $h $pp';
+      } else if (obj != null && ppClean.isNotEmpty) {
+        final person = clit!.startsWith('se') ? '${_CLIT_ES[i]} ' : '';
+        rest = '$person$obj $h $ppClean';
+      } else {
+        rest = pp.isEmpty ? '' : '$h $pp';
+      }
+      out.add(rest);
     }
     return out;
   }
@@ -696,6 +729,91 @@ class Es {
       out.add(fx.isEmpty ? '' : (clitic && c > 0 ? '$fx-${_CLIT_ES[c]}' : fx));
     }
     return out;
+  }
+
+  /* Attaches an enclitic pronoun and keeps the written stress: when the
+     clitic pushes the stressed vowel onto the antepenultimate syllable,
+     the acute appears ( "alegra" + "te" -> "alégrate", "haber" + "sela"
+     -> "habérsela", "siente" + "se" -> "siéntese" ); an accent the base
+     already carries stays, the diphthongs take it on their strong
+     vowel ( "duerme" + "te" -> "duérmete" ) */
+  static String _attach(String base, String clitic) {
+    if (base.isEmpty) return '';
+    final w = base + clitic;
+    final groups = RegExp(r'[aáeéiíoóuü]+').allMatches(base).toList();
+    if (groups.isEmpty) return w;
+    final acc = RegExp(r'[áéíóú]').firstMatch(base);
+    int g;
+    if (acc != null) {
+      g = groups.lastIndexWhere(
+          (m) => m.start <= acc.start && acc.start < m.end);
+    } else if (RegExp(r'[aeiouns]$').hasMatch(base)) {
+      g = groups.length >= 2 ? groups.length - 2 : 0;
+    } else {
+      g = groups.length - 1;
+    }
+    final tail = RegExp(r'[aáeéiíoóuü]+')
+        .allMatches(w)
+        .where((m) => m.start >= groups[g].end)
+        .length;
+    if (acc != null || tail < 2) return w;
+    final grp = groups[g].group(0)!;
+    final strong = RegExp(r'[aeo]').firstMatch(grp);
+    final vi = strong != null
+        ? groups[g].start + strong.start
+        : groups[g].start + grp.length - 1;
+    const acute = {'a': 'á', 'e': 'é', 'i': 'í', 'o': 'ó', 'u': 'ú'};
+    return w.substring(0, vi) +
+        acute[w[vi]]! +
+        w.substring(vi + 1);
+  }
+
+  /* The imperative vosotros of the pronominal verbs drops the final d
+     of the plain imperative and takes "os": "alegrad" -> "alegraos"
+     without any accent ( the stress stays on the last syllable of the
+     imperative ), "dormid" -> "dormíos" ( the i of the third
+     conjugation opens the hiatus ), "id" -> "íos" */
+  static String _vosImperative(String imp) {
+    if (imp == 'id') return 'íos';
+    if (!imp.endsWith('d')) return imp.isEmpty ? '' : '${imp}os';
+    final stem = imp.substring(0, imp.length - 1);
+    if (stem.endsWith('í')) return '${stem}os';
+    if (stem.endsWith('i')) return '${stem.substring(0, stem.length - 1)}íos';
+    return stem.isEmpty ? '' : '${stem}os';
+  }
+
+  /* The pronominal verbs whose template leaves the imperative empty
+     take it from their plain base: the tú, usted and ustedes attach
+     their clitic to the plain forms ( "alégrate", "alégrese",
+     "alégrense" ), the nosotros drops the s of the subjunctive before
+     "nos" ( "alegrémonos" ), the vosotros follows _vosImperative */
+  List<String> _derivedImperative(String v, Map<String, List<String>> f) {
+    final b = baseOf(v);
+    List<String> base;
+    if (b != null && set.tplOf.containsKey(b)) {
+      base = _forms(b)['imp']!;
+    } else {
+      base = [
+        f['pri']!.length > 2 ? f['pri']![2] : '',
+        f['prs']!.length > 3 ? f['prs']![3] : '',
+        '',
+        f['prs']!.length > 2 ? f['prs']![2] : '',
+        f['prs']!.length > 5 ? f['prs']![5] : '',
+      ];
+    }
+    String at(int i, String cl) => i < base.length && base[i].isNotEmpty
+        ? _attach(base[i], cl)
+        : '';
+    final n1 = base.length > 1 && base[1].isNotEmpty
+        ? _attach(base[1].endsWith('s') ? base[1].substring(0, base[1].length - 1) : base[1], 'nos')
+        : '';
+    return [
+      at(0, 'te'),
+      n1,
+      base.length > 2 ? _vosImperative(base[2]) : '',
+      at(3, 'se'),
+      at(4, 'se'),
+    ];
   }
 
   /* The reflexive gerund takes the clitic with the written accent:
@@ -711,10 +829,22 @@ class Es {
     final clitic = pronominal(v);
     final f = _forms(v), H = _haberAux();
     final pp = f['pp4']![0];
+    /* the clitic of the idiomatic combinations ( "freírsela" ->
+       "sela", "chingarle" -> "le" ): the compounds put it in front of
+       the auxiliary, the infinitivo compuesto attaches it to "haber" */
+    final clit = clitic ? 'se' : _clitRe.firstMatch(v)?.group(1);
+    final m = pp.isEmpty ? null : RegExp(r'^(la|le|lo|las|los) (.+)$').firstMatch(pp);
+    final comp = pp.isEmpty
+        ? ''
+        : clitic
+            ? 'haberse $pp'
+            : clit == null
+                ? 'haber $pp'
+                : '${_attach('haber', clit)} ${m != null ? m.group(2)! : pp}';
     final moods = <Mood>[];
     moods.add(Mood('Infinitivo', [
       Tense('presente', ['—'], [v]),
-      Tense('compuesto', ['—'], [pp.isEmpty ? '' : '${H['pri']![2]} $pp'],
+      Tense('compuesto', ['—'], [comp],
           [pp.isEmpty ? '' : f['finPp4']![0]]),
     ]));
     moods.add(Mood('Indicativo', [
@@ -722,25 +852,31 @@ class Es {
       Tense('pretérito imperfecto', _PERS_ES, _rows(f['pii']!, clitic), f['finPii']),
       Tense('pretérito perfecto simple', _PERS_ES, _rows(f['ifi']!, clitic), f['finIfi']),
       Tense('futuro simple', _PERS_ES, _rows(f['fti']!, clitic), f['finFti']),
-      Tense('pretérito perfecto compuesto', _PERS_ES, _compound(H['pri']!, pp, clitic), H['finPri']),
-      Tense('pretérito pluscuamperfecto', _PERS_ES, _compound(H['pii']!, pp, clitic), H['finPii']),
-      Tense('pretérito anterior', _PERS_ES, _compound(H['ifi']!, pp, clitic), H['finIfi']),
-      Tense('futuro compuesto', _PERS_ES, _compound(H['fti']!, pp, clitic), H['finFti']),
+      Tense('pretérito perfecto compuesto', _PERS_ES, _compound(H['pri']!, pp, clitic, clit), H['finPri']),
+      Tense('pretérito pluscuamperfecto', _PERS_ES, _compound(H['pii']!, pp, clitic, clit), H['finPii']),
+      Tense('pretérito anterior', _PERS_ES, _compound(H['ifi']!, pp, clitic, clit), H['finIfi']),
+      Tense('futuro compuesto', _PERS_ES, _compound(H['fti']!, pp, clitic, clit), H['finFti']),
     ]));
     moods.add(Mood('Condicional', [
       Tense('simple', _PERS_ES, _rows(f['cni']!, clitic), f['finCni']),
-      Tense('compuesto', _PERS_ES, _compound(H['cni']!, pp, clitic), H['finCni']),
+      Tense('compuesto', _PERS_ES, _compound(H['cni']!, pp, clitic, clit), H['finCni']),
     ]));
     moods.add(Mood('Subjuntivo', [
       Tense('presente', _PERS_SUB_ES, _rows(f['prs']!, clitic), f['finPrs']),
       Tense('pretérito imperfecto', _PERS_SUB_ES, _rows(f['pis']!, clitic), f['finPis']),
       Tense('futuro (arcaico)', _PERS_SUB_ES, _rows(f['fts']!, clitic), f['finFts']),
-      Tense('pretérito perfecto', _PERS_SUB_ES, _compound(H['prs']!, pp, clitic), H['finPrs']),
-      Tense('pretérito pluscuamperfecto', _PERS_SUB_ES, _compound(H['pis']!, pp, clitic), H['finPis']),
+      Tense('pretérito perfecto', _PERS_SUB_ES, _compound(H['prs']!, pp, clitic, clit), H['finPrs']),
+      Tense('pretérito pluscuamperfecto', _PERS_SUB_ES, _compound(H['pis']!, pp, clitic, clit), H['finPis']),
     ]));
+    /* the pronominal verbs whose template leaves the imperative empty
+       take the derived imperative of the plain base */
+    final impVal = f['imp']!;
+    final imp = clitic && impVal.every((x) => x.isEmpty)
+        ? _derivedImperative(v, f)
+        : _imperative(impVal, clitic);
+    final impEnd = identical(imp, impVal) ? f['finImp']!.take(5).toList() : imp;
     moods.add(Mood('Imperativo', [
-      Tense('presente', _IMP_PER_ES, _imperative(f['imp']!, clitic),
-          f['finImp']!.take(5).toList()),
+      Tense('presente', _IMP_PER_ES, imp, impEnd),
     ]));
     moods.add(Mood('Participio', [
       Tense('pasado',
@@ -879,9 +1015,32 @@ class It {
   static List<String> _plainAll(List<String> xs) =>
       [for (final x in xs) _plain(x)];
 
+  /* The participles the generator left empty ( "-" ): the -olvere
+     family takes the ancient "-olto" of "volto", the handful of
+     archaic verbs below keeps the participle attested by the
+     dictionaries ( Treccani, Crusca, Olivetti, Wikizionario ),
+     "suggere" keeps none: its participle is practically unused */
+  static const _ppOverride = {
+    'trasparere': 'trasparso',
+    'stridere': 'striso',
+    'permanere': 'permasto',
+    'controvertere': 'controvertuto',
+    'esimersi': 'esimo',
+    'vellere': 'volto',
+    'divertere': 'diverso',
+    'ridiscernere': 'ridiscernuto',
+    'sospignere': 'sospinto',
+    'estollersi': 'estolto',
+  };
+
   String participle(List<List<String>> c, IberianForms r, String v) {
     final pp = c.length > 8 ? c[8].join(',') : '';
-    if (pp == '-') return '';
+    if (pp == '-') {
+      if (v.endsWith('olvere')) {
+        return '${v.substring(0, v.length - 6)}olto';
+      }
+      return _ppOverride[v] ?? '';
+    }
     if (pp.startsWith('+')) return '${r.stem}${pp.substring(1)}';
     if (pp.isNotEmpty) return pp;
     if (v.endsWith('are')) return '${r.stem}ato';
@@ -913,15 +1072,56 @@ class It {
       return iberianEnds(ra.stem, ra.c[_ix[field]!]);
     }
 
-    /* the participle agrees with the plural persons of the compounds
-       of essere ( "siamo scomparso" was wrong ): the verbs that carry
-       a clitic ( "lavarsi", "andarsene" ) keep the citation form of
-       the generator, their clitic moves in front of the auxiliary and
-       the plain agreement would corrupt them */
-    final ppPlural = auxName == 'essere' && v.endsWith('re') &&
-            (pp.endsWith('o') || pp.endsWith('e'))
+    /* The compound tenses of the clitic verbs keep only the citation
+       form of the generator ( "sono lavatosi" ): the clitic is read
+       at the end of the infinitive and restored in front of the
+       auxiliary with the person pronoun and the agreement of the
+       participle ( "mi sono lavato", "ci siamo lavati", "me la sono
+       cavata" ); the -gliela combination elides before the vowel of
+       the auxiliaries ( "gliel'ho fatta" ) */
+    final clitTail = v.endsWith('sene')
+        ? 'sene'
+        : v.endsWith('sela')
+            ? 'sela'
+            : v.endsWith('gliela')
+                ? 'gliela'
+                : v.endsWith('cene')
+                    ? 'cene'
+                    : v.endsWith('si') && v.length > 5
+                        ? 'si'
+                        : '';
+    final clitPersons = clitTail == 'si'
+        ? const ['mi', 'ti', 'si', 'ci', 'vi', 'si']
+        : clitTail == 'sene' || clitTail == 'cene'
+            ? const ['me ne', 'te ne', 'se ne', 'ce ne', 've ne', 'se ne']
+            : clitTail == 'sela'
+                ? const ['me la', 'te la', 'se la', 'ce la', 've la', 'se la']
+                : const [];
+    final ppBase = clitTail.isNotEmpty && pp.endsWith(clitTail)
+        ? pp.substring(0, pp.length - clitTail.length)
+        : pp;
+    final ppPlural = auxName == 'essere' && clitTail.isEmpty &&
+            v.endsWith('re') && (pp.endsWith('o') || pp.endsWith('e'))
         ? '${pp.substring(0, pp.length - 1)}i'
         : pp;
+    String agree(int i) {
+      var p = ppBase;
+      if (p.isEmpty) return p;
+      final last = p[p.length - 1];
+      if (last != 'o' && last != 'e') return p;
+      final stem = p.substring(0, p.length - 1);
+      if (clitTail == 'sela' || clitTail == 'gliela') {
+        /* the la of the combination is feminine and agrees even with
+           avere: "gliel'ho fatta"; the plural persons of essere with
+           the sela take the plural: "ce la siamo cavate" */
+        if (clitTail == 'gliela') return '${stem}a';
+        if (auxName == 'essere' && i >= 3) return '${stem}e';
+        return '${stem}a';
+      }
+      if (auxName == 'essere' && i >= 3) return '${stem}i';
+      return p;
+    }
+
     List<String> compound(List<String> a) {
       final out = <String>[];
       for (var i = 0; i < a.length; i++) {
@@ -930,7 +1130,13 @@ class It {
           out.add('');
           continue;
         }
-        out.add('$h ${i >= 3 ? ppPlural : pp}');
+        if (clitTail.isEmpty) {
+          out.add('$h ${i >= 3 ? ppPlural : pp}');
+        } else if (clitTail == 'gliela') {
+          out.add('gliel\u2019$h ${agree(i)}');
+        } else {
+          out.add('${clitPersons[i]} $h ${agree(i)}');
+        }
       }
       return out;
     }
@@ -950,13 +1156,28 @@ class It {
         Tense(name, per2, r.full(pieces), iberianEnds(r.stem, pieces));
 
     final moods = <Mood>[];
-    final finPp = r.stem.isNotEmpty && pp.startsWith(r.stem) && pp.length > r.stem.length
+    final finPp = clitTail.isEmpty &&
+            r.stem.isNotEmpty &&
+            pp.startsWith(r.stem) &&
+            pp.length > r.stem.length
         ? pp.substring(r.stem.length)
-        : conjDerivedEnd(pp, v);
+        : clitTail.isEmpty
+            ? conjDerivedEnd(pp, v)
+            : (r.stem.isNotEmpty && ppBase.startsWith(r.stem)
+                ? ppBase.substring(r.stem.length)
+                : conjDerivedEnd(ppBase, v));
+    /* the passato infinitive carries the auxiliary under its own
+       infinitive form, the clitic attaches to it: "avere parlato",
+       "essere venuto", "essersi lavato", "essersela cavata",
+       "avergliela fatta" */
+    final infPassato = pp.isEmpty
+        ? ''
+        : clitTail.isEmpty
+            ? '$auxName $pp'
+            : '${auxName.substring(0, auxName.length - 1)}$clitTail ${agree(0)}';
     moods.add(Mood('Infinito', [
       Tense('presente', ['—'], [v]),
-      Tense('passato', ['—'],
-          [pp.isEmpty ? '' : '${aux('P')[0]} $pp'], [finPp]),
+      Tense('passato', ['—'], [infPassato], [finPp]),
     ]));
     moods.add(Mood('Indicativo', [
       simple('presente', c[0]),
@@ -1071,7 +1292,9 @@ class Pt {
     moods.add(Mood('Infinitivo', [
       Tense('impessoal', ['—'], [v]),
       Tense('composto', ['—'],
-          [pp.isEmpty ? '' : '${aux('P')[0]} $pp'], [finPp]),
+          /* the infinitivo composto carries "ter" itself, never the
+             first person of its conjugation */
+          [pp.isEmpty ? '' : 'ter $pp'], [finPp]),
     ]));
     moods.add(Mood('Indicativo', [
       simple('presente', r.c[0]),
@@ -1143,7 +1366,21 @@ class De {
         p.length > 2 ? p[2] : '', p.length > 3 ? p[3] : 'h',
         p.length > 4 ? p[4] : '');
     final P = full(stem, c[0], sheet.sep);
-    final R = full(stem, c[1], sheet.sep);
+    final Rraw = full(stem, c[1], sheet.sep);
+    /* the old second persons "lasest" and "aßest" give way to the
+       modern "last" and "aßt" */
+    final R = Rraw.length > 1 && (Rraw[1] == 'lasest' || Rraw[1] == 'aßest')
+        ? [
+            ...Rraw.take(1),
+            Rraw[1] == 'lasest' ? 'last' : 'aßt',
+            ...Rraw.skip(2)
+          ]
+        : Rraw;
+    final rend = c.length > 1 &&
+            (c[1].length > 1 ? c[1][1] == 'est' : false) &&
+            (R.length > 1 && (R[1] == 'last' || R[1] == 'aßt'))
+        ? [...c[1].take(1), 'st', ...c[1].skip(2)]
+        : (c.length > 1 ? c[1] : const <String>[]);
     final IMP = full(stem, c.length > 2 ? c[2] : const [], sheet.sep);
     final k2 = c.length > 3 ? c[3].join(',') : 'w';
     /* the Konjunktiv II of the verbs without a model of their own is
@@ -1171,7 +1408,7 @@ class De {
     ]));
     moods.add(Mood('Indikativ', [
       Tense('Präsens', _PERS_DE, P, c[0]),
-      Tense('Präteritum', _PERS_DE, R, c.length > 1 ? c[1] : const []),
+      Tense('Präteritum', _PERS_DE, R, rend),
       Tense('Perfekt', _PERS_DE, compound(_aux(auxName, 0), sheet.pp), _auxEnd(auxName, 0)),
       Tense('Plusquamperfekt', _PERS_DE, compound(_aux(auxName, 1), sheet.pp), _auxEnd(auxName, 1)),
       Tense('Futur I', _PERS_DE, compound(_aux('werden', 0), v), _auxEnd('werden', 0)),
