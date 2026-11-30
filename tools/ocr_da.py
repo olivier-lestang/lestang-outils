@@ -408,20 +408,10 @@ def texte_pages(cle, psm=3):
     return out
 
 
-def extrait_sens(texte, vedette, max_sens=3):
-    """Localise la vedette en capitales dans l OCR de ses pages.
-    Les articles homonymes ( substantifs, formes dialectales )
-    brouillent les pistes : chaque occurrence est notee ( marqueur
-    de classe, numeral romain de conjugaison, glose etrangere,
-    debut de ligne, penalite article non verbal ) et la meilleure
-    gagne. On coupe aux sens numeros « || 2° », aux intros
-    « — Trans. » et a l etymologie « — N. din ... ». Un sens ne
-    garde que ses premieres phrases et doit contenir un infinitif
-    roumain. Si l OCR a defigure la vedette ( ÎMDBLĂNI pour
-    ÎMBLĂNI ), un second passage flou ( similarite >= 0.82 apres
-    pliage ) recupere les coquilles ; il exige un marqueur de
-    classe pour ne pas confondre les articles. Coquilles
-    conservees."""
+def _localise(texte, vedette):
+    """Cherche la vedette en capitales dans l OCR : passage exact
+    puis passage flou ( coquilles de l OCR ). Retourne le meilleur
+    match et sa note, ou ( None, -99 )."""
     plie_v = plie(vedette)
     best, note_best = None, -99
     for flou in (False, True):
@@ -454,6 +444,33 @@ def extrait_sens(texte, vedette, max_sens=3):
                 best, note_best = m, note
         if flou and note_best >= 0:
             break
+    return best, note_best
+
+
+def cause_echec(texte, vedette):
+    """Cause d echec pour da_echecs.json : vedette introuvable
+    ( meme en flou ) ou localisee mais aucun sens valide."""
+    best, note = _localise(texte, vedette)
+    if best is None or note < 0:
+        return 'vedette_introuvable'
+    return 'aucun_sens_valide'
+
+
+def extrait_sens(texte, vedette, max_sens=3):
+    """Localise la vedette en capitales dans l OCR de ses pages.
+    Les articles homonymes ( substantifs, formes dialectales )
+    brouillent les pistes : chaque occurrence est notee ( marqueur
+    de classe, numeral romain de conjugaison, glose etrangere,
+    debut de ligne, penalite article non verbal ) et la meilleure
+    gagne. On coupe aux sens numeros « || 2° », aux intros
+    « — Trans. » et a l etymologie « — N. din ... ». Un sens ne
+    garde que ses premieres phrases et doit contenir un infinitif
+    roumain. Si l OCR a defigure la vedette ( ÎMDBLĂNI pour
+    ÎMBLĂNI ), un second passage flou ( similarite >= 0.82 apres
+    pliage ) recupere les coquilles ; il exige un marqueur de
+    classe pour ne pas confondre les articles. Coquilles
+    conservees."""
+    best, note_best = _localise(texte, vedette)
     if best is None or note_best < 0:
         return None
     bout = texte[best.start():]
@@ -507,6 +524,7 @@ def phase_extract():
     liens = lit('entrees_liens.json')
     infos_pages = lit('entrees_pages.json')
     out, attente, secours, echecs = {}, [], 0, 0
+    causes = {}
     for v, cle in sorted(liens.items()):
         ps = infos_pages[cle].get('pages', [])
         if not ps or not all(os.path.exists(
@@ -526,12 +544,17 @@ def phase_extract():
             out[v] = sens
         else:
             echecs += 1
+            causes[v] = cause_echec(
+                '\n=====\n'.join(texte_pages(cle)), v)
     ecrit('da_verbes.json', out)
-    ecrit('da_echecs.json', {'attente': attente})
+    ecrit('da_echecs.json', {'attente': attente, 'causes': causes})
     print('verbes extraits : %d ( dont %d par OCR de secours PSM 4 )'
           % (len(out), secours))
     print('pages encore manquantes : %d verbes, echecs : %d'
           % (len(attente), echecs))
+    for c in sorted({c for c in causes.values()}):
+        n = sum(1 for x in causes.values() if x == c)
+        print('  %-22s %d' % (c, n))
 
 
 # ---------------------------------------------------------------- apply
