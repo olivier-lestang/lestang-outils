@@ -740,6 +740,25 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 115, la meteo en blocs par ville ( code seul )** : l ecran
+  laisse la carte unique et les puces horizontales pour un Wrap de
+  blocs a la maniere du site web, un bloc par ville ( 300 px de
+  large ) porte le nom, l icone et la temperature du moment, le
+  label du temps, la journee en cours ( maximum et minimum ), le
+  lendemain, et le lever et le coucher du soleil a l heure de la
+  ville ( le decalage horaire de chaque ville arrive d Open-Meteo
+  avec timezone=auto, mis en cache par ville, sans lui l heure
+  reste celle de l utilisateur ), une ligne fine cite la source ; le
+  bouton de reglage ( engrenage ) ouvre la boite flottante des
+  villes : chaque ville garde son bouton supprimer, un champ
+  cherche la ville sur le geocoding d Open-Meteo et propose des
+  suggestions en puces, la lecture des villes restees reprend a l
+  identique ; quand la source nationale est Meteo France le bloc
+  ecrit « Meteo France (via Open-Meteo) », les autres sources gardent
+  leur nom traduit ; les intitules de l ecran ( Meteo, Villes,
+  infobulle du reglage ) sont traduits dans les huit langues de l
+  interface. TESTS OK: 158 ( plus la meteo : l etiquette de la
+  source nomme son fournisseur ).
 - **Lot 114, HSK sans majuscules ni accents, favoris de la conjugaison
   ( code seul )** : le pinyin s affiche en minuscules partout ( le
   nom propre garde sa capitale dans la base, l app la plie au

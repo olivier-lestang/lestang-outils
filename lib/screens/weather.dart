@@ -1,7 +1,8 @@
 /* Weather: nine public sources without a key, unified reading in WMO
-   codes. Port of js/meteo/meteo.js: editable persisted cities, search
-   by Open-Meteo geocoding, national source per country, sunrise and
-   sunset computed on the spot.
+   codes. Port of js/meteo/meteo.js: every city reads in its own block,
+   as the web page; the settings box adds and removes the persisted
+   cities, search by Open-Meteo geocoding, national source per
+   country, sunrise and sunset computed on the spot.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -10,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../floating_box.dart';
 import '../l10n.dart';
 import '../maps/world_projection.dart' show sunriseSunset;
 
@@ -75,6 +77,15 @@ const _national = <String, String>{
 
 String nationalSource(String? country) =>
     country == null ? 'open-meteo' : (_national[country] ?? 'open-meteo');
+
+/* the label of the source of a city: the French forecasts travel
+   through the API of Open-Meteo, the name says so */
+String weatherSourceLabel(Translator t, String? country) {
+  final s = nationalSource(country);
+  return s == 'meteofrance'
+      ? '${t('meteo-src-meteofrance')} (via Open-Meteo)'
+      : t('meteo-src-$s');
+}
 
 /* ---------------- persisted cities ---------------- */
 
@@ -711,17 +722,18 @@ class WeatherScreen extends StatefulWidget {
   State<WeatherScreen> createState() => _WeatherScreenState();
 }
 
+/* every city reads in its own block, as the web page: the name, the
+   sky and its temperature, the extremes of the day, the forecast of
+   tomorrow, the sunrise and the sunset on the clock of the city and
+   the national source under it all. The settings button opens the
+   floating box that adds and removes the cities. */
 class _WeatherScreenState extends State<WeatherScreen> {
-  final _search = TextEditingController();
   List<WeatherCity>? _cities;
-  int _current = 0;
   final Map<String, WeatherReading> _readings = {};
   final Map<String, String> _errors = {};
   /* utc offset of every city, in seconds: the sunrise and the sunset
      read on the clock of the city, not on the clock of the user */
   final Map<String, int> _offsets = {};
-  bool _busy = false;
-  List<WeatherCity>? _suggestions;
   String _unit = 'C'; /* the display reads in °C or in °F */
 
   @override
@@ -735,17 +747,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
     readCities().then((v) {
       if (mounted) {
         setState(() => _cities = v);
-        _loadCurrent();
+        _loadAll();
       }
     });
-  }
-
-  /* the search controller leaves with its screen, without this the
-     overlay kept a listener alive after the navigation */
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
   }
 
   /* the choice of the unit persists, the readings stay stored in °C
@@ -758,16 +762,19 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
   double _disp(double c) => _unit == 'F' ? c * 9 / 5 + 32 : c;
 
-  WeatherCity get city => _cities == null
-      ? defaultCities.first
-      : _cities![_current.clamp(0, _cities!.length - 1)];
+  /* every city reads at once: the blocks sit side by side, each one
+     keeps its spinner while its reading travels */
+  void _loadAll() {
+    for (final v in _cities ?? const <WeatherCity>[]) {
+      _loadOffset(v);
+      _loadOne(v);
+    }
+  }
 
-  Future<void> _loadCurrent() async {
-    if (_cities == null) return;
-    final v = city;
-    _loadOffset(v);
-    if (_readings.containsKey(v.key())) return;
-    setState(() => _busy = true);
+  Future<void> _loadOne(WeatherCity v) async {
+    if (_readings.containsKey(v.key()) || _errors.containsKey(v.key())) {
+      return;
+    }
     try {
       final r = await loadWeather(v, nationalSource(v.country));
       if (mounted) setState(() => _readings[v.key()] = r);
@@ -775,12 +782,252 @@ class _WeatherScreenState extends State<WeatherScreen> {
       if (mounted) {
         /* the reason travels with the translated message: the text
            is selectable, the user can copy and paste it as it is */
-        setState(() => _errors[v.key()] =
-            '${widget.translator('meteo-erreur')} ($e)');
+        setState(() =>
+            _errors[v.key()] = '${widget.translator('meteo-erreur')} ($e)');
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /* the settings box hands its list back: the stale readings of the
+     cities that left disappear, the new ones read at once */
+  void _applyCities(List<WeatherCity> cities) {
+    setState(() {
+      _cities = cities;
+      final keys = {for (final c in cities) c.key()};
+      _readings.removeWhere((k, _) => !keys.contains(k));
+      _errors.removeWhere((k, _) => !keys.contains(k));
+    });
+    _loadAll();
+  }
+
+  Future<void> _manageCities() async {
+    await showFloatingBox<void>(
+        context: context,
+        builder: (context) =>
+            _CitiesBox(_cities ?? const [], _applyCities, widget.translator));
+  }
+
+  /* the utc offset of the city, from Open-Meteo with timezone=auto:
+     the national sources keep their own clock, this small request
+     knows every zone of the world and caches itself per city */
+  Future<void> _loadOffset(WeatherCity v) async {
+    if (_offsets.containsKey(v.key())) return;
+    try {
+      final d = await _json(Uri.parse('https://api.open-meteo.com/v1/' +
+          'forecast?latitude=' +
+          v.lat.toString() +
+          '&longitude=' +
+          v.lon.toString() +
+          '&current=temperature_2m&timezone=auto'));
+      final o = _get(d, 'utc_offset_seconds');
+      if (o is num && mounted) {
+        setState(() => _offsets[v.key()] = o.toInt());
+      }
+    } catch (_) {
+      /* without the offset the times read on the clock of the user,
+         like before */
+    }
+  }
+
+  /* the wall clock of the city: a utc instant shifted by its offset */
+  DateTime _cityNow(WeatherCity v) =>
+      DateTime.now().toUtc().add(Duration(seconds: _offsets[v.key()] ?? 0));
+
+  String _sunriseSunset(WeatherCity v) {
+    final off = Duration(seconds: _offsets[v.key()] ?? 0);
+    /* the day of the city, not the day of the user: at the antipodes
+       the sun rises on the other date */
+    final sr = sunriseSunset(v.lat, v.lon, _cityNow(v));
+    String time(DateTime? d) => d == null
+        ? '—'
+        : d.toUtc().add(off).toString().substring(11, 16);
+    return '↑ ${time(sr[0])}   ↓ ${time(sr[1])}';
+  }
+
+  /* one block of one city: its reading, or the reason it lacks one */
+  Widget _block(WeatherCity v) {
+    final t = widget.translator;
+    final reading = _readings[v.key()];
+    final err = _errors[v.key()];
+    final info = reading == null ? null : wmoInfo(reading.code);
+    /* the sun icons of the codes read wrong at night: the sunrise and
+       the sunset of the city say if it is dark there, the clear and the
+       mainly clear skies show the moon then; the comparison runs on the
+       clock of the city, both sides shifted by the same offset */
+    final srss = sunriseSunset(v.lat, v.lon, _cityNow(v));
+    final now = _cityNow(v);
+    final night = srss[0] == null ||
+        srss[1] == null ||
+        now.isBefore(srss[0]!.toUtc()) ||
+        now.isAfter(srss[1]!.toUtc());
+    final icon = (night && reading != null && reading.code <= 1)
+        ? '🌙'
+        : (info?[1] ?? '🌡️');
+    /* the label of the code lives in the glossary, the French text of
+       the table stays the fallback */
+    final label = reading == null
+        ? ''
+        : (_wmo.containsKey(reading.code)
+            ? t('wmo-${reading.code}')
+            : info![0]);
+    return SizedBox(
+      width: 300,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.onSurface.withOpacity(.06),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(v.name,
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            if (reading == null && err == null)
+              const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2)))
+            else if (err != null)
+              SelectableText(err,
+                  style: const TextStyle(color: Colors.red, fontSize: 12))
+            else ...[
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(icon, style: const TextStyle(fontSize: 30)),
+                const SizedBox(width: 10),
+                Text(
+                    '${_disp(reading!.temp).toStringAsFixed(0)} °$_unit',
+                    style: const TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.w600)),
+              ]),
+              const SizedBox(height: 4),
+              Text(label, style: const TextStyle(fontSize: 13)),
+              Text(
+                  'max ${_disp(reading.max).toStringAsFixed(0)} °'
+                  ' · min ${_disp(reading.min).toStringAsFixed(0)} °',
+                  style: const TextStyle(fontSize: 13)),
+              Text(
+                  '${t('demain')} : '
+                  'max ${_disp(reading.max2).toStringAsFixed(0)} °'
+                  ' · min ${_disp(reading.min2).toStringAsFixed(0)} °',
+                  style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 4),
+              Text(_sunriseSunset(v),
+                  style: TextStyle(
+                      fontSize: 12, color: Theme.of(context).hintColor)),
+              const SizedBox(height: 6),
+              Text('${t('source')} : ${weatherSourceLabel(t, v.country)}',
+                  style:
+                      const TextStyle(fontSize: 11, color: Colors.grey)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.translator;
+    if (_cities == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text(t('meteo'),
+            style:
+                const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        const Spacer(),
+        Text(t('unite'), style: const TextStyle(fontSize: 13)),
+        const SizedBox(width: 8),
+        ChoiceChip(
+          label: const Text('°C'),
+          selected: _unit == 'C',
+          onSelected: (_) => _setUnit('C'),
+        ),
+        const SizedBox(width: 8),
+        ChoiceChip(
+          label: const Text('°F'),
+          selected: _unit == 'F',
+          onSelected: (_) => _setUnit('F'),
+        ),
+        const SizedBox(width: 10),
+        /* the settings button opens the box of the cities: the list
+           with its delete buttons, the search of the geocoding */
+        IconButton(
+            tooltip: t('meteo-reglages'),
+            icon: const Icon(Icons.settings),
+            onPressed: _manageCities),
+      ]),
+      const SizedBox(height: 12),
+      Expanded(
+        child: SingleChildScrollView(
+          /* the right padding keeps the scrollbar of the desktop
+             clear of the blocks: the thumb rides over the margin */
+          padding: const EdgeInsets.only(right: 12),
+          child: _cities!.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 30),
+                  child: Center(
+                      child: Text(t('meteo-chercher'),
+                          style: const TextStyle(
+                              fontStyle: FontStyle.italic,
+                              fontSize: 13,
+                              color: Colors.grey))),
+                )
+              : Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [for (final v in _cities!) _block(v)],
+                ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/* the settings box of the cities: the list with a delete button per
+   line, the geocoding search under it; every change lands in the
+   settings of the app and in the screen at once */
+class _CitiesBox extends StatefulWidget {
+  final List<WeatherCity> cities;
+  final void Function(List<WeatherCity>) onChanged;
+  final Translator translator;
+  const _CitiesBox(this.cities, this.onChanged, this.translator);
+
+  @override
+  State<_CitiesBox> createState() => _CitiesBoxState();
+}
+
+class _CitiesBoxState extends State<_CitiesBox> {
+  final _search = TextEditingController();
+  final List<WeatherCity> _cities = [];
+  List<WeatherCity>? _suggestions;
+
+  @override
+  void initState() {
+    super.initState();
+    _cities.addAll(widget.cities);
+  }
+
+  /* the search controller leaves with its box, without this the
+     overlay kept a listener alive after the navigation */
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  /* every change writes the whole list: the settings of the app and
+     the screen read the same cities */
+  void _commit() {
+    writeCities(_cities);
+    widget.onChanged(List.of(_cities));
   }
 
   Future<void> _searchCity(String q) async {
@@ -803,196 +1050,75 @@ class _WeatherScreenState extends State<WeatherScreen> {
     } catch (_) {}
   }
 
-  Future<void> _add(WeatherCity v) async {
-    final cities = [...?_cities, v];
-    await writeCities(cities);
+  void _add(WeatherCity v) {
     setState(() {
-      _cities = cities;
-      _current = cities.length - 1;
+      _cities.add(v);
       _suggestions = null;
       _search.clear();
     });
-    _loadCurrent();
+    _commit();
   }
 
-  Future<void> _remove(int i) async {
-    final cities = [..._cities!..removeAt(i)];
-    await writeCities(cities);
-    setState(() {
-      _cities = cities;
-      _current = 0;
-    });
-  }
-
-  /* the utc offset of the city, from Open-Meteo with timezone=auto:
-     the national sources keep their own clock, this small request
-     knows every zone of the world and caches itself per city */
-  Future<void> _loadOffset(WeatherCity v) async {
-    if (_offsets.containsKey(v.key())) return;
-    try {
-      final d = await _json(Uri.parse('https://api.open-meteo.com/v1/' +
-          'forecast?latitude=' +
-          v.lat.toString() +
-          '&longitude=' +
-          v.lon.toString() +
-          '&current=temperature_2m&timezone=auto'));
-      final o = _get(d, 'utc_offset_seconds');
-      if (o is num && mounted) {
-        setState(() => _offsets[v.key()] = (o as num).toInt());
-      }
-    } catch (_) {
-      /* without the offset the times read on the clock of the user,
-         like before */
-    }
-  }
-
-  /* the wall clock of the city: a utc instant shifted by its offset */
-  DateTime _cityNow(WeatherCity v) =>
-      DateTime.now().toUtc().add(Duration(seconds: _offsets[v.key()] ?? 0));
-
-  String _sunriseSunset() {
-    final off = Duration(seconds: _offsets[city.key()] ?? 0);
-    /* the day of the city, not the day of the user: at the antipodes
-       the sun rises on the other date */
-    final sr = sunriseSunset(city.lat, city.lon, _cityNow(city));
-    String time(DateTime? d) => d == null
-        ? '—'
-        : d.toUtc().add(off).toString().substring(11, 16);
-    return '↑ ${time(sr[0])}   ↓ ${time(sr[1])}';
+  void _remove(int i) {
+    setState(() => _cities.removeAt(i));
+    _commit();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = widget.translator;
-    if (_cities == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    final reading = _readings[city.key()];
-    final info = reading == null ? null : wmoInfo(reading.code);
-    /* the sun icons of the codes read wrong at night: the sunrise and
-     the sunset of the city say if it is dark there, the clear and the
-     mainly clear skies show the moon then; the comparison runs on the
-     clock of the city, both sides shifted by the same offset */
-    final srss = sunriseSunset(city.lat, city.lon, _cityNow(city));
-    final now = _cityNow(city);
-    final night = srss[0] == null ||
-        srss[1] == null ||
-        now.isBefore(srss[0]!.toUtc()) ||
-        now.isAfter(srss[1]!.toUtc());
-    final icon = (night && reading != null && reading.code <= 1)
-        ? '🌙'
-        : (info?[1] ?? '🌡️');
-    /* the label of the code lives in the glossary, the French text of
-       the table stays the fallback */
-    final label = reading == null
-        ? ''
-        : (_wmo.containsKey(reading.code)
-            ? t('wmo-${reading.code}')
-            : info![0]);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        height: 44,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          /* the bottom padding keeps the scrollbar of the desktop
-             clear of the chips: the thumb rides under them */
-          padding: const EdgeInsets.only(bottom: 6),
+    return SafeArea(
+        child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (var i = 0; i < _cities!.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: InputChip(
-                  label: Text(_cities![i].name),
-                  selected: i == _current,
-                  onSelected: (_) {
-                    setState(() {
-                      _current = i;
-                      _loadCurrent();
-                    });
-                  },
-                  onDeleted: () => _remove(i),
-                ),
+            Text(t('meteo-villes'),
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Flexible(
+                child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.only(right: 6),
+                    children: [
+                  for (var i = 0; i < _cities.length; i++)
+                    ListTile(
+                      dense: true,
+                      title: Text(_cities[i].name),
+                      subtitle: Text(_cities[i].country ?? '—',
+                          style: const TextStyle(fontSize: 11)),
+                      trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                          onPressed: () => _remove(i)),
+                    ),
+                ])),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _search,
+              decoration: InputDecoration(
+                labelText: t('meteo-chercher'),
+                isDense: true,
+                suffixIcon: IconButton(
+                    icon: const Icon(Icons.search),
+                    onPressed: () => _searchCity(_search.text)),
               ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 10),
-      TextField(
-        controller: _search,
-        decoration: InputDecoration(
-          labelText: t('meteo-chercher'),
-          isDense: true,
-          suffixIcon: IconButton(
-              icon: const Icon(Icons.search),
-              onPressed: () => _searchCity(_search.text)),
-        ),
-        onSubmitted: _searchCity,
-      ),
-      if (_suggestions != null && _suggestions!.isNotEmpty) ...[
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            for (final s in _suggestions!)
-              ActionChip(
-                  label: Text('${s.name} (${s.country ?? '?'})'),
-                  onPressed: () => _add(s)),
-          ],
-        ),
-      ],
-      const SizedBox(height: 12),
-      if (_busy) const CircularProgressIndicator(),
-      Row(children: [
-        Text(t('unite'), style: const TextStyle(fontSize: 13)),
-        const SizedBox(width: 8),
-        ChoiceChip(
-          label: const Text('°C'),
-          selected: _unit == 'C',
-          onSelected: (_) => _setUnit('C'),
-        ),
-        const SizedBox(width: 8),
-        ChoiceChip(
-          label: const Text('°F'),
-          selected: _unit == 'F',
-          onSelected: (_) => _setUnit('F'),
-        ),
-      ]),
-      if (reading != null) ...[
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(.06),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(children: [
-            Text(icon, style: const TextStyle(fontSize: 34)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                        '${_disp(reading.temp).toStringAsFixed(0)} °$_unit',
-                        style: const TextStyle(fontSize: 26)),
-                    Text(
-                        '$label · max ${_disp(reading.max).toStringAsFixed(0)} ° · min ${_disp(reading.min).toStringAsFixed(0)} °'),
-                    Text(
-                        '${t('demain')} : max ${_disp(reading.max2).toStringAsFixed(0)} ° · min ${_disp(reading.min2).toStringAsFixed(0)} °'),
-                    const SizedBox(height: 4),
-                    Text(_sunriseSunset()),
-                  ]),
+              onSubmitted: _searchCity,
             ),
+            if (_suggestions != null && _suggestions!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final s in _suggestions!)
+                    ActionChip(
+                        label: Text('${s.name} (${s.country ?? '?'})'),
+                        onPressed: () => _add(s)),
+                ],
+              ),
+            ],
           ]),
-        ),
-        const SizedBox(height: 8),
-        Text(
-            '${t('source')} : ${t('meteo-src-${nationalSource(city.country)}')}',
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
-      ],
-      if (_errors[city.key()] != null)
-        SelectableText(_errors[city.key()]!,
-            style: const TextStyle(color: Colors.red, fontSize: 13)),
-    ]);
+    ));
   }
 }
