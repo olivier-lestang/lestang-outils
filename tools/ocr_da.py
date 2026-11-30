@@ -362,8 +362,11 @@ def phase_ocr(limite, psm=3, tranche=None):
 
 # marqueurs de classe grammaticale tels que l OCR les lit :
 # « vb. » souvent rendu « tb. », « îb. », « ob. », « -:b. »...
-# le point est parfois avale ( « vb IV » )
-CLASSE = re.compile(r'[vVtTuTîÎoO1-][bvbhi]\.?\s*[IVX0-9,]')
+# le point est parfois avale ( « vb IV » ) et le numeral I lu «|» ;
+# sans point, un espace est exige et la virgule refusee, sinon
+# tout « ...ti, » serait un marqueur
+CLASSE = re.compile(r'[vVtTuTîÎoO1-][bvbhi]\.\s*[IVX0-9,|]|'
+                    r'[vVtTuTîÎoO1-][bvbhi]\s+[IVX0-9|]')
 # debut d article voisin : capitales suivies d un marqueur de classe
 VOISIN = re.compile(
     r'\n\s*[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚa-zăâîșțşţ]*'
@@ -378,7 +381,8 @@ ETYM = re.compile(r'—\s*(?:[NX][\.,]?\s*(?:din|de\s)|Derivat|Probabil)')
 # un sens verbal du DA contient un infinitif « A face ... »
 INF = re.compile(r'(?:^|[^a-zăâîșțşţ])A\s[a-zăâîșțşţ]{2,}')
 # renvoi a un autre article : « v. bătători. », « ș. d. v. înnăbuşi »
-REDIR = re.compile(r'\bv\.\s*[a-zăâîșțşţ]{3,}|[șs]\.\s*d\.\s*v\.')
+# l OCR lit parfois la virgule a la place du point « v, înholbă, »
+REDIR = re.compile(r'\bv[.,;:]\s*[a-zăâîșțşţ]{3,}|[șs]\.\s*d\.\s*v\.')
 # serie de gloses fran9aises numerotees : le DA definit parfois
 # les sens par de simples gloses « 1. Embrener. 2, S'embrener »
 GLOSES = re.compile(r'\d+\s*[.°,]\s*[A-ZÀ-ÿÉ]\w{2,}\b')
@@ -415,14 +419,20 @@ def _localise(texte, vedette):
     plie_v = plie(vedette)
     best, note_best = None, -99
     for flou in (False, True):
-        if flou and best is not None:
-            break
-        for m in re.finditer(r'([A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ'
-                             r'a-zăâîșțşţ]*)', texte):
+        if flou and best is not None and note_best >= 0:
+            break          # trouve exact plausible : pas de flou
+        motif = (r'([A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ'
+                 r'a-zăâîșțşţ]*)' if not flou else
+                 r'([A-ZĂÂÎȘȚŞŢÁÉÍÓÚ][A-Za-zăâîșțşţÁÉÍÓÚĂÂÎȘȚŞŢ]{2,})')
+        for m in re.finditer(motif, texte):
             c = plie(m.group(1))
             if c != plie_v:
-                if (not flou or difflib.SequenceMatcher(
-                        None, c, plie_v).ratio() < 0.82):
+                if not flou:
+                    continue
+                apres0 = texte[m.end():m.end() + 90]
+                seuil = 0.74 if CLASSE.search(apres0[:30]) else 0.78
+                if difflib.SequenceMatcher(
+                        None, c, plie_v).ratio() < seuil:
                     continue
             apres = texte[m.end():m.end() + 90]
             note = 0
@@ -430,17 +440,30 @@ def _localise(texte, vedette):
             if avant in ('\n', ' ', ''):
                 note += 1                       # debut de ligne
             if CLASSE.search(apres[:30]):
-                note += 4
+                note += 5
             if re.search(r'\b[IVX]{1,4}\b\s*[,.]?\s*[„"]', apres):
                 note += 2
             if '„' in apres[:60]:
                 note += 1
-            if re.search(r'\bs\.\s*[aifmn]\b|\badj\.|\bsubst\.',
-                         apres[:30]):
+            if re.search(r'\bs\.\s*[aifmn]\b|\badj\.|\bsubst\.|'
+                         r'\bprep\.|\bpron\.', apres[:30]):
                 note -= 5                        # article non verbal
             if flou and not CLASSE.search(apres[:30]):
-                note -= 3         # le flou exige un marqueur de classe
-            if note > note_best:
+                # marqueur de classe defigure ( « +, IV*. 1° » ) :
+                # sauvetage si numeral de conjugaison + sens nume-
+                # rote ou glose entre guillemets suivent la vedette
+                if re.search(r'\s*[+§&£,;.]\s*[IVX]{1,4}\*?\s*[,.]',
+                              apres[:14]) and (
+                        re.search(r'\d\s*[°*.)]', apres[:40])
+                        or '„' in apres[:60]):
+                    note += 3
+                else:
+                    note -= 3    # le flou exige un marqueur de classe
+            if note > note_best or (
+                    note == note_best and m is not best and
+                    CLASSE.search(apres[:30]) and best is not None
+                    and not CLASSE.search(
+                        texte[best.end():best.end() + 30])):
                 best, note_best = m, note
         if flou and note_best >= 0:
             break
@@ -486,8 +509,14 @@ def extrait_sens(texte, vedette, max_sens=3):
     for m in SENS2.split(bout)[:max_sens]:
         # en tete : vedette + classe + glose etrangere « Aborder »
         # separes du corps par un tiret : on demarre apres le
-        # premier tiret ; sinon on retire vedette et classe
-        tiret = re.search(r'[—–-]\s', m[:180])
+        # premier tiret, MAIS seulement s il precede un infinitif
+        # « A ... », un sens numero ou une parenthese ( le tiret
+        # des derives « bombat, - adj. » ne doit pas couper )
+        tiret = None
+        for t in re.finditer(r'[—–-]\s', m[:180]):
+            if re.match(r'(?:A\s[a-zăâîșțşţ]|\(|\d)', m[t.end():]):
+                tiret = t
+                break
         corps = m[tiret.end():] if tiret else m
         corps = re.sub(r'^[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]+\s+\S{1,4}[.,]\s*\d*\s*',
                        '', corps)
