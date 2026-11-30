@@ -20,16 +20,12 @@ flowchart LR
     CJ["countries.json gelé"]
     WB["world-borders-10m.b64.part*"]
   end
-  subgraph ATL["tools/workshop.db : l'atelier SQL,<br>jamais lu par l'app"]
-    direction LR
-    V[("verbes, verbes_lignes, modeles")]
-    D[("defs, vsrc, sources")]
-  end
-  subgraph CJDB["assets/db/conjugation_{xx}.db : une par langue<br>( 9 bases, de conjugation_fr.db<br>à conjugation_ro.db )"]
+  subgraph CJDB["assets/db/conjugation_{xx}.db : une par langue,<br>l'atelier SQL de cette langue<br>( 9 bases, de conjugation_fr.db<br>à conjugation_ro.db )"]
     direction LR
     P[("payload : lu par l'app")]
-    N[("verbs, verb_rows, models,<br>definitions, verb_sources,<br>sources : atelier de la langue")]
+    N[("verbs, verb_rows, models,<br>definitions, verb_sources,<br>sources : atelier")]
   end
+  SRC["assets/db/sources.json :<br>les 21 sources d'attribution,<br>lues par l'app"]
   subgraph GDB["assets/db/geo.db"]
     direction LR
     F[("features : lu par l'app")]
@@ -42,6 +38,31 @@ flowchart LR
     FR[("hsk_french : lu par l'app")]
     ST[("hsk_strokes : lu par l'app")]
   end
+  APP["lib/database.dart puis les écrans"]
+  WEB -->|"extract.js"| RAW
+  RAW -->|"nettoyages, enrichissements"| RAW
+  RAW -->|"workbench.py import<br>( secours uniquement )"| N
+  N -->|"workbench.py export"| RAW
+  N -->|"workbench.py export"| SRC
+  RAW -->|"migrate_dbs.py, à l'origine<br>des bases par langue"| P
+  NE -->|"scripts de préparation, build_db.py"| F
+  NE -->|"scripts de préparation, build_db.py"| L
+  WD -->|"fetch_wikidata.py, merge_countries.py"| CJ
+  CJ -->|"build_countries.py"| C
+  NE -->|"world_borders_10m.py"| F
+  WB -->|"world_borders_10m.py"| F
+  HS -->|"générations du lot 81"| MIG["migrate_dbs.py<br>( migration unique )"]
+  MIG --> W
+  MIG --> FR
+  MIG --> ST
+  P --> APP
+  SRC -->|"garde : chaque id cité<br>par definitions doit y figurer"| APP
+  F --> APP
+  L --> APP
+  C --> APP
+  W --> APP
+  FR --> APP
+  ST --> APP
   APP["lib/database.dart puis les écrans"]
   WEB -->|"extract.js"| RAW
   RAW -->|"nettoyages, enrichissements"| RAW
@@ -77,19 +98,11 @@ depuis la migration unique, hsk.db est sa propre source de vérité et
 
 ## Les bases du dépôt
 
-| | `tools/workshop.db` | `assets/db/conjugation_{xx}.db` | `assets/db/geo.db` | `assets/db/hsk.db` |
+| | `assets/db/conjugation_{xx}.db` | `assets/db/sources.json` | `assets/db/geo.db` | `assets/db/hsk.db` |
 |---|---|---|---|---|
-| Rôle | atelier SQL des conjugaisons, source de vérité, tables normalisées éditables dans un GUI SQLite | livraison par langue : la charge utile compacte lue par l'app + l'atelier de cette langue | livraison des cartes et des pays | livraison du chinois, sa propre source de vérité |
-| Contenu | 9 langues, tables verbes, verbes_lignes, modeles, defs, vsrc, sources | payload ( tpl, verbs, defs, vsrc ) + verbs, verb_rows, models, definitions, verb_sources, sources | features, places, countries | hsk_words, hsk_french, hsk_strokes |
-| Lue par | les scripts `tools/` uniquement | `lib/database.dart` ( payload ), l'atelier de la langue reste à l'édition | `lib/database.dart` ( features, places, countries ) | `lib/hsk/` ( hsk_words, hsk_french, hsk_strokes ) |
-
-L'atelier `tools/workshop.db` garde ses noms de tables historiques en
-français ; les bases de livraison de `assets/db/` portent toutes des
-noms anglais. Les deux mondes se rencontrent dans
-`tools/build_db.py` et `tools/migrate_dbs.py`, qui recopient les
-tables normalisées d'une langue en renommant les colonnes au passage
-( langue implicite dans la base par langue, date_ajout en added,
-groupe en verb_group, particularite en pattern, etiquette en tag... ).
+| Rôle | l'atelier SQL de la langue ET sa livraison : charge utile compacte lue par l'app, tables normalisées éditées dans un GUI SQLite | liste transportée des 21 sources d'attribution, garde côté app | livraison des cartes et des pays | livraison du chinois, sa propre source de vérité |
+| Contenu | payload ( tpl, verbs, defs, vsrc ) + verbs, verb_rows, models, definitions, verb_sources, sources, meta | id, name, characters | features, places, countries, meta | hsk_words, hsk_french, hsk_strokes |
+| Lue par | `lib/database.dart` ( payload, pools du tirage ), l'atelier s'édite dans un GUI SQLite | `lib/database.dart` ( contrôle des id cités ), `tools/workbench.py` | `lib/database.dart` ( features, places, countries ) | `lib/hsk/` ( hsk_words, hsk_french, hsk_strokes ) |
 
 ## Conjugaisons
 
@@ -104,23 +117,32 @@ groupe en verb_group, particularite en pattern, etiquette en tag... ).
    `clean_texts.py`, `dictionaries_pd.py`, `sanders_extract.py`,
    `spelling.py`, `typos_ocr.py`, `add_wikt.py`, `dump_native.py`,
    `native_wikt.py`, `translate_wikt.py`, `add_vsrc.py`.
-3. `python3 tools/workshop.py import` remplit `tools/workshop.db` ;
-   `sources_defs.py` y rattache chaque sens à sa source (Académie,
-   Littré, Webster 1913, RAE, Wiktionary...), `classes.py` y calcule
-   le classement des verbes. Les éditions manuelles se font ici.
-4. `python3 tools/workshop.py export` régénère `tools/raw.json` depuis
-   l'atelier.
-5. `python3 tools/build_db.py` écrit les neuf
-   `assets/db/conjugation_{xx}.db` : la table `payload` ( les quatre
-   chaînes compactes, l'ancienne conj_raw ) depuis raw.json, les
-   tables normalisées de la langue depuis l'atelier. Côté
-   application, `lib/database.dart` ouvre la base de la langue,
-   charge les quatre chaînes et les décode en une passe dans un
-   isolate (`ConjugTables.from`, `lib/conj/engines.dart`).
+3. Depuis le lot 107, les éditions se font directement dans les
+   tables de `assets/db/conjugation_{xx}.db` ( un GUI SQLite
+   suffit ) : `definitions` porte l'étiquette affichée ( le nom de
+   la source ) et le texte intégral, `verbs` porte verb_group,
+   pattern et comment. `classes.py` recalcule les classes
+   grammaticales dans les neuf bases.
+4. `python3 tools/workbench.py export` régénère depuis les tables
+   le payload de chaque base, les clés de conjugaison de
+   `tools/raw.json` et `assets/db/sources.json` ;
+   `python3 tools/workbench.py verify` bloque si le schéma des neuf
+   bases diverge, si les sources divergent ou si tables, payload et
+   raw.json ne concordent plus ; `workbench.py import <langue>`
+   reste un secours ( reconstruit la base depuis raw.json et
+   sources.json, classes à recalculer, commentaires non
+   transportés ).
+5. Côté application, `lib/database.dart` ouvre la base de la
+   langue, vérifie que chaque id de source cité par `definitions`
+   figure dans `sources.json`, charge les quatre chaînes et les
+   décode en une passe dans un isolate (`ConjugTables.from`,
+   `lib/conj/engines.dart`).
 
 `tools/raw.json` reste le pont entre l'atelier et la livraison : c'est
 le transport de l'extraction du web ( step 1 ), la cible des
-enrichissements, et la source de la charge utile. `tools/raw_orig.json`
+enrichissements, la source de la charge utile et le secours de
+l'import ; depuis le lot 107 l'export le régénère depuis les tables
+des neuf bases. `tools/raw_orig.json`
 est la copie de sauvegarde de l'extraction d'origine, avant tout
 enrichissement.
 

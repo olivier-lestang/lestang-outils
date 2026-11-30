@@ -1,0 +1,107 @@
+[
+  {
+    "id": 1,
+    "name": "angl. Wiktionary",
+    "characters": "Glossaire anglais du Wiktionary anglophone, extraction kaikki.org (wiktextract), CC BY-SA 4.0"
+  },
+  {
+    "id": 2,
+    "name": "angl. Wiktionary, trad.",
+    "characters": "Glossaire anglais du Wiktionary traduit par le projet (traductions en cours, CC BY-SA 4.0)"
+  },
+  {
+    "id": 3,
+    "name": "pl. Wiktionary",
+    "characters": "Definition native du Wiktionary polonais, dumps Wikimedia (plwiktionary), CC BY-SA 4.0"
+  },
+  {
+    "id": 4,
+    "name": "cs. Wiktionary",
+    "characters": "Definition native du Wiktionary tcheque, dumps Wikimedia (cswiktionary), CC BY-SA 4.0"
+  },
+  {
+    "id": 5,
+    "name": "ro. Wiktionary",
+    "characters": "Definition native du Wiktionary roumain, dumps Wikimedia (rowiktionary), CC BY-SA 4.0"
+  },
+  {
+    "id": 6,
+    "name": "projet",
+    "characters": "Redaction du projet"
+  },
+  {
+    "id": 7,
+    "name": "Académie 8e (1932-1935)",
+    "characters": "Dictionnaire de l'Académie française, 8e édition, 1932-1935, domaine public ; attribué par élimination : sens non retrouvé dans le Littré ( les définitions françaises historiques viennent de l'Académie ou du Littré )"
+  },
+  {
+    "id": 8,
+    "name": "Littré (1872-1877)",
+    "characters": "Émile Littré, Dictionnaire de la langue française ( 1872-1877 ), texte du domaine public, numérisation XML oeuvres/littre ; attribué par comparaison du texte du sens avec l article"
+  },
+  {
+    "id": 9,
+    "name": "fr. Wiktionary",
+    "characters": "Wiktionnaire fr.wiktionary ( CC BY-SA 4.0 ) ; renvois et formes alternatives ( alternative form of, archaic spelling... )"
+  },
+  {
+    "id": 10,
+    "name": "Webster 1913",
+    "characters": "Webster's Revised Unabridged Dictionary, 1913 ( GCIDE ), texte du domaine public ; numérisation lunixbochs/webster ( code MIT ) ; attribué si le texte du sens apparaît mot à mot dans l'article verbal du mot"
+  },
+  {
+    "id": 11,
+    "name": "Real Academia 1913-1914",
+    "characters": "Diccionario de la lengua castellana ( Real Academia Española, 14e édition, 1913-1914 ), texte du domaine public ; attribué aux sens espagnols, le lot héritait aussi des glosses anglais du Wiktionary désormais étiquetés séparément"
+  },
+  {
+    "id": 12,
+    "name": "Glossaire du générateur du projet",
+    "characters": "Glossaires anglais et allemands du générateur du projet web ( SPDX-License-Identifier : MIT )"
+  },
+  {
+    "id": 13,
+    "name": "Petrocchi 1887",
+    "characters": "Policarpo Petrocchi, Novo dizionario universale della lingua italiana ( 1887, 2 vol. ), domaine public ; numerisation archive.org, OCR conserve tel quel"
+  },
+  {
+    "id": 14,
+    "name": "Figueiredo 1913",
+    "characters": "Cândido de Figueiredo, Novo Diccionário da Língua Portuguesa ( 1913 ), domaine public ; numerisation archive.org, OCR conserve tel quel"
+  },
+  {
+    "id": 15,
+    "name": "Sanders 1876",
+    "characters": "Daniel Sanders, Woerterbuch der deutschen Sprache ( 1876, 3 vol. ), domaine public ; OCR maison Tesseract modele frk ( 2026-11-25 )"
+  },
+  {
+    "id": 16,
+    "name": "fr. Wiktionnaire",
+    "characters": "Definition native du Wiktionnaire francophone, dump Wikimedia frwiktionary, CC BY-SA 4.0"
+  },
+  {
+    "id": 17,
+    "name": "es. Wiktionary",
+    "characters": "Definicion nativa del Wikcionario espanol, dump Wikimedia eswiktionary, CC BY-SA 4.0"
+  },
+  {
+    "id": 18,
+    "name": "it. Wiktionary",
+    "characters": "Definizione nativa del Wikizionario italiano, dump Wikimedia itwiktionary, CC BY-SA 4.0"
+  },
+  {
+    "id": 19,
+    "name": "pt. Wiktionary",
+    "characters": "Definicao nativa do Wikcionario portugues, dump Wikimedia ptwiktionary, CC BY-SA 4.0"
+  },
+  {
+    "id": 20,
+    "name": "de. Wiktionary",
+    "characters": "Deutsche Definition des deutschsprachigen Wiktionarys, dump Wikimedia dewiktionary, CC BY-SA 4.0"
+  },
+  {
+    "id": 21,
+    "name": "Słownik warszawski 1900",
+    "characters": "Jan Karłowicz, Adam Kryński, Władysław Niedźwiedzki, Słownik języka polskiego dit « Słownik warszawski » ( 1900-1927, 8 vol. ), domaine public ; numerisation archive.org, OCR conserve tel quel"
+  }
+]

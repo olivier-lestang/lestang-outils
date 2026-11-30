@@ -1,6 +1,6 @@
 # Calcule le classement grammatical des verbes dans l'atelier :
-#   verbes.groupe       INTEGER NULL : fr 1/2/3, es/it/pt 1/2/3, ro I a IV (1-4)
-#   verbes.particularite TEXT  NULL : en 'regulier'/'irregulier'/'double forme
+#   verbes.verb_group INTEGER NULL : fr 1/2/3, es/it/pt 1/2/3, ro I a IV (1-4)
+#   verbes.pattern    TEXT NULL : en 'regulier'/'irregulier'/'double forme
 #                                 (US/GB)', de 'faible'/'forte', pl/cs la
 #                                 terminaison de l infinitif.
 # Les regles sont derivees des modeles ( table modeles ) et des verbes
@@ -18,7 +18,10 @@
 #         forte ( les mixtes, morphologiquement faibles, ne sont pas
 #         distinguables automatiquement et restent 'faible' ).
 #   pl/cs : terminaison de l infinitif ( pas de numerotation standard ).
-# Usage : python3 outils/classes.py [workshop.db]
+# Depuis le lot 107, l atelier est eclate : le script balaie les neuf
+# bases par langue assets/db/conjugation_{xx}.db ( meme schema que
+# l ancien tools/workshop.db, moins les colonnes langue et added ).
+# Usage : python3 tools/classes.py [dossier des bases]
 # SPDX-License-Identifier : MIT
 import os
 import re
@@ -137,8 +140,7 @@ def classe_en_ligne(ligne):
 CLITIQUES = ['selas', 'selos', 'sela', 'selo', 'senos', 'sene',
              'cene', 'celo', 'cela', 'se', 'ci', 'ce', 'vi', 'ti',
              'mi', 'si', 'ne', 'nos', 'las', 'les', 'los', 'la',
-             'gliela', 'glielo', 'gli',
-             'le', 'lo', 'me', 'te']
+             'gliela', 'glielo', 'gli', 'le', 'lo', 'me', 'te']
 
 
 def _decomposable(s):
@@ -218,26 +220,28 @@ def terminaison(verbe, termes):
     return None
 
 
-def main():
-    atelier = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ICI, 'workshop.db')
-    db = sqlite3.connect(atelier)
-    # colonnes ajoutees si absentes ( import fait avec un ancien schema )
-    deja = {r[1] for r in db.execute('PRAGMA table_info(verbs)')}
-    if 'verb_group' not in deja:
-        db.execute('ALTER TABLE verbs ADD COLUMN verb_group INTEGER')
-    if 'pattern' not in deja:
-        db.execute('ALTER TABLE verbs ADD COLUMN pattern TEXT')
-    modeles = {}
-    for lg, ligne, contenu in db.execute(
-            'SELECT language, line, content FROM models'):
-        modeles.setdefault(lg, {})[ligne] = contenu
-    classes_en_lignes = {ligne: classe_en_ligne(contenu)
-                         for ligne, contenu in modeles['en'].items()}
-    bilans = {}
+def main(dossier):
     for lg in ('fr', 'en', 'es', 'de', 'it', 'pt', 'pl', 'cs', 'ro'):
-        for ligne, verbe in db.execute(
-                'SELECT line, verb FROM verbs WHERE language=?', (lg,)):
-            tpl = modeles.get(lg, {}).get(ligne, '')
+        chemin = os.path.join(dossier, 'conjugation_%s.db' % lg)
+        if not os.path.exists(chemin):
+            sys.exit('base introuvable : %s' % chemin)
+        db = sqlite3.connect(chemin)
+        # colonnes ajoutees si absentes ( import fait avec un ancien schema )
+        deja = {r[1] for r in db.execute('PRAGMA table_info(verbs)')}
+        if 'verb_group' not in deja:
+            db.execute('ALTER TABLE verbs ADD COLUMN verb_group INTEGER')
+        if 'pattern' not in deja:
+            db.execute('ALTER TABLE verbs ADD COLUMN pattern TEXT')
+        modeles = {}
+        for ligne, contenu in db.execute(
+                'SELECT line, content FROM models'):
+            modeles[ligne] = contenu
+        classes_en_lignes = {ligne: classe_en_ligne(contenu)
+                             for ligne, contenu in modeles.items()
+                             if lg == 'en'}
+        bilans = {}
+        for ligne, verbe in db.execute('SELECT line, verb FROM verbs'):
+            tpl = modeles.get(ligne, '')
             if lg == 'fr':
                 g, p = groupe_fr(tpl)
             elif lg == 'en':
@@ -265,16 +269,18 @@ def main():
             if verbe in AUX.get(lg, set()) and lg == 'fr':
                 p = 'irregulier (auxiliaire)'
             db.execute('UPDATE verbs SET verb_group=?, pattern=? '
-                       'WHERE language=? AND line=? AND verb=?',
-                       (g, p, lg, ligne, verbe))
+                       'WHERE line=? AND verb=?',
+                       (g, p, ligne, verbe))
             bilans[(lg, g, p)] = bilans.get((lg, g, p), 0) + 1
-    db.commit()
-    for (lg, g, p), n in sorted(
-            bilans.items(),
-            key=lambda x: (x[0][0], str(x[0][1]), str(x[0][2]))):
-        print('%-3s groupe=%-4s particularite=%-35s %6d' % (lg, g, p, n))
-    db.close()
+        db.commit()
+        for (lgc, g, p), n in sorted(
+                bilans.items(),
+                key=lambda x: (x[0][0], str(x[0][1]), str(x[0][2]))):
+            print('%-3s groupe=%-4s particularite=%-35s %6d'
+                  % (lgc, g, p, n))
+        db.close()
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else
+         os.path.join(ICI, '..', 'assets', 'db'))

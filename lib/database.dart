@@ -69,12 +69,41 @@ Future<Database> openAssetDb(String name) async {
 
 /* ---------------- conjugation ---------------- */
 
+/* the ids of the attribution sources bundled in assets/db/sources.json
+   ( written by tools/workbench.py export ): loaded once, shared by the
+   nine languages */
+Set<int>? _sourceIds;
+
+Future<Set<int>> _bundledSourceIds() async {
+  final cached = _sourceIds;
+  if (cached != null) return cached;
+  final raw = await rootBundle.loadString('assets/db/sources.json');
+  return _sourceIds = {
+    for (final s in jsonDecode(raw) as List<dynamic>)
+      (s as Map)['id'] as int
+  };
+}
+
 /// Loads the four compact strings of a language from its own database
 /// then decodes them once.
 Future<ConjugTables> conjugationTables(String language) async {
   final cache = _conjCache[language];
   if (cache != null) return cache;
   final db = await openAssetDb('conjugation_$language.db');
+  /* every source id cited by the definitions must exist in the
+     bundled sources.json: a database that cites an unknown source
+     blocks rather than letting a wrong attribution reach the draw */
+  final known = await _bundledSourceIds();
+  final unknown = [
+    for (final r in db.select(
+        'SELECT DISTINCT source_id FROM definitions'
+        ' WHERE source_id IS NOT NULL'))
+      if (!known.contains(r['source_id'] as int)) r['source_id'] as int
+  ];
+  if (unknown.isNotEmpty) {
+    throw StateError('conjugation_$language.db cites source ids absent '
+        'from assets/db/sources.json: $unknown');
+  }
   String raw(String kind) {
     final rs = db.select('SELECT value FROM payload WHERE kind=?', [kind]);
     return rs.isEmpty ? '' : rs.first['value'] as String;
