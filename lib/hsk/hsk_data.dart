@@ -3,15 +3,16 @@
    ( assets/db/hsk.db, table hsk_words, written by tools/migrate_dbs.py
    and tools/build_db.py ), the screen loads every level once at its
    first opening
-   and keeps it sorted by plain pinyin. One word carries the
-   simplified hanzi, its pinyin reading, the radical of its first
+   and keeps it sorted by plain pinyin. One word carries its level,
+   the simplified hanzi, its pinyin reading, the radical of its first
    character and its English meaning ( CC-CEDICT, CC BY-SA 4.0, via
    the complete-hsk-vocabulary repository of drkameleon, licence MIT;
    the lists of words themselves are facts ). A word with several
    readings keeps its everyday form, the first lowercase reading of
-   the source; only the proper nouns keep their capital, because the
-   first form of the dictionary is often the surname reading ( Bai
-   for 白, San for 三 ) that the list does not want. The seventh level
+   the source; the proper nouns keep their capital in the source (
+   the first form of the dictionary is often the surname reading )
+   but the app folds it: the pinyin reads lowercase everywhere. The
+   seventh level
    gathers the words of the three advanced levels, the seventh list
    of the source lumps levels 7, 8 and 9 together.
    SPDX-License-Identifier: MIT. */
@@ -21,13 +22,18 @@ import '../database.dart';
 import 'hanzi_strokes.dart';
 import 'hsk_french.dart';
 
-/* one class per word: the hanzi, its pinyin, its radical, its meaning */
+/* one class per word: its level, the hanzi, its pinyin ( lowercase
+   as loaded ), the same pinyin folded to the plain letters for the
+   search and the sort, its radical, its meaning */
 class HskWord {
+  final int level; // 1 to 7, the seventh lumps the advanced band
   final String hanzi;
   final String pinyin;
+  final String plain;
   final String radical;
   final String meaning;
-  const HskWord(this.hanzi, this.pinyin, this.radical, this.meaning);
+  HskWord(this.level, this.hanzi, this.pinyin, this.radical, this.meaning)
+      : plain = pinyinPlain(pinyin);
 }
 
 /* the tone marks and the capitals fold back to their plain letter so
@@ -87,18 +93,19 @@ Future<bool> hskLoadWords(Database db) async {
         db.select('SELECT level, hanzi, pinyin, radical, meaning'
             ' FROM hsk_words');
     for (final row in rows) {
-      levels
-          .putIfAbsent(row['level'] as int, () => <HskWord>[])
-          .add(HskWord(row['hanzi'] as String, row['pinyin'] as String,
+      /* the pinyin folds to the lowercase: the capitals of the
+         proper nouns stay in the source, never on the screen */
+      levels.putIfAbsent(row['level'] as int, () => <HskWord>[]).add(
+          HskWord(row['level'] as int, row['hanzi'] as String,
+              (row['pinyin'] as String).toLowerCase(),
               row['radical'] as String, row['meaning'] as String));
     }
   } on SqliteException {
     return false;
   }
   for (final e in levels.entries) {
-    final keys = {for (final w in e.value) w: pinyinPlain(w.pinyin)};
     e.value.sort((a, b) {
-      final k = keys[a]!.compareTo(keys[b]!);
+      final k = a.plain.compareTo(b.plain);
       return k != 0 ? k : a.pinyin.compareTo(b.pinyin);
     });
   }
@@ -111,3 +118,16 @@ Future<bool> hskLoadWords(Database db) async {
 /* the words of one tab ( 1 to 7 ), sorted by plain pinyin, the raw
    pinyin breaking the ties */
 List<HskWord> hskWords(int level) => _levels[level] ?? const [];
+
+/* the words of the whole standard, the seven levels merged in one
+   plain alphabetical order: the search of the screen looks across
+   every level at once, and the letter bar of the flat list keeps
+   its single pass from a to z */
+List<HskWord> hskAllWords() {
+  final out = [for (var l = 1; l <= 7; l++) ...hskWords(l)];
+  out.sort((a, b) {
+    final k = a.plain.compareTo(b.plain);
+    return k != 0 ? k : a.level.compareTo(b.level);
+  });
+  return out;
+}

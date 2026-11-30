@@ -36,9 +36,24 @@ void main() {
     expect(first.length, 2);
     expect(first.first.hanzi, '白');
     expect(first.first.meaning, 'white');
-    expect(hskWords(2).single.pinyin, 'Shuǐ');
+    /* the capitals of the proper nouns fold: the pinyin loads
+       lowercase, its plain form carries the level of the word */
+    expect(hskWords(2).single.pinyin, 'shuǐ');
+    expect(hskWords(2).single.plain, 'shui');
+    expect(hskWords(2).single.level, 2);
+    for (var l = 1; l <= 7; l++) {
+      for (final w in hskWords(l)) {
+        expect(w.pinyin, w.pinyin.toLowerCase(),
+            reason: '${w.hanzi}: the pinyin reads lowercase');
+      }
+    }
+    expect(hskWords(1).first.plain, 'bai');
     /* an unknown level answers an empty list */
     expect(hskWords(5), isEmpty);
+    /* the merged list of the whole standard keeps the plain
+       alphabetical order: bai ( 1 ) then san ( 1 ) then shui ( 2 ) */
+    expect(
+        hskAllWords().map((w) => w.hanzi).toList(), ['白', '三', '水']);
 
     await hskLoadFrench(db);
     expect(hskFrench('白'), 'blanc');

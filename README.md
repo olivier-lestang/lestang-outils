@@ -740,6 +740,27 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 114, HSK sans majuscules ni accents, favoris de la conjugaison
+  ( code seul )** : le pinyin s affiche en minuscules partout ( le
+  nom propre garde sa capitale dans la base, l app la plie au
+  chargement, liste, dialogue des traits et ecriture comprise ) ; la
+  recherche du HSK devient insensible a la casse et aux tons : la
+  requete se plie par le meme pinyinPlain que les mots ( precalcule
+  par mot au chargement, plus de pliage a chaque frappe ), hanzi ecrit
+  tel quel, et une requete cherche dans les sept niveaux a la fois :
+  les onglets cedent la place a une liste plate des resultats du
+  standard entier, chaque ligne porte la pastille de son niveau (
+  HSK 1 a HSK 7-9 ), la barre de lettres garde son a..z ( la fusion
+  hskAllWords se trie sur le pinyin pli, le niveau departage ), le
+  radical filtre la liste plate comme les onglets ; les verbes
+  favoris de la conjugaison : une etoile dans l en-tete de la carte (
+  infobulle traduite dans les huit langues de l interface ), des
+  puces de rappel au-dessus des suggestions rappellent le verbe en
+  un appui, la liste vit dans les reglages de l application ( une
+  StringList par langue, cle favoris-<lang> : la base de chaque
+  langue reste la source de verite ). TESTS OK: 158 ( plus le HSK :
+  pinyin minuscule, forme pliee, niveau et fusion triee ; plus le PDF
+  des neuf langues ).
 - **Lot 113, la conjugaison en verre et le verbe en PDF ( code seul
   )** : une forme conjugee ne tombe jamais a la ligne ( softWrap
   coupe sur les formes, les personnes et les titres des cartes, et

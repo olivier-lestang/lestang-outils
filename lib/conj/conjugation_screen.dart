@@ -56,6 +56,10 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
   List<String> _suggestions = const [];
   String _verb = '';
   bool _clitic = false;
+  /* the verbs the user starred, this language alone: the list lives
+     in the settings of the app ( a StringList per language ), never
+     in the databases, which stay the source of truth */
+  List<String> _favs = const [];
 
   @override
   void initState() {
@@ -68,6 +72,24 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
         _verb = j.set.randomVerb();
       });
     });
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) {
+        setState(() =>
+            _favs = p.getStringList('favoris-${widget.language}') ?? const []);
+      }
+    });
+  }
+
+  /* the star of a verb toggles it in the list of the language, the
+     change lands in the settings at once */
+  void _toggleFav(String v) {
+    setState(() {
+      _favs = _favs.contains(v)
+          ? [for (final f in _favs) if (f != v) f]
+          : [..._favs, v];
+    });
+    SharedPreferences.getInstance().then(
+        (p) => p.setStringList('favoris-${widget.language}', _favs));
   }
 
   @override
@@ -172,6 +194,20 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
                 ),
             ],
           ),
+          /* the starred verbs of the language stay one tap away: a
+             chip recalls the verb, its star clears it */
+          if (_favs.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final v in _favs)
+                    ActionChip(label: Text(v), onPressed: () => _take(v)),
+                ],
+              ),
+            ),
           if (_suggestions.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -200,6 +236,9 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
                 padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
                 child: _VerbCard(j, _withoutSe(_verb), _clitic, t,
                     widget.language,
+                    isFavorite: _favs.contains(_withoutSe(_verb)),
+                    onToggleFavorite: () =>
+                        _toggleFav(_withoutSe(_verb)),
                     onPick: _take),
               ),
             ),
@@ -226,9 +265,11 @@ class _VerbCard extends StatefulWidget {
   final bool clitic;
   final Translator t;
   final String language;
+  final bool isFavorite;
+  final void Function()? onToggleFavorite;
   final void Function(String)? onPick;
   const _VerbCard(this.j, this.v, this.clitic, this.t, this.language,
-      {this.onPick});
+      {this.isFavorite = false, this.onToggleFavorite, this.onPick});
 
   @override
   State<_VerbCard> createState() => _VerbCardState();
@@ -240,6 +281,8 @@ class _VerbCardState extends State<_VerbCard> {
   bool get clitic => widget.clitic;
   Translator get t => widget.t;
   String get language => widget.language;
+  bool get isFavorite => widget.isFavorite;
+  void Function()? get onToggleFavorite => widget.onToggleFavorite;
   void Function(String)? get onPick => widget.onPick;
 
   /* setting: show only the definitions of the Wiktionary */
@@ -349,6 +392,15 @@ class _VerbCardState extends State<_VerbCard> {
           child: Text(cap['titre'] ?? v,
               style:
                   const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+        ),
+        /* the star keeps the verb one tap away: the chips of the
+           screen header recall the starred verbs of the language */
+        IconButton(
+          tooltip: isFavorite ? t('favori-retirer') : t('favori-ajouter'),
+          icon: Icon(isFavorite ? Icons.star : Icons.star_border),
+          iconSize: 20,
+          visualDensity: VisualDensity.compact,
+          onPressed: onToggleFavorite,
         ),
         /* the conjugation of the verb leaves for a file: the save
            dialog of the platform names it, the PDF opens everywhere */

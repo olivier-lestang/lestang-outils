@@ -3,7 +3,9 @@
    first opening; every line shows the simplified hanzi, its pinyin
    reading, its meaning in the language of the user and the speaker
    button; seven tabs ( levels 1 to 6 then the advanced band 7-9 ), a
-   search that filters both the hanzi and the pinyin, the radical
+   search that reads the hanzi as written and the pinyin folded to
+   its plain letters ( lowercase, without the tone marks ) across
+   every level of the standard at once, the radical
    picker, the letter bar on the right that scrolls to a section and
    grows its bubble while the pointer holds, and the tap on a word
    opens the stroke dialog.
@@ -68,11 +70,13 @@ class _HskScreenState extends State<HskScreen>
 
   /* one word passes when the radical filter and the search box both
      accept it: the radical matches the whole key, the search looks
-     into the hanzi and into the pinyin */
-  bool _matches(HskWord w, String needle, String low) {
+     into the hanzi as written and into the pinyin folded to its
+     plain letters, so the query works in lowercase and without the
+     tone marks ( "xi huan" finds xǐhuān ) */
+  bool _matches(HskWord w, String needle, String folded) {
     if (_radical != null && w.radical != _radical) return false;
     if (needle.isEmpty) return true;
-    return w.hanzi.contains(needle) || w.pinyin.toLowerCase().contains(low);
+    return w.hanzi.contains(needle) || w.plain.contains(folded);
   }
 
   /* the radical picker: every radical of the seven tabs with its
@@ -140,10 +144,14 @@ class _HskScreenState extends State<HskScreen>
     if (!_ready) {
       return Center(child: Text(t('hsk-sans-base')));
     }
-    final all = _words(_tabs.index + 1);
+    /* a query in the box searches the whole standard at once: the
+       seven levels merge into one flat list, each word wearing its
+       level; an empty box keeps the seven tabs, one level each */
     final needle = _q.text.trim();
-    final low = needle.toLowerCase();
-    final shown = all.where((w) => _matches(w, needle, low)).toList();
+    final searching = needle.isNotEmpty;
+    final folded = pinyinPlain(needle);
+    final all = searching ? hskAllWords() : _words(_tabs.index + 1);
+    final shown = all.where((w) => _matches(w, needle, folded)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(
@@ -172,8 +180,9 @@ class _HskScreenState extends State<HskScreen>
         ),
       ),
       const SizedBox(height: 10),
-      /* the count line follows the filter: the words of the tab, or
-         the filtered slice over the total of the level */
+      /* the count line follows the filter: the words of the tab, the
+         matches of the whole standard when a query is typed, or the
+         filtered slice over the total of the level */
       Text(
           t('hsk-mots').replaceFirst(
               '{n}',
@@ -181,47 +190,60 @@ class _HskScreenState extends State<HskScreen>
                   ? '${all.length}'
                   : '${shown.length} / ${all.length}'),
           style: const TextStyle(fontSize: 12)),
-      TabBar(
-        controller: _tabs,
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        tabs: const [
-          Tab(text: 'HSK 1'),
-          Tab(text: 'HSK 2'),
-          Tab(text: 'HSK 3'),
-          Tab(text: 'HSK 4'),
-          Tab(text: 'HSK 5'),
-          Tab(text: 'HSK 6'),
-          Tab(text: 'HSK 7-9'),
-        ],
-      ),
-      Expanded(
-        child: TabBarView(
+      /* a query in the box replaces the tabs by one flat list of the
+         matches of the whole standard, each word wearing its level;
+         the empty box brings the seven tabs back */
+      if (searching)
+        Expanded(
+            child: _WordList(shown, widget.translator,
+                (context, hanzi) => _speak(context, hanzi),
+                showLevels: true))
+      else ...[
+        TabBar(
           controller: _tabs,
-          children: [
-            for (var level = 1; level <= 7; level++)
-              _WordList(_words(level), _q, _radical, widget.translator,
-                  (context, hanzi) => _speak(context, hanzi)),
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: const [
+            Tab(text: 'HSK 1'),
+            Tab(text: 'HSK 2'),
+            Tab(text: 'HSK 3'),
+            Tab(text: 'HSK 4'),
+            Tab(text: 'HSK 5'),
+            Tab(text: 'HSK 6'),
+            Tab(text: 'HSK 7-9'),
           ],
         ),
-      ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              for (var level = 1; level <= 7; level++)
+                _WordList(
+                    hskWords(level)
+                        .where((w) => _matches(w, needle, folded))
+                        .toList(),
+                    widget.translator,
+                    (context, hanzi) => _speak(context, hanzi)),
+            ],
+          ),
+        ),
+      ],
     ]);
   }
 }
 
-/* one scroll of the words of a level: the lines show the hanzi, the
-   pinyin, the meaning in the language of the user and the speaker
-   button; the search box and the radical filter live above the tabs
-   and narrow every level the same way, and the letter bar on the
-   right jumps to the first word of a letter */
+/* one scroll of words already filtered by the screen: the lines
+   show the hanzi, the pinyin, the meaning in the language of the
+   user and the speaker button, and the letter bar on the right
+   jumps to the first word of a letter; the flat search results wear
+   the chip of their HSK level */
 class _WordList extends StatefulWidget {
   final List<HskWord> words;
-  final TextEditingController q;
-  final String? radical;
   final Translator translator;
   final void Function(BuildContext, String) onSpeak;
-  const _WordList(this.words, this.q, this.radical, this.translator,
-      this.onSpeak);
+  final bool showLevels;
+  const _WordList(this.words, this.translator, this.onSpeak,
+      {this.showLevels = false});
 
   @override
   State<_WordList> createState() => _WordListState();
@@ -244,10 +266,9 @@ class _WordListState extends State<_WordList> {
 
   /* the plain first letter of a word: the tone marks fold back to
      their vowel, anything but a to z gathers under the hash sign */
-  String _letter(String pinyin) {
-    final p = pinyinPlain(pinyin);
-    if (p.isEmpty) return '#';
-    final c = p.substring(0, 1);
+  String _letter(String plain) {
+    if (plain.isEmpty) return '#';
+    final c = plain.substring(0, 1);
     return RegExp(r'[a-z]').hasMatch(c) ? c : '#';
   }
 
@@ -274,15 +295,7 @@ class _WordListState extends State<_WordList> {
 
   @override
   Widget build(BuildContext context) {
-    final needle = widget.q.text.trim();
-    final low = needle.toLowerCase();
-    final shown = widget.words
-        .where((w) =>
-            (widget.radical == null || w.radical == widget.radical) &&
-            (needle.isEmpty ||
-                w.hanzi.contains(needle) ||
-                w.pinyin.toLowerCase().contains(low)))
-        .toList();
+    final shown = widget.words;
     if (shown.isEmpty) {
       return Center(child: Text(translate('aucun-mot')));
     }
@@ -292,7 +305,7 @@ class _WordListState extends State<_WordList> {
     final starts = <int>[];
     var last = '';
     for (var i = 0; i < shown.length; i++) {
-      final l = _letter(shown[i].pinyin);
+      final l = _letter(shown[i].plain);
       if (l != last || i == 0) {
         letters.add(l);
         starts.add(i);
@@ -326,6 +339,27 @@ class _WordListState extends State<_WordList> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Row(children: [
+                    /* the flat search results wear the chip of their
+                       level first: the match may live in any tab */
+                    if (widget.showLevels)
+                      Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                  color:
+                                      scheme.primary.withOpacity(.12),
+                                  borderRadius:
+                                      BorderRadius.circular(6)),
+                              child: Text(
+                                  w.level == 7
+                                      ? 'HSK 7-9'
+                                      : 'HSK ${w.level}',
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: scheme.primary)))),
                     /* the hanzi, then the pinyin, then the meaning in
                        the language of the user, then the speaker */
                     SizedBox(
