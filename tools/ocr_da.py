@@ -369,7 +369,10 @@ def phase_ocr(limite, psm=3, tranche=None):
 # sans point, un espace est exige et la virgule refusee, sinon
 # tout « ...ti, » serait un marqueur
 CLASSE = re.compile(r'[vVtTuTîÎoO1-][bvbhi]\.\s*[IVX0-9,|]|'
+                    r'[vVtTuTîÎoO1-][bvbhi][.,]\s*[IVX0-9|]|'
                     r'[vVtTuTîÎoO1-][bvbhi]\s+[IVX0-9|]')
+# classe au numeral deconfait ( « vb. la » pour « vb. Ia » )
+WEAK_CLASSE = re.compile(r'[vVtTuTîÎoO1-][bvbhi]\.?\s*[lI1]\w{0,2}\b')
 # debut d article voisin : capitales suivies d un marqueur de classe
 VOISIN = re.compile(
     r'\n\s*[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚa-zăâîșțşţ]*'
@@ -460,13 +463,20 @@ def _localise(texte, vedette):
                         re.search(r'\d\s*[°*.)]', apres[:40])
                         or '„' in apres[:60]):
                     note += 3
+                elif WEAK_CLASSE.match(apres.lstrip()[:12]):
+                    note += 3     # « vb. la » : numeral Ia deconfait
                 else:
                     note -= 3    # le flou exige un marqueur de classe
             if note > note_best or (
                     note == note_best and m is not best and
-                    CLASSE.search(apres[:30]) and best is not None
-                    and not CLASSE.search(
-                        texte[best.end():best.end() + 30])):
+                    best is not None and (
+                        # egalite : l occurrence suivie d un infi-
+                        # nitif « A ... » gagne sur une citation
+                        (INF.search(apres[:90]) and not INF.search(
+                            texte[best.end():best.end() + 90]))
+                        or (CLASSE.search(apres[:30]) and not
+                            CLASSE.search(
+                                texte[best.end():best.end() + 30])))):
                 best, note_best = m, note
         if flou and note_best >= 0:
             break
