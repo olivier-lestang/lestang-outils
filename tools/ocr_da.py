@@ -618,10 +618,14 @@ def phase_retry():
         return
     for sous in (PAGES, PAGES + '4'):
         os.makedirs(sous, exist_ok=True)
-        cible = [u for u in pages if os.path.exists(
-            os.path.join(sous, nom_page(u) + '.txt'))]
-        for u in cible:
-            os.remove(os.path.join(sous, nom_page(u) + '.txt'))
+        # une meme page peut venir de deux URL ( webp et png ) :
+        # deduplication par fichier, sinon le second remove echoue
+        cible = sorted({os.path.join(sous, nom_page(u) + '.txt')
+                        for u in pages
+                        if os.path.exists(
+                            os.path.join(sous, nom_page(u) + '.txt'))})
+        for p in cible:
+            os.remove(p)
     print('pages a re-OCRe : %d ( x2 : PSM 3 puis PSM 4 )' % len(pages))
     for sous, psm in ((PAGES, 3), (PAGES + '4', 4)):
         t0 = time.time()
