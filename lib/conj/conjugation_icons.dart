@@ -156,8 +156,8 @@ class _PortugalPainter extends CustomPainter {
 }
 
 /* The frame of every flag of the panel: the same height for every
-   country, a soft drop shadow in place of the blue border ( the flag
-   fills the 30x20 field ). */
+   country, a soft shadow on the four sides in place of the blue
+   border ( the flag fills the 30x20 field ). */
 Widget _framed(Widget flag) => Container(
       width: 30,
       height: 20,
@@ -165,7 +165,7 @@ Widget _framed(Widget flag) => Container(
           boxShadow: [BoxShadow(
               color: Color(0x40000000),
               blurRadius: 3,
-              offset: Offset(0, 1.5))]),
+              offset: Offset.zero)]),
       child: FittedBox(fit: BoxFit.fill, child: flag),
     );
 

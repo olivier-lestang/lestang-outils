@@ -771,9 +771,12 @@ class _WeatherScreenState extends State<WeatherScreen> {
     try {
       final r = await loadWeather(v, nationalSource(v.country));
       if (mounted) setState(() => _readings[v.key()] = r);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _errors[v.key()] = widget.translator('meteo-erreur'));
+        /* the reason travels with the translated message: the text
+           is selectable, the user can copy and paste it as it is */
+        setState(() => _errors[v.key()] =
+            '${widget.translator('meteo-erreur')} ($e)');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -985,7 +988,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
             style: const TextStyle(fontSize: 12, color: Colors.grey)),
       ],
       if (_errors[city.key()] != null)
-        Text(_errors[city.key()]!,
+        SelectableText(_errors[city.key()]!,
             style: const TextStyle(color: Colors.red, fontSize: 13)),
     ]);
   }

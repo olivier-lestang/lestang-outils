@@ -4,10 +4,16 @@
    embedded geo.db ( map 'monde', layer 'frontieres', the same 1:10M
    outlines the world map of the application draws ), the world button
    as a globe with its meridians and parallels.
-   The France icon keeps metropolitan France and Corsica ; the Europe
-   icon keeps the rings that fall inside the box of the continent,
-   longitude -25 to 45, latitude 34 to 72 ( Turkey and the Caucasus
-   included, the African shore excluded by the latitude ).
+   The France icon keeps metropolitan France and Corsica, drawn inside
+   a frame centred on the metropolitan outline alone ( Corsica hangs
+   under the box and does not shift the centring ) ; the Europe icon
+   keeps the rings that fall inside the box of the continent,
+   longitude -10.7 to 28.5, latitude 35.9 to 61 : the west of
+   Portugal and of Ireland, the north of Shetland, the south of
+   Spain, and an eastern edge from the Baltic states to the Aegean
+   that leaves Belarus, Ukraine, Romania and Turkey out ( so do
+   Scandinavia, Iceland and Crete, outside the frame the box asks
+   for ).
    The rings are simplified with a Douglas-Peucker pass, projected on
    a flat chart ( x scaled by the cosine of the middle latitude, like
    the France map of the application ) then fitted into a 24x24
@@ -24,9 +30,10 @@ OUT = os.path.join(HERE, '..', 'lib', 'cards_icons.dart')
 
 # the viewport of the icons, with a margin for the stroke
 VP = 24.0
-PAD = 2.0
+PAD = 2.0  # margin of the frame rings
+EDGE = 1.0  # margin of the rings that hang outside the frame
 X_FRANCE = 0.6917  # cos(46.245), the x scale of the France map
-X_EUROPE = 0.6157  # cos(52), the middle latitude of the continent
+X_EUROPE = 0.6634  # cos(48.45), the middle latitude of the continent box
 
 
 def rings(map_name, layer):
@@ -54,7 +61,10 @@ def inside(pts, x0, x1, y0, y1):
 
 def france_rings(all_rings):
     """metropolitan France ( the ring that reaches the Atlantic west of
-       Brittany ) plus Corsica ( the ring east of longitude 8.4 )"""
+       Brittany ) plus Corsica ( the ring east of longitude 8.4 );
+       returns the rings to draw, then the rings that frame the fit:
+       the metropolitan outline alone, so the icon is centred on
+       France without its island"""
     metro = [r for r in all_rings
              if inside(r, -5.2, 9.7, 41.2, 51.4)
              and bbox(r)[0] < -4.5 and len(r) > 100]
@@ -62,14 +72,14 @@ def france_rings(all_rings):
                and len(r) > 50]
     assert len(metro) == 1 and len(corsica) == 1, \
         (len(metro), len(corsica))
-    return metro + corsica
+    return metro + corsica, metro
 
 
 def europe_rings(all_rings):
     """the rings fully inside the box of the continent, the small
        islands of twenty-five points or less stay out"""
     return [r for r in all_rings
-            if inside(r, -25.0, 45.0, 34.0, 72.0) and len(r) > 25]
+            if inside(r, -10.7, 28.5, 35.9, 61.0) and len(r) > 25]
 
 
 def simplify(pts, eps):
@@ -105,16 +115,33 @@ def simplify(pts, eps):
     return [p for p, k in zip(pts, keep) if k]
 
 
-def fit(rings, xscale, eps):
+def fit(rings, xscale, eps, frame=None):
     """simplify, project ( x by the cosine, y flipped for the screen )
-       and fit every ring into the 24x24 viewport of the icons"""
+       and fit the rings into the 24x24 viewport of the icons. Without
+       [frame] every ring drives the fit; with it only the frame
+       rings do: the icon centres on the frame ( metropolitan France
+       without Corsica ) and the scale shrinks until every drawn
+       ring, Corsica hanging under the frame, still clears the EDGE
+       margin of the viewport"""
     rings = [simplify(r, eps) for r in rings]
-    flat = [p for r in rings for p in r]
+    if frame is None:
+        frame = rings
+    else:
+        frame = [simplify(r, eps) for r in frame]
+    flat = [p for r in frame for p in r]
     x0, x1, y0, y1 = bbox(flat)
     span = max((x1 - x0) * xscale, y1 - y0)
     k = (VP - 2 * PAD) / span
     ox = (VP - (x1 - x0) * xscale * k) / 2
     oy = (VP - (y1 - y0) * k) / 2
+    if frame is not rings:
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        dx = max(abs((x - cx) * xscale) for r in rings for x, _ in r)
+        dy = max(abs(cy - y) for r in rings for _, y in r)
+        k = min(k, (VP / 2 - EDGE) / dx, (VP / 2 - EDGE) / dy)
+        return [[[round(VP / 2 + (x - cx) * xscale * k, 2),
+                  round(VP / 2 + (cy - y) * k, 2)] for x, y in r]
+                for r in rings]
     return [[[round(ox + (x - x0) * xscale * k, 2),
               round(oy + (y1 - y) * k, 2)] for x, y in r]
             for r in rings]
@@ -131,7 +158,8 @@ def dart(rings):
 
 def main():
     all_rings = rings('monde', 'frontieres')
-    france = fit(france_rings(all_rings), X_FRANCE, 0.03)
+    fr_rings, fr_frame = france_rings(all_rings)
+    france = fit(fr_rings, X_FRANCE, 0.03, frame=fr_frame)
     europe = fit(europe_rings(all_rings), X_EUROPE, 0.12)
     src = '''/* The map icons of the side panel, generated by
    tools/make_card_icons.py from the world borders of the embedded
@@ -141,13 +169,14 @@ def main():
 import 'package:flutter/material.dart';
 
 /* France: metropolitan outline plus Corsica, the two rings of the
-   world borders that the x scale of the France map projects. */
+   world borders, drawn in a frame centred on the metropolitan
+   outline alone. */
 const _franceRings = <List<double>>[
 %(france)s
 ];
 
-/* Europe: every ring of the continent box, longitude -25 to 45,
-   latitude 34 to 72, simplified to a stroke of a 24 px icon. */
+/* Europe: every ring of the continent box, longitude -10.7 to 28.5,
+   latitude 35.9 to 61, simplified to a stroke of a 24 px icon. */
 const _europeRings = <List<double>>[
 %(europe)s
 ];

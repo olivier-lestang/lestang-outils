@@ -100,7 +100,8 @@ class _PdfScreenState extends State<PdfScreen> {
             color: Theme.of(context).colorScheme.onSurface.withOpacity(.06),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(_result, style: const TextStyle(fontSize: 13)),
+          child: SelectableText(_result,
+              style: const TextStyle(fontSize: 13)),
         ),
       ],
     ]);
@@ -119,6 +120,12 @@ class _PdfScreenState extends State<PdfScreen> {
       _result = '';
     });
     try {
+      /* the plugin answers first: its raster call runs unawaited, a
+         missing or silent plugin would leave the stream mute and the
+         spinner busy for ever, the capability check turns that into
+         a readable error instead */
+      final info = await Printing.info();
+      if (!info.canRaster) throw Exception('canRaster: false');
       final doc = pw.Document();
       var pages = 0;
       await for (final page
@@ -146,7 +153,7 @@ class _PdfScreenState extends State<PdfScreen> {
         );
         pages++;
       }
-      if (pages == 0) throw Exception(t('pdf-erreur'));
+      if (pages == 0) throw Exception('no page rasterised');
       final outputBytes = await doc.save();
       final saved = await saveBytes('compressé.pdf', outputBytes);
       if (saved && mounted) {

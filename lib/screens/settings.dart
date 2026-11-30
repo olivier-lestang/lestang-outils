@@ -203,7 +203,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (_message != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(_message!, style: const TextStyle(fontSize: 13)),
+          child: SelectableText(_message!,
+              style: const TextStyle(fontSize: 13)),
         ),
     ]);
   }

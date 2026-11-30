@@ -375,14 +375,14 @@ class SidePanel extends StatelessWidget {
               ? const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xfff8fafc), Color(0xffeef2f7)])
+                  colors: [Color(0xffdbeafe), Color(0xffbfdbfe)])
               : const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [Color(0xff0b1220), Color(0xff101c33)]),
           border: Border(
               right: BorderSide(
-                  color: light ? const Color(0xffdbe3ee) : Colors.white12))),
+                  color: light ? const Color(0xff93c5fd) : Colors.white12))),
       child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 10),
         child: Column(
