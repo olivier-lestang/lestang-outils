@@ -45,7 +45,8 @@ CONJ_SCHEMA = """
 PRAGMA journal_mode=OFF;
 CREATE TABLE payload(kind TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE verbs(line INTEGER, col INTEGER, verb TEXT, segment TEXT,
-    added TEXT, verb_group INTEGER, pattern TEXT, PRIMARY KEY(line, col));
+    added TEXT, verb_group INTEGER, pattern TEXT, comment TEXT,
+    PRIMARY KEY(line, col));
 CREATE INDEX verbs_verb ON verbs(verb);
 CREATE TABLE verb_rows(line INTEGER PRIMARY KEY);
 CREATE TABLE models(line INTEGER PRIMARY KEY, content TEXT);
@@ -72,8 +73,8 @@ def copie_atelier(db, langue):
     ws = sqlite3.connect(os.path.join(ICI, 'workshop.db'))
     for src, dst in [
         ('SELECT line, col, verb, segment, added, verb_group,'
-         ' pattern FROM verbs WHERE language=?',
-         'INSERT INTO verbs VALUES(?,?,?,?,?,?,?)'),
+         ' pattern, comment FROM verbs WHERE language=?',
+         'INSERT INTO verbs VALUES(?,?,?,?,?,?,?,?)'),
         ('SELECT line FROM verb_lines WHERE language=?',
          'INSERT INTO verb_rows VALUES(?)'),
         ('SELECT line, content FROM models WHERE language=?',

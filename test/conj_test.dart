@@ -553,6 +553,9 @@ void _verify() {
   // or, failing that, from the English gloss of the English Wiktionary ;
   // the 60 words that no Wiktionary defines as a verb ( hygiene,
   // datagram, turbate, twilly, indigest in English... ) were removed.
+  // Polish : 10 stubs of the pl. Wiktionary carry a tag but no text
+  // ( stawić, zbić, dobiegać... ) ; lot 106 left them out of the
+  // payload, the workshop keeps them for a future fill.
   for (final e in {
     'fr': 0,
     'en': 0,
@@ -560,7 +563,7 @@ void _verify() {
     'de': 0,
     'it': 0,
     'pt': 0,
-    'pl': 0,
+    'pl': 10,
     'cs': 0,
     'ro': 0
   }.entries) {

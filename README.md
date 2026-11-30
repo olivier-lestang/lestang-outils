@@ -73,6 +73,14 @@ python3 tools/build_db.py
 #                                     # ( Littré, Académie, Webster 1913,
 #                                     # RAE 1913-1914, Wiktionary... )
 #   python3 tools/classes.py         # groupe/particularite des verbes
+# ATTENTION ( lot 106 ) : l import detruit les attributions et les
+# sens ajoutes dans l atelier ; hors reconstruction totale, l atelier
+# se grave EN PLACE. Gravure des blocus et colonne comment :
+#   python3 tools/migrate_workshop.py     # une seule fois : noms anglais
+#   python3 tools/engrave_drops.py raw    # raw.json + drops_backup.json
+#   python3 tools/engrave_drops.py atelier  # atelier + comments + 1990
+#   python3 tools/regen_test_data.py      # test/data.json depuis le brut
+#   python3 tools/build_db.py            # reconstruit assets/db/
 #   python3 tools/clean_texts.py # typo des defs ( ",." , fins pendantes )
 #   python3 tools/dictionaries_pd.py # defs it/pt : Petrocchi 1887
 #                                     # et Figueiredo 1913 ( OCR archive.org )
@@ -724,6 +732,36 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 106, gravure des blocus dans les donnees ( code et scripts )**
+  : les filtres des lots 101 a 105 ( 3 420 verbes, _duplicates et
+  _enDrops de lib/conj/engines.dart ) ne sont plus seulement des
+  blocus au chargement, ils sont graves dans les donnees : raw.json
+  perd les segments, les definitions et les vsrc des 3 420 graphies
+  mortes ( sauvegarde integrale dans tools/drops_backup.json ),
+  l atelier tools/workshop.db perd les memes lignes, grave en place
+  par tools/engrave_drops.py atelier et jamais re-importe ( l import
+  detruirait les 21 sources, environ 800 sens et 9 938 attributions
+  que raw.json ne transporte pas ) ; la colonne verbs.comment apparait
+  dans l atelier et dans les bases par langue, les 44 graphies
+  rectifiees de 1990 ( « trainer », « bruler », « couter »,
+  « entrelouer », « contrattaquer »... ) restent et portent le
+  commentaire « Orthographe post-1990 » ; les definitions des verbes
+  standards que le lot 103 gardait mal definis sont restaurees (
+  anglais : « dose », « loose », « peak », « hurdle », « keel »,
+  « rook », « clout », source « projet » ; « rain » et allemand
+  « stutzen » portaient deja de vraies definitions ) ; 239 pronoms
+  italiens perdus de raw.json ( « accalorarsi », « accasciarsi »... )
+  sont recuperes de test/data.json, cote brut et cote atelier ; les
+  10 coquilles polonaises vides ( « stawić », « zbić »... ) restent
+  dehors, assertion pl : 10 defs manquantes ; le filtre du moteur
+  reste en place comme filet de securite ; tools/
+  regen_test_data.py regenere test/data.json depuis le raw grave ;
+  TESTS OK : 152, comptes inchanges : en 17 147, fr 8 467, es 8 721,
+  de 4 117, it 11 968, pt 5 809, pl 9 049, cs 4 134, ro 6 640,
+  0 sens sans source ; les bases binaires se reconstruisent
+  localement ( engrave_drops.py raw, puis atelier, puis
+  regen_test_data.py, puis build_db.py ) et se committent avec
+  raw.json, data.json et workshop.db.
 - **Lot 105, chasse aux marqueurs oublies du premier audit ( code seul )**
   : la passe du lot 103 ne lisait que les etiquettes obsolete/archaic
   /dated/nonstandard/misspelling en tete de definition ; ce lot balaie

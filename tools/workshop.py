@@ -18,7 +18,9 @@
 # Real Academia 1913-1914...). IMPORTANT : un import recree l'atelier a
 # partir de raw.json, qui ne transporte pas les attributions calculees
 # ( fr par comparaison Littré, en par article Webster... ) ni le
-# classement des verbes : relancer sources_defs.py puis classes.py.
+# classement des verbes : relancer sources_defs.py puis classes.py. La
+# colonne comment ( lot 106 ) n est pas transportee par raw.json non
+# plus : la re remplir par engrave_drops.py atelier apres l import.
 # SPDX-License-Identifier : MIT
 import gzip, base64, json, os, sqlite3, sys
 from datetime import date
@@ -126,6 +128,8 @@ CREATE TABLE verbs (
     verb_group INTEGER,            -- fr/es/it/pt 1..3, ro I..IV (1..4)
     pattern    TEXT,               -- en: regulier/irregulier/double ;
                                      -- de: faible/forte ; pl/cs: -terminaison
+    comment    TEXT,               -- note affichable ( lot 106 : les
+                                     -- 44 graphies rectifiees de 1990 )
     PRIMARY KEY (language, line, col)
 );
 CREATE INDEX verbs_verb ON verbs(language, verb);
@@ -184,9 +188,9 @@ def importer(chemin_brut, chemin_db):
             db.execute('INSERT INTO verb_lines VALUES(?,?)', (lg, i))
             for j, seg in enumerate(grp.split(',')):
                 if seg:
-                    db.execute('INSERT INTO verbs VALUES(?,?,?,?,?,?,?,?)',
+                    db.execute('INSERT INTO verbs VALUES(?,?,?,?,?,?,?,?,?)',
                                 (lg, i, j, seg.split(':')[0], seg,
-                                 aujourdhui, None, None))
+                                 aujourdhui, None, None, None))
         # vsrc
         for i, v in enumerate(b[cle(p, 'VSRC_STR')].split('\n')):
             if v:
