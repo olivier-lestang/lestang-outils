@@ -27,6 +27,9 @@
 #   ocr4     idem en PSM 4 ( repli, melange parfois les colonnes )
 #   extract  decoupe les textes par vedette, garde 1-3 sens,
 #            coquilles conservees -> tools/da_verbes.json
+#   retry    re-OCRe les pages des echecs ( da_echecs.json ) puis
+#            relance extract : a lancer apres un remplacement de
+#            ron.traineddata ( tessdata_best conseille ).
 #   apply    grave les definitions dans conjugation_ro.db.
 #            Sans --ecrire : tour a blanc.
 #
@@ -586,6 +589,52 @@ def phase_extract():
         print('  %-22s %d' % (c, n))
 
 
+# ---------------------------------------------------------------- retry
+
+def phase_retry():
+    """Re-OCRe les pages des verbes en echec ( da_echecs.json ),
+    en PSM 3 puis PSM 4, puis relance extract. A lancer apres un
+    remplacement du modele ron.traineddata ( UB Mannheim embarque
+    le modele standard ; tessdata_best lit nettement mieux le
+    Dictionarul Academiei ) : re-OCRer uniquement les ~250 pages
+    des echecs suffit, le cache des autres est conserve."""
+    if not tesseract_dispo():
+        print('ERREUR : binaire Tesseract introuvable.')
+        sys.exit(2)
+    echecs = lit('da_echecs.json').get('causes', {})
+    if not echecs:
+        print('da_echecs.json : aucun echec enregistre ( extract ? )')
+        return
+    liens = lit('entrees_liens.json')
+    infos_pages = lit('entrees_pages.json')
+    pages = set()
+    for v in echecs:
+        cle = liens.get(v)
+        if cle:
+            pages.update(infos_pages[cle].get('pages', []))
+    pages = sorted(pages)
+    if not pages:
+        print('aucune page a re-OCRe.')
+        return
+    for sous in (PAGES, PAGES + '4'):
+        os.makedirs(sous, exist_ok=True)
+        cible = [u for u in pages if os.path.exists(
+            os.path.join(sous, nom_page(u) + '.txt'))]
+        for u in cible:
+            os.remove(os.path.join(sous, nom_page(u) + '.txt'))
+    print('pages a re-OCRe : %d ( x2 : PSM 3 puis PSM 4 )' % len(pages))
+    for sous, psm in ((PAGES, 3), (PAGES + '4', 4)):
+        t0 = time.time()
+        with cf.ThreadPoolExecutor(THREADS_OCR) as ex:
+            list(ex.map(
+                lambda u: ocr_fichier(
+                    u, os.path.join(sous, nom_page(u) + '.txt'), psm),
+                pages))
+        print('  PSM %d : %d pages en %ds'
+              % (psm, len(pages), int(time.time() - t0)))
+    phase_extract()
+
+
 # ---------------------------------------------------------------- apply
 
 def phase_apply(base, ecrire):
@@ -678,7 +727,7 @@ def phase_apply(base, ecrire):
 
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in (
-            'index', 'ocr', 'ocr4', 'extract', 'apply'):
+            'index', 'ocr', 'ocr4', 'extract', 'retry', 'apply'):
         print(__doc__)
         sys.exit(1)
     if sys.argv[1] == 'index':
@@ -694,6 +743,8 @@ if __name__ == '__main__':
                   tranche=tranche)
     elif sys.argv[1] == 'extract':
         phase_extract()
+    elif sys.argv[1] == 'retry':
+        phase_retry()
     else:
         args = [a for a in sys.argv[2:] if a != '--ecrire']
         base = args[0] if args else os.path.normpath(BASE_RO)
