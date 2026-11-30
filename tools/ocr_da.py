@@ -57,6 +57,7 @@ import concurrent.futures as cf
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -299,6 +300,19 @@ def ocr_fichier(url, dest_txt, psm):
     return nom, 'ok'
 
 
+def tesseract_dispo():
+    """True si le binaire TESSERACT existe ( PATH, chemin complet
+    ou variable d environnement ). Windows : si tesseract.exe
+    n apparait pas, installer le build UB Mannheim ( le pack
+    standard inclut le roumain ron ) et, si l installeur ne
+    modifie pas le PATH, faire
+    set TESSERACT=C:\\Program Files\\Tesseract-OCR\\tesseract.exe ."""
+    chemin = shutil.which(TESSERACT)
+    if chemin:
+        return True
+    return os.path.isfile(TESSERACT)
+
+
 def phase_ocr(limite, psm=3, tranche=None):
     """OCR en // des pages encore manquantes. tranche « k/n » : ne
     traite que les pages d index i verifiant i % n == k, pour
@@ -306,6 +320,13 @@ def phase_ocr(limite, psm=3, tranche=None):
     pages, pas de collision : le fichier temporaire d une page
     n est ecrit que par l ouvrier de sa tranche )."""
     uniques = lit('pages_uniques.json')
+    if not tesseract_dispo():
+        print('ERREUR : binaire Tesseract introuvable ( %r ).' % TESSERACT)
+        print('Installer Tesseract ( UB Mannheim sur Windows, le pack'
+              ' inclut le modele ron ) puis, si besoin :')
+        print('  set TESSERACT=C:\\Program Files\\Tesseract-OCR\\'
+              'tesseract.exe')
+        sys.exit(2)
     sous = PAGES if psm == 3 else PAGES + '4'
     os.makedirs(sous, exist_ok=True)
     reste = [u for u in uniques
