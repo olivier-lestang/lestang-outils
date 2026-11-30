@@ -437,15 +437,15 @@ void _verify() {
 
   // counts
   final counts = {
-    'fr': 8524,
-    'en': 17843,
-    'es': 8955,
-    'de': 4218,
-    'it': 12429,
-    'pt': 6074,
-    'pl': 9064,
-    'cs': 4143,
-    'ro': 6970
+    'fr': 8467,
+    'en': 17147,
+    'es': 8721,
+    'de': 4117,
+    'it': 11968,
+    'pt': 5809,
+    'pl': 9049,
+    'cs': 4134,
+    'ro': 6640
   };
   for (final e in counts.entries) {
     expect_(games[e.key]!.set.verbs.length == e.value,
@@ -534,12 +534,12 @@ void _verify() {
           games['ro']!.definition('lucra').isNotEmpty,
       'ro def lucra');
   for (final e in {
-    'fr': 1563,
-    'en': 16200,
-    'es': 3744,
-    'de': 3938,
-    'it': 11950,
-    'pt': 5590
+    'fr': 1509,
+    'en': 15504,
+    'es': 3510,
+    'de': 3837,
+    'it': 11489,
+    'pt': 5325
   }.entries) {
     final w = games[e.key]!
         .set
@@ -553,6 +553,9 @@ void _verify() {
   // or, failing that, from the English gloss of the English Wiktionary ;
   // the 60 words that no Wiktionary defines as a verb ( hygiene,
   // datagram, turbate, twilly, indigest in English... ) were removed.
+  // Polish : 10 stubs of the pl. Wiktionary carry a tag but no text
+  // ( stawić, zbić, dobiegać... ) ; lot 106 left them out of the
+  // payload, the workshop keeps them for a future fill.
   for (final e in {
     'fr': 0,
     'en': 0,
@@ -560,7 +563,7 @@ void _verify() {
     'de': 0,
     'it': 0,
     'pt': 0,
-    'pl': 0,
+    'pl': 10,
     'cs': 0,
     'ro': 0
   }.entries) {
@@ -619,5 +622,114 @@ void _verify() {
           !games['de']!.set.verbs.contains('apérölen') &&
           games['de']!.set.verbs.contains('machen'),
       'de duplicates dropped');
+
+  // lot 103 : the old spellings of every database. The definitions
+  // that mark the entry as an obsolete, archaic, dated, nonstandard
+  // or misspelled form of another word are blocked at load ; the
+  // modern spelling stays. The standard verbs whose definition kept
+  // only a variant sense ( en rain, dose, loose, peak, hurdle, keel,
+  // rook, clout ; de stutzen ) stay : their definitions need a fix
+  // in the workshop, not a removal.
+  expect_(
+      !games['en']!.set.verbs.contains('beholde') &&
+          !games['en']!.set.verbs.contains('chuse') &&
+          !games['en']!.set.verbs.contains('shew') &&
+          !games['en']!.set.verbs.contains('supercede') &&
+          !games['en']!.set.verbs.contains('teeth') &&
+          !games['en']!.set.verbs.contains('judg') &&
+          !games['en']!.set.verbs.contains('imagin') &&
+          !games['en']!.set.verbs.contains('examin'),
+      'en old spellings dropped');
+  expect_(
+      games['en']!.set.verbs.contains('behold') &&
+          games['en']!.set.verbs.contains('choose') &&
+          games['en']!.set.verbs.contains('show') &&
+          games['en']!.set.verbs.contains('judge') &&
+          games['en']!.set.verbs.contains('imagine') &&
+          games['en']!.set.verbs.contains('examine') &&
+          games['en']!.set.verbs.contains('rain') &&
+          games['en']!.set.verbs.contains('dose') &&
+          games['en']!.set.verbs.contains('loose') &&
+          games['en']!.set.verbs.contains('peak'),
+      'en modern spellings kept');
+  expect_(
+      !games['fr']!.set.verbs.contains('doubter') &&
+          !games['fr']!.set.verbs.contains('déjeûner') &&
+          !games['fr']!.set.verbs.contains('oevrer') &&
+          !games['fr']!.set.verbs.contains('sursoir') &&
+          games['fr']!.set.verbs.contains('douter') &&
+          games['fr']!.set.verbs.contains('déjeuner') &&
+          games['fr']!.set.verbs.contains('oeuvrer') &&
+          games['fr']!.set.verbs.contains('surseoir'),
+      'fr old spellings dropped, modern kept');
+  expect_(
+      !games['es']!.set.verbs.contains('bolver') &&
+          !games['es']!.set.verbs.contains('captivar') &&
+          games['es']!.set.verbs.contains('volver') &&
+          games['es']!.set.verbs.contains('cautivar'),
+      'es old spellings dropped, modern kept');
+  expect_(
+      !games['it']!.set.verbs.contains('havere') &&
+          games['it']!.set.verbs.contains('avere'),
+      'it old spellings dropped, modern kept');
+  expect_(
+      !games['pt']!.set.verbs.contains('durmir') &&
+          !games['pt']!.set.verbs.contains('analizar') &&
+          games['pt']!.set.verbs.contains('dormir') &&
+          games['pt']!.set.verbs.contains('analisar'),
+      'pt old spellings dropped, modern kept');
+  expect_(
+      !games['de']!.set.verbs.contains('beurtheilen') &&
+          games['de']!.set.verbs.contains('beurteilen') &&
+          games['de']!.set.verbs.contains('stutzen'),
+      'de old spellings dropped, modern and stutzen kept');
+  expect_(
+      !games['pl']!.set.verbs.contains('lubieć') &&
+          games['pl']!.set.verbs.contains('lubić') &&
+          !games['ro']!.set.verbs.contains('sii') &&
+          games['ro']!.set.verbs.contains('fi'),
+      'pl and ro old spellings dropped, modern kept');
+  // lot 104 : the "alternative form of" variants flagged by the
+  // definitions were sorted by corpus frequency ( OpenSubtitles
+  // 2018 ) ; the ones with zero frequency lose their place to the
+  // modern twin, the living variants stay
+  expect_(
+      !games['fr']!.set.verbs.contains('subtendre') &&
+          games['fr']!.set.verbs.contains('sous-tendre') &&
+          !games['en']!.set.verbs.contains('stymy') &&
+          games['en']!.set.verbs.contains('stymie') &&
+          !games['it']!.set.verbs.contains('iudicare') &&
+          games['it']!.set.verbs.contains('giudicare') &&
+          !games['pt']!.set.verbs.contains('startar') &&
+          games['pt']!.set.verbs.contains('estartar') &&
+          games['pt']!.set.verbs.contains('resbalar') &&
+          !games['ro']!.set.verbs.contains('micșura') &&
+          games['ro']!.set.verbs.contains('micșora'),
+      'dead variants dropped, living variants kept');
+  // lot 105 : the dead-spelling markers the first audit missed (
+  // Portuguese pre-reform spellings, "disused", "formerly standard",
+  // "pre-1936", "Old Italian", "Early Modern" ), plus the corpus
+  // sort of the leftover "rare/uncommon/regional form of" variants ;
+  // the living ones ( "transplantar", "contentarsi", "dialog" )
+  // stay, and the modern twins replace the dead spellings
+  expect_(
+      !games['pt']!.set.verbs.contains('crear') &&
+          games['pt']!.set.verbs.contains('criar') &&
+          !games['pt']!.set.verbs.contains('precindir') &&
+          games['pt']!.set.verbs.contains('prescindir') &&
+          games['pt']!.set.verbs.contains('sobrestimar') &&
+          !games['es']!.set.verbs.contains('embabucar') &&
+          games['es']!.set.verbs.contains('embaucar') &&
+          games['es']!.set.verbs.contains('transplantar') &&
+          !games['it']!.set.verbs.contains('occidere') &&
+          games['it']!.set.verbs.contains('uccidere') &&
+          !games['de']!.set.verbs.contains('plazieren') &&
+          games['de']!.set.verbs.contains('platzieren') &&
+          !games['pl']!.set.verbs.contains('foljować') &&
+          games['pl']!.set.verbs.contains('foliować') &&
+          !games['en']!.set.verbs.contains('clowd') &&
+          games['en']!.set.verbs.contains('cloud') &&
+          games['en']!.set.verbs.contains('rain'),
+      'dead spellings dropped, modern twins and living variants kept');
   print('TESTS OK: $ok');
 }

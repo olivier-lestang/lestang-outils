@@ -73,6 +73,14 @@ python3 tools/build_db.py
 #                                     # ( Littré, Académie, Webster 1913,
 #                                     # RAE 1913-1914, Wiktionary... )
 #   python3 tools/classes.py         # groupe/particularite des verbes
+# ATTENTION ( lot 106 ) : l import detruit les attributions et les
+# sens ajoutes dans l atelier ; hors reconstruction totale, l atelier
+# se grave EN PLACE. Gravure des blocus et colonne comment :
+#   python3 tools/migrate_workshop.py     # une seule fois : noms anglais
+#   python3 tools/engrave_drops.py raw    # raw.json + drops_backup.json
+#   python3 tools/engrave_drops.py atelier  # atelier + comments + 1990
+#   python3 tools/regen_test_data.py      # test/data.json depuis le brut
+#   python3 tools/build_db.py            # reconstruit assets/db/
 #   python3 tools/clean_texts.py # typo des defs ( ",." , fins pendantes )
 #   python3 tools/dictionaries_pd.py # defs it/pt : Petrocchi 1887
 #                                     # et Figueiredo 1913 ( OCR archive.org )
@@ -724,6 +732,117 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 106, gravure des blocus dans les donnees ( code et scripts )**
+  : les filtres des lots 101 a 105 ( 3 420 verbes, _duplicates et
+  _enDrops de lib/conj/engines.dart ) ne sont plus seulement des
+  blocus au chargement, ils sont graves dans les donnees : raw.json
+  perd les segments, les definitions et les vsrc des 3 420 graphies
+  mortes ( sauvegarde integrale dans tools/drops_backup.json ),
+  l atelier tools/workshop.db perd les memes lignes, grave en place
+  par tools/engrave_drops.py atelier et jamais re-importe ( l import
+  detruirait les 21 sources, environ 800 sens et 9 938 attributions
+  que raw.json ne transporte pas ) ; la colonne verbs.comment apparait
+  dans l atelier et dans les bases par langue, les 44 graphies
+  rectifiees de 1990 ( « trainer », « bruler », « couter »,
+  « entrelouer », « contrattaquer »... ) restent et portent le
+  commentaire « Orthographe post-1990 » ; les definitions des verbes
+  standards que le lot 103 gardait mal definis sont restaurees (
+  anglais : « dose », « loose », « peak », « hurdle », « keel »,
+  « rook », « clout », source « projet » ; « rain » et allemand
+  « stutzen » portaient deja de vraies definitions ) ; 239 pronoms
+  italiens perdus de raw.json ( « accalorarsi », « accasciarsi »... )
+  sont recuperes de test/data.json, cote brut et cote atelier ; les
+  10 coquilles polonaises vides ( « stawić », « zbić »... ) restent
+  dehors, assertion pl : 10 defs manquantes ; le filtre du moteur
+  reste en place comme filet de securite ; tools/
+  regen_test_data.py regenere test/data.json depuis le raw grave ;
+  TESTS OK : 152, comptes inchanges : en 17 147, fr 8 467, es 8 721,
+  de 4 117, it 11 968, pt 5 809, pl 9 049, cs 4 134, ro 6 640,
+  0 sens sans source ; les bases binaires se reconstruisent
+  localement ( engrave_drops.py raw, puis atelier, puis
+  regen_test_data.py, puis build_db.py ) et se committent avec
+  raw.json, data.json et workshop.db.
+- **Lot 105, chasse aux marqueurs oublies du premier audit ( code seul )**
+  : la passe du lot 103 ne lisait que les etiquettes obsolete/archaic
+  /dated/nonstandard/misspelling en tete de definition ; ce lot balaie
+  les marqueurs restants : 166 entrees ignorees au chargement,
+  portugais 131 ( les graphies pre-reforme signalees « pre-reform
+  spelling ( used until 1911/1943/1990 ) » : « crear », « collar »,
+  « accusar », « efectuar », « activar », « metter »... et la graphie
+  prescrite jamais appliquee « precindir » ), espagnol 12 ( « creyer
+  », « subjectar », les formes rares corpus-mortes « embabucar »,
+  « fedatear »... ), italien 7 ( l ancien « occidere », les variantes
+  corpus-mortes « soprastampare », « onrare »... ), roumain 6 ( les
+  « alternative form of » gloses oublies du lot 104 : « horcăni »,
+  « hărăci »... ), allemand 3 ( « plazieren », « numerieren »,
+  « schneuzen », graphies non standard avant la reforme ), polonais 3
+  ( « adjustować », « adjutantować », « foljować », pre-1936 ),
+  francais 3 ( « havoir », « sacagner », « épatter » ) et anglais 1
+  ( « clowd », Early Modern ) ; la methode garde le seuil strict du
+  lot 104 : une variante marquee rare/uncommon/regional ne disparait
+  que si aucune forme flechie n apparait dans le corpus OpenSubtitles
+  ( le portugais verifie sur les listes europeenne et bresilienne ),
+  les vivantes restent : « transplantar » ( es ), « contentarsi » (
+  it ), « dialog », « exam », « burglarise » ( en ), « substanciar
+  »... ; les graphies rectifiees francaises « post-1990 » ( « trainer
+  », « bruler », « couter »... ) et les standards regionaux vivants
+  ( US/GB, suisse, bresilien/europeen ) restent aussi, la def les
+  marque variantes d un jumeau present mais elles sont en usage ;
+  1 assertion ciblee s ajoute ( total 152 ) ; comptes : en 17 147,
+  fr 8 467, es 8 721, de 4 117, it 11 968, pt 5 809, pl 9 049, cs 4
+  134, ro 6 640, les bases binaires restent inchangees.
+- **Lot 104, tri corpus des variantes « alternative form of » ( code seul )**
+  : le lot 103 laissait les variantes que leurs definitions marquent
+  comme « alternative form of » d un autre mot present ; elles sont
+  triees par la frequence des sous-titres ( corpus OpenSubtitles 2018,
+  listes hermitdave/FrequencyWords, le portugais verifie sur les
+  listes europeenne et bresilienne ) : la variante est ignoree au
+  chargement quand aucune de ses formes flechies n apparait dans le
+  corpus ; 772 entrees disparaissent : anglais 7 ( « stymy »,
+  « rarify », « zombiefy »... ), francais 26 ( « abandouner »,
+  « subtendre », « alcoholiser », « écarbouiller »... ), espagnol 79
+  ( « anihilar », « manutener », « lambear », « dezmar »... ),
+  italien 444 ( « abondare », « iudicare », « hospitare », les
+  prefixes sopr-/sovr- et trans-/tras-... ), portugais 46 ( « startar
+  », « atenazar », « apoupar »... ), allemand 21 ( « hupfen »,
+  « rören », « kebbeln », les -ieren avant 1902... ), roumain 133
+  ( « micșura », « îmbla », « coprinde »... ), polonais 7 et tcheque
+  9 ( nouvelle cle « cs » ) ; les variantes vivantes restent :
+  « appeller » ( fr ), « resbalar » ( pt, bresilien ), « schmooz »,
+  « advertize » ( en ), « laudare » ( it )... ; 1 assertion ciblee
+  s ajoute ( total 151 ) ; comptes : en 17 148, fr 8 470, es 8 733,
+  de 4 120, it 11 975, pt 5 940, pl 9 052, cs 4 134, ro 6 646, les
+  bases binaires restent inchangees.
+- **Lot 103, chasse aux anciennes orthographes ( code seul )** : les
+  neuf bases contenaient des graphies passees que leurs definitions
+  marquent comme forme obsolete, archaique, datee, non standard ou
+  fautive d un autre mot present ; elles sont ignorees au
+  chargement : anglais 688 entrees ( _enDrops passe a 1 915 :
+  « beholde », « chuse », « shew », « supercede », « teeth », « judg
+  », « imagin », « examin »... ), francais 28 ( « doubter » (=
+  douter ), « déjeûner » d avant 1990, « oevrer » (= oeuvrer),
+  « sursoir », « failler »... ), espagnol 143 ( « bolver »,
+  « comprehender », « captivar »... ), portugais 88 ( « durmir »,
+  « analizar », « soffrer », les -isar pre-reforme... ), allemand 77
+  ( les -iren et -ieren pre-1902, « beurtheilen », « vertheidigen
+  »... ), roumain 191 ( surtout les graphies pre-1993, « sii »,
+  « frângi », « preferi »... ), italien 10 et polonais 5 (
+  « lubieć » sans l accent ) ; les verbes standards dont la
+  definition ne garde qu un sens de variante restent ( anglais
+  « rain », « dose », « loose », « peak », « hurdle », « keel »,
+  « rook », « clout », allemand « stutzen » ) : leurs definitions
+  sont a retablir a l atelier ; les variantes modernes «
+  alternative form of » ( US/GB, regionales ) et les mots anciens
+  qui ne sont pas des graphies variantes ( « thou », « keck »,
+  « swike » ) restent aussi ; bug moteur : le filtre des doublons ne
+  s appliquait pas au polonais, tcheque et roumain, dont les
+  entrees portent des champs « : » et contournent le filtre de
+  ConjSet.from, la branche de chargement dediee filtre desormais ;
+  la coquille « abrem » de abrir signalee au lot 98 etait deja
+  couverte par la regle de l imperatif du lot 99 ; 8 assertions
+  ciblees s ajoutent ( total 150 ) ; comptes : en 17 155, fr 8 496,
+  es 8 812, de 4 141, it 12 419, pt 5 986, pl 9 059, ro 6 779,
+  les bases binaires restent inchangees.
 - **Lot 102, icone et lexique anglais ( code seul )** : le dessin
   vectoriel de l icone de l application est remplace par la nouvelle
   version ( le SVG du depot reste la seule source,
