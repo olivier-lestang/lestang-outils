@@ -1,0 +1,535 @@
+#!/usr/bin/env python3
+# OCR maison du « Dictionarul Academiei » ( DA, 1913-1949, sous la
+# direction de Sextil Pușcariu, Academia Romana, domaine public ).
+# Les scans viennent de l edition numerique anastatique CLRE
+# ( dlr1.solirom.ro, images cflr-scans.solirom.ro, libres d acces ) :
+# l edition ne fournit AUCUNE couche texte, l OCR est donc faite
+# localement avec Tesseract ( modele ron, tessdata_best ), coquilles
+# conservees tel quel comme pour Petrocchi/Figueiredo/Sanders.
+#
+# Phases ( toutes reprises sur cache, chaque appel redemarre ou il
+# etait ) :
+#   index    charge l index des vedettes CLRE, matche les verbes
+#            roumains de l atelier ( orthographe moderne et
+#            variantes DA : « abori » -> « aborî », accents
+#            d intensite ABOLÍ, i/î, a/ă/â confondus au repli ),
+#            telecharge en // les fiches ( siglum DA, etiquette
+#            verbale « vb. » ) puis les entrees XHTML ( pages
+#            scannees par entree ).
+#   ocr      telecharge et OCRe en // les pages manquantes
+#   ocr4     idem en PSM 4 ( repli, melange parfois les colonnes )
+#   extract  decoupe les textes par vedette, garde 1-3 sens,
+#            coquilles conservees -> tools/da_verbes.json
+#   apply    ecrit les definitions dans l atelier ( source
+#            « DA 1913-1949 », AJOUT en fin de liste, la definition
+#            native ro. Wiktionary reste en tete ). Sans --ecrire :
+#            tour a blanc.
+#
+# Parallelisme :
+#   - chaque process Tesseract est limite a UN fil via
+#     OMP_THREAD_LIMIT=1, sinon Tesseract ouvre n fils et les
+#     instances se marchent dessus ( mesure : 25 s -> 6,6 s par
+#     page en mono-fil ) ;
+#   - le ThreadPool fait tourner THREADS_OCR pages a la fois
+#     ( defaut : le nombre de coeurs, plafonne a 12 car un
+#     Tesseract ron prend ~0,8-1 Go de RAM sur ces pages :
+#     au-dela on depasse 16 Go ; THREADS_OCR=8 pour plafonner ) ;
+#   - un meme script peut tourner en plusieurs exemplaires
+#     simultanes, chacun sur sa tranche : « ocr 0 0/4 »,
+#     « ocr 0 1/4 »... n tranches se partagent les pages sans
+#     se toucher ( chaque page n est ecrite que par un ouvrier
+#     de sa tranche ; les deja-faites sont sautes ).
+# Usage :
+#   python3 tools/ocr_da.py index
+#   python3 tools/ocr_da.py ocr [N] [k/n]     N pages max, tranche
+#   python3 tools/ocr_da.py ocr4 [N] [k/n]
+#   python3 tools/ocr_da.py extract
+#   python3 tools/ocr_da.py apply [workshop.db] [--ecrire]
+# Variable d environnement TESSERACT : binaire tesseract si hors
+# PATH ( ex. Windows : C:\Program Files\Tesseract-OCR\tesseract.exe ).
+# SPDX-License-Identifier : MIT
+import concurrent.futures as cf
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+import urllib.request
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+DA = os.path.join(ICI, 'da_ocr')
+PAGES = os.path.join(DA, 'pages')
+ENTREES = 'https://solirom-cflr.gitlab.io/data/'
+RECORDS = ('https://solirom-clre.gitlab.io/backends/dlr1/'
+           'indexes/so-json-remote-fs/%s/%d.json')
+INDEX = ('https://solirom-clre.gitlab.io/backends/dlr1/'
+         'indexes/s-json-remote-fs/index.json')
+SOURCE = 'DA 1913-1949'
+JOUR = '2026-11-30'
+TESSERACT = os.environ.get('TESSERACT', 'tesseract')
+THREADS_INDEX = 16        # fiches et entrees, requetes legeres
+THREADS_OCR = int(os.environ.get('THREADS_OCR') or 0) or min(
+    os.cpu_count() or 2, 12)
+
+os.makedirs(PAGES, exist_ok=True)
+
+
+def telecharge(url, essais=3):
+    for i in range(essais):
+        try:
+            with urllib.request.urlopen(
+                    urllib.request.Request(
+                        url, headers={'User-Agent': 'lestang-outils/ocr'}),
+                    timeout=60) as r:
+                return r.read()
+        except Exception:
+            if i == essais - 1:
+                raise
+            time.sleep(1 + i)
+
+
+def fichier(nom):
+    return os.path.join(DA, nom)
+
+
+def existe(nom):
+    return os.path.exists(fichier(nom))
+
+
+def ecrit(nom, data):
+    with open(fichier(nom), 'w', encoding='utf-8') as f:
+        if nom.endswith('.json'):
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        else:
+            f.write(data)
+
+
+def lit(nom):
+    with open(fichier(nom), encoding='utf-8') as f:
+        return json.load(f) if nom.endswith('.json') else f.read()
+
+
+def plie(s):
+    """minuscules, diacritiques s/t et a/ă/â et i/î confondus,
+    accents d intensite ( ABOLÍ -> aboli ) retires."""
+    s = s.lower()
+    for a, b in (('ș', 's'), ('ş', 's'), ('ț', 't'), ('ţ', 't'),
+                 ('ă', 'a'), ('â', 'a'), ('î', 'i'),
+                 ('á', 'a'), ('é', 'e'), ('í', 'i'), ('ó', 'o'),
+                 ('ú', 'u')):
+        s = s.replace(a, b)
+    return s
+
+
+def candidats(verbe):
+    """orthographe moderne puis variantes historiques les plus
+    courantes du DA ( î final, î/â medials inverses par l usage )."""
+    c = [verbe]
+    if verbe.endswith('i'):
+        c.append(verbe[:-1] + 'î')
+    c.append(verbe.replace('î', 'i'))
+    c.append(verbe.replace('â', 'î'))
+    c.append(verbe.replace('â', 'a'))
+    vus, out = set(), []
+    for x in c:
+        if x not in vus:
+            vus.add(x)
+            out.append(x)
+    return out
+
+
+def verbes_atelier():
+    atelier = os.path.join(ICI, 'workshop.db')
+    db = sqlite3.connect(atelier)
+    vs = sorted({v for (v,) in db.execute(
+        "SELECT verb FROM verbs WHERE language='ro'")})
+    db.close()
+    return vs
+
+
+# ---------------------------------------------------------------- index
+
+def phase_index():
+    if not existe('index.json'):
+        ecrit('index.json', telecharge(INDEX).decode('utf-8'))
+    mots = json.loads(lit('index.json'))
+    direct = {}
+    for i, m in enumerate(mots):
+        direct.setdefault(m, i)
+    plies = {}
+    for m, i in direct.items():
+        plies.setdefault(plie(m), []).append(i)
+
+    verbes = verbes_atelier()
+    v2ids = {}
+    for v in verbes:
+        ids = []
+        for c in candidats(v):
+            if c in direct:
+                ids.append(direct[c])
+        if not ids:
+            for i in plies.get(plie(v), []):
+                ids.append(i)
+        if ids:
+            v2ids[v] = sorted(set(ids))
+    ecrit('match.json', v2ids)
+    print('verbes matches a une vedette : %d / %d'
+          % (len(v2ids), len(verbes)))
+
+    # fiches ( plusieurs vedettes par id, on garde le siglum DA
+    # avec une etiquette verbale « vb. » ) ; une fiche HS ne
+    # bloque pas les autres : echec -> None, retentee ensuite
+    faits = lit('fiches.json') if existe('fiches.json') else {}
+    faits = {k: v for k, v in faits.items() if v}
+
+    def une_fiche(item):
+        v, i = item
+        chemin = '/'.join(list(str(i)[:3]))
+        url = RECORDS % (chemin, i)
+        try:
+            recs = json.loads(telecharge(url).decode('utf-8'))
+        except Exception:
+            return v, i, None
+        bons = [r for r in recs
+                if r[0] == 'DA' and 'vb.' in r[1].replace(' ', '')]
+        return v, i, bons
+
+    reste = [(v, i) for v, is_ in v2ids.items() for i in is_
+             if str(i) not in faits]
+    print('fiches a telecharger : %d' % len(reste))
+    ratees = 0
+    with cf.ThreadPoolExecutor(THREADS_INDEX) as ex:
+        for v, i, bons in ex.map(une_fiche, reste):
+            if bons is None:
+                ratees += 1
+                continue
+            faits[str(i)] = bons
+    ecrit('fiches.json', faits)
+    if ratees:
+        print('fiches en echec ( a retenter ) : %d' % ratees)
+
+    # verbe -> entree DA ( homonymes non verbaux ecartes par le
+    # pliement de la vedette de l etiquette )
+    v2entree = (lit('entrees_liens.json')
+                if existe('entrees_liens.json') else {})
+    for v, is_ in v2ids.items():
+        if v in v2entree:
+            continue
+        for i in is_:
+            for sigle, etiquette, url in faits.get(str(i), []):
+                vedette = re.split(r'\|', etiquette)[0]
+                if plie(vedette) != plie(v):
+                    continue
+                v2entree[v] = url.replace(ENTREES, '')
+                break
+            if v in v2entree:
+                break
+    ecrit('entrees_liens.json', v2entree)
+    print('verbes avec entree DA : %d' % len(v2entree))
+
+    # entrees XHTML -> pages scannees
+    pages = (lit('entrees_pages.json')
+             if existe('entrees_pages.json') else {})
+    pages = {k: v for k, v in pages.items() if 'erreur' not in v}
+    reste = [(v, c) for v, c in v2entree.items() if c not in pages]
+
+    def une_entree(item):
+        v, cle = item
+        try:
+            html = telecharge(ENTREES + cle).decode('utf-8')
+        except Exception as e:
+            return v, cle, {'erreur': str(e)}
+        chemins = re.findall(r'data-path="([^"]+)"', html)
+        return v, cle, {'pages': chemins}
+
+    with cf.ThreadPoolExecutor(THREADS_INDEX) as ex:
+        for v, cle, infos in ex.map(une_entree, reste):
+            pages[cle] = infos
+    ecrit('entrees_pages.json', pages)
+    uniques = sorted({p for infos in pages.values()
+                      for p in infos.get('pages', [])})
+    ecrit('pages_uniques.json', uniques)
+    print('pages uniques a OCRer : %d' % len(uniques))
+
+
+# ---------------------------------------------------------------- ocr
+
+def nom_page(url):
+    m = re.search(r'/(A\d+)/scans/(\d+)/(\w+)\.(?:webp|png|jpg)', url)
+    if not m:
+        raise ValueError('URL de page inattendue : ' + url)
+    return '%s_%s_%s' % (m.group(1), m.group(2), m.group(3))
+
+
+def ocr_fichier(url, dest_txt, psm):
+    """Telecharge une page ( si besoin ) et l OCRe vers dest_txt.
+    Retourne ( nom, etat ). Le process Tesseract est limite a un
+    fil : c est le ThreadPool qui porte le parallelisme."""
+    nom = nom_page(url)
+    if os.path.exists(dest_txt):
+        return nom, 'cache'
+    ext = url.rsplit('.', 1)[-1]
+    tmp = os.path.join(PAGES, nom + '.tmp.' + ext)
+    if not os.path.exists(tmp):
+        with open(tmp, 'wb') as f:
+            f.write(telecharge(url))
+    try:
+        r = subprocess.run(
+            [TESSERACT, tmp, 'stdout', '-l', 'ron', '--psm', str(psm)],
+            capture_output=True, text=True, timeout=240,
+            env=dict(os.environ, OMP_THREAD_LIMIT='1'))
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    if r.returncode != 0:
+        return nom, 'erreur: ' + r.stderr.strip()[:120]
+    with open(dest_txt, 'w', encoding='utf-8') as f:
+        f.write(r.stdout)
+    return nom, 'ok'
+
+
+def phase_ocr(limite, psm=3, tranche=None):
+    """OCR en // des pages encore manquantes. tranche « k/n » : ne
+    traite que les pages d index i verifiant i % n == k, pour
+    lancer n scripts en meme temps ( chaque process garde ses
+    pages, pas de collision : le fichier temporaire d une page
+    n est ecrit que par l ouvrier de sa tranche )."""
+    uniques = lit('pages_uniques.json')
+    sous = PAGES if psm == 3 else PAGES + '4'
+    os.makedirs(sous, exist_ok=True)
+    reste = [u for u in uniques
+             if not os.path.exists(
+                 os.path.join(sous, nom_page(u) + '.txt'))]
+    if tranche:
+        k, n = (int(x) for x in tranche.split('/'))
+        reste = [u for j, u in enumerate(reste) if j % n == k]
+    print('pages restantes : %d / %d%s'
+          % (len(reste), len(uniques),
+             ' ( tranche %s )' % tranche if tranche else ''))
+    todo = reste if not limite else reste[:limite]
+    fait, err = 0, 0
+    t0 = time.time()
+    with cf.ThreadPoolExecutor(THREADS_OCR) as ex:
+        for nom, etat in ex.map(
+                lambda u: ocr_fichier(
+                    u, os.path.join(sous, nom_page(u) + '.txt'), psm),
+                todo):
+            fait += 1
+            if etat.startswith('erreur'):
+                err += 1
+            if fait % 20 == 0 or fait == len(todo):
+                m, s = divmod(time.time() - t0, 60)
+                print('  %d/%d  (%dmin%02ds, %d erreurs)'
+                      % (fait, len(todo), int(m), int(s), err))
+                sys.stdout.flush()
+    print('OCR : %d pages, %d erreurs' % (fait, err))
+
+
+# ---------------------------------------------------------------- extr.
+
+# marqueurs de classe grammaticale tels que l OCR les lit :
+# « vb. » souvent rendu « tb. », « îb. », « ob. », « -:b. »...
+CLASSE = re.compile(r'[vVtTuTîÎoO1-][bvbhi]\.\s*[IVX0-9,]')
+# debut d article voisin : capitales suivies d un marqueur de classe
+VOISIN = re.compile(
+    r'\n\s*[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚa-zăâîșțşţ]*\s+'
+    r'(?:[vVtTuTîÎoO1-][bvbhi]\.\s*[IVX0-9]|s\.\s*[aifmn]|adj\.|'
+    r'subst\.|num\.|adv\.|prep\.|pron\.|interj\.)', re.IGNORECASE)
+# frontieres internes : sens numeros « || 2° », intros « — Trans. »
+SENS2 = re.compile(r'\|\|\s*\d|—\s*(?:Trans|Intrans|Refl|Fig|Spec|'
+                   r'P\.\s*ext|Rar)\b')
+# etymologies « — N. din », « — Derivat din »
+ETYM = re.compile(r'—\s*(?:[NX][\.,]?\s*(?:din|de\s)|Derivat|Probabil)')
+# un sens verbal du DA contient un infinitif « A face ... »
+INF = re.compile(r'(?:^|[^a-zăâîșțşţ])A\s[a-zăâîșțşţ]{2,}')
+
+
+def texte_pages(cle, psm=3):
+    """Textes OCR des pages d une entree ; le mode principal ( PSM 3 )
+    est cache dans da_ocr/pages/, le repli ( PSM 4 ) dans pages4/
+    ( calcule et cache page par page, en // )."""
+    sous = PAGES if psm == 3 else PAGES + '4'
+    os.makedirs(sous, exist_ok=True)
+    infos = lit('entrees_pages.json')[cle]
+    urls = infos.get('pages', [])
+    a_faire = [(u, os.path.join(sous, nom_page(u) + '.txt'))
+               for u in urls
+               if not os.path.exists(
+                   os.path.join(sous, nom_page(u) + '.txt'))]
+    if a_faire and psm != 3:      # le repli calcule, le principal attend
+        with cf.ThreadPoolExecutor(THREADS_OCR) as ex:
+            list(ex.map(lambda t: ocr_fichier(t[0], t[1], psm),
+                        a_faire))
+    out = []
+    for u in urls:
+        p = os.path.join(sous, nom_page(u) + '.txt')
+        if os.path.exists(p):
+            out.append(open(p, encoding='utf-8').read())
+    return out
+
+
+def extrait_sens(texte, vedette, max_sens=3):
+    """Localise la vedette en capitales dans l OCR de ses pages.
+    Les articles homonymes ( substantifs, formes dialectales )
+    brouillent les pistes : chaque occurrence est notee ( marqueur
+    de classe, numeral romain de conjugaison, glose etrangere,
+    debut de ligne, penalite article non verbal ) et la meilleure
+    gagne. On coupe aux sens numeros « || 2° », aux intros
+    « — Trans. » et a l etymologie « — N. din ... ». Un sens ne
+    garde que ses premieres phrases et doit contenir un infinitif
+    roumain. Coquilles conservees."""
+    plie_v = plie(vedette)
+    best, note_best = None, -99
+    for m in re.finditer(r'([A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ'
+                         r'a-zăâîșțşţ]*)', texte):
+        if plie(m.group(1)) != plie_v:
+            continue
+        apres = texte[m.end():m.end() + 90]
+        note = 0
+        avant = texte[max(0, m.start() - 1):m.start()]
+        if avant in ('\n', ' ', ''):
+            note += 1                       # debut de ligne
+        if CLASSE.search(apres[:30]):
+            note += 4
+        if re.search(r'\b[IVX]{1,4}\b\s*[,.]?\s*[„"]', apres):
+            note += 2
+        if '„' in apres[:60]:
+            note += 1
+        if re.search(r'\bs\.\s*[aifmn]\b|\badj\.|\bsubst\.', apres[:30]):
+            note -= 5                        # article non verbal voisin
+        if note > note_best:
+            best, note_best = m, note
+    if best is None or note_best < 0:
+        return None
+    bout = texte[best.start():]
+    bornes = []
+    for rx in (VOISIN, ETYM):
+        m = rx.search(bout, 5)
+        if m:
+            bornes.append(m.start())
+    bout = bout[:min(bornes)] if bornes else bout[:3000]
+    bout = ' '.join(l.strip() for l in bout.splitlines() if l.strip())
+    bout = re.sub(r'(\w)-\s*\n?\s*(\w)', r'\1\2', bout)
+    sens = []
+    for m in SENS2.split(bout)[:max_sens]:
+        # en tete : vedette + classe + glose etrangere « Aborder »
+        # separes du corps par un tiret : on demarre apres le
+        # premier tiret ; sinon on retire vedette et classe
+        tiret = re.search(r'[—–-]\s', m[:180])
+        corps = m[tiret.end():] if tiret else m
+        corps = re.sub(r'^[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]+\s+\S{1,4}[.,]\s*\d*\s*',
+                       '', corps)
+        corps = re.sub(r'^\d+\s*[°*°.)]*\s*', '', corps)
+        corps = corps.strip(' ,;:|')
+        phrases = re.split(r'(?<=\.)\s+(?=[A-ZĂÂÎȘȚŞŢ„"(\d])', corps)
+        garde = []
+        for p in phrases:
+            garde.append(p)
+            if len(' '.join(garde)) >= 60:
+                break
+        s = re.sub(r'\s+', ' ', ' '.join(garde)).strip(' ,;')
+        if not INF.search(s):
+            continue            # glose etrangere ou article voisin
+        if len(s) >= 25 and len(s.split()) >= 4:
+            sens.append(s[:280])
+    return sens or None
+
+
+def phase_extract():
+    liens = lit('entrees_liens.json')
+    infos_pages = lit('entrees_pages.json')
+    out, attente, secours, echecs = {}, [], 0, 0
+    for v, cle in sorted(liens.items()):
+        ps = infos_pages[cle].get('pages', [])
+        if not ps or not all(os.path.exists(
+                os.path.join(PAGES, nom_page(u) + '.txt')) for u in ps):
+            attente.append(v)               # OCR principal pas fini
+            continue
+        sens = extrait_sens('\n=====\n'.join(texte_pages(cle)), v)
+        if not sens:
+            # seconde chance : PSM 4 lit mieux certaines vedettes
+            # italiques ; il melange parfois les colonnes, on ne
+            # l utilise qu en repli
+            sens = extrait_sens('\n=====\n'.join(
+                texte_pages(cle, psm=4)), v)
+            if sens:
+                secours += 1
+        if sens:
+            out[v] = sens
+        else:
+            echecs += 1
+    ecrit('da_verbes.json', out)
+    ecrit('da_echecs.json', {'attente': attente})
+    print('verbes extraits : %d ( dont %d par OCR de secours PSM 4 )'
+          % (len(out), secours))
+    print('pages encore manquantes : %d verbes, echecs : %d'
+          % (len(attente), echecs))
+
+
+# ---------------------------------------------------------------- apply
+
+def phase_apply(atelier, ecrire):
+    sens = lit('da_verbes.json')
+    db = sqlite3.connect(atelier)
+    cur = db.cursor()
+    deja = {n for (n,) in cur.execute('SELECT name FROM sources')}
+    caract = ('Dictionarul Academiei ( DA, 1913-1949, dir. Sextil '
+              'Pușcariu, Academia Romana ), domaine public ; edition '
+              'anastatique CLRE dlr1.solirom.ro, OCR maison Tesseract '
+              'modele ron ( 2026-11-30 ), coquilles conservees')
+    if SOURCE not in deja and ecrire:
+        cur.execute('INSERT INTO sources(name, characters) '
+                    'VALUES(?,?)', (SOURCE, caract))
+    id_s = {n: i for i, n in cur.execute('SELECT id, name FROM sources')}
+    existants = {(v, s) for (v, s) in cur.execute(
+        "SELECT verb, tag FROM definitions WHERE language='ro'")}
+    bilans = 0
+    exemples = []
+    for v in sorted(sens):
+        if (v, SOURCE) in existants:
+            continue
+        bilans += 1
+        if not ecrire:
+            if len(exemples) < 5:
+                exemples.append('%s : %s'
+                                 % (v, ' | '.join(sens[v])[:100]))
+            continue
+        pos = cur.execute('SELECT COALESCE(MAX(pos),-1)+1 FROM '
+                          "definitions WHERE language='ro'").fetchone()[0]
+        for rg, s in enumerate(sens[v]):
+            cur.execute('INSERT INTO definitions VALUES(?,?,?,?,?,?,?,?)',
+                        ('ro', pos, rg, v, SOURCE, s, id_s[SOURCE], JOUR))
+    if ecrire:
+        db.commit()
+    db.close()
+    print('%s : %d definitions DA ( ajout, la def ro. Wiktionary '
+          'reste en tete )' % (SOURCE, bilans))
+    for e in exemples:
+        print('   ', e)
+    print('mode : %s' % ('ECRITURE' if ecrire else 'lecture seule'))
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2 or sys.argv[1] not in (
+            'index', 'ocr', 'ocr4', 'extract', 'apply'):
+        print(__doc__)
+        sys.exit(1)
+    if sys.argv[1] == 'index':
+        phase_index()
+    elif sys.argv[1] in ('ocr', 'ocr4'):
+        tranche = None
+        for a in sys.argv[3:]:
+            if re.fullmatch(r'\d+/\d+', a):
+                tranche = a
+        phase_ocr(int(sys.argv[2]) if len(sys.argv) > 2
+                  and sys.argv[2].isdigit() else 0,
+                  psm=3 if sys.argv[1] == 'ocr' else 4,
+                  tranche=tranche)
+    elif sys.argv[1] == 'extract':
+        phase_extract()
+    else:
+        phase_apply(sys.argv[2] if len(sys.argv) > 2
+                    else os.path.join(ICI, 'workshop.db'),
+                    '--ecrire' in sys.argv)
