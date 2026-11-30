@@ -1,9 +1,14 @@
-/* Shortcuts: a grid of tiles to websites, stored locally.
-   Simplified port of js/outils/raccourcis.js. SPDX-License-Identifier: MIT. */
+/* Shortcuts: a grid of tiles to websites, stored locally, every
+   tile carries the favicon of its site ( see favicon.dart ).
+   Simplified port of js/outils/raccourcis.js.
+   SPDX-License-Identifier: MIT. */
+import 'dart:io' show File;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../favicon.dart';
 import '../l10n.dart';
 import '../floating_box.dart';
 
@@ -148,7 +153,9 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
                 color: Theme.of(context).colorScheme.onSurface.withOpacity(.06),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Column(children: [
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                _TileIcon(_list![i]),
+                const SizedBox(width: 10),
                 Text(
                     _list![i].name.isEmpty
                         ? _list![i].domain
@@ -162,6 +169,65 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
           onPressed: () => _edit(),
         ),
       ],
+    );
+  }
+}
+
+/* the icon of a tile: the cached favicon when it lives on disk,
+   the initial of the name while it travels and when nothing
+   arrives ( offline, no icon on the site ) */
+class _TileIcon extends StatefulWidget {
+  final Shortcut shortcut;
+  const _TileIcon(this.shortcut);
+
+  @override
+  State<_TileIcon> createState() => _TileIconState();
+}
+
+class _TileIconState extends State<_TileIcon> {
+  String? _path;
+
+  @override
+  void initState() {
+    super.initState();
+    favicons.pathOf(widget.shortcut.url).then((p) {
+      if (mounted) setState(() => _path = p);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_path != null) {
+      return Image.file(
+        File(_path!),
+        width: 28,
+        height: 28,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _initial(context),
+      );
+    }
+    return _initial(context);
+  }
+
+  /* the letter of the name in the pastille of the app */
+  Widget _initial(BuildContext context) {
+    final label = widget.shortcut.name.isEmpty
+        ? widget.shortcut.domain
+        : widget.shortcut.name;
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 28,
+      height: 28,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: scheme.primary.withOpacity(.12),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        label.isEmpty ? '?' : label[0].toUpperCase(),
+        style: TextStyle(
+            fontSize: 14, fontWeight: FontWeight.w700, color: scheme.primary),
+      ),
     );
   }
 }

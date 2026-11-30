@@ -1,0 +1,167 @@
+/* Favicons of the shortcuts: the icon of a tile comes from the html
+   of its site — no third party service — the <link rel="icon">
+   candidates ranked ( the vector first, the apple-touch-icon and
+   the sizes next ), their relative addresses resolved against the
+   page, /favicon.ico as the last resort. The downloaded bytes are
+   sniffed: png, jpeg, gif and webp stay as they are ( the Image
+   widget reads the content, not the name ), an ico decodes here,
+   an svg rasterizes here. The result lives on disk, one png by
+   domain in the cache folder of the app, and one failure per
+   session keeps the offline user away from the network.
+   SPDX-License-Identifier: MIT. */
+import 'dart:convert' show utf8;
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import 'ico.dart';
+import 'raster.dart';
+
+const _timeout = Duration(seconds: 10);
+
+/* the icon links of a page, best first: the svg vector, then the
+   apple-touch icons, then the sizes; every address resolved
+   against the base of the page */
+List<Uri> extractIconLinks(String html, Uri base) {
+  final out = <Uri>[];
+  final seen = <String>{};
+  int score(Map<String, String> a) {
+    final rel = (a['rel'] ?? '').toLowerCase();
+    final type = (a['type'] ?? '').toLowerCase();
+    final href = (a['href'] ?? '').toLowerCase();
+    var s = 0;
+    if (type.contains('svg') || href.endsWith('.svg')) s += 10000;
+    if (rel.contains('apple-touch')) s += 1000;
+    final m = RegExp(r'(\d+)[x\u00d7](\d+)').firstMatch(a['sizes'] ?? '');
+    if (m != null) {
+      s += math.min(int.parse(m.group(1)!), int.parse(m.group(2)!));
+    } else if ((a['sizes'] ?? '').contains('any')) {
+      s += 10000;
+    }
+    return s;
+  }
+
+  final links = <Map<String, String>>[];
+  for (final t in RegExp(r'<link\b[^>]*>', caseSensitive: false)
+      .allMatches(html)) {
+    final raw = t.group(0)!;
+    final a = <String, String>{};
+    for (final m in RegExp(
+            r'''([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')''')
+        .allMatches(raw)) {
+      a[m.group(1)!.toLowerCase()] = m.group(2) ?? m.group(3) ?? '';
+    }
+    final rel = (a['rel'] ?? '').toLowerCase().split(RegExp(r'\s+'));
+    /* mask-icon draws the monochrome template of the platform */
+    final wanted = (rel.contains('icon') ||
+            rel.contains('apple-touch-icon')) &&
+        !rel.contains('mask');
+    if (wanted && (a['href'] ?? '').isNotEmpty) links.add(a);
+  }
+  links.sort((x, y) => score(y).compareTo(score(x)));
+  for (final a in links) {
+    final u = base.resolve(a['href']!);
+    if (seen.add(u.toString())) out.add(u);
+  }
+  /* the historic address, the ico of it decodes now */
+  final fallback = base.resolve('/favicon.ico');
+  if (seen.add(fallback.toString())) out.add(fallback);
+  return out;
+}
+
+/* one favicon by domain on disk, the failures of the session are
+   remembered to leave the network alone */
+class Favicons {
+  final _paths = <String, String>{};
+  final _failed = <String>{};
+  final _busy = <String, Future<String?>>{};
+  /* the path of the cached png of a shortcut, null while unknown */
+  Future<String?> pathOf(String url) async {
+    final host = Uri.tryParse(url)?.host ?? '';
+    if (host.isEmpty) return null;
+    if (_paths.containsKey(host)) return _paths[host];
+    if (_failed.contains(host)) return null;
+    return _busy.putIfAbsent(host, () async {
+      final path = await _fetch(host, url);
+      _busy.remove(host);
+      if (path == null) _failed.add(host);
+      return path;
+    });
+  }
+
+  Future<String?> _fetch(String host, String url) async {
+    try {
+      final dir = await _cacheDir();
+      final file = File('${dir.path}$host.png');
+      if (await file.exists()) {
+        _paths[host] = file.path;
+        return file.path;
+      }
+      final page = await http
+          .get(Uri.parse(url), headers: _headers)
+          .timeout(_timeout);
+      if (page.statusCode != 200) return null;
+      final html = utf8.decode(page.bodyBytes, allowMalformed: true);
+      for (final link in extractIconLinks(html, Uri.parse(url))) {
+        final png = await _download(link);
+        if (png != null) {
+          await file.writeAsBytes(png, flush: true);
+          _paths[host] = file.path;
+          return file.path;
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List?> _download(Uri u) async {
+    try {
+      final r = await http.get(u, headers: _headers).timeout(_timeout);
+      if (r.statusCode != 200) return null;
+      return convertIcon(r.bodyBytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Directory> _cacheDir() async {
+    final root = await getTemporaryDirectory();
+    final dir = Directory('${root.path}favicons${Platform.pathSeparator}');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+}
+
+const _headers = {
+  'user-agent': 'Mozilla/5.0 (compatible; LestangOutils/1.0)',
+  'accept': 'image/*,text/html;q=0.8,*/*;q=0.5',
+};
+
+/* the sniffed bytes of a candidate: the png, jpeg, gif and webp
+   pass through, the ico decodes, the svg rasterizes */
+Uint8List? convertIcon(Uint8List b) {
+  bool at(int i, int v) => b.length > i && b[i] == v;
+  if (at(0, 0x89) && at(1, 0x50) && at(2, 0x4e) && at(3, 0x47)) return b;
+  if (at(0, 0xff) && at(1, 0xd8) && at(2, 0xff)) return b;
+  if (at(0, 0x47) && at(1, 0x49) && at(2, 0x46)) return b;
+  if (at(0, 0x52) &&
+      at(1, 0x49) &&
+      at(2, 0x46) &&
+      at(3, 0x46) &&
+      at(8, 0x57) &&
+      at(9, 0x45)) {
+    return b;
+  }
+  if (at(0, 0) && at(1, 0) && at(2, 1) && at(3, 0)) return icoToPng(b);
+  final s = utf8.decode(b, allowMalformed: true).trimLeft();
+  if (s.startsWith('<')) return rasterizeSvgToPng(s);
+  return null;
+}
+
+/* the shared store of the app */
+final favicons = Favicons();

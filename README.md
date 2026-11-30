@@ -740,6 +740,33 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 116, les favicons des raccourcis ( code seul )** : chaque
+  tuile porte la favicon de son site a gauche du nom ( 28 px ),
+  l initiale du nom dans la pastille de l app tant que l icone
+  voyage et quand rien n arrive ( hors ligne, site sans icone ) ;
+  l icone vient du html du site lui-meme, sans service tiers :
+  les balises link rel icon sont relevees et classees ( le svg
+  vectoriel d abord, l apple-touch-icon et les tailles ensuite,
+  mask-icon ecarte ), les adresses relatives resolues contre la
+  page, l adresse historique /favicon.ico en dernier recours, le
+  premier candidat qui se convertit gagne ; le png, le jpeg, le
+  gif et le webp passent tels quels, le .ico se decode sur place
+  ( la charge png telle quelle, le dib 32, 24, 8 ou 4 bits avec sa
+  palette et son masque and, la largeur lue dans l entete du dib
+  quand l octet de l entree ment ), le svg se rasterise sur place
+  : le rendu de l icone de l application ( make_icon.py ) est
+  porte en Dart dans raster.dart et elargi pour les documents du
+  web — toutes les commandes de chemin ( les arcs compris ),
+  rects, cercles, ellipses et polygones, les transforms des
+  groupes, les fills herites, les deux fill-rules, le
+  sur-echantillonnage 4x, un ecriture png a la bibliothque
+  standard seule ( le deflate de dart:io, le crc32 ecrit ici ),
+  ce que le rendu ne connait pas ( texte, css, filtres ) est
+  ignore et la tuile garde son initiale ; le resultat se cache
+  sur disque, un png par domaine dans le dossier de cache de
+  l application, un echec par session evite de revenir vers le
+  reseau. TESTS OK: 158 ( plus le rasteriseur, le decodeur ico
+  et les liens des pages ).
 - **Lot 115, la meteo en blocs par ville ( code seul )** : l ecran
   laisse la carte unique et les puces horizontales pour un Wrap de
   blocs a la maniere du site web, un bloc par ville ( 300 px de
