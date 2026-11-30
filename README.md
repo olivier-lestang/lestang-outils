@@ -740,6 +740,25 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 109, habillage du panneau et des icones, compresseur PDF
+  diagnostique ( code seul )** : le panneau laterale passe au degrade
+  bleu clair ( dbeafe vers bfdbfe, bordure 93c5fd, le theme sombre
+  ne change pas ) ; l ombre des drapeaux du panneau entoure les
+  quatre cotes ( Offset.zero au lieu du decalage vers le bas ) ;
+  l icone Europe se recadre : l ouest du Portugal et de l Irlande,
+  le nord des Shetland, le sud de l Espagne, et a l est une limite
+  des etats baltes a la mer Egee choisie pour remplir l icone (
+  Scandinavie, Islande, Crete, Bielorussie, Ukraine, Roumanie et
+  Turquie restent hors cadre, 73 anneaux ) ; l icone France se
+  centre sur la seule France metropolitaine, la Corse dessinee sous
+  le cadre sans deplacer le centrage, l echelle recule juste assez
+  pour la garder dans l icone ( make_card_icons.py, regenerate ) ;
+  le compresseur PDF interroge les capacites du plugin avant de
+  ratisser ( garde canRaster : un plugin absent laissait la roue
+  tourner sans fin ni message, l erreur se lit desormais ) ; les
+  messages d erreur du compresseur, de la meteo et des reglages
+  deviennent selectionnables, celui de la meteo porte la cause (
+  l exception ) a cote du texte traduit.
 - **Lot 107, l atelier eclate en neuf bases et le workshop supprime (
   code et scripts )** : tools/workshop.db ( 81 Mo, toutes langues )
   et tools/workshop.py quittent le depot ( l historique git les
