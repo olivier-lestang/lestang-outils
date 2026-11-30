@@ -30,6 +30,26 @@ void _cleanScan() {
             if (l == 'it' && RegExp(r'[àèìòùéó][A-Za-z]').hasMatch(x)) {
               bad.add('it $v ${m.name}|${tn.name} stress: "$x"');
             }
+            // the Spanish diaeresis is legal only in güe/güi
+            // ( also güé, güéis, güía... )
+            if (l == 'es') {
+              for (var i = x.indexOf('ü');
+                  i >= 0;
+                  i = x.indexOf('ü', i + 1)) {
+                if (i == 0 ||
+                    x[i - 1] != 'g' ||
+                    i + 1 >= x.length ||
+                    !'eéií'.contains(x[i + 1])) {
+                  bad.add('es $v ${m.name}|${tn.name} diaeresis: "$x"');
+                  break;
+                }
+              }
+            }
+            // ĕ ( e with a breve ) is not a letter of Czech : only ě
+            // ( the caron ) exists
+            if (l == 'cs' && x.contains('ĕ')) {
+              bad.add('cs $v ${m.name}|${tn.name} breve: "$x"');
+            }
           }
         }
       }
@@ -301,14 +321,102 @@ void _verify() {
           cell('fr', 'être', 'Participe', 'passé', 3) == 'été',
       'fr être participe invariable');
 
+  // Lot 101 : the imperative of cogliere/togliere and the imperfect of
+  // trazer lost the whole-form markers of their templates
+  expect_(
+      cell('it', 'cogliere', 'Imperativo', 'presente', 0) == 'cogli' &&
+          cell('it', 'cogliere', 'Imperativo', 'presente', 1) == 'cogliamo' &&
+          cell('it', 'cogliere', 'Imperativo', 'presente', 2) == 'cogliete' &&
+          cell('it', 'cogliere', 'Imperativo', 'presente', 3) == 'colga' &&
+          cell('it', 'cogliere', 'Imperativo', 'presente', 4) == 'colgano',
+      'it cogliere imperative');
+  expect_(
+      cell('it', 'togliere', 'Imperativo', 'presente', 0) == 'togli' &&
+          cell('it', 'togliere', 'Imperativo', 'presente', 1) == 'togliamo' &&
+          cell('it', 'togliere', 'Imperativo', 'presente', 2) == 'togliete' &&
+          cell('it', 'togliere', 'Imperativo', 'presente', 3) == 'tolga' &&
+          cell('it', 'togliere', 'Imperativo', 'presente', 4) == 'tolgano',
+      'it togliere imperative');
+  expect_(
+      cell('pt', 'trazer', 'Indicativo', 'pretérito imperfeito', 0) ==
+              'trazia' &&
+          cell('pt', 'trazer', 'Indicativo', 'pretérito imperfeito', 3) ==
+              'trazíamos' &&
+          cell('pt', 'trazer', 'Indicativo', 'pretérito imperfeito', 5) ==
+              'traziam',
+      'pt trazer imperfeito');
+
+  // the archaic des/den of dar read with the modern spelling, dé stays
+  expect_(
+      cell('es', 'dar', 'Subjuntivo', 'presente', 0) == 'dé' &&
+          cell('es', 'dar', 'Subjuntivo', 'presente', 1) == 'des' &&
+          cell('es', 'dar', 'Subjuntivo', 'presente', 5) == 'den' &&
+          cell('es', 'dar', 'Imperativo', 'presente', 3) == 'dé' &&
+          cell('es', 'dar', 'Imperativo', 'presente', 4) == 'den',
+      'es dar des/den with dé kept');
+  expect_(
+      cell('es', 'dar de mamar', 'Subjuntivo', 'presente', 1) ==
+          'des de mamar',
+      'es dar de mamar des');
+  // estar and prever keep their accented forms ( anti-regression )
+  expect_(
+      cell('es', 'estar', 'Subjuntivo', 'presente', 1) == 'estés' &&
+          cell('es', 'estar', 'Subjuntivo', 'presente', 5) == 'estén' &&
+          cell('es', 'prever', 'Indicativo', 'presente', 1) == 'prevés' &&
+          cell('es', 'entrever', 'Indicativo', 'presente', 1) == 'entrevés',
+      'es estar/prever intact');
+
+  // the diaeresis : descollar conjugates on cue ( descüello was a typo
+  // of the source ), degollar keeps it ( degüello ), -guar verbs write
+  // u before a/o and ü before e/é/i
+  expect_(
+      cell('es', 'descollar', 'Indicativo', 'presente', 0) == 'descuello' &&
+          cell('es', 'descollar', 'Subjuntivo', 'presente', 0) ==
+              'descuelle' &&
+          cell('es', 'descollar', 'Imperativo', 'presente', 4) ==
+              'descuellen',
+      'es descollar descue');
+  expect_(
+      cell('es', 'degollar', 'Indicativo', 'presente', 0) == 'degüello' &&
+          cell('es', 'degollar', 'Subjuntivo', 'presente', 0) == 'degüelle',
+      'es degollar degüe');
+  expect_(
+      cell('es', 'aguar', 'Indicativo', 'presente', 0) == 'aguo' &&
+          cell('es', 'aguar', 'Indicativo', 'presente', 2) == 'agua' &&
+          cell('es', 'aguar', 'Imperativo', 'presente', 0) == 'agua' &&
+          cell('es', 'aguar', 'Subjuntivo', 'presente', 0) == 'agüe' &&
+          cell('es', 'aguar', 'Subjuntivo', 'presente', 4) == 'agüéis' &&
+          cell('es', 'aguar', 'Indicativo', 'pretérito perfecto simple', 0) ==
+              'agüé',
+      'es aguar u and ü kept apart');
+
+  // the duplicate spellings of the databases are dropped, the modern
+  // verbs stay
+  expect_(
+      !games['fr']!.set.verbs.contains('prætendre') &&
+          games['fr']!.set.verbs.contains('prétendre') &&
+          !games['pt']!.set.verbs.contains('agüentar') &&
+          !games['pt']!.set.verbs.contains('agùentar') &&
+          games['pt']!.set.verbs.contains('aguentar') &&
+          !games['es']!.set.verbs.contains('almorçar') &&
+          !games['es']!.set.verbs.contains('çabullir') &&
+          games['es']!.set.verbs.contains('almorzar') &&
+          games['es']!.set.verbs.contains('zabullir'),
+      'duplicates dropped');
+
+  // the Czech data wrote the caron of těžknout with a breve : the
+  // engine fixes the letter at load
+  expect_(cell('cs', 'těžknout', 'Oznamovací způsob', 'přítomný', 0) ==
+      'těžknu', 'cs těžknout caron');
+
   // counts
   final counts = {
-    'fr': 8535,
+    'fr': 8524,
     'en': 19070,
-    'es': 8957,
+    'es': 8955,
     'de': 4220,
     'it': 12429,
-    'pt': 6084,
+    'pt': 6074,
     'pl': 9064,
     'cs': 4143,
     'ro': 6970
@@ -400,12 +508,12 @@ void _verify() {
           games['ro']!.definition('lucra').isNotEmpty,
       'ro def lucra');
   for (final e in {
-    'fr': 1574,
+    'fr': 1563,
     'en': 17427,
-    'es': 3746,
+    'es': 3744,
     'de': 3940,
     'it': 11950,
-    'pt': 5600
+    'pt': 5590
   }.entries) {
     final w = games[e.key]!
         .set

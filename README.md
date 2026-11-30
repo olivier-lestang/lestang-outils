@@ -724,6 +724,33 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 101 de la deuxieme chasse aux conjugaisons ( code seul )** : le
+  fichier test-binaire.tmp pousse par erreur au lot precedent est
+  supprime du depot ; le verificateur exhaustif balaie 4 445 536
+  cellules : l imperatif italien de cogliere et togliere et l imparfait
+  portugais de trazer avaient perdu les marqueurs de formes entieres
+  de leurs modeles ( « coglicogli », « traztrazia » ), le moteur marque
+  desormais un champ entier quand aucune piece ne porte le marqueur ;
+  le subjonctif et l imperatif archaiques de dar ecrivaient « des » et
+  « den » avec l accent du vieil espagnol, seul « dé » le garde (
+  « estés » et « estén » de estar restent intacts ) ; le modele de
+  descollar portait un trema illegal apres le c ( « descuello » ),
+  degollar garde le sien ( « degüello » ) et les verbes en -guar
+  gardent le trema devant e et i seulement ( « aguo, agua, agüe,
+  agüé » ) ; les doublons de graphies des bases binaires sont
+  ignorees au chargement : 11 francais en ligature latine
+  ( « prætendre » ), 10 portugais d avant la reforme de 1990
+  ( « agüentar », « agùentar » ) et 2 espagnols en cedille archaique
+  ( « almorçar », « çabullir » ), les graphies modernes restent ; la
+  paire tcheque « těžknout / ztěžknout » ecrivait le caron avec un
+  breve dans les donnees de conjugaison, le moteur le corrige au
+  chargement ; 11 assertions ciblees s ajoutent ( total 137 ) et le
+  scan permanent refuse desormais le trema illegal et le breve tcheque ;
+  l analyse du lexique anglais ( environ 1 322 entrees parasites
+  probables, troncations comme « resum » ou « defin », « lie » sans
+  lay/lain ) et deux entrees allemandes absurdes ( « crèmen »,
+  « apérölen » ) restent pour l atelier, elles vivent dans les bases
+  binaires.
 - **Lot 100 de la deuxieme chasse aux conjugaisons ( code seul )** : les
   corrections se deduisent du moteur quand les donnees restent
   muettes ; l italien affichait la citation litteraire des composes
