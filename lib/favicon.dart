@@ -6,8 +6,11 @@
    sniffed: png, jpeg, gif and webp stay as they are ( the Image
    widget reads the content, not the name ), an ico decodes here,
    an svg rasterizes here. The result lives on disk, one png by
-   domain in the cache folder of the app, and one failure per
-   session keeps the offline user away from the network.
+   domain in the support folder of the application — the temporary
+   folder of the cleaner of the disk of Windows, the purge of
+   /tmp of Linux and the sweeps of macOS would eat the icons —
+   and one failure per session keeps the offline user away from
+   the network.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert' show utf8;
 import 'dart:io';
@@ -129,8 +132,12 @@ class Favicons {
     }
   }
 
+  /* the support folder is the only durable place on every
+     platform: the temporary folder leaves with the cleaner of
+     the disk ( Windows ), the boot ( Linux ) or the system
+     ( macOS, Android under memory pressure ) */
   Future<Directory> _cacheDir() async {
-    final root = await getTemporaryDirectory();
+    final root = await getApplicationSupportDirectory();
     final dir = Directory('${root.path}favicons${Platform.pathSeparator}');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;

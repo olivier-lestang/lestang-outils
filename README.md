@@ -740,6 +740,20 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 117, les favicons dans le dossier support ( code seul
+  )** : le png des domaines quittait le dossier temporaire, mange
+  du nettoyeur de disque de Windows, de la purge de /tmp au
+  demarrage de Linux, des balayages de macOS ; il vit desormais
+  dans le dossier support de l application ( %APPDATA% sous
+  Windows, ~/Library/Application Support sous macOS,
+  ~/.local/share sous Linux, les fichiers internes sous Android
+  ), le seul durable sur les quatre plateformes, detruit seulement
+  par la desinstallation ; le decodeur ico garde ses quatre
+  profondeurs ( 32, 24, 8 et 4 bits ) au vu d une enquete sur
+  environ deux cents favicons de sites reels : aucune entree 16
+  bits rencontree, le 2 bits n existe pas dans le format, debian
+  porte les seules entrees 1 bit croisees et le tri de l app en
+  choisit une plus profonde. TESTS OK: 158.
 - **Lot 116, les favicons des raccourcis ( code seul )** : chaque
   tuile porte la favicon de son site a gauche du nom ( 28 px ),
   l initiale du nom dans la pastille de l app tant que l icone
