@@ -724,6 +724,35 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 105, chasse aux marqueurs oublies du premier audit ( code seul )**
+  : la passe du lot 103 ne lisait que les etiquettes obsolete/archaic
+  /dated/nonstandard/misspelling en tete de definition ; ce lot balaie
+  les marqueurs restants : 166 entrees ignorees au chargement,
+  portugais 131 ( les graphies pre-reforme signalees « pre-reform
+  spelling ( used until 1911/1943/1990 ) » : « crear », « collar »,
+  « accusar », « efectuar », « activar », « metter »... et la graphie
+  prescrite jamais appliquee « precindir » ), espagnol 12 ( « creyer
+  », « subjectar », les formes rares corpus-mortes « embabucar »,
+  « fedatear »... ), italien 7 ( l ancien « occidere », les variantes
+  corpus-mortes « soprastampare », « onrare »... ), roumain 6 ( les
+  « alternative form of » gloses oublies du lot 104 : « horcăni »,
+  « hărăci »... ), allemand 3 ( « plazieren », « numerieren »,
+  « schneuzen », graphies non standard avant la reforme ), polonais 3
+  ( « adjustować », « adjutantować », « foljować », pre-1936 ),
+  francais 3 ( « havoir », « sacagner », « épatter » ) et anglais 1
+  ( « clowd », Early Modern ) ; la methode garde le seuil strict du
+  lot 104 : une variante marquee rare/uncommon/regional ne disparait
+  que si aucune forme flechie n apparait dans le corpus OpenSubtitles
+  ( le portugais verifie sur les listes europeenne et bresilienne ),
+  les vivantes restent : « transplantar » ( es ), « contentarsi » (
+  it ), « dialog », « exam », « burglarise » ( en ), « substanciar
+  »... ; les graphies rectifiees francaises « post-1990 » ( « trainer
+  », « bruler », « couter »... ) et les standards regionaux vivants
+  ( US/GB, suisse, bresilien/europeen ) restent aussi, la def les
+  marque variantes d un jumeau present mais elles sont en usage ;
+  1 assertion ciblee s ajoute ( total 152 ) ; comptes : en 17 147,
+  fr 8 467, es 8 721, de 4 117, it 11 968, pt 5 809, pl 9 049, cs 4
+  134, ro 6 640, les bases binaires restent inchangees.
 - **Lot 104, tri corpus des variantes « alternative form of » ( code seul )**
   : le lot 103 laissait les variantes que leurs definitions marquent
   comme « alternative form of » d un autre mot present ; elles sont

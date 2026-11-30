@@ -437,15 +437,15 @@ void _verify() {
 
   // counts
   final counts = {
-    'fr': 8470,
-    'en': 17148,
-    'es': 8733,
-    'de': 4120,
-    'it': 11975,
-    'pt': 5940,
-    'pl': 9052,
+    'fr': 8467,
+    'en': 17147,
+    'es': 8721,
+    'de': 4117,
+    'it': 11968,
+    'pt': 5809,
+    'pl': 9049,
     'cs': 4134,
-    'ro': 6646
+    'ro': 6640
   };
   for (final e in counts.entries) {
     expect_(games[e.key]!.set.verbs.length == e.value,
@@ -534,12 +534,12 @@ void _verify() {
           games['ro']!.definition('lucra').isNotEmpty,
       'ro def lucra');
   for (final e in {
-    'fr': 1511,
-    'en': 15505,
-    'es': 3522,
-    'de': 3840,
-    'it': 11496,
-    'pt': 5456
+    'fr': 1509,
+    'en': 15504,
+    'es': 3510,
+    'de': 3837,
+    'it': 11489,
+    'pt': 5325
   }.entries) {
     final w = games[e.key]!
         .set
@@ -703,5 +703,30 @@ void _verify() {
           !games['ro']!.set.verbs.contains('micșura') &&
           games['ro']!.set.verbs.contains('micșora'),
       'dead variants dropped, living variants kept');
+  // lot 105 : the dead-spelling markers the first audit missed (
+  // Portuguese pre-reform spellings, "disused", "formerly standard",
+  // "pre-1936", "Old Italian", "Early Modern" ), plus the corpus
+  // sort of the leftover "rare/uncommon/regional form of" variants ;
+  // the living ones ( "transplantar", "contentarsi", "dialog" )
+  // stay, and the modern twins replace the dead spellings
+  expect_(
+      !games['pt']!.set.verbs.contains('crear') &&
+          games['pt']!.set.verbs.contains('criar') &&
+          !games['pt']!.set.verbs.contains('precindir') &&
+          games['pt']!.set.verbs.contains('prescindir') &&
+          games['pt']!.set.verbs.contains('sobrestimar') &&
+          !games['es']!.set.verbs.contains('embabucar') &&
+          games['es']!.set.verbs.contains('embaucar') &&
+          games['es']!.set.verbs.contains('transplantar') &&
+          !games['it']!.set.verbs.contains('occidere') &&
+          games['it']!.set.verbs.contains('uccidere') &&
+          !games['de']!.set.verbs.contains('plazieren') &&
+          games['de']!.set.verbs.contains('platzieren') &&
+          !games['pl']!.set.verbs.contains('foljować') &&
+          games['pl']!.set.verbs.contains('foliować') &&
+          !games['en']!.set.verbs.contains('clowd') &&
+          games['en']!.set.verbs.contains('cloud') &&
+          games['en']!.set.verbs.contains('rain'),
+      'dead spellings dropped, modern twins and living variants kept');
   print('TESTS OK: $ok');
 }
