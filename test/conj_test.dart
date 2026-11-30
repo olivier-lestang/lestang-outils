@@ -56,6 +56,32 @@ void _cleanScan() {
     }
   }
   expect(bad, isEmpty, reason: 'dash or untrimmed cells: ${bad.take(20).join(' ; ')}');
+  // English : the grid of every verb ( preterit, pp ) must be filled,
+  // trimmed and free of the doubled stems the truncated entries of
+  // the old Wiktionary extraction produced
+  {
+    final d = data['en'] as Map<String, dynamic>;
+    final t = ConjugTables.from('en', d['tpl'] as String, d['verbs'] as String,
+        d['defs'] as String, d['vsrc'] as String);
+    final seen = <String>{};
+    for (final v in t.set.verbs) {
+      for (final row in t.englishGrid(v)) {
+        final w = row['verbe']!;
+        if (!seen.add(w)) continue;
+        for (final e in ['preterit', 'pp']) {
+          final x = row[e]!;
+          if (x.isEmpty || x != x.trim()) {
+            bad.add('en $w $e: "$x"');
+          }
+          if (x.startsWith(w + w)) {
+            bad.add('en $w $e doubled: "$x"');
+          }
+        }
+      }
+    }
+    expect(bad, isEmpty,
+        reason: 'english grid issues: ${bad.take(20).join(' ; ')}');
+  }
 }
 
 void _verify() {
@@ -412,9 +438,9 @@ void _verify() {
   // counts
   final counts = {
     'fr': 8524,
-    'en': 19070,
+    'en': 17843,
     'es': 8955,
-    'de': 4220,
+    'de': 4218,
     'it': 12429,
     'pt': 6074,
     'pl': 9064,
@@ -509,9 +535,9 @@ void _verify() {
       'ro def lucra');
   for (final e in {
     'fr': 1563,
-    'en': 17427,
+    'en': 16200,
     'es': 3744,
-    'de': 3940,
+    'de': 3938,
     'it': 11950,
     'pt': 5590
   }.entries) {
@@ -550,5 +576,48 @@ void _verify() {
   // suggestions
   expect_(
       games['fr']!.set.suggest('aim').contains('aimer'), 'fr suggestions');
+
+  // lot 102 : the English lexicon audit. The corpus check ( the word
+  // is frequent in OpenSubtitles but none of its inflected forms
+  // is ) removed the nouns and adjectives the old extraction kept ;
+  // the obsolete spellings ( joyn, preferr, acknowledg... ) go when
+  // the modern entry is in the list. The rare genuine verbs and the
+  // archaic ones stay.
+  final lie = games['en']!
+      .englishGrid('lie')
+      .firstWhere((x) => x['verbe'] == 'lie');
+  expect_(lie['preterit'] == 'lay/lied' && lie['pp'] == 'lain/lied',
+      'en lie lay/lied lain/lied (got: ${lie['preterit']}/${lie['pp']})');
+  expect_(
+      !games['en']!.set.verbs.contains('lifeboat') &&
+          !games['en']!.set.verbs.contains('they') &&
+          !games['en']!.set.verbs.contains('about') &&
+          !games['en']!.set.verbs.contains('liek') &&
+          !games['en']!.set.verbs.contains('preferre') &&
+          !games['en']!.set.verbs.contains('preferr') &&
+          !games['en']!.set.verbs.contains('acknowledg') &&
+          !games['en']!.set.verbs.contains('joyn'),
+      'en non-verbs and obsolete spellings dropped');
+  expect_(
+      games['en']!.set.verbs.contains('acknowledge') &&
+          games['en']!.set.verbs.contains('join') &&
+          games['en']!.set.verbs.contains('recommend') &&
+          games['en']!.set.verbs.contains('thou') &&
+          games['en']!.set.verbs.contains('keck') &&
+          games['en']!.set.verbs.contains('mardle') &&
+          games['en']!.set.verbs.contains('swike') &&
+          games['en']!.set.verbs.contains('must'),
+      'en modern twins and archaic verbs kept');
+  expect_(
+      games['en']!.set.verbs.contains('resum') &&
+          games['en']!.set.verbs.contains('defin') &&
+          games['en']!.set.verbs.contains('adulter') &&
+          games['en']!.set.verbs.contains('entwin'),
+      'en rare genuine verbs kept');
+  expect_(
+      !games['de']!.set.verbs.contains('crèmen') &&
+          !games['de']!.set.verbs.contains('apérölen') &&
+          games['de']!.set.verbs.contains('machen'),
+      'de duplicates dropped');
   print('TESTS OK: $ok');
 }

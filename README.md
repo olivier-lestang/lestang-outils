@@ -724,6 +724,26 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 102, icone et lexique anglais ( code seul )** : le dessin
+  vectoriel de l icone de l application est remplace par la nouvelle
+  version ( le SVG du depot reste la seule source,
+  tools/make_icon.py rasterise vers les plateformes sur la machine de
+  l auteur ) ; l audit du lexique anglais ignore desormais 1 227
+  entrees au chargement : les mots frequents du corpus OpenSubtitles
+  ( seuil 100 ) qu aucune forme conjuguee n accompagne ( « lifeboat
+  », « they », « about »... ) et les graphies obsolete ou
+  alternatives dont l entree moderne existe ( « acknowledg »,
+  « joyn », « preferr », « liek »... ) ; les verbes rares mais
+  reels trouves parmi les candidats restent ( « resum », « defin »,
+  « adulter », « entwin » ) ainsi que les archaiques et dialectaux
+  ( « thou », « keck », « mardle », « swike » ) ; la grille de « lie
+  » montre desormais les deux sens cote a cote ( « lay/lied », «
+  lain/lied » ) ; deux scories allemandes ( « crèmen », «
+  apérölen » ) sont ignorees elles aussi ; le scan permanent couvre
+  desormais la grille anglaise ( preterit et participe remplis,
+  sans stem double ) et 5 assertions ciblees s ajoutent ( total 142
+  ) ; l anglais passe de 19 070 a 17 843 entrees, les bases binaires
+  restent inchangees, l atelier pourra graver les filtres.
 - **Lot 101 de la deuxieme chasse aux conjugaisons ( code seul )** : le
   fichier test-binaire.tmp pousse par erreur au lot precedent est
   supprime du depot ; le verificateur exhaustif balaie 4 445 536
