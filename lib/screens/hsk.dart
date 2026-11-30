@@ -314,6 +314,9 @@ class _WordListState extends State<_WordList> {
               child: ListView.builder(
             controller: _scroll,
             itemExtent: _rowExtent,
+            /* the right padding keeps the scrollbar of the desktop
+               clear of the entries: the thumb rides over the margin */
+            padding: const EdgeInsets.only(right: 12),
             itemCount: shown.length,
             itemBuilder: (context, i) {
               final w = shown[i];

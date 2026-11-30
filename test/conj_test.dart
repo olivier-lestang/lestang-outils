@@ -173,6 +173,12 @@ void _verify() {
 
   // ES
   expect_(cell('es', 'amar', 'Indicativo', 'presente', 0) == 'amo', 'es amo');
+  expect_(
+      games['es']!.header('amar')['auxiliaire'] == 'haber' &&
+          games['es']!.header('amar')['groupe'] == '1ª',
+      'es haber 1ª');
+  expect_(games['es']!.header('freír')['groupe'] == '3ª',
+      'es freir 3ª (got: ${games['es']!.header('freír')['groupe']})');
   final pc = cell('es', 'amar', 'Indicativo', 'pretérito perfecto compuesto', 0);
   expect_(pc == 'he amado', 'es he amado (got: $pc)');
   final lvl = cell('es', 'alegrarse', 'Indicativo', 'presente', 0);
@@ -231,6 +237,10 @@ void _verify() {
   // IT
   expect_(cell('it', 'capire', 'Indicativo', 'presente', 1) == 'capisci',
       'it capisci');
+  expect_(
+      games['it']!.header('capire')['groupe'] == '3ª' &&
+          games['it']!.header('venire')['auxiliaire'] == 'essere',
+      'it venire essere 3ª');
   final pnIt = cell('it', 'venire', 'Indicativo', 'passato prossimo', 0);
   expect_(pnIt == 'sono venuto', 'it sono venuto (got: $pnIt)');
   // whole-form fields keep every person, no stem glued in front
@@ -297,6 +307,10 @@ void _verify() {
       cell('pt', 'falar', 'Indicativo', 'pretérito perfeito composto', 0);
   expect_(pnPt == 'tenho falado', 'pt tenho falado (got: $pnPt)');
   expect_(
+      games['pt']!.header('falar')['auxiliaire'] == 'ter' &&
+          games['pt']!.header('falar')['groupe'] == '1ª',
+      'pt ter 1ª');
+  expect_(
       cell('pt', 'ser', 'Indicativo', 'presente', 1) == 'és' &&
           cell('pt', 'ser', 'Indicativo', 'presente', 5) == 'são',
       'pt ser present');
@@ -325,6 +339,10 @@ void _verify() {
   // DE
   final pnDe = cell('de', 'verstehen', 'Indikativ', 'Perfekt', 2);
   expect_(pnDe == 'hat verstanden', 'de hat verstanden (got: $pnDe)');
+  expect_(
+      games['de']!.header('verstehen')['auxiliaire'] == 'haben' &&
+          !games['de']!.header('verstehen').containsKey('groupe'),
+      'de haben ohne Gruppe');
   final pnDe2 = cell('de', 'bringen', 'Indikativ', 'Perfekt', 2);
   expect_(pnDe2 == 'hat gebracht', 'de hat gebracht (got: $pnDe2)');
   expect_(cell('de', 'sein', 'Indikativ', 'Präsens', 0) == 'bin', 'de ich bin');
@@ -529,6 +547,13 @@ void _verify() {
       cell('ro', 'lucra', 'Condițional prezent', '—', 0) == 'aș lucra',
       'ro aș lucra');
   expect_(cell('ro', 'fi', 'Indicativ', 'prezent', 0) == 'sunt', 'ro fi sunt');
+  expect_(
+      games['ro']!.header('lucra')['auxiliaire'] == 'a avea' &&
+          games['ro']!.header('lucra')['groupe'] == 'I' &&
+          games['ro']!.header('vedea')['groupe'] == 'a II-a' &&
+          games['ro']!.header('merge')['groupe'] == 'a III-a' &&
+          games['ro']!.header('hotărî')['groupe'] == 'a IV-a',
+      'ro grupurile conjugarii');
   expect_(
       games['ro']!.set.defs.containsKey('lucra') &&
           games['ro']!.definition('lucra').isNotEmpty,

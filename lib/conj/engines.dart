@@ -590,6 +590,27 @@ const _IMP_PER_ES = [
 const _CLIT_ES = ['me', 'te', 'se', 'nos', 'os', 'se'];
 const _ORD_IMP_ES = [0, 1, 3, 4, 2, 5];
 
+/* the conjugation group of a Spanish, Italian or Portuguese verb,
+   from the ending of its infinitive: the plain ending counts three
+   letters ( are, ere, ire, the Spanish and the Portuguese stop at
+   two ), the accent of the theme vowel reads as its plain vowel (
+   freír, caír ), and a verb whose ending matches none of the three
+   classes carries no group at all — the line of the header shows
+   the auxiliary alone */
+String _ibGroup(String v) {
+  if (v.length < 2) return '';
+  const strip = {'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u'};
+  final e = v.toLowerCase();
+  final plain = e.split('').map((c) => strip[c] ?? c).join();
+  const three = {'are': '1ª', 'ere': '2ª', 'ire': '3ª'};
+  const two = {'ar': '1ª', 'er': '2ª', 'ir': '3ª'};
+  if (plain.length >= 3 && three.containsKey(plain.substring(plain.length - 3))) {
+    return three[plain.substring(plain.length - 3)]!;
+  }
+  final tail = plain.substring(plain.length - 2);
+  return two[tail] ?? '';
+}
+
 class Es {
   final ConjSet set;
   Es(this.set);
@@ -598,6 +619,17 @@ class Es {
      combinations of a verb with a pronoun match it ( "freírsela",
      "chingarle" ), no plain Spanish infinitive ends that way */
   static final _clitRe = RegExp(r'r(selas|sela|selo|sene|se|le|la|lo|las|los|nos|te|me)$');
+
+  /* the header of a Spanish verb: the auxiliary haber of the
+     compound tenses and the conjugation of the infinitive, 1ª, 2ª
+     or 3ª */
+  Map<String, String> header(String v) {
+    final base = v.replaceFirst(_clitRe, 'r');
+    final out = <String, String>{'auxiliaire': 'haber'};
+    final group = _ibGroup(base);
+    if (group.isNotEmpty) out['groupe'] = group;
+    return out;
+  }
 
   String _one(String stem, String suf) =>
       suf.isEmpty ? '' : suf.split('/').map((x) => stem + x).join('/');
@@ -1038,6 +1070,27 @@ class It {
     return IberianForms(tp, set.stemOf[v] ?? '');
   }
 
+  /* the enclitic cluster at the end of an Italian infinitive with its
+     pronouns, the e of the ending left out ( "lavarsi", "farcela" ) */
+  static final _clitRe = RegExp(
+      r'r(si|sela|sele|selo|sene|gliela|glielo|gliele|mela|melo|mene|tela|telo|tene|cela|celo|cene|vela|velo|vene|ne|la|lo|le|li|ci|vi)$');
+
+  /* the header of an Italian verb: the auxiliary avere or essere of
+     its compound tenses and the conjugation of the infinitive,
+     1ª, 2ª or 3ª */
+  Map<String, String> header(String v) {
+    final tp = set.tpls[set.tplOf[v]!];
+    final c = (tp['champs'] as List<List<String>>);
+    final auxFields = c.length > 9 ? c[9] : const ['a'];
+    final out = <String, String>{
+      'auxiliaire':
+          auxFields.isNotEmpty && auxFields[0].contains('e') ? 'essere' : 'avere'
+    };
+    final group = _ibGroup(v.replaceFirst(_clitRe, 'r'));
+    if (group.isNotEmpty) out['groupe'] = group;
+    return out;
+  }
+
   /* The generator of the project marks the stressed syllable of every
      Italian form with a written accent, the way a pronunciation
      dictionary does ( "vìzio", "viziàmo", "scompàrso" ). Standard
@@ -1298,6 +1351,18 @@ class Pt {
     return '${r.stem}$pp';
   }
 
+  /* the header of a Portuguese verb: the auxiliary ter of the
+     compound tenses and the conjugation of the infinitive, 1ª, 2ª
+     or 3ª ( the verbs in -por keep the second of their Latin
+     ancestor ) */
+  Map<String, String> header(String v) {
+    final out = <String, String>{'auxiliaire': 'ter'};
+    var group = _ibGroup(v);
+    if (v.toLowerCase().endsWith('por')) group = '2ª';
+    if (group.isNotEmpty) out['groupe'] = group;
+    return out;
+  }
+
   List<Mood> render(String v) {
     final r = sheet(v);
     final pp = participle(r);
@@ -1422,6 +1487,14 @@ class De {
     final tp = set.tpls[set.tplOf[name]!];
     final c = (tp['champs'] as List<List<String>>);
     return c.length > ix ? c[ix] : const <String>[];
+  }
+
+  /* the header of a German verb: the auxiliary of its compound
+     tenses, haben or sein; the German grammar knows no conjugation
+     groups ( strong and weak verbs are not a column of a table ) */
+  Map<String, String> header(String v) {
+    final p = set.parts[v] ?? const <String>[];
+    return {'auxiliaire': p.length > 3 && p[3] == 's' ? 'sein' : 'haben'};
   }
 
   List<Mood> render(String v) {
@@ -2535,7 +2608,18 @@ class ConjugTables {
 
   Map<String, String> header(String v, {bool clitic = false}) {
     final out = <String, String>{'titre': title(v, clitic: clitic)};
+    /* the auxiliary and the group ride on the French line whenever
+       the language itself speaks of them: German conjugates its
+       compound tenses with haben or sein but knows no group, the
+       Iberian and Italian tables name their conjugations, Romanian
+       counts four of them; Polish and Czech classify by aspect
+       instead, English conjugates on the grid */
     if (language == 'fr') out.addAll(fr.header(v, clitic));
+    if (language == 'de') out.addAll(de.header(v));
+    if (language == 'es') out.addAll(es.header(v));
+    if (language == 'it') out.addAll(it.header(v));
+    if (language == 'pt') out.addAll(pt.header(v));
+    if (language == 'ro') out.addAll(ro!.header(v));
     return out;
   }
 
@@ -2619,6 +2703,28 @@ class Ro {
   Ro(this.set, this.toks);
 
   List<String> _g(SlTok t, int i) => t.c[i].split(';');
+
+  /* the header of a Romanian verb: the auxiliary of its compound
+     perfect ( a avea, the one the table conjugates with the
+     conditional ) and the conjugation of the infinitive, I, a II-a,
+     a III-a or a IV-a ( a bea conjugates like the first, its -ea is
+     a diphthong and not the ending of the second ) */
+  Map<String, String> header(String v) {
+    final e = v.toLowerCase();
+    String group;
+    if (e == 'bea') {
+      group = 'I';
+    } else if (e.endsWith('ea')) {
+      group = 'a II-a';
+    } else if (e.endsWith('a')) {
+      group = 'I';
+    } else if (e.endsWith('e')) {
+      group = 'a III-a';
+    } else {
+      group = 'a IV-a'; // the -i and the -î
+    }
+    return {'auxiliaire': 'a avea', 'groupe': group};
+  }
 
   /// The endings of the regular auxiliaries: the final vowel of the
   /// auxiliary stays out of the highlighting, the person consonant

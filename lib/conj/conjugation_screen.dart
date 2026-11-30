@@ -3,6 +3,8 @@
    English grid.
    Port of the interface of the web conjugation modules.
    SPDX-License-Identifier: MIT. */
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +27,26 @@ const _tints = <Color>[
   Color(0x2bd8c9a0), // 8 past, sand
   Color(0x267ad4ff), // 9 other tense, cyan
 ];
+
+/* the widest the screen ever gets: the window stretches, the content
+   ( the search bar included ) keeps this width and floats centred */
+const _maxWidth = 1220.0;
+
+/* the number of tense cards per row of the table, by language, from
+   the widest to the narrowest that still reads: French and Romanian
+   sit four wide, the others three, and a window too narrow halves
+   the row instead of losing one card ( the never-three of French )
+   — the balance of text-wrap applied to the cards */
+const _perRow = <String, List<int>>{
+  'fr': [4, 2],
+  'ro': [4, 2],
+  'de': [3, 2],
+  'es': [3, 2],
+  'it': [3, 2],
+  'pt': [3, 2],
+  'pl': [3, 2],
+  'cs': [3, 2],
+};
 
 
 class ConjugationScreen extends StatefulWidget {
@@ -90,9 +112,17 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
     /* the header ( language name, search bar, suggestions ) stays
        fixed at the top of the screen for every language; only the table
        of the verb scrolls. */
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxWidth),
+        /* the infinite width takes the box constraint and turns it
+           into the tight width of the column: the children stretch
+           like they did when the window alone bounded them */
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           /* bar: field, definition, pronominal (fr); the name of the
@@ -170,12 +200,19 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
           if (_verb.isNotEmpty && j.knows(_withoutSe(_verb)))
             Expanded(
               child: SingleChildScrollView(
+                /* the right padding keeps the scrollbar of the
+                   desktop clear of the cards: the thumb rides over
+                   the margin, never over a form */
+                padding: const EdgeInsets.only(right: 12),
                 child: _VerbCard(j, _withoutSe(_verb), _clitic, t,
                     widget.language,
                     onPick: _take),
               ),
             ),
         ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -413,31 +450,152 @@ class _VerbCardState extends State<_VerbCard> {
 
   /* the table of tenses: one common template for every language.
      Each mood is a block with its title; its tenses are coloured
-     cards laid side by side ( they wrap when the width is missing ),
-     one person per line in each card. */
+     cards laid side by side in balanced rows ( the per-row counts of
+     the language, never a ragged wrap: four wide for the French and
+     the Romanian, three for the others, half as many when the
+     window is too narrow ), one person per line in each card. */
   Widget _table() {
     final moods = j.render(v, clitic: clitic);
+    return LayoutBuilder(builder: (context, box) {
+      final widths = _measure(moods);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final m in moods) ...[
+            _moodHeader(m.name),
+            const SizedBox(height: 4),
+            _tenseRows(m, widths[m.name] ?? 0.0, box.maxWidth),
+            const SizedBox(height: 12),
+          ],
+        ],
+      );
+    });
+  }
+
+  /* the natural width of the widest card of each mood, measured once
+     per verb: the balance asks for it at every rebuild, the
+     TextPainter pass is not worth repeating on each keystroke of
+     the search */
+  (String, Map<String, double>)? _measured;
+
+  Map<String, double> _measure(List<Mood> moods) {
+    final key = '$v|$clitic';
+    if (_measured?.$1 == key) return _measured!.$2;
+    final widths = <String, double>{};
+    for (final m in moods) {
+      var w = 0.0;
+      for (final tp in m.tenses) {
+        w = math.max(w, _cardWidth(tp));
+      }
+      widths[m.name] = w + 2; // the slack of the rounding
+    }
+    _measured = (key, widths);
+    return widths;
+  }
+
+  /* the width a card of one tense asks for: its title, its persons
+     ( a fixed column ) and its widest form */
+  double _cardWidth(Tense tp) {
+    var w = _textWidth(_capitalize(tp.name),
+        const TextStyle(fontWeight: FontWeight.w600, fontSize: 13));
+    for (var i = 0; i < tp.val.length; i++) {
+      final form = tp.val[i].isEmpty
+          ? _textWidth('—', const TextStyle(fontSize: 12))
+          : _formWidth(tp.val[i],
+              tp.end == null ? '' : (i < tp.end!.length ? tp.end![i] : ''));
+      w = math.max(w, 88 + form);
+    }
+    return w + 16; // the horizontal padding of the card
+  }
+
+  double _textWidth(String s, TextStyle style) {
+    final painter = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    return painter.width;
+  }
+
+  /* the width of a form, painted with the very spans the card shows
+     ( the grey of the parentheses, the bold of the ending ) */
+  double _formWidth(String val, String fin) {
+    final pieces = conjFormPieces(val, fin);
+    final endStyle = conjEndingStyle(context);
+    final greyStyle = conjParenStyle(context);
+    final spans = <InlineSpan>[
+      for (final p in pieces) ...[
+        ...conjGreySpans(p.plain, greyStyle),
+        if (p.end != null) TextSpan(text: p.end, style: endStyle),
+      ],
+    ];
+    final painter = TextPainter(
+        text: TextSpan(children: spans, style: const TextStyle(fontSize: 14)),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    return painter.width;
+  }
+
+  /* the rows of the cards of one mood: as many cards per row as the
+     width of the window and the language allow, the rows balanced (
+     the remainder spreads over the first rows, no orphan row of one
+     card under a full row ), and never a forbidden count on a row —
+     French reads four wide, never three */
+  Widget _tenseRows(Mood m, double cardW, double available) {
+    if (m.tenses.isEmpty) return const SizedBox.shrink();
+    final allowed = _perRow[language] ?? const [4, 2];
+    const gap = 8.0;
+    var cap = 1;
+    for (final k in allowed) {
+      if (k * cardW + (k - 1) * gap <= available) {
+        cap = k;
+        break;
+      }
+    }
+    final counts = _rowCounts(m.tenses.length, cap, allowed);
+    final rows = <Widget>[];
+    var i = 0;
+    for (final n in counts) {
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
+      rows.add(Row(children: [
+        for (var k = 0; k < n; k++) ...[
+          if (k > 0) const SizedBox(width: gap),
+          /* each tense is its own selection area: the forms of one
+             tense are copied, never across several tenses */
+          SizedBox(
+            width: cardW,
+            child: SelectionArea(child: _tenseCard(m.tenses[i + k])),
+          ),
+        ],
+      ]));
+      i += n;
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final m in moods) ...[
-          _moodHeader(m.name),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.start,
-            children: [
-              /* each tense is its own selection area: the forms of one
-                 tense are copied, never across several tenses */
-              for (final tp in m.tenses)
-                SelectionArea(child: _tenseCard(tp)),
-            ],
-          ),
-          const SizedBox(height: 12),
-        ],
-      ],
+      children: rows,
     );
+  }
+
+  /* the count of cards of each row, n cards over rows of at most cap:
+     the balance keeps the rows even, a count the language forbids
+     steps the capacity down ( eight French tenses sit four and four,
+     never three and three and two, five sit two, two and one ) */
+  List<int> _rowCounts(int n, int cap, List<int> allowed) {
+    List<int> balance(int c) {
+      final k = math.max(1, (n / c).ceil());
+      final base = n ~/ k, extra = n % k;
+      return [for (var i = 0; i < k; i++) base + (i < extra ? 1 : 0)];
+    }
+
+    for (final c in [cap, ...allowed.where((x) => x < cap)]) {
+      if (c < 1) continue;
+      final counts = balance(c);
+      if (counts.every((x) => x <= c && (allowed.contains(x) || x == 1))) {
+        return counts;
+      }
+    }
+    return [for (var i = 0; i < n; i++) 1]; // the very narrow window
   }
 
   /* the title of a mood, underlined with the accent colour */
@@ -454,16 +612,25 @@ class _VerbCardState extends State<_VerbCard> {
     );
   }
 
-  /* a tense card: natural width, to lay several tenses horizontally;
-     the ending stays highlighted in bold burgundy */
+  /* a tense card: natural width, to lay several tenses horizontally,
+     a soft shadow lifts it from the page ( the cards of a row share
+     the width of their widest, the balance asks for it ); the ending
+     stays highlighted in bold burgundy */
   Widget _tenseCard(Tense tp) {
     final tint = _tints[conjTenseTint(tp.name)];
     final discreet = Theme.of(context).hintColor;
     final absent = Theme.of(context).disabledColor;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 5, 8, 7),
-      decoration:
-          BoxDecoration(color: tint, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+          color: tint,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x2b000000),
+                blurRadius: 5,
+                offset: Offset(0, 1.5))
+          ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

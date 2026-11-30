@@ -332,7 +332,10 @@ class SidePanel extends StatelessWidget {
   final Translator translator;
 
   Widget _category(String key, bool light) => Padding(
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+        /* the panel keeps 16 px between its buttons and the edge of
+           the window: on a tablet the fingers drift near the border,
+           a tap that misses lands on the margin, not on a tool */
+        padding: const EdgeInsets.fromLTRB(16, 10, 14, 2),
         child: Text(translator(key).toUpperCase(),
             style: TextStyle(
                 fontSize: 11,
@@ -343,7 +346,7 @@ class SidePanel extends StatelessWidget {
 
   /* one row of the panel: two or three buttons side by side */
   Widget _row(List<Widget> items) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
             children: [
               for (var i = 0; i < items.length; i++) ...[
@@ -353,7 +356,7 @@ class SidePanel extends StatelessWidget {
             ]),
       );
 
-  Widget _sep() => const Divider(height: 1, indent: 6, endIndent: 6);
+  Widget _sep() => const Divider(height: 1, indent: 16, endIndent: 12);
 
   @override
   Widget build(BuildContext context) {

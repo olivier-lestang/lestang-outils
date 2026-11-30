@@ -894,6 +894,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
         height: 44,
         child: ListView(
           scrollDirection: Axis.horizontal,
+          /* the bottom padding keeps the scrollbar of the desktop
+             clear of the chips: the thumb rides under them */
+          padding: const EdgeInsets.only(bottom: 6),
           children: [
             for (var i = 0; i < _cities!.length; i++)
               Padding(

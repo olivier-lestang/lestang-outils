@@ -740,6 +740,38 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 112, la conjugaison s habille pour la tablette ( code seul )**
+  : la marge du panneau passe a 16 px du bord de la fenetre ( les
+  rangees de boutons, les titres de categorie et les filets ; les
+  cibles de 52 px ne bougent pas : sur un ecran tactile le doigt
+  derive pres du bord, un appui rate tombe dans la marge ) ; l ecran
+  de conjugaison, toutes langues, plafonne son contenu a 1220 px (
+  Center + ConstrainedBox : la fenetre s etire, la barre de
+  recherche et la table ne suivent pas ) ; l auxiliaire et le groupe
+  s affichent comme le francais quand la langue en use : haben ou
+  sein pour l allemand ( pas de groupe a signaler ), haber et 1a/2a/3a
+  pour l espagnol, avere ou essere et la conjugaison pour l italien,
+  ter et le numero pour le portugais ( les verbes en -por gardent
+  leur 2a latine ), a avea et I/a II-a/a III-a/a IV-a pour le
+  roumain ( a bea conjugue comme la premiere, la regle des -ea cede
+  devant lui ) ; le polonais et le tcheque classent par aspect et ne
+  changent pas ; les petites cartes de temps portent une ombre (
+  BoxShadow 0x2b, flou 5, decale de 1,5 ) ; les cartes se rangent en
+  rangees equilibrees, le text-wrap: balance du texte applique aux
+  cartes : quatre par rangee pour le francais et le roumain, trois
+  pour les autres, et jamais une de moins quand la fenetre
+  retrecit — la rangee se divise par deux ( _perRow par langue,
+  _rowCounts equilibre et refuse un compte interdit : huit temps
+  francais font quatre et quatre, jamais trois, trois et deux ), la
+  largeur des cartes se mesure une fois par verbe au TextPainter (
+  le passage ne se rejoue pas a chaque frappe ) ; l ascenseur du
+  bureau ne recouvre plus rien : la table de conjugaison, les
+  reglages, les informations et la liste HSK gardent 12 px de marge
+  a droite pour le pouce ( 6 px dessous pour la liste horizontale
+  des villes de la meteo ), le panneau lateral est deja degage par
+  sa nouvelle marge. TESTS OK: 158 ( les en-tetes des cinq langues
+  passent au controle : haber 1a, freir 3a, venire essere 3a, ter
+  1a, haben sans groupe, les quatre groupes roumains ).
 - **Lot 111, europe lisible : les iles sous la Corse et les points
   interieurs sautent ( code seul )** : l icone Europe garde six
   dessins, le continent uni ( le Jutland coud a la marche cotiere ),

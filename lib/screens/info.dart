@@ -12,6 +12,9 @@ class InfoScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = const TextStyle(fontSize: 13);
     return SingleChildScrollView(
+        /* the right padding keeps the scrollbar of the desktop clear
+           of the text: the thumb rides over the margin */
+        padding: const EdgeInsets.only(right: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Lestang Outils',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),

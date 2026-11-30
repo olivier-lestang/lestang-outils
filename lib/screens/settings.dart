@@ -118,7 +118,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Translator(widget.language);
-    return ListView(children: [
+    return ListView(
+      /* the right padding keeps the scrollbar of the desktop clear
+         of the settings: the thumb rides over the margin */
+      padding: const EdgeInsets.only(right: 12),
+      children: [
       Text(t('langue'), style: const TextStyle(fontWeight: FontWeight.w600)),
       Wrap(spacing: 8, children: [
         for (final l in uiLanguages)
