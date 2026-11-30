@@ -3,10 +3,33 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/conj/engines.dart';
+import 'package:lestang_outils/conj/verb_pdf.dart';
+import 'package:lestang_outils/l10n.dart';
 
 void main() {
   test('the conjugation engines', _verify);
   test('every cell is clean', _cleanScan);
+  test('the verb lands in a PDF', _pdfCheck);
+}
+
+/* the document of the verb builds for the nine languages and opens
+   with the header of a PDF; the system font carries the caron and
+   the stroke when the platform has one, the built-in fonts of the
+   format answer for the rest */
+Future<void> _pdfCheck() async {
+  final data =
+      jsonDecode(File('test/data.json').readAsStringSync()) as Map<String, dynamic>;
+  final tr = Translator('fr');
+  for (final l in ['fr', 'en', 'es', 'de', 'it', 'pt', 'pl', 'cs', 'ro']) {
+    final d = data[l] as Map<String, dynamic>;
+    final j = ConjugTables.from(l, d['tpl'] as String, d['verbs'] as String,
+        d['defs'] as String, d['vsrc'] as String);
+    final v = j.set.verbs.first;
+    final bytes = await verbPdf(j, tr, v);
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-',
+        reason: '$l $v : the header of a PDF');
+    expect(bytes.length, greaterThan(2000), reason: '$l $v : the pages');
+  }
 }
 
 void _cleanScan() {

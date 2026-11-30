@@ -9,24 +9,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../backup.dart';
 import '../database.dart' as db;
 import '../l10n.dart';
 import 'core.dart';
 import 'engines.dart';
+import 'verb_pdf.dart';
 
-/* The ten translucent backgrounds of the table, web/css/styles.css .conj-tK */
-const _tints = <Color>[
-  Color(0x298ab4ff), // 0 present, blue
-  Color(0x296fd8c9), // 1 imperfect, teal
-  Color(0x2bffce7a), // 2 simple past, amber
-  Color(0x26b89aff), // 3 future, violet
-  Color(0x268fd88f), // 4 compound, green
-  Color(0x26ff9ab6), // 5 pluperfect, pink
-  Color(0x29ffb37a), // 6 past anterior, orange
-  Color(0x24d68aff), // 7 future anterior, mauve
-  Color(0x2bd8c9a0), // 8 past, sand
-  Color(0x267ad4ff), // 9 other tense, cyan
-];
+/* The ten translucent backgrounds of the table, shared with the
+   PDF document ( core.dart, web/css/styles.css .conj-tK ) */
+const _tints = conjTintColors;
 
 /* the widest the screen ever gets: the window stretches, the content
    ( the search bar included ) keeps this width and floats centred */
@@ -202,8 +194,10 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
               child: SingleChildScrollView(
                 /* the right padding keeps the scrollbar of the
                    desktop clear of the cards: the thumb rides over
-                   the margin, never over a form */
-                padding: const EdgeInsets.only(right: 12),
+                   the margin, never over a form; the left padding
+                   gives the shadow of the leftmost cards of a row
+                   its room, nothing clips at the edge */
+                padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
                 child: _VerbCard(j, _withoutSe(_verb), _clitic, t,
                     widget.language,
                     onPick: _take),
@@ -259,6 +253,26 @@ class _VerbCardState extends State<_VerbCard> {
         setState(() => _wiktOnly = p.getBool('defs-wikt-seules') ?? false);
       }
     });
+  }
+
+  /* the document of the verb goes to the save dialog of the
+     platform ( the native dialog on the desktop, the share sheet on
+     Android ), the file carries the name of the verb; on failure the
+     reason shows in a snackbar */
+  Future<void> _savePdf() async {
+    try {
+      final bytes = await verbPdf(j, t, v, clitic: clitic);
+      final saved = await saveBytes('${_withoutSe(v)}.pdf', bytes);
+      if (saved && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('verbe-pdf-ok'))));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('${t('pdf-erreur')} ($e)')));
+      }
+    }
   }
 
   /* The age of a source: the oldest wins the duplicates. The public
@@ -330,8 +344,22 @@ class _VerbCardState extends State<_VerbCard> {
     final cap = j.header(v, clitic: clitic);
     final defs = _shownMeanings(j.definition(v));
     final body = <Widget>[
-      Text(cap['titre'] ?? v,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: Text(cap['titre'] ?? v,
+              style:
+                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+        ),
+        /* the conjugation of the verb leaves for a file: the save
+           dialog of the platform names it, the PDF opens everywhere */
+        IconButton(
+          tooltip: t('verbe-pdf'),
+          icon: const Icon(Icons.picture_as_pdf),
+          iconSize: 20,
+          visualDensity: VisualDensity.compact,
+          onPressed: _savePdf,
+        ),
+      ]),
       const SizedBox(height: 2),
       if (cap.containsKey('auxiliaire'))
         Text(
@@ -487,20 +515,28 @@ class _VerbCardState extends State<_VerbCard> {
       for (final tp in m.tenses) {
         w = math.max(w, _cardWidth(tp));
       }
-      widths[m.name] = w + 2; // the slack of the rounding
+      /* the slack of the rounding and of the thin glass border: a
+         form must never fall to the line below, the measure never
+         counts the width short */
+      widths[m.name] = w + 4;
     }
     _measured = (key, widths);
     return widths;
   }
 
   /* the width a card of one tense asks for: its title, its persons
-     ( a fixed column ) and its widest form */
+     ( a fixed column ) and its widest form; the painted styles merge
+     with the style of the page, the measure and the card lay the
+     very same glyphs */
   double _cardWidth(Tense tp) {
-    var w = _textWidth(_capitalize(tp.name),
-        const TextStyle(fontWeight: FontWeight.w600, fontSize: 13));
+    final base = DefaultTextStyle.of(context).style;
+    var w = _textWidth(
+        _capitalize(tp.name),
+        base.merge(
+            const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)));
     for (var i = 0; i < tp.val.length; i++) {
       final form = tp.val[i].isEmpty
-          ? _textWidth('—', const TextStyle(fontSize: 12))
+          ? _textWidth('—', base.merge(const TextStyle(fontSize: 12)))
           : _formWidth(tp.val[i],
               tp.end == null ? '' : (i < tp.end!.length ? tp.end![i] : ''));
       w = math.max(w, 88 + form);
@@ -530,7 +566,11 @@ class _VerbCardState extends State<_VerbCard> {
       ],
     ];
     final painter = TextPainter(
-        text: TextSpan(children: spans, style: const TextStyle(fontSize: 14)),
+        text: TextSpan(
+            children: spans,
+            style: DefaultTextStyle.of(context)
+                .style
+                .merge(const TextStyle(fontSize: 14))),
         textScaler: MediaQuery.textScalerOf(context),
         textDirection: TextDirection.ltr)
       ..layout();
@@ -558,7 +598,9 @@ class _VerbCardState extends State<_VerbCard> {
     var i = 0;
     for (final n in counts) {
       if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
-      rows.add(Row(children: [
+      /* the cards of one row sit on the same baseline: the tallest
+         lifts the row, the others start at its top, never centred */
+      rows.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (var k = 0; k < n; k++) ...[
           if (k > 0) const SizedBox(width: gap),
           /* each tense is its own selection area: the forms of one
@@ -612,30 +654,47 @@ class _VerbCardState extends State<_VerbCard> {
     );
   }
 
-  /* a tense card: natural width, to lay several tenses horizontally,
-     a soft shadow lifts it from the page ( the cards of a row share
-     the width of their widest, the balance asks for it ); the ending
-     stays highlighted in bold burgundy */
+  /* a tense card: the width of its widest sibling of the mood, a
+     pane of translucent glass lifted over the page; a form or a
+     person never falls to the line below, the measure of the row
+     already counts its single line ( softWrap off, the rare
+     stranger paints past the edge rather than wrapping ) */
   Widget _tenseCard(Tense tp) {
     final tint = _tints[conjTenseTint(tp.name)];
+    final bright = Theme.of(context).brightness == Brightness.light;
+    final pane = Color.alphaBlend(Colors.white24, tint);
     final discreet = Theme.of(context).hintColor;
     final absent = Theme.of(context).disabledColor;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 5, 8, 7),
       decoration: BoxDecoration(
-          color: tint,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: const [
+          /* the glass: a white veil fades from the top of the pane,
+             a thin light border catches its edge, and the shadow
+             hovers lower and wider than the border, detached from
+             it instead of melting into it */
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [pane, tint],
+          ),
+          borderRadius: BorderRadius.circular(10),
+          border:
+              Border.all(color: Colors.white.withOpacity(bright ? .55 : .16)),
+          boxShadow: [
             BoxShadow(
-                color: Color(0x2b000000),
-                blurRadius: 5,
-                offset: Offset(0, 1.5))
+                color: bright
+                    ? const Color(0x2e334155)
+                    : const Color(0x66000000),
+                blurRadius: 9,
+                offset: const Offset(0, 2)),
           ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(_capitalize(tp.name),
+              softWrap: false,
+              overflow: TextOverflow.visible,
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 2),
           for (var i = 0; i < tp.val.length; i++)
@@ -649,11 +708,15 @@ class _VerbCardState extends State<_VerbCard> {
                     SizedBox(
                       width: 88,
                       child: Text(tp.pers[i],
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
                           style: TextStyle(fontSize: 12, color: discreet)),
                     ),
                     Flexible(
                         child: tp.val[i].isEmpty
                             ? Text('—',
+                                softWrap: false,
+                                overflow: TextOverflow.visible,
                                 style: TextStyle(fontSize: 12, color: absent))
                             : _form(
                                 tp.val[i],
@@ -670,7 +733,7 @@ class _VerbCardState extends State<_VerbCard> {
 
   /* a full form; the ending carried by fin goes bold in the colour of
      the template ( burgundy in light, pink in dark ), the segments
-     between parentheses switch to grey */
+     between parentheses switch to grey. One line, never two. */
   Widget _form(String val, String fin) {
     final pieces = conjFormPieces(val, fin);
     final endStyle = conjEndingStyle(context);
@@ -686,6 +749,8 @@ class _VerbCardState extends State<_VerbCard> {
         ],
       ),
       style: const TextStyle(fontSize: 14),
+      softWrap: false,
+      overflow: TextOverflow.visible,
     );
   }
 

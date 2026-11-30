@@ -740,6 +740,32 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 113, la conjugaison en verre et le verbe en PDF ( code seul
+  )** : une forme conjugee ne tombe jamais a la ligne ( softWrap
+  coupe sur les formes, les personnes et les titres des cartes, et
+  la mesure de la largeur des cartes fusionne le style de la page
+  et prend sa marge : la carte compte la ligne entiere, l etrangle
+  eventuel peint au bord plutot que de couper ) ; les cartes d une
+  meme rangee s alignent en haut ( le Row passe en start, plus de
+  centrage vertical ) ; le bloc devient un panneau de verre
+  translucide : un voile blanc fonce du haut vers la teinte, une
+  bordure fine claire, et une ombre plus large et plus basse,
+  detachee de la bordure ou elle se fondait ( flou 9, decale de 2
+  ), la marge gauche de la table ( 8 px, celle de l ascenseur etant
+  deja a droite ) rend l ombre des blocs de gauche que le bord de
+  la fenetre coupait ; le verbe s enregistre en PDF : un bouton pres
+  du titre ( infobulle traduite dans les huit langues de l
+  interface ), le document A4 porte le titre, l auxiliaire et le
+  groupe, puis chaque mode en tete coloree et ses cartes deux par
+  ligne, teintes solidifiees sur le blanc du papier, terminaison en
+  gras bordeaux, parentheses en gris ; le dialogue d enregistrement
+  de la plateforme nomme le fichier ( dialogue natif au bureau,
+  feuille de partage sur Android ), et la police du systeme porte
+  les diacritiques que les fontes incluses du format ne connaissent
+  pas ( le caron du tcheque, la barre du l polonais, la virgule du s
+  roumain : Segoe UI sous Windows, Roboto sous Android, DejaVu sous
+  Linux ). TESTS OK: 158 ( plus le document PDF des neuf langues :
+  en-tete %PDF et pages a l appui ).
 - **Lot 112, la conjugaison s habille pour la tablette ( code seul )**
   : la marge du panneau passe a 16 px du bord de la fenetre ( les
   rangees de boutons, les titres de categorie et les filets ; les

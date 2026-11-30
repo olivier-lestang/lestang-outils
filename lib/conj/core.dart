@@ -21,6 +21,22 @@ TextStyle conjEndingStyle(BuildContext context) => TextStyle(
 TextStyle conjParenStyle(BuildContext context) =>
     TextStyle(color: Theme.of(context).hintColor);
 
+/* The ten translucent backgrounds of the table, web/css/styles.css
+   .conj-tK, in the order of conjTenseTint: the screen paints them
+   over the page, the PDF blends them on white paper. */
+const conjTintColors = <Color>[
+  Color(0x298ab4ff), // 0 present, blue
+  Color(0x296fd8c9), // 1 imperfect, teal
+  Color(0x2bffce7a), // 2 simple past, amber
+  Color(0x26b89aff), // 3 future, violet
+  Color(0x268fd88f), // 4 compound, green
+  Color(0x26ff9ab6), // 5 pluperfect, pink
+  Color(0x29ffb37a), // 6 past anterior, orange
+  Color(0x24d68aff), // 7 future anterior, mauve
+  Color(0x2bd8c9a0), // 8 past, sand
+  Color(0x267ad4ff), // 9 other tense, cyan
+];
+
 /* The pieces of a text: the segments between parentheses ( and the
    parentheses themselves ) switch to grey, the rest keeps the base
    style. */
