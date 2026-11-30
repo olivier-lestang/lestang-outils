@@ -88,13 +88,17 @@ int conjTenseTint(String name) {
   return 9;
 }
 
-/// A tense: name, person labels, forms, raw endings.
+/// A tense: name, person labels, forms, raw endings. A cell that the
+/// generator left as "-" carries no form: the dash never reaches the
+/// card, the cell stays empty ( the Romanian hyphenated forms like
+/// "s-a" are never a whole cell ).
 class Tense {
   final String name;
   final List<String> pers;
   final List<String> val;
   final List<String>? end;
-  Tense(this.name, this.pers, this.val, [this.end]);
+  Tense(this.name, this.pers, List<String> cells, [this.end])
+      : val = [for (final x in cells) x == '-' ? '' : x];
 }
 
 /// A mood: its name and its tenses.

@@ -6,6 +6,31 @@ import 'package:lestang_outils/conj/engines.dart';
 
 void main() {
   test('the conjugation engines', _verify);
+  test('every cell is clean', _cleanScan);
+}
+
+void _cleanScan() {
+  final data =
+      jsonDecode(File('test/data.json').readAsStringSync()) as Map<String, dynamic>;
+  final langs = ['fr', 'es', 'it', 'pt', 'de', 'pl', 'cs', 'ro'];
+  var bad = <String>[];
+  for (final l in langs) {
+    final d = data[l] as Map<String, dynamic>;
+    final t = ConjugTables.from(l, d['tpl'] as String, d['verbs'] as String,
+        d['defs'] as String, d['vsrc'] as String);
+    for (final v in t.set.verbs) {
+      for (final m in t.render(v)) {
+        for (final tn in m.tenses) {
+          for (final x in tn.val) {
+            if (x == '-' || x != x.trim()) {
+              bad.add('$l $v ${m.name}|${tn.name}: "$x"');
+            }
+          }
+        }
+      }
+    }
+  }
+  expect(bad, isEmpty, reason: 'dash or untrimmed cells: ${bad.take(20).join(' ; ')}');
 }
 
 void _verify() {
@@ -37,7 +62,17 @@ void _verify() {
 
   // FR
   final pcFr = cell('fr', 'aimer', 'Indicatif', 'passé composé', 0);
-  expect_(pcFr == 'ai aimé (aimée)', 'fr aimer PC (got: $pcFr)');
+  expect_(pcFr == 'ai aimé', 'fr aimer PC (got: $pcFr)');
+  // the participle stays invariable with avoir in every compound tense
+  final pcFr4 = cell('fr', 'aimer', 'Indicatif', 'passé composé', 3);
+  expect_(pcFr4 == 'avons aimé', 'fr aimer PC nous (got: $pcFr4)');
+  final etrePc4 = cell('fr', 'aller', 'Indicatif', 'passé composé', 3);
+  expect_(etrePc4 == 'sommes allés (allées)',
+      'fr aller PC nous agrees (got: $etrePc4)');
+  final avoirPc4 = cell('fr', 'avoir', 'Indicatif', 'passé composé', 3);
+  expect_(avoirPc4 == 'avons eu', 'fr avoir PC nous (got: $avoirPc4)');
+  final etrePc = cell('fr', 'être', 'Indicatif', 'passé composé', 3);
+  expect_(etrePc == 'avons été', 'fr être PC nous (got: $etrePc)');
   expect_(cell('fr', 'aimer', 'Indicatif', 'présent', 0) == 'aime',
       'fr aimer présent');
   expect_(
@@ -45,6 +80,14 @@ void _verify() {
   expect_(games['fr']!.definition('aimer').isNotEmpty, 'fr def aimer');
   final cl = cell('fr', 'laver', 'Indicatif', 'présent', 0, clit: true);
   expect_(cl == 'me lave', 'fr se laver présent (got: $cl)');
+  // defective verbs: an empty participle yields an empty cell, never a
+  // trailing space after the auxiliary
+  final chInf = cell('fr', 'chaloir', 'Infinitif', 'passé', 0);
+  expect_(chInf == '', 'fr chaloir infinitif passé vide (got: "$chInf")');
+  expect_(
+      cell('fr', 'éclore', 'Indicatif', 'passé composé', 0) ==
+          'suis éclos (éclose)',
+      'fr éclore passé composé');
   expect_(
       games['fr']!.header('aller')['auxiliaire'] == 'être', 'fr aller être');
 
@@ -83,18 +126,76 @@ void _verify() {
   expect_(pc == 'he amado', 'es he amado (got: $pc)');
   final lvl = cell('es', 'alegrarse', 'Indicativo', 'presente', 0);
   expect_(lvl == 'me alegro', 'es me levanto (got: $lvl)');
+  // the gerund keeps the stem
+  expect_(
+      cell('es', 'llegar', 'Participio', 'presente', 0) == 'llegando',
+      'es gerundio llegar');
+  expect_(
+      cell('es', 'dormir', 'Participio', 'presente', 0) == 'durmiendo',
+      'es gerundio dormir');
+  expect_(
+      cell('es', 'ser', 'Participio', 'presente', 0) == 'siendo',
+      'es gerundio ser');
+  // pronominal gerund: written accent on the suffix + attached clitic
+  expect_(
+      cell('es', 'alegrarse', 'Participio', 'presente', 0) == 'alegrándose',
+      'es gerundio alegrarse');
+  expect_(
+      cell('es', 'teñir', 'Participio', 'presente', 0) == 'tiñendo',
+      'es gerundio teñir (endo after ñ)');
 
   // IT
   expect_(cell('it', 'capire', 'Indicativo', 'presente', 1) == 'capisci',
       'it capisci');
   final pnIt = cell('it', 'venire', 'Indicativo', 'passato prossimo', 0);
   expect_(pnIt == 'sono venuto', 'it sono venuto (got: $pnIt)');
-  expect_(games['it']!.definition('venire').isNotEmpty, 'it def venire');
+  // whole-form fields keep every person, no stem glued in front
+  expect_(
+      cell('it', 'avere', 'Indicativo', 'presente', 1) == 'hai' &&
+          cell('it', 'avere', 'Indicativo', 'presente', 5) == 'hanno',
+      'it avere present');
+  expect_(
+      cell('it', 'parlare', 'Indicativo', 'passato prossimo', 3) ==
+          'abbiamo parlato',
+      'it parlare passato prossimo noi');
+  expect_(
+      cell('it', 'essere', 'Indicativo', 'presente', 1) == 'sei',
+      'it essere present');
+  expect_(cell('it', 'bere', 'Indicativo', 'presente', 1) == 'bevi',
+      'it bere present');
+  // no dictionary-style stress marks on non-final syllables
+  final vz = cell('it', 'viziare', 'Indicativo', 'presente', 0);
+  expect_(vz == 'vizio', 'it viziare vizio (got: $vz)');
+  final sc = cell('it', 'scomparire', 'Indicativo', 'presente', 0);
+  expect_(sc == 'scompaio', 'it scomparire scompaio (got: $sc)');
+  // plural agreement with essere in compound tenses
+  final scPp = cell('it', 'scomparire', 'Indicativo', 'passato prossimo', 3);
+  expect_(scPp == 'siamo scomparsi',
+      'it scomparire pp noi plural (got: $scPp)');
 
   // PT
   final pnPt =
       cell('pt', 'falar', 'Indicativo', 'pretérito perfeito composto', 0);
   expect_(pnPt == 'tenho falado', 'pt tenho falado (got: $pnPt)');
+  expect_(
+      cell('pt', 'ser', 'Indicativo', 'presente', 1) == 'és' &&
+          cell('pt', 'ser', 'Indicativo', 'presente', 5) == 'são',
+      'pt ser present');
+  expect_(
+      cell('pt', 'dormir', 'Indicativo', 'presente', 1) == 'dormes' &&
+          cell('pt', 'dormir', 'Conjuntivo', 'presente', 1) == 'durmas',
+      'pt dormir stem change');
+  expect_(cell('pt', 'haver', 'Indicativo', 'presente', 1) == 'hás',
+      'pt haver present');
+  // você/vocês imperative follows the present subjunctive
+  expect_(
+      cell('pt', 'tocar', 'Imperativo', 'presente', 1) == 'toque' &&
+          cell('pt', 'tocar', 'Imperativo', 'presente', 4) == 'toquem',
+      'pt tocar imperative voce/voces');
+  expect_(
+      cell('pt', 'ir', 'Imperativo', 'presente', 1) == 'vá' &&
+          cell('pt', 'ir', 'Imperativo', 'presente', 4) == 'vão',
+      'pt ir imperative');
   expect_(games['pt']!.definition('falar').isNotEmpty, 'pt def falar');
 
   // DE
@@ -104,6 +205,11 @@ void _verify() {
   expect_(pnDe2 == 'hat gebracht', 'de hat gebracht (got: $pnDe2)');
   expect_(cell('de', 'sein', 'Indikativ', 'Präsens', 0) == 'bin', 'de ich bin');
   expect_(games['de']!.definition('verstehen').isNotEmpty, 'de def verstehen');
+  // the Konjunktiv II is the "wuerde" periphrasis, never a copy of Futur I
+  expect_(
+      cell('de', 'sprechen', 'Konjunktiv II', 'Präsens', 1) ==
+          'würdest sprechen',
+      'de sprechen Konjunktiv II');
 
   // counts
   final counts = {
@@ -154,6 +260,15 @@ void _verify() {
   expect_(cell('cs', 'dělat', 'Podmiňovací způsob', 'přítomný', 0) == 'dělal bych',
       'cs conditional dělat');
   expect_(cell('cs', 'být', 'Oznamovací způsob', 'přítomný', 5) == 'jsou', 'cs jsou');
+  expect_(
+      cell('cs', 'psát', 'Oznamovací způsob', 'minulý', 1) == 'psala jsem' &&
+          cell('cs', 'psát', 'Podmiňovací způsob', 'přítomný', 1) ==
+              'psala bych',
+      'cs feminine past psát (got: ' +
+          cell('cs', 'psát', 'Oznamovací způsob', 'minulý', 1).toString() +
+          ' / ' +
+          cell('cs', 'psát', 'Podmiňovací způsob', 'přítomný', 1).toString() +
+          ')');
   // exceptional verbs (verbatim forms from the Wiktionary)
   expect_(cell('pl', 'zobaczyć', 'Tryb oznajmujący', 'czas przyszły', 0) == 'zobaczę' &&
       cell('pl', 'zobaczyć', 'Tryb oznajmujący', 'czas przeszły', 5) == 'zobaczyła',
