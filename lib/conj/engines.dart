@@ -30,7 +30,8 @@ class ConjSet {
   /// Decodes the compact strings. The languages with an encoded stem
   /// ( portuguese, italian, german ) carry "verb:stem[:pp[:aux[:sep]]]".
   factory ConjSet.from(String tplStr, String verbsStr, String defsStr,
-      {bool stems = false, List<String> historic = const [],
+      {bool stems = false, Set<String> blocked = const {},
+      List<String> historic = const [],
       List<String> defined = const []}) {
     final tpls = <Map<String, dynamic>>[];
     for (final l in tplStr.split('\n')) {
@@ -50,6 +51,10 @@ class ConjSet {
     for (final grp in verbsStr.split('\n')) {
       for (final v in grp.split(',')) {
         if (v.isEmpty) continue;
+        if (blocked.isNotEmpty &&
+            blocked.contains(stems ? v.split(':')[0] : v)) {
+          continue;
+        }
         if (stems) {
           final c = v.split(':');
           tplOf[c[0]] = gi;
@@ -587,6 +592,35 @@ class Es {
   String _one(String stem, String suf) =>
       suf.isEmpty ? '' : suf.split('/').map((x) => stem + x).join('/');
 
+  /* Two repairs of the template pieces, applied before any computation
+     so the cells and their highlighted endings stay consistent:
+     (1) the generator wrote the diphthongised forms of "descollar" and
+         of the -guar family with a diaeresis the Spanish orthography
+         never allows outside güe/güi ( "descüello", "agüo" ); the valid
+         ones keep it ( "agüe", "agüé", "agüéis" );
+     (2) the "dar" template carries the archaic subjunctive "dés/dén":
+         modern Spanish writes "des/den", only "dé" keeps its accent.
+         The pieces of "estar" and "prever" never have the one-letter
+         stem of "dar": their "estés", "entreves" stay untouched. */
+  static String _pieceFix(String p, String stem) {
+    if (p.contains('ü')) {
+      p = p.replaceAllMapped(RegExp('ü(?=[ao])'), (m) => 'u');
+      /* the diaeresis of the pieces of the databases is legal only
+         after a g and before e / é / i / í ( \"degüello\",
+         \"agüe\", \"agüéis\" ) : after another letter it is a typo of
+         the source ( \"descüello\" -> \"descuello\" ) */
+      if (p.startsWith('ü') &&
+          !(stem.endsWith('g') && p.length > 1 && 'eéií'.contains(p[1]))) {
+        p = 'u${p.substring(1)}';
+      }
+    }
+    if (stem == 'd') {
+      p = p.replaceFirst(RegExp('^és'), 'es');
+      p = p.replaceFirst(RegExp('^én'), 'en');
+    }
+    return p;
+  }
+
   bool pronominal(String v) {
     final tp = _modelOf(v);
     final suff = tp['suffixe'] as String;
@@ -602,8 +636,9 @@ class Es {
     final tp = _modelOf(v);
     final stem = v.substring(0, v.length - (tp['suffixe'] as String).length);
     final c = (tp['champs'] as List<List<String>>);
-    List<String> field([int i = 0]) =>
-        c.length > i ? c[i] : const <String>[];
+    List<String> field([int i = 0]) => c.length > i
+        ? [for (final p in c[i]) _pieceFix(p, stem)]
+        : const <String>[];
     final ppc = field(10);
     List<String> pp4;
     List<String> finPp4;
@@ -932,6 +967,23 @@ class IberianForms {
             : f)
         .toList();
   }
+
+  /* A few templates of the binary databases lost the "!" marks of a
+     whole-form field: the imperative of "cogliere"/"togliere" and the
+     imperfect of "trazer" hold complete forms without any mark, which
+     glues the stem in front of them ( "coglicogli", "traztrazia" ).
+     When no piece carries the mark and the first piece opens with the
+     stem, the field holds whole forms: the marks are restored here.
+     The fields of plain endings ( "asse" of the Portuguese "assar" )
+     never begin with their stem, and the participle fields never pass
+     here. */
+  static List<String> wholeField(List<String> f, String stem) {
+    if (f.isEmpty || stem.length < 2 || f.any((x) => x.startsWith('!'))) {
+      return f;
+    }
+    if (!f.first.startsWith(stem)) return f;
+    return [for (final x in f) x.isEmpty ? x : '!$x'];
+  }
 }
 
 /// The endings of an Iberian field: the piece is the ending; the whole
@@ -1198,8 +1250,10 @@ class It {
       Tense('passato', per2, compound(aux('S1')), auxEnd('S1')),
       Tense('trapassato', per2, compound(aux('S2')), auxEnd('S2')),
     ]));
+    final impF =
+        IberianForms.wholeField(c.length > 7 ? c[7] : const [], r.stem);
     moods.add(Mood('Imperativo', [
-      Tense('presente', impPer, r.full(c[7]), iberianEnds(r.stem, c[7])),
+      Tense('presente', impPer, r.full(impF), iberianEnds(r.stem, impF)),
     ]));
     moods.add(Mood('Participio', [
       Tense('passato', ['participio passato'], [pp], [finPp]),
@@ -1298,7 +1352,11 @@ class Pt {
     ]));
     moods.add(Mood('Indicativo', [
       simple('presente', r.c[0]),
-      simple('pretérito imperfeito', r.c[1]),
+      /* "trazer" keeps its imperfect as whole forms without the "!"
+         mark: the missing marks are restored ( "trazia", never
+         "traztrazia" ) */
+      simple('pretérito imperfeito',
+          IberianForms.wholeField(r.c[1], r.stem)),
       simple('pretérito perfeito simples', r.c[2]),
       simple('futuro simples', r.c[3]),
       Tense('pretérito mais-que-perfeito', per1, compound(aux('I')), auxEnd('I')),
@@ -1478,10 +1536,41 @@ class ConjugTables {
 
   static const _stemmed = {'de': true, 'it': true, 'pt': true};
 
+  /* Duplicate spellings of the binary databases: the eleven French
+     verbs in the Latin ligature of the old dictionaries ( "præsider",
+     the modern "présider" is in the list too ) and the ten Portuguese
+     verbs in the spellings before the 1990 reform ( "agüentar",
+     "agùentar", the modern "aguentar" is there too ) and the two
+     Spanish verbs kept in the archaic cedilla of the old dictionaries
+     ( "almorçar", "çabullir", the modern "almorzar" and
+     "zabullir" are in the list too ). The engine drops them at load:
+     the user gets one verb, not the same verb twice. */
+  static const _duplicates = <String, Set<String>>{
+    'fr': {
+      'adhærer', 'ædifier', 'æstimer', 'hæsiter', 'prædire',
+      'præmunir', 'præsenter', 'præsider', 'præsumer', 'prætendre',
+      'repræsenter',
+    },
+    'pt': {
+      'agüentar', 'agùentar', 'cagüetar', 'ensangüentar',
+      'ensangùentar', 'freqüentar', 'freqùentar', 'seqüestrar',
+      'tranqüilizar', 'tranqùilizar',
+    },
+    'es': {'almorçar', 'çabullir'},
+  };
+
   factory ConjugTables.from(String language, String tplStr,
       String verbsStr, String defsStr, String vsrcStr,
       {List<String> historic = const [],
       List<String> defined = const []}) {
+    if (language == 'cs') {
+      // the Czech database of the workshop wrote the caron of the
+      // pair \"těžknout / ztěžknout\" with the breve of the Latin
+      // dictionaries in the conjugation data ( the names are clean ) :
+      // ĕ is not a letter of Czech, the engine fixes it at load
+      verbsStr = verbsStr.replaceAll('\u0115', '\u011B');
+      defsStr = defsStr.replaceAll('\u0115', '\u011B');
+    }
     if (language == 'pl' || language == 'cs' || language == 'ro') {
       final names = <String>[], toks = <String, SlTok>{};
       for (final grp in verbsStr.split('\n')) {
@@ -1513,6 +1602,7 @@ class ConjugTables {
     }
     final set = ConjSet.from(tplStr, verbsStr, defsStr,
         stems: _stemmed[language] ?? false,
+        blocked: _duplicates[language] ?? const {},
         historic: historic, defined: defined);
     final fromWikit = <String>{};
     for (final l in vsrcStr.split('\n')) {
