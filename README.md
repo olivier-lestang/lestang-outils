@@ -724,6 +724,36 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 103, chasse aux anciennes orthographes ( code seul )** : les
+  neuf bases contenaient des graphies passees que leurs definitions
+  marquent comme forme obsolete, archaique, datee, non standard ou
+  fautive d un autre mot present ; elles sont ignorees au
+  chargement : anglais 688 entrees ( _enDrops passe a 1 915 :
+  « beholde », « chuse », « shew », « supercede », « teeth », « judg
+  », « imagin », « examin »... ), francais 28 ( « doubter » (=
+  douter ), « déjeûner » d avant 1990, « oevrer » (= oeuvrer),
+  « sursoir », « failler »... ), espagnol 143 ( « bolver »,
+  « comprehender », « captivar »... ), portugais 88 ( « durmir »,
+  « analizar », « soffrer », les -isar pre-reforme... ), allemand 77
+  ( les -iren et -ieren pre-1902, « beurtheilen », « vertheidigen
+  »... ), roumain 191 ( surtout les graphies pre-1993, « sii »,
+  « frângi », « preferi »... ), italien 10 et polonais 5 (
+  « lubieć » sans l accent ) ; les verbes standards dont la
+  definition ne garde qu un sens de variante restent ( anglais
+  « rain », « dose », « loose », « peak », « hurdle », « keel »,
+  « rook », « clout », allemand « stutzen » ) : leurs definitions
+  sont a retablir a l atelier ; les variantes modernes «
+  alternative form of » ( US/GB, regionales ) et les mots anciens
+  qui ne sont pas des graphies variantes ( « thou », « keck »,
+  « swike » ) restent aussi ; bug moteur : le filtre des doublons ne
+  s appliquait pas au polonais, tcheque et roumain, dont les
+  entrees portent des champs « : » et contournent le filtre de
+  ConjSet.from, la branche de chargement dediee filtre desormais ;
+  la coquille « abrem » de abrir signalee au lot 98 etait deja
+  couverte par la regle de l imperatif du lot 99 ; 8 assertions
+  ciblees s ajoutent ( total 150 ) ; comptes : en 17 155, fr 8 496,
+  es 8 812, de 4 141, it 12 419, pt 5 986, pl 9 059, ro 6 779,
+  les bases binaires restent inchangees.
 - **Lot 102, icone et lexique anglais ( code seul )** : le dessin
   vectoriel de l icone de l application est remplace par la nouvelle
   version ( le SVG du depot reste la seule source,

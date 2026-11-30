@@ -437,15 +437,15 @@ void _verify() {
 
   // counts
   final counts = {
-    'fr': 8524,
-    'en': 17843,
-    'es': 8955,
-    'de': 4218,
-    'it': 12429,
-    'pt': 6074,
-    'pl': 9064,
+    'fr': 8496,
+    'en': 17155,
+    'es': 8812,
+    'de': 4141,
+    'it': 12419,
+    'pt': 5986,
+    'pl': 9059,
     'cs': 4143,
-    'ro': 6970
+    'ro': 6779
   };
   for (final e in counts.entries) {
     expect_(games[e.key]!.set.verbs.length == e.value,
@@ -534,12 +534,12 @@ void _verify() {
           games['ro']!.definition('lucra').isNotEmpty,
       'ro def lucra');
   for (final e in {
-    'fr': 1563,
-    'en': 16200,
-    'es': 3744,
-    'de': 3938,
-    'it': 11950,
-    'pt': 5590
+    'fr': 1537,
+    'en': 15512,
+    'es': 3601,
+    'de': 3861,
+    'it': 11940,
+    'pt': 5502
   }.entries) {
     final w = games[e.key]!
         .set
@@ -619,5 +619,72 @@ void _verify() {
           !games['de']!.set.verbs.contains('apérölen') &&
           games['de']!.set.verbs.contains('machen'),
       'de duplicates dropped');
+
+  // lot 103 : the old spellings of every database. The definitions
+  // that mark the entry as an obsolete, archaic, dated, nonstandard
+  // or misspelled form of another word are blocked at load ; the
+  // modern spelling stays. The standard verbs whose definition kept
+  // only a variant sense ( en rain, dose, loose, peak, hurdle, keel,
+  // rook, clout ; de stutzen ) stay : their definitions need a fix
+  // in the workshop, not a removal.
+  expect_(
+      !games['en']!.set.verbs.contains('beholde') &&
+          !games['en']!.set.verbs.contains('chuse') &&
+          !games['en']!.set.verbs.contains('shew') &&
+          !games['en']!.set.verbs.contains('supercede') &&
+          !games['en']!.set.verbs.contains('teeth') &&
+          !games['en']!.set.verbs.contains('judg') &&
+          !games['en']!.set.verbs.contains('imagin') &&
+          !games['en']!.set.verbs.contains('examin'),
+      'en old spellings dropped');
+  expect_(
+      games['en']!.set.verbs.contains('behold') &&
+          games['en']!.set.verbs.contains('choose') &&
+          games['en']!.set.verbs.contains('show') &&
+          games['en']!.set.verbs.contains('judge') &&
+          games['en']!.set.verbs.contains('imagine') &&
+          games['en']!.set.verbs.contains('examine') &&
+          games['en']!.set.verbs.contains('rain') &&
+          games['en']!.set.verbs.contains('dose') &&
+          games['en']!.set.verbs.contains('loose') &&
+          games['en']!.set.verbs.contains('peak'),
+      'en modern spellings kept');
+  expect_(
+      !games['fr']!.set.verbs.contains('doubter') &&
+          !games['fr']!.set.verbs.contains('déjeûner') &&
+          !games['fr']!.set.verbs.contains('oevrer') &&
+          !games['fr']!.set.verbs.contains('sursoir') &&
+          games['fr']!.set.verbs.contains('douter') &&
+          games['fr']!.set.verbs.contains('déjeuner') &&
+          games['fr']!.set.verbs.contains('oeuvrer') &&
+          games['fr']!.set.verbs.contains('surseoir'),
+      'fr old spellings dropped, modern kept');
+  expect_(
+      !games['es']!.set.verbs.contains('bolver') &&
+          !games['es']!.set.verbs.contains('captivar') &&
+          games['es']!.set.verbs.contains('volver') &&
+          games['es']!.set.verbs.contains('cautivar'),
+      'es old spellings dropped, modern kept');
+  expect_(
+      !games['it']!.set.verbs.contains('havere') &&
+          games['it']!.set.verbs.contains('avere'),
+      'it old spellings dropped, modern kept');
+  expect_(
+      !games['pt']!.set.verbs.contains('durmir') &&
+          !games['pt']!.set.verbs.contains('analizar') &&
+          games['pt']!.set.verbs.contains('dormir') &&
+          games['pt']!.set.verbs.contains('analisar'),
+      'pt old spellings dropped, modern kept');
+  expect_(
+      !games['de']!.set.verbs.contains('beurtheilen') &&
+          games['de']!.set.verbs.contains('beurteilen') &&
+          games['de']!.set.verbs.contains('stutzen'),
+      'de old spellings dropped, modern and stutzen kept');
+  expect_(
+      !games['pl']!.set.verbs.contains('lubieć') &&
+          games['pl']!.set.verbs.contains('lubić') &&
+          !games['ro']!.set.verbs.contains('sii') &&
+          games['ro']!.set.verbs.contains('fi'),
+      'pl and ro old spellings dropped, modern kept');
   print('TESTS OK: $ok');
 }
