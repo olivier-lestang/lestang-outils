@@ -14,10 +14,19 @@
    that leaves Belarus, Ukraine, Romania and Turkey out ( so do
    Scandinavia, Iceland and Crete, outside the frame the box asks
    for ).
+   The Europe icon then strokes the sea shores alone: an edge that
+   two rings share runs between two drawn countries and vanishes, an
+   edge that only one ring claims is a coast ( or the cut of the box
+   at the eastern edge, which stays ). The landlocked countries
+   contribute nothing, the continent reads as one land.
    The rings are simplified with a Douglas-Peucker pass, projected on
    a flat chart ( x scaled by the cosine of the middle latitude, like
    the France map of the application ) then fitted into a 24x24
-   viewport, ready to stroke.
+   viewport, ready to stroke. The same geometry is written to
+   lib/cards_icons.dart for the panel and to assets/icon/france.svg,
+   europe.svg and monde.svg, the editable work documents of the
+   three icons ( the folder ships with no bundle, assets/db alone
+   sits in pubspec ).
    Usage: python3 tools/make_card_icons.py  (idempotent)
    SPDX-License-Identifier: MIT."""
 import os
@@ -27,6 +36,7 @@ import struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, '..', 'assets', 'db', 'geo.db')
 OUT = os.path.join(HERE, '..', 'lib', 'cards_icons.dart')
+SVG = os.path.join(HERE, '..', 'assets', 'icon', '%s.svg')
 
 # the viewport of the icons, with a margin for the stroke
 VP = 24.0
@@ -82,6 +92,47 @@ def europe_rings(all_rings):
             if inside(r, -10.7, 28.5, 35.9, 61.0) and len(r) > 25]
 
 
+def coast_chains(rings):
+    """the sea shores of a set of rings: an edge that two rings share
+       runs between two drawn countries and goes, an edge that one
+       ring alone claims stays ( a coast, or the cut of the box ).
+       The kept edges are stitched into chains, closed when the walk
+       comes back to its start ( an island ), open when it ends
+       stranded ( the cut at the eastern edge of the box )"""
+    edges = {}
+    for r in rings:
+        for i in range(len(r)):
+            a, b = r[i], r[(i + 1) % len(r)]
+            ka = (round(a[0], 6), round(a[1], 6))
+            kb = (round(b[0], 6), round(b[1], 6))
+            key = (ka, kb) if ka <= kb else (kb, ka)
+            edges[key] = edges.get(key, 0) + 1
+    adj = {}
+    for (ka, kb), n in edges.items():
+        if n == 1:
+            adj.setdefault(ka, []).append(kb)
+            adj.setdefault(kb, []).append(ka)
+    chains = []
+    for start in list(adj):
+        while adj.get(start):
+            chain = [start]
+            cur = start
+            while adj.get(cur):
+                nxt = adj[cur].pop()
+                adj[nxt].remove(cur)
+                chain.append(nxt)
+                cur = nxt
+                if cur == start:
+                    break
+            """ a dangling edge stitches into a chain that walks back
+                and forth ( two or three points, no shape at icon
+                scale ): it goes, a real chain keeps three different
+                points at least """
+            if len(chain) >= 3 and len(set(chain)) >= 3:
+                chains.append([(x, y) for x, y in chain])
+    return chains
+
+
 def simplify(pts, eps):
     """Douglas-Peucker, the tolerance in degrees"""
     if len(pts) < 3:
@@ -124,6 +175,9 @@ def fit(rings, xscale, eps, frame=None):
        ring, Corsica hanging under the frame, still clears the EDGE
        margin of the viewport"""
     rings = [simplify(r, eps) for r in rings]
+    """ the simplification can fold a small island into a dash of two
+        different points: it goes, a drawn chain keeps three """
+    rings = [r for r in rings if len(set(r)) >= 3]
     if frame is None:
         frame = rings
     else:
@@ -156,28 +210,71 @@ def dart(rings):
     return ',\n'.join(parts)
 
 
+def svg_body(chains):
+    """the paths of the SVG document, one path per chain, Z on the
+       closed ones"""
+    parts = []
+    for chain in chains:
+        d = 'M%.2f %.2f' % (chain[0][0], chain[0][1])
+        for x, y in chain[1:]:
+            d += 'L%.2f %.2f' % (x, y)
+        if chain[0] == chain[-1]:
+            d += 'Z'
+        parts.append('    <path d="%s"/>' % d)
+    return ''.join(p + '\n' for p in parts)
+
+
+def svg_doc(comment, body):
+    """one work document: a 24x24 stroke drawing, the panel blue of
+       the application, the same stroke width as the painter"""
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<!-- %s -->\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"'
+            ' width="96" height="96">\n'
+            '  <g fill="none" stroke="#2563eb" stroke-width="1.4"'
+            ' stroke-linejoin="round" stroke-linecap="round">\n'
+            '%s  </g>\n'
+            '</svg>\n' % (comment, body))
+
+
+GLOBE_SVG = ('    <circle cx="12" cy="12" r="10.8"/>\n'
+             '    <ellipse cx="12" cy="12" rx="5.4" ry="10.8"/>\n'
+             '    <ellipse cx="12" cy="12" rx="2.7" ry="10.8"/>\n'
+             '    <path d="M1.2 8.4H22.8"/>\n'
+             '    <path d="M1.2 15.6H22.8"/>\n')
+
+
 def main():
     all_rings = rings('monde', 'frontieres')
     fr_rings, fr_frame = france_rings(all_rings)
-    france = fit(fr_rings, X_FRANCE, 0.03, frame=fr_frame)
-    europe = fit(europe_rings(all_rings), X_EUROPE, 0.12)
+    """ a closed chain repeats its first point at its end: the painter
+        strokes without closing, the open chains stay open """
+    fr_chains = [r + [r[0]] for r in fr_rings]
+    france = fit(fr_chains, X_FRANCE, 0.03,
+                 frame=[fr_frame[0] + [fr_frame[0][0]]])
+    europe = fit(coast_chains(europe_rings(all_rings)), X_EUROPE, 0.12)
     src = '''/* The map icons of the side panel, generated by
    tools/make_card_icons.py from the world borders of the embedded
    geo.db ( France and Europe ) and from plain geometry ( the globe ).
-   The rings sit in a 24x24 viewport, y pointing down like the screen.
+   The chains sit in a 24x24 viewport, y pointing down like the
+   screen. A closed chain repeats its first point at its end, an open
+   chain ( the eastern cut of the Europe box ) stays open. The same
+   geometry lives in the SVG work documents of assets/icon.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 
-/* France: metropolitan outline plus Corsica, the two rings of the
-   world borders, drawn in a frame centred on the metropolitan
+/* France: metropolitan outline plus Corsica, two closed chains of
+   the world borders, drawn in a frame centred on the metropolitan
    outline alone. */
-const _franceRings = <List<double>>[
+const _franceChains = <List<double>>[
 %(france)s
 ];
 
-/* Europe: every ring of the continent box, longitude -10.7 to 28.5,
-   latitude 35.9 to 61, simplified to a stroke of a 24 px icon. */
-const _europeRings = <List<double>>[
+/* Europe: the sea shores of the continent box, longitude -10.7 to
+   28.5, latitude 35.9 to 61 — the land borders between the drawn
+   countries vanish, the cut at the eastern edge of the box stays
+   open. */
+const _europeChains = <List<double>>[
 %(europe)s
 ];
 
@@ -215,38 +312,42 @@ class _CardIconPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4
       ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round
       ..color = color;
     if (name == 'monde') {{
-      _globe(canvas, paint, size);
+      _globe(canvas, paint, size.width / 24);
       return;
     }}
-    final rings = name == 'france' ? _franceRings : _europeRings;
+    final chains = name == 'france' ? _franceChains : _europeChains;
     final k = size.width / 24;
-    for (final ring in rings) {{
+    /* the closed chains carry their first point at their end, the
+       open ones ( the eastern cut of the Europe box ) stay open:
+       no close() call, the coast reads as the land does */
+    for (final chain in chains) {{
       final path = Path();
-      for (var i = 0; i + 1 < ring.length; i += 2) {{
-        final x = ring[i] * k, y = ring[i + 1] * k;
+      for (var i = 0; i + 1 < chain.length; i += 2) {{
+        final x = chain[i] * k, y = chain[i + 1] * k;
         if (i == 0) {{
           path.moveTo(x, y);
         }} else {{
           path.lineTo(x, y);
         }}
       }}
-      path.close();
       canvas.drawPath(path, paint);
     }}
   }}
 
-  /* the globe: the circle of the sphere, two meridians as ellipses and
-     two parallels as straight lines, the grid of a world map icon */
-  void _globe(Canvas canvas, Paint paint, Size size) {{
-    final c = Offset(size.width / 2, size.height / 2);
-    final r = size.width / 2 - 1.5;
+  /* the globe: the circle of the sphere, two meridians as ellipses
+     and two parallels as straight lines, the grid of a world map
+     icon — the same numbers as assets/icon/monde.svg */
+  void _globe(Canvas canvas, Paint paint, double k) {{
+    final c = Offset(12 * k, 12 * k);
+    final r = 10.8 * k;
     canvas.drawCircle(c, r, paint);
-    canvas.drawOval(Rect.fromCenter(
-        center: c, width: r * 1.0, height: 2 * r), paint);
-    canvas.drawOval(Rect.fromCenter(
-        center: c, width: r * .5, height: 2 * r), paint);
+    canvas.drawOval(Rect.fromCenter(center: c, width: r, height: 2 * r),
+        paint);
+    canvas.drawOval(Rect.fromCenter(center: c, width: r * .5, height: 2 * r),
+        paint);
     final y1 = c.dy - r / 3, y2 = c.dy + r / 3;
     canvas.drawLine(Offset(c.dx - r, y1), Offset(c.dx + r, y1), paint);
     canvas.drawLine(Offset(c.dx - r, y2), Offset(c.dx + r, y2), paint);
@@ -260,8 +361,20 @@ class _CardIconPainter extends CustomPainter {
     src = src.replace('{{', '{').replace('}}', '}')
     with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
         f.write(src)
-    print('lib/cards_icons.dart genere : France %d anneaux, Europe %d'
+    bodies = [('france', svg_body(france)),
+              ('europe', svg_body(europe)),
+              ('monde', GLOBE_SVG)]
+    for name, body in bodies:
+        comment = ('%s map icon, generated by tools/make_card_icons.py '
+                   'from assets/db/geo.db: edit the generator, not this '
+                   'file. Same geometry as lib/cards_icons.dart, viewBox '
+                   '0 0 24 24, y pointing down like the screen.'
+                   % name.capitalize())
+        with open(SVG % name, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(svg_doc(comment, body))
+    print('lib/cards_icons.dart genere : France %d chaines, Europe %d'
           % (len(france), len(europe)))
+    print('assets/icon/france.svg, europe.svg et monde.svg generes')
 
 
 if __name__ == '__main__':

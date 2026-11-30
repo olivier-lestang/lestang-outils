@@ -4,9 +4,10 @@
    lightweight libraries of the web, all under an MIT or related Apache
    license. SPDX-License-Identifier: MIT. */
 import 'dart:io';
-import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
@@ -15,6 +16,18 @@ import 'package:printing/printing.dart';
 
 import '../backup.dart';
 import '../l10n.dart';
+
+/* The JPEG encode of one page: a top level function, the message of
+   the compute call carries only sendable values ( the PNG bytes and
+   the quality ). A closure written inside the state drags the whole
+   element tree of the screen into the isolate message and the
+   isolate refuses it ( object is unsendable, the lot 72 Isolate.run
+   turned into that error on Windows ). */
+Uint8List? _encodeJpeg((Uint8List, int) args) {
+  final (png, quality) = args;
+  final image = img.decodePng(png);
+  return image == null ? null : img.encodeJpg(image, quality: quality);
+}
 
 String _humanSize(int bytes) {
   if (bytes < 1024) return '$bytes o';
@@ -136,10 +149,7 @@ class _PdfScreenState extends State<PdfScreen> {
            interface froze on every page, the main isolate now only
            collects the pages and builds the document */
         final quality = _quality;
-        final jpg = await Isolate.run(() {
-          final image = img.decodePng(png);
-          return image == null ? null : img.encodeJpg(image, quality: quality);
-        });
+        final jpg = await compute(_encodeJpeg, (png, quality));
         if (jpg == null) continue;
         final w = page.width * 72.0 / _dpi;
         final h = page.height * 72.0 / _dpi;

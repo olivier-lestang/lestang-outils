@@ -740,6 +740,22 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 110, europe aux seules cotes, compresseur PDF repris, icones
+  en documents SVG** : l icone Europe perd ses frontieres interieures,
+  seules les bordures terre/mer restent ( make_card_icons.py : les
+  aretes des anneaux de geo.db sont arrondies et comptees, une arete
+  partagee par deux pays est une frontiere et saute, une arete en
+  simple exemplaire est une cote ou une coupe du cadre et reste ;
+  les fragments sous-pixel disparaissent apres simplification,
+  46 chaines ) ; le compresseur PDF passe par compute et une
+  fonction de premier niveau _encodeJpeg ( l Isolate.run ecrit dans
+  l etat de l ecran fermait sur l arbre des elements, un completer
+  non envoyable soulevait « Illegal argument in isolate message :
+  object is unsendable », le message record reste envoyable ) ;
+  les trois icones de cartes existent desormais en documents de
+  travail SVG dans assets/icon ( france.svg, europe.svg, monde.svg,
+  meme geometrie que lib/cards_icons.dart, non embarquees dans
+  l application ).
 - **Lot 109, habillage du panneau et des icones, compresseur PDF
   diagnostique ( code seul )** : le panneau laterale passe au degrade
   bleu clair ( dbeafe vers bfdbfe, bordure 93c5fd, le theme sombre
