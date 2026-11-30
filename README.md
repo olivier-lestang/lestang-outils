@@ -724,6 +724,36 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 100 de la deuxieme chasse aux conjugaisons ( code seul )** : les
+  corrections se deduisent du moteur quand les donnees restent
+  muettes ; l italien affichait la citation litteraire des composes
+  pronominaux sur toutes les personnes ( « sono lavatosi » ), les
+  2 498 verbes clitiques retrouvent le pronom devant l auxiliaire
+  et l accord du participe ( « mi sono lavato », « ci siamo lavati »,
+  « me la sono cavata », « gliel ho fatta » avec l elision ), le
+  passe infinitif portait la premiere personne de l auxiliaire au
+  lieu de son infinitif ( « ho parlato » devenait « avere parlato »,
+  « essersi lavato », « avergliela fatta » ) ; le meme defaut
+  touchait l espagnol et le portugais ( « ha amado » devient
+  « haber amado », « habersela freido » avec le clitique et son
+  accent, « tenho falado » devient « ter falado » ) ; l imperatif
+  espagnol des quatre verbes pronominaux que la base laissait vide
+  se derive de la base simple avec l accent ecrit qui suit le
+  decallage de la syllabe tonique ( « aleg-rate » ecrit avec l
+  accent, « aleg-remonos », « aleg-raos » sans accent, « dig-nate »,
+  « ilumi-nate », « ilumi-nese » ), les composes des combinaisons
+  idiomatiques espagnoles remettent le clitique devant l auxiliaire
+  ( « me la he freido », « le he chingado » ) ; les 17 participes
+  italiens que le generateur laissait vides sont restitues
+  ( famille « volto », « striso », « permasto », « sospinto »,
+  verifications Treccani, Crusca et Wikizionario, « suggere » reste
+  vide : son participe ne s emploie pas ) ; l allemand abandonne
+  les deuxiemes personnes archaiques « lasest » et « assest »
+  ( « last », « asst » ecrit avec son s z ) ; le participe francais
+  « ete » remplit les quatre cases de sa ligne ( invariable ) ; le
+  balayage des 60 402 verbes passe au test permanent avec le refus
+  des accents toniques italiens, 18 assertions ciblees de plus
+  ( 126 au total ) ;
 - **Lot 99 de la grande verification des conjugaisons ( code seul )** : les
   60 402 verbes conjugues des huit langues a modele passent au balayage
   complet ( plus les 19 070 verbes irreguliers anglais ), le constat :

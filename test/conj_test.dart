@@ -25,6 +25,11 @@ void _cleanScan() {
             if (x == '-' || x != x.trim()) {
               bad.add('$l $v ${m.name}|${tn.name}: "$x"');
             }
+            // the Italian generator must not leave its dictionary
+            // stress marks on the non-final syllables
+            if (l == 'it' && RegExp(r'[àèìòùéó][A-Za-z]').hasMatch(x)) {
+              bad.add('it $v ${m.name}|${tn.name} stress: "$x"');
+            }
           }
         }
       }
@@ -143,6 +148,39 @@ void _verify() {
   expect_(
       cell('es', 'teñir', 'Participio', 'presente', 0) == 'tiñendo',
       'es gerundio teñir (endo after ñ)');
+  // the pronominal imperative the template left empty is derived
+  final impTu = cell('es', 'alegrarse', 'Imperativo', 'presente', 0);
+  expect_(impTu == 'alégrate', 'es alégrate (got: $impTu)');
+  expect_(
+      cell('es', 'alegrarse', 'Imperativo', 'presente', 1) == 'alegrémonos' &&
+          cell('es', 'alegrarse', 'Imperativo', 'presente', 2) == 'alegraos' &&
+          cell('es', 'alegrarse', 'Imperativo', 'presente', 3) == 'alégrese' &&
+          cell('es', 'alegrarse', 'Imperativo', 'presente', 4) == 'alégrense',
+      'es alegrarse imperative persons');
+  expect_(
+      cell('es', 'dignarse', 'Imperativo', 'presente', 0) == 'dígnate' &&
+          cell('es', 'iluminarse', 'Imperativo', 'presente', 0) == 'ilumínate',
+      'es dignarse/iluminarse tú');
+  // the infinitivo compuesto carries haber itself (+ the clitic)
+  expect_(
+      cell('es', 'amar', 'Infinitivo', 'compuesto', 0) == 'haber amado' &&
+          cell('es', 'ser', 'Infinitivo', 'compuesto', 0) == 'haber sido',
+      'es compuesto haber');
+  expect_(
+      cell('es', 'alegrarse', 'Infinitivo', 'compuesto', 0) ==
+          'haberse alegrado',
+      'es compuesto pronominal');
+  expect_(
+      cell('es', 'chingarle', 'Infinitivo', 'compuesto', 0) ==
+          'haberle chingado' &&
+          cell('es', 'chingarle', 'Indicativo', 'pretérito perfecto compuesto', 0) == 'le he chingado',
+      'es chingarle compounds');
+  expect_(
+      cell('es', 'freírsela', 'Infinitivo', 'compuesto', 0) ==
+          'habérsela freído' &&
+          cell('es', 'freírsela', 'Indicativo', 'pretérito perfecto compuesto', 0) == 'me la he freído' &&
+          cell('es', 'freírsela', 'Indicativo', 'pretérito perfecto compuesto', 4) == 'os la habéis freído',
+      'es freírsela compounds');
 
   // IT
   expect_(cell('it', 'capire', 'Indicativo', 'presente', 1) == 'capisci',
@@ -172,6 +210,41 @@ void _verify() {
   final scPp = cell('it', 'scomparire', 'Indicativo', 'passato prossimo', 3);
   expect_(scPp == 'siamo scomparsi',
       'it scomparire pp noi plural (got: $scPp)');
+  // the clitic compounds of the pronominal verbs
+  expect_(
+      cell('it', 'lavarsi', 'Indicativo', 'passato prossimo', 0) == 'mi sono lavato' &&
+          cell('it', 'lavarsi', 'Indicativo', 'passato prossimo', 3) == 'ci siamo lavati',
+      'it lavarsi compounds');
+  expect_(
+      cell('it', 'andarsene', 'Indicativo', 'passato prossimo', 0) == 'me ne sono andato' &&
+          cell('it', 'andarsene', 'Indicativo', 'passato prossimo', 3) == 'ce ne siamo andati',
+      'it andarsene compounds');
+  expect_(
+      cell('it', 'cavarsela', 'Indicativo', 'passato prossimo', 0) == 'me la sono cavata' &&
+          cell('it', 'cavarsela', 'Indicativo', 'passato prossimo', 3) == 'ce la siamo cavate',
+      'it cavarsela compounds');
+  expect_(
+      cell('it', 'fargliela', 'Indicativo', 'passato prossimo', 0) == 'gliel\u2019ho fatta',
+      'it fargliela compound (got: ${cell('it', 'fargliela', 'Indicativo', 'passato prossimo', 0)})');
+  // the passato infinitive carries the auxiliary infinitive
+  expect_(
+      cell('it', 'parlare', 'Infinito', 'passato', 0) == 'avere parlato' &&
+          cell('it', 'venire', 'Infinito', 'passato', 0) == 'essere venuto',
+      'it infinito passato');
+  expect_(
+      cell('it', 'lavarsi', 'Infinito', 'passato', 0) == 'essersi lavato' &&
+          cell('it', 'cavarsela', 'Infinito', 'passato', 0) == 'essersela cavata' &&
+          cell('it', 'fargliela', 'Infinito', 'passato', 0) == 'avergliela fatta',
+      'it infinito passato clitic');
+  // the participles the generator left empty
+  expect_(
+      cell('it', 'volvere', 'Participio', 'passato', 0) == 'volto' &&
+          cell('it', 'volvere', 'Indicativo', 'passato prossimo', 3) == 'abbiamo volto',
+      'it volvere participle');
+  expect_(
+      cell('it', 'stridere', 'Participio', 'passato', 0) == 'striso' &&
+          cell('it', 'esimersi', 'Participio', 'passato', 0) == 'esimo',
+      'it participle overrides');
 
   // PT
   final pnPt =
@@ -196,6 +269,11 @@ void _verify() {
       cell('pt', 'ir', 'Imperativo', 'presente', 1) == 'vá' &&
           cell('pt', 'ir', 'Imperativo', 'presente', 4) == 'vão',
       'pt ir imperative');
+  // the infinitivo composto carries ter itself
+  expect_(
+      cell('pt', 'falar', 'Infinitivo', 'composto', 0) == 'ter falado' &&
+          cell('pt', 'ser', 'Infinitivo', 'composto', 0) == 'ter sido',
+      'pt composto ter');
   expect_(games['pt']!.definition('falar').isNotEmpty, 'pt def falar');
 
   // DE
@@ -210,6 +288,18 @@ void _verify() {
       cell('de', 'sprechen', 'Konjunktiv II', 'Präsens', 1) ==
           'würdest sprechen',
       'de sprechen Konjunktiv II');
+  // the old 2sg of the Präteritum gives way to the modern forms
+  expect_(
+      cell('de', 'lesen', 'Indikativ', 'Präteritum', 1) == 'last' &&
+          cell('de', 'essen', 'Indikativ', 'Präteritum', 1) == 'aßt',
+      'de lesen/essen modern 2sg');
+
+  // FR: "été" fills the four cells of the participle row
+  expect_(
+      cell('fr', 'être', 'Participe', 'passé', 0) == 'été' &&
+          cell('fr', 'être', 'Participe', 'passé', 1) == 'été' &&
+          cell('fr', 'être', 'Participe', 'passé', 3) == 'été',
+      'fr être participe invariable');
 
   // counts
   final counts = {
