@@ -740,6 +740,22 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 111, europe lisible : les iles sous la Corse et les points
+  interieurs sautent ( code seul )** : l icone Europe garde six
+  dessins, le continent uni ( le Jutland coud a la marche cotiere ),
+  la Grande-Bretagne, l Irlande, la Sicile, la Sardaigne et la Corse
+  ( make_card_icons.py : l aire d un anneau se pese en degres carres
+  plomber par le cosinus de la latitude moyenne, les anneaux plus
+  petits que la Corse sortent de la boite du continent ; ce qui
+  reste des frontieres terrestres jamais dessinees pareil des deux
+  cotes — enclaves ( Bosnie, Andorre, Liechtenstein ) et lambeaux de
+  couture — vit cache dans la masse terrestre, drop_nested le jette :
+  une chaine dont tous les points s abritent dans une autre chaine
+  gardee, ou a moins de 0,002 degre de son contour, n est pas une
+  cote ; le seuil se pilote par EPS, la Corse reste par construction
+  ) ; plus de points isoles dans les mers ni de griffures dans
+  l interieur du continent, le panneau gagne en lisibilite sans
+  perdre une seule terre exploitable a cette echelle.
 - **Lot 110, europe aux seules cotes, compresseur PDF repris, icones
   en documents SVG** : l icone Europe perd ses frontieres interieures,
   seules les bordures terre/mer restent ( make_card_icons.py : les

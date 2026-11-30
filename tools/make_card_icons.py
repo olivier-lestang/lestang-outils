@@ -18,7 +18,13 @@
    two rings share runs between two drawn countries and vanishes, an
    edge that only one ring claims is a coast ( or the cut of the box
    at the eastern edge, which stays ). The landlocked countries
-   contribute nothing, the continent reads as one land.
+   contribute nothing, the continent reads as one land. What the
+   unmatched ends of a land border leave behind — an enclave the two
+   sides draw apart ( Bosnia, Andorra, Liechtenstein ) or a sliver
+   of a border the two neighbours never digitised alike — sits
+   inside the landmass: the chains another chain surrounds go. The
+   islands smaller than Corsica go too, so the shores of the icon
+   stay readable at panel scale.
    The rings are simplified with a Douglas-Peucker pass, projected on
    a flat chart ( x scaled by the cosine of the middle latitude, like
    the France map of the application ) then fitted into a 24x24
@@ -29,6 +35,7 @@
    sits in pubspec ).
    Usage: python3 tools/make_card_icons.py  (idempotent)
    SPDX-License-Identifier: MIT."""
+import math
 import os
 import sqlite3
 import struct
@@ -42,6 +49,7 @@ SVG = os.path.join(HERE, '..', 'assets', 'icon', '%s.svg')
 VP = 24.0
 PAD = 2.0  # margin of the frame rings
 EDGE = 1.0  # margin of the rings that hang outside the frame
+EPS = 0.002  # a sliver nearer than this to a shore counts as surrounded
 X_FRANCE = 0.6917  # cos(46.245), the x scale of the France map
 X_EUROPE = 0.6634  # cos(48.45), the middle latitude of the continent box
 
@@ -69,6 +77,20 @@ def inside(pts, x0, x1, y0, y1):
     return all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in pts)
 
 
+def area(ring):
+    """the surface of a ring, square degrees with x shrunk by the
+       cosine of the middle latitude: a Danish island and a Balearic
+       island of the same extent measure the same, the comparison
+       against Corsica stays fair across the latitudes of the box"""
+    c = math.cos(math.radians(sum(p[1] for p in ring) / len(ring)))
+    s = 0.0
+    for i in range(len(ring)):
+        ax, ay = ring[i][0] * c, ring[i][1]
+        bx, by = ring[(i + 1) % len(ring)][0] * c, ring[(i + 1) % len(ring)][1]
+        s += ax * by - bx * ay
+    return abs(s) / 2
+
+
 def france_rings(all_rings):
     """metropolitan France ( the ring that reaches the Atlantic west of
        Brittany ) plus Corsica ( the ring east of longitude 8.4 );
@@ -85,11 +107,13 @@ def france_rings(all_rings):
     return metro + corsica, metro
 
 
-def europe_rings(all_rings):
-    """the rings fully inside the box of the continent, the small
-       islands of twenty-five points or less stay out"""
+def europe_rings(all_rings, smallest):
+    """the rings fully inside the box of the continent, none smaller
+       than [smallest] — the islands below Corsica stay out, the icon
+       keeps the shores that read at panel scale"""
     return [r for r in all_rings
-            if inside(r, -10.7, 28.5, 35.9, 61.0) and len(r) > 25]
+            if inside(r, -10.7, 28.5, 35.9, 61.0) and len(r) > 25
+            and area(r) >= smallest]
 
 
 def coast_chains(rings):
@@ -131,6 +155,54 @@ def coast_chains(rings):
             if len(chain) >= 3 and len(set(chain)) >= 3:
                 chains.append([(x, y) for x, y in chain])
     return chains
+
+
+def enclosed(chain, poly, eps):
+    """True when every point of [chain] sits inside [poly] or within
+       eps of its outline: the eps keeps a sliver pasted along a land
+       border enclosed, an island resting in a bay stays out"""
+    eps2 = eps * eps
+    for x, y in chain:
+        hit = False
+        winding = False
+        j = len(poly) - 1
+        for i in range(len(poly)):
+            xi, yi = poly[i]
+            xj, yj = poly[j]
+            if (yi > y) != (yj > y) and \
+                    x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                winding = not winding
+            """ the distance of the point to the segment, only when the
+                segment even comes near: most segments sit far away """
+            dx, dy = xj - xi, yj - yi
+            if min(xi, xj) - eps <= x <= max(xi, xj) + eps and \
+                    min(yi, yj) - eps <= y <= max(yi, yj) + eps:
+                t = 0.0 if dx == dy == 0 else \
+                    ((x - xi) * dx + (y - yi) * dy) / (dx * dx + dy * dy)
+                t = max(0.0, min(1.0, t))
+                px, py = xi + t * dx, yi + t * dy
+                if (x - px) ** 2 + (y - py) ** 2 < eps2:
+                    hit = True
+            j = i
+        if not (winding or hit):
+            return False
+    return True
+
+
+def drop_nested(chains):
+    """the chains another chain surrounds go: what sits inside a
+       landmass is not a shore, it is the unmatched end of a land
+       border ( an enclave the two sides draw apart, a sliver the two
+       neighbours never digitised alike ); EPS is the reach that
+       still counts a border-pasted sliver as surrounded"""
+    kept = []
+    for chain in sorted(chains, key=area, reverse=True):
+        poly = chain[:-1] if chain[0] == chain[-1] else chain
+        if any(enclosed(chain, k[:-1] if k[0] == k[-1] else k, EPS)
+               for k in kept):
+            continue
+        kept.append(chain)
+    return kept
 
 
 def simplify(pts, eps):
@@ -252,7 +324,8 @@ def main():
     fr_chains = [r + [r[0]] for r in fr_rings]
     france = fit(fr_chains, X_FRANCE, 0.03,
                  frame=[fr_frame[0] + [fr_frame[0][0]]])
-    europe = fit(coast_chains(europe_rings(all_rings)), X_EUROPE, 0.12)
+    europe = fit(drop_nested(coast_chains(
+        europe_rings(all_rings, area(fr_rings[1])))), X_EUROPE, 0.12)
     src = '''/* The map icons of the side panel, generated by
    tools/make_card_icons.py from the world borders of the embedded
    geo.db ( France and Europe ) and from plain geometry ( the globe ).
@@ -273,7 +346,8 @@ const _franceChains = <List<double>>[
 /* Europe: the sea shores of the continent box, longitude -10.7 to
    28.5, latitude 35.9 to 61 — the land borders between the drawn
    countries vanish, the cut at the eastern edge of the box stays
-   open. */
+   open, the islands smaller than Corsica and the unmatched ends of
+   land borders that sit inside a landmass stay out. */
 const _europeChains = <List<double>>[
 %(europe)s
 ];
