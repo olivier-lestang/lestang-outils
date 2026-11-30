@@ -54,6 +54,7 @@
 # PATH ( ex. Windows : C:\Program Files\Tesseract-OCR\tesseract.exe ).
 # SPDX-License-Identifier : MIT
 import concurrent.futures as cf
+import difflib
 import json
 import os
 import re
@@ -361,11 +362,13 @@ def phase_ocr(limite, psm=3, tranche=None):
 
 # marqueurs de classe grammaticale tels que l OCR les lit :
 # « vb. » souvent rendu « tb. », « îb. », « ob. », « -:b. »...
-CLASSE = re.compile(r'[vVtTuTîÎoO1-][bvbhi]\.\s*[IVX0-9,]')
+# le point est parfois avale ( « vb IV » )
+CLASSE = re.compile(r'[vVtTuTîÎoO1-][bvbhi]\.?\s*[IVX0-9,]')
 # debut d article voisin : capitales suivies d un marqueur de classe
 VOISIN = re.compile(
-    r'\n\s*[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚa-zăâîșțşţ]*\s+'
-    r'(?:[vVtTuTîÎoO1-][bvbhi]\.\s*[IVX0-9]|s\.\s*[aifmn]|adj\.|'
+    r'\n\s*[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚa-zăâîșțşţ]*'
+    r'(?:,\s*-\w{1,3})?\s+'
+    r'(?:[vVtTuTîÎoO1-][bvbhi]\.?\s*[IVX0-9]|s\.\s*[aifmn]|adj\.|'
     r'subst\.|num\.|adv\.|prep\.|pron\.|interj\.)', re.IGNORECASE)
 # frontieres internes : sens numeros « || 2° », intros « — Trans. »
 SENS2 = re.compile(r'\|\|\s*\d|—\s*(?:Trans|Intrans|Refl|Fig|Spec|'
@@ -374,6 +377,11 @@ SENS2 = re.compile(r'\|\|\s*\d|—\s*(?:Trans|Intrans|Refl|Fig|Spec|'
 ETYM = re.compile(r'—\s*(?:[NX][\.,]?\s*(?:din|de\s)|Derivat|Probabil)')
 # un sens verbal du DA contient un infinitif « A face ... »
 INF = re.compile(r'(?:^|[^a-zăâîșțşţ])A\s[a-zăâîșțşţ]{2,}')
+# renvoi a un autre article : « v. bătători. », « ș. d. v. înnăbuşi »
+REDIR = re.compile(r'\bv\.\s*[a-zăâîșțşţ]{3,}|[șs]\.\s*d\.\s*v\.')
+# serie de gloses fran9aises numerotees : le DA definit parfois
+# les sens par de simples gloses « 1. Embrener. 2, S'embrener »
+GLOSES = re.compile(r'\d+\s*[.°,]\s*[A-ZÀ-ÿÉ]\w{2,}\b')
 
 
 def texte_pages(cle, psm=3):
@@ -409,28 +417,43 @@ def extrait_sens(texte, vedette, max_sens=3):
     gagne. On coupe aux sens numeros « || 2° », aux intros
     « — Trans. » et a l etymologie « — N. din ... ». Un sens ne
     garde que ses premieres phrases et doit contenir un infinitif
-    roumain. Coquilles conservees."""
+    roumain. Si l OCR a defigure la vedette ( ÎMDBLĂNI pour
+    ÎMBLĂNI ), un second passage flou ( similarite >= 0.82 apres
+    pliage ) recupere les coquilles ; il exige un marqueur de
+    classe pour ne pas confondre les articles. Coquilles
+    conservees."""
     plie_v = plie(vedette)
     best, note_best = None, -99
-    for m in re.finditer(r'([A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ'
-                         r'a-zăâîșțşţ]*)', texte):
-        if plie(m.group(1)) != plie_v:
-            continue
-        apres = texte[m.end():m.end() + 90]
-        note = 0
-        avant = texte[max(0, m.start() - 1):m.start()]
-        if avant in ('\n', ' ', ''):
-            note += 1                       # debut de ligne
-        if CLASSE.search(apres[:30]):
-            note += 4
-        if re.search(r'\b[IVX]{1,4}\b\s*[,.]?\s*[„"]', apres):
-            note += 2
-        if '„' in apres[:60]:
-            note += 1
-        if re.search(r'\bs\.\s*[aifmn]\b|\badj\.|\bsubst\.', apres[:30]):
-            note -= 5                        # article non verbal voisin
-        if note > note_best:
-            best, note_best = m, note
+    for flou in (False, True):
+        if flou and best is not None:
+            break
+        for m in re.finditer(r'([A-ZĂÂÎȘȚŞŢÁÉÍÓÚ]{2,}[A-ZĂÂÎȘȚŞŢÁÉÍÓÚ'
+                             r'a-zăâîșțşţ]*)', texte):
+            c = plie(m.group(1))
+            if c != plie_v:
+                if (not flou or difflib.SequenceMatcher(
+                        None, c, plie_v).ratio() < 0.82):
+                    continue
+            apres = texte[m.end():m.end() + 90]
+            note = 0
+            avant = texte[max(0, m.start() - 1):m.start()]
+            if avant in ('\n', ' ', ''):
+                note += 1                       # debut de ligne
+            if CLASSE.search(apres[:30]):
+                note += 4
+            if re.search(r'\b[IVX]{1,4}\b\s*[,.]?\s*[„"]', apres):
+                note += 2
+            if '„' in apres[:60]:
+                note += 1
+            if re.search(r'\bs\.\s*[aifmn]\b|\badj\.|\bsubst\.',
+                         apres[:30]):
+                note -= 5                        # article non verbal
+            if flou and not CLASSE.search(apres[:30]):
+                note -= 3         # le flou exige un marqueur de classe
+            if note > note_best:
+                best, note_best = m, note
+        if flou and note_best >= 0:
+            break
     if best is None or note_best < 0:
         return None
     bout = texte[best.start():]
@@ -454,15 +477,28 @@ def extrait_sens(texte, vedette, max_sens=3):
         corps = re.sub(r'^\d+\s*[°*°.)]*\s*', '', corps)
         corps = corps.strip(' ,;:|')
         phrases = re.split(r'(?<=\.)\s+(?=[A-ZĂÂÎȘȚŞŢ„"(\d])', corps)
+        s = None
         garde = []
         for p in phrases:
             garde.append(p)
-            if len(' '.join(garde)) >= 60:
+            cand = re.sub(r'\s+', ' ', ' '.join(garde)).strip(' ,;')
+            renvoi = bool(REDIR.search(cand))
+            if renvoi and not INF.search(cand):
+                # renvoi « v. bătători. » : plus court mais valide
+                if len(cand) >= 6 and len(cand.split()) >= 2:
+                    s = cand
                 break
-        s = re.sub(r'\s+', ' ', ' '.join(garde)).strip(' ,;')
-        if not INF.search(s):
-            continue            # glose etrangere ou article voisin
-        if len(s) >= 25 and len(s.split()) >= 4:
+            if INF.search(cand) and len(cand) >= 25 \
+                    and len(cand.split()) >= 4:
+                s = cand           # accumulate jusqu a l infinitif
+                break
+            if len(cand) >= 400:
+                break
+        if s is None:
+            # gloses fran9aises numerotees seules ( ex. regionalismes )
+            if len(GLOSES.findall(corps)) >= 2 and len(corps) >= 20:
+                s = corps
+        if s:
             sens.append(s[:280])
     return sens or None
 
