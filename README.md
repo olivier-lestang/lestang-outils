@@ -724,6 +724,28 @@ Détail du procédé :
   « {Term|...}} » convertis en etiquettes textuelles ;
   cf. tools/clean_ocr2.py ). Plus aucun residu detecte ;
   total inchange : 176 941 sens, 0 sans source.
+- **Lot 104, tri corpus des variantes « alternative form of » ( code seul )**
+  : le lot 103 laissait les variantes que leurs definitions marquent
+  comme « alternative form of » d un autre mot present ; elles sont
+  triees par la frequence des sous-titres ( corpus OpenSubtitles 2018,
+  listes hermitdave/FrequencyWords, le portugais verifie sur les
+  listes europeenne et bresilienne ) : la variante est ignoree au
+  chargement quand aucune de ses formes flechies n apparait dans le
+  corpus ; 772 entrees disparaissent : anglais 7 ( « stymy »,
+  « rarify », « zombiefy »... ), francais 26 ( « abandouner »,
+  « subtendre », « alcoholiser », « écarbouiller »... ), espagnol 79
+  ( « anihilar », « manutener », « lambear », « dezmar »... ),
+  italien 444 ( « abondare », « iudicare », « hospitare », les
+  prefixes sopr-/sovr- et trans-/tras-... ), portugais 46 ( « startar
+  », « atenazar », « apoupar »... ), allemand 21 ( « hupfen »,
+  « rören », « kebbeln », les -ieren avant 1902... ), roumain 133
+  ( « micșura », « îmbla », « coprinde »... ), polonais 7 et tcheque
+  9 ( nouvelle cle « cs » ) ; les variantes vivantes restent :
+  « appeller » ( fr ), « resbalar » ( pt, bresilien ), « schmooz »,
+  « advertize » ( en ), « laudare » ( it )... ; 1 assertion ciblee
+  s ajoute ( total 151 ) ; comptes : en 17 148, fr 8 470, es 8 733,
+  de 4 120, it 11 975, pt 5 940, pl 9 052, cs 4 134, ro 6 646, les
+  bases binaires restent inchangees.
 - **Lot 103, chasse aux anciennes orthographes ( code seul )** : les
   neuf bases contenaient des graphies passees que leurs definitions
   marquent comme forme obsolete, archaique, datee, non standard ou

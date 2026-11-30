@@ -437,15 +437,15 @@ void _verify() {
 
   // counts
   final counts = {
-    'fr': 8496,
-    'en': 17155,
-    'es': 8812,
-    'de': 4141,
-    'it': 12419,
-    'pt': 5986,
-    'pl': 9059,
-    'cs': 4143,
-    'ro': 6779
+    'fr': 8470,
+    'en': 17148,
+    'es': 8733,
+    'de': 4120,
+    'it': 11975,
+    'pt': 5940,
+    'pl': 9052,
+    'cs': 4134,
+    'ro': 6646
   };
   for (final e in counts.entries) {
     expect_(games[e.key]!.set.verbs.length == e.value,
@@ -534,12 +534,12 @@ void _verify() {
           games['ro']!.definition('lucra').isNotEmpty,
       'ro def lucra');
   for (final e in {
-    'fr': 1537,
-    'en': 15512,
-    'es': 3601,
-    'de': 3861,
-    'it': 11940,
-    'pt': 5502
+    'fr': 1511,
+    'en': 15505,
+    'es': 3522,
+    'de': 3840,
+    'it': 11496,
+    'pt': 5456
   }.entries) {
     final w = games[e.key]!
         .set
@@ -686,5 +686,22 @@ void _verify() {
           !games['ro']!.set.verbs.contains('sii') &&
           games['ro']!.set.verbs.contains('fi'),
       'pl and ro old spellings dropped, modern kept');
+  // lot 104 : the "alternative form of" variants flagged by the
+  // definitions were sorted by corpus frequency ( OpenSubtitles
+  // 2018 ) ; the ones with zero frequency lose their place to the
+  // modern twin, the living variants stay
+  expect_(
+      !games['fr']!.set.verbs.contains('subtendre') &&
+          games['fr']!.set.verbs.contains('sous-tendre') &&
+          !games['en']!.set.verbs.contains('stymy') &&
+          games['en']!.set.verbs.contains('stymie') &&
+          !games['it']!.set.verbs.contains('iudicare') &&
+          games['it']!.set.verbs.contains('giudicare') &&
+          !games['pt']!.set.verbs.contains('startar') &&
+          games['pt']!.set.verbs.contains('estartar') &&
+          games['pt']!.set.verbs.contains('resbalar') &&
+          !games['ro']!.set.verbs.contains('micșura') &&
+          games['ro']!.set.verbs.contains('micșora'),
+      'dead variants dropped, living variants kept');
   print('TESTS OK: $ok');
 }
