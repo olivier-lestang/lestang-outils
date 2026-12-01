@@ -437,7 +437,7 @@ class _TileIconState extends State<_TileIcon> {
           child: Image.file(
             File(_path!),
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => _pastille(label),
+            errorBuilder: (_, _, _) => _pastille(label),
           ),
         ),
       );
