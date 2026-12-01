@@ -975,11 +975,21 @@ Détail du procédé :
   langue a change depuis ; le français des gloses reste tel
   quel ( il est historique ), et l accord â/î du DA est deja
   celui de la reforme de 1993 ( rien a corriger de ce cote ).
-  ( 1 ) Pronoms et adverbes archaiques : les mots en -va
-  perdent l a-breve final de 1904 ( cineva, cuiva, undeva,
-  altceva ), « aci » devient « aici », « sant » devient
-  « sunt », « cind » devient « cand ». ( 2 ) La preposition
-  « pre » ( l ancien accusatif ) devient « pe » ; garde :
+  Les guillemets du DA recouvrent autant les gloses françaises
+  que les citations roumaines ( renvois « „A nimici/a anulă... »,
+  « (pe lăngă cineva) » ) : les regles aux motifs impossibles
+  en français ( a-breve, i-circonflexe, s/t a virgule )
+  s appliquent donc aussi dedans, seuls « aci », « pre » et
+  « po » restent hors gloses, et « Prans » garde sa correction
+  meme dans une glose française ( marque de region, pas
+  d orthographe française ). ( 1 ) Pronoms et adverbes
+  archaiques : toute la famille en -va de 1904 perd son
+  a-breve final, parfois lu a-circonflexe par l OCR ( cineva,
+  cuiva, undeva, ceva, altceva, altcineva ; « sant » devient
+  « sunt », « santeti » devient « sunteti », « oaricine »
+  devient « oricine », « aci » devient « aici », « cind »
+  devient « cand » ). ( 2 ) La preposition « pre » ( l ancien
+  accusatif ) et son OCR « po » deviennent « pe » ; garde :
   « pret » et ses derives ne bougent pas, le « pre- » des
   troncations est refuse, les gloses françaises sont
   epargnees. ( 3 ) Les elisions de 1904 prennent le trait
@@ -989,20 +999,24 @@ Détail du procédé :
   Les infinitifs de 1904 apres « a » et ses clitiques
   ( se, nu, o, le, i, si ) finissaient par l a-breve, le
   « ea » long s ecrivait « e-a » ( « a lua », « a avea »,
-  « a sta », « a se aseza », « a marita », « a insura » )
-  : la correction ne s applique que si le verbe moderne
-  existe dans les lexiques du depot ( tools/native_ro.json
-  et tools/da_ocr/da_verbes.json, script a lancer de la
-  racine ) ; « a umplea » reste en place ( pas un infinitif
-  de dictionnaire ) et passe au rapport. ( 5 ) OCR : « ete »
-  devient « etc » devant le point ou la virgule, « Prans »
-  devient « Trans » ( le P lu pour le T ), « s'au » devient
-  « s-au ». Tour a blanc sans --ecrire, idempotent, ne
-  touche que la source DA ( la definition ro. Wiktionary
-  reste en tete ), a lancer apres da_rename.py et
-  da_ortho.py, puis committer la base ; les troncations
-  douteuses ( « adeva », « inva », « la cova », « a ma » )
-  restent en place et sont listees dans le rapport.
+  « a sta », « a se aseza », « a marita », « a insura » ),
+  guillemets compris : la correction ne s applique que si le
+  verbe moderne existe dans les lexiques du depot
+  ( tools/native_ro.json et tools/da_ocr/da_verbes.json,
+  script a lancer de la racine ) ; « a umplea » reste en
+  place ( pas un infinitif de dictionnaire ) et passe au
+  rapport. ( 5 ) OCR : « ete » devient « etc » devant le point
+  ou la virgule, « Prans » devient « Trans » ( le P lu pour
+  le T ), « s'au » devient « s-au ». Sur la base passee au
+  premier passage, le second ( guillemets compris, famille
+  -va, po ) touche encore 240 sens. Tour a blanc sans
+  --ecrire, idempotent, ne touche que la source DA ( la
+  definition ro. Wiktionary reste en tete ), a lancer apres
+  da_rename.py et da_ortho.py, puis committer la base ; les
+  troncations douteuses ( « adeva », « inva », « la cova »,
+  « a ma », les mots colles « peceva », « cinevas. » ) et
+  les verbes trop abimes par l OCR restent en place et sont
+  listes dans le rapport.
 - **Lot 121, coherence orthographique des sens du Dictionarul Academiei
   ( script )** : tools/da_ortho.py harmonise les sens DA graves dans
   conjugation_ro.db avec le reste de la base. ( 1 ) Diacritiques a
