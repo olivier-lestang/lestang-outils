@@ -3,7 +3,11 @@
    and the countries ( geo.db ), the Chinese vocabulary ( hsk.db ).
    They travel in the assets under assets/db/, the first opening of
    each copies it to the application folder; the copy is refreshed
-   whenever its version ( meta table ) differs from databaseVersion.
+   whenever its stamped version ( meta table ) differs from the
+   manifest of the bundle, assets/db/versions.json, written by the
+   tools ( tools/db_versions.py ): the stamped version of a database
+   is the fingerprint of its content, so the installed copy follows
+   every change of the embedded databases.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -28,15 +32,32 @@ final Map<String, ConjugTables> _conjCache = {};
 final Map<String, GeoLayer> _layerCache = {};
 final Map<String, List<NamedPoint>> _pointCache = {};
 
-/// The version of the embedded data, to keep in sync with the meta value
-/// written by tools/migrate_dbs.py and tools/build_db.py.
-const databaseVersion = '1.6.0';
+/* The version manifest of the bundled databases: one entry per
+   database, the content fingerprint the tools stamped in its meta
+   table ( tools/db_versions.py writes both ). Loaded once; a bundle
+   without the manifest never refreshes its installed copies. */
+Map<String, String>? _dbVersions;
+
+Future<Map<String, String>> _bundledVersions() async {
+  final cached = _dbVersions;
+  if (cached != null) return cached;
+  final out = <String, String>{};
+  try {
+    final raw = await rootBundle.loadString('assets/db/versions.json');
+    for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries) {
+      out[e.key] = e.value as String;
+    }
+  } catch (_) {
+    /* no manifest in this bundle: nothing can be proven out of date */
+  }
+  return _dbVersions = out;
+}
 
 /// Opens one of the embedded databases: the first time, the asset is
 /// copied to disk. The installed copy is refreshed from the asset
-/// whenever its version ( meta table ) differs: without this, the
-/// database of the first launch would stay forever, even after an
-/// application update.
+/// whenever its stamped version differs from the manifest entry:
+/// without this, the database of the first launch would stay forever,
+/// even after an application update or a rebuilt database.
 Future<Database> openAssetDb(String name) async {
   final cached = _dbs[name];
   if (cached != null) return cached;
@@ -44,16 +65,22 @@ Future<Database> openAssetDb(String name) async {
   final path = p.join(dir.path, name);
   final f = File(path);
   if (f.existsSync()) {
+    final attendue = (await _bundledVersions())[name];
     var upToDate = false;
-    try {
-      final probe = sqlite3.open(path, mode: OpenMode.readOnly);
-      final rs =
-          probe.select('SELECT value FROM meta WHERE key=?', ['version']);
-      upToDate =
-          rs.isNotEmpty && (rs.first['value'] as String) == databaseVersion;
-      probe.dispose();
-    } catch (_) {
-      upToDate = false;
+    if (attendue != null) {
+      try {
+        final probe = sqlite3.open(path, mode: OpenMode.readOnly);
+        final rs =
+            probe.select('SELECT value FROM meta WHERE key=?', ['version']);
+        upToDate =
+            rs.isNotEmpty && (rs.first['value'] as String) == attendue;
+        probe.dispose();
+      } catch (_) {
+        upToDate = false;
+      }
+    } else {
+      /* no manifest entry for this database: keep the installed copy */
+      upToDate = true;
     }
     if (!upToDate) f.deleteSync();
   }

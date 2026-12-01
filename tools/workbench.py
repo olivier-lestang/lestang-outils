@@ -39,6 +39,8 @@ import os
 import sqlite3
 import sys
 
+import db_versions
+
 ICI = os.path.dirname(os.path.abspath(__file__))
 LG = ['fr', 'en', 'es', 'de', 'it', 'pt', 'pl', 'cs', 'ro']
 PR = {'fr': 'CONJ', 'en': 'EN', 'es': 'ES', 'de': 'DE', 'it': 'IT',
@@ -46,9 +48,6 @@ PR = {'fr': 'CONJ', 'en': 'EN', 'es': 'ES', 'de': 'DE', 'it': 'IT',
 SEC = '\x01'   # mot | definitions
 SENS = '\x03'  # sens | sens
 ETIQ = '\x04'  # etiquette | texte
-
-# meme valeur que databaseVersion dans lib/database.dart
-VERSION = '1.6.0'
 
 SCHEMA = """
 PRAGMA journal_mode=OFF;
@@ -95,6 +94,22 @@ def lit_sources_json(dossier):
 def table_sources(db):
     return [(i, n, c) for i, n, c in db.execute(
         'SELECT id, name, characters FROM sources ORDER BY id')]
+
+
+def fusionne_sources(refs, tab, lg):
+    """La reference commune des sources des bases : l UNION. Depuis le
+    lot 108 la source 22 ( Dictionarul Academiei ) ne vit que dans la
+    base du roumain, les tables sources des neuf bases ne sont plus
+    identiques ; un meme id qui porte deux noms ou deux jeux de
+    caracteres selon la base reste une erreur bloquante. refs vaut
+    None au premier passage."""
+    par_id = {i: (n, c) for i, n, c in (refs or [])}
+    for i, n, c in tab:
+        if i in par_id and par_id[i] != (n, c):
+            sys.exit('%s : la source %d (%s) contredit une autre base'
+                     % (lg, i, n))
+        par_id[i] = (n, c)
+    return [(i, n, c) for i, (n, c) in sorted(par_id.items())]
 
 
 def ecrit_sources_json(dossier, sources):
@@ -154,9 +169,24 @@ def chaines(db):
             'ORDER BY pos, rank'):
         sens = (ETIQ.join([et, tx]) if et is not None else tx)
         ent.setdefault(pos, []).append((verbe, sens))
-    s_defs = '\x02'.join(
-        ent[pos][0][0] + SEC + SENS.join(s for _, s in ent[pos])
-        for pos in sorted(ent))
+    # une definition gravee apres la premiere position de son verbe se
+    # fond dans le bloc de ce verbe : les 1896 definitions du
+    # Dictionarul Academiei du roumain vivent aux positions 6640 et
+    # suivantes, l application lit un bloc par verbe et la definition
+    # du dictionnaire historique suit celle du Wiktionary apres
+    # SENS ; les bases ou chaque position porte un verbe unique ( les
+    # huit autres langues ) ne fusionnent rien et ne changent pas
+    vu = {}
+    blocs = []
+    for pos in sorted(ent):
+        verbe = ent[pos][0][0]
+        sens = [s for _, s in ent[pos]]
+        if verbe in vu:
+            blocs[vu[verbe]][1].extend(sens)
+        else:
+            vu[verbe] = len(blocs)
+            blocs.append([verbe, sens])
+    s_defs = '\x02'.join(v + SEC + SENS.join(s) for v, s in blocs)
     return {'tpl': s_tpl, 'verbs': s_verbs,
             'defs': s_defs, 'vsrc': s_vsrc}
 
@@ -181,7 +211,7 @@ def verifier(dossier, chemin_brut):
     sources_transport = lit_sources_json(dossier)
     b = json.load(open(chemin_brut, encoding='utf-8'))
     tout_ok = True
-    refs_sources = None
+    refs_union = None
     for lg in LG:
         db = sqlite3.connect(chemin_base(dossier, lg))
         # les neuf bases doivent porter les memes tables et colonnes :
@@ -192,13 +222,11 @@ def verifier(dossier, chemin_brut):
                   'differentes de SCHEMA )' % lg)
             db.close()
             continue
-        # et la meme table sources
-        if refs_sources is None:
-            refs_sources = table_sources(db)
-        elif table_sources(db) != refs_sources:
-            tout_ok = False
-            print('%s : SOURCES DIVERGENTES ( table sources differente '
-                  'des autres bases )' % lg)
+        # les tables sources se fusionnent : depuis le lot 108 la
+        # source 22 ( Dictionarul Academiei ) ne vit que dans la base
+        # du roumain, un meme id qui contredit une autre base reste
+        # une erreur bloquante
+        refs_union = fusionne_sources(refs_union, table_sources(db), lg)
         s = chaines(db)
         pay = payload(db)
         diffs = [k for k in s if pay.get(k) != s[k]]
@@ -214,14 +242,14 @@ def verifier(dossier, chemin_brut):
         else:
             print('%s : schema, sources, tables, payload et raw.json '
                   'concordent' % lg)
-    if refs_sources is not None and sources_transport is None:
+    if refs_union is not None and sources_transport is None:
         tout_ok = False
         print('sources.json absent : lancer python3 tools/workbench.py '
               'export')
-    elif refs_sources is not None and sources_transport != refs_sources:
+    elif refs_union is not None and sources_transport != refs_union:
         tout_ok = False
-        print('sources.json divergent des tables sources : lancer '
-              'python3 tools/workbench.py export')
+        print('sources.json divergent de l union des tables sources : '
+              'lancer python3 tools/workbench.py export')
     if not tout_ok:
         sys.exit(1)
     print('les neuf bases portent le meme schema, les memes sources et '
@@ -234,13 +262,10 @@ def exporte(dossier, chemin_brut):
     refs_sources = None
     for lg in LG:
         db = sqlite3.connect(chemin_base(dossier, lg))
-        # les neuf bases doivent porter la meme table sources
-        tab = table_sources(db)
-        if refs_sources is None:
-            refs_sources = tab
-        elif tab != refs_sources:
-            sys.exit('%s : la table sources differe des autres bases'
-                     % lg)
+        # les sources des neuf bases se fusionnent : un meme id doit
+        # porter le meme nom et le meme jeu de caracteres partout
+        refs_sources = fusionne_sources(refs_sources, table_sources(db),
+                                        lg)
         s = chaines(db)
         pay = payload(db)
         ecrits = []
@@ -275,7 +300,11 @@ def exporte(dossier, chemin_brut):
                 ecrits.append('raw.json:' + k)
                 brut_modifie = True
         db.commit()
+        # l empreinte du contenu se grave dans meta.version : l
+        # application compare la version de la copie installee au
+        # manifeste embarque et la rafraichit ( cf. db_versions.py )
         db.close()
+        db_versions.grave(chemin_base(dossier, lg))
         print('%s : %s' % (lg, ', '.join(ecrits) if ecrits
                           else 'identique ( rien a ecrire )'))
     if ecrit_sources_json(dossier, refs_sources):
@@ -286,6 +315,7 @@ def exporte(dossier, chemin_brut):
         print('raw.json regenere : %s' % chemin_brut)
     else:
         print('raw.json inchange.')
+    db_versions.manifeste(dossier)
 
 
 def importe(lg, dossier, chemin_brut):
@@ -335,9 +365,12 @@ def importe(lg, dossier, chemin_brut):
            'defs': texte,
            'vsrc': b[cle(PR[lg], 'VSRC_STR')]}
     db.executemany('INSERT INTO payload VALUES(?,?)', list(pay.items()))
-    db.execute('INSERT INTO meta VALUES(?,?)', ('version', VERSION))
     db.commit()
     db.close()
+    # l empreinte du contenu remplace l ancienne version figee, et le
+    # manifeste embarque la regroupe avec les autres bases
+    db_versions.grave(chemin)
+    db_versions.manifeste(dossier)
     print('base reconstruite : %s' % chemin)
     print('ATTENTION : %d sens sans etiquette n ont pas pu etre rattaches'
           % sans_etiquette)

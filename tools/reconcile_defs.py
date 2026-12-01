@@ -24,6 +24,7 @@ import sqlite3
 import sys
 
 import workbench
+import db_versions
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 SEC = workbench.SEC
@@ -108,17 +109,15 @@ def principal(dossier):
         if not os.path.exists(chemin):
             sys.exit('base introuvable : %s' % chemin)
         total_orphelins += reconcile(chemin, lg)
-    # sources.json suit la migration : les sources doivent etre
-    # identiques dans les neuf bases
+    # sources.json suit la migration : les sources des neuf bases se
+    # fusionnent ( depuis le lot 108 la source du Dictionarul
+    # Academiei ne vit que dans la base du roumain )
     refs = None
     for lg in workbench.LG:
         db = sqlite3.connect(workbench.chemin_base(dossier, lg))
         tab = workbench.table_sources(db)
         db.close()
-        if refs is None:
-            refs = tab
-        elif tab != refs:
-            sys.exit('%s : la table sources differe des autres bases' % lg)
+        refs = workbench.fusionne_sources(refs, tab, lg)
     if workbench.ecrit_sources_json(dossier, refs):
         print('sources.json regenere : %s'
               % workbench.chemin_sources(dossier))
@@ -126,6 +125,11 @@ def principal(dossier):
     if total_orphelins:
         print('ATTENTION : %d sens sans source, verifiez la table sources'
               % total_orphelins)
+    # chaque base migree porte l empreinte de son contenu, le manifeste
+    # embarque la regroupe ( cf. db_versions.py )
+    for lg in workbench.LG:
+        db_versions.grave(workbench.chemin_base(dossier, lg))
+    db_versions.manifeste(dossier)
 
 
 if __name__ == '__main__':

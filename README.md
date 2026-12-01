@@ -754,6 +754,104 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 130, le manifeste des empreintes des bases ( code et
+  scripts )** : le bouton « Un verbe au hasard » du roumain
+  ne piochait que des verbes Wiktionary, alors que le tirage
+  est correct : le pool historic de database.dart compte
+  1850 verbes du Dictionarul Academiei. La cause vit dans
+  la copie installee : openAssetDb copie chaque base de l
+  asset vers le dossier de l application et ne la
+  rafraichit que si meta.version change ; cette version
+  restait la constante 1.6.0 du lot 83, jamais changee,
+  pendant que la base roumaine changeait cinq fois. La
+  copie datait d avant l integration du DA, son pool
+  historic etait vide et le tirage retombait sur le pool
+  defined, tout Wiktionary ( le français marchait : ses
+  sources historiques precedent la premiere copie ).
+  ( 1 ) tools/db_versions.py : chaque base porte une
+  empreinte de son contenu logique ( sha256 des tables,
+  meta exclu ), gravee dans meta.version et embarquee
+  dans le manifeste assets/db/versions.json ; l
+  application compare la version gravee de la copie
+  installee a l entree du manifeste et la rafraichit des
+  qu une base change, plus aucune constante a tenir a
+  jour ( databaseVersion disparait de database.dart ).
+  ( 2 ) workbench.py et reconcile_defs.py : les tables
+  sources des neuf bases se fusionnent en union au lieu
+  d exiger l identite ( la source 22 du Dictionarul
+  Academiei ne vit que dans la base roumaine depuis le
+  lot 108, l export et le verify restaient bloques
+  dessus ; un meme id qui porte deux noms selon la base
+  reste une erreur bloquante, sources.json suit l union
+  des tables ) ; les definitions gravees apres la
+  premiere position de leur verbe ( les 1896 du DA,
+  positions 6640 et suivantes ) se fondent dans le bloc
+  de leur verbe, le format que l application lit, et
+  l export redevient idempotent sur les neuf bases ;
+  raw.json du roumain etait reste a l etat d avant l
+  integration du DA, l export le resynchronise. ( 3 )
+  build_db.py : geo.db se reconstruit de zero ( une
+  copie anterieure ne fait plus echouer executescript ),
+  geo et hsk portent leur empreinte. ( 4 )
+  test/db_versions_test.dart : chaque base embarquee
+  porte l empreinte du manifeste ( sinon la copie
+  installee se recopierait a chaque lancement ), et le
+  pool historic des huit langues a dictionnaire
+  historique n est jamais vide. Les lots 128 et 129
+  restaurent les bullets des lots DA 123 et 124 (
+  accents et instituts ), perdus quand l autre
+  conversation a fusionne son README sur une base
+  anterieure en reprenant les numeros 123 a 127.
+- **Lot 129, les instituts de numerisation au tableau des sources
+  ( code seul )** : le tableau du bouton Informations credite
+  aussi les instituts qui ont numerise les dictionnaires, avec
+  la licence qu ils accordent. ( 1 ) Dictionarul Academiei : la
+  numerisation anastatique est l oeuvre du CLRE ( Corpus
+  lexicografic romanesc electronic ), projet fondamental de
+  l Academia Romana mene au departement de lexicologie et
+  lexicographie de l Institutul de Filologie Romana « A.
+  Philippide » ( filiala Iasi ), lancee dans un projet UEFISCDI
+  2010-2013 ; pas de licence formelle : les donnees SOLIROM sont
+  en acces libre pour le public et l institut publie son mode
+  de citation ( ligne du tableau : acces libre, citation
+  souhaitee ). ( 2 ) Internet Archive : les scans des
+  dictionnaires historiques ( Petrocchi, Figueiredo, Sanders,
+  Slownik warszawski ), domaine public. ( 3 ) Project
+  Gutenberg : la transcription du Webster 1913, source du
+  GCIDE, domaine public. ( 4 ) Wikimedia Foundation : la
+  fondation qui heberge les Wiktionnaires et Wikidata ( CC
+  BY-SA 4.0 ). L Academie francaise et la Real Academia
+  publient elles-memes leurs editions historiques ( 8e
+  1932-1935, 1913-1914 ) : l institut est deja la ligne du
+  dictionnaire, le tableau ne le repete pas.
+- **Lot 128, restauration des accents du français des sens du
+  Dictionarul Academiei ( script )** : l OCR Tesseract ( modele
+  ron standard comme tessdata_best, essayes sur la page « abate »
+  du scan CLRE ) n ecrit aucun accent français, les gloses du DA
+  sont donc arrivees sans eux ; tools/da_accents.py les restaure
+  par le lexique des definitions françaises de conjugation_fr.db.
+  La carte sans-accent -> accent ne retient que les candidats
+  uniques assez frequents, et la restauration ne touche un mot
+  que s il n est ni un mot roumain ( definitions ro. Wiktionary +
+  lexiques du depot ), ni une abreviation de dictionnaire, ni un
+  mot français courant ecrit sans accent ; un point final de
+  phrase ne bloque pas. Les cles refusees sont verifiees une a
+  une : mots roumains sans diacritique ( « dela » = de la,
+  « regal », « regi », « regiment », « complement », « jure »,
+  « bati », « scene », « ecu », « alle » ), mauvais mot français
+  rendu par l OCR ( « metre » = mettre, « coiter » = couter,
+  « mere » = mener ), formes ambigues ( « fosse », « gonfle »,
+  « jetes », « delivre » ). Sur la base passee au lot 122 :
+  173 sens modifies, 173 segments du payload, 538 mots
+  retrouvent leur accent ( etre, separer, decouvrir, proteger,
+  defendre, etablir, tete, apres, aupres, armee, epouvante...
+  « Devier » devient « Dévier » ). Le rapport liste les formes
+  laissees a trancher a la main ( « place », « ferme », « garde »,
+  « passe », « chasse », « force »... et « reconnaitre », la
+  forme nue etant attestee dans la base française ). Tour a
+  blanc sans --ecrire, idempotent, ne touche que la source DA (
+  la definition ro. Wiktionary reste en tete ), a lancer de la
+  racine apres da_modern.py, puis committer la base.
 - **Lot 127, meteo sur sept jours ( code seul )** : le bloc de chaque
   ville gagne la prevision du jour puis des six jours suivants,
   chaque ligne avec sa probabilite de pluie et sa barre d extremes
