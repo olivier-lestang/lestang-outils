@@ -41,6 +41,7 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
     'zee': CardGroup('grp-zee', layers: ['zee']),
     'villes': CardGroup('grp-villes',
+        layers: ['communes'],
         points: ['grandes-villes', 'chefs-lieux', 'villes',
             'sous-prefectures']),
     'transilien': CardGroup('grp-transilien',

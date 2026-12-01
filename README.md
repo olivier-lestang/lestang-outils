@@ -754,6 +754,32 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 133, cartes, tuiles du monde et communes de France ( code
+  seul )** : quatre travaux d Olivier. ( 1 ) Refonte tuilee de la
+  couche frontieres de la carte du monde : le peintre batissait
+  aujourd hui un chemin unique de pres de 4 000 anneaux a chaque
+  changement de cadrage, la RAM et le CPU suivent la planete
+  entiere ; le nouveau tools/build_tiles.py decoupe la couche en
+  tuiles geographiques ( grille de 2^z sur 2^z, neuf niveaux,
+  simplification Douglas-Peucker par niveau, remplissage coupe par
+  Sutherland-Hodgman, aretes originales pour le trait, jamais les
+  bords de coupe ), lib/maps/tile_store.dart ouvre tiles.db,
+  choisit le niveau, garde en cache les tuiles construites et le
+  peintre ne trace que les tuiles visibles ; sans tiles.db le
+  dessin retombe a l identique d avant, la tuile est une
+  acceleration, jamais une dependance. ( 2 ) Les etiquettes de
+  villes de la carte de France se pixelisaient au zoom : le texte
+  etait faconne a 10/zoom puis grandi, il se facade a sa taille
+  pleine et se peint mis a l echelle localement. ( 3 ) La case
+  Villes trace maintenant les limites administratives des communes
+  de plus de 10 000 habitants ( couche communes, le meme jeu de
+  donnees que le site web, integre par tools/build_db.py ) au-dela
+  du seuil de zoom du site. ( 4 ) Guernesey et Jersey apparaissent
+  sur la carte de France des l echelle de 200 km. Tests tiles_test
+  +10 ( 35 au total ). Runbook : python tools/build_db.py puis
+  python tools/build_tiles.py, committer assets/db/geo.db,
+  assets/db/tiles.db et assets/db/versions.json, le tuilage et les
+  communes s activent au prochain demarrage.
 - **Lot 132, cartes, regles muettes et echelle des trois cartes ( code
   seul )** : deux corrections d Olivier. ( 1 ) Le commutateur
   Afficher les regles du monde laissait les bandeaux de longitude et

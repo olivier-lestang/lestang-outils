@@ -24,6 +24,7 @@ import 'world_clocks.dart';
 import 'world_data.dart';
 import 'world_map.dart';
 import 'world_projection.dart';
+import 'tile_store.dart';
 
 /* ---------------- the styles ( map_styles.dart ) ---------------- */
 
@@ -60,6 +61,13 @@ MapSettings franceSettings(bool light) => MapSettings(
             light ? const Color(0xffe8590c) : const Color(0xffff922b), 0.8),
         'departementales': StrokeStyle(
             light ? const Color(0x88a8891c) : const Color(0x88d4b83a), 0.5),
+        /* the outlines of the communes above 10 000 people, the quiet
+           violet of the web ( PATCH234, ueOmLay villes ): the Villes
+           switch lights them, they wait for the approach of the zoom
+           like the departmental roads */
+        'communes': StrokeStyle(
+            light ? const Color(0x8c8660c0) : const Color(0x99ba9ae8), 0.6,
+            closes: true),
         'fleuves': StrokeStyle(
             light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 1.0),
         'zee': StrokeStyle(const Color(0x00000000), 0,
@@ -265,6 +273,39 @@ class _MapGeometry {
 _MapGeometry? _geometryCache;
 String? _geometryCacheKey;
 
+/* the built geometry of one tile of the world borders: the fill of its
+   'p' fragments and the stroke of its 'o' polylines, projected in the
+   plane of the current view; the tile store keeps them warm, the key
+   travels the center, the projection and the fit of the painter */
+class _TileGeom {
+  final Path fill;
+  final Path stroke;
+  const _TileGeom(this.fill, this.stroke);
+}
+
+/* the lon/lat bounds of every feature of a layer, computed once per
+   layer object: the fallback of a cold tile selects the few rings that
+   meet the window instead of walking the whole planet */
+final Expando<List<Rect>> _featureBounds = Expando<List<Rect>>();
+
+List<Rect> featureBounds(db.GeoLayer layer) {
+  final cached = _featureBounds[layer];
+  if (cached != null) return cached;
+  final out = <Rect>[];
+  for (final f in layer.features) {
+    var w = 1e9, e = -1e9, s = 1e9, n = -1e9;
+    for (var i = 0; i + 1 < f.points.length; i += 2) {
+      final x = f.points[i].toDouble(), y = f.points[i + 1].toDouble();
+      if (x < w) w = x;
+      if (x > e) e = x;
+      if (y < s) s = y;
+      if (y > n) n = y;
+    }
+    out.add(Rect.fromLTRB(w, s, e, n));
+  }
+  return _featureBounds[layer] = out;
+}
+
 /* ---------------- the painter ---------------- */
 
 class MapPainter extends CustomPainter {
@@ -337,12 +378,15 @@ class MapPainter extends CustomPainter {
      every vertex of every layer at each frame, which froze the
      navigation; only the inputs the geometry truly depends on rebuild
      it, the zoom and the time stay out */
-  _MapGeometry _geometry(Size size, Offset Function(double, double) toPlane) {
+  /* the key of the geometry: everything the projected Paths depend on.
+     The tile store shares it, a tile built for one view answers any
+     painter with the same key. */
+  String _geometryKey(Size size) {
     final b = settings.bounds;
     final keys = layers.keys.toList()..sort();
     final conflicts = worldConflicts.entries.toList()
       ..sort((a, c) => a.key.compareTo(c.key));
-    final key = [
+    return [
       map,
       center.toStringAsFixed(6),
       worldEqualEarth.toString(),
@@ -356,6 +400,10 @@ class MapPainter extends CustomPainter {
       keys.join(','),
       for (final c in conflicts) '${c.key}=${c.value}',
     ].join('|');
+  }
+
+  _MapGeometry _geometry(Size size, Offset Function(double, double) toPlane) {
+    final key = _geometryKey(size);
     final cached = _geometryCache;
     if (cached != null && _geometryCacheKey == key) return cached;
 
@@ -365,6 +413,13 @@ class MapPainter extends CustomPainter {
       final layer = layers[e.key];
       if (layer == null) continue;
       final st = e.value;
+      /* the tiled world borders never build here: the tile store draws
+         them per visible tile, the huge merged path of the whole
+         planet stays out of memory ( lot 133 ). Without tiles.db the
+         layer builds as before and the loops below draw it. */
+      if (map == 'monde' && tileStore.active && e.key == 'frontieres') {
+        continue;
+      }
       /* the fill of the layer, closed subpaths of the clipped rings */
       if (map != 'monde' && e.key == 'membres') {
         /* one pastel tint per member state, like the web */
@@ -512,6 +567,223 @@ class MapPainter extends CustomPainter {
      meridian */
   double _recentered(double lon) => ((lon - center + 540) % 360) - 180;
 
+  /* the visible part of the plane of the map: the screen rectangle of
+     the zoom read back through the fit, the y rises north */
+  Rect _visiblePlane(Rect visible, MapFit fit) {
+    return Rect.fromLTRB(
+        (visible.left - fit.dx) / fit.scale,
+        (fit.dy - visible.bottom) / fit.scale,
+        (visible.right - fit.dx) / fit.scale,
+        (fit.dy - visible.top) / fit.scale);
+  }
+
+  /* the stroke of one clipped piece of a ring: the closing edges along
+     a seam meridian are not stroked ( wmStrokeClipped ), the segments
+     inside a skip box of the disputed menu are not stroked either;
+     shared by the fallback of the cold tiles */
+  void _strokePiece(Path out, List<double> piece,
+      Offset Function(double, double) toPlane) {
+    final disputed = map == 'monde' ? disputedState(worldConflicts) : null;
+    final edgeW = center - 180.0, edgeE = center + 180.0;
+    var pen = false;
+    final n = piece.length ~/ 2;
+    for (var i = 0; i < n; i++) {
+      final x1 = piece[2 * i], y1 = piece[2 * i + 1];
+      final jn = (2 * i + 2) % piece.length;
+      final x2 = piece[jn], y2 = piece[jn + 1];
+      if ((x1 - x2).abs() < 1e-9 &&
+          ((x1 - edgeW).abs() < 1e-9 || (x1 - edgeE).abs() < 1e-9)) {
+        pen = false;
+        continue;
+      }
+      if (disputed != null &&
+          disputedSkip(disputed.skipBoxes, x1, y1, x2, y2)) {
+        pen = false;
+        continue;
+      }
+      final q1 = _worldScreen(x1, y1, toPlane);
+      final q2 = _worldScreen(x2, y2, toPlane);
+      if (pen) {
+        out.lineTo(q2.dx, q2.dy);
+      } else {
+        out.moveTo(q1.dx, q1.dy);
+        out.lineTo(q2.dx, q2.dy);
+        pen = true;
+      }
+    }
+  }
+
+  /* the stroke of one open polyline of a tile: no closing, the real
+     boundary only; a segment crossing the seam meridian splits at the
+     edge and its two halves draw on the two edges of the map */
+  void _strokeTileOutline(Path out, Float32List pts,
+      Offset Function(double, double) toPlane,
+      List<List<double>> skipBoxes) {
+    final edgeW = center - 180.0, edgeE = center + 180.0;
+    var pen = false;
+    final n = pts.length ~/ 2;
+    Offset proj(double r, double lat) {
+      final p = _worldPlane(r, lat);
+      return toPlane(p.dx, p.dy);
+    }
+
+    for (var i = 0; i + 1 < n; i++) {
+      final x1 = pts[2 * i].toDouble(), y1 = pts[2 * i + 1].toDouble();
+      final x2 = pts[2 * i + 2].toDouble(), y2 = pts[2 * i + 3].toDouble();
+      if ((x1 - x2).abs() < 1e-9 &&
+          ((x1 - edgeW).abs() < 1e-9 || (x1 - edgeE).abs() < 1e-9)) {
+        pen = false;
+        continue;
+      }
+      if (disputedSkip(skipBoxes, x1, y1, x2, y2)) {
+        pen = false;
+        continue;
+      }
+      final r1 = _recentered(x1), r2 = _recentered(x2);
+      if ((r1 - r2).abs() > 180) {
+        /* the two halves of a segment straddling the seam */
+        final r2u = r2 + (r1 > r2 ? 360 : -360);
+        final edge = r1 > r2 ? edgeE : edgeW;
+        final t = (edge - r1) / (r2u - r1);
+        final ye = y1 + (y2 - y1) * t;
+        final q1 = proj(r1, y1);
+        final qe = proj(edge, ye);
+        if (pen) {
+          out.lineTo(qe.dx, qe.dy);
+        } else {
+          out.moveTo(q1.dx, q1.dy);
+          out.lineTo(qe.dx, qe.dy);
+        }
+        final other = edge == edgeE ? edgeW : edgeE;
+        final qo = proj(other, ye);
+        final q2 = proj(r2, y2);
+        out.moveTo(qo.dx, qo.dy);
+        out.lineTo(q2.dx, q2.dy);
+        pen = true;
+        continue;
+      }
+      final q1 = proj(r1, y1);
+      final q2 = proj(r2, y2);
+      if (pen) {
+        out.lineTo(q2.dx, q2.dy);
+      } else {
+        out.moveTo(q1.dx, q1.dy);
+        out.lineTo(q2.dx, q2.dy);
+        pen = true;
+      }
+    }
+  }
+
+  /* builds one tile in the background: the painter asks during its
+     paint, the store runs the query and the projection later, the
+     screen wakes and the next paint finds the tile warm */
+  void _requestTile(String gkey, int z, int x, int y,
+      Offset Function(double, double) toPlane) {
+    final here = center;
+    final skip = disputedState(worldConflicts).skipBoxes;
+    tileStore.request(gkey, z, x, y, () {
+      final rows = tileStore.rows(z, x, y);
+      final fill = Path();
+      final stroke = Path();
+      for (final r in rows) {
+        if (r.kind == 'p') {
+          for (final piece in ringClip(r.pts, here)) {
+            for (var i = 0; i + 1 < piece.length; i += 2) {
+              final q = _worldScreen(piece[i], piece[i + 1], toPlane);
+              if (i == 0) {
+                fill.moveTo(q.dx, q.dy);
+              } else {
+                fill.lineTo(q.dx, q.dy);
+              }
+            }
+            fill.close();
+          }
+        } else {
+          _strokeTileOutline(stroke, r.pts, toPlane, skip);
+        }
+      }
+      return _TileGeom(fill, stroke);
+    });
+  }
+
+  /* the world borders drawn per tile: the warm tiles add their built
+     geometry, the cold ones ask the store and the raw rings of the
+     layer answer for this frame, the canvas clips the overflow */
+  void _drawTiledBorders(Canvas canvas, Size size, MapFit fit, Rect visible,
+      Offset Function(double, double) toPlane, double zoom) {
+    final layer = layers['frontieres']!;
+    final st = settings.layers['frontieres']!;
+    final aspect = settings.bounds.width / 2;
+    final level = tileLevelFor(zoom, fit.scale, aspect);
+    final plane = _visiblePlane(visible, fit);
+    final tiles = tilesInPlane(level, plane, center, aspect, worldEqualEarth);
+    final gkey = _geometryKey(size);
+    final fills = Path();
+    final strokes = Path();
+    var w = 1e9, e = -1e9, s = 1e9, n = -1e9;
+    var cold = false;
+    for (final t in tiles) {
+      final built = tileStore.cached(gkey, level, t[0], t[1]);
+      if (built is _TileGeom) {
+        if (st.fill != null) fills.addPath(built.fill, Offset.zero);
+        strokes.addPath(built.stroke, Offset.zero);
+        continue;
+      }
+      cold = true;
+      _requestTile(gkey, level, t[0], t[1], toPlane);
+      for (final r
+          in tilePlaneRects(level, t[0], t[1], center, aspect, worldEqualEarth)) {
+        if (r.left < w) w = r.left;
+        if (r.right > e) e = r.right;
+        if (r.top < s) s = r.top;
+        if (r.bottom > n) n = r.bottom;
+      }
+    }
+    if (cold) {
+      /* the fallback selects the few rings that meet the cold area by
+         their lon/lat bounds, the whole planet never walks */
+      final area = Rect.fromLTRB(w, s, e, n);
+      final bnds = planeLonLatBounds(area, aspect, worldEqualEarth);
+      final fb = featureBounds(layer);
+      for (var i = 0; i < layer.features.length; i++) {
+        final b = fb[i];
+        if (b.left > bnds[1] + 2 ||
+            b.right < bnds[0] - 2 ||
+            b.top > bnds[3] + 2 ||
+            b.bottom < bnds[2] - 2) {
+          continue;
+        }
+        for (final piece in ringClip(layer.features[i].points, center)) {
+          if (st.fill != null) {
+            for (var k = 0; k + 1 < piece.length; k += 2) {
+              final q = _worldScreen(piece[k], piece[k + 1], toPlane);
+              if (k == 0) {
+                fills.moveTo(q.dx, q.dy);
+              } else {
+                fills.lineTo(q.dx, q.dy);
+              }
+            }
+            fills.close();
+          }
+          _strokePiece(strokes, piece, toPlane);
+        }
+      }
+    }
+    if (st.fill != null) {
+      canvas.drawPath(fills, Paint()..color = st.fill!);
+    }
+    if (worldBorders && st.color.alpha != 0) {
+      canvas.drawPath(
+          strokes,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..color = st.color
+            ..strokeWidth = st.width / zoom
+            ..isAntiAlias = true);
+    }
+  }
+
+
   /* the plane of the world from an ALREADY recentered longitude. The
      pieces of ringClip, the graticule and the time zones arrive in the
      window of the center ( center - 180 .. center + 180 ): subtracting
@@ -626,6 +898,12 @@ class MapPainter extends CustomPainter {
 
     /* the geometry comes from the cache, the paint alone stays here */
     final geo = _geometry(size, toPlane);
+    /* the tiled pass of the world borders: the visible tiles draw their
+       own geometry, the cold ones fall back on the raw rings of the
+       layer while the store builds them in the background */
+    if (map == 'monde' && tileStore.active && layers.containsKey('frontieres')) {
+      _drawTiledBorders(canvas, size, fit, visible, toPlane, zoom);
+    }
     /* filled outlines first */
     for (final e in settings.layers.entries) {
       final layer = layers[e.key];
@@ -641,6 +919,10 @@ class MapPainter extends CustomPainter {
         continue;
       }
       if (st.fill == null) continue;
+      /* the tiled pass above already drew the world borders */
+      if (map == 'monde' && e.key == 'frontieres' && tileStore.active) {
+        continue;
+      }
       final p = geo.fills[e.key];
       if (p == null) continue;
       canvas.drawPath(p, Paint()..color = st.fill!);
@@ -656,6 +938,17 @@ class MapPainter extends CustomPainter {
       if (layer == null) continue;
       final st = e.value;
       if (st.color.alpha == 0 && st.width == 0) continue;
+      /* the communes wait for the approach of the zoom, the threshold
+         of the web ( sc >= 90 pixels per degree ): the outlines of the
+         towns would smother the whole country at rest */
+      if (map == 'france' && e.key == 'communes' && scale * zoom < 90) {
+        continue;
+      }
+      /* the tiled pass above already stroked the world borders, the
+         switch of the menu was answered there */
+      if (map == 'monde' && e.key == 'frontieres' && tileStore.active) {
+        continue;
+      }
       /* the land stays when the borders are switched off: only the
          stroke of the country borders follows the switch, the fill of
          the continents comes from the same layer of the database */
@@ -738,6 +1031,29 @@ class MapPainter extends CustomPainter {
       if (worldNight) {
         drawNightZone(canvas, toPlane, worldTime, style, center,
             aspect: _aspect, equalEarth: worldEqualEarth);
+      }
+    }
+    /* Guernsey and Jersey join the France card once the bar of the
+       scale reads two hundred kilometres or less: at the scale of the
+       whole country their rings weigh less than a pixel, they arrive
+       with the zoom instead of painting noise ( lot 133, the rings
+       of the Union card, lon/lat degrees ) */
+    if (map == 'france' &&
+        scaleDistance(111.32 / (scale * zoom)) <= 200) {
+      final fill = Paint()
+        ..color =
+            light ? const Color(0xffc3ccd9) : const Color(0xff3d4668);
+      final stroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..color =
+            light ? const Color(0xff495057) : const Color(0xffadb5bd)
+        ..strokeWidth = 0.5 * inverseScale
+        ..isAntiAlias = true;
+      for (final ring in guernseyRings) {
+        _drawIslandRing(canvas, ring, toPlane, fill, stroke);
+      }
+      for (final ring in jerseyRings) {
+        _drawIslandRing(canvas, ring, toPlane, fill, stroke);
       }
     }
     /* points and labels: radii and texts counter-scaled, constant size
@@ -853,15 +1169,21 @@ class MapPainter extends CustomPainter {
     /* the numbers of the rulers live in small texts, the color of the
        labels of the painter */
     void num(String s, Offset at, bool center) {
+      /* shaped at 8.5 then painted under the local counter-scale: the
+         numbers of the strips keep crisp outlines at any zoom, like
+         the labels of the cities ( lot 133 ) */
       final tp = TextPainter(
           text: TextSpan(
               text: s,
-              style: TextStyle(
-                  fontSize: 8.5 * inverseScale, color: textColor)),
+              style: TextStyle(fontSize: 8.5, color: textColor)),
           textDirection: TextDirection.ltr)
         ..layout();
-      tp.paint(canvas,
-          center ? at.translate(-tp.width / 2, 0) : at);
+      canvas.save();
+      canvas.translate(
+          at.dx + (center ? -tp.width / 2 * inverseScale : 0.0), at.dy);
+      canvas.scale(inverseScale);
+      tp.paint(canvas, center ? Offset(-tp.width / 2, 0) : Offset.zero);
+      canvas.restore();
     }
 
     /* the longitude: a tick every 15 degrees, a number every 30, at
@@ -921,6 +1243,26 @@ class MapPainter extends CustomPainter {
     if (close) p.close();
   }
 
+  /* one Channel island ring: lon/lat degrees to the plane of the
+     France card, filled like the neighbouring land then outlined */
+  void _drawIslandRing(Canvas canvas, List<double> ring,
+      Offset Function(double, double) toPlane, Paint fill, Paint stroke) {
+    final p = Path();
+    var first = true;
+    for (var i = 0; i + 1 < ring.length; i += 2) {
+      final pos = toPlane(ring[i] * _c46, ring[i + 1]);
+      if (first) {
+        p.moveTo(pos.dx, pos.dy);
+        first = false;
+      } else {
+        p.lineTo(pos.dx, pos.dy);
+      }
+    }
+    p.close();
+    canvas.drawPath(p, fill);
+    canvas.drawPath(p, stroke);
+  }
+
   /* the shaped labels, cached: shaping a text is one of the heaviest
      works of the painter, every city name used to re-shape at each
      frame; the font sizes round to half a pixel so a zoom sweeps a
@@ -970,21 +1312,30 @@ class MapPainter extends CustomPainter {
 
   bool _label(Canvas canvas, String text, Offset pos,
       {double offset = 3, double scale = 1, List<Rect>? placed}) {
-    final tp = _shapedLabel(text, 10 * scale);
+    /* the glyphs shape ONCE at their full size and paint under a local
+       counter-scale: the text used to be shaped at 10 / zoom, the
+       rasteriser carved tiny bitmaps that the zoom blew up into
+       squares; shaped at 10 the outlines follow the zoom and the
+       city names stay crisp whatever the depth ( lot 133 ) */
+    final tp = _shapedLabel(text, 10);
     /* a placed label never covers the already drawn ones: when zoomed
        the dense cities overlapped and became unreadable */
     final rect = Rect.fromLTRB(
         pos.dx + offset,
-        pos.dy - tp.height / 2,
-        pos.dx + offset + tp.width,
-        pos.dy + tp.height / 2);
+        pos.dy - tp.height / 2 * scale,
+        pos.dx + offset + tp.width * scale,
+        pos.dy + tp.height / 2 * scale);
     if (placed != null) {
       for (final r in placed) {
         if (r.overlaps(rect.inflate(scale))) return false;
       }
       placed.add(rect);
     }
-    tp.paint(canvas, pos + Offset(offset, -tp.height / 2));
+    canvas.save();
+    canvas.translate(pos.dx + offset, pos.dy - tp.height / 2 * scale);
+    canvas.scale(scale);
+    tp.paint(canvas, Offset.zero);
+    canvas.restore();
     return true;
   }
 
@@ -992,11 +1343,13 @@ class MapPainter extends CustomPainter {
       {required Color background,
       Color text = const Color(0xffffffff),
       double scale = 1}) {
-    final tp = _shapedBadge(caption, 9 * scale, text);
+    /* shaped at 9 and painted under the local counter-scale, the line
+       badges stay crisp like the labels ( lot 133 ) */
+    final tp = _shapedBadge(caption, 9, text);
     final rect = Rect.fromCenter(
         center: pos,
-        width: tp.width + 8 * scale,
-        height: tp.height + 4 * scale);
+        width: (tp.width + 8) * scale,
+        height: (tp.height + 4) * scale);
     final radius = Radius.circular(rect.height / 2);
     canvas.drawRRect(
         RRect.fromRectAndRadius(rect, radius), Paint()..color = background);
@@ -1006,7 +1359,11 @@ class MapPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..color = Colors.white
           ..strokeWidth = scale);
-    tp.paint(canvas, rect.topLeft + Offset(4 * scale, 2 * scale));
+    canvas.save();
+    canvas.translate(rect.left + 4 * scale, rect.top + 2 * scale);
+    canvas.scale(scale);
+    tp.paint(canvas, Offset.zero);
+    canvas.restore();
   }
 }
 
@@ -1052,6 +1409,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'zee',
       'fleuves',
       'departementales',
+      'communes',
       'nationales',
       'autoroutes',
       'lgv',
@@ -1098,6 +1456,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    /* the tile store of the world borders opens in the background: a
+       bundle without tiles.db leaves it inactive and the layers draw
+       as before, a bundle with it wakes the screen on every built
+       tile */
+    tileStore.ensure();
+    tileStore.addListener(_tilesChanged);
     _load();
     /* the clock of the world wakes exactly on the minute change of
        the user: the one-shot timer measures what separates now from
@@ -1122,6 +1486,21 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final left =
         60000 - (DateTime.now().millisecondsSinceEpoch % 60000);
     _ticker = Timer(Duration(milliseconds: left), _onMinute);
+  }
+
+  /* the tiles change: the first activation releases the cached
+     geometry of before ( it still holds the huge merged path of the
+     world borders ), every built tile repaints the map without the
+     fallback */
+  bool _tilesAnnounced = false;
+  void _tilesChanged() {
+    if (!mounted) return;
+    if (!_tilesAnnounced && tileStore.active) {
+      _tilesAnnounced = true;
+      _geometryCache = null;
+      _geometryCacheKey = null;
+    }
+    setState(() {});
   }
 
   void _onMinute() {
@@ -1252,6 +1631,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    tileStore.removeListener(_tilesChanged);
     _hideBubble();
     _ticker?.cancel();
     _transformation.dispose();

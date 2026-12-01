@@ -256,6 +256,19 @@ def principal(brut, dossier):
             f = e.split('|')
             if len(f) >= 4:
                 pt('france', couche, f[0], float(f[1]) * COS, float(f[2]), 'pop=' + f[3])
+    # PATCH234 du web : les contours des communes de plus de 10 000
+    # habitants ( frCommunes de geo-france.js ), milliemes de degre,
+    # premier point absolu puis deltas ; la case « Villes » de la carte
+    # de France les trace, violet discret au zoom approche
+    for e in brut['FR_COMMUNES_STR'].split(';'):
+        i = e.find('=')
+        if i < 1:
+            continue
+        tete = e[:i].split('|')
+        p = deltas_seg(e[i + 1:], 1000.0, COS)
+        if len(p) > 4:
+            geom('france', 'communes', p,
+                 tete[1] if len(tete) > 1 else tete[0])
 
     def reseaux(chaine, couche, avec_badge):
         n = 0
