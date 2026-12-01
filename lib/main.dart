@@ -20,6 +20,7 @@ import 'l10n.dart';
 import 'maps/geo_maps.dart';
 import 'screens/info.dart';
 import 'screens/password.dart';
+import 'screens/qr.dart';
 import 'screens/pdf.dart';
 import 'screens/search.dart';
 import 'screens/settings.dart';
@@ -132,10 +133,12 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
   String _language = 'fr';
   AppThemeMode _theme = AppThemeMode.system;
   int _page = 0;
-  List<String> _order = cardKeys;
+  List<String> _catOrder = categoryKeys;
+  Set<String> _catHidden = {};
 
   /* the panel shows the cards in the fixed order of the registry: the
-     order of the settings screen no longer moves the navigation */
+     order of the categories moves the groups of the panel, the
+     navigation keeps the registry order */
   String _navKey() => cardKeys[_page.clamp(0, cardKeys.length - 1)];
 
   /* the bar of the tool zone carries the full name of the tool */
@@ -151,6 +154,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
         return translator('app-monde');
       case 'pdf':
         return translator('app-pdf');
+      case 'qr':
+        return translator('app-qr');
       case 'réglages':
         return translator('parametres');
     }
@@ -166,12 +171,14 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
   Future<void> _restore() async {
     final l = await readLanguage();
     final t = await readTheme();
-    final order = await readOrder();
+    final catOrder = await readCategoryOrder();
+    final catHidden = await readHiddenCategories();
     if (mounted) {
       setState(() {
         _language = l;
         _theme = t;
-        _order = order;
+        _catOrder = catOrder;
+        _catHidden = catHidden;
       });
     }
   }
@@ -215,6 +222,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
               selected: _page,
               onSelect: (i) => setState(() => _page = i),
               translator: translator,
+              categoryOrder: _catOrder,
+              hiddenCategories: _catHidden,
             ),
             const VerticalDivider(width: 0),
             Expanded(
@@ -295,10 +304,13 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
         return SearchScreen(translator);
       case 'raccourcis':
         return ShortcutsScreen(translator);
+      case 'qr':
+        return QrScreen(translator);
       case 'motdepasse':
         return PasswordScreen(translator);
       case 'réglages':
-        return SettingsScreen(_language, _theme, _order, (l) async {
+        return SettingsScreen(_language, _theme, _catOrder, _catHidden,
+            (l) async {
           final p = await SharedPreferences.getInstance();
           await p.setString('langue', l);
           setState(() => _language = l);
@@ -312,12 +324,12 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
                       ? 'sombre'
                       : 'systeme');
           setState(() => _theme = t);
-        }, (order) async {
-          await writeOrder(order);
-          setState(() {
-            _order = order;
-            _page = 0;
-          });
+        }, (catOrder) async {
+          await writeCategoryOrder(catOrder);
+          setState(() => _catOrder = catOrder);
+        }, (catHidden) async {
+          await writeHiddenCategories(catHidden);
+          setState(() => _catHidden = catHidden);
         });
       case 'infos':
         return InfoScreen(translator);
@@ -335,11 +347,15 @@ class SidePanel extends StatelessWidget {
       {super.key,
       required this.selected,
       required this.onSelect,
-      required this.translator});
+      required this.translator,
+      required this.categoryOrder,
+      required this.hiddenCategories});
 
   final int selected;
   final ValueChanged<int> onSelect;
   final Translator translator;
+  final List<String> categoryOrder;
+  final Set<String> hiddenCategories;
 
   Widget _category(String key, bool light) => Padding(
         /* the panel keeps 16 px between its buttons and the edge of
@@ -381,6 +397,43 @@ class SidePanel extends StatelessWidget {
         );
     Widget conj(String language, int index) =>
         button(index, plainFlag(language), 'court-$language', 'conj-$language');
+    /* the icon of one card of the registry */
+    Widget iconOf(String key) => switch (key) {
+          'hsk' => chinaFlag(),
+          'france' => const CardIcon('france'),
+          'europe' => const CardIcon('europe'),
+          'monde' => const CardIcon('monde'),
+          'météo' => const Icon(Icons.wb_sunny),
+          'pdf' => pdfIcon(),
+          'qr' => const Icon(Icons.qr_code_2),
+          'recherche' => const Icon(Icons.search),
+          'raccourcis' => const Icon(Icons.bookmarks),
+          'motdepasse' => const Icon(Icons.key),
+          'réglages' => settingsIcon(),
+          'infos' => infoIcon(),
+          _ => const SizedBox.shrink(),
+        };
+    /* the rows of one category: the conjugations walk two by two,
+       the tools go three by three */
+    List<List<String>> rowsOf(String cat) {
+      final cards = categoryCards[cat] ?? const <String>[];
+      if (cat == 'conjugaison') {
+        return [
+          for (var i = 0; i < cards.length; i += 2)
+            cards.sublist(i, i + 2 > cards.length ? cards.length : i + 2)
+        ];
+      }
+      final per = cat == 'cat-hsk' || cat == 'réglages' ? 1 : 3;
+      return [
+        for (var i = 0; i < cards.length; i += per)
+          cards.sublist(i, i + per > cards.length ? cards.length : i + per)
+      ];
+    }
+
+    /* the visible categories in the order of the settings: a hidden
+       one leaves the panel, its buttons never leave the registry */
+    final visible =
+        categoryOrder.where((c) => !hiddenCategories.contains(c)).toList();
     return Container(
       width: 232,
       decoration: BoxDecoration(
@@ -401,44 +454,20 @@ class SidePanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _category('conjugaison', light),
-            _row([conj('fr', 0), conj('en', 1)]),
-            _row([conj('es', 2), conj('de', 3)]),
-            _row([conj('it', 4), conj('pt', 5)]),
-            _row([conj('pl', 6), conj('cs', 7)]),
-            /* Romania sits under Poland and China under Romania, in
-               the first column of their two-column rows */
-            _row([conj('ro', 8), const SizedBox.shrink()]),
-            _sep(),
-            _category('cat-hsk', light),
-            _row([button(9, chinaFlag(), 'court-zh', 'app-hsk'),
-                  const SizedBox.shrink()]),
-            _sep(),
-            _category('cartes', light),
-            _row([
-              button(10, const CardIcon('france'), 'france', 'app-france'),
-              button(11, const CardIcon('europe'), 'europe', 'app-union'),
-              button(12, const CardIcon('monde'), 'monde', 'app-monde'),
-            ]),
-            _sep(),
-            _category('cat-internet', light),
-            _row([
-              button(13, const Icon(Icons.wb_sunny), 'météo', 'météo'),
-              button(15, const Icon(Icons.search), 'recherche', 'recherche'),
-              button(16, const Icon(Icons.bookmarks), 'signets', 'raccourcis'),
-            ]),
-            _sep(),
-            _category('cat-outils', light),
-            _row([
-              button(14, pdfIcon(), 'compresseur', 'app-pdf'),
-              button(17, const Icon(Icons.key), 'motdepasse', 'motdepasse'),
-            ]),
-            _sep(),
-            _category('réglages', light),
-            _row([
-              button(18, settingsIcon(), 'parametres', 'parametres'),
-              button(19, infoIcon(), 'infos', 'infos'),
-            ]),
+            /* one category per group of the panel: the header, then
+               the rows of its cards; a separator between the groups */
+            for (var g = 0; g < visible.length; g++) ...[
+              if (g > 0) _sep(),
+              _category(visible[g], light),
+              for (final row in rowsOf(visible[g]))
+                _row([
+                  for (final key in row)
+                    key.startsWith('conj-')
+                        ? conj(key.substring(5), cardKeys.indexOf(key))
+                        : button(cardKeys.indexOf(key), iconOf(key), key,
+                            key == 'réglages' ? 'parametres' : key)
+                ]),
+            ],
           ],
         ),
       ),

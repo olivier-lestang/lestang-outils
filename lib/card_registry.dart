@@ -1,5 +1,6 @@
 /* The card registry: one entry per card of the application, the order
-   persists in the preferences. SPDX-License-Identifier: MIT. */
+   of the categories and the hidden ones persist in the preferences.
+   SPDX-License-Identifier: MIT. */
 import 'package:shared_preferences/shared_preferences.dart';
 
 /* the keys also serve as labels in the glossary */
@@ -19,12 +20,78 @@ const cardKeys = <String>[
   'monde',
   'météo',
   'pdf',
+  'qr',
   'recherche',
   'raccourcis',
   'motdepasse',
   'réglages',
   'infos',
 ];
+
+/* the six categories of the side panel, in their registry order: the
+   settings reorder them, every category but the settings one hides at
+   will ( the settings always stay reachable ) */
+const categoryKeys = <String>[
+  'conjugaison',
+  'cat-hsk',
+  'cartes',
+  'cat-internet',
+  'cat-outils',
+  'réglages',
+];
+
+/* the cards of one category, the membership of the side panel: the
+   rows of the panel read it */
+const categoryCards = <String, List<String>>{
+  'conjugaison': [
+    'conj-fr', 'conj-en', 'conj-es', 'conj-de', 'conj-it', 'conj-pt',
+    'conj-pl', 'conj-cs', 'conj-ro',
+  ],
+  'cat-hsk': ['hsk'],
+  'cartes': ['france', 'union', 'monde'],
+  'cat-internet': ['météo', 'recherche', 'raccourcis'],
+  'cat-outils': ['pdf', 'qr', 'motdepasse'],
+  'réglages': ['réglages', 'infos'],
+};
+
+/* the persisted order of the categories: the unknown ones drop out, a
+   new category lines up at its registry place */
+Future<List<String>> readCategoryOrder() async {
+  final p = await SharedPreferences.getInstance();
+  final raw = p.getStringList('ordre-categories') ?? const [];
+  final filtered = raw.where(categoryKeys.contains).toList();
+  for (final c in categoryKeys) {
+    if (filtered.contains(c)) continue;
+    var at = filtered.length;
+    for (var j = categoryKeys.indexOf(c) - 1; j >= 0; j--) {
+      final k = filtered.indexOf(categoryKeys[j]);
+      if (k >= 0) {
+        at = k + 1;
+        break;
+      }
+    }
+    filtered.insert(at, c);
+  }
+  return filtered;
+}
+
+Future<void> writeCategoryOrder(List<String> order) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setStringList('ordre-categories', order);
+}
+
+/* the categories the user hides: the settings always stay, the panel
+   skips the others */
+Future<Set<String>> readHiddenCategories() async {
+  final p = await SharedPreferences.getInstance();
+  final raw = p.getStringList('categories-cachees') ?? const [];
+  return raw.where((c) => c != 'réglages').toSet();
+}
+
+Future<void> writeHiddenCategories(Set<String> hidden) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setStringList('categories-cachees', hidden.toList());
+}
 
 Future<List<String>> readOrder() async {
   final p = await SharedPreferences.getInstance();

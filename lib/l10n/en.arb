@@ -73,8 +73,8 @@
   "adresse": "Address",
   "supprimer": "Delete",
   "theme": "Theme",
-  "theme-clair": "Light",
-  "theme-sombre": "Dark",
+  "theme-clair": "Sky blue",
+  "theme-sombre": "Dark blue",
   "theme-systeme": "System",
   "pdf": "PDF compression",
   "pdf-titre": "Compress a PDF",
@@ -121,11 +121,25 @@
   "grp-zee": "Territorial waters",
   "grp-lacs": "Lakes",
   "grp-lacs-fins": "Detailed lakes",
-  "@habitants": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@habitants": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "habitants": "{n} inhabitants",
   "hsk": "Chinese HSK",
   "hsk-chercher": "Search a word…",
-  "@hsk-mots": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@hsk-mots": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "hsk-mots": "{n} words",
   "aucun-mot": "No word matches.",
   "hsk-sans-base": "The embedded database lacks the Chinese tables: run tools/hsk_to_db.py and start again.",
@@ -153,7 +167,14 @@
   "grp-frontieres": "Country borders",
   "grp-horloges": "Clocks of marked cities",
   "grp-regles": "Rulers (latitude, longitude)",
-  "@horloges-plus": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@horloges-plus": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "horloges-plus": "… and {n} more",
   "regle-latitude": "Latitude",
   "regle-longitude": "Longitude",
@@ -228,5 +249,14 @@
   "wmo-86": "Heavy snow showers",
   "wmo-95": "Thunderstorm",
   "wmo-96": "Thunderstorm with hail",
-  "wmo-99": "Severe thunderstorm"
+  "wmo-99": "Severe thunderstorm",
+  "ordre-categories": "Category order",
+  "afficher": "Show",
+  "masquer": "Hide",
+  "qr": "QR",
+  "app-qr": "QR code generator",
+  "ouvrir": "Open",
+  "deplacer": "Move",
+  "dupliquer": "Duplicate",
+  "options": "Options"
 }

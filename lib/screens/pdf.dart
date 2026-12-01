@@ -77,7 +77,10 @@ class _PdfScreenState extends State<PdfScreen> {
   Widget build(BuildContext context) {
     final t = widget.translator;
     return GlassCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
       Text(t('pdf-titre'),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),

@@ -73,8 +73,8 @@
   "adresse": "Indirizzo",
   "supprimer": "Eliminare",
   "theme": "Tema",
-  "theme-clair": "Chiaro",
-  "theme-sombre": "Scuro",
+  "theme-clair": "Azzurro",
+  "theme-sombre": "Blu scuro",
   "theme-systeme": "Sistema",
   "pdf": "Compressione PDF",
   "pdf-titre": "Comprimere un PDF",
@@ -106,11 +106,25 @@
   "cadre-reinit": "Reimposta la vista",
   "grp-lacs": "Laghi",
   "grp-lacs-fins": "Laghi dettagliati",
-  "@habitants": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@habitants": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "habitants": "{n} abitanti",
   "hsk": "Cinese HSK",
   "hsk-chercher": "Cercare una parola…",
-  "@hsk-mots": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@hsk-mots": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "hsk-mots": "{n} parole",
   "aucun-mot": "Nessuna parola corrisponde.",
   "hsk-sans-base": "La base integrata non contiene il cinese: eseguire tools/hsk_to_db.py e riavviare.",
@@ -122,10 +136,26 @@
   "statut-capitale": "Capitale",
   "statut-prefecture": "Prefettura",
   "statut-sous-prefecture": "Sottoprefettura",
-  "@horloges-plus": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@horloges-plus": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "horloges-plus": "… e altre {n}",
   "regle-latitude": "Latitudine",
   "regle-longitude": "Longitudine",
   "dlg-filtrer": "Filtra le città",
-  "editer": "Modificare"
+  "editer": "Modificare",
+  "ordre-categories": "Ordine delle categorie",
+  "afficher": "Mostrare",
+  "masquer": "Nascondere",
+  "qr": "QR",
+  "app-qr": "Generatore di codici QR",
+  "ouvrir": "Apri",
+  "deplacer": "Sposta",
+  "dupliquer": "Duplica",
+  "options": "Opzioni"
 }

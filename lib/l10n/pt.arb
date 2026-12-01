@@ -73,8 +73,8 @@
   "adresse": "Endereço",
   "supprimer": "Eliminar",
   "theme": "Tema",
-  "theme-clair": "Claro",
-  "theme-sombre": "Escuro",
+  "theme-clair": "Azul céu",
+  "theme-sombre": "Azul escuro",
   "theme-systeme": "Sistema",
   "pdf": "Compressão PDF",
   "pdf-titre": "Comprimir um PDF",
@@ -106,11 +106,25 @@
   "cadre-reinit": "Repor a vista",
   "grp-lacs": "Lagos",
   "grp-lacs-fins": "Lagos detalhados",
-  "@habitants": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@habitants": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "habitants": "{n} habitantes",
   "hsk": "Chinês HSK",
   "hsk-chercher": "Procurar uma palavra…",
-  "@hsk-mots": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@hsk-mots": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "hsk-mots": "{n} palavras",
   "aucun-mot": "Nenhuma palavra corresponde.",
   "hsk-sans-base": "A base integrada não contém o chinês: execute tools/hsk_to_db.py e reinicie.",
@@ -122,10 +136,26 @@
   "statut-capitale": "Capital",
   "statut-prefecture": "Prefeitura",
   "statut-sous-prefecture": "Subprefeitura",
-  "@horloges-plus": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@horloges-plus": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "horloges-plus": "… e mais {n}",
   "regle-latitude": "Latitude",
   "regle-longitude": "Longitude",
   "dlg-filtrer": "Filtrar cidades",
-  "editer": "Editar"
+  "editer": "Editar",
+  "ordre-categories": "Ordem das categorias",
+  "afficher": "Mostrar",
+  "masquer": "Ocultar",
+  "qr": "QR",
+  "app-qr": "Gerador de códigos QR",
+  "ouvrir": "Abrir",
+  "deplacer": "Mover",
+  "dupliquer": "Duplicar",
+  "options": "Opções"
 }

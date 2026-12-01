@@ -73,8 +73,8 @@
   "adresse": "地址",
   "supprimer": "删除",
   "theme": "主题",
-  "theme-clair": "浅色",
-  "theme-sombre": "深色",
+  "theme-clair": "浅蓝",
+  "theme-sombre": "深蓝",
   "theme-systeme": "跟随系统",
   "pdf": "PDF 压缩",
   "pdf-titre": "压缩 PDF",
@@ -121,11 +121,25 @@
   "grp-zee": "领海",
   "grp-lacs": "湖泊",
   "grp-lacs-fins": "详细湖泊",
-  "@habitants": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@habitants": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "habitants": "人口 {n}",
   "hsk": "汉语 HSK",
   "hsk-chercher": "搜索词语…",
-  "@hsk-mots": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@hsk-mots": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "hsk-mots": "{n} 个词",
   "aucun-mot": "没有匹配的词。",
   "hsk-sans-base": "内置数据库缺少中文数据：请运行 tools/hsk_to_db.py 后重新启动。",
@@ -153,7 +167,14 @@
   "grp-frontieres": "国界",
   "grp-horloges": "所选城市的时钟",
   "grp-regles": "标尺（纬度、经度）",
-  "@horloges-plus": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@horloges-plus": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "horloges-plus": "…等{n}座",
   "regle-latitude": "纬度",
   "regle-longitude": "经度",
@@ -228,5 +249,14 @@
   "wmo-86": "大阵雪",
   "wmo-95": "雷暴",
   "wmo-96": "雷暴伴冰雹",
-  "wmo-99": "强雷暴"
+  "wmo-99": "强雷暴",
+  "ordre-categories": "分类顺序",
+  "afficher": "显示",
+  "masquer": "隐藏",
+  "qr": "二维码",
+  "app-qr": "二维码生成器",
+  "ouvrir": "打开",
+  "deplacer": "移动",
+  "dupliquer": "复制",
+  "options": "选项"
 }

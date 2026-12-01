@@ -73,8 +73,8 @@
   "adresse": "Adresse",
   "supprimer": "Supprimer",
   "theme": "Thème",
-  "theme-clair": "Clair",
-  "theme-sombre": "Sombre",
+  "theme-clair": "Bleu ciel",
+  "theme-sombre": "Bleu foncé",
   "theme-systeme": "Système",
   "pdf": "Compression PDF",
   "pdf-titre": "Compresser un PDF",
@@ -121,11 +121,25 @@
   "grp-zee": "Eaux territoriales",
   "grp-lacs": "Lacs",
   "grp-lacs-fins": "Lacs détaillés",
-  "@habitants": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@habitants": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "habitants": "{n} habitants",
   "hsk": "Chinois HSK",
   "hsk-chercher": "Chercher un mot…",
-  "@hsk-mots": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@hsk-mots": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "hsk-mots": "{n} mots",
   "aucun-mot": "Aucun mot ne correspond.",
   "hsk-sans-base": "La base embarquée ne contient pas le chinois : lancez tools/hsk_to_db.py puis relancez.",
@@ -153,7 +167,14 @@
   "grp-frontieres": "Frontières des pays",
   "grp-horloges": "Horloges des villes marquées",
   "grp-regles": "Règles (latitude, longitude)",
-  "@horloges-plus": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@horloges-plus": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "horloges-plus": "… et {n} autres",
   "regle-latitude": "Latitude",
   "regle-longitude": "Longitude",
@@ -228,5 +249,14 @@
   "wmo-86": "Fortes averses de neige",
   "wmo-95": "Orage",
   "wmo-96": "Orage avec grêle",
-  "wmo-99": "Orage violent"
+  "wmo-99": "Orage violent",
+  "ordre-categories": "Ordre des catégories",
+  "afficher": "Afficher",
+  "masquer": "Masquer",
+  "qr": "QR",
+  "app-qr": "Générateur de QR codes",
+  "ouvrir": "Ouvrir",
+  "deplacer": "Déplacer",
+  "dupliquer": "Dupliquer",
+  "options": "Options"
 }

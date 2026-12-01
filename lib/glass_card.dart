@@ -6,11 +6,26 @@
    saturate(150%) of the backdrop, the shadow 0 8 32 rgba(2,6,20,.5),
    the radius of 1 rem, the padding of two spaces and the 3 px bar
    of the blue gradient at the very top of the card. The card
-   centers itself in the window, away from the edges.
+   centers itself in the window, away from the edges; the content
+   sets its own height ( a Column inside takes mainAxisSize.min ),
+   the block never stretches to the height of the window.
    SPDX-License-Identifier: MIT. */
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
+/* the glass fill and the glass border of the theme, shared by the
+   card and by the pieces of glass the screens build themselves ( the
+   shortcut tiles, the pills ): one place, every change */
+Color glassFill(bool dark) =>
+    dark ? const Color(0x800f152a) : const Color(0xb8f3f4f9);
+
+Color glassBorder(bool dark) =>
+    dark ? const Color(0x24ffffff) : const Color(0x140f152a);
+
+/* the stronger glass of the tiles of the web ( --glass-strong ) */
+Color glassFillStrong(bool dark) =>
+    dark ? const Color(0xb8152a3a) : const Color(0xd0e2e6f0);
 
 class GlassCard extends StatelessWidget {
   final Widget child;
@@ -79,13 +94,8 @@ class GlassCard extends StatelessWidget {
                         filter: filter,
                         child: Container(
                             decoration: BoxDecoration(
-                              color: dark
-                                  ? const Color(0x800f152a)
-                                  : const Color(0xb8f3f4f9),
-                              border: Border.all(
-                                  color: dark
-                                      ? const Color(0x24ffffff)
-                                      : const Color(0x140f152a)),
+                              color: glassFill(dark),
+                              border: Border.all(color: glassBorder(dark)),
                             ),
                             child: Stack(children: [
                               bar,

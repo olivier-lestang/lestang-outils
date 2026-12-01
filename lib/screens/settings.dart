@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../backup.dart';
+import '../card_registry.dart' show categoryKeys;
 import '../l10n.dart';
 
 enum AppThemeMode { system, light, dark }
@@ -30,12 +31,15 @@ Future<AppThemeMode> readTheme() async {
 class SettingsScreen extends StatefulWidget {
   final String language;
   final AppThemeMode theme;
-  final List<String> order;
+  final List<String> categoryOrder;
+  final Set<String> hiddenCategories;
   final void Function(String language) onLanguage;
   final void Function(AppThemeMode theme) onTheme;
-  final void Function(List<String> order) onOrder;
-  const SettingsScreen(this.language, this.theme, this.order, this.onLanguage,
-      this.onTheme, this.onOrder,
+  final void Function(List<String> order) onCategoryOrder;
+  final void Function(Set<String> hidden) onHiddenCategories;
+  const SettingsScreen(this.language, this.theme, this.categoryOrder,
+      this.hiddenCategories, this.onLanguage, this.onTheme,
+      this.onCategoryOrder, this.onHiddenCategories,
       {super.key});
 
   @override
@@ -168,27 +172,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
         subtitle: Text(t('defs-wikt-aide'), style: const TextStyle(fontSize: 12)),
       ),
       const SizedBox(height: 16),
-      Text(t('ordre-cartes'),
+      /* the six categories replace the twenty cards of the old
+         order: they line up, the eye hides or shows every one of
+         them, the settings always stay visible */
+      Text(t('ordre-categories'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
       ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 320),
         child: ReorderableListView.builder(
-          itemCount: widget.order.length,
+          itemCount: widget.categoryOrder.length,
           onReorder: (oldIndex, newIndex) {
-            final list = [...widget.order];
+            final list = [...widget.categoryOrder];
             if (newIndex > oldIndex) newIndex--;
             final e = list.removeAt(oldIndex);
             list.insert(newIndex, e);
-            widget.onOrder(list);
+            widget.onCategoryOrder(list);
           },
-          itemBuilder: (context, i) => ListTile(
-            key: ValueKey(widget.order[i]),
-            dense: true,
-            leading: const Icon(Icons.drag_handle),
-            title: Text(t(widget.order[i])),
-          ),
+          itemBuilder: (context, i) {
+            final cat = widget.categoryOrder[i];
+            final hidden = widget.hiddenCategories.contains(cat);
+            return ListTile(
+              key: ValueKey(cat),
+              dense: true,
+              leading: const Icon(Icons.drag_handle),
+              title: Text(t(cat),
+                  style: TextStyle(color: hidden ? Colors.grey : null)),
+              /* the push button of the visible categories: the
+                 settings one carries none, it never leaves */
+              trailing: cat == 'réglages'
+                  ? null
+                  : IconButton(
+                      tooltip: hidden ? t('afficher') : t('masquer'),
+                      icon: Icon(hidden
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () {
+                        final set = {...widget.hiddenCategories};
+                        hidden ? set.remove(cat) : set.add(cat);
+                        widget.onHiddenCategories(set);
+                      },
+                    ),
+            );
+          },
         ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+            '${categoryKeys.length - widget.hiddenCategories.length} / '
+            '${categoryKeys.length}',
+            style: const TextStyle(fontSize: 12, color: Colors.grey)),
       ),
       const SizedBox(height: 16),
       Text(t('sauvegarde'),

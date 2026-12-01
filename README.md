@@ -735,21 +735,36 @@ Détail du procédé :
   OMP_THREAD_LIMIT, ThreadPool THREADS_OCR defaut = coeurs
   plafonne a 12 pour 16 Go, tranches "ocr 0 k/n" pour
   plusieurs scripts simultanes ), extract ( 1-3 sens par verbe,
-  coquilles conservees -> tools/da_verbes.json ; localisation
-  par score, repli flou pour les vedettes defigurees par l OCR,
-  renvois "v. batatori" et series de gloses numerotees
-  acceptees, causes d echec dans da_echecs.json ), retry ( re-
-  OCR des seules pages des echecs apres remplacement du modele
-  ron par tessdata_best, puis extract ). RESULTAT FINAL :
-  1 850 / 1 962 verbes DA extraits ( 94 %, dont 228 par secours
-  PSM 4 ; progression : 617 -> 1 593 -> 1 714 -> 1 835 ->
-  1 850 ), 112 echecs structurels ( articles absents des pages
-  de l index CLRE ou OCR illisible ), graves par "apply
-  --ecrire" dans conjugation_ro.db comme source historique
-  "DA 1913-1949". Validation bac a sable : index sur la
+  infinitif roumain obligatoire, coquilles conservees ->
+  tools/da_verbes.json ). Validation bac a sable : index sur la
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 120, QR, categories et signets ( code seul )** : ( 1 ) Nouveau
+  generateur de QR codes dans la categorie Outils, entre Compresseur et
+  Mot de passe : portage complet de la maquette HTML du site — moteur
+  ISO 18004 en pur Dart ( lib/qr_engine.dart, versions 1 a 10, niveaux
+  L/M/Q/H, Reed-Solomon, 8 masques + penalites ), 7 types de contenu (
+  lien, texte, telephone, email, SMS, WhatsApp, adresse ), indicatifs
+  pays, carres ou module arrondi, couleurs avec controle de contraste
+  WCAG 3:1, logo central ( jamais conserve, niveau H automatique ),
+  filigrane https://lestang.paris, compteur d octets, exports JPEG / PNG
+  512 / SVG ( WebP abandonne : aucun encodeur Dart pur ). Valide par
+  aller-retour avec le lecteur porte dans test/qr_test.dart ( 4 tests ).
+  ( 2 ) Hauteur des blocs translucides : la carte s ajuste a son
+  contenu ( mainAxisSize.min ), elle ne remplit plus la fenetre.
+  ( 3 ) Themes : Bleu ciel ( clair actuel ), Bleu foncé ( nouveau nom
+  du sombre ), Systeme ( alternance ). ( 4 ) Reglages : Ordre des
+  categories ( remplace Ordre des cartes ) — six categories (
+  Conjugaison, HSK, Cartes, Internet, Outils, Reglages ) reordonnables,
+  bouton poussoir afficher/masquer sur toutes sauf Reglages ; le panneau
+  lateraux se reconstruit depuis l ordre et les categories cachees.
+  ( 5 ) Signets : le bloc translucide du gabarit, les tuiles du site (
+  rayon 18, pastille 46 px a degrade deterministe du domaine, favicon
+  par-dessus, bouton Options ⋮ ), tuile Ajouter en pointilles, menu
+  ouvrir / modifier / deplacer / dupliquer / supprimer ; les adresses
+  se reparent a l entree ( https:// puis www. sur les hotes a deux
+  labels ). TESTS OK: 158 ( + 4 tests QR, 16 au total ).
 - **Lot 119, le bloc translucide des mini-applications du site ( code seul
   )** : le verre du web arrive dans l application. ( 1 ) lib/glass_card.dart
   ( nouveau gabarit ) : GlassCard porte le bloc .card/.glass de styles.css
@@ -1044,3 +1059,197 @@ Détail du procédé :
   raw.json, data.json et workshop.db.
 - **Lot 105, chasse aux marqueurs oublies du premier audit ( code seul )**
   : la passe du lot 103 ne lisait que les etiquettes obsolete/archaic
+  /dated/nonstandard/misspelling en tete de definition ; ce lot balaie
+  les marqueurs restants : 166 entrees ignorees au chargement,
+  portugais 131 ( les graphies pre-reforme signalees « pre-reform
+  spelling ( used until 1911/1943/1990 ) » : « crear », « collar »,
+  « accusar », « efectuar », « activar », « metter »... et la graphie
+  prescrite jamais appliquee « precindir » ), espagnol 12 ( « creyer
+  », « subjectar », les formes rares corpus-mortes « embabucar »,
+  « fedatear »... ), italien 7 ( l ancien « occidere », les variantes
+  corpus-mortes « soprastampare », « onrare »... ), roumain 6 ( les
+  « alternative form of » gloses oublies du lot 104 : « horcăni »,
+  « hărăci »... ), allemand 3 ( « plazieren », « numerieren »,
+  « schneuzen », graphies non standard avant la reforme ), polonais 3
+  ( « adjustować », « adjutantować », « foljować », pre-1936 ),
+  francais 3 ( « havoir », « sacagner », « épatter » ) et anglais 1
+  ( « clowd », Early Modern ) ; la methode garde le seuil strict du
+  lot 104 : une variante marquee rare/uncommon/regional ne disparait
+  que si aucune forme flechie n apparait dans le corpus OpenSubtitles
+  ( le portugais verifie sur les listes europeenne et bresilienne ),
+  les vivantes restent : « transplantar » ( es ), « contentarsi » (
+  it ), « dialog », « exam », « burglarise » ( en ), « substanciar
+  »... ; les graphies rectifiees francaises « post-1990 » ( « trainer
+  », « bruler », « couter »... ) et les standards regionaux vivants
+  ( US/GB, suisse, bresilien/europeen ) restent aussi, la def les
+  marque variantes d un jumeau present mais elles sont en usage ;
+  1 assertion ciblee s ajoute ( total 152 ) ; comptes : en 17 147,
+  fr 8 467, es 8 721, de 4 117, it 11 968, pt 5 809, pl 9 049, cs 4
+  134, ro 6 640, les bases binaires restent inchangees.
+- **Lot 104, tri corpus des variantes « alternative form of » ( code seul )**
+  : le lot 103 laissait les variantes que leurs definitions marquent
+  comme « alternative form of » d un autre mot present ; elles sont
+  triees par la frequence des sous-titres ( corpus OpenSubtitles 2018,
+  listes hermitdave/FrequencyWords, le portugais verifie sur les
+  listes europeenne et bresilienne ) : la variante est ignoree au
+  chargement quand aucune de ses formes flechies n apparait dans le
+  corpus ; 772 entrees disparaissent : anglais 7 ( « stymy »,
+  « rarify », « zombiefy »... ), francais 26 ( « abandouner »,
+  « subtendre », « alcoholiser », « écarbouiller »... ), espagnol 79
+  ( « anihilar », « manutener », « lambear », « dezmar »... ),
+  italien 444 ( « abondare », « iudicare », « hospitare », les
+  prefixes sopr-/sovr- et trans-/tras-... ), portugais 46 ( « startar
+  », « atenazar », « apoupar »... ), allemand 21 ( « hupfen »,
+  « rören », « kebbeln », les -ieren avant 1902... ), roumain 133
+  ( « micșura », « îmbla », « coprinde »... ), polonais 7 et tcheque
+  9 ( nouvelle cle « cs » ) ; les variantes vivantes restent :
+  « appeller » ( fr ), « resbalar » ( pt, bresilien ), « schmooz »,
+  « advertize » ( en ), « laudare » ( it )... ; 1 assertion ciblee
+  s ajoute ( total 151 ) ; comptes : en 17 148, fr 8 470, es 8 733,
+  de 4 120, it 11 975, pt 5 940, pl 9 052, cs 4 134, ro 6 646, les
+  bases binaires restent inchangees.
+- **Lot 103, chasse aux anciennes orthographes ( code seul )** : les
+  neuf bases contenaient des graphies passees que leurs definitions
+  marquent comme forme obsolete, archaique, datee, non standard ou
+  fautive d un autre mot present ; elles sont ignorees au
+  chargement : anglais 688 entrees ( _enDrops passe a 1 915 :
+  « beholde », « chuse », « shew », « supercede », « teeth », « judg
+  », « imagin », « examin »... ), francais 28 ( « doubter » (=
+  douter ), « déjeûner » d avant 1990, « oevrer » (= oeuvrer),
+  « sursoir », « failler »... ), espagnol 143 ( « bolver »,
+  « comprehender », « captivar »... ), portugais 88 ( « durmir »,
+  « analizar », « soffrer », les -isar pre-reforme... ), allemand 77
+  ( les -iren et -ieren pre-1902, « beurtheilen », « vertheidigen
+  »... ), roumain 191 ( surtout les graphies pre-1993, « sii »,
+  « frângi », « preferi »... ), italien 10 et polonais 5 (
+  « lubieć » sans l accent ) ; les verbes standards dont la
+  definition ne garde qu un sens de variante restent ( anglais
+  « rain », « dose », « loose », « peak », « hurdle », « keel »,
+  « rook », « clout », allemand « stutzen » ) : leurs definitions
+  sont a retablir a l atelier ; les variantes modernes «
+  alternative form of » ( US/GB, regionales ) et les mots anciens
+  qui ne sont pas des graphies variantes ( « thou », « keck »,
+  « swike » ) restent aussi ; bug moteur : le filtre des doublons ne
+  s appliquait pas au polonais, tcheque et roumain, dont les
+  entrees portent des champs « : » et contournent le filtre de
+  ConjSet.from, la branche de chargement dediee filtre desormais ;
+  la coquille « abrem » de abrir signalee au lot 98 etait deja
+  couverte par la regle de l imperatif du lot 99 ; 8 assertions
+  ciblees s ajoutent ( total 150 ) ; comptes : en 17 155, fr 8 496,
+  es 8 812, de 4 141, it 12 419, pt 5 986, pl 9 059, ro 6 779,
+  les bases binaires restent inchangees.
+- **Lot 102, icone et lexique anglais ( code seul )** : le dessin
+  vectoriel de l icone de l application est remplace par la nouvelle
+  version ( le SVG du depot reste la seule source,
+  tools/make_icon.py rasterise vers les plateformes sur la machine de
+  l auteur ) ; l audit du lexique anglais ignore desormais 1 227
+  entrees au chargement : les mots frequents du corpus OpenSubtitles
+  ( seuil 100 ) qu aucune forme conjuguee n accompagne ( « lifeboat
+  », « they », « about »... ) et les graphies obsolete ou
+  alternatives dont l entree moderne existe ( « acknowledg »,
+  « joyn », « preferr », « liek »... ) ; les verbes rares mais
+  reels trouves parmi les candidats restent ( « resum », « defin »,
+  « adulter », « entwin » ) ainsi que les archaiques et dialectaux
+  ( « thou », « keck », « mardle », « swike » ) ; la grille de « lie
+  » montre desormais les deux sens cote a cote ( « lay/lied », «
+  lain/lied » ) ; deux scories allemandes ( « crèmen », «
+  apérölen » ) sont ignorees elles aussi ; le scan permanent couvre
+  desormais la grille anglaise ( preterit et participe remplis,
+  sans stem double ) et 5 assertions ciblees s ajoutent ( total 142
+  ) ; l anglais passe de 19 070 a 17 843 entrees, les bases binaires
+  restent inchangees, l atelier pourra graver les filtres.
+- **Lot 101 de la deuxieme chasse aux conjugaisons ( code seul )** : le
+  fichier test-binaire.tmp pousse par erreur au lot precedent est
+  supprime du depot ; le verificateur exhaustif balaie 4 445 536
+  cellules : l imperatif italien de cogliere et togliere et l imparfait
+  portugais de trazer avaient perdu les marqueurs de formes entieres
+  de leurs modeles ( « coglicogli », « traztrazia » ), le moteur marque
+  desormais un champ entier quand aucune piece ne porte le marqueur ;
+  le subjonctif et l imperatif archaiques de dar ecrivaient « des » et
+  « den » avec l accent du vieil espagnol, seul « dé » le garde (
+  « estés » et « estén » de estar restent intacts ) ; le modele de
+  descollar portait un trema illegal apres le c ( « descuello » ),
+  degollar garde le sien ( « degüello » ) et les verbes en -guar
+  gardent le trema devant e et i seulement ( « aguo, agua, agüe,
+  agüé » ) ; les doublons de graphies des bases binaires sont
+  ignorees au chargement : 11 francais en ligature latine
+  ( « prætendre » ), 10 portugais d avant la reforme de 1990
+  ( « agüentar », « agùentar » ) et 2 espagnols en cedille archaique
+  ( « almorçar », « çabullir » ), les graphies modernes restent ; la
+  paire tcheque « těžknout / ztěžknout » ecrivait le caron avec un
+  breve dans les donnees de conjugaison, le moteur le corrige au
+  chargement ; 11 assertions ciblees s ajoutent ( total 137 ) et le
+  scan permanent refuse desormais le trema illegal et le breve tcheque ;
+  l analyse du lexique anglais ( environ 1 322 entrees parasites
+  probables, troncations comme « resum » ou « defin », « lie » sans
+  lay/lain ) et deux entrees allemandes absurdes ( « crèmen »,
+  « apérölen » ) restent pour l atelier, elles vivent dans les bases
+  binaires.
+- **Lot 100 de la deuxieme chasse aux conjugaisons ( code seul )** : les
+  corrections se deduisent du moteur quand les donnees restent
+  muettes ; l italien affichait la citation litteraire des composes
+  pronominaux sur toutes les personnes ( « sono lavatosi » ), les
+  2 498 verbes clitiques retrouvent le pronom devant l auxiliaire
+  et l accord du participe ( « mi sono lavato », « ci siamo lavati »,
+  « me la sono cavata », « gliel ho fatta » avec l elision ), le
+  passe infinitif portait la premiere personne de l auxiliaire au
+  lieu de son infinitif ( « ho parlato » devenait « avere parlato »,
+  « essersi lavato », « avergliela fatta » ) ; le meme defaut
+  touchait l espagnol et le portugais ( « ha amado » devient
+  « haber amado », « habersela freido » avec le clitique et son
+  accent, « tenho falado » devient « ter falado » ) ; l imperatif
+  espagnol des quatre verbes pronominaux que la base laissait vide
+  se derive de la base simple avec l accent ecrit qui suit le
+  decallage de la syllabe tonique ( « aleg-rate » ecrit avec l
+  accent, « aleg-remonos », « aleg-raos » sans accent, « dig-nate »,
+  « ilumi-nate », « ilumi-nese » ), les composes des combinaisons
+  idiomatiques espagnoles remettent le clitique devant l auxiliaire
+  ( « me la he freido », « le he chingado » ) ; les 17 participes
+  italiens que le generateur laissait vides sont restitues
+  ( famille « volto », « striso », « permasto », « sospinto »,
+  verifications Treccani, Crusca et Wikizionario, « suggere » reste
+  vide : son participe ne s emploie pas ) ; l allemand abandonne
+  les deuxiemes personnes archaiques « lasest » et « assest »
+  ( « last », « asst » ecrit avec son s z ) ; le participe francais
+  « ete » remplit les quatre cases de sa ligne ( invariable ) ; le
+  balayage des 60 402 verbes passe au test permanent avec le refus
+  des accents toniques italiens, 18 assertions ciblees de plus
+  ( 126 au total ) ;
+- **Lot 99 de la grande verification des conjugaisons ( code seul )** : les
+  60 402 verbes conjugues des huit langues a modele passent au balayage
+  complet ( plus les 19 070 verbes irreguliers anglais ), le constat :
+  l italien de la base ecrivait l accent de dictionnaire sur la syllabe
+  tonique dans presque tous ses modeles ( « vizio » s affichait avec un
+  accent grave sur sa premiere syllabe, « scompa- » tonique dans le
+  participe, tous les temps composes touches ), le moteur depouille ces
+  accents parasites et ne garde que les accents finaux legitimes
+  ( la troisieme personne de essere, les futurs, « puo » ), l accord du
+  pluriel avec essere revient dans les temps composes ( « siamo
+  scomparsi » ), l imperatif portugais de voce et voces suit le present
+  du conjuntivo ( tocar : « toque », « toquem », ir : « va », « vao » ),
+  le gerondio espagnol pronominal porte son accent ecrit et son
+  clitique attache ( « alegrandose » avec l accent ecrit sur le
+  a du suffixe ),
+  les cellules tiret des donnees ne s affichent plus et un participe
+  vide ne laisse plus d espace trainant apres l auxiliaire ( francais
+  deffectif « chaloir » ) ; le test ajoute un balayage des 60 402
+  verbes qui refuse toute cellule tiret ou mal coupee, plus 9
+  assertions ciblees ( italien « vizio » et « siamo scomparsi »,
+  portugais « toquem », espagnol « alegrandose » et « tinendo »,
+  francais « chaloir » et « eclore » ) ;
+- **Lot 98 des pieges de conjugaison ( code seul )** : audit des 9 langues
+  sur les verges piege connus, cinq corrections moteurs : les champs de
+  formes entieres marques « ! » sur la premiere personne ne collent plus
+  le radical devant les autres ( italien « avhai », portugais
+  « dormdormes », « estar »... restaures sur toutes les personnes ), le
+  gerondio espagnol garde son radical ( « llegando », « durmiendo » ),
+  le participe passe compose francais reste invariable avec avoir
+  ( « avons aime », « avons eu », « avons ete » ; l accord reste avec
+  etre ), le Konjunktiv II allemand sans modele propre devient la
+  periphrase « wurde » ( et non une copie du futur I ), et le feminin
+  tcheque du passe et du conditionnel perd son espace parasite
+  ( « psala jsem » ) ; 13 assertions de non-regression ajoutees au test ;
+- **Lot 97 de l ombre des drapeaux ( code seul )** : l encadre bleu autour des drapeaux du panneau laisse place a une ombre porte discrete ( noir a 25 %, flou 3 px, descente de 1.5 px ), le champ du drapeau garde sa taille 30x20 et la hauteur reste la meme pour tous les pays ;
+- **Lot 96 de l icone sous Linux ( code seul )** : tools/make_icon.py installe aussi l icone sous Linux, le systeme qui n a pas de dossier runner pour l icone : les lanceurs de 16 a 512 px entrent dans le theme hicolor de l utilisateur ( ~/.local/share/icons/hicolor/<taille>x<taille>/apps/lestang_outils.png ), le fichier linux/runner/my_application.cc du runner recoit la ligne gtk_window_set_icon_name( window, "lestang_outils" ) inseree devant gtk_window_set_title ( le patch ne s applique qu une fois, la fenetre prend l icone du theme a l ouverture ), et une entree .desktop ecrite dans ~/.local/share/applications/ nomme la meme icone pour les menus des environnements de bureau ( l Exec pointe vers le paquet de build/linux/x64/release/bundle quand il existe, sinon vers le nom lestang_outils attendu dans le PATH ) ; les cinq plateformes s installent d un seul lancement du script ;
+- **Lot 95 de l installation de l icone sur les quatre plateformes ( code seul )** : tools/make_icon.py n imprime plus de conseils a suivre a la main, il installe lui-meme l icone dans chaque dossier de plateforme qu il trouve a cote du depot ( les runners windows/, android/, ios/ et macos/ sont generes par flutter create et vivent hors depot, l icone elle-meme est binaire et ne passe pas la passerelle GitHub du bac a sable ) : windows/runner/resources/app_icon.ico remplace le fichier du runner, android/app/src/main/res/mipmap-mdpi a xxxhdpi recoit ic_launcher.png et ic_launcher_round.png, macos/Runner/Resources/app_icon.icns recoit un conteneur icns ecrit a la main ( entrees PNG embarquees 16 a 1024 ), ios/Runner/Assets.xcassets/AppIcon.appiconset/ recoit toutes les tailles que son Contents.json nomme ( la taille en pixels d un fichier est la taille de son entree fois son echelle, 20 a 3x = 60, 83.5 a 2x = 167 ), le jeu classique du modele Xcode est ecrit si le dossier arrive sans lui ; le redimensionnement du rendu maitre passe a la moyenne d aire ponderee a n importe quel rapport ( l ancienne division entiere echouait sur 48 et 167 et echantillonnait le coin haut gauche ) ; apres git pull : python3 tools/make_icon.py installe tout, build/icon garde le rendu 1024 pour les boutiques ;
+- **Lot 94 des trois icones du panneau et des drapeaux officiels ( code seul )** : le compresseur de PDF, les parametres et les informations quittent les icones Material pour les trois dessins de la maquette ( lib/panel_icons.dart : la feuille au coin plie avec les lettres PDF, l engrenage et son moyeu vide, le cercle d information et sa tige, memes traits et memes epaisseurs que le SVG, la couleur suit l IconTheme du bouton ) ; les drapeaux du panneau passent au drapeau officiel : l Espagne prend ses quartiers rouge quart jaune moitie rouge quart et ses armoiries simplifiees a l echelle du drapeau ( chateau de Castille sur lion de Leon ), le Portugal sa sphere armillaire et son ecusson aux cinq besants bleus, tous les drapeaux ont la meme hauteur ( champ 30x20 dans un cadre 33x23 ) et l encadre bleu du site remplace les coins arrondis ;

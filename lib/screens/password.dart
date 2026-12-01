@@ -71,7 +71,10 @@ class _PasswordScreenState extends State<PasswordScreen> {
   Widget build(BuildContext context) {
     final t = widget.translator;
     return GlassCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
       SelectableText(_output.isEmpty ? '—' : _output,
           style: const TextStyle(
               fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 1)),

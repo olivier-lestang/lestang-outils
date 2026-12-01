@@ -73,8 +73,8 @@
   "adresse": "Dirección",
   "supprimer": "Eliminar",
   "theme": "Tema",
-  "theme-clair": "Claro",
-  "theme-sombre": "Oscuro",
+  "theme-clair": "Azul cielo",
+  "theme-sombre": "Azul oscuro",
   "theme-systeme": "Sistema",
   "pdf": "Compresión PDF",
   "pdf-titre": "Comprimir un PDF",
@@ -106,11 +106,25 @@
   "cadre-reinit": "Restablecer la vista",
   "grp-lacs": "Lagos",
   "grp-lacs-fins": "Lagos detallados",
-  "@habitants": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@habitants": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "habitants": "{n} habitantes",
   "hsk": "Chino HSK",
   "hsk-chercher": "Buscar una palabra…",
-  "@hsk-mots": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@hsk-mots": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "hsk-mots": "{n} palabras",
   "aucun-mot": "Ninguna palabra coincide.",
   "hsk-sans-base": "La base integrada no contiene el chino: ejecute tools/hsk_to_db.py y vuelva a iniciar.",
@@ -122,10 +136,26 @@
   "statut-capitale": "Capital",
   "statut-prefecture": "Prefectura",
   "statut-sous-prefecture": "Subprefectura",
-  "@horloges-plus": {"description": "runtime replacement of {n} by the caller", "placeholders": {"n": {"type": "String"}}},
+  "@horloges-plus": {
+    "description": "runtime replacement of {n} by the caller",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "horloges-plus": "… y {n} más",
   "regle-latitude": "Latitud",
   "regle-longitude": "Longitud",
   "dlg-filtrer": "Filtrar ciudades",
-  "editer": "Editar"
+  "editer": "Editar",
+  "ordre-categories": "Orden de categorías",
+  "afficher": "Mostrar",
+  "masquer": "Ocultar",
+  "qr": "QR",
+  "app-qr": "Generador de códigos QR",
+  "ouvrir": "Abrir",
+  "deplacer": "Mover",
+  "dupliquer": "Duplicar",
+  "options": "Opciones"
 }
