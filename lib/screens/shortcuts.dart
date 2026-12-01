@@ -303,7 +303,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
 /* The tile itself: the mouse wakes the three dots of the corner
    ( the site keeps them hidden until the hover ), the touch opens
    the same menu through the long press; the pastille and the name
-   stay centred, the Stack expands so the column fills the tile. */
+   stay centred, the Stack stays loose so the column sizes the tile. */
 class _HoverTile extends StatefulWidget {
   final bool moving;
   final Shortcut shortcut;
@@ -351,8 +351,12 @@ class _HoverTileState extends State<_HoverTile> {
                 ? const Color(0x24ffd25e)
                 : Theme.of(context).colorScheme.onSurface.withOpacity(.04),
           ),
+          /* the Stack stays loose: the expand mode forces the column
+             into an infinite height when a frame arrives without a
+             bounded one ( the first frames of the window on Windows,
+             seen after the move to the native core of Lot 124 ) */
           child: Stack(
-            fit: StackFit.expand,
+            fit: StackFit.loose,
             clipBehavior: Clip.none,
             children: [
               Column(

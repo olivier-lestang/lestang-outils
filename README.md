@@ -754,6 +754,14 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 125, tuile de raccourci et hauteur non bornee ( code seul )** :
+  la montee du Lot 124 ( coeur natif de window_manager ) revele des
+  premieres trames ou la fenetre Windows n offre pas encore de hauteur
+  bornee : le Stack de la tuile en mode expand transmettait alors une
+  hauteur infinie a la colonne et la mise en page plantait. Le Stack
+  passe en mode loose, la tuile garde le meme dessin, et un test
+  nouvelle replique la contrainte non bornee ( la grille dans un
+  ListView ) : il echoue avec l ancien code, passe avec le nouveau.
 - **Lot 124, window_manager et screen_retriever sur le coeur natif
   ( code seul )** : montee de window_manager 0.4.3 vers 0.7.1 et de
   screen_retriever 0.2.2 vers 0.4.1, les deux derniers paquets restes
