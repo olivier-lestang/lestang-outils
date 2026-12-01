@@ -43,6 +43,20 @@ Color transportColorOf(String label, Color fallback) {
   return v == null ? fallback : Color(v);
 }
 
+/* the badge of a transport line when the label carries none: the
+   parisian labels stop at their colour ( m1|#FFBE00 ), the family
+   letter goes away and the number or the letter of the line answers
+   ( m3b -> 3b, ra -> A, tj -> J ), like the pills of the web */
+String transportBadgeOf(String code) {
+  if (code.length > 1) {
+    final family = code[0];
+    final rest = code.substring(1);
+    if (family == 'm') return rest;
+    if (family == 'r' || family == 't') return rest.toUpperCase();
+  }
+  return code.toUpperCase();
+}
+
 /* France metropolis: x = lon * cos(46.245), y = lat */
 MapSettings franceSettings(bool light) => MapSettings(
       {
@@ -1398,6 +1412,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   /* the status of the towns by name: a big city can be a prefecture
      too, the bubble of the plainest point still tells it */
   Map<String, String> _statusNames = {};
+  /* the lines of a station, code -> colour and badge of the pill: the
+     labels of the transport layers carry both ( m1|#FFBE00, the badge
+     reads 1; xrena|#E30613|T1, the badge travels behind the second
+     pipe ), the bubble of the station shows the pills of its lines */
+  Map<String, ({Color color, String badge})> _transportLines = {};
   String _worldStyle = 'ocean'; // style of the world map
   double _worldCenter = 0; // center meridian of the world map
   Set<String> _hiddenCities = {}; // hidden marked cities of the world
@@ -1601,6 +1620,28 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
          prefectures only */
       pts['sous-prefectures'] = plainPoints(franceSubPrefsStr);
     }
+    if (widget.map == 'france') {
+      /* the colour and the badge of every transport line, read once
+         from the labels of the two line layers: the codes of the
+         stations ( the info field, comma separated ) find their pill
+         here, a line without a badge derives it from its code */
+      final lines = <String, ({Color color, String badge})>{};
+      for (final key in ['paris', 'villes-transports']) {
+        final layer = layers[key];
+        if (layer == null) continue;
+        for (final f in layer.features) {
+          final parts = f.label.split('|');
+          if (parts.length < 2 || lines.containsKey(parts[0])) continue;
+          lines[parts[0]] = (
+            color: transportColorOf(f.label, const Color(0xff0b7285)),
+            badge: parts.length >= 3 && parts[2].isNotEmpty
+                ? parts[2]
+                : transportBadgeOf(parts[0])
+          );
+        }
+      }
+      _transportLines = lines;
+    }
     /* the bubble of a town reads the population and the status by
        name: the prefecture of a small department carries no population
        of its own, the town of the same name does; a big city can be a
@@ -1621,6 +1662,50 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       for (final v in pts['capitales'] ?? const <db.NamedPoint>[])
         v.name: 'statut-capitale',
     };
+    /* one town, one dot: the same prefecture sits in two point layers
+       at two near positions ( the chef-lieu of Paris and the big city
+       of Paris ), the two circles drew side by side at a deep zoom and
+       the doubled label read twice. The layers of the lower rank give
+       way, a same-name neighbour within five hundredths of a degree
+       counts as the same town, the homonyms of another corner of the
+       country keep their dot */
+    bool sameTown(List<db.NamedPoint>? peers, db.NamedPoint v) {
+      if (peers == null) return false;
+      for (final p in peers) {
+        if ((p.x - v.x).abs() < 0.05 && (p.y - v.y).abs() < 0.05) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    Map<String, List<db.NamedPoint>> byName(String layer) {
+      final out = <String, List<db.NamedPoint>>{};
+      for (final v in pts[layer] ?? const <db.NamedPoint>[]) {
+        out.putIfAbsent(v.name, () => <db.NamedPoint>[]).add(v);
+      }
+      return out;
+    }
+
+    if (widget.map == 'france') {
+      final big = byName('grandes-villes');
+      final chefs = pts['chefs-lieux'];
+      if (chefs != null) {
+        pts['chefs-lieux'] = [
+          for (final v in chefs)
+            if (!sameTown(big[v.name], v)) v
+        ];
+      }
+      final pref = byName('chefs-lieux');
+      final towns = pts['villes'];
+      if (towns != null) {
+        pts['villes'] = [
+          for (final v in towns)
+            if (!sameTown(big[v.name], v) && !sameTown(pref[v.name], v)) v
+        ];
+      }
+    }
+
     if (mounted) {
       setState(() {
         _layers = layers;
@@ -1799,7 +1884,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         return null;
       }
       final cities = shown['villes'] ?? const <db.NamedPoint>[];
-      final city = worldCityAt(px, py, cities, 20 * 20 / (scale * scale),
+      final city = worldCityAt(px, py, cities, 20 * 20 / (scale * scale) * inverseScale * inverseScale,
           _worldCenter,
           equalEarth: _equalEarth);
       if (city != null) {
@@ -1826,10 +1911,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     /* the closest city within 14 px: several markers can sit inside
        the radius, the nearest one wins, the first of the list used
-       to answer before the true city; a hidden group stays silent */
+       to answer before the true city; a hidden group stays silent.
+       The threshold lives in the coordinates of the painted canvas,
+       one screen pixel weighs zoom of them: the plain 14 used to
+       stretch with the zoom and a deep zoom named a station three
+       hundred pixels away from the pointer */
     db.NamedPoint? city;
     String? cityLayer;
-    var best = 14.0 * 14.0;
+    var best = 14.0 * 14.0 * inverseScale * inverseScale;
     for (final e in shown.entries) {
       for (final v in e.value) {
         final dd = (v.x - px) * (v.x - px) + (v.y - py) * (v.y - py);
@@ -1848,6 +1937,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final status = _statusOf(cityLayer!, city.name);
       final pop = _pointPop(city);
       if (status == null && pop == null) {
+        /* the station of a transport network keeps a rich bubble: the
+           name in bold, one pill per line, the colour of the pill is
+           the colour of the line and the badge reads its number */
+        if (city.info.isNotEmpty &&
+            (cityLayer == 'stations' || cityLayer == 'paris-stations')) {
+          return _stationBubble(city.name, city.info, light);
+        }
         /* a plain point ( a station, a shield index ) keeps its
            one-line bubble */
         return _bubbleText(
@@ -1944,7 +2040,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       for (final list in shown.values) {
         for (final v in list) {
           final dd = (v.x - px) * (v.x - px) + (v.y - py) * (v.y - py);
-          if (dd * scale * scale < 14.0 * 14.0) return null;
+          /* the radius of a city keeps its screen size at any zoom:
+             the plane unit weighs scale * zoom pixels */
+          if (dd * scale * scale <
+              14.0 * 14.0 * inverseScale * inverseScale) {
+            return null;
+          }
         }
       }
       for (final name in ['membres', 'autres']) {
@@ -1974,7 +2075,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     if (px.abs() > 2 || py.abs() > 1) return null;
     final cities = _visiblePoints()['villes'] ?? const <db.NamedPoint>[];
-    if (worldCityAt(px, py, cities, 20 * 20 / (scale * scale), _worldCenter,
+    if (worldCityAt(px, py, cities, 20 * 20 / (scale * scale) * inverseScale * inverseScale, _worldCenter,
             equalEarth: false) !=
         null) {
       return null;
@@ -2159,6 +2260,44 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           if (pop != null)
             Text(populationLabel(pop),
                 style: TextStyle(fontSize: 12, color: color)),
+        ]);
+  }
+
+  /* the bubble of a station, like the tooltip of the web site: the
+     name in bold and the pills of its lines, each pill wears the
+     colour of its line and its badge, the text turns dark on the
+     bright colours ( the yellow of the line 1 ) and stays white on
+     the dark ones */
+  Widget? _stationBubble(String name, String info, bool light) {
+    final pills = <Widget>[];
+    for (final raw in info.split(',')) {
+      final line = _transportLines[raw.trim()];
+      if (line == null) continue;
+      final dark = line.color.computeLuminance() > 0.5;
+      pills.add(Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+              color: line.color,
+              borderRadius: BorderRadius.circular(9)),
+          child: Text(line.badge,
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: dark
+                      ? const Color(0xff212529)
+                      : Colors.white))));
+    }
+    if (pills.isEmpty) return null;
+    final color = light ? const Color(0xfff1f3f5) : const Color(0xff212529);
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name,
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 4, runSpacing: 4, children: pills),
         ]);
   }
 

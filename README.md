@@ -754,6 +754,31 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 138, cartes : ouverture securisee, tuiles chaudes, pilules et
+  points en double** : six corrections d Olivier. ( 1 ) FRANCE ET
+  OUVERTURE : openAssetDb serialise ses ouvertures concurrentes, les
+  ecrans chargeaient une dizaine de couches en parallele et autant de
+  recopies de geo.db se marchaient dessus, la copie installee se
+  corrompait et la carte restait sur sa roue a chaque lancement ( une
+  copie cassee se repare au premier demarrage du lot ). ( 2 ) MONDE :
+  le cache des tuiles devient un vrai LRU, l age d une tuile se
+  rafraichit a chaque dessin, une longue navigation au zoom profond
+  n evoquait plus les tuiles visibles et les rebatissait en boucle ;
+  une seule notification par vague de tuiles construites. ( 3 ) FENETRE
+  : WindowOptions porte le titre de l application, la fenetre native
+  affichait encore le nom du projet genere lestang_outils. ( 4 ) FRANCE
+  : la bulle d une station de transport affiche le nom en gras et une
+  pilule par ligne, la couleur et le numero de la ligne comme les
+  pastilles du site ( badge explicite du label sinon derive du code,
+  m3b -> 3b, ra -> A, tj -> J ). ( 5 ) FRANCE : un point doublonne dans
+  une couche de rang superieur ne se dessine plus deux fois, Paris
+  apparaissait cote a cote a fort zoom ( chefs-lieux contre
+  grandes-villes, villes contre les deux, meme nom et moins de cinq
+  centiemes de degre ). ( 6 ) SURVOL : le rayon de captage des villes
+  suit le zoom ( quatorze pixels a l ecran, le seuil nu comptait
+  quatorze pixels en unites de carte, la bulle nommait un arret de
+  tramway a trois cents pixels du curseur a x27 ). Tests :
+  transportBadgeOf et transportColorOf ( 43 attendus ).
 - **Lot 137, cartes : lignes de transport, stations au survol, tableau
   des pays et horloges centrees** : quatre travaux d Olivier. ( 1 )
   FRANCE : transportColorOf coupe la couleur au deuxieme pipe (

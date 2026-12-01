@@ -69,6 +69,10 @@ Future<void> main() async {
       /* the screen stays silent: the template size answers */
     }
     final options = WindowOptions(
+      /* the native title of the window: without it the runner shows
+         the name of the generated project, the MaterialApp title
+         alone only answers the task bar of the platform */
+      title: 'Lestang - Boîte à outils',
       size: size,
       minimumSize: const Size(720, 560),
       center: true,

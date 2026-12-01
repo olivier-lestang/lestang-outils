@@ -54,14 +54,31 @@ Future<Map<String, String>> _bundledVersions() async {
   return _dbVersions = out;
 }
 
+/* the openings in flight: the screens load their layers in parallel
+   with Future.wait and a dozen callers used to open the same database
+   at the same moment; each one saw the installed copy out of date
+   and rewrote the same file side by side, the interleaved writes
+   broke the copy, the probe of the next launch failed again and the
+   map spun on its wheel at every start. One shared future per name
+   now carries the whole copy, the parallel callers await it */
+final Map<String, Future<Database>> _opening = {};
+
 /// Opens one of the embedded databases: the first time, the asset is
 /// copied to disk. The installed copy is refreshed from the asset
 /// whenever its stamped version differs from the manifest entry:
 /// without this, the database of the first launch would stay forever,
 /// even after an application update or a rebuilt database.
-Future<Database> openAssetDb(String name) async {
+Future<Database> openAssetDb(String name) {
   final cached = _dbs[name];
-  if (cached != null) return cached;
+  if (cached != null) return Future.value(cached);
+  final inFlight = _opening[name];
+  if (inFlight != null) return inFlight;
+  final opened = _openAssetDbSlow(name);
+  _opening[name] = opened;
+  return opened.whenComplete(() => _opening.remove(name));
+}
+
+Future<Database> _openAssetDbSlow(String name) async {
   final dir = await getApplicationSupportDirectory();
   final path = p.join(dir.path, name);
   final f = File(path);

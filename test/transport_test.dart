@@ -2,8 +2,11 @@
    France card and the repair of the typed addresses of the
    shortcuts, shared with the search screen.
    SPDX-License-Identifier: MIT. */
+import 'dart:ui' show Color;
+
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:lestang_outils/maps/geo_maps.dart';
 import 'package:lestang_outils/maps/map_settings.dart';
 import 'package:lestang_outils/screens/shortcuts.dart';
 
@@ -34,5 +37,29 @@ void main() {
     expect(normalizeUrl('http://example.com'), 'http://www.example.com');
     expect(normalizeUrl('https://a.b.example.com'), 'https://a.b.example.com');
     expect(normalizeUrl(''), '');
+  });
+
+  /* the Lot 138: the colour of a line label stops at its second pipe,
+     the badge of a pill without an explicit one derives from the code */
+  test('transportColorOf : the colour stops at the second pipe', () {
+    expect(transportColorOf('m1|#FFBE00', const Color(0xff000001)),
+        const Color(0xFFFFBE00));
+    expect(transportColorOf('widfT3a|#FF5A00|T3a', const Color(0xff000001)),
+        const Color(0xFFFF5A00));
+    expect(transportColorOf('wrouM|#0b3e8b|Métro', const Color(0xff000001)),
+        const Color(0xFF0b3e8b));
+    expect(transportColorOf('m3b', const Color(0xff000001)), const Color(0xff000001));
+  });
+
+  test('transportBadgeOf : the parisian codes derive their badge', () {
+    expect(transportBadgeOf('m1'), '1');
+    expect(transportBadgeOf('m3b'), '3b');
+    expect(transportBadgeOf('m7b'), '7b');
+    expect(transportBadgeOf('m14'), '14');
+    expect(transportBadgeOf('ra'), 'A');
+    expect(transportBadgeOf('re'), 'E');
+    expect(transportBadgeOf('tj'), 'J');
+    expect(transportBadgeOf('tu'), 'U');
+    expect(transportBadgeOf('t'), 'T');
   });
 }

@@ -13,6 +13,7 @@
    'p' rows are closed fill fragments ( Sutherland-Hodgman ), the 'o'
    rows are open boundary polylines: the cut edges never stroke.
    SPDX-License-Identifier: MIT. */
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
 
@@ -207,7 +208,20 @@ class TileStore extends ChangeNotifier {
 
   static String key(String gkey, int z, int x, int y) => '$gkey|$z/$x/$y';
 
-  Object? cached(String gkey, int z, int x, int y) => built[key(gkey, z, x, y)];
+  Object? cached(String gkey, int z, int x, int y) {
+    final k = key(gkey, z, x, y);
+    final v = built[k];
+    /* the hit refreshes the age of the tile: the eviction below takes
+       the first key of the map and a plain assignment never moves an
+       existing key, a tile drawn at every frame still sat at its old
+       place and a long navigation evicted the visible tiles, the
+       painter rebuilt them in a loop and the deep zoom dragged */
+    if (v != null && built.length > 1) {
+      built.remove(k);
+      built[k] = v;
+    }
+    return v;
+  }
 
   /* the rows of a tile, queried only once the database is open */
   List<TileRow> rows(int z, int x, int y) {
@@ -242,12 +256,26 @@ class TileStore extends ChangeNotifier {
       }
       _pending.remove(k);
       built[k] = value;
-      /* the warm cache stays bounded: the oldest built tile leaves
-         first, the visible tiles stay warm because every draw
-         touches them again */
+      /* the warm cache stays bounded: the least recently drawn tile
+         leaves first, the visible tiles stay warm because every draw
+         refreshes their age in cached() */
       while (built.length > 600) {
         built.remove(built.keys.first);
       }
+      _queueNotify();
+    });
+  }
+
+  /* one repaint per wave of built tiles: the first ready tile of a
+     burst wakes the screen, the ones built in the same turn of the
+     event loop join the same notification instead of waking a
+     repaint each */
+  bool _notifyQueued = false;
+  void _queueNotify() {
+    if (_notifyQueued) return;
+    _notifyQueued = true;
+    Timer.run(() {
+      _notifyQueued = false;
       notifyListeners();
     });
   }
