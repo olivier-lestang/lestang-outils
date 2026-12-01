@@ -940,6 +940,11 @@ Future<WeatherAnswer> loadWeather(WeatherCity v, String source) async {
   };
   Object? last;
   var attempts = 0;
+  /* the requested national source keeps one second chance: a
+     transient silence of the network used to send the block straight
+     to the general forecast, the honest label then said Open-Meteo
+     for the whole session while the national model answered again */
+  var retried = false;
   for (final s in [source, 'open-meteo', 'wttr']) {
     try {
       if (s == 'open-meteo') {
@@ -950,6 +955,16 @@ Future<WeatherAnswer> loadWeather(WeatherCity v, String source) async {
       if (f != null) return WeatherAnswer(await f(v), s);
     } catch (e) {
       last = e;
+      if (s == source && s != 'wttr' && !retried) {
+        retried = true;
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        try {
+          final f = loaders[s];
+          if (f != null) return WeatherAnswer(await f(v), s);
+        } catch (e2) {
+          last = e2;
+        }
+      }
     }
     /* the second Open-Meteo attempt waits a little: the failure of
        the first try is often a transient silence of the network,

@@ -754,6 +754,27 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 139, cartes et meteo : horloges recentrees, iles Anglo-
+  Normandes, ascenseur du tableau et seconde chance de la source** :
+  quatre corrections d Olivier. ( 1 ) HORLOGES DU MONDE : le Wrap se
+  cale sur la largeur de son contenu, l alignement au centre ne
+  comptait que dedans, la rangee entiere restait a gauche quand elle
+  ne remplissait pas l ecran ; un Center autour du Wrap la recentre.
+  ( 2 ) FRANCE, GUERNESEY ET JERSEY : les anneaux des iles vivent
+  deja dans les unites de la carte de France ( longitude resserree
+  par le cosinus du 46e parallele ), la multiplication du lot 133
+  appliquait le cosinus une seconde fois et jetait les iles au
+  milieu du Cotentin ; elles retrouvent la Manche. ( 3 ) UNION ET
+  MONDE : la barre horizontale du tableau des pays choisis affiche
+  une poignee visible ( Scrollbar + controleur dedie ), une colonne
+  coupee au bord de la fenetre se retrouve. ( 4 ) METEO : quand
+  l organisme national ( Meteo France via le modele meteofrance
+  d Open-Meteo ) reste sans reponse au chargement, l orchestrateur
+  retombait tout de suite sur la prevision generale et l etiquette
+  veridique du bloc disait Open-Meteo pour toute la seance ; la
+  source demandee garde une seconde chance de 800 ms avant le
+  repli, l etiquette redevient Meteo France des que le modele
+  repond. Tests : 43 attendus, inchanges.
 - **Lot 138, cartes : ouverture securisee, tuiles chaudes, pilules et
   points en double** : six corrections d Olivier. ( 1 ) FRANCE ET
   OUVERTURE : openAssetDb serialise ses ouvertures concurrentes, les

@@ -1271,7 +1271,13 @@ class MapPainter extends CustomPainter {
     final p = Path();
     var first = true;
     for (var i = 0; i + 1 < ring.length; i += 2) {
-      final pos = toPlane(ring[i] * _c46, ring[i + 1]);
+      /* the rings of the Channel Islands already live in the units of
+         the France card ( longitude shrunk by the cosine of the 46th
+         parallel, the latitude as it is ): the multiplication of the
+         lot 133 applied the cosine a second time and threw the
+         islands into the middle of the Cotentin, nobody saw them
+         again in the Channel */
+      final pos = toPlane(ring[i], ring[i + 1]);
       if (first) {
         p.moveTo(pos.dx, pos.dy);
         first = false;
@@ -1727,6 +1733,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _hideBubble();
     _ticker?.cancel();
     _transformation.dispose();
+    _countryScroll.dispose();
     super.dispose();
   }
 
@@ -2115,6 +2122,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   /* the chosen countries in the order of their clicks, one column of
      the table each */
   final List<String> _selectedCountries = [];
+  /* the thumb of the table of the chosen countries rides this
+     controller, the wide table slides horizontally */
+  final ScrollController _countryScroll = ScrollController();
   void _toggleCountry(String cc) {
     if (!_selectedCountries.contains(cc)) {
       _selectedCountries.add(cc);
@@ -2162,27 +2172,35 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final bodyStyle = Theme.of(context).textTheme.bodySmall;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(),
-          border: TableBorder.all(color: line, width: 0.5),
-          children: [
-            for (final e in fields.entries)
-              TableRow(children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 4),
-                  child: Text(translate(e.key), style: labelStyle),
-                ),
-                for (final c in known)
+      /* the thumb tells the part of the wide table out of the window:
+         the bar slides the columns, without it a country added on the
+         right looked cut with no way back */
+      child: Scrollbar(
+        controller: _countryScroll,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _countryScroll,
+          scrollDirection: Axis.horizontal,
+          child: Table(
+            defaultColumnWidth: const IntrinsicColumnWidth(),
+            border: TableBorder.all(color: line, width: 0.5),
+            children: [
+              for (final e in fields.entries)
+                TableRow(children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 8, vertical: 4),
-                    child: Text(e.value(c), style: bodyStyle),
+                    child: Text(translate(e.key), style: labelStyle),
                   ),
-              ]),
-          ],
+                  for (final c in known)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      child: Text(e.value(c), style: bodyStyle),
+                    ),
+                ]),
+            ],
+          ),
         ),
       ),
     );
@@ -2646,11 +2664,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           RepaintBoundary(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 10,
-                runSpacing: 4,
-                children: [for (final cell in _cityClocks()) cell],
+              /* the Wrap sizes itself to its content, the alignment
+                 centers the clocks inside that width only: without
+                 the Center the whole block sat on the left edge of
+                 the screen when the row did not fill it */
+              child: Center(
+                widthFactor: 1,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 4,
+                  children: [for (final cell in _cityClocks()) cell],
+                ),
               ),
             ),
           ),
