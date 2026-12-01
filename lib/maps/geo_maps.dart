@@ -217,6 +217,28 @@ MapFit mapFit(Rect b, Size size,
   return MapFit(scale, dx, dy);
 }
 
+/* the round distance of the scale bar: the largest step that keeps
+   the bar within maxWidth screen pixels, the smallest step when the
+   zoom leaves nothing bigger; the world at rest takes two thousand
+   kilometres, a deep zoom on a town takes a hundred metres */
+const scaleSteps = <double>[
+  0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000,
+];
+
+double scaleDistance(double kmPerPx, [double maxWidth = 90]) {
+  var dist = scaleSteps.first;
+  for (final t in scaleSteps) {
+    if (t <= maxWidth * kmPerPx) dist = t;
+  }
+  return dist;
+}
+
+/* the label of the bar: metres under the kilometre, whole kilometres
+   above, never a decimal */
+String scaleLabel(double dist) => dist < 1
+    ? '${(dist * 1000).round()} m'
+    : '${dist.round()} km';
+
 /* one clipped piece of stroke with its bounds: at a high zoom only
    the pieces the screen touches come back into the drawn path */
 class _StrokePiece {
@@ -787,8 +809,12 @@ class MapPainter extends CustomPainter {
           1.0 / zoom,
           style);
       /* the rulers of the globe: the longitude along the top edge, the
-         latitude along the left edge */
-      _drawRulers(canvas, toPlane, inverseScale);
+         latitude along the left edge; the switch of the settings hides
+         them, only the fit used to listen to it and the strips kept
+         drawing at the very edges of the window */
+      if (worldRulers) {
+        _drawRulers(canvas, toPlane, inverseScale);
+      }
     }
   }
 
@@ -1697,6 +1723,57 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       ..translate(-c.dx, -c.dy);
   }
 
+  /* the scale bar and the zoom level, bottom right of the three
+     maps: the vertical degrees of the countries and the 360 degrees
+     of the equator of the world give the kilometres of one screen
+     pixel, the bar keeps a round distance within ninety pixels; the
+     panel listens to the transformation alone, it rebuilds itself on
+     the zoom and never wakes the painter of the map */
+  Widget _mapScale(Size size, bool light, MapSettings settings) {
+    /* the colours of the tap bubble: a dark panel on the light theme,
+       a light panel on the dark theme, readable over every map */
+    final panel = light ? const Color(0xd9212529) : const Color(0xd9f1f3f5);
+    final fg = light ? const Color(0xfff1f3f5) : const Color(0xff212529);
+    return AnimatedBuilder(
+        animation: _transformation,
+        builder: (context, _) {
+          final zoom = _transformation.value.getMaxScaleOnAxis();
+          final inverseScale = 1.0 / zoom;
+          final b = settings.bounds;
+          final fit = mapFit(b, size,
+              rulers: widget.map == 'monde' && (_groups['regles'] ?? true),
+              inverseScale: inverseScale);
+          /* one plane unit: a degree of latitude on the countries, the
+             whole equator spread over the width of the world */
+          final kmPerUnit =
+              widget.map == 'monde' ? 111.32 * 360 / b.width : 111.32;
+          final kmPerPx = kmPerUnit / (fit.scale * zoom);
+          final dist = scaleDistance(kmPerPx);
+          final px = (dist / kmPerPx).roundToDouble();
+          final label = scaleLabel(dist);
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+                color: panel, borderRadius: BorderRadius.circular(6)),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('×${zoom.toStringAsFixed(1)}',
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: fg)),
+                  const SizedBox(height: 3),
+                  Container(
+                      height: 2, width: px.clamp(8.0, 120.0), color: fg),
+                  const SizedBox(height: 2),
+                  Text(label, style: TextStyle(fontSize: 9, color: fg)),
+                ]),
+          );
+        });
+  }
+
   /* the settings dialog of the map, like on the web: every switch
      lights or dims a group, the world picks its style; every change
      persists at once in the preferences */
@@ -1910,7 +1987,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         child: LayoutBuilder(builder: (context, constraints) {
           final h = constraints.maxWidth /
               (widget.map == 'monde' ? (_equalEarth ? eeAspect : 2.0) : 1.6);
-          return ClipRRect(
+          return Stack(children: [
+            Positioned.fill(
+                child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: InteractiveViewer(
               transformationController: _transformation,
@@ -1957,7 +2036,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
-          );
+            )),
+            Positioned(
+              right: 10,
+              bottom: 10,
+              child: IgnorePointer(
+                  child: _mapScale(
+                      Size(constraints.maxWidth, h), light, settings)),
+            ),
+          ]);
         }),
       ),
     ]);

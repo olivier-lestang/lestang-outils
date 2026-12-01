@@ -754,6 +754,25 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 132, cartes, regles muettes et echelle des trois cartes ( code
+  seul )** : deux corrections d Olivier. ( 1 ) Le commutateur
+  Afficher les regles du monde laissait les bandeaux de longitude et
+  de latitude peints au bord de la fenetre : seul le cadrage
+  ( mapFit ) ecoutait le commutateur, le dessin ( _drawRulers )
+  tournait toujours et trait les bandeaux sur le plan elargi, visibles
+  d un cote selon la largeur ; le peintre garde le dessin derriere le
+  meme test que le cadrage. ( 2 ) Les trois cartes gagnent l echelle
+  et le niveau de zoom en bas a droite : un petit panneau discret
+  ( les couleurs des bulles, sombre sur theme clair, clair sur theme
+  sombre ) montre le zoom ( x0,8 a x200 ), une barre de deux pixels
+  et sa distance ; le degre de latitude donne les kilometres des
+  cartes de France et de l Union, l equateur ( 360 degres sur la
+  largeur du plan ) ceux du monde, la barre garde un pas rond (
+  100 m a 5 000 km, scaleDistance et scaleLabel tirees en fonctions
+  de premier niveau ) sous quatre-vingt-dix pixels, le panneau
+  ecoute le seul controleur de transformation et ne reveille jamais
+  le peintre de la carte ( IgnorePointer, il ne prend pas la souris ).
+  Test scale_test +1 ( 25 au total ).
 - **Lot 131, meteo, source reelle et repli retente ( code seul )** : un
   bloc pouvait annoncer Open-Meteo en ne montrant que trois jours : la
   chaine de repli ( source demandee, open-meteo, wttr.in ) tombe en
