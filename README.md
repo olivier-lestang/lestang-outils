@@ -936,6 +936,40 @@ Détail du procédé :
   roumain : Segoe UI sous Windows, Roboto sous Android, DejaVu sous
   Linux ). TESTS OK: 158 ( plus le document PDF des neuf langues :
   en-tete %PDF et pages a l appui ).
+- **Lot 114, la modernisation du roumain des sens du Dictionarul
+  Academiei ( script )** : tools/da_modern.py passe les sens DA
+  de l orthographe de 1904 a celle d aujourd hui, la ou la
+  langue a change depuis ; le français des gloses reste tel
+  quel ( il est historique ), et l accord â/î du DA est deja
+  celui de la reforme de 1993 ( rien a corriger de ce cote ).
+  ( 1 ) Pronoms et adverbes archaiques : les mots en -va
+  perdent l a-breve final de 1904 ( cineva, cuiva, undeva,
+  altceva ), « aci » devient « aici », « sant » devient
+  « sunt », « cind » devient « cand ». ( 2 ) La preposition
+  « pre » ( l ancien accusatif ) devient « pe » ; garde :
+  « pret » et ses derives ne bougent pas, le « pre- » des
+  troncations est refuse, les gloses françaises sont
+  epargnees. ( 3 ) Les elisions de 1904 prennent le trait
+  d union moderne : « intr'o » et « intr'un » ( avec ou sans
+  accent circonflexe ), « printr' », « dintr' » deviennent
+  « intr-o », « intr-un », « printr-o », « dintr-o ». ( 4 )
+  Les infinitifs de 1904 apres « a » et ses clitiques
+  ( se, nu, o, le, i, si ) finissaient par l a-breve, le
+  « ea » long s ecrivait « e-a » ( « a lua », « a avea »,
+  « a sta », « a se aseza », « a marita », « a insura » )
+  : la correction ne s applique que si le verbe moderne
+  existe dans les lexiques du depot ( tools/native_ro.json
+  et tools/da_ocr/da_verbes.json, script a lancer de la
+  racine ) ; « a umplea » reste en place ( pas un infinitif
+  de dictionnaire ) et passe au rapport. ( 5 ) OCR : « ete »
+  devient « etc » devant le point ou la virgule, « Prans »
+  devient « Trans » ( le P lu pour le T ), « s'au » devient
+  « s-au ». Tour a blanc sans --ecrire, idempotent, ne
+  touche que la source DA ( la definition ro. Wiktionary
+  reste en tete ), a lancer apres da_rename.py et
+  da_ortho.py, puis committer la base ; les troncations
+  douteuses ( « adeva », « inva », « la cova », « a ma » )
+  restent en place et sont listees dans le rapport.
 - **Lot 113, coherence orthographique des sens du Dictionarul Academiei
   ( script )** : tools/da_ortho.py harmonise les sens DA graves dans
   conjugation_ro.db avec le reste de la base. ( 1 ) Diacritiques a
