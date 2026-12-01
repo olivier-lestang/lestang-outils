@@ -43,7 +43,16 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'villes': CardGroup('grp-villes',
         points: ['grandes-villes', 'chefs-lieux', 'villes',
             'sous-prefectures']),
-    'transports': CardGroup('grp-transports',
+    'transilien': CardGroup('grp-transilien',
+        layers: ['paris', 'villes-transports'],
+        points: ['stations', 'paris-stations']),
+    'metro': CardGroup('grp-metro',
+        layers: ['paris', 'villes-transports'],
+        points: ['stations', 'paris-stations']),
+    'tramway': CardGroup('grp-tramway',
+        layers: ['paris', 'villes-transports'],
+        points: ['stations', 'paris-stations']),
+    'autres': CardGroup('grp-autres',
         layers: ['paris', 'villes-transports'],
         points: ['stations', 'paris-stations']),
   },
@@ -105,13 +114,34 @@ const worldCenters = <WorldCenter>[
 /* does the key of a layer or of a point group belong to a lit group?
    a key outside every group stays visible */
 bool groupVisible(String map, String key, Map<String, bool> groups) {
+  /* the four transport groups of the France card share the same
+     layers: a key owned by several groups stays lit while one of
+     its groups burns, the single-owner keys of the other maps keep
+     their former answer */
+  var seen = false;
   for (final e
       in (cardGroups[map] ?? const <String, CardGroup>{}).entries) {
     if (e.value.layers.contains(key) || e.value.points.contains(key)) {
-      return groups[e.key] ?? true;
+      seen = true;
+      if (groups[e.key] ?? true) return true;
     }
   }
-  return true;
+  return !seen;
+}
+
+/* the transport family of a line code of the France card: the Paris
+   metro ( m1 m14, the m3b m7b branches ), the RER and the Transilien
+   lines ( r* t* ), the trams of Paris and of the cities ( x*, w*,
+   xrouM stays a metro ), the cables and funiculars walk with the
+   others */
+String transportGroupOf(String code) {
+  final c = code.toLowerCase();
+  if (c.startsWith('m')) return 'metro';
+  if (c.startsWith('x')) return c == 'xren' ? 'tramway' : 'metro';
+  if (c.startsWith('w')) return c == 'wroum' ? 'metro' : 'tramway';
+  if (c.startsWith('c')) return 'autres';
+  if (c.startsWith('r') || c.startsWith('t')) return 'transilien';
+  return 'autres';
 }
 
 /* the persisted visibilities of a map: one boolean per group, all lit

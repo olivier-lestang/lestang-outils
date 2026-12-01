@@ -27,9 +27,26 @@ import 'world_projection.dart';
 
 /* ---------------- the styles ( map_styles.dart ) ---------------- */
 
+/* the colour of a transport line: the label of the base carries it
+   behind a pipe ( m1|#FFBE00 ), the colour of the style answers the
+   bare records */
+Color transportColorOf(String label, Color fallback) {
+  final k = label.indexOf('|');
+  if (k < 0) return fallback;
+  final v = int.tryParse('0xff${label.substring(k + 1).replaceFirst('#', '')}');
+  return v == null ? fallback : Color(v);
+}
+
 /* France metropolis: x = lon * cos(46.245), y = lat */
 MapSettings franceSettings(bool light) => MapSettings(
       {
+        /* the neighbouring countries behind the territory, the PATCH230
+           of the web: their own tint under the frame, the map of
+           France draws them first, the layers iterate in this order */
+        'voisins': StrokeStyle(
+            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
+            fill: light ? const Color(0xffc3ccd9) : const Color(0xff3d4668),
+            closes: true),
         'departements': StrokeStyle(
             light ? const Color(0x33000000) : const Color(0x33ffffff), 0.6,
             fill: light ? const Color(0x14669933) : const Color(0x14669933),
@@ -368,6 +385,21 @@ class MapPainter extends CustomPainter {
          plus the merged path of the whole layer; the width follows the
          zoom at the draw only */
       if (st.color.alpha == 0 && st.width == 0) continue;
+      /* the transport lines of the France card: one path per feature,
+         the colour of each line travels in the label of the base
+         ( m1|#FFBE00 ), the merged stroke of the layer stays out */
+      if (map == 'france' &&
+          (e.key == 'paris' || e.key == 'villes-transports')) {
+        geo.tints[e.key] = [
+          for (final f in layer.features)
+            () {
+              final p = Path();
+              _addFeatureToPath(p, f, toPlane, close: st.closes);
+              return p;
+            }()
+        ];
+        continue;
+      }
       final merged = Path();
       final pieces = <_StrokePiece>[];
       if (map == 'monde') {
@@ -606,6 +638,23 @@ class MapPainter extends CustomPainter {
          stroke of the country borders follows the switch, the fill of
          the continents comes from the same layer of the database */
       if (map == 'monde' && e.key == 'frontieres' && !worldBorders) {
+        continue;
+      }
+      /* the transport lines of the France card: every line keeps the
+         colour of its label, the stroke of the style answers the
+         bare records */
+      if (map == 'france' &&
+          (e.key == 'paris' || e.key == 'villes-transports')) {
+        final tinted = geo.tints[e.key] ?? const <Path>[];
+        for (var i = 0; i < layer.features.length && i < tinted.length; i++) {
+          canvas.drawPath(
+              tinted[i],
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..color = transportColorOf(layer.features[i].label, st.color)
+                ..strokeWidth = st.width / zoom
+                ..isAntiAlias = true);
+        }
         continue;
       }
       final p = _visibleStroke(e.key, visible);
@@ -971,6 +1020,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   static const _layerNames = <String, List<String>>{
     'france': [
+      'voisins',
       'departements',
       'contour',
       'zee',
@@ -1544,15 +1594,49 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Map<String, db.GeoLayer> _visibleLayers() {
     final m = <String, db.GeoLayer>{};
     _layers?.forEach((key, layer) {
-      if (groupVisible(widget.map, key, _groups)) m[key] = layer;
+      if (!groupVisible(widget.map, key, _groups)) return;
+      /* the four transport buttons of the France card share their
+         layers: a line stays only when the family of its code burns
+         among the lit groups */
+      if (widget.map == 'france' &&
+          (key == 'paris' || key == 'villes-transports')) {
+        final kept = <db.GeoFeature>[
+          for (final f in layer.features)
+            if (_transportOn(f.label)) f
+        ];
+        if (kept.isNotEmpty) m[key] = db.GeoLayer(kept);
+        return;
+      }
+      m[key] = layer;
     });
     return m;
+  }
+
+  /* a transport record answers when the family of its code burns:
+     the code lives before the pipe of the label, the stations carry
+     the codes of their lines behind the commas of the info */
+  bool _transportOn(String label) {
+    final k = label.indexOf('|');
+    return _groups[transportGroupOf(
+            k < 0 ? label : label.substring(0, k))] ??
+        true;
   }
 
   Map<String, List<db.NamedPoint>> _visiblePoints() {
     final m = <String, List<db.NamedPoint>>{};
     _points?.forEach((key, list) {
-      if (groupVisible(widget.map, key, _groups)) m[key] = list;
+      if (!groupVisible(widget.map, key, _groups)) return;
+      /* a station stays when one of the families of its lines burns */
+      if (widget.map == 'france' &&
+          (key == 'stations' || key == 'paris-stations')) {
+        final kept = <db.NamedPoint>[
+          for (final v in list)
+            if (v.info.split(',').any((c) => _transportOn(c.trim()))) v
+        ];
+        if (kept.isNotEmpty) m[key] = kept;
+        return;
+      }
+      m[key] = list;
     });
     if (widget.map == 'monde' && m.containsKey('villes')) {
       m['villes'] = m['villes']!
