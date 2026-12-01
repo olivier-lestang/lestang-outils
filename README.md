@@ -754,6 +754,14 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 124, window_manager et screen_retriever sur le coeur natif
+  ( code seul )** : montee de window_manager 0.4.3 vers 0.7.1 et de
+  screen_retriever 0.2.2 vers 0.4.1, les deux derniers paquets restes
+  en arriere. Ces versions utilisent le nouveau coeur natif cnativeapi
+  qui compile du C a chaque build ( MSVC en local sous Windows, deja
+  requis par Flutter ). Les imports passent sur les ponts legacy.dart
+  qui gardent l API actuelle, donc aucune consequence pour l app :
+  fenetre de demarrage identique.
 - **Lot 123, mise a jour des dependances ( code seul )** : 60 paquets
   montes. Directs : sqlite3 2.9.4 -> 3.9.2 ( sqlite3_flutter_libs
   supprime, marque fin de vie : la bibliotheque native arrive
