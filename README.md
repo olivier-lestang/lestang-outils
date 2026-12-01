@@ -754,6 +754,19 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 127, meteo sur sept jours ( code seul )** : le bloc de chaque
+  ville gagne la prevision du jour puis des six jours suivants,
+  chaque ligne avec sa probabilite de pluie et sa barre d extremes
+  bornee sur les minimum-maximum de la semaine ; l heure de lever et
+  de coucher du soleil monte sous le ciel actuel, la source reste en
+  bas du bloc. Le survol d une date grandit sa ligne de 20 % dans les
+  blocs de toutes les villes a la fois. Les neuf sources livrent les
+  jours qu elles ont : Open-Meteo en donne sept avec la pluie,
+  wttr.in trois, les autres entre un et sept selon leur API. Deux
+  corrections au passage : les codes de zones JMA ecrivaient sept
+  chiffres ( l echec basculait en silence sur Open-Meteo pour la
+  moitie du Japon ) et le lecteur JSON accepte les tableaux ( la
+  source JMA repond par un tableau ).
 - **Lot 126, coeur natif 0.6.3 ( lock seul )** : les trois paquets
   transitifs du coeur natif poses par le Lot 124 ( cnativeapi,
   nativeapi, nativeapi_flutter ) passent de 0.6.2 a 0.6.3, une simple

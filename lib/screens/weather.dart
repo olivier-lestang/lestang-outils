@@ -6,6 +6,7 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -135,11 +136,49 @@ Future<void> writeCities(List<WeatherCity> cities) async {
 
 /* ---------------- unified reading ---------------- */
 
+/* one forecast day: the WMO code, the probability of rain in percent,
+   the extremes of the day; every field stays nullable, the sources
+   do not all answer everything */
+class WeatherDay {
+  final int? code;
+  final int? rain;
+  final double? min, max;
+  const WeatherDay(this.code, this.rain, this.min, this.max);
+}
+
+/* the reading of a city: the sky and its temperature now, then the
+   forecast days in a row, today first, seven of them when the source
+   answers them */
 class WeatherReading {
   final int code;
-  final double temp, max, min, max2, min2;
-  const WeatherReading(
-      this.code, this.temp, this.max, this.min, this.max2, this.min2);
+  final double temp;
+  final List<WeatherDay> days;
+  const WeatherReading(this.code, this.temp, this.days);
+}
+
+/* the bounds of the week: the bars of every day read against the
+   extremes of the whole forecast, the return gives [min, max] */
+List<double> weekBounds(List<WeatherDay> days) {
+  double? lo, hi;
+  for (final d in days) {
+    final mn = d.min, mx = d.max;
+    if (mn == null || mx == null) continue;
+    lo = lo == null ? mn : math.min(lo, mn);
+    hi = hi == null ? mx : math.max(hi, mx);
+  }
+  return [lo ?? 0, hi ?? 1];
+}
+
+double? _numAt(Map<String, dynamic> q, String key, int i) {
+  final l = q[key] as List?;
+  if (l == null || i >= l.length || l[i] is! num) return null;
+  return (l[i] as num).toDouble();
+}
+
+int? _intAt(Map<String, dynamic> q, String key, int i) {
+  final l = q[key] as List?;
+  if (l == null || i >= l.length || l[i] is! num) return null;
+  return (l[i] as num).toInt();
 }
 
 dynamic _get(dynamic d, String path) {
@@ -157,13 +196,18 @@ dynamic _get(dynamic d, String path) {
   return d;
 }
 
-Future<Map<String, dynamic>> _json(Uri u,
-    {Map<String, String>? headers}) async {
+/* the JMA forecast answers with a JSON array, the other sources with
+   an object, and some servers ( JMA behind CloudFront ) hand their
+   gzip body over without dart noticing: the reader unwraps it when
+   the plain decoding fails */
+Future<dynamic> _json(Uri u, {Map<String, String>? headers}) async {
   final r = await http.get(u, headers: headers);
-  return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+  return jsonDecode(utf8.decode(r.bodyBytes));
 }
 
-/* reading via the Open-Meteo APIs ( meteofrance source included ) */
+/* reading via the Open-Meteo APIs ( meteofrance source included ):
+   the current sky, then seven days with their code, their extremes
+   and their probability of rain */
 Future<WeatherReading> _loadOpenMeteo(WeatherCity v, String target) async {
   final d = await _json(Uri.parse('https://api.open-meteo.com/v1/' +
       target +
@@ -172,20 +216,20 @@ Future<WeatherReading> _loadOpenMeteo(WeatherCity v, String target) async {
       '&longitude=' +
       v.lon.toString() +
       '&current=temperature_2m,weather_code' +
-      '&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto'));
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,' +
+      'precipitation_probability_max&forecast_days=7&timezone=auto'));
   final c = _get(d, 'current') as Map<String, dynamic>;
   final q = _get(d, 'daily') as Map<String, dynamic>;
-  double maxAt(int i) =>
-      ((q['temperature_2m_max'] as List)[i] as num).toDouble();
-  double minAt(int i) =>
-      ((q['temperature_2m_min'] as List)[i] as num).toDouble();
-  return WeatherReading(
-      (c['weather_code'] as num).toInt(),
-      (c['temperature_2m'] as num).toDouble(),
-      maxAt(0),
-      minAt(0),
-      maxAt(1),
-      minAt(1));
+  final n = ((q['time'] as List?) ?? const []).length;
+  final days = <WeatherDay>[
+    for (var i = 0; i < n; i++)
+      WeatherDay(_intAt(q, 'weather_code', i),
+          _intAt(q, 'precipitation_probability_max', i),
+          _numAt(q, 'temperature_2m_min', i),
+          _numAt(q, 'temperature_2m_max', i)),
+  ];
+  return WeatherReading((c['weather_code'] as num).toInt(),
+      (c['temperature_2m'] as num).toDouble(), days);
 }
 
 const _wttrToWmo = <int, int>{
@@ -235,17 +279,34 @@ Future<WeatherReading> _loadWttr(WeatherCity v) async {
   final d = await _json(
       Uri.parse('https://wttr.in/${Uri.encodeComponent(q)}?format=j1&lang=fr'));
   final c = (d['current_condition'] as List)[0] as Map<String, dynamic>;
-  final days = d['weather'] as List;
-  double of(dynamic j, String key) =>
-      double.parse(((j as Map<String, dynamic>)[key] as String?) ?? '0');
-  final code = int.tryParse(c['weatherCode'] as String? ?? '') ?? 3;
+  final days = <WeatherDay>[];
+  for (final e in d['weather'] as List) {
+    final m = e as Map<String, dynamic>;
+    /* the probability of the day reads as the strongest chance of its
+       hours, the sky takes the code of the hour nearest noon */
+    var rain = 0, code = -1, noon = 99;
+    for (final h in (m['hourly'] as List)) {
+      final hm = h as Map<String, dynamic>;
+      final ch = int.tryParse(hm['chanceofrain'] as String? ?? '') ?? 0;
+      if (ch > rain) rain = ch;
+      final hh =
+          (int.tryParse((hm['time'] as String?) ?? '') ?? 0) ~/ 100;
+      final dist = (hh - 12).abs();
+      if (dist < noon) {
+        noon = dist;
+        code = int.tryParse(hm['weatherCode'] as String? ?? '') ?? -1;
+      }
+    }
+    days.add(WeatherDay(
+        _wttrToWmo[code] ?? 3,
+        rain > 0 ? rain : null,
+        double.tryParse(m['mintempC'] as String? ?? ''),
+        double.tryParse(m['maxtempC'] as String? ?? '')));
+  }
   return WeatherReading(
-      _wttrToWmo[code] ?? 3,
+      _wttrToWmo[int.tryParse(c['weatherCode'] as String? ?? '') ?? -1] ?? 3,
       double.parse(c['temp_C'] as String),
-      of(days[0], 'maxtempC'),
-      of(days[0], 'mintempC'),
-      of(days[1], 'maxtempC'),
-      of(days[1], 'mintempC'));
+      days);
 }
 
 const _metnoToWmo = <String, int>{
@@ -280,26 +341,58 @@ Future<WeatherReading> _loadMetno(WeatherCity v) async {
       headers: {'User-Agent': 'Lestang-Outils lestang@example.org'});
   final series = _get(d, 'properties.timeseries') as List;
   final now = DateTime.now().toUtc();
-  Map<String, dynamic>? current, later;
+  Map<String, dynamic>? current;
   for (final e in series) {
     final t = DateTime.parse((e as Map)['time'] as String);
     if (!t.isAfter(now)) current = e as Map<String, dynamic>;
-    if (later == null &&
-        t.isAfter(now.add(const Duration(hours: 2)))) {
-      later = e as Map<String, dynamic>;
+  }
+  /* one entry per day: the extremes of its hours, the strongest
+     probability of its six-hour steps, the sky nearest noon */
+  final per = <String, Map<String, dynamic>>{};
+  for (final e in series) {
+    final m = e as Map<String, dynamic>;
+    final day = (m['time'] as String).substring(0, 10);
+    final g = per.putIfAbsent(day, () => {});
+    final temp = _get(m, 'data.instant.details.air_temperature') as num?;
+    if (temp != null) {
+      if (g['min'] == null || temp < g['min']) g['min'] = temp.toDouble();
+      if (g['max'] == null || temp > g['max']) g['max'] = temp.toDouble();
     }
+    final pop = _get(m, 'data.next_6_hours.details.probability_of_precipitation')
+        as num?;
+    if (pop != null && (g['rain'] == null || pop > g['rain'])) {
+      g['rain'] = pop.toInt();
+    }
+    final hour = DateTime.parse(m['time'] as String).hour;
+    final sym = ((_get(m, 'data.next_6_hours.summary.symbol_code') ??
+            _get(m, 'data.next_1_hours.summary.symbol_code')) as String?)
+        ?.split('_')
+        .first;
+    if (sym != null && (hour - 12).abs() < (g['noon'] ?? 99)) {
+      g['noon'] = (hour - 12).abs();
+      g['symbol'] = sym;
+    }
+  }
+  final keys = per.keys.toList()..sort();
+  final today = now.toString().substring(0, 10);
+  final days = <WeatherDay>[];
+  for (final k in keys) {
+    if (k.compareTo(today) < 0 || days.length >= 7) continue;
+    final g = per[k]!;
+    days.add(WeatherDay(
+        g['symbol'] == null ? null : _metnoToWmo[g['symbol']],
+        g['rain'] as int?,
+        g['min'] as double?,
+        g['max'] as double?));
   }
   final base = (current ?? series.first) as Map<String, dynamic>;
   final symbol = ((_get(base, 'data.next_1_hours.summary.symbol_code') ??
           _get(base, 'data.next_6_hours.summary.symbol_code')) as String?)
       ?.split('_')
       .first;
-  double tempOf(dynamic e) =>
-      ((_get(e, 'data.instant.details.air_temperature') as num?) ?? 0)
-          .toDouble();
-  final t = tempOf(base);
-  return WeatherReading(_metnoToWmo[symbol] ?? 3, t, t, t,
-      tempOf(later ?? series.last), tempOf(later ?? series.last));
+  final t = ((_get(base, 'data.instant.details.air_temperature') as num?) ?? 0)
+      .toDouble();
+  return WeatherReading(_metnoToWmo[symbol] ?? 3, t, days);
 }
 
 const _ipmaToWmo = <int, int>{
@@ -340,10 +433,10 @@ double _sq(double x) => x * x;
 Future<WeatherReading> _loadIpma(WeatherCity v) async {
   final dj = await _json(
       Uri.parse('https://api.ipma.pt/open-data/distrits-islands.json'));
-  final list = dj['data'] as List;
+  final places = dj['data'] as List;
   Map<String, dynamic>? best;
   var bestScore = 1e9;
-  for (final e in list) {
+  for (final e in places) {
     final m = e as Map<String, dynamic>;
     final dd = _sq((m['latitude'] as num).toDouble() - v.lat) +
         _sq((m['longitude'] as num).toDouble() - v.lon);
@@ -355,16 +448,23 @@ Future<WeatherReading> _loadIpma(WeatherCity v) async {
   final f = await _json(Uri.parse(
       'https://api.ipma.pt/open-data/forecast/meteorology/cities/daily/'
       '${best!['globalIdLocal']}.json'));
-  final days = f['data'] as List;
-  final d0 = days[0] as Map<String, dynamic>;
-  final d1 = days[1] as Map<String, dynamic>;
+  final list = f['data'] as List;
+  final days = <WeatherDay>[];
+  for (final e in list) {
+    if (days.length >= 7) break;
+    final m = e as Map<String, dynamic>;
+    days.add(WeatherDay(
+        _ipmaToWmo[int.tryParse(m['idWeatherType'] as String? ?? '') ?? -1],
+        (double.tryParse(m['precipitaProb'] as String? ?? ''))?.round(),
+        (m['tMin'] as num?)?.toDouble(),
+        (m['tMax'] as num?)?.toDouble()));
+  }
+  final d0 = list[0] as Map<String, dynamic>;
   return WeatherReading(
-      _ipmaToWmo[int.parse(d0['idWeatherType'] as String)] ?? 3,
+      _ipmaToWmo[int.tryParse(d0['idWeatherType'] as String? ?? '') ?? -1] ??
+          3,
       ((d0['tMin'] as num) + (d0['tMax'] as num)) / 2,
-      (d0['tMax'] as num).toDouble(),
-      (d0['tMin'] as num).toDouble(),
-      (d1['tMax'] as num).toDouble(),
-      (d1['tMin'] as num).toDouble());
+      days);
 }
 
 /* prefectures of Japan: code, latitude, longitude */
@@ -456,18 +556,24 @@ Future<WeatherReading> _loadJma(WeatherCity v) async {
       best = p;
     }
   }
-  final code = (best[0].round().toString() + '0000')
-      .padLeft(6, ' ')
-      .replaceAll(' ', '0');
+  /* the area code of JMA counts six digits: two or three digits of
+     the prefecture, the zeros fill the rest ( 16 > 160000, 471 >
+     471000 ); the old padding wrote seven digits for the prefectures
+     above 99 and their forecast failed silently */
+  final code = best[0].round().toString().padRight(6, '0');
   final d = await _json(Uri.parse(
       'https://www.jma.go.jp/bosai/forecast/data/forecast/$code.json'));
   final ts = (_get(d, '0.timeSeries') as List?) ?? const [];
   final weatherCode = int.tryParse(
-      '${_get(ts.isEmpty ? null : ts[0], 'areas.areas.0.weatherCodes.0') ?? ''}');
+      '${_get(ts.isEmpty ? null : ts[0], 'areas.areas.0.weatherCodes.0') ?? _get(ts.isEmpty ? null : ts[0], 'areas.0.weatherCodes.0') ?? ''}');
   final timeSeries = ts.length > 2 ? ts[2] as Map<String, dynamic> : null;
   final defs = (timeSeries?['timeDefines'] as List?) ?? const [];
+  /* the temperature series of a region sits flat in its areas, some
+     forecast files nest them once more: the two paths answer */
   final zoneTemperatures =
-      (_get(timeSeries, 'areas.areas.0.temps') as List?) ?? const [];
+      (_get(timeSeries, 'areas.areas.0.temps') as List?) ??
+      (_get(timeSeries, 'areas.0.temps') as List?) ??
+      const [];
   /* readings: 0 h gives the minimum of the day, 9 h the maximum
      ( Japan hours ) */
   final perDay = <String, Map<String, double>>{};
@@ -486,8 +592,6 @@ Future<WeatherReading> _loadJma(WeatherCity v) async {
   }
   final japanNow = DateTime.now().toUtc().add(const Duration(hours: 9));
   final day1 = japanNow.toString().substring(0, 10);
-  final day2 =
-      japanNow.add(const Duration(days: 1)).toString().substring(0, 10);
   var tmin = perDay[day1]?['min'] ??
       (zoneTemperatures.length > 1
           ? double.tryParse('${zoneTemperatures[1]}') ?? 0
@@ -496,14 +600,26 @@ Future<WeatherReading> _loadJma(WeatherCity v) async {
       (zoneTemperatures.isNotEmpty
           ? double.tryParse('${zoneTemperatures[0]}') ?? 0
           : 0.0);
-  final tmin2 = perDay[day2]?['min'] ??
-      (zoneTemperatures.length > 2
-          ? double.tryParse('${zoneTemperatures[2]}') ?? tmin
-          : tmin);
-  final tmax2 = perDay[day2]?['max'] ??
-      (zoneTemperatures.length > 3
-          ? double.tryParse('${zoneTemperatures[3]}') ?? tmax
-          : tmax);
+  /* the sky of the first days sits in the first series: the date of
+     each code gives the day it belongs to */
+  final codeByDay = <String, int>{};
+  final codeDefs = (_get(ts.isEmpty ? null : ts[0], 'timeDefines') as List?) ??
+      const [];
+  final codeVals =
+      (_get(ts.isEmpty ? null : ts[0], 'areas.areas.0.weatherCodes') as List?) ??
+      (_get(ts.isEmpty ? null : ts[0], 'areas.0.weatherCodes') as List?) ??
+          const [];
+  for (var j = 0; j < codeDefs.length && j < codeVals.length; j++) {
+    codeByDay[(codeDefs[j] as String).substring(0, 10)] =
+        _jmaCode(int.tryParse('${codeVals[j]}') ?? -1);
+  }
+  /* every day of the temperature series, today first, seven at most */
+  final dayKeys = perDay.keys.toList()..sort();
+  final days = <WeatherDay>[];
+  for (final k in dayKeys) {
+    if (k.compareTo(day1) < 0 || days.length >= 7) continue;
+    days.add(WeatherDay(
+        codeByDay[k], null, perDay[k]?['min'], perDay[k]?['max']));  }
   /* day and night interpolation: estimate of the current temperature */
   final h = (DateTime.now().millisecondsSinceEpoch / 3600000 + 9) % 24;
   final f = h < 5
@@ -518,7 +634,7 @@ Future<WeatherReading> _loadJma(WeatherCity v) async {
                       ? 0.65
                       : 0.35;
   final temp = tmin + (tmax - tmin) * f;
-  return WeatherReading(_jmaCode(weatherCode ?? -1), temp, tmax, tmin, tmax2, tmin2);
+  return WeatherReading(_jmaCode(weatherCode ?? -1), temp, days);
 }
 
 const _nwsRules = <List<Object>>[
@@ -565,25 +681,33 @@ Future<WeatherReading> _loadNws(WeatherCity v) async {
   final periods = _get(f, 'properties.periods') as List;
   if (periods.isEmpty) throw const HttpException('nws');
   final first = periods.first as Map<String, dynamic>;
-  /* min and max per local date of the periods */
-  final days = <String, List<double>>{};
+  /* min, max and sky per local date of the periods: the day keeps the
+     description of its daytime half, seven days at most */
+  final days = <String, Map<String, dynamic>>{};
   for (final e in periods) {
     final m = e as Map<String, dynamic>;
     final day = (m['startTime'] as String).substring(0, 10);
     final value = double.tryParse('${m['temperature']}') ?? 0;
-    final minmax = days.putIfAbsent(day, () => [value, value]);
-    if (value < minmax[0]) minmax[0] = value;
-    if (value > minmax[1]) minmax[1] = value;
+    final g = days.putIfAbsent(day, () => {});
+    if (g['min'] == null || value < g['min']) g['min'] = value;
+    if (g['max'] == null || value > g['max']) g['max'] = value;
+    if (g['sky'] == null || m['isDaytime'] == true) {
+      g['sky'] = m['shortForecast'];
+    }
   }
   final keys = days.keys.toList()..sort();
-  if (keys.length < 2) throw const HttpException('nws');
+  if (keys.isEmpty) throw const HttpException('nws');
+  final list = <WeatherDay>[];
+  for (final k in keys) {
+    if (list.length >= 7) break;
+    final g = days[k]!;
+    list.add(WeatherDay(_nwsCode('${g['sky'] ?? ''}'), null,
+        g['min'] as double?, g['max'] as double?));
+  }
   return WeatherReading(
       _nwsCode((first['shortForecast'] as String?) ?? ''),
       double.tryParse('${first['temperature']}') ?? 0,
-      days[keys[0]]![1],
-      days[keys[0]]![0],
-      days[keys[1]]![1],
-      days[keys[1]]![0]);
+      list);
 }
 
 const _bomToWmo = <String, int>{
@@ -614,17 +738,22 @@ Future<WeatherReading> _loadBom(WeatherCity v) async {
   if (g == null) throw const HttpException('bom');
   final f = await _json(Uri.parse(
       'https://api.weather.bom.gov.au/v1/locations/${g['geohash']}/forecasts/daily'));
+  final data = f['data'] as List;
+  final days = <WeatherDay>[];
+  for (final e in data) {
+    if (days.length >= 7) break;
+    final m = e as Map<String, dynamic>;
+    days.add(WeatherDay(
+        _bomToWmo[m['icon_descriptor'] as String? ?? ''],
+        (_get(m, 'rain_chance.value') as num?)?.toInt(),
+        (m['temp_min'] as num?)?.toDouble(),
+        (m['temp_max'] as num?)?.toDouble()));
+  }
   final d0 = _get(f, 'data.0') as Map<String, dynamic>;
-  final d1 = _get(f, 'data.1') as Map<String, dynamic>;
   final temp = (_get(d0, 'now.temp_now') as num?)?.toDouble() ??
       (((d0['temp_min'] as num) + (d0['temp_max'] as num)) / 2);
   return WeatherReading(
-      _bomToWmo[d0['icon_descriptor'] as String? ?? ''] ?? 3,
-      temp,
-      (d0['temp_max'] as num).toDouble(),
-      (d0['temp_min'] as num).toDouble(),
-      (d1['temp_max'] as num).toDouble(),
-      (d1['temp_min'] as num).toDouble());
+      _bomToWmo[d0['icon_descriptor'] as String? ?? ''] ?? 3, temp, days);
 }
 
 const _hkoToWmo = <int, int>{
@@ -662,8 +791,18 @@ const _hkoToWmo = <int, int>{
 Future<WeatherReading> _loadHko(WeatherCity v) async {
   const base = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php';
   final f = await _json(Uri.parse('$base?dataType=fnd&lang=en'));
+  final wf = f['weatherForecast'] as List;
+  final days = <WeatherDay>[];
+  for (final e in wf) {
+    if (days.length >= 7) break;
+    final m = e as Map<String, dynamic>;
+    days.add(WeatherDay(
+        _hkoToWmo[int.tryParse('${m['ForecastIcon']}') ?? -1],
+        null,
+        (_get(m, 'forecastMintemp.value') as num?)?.toDouble(),
+        (_get(m, 'forecastMaxtemp.value') as num?)?.toDouble()));
+  }
   final d0 = _get(f, 'weatherForecast.0') as Map<String, dynamic>;
-  final d1 = _get(f, 'weatherForecast.1') as Map<String, dynamic>;
   var code = _hkoToWmo[int.tryParse('${d0['ForecastIcon']}') ?? -1] ?? 3;
   final r = await _json(Uri.parse('$base?dataType=rhrread&lang=en'));
   var temp = 0.0;
@@ -675,15 +814,13 @@ Future<WeatherReading> _loadHko(WeatherCity v) async {
   }
   final min0 = (_get(d0, 'forecastMintemp.value') as num).toDouble();
   final max0 = (_get(d0, 'forecastMaxtemp.value') as num).toDouble();
-  final min1 = (_get(d1, 'forecastMintemp.value') as num).toDouble();
-  final max1 = (_get(d1, 'forecastMaxtemp.value') as num).toDouble();
   /* the temperature of the Observatory seat is missing: average of the
      extremes of the day */
   if (temp == 0.0) temp = (min0 + max0) / 2;
   /* icon of the current reading if available, otherwise the forecast one */
   final readingIcon = _hkoToWmo[((_get(r, 'icon.0') as num?) ?? -1).toInt()];
   if (readingIcon != null) code = readingIcon;
-  return WeatherReading(code, temp, max0, min0, max1, min1);
+  return WeatherReading(code, temp, days);
 }
 
 /* orchestrator: the requested source, then Open-Meteo, then wttr.in as
@@ -723,10 +860,12 @@ class WeatherScreen extends StatefulWidget {
 }
 
 /* every city reads in its own block, as the web page: the name, the
-   sky and its temperature, the extremes of the day, the forecast of
-   tomorrow, the sunrise and the sunset on the clock of the city and
-   the national source under it all. The settings button opens the
-   floating box that adds and removes the cities. */
+   sky and its temperature, the sunrise and the sunset on the clock of
+   the city, then the forecast of the day and the six days after it,
+   every row with its probability of rain and its bar of extremes
+   bounded on the week, and the national source under it all. The
+   settings button opens the floating box that adds and removes the
+   cities. */
 class _WeatherScreenState extends State<WeatherScreen> {
   List<WeatherCity>? _cities;
   final Map<String, WeatherReading> _readings = {};
@@ -735,6 +874,15 @@ class _WeatherScreenState extends State<WeatherScreen> {
      read on the clock of the city, not on the clock of the user */
   final Map<String, int> _offsets = {};
   String _unit = 'C'; /* the display reads in °C or in °F */
+  /* the day row under the mouse, -1 without one: the rows of a date
+     grow together in the blocks of every city */
+  final ValueNotifier<int> _hoverDay = ValueNotifier<int>(-1);
+
+  @override
+  void dispose() {
+    _hoverDay.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -844,6 +992,124 @@ class _WeatherScreenState extends State<WeatherScreen> {
     return '↑ ${time(sr[0])}   ↓ ${time(sr[1])}';
   }
 
+  /* the short names of the week in the language of the app */
+  List<String> _dayNames() {
+    const names = <String, List<String>>{
+      'fr': ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'],
+      'en': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      'es': ['lun.', 'mar.', 'mié.', 'jue.', 'vie.', 'sáb.', 'dom.'],
+      'pt': ['seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.', 'dom.'],
+      'it': ['lun.', 'mar.', 'mer.', 'gio.', 'ven.', 'sab.', 'dom.'],
+      'de': ['Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.', 'So.'],
+    };
+    return names[widget.translator.language] ?? names['fr']!;
+  }
+
+  String _d(double? c) =>
+      c == null ? '—' : _disp(c).round().toString();
+
+  /* the bar of the extremes of a day: bounded on the week, the left
+     end sits at the minimum, the right end at the maximum, the rest
+     of the track stays empty */
+  Widget _bar(WeatherDay d, double lo, double hi) {
+    if (d.min == null || d.max == null || hi <= lo) {
+      return const SizedBox(height: 6);
+    }
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth;
+      double at(double x) => ((x - lo) / (hi - lo)).clamp(0.0, 1.0) * w;
+      final left = at(d.min!);
+      final right = at(d.max!);
+      return Container(
+        height: 6,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.onSurface.withOpacity(.10),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Stack(children: [
+          Positioned(
+            top: 0,
+            bottom: 0,
+            left: left,
+            width: math.max(3.0, right - left),
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                    colors: [Color(0xfffbbf24), Color(0xfff97316)]),
+                borderRadius: BorderRadius.all(Radius.circular(3)),
+              ),
+            ),
+          ),
+        ]),
+      );
+    });
+  }
+
+  /* one day of the forecast: the date, the sky, the probability of
+     rain, the extremes and their bar; the rows keep the same columns
+     from one block to the next, the numbers stay right aligned */
+  Widget _dayRow(WeatherCity v, int i, List<double> bounds) {
+    final t = widget.translator;
+    final d = _readings[v.key()]!.days[i];
+    final now = _cityNow(v);
+    final date = DateTime(now.year, now.month, now.day)
+        .add(Duration(days: i));
+    final label = i == 0
+        ? t('meteo-auj')
+        : '${_dayNames()[date.weekday - 1]} ${date.day}';
+    final row = SizedBox(
+      height: 22,
+      child: Row(children: [
+        SizedBox(
+            width: 48,
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: i == 0 ? 12.5 : 12,
+                    fontWeight: i == 0 ? FontWeight.w600 : null))),
+        SizedBox(
+            width: 24,
+            child: Text(i == 0 ? '' : wmoInfo(d.code ?? -1)[1],
+                style: const TextStyle(fontSize: 13))),
+        SizedBox(
+            width: 34,
+            child: Text(d.rain == null ? '' : '${d.rain}%',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).hintColor))),
+        SizedBox(
+            width: 32,
+            child: Text('${_d(d.min)}°',
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 12))),
+        Expanded(child: _bar(d, bounds[0], bounds[1])),
+        SizedBox(
+            width: 34,
+            child: Text('${_d(d.max)}°',
+                style: const TextStyle(fontSize: 12))),
+      ]),
+    );
+    /* the today row keeps its size, the others grow by a fifth when
+       the mouse walks over their date, in the blocks of every city */
+    if (i == 0) return row;
+    return MouseRegion(
+      onEnter: (_) => _hoverDay.value = i,
+      onExit: (event) {
+        if (_hoverDay.value == i) _hoverDay.value = -1;
+      },
+      child: ValueListenableBuilder<int>(
+        valueListenable: _hoverDay,
+        builder: (context, hovered, child) => AnimatedScale(
+          scale: hovered == i ? 1.2 : 1.0,
+          duration: const Duration(milliseconds: 150),
+          alignment: Alignment.centerLeft,
+          child: child,
+        ),
+        child: row,
+      ),
+    );
+  }
+
   /* one block of one city: its reading, or the reason it lacks one */
   Widget _block(WeatherCity v) {
     final t = widget.translator;
@@ -870,8 +1136,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
         : (_wmo.containsKey(reading.code)
             ? t('wmo-${reading.code}')
             : info![0]);
+    final bounds = weekBounds(reading?.days ?? const []);
     return SizedBox(
-      width: 300,
+      width: 312,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -905,22 +1172,15 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     style: const TextStyle(
                         fontSize: 24, fontWeight: FontWeight.w600)),
               ]),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(label, style: const TextStyle(fontSize: 13)),
-              Text(
-                  'max ${_disp(reading.max).toStringAsFixed(0)} °'
-                  ' · min ${_disp(reading.min).toStringAsFixed(0)} °',
-                  style: const TextStyle(fontSize: 13)),
-              Text(
-                  '${t('demain')} : '
-                  'max ${_disp(reading.max2).toStringAsFixed(0)} °'
-                  ' · min ${_disp(reading.min2).toStringAsFixed(0)} °',
-                  style: const TextStyle(fontSize: 13)),
-              const SizedBox(height: 4),
               Text(_sunriseSunset(v),
                   style: TextStyle(
                       fontSize: 12, color: Theme.of(context).hintColor)),
-              const SizedBox(height: 6),
+              const Divider(height: 16, thickness: .5),
+              for (var i = 0; i < reading.days.length; i++)
+                _dayRow(v, i, bounds),
+              const SizedBox(height: 8),
               Text('${t('source')} : ${weatherSourceLabel(t, v.country)}',
                   style:
                       const TextStyle(fontSize: 11, color: Colors.grey)),
