@@ -754,6 +754,39 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 121, recherche, carte de France et signets ( code seul )** :
+  ( 1 ) Icône de l Union revenue dans le panneau lateral : la cle du
+  registre est union, la table iconOf ne connaissait que europe ;
+  chaque carte retrouve aussi son libelle court et son infobulle (
+  europe, signets, compresseur, QR, parametres ). ( 2 ) Écran
+  Recherche refait a l image du site : barre de verre de 56 px au
+  rayon de 22, loupe a gauche, verre renforce + ombre bleue au
+  focus, bouton Rechercher en degrade revele au focus, rangee
+  centree de boutons Rechercher sur { moteur } ( degrade bleu,
+  moteur en gras, rayon 13, padding 11 x 22 ) un par emplacement,
+  roue des reglages ; Entree = moteur 1, une URL saisie s ouvre
+  telle quelle ( normalizeUrl partagee avec les signets ) ; modale
+  de reglages portee du site : rangees Moteur { N } avec listes
+  groupees ( groupes en gras, moteurs tries alphabetiquement ),
+  croix de suppression, Ajouter un moteur, moteurs personnalises
+  ( nom + URL contenant {q}, messages d erreur du site ), Annuler
+  qui abandonne / Enregistrer ; preferences recherche-moteurs (
+  liste des emplacements, defaut google, gmaps, mistral ) et
+  recherche-perso ( nom|url ). ( 3 ) Signets : bouton d options
+  visible seulement au survol de la souris ( appui long tactile
+  garde le menu ), icone et nom centres, la touche Entree
+  enregistre la saisie ( champ nom vers champ URL vers boite ).
+  ( 4 ) Carte de France : frontieres des pays voisins remises (
+  nouvelle couche voisins gravee par tools/build_db.py depuis
+  FR_NAT_STR, teinte #c3ccd9 clair / #3d4668 sombre, trait fin ;
+  RUNBOOK : rm assets/db/geo.db puis python tools\build_db.py,
+  committer le geo.db reconstruit ), et transports scindes en 4
+  boutons Transilien / Metro / Tramway / Autres ( transportGroupOf
+  du code de ligne, groupes grp-transilien, grp-metro, grp-tramway,
+  grp-autres ), chaque ligne garde la couleur de son etiquette de
+  la base ( m1|#FFBE00 ), les stations suivent les familles de
+  leurs lignes. Tests +2 : familles de transport et normalizeUrl (
+  test/transport_test.dart, 18 tests au total ).
 - **Lot 120, QR, categories et signets ( code seul )** : ( 1 ) Nouveau
   generateur de QR codes dans la categorie Outils, entre Compresseur et
   Mot de passe : portage complet de la maquette HTML du site — moteur
@@ -942,11 +975,21 @@ Détail du procédé :
   langue a change depuis ; le français des gloses reste tel
   quel ( il est historique ), et l accord â/î du DA est deja
   celui de la reforme de 1993 ( rien a corriger de ce cote ).
-  ( 1 ) Pronoms et adverbes archaiques : les mots en -va
-  perdent l a-breve final de 1904 ( cineva, cuiva, undeva,
-  altceva ), « aci » devient « aici », « sant » devient
-  « sunt », « cind » devient « cand ». ( 2 ) La preposition
-  « pre » ( l ancien accusatif ) devient « pe » ; garde :
+  Les guillemets du DA recouvrent autant les gloses françaises
+  que les citations roumaines ( renvois « „A nimici/a anulă... »,
+  « (pe lăngă cineva) » ) : les regles aux motifs impossibles
+  en français ( a-breve, i-circonflexe, s/t a virgule )
+  s appliquent donc aussi dedans, seuls « aci », « pre » et
+  « po » restent hors gloses, et « Prans » garde sa correction
+  meme dans une glose française ( marque de region, pas
+  d orthographe française ). ( 1 ) Pronoms et adverbes
+  archaiques : toute la famille en -va de 1904 perd son
+  a-breve final, parfois lu a-circonflexe par l OCR ( cineva,
+  cuiva, undeva, ceva, altceva, altcineva ; « sant » devient
+  « sunt », « santeti » devient « sunteti », « oaricine »
+  devient « oricine », « aci » devient « aici », « cind »
+  devient « cand » ). ( 2 ) La preposition « pre » ( l ancien
+  accusatif ) et son OCR « po » deviennent « pe » ; garde :
   « pret » et ses derives ne bougent pas, le « pre- » des
   troncations est refuse, les gloses françaises sont
   epargnees. ( 3 ) Les elisions de 1904 prennent le trait
@@ -956,20 +999,24 @@ Détail du procédé :
   Les infinitifs de 1904 apres « a » et ses clitiques
   ( se, nu, o, le, i, si ) finissaient par l a-breve, le
   « ea » long s ecrivait « e-a » ( « a lua », « a avea »,
-  « a sta », « a se aseza », « a marita », « a insura » )
-  : la correction ne s applique que si le verbe moderne
-  existe dans les lexiques du depot ( tools/native_ro.json
-  et tools/da_ocr/da_verbes.json, script a lancer de la
-  racine ) ; « a umplea » reste en place ( pas un infinitif
-  de dictionnaire ) et passe au rapport. ( 5 ) OCR : « ete »
-  devient « etc » devant le point ou la virgule, « Prans »
-  devient « Trans » ( le P lu pour le T ), « s'au » devient
-  « s-au ». Tour a blanc sans --ecrire, idempotent, ne
-  touche que la source DA ( la definition ro. Wiktionary
-  reste en tete ), a lancer apres da_rename.py et
-  da_ortho.py, puis committer la base ; les troncations
-  douteuses ( « adeva », « inva », « la cova », « a ma » )
-  restent en place et sont listees dans le rapport.
+  « a sta », « a se aseza », « a marita », « a insura » ),
+  guillemets compris : la correction ne s applique que si le
+  verbe moderne existe dans les lexiques du depot
+  ( tools/native_ro.json et tools/da_ocr/da_verbes.json,
+  script a lancer de la racine ) ; « a umplea » reste en
+  place ( pas un infinitif de dictionnaire ) et passe au
+  rapport. ( 5 ) OCR : « ete » devient « etc » devant le point
+  ou la virgule, « Prans » devient « Trans » ( le P lu pour
+  le T ), « s'au » devient « s-au ». Sur la base passee au
+  premier passage, le second ( guillemets compris, famille
+  -va, po ) touche encore 240 sens. Tour a blanc sans
+  --ecrire, idempotent, ne touche que la source DA ( la
+  definition ro. Wiktionary reste en tete ), a lancer apres
+  da_rename.py et da_ortho.py, puis committer la base ; les
+  troncations douteuses ( « adeva », « inva », « la cova »,
+  « a ma », les mots colles « peceva », « cinevas. » ) et
+  les verbes trop abimes par l OCR restent en place et sont
+  listes dans le rapport.
 - **Lot 121, coherence orthographique des sens du Dictionarul Academiei
   ( script )** : tools/da_ortho.py harmonise les sens DA graves dans
   conjugation_ro.db avec le reste de la base. ( 1 ) Diacritiques a
