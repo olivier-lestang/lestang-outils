@@ -7,6 +7,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../browser.dart';
 import '../backup.dart';
 import '../card_registry.dart' show categoryKeys;
 import '../l10n.dart';
@@ -49,14 +50,27 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String? _message;
   bool _wiktOnly = false;
+  /* the global browser of the shortcuts ( lot 142 ) */
+  String _browser = 'default';
+  bool _priv = false;
+  bool _perTile = true;
+  List<BrowserChoice> _browsers = const [browserDefault];
 
   @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
       if (mounted) {
-        setState(() => _wiktOnly = p.getBool('defs-wikt-seules') ?? false);
+        setState(() {
+          _wiktOnly = p.getBool('defs-wikt-seules') ?? false;
+          _browser = p.getString('navigateur') ?? 'default';
+          _priv = p.getBool('navigateur-prive') ?? false;
+          _perTile = p.getBool('navigateur-par-tuile') ?? true;
+        });
       }
+    });
+    availableBrowsers().then((b) {
+      if (mounted) setState(() => _browsers = b);
     });
   }
 
@@ -65,18 +79,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
     SharedPreferences.getInstance().then((p) => p.setBool('defs-wikt-seules', v));
   }
 
+  void _setBrowser(String id) {
+    setState(() => _browser = id);
+    SharedPreferences.getInstance().then((p) => p.setString('navigateur', id));
+  }
+
+  void _setPriv(bool v) {
+    setState(() => _priv = v);
+    SharedPreferences.getInstance().then((p) => p.setBool('navigateur-prive', v));
+  }
+
+  /* off for a while: the per-tile browsers of the shortcuts sleep,
+     every tile opens with the global browser */
+  void _setPerTile(bool v) {
+    setState(() => _perTile = v);
+    SharedPreferences.getInstance().then((p) => p.setBool('navigateur-par-tuile', v));
+  }
+
   /* export: every preference into a JSON file */
   Future<void> _export() async {
     final p = await SharedPreferences.getInstance();
     final out = <String, Object>{};
     for (final key in p.getKeys()) {
       final v = p.get(key);
-      if (v == null) continue;
-      if (v is List<String>) {
-        out[key] = v;
-      } else {
-        out[key] = v;
-      }
+      if (v != null) out[key] = v;
     }
     try {
       final ok = await saveText('lestang-outils-preferences.json',
@@ -161,6 +187,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
             selected: widget.theme == AppThemeMode.dark,
             onSelected: (_) => widget.onTheme(AppThemeMode.dark)),
       ]),
+      const SizedBox(height: 16),
+      /* the global browser of the shortcuts: the named browsers are
+         the ones installed on the machine, the private mode and the
+         per-tile switch live here too ( lot 142 ) */
+      Text(t('navigateur'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 6),
+        child: Text(t('navigateur-aide'),
+            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+      ),
+      Wrap(spacing: 8, children: [
+        for (final b in _browsers)
+          ChoiceChip(
+            label: Text(b.id == 'default' ? t('navigateur-defaut') : b.label),
+            selected: b.id == _browser,
+            onSelected: (_) => _setBrowser(b.id),
+          ),
+      ]),
+      SwitchListTile(
+        dense: true,
+        value: _priv,
+        onChanged: _setPriv,
+        title: Text(t('navigateur-prive')),
+        subtitle: Text(t('navigateur-prive-aide'), style: const TextStyle(fontSize: 12)),
+      ),
+      SwitchListTile(
+        dense: true,
+        value: _perTile,
+        onChanged: _setPerTile,
+        title: Text(t('navigateur-par-tuile')),
+        subtitle: Text(t('navigateur-par-tuile-aide'),
+            style: const TextStyle(fontSize: 12)),
+      ),
       const SizedBox(height: 16),
       Text(t('defs-wikt'),
           style: const TextStyle(fontWeight: FontWeight.w600)),

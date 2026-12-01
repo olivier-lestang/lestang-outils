@@ -291,5 +291,19 @@
   "reglages": "Réglages",
   "grp-transilien": "Transilien",
   "grp-metro": "Métro",
-  "grp-tramway": "Tramway"
+  "grp-tramway": "Tramway",
+  "accueil": "Accueil",
+  "app-accueil": "Accueil",
+  "navigateur": "Navigateur",
+  "navigateur-aide": "Le navigateur qui ouvre les raccourcis.",
+  "navigateur-defaut": "Par défaut ( système )",
+  "navigateur-prive": "Navigation privée",
+  "navigateur-prive-aide": "Ouvre les raccourcis dans une fenêtre privée quand le navigateur le permet ( ordinateur uniquement ).",
+  "navigateur-par-tuile": "Réglage par tuile",
+  "navigateur-par-tuile-aide": "Désactivé, le réglage de chaque tuile est ignoré temporairement : toutes les tuiles ouvrent avec le navigateur global.",
+  "tuile-navigateur": "Navigateur de la tuile",
+  "tuile-prive": "Navigation privée de la tuile",
+  "heriter": "Hériter du réglage global",
+  "oui": "Oui",
+  "non": "Non"
 }

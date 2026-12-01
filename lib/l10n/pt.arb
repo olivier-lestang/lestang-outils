@@ -191,5 +191,19 @@
   "grp-metro": "Metro",
   "grp-tramway": "Elétrico",
   "grp-autres": "Outros",
-  "stat-ram-libre": "livre"
+  "stat-ram-libre": "livre",
+  "accueil": "Início",
+  "app-accueil": "Início",
+  "navigateur": "Navegador",
+  "navigateur-aide": "O navegador que abre os atalhos.",
+  "navigateur-defaut": "Predefinido ( sistema )",
+  "navigateur-prive": "Navegação privada",
+  "navigateur-prive-aide": "Abre os atalhos numa janela privada quando o navegador o permite ( só computador ).",
+  "navigateur-par-tuile": "Ajuste por atalho",
+  "navigateur-par-tuile-aide": "Desativado, o ajuste de cada atalho fica suspenso por um momento: todos abrem com o navegador global.",
+  "tuile-navigateur": "Navegador do atalho",
+  "tuile-prive": "Navegação privada do atalho",
+  "heriter": "Herdar da definição global",
+  "oui": "Sim",
+  "non": "Não"
 }

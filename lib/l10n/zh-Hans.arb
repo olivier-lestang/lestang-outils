@@ -291,5 +291,19 @@
   "reglages": "设置",
   "grp-transilien": "Transilien",
   "grp-metro": "地铁",
-  "grp-tramway": "有轨电车"
+  "grp-tramway": "有轨电车",
+  "accueil": "首页",
+  "app-accueil": "首页",
+  "navigateur": "浏览器",
+  "navigateur-aide": "打开快捷方式所用的浏览器。",
+  "navigateur-defaut": "默认（系统）",
+  "navigateur-prive": "私密浏览",
+  "navigateur-prive-aide": "浏览器支持时，在隐私窗口中打开快捷方式（仅限桌面端）。",
+  "navigateur-par-tuile": "每块磁贴单独设置",
+  "navigateur-par-tuile-aide": "关闭时，每块磁贴的设置暂时失效：所有磁贴都用全局浏览器打开。",
+  "tuile-navigateur": "该磁贴的浏览器",
+  "tuile-prive": "该磁贴的私密浏览",
+  "heriter": "继承全局设置",
+  "oui": "是",
+  "non": "否"
 }

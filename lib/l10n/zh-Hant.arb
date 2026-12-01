@@ -291,5 +291,19 @@
   "reglages": "設定",
   "grp-transilien": "Transilien",
   "grp-metro": "地鐵",
-  "grp-tramway": "有軌電車"
+  "grp-tramway": "有軌電車",
+  "accueil": "首頁",
+  "app-accueil": "首頁",
+  "navigateur": "瀏覽器",
+  "navigateur-aide": "開啟捷徑所用的瀏覽器。",
+  "navigateur-defaut": "預設（系統）",
+  "navigateur-prive": "私密瀏覽",
+  "navigateur-prive-aide": "瀏覽器支援時，在隱私視窗中開啟捷徑（僅桌面端）。",
+  "navigateur-par-tuile": "每塊磁貼單獨設定",
+  "navigateur-par-tuile-aide": "關閉時，每塊磁貼的設定暫時失效：所有磁貼都用全局瀏覽器開啟。",
+  "tuile-navigateur": "該磁貼的瀏覽器",
+  "tuile-prive": "該磁貼的私密瀏覽",
+  "heriter": "繼承全局設定",
+  "oui": "是",
+  "non": "否"
 }

@@ -33,6 +33,7 @@ import 'screens/sources_box.dart';
 import 'hsk/hanzi_strokes.dart' show hanziUnloadStrokes;
 import 'hsk/hsk_data.dart' show hskUnload;
 import 'hsk/hsk_french.dart' show hskUnloadFrench;
+import 'screens/home.dart' show HomeScreen;
 import 'screens/hsk.dart';
 import 'screens/weather.dart';
 import 'workers.dart';
@@ -119,12 +120,21 @@ const _bgDark = LinearGradient(
 /* the app bar of the two windows wears the gradient of the web; every
    screen shares this template, the information button it carries opens
    the table of the sources of the application */
-PreferredSizeWidget gradientAppBar(String title) => AppBar(
+PreferredSizeWidget gradientAppBar(String title,
+        {VoidCallback? onHome}) =>
+    AppBar(
       title: Text(title),
       flexibleSpace: Container(
           decoration: const BoxDecoration(gradient: appGradient)),
       foregroundColor: Colors.white,
       actions: [
+        /* the home button returns to the logo screen from any other
+           screen ( lot 142 ), it stays away on the home screen itself */
+        if (onHome != null)
+          IconButton(
+              tooltip: translate('accueil'),
+              icon: const Icon(Icons.home_outlined),
+              onPressed: onHome),
         Builder(
             builder: (context) => IconButton(
                 tooltip: translate('infos'),
@@ -230,6 +240,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   /* the bar of the tool zone carries the full name of the tool */
   String _toolTitle(Translator translator, String key) {
     switch (key) {
+      case 'accueil':
+        return translator('app-accueil');
       case 'hsk':
         return translator('app-hsk');
       case 'france':
@@ -354,12 +366,14 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
               translator: translator,
               categoryOrder: _catOrder,
               hiddenCategories: _catHidden,
+              wide: _navKey() == 'accueil',
             ),
             const VerticalDivider(width: 0),
             Expanded(
               child: Scaffold(
                 backgroundColor: Colors.transparent,
-                appBar: gradientAppBar(_toolTitle(translator, _navKey())),
+                appBar: gradientAppBar(_toolTitle(translator, _navKey()),
+                    onHome: _page == 0 ? null : () => _selectPage(0)),
                 body: Padding(
                   padding: const EdgeInsets.all(14),
                   child: _currentPage(translator),
@@ -376,6 +390,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     if (_page >= cardKeys.length) _page = 0;
     final key = cardKeys[_page];
     switch (key) {
+      case 'accueil':
+        return const HomeScreen();
       case 'conj-fr':
       case 'conj-en':
       case 'conj-es':
@@ -479,13 +495,16 @@ class SidePanel extends StatelessWidget {
       required this.onSelect,
       required this.translator,
       required this.categoryOrder,
-      required this.hiddenCategories});
+      required this.hiddenCategories,
+      this.wide = false});
 
   final int selected;
   final ValueChanged<int> onSelect;
   final Translator translator;
   final List<String> categoryOrder;
   final Set<String> hiddenCategories;
+  /* the panel widens while the home screen shows ( lot 142 ) */
+  final bool wide;
 
   Widget _category(String key, bool light) => Padding(
         /* the panel keeps 16 px between its buttons and the edge of
@@ -529,6 +548,7 @@ class SidePanel extends StatelessWidget {
         button(index, plainFlag(language), 'court-$language', 'conj-$language');
     /* the icon of one card of the registry */
     Widget iconOf(String key) => switch (key) {
+          'accueil' => const Icon(Icons.home_outlined),
           'hsk' => chinaFlag(),
           'france' => const CardIcon('france'),
           'union' => const CardIcon('europe'),
@@ -566,7 +586,8 @@ class SidePanel extends StatelessWidget {
             cards.sublist(i, i + 2 > cards.length ? cards.length : i + 2)
         ];
       }
-      final per = cat == 'cat-hsk' || cat == 'réglages' ? 1 : 3;
+      final per =
+          cat == 'cat-hsk' || cat == 'réglages' || cat == 'accueil' ? 1 : 3;
       return [
         for (var i = 0; i < cards.length; i += per)
           cards.sublist(i, i + per > cards.length ? cards.length : i + per)
@@ -577,8 +598,10 @@ class SidePanel extends StatelessWidget {
        one leaves the panel, its buttons never leave the registry */
     final visible =
         categoryOrder.where((c) => !hiddenCategories.contains(c)).toList();
-    return Container(
-      width: 232,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+      width: wide ? 320 : 232,
       decoration: BoxDecoration(
           gradient: light
               ? const LinearGradient(

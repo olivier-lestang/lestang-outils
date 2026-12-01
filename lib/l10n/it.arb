@@ -191,5 +191,19 @@
   "grp-metro": "Metro",
   "grp-tramway": "Tram",
   "grp-autres": "Altri",
-  "stat-ram-libre": "libera"
+  "stat-ram-libre": "libera",
+  "accueil": "Home",
+  "app-accueil": "Home",
+  "navigateur": "Browser",
+  "navigateur-aide": "Il browser che apre i segnalibri.",
+  "navigateur-defaut": "Predefinito ( sistema )",
+  "navigateur-prive": "Navigazione privata",
+  "navigateur-prive-aide": "Apre i segnalibri in una finestra privata quando il browser lo consente ( solo computer ).",
+  "navigateur-par-tuile": "Impostazione per riquadro",
+  "navigateur-par-tuile-aide": "Disattivato, l'impostazione di ogni riquadro dorme per un po': tutti aprono con il browser globale.",
+  "tuile-navigateur": "Browser del riquadro",
+  "tuile-prive": "Navigazione privata del riquadro",
+  "heriter": "Eredita l'impostazione globale",
+  "oui": "Sì",
+  "non": "No"
 }

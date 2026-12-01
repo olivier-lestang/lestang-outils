@@ -12,8 +12,8 @@ import 'dart:io' show File;
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../browser.dart';
 import '../favicon.dart';
 import '../glass_card.dart';
 import '../l10n.dart';
@@ -22,7 +22,12 @@ import '../floating_box.dart';
 class Shortcut {
   String name;
   String url;
-  Shortcut(this.name, this.url);
+  /* the per-tile browser ( lot 142 ): 'global' inherits the global
+     setting, any other id is a browser of browser.dart; priv null
+     inherits the global private mode */
+  String browser;
+  bool? priv;
+  Shortcut(this.name, this.url, {this.browser = 'global', this.priv});
 
   String get domain {
     final u = Uri.tryParse(normalizeUrl(url));
@@ -50,10 +55,23 @@ String normalizeUrl(String raw) {
   return u;
 }
 
+/* the records live tab separated ( name, url, browser, private ) so
+   the names keep their spaces; the old records 'name url' of the
+   first versions still read */
 Future<List<Shortcut>> readShortcuts() async {
   final p = await SharedPreferences.getInstance();
   final raw = p.getStringList('raccourcis') ?? const [];
   return raw.map((c) {
+    if (c.contains('\t')) {
+      final parts = c.split('\t');
+      return Shortcut(
+          parts[0],
+          parts.length > 1 ? parts[1] : '',
+          browser: parts.length > 2 && parts[2].isNotEmpty ? parts[2] : 'global',
+          priv: parts.length > 3 && parts[3].isNotEmpty
+              ? parts[3] == '1'
+              : null);
+    }
     final k = c.indexOf(' ');
     return k < 0
         ? Shortcut('', c)
@@ -64,7 +82,11 @@ Future<List<Shortcut>> readShortcuts() async {
 Future<void> writeShortcuts(List<Shortcut> list) async {
   final p = await SharedPreferences.getInstance();
   await p.setStringList(
-      'raccourcis', list.map((r) => '${r.name} ${r.url}').toList());
+      'raccourcis',
+      list
+          .map((r) =>
+              '${r.name}\t${r.url}\t${r.browser}\t${r.priv == null ? '' : (r.priv! ? '1' : '0')}')
+          .toList());
 }
 
 class ShortcutsScreen extends StatefulWidget {
@@ -94,9 +116,17 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     if (_list != null) await writeShortcuts(_list!);
   }
 
+  /* the effective settings of one tile ( lot 142 ): the per-tile
+     browser and private mode answer only while the global switch
+     'navigateur-par-tuile' stays on, otherwise the global settings
+     rule every tile for a while */
   Future<void> _open(int i) async {
-    final u = Uri.tryParse(_list![i].url);
-    if (u != null && await canLaunchUrl(u)) await launchUrl(u);
+    final s = _list![i];
+    final g = await readBrowserSettings();
+    final browser =
+        g.perTile && s.browser != 'global' ? s.browser : g.browser;
+    final priv = g.perTile && s.priv != null ? s.priv! : g.private;
+    await openInBrowser(s.url, browser: browser, private: priv);
   }
 
   Future<void> _edit([int? index]) async {
@@ -176,6 +206,16 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
             onTap: () => Navigator.pop(context, 'editer'),
           ),
           ListTile(
+            leading: const Icon(Icons.public),
+            title: Text(t('tuile-navigateur')),
+            onTap: () => Navigator.pop(context, 'navigateur'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.shield_outlined),
+            title: Text(t('tuile-prive')),
+            onTap: () => Navigator.pop(context, 'prive'),
+          ),
+          ListTile(
             leading: const Icon(Icons.swap_vert),
             title: Text(t('deplacer')),
             onTap: () => Navigator.pop(context, 'deplacer'),
@@ -195,6 +235,10 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     );
     if (choice == 'ouvrir') {
       await _open(i);
+    } else if (choice == 'navigateur') {
+      await _pickBrowser(i);
+    } else if (choice == 'prive') {
+      await _pickPrivate(i);
     } else if (choice == 'editer') {
       await _edit(i);
     } else if (choice == 'deplacer') {
@@ -208,6 +252,77 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       setState(() => _list!.removeAt(i));
       await _save();
     }
+  }
+
+  /* the per-tile browser: 'global' inherits the global setting, the
+     named browsers are the ones installed on the machine */
+  Future<void> _pickBrowser(int i) async {
+    final t = widget.translator;
+    final avail = await availableBrowsers();
+    final cur = _list![i].browser;
+    final ids = ['global', for (final b in avail) b.id];
+    final labels = {
+      'global': t('heriter'),
+      for (final b in avail) b.id: b.id == 'default' ? t('navigateur-defaut') : b.label,
+    };
+    final choice = await showFloatingBox<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(t('tuile-navigateur'),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          for (final id in ids)
+            ListTile(
+              leading: Icon(id == cur
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
+              title: Text(labels[id] ?? id),
+              onTap: () => Navigator.pop(context, id),
+            ),
+        ]),
+      ),
+    );
+    if (choice == null || choice == cur) return;
+    setState(() => _list![i].browser = choice);
+    await _save();
+  }
+
+  /* the per-tile private mode: inherit, yes or no */
+  Future<void> _pickPrivate(int i) async {
+    final t = widget.translator;
+    final cur = _list![i].priv;
+    final choice = await showFloatingBox<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(t('tuile-prive'),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          for (final e in [
+            (null, t('heriter')),
+            (true, t('oui')),
+            (false, t('non')),
+          ])
+            ListTile(
+              leading: Icon(e.$1 == cur
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
+              title: Text(e.$2),
+              onTap: () => Navigator.pop(context, e.$1 == null ? '' : (e.$1! ? '1' : '0')),
+            ),
+        ]),
+      ),
+    );
+    if (choice == null) return;
+    final v = choice == '' ? null : choice == '1';
+    if (v == cur) return;
+    setState(() => _list![i].priv = v);
+    await _save();
   }
 
   /* the move mode lands its tile: the source slides to the target,

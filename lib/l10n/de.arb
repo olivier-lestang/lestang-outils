@@ -191,5 +191,19 @@
   "grp-metro": "U-Bahn",
   "grp-tramway": "Straßenbahn",
   "grp-autres": "Andere",
-  "stat-ram-libre": "frei"
+  "stat-ram-libre": "frei",
+  "accueil": "Start",
+  "app-accueil": "Start",
+  "navigateur": "Browser",
+  "navigateur-aide": "Der Browser, der die Lesezeichen öffnet.",
+  "navigateur-defaut": "Standard ( System )",
+  "navigateur-prive": "Privater Modus",
+  "navigateur-prive-aide": "Öffnet die Lesezeichen in einem privaten Fenster, wenn der Browser es erlaubt ( nur Desktop ).",
+  "navigateur-par-tuile": "Einstellung pro Kachel",
+  "navigateur-par-tuile-aide": "Deaktiviert schläft die Einstellung jeder Kachel eine Weile: alle Kacheln öffnen mit dem globalen Browser.",
+  "tuile-navigateur": "Browser der Kachel",
+  "tuile-prive": "Privater Modus der Kachel",
+  "heriter": "Globale Einstellung erben",
+  "oui": "Ja",
+  "non": "Nein"
 }

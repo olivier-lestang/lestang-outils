@@ -3,7 +3,6 @@
    point and the night polygon for the world map day-night shading.
    SPDX-License-Identifier: MIT. */
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' show Offset;
 
 const _rad = math.pi / 180.0;

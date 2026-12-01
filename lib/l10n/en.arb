@@ -291,5 +291,19 @@
   "reglages": "Settings",
   "grp-transilien": "Transilien",
   "grp-metro": "Metro",
-  "grp-tramway": "Tram"
+  "grp-tramway": "Tram",
+  "accueil": "Home",
+  "app-accueil": "Home",
+  "navigateur": "Browser",
+  "navigateur-aide": "The browser that opens the shortcuts.",
+  "navigateur-defaut": "Default ( system )",
+  "navigateur-prive": "Private browsing",
+  "navigateur-prive-aide": "Opens the shortcuts in a private window when the browser allows it ( desktop only ).",
+  "navigateur-par-tuile": "Per-tile setting",
+  "navigateur-par-tuile-aide": "When off, the setting of each tile sleeps for a while: every tile opens with the global browser.",
+  "tuile-navigateur": "Browser of the tile",
+  "tuile-prive": "Private browsing of the tile",
+  "heriter": "Inherit the global setting",
+  "oui": "Yes",
+  "non": "No"
 }

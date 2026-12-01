@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /* the keys also serve as labels in the glossary */
 const cardKeys = <String>[
+  'accueil',
   'conj-fr',
   'conj-en',
   'conj-es',
@@ -32,6 +33,7 @@ const cardKeys = <String>[
    settings reorder them, every category but the settings one hides at
    will ( the settings always stay reachable ) */
 const categoryKeys = <String>[
+  'accueil',
   'conjugaison',
   'cat-hsk',
   'cartes',
@@ -43,6 +45,7 @@ const categoryKeys = <String>[
 /* the cards of one category, the membership of the side panel: the
    rows of the panel read it */
 const categoryCards = <String, List<String>>{
+  'accueil': ['accueil'],
   'conjugaison': [
     'conj-fr', 'conj-en', 'conj-es', 'conj-de', 'conj-it', 'conj-pt',
     'conj-pl', 'conj-cs', 'conj-ro',

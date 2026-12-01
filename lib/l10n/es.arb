@@ -191,5 +191,19 @@
   "grp-metro": "Metro",
   "grp-tramway": "Tranvía",
   "grp-autres": "Otros",
-  "stat-ram-libre": "libre"
+  "stat-ram-libre": "libre",
+  "accueil": "Inicio",
+  "app-accueil": "Inicio",
+  "navigateur": "Navegador",
+  "navigateur-aide": "El navegador que abre los accesos directos.",
+  "navigateur-defaut": "Predeterminado ( sistema )",
+  "navigateur-prive": "Navegación privada",
+  "navigateur-prive-aide": "Abre los accesos en una ventana privada cuando el navegador lo permite ( solo escritorio ).",
+  "navigateur-par-tuile": "Ajuste por acceso",
+  "navigateur-par-tuile-aide": "Desactivado, el ajuste de cada acceso se ignora temporalmente: todos abren con el navegador global.",
+  "tuile-navigateur": "Navegador del acceso",
+  "tuile-prive": "Navegación privada del acceso",
+  "heriter": "Heredar del ajuste global",
+  "oui": "Sí",
+  "non": "No"
 }

@@ -24,6 +24,7 @@ dependencies:
   share_plus: ^13.0.0
   timezone: ^0.11.0
   flutter_tts: ^4.2.5
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
@@ -34,3 +35,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/db/
+    - assets/icon/

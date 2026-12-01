@@ -18,6 +18,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'ico.dart';
@@ -98,7 +99,9 @@ class Favicons {
   Future<String?> _fetch(String host, String url) async {
     try {
       final dir = await _cacheDir();
-      final file = File('${dir.path}$host.png');
+      /* p.join keeps the separator of the platform: the host of an
+         Uri never carries a path separator, the name stays flat */
+      final file = File(p.join(dir.path, '$host.png'));
       if (await file.exists()) {
         _paths[host] = file.path;
         return file.path;

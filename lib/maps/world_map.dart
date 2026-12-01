@@ -14,7 +14,6 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Canvas;
 
 import 'package:flutter/material.dart';
 

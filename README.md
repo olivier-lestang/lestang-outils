@@ -754,6 +754,60 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 143, revue de code : coherence, optimisation, securite, DRY**
+  : balayage de toute l application. CORRIGE : ( 1 ) BUG
+  CROSS-PLATEFORME dans lib/favicon.dart, le chemin du cache
+  d icone collait le dossier et le nom de fichier sans separateur
+  ( fonctionnait sur Windows dont le chemin finit par un antislash,
+  cassait sur Linux et macOS ) → p.join du paquet path, et le host
+  d une Uri ne contient jamais de separateur, le nom reste plat ;
+  ( 2 ) DRY dans l export des preferences de settings.dart, les deux
+  branches du if faisaient la meme copie → une seule ligne ;
+  ( 3 ) imports inutiles signales par l analyseur retires
+  ( dart:typed_data de world_projection.dart, dart:ui de
+  world_map.dart ). VERIFIE SANS CHANGER : aucune impression de
+  debug dans lib/, les requetes SQL de database.dart sont toutes
+  parametrizees ( ?, [ valeurs ] ), les fichiers ouverts viennent du
+  selecteur de fichiers de l OS ( pdf, qr, import de preferences ),
+  les telechargements de favicons passent par http avec timeout et
+  sniffing des octets, les try/catch de lecture machine ( memoire,
+  RSS ) ne laissent rien fuiter. RESTE EN BASELINE CONNU : quelques
+  infos de style ( accolades, interpolation, closure ) dans
+  conj/core.dart et maps/world_map.dart, conservees telles quelles
+  pour ne pas faire de bruit dans l historique. flutter analyze par
+  fichier = No issues sur tous les fichiers touches ; main.dart hors
+  analyse ( OOM du bac a sable, syntaxe verifiee par dart format
+  --output=none ) ; 54/54 tests.
+- **Lot 142, raccourcis : navigateur au choix et navigation privee,
+  ecran d accueil au logo** : trois demandes d Olivier. ( 1 ) LE
+  NAVIGATEUR AU CHOIX : nouvelle librairie browser.dart, la liste
+  des navigateurs ( defaut, Chrome, Edge, Firefox ), la detection de
+  leur executable sur le bureau ( chemins d installation de Windows
+  via ProgramFiles/LocalAppData, noms du PATH de Linux ) et
+  l ouverture detachee avec le drapeau du mode prive ( --incognito,
+  --in-private, --private-window ) ; repli sur le navigateur par
+  defaut quand le navigateur nomme manque ou refuse de demarrer, et
+  sur toutes les plateformes sans bureau ( Android, iOS, web ) ou
+  seule l appli par defaut repond, le mode prive n y est pas
+  accessible par intent. REGLAGE GLOBAL dans les parametres :
+  pastilles du navigateur, interrupteur navigation privee, et
+  interrupteur « Reglage par tuile » qui, desactive, fait dormir
+  temporairement le reglage de chaque tuile ( toutes les tuiles
+  ouvrent alors avec le navigateur global ). REGLAGE PAR TUILE : le
+  menu de la tuile gagne « Navigateur de la tuile » ( heriter du
+  global, ou un navigateur installe ) et « Navigation privee de la
+  tuile » ( heriter, oui, non ) ; les enregistrements passent en
+  champs separes par des tabulations, les anciens « nom url » se
+  relisent. ( 2 ) L ECRAN D ACCUEIL : nouvelle carte « accueil » en
+  tete du registre ( categorie propre, page par defaut au
+  demarrage ), ecran lib/screens/home.dart = le logo de l app
+  ( assets/icon/app-icon.svg, rendu par flutter_svg, 320 px au
+  centre ) ; le panneau lateral s elargit de 232 a 320 px pendant
+  l accueil ( AnimatedContainer ) ; un bouton home dans la barre du
+  haut ramene a l accueil depuis tout autre ecran. ( 3 ) 13 nouvelles
+  cles l10n dans les 8 langues, 5 tests dans test/browser_test.dart
+  ( registre, lookup, reglage global, aller-retour des tuiles,
+  anciens enregistrements ), 54 tests au total.
 - **Lot 141, memoire : panneau dans Informations, seuil d un gigaoctet
   libre** : trois reponses aux voeux d Olivier. ( 1 ) LE PANNEAU
   MEMOIRE : l ecran Informations du panneau lateral gagne une
