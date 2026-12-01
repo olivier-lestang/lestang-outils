@@ -5,6 +5,7 @@ analyzer:
     deprecated_member_use: ignore
   exclude:
     - build/**
+    - windows/**
 linter:
   rules:
     avoid_print: false
