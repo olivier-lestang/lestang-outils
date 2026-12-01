@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../floating_box.dart';
 import '../l10n.dart';
+import '../style.dart';
 
 /* one row of the table: name, license, web site, publication, use in
    the application; the site opens in the browser when tapped */
@@ -160,7 +161,7 @@ class SourcesBox extends StatelessWidget {
     final theme = Theme.of(context);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Text(translate('sources'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          style: const TextStyle(fontSize: kFsSubhead, fontWeight: FontWeight.w700)),
       const SizedBox(height: 10),
       Expanded(
           child: SingleChildScrollView(
@@ -190,23 +191,23 @@ class SourcesBox extends StatelessWidget {
                       padding: const EdgeInsets.all(6),
                       child: Text(h,
                           style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600))),
+                              fontSize: kFsLabel, fontWeight: FontWeight.w600))),
               ]),
           for (final s in appSources)
             TableRow(children: [
               Padding(
                   padding: const EdgeInsets.all(6),
                   child: Text(s.name,
-                      style: const TextStyle(fontSize: 11))),
+                      style: const TextStyle(fontSize: kFsCaption))),
               Padding(
                   padding: const EdgeInsets.all(6),
                   child:
-                      Text(s.licence, style: const TextStyle(fontSize: 11))),
+                      Text(s.licence, style: const TextStyle(fontSize: kFsCaption))),
               Padding(
                   padding: const EdgeInsets.all(6),
                   child: s.site == '-'
                       ? const Text('-',
-                          style: TextStyle(fontSize: 11))
+                          style: TextStyle(fontSize: kFsCaption))
                       : InkWell(
                           onTap: () async {
                             final u = Uri.tryParse('https://${s.site}');
@@ -217,15 +218,15 @@ class SourcesBox extends StatelessWidget {
                           },
                           child: Text(s.site,
                               style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: kFsCaption,
                                   color: theme.colorScheme.primary,
                                   decoration: TextDecoration.underline)))),
               Padding(
                   padding: const EdgeInsets.all(6),
-                  child: Text(s.date, style: const TextStyle(fontSize: 11))),
+                  child: Text(s.date, style: const TextStyle(fontSize: kFsCaption))),
               Padding(
                   padding: const EdgeInsets.all(6),
-                  child: Text(s.use, style: const TextStyle(fontSize: 11))),
+                  child: Text(s.use, style: const TextStyle(fontSize: kFsCaption))),
             ]),
         ],
       ))),

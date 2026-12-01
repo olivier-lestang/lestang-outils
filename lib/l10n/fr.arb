@@ -305,5 +305,9 @@
   "tuile-prive": "Navigation privée de la tuile",
   "heriter": "Hériter du réglage global",
   "oui": "Oui",
-  "non": "Non"
+  "non": "Non",
+  "importer": "Importer l'historique",
+  "aucun-historique": "Aucun historique de navigateur trouvé sur cette machine.",
+  "deja-present": "Tout est déjà là.",
+  "importes": "raccourcis importés"
 }

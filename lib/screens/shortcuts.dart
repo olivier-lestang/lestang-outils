@@ -14,10 +14,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../browser.dart';
+import '../browser_import.dart';
 import '../favicon.dart';
 import '../glass_card.dart';
 import '../l10n.dart';
 import '../floating_box.dart';
+import '../style.dart';
 
 class Shortcut {
   String name;
@@ -345,7 +347,17 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     return GlassCard(
       /* the card of the shortcuts of the web spans 760 px at most */
       maxWidth: 760,
-      child: Wrap(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: _importHistory,
+          icon: const Icon(Icons.history, size: 16),
+          label: Text(widget.translator('importer')),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
         spacing: 10,
         runSpacing: 10,
         children: [
@@ -354,7 +366,73 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
           _addTile(dark),
         ],
       ),
+      ]),
     );
+  }
+
+  /* the import of the history of a desktop browser ( lot 145 ): the
+     most visited sites become tiles, the ones already present stay
+     put, the favicons arrive by themselves through the tile icon */
+  Future<void> _importHistory() async {
+    final t = widget.translator;
+    final avail = await importableHistories();
+    void snack(String msg) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(msg)));
+    }
+    if (avail.isEmpty) {
+      snack(t('aucun-historique'));
+      return;
+    }
+    final labels = {
+      'chrome': 'Chrome',
+      'edge': 'Edge',
+      'firefox': 'Firefox',
+    };
+    final id = await showFloatingBox<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(t('importer'),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          for (final b in avail)
+            ListTile(
+              leading: const Icon(Icons.public),
+              title: Text(labels[b] ?? b),
+              onTap: () => Navigator.pop(context, b),
+            ),
+        ]),
+      ),
+    );
+    if (id == null) return;
+    final sites = await readBrowserHistory(id, limit: 200);
+    final seen = <String>{for (final s in _list ?? const <Shortcut>[]) s.url};
+    final fresh = <Shortcut>[];
+    for (final s in sites) {
+      if (fresh.length >= 24) break;
+      final u = normalizeUrl(s.url);
+      if (!u.startsWith('https://') && !u.startsWith('http://')) continue;
+      if (seen.contains(u)) continue;
+      seen.add(u);
+      /* the title becomes the name of the tile, flat and short: the
+         records live tab separated, a tab in a title would break the
+         record */
+      var name = s.title.replaceAll(RegExp(r'[\t\n\r]'), ' ').trim();
+      if (name.length > 24) name = name.substring(0, 24);
+      if (name.isEmpty) name = Uri.tryParse(u)?.host ?? u;
+      fresh.add(Shortcut(name, u));
+    }
+    if (fresh.isEmpty) {
+      snack(t('deja-present'));
+      return;
+    }
+    setState(() => _list = [..._list ?? const [], ...fresh]);
+    await _save();
+    snack('${fresh.length} ${t('importes')}');
   }
 
   /* one tile of the grid: the pastille over the label, the three dots
@@ -406,9 +484,9 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
               child: Center(
                   child: Text('＋',
                       style: TextStyle(
-                          fontSize: 24, fontWeight: FontWeight.w400)))),
+                          fontSize: kFsScreenTitle, fontWeight: FontWeight.w400)))),
           const SizedBox(height: 10),
-          Text(t('ajouter'), style: const TextStyle(fontSize: 12.5)),
+          Text(t('ajouter'), style: const TextStyle(fontSize: kFsLabel)),
         ]),
       ),
     );
@@ -483,7 +561,7 @@ class _HoverTileState extends State<_HoverTile> {
                     s.name.isEmpty ? s.domain : s.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5),
+                    style: const TextStyle(fontSize: kFsLabel),
                   ),
                 ],
               ),
@@ -593,7 +671,7 @@ class _TileIconState extends State<_TileIcon> {
       child: Text(
         label.isEmpty ? '?' : label[0].toUpperCase(),
         style: const TextStyle(
-            fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
+            fontSize: kFsHeading, fontWeight: FontWeight.w700, color: Colors.white),
       ),
     );
   }

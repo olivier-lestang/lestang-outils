@@ -305,5 +305,9 @@
   "tuile-prive": "该磁贴的私密浏览",
   "heriter": "继承全局设置",
   "oui": "是",
-  "non": "否"
+  "non": "否",
+  "importer": "导入历史记录",
+  "aucun-historique": "在此设备上未找到浏览器历史记录。",
+  "deja-present": "都已存在。",
+  "importes": "个快捷方式已导入"
 }

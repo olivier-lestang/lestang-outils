@@ -21,6 +21,7 @@ import '../hsk/stroke_dialog.dart';
 import '../l10n.dart';
 import '../numerals.dart' show formatInt;
 import '../search_bar.dart';
+import '../style.dart';
 
 class HskScreen extends StatefulWidget {
   final Translator translator;
@@ -159,7 +160,7 @@ class _HskScreenState extends State<HskScreen>
         Expanded(
             child: Text(t('hsk'),
                 style: const TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w600))),
+                    fontSize: kFsHeading, fontWeight: FontWeight.w600))),
         if (_radical != null)
           InputChip(
               label: Text(_radical!),
@@ -192,7 +193,7 @@ class _HskScreenState extends State<HskScreen>
               shown.length == all.length
                   ? formatInt(all.length)
                   : '${formatInt(shown.length)} / ${formatInt(all.length)}'),
-          style: const TextStyle(fontSize: 12)),
+          style: const TextStyle(fontSize: kFsLabel)),
       /* a query in the box replaces the tabs by one flat list of the
          matches of the whole standard, each word wearing its level;
          the empty box brings the seven tabs back */
@@ -360,7 +361,7 @@ class _WordListState extends State<_WordList> {
                                       ? 'HSK 7-9'
                                       : 'HSK ${w.level}',
                                   style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: kFsMicro,
                                       fontWeight: FontWeight.w600,
                                       color: scheme.primary)))),
                     /* the hanzi, then the pinyin, then the meaning in
@@ -371,21 +372,21 @@ class _WordListState extends State<_WordList> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 20,
+                                fontSize: kFsTitle,
                                 fontWeight: FontWeight.w600))),
                     SizedBox(
                         width: pinyinW,
                         child: Text(w.pinyin,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 13, color: hint))),
+                            style: TextStyle(fontSize: kFsBody, color: hint))),
                     Expanded(
                         child: Padding(
                             padding: const EdgeInsets.only(right: 4),
                             child: Text(hskMeaning(w),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13)))),
+                                style: const TextStyle(fontSize: kFsBody)))),
                     SizedBox(
                         width: 36,
                         height: _rowExtent,
@@ -461,7 +462,7 @@ class _WordListState extends State<_WordList> {
                     child: Text(letters[_barIndex],
                         textScaler: TextScaler.noScaling,
                         style: const TextStyle(
-                            fontSize: 26,
+                            fontSize: kFsDisplay,
                             fontWeight: FontWeight.w600,
                             color: Colors.white)),
                   ),

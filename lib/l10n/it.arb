@@ -205,5 +205,9 @@
   "tuile-prive": "Navigazione privata del riquadro",
   "heriter": "Eredita l'impostazione globale",
   "oui": "Sì",
-  "non": "No"
+  "non": "No",
+  "importer": "Importa cronologia",
+  "aucun-historique": "Nessuna cronologia del browser trovata su questa macchina.",
+  "deja-present": "È tutto già presente.",
+  "importes": "segnalibri importati"
 }

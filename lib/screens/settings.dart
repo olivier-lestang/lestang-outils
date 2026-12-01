@@ -11,6 +11,7 @@ import '../browser.dart';
 import '../backup.dart';
 import '../card_registry.dart' show categoryKeys;
 import '../l10n.dart';
+import '../style.dart';
 
 enum AppThemeMode { system, light, dark }
 
@@ -195,7 +196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       Padding(
         padding: const EdgeInsets.only(top: 2, bottom: 6),
         child: Text(t('navigateur-aide'),
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       ),
       Wrap(spacing: 8, children: [
         for (final b in _browsers)
@@ -210,7 +211,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         value: _priv,
         onChanged: _setPriv,
         title: Text(t('navigateur-prive')),
-        subtitle: Text(t('navigateur-prive-aide'), style: const TextStyle(fontSize: 12)),
+        subtitle: Text(t('navigateur-prive-aide'), style: const TextStyle(fontSize: kFsLabel)),
       ),
       SwitchListTile(
         dense: true,
@@ -218,7 +219,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onChanged: _setPerTile,
         title: Text(t('navigateur-par-tuile')),
         subtitle: Text(t('navigateur-par-tuile-aide'),
-            style: const TextStyle(fontSize: 12)),
+            style: const TextStyle(fontSize: kFsLabel)),
       ),
       const SizedBox(height: 16),
       Text(t('defs-wikt'),
@@ -228,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         value: _wiktOnly,
         onChanged: _toggleWikt,
         title: Text(t('defs-wikt-titre')),
-        subtitle: Text(t('defs-wikt-aide'), style: const TextStyle(fontSize: 12)),
+        subtitle: Text(t('defs-wikt-aide'), style: const TextStyle(fontSize: kFsLabel)),
       ),
       const SizedBox(height: 16),
       /* the six categories replace the twenty cards of the old
@@ -281,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Text(
             '${categoryKeys.length - widget.hiddenCategories.length} / '
             '${categoryKeys.length}',
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       ),
       const SizedBox(height: 16),
       Text(t('sauvegarde'),
@@ -301,7 +302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: SelectableText(_message!,
-              style: const TextStyle(fontSize: 13)),
+              style: const TextStyle(fontSize: kFsBody)),
         ),
     ]);
   }

@@ -205,5 +205,9 @@
   "tuile-prive": "Privater Modus der Kachel",
   "heriter": "Globale Einstellung erben",
   "oui": "Ja",
-  "non": "Nein"
+  "non": "Nein",
+  "importer": "Verlauf importieren",
+  "aucun-historique": "Kein Browser-Verlauf auf diesem Rechner gefunden.",
+  "deja-present": "Alles schon da.",
+  "importes": "Lesezeichen importiert"
 }

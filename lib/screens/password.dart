@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../glass_card.dart';
 import '../l10n.dart';
+import '../style.dart';
 
 const _sets = <String, String>{
   'upper': 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
@@ -77,7 +78,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
             children: [
       SelectableText(_output.isEmpty ? '—' : _output,
           style: const TextStyle(
-              fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 1)),
+              fontSize: kFsScreenTitle, fontWeight: FontWeight.w600, letterSpacing: 1)),
       const SizedBox(height: 10),
       Wrap(
         spacing: 10,

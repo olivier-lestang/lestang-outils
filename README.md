@@ -754,6 +754,39 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 145, raccourcis : import de l historique des navigateurs** :
+  nouvelle librairie browser_import.dart. Sur le bureau, les bases
+  SQLite de Chrome et Edge ( %LocalAppData%\...\User Data\Default\
+  History, table urls ) et de Firefox ( places.sqlite de chaque
+  profil, table moz_places ) sont detectees ; la lecture copie la
+  base dans le dossier temporaire d abord ( le navigateur verrouille
+  la sienne ), ouvre la copie en lecture seule, ne garde que les
+  visites http(s) de visit_count > 0, triees par visites. Le bouton
+  « Importer l historique » de l ecran des raccourcis propose les
+  navigateurs trouves, importe jusqu a 24 hotes les plus visites,
+  ignore ceux deja presents, nomme la tuile du titre de la page
+  ( aplati, tronque a 24 caracteres, sans tabulation qui casserait
+  l enregistrement ) ou du host ; les favicons arrivent toutes seules
+  par l icone de tuile existante. Android, iOS et le web n ont rien a
+  importer, le bouton dit simplement qu aucun historique n est
+  trouve. 4 nouvelles cles l10n dans les 8 langues, 3 tests dans
+  test/browser_import_test.dart ( fausses bases Chrome et Firefox
+  construites en test, lecture triee, fichier absent ), 57 tests au
+  total.
+- **Lot 144, charte graphique : une echelle typographique unique** :
+  creation de la charte. lib/style.dart definit les dix paliers
+  ( kFsMicro 10, kFsCaption 11, kFsLabel 12, kFsBody 13, kFsBodyStrong
+  14, kFsSubhead 16, kFsHeading 18, kFsTitle 20, kFsScreenTitle 22,
+  kFsDisplay 26 ) plus le raccourci ts ( ) ; toutes les tailles
+  d interface de main.dart, search_bar.dart, des ecrans et de
+  l ecran de conjugaison passent par ces constantes ( les valeurs
+  intermediaires 12.5, 15, 15.5, 19, 24 sont raccrochees au palier le
+  plus proche ) ; les toiles peintes ( cartes, icones, PDF, glyphes
+  hanzi ) gardent leurs tailles, ce sont des dessins. Le document
+  CHARTE-GRAPHIQUE.md a la racine du depot pose l echelle, les
+  couleurs ( famille bleue PATCH213 ), les rayons ( 18 px ), les
+  espacements ( panneau 232/320 px, cible 52 px ) et la police
+  systeme. Aucun changement fonctionnel, 57 tests.
 - **Lot 143, revue de code : coherence, optimisation, securite, DRY**
   : balayage de toute l application. CORRIGE : ( 1 ) BUG
   CROSS-PLATEFORME dans lib/favicon.dart, le chemin du cache

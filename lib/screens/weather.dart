@@ -16,6 +16,7 @@ import '../floating_box.dart';
 import '../l10n.dart';
 import '../maps/world_projection.dart' show sunriseSunset;
 import '../numerals.dart';
+import '../style.dart';
 
 /* ---------------- WMO codes: French labels and icons ---------------- */
 
@@ -1311,14 +1312,14 @@ class _WeatherScreenState extends State<WeatherScreen> {
                           Border.all(color: const Color(0x80adb5bd)),
                     ),
                     child: Text(wmoInfo(sky)[1],
-                        style: const TextStyle(fontSize: 11)),
+                        style: const TextStyle(fontSize: kFsCaption)),
                   )),
         SizedBox(
             width: 34,
             child: Text(_rain(d),
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                    fontSize: 11,
+                    fontSize: kFsCaption,
                     color: Theme.of(context).hintColor))),
         /* the temperatures align on the 000° layout: a fixed column
            each, the digits flush right without the useless zeros,
@@ -1328,7 +1329,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
             child: Text(
                 d.min == null ? '—' : formatTemp(_disp(d.min!)),
                 textAlign: TextAlign.right,
-                style: numeralStyle(fontSize: 12))),
+                style: numeralStyle(fontSize: kFsLabel))),
         const SizedBox(width: 6),
         Expanded(child: _bar(d, bounds[0], bounds[1])),
         const SizedBox(width: 6),
@@ -1337,7 +1338,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
             child: Text(
                 d.max == null ? '—' : formatTemp(_disp(d.max!)),
                 textAlign: TextAlign.right,
-                style: numeralStyle(fontSize: 12))),
+                style: numeralStyle(fontSize: kFsLabel))),
       ]),
     );
     if (d.code == null) {
@@ -1400,7 +1401,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
             Row(children: [
               Text(v.name,
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600)),
+                      fontSize: kFsSubhead, fontWeight: FontWeight.w600)),
               const Spacer(),
               IconButton(
                 tooltip: t('meteo-parametres'),
@@ -1421,7 +1422,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2)))
             else if (err != null)
               SelectableText(err,
-                  style: const TextStyle(color: Colors.red, fontSize: 12))
+                  style: const TextStyle(color: Colors.red, fontSize: kFsLabel))
             else ...[
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 /* every sky icon wears its badge: the emojis of the
@@ -1437,19 +1438,19 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     border: Border.all(color: const Color(0x80adb5bd)),
                   ),
                   child: Text(icon,
-                      style: const TextStyle(fontSize: 24)),
+                      style: const TextStyle(fontSize: kFsScreenTitle)),
                 ),
                 const SizedBox(width: 10),
                 Text(
                     formatTemp(_disp(reading!.temp), unit: _unit),
                     style: numeralStyle(
-                        fontSize: 24, fontWeight: FontWeight.w600)),
+                        fontSize: kFsScreenTitle, fontWeight: FontWeight.w600)),
               ]),
               const SizedBox(height: 2),
-              Text(label, style: const TextStyle(fontSize: 13)),
+              Text(label, style: const TextStyle(fontSize: kFsBody)),
               Text(_clockSun(v),
                   style: TextStyle(
-                      fontSize: 12, color: Theme.of(context).hintColor)),
+                      fontSize: kFsLabel, color: Theme.of(context).hintColor)),
               const Divider(height: 16, thickness: .5),
               for (var i = 0; i < reading.days.length; i++)
                 _dayRow(v, i, bounds),
@@ -1457,7 +1458,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
               Text(
                   '${t('source')} : ${sourceLabel(t, _actual[v.key()] ?? sourceOf(v))}',
                   style:
-                      const TextStyle(fontSize: 11, color: Colors.grey)),
+                      const TextStyle(fontSize: kFsCaption, color: Colors.grey)),
             ],
           ],
         ),
@@ -1522,9 +1523,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
       Row(children: [
         Text(t('meteo'),
             style:
-                const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                const TextStyle(fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const Spacer(),
-        Text(t('unite'), style: const TextStyle(fontSize: 13)),
+        Text(t('unite'), style: const TextStyle(fontSize: kFsBody)),
         const SizedBox(width: 8),
         ChoiceChip(
           label: const Text('°C'),
@@ -1558,7 +1559,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       child: Text(t('meteo-chercher'),
                           style: const TextStyle(
                               fontStyle: FontStyle.italic,
-                              fontSize: 13,
+                              fontSize: kFsBody,
                               color: Colors.grey))),
                 )
               : Wrap(
@@ -1587,7 +1588,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(_tipText!,
-                style: const TextStyle(fontSize: 12, color: Colors.white)),
+                style: const TextStyle(fontSize: kFsLabel, color: Colors.white)),
           ),
         ),
       ),
@@ -1629,7 +1630,7 @@ class _SourcePickerState extends State<_SourcePicker> {
         contentPadding: EdgeInsets.zero,
         dense: true,
         controlAffinity: ListTileControlAffinity.leading,
-        title: Text(t('meteo-defaut'), style: const TextStyle(fontSize: 13)),
+        title: Text(t('meteo-defaut'), style: const TextStyle(fontSize: kFsBody)),
         value: _default,
         onChanged: (b) {
           setState(() => _default = b ?? true);
@@ -1655,7 +1656,7 @@ class _SourcePickerState extends State<_SourcePicker> {
                   enabled: false,
                   child: Text(t('meteo-public'),
                       style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: kFsLabel,
                           fontWeight: FontWeight.w600,
                           color: Colors.grey))),
               for (final s in publicSources) item(s),
@@ -1663,7 +1664,7 @@ class _SourcePickerState extends State<_SourcePicker> {
                   enabled: false,
                   child: Text(t('meteo-prive'),
                       style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: kFsLabel,
                           fontWeight: FontWeight.w600,
                           color: Colors.grey))),
               for (final s in privateSources) item(s),
@@ -1752,7 +1753,7 @@ class _EditBoxState extends State<_EditBox> {
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Text('${t('meteo-ville')} : ${_city.name}',
-                style: const TextStyle(fontSize: 13)),
+                style: const TextStyle(fontSize: kFsBody)),
             const SizedBox(height: 8),
             TextField(
               controller: _search,
@@ -1882,7 +1883,7 @@ class _CitiesBoxState extends State<_CitiesBox> {
                       subtitle: Text(
                           '${_cities[i].country ?? '—'} · '
                           '${sourceLabel(t, sourceOf(_cities[i]))}',
-                          style: const TextStyle(fontSize: 11)),
+                          style: const TextStyle(fontSize: kFsCaption)),
                       trailing: IconButton(
                           icon: const Icon(Icons.delete_outline, size: 20),
                           onPressed: () => _remove(i)),

@@ -354,6 +354,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'heriter': 'Hériter du réglage global',
     'oui': 'Oui',
     'non': 'Non',
+    'importer': 'Importer l\'historique',
+    'aucun-historique': 'Aucun historique de navigateur trouvé sur cette machine.',
+    'deja-present': 'Tout est déjà là.',
+    'importes': 'raccourcis importés',
   },
   'en': {
     'titre': 'Lestang - Boîte à outils',
@@ -638,6 +642,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'heriter': 'Inherit the global setting',
     'oui': 'Yes',
     'non': 'No',
+    'importer': 'Import history',
+    'aucun-historique': 'No browser history found on this machine.',
+    'deja-present': 'Everything is already here.',
+    'importes': 'shortcuts imported',
   },
   'es': {
     'titre': 'Lestang - Boîte à outils',
@@ -822,6 +830,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'heriter': 'Heredar del ajuste global',
     'oui': 'Sí',
     'non': 'No',
+    'importer': 'Importar historial',
+    'aucun-historique': 'No se encontró historial de navegador en esta máquina.',
+    'deja-present': 'Todo está ya aquí.',
+    'importes': 'accesos importados',
   },
   'pt': {
     'titre': 'Lestang - Boîte à outils',
@@ -1006,6 +1018,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'heriter': 'Herdar da definição global',
     'oui': 'Sim',
     'non': 'Não',
+    'importer': 'Importar histórico',
+    'aucun-historique': 'Nenhum histórico de navegador encontrado nesta máquina.',
+    'deja-present': 'Está tudo aqui já.',
+    'importes': 'atalhos importados',
   },
   'it': {
     'titre': 'Lestang - Boîte à outils',
@@ -1190,6 +1206,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'heriter': 'Eredita l\'impostazione globale',
     'oui': 'Sì',
     'non': 'No',
+    'importer': 'Importa cronologia',
+    'aucun-historique': 'Nessuna cronologia del browser trovata su questa macchina.',
+    'deja-present': 'È tutto già presente.',
+    'importes': 'segnalibri importati',
   },
   'de': {
     'titre': 'Lestang - Boîte à outils',
@@ -1374,6 +1394,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'heriter': 'Globale Einstellung erben',
     'oui': 'Ja',
     'non': 'Nein',
+    'importer': 'Verlauf importieren',
+    'aucun-historique': 'Kein Browser-Verlauf auf diesem Rechner gefunden.',
+    'deja-present': 'Alles schon da.',
+    'importes': 'Lesezeichen importiert',
   },
   'zh-Hans': {
     'titre': 'Lestang - Boîte à outils',
@@ -1658,6 +1682,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'heriter': '继承全局设置',
     'oui': '是',
     'non': '否',
+    'importer': '导入历史记录',
+    'aucun-historique': '在此设备上未找到浏览器历史记录。',
+    'deja-present': '都已存在。',
+    'importes': '个快捷方式已导入',
   },
   'zh-Hant': {
     'titre': 'Lestang - Boîte à outils',
@@ -1942,6 +1970,10 @@ final Map<String, Map<String, String>> _glossaries = {
     'heriter': '繼承全局設定',
     'oui': '是',
     'non': '否',
+    'importer': '匯入瀏覽紀錄',
+    'aucun-historique': '在此裝置上找不到瀏覽器紀錄。',
+    'deja-present': '都已存在。',
+    'importes': '個捷徑已匯入',
   },
 };
 

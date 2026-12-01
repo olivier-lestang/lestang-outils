@@ -16,6 +16,7 @@ import '../glass_card.dart';
 import '../l10n.dart';
 import '../search_bar.dart';
 import 'shortcuts.dart' show normalizeUrl;
+import '../style.dart';
 
 class SearchEngine {
   final String id;
@@ -380,7 +381,7 @@ class _SearchScreenState extends State<SearchScreen> {
           style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w600,
-              fontSize: 14),
+              fontSize: kFsBodyStrong),
           child: label,
         ),
       ),
@@ -446,7 +447,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
         value: '__group__${g.key}',
         child: Text(
           g.value,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: kFsLabel),
         ),
       ));
       for (final m in list) {
@@ -459,7 +460,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
         value: '__group__perso',
         child: Text(
           t('moteur-personnalise'),
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: kFsLabel),
         ),
       ));
       final sorted = List.of(_custom)
@@ -567,7 +568,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
                     Expanded(
                       child: Text(c.url,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12)),
+                          style: const TextStyle(fontSize: kFsLabel)),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete, size: 16),

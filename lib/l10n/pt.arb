@@ -205,5 +205,9 @@
   "tuile-prive": "Navegação privada do atalho",
   "heriter": "Herdar da definição global",
   "oui": "Sim",
-  "non": "Não"
+  "non": "Não",
+  "importer": "Importar histórico",
+  "aucun-historique": "Nenhum histórico de navegador encontrado nesta máquina.",
+  "deja-present": "Está tudo aqui já.",
+  "importes": "atalhos importados"
 }

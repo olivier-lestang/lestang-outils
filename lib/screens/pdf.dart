@@ -19,6 +19,7 @@ import 'package:printing/printing.dart';
 import '../backup.dart';
 import '../glass_card.dart';
 import '../l10n.dart';
+import '../style.dart';
 
 /* The JPEG encode of one page: a top level function, the message of
    the compute call carries only sendable values ( the PNG bytes and
@@ -82,10 +83,10 @@ class _PdfScreenState extends State<PdfScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
       Text(t('pdf-titre'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          style: const TextStyle(fontSize: kFsHeading, fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
       Text(t('pdf-aide'),
-          style: const TextStyle(fontSize: 13, color: Colors.grey)),
+          style: const TextStyle(fontSize: kFsBody, color: Colors.grey)),
       const SizedBox(height: 6),
       /* the engine of the compression and the cores of the run: the
          raster reads the file through pdfium, the encode writes the
@@ -93,9 +94,9 @@ class _PdfScreenState extends State<PdfScreen> {
       const Text(
           'Moteur : pdfium ( package printing ) + JPEG ( package image ) + assemblage ( package pdf )',
           style: TextStyle(
-              fontSize: 12, color: Colors.grey)),
+              fontSize: kFsLabel, color: Colors.grey)),
       Text('Cœurs : $_cores',
-          style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       const SizedBox(height: 14),
       Row(children: [
         Text('${t('pdf-dpi')} : '),
@@ -150,7 +151,7 @@ class _PdfScreenState extends State<PdfScreen> {
           Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text('${(_progress! * 100).round()} %',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey))),
+                  style: const TextStyle(fontSize: kFsLabel, color: Colors.grey))),
       ],
       if (_result.isNotEmpty) ...[
         const SizedBox(height: 14),
@@ -161,7 +162,7 @@ class _PdfScreenState extends State<PdfScreen> {
             borderRadius: BorderRadius.circular(10),
           ),
           child: SelectableText(_result,
-              style: const TextStyle(fontSize: 13)),
+              style: const TextStyle(fontSize: kFsBody)),
         ),
       ],
     ]));

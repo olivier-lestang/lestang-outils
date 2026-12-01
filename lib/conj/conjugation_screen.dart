@@ -17,6 +17,7 @@ import '../search_bar.dart';
 import 'core.dart';
 import 'engines.dart';
 import 'verb_pdf.dart';
+import '../style.dart';
 
 /* The ten translucent backgrounds of the table, shared with the
    PDF document ( core.dart, web/css/styles.css .conj-tK ) */
@@ -210,7 +211,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
                         onChanged: (b) => setState(() => _clitic = b),
                       ),
                       Text(t('forme-pronominale'),
-                          style: const TextStyle(fontSize: 13)),
+                          style: const TextStyle(fontSize: kFsBody)),
                     ],
                   ),
                 ),
@@ -246,7 +247,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
           if (!_verb.isEmpty && !j.knows(_withoutSe(_verb)))
             Text(t('aucun-verbe'),
                 style:
-                    const TextStyle(fontStyle: FontStyle.italic, fontSize: 13)),
+                    const TextStyle(fontStyle: FontStyle.italic, fontSize: kFsBody)),
           if (_verb.isNotEmpty && j.knows(_withoutSe(_verb)))
             Expanded(
               child: SingleChildScrollView(
@@ -413,7 +414,7 @@ class _VerbCardState extends State<_VerbCard> {
         Expanded(
           child: Text(cap['titre'] ?? v,
               style:
-                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                  const TextStyle(fontSize: kFsScreenTitle, fontWeight: FontWeight.w600)),
         ),
         /* the star keeps the verb one tap away: the chips of the
            screen header recall the starred verbs of the language */
@@ -439,7 +440,7 @@ class _VerbCardState extends State<_VerbCard> {
         Text(
             '${t('dé-aux')} : ${cap['auxiliaire']}'
             '${cap.containsKey('groupe') ? ' • ${t('dé-groupe')} ${cap['groupe']}' : ''}',
-            style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
+            style: TextStyle(fontSize: kFsBody, color: Theme.of(context).hintColor)),
       /* the line of the conjugation source, followed by the badge of
          the Kott dictionary ( 1878-1893 ) when the verb carries a
          Czech attestation: the tooltip gives the attested headword
@@ -448,7 +449,7 @@ class _VerbCardState extends State<_VerbCard> {
           children: [
         Text(j.verbSource(v) == 'w' ? t('src-wikt') : t('src-gene'),
             style: TextStyle(
-                fontSize: 12,
+                fontSize: kFsLabel,
                 color: Theme.of(context)
                     .colorScheme
                     .onSurface
@@ -468,7 +469,7 @@ class _VerbCardState extends State<_VerbCard> {
                               .withOpacity(.30))),
                   child: Text('Kott 1878-1893',
                       style: TextStyle(
-                          fontSize: 10,
+                          fontSize: kFsMicro,
                           color: Theme.of(context)
                               .colorScheme
                               .onSurface
@@ -504,7 +505,7 @@ class _VerbCardState extends State<_VerbCard> {
     } else {
       body.add(Text(t('indisponible'),
           style: const TextStyle(
-              fontStyle: FontStyle.italic, fontSize: 13, color: Colors.grey)));
+              fontStyle: FontStyle.italic, fontSize: kFsBody, color: Colors.grey)));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -518,7 +519,7 @@ class _VerbCardState extends State<_VerbCard> {
           SizedBox(
             width: 20,
             child: Text('$n.',
-                style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
           ),
           Expanded(child: child),
         ]),
@@ -538,7 +539,7 @@ class _VerbCardState extends State<_VerbCard> {
         out.add(Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 1),
           child: Text(label,
-              style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
         ));
       }
       for (var k = start; k < end; k++) {
@@ -559,7 +560,7 @@ class _VerbCardState extends State<_VerbCard> {
   /* a meaning without its label, for the already titled groups */
   Widget _meaningText(Meaning d) {
     return Text(_capitalize(d.text),
-        style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic));
+        style: const TextStyle(fontSize: kFsBodyStrong, fontStyle: FontStyle.italic));
   }
 
   Widget _meaning(Meaning d, {bool small = true}) {
@@ -567,7 +568,7 @@ class _VerbCardState extends State<_VerbCard> {
       if (d.label.isNotEmpty)
         Text(d.label,
             style: TextStyle(
-                fontSize: 12,
+                fontSize: kFsLabel,
                 color: Colors.grey,
                 fontWeight: small ? FontWeight.w400 : FontWeight.w400)),
       Text(_capitalize(d.text),
@@ -633,10 +634,10 @@ class _VerbCardState extends State<_VerbCard> {
     var w = _textWidth(
         _capitalize(tp.name),
         base.merge(
-            const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)));
+            const TextStyle(fontWeight: FontWeight.w600, fontSize: kFsBody)));
     for (var i = 0; i < tp.val.length; i++) {
       final form = tp.val[i].isEmpty
-          ? _textWidth('—', base.merge(const TextStyle(fontSize: 12)))
+          ? _textWidth('—', base.merge(const TextStyle(fontSize: kFsLabel)))
           : _formWidth(tp.val[i],
               tp.end == null ? '' : (i < tp.end!.length ? tp.end![i] : ''));
       w = math.max(w, 88 + form);
@@ -670,7 +671,7 @@ class _VerbCardState extends State<_VerbCard> {
             children: spans,
             style: DefaultTextStyle.of(context)
                 .style
-                .merge(const TextStyle(fontSize: 14))),
+                .merge(const TextStyle(fontSize: kFsBodyStrong))),
         textScaler: MediaQuery.textScalerOf(context),
         textDirection: TextDirection.ltr)
       ..layout();
@@ -750,7 +751,7 @@ class _VerbCardState extends State<_VerbCard> {
           borderRadius: BorderRadius.circular(6)),
       child: Text(_capitalize(name),
           style: TextStyle(
-              fontWeight: FontWeight.w700, fontSize: 13, color: accent)),
+              fontWeight: FontWeight.w700, fontSize: kFsBody, color: accent)),
     );
   }
 
@@ -795,7 +796,7 @@ class _VerbCardState extends State<_VerbCard> {
           Text(_capitalize(tp.name),
               softWrap: false,
               overflow: TextOverflow.visible,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: kFsBody)),
           const SizedBox(height: 2),
           for (var i = 0; i < tp.val.length; i++)
             if (tp.val[i].isNotEmpty || tp.pers[i].isNotEmpty)
@@ -810,14 +811,14 @@ class _VerbCardState extends State<_VerbCard> {
                       child: Text(tp.pers[i],
                           softWrap: false,
                           overflow: TextOverflow.visible,
-                          style: TextStyle(fontSize: 12, color: discreet)),
+                          style: TextStyle(fontSize: kFsLabel, color: discreet)),
                     ),
                     Flexible(
                         child: tp.val[i].isEmpty
                             ? Text('—',
                                 softWrap: false,
                                 overflow: TextOverflow.visible,
-                                style: TextStyle(fontSize: 12, color: absent))
+                                style: TextStyle(fontSize: kFsLabel, color: absent))
                             : _form(
                                 tp.val[i],
                                 tp.end == null
@@ -848,7 +849,7 @@ class _VerbCardState extends State<_VerbCard> {
           ],
         ],
       ),
-      style: const TextStyle(fontSize: 14),
+      style: const TextStyle(fontSize: kFsBodyStrong),
       softWrap: false,
       overflow: TextOverflow.visible,
     );
@@ -878,7 +879,7 @@ class _VerbCardState extends State<_VerbCard> {
                     Text(l['verbe']!,
                         style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            fontSize: 14,
+                            fontSize: kFsBodyStrong,
                             color: l['verbe'] == v
                                 ? Theme.of(context).colorScheme.primary
                                 : null)),
@@ -889,7 +890,7 @@ class _VerbCardState extends State<_VerbCard> {
                               conjParenStyle(context)),
                         ]),
                         style: TextStyle(
-                            fontSize: 12,
+                            fontSize: kFsLabel,
                             color: Theme.of(context).hintColor)),
                   ]),
             ),

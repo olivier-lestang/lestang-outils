@@ -20,6 +20,7 @@
 import 'package:flutter/material.dart';
 
 import 'glass_card.dart' show glassFill, glassFillStrong, glassBorder;
+import 'style.dart';
 
 class SearchBarTemplate extends StatefulWidget {
   final TextEditingController controller;
@@ -106,7 +107,7 @@ class _SearchBarTemplateState extends State<SearchBarTemplate> {
                   hintStyle: const TextStyle(color: Color(0xff9ca3af)),
                   hintText: widget.hint,
                 ),
-                style: const TextStyle(fontSize: 15.5),
+                style: const TextStyle(fontSize: kFsSubhead),
                 onSubmitted: widget.onSubmitted,
                 onChanged: widget.onChanged,
               ),

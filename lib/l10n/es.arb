@@ -205,5 +205,9 @@
   "tuile-prive": "Navegación privada del acceso",
   "heriter": "Heredar del ajuste global",
   "oui": "Sí",
-  "non": "No"
+  "non": "No",
+  "importer": "Importar historial",
+  "aucun-historique": "No se encontró historial de navegador en esta máquina.",
+  "deja-present": "Todo está ya aquí.",
+  "importes": "accesos importados"
 }

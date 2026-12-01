@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n.dart';
 import '../memory.dart';
+import '../style.dart';
 
 class InfoScreen extends StatelessWidget {
   final Translator translator;
@@ -14,14 +15,14 @@ class InfoScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = const TextStyle(fontSize: 13);
+    final style = const TextStyle(fontSize: kFsBody);
     return SingleChildScrollView(
         /* the right padding keeps the scrollbar of the desktop clear
            of the text: the thumb rides over the margin */
         padding: const EdgeInsets.only(right: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Lestang - Boîte à outils',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+          style: TextStyle(fontSize: kFsScreenTitle, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
       const Text(
           'Conjugaison : anglais 19 070, italien 12 429, polonais 9 064, '
@@ -44,7 +45,7 @@ class InfoScreen extends StatelessWidget {
           'Wiktionary ; '
           'chaque fiche indique la source du verbe ; temps composés '
           'calculés sur votre appareil.',
-          style: TextStyle(fontSize: 13)),
+          style: TextStyle(fontSize: kFsBody)),
       const SizedBox(height: 8),
       Text(
           'Cartes géographiques : départements, régions, routes '
@@ -313,7 +314,7 @@ class InfoScreen extends StatelessWidget {
                       child: Text(cell,
                           style: row[0] == 'Diagonale'
                               ? const TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600)
+                                  fontSize: kFsLabel, fontWeight: FontWeight.w600)
                               : style)),
               ],
             ),
@@ -389,7 +390,7 @@ class _MemoryPanelState extends State<_MemoryPanel> {
   @override
   Widget build(BuildContext context) {
     final m = _memory;
-    final style = const TextStyle(fontSize: 13);
+    final style = const TextStyle(fontSize: kFsBody);
     final lines = m == null
         ? 'Mémoire de la machine : inconnue sur cette plateforme.'
         : 'Mémoire libre : ${memoryLabel(m.availableBytes)} sur '

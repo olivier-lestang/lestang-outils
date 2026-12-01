@@ -11,6 +11,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'world_data.dart';
 import '../numerals.dart' show formatClock;
+import '../style.dart';
 
 bool _tzReady = false;
 
@@ -108,9 +109,9 @@ Widget worldCityBubble({
   Widget line(String icon, String text) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(icon, style: const TextStyle(fontSize: 13)),
+        Text(icon, style: const TextStyle(fontSize: kFsBody)),
         const SizedBox(width: 5),
-        Text(text, style: TextStyle(fontSize: 13, color: color)),
+        Text(text, style: TextStyle(fontSize: kFsBody, color: color)),
       ]);
   return Column(
       mainAxisSize: MainAxisSize.min,
@@ -118,7 +119,7 @@ Widget worldCityBubble({
       children: [
         Text(country.isEmpty ? city : '$city, $country',
             style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+                fontSize: kFsBody, fontWeight: FontWeight.w700, color: color)),
         line('🕐',
             '${formatClock(clock.time.hour, clock.time.minute)} (${clock.estimated ? '~' : ''}${gmtLabel(clock.offset)})'),
         line('🌅', at(sun[0])),

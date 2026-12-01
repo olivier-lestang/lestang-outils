@@ -20,6 +20,7 @@ import '../countries.dart';
 import '../glass_card.dart';
 import '../l10n.dart' show Translator;
 import '../qr_engine.dart';
+import '../style.dart';
 
 /* the ISO zone of silence: 4 modules */
 const _bordure = 4;
@@ -443,7 +444,7 @@ class _QrScreenState extends State<QrScreen> {
                         'Les points ronds sont purement décoratifs : ils '
                         'peuvent empêcher la lecture du QR code. Privilégiez '
                         'les carrés pour un scan fiable.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey))),
+                        style: TextStyle(fontSize: kFsLabel, color: Colors.grey))),
               if (_fold) _couleurs(context),
               const SizedBox(height: 10),
               Wrap(spacing: 8, children: [
@@ -467,13 +468,13 @@ class _QrScreenState extends State<QrScreen> {
                     padding: EdgeInsets.only(top: 4),
                     child: Text("Le fichier de l'image n'est jamais conservé.",
                         style:
-                            TextStyle(fontSize: 12, color: Colors.grey))),
+                            TextStyle(fontSize: kFsLabel, color: Colors.grey))),
               if (_logoGif)
                 const Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
                         'Pour un QR code animé, veuillez télécharger en SVG',
-                        style: TextStyle(fontSize: 12, color: Colors.grey))),
+                        style: TextStyle(fontSize: kFsLabel, color: Colors.grey))),
               const SizedBox(height: 14),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _apercu(),
@@ -511,9 +512,9 @@ class _QrScreenState extends State<QrScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(_telApercu,
                     style: const TextStyle(
-                        fontSize: 12, color: Colors.grey))),
+                        fontSize: kFsLabel, color: Colors.grey))),
           const Text('Format international, avec l\'indicatif du pays.',
-              style: TextStyle(fontSize: 12, color: Colors.grey)),
+              style: TextStyle(fontSize: kFsLabel, color: Colors.grey)),
         ]);
       case 'mail':
         return Column(mainAxisSize: MainAxisSize.min, children: [
@@ -522,7 +523,7 @@ class _QrScreenState extends State<QrScreen> {
             const Align(
                 alignment: Alignment.centerLeft,
                 child: Text('Adresse email invalide.',
-                    style: TextStyle(fontSize: 12, color: Colors.red))),
+                    style: TextStyle(fontSize: kFsLabel, color: Colors.red))),
           _field('objet', 'Objet'),
           _field('body', 'Message', lines: 3),
         ]);
@@ -535,7 +536,7 @@ class _QrScreenState extends State<QrScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(_telApercu,
                     style: const TextStyle(
-                        fontSize: 12, color: Colors.grey))),
+                        fontSize: kFsLabel, color: Colors.grey))),
           _field('smsTxt', 'Message pré-rempli (optionnel)'),
         ]);
       case 'wa':
@@ -547,7 +548,7 @@ class _QrScreenState extends State<QrScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(_telApercu,
                     style: const TextStyle(
-                        fontSize: 12, color: Colors.grey))),
+                        fontSize: kFsLabel, color: Colors.grey))),
           _field('waTxt', 'Message pré-rempli (optionnel)'),
         ]);
       default:
@@ -583,10 +584,10 @@ class _QrScreenState extends State<QrScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Adresse à transcrire dans le QR code',
-                        style: TextStyle(fontSize: 11, color: Colors.grey)),
+                        style: TextStyle(fontSize: kFsCaption, color: Colors.grey)),
                     const SizedBox(height: 2),
                     Text(_adresseLignes.join('\n'),
-                        style: const TextStyle(fontSize: 13)),
+                        style: const TextStyle(fontSize: kFsBody)),
                   ]),
             ),
         ]);
@@ -702,7 +703,7 @@ class _QrScreenState extends State<QrScreen> {
                 child: Text(
                     'Contraste insuffisant : cette combinaison rend le QR '
                     'code difficile à lire — aperçu revenu au noir et blanc.',
-                    style: TextStyle(fontSize: 12, color: Colors.red))),
+                    style: TextStyle(fontSize: kFsLabel, color: Colors.red))),
         ]));
   }
 
@@ -744,7 +745,7 @@ class _QrScreenState extends State<QrScreen> {
               ? 'Trop long : $max octets maximum au niveau $niveau.'
               : '$n / $max octets',
           style: TextStyle(
-              fontSize: 12,
+              fontSize: kFsLabel,
               color: n > max ? Colors.red : Colors.grey)),
     ]);
   }

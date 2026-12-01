@@ -37,6 +37,7 @@ import 'screens/home.dart' show HomeScreen;
 import 'screens/hsk.dart';
 import 'screens/weather.dart';
 import 'workers.dart';
+import 'style.dart';
 
 /* The window opens at the same logical size on every screen: a
    physical size in the runner would shrink on the dense displays (
@@ -513,7 +514,7 @@ class SidePanel extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 10, 14, 2),
         child: Text(translator(key).toUpperCase(),
             style: TextStyle(
-                fontSize: 11,
+                fontSize: kFsCaption,
                 fontWeight: FontWeight.w600,
                 letterSpacing: .6,
                 color: light ? const Color(0xff64748b) : Colors.white54)),
@@ -690,7 +691,7 @@ class SideButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 10,
+                        fontSize: kFsMicro,
                         fontWeight: selected ? FontWeight.w600 : null,
                         color: selected
                             ? scheme.onPrimaryContainer
@@ -863,7 +864,7 @@ class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
               top: BorderSide(color: Theme.of(context).dividerColor))),
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
       child: Text(text,
-          style: TextStyle(fontSize: 11, color: small),
+          style: TextStyle(fontSize: kFsCaption, color: small),
           textAlign: TextAlign.left),
     );
   }

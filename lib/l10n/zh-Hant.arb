@@ -305,5 +305,9 @@
   "tuile-prive": "該磁貼的私密瀏覽",
   "heriter": "繼承全局設定",
   "oui": "是",
-  "non": "否"
+  "non": "否",
+  "importer": "匯入瀏覽紀錄",
+  "aucun-historique": "在此裝置上找不到瀏覽器紀錄。",
+  "deja-present": "都已存在。",
+  "importes": "個捷徑已匯入"
 }

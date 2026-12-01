@@ -305,5 +305,9 @@
   "tuile-prive": "Private browsing of the tile",
   "heriter": "Inherit the global setting",
   "oui": "Yes",
-  "non": "No"
+  "non": "No",
+  "importer": "Import history",
+  "aucun-historique": "No browser history found on this machine.",
+  "deja-present": "Everything is already here.",
+  "importes": "shortcuts imported"
 }
