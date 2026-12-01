@@ -190,5 +190,6 @@
   "grp-transilien": "Transilien",
   "grp-metro": "Metro",
   "grp-tramway": "Tram",
-  "grp-autres": "Altri"
+  "grp-autres": "Altri",
+  "stat-ram-libre": "libera"
 }

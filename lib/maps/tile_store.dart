@@ -266,6 +266,15 @@ class TileStore extends ChangeNotifier {
     });
   }
 
+  /* the idle trim ( lot 140 ): the built tiles of the world leave
+     the memory while the user works on another screen, the next visit
+     on the world card builds them again in the background, the cold
+     tiles answer by the raw rings of the layer meanwhile */
+  void trim() {
+    built.clear();
+    _pending.clear();
+  }
+
   /* one repaint per wave of built tiles: the first ready tile of a
      burst wakes the screen, the ones built in the same turn of the
      event loop join the same notification instead of waking a

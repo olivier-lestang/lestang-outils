@@ -119,6 +119,11 @@ Future<bool> hskLoadWords(Database db) async {
    pinyin breaking the ties */
 List<HskWord> hskWords(int level) => _levels[level] ?? const [];
 
+/* the idle trim of the caches ( lot 140 ): the words of the standard
+   leave the memory when the user works on another screen, the next
+   visit decodes them again */
+void hskUnload() => _levels.clear();
+
 /* the words of the whole standard, the seven levels merged in one
    plain alphabetical order: the search of the screen looks across
    every level at once, and the letter bar of the flat list keeps

@@ -33,3 +33,7 @@ Future<void> hskLoadFrench(Database db) async {
 /* the French senses of a word, null when the dictionary does not
    cover it */
 String? hskFrench(String hanzi) => _frenchCache?[hanzi];
+
+/* the idle trim ( lot 140 ): the French senses leave the memory on
+   the other screens */
+void hskUnloadFrench() => _frenchCache = null;

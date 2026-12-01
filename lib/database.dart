@@ -317,6 +317,23 @@ Future<List<NamedPoint>> points(String map, String layerName) async {
       .toList();
 }
 
+/* the idle trim of the decoded caches ( lot 140 ): only the active
+   screen keeps its decoded data, the maps and the languages the user
+   left give their layers, their points and their conjugation tables
+   back. The handles of the databases stay open, they weigh nothing,
+   a revisited screen decodes again in its isolate, the visit costs
+   a fraction of a second */
+void trimCaches({String? keepMap, String? keepLanguage}) {
+  if (keepMap == null) {
+    _layerCache.clear();
+    _pointCache.clear();
+  } else {
+    _layerCache.removeWhere((k, _) => !k.startsWith('$keepMap/'));
+    _pointCache.removeWhere((k, _) => !k.startsWith('$keepMap/'));
+  }
+  _conjCache.removeWhere((k, _) => k != keepLanguage);
+}
+
 /* ---------------- countries ---------------- */
 
 /// A country or territory of the ISO 3166-1 list: English name,

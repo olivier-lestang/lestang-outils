@@ -191,6 +191,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'jour-apres': 'Jour suivant',
     'maintenant': 'Maintenant',
     'stat-ram': 'RAM',
+    'stat-ram-libre': 'libre',
     'stat-workers': 'workers',
     'grp-departements': 'Départements et régions',
     'grp-autoroutes': 'Autoroutes',
@@ -460,6 +461,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'jour-apres': 'Next day',
     'maintenant': 'Now',
     'stat-ram': 'RAM',
+    'stat-ram-libre': 'free',
     'stat-workers': 'workers',
     'grp-departements': 'Departments and regions',
     'grp-autoroutes': 'Motorways',
@@ -777,6 +779,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-metro': 'Metro',
     'grp-tramway': 'Tranvía',
     'grp-autres': 'Otros',
+    'stat-ram-libre': 'libre',
   },
   'pt': {
     'titre': 'Lestang - Boîte à outils',
@@ -946,6 +949,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-metro': 'Metro',
     'grp-tramway': 'Elétrico',
     'grp-autres': 'Outros',
+    'stat-ram-libre': 'livre',
   },
   'it': {
     'titre': 'Lestang - Boîte à outils',
@@ -1115,6 +1119,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-metro': 'Metro',
     'grp-tramway': 'Tram',
     'grp-autres': 'Altri',
+    'stat-ram-libre': 'libera',
   },
   'de': {
     'titre': 'Lestang - Boîte à outils',
@@ -1284,6 +1289,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-metro': 'U-Bahn',
     'grp-tramway': 'Straßenbahn',
     'grp-autres': 'Andere',
+    'stat-ram-libre': 'frei',
   },
   'zh-Hans': {
     'titre': 'Lestang - Boîte à outils',
@@ -1405,6 +1411,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'jour-apres': '后一天',
     'maintenant': '现在',
     'stat-ram': '内存',
+    'stat-ram-libre': '可用',
     'stat-workers': '工作进程',
     'grp-departements': '省份与大区',
     'grp-autoroutes': '高速公路',
@@ -1674,6 +1681,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'jour-apres': '後一天',
     'maintenant': '現在',
     'stat-ram': '記憶體',
+    'stat-ram-libre': '可用',
     'stat-workers': '工作處理程序',
     'grp-departements': '省份與大區',
     'grp-autoroutes': '高速公路',

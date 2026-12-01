@@ -754,6 +754,33 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 140, memoire : RAM libre lue, caches inactifs rendus, politique
+  selon la machine** : la reponse au voeu d Olivier d une memoire bien
+  tenue. ( 1 ) LA RAM RESTANTE : la memoire physique totale et
+  disponible se lit dans la nouvelle librairie memory.dart par
+  GlobalMemoryStatusEx de kernel32 sur Windows ( la meme route FFI que
+  la memoire residente de la barre ) et par /proc/meminfo
+  ( MemAvailable ) sur Linux, null sur les autres cibles ; la barre
+  d etat affiche desormais RAM : 220 Mo · libre : 5.4 Go / 16.0 Go ·
+  workers : 3, la cle stat-ram-libre entre dans les huit langues.
+  ( 2 ) LE DELAI D INACTIVITE : un timer arme au demarrage et recharge
+  a chaque navigation rend les caches des ecrans quittes apres
+  10 minutes quand la machine garde moins d un gigaoctet libre,
+  20 minutes sous quatre gigaoctets, 30 minutes sinon ; la fenetre
+  cachee ( minimisation ) trimme tout de suite, le retour rearme le
+  timer. ( 3 ) LE CONTENU DU TRIM : seul l ecran actif garde ses
+  donnees decodees ; les couches et les points des autres cartes, les
+  tables de conjugaison des autres langues, les 600 tuiles
+  construites du monde, les etiquettes formees du peintre et les
+  trois caches du chinois ( mots du programme, medians des traits,
+  sens francais ) retournent a la machine ; les poignees des bases
+  restent ouvertes, une carte revisitee redecode en une fraction de
+  seconde. ( 4 ) LE COMPRESSEUR DE PDF : rien ne restait a liberer,
+  le blob et les images vivent dans des variables locales de
+  _compress, le ramasse-miettes les prend a la fin de la compression,
+  aucun timer de 30 minutes necessaire. ( 5 ) Les ecrans sont deja
+  detruits au changement de page et leurs caches partent avec eux,
+  le lot ne touche que les caches globaux.
 - **Lot 139, cartes et meteo : horloges recentrees, iles Anglo-
   Normandes, ascenseur du tableau et seconde chance de la source** :
   quatre corrections d Olivier. ( 1 ) HORLOGES DU MONDE : le Wrap se

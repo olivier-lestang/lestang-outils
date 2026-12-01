@@ -119,6 +119,7 @@
   "jour-apres": "Next day",
   "maintenant": "Now",
   "stat-ram": "RAM",
+  "stat-ram-libre": "free",
   "stat-workers": "workers",
   "grp-departements": "Departments and regions",
   "grp-autoroutes": "Motorways",

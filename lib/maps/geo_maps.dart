@@ -47,6 +47,12 @@ Color transportColorOf(String label, Color fallback) {
    parisian labels stop at their colour ( m1|#FFBE00 ), the family
    letter goes away and the number or the letter of the line answers
    ( m3b -> 3b, ra -> A, tj -> J ), like the pills of the web */
+/* the idle trim ( lot 140 ): the shaped labels of the painter leave
+   the memory while the user works on another screen, they shape
+   again at the next visit, the painter of every map rebuilds its
+   own projected geometry when its screen comes back */
+void mapsUnloadLabels() => MapPainter._shaped.clear();
+
 String transportBadgeOf(String code) {
   if (code.length > 1) {
     final family = code[0];

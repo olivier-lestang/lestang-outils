@@ -13,12 +13,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
 
 import 'card_registry.dart';
+import 'database.dart' as db;
+import 'memory.dart';
 import 'cards_icons.dart';
 import 'panel_icons.dart';
 import 'conj/conjugation_icons.dart';import 'conj/conjugation_screen.dart';
 import 'l10n.dart';
 import 'numerals.dart' show kLatinFont, kFontFallback;
-import 'maps/geo_maps.dart';
+import 'maps/geo_maps.dart' show MapScreen, mapsUnloadLabels;
+import 'maps/tile_store.dart' show tileStore;
 import 'screens/info.dart';
 import 'screens/password.dart';
 import 'screens/qr.dart';
@@ -27,6 +30,9 @@ import 'screens/search.dart';
 import 'screens/settings.dart';
 import 'screens/shortcuts.dart';
 import 'screens/sources_box.dart';
+import 'hsk/hanzi_strokes.dart' show hanziUnloadStrokes;
+import 'hsk/hsk_data.dart' show hskUnload;
+import 'hsk/hsk_french.dart' show hskUnloadFrench;
 import 'screens/hsk.dart';
 import 'screens/weather.dart';
 import 'workers.dart';
@@ -134,7 +140,8 @@ class LestangOutilsApp extends StatefulWidget {
   State<LestangOutilsApp> createState() => _LestangOutilsAppState();
 }
 
-class _LestangOutilsAppState extends State<LestangOutilsApp> {
+class _LestangOutilsAppState extends State<LestangOutilsApp>
+    with WidgetsBindingObserver {
   String _language = 'fr';
   AppThemeMode _theme = AppThemeMode.system;
   int _page = 0;
@@ -145,6 +152,50 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
      order of the categories moves the groups of the panel, the
      navigation keeps the registry order */
   String _navKey() => cardKeys[_page.clamp(0, cardKeys.length - 1)];
+
+  /* the idle trim of the caches ( lot 140 ): the physical memory of
+     the machine read once at the start sets the delay, the timer
+     waits for the idle of the user, every navigation reloads it and
+     the hide of the window trims at once */
+  Timer? _trimTimer;
+  SystemMemory? _memory;
+
+  void _scheduleTrim() {
+    _trimTimer?.cancel();
+    _trimTimer = Timer(idleCacheDelay(_memory), _trimIdleCaches);
+  }
+
+  /* the map key kept by the trim: the screens of the maps of France,
+     of the union and of the world share the prefix of their key */
+  String? _mapOf(String key) =>
+      (key == 'france' || key == 'union' || key == 'monde') ? key : null;
+
+  /* the language key kept by the trim: the conjugation screens carry
+     the language after their prefix */
+  String? _languageOf(String key) =>
+      key.startsWith('conj-') ? key.substring(5) : null;
+
+  /* the caches of the idle screens go back to the machine, the
+     active screen alone keeps its decoded data: the revisited
+     screens decode again, a fraction of a second each time */
+  void _trimIdleCaches() {
+    final key = _navKey();
+    final keepMap = _mapOf(key);
+    final keepLanguage = _languageOf(key);
+    db.trimCaches(keepMap: keepMap, keepLanguage: keepLanguage);
+    if (keepMap == null) mapsUnloadLabels();
+    if (key != 'monde') tileStore.trim();
+    if (key != 'hsk') {
+      hskUnload();
+      hanziUnloadStrokes();
+      hskUnloadFrench();
+    }
+  }
+
+  void _selectPage(int i) {
+    setState(() => _page = i);
+    _scheduleTrim();
+  }
 
   /* the bar of the tool zone carries the full name of the tool */
   String _toolTitle(Translator translator, String key) {
@@ -170,7 +221,32 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _memory = systemMemory();
+    _scheduleTrim();
     _restore();
+  }
+
+  /* the hidden window works on nothing: the timer stops and the
+     caches go at once, the return arms the timer again */
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final asleep = state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused;
+    if (asleep) {
+      _trimTimer?.cancel();
+      _trimTimer = null;
+      _trimIdleCaches();
+    } else {
+      _scheduleTrim();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _trimTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _restore() async {
@@ -237,7 +313,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
                selected tool starts on its right */
             SidePanel(
               selected: _page,
-              onSelect: (i) => setState(() => _page = i),
+              onSelect: _selectPage,
               translator: translator,
               categoryOrder: _catOrder,
               hiddenCategories: _catHidden,
@@ -652,6 +728,7 @@ int _processRss() {
 class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
   Timer? _timer;
   int _rss = 0;
+  int _free = -1;
   int _workers = 1;
 
   @override
@@ -697,10 +774,13 @@ class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
     var rss = 0;
     var workers = 1 + AppWorkers.spawned;
     rss = _processRss();
+    final memory = systemMemory();
+    final free = memory == null ? -1 : memory.availableBytes;
     if (!mounted) return;
-    if (rss == _rss && workers == _workers) return;
+    if (rss == _rss && workers == _workers && free == _free) return;
     setState(() {
       _rss = rss;
+      _free = free;
       _workers = workers;
     });
   }
@@ -710,8 +790,11 @@ class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
     final small =
         Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xff495057);
     /* the labels of the bar live in the glossary, like the screens */
+    /* the free memory of the machine joins the resident memory of
+       the process ( lot 140 ): the user reads at a glance how much
+       the machine still breathes */
     final text = _rss > 0
-        ? '${translate('stat-ram')} : ${(_rss / 1048576).toStringAsFixed(0)} Mo · ${translate('stat-workers')} : $_workers'
+        ? '${translate('stat-ram')} : ${(_rss / 1048576).toStringAsFixed(0)} Mo${_free >= 0 ? ' · ${translate('stat-ram-libre')} : ${memoryLabel(_free)} / ${memoryLabel(systemMemory()?.totalBytes ?? 0)}' : ''} · ${translate('stat-workers')} : $_workers'
         : '${translate('stat-workers')} : $_workers';
     return Container(
       width: double.infinity,

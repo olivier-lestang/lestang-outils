@@ -43,6 +43,10 @@ Future<void> hskLoadStrokes(Database db) async {
 List<List<Offset>>? hanziStrokes(String character) =>
     _strokesCache?[character];
 
+/* the idle trim ( lot 140 ): the stroke medians leave the memory on
+   the other screens, the base answers them again on the return */
+void hanziUnloadStrokes() => _strokesCache = null;
+
 /* the medians of one character: every stroke decodes as one group of
    four base-36 digits per point */
 List<List<Offset>> _parseStrokes(String body) {

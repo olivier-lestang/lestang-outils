@@ -119,6 +119,7 @@
   "jour-apres": "后一天",
   "maintenant": "现在",
   "stat-ram": "内存",
+  "stat-ram-libre": "可用",
   "stat-workers": "工作进程",
   "grp-departements": "省份与大区",
   "grp-autoroutes": "高速公路",
