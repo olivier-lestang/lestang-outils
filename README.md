@@ -936,6 +936,34 @@ Détail du procédé :
   roumain : Segoe UI sous Windows, Roboto sous Android, DejaVu sous
   Linux ). TESTS OK: 158 ( plus le document PDF des neuf langues :
   en-tete %PDF et pages a l appui ).
+- **Lot 113, coherence orthographique des sens du Dictionarul Academiei
+  ( script )** : tools/da_ortho.py harmonise les sens DA graves dans
+  conjugation_ro.db avec le reste de la base. ( 1 ) Diacritiques a
+  virgule : l extraction melait s/t a cedille et s/t a virgule
+  ( 1 954 signes ), les definitions roumaines Wiktionary sont
+  entierement a virgule, la base devient homogene. ( 2 ) Numerotation
+  des sens restauree : 1 degre lu « 10. », « 19. », « 49. » ( garde :
+  pas de chiffre avant, les references de pages « 11, 519. » restent
+  intactes ; ~900 cas ) et « 1% », « 20%. » = 1 degre, 2 degres.
+  ( 3 ) « II. » lus « IL. », « Il. », « LI. », « LU. », « LIL. »,
+  « 1LI. » ( 74 ; garde : pas de lettre avant, ABOLI. reste intact ).
+  ( 4 ) Guillemets : les fermants mal lus ( guillemet ouvrant
+  anglais ) deviennent le fermant roumain, les rares ouvrants mal
+  lus deviennent l ouvrant roumain ( 243 ). ( 5 ) « € » = e des
+  gloses francaises ( 31 ; l exception « MARCOVICI, €. 15/ » est une
+  reference de page, laissee intacte et signalee ). ( 6 ) Coquilles
+  verifiees une a une : mettre et sa famille, etre, cote,
+  venerienne, « cours deau » -> « cours d'eau », « & peine » ->
+  « a peine », nevalabil, flatter, regarder, expulser, endormir,
+  apostrophes parasites apres a ( « a'iesi » -> « a iesi » ). Tour
+  a blanc sans --ecrire, idempotent, ne touche que la source DA
+  ( ni les autres sources ni les autres langues, la definition
+  ro. Wiktionary reste en tete ) ; liste a la fin les suspects
+  laisses en place ( troncations « ... », guillemets non
+  apparies, « Benierii », « la cova », pages trop brouillees ) a
+  revoir a la main page CLRE a l appui. tools/da_ocr/da_verbes.json
+  reste l extraction brute, non corrigee. A lancer apres le
+  renommage da_rename.py, puis committer la base.
 - **Lot 112, la conjugaison s habille pour la tablette ( code seul )**
   : la marge du panneau passe a 16 px du bord de la fenetre ( les
   rangees de boutons, les titres de categorie et les filets ; les
