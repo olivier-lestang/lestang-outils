@@ -115,6 +115,20 @@ Duration idleCacheDelay(SystemMemory? m) {
   return const Duration(minutes: 30);
 }
 
+/* the floor of the emergency trim: under one free gigabyte the
+   machine loses its idle caches at once, whatever the delay ( lot
+   141 ); a gigabyte of free RAM is the floor of the desktop today */
+const int memoryLowFloor = 1024 * 1024 * 1024;
+
+/* true when the machine keeps less than a gigabyte free */
+bool memoryLow(SystemMemory? m) =>
+    m != null && m.availableBytes < memoryLowFloor;
+
+/* the trim of the application installs itself here: the watch of the
+   main window calls this door every five seconds, the memory panel
+   of the information screen presses the same button */
+void Function()? memoryTrimHook;
+
 /* the label of a memory in the bar: whole mebibytes under a
    mebibyte-thousand, gibibytes with one digit above */
 String memoryLabel(int bytes) {

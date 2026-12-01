@@ -9,6 +9,7 @@ import 'package:lestang_outils/database.dart' as db;
 
 void main() {
   test('the idle delay follows the free memory', _delay);
+  test('the low floor trims under a gigabyte', _low);
   test('the system memory loads', _load);
   test('the label rounds honestly', _label);
   test('the machine answers or stays silent', _machine);
@@ -41,6 +42,19 @@ void _load() {
 }
 
 /* whole mebibytes under a mebibyte-thousand, one digit above */
+/* the emergency floor of lot 141: the machine under one free
+   gigabyte trims at once, the hook stays null until the main
+   window installs its trim */
+void _low() {
+  const gib = 1024 * 1024 * 1024;
+  expect(memoryLowFloor, gib);
+  expect(memoryLow(null), isFalse);
+  expect(memoryLow(const SystemMemory(8 * gib, gib)), isFalse);
+  expect(memoryLow(const SystemMemory(8 * gib, gib - 1)), isTrue);
+  expect(memoryLow(const SystemMemory(8 * gib, 0)), isTrue);
+  expect(memoryTrimHook, isNull);
+}
+
 void _label() {
   expect(memoryLabel(0), '0 Mo');
   expect(memoryLabel(512 * 1024 * 1024), '512 Mo');

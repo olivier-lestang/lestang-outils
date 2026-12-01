@@ -1,8 +1,12 @@
-/* Information: licences and heritage of the project.
+/* Information: licences and heritage of the project, plus the live
+   panel of the memory ( lot 141 ).
    SPDX-License-Identifier: MIT. */
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
+import '../memory.dart';
 
 class InfoScreen extends StatelessWidget {
   final Translator translator;
@@ -316,9 +320,99 @@ class InfoScreen extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 8),
+      const Text('Mémoire',
+          style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(
+          'La barre d état affiche la mémoire vive libre de la machine '
+          'à côté de celle de l application. Les caches des écrans '
+          'quittés retournent à la machine après une période '
+          'd inactivité ( dix minutes sous un gigaoctet libre, vingt '
+          'minutes sous quatre, trente minutes sinon ), la fenêtre '
+          'réduite rend tout de suite, et la machine qui tombe sous un '
+          'gigaoctet libre perd ses caches inactifs sur le champ, la '
+          'surveillance passe la porte toutes les cinq secondes et '
+          'laisse une minute à la mémoire libérée avant de '
+          'recommencer. Seul l écran actif garde ses données '
+          'décodées, un écran revisité les redécode en une fraction '
+          'de seconde.',
+          style: style),
+      const SizedBox(height: 6),
+      const _MemoryPanel(),
+      const SizedBox(height: 8),
       Text(
           'Météo : Météo-France, MET Norvège, IPMA Portugal, JMA Japon, NWS États-Unis, BOM Australie, HKO Hong Kong, Open-Meteo et wttr.in ; source nationale par pays, sans clé.',
           style: style),
     ]));
+  }
+}
+
+/* the live panel of the memory: the free RAM of the machine refreshes
+   every five seconds like the status bar, the button hands the idle
+   caches back at once through the hook of the main window */
+class _MemoryPanel extends StatefulWidget {
+  const _MemoryPanel();
+
+  @override
+  State<_MemoryPanel> createState() => _MemoryPanelState();
+}
+
+class _MemoryPanelState extends State<_MemoryPanel> {
+  Timer? _timer;
+  SystemMemory? _memory;
+
+  @override
+  void initState() {
+    super.initState();
+    _memory = systemMemory();
+    _timer =
+        Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
+  }
+
+  void _refresh() {
+    final m = systemMemory();
+    final old = _memory;
+    if (!mounted) return;
+    if (old != null && m != null &&
+        old.availableBytes == m.availableBytes &&
+        old.totalBytes == m.totalBytes) {
+      return;
+    }
+    setState(() => _memory = m);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = _memory;
+    final style = const TextStyle(fontSize: 13);
+    final lines = m == null
+        ? 'Mémoire de la machine : inconnue sur cette plateforme.'
+        : 'Mémoire libre : ${memoryLabel(m.availableBytes)} sur '
+            '${memoryLabel(m.totalBytes)} ( ${(m.load * 100).round()} % '
+            'en cours d usage )\n'
+            'Délai des caches inactifs : '
+            '${idleCacheDelay(m).inMinutes} minutes';
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(lines, style: style),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+              /* the trim answers only when the main window installed
+                 its hook: the panel of a preview build stays quiet */
+              onPressed: memoryTrimHook == null
+                  ? null
+                  : () {
+                      memoryTrimHook!();
+                      _refresh();
+                    },
+              icon: const Icon(Icons.memory_outlined, size: 18),
+              label: const Text('Rendre les caches maintenant')),
+        ]);
   }
 }

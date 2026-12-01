@@ -754,6 +754,29 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 141, memoire : panneau dans Informations, seuil d un gigaoctet
+  libre** : trois reponses aux voeux d Olivier. ( 1 ) LE PANNEAU
+  MEMOIRE : l ecran Informations du panneau lateral gagne une
+  section Memoire, un panneau vivant rafraichi toutes les cinq
+  secondes affiche la memoire libre de la machine sur sa memoire
+  totale et le pourcentage en cours d usage, le delai courant des
+  caches inactifs, et un bouton « Rendre les caches maintenant »
+  qui vide sur le champ les caches des ecrans quittes ; le texte
+  explique la politique entiere ( dix minutes sous un gigaoctet
+  libre, vingt minutes sous quatre, trente minutes sinon, fenetre
+  reduite trimme tout de suite ). ( 2 ) LE SEUIL : la machine qui
+  tombe sous un gigaoctet libre perd ses caches inactifs sur le
+  champ, la surveillance lit la memoire toutes les cinq secondes et
+  ne retrimme pas plus d une fois par minute, le temps que la
+  memoire liberee paraisse dans les compteurs. ( 3 ) LA FENETRE
+  REDUITE : la surveillance continue derriere la fenetre reduite du
+  bureau ( les minuteurs du bureau battent derriere une fenetre
+  cachee ), seul le minuteur d inactivite s arrete et le trim part
+  a la cachette ; sous Android le proces gele le processus, le
+  minuteur ne se reveille jamais et le systeme reprend la memoire
+  tout seul. Nouveaux dans memory.dart : memoryLowFloor,
+  memoryLow ( ) et memoryTrimHook, la porte que la fenetre
+  principale installe et que le panneau presse.
 - **Lot 140, memoire : RAM libre lue, caches inactifs rendus, politique
   selon la machine** : la reponse au voeu d Olivier d une memoire bien
   tenue. ( 1 ) LA RAM RESTANTE : la memoire physique totale et

@@ -158,11 +158,41 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
      waits for the idle of the user, every navigation reloads it and
      the hide of the window trims at once */
   Timer? _trimTimer;
+  Timer? _watchTimer;
+  DateTime _lastEmergency = DateTime.fromMillisecondsSinceEpoch(0);
   SystemMemory? _memory;
 
   void _scheduleTrim() {
     _trimTimer?.cancel();
     _trimTimer = Timer(idleCacheDelay(_memory), _trimIdleCaches);
+  }
+
+  /* the watch of the machine ( lot 141 ): every five seconds the free
+     memory passes the door again, the machine that falls under one
+     free gigabyte loses its idle caches at once, whatever the idle
+     delay; the check stays quiet for a minute after a trim, the
+     freed memory takes a moment to show in the counters. The watch
+     runs on while the window hides: the desktop timers keep firing
+     behind a minimized window, and the frozen process of Android
+     simply never wakes */
+  void _watch() {
+    _watchTimer?.cancel();
+    _watchTimer =
+        Timer.periodic(const Duration(seconds: 5), (_) => _watchMemory());
+  }
+
+  void _watchMemory() {
+    final m = systemMemory();
+    if (m == null) return;
+    _memory = m;
+    if (!memoryLow(m)) return;
+    if (DateTime.now().difference(_lastEmergency) <
+        const Duration(minutes: 1)) {
+      return;
+    }
+    _lastEmergency = DateTime.now();
+    _trimIdleCaches();
+    _scheduleTrim();
   }
 
   /* the map key kept by the trim: the screens of the maps of France,
@@ -223,12 +253,17 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _memory = systemMemory();
+    memoryTrimHook = _trimIdleCaches;
     _scheduleTrim();
+    _watch();
     _restore();
   }
 
-  /* the hidden window works on nothing: the timer stops and the
-     caches go at once, the return arms the timer again */
+  /* the hidden window works on nothing: the idle timer stops and
+     the caches go at once, the return arms the timer again; the
+     watch of the machine keeps running behind the minimized window
+     of the desktop, the frozen process of Android never wakes and
+     the system reclaims the memory by itself */
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final asleep = state == AppLifecycleState.hidden ||
@@ -246,6 +281,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _trimTimer?.cancel();
+    _watchTimer?.cancel();
+    memoryTrimHook = null;
     super.dispose();
   }
 
