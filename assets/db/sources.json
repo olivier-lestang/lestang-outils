@@ -103,5 +103,10 @@
     "id": 21,
     "name": "Słownik warszawski 1900",
     "characters": "Jan Karłowicz, Adam Kryński, Władysław Niedźwiedzki, Słownik języka polskiego dit « Słownik warszawski » ( 1900-1927, 8 vol. ), domaine public ; numerisation archive.org, OCR conserve tel quel"
+  },
+  {
+    "id": 22,
+    "name": "DA 1913-1949",
+    "characters": "Dictionarul Academiei ( DA, 1913-1949, dir. Sextil Pușcariu, Academia Română ), domaine public ; édition anastatique CLRE dlr1.solirom.ro, OCR maison Tesseract modèle ron ( 2026-11-30 ), coquilles conservées"
   }
 ]
