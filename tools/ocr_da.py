@@ -11,7 +11,7 @@
 # assets/db/conjugation_ro.db ( chaque langue a sa base, il n y a
 # plus d atelier workshop.db ), et les definitions DA y sont
 # gravees par « apply » ( table definitions + chaine payload defs
-# lue par l app, source « DA 1913-1949 », AJOUT en fin de liste,
+# lue par l app, source « Dictionarul Academiei (1913-1949) », AJOUT en fin,
 # la definition native ro. Wiktionary reste en tete ).
 #
 # Phases ( toutes reprises sur cache, chaque appel redemarre ou il
@@ -77,7 +77,7 @@ RECORDS = ('https://solirom-clre.gitlab.io/backends/dlr1/'
            'indexes/so-json-remote-fs/%s/%d.json')
 INDEX = ('https://solirom-clre.gitlab.io/backends/dlr1/'
          'indexes/s-json-remote-fs/index.json')
-SOURCE = 'DA 1913-1949'
+SOURCE = 'Dictionarul Academiei (1913-1949)'
 JOUR = '2026-11-30'
 TESSERACT = os.environ.get('TESSERACT', 'tesseract')
 THREADS_INDEX = 16        # fiches et entrees, requetes legeres

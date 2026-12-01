@@ -118,7 +118,8 @@ Future<ConjugTables> conjugationTables(String language) async {
      neither Wiktionary nor Wiktionnaire ), then every verb that has
      a definition; cs only knows the Wiktionary, its first pool
      stays empty and the draw falls back on the second; ro carries
-     the DA 1913-1949, its first pool is the verbs of the Academia */
+     the Dictionarul Academiei ( 1913-1949 ), its first pool is the
+     verbs of the Academia */
   List<String> verbsOf(String sql) => [
         for (final r in db.select(sql)) r['verb'] as String
       ];
