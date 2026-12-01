@@ -936,7 +936,7 @@ Détail du procédé :
   roumain : Segoe UI sous Windows, Roboto sous Android, DejaVu sous
   Linux ). TESTS OK: 158 ( plus le document PDF des neuf langues :
   en-tete %PDF et pages a l appui ).
-- **Lot 121, la modernisation du roumain des sens du Dictionarul
+- **Lot 122, la modernisation du roumain des sens du Dictionarul
   Academiei ( script )** : tools/da_modern.py passe les sens DA
   de l orthographe de 1904 a celle d aujourd hui, la ou la
   langue a change depuis ; le français des gloses reste tel
@@ -970,7 +970,7 @@ Détail du procédé :
   da_ortho.py, puis committer la base ; les troncations
   douteuses ( « adeva », « inva », « la cova », « a ma » )
   restent en place et sont listees dans le rapport.
-- **Lot 120, coherence orthographique des sens du Dictionarul Academiei
+- **Lot 121, coherence orthographique des sens du Dictionarul Academiei
   ( script )** : tools/da_ortho.py harmonise les sens DA graves dans
   conjugation_ro.db avec le reste de la base. ( 1 ) Diacritiques a
   virgule : l extraction melait s/t a cedille et s/t a virgule
