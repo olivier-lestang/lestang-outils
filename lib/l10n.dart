@@ -72,7 +72,7 @@ String populationLabel(int n) => translate('habitants')
 /* Any key missing from a glossary falls back to French. */
 final Map<String, Map<String, String>> _glossaries = {
   'fr': {
-    'titre': 'Lestang Outils',
+    'titre': 'Lestang - Boîte à outils',
     'cartes': 'Cartes',
     'france': 'France',
     'union': 'Union européenne',
@@ -335,7 +335,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-tramway': 'Tramway',
   },
   'en': {
-    'titre': 'Lestang Outils',
+    'titre': 'Lestang - Boîte à outils',
     'cartes': 'Cards',
     'france': 'France',
     'union': 'European Union',
@@ -598,7 +598,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-tramway': 'Tram',
   },
   'es': {
-    'titre': 'Lestang Outils',
+    'titre': 'Lestang - Boîte à outils',
     'cartes': 'Tarjetas',
     'france': 'Francia',
     'union': 'Unión Europea',
@@ -761,7 +761,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-autres': 'Otros',
   },
   'pt': {
-    'titre': 'Lestang Outils',
+    'titre': 'Lestang - Boîte à outils',
     'cartes': 'Cartões',
     'france': 'França',
     'union': 'União Europeia',
@@ -924,7 +924,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-autres': 'Outros',
   },
   'it': {
-    'titre': 'Lestang Outils',
+    'titre': 'Lestang - Boîte à outils',
     'cartes': 'Schede',
     'france': 'Francia',
     'union': 'Unione Europea',
@@ -1087,7 +1087,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-autres': 'Altri',
   },
   'de': {
-    'titre': 'Lestang Outils',
+    'titre': 'Lestang - Boîte à outils',
     'cartes': 'Karten',
     'france': 'Frankreich',
     'union': 'Europäische Union',
@@ -1250,7 +1250,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-autres': 'Andere',
   },
   'zh-Hans': {
-    'titre': 'Lestang Outils',
+    'titre': 'Lestang - Boîte à outils',
     'cartes': '卡片',
     'france': '法国',
     'union': '欧盟',
@@ -1513,7 +1513,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'grp-tramway': '有轨电车',
   },
   'zh-Hant': {
-    'titre': 'Lestang Outils',
+    'titre': 'Lestang - Boîte à outils',
     'cartes': '卡片',
     'france': '法國',
     'union': '歐盟',

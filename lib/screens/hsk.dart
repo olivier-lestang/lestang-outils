@@ -19,6 +19,8 @@ import '../hsk/hsk_data.dart';
 import '../hsk/speech.dart';
 import '../hsk/stroke_dialog.dart';
 import '../l10n.dart';
+import '../numerals.dart' show formatInt;
+import '../search_bar.dart';
 
 class HskScreen extends StatefulWidget {
   final Translator translator;
@@ -169,26 +171,27 @@ class _HskScreenState extends State<HskScreen>
             onPressed: _pickRadical),
       ]),
       const SizedBox(height: 10),
-      TextField(
+      /* the search of the words, the shared template of the glass
+         bar: the quiet border ( the header of the HSK stays dense ),
+         the matches answer on the change */
+      SearchBarTemplate(
         controller: _q,
+        glow: false,
+        hint: t('hsk-chercher'),
         onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          prefixIcon: const Icon(Icons.search),
-          hintText: t('hsk-chercher'),
-          isDense: true,
-          border: const OutlineInputBorder(),
-        ),
       ),
       const SizedBox(height: 10),
       /* the count line follows the filter: the words of the tab, the
          matches of the whole standard when a query is typed, or the
          filtered slice over the total of the level */
       Text(
+          /* the counts read through the shared module: the separator
+             of the thousands follows the display language */
           t('hsk-mots').replaceFirst(
               '{n}',
               shown.length == all.length
-                  ? '${all.length}'
-                  : '${shown.length} / ${all.length}'),
+                  ? formatInt(all.length)
+                  : '${formatInt(shown.length)} / ${formatInt(all.length)}'),
           style: const TextStyle(fontSize: 12)),
       /* a query in the box replaces the tabs by one flat list of the
          matches of the whole standard, each word wearing its level;

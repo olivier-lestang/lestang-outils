@@ -16,7 +16,7 @@ class InfoScreen extends StatelessWidget {
            of the text: the thumb rides over the margin */
         padding: const EdgeInsets.only(right: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Lestang Outils',
+      const Text('Lestang - Boîte à outils',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
       const Text(

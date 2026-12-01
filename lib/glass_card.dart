@@ -35,11 +35,12 @@ class GlassCard extends StatelessWidget {
   final double maxWidth;
 
   /* the numbers of the template: the radius of 1 rem, the padding of
-     two spaces, the 3 px accent bar */
+     six spaces ( three times the two spaces of the web, the screens
+     asked for air around the blocks ), the 3 px accent bar */
   final double radius, padding, barHeight;
   const GlassCard(
       {super.key, required this.child, this.maxWidth = 560,
-      this.radius = 16, this.padding = 16, this.barHeight = 3});
+      this.radius = 16, this.padding = 48, this.barHeight = 3});
 
   @override
   Widget build(BuildContext context) {

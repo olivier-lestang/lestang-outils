@@ -11,7 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../backup.dart';
 import '../database.dart' as db;
+import '../glass_card.dart' show glassFill, glassBorder;
 import '../l10n.dart';
+import '../search_bar.dart';
 import 'core.dart';
 import 'engines.dart';
 import 'verb_pdf.dart';
@@ -160,22 +162,42 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
                     }
                     return KeyEventResult.ignored;
                   },
-                  child: TextField(
-                  controller: _q,
-                  decoration: InputDecoration(
-                    hintText: t('chercher-verbe'),
-                    isDense: true,
-                    suffixIcon: IconButton(
-                      tooltip: t('aleatoire'),
-                      icon: const Icon(Icons.casino),
-                      onPressed: () => _take(j.set.randomVerb()),
-                    ),
+                  child: SearchBarTemplate(
+                    controller: _q,
+                    glow: false,
+                    hint: t('chercher-verbe'),
+                    onSubmitted: (v) {
+                      final s = j.set.suggest(v.trim());
+                      if (s.isNotEmpty) _take(s.first);
+                    },
+                    actions: [
+                      /* the dice of a random verb, an action of the
+                         bar: the glass pill of the app answers with a
+                         tooltip, the template adds its spacing */
+                      Tooltip(
+                        message: t('aleatoire'),
+                        child: InkWell(
+                          onTap: () => _take(j.set.randomVerb()),
+                          borderRadius: BorderRadius.circular(9),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: glassFill(
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark),
+                              border: Border.all(
+                                  color: glassBorder(
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark)),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: const Icon(Icons.casino, size: 20),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  onSubmitted: (v) {
-                    final s = j.set.suggest(v.trim());
-                    if (s.isNotEmpty) _take(s.first);
-                  },
-                ),
                 ),
               ),
               if (widget.language == 'fr')

@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../floating_box.dart';
 import '../l10n.dart';
 import '../maps/world_projection.dart' show sunriseSunset;
+import '../numerals.dart';
 
 /* ---------------- WMO codes: French labels and icons ---------------- */
 
@@ -1191,9 +1192,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
     return names[widget.translator.language] ?? names['fr']!;
   }
 
-  String _d(double? c) =>
-      c == null ? '—' : _disp(c).round().toString();
-
   /* the probability of rain reads in steps of ten percent, the weak
      chances stay silent */
   String _rain(WeatherDay d) {
@@ -1204,8 +1202,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
   /* the bar of the extremes of a day: bounded on the week, the left
      end sits at the minimum, the right end at the maximum, the rest
-     of the track stays empty; the colors follow the ladder of the
-     weather services, cold to warm */
+     of the track stays empty; the gradient climbs one degree at a
+     time ( 5 to 10 walks 5-6, 6-7, 7-8, 8-9, 9-10 ), each stop
+     wears the colour of its own degree of the ladder, the eye reads
+     the warmth of every segment like the services do */
   Widget _bar(WeatherDay d, double lo, double hi) {
     if (d.min == null || d.max == null || hi <= lo) {
       return const SizedBox(height: 6);
@@ -1215,6 +1215,20 @@ class _WeatherScreenState extends State<WeatherScreen> {
       double at(double x) => ((x - lo) / (hi - lo)).clamp(0.0, 1.0) * w;
       final left = at(d.min!);
       final right = at(d.max!);
+      /* the stops of the one-degree ladder: a stop at every whole
+         degree between the two extremes, the colour of that degree */
+      final colors = <Color>[tempColor(d.min!)];
+      final stops = <double>[0.0];
+      final from = d.min!.ceilToDouble();
+      for (var k = from; k < d.max!; k++) {
+        final f = (k - d.min!) / (d.max! - d.min!);
+        if (f > 0 && f < 1) {
+          colors.add(tempColor(k));
+          stops.add(f);
+        }
+      }
+      colors.add(tempColor(d.max!));
+      stops.add(1.0);
       return Container(
         height: 6,
         decoration: BoxDecoration(
@@ -1230,7 +1244,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
             child: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                    colors: [tempColor(d.min!), tempColor(d.max!)]),
+                    colors: colors, stops: stops),
                 borderRadius: const BorderRadius.all(Radius.circular(3)),
               ),
             ),
@@ -1270,8 +1284,20 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     fontWeight: i == 0 ? FontWeight.w600 : null))),
         SizedBox(
             width: 24,
-            child: Text(sky == null ? '' : wmoInfo(sky)[1],
-                style: const TextStyle(fontSize: 13))),
+            child: sky == null
+                ? null
+                : Container(
+                    width: 18,
+                    height: 18,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border:
+                          Border.all(color: const Color(0x80adb5bd)),
+                    ),
+                    child: Text(wmoInfo(sky)[1],
+                        style: const TextStyle(fontSize: 11)),
+                  )),
         SizedBox(
             width: 34,
             child: Text(_rain(d),
@@ -1279,16 +1305,24 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 style: TextStyle(
                     fontSize: 11,
                     color: Theme.of(context).hintColor))),
+        /* the temperatures align on the 000° layout: a fixed column
+           each, the digits flush right without the useless zeros,
+           the degree sign welded to the number */
         SizedBox(
             width: 32,
-            child: Text('${_d(d.min)}°',
+            child: Text(
+                d.min == null ? '—' : formatTemp(_disp(d.min!)),
                 textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 12))),
+                style: numeralStyle(fontSize: 12))),
+        const SizedBox(width: 6),
         Expanded(child: _bar(d, bounds[0], bounds[1])),
+        const SizedBox(width: 6),
         SizedBox(
-            width: 34,
-            child: Text('${_d(d.max)}°',
-                style: const TextStyle(fontSize: 12))),
+            width: 32,
+            child: Text(
+                d.max == null ? '—' : formatTemp(_disp(d.max!)),
+                textAlign: TextAlign.right,
+                style: numeralStyle(fontSize: 12))),
       ]),
     );
     if (d.code == null) {
@@ -1375,11 +1409,25 @@ class _WeatherScreenState extends State<WeatherScreen> {
                   style: const TextStyle(color: Colors.red, fontSize: 12))
             else ...[
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(icon, style: const TextStyle(fontSize: 30)),
+                /* every sky icon wears its badge: the emojis of the
+                   weather stay pale glyphs, the light grey border of
+                   the badge tells the moon from the night background,
+                   the cloud was the only one readable before */
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0x80adb5bd)),
+                  ),
+                  child: Text(icon,
+                      style: const TextStyle(fontSize: 24)),
+                ),
                 const SizedBox(width: 10),
                 Text(
-                    '${_disp(reading!.temp).toStringAsFixed(0)} °$_unit',
-                    style: const TextStyle(
+                    formatTemp(_disp(reading!.temp), unit: _unit),
+                    style: numeralStyle(
                         fontSize: 24, fontWeight: FontWeight.w600)),
               ]),
               const SizedBox(height: 2),

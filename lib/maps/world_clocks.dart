@@ -10,6 +10,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'world_data.dart';
+import '../numerals.dart' show formatClock;
 
 bool _tzReady = false;
 
@@ -99,7 +100,9 @@ Widget worldCityBubble({
 }) {
   final color = light ? const Color(0xfff1f3f5) : const Color(0xff212529);
   final off = Duration(minutes: clock.offset);
-  String two(int n) => n.toString().padLeft(2, '0');
+  /* every clock of the application reads the writing of the shared
+     module ( lib/numerals.dart ): two digits, the same font as the
+     site whatever the display language */
   String at(DateTime? d) =>
       d == null ? '—' : d.toUtc().add(off).toString().substring(11, 16);
   Widget line(String icon, String text) => Row(
@@ -117,7 +120,7 @@ Widget worldCityBubble({
             style: TextStyle(
                 fontSize: 13, fontWeight: FontWeight.w700, color: color)),
         line('🕐',
-            '${two(clock.time.hour)}:${two(clock.time.minute)} (${clock.estimated ? '~' : ''}${gmtLabel(clock.offset)})'),
+            '${formatClock(clock.time.hour, clock.time.minute)} (${clock.estimated ? '~' : ''}${gmtLabel(clock.offset)})'),
         line('🌅', at(sun[0])),
         line('🌇', at(sun[1])),
       ]);

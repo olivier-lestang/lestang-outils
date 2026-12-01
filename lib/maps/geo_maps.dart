@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import '../database.dart' as db;
 import '../countries.dart' show countryName;
 import '../l10n.dart' show translate, populationLabel;
+import '../numerals.dart' show formatClock;
 import 'departments.dart';
 import 'map_settings.dart';
 import 'map_styles.dart';
@@ -2212,15 +2213,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       for (final v in shown)
         () {
           final c = cityClock(v.name, v.info, v.x, _time);
-          final hh = c.time.hour.toString().padLeft(2, '0');
-          final mm = c.time.minute.toString().padLeft(2, '0');
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(v.name,
                   style: TextStyle(fontSize: 11, color: nameColor)),
-              Text('${c.estimated ? '~' : ''}$hh:$mm',
+              Text(
+                  '${c.estimated ? '~' : ''}'
+                  '${formatClock(c.time.hour, c.time.minute)}',
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700)),
               Text(gmtLabel(c.offset),

@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n.dart' show translate;
 import '../floating_box.dart';
+import '../search_bar.dart';
 import '../countries.dart' show countryName;
 import 'world_map.dart' show disputedGroups;
 import 'world_data.dart' show WorldCity;
@@ -481,15 +482,15 @@ Future<void> worldCitiesDialog(BuildContext context,
                         '${cities.length - hiddenNow.length} ${translate('dlg-sur')} ${cities.length}'),
                   ),
                   /* the filter reads the names of the cities and the
-                     names of their countries */
+                     names of their countries, the shared glass bar
+                     of the application keeps the quiet border inside
+                     the sheet */
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: TextField(
+                    child: SearchBarTemplate(
                       controller: q,
-                      decoration: InputDecoration(
-                          labelText: translate('dlg-filtrer'),
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.search)),
+                      glow: false,
+                      hint: translate('dlg-filtrer'),
                       onChanged: (_) => setSheet(() {}),
                     ),
                   ),

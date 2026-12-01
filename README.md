@@ -754,6 +754,37 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 136, gabarits : chiffres, polices, barres de recherche et
+  blocs ( code seul )** : sept travaux d Olivier. ( 1 ) METEO :
+  les barres de temperature gravissent la gamme un degre a la fois (
+  5 a 10 trace 5-6, 6-7... 9-10, chaque segment porte la couleur de
+  son degre ), les temperatures alignent sur le format 000° sans
+  imprimer les zeros inutiles, une espace de part et d autre de
+  chaque barre, le signe du degre soude au chiffre ( plus d espace
+  avant ° ), et chaque icone du ciel porte son badge a bord gris
+  clair : la lune ne se perdait plus sur le fond de nuit. ( 2 )
+  LE GABARIT DU GRAND BLOC triple l espace interieur sur ses quatre
+  bords ( le padding du GlassCard passe de 16 a 48 ), tous les
+  ecrans qui l utilisent respirent. ( 3 ) LE GABARIT DE LA BARRE DE
+  RECHERCHE vit dans lib/search_bar.dart : un champ, un argument
+  booleen glow pour la bordure qui s illumine au clic, une liste
+  d actions pour les boutons ( le de du verbe au hasard ), et le
+  bouton Rechercher du port de la recherche web disparait ( le
+  Entree porte la soumission ) ; le gabarit remplace les barres des
+  conjugaisons, du HSK et du filtre des villes du monde. ( 4 ) LES
+  CHIFFRES ET LES POLICES dans lib/numerals.dart : le theme porte la
+  police du site ( Segoe UI, le fallback marches YaHei, PingFang et
+  Noto pour les hanzi des deux ecritures, SF Pro repond tout seul
+  sur Apple ), formatInt formate les nombres dans la convention de
+  la langue d affichage ( le separateur disparait pour les annees,
+  formatInt(1878, grouped: false) ), formatTemp soude le degre,
+  formatClock ecrit HH:MM partout ; les huit langues de l interface
+  lisent toutes les chiffres arabes, une neuvieme langue a ecriture
+  propre n aurait que ce module a toucher. ( 5 ) L APPLICATION
+  RENOMMEE Lestang - Boite a outils ( le titre de la fenetre, les
+  huit glossaires et leurs ARB ; le nom du paquet Dart reste
+  lestang_outils : le changer deplacerait le cache de l application
+  chez l utilisateur ). Tests numerals_test +4 ( 41 au total ).
 - **Lot 135, Kott tcheque : attestations, badge et tirage ( code
   + donnees )** : les 3 594 verbes attestes dans le dictionnaire
   tcheque de Kott ( Cesko-nemecky slovnik, 1878-1893, domaine

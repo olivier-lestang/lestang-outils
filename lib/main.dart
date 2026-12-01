@@ -17,6 +17,7 @@ import 'cards_icons.dart';
 import 'panel_icons.dart';
 import 'conj/conjugation_icons.dart';import 'conj/conjugation_screen.dart';
 import 'l10n.dart';
+import 'numerals.dart' show kLatinFont, kFontFallback;
 import 'maps/geo_maps.dart';
 import 'screens/info.dart';
 import 'screens/password.dart';
@@ -194,22 +195,34 @@ class _LestangOutilsAppState extends State<LestangOutilsApp> {
             WidgetsBinding.instance.platformDispatcher.platformBrightness ==
                 Brightness.light);
     return MaterialApp(
-      title: 'Lestang Outils',
+      title: 'Lestang - Boîte à outils',
       /* the blue family of the web replaces the purple of the default
          Material 3 seed: every chip, slider, switch and button of the
          application derives from the light blue #3b82f6 ( PATCH213 ),
-         in the light theme like in the dark one */
+         in the light theme like in the dark one.
+         The font of the site everywhere: styles.css reads
+         "Segoe UI", system-ui, -apple-system, sans-serif, the theme
+         sets Segoe UI for every text, digit, hour and temperature,
+         whatever the display language; the fallback walks the CJK
+         companions for the hanzi ( YaHei, PingFang, Noto ), the
+         simplified and the traditional share the stack; on Apple
+         Segoe UI does not exist and the system answers, SF Pro, the
+         -apple-system of the site ( lot 136 ) */
       theme: light
           ? ThemeData(
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(
                   seedColor: const Color(0xff3b82f6),
-                  brightness: Brightness.light))
+                  brightness: Brightness.light),
+              fontFamily: kLatinFont,
+              fontFamilyFallback: kFontFallback)
           : ThemeData(
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(
                   seedColor: const Color(0xff3b82f6),
-                  brightness: Brightness.dark)),
+                  brightness: Brightness.dark),
+              fontFamily: kLatinFont,
+              fontFamilyFallback: kFontFallback),
       home: Scaffold(
         bottomNavigationBar: const StatusBar(),
         body: DecoratedBox(

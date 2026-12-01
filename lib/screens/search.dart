@@ -1,10 +1,11 @@
 /* Search: the appearance and the settings of the web ported to the
-   app. The glass bar of 56 px with its magnifier, the blue gradient
-   button waking at the focus, the centered row of the " Rechercher
-   sur {engine} " buttons, one per slot, and the gear opening the
-   settings: the rows of engines with their grouped lists, the custom
-   engines carrying their {q}. A typed address opens as it is, the
-   way of the site.
+   app. The glass bar of 56 px with its magnifier ( the shared
+   template of search_bar.dart, the submit travels with the Enter
+   key ), the centered row of the " Rechercher sur {engine} "
+   buttons, one per slot, and the gear opening the settings: the
+   rows of engines with their grouped lists, the custom engines
+   carrying their {q}. A typed address opens as it is, the way of
+   the site.
    Port of js/outils/recherche.js.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../glass_card.dart';
 import '../l10n.dart';
+import '../search_bar.dart';
 import 'shortcuts.dart' show normalizeUrl;
 
 class SearchEngine {
@@ -156,18 +158,12 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final _field = TextEditingController();
   final _focus = FocusNode();
-  bool _focused = false;
   List<String>? _slots;
   List<CustomEngine>? _custom;
 
   @override
   void initState() {
     super.initState();
-    /* the gradient button of the site wakes with the focus of the
-       bar, the listener carries every change to the build */
-    _focus.addListener(() {
-      if (mounted) setState(() => _focused = _focus.hasFocus);
-    });
     SharedPreferences.getInstance().then((p) {
       if (!mounted) return;
       final raw = p.getStringList('recherche-moteurs');
@@ -288,58 +284,18 @@ class _SearchScreenState extends State<SearchScreen> {
       /* the search block of the web spans 680 px at most */
       maxWidth: 680,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        /* the glass bar of the site: 56 px, the radius of 22, the
-           magnifier at the left, the stronger glass and the blue
-           shadow at the focus; the gradient button wakes with the
-           focus and carries the submit */
-        Row(children: [
-          Expanded(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              height: 56,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(
-                color: _focused ? glassFillStrong(dark) : glassFill(dark),
-                border: Border.all(color: glassBorder(dark)),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: _focused
-                    ? const [
-                        BoxShadow(
-                            color: Color(0x4038bdf8),
-                            offset: Offset(0, 8),
-                            blurRadius: 40)
-                      ]
-                    : const <BoxShadow>[],
-              ),
-              child: Row(children: [
-                const Icon(Icons.search, size: 22),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _field,
-                    focusNode: _focus,
-                    decoration: InputDecoration(
-                      isCollapsed: true,
-                      border: InputBorder.none,
-                      hintStyle: const TextStyle(color: Color(0xff9ca3af)),
-                      hintText:
-                          '${t('rechercher-sur')} ${first.name} ${t('ou-saisir-url')}',
-                    ),
-                    style: const TextStyle(fontSize: 15.5),
-                    onSubmitted: (_) => _doSearch(_slots![0]),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-          if (_focused) ...[
-            const SizedBox(width: 10),
-            _gradientButton(
-              label: Text(t('rechercher')),
-              onPressed: () => _doSearch(_slots![0]),
-            ),
-          ],
-        ]),
+        /* the glass bar of the site, now the shared template: 56 px,
+           the radius of 22, the magnifier at the left, the stronger
+           glass and the blue shadow at the focus. The gradient
+           button of the first port is gone: the Enter key carries
+           the submit, the bar alone stays on the screen */
+        SearchBarTemplate(
+          controller: _field,
+          focusNode: _focus,
+          hint:
+              '${t('rechercher-sur')} ${first.name} ${t('ou-saisir-url')}',
+          onSubmitted: (_) => _doSearch(_slots![0]),
+        ),
         const SizedBox(height: 14),
         /* the centered row of the site: one gradient button per
            engine, the label plain and the engine in bold, the gear
