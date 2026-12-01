@@ -754,6 +754,11 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 126, coeur natif 0.6.3 ( lock seul )** : les trois paquets
+  transitifs du coeur natif poses par le Lot 124 ( cnativeapi,
+  nativeapi, nativeapi_flutter ) passent de 0.6.2 a 0.6.3, une simple
+  revision de maintenance. Le pubspec ne bouge pas, seul le lock
+  avance ; le coeur C se recompile au prochain build.
 - **Lot 125, tuile de raccourci et hauteur non bornee ( code seul )** :
   la montee du Lot 124 ( coeur natif de window_manager ) revele des
   premieres trames ou la fenetre Windows n offre pas encore de hauteur
