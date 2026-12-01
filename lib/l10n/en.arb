@@ -175,6 +175,12 @@
   "grp-frontieres": "Country borders",
   "grp-horloges": "Clocks of marked cities",
   "grp-regles": "Rulers (latitude, longitude)",
+  "pays-nom": "Name",
+  "pays-population": "Population",
+  "pays-langues": "Languages",
+  "pays-monnaies": "Currencies",
+  "pays-superficie": "Area",
+  "pays-indicatifs": "Calling codes",
   "@horloges-plus": {
     "description": "runtime replacement of {n} by the caller",
     "placeholders": {

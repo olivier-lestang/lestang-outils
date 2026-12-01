@@ -40,6 +40,7 @@ import db_versions
 
 import build_countries
 import world_borders_10m
+import world_countries_110m
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 SORTIES = os.path.join(ICI, '..', 'assets', 'db')
@@ -406,6 +407,12 @@ def principal(brut, dossier):
     # fragments b64
     nb, sommets = world_borders_10m.fill(os.path.join(dossier, 'geo.db'))
     print('  Monde : %d contours 1:10M, %d sommets' % (nb, sommets))
+
+    # les pays du monde se peerent a la precision 1:110M : la couche
+    # ne se peint jamais, le clic de la carte monde la lit pour nommer
+    # le pays sous le doigt et remplir le tableau des pays choisis
+    nb, sommets = world_countries_110m.fill(os.path.join(dossier, 'geo.db'))
+    print('  Monde : %d pays 1:110M, %d sommets' % (nb, sommets))
 
     # le HSK est sa propre source de verite : la base existante se
     # recopie telle quelle, elle ne se regenere pas

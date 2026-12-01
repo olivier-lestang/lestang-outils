@@ -23,8 +23,10 @@ import 'map_styles.dart';
 import 'world_data.dart';
 import 'world_projection.dart';
 
-/* the layers and points of the world map in the database */
-const worldLayers = <String>['frontieres'];
+/* the layers and points of the world map in the database: the
+   country layer never paints, the tap of the card reads it to name
+   the country under the finger */
+const worldLayers = <String>['frontieres', 'pays'];
 const worldPoints = <String>['villes'];
 
 /* a world map style: gradient background, land, borders, night veil,

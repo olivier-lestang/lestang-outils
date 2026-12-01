@@ -754,6 +754,26 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 137, cartes : lignes de transport, stations au survol, tableau
+  des pays et horloges centrees** : quatre travaux d Olivier. ( 1 )
+  FRANCE : transportColorOf coupe la couleur au deuxieme pipe (
+  widfT3a|#FF5A00|T3a ), les lignes villes-transports a trois champs
+  peignaient en couleur de repli, chaque ligne retrouve sa teinte.
+  ( 2 ) STATIONS : les etiquettes de lgv-stations et paris-stations
+  quittent labelsMinZoom ( france et union ), les noms ne se peignent
+  plus, la bulle flottante du survol reste le seul nom ( module
+  commun aux trois cartes ). ( 3 ) UNION ET MONDE : un clic sur un
+  pays ouvre sous le plan le tableau de toutes les informations de la
+  base ( nom, population, langues, monnaies, superficie, indicatifs
+  ), un pays par colonne dans l ordre des clics, un second clic le
+  retire ; la carte monde lit la nouvelle couche pays 1:110M (
+  tools/world_countries_110m.py, world-countries-110m.b64, 286
+  anneaux ISO, jamais peinte, lue par le clic ), la carte union lit
+  membres et autres ; un clic pres d une ville garde sa bulle, six
+  cles pays-* rejoignent les huit ARB. ( 4 ) MONDE : la rangee des
+  horloges se centre ( WrapAlignment.center ). Runbook : python
+  tools\build_db.py puis commiter assets\db\geo.db et
+  assets\db\versions.json ( tiles.db inchangee ).
 - **Lot 136, gabarits : chiffres, polices, barres de recherche et
   blocs ( code seul )** : sept travaux d Olivier. ( 1 ) METEO :
   les barres de temperature gravissent la gamme un degre a la fois (

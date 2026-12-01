@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import '../database.dart' as db;
 import '../countries.dart' show countryName;
 import '../l10n.dart' show translate, populationLabel;
-import '../numerals.dart' show formatClock;
+import '../numerals.dart' show formatClock, formatInt;
 import 'departments.dart';
 import 'map_settings.dart';
 import 'map_styles.dart';
@@ -30,12 +30,16 @@ import 'tile_store.dart';
 /* ---------------- the styles ( map_styles.dart ) ---------------- */
 
 /* the colour of a transport line: the label of the base carries it
-   behind a pipe ( m1|#FFBE00 ), the colour of the style answers the
-   bare records */
+   behind a pipe ( m1|#FFBE00 ), the style answers the bare records;
+   the lines of the towns carry their badge behind a second pipe
+   ( widfT3a|#FF5A00|T3a ), the colour stops at the next pipe */
 Color transportColorOf(String label, Color fallback) {
-  final k = label.indexOf('|');
+  var k = label.indexOf('|');
   if (k < 0) return fallback;
-  final v = int.tryParse('0xff${label.substring(k + 1).replaceFirst('#', '')}');
+  var c = label.substring(k + 1);
+  final cut = c.indexOf('|');
+  if (cut >= 0) c = c.substring(0, cut);
+  final v = int.tryParse('0xff${c.replaceFirst('#', '')}');
   return v == null ? fallback : Color(v);
 }
 
@@ -109,8 +113,6 @@ MapSettings franceSettings(bool light) => MapSettings(
         'chefs-lieux': 3,
         'sous-prefectures': 8,
         'villes': 7,
-        'lgv-stations': 5,
-        'paris-stations': 30,
       },
       Rect.fromLTRB((2.30 - 6.0) * 0.6918, 51.85, (2.30 + 6.0) * 0.6918, 41.35),
     );
@@ -190,7 +192,6 @@ MapSettings unionSettings(bool light) => MapSettings(
       {
         'capitales': -1,
         'villes': 6,
-        'lgv-stations': 5,
       },
       Rect.fromLTRB((15.0 - 23.0) * 0.6918, 67.0, (15.0 + 23.0) * 0.6918, 35.0),
     );
@@ -1907,10 +1908,185 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void _handleTap(Offset global, bool light) {
     final box = _tapBox();
     if (!mounted || box == null) return;
-    _showBubble(global, _infoAt(box.globalToLocal(global), box.size, light),
-        light,
+    final scene = box.globalToLocal(global);
+    /* the cards of the Union and of the world answer the tap of a
+       country: the country joins the table under the plan, a second
+       tap on it takes it out; a city under the finger keeps its
+       bubble, the empty parts stay silent */
+    if (widget.map == 'union' || widget.map == 'monde') {
+      final cc = _countryAt(scene, box.size, light);
+      if (cc != null) {
+        _toggleCountry(cc);
+        _hideBubble();
+        return;
+      }
+    }
+    _showBubble(global, _infoAt(scene, box.size, light), light,
         ttl: const Duration(seconds: 3));
   }
+
+  /* the ISO code of the country under the finger of the Union and of
+     the world cards, null over a city, over the sea or over the empty
+     parts: the polygon answers only when no marked city sits within
+     the radius of its own bubble */
+  String? _countryAt(Offset scene, Size size, bool light) {
+    final settings = _settings(light);
+    final b = settings.bounds;
+    final inverseScale = 1.0 / _transformation.value.getMaxScaleOnAxis();
+    final rulers = widget.map == 'monde' && (_groups['regles'] ?? true);
+    final fit = mapFit(b, size,
+        rulers: rulers, inverseScale: inverseScale);
+    final scale = fit.scale;
+    final px = (scene.dx - fit.dx) / scale;
+    final py = (fit.dy - scene.dy) / scale;
+    if (widget.map == 'union') {
+      final shown = _visiblePoints();
+      for (final list in shown.values) {
+        for (final v in list) {
+          final dd = (v.x - px) * (v.x - px) + (v.y - py) * (v.y - py);
+          if (dd * scale * scale < 14.0 * 14.0) return null;
+        }
+      }
+      for (final name in ['membres', 'autres']) {
+        final layer = _layers?[name];
+        if (layer == null) continue;
+        for (final f in layer.features) {
+          if (!f.bounds.contains(Offset(px, py)) ||
+              !_pointInPolygon(px, py, f.points)) {
+            continue;
+          }
+          if (f.label.length == 2) return f.label;
+        }
+      }
+      return null;
+    }
+    /* the world: the inversion of the Equal Earth oval reads the
+       longitude and the latitude under the finger, the rings of the
+       country layer answer in raw degrees */
+    if (_equalEarth) {
+      final nx = px / eeAspect;
+      if (nx.abs() > 1 || py.abs() > 1) return null;
+      final inv = eeInv(nx, py);
+      final edge = ee(inv[1], 180.0).dx;
+      if (nx.abs() > edge) return null;
+      return _worldCountryAt(
+          ((inv[0] + _worldCenter + 540) % 360) - 180, inv[1]);
+    }
+    if (px.abs() > 2 || py.abs() > 1) return null;
+    final cities = _visiblePoints()['villes'] ?? const <db.NamedPoint>[];
+    if (worldCityAt(px, py, cities, 20 * 20 / (scale * scale), _worldCenter,
+            equalEarth: false) !=
+        null) {
+      return null;
+    }
+    return _worldCountryAt(
+        ((px * 90.0 + _worldCenter + 540) % 360) - 180, py * 90.0);
+  }
+
+  /* the country ring of the world layer under a longitude and a
+     latitude: the frame answers first, the ray casting only runs
+     inside it */
+  String? _worldCountryAt(double lon, double lat) {
+    final layer = _layers?['pays'];
+    if (layer == null) return null;
+    for (final f in layer.features) {
+      if (!f.bounds.contains(Offset(lon, lat)) ||
+          !_pointInPolygon(lon, lat, f.points)) {
+        continue;
+      }
+      if (f.label.length == 2) return f.label;
+    }
+    return null;
+  }
+
+  /* the countries of the table, loaded once: the click of a country
+     never waits, the rows read this map */
+  Map<String, db.Country>? _countryRows;
+  Future<void> _ensureCountryRows() async {
+    if (_countryRows != null) return;
+    final list = await db.countries();
+    if (!mounted) return;
+    setState(() {
+      _countryRows = {for (final c in list) c.code: c};
+    });
+  }
+
+  /* the chosen countries in the order of their clicks, one column of
+     the table each */
+  final List<String> _selectedCountries = [];
+  void _toggleCountry(String cc) {
+    if (!_selectedCountries.contains(cc)) {
+      _selectedCountries.add(cc);
+      _ensureCountryRows();
+    } else {
+      _selectedCountries.remove(cc);
+    }
+    setState(() {});
+  }
+
+  /* the table of the chosen countries under the plan: one column per
+     country, one row per field of the table countries of the base,
+     the numbers follow the convention of the display language */
+  Widget _countryTable() {
+    final rows = _countryRows;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final line = light ? const Color(0xffdee2e6) : const Color(0xff495057);
+    final labelStyle = TextStyle(
+        fontSize: 12,
+        color: light ? const Color(0xff868e96) : const Color(0xffadb5bd));
+    db.Country? country(String cc) => rows?[cc];
+    String text(db.Country c) => countryName(c.code, c.name);
+    String langs(db.Country c) => c.languages.join(', ');
+    String monnaies(db.Country c) => [
+          for (final m in c.currencies)
+            (m['nom'] ?? m['code'] ?? '').toString()
+        ].join(', ');
+    String superficie(db.Country c) => c.area == null
+        ? '-'
+        : '${formatInt(c.area!.round())} km\u00b2';
+    String indicatifs(db.Country c) => c.callingCodes.join(' ');
+    final fields = <String, String Function(db.Country)>{
+      'pays-nom': text,
+      'pays-population': (c) =>
+          c.population == null ? '-' : formatInt(c.population!),
+      'pays-langues': langs,
+      'pays-monnaies': monnaies,
+      'pays-superficie': superficie,
+      'pays-indicatifs': indicatifs,
+    };
+    final known = [
+      for (final cc in _selectedCountries)
+        if (country(cc) != null) country(cc)!
+    ];
+    final bodyStyle = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(),
+          border: TableBorder.all(color: line, width: 0.5),
+          children: [
+            for (final e in fields.entries)
+              TableRow(children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 8, vertical: 4),
+                  child: Text(translate(e.key), style: labelStyle),
+                ),
+                for (final c in known)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 4),
+                    child: Text(e.value(c), style: bodyStyle),
+                  ),
+              ]),
+          ],
+        ),
+      ),
+    );
+  }
+
 
   /* the bubble follows the mouse like the tooltip of the web: the text
      recomputes under the pointer, nothing shows over the parts without
@@ -2332,6 +2508,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
               child: Wrap(
+                alignment: WrapAlignment.center,
                 spacing: 10,
                 runSpacing: 4,
                 children: [for (final cell in _cityClocks()) cell],
@@ -2433,6 +2610,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           ]);
         }),
       ),
+      /* the table of the countries chosen by their clicks, under the
+         plan of the cards of the Union and of the world */
+      if ((widget.map == 'union' || widget.map == 'monde') &&
+          _selectedCountries.isNotEmpty)
+        _countryTable(),
     ]);
   }
 }

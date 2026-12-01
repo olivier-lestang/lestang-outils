@@ -175,6 +175,12 @@
   "grp-frontieres": "国界",
   "grp-horloges": "所选城市的时钟",
   "grp-regles": "标尺（纬度、经度）",
+  "pays-nom": "名称",
+  "pays-population": "人口",
+  "pays-langues": "语言",
+  "pays-monnaies": "货币",
+  "pays-superficie": "面积",
+  "pays-indicatifs": "电话区号",
   "@horloges-plus": {
     "description": "runtime replacement of {n} by the caller",
     "placeholders": {
