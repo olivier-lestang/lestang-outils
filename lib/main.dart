@@ -401,6 +401,7 @@ class SidePanel extends StatelessWidget {
     Widget iconOf(String key) => switch (key) {
           'hsk' => chinaFlag(),
           'france' => const CardIcon('france'),
+          'union' => const CardIcon('europe'),
           'europe' => const CardIcon('europe'),
           'monde' => const CardIcon('monde'),
           'météo' => const Icon(Icons.wb_sunny),
@@ -412,6 +413,18 @@ class SidePanel extends StatelessWidget {
           'réglages' => settingsIcon(),
           'infos' => infoIcon(),
           _ => const SizedBox.shrink(),
+        };
+    /* the short name and the tooltip of one card: the label of the
+       panel and the full name of the tool differ for many cards */
+    (String, String) labelsOf(String key) => switch (key) {
+          'france' => ('france', 'app-france'),
+          'union' => ('europe', 'app-union'),
+          'monde' => ('monde', 'app-monde'),
+          'raccourcis' => ('signets', 'raccourcis'),
+          'pdf' => ('compresseur', 'app-pdf'),
+          'qr' => ('qr', 'app-qr'),
+          'réglages' => ('parametres', 'parametres'),
+          _ => (key, key),
         };
     /* the rows of one category: the conjugations walk two by two,
        the tools go three by three */
@@ -464,8 +477,8 @@ class SidePanel extends StatelessWidget {
                   for (final key in row)
                     key.startsWith('conj-')
                         ? conj(key.substring(5), cardKeys.indexOf(key))
-                        : button(cardKeys.indexOf(key), iconOf(key), key,
-                            key == 'réglages' ? 'parametres' : key)
+                        : button(cardKeys.indexOf(key), iconOf(key),
+                            labelsOf(key).$1, labelsOf(key).$2)
                 ]),
             ],
           ],

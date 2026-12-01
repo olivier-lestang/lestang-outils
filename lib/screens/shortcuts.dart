@@ -100,33 +100,47 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
   }
 
   Future<void> _edit([int? index]) async {
+    final t = widget.translator;
     final name = TextEditingController();
     final url = TextEditingController();
+    final urlFocus = FocusNode();
     if (index != null && _list != null && index < _list!.length) {
       name.text = _list![index].name;
       url.text = _list![index].url;
     }
-    await showDialog<bool>(
+    /* the Enter key walks the fields of the site: the first one hands
+       the focus to the second, the second one closes the box and
+       saves, the same way as the save button */
+    final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-            index == null ? widget.translator('ajouter') : widget.translator('editer')),
+        title:
+            Text(index == null ? t('ajouter') : t('editer')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
             controller: name,
-            decoration: InputDecoration(labelText: widget.translator('nom')),
+            autofocus: true,
+            decoration: InputDecoration(labelText: t('nom')),
+            onSubmitted: (_) => urlFocus.requestFocus(),
           ),
           TextField(
             controller: url,
-            decoration: InputDecoration(labelText: widget.translator('adresse')),
+            focusNode: urlFocus,
+            decoration: InputDecoration(labelText: t('adresse')),
+            onSubmitted: (_) => Navigator.pop(context, true),
           ),
         ]),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context), child: const Text('OK')),
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t('annuler'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(t('enregistrer'))),
         ],
       ),
     );
+    if (ok != true) return;
     {
       /* the address repairs itself here: the scheme and the www. join
          before the record meets the disk */
@@ -229,12 +243,15 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
   }
 
   /* one tile of the grid: the pastille over the label, the three dots
-     in the corner, the dashed outline in the move mode */
+     in the corner ( awake only under the mouse, the way of the site,
+     the touch keeps them through the long press ), the dashed outline
+     in the move mode */
   Widget _tile(int i, bool dark) {
-    final t = widget.translator;
     final s = _list![i];
-    final moving = i == _moveSource;
-    return InkWell(
+    return _HoverTile(
+      moving: i == _moveSource,
+      shortcut: s,
+      tooltip: widget.translator('options'),
       onTap: () {
         if (_moveSource >= 0) {
           _handleMove(i);
@@ -242,45 +259,8 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
           _open(i);
         }
       },
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        width: 104,
-        padding: const EdgeInsets.fromLTRB(8, 18, 8, 14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-              color: moving
-                  ? const Color(0xccffd25e)
-                  : Colors.transparent,
-              width: 1.5),
-          color: moving
-              ? const Color(0x24ffd25e)
-              : Theme.of(context).colorScheme.onSurface.withOpacity(.04),
-        ),
-        child: Stack(children: [
-          Column(children: [
-            _TileIcon(s),
-            const SizedBox(height: 10),
-            Text(
-              s.name.isEmpty ? s.domain : s.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
-            ),
-          ]),
-          Positioned(
-            top: -10,
-            right: -8,
-            child: IconButton(
-              icon: const Icon(Icons.more_vert, size: 16),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              tooltip: t('options'),
-              onPressed: () => _menu(i),
-            ),
-          ),
-        ]),
-      ),
+      onLongPress: () => _menu(i),
+      onMenu: () => _menu(i),
     );
   }
 
@@ -315,6 +295,98 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
           const SizedBox(height: 10),
           Text(t('ajouter'), style: const TextStyle(fontSize: 12.5)),
         ]),
+      ),
+    );
+  }
+}
+
+/* The tile itself: the mouse wakes the three dots of the corner
+   ( the site keeps them hidden until the hover ), the touch opens
+   the same menu through the long press; the pastille and the name
+   stay centred, the Stack expands so the column fills the tile. */
+class _HoverTile extends StatefulWidget {
+  final bool moving;
+  final Shortcut shortcut;
+  final String tooltip;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback onMenu;
+  const _HoverTile({
+    required this.moving,
+    required this.shortcut,
+    required this.tooltip,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onMenu,
+  });
+
+  @override
+  State<_HoverTile> createState() => _HoverTileState();
+}
+
+class _HoverTileState extends State<_HoverTile> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.shortcut;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: InkWell(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 104,
+          padding: const EdgeInsets.fromLTRB(8, 18, 8, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: widget.moving
+                    ? const Color(0xccffd25e)
+                    : Colors.transparent,
+                width: 1.5),
+            color: widget.moving
+                ? const Color(0x24ffd25e)
+                : Theme.of(context).colorScheme.onSurface.withOpacity(.04),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _TileIcon(s),
+                  const SizedBox(height: 10),
+                  Text(
+                    s.name.isEmpty ? s.domain : s.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ],
+              ),
+              Positioned(
+                top: -10,
+                right: -8,
+                child: AnimatedOpacity(
+                  opacity: _hover ? 1 : 0,
+                  duration: const Duration(milliseconds: 120),
+                  child: IconButton(
+                    icon: const Icon(Icons.more_vert, size: 16),
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 32, minHeight: 32),
+                    tooltip: widget.tooltip,
+                    onPressed: widget.onMenu,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

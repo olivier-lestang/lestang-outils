@@ -276,6 +276,18 @@ def principal(brut, dossier):
                 pt('france', couche, f[0], float(f[1]) * COS, float(f[2]),
                    '|'.join(f[3:]))
 
+    # neighbouring countries behind the territory of the France card
+    # ( the PATCH230 of the web ): one contour per country, the map
+    # draws the layer before the departements
+    if 'FR_NAT_STR' in brut:
+        n = 0
+        for e in brut['FR_NAT_STR'].split(';'):
+            iso, p = contour_pays(e, joint, COS)
+            if iso and len(p) > 2:
+                geom('france', 'voisins', p, iso)
+                n += 1
+        print('  voisins de la France : %d contours' % n)
+
     # ---------------------------------------------- carte de l Union
     for couche, cle in [('membres', 'UE_MEMBERS_STR'), ('autres', 'UE_OTHERS_STR'),
                         ('hors-ue', 'UE_HORSNE_STR'), ('hors-ue-2', 'UE_HORS2_STR'),
