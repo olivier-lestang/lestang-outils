@@ -1,6 +1,8 @@
 /* The weather sources: the label of a city names its provider, and
    the French forecasts travel through the API of Open-Meteo, the
    label says so. SPDX-License-Identifier: MIT. */
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/l10n.dart';
 import 'package:lestang_outils/screens/weather.dart';
@@ -35,5 +37,32 @@ void main() {
     expect(weekBounds(days), [8, 20]);
     expect(weekBounds(const [WeatherDay(3, null, 5, 9)]), [5, 9]);
     expect(weekBounds(const []), [0, 1]);
+  });
+
+  /* the color ladder of the temperatures: the frost sits in the
+     blues, the heat in the reds, the walk between two stops blends
+     the neighbours */
+  test('the colors of the temperatures follow the weather ladder', () {
+    expect(tempColor(-30), const Color(0xFF7C3AED));
+    expect(tempColor(40), const Color(0xFFB91C1C));
+    expect(tempColor(0), const Color(0xFF38BDF8));
+    /* cold stays cold, warm stays warm: the extremes clamp */
+    expect(tempColor(5).blue, greaterThan(tempColor(5).red));
+    expect(tempColor(28).red, greaterThan(tempColor(28).blue));
+  });
+
+  /* the city keeps its source through the trip to the settings: a
+     block without a choice stays default, the chosen source reads
+     back on its return */
+  test('the chosen source of a city survives the settings', () {
+    final defaut = const WeatherCity('Paris', 'FR', 48.85, 2.35);
+    expect(sourceOf(defaut), 'meteofrance');
+    expect(WeatherCity.fromJson(defaut.toJson())!.source, null);
+    final choisie = const WeatherCity('Paris', 'FR', 48.85, 2.35, 'wttr');
+    expect(sourceOf(choisie), 'wttr');
+    expect(WeatherCity.fromJson(choisie.toJson())!.source, 'wttr');
+    /* the private aggregators sit under the public organisms */
+    expect(publicSources, contains('meteofrance'));
+    expect(privateSources, contains('wttr'));
   });
 }
