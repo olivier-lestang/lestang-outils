@@ -915,9 +915,18 @@ Future<WeatherReading> _loadHko(WeatherCity v) async {
   return WeatherReading(code, temp, days);
 }
 
-/* orchestrator: the requested source, then Open-Meteo, then wttr.in as
-   a fallback */
-Future<WeatherReading> loadWeather(WeatherCity v, String source) async {
+/* what the loading returns: the reading and the name of the source
+   that actually answered, which is not always the requested one */
+class WeatherAnswer {
+  final WeatherReading reading;
+  final String source;
+  const WeatherAnswer(this.reading, this.source);
+}
+
+/* orchestrator: the requested source, then Open-Meteo twice ( a
+   transient failure deserves a second chance, wttr.in only knows
+   three days ), then wttr.in as the last resort */
+Future<WeatherAnswer> loadWeather(WeatherCity v, String source) async {
   final loaders = <String, Future<WeatherReading> Function(WeatherCity)>{
     'meteofrance': (v2) => _loadOpenMeteo(v2, 'meteofrance'),
     'metno': _loadMetno,
@@ -929,13 +938,30 @@ Future<WeatherReading> loadWeather(WeatherCity v, String source) async {
     'wttr': _loadWttr,
   };
   Object? last;
+  var attempts = 0;
   for (final s in [source, 'open-meteo', 'wttr']) {
     try {
-      if (s == 'open-meteo') return await _loadOpenMeteo(v, 'forecast');
+      if (s == 'open-meteo') {
+        return WeatherAnswer(
+            await _loadOpenMeteo(v, 'forecast'), 'open-meteo');
+      }
       final f = loaders[s];
-      if (f != null) return await f(v);
+      if (f != null) return WeatherAnswer(await f(v), s);
     } catch (e) {
       last = e;
+    }
+    /* the second Open-Meteo attempt waits a little: the failure of
+       the first try is often a transient silence of the network,
+       and wttr.in only knows three days */
+    if (s == 'open-meteo' && attempts == 0) {
+      attempts = 1;
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      try {
+        return WeatherAnswer(
+            await _loadOpenMeteo(v, 'forecast'), 'open-meteo');
+      } catch (e) {
+        last = e;
+      }
     }
   }
   throw last ?? const HttpException('meteo');
@@ -988,6 +1014,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
   List<WeatherCity>? _cities;
   final Map<String, WeatherReading> _readings = {};
   final Map<String, String> _errors = {};
+  /* the source that actually answered for each city: the label of the
+     block tells it, which is not always the requested one */
+  final Map<String, String> _actual = {};
   /* utc offset of every city, in seconds: the sunrise and the sunset
      read on the clock of the city, not on the clock of the user */
   final Map<String, int> _offsets = {};
@@ -1038,7 +1067,12 @@ class _WeatherScreenState extends State<WeatherScreen> {
     }
     try {
       final r = await loadWeather(v, sourceOf(v));
-      if (mounted) setState(() => _readings[v.key()] = r);
+      if (mounted) {
+        setState(() {
+          _readings[v.key()] = r.reading;
+          _actual[v.key()] = r.source;
+        });
+      }
     } catch (e) {
       if (mounted) {
         /* the reason travels with the translated message: the text
@@ -1057,6 +1091,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
       final keys = {for (final c in cities) c.key()};
       _readings.removeWhere((k, _) => !keys.contains(k));
       _errors.removeWhere((k, _) => !keys.contains(k));
+      _actual.removeWhere((k, _) => !keys.contains(k));
     });
     _loadAll();
   }
@@ -1070,6 +1105,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
       if (oldV.key() != newV.key() || oldV.source != newV.source) {
         _readings.remove(oldV.key());
         _errors.remove(oldV.key());
+        _actual.remove(oldV.key());
       }
     });
     writeCities(_cities!);
@@ -1355,7 +1391,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
               for (var i = 0; i < reading.days.length; i++)
                 _dayRow(v, i, bounds),
               const SizedBox(height: 8),
-              Text('${t('source')} : ${sourceLabel(t, sourceOf(v))}',
+              Text(
+                  '${t('source')} : ${sourceLabel(t, _actual[v.key()] ?? sourceOf(v))}',
                   style:
                       const TextStyle(fontSize: 11, color: Colors.grey)),
             ],

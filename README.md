@@ -6,7 +6,7 @@ du standard 2021 (10 969 mots, pinyin, radicaux, traductions française et
 anglaise, voix de l'appareil, ordre
 des traits), cartes géographiques (France,
 Union européenne, Monde, avec jour/nuit et cadrages outre-mer), météo
-multi-sources (open-meteo, Météo-France, wttr, met.no, IPMA, JMA, NWS, BOM,
+multi-sources (open-meteo, Meteo-France, wttr, met.no, IPMA, JMA, NWS, BOM,
 HKO), compresseur de PDF (pdfium via `printing`, réencodage JPEG `image`),
 recherche web paramétrable (47 moteurs), générateur de mot de passe,
 raccourcis, réglages (langue, thème, ordre des cartes, sauvegarde).
@@ -754,6 +754,24 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 131, meteo, source reelle et repli retente ( code seul )** : un
+  bloc pouvait annoncer Open-Meteo en ne montrant que trois jours : la
+  chaine de repli ( source demandee, open-meteo, wttr.in ) tombe en
+  silence sur wttr.in quand Open-Meteo repond mal une fois, et le
+  libelle du bloc restait la source demandee. Deux corrections :
+  ( 1 ) loadWeather retourne un WeatherAnswer ( la lecture et le nom
+  de la source qui a reellement repondu ), le libelle du bas du bloc
+  suit cette source la, le repli ne se deguise plus ; ( 2 ) l echec
+  d Open-Meteo retente une fois apres 800 ms avant de descendre vers
+  wttr.in, qui ne connait que trois jours, le repli court devient
+  rare. Le tableau Informations de la boite des sources se met au
+  niveau du code : seules les previsions de Meteo-France voyagent
+  via Open-Meteo ( horizon du modele de quatre jours, verifie sur
+  l API ), met.no, IPMA, JMA, NWS, BOM et HKO se lisent sur leurs
+  API directes ( la mention via Open-Meteo etait fausse ), les
+  horizons de chaque source entrent dans la colonne utilite (
+  Open-Meteo sept jours, IPMA cinq a sept, JMA un a deux, wttr.in
+  trois en repli ) et wttr.in, absent du tableau, y entre.
 - **Lot 128, meteo, deplacement, sources et pire du jour ( code seul )** :
   un appui long de 1,5 s prend un bloc et le deplace sur un autre
   ( la copie portee grandit, penche et porte une ombre, la place
