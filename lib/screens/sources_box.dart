@@ -68,6 +68,8 @@ const appSources = <_SourceRow>[
       'définitions allemandes'),
   _SourceRow('Słownik warszawski', 'domaine public', 'archive.org',
       '1900-1927', 'définitions polonaises'),
+  _SourceRow('Dictionarul Academiei', 'domaine public', 'dlr1.solirom.ro',
+      '1913-1949', 'définitions roumaines historiques'),
   // maps ( texts of the info screen )
   _SourceRow('IGN Admin Express', 'licence ouverte ( Etalab )',
       'geo.api.gouv.fr', 'en continu', 'communes et départements de France'),

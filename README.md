@@ -735,11 +735,25 @@ Détail du procédé :
   OMP_THREAD_LIMIT, ThreadPool THREADS_OCR defaut = coeurs
   plafonne a 12 pour 16 Go, tranches "ocr 0 k/n" pour
   plusieurs scripts simultanes ), extract ( 1-3 sens par verbe,
-  infinitif roumain obligatoire, coquilles conservees ->
-  tools/da_verbes.json ). Validation bac a sable : index sur la
-  vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
-  sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
-  dans defs et dans definitions ), reprise a l identique.
+  coquilles conservees -> tools/da_verbes.json ; localisation
+  par score, repli flou pour les vedettes defigurees par l OCR,
+  renvois "v. batatori" et series de gloses numerotees
+  acceptees, causes d echec dans da_echecs.json ), retry ( re-
+  OCR des seules pages des echecs apres remplacement du modele
+  ron par tessdata_best, puis extract ). RESULTAT FINAL :
+  1 850 / 1 962 verbes extraits ( 94 %, dont 228 par secours
+  PSM 4 ; progression : 617 -> 1 593 -> 1 714 -> 1 835 ->
+  1 850 ), 112 echecs structurels ( articles absents des pages
+  de l index CLRE ou OCR illisible ), graves par "apply
+  --ecrire" dans conjugation_ro.db comme source historique
+  "Dictionarul Academiei (1913-1949)" ( id 22, declaree dans
+  assets/db/sources.json, ligne du tableau Informations de
+  l app, pool historique du tirage au hasard ro ; le renommage
+  des premieres gravures est fait par tools/da_rename.py ).
+  Validation bac a sable : index sur la vraie base, apply teste
+  sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
+  apres ro. Wiktionary dans defs et dans definitions ),
+  reprise a l identique.
 - **Lot 120, QR, categories et signets ( code seul )** : ( 1 ) Nouveau
   generateur de QR codes dans la categorie Outils, entre Compresseur et
   Mot de passe : portage complet de la maquette HTML du site — moteur
