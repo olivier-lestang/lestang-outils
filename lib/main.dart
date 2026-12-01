@@ -24,6 +24,7 @@ import 'screens/pdf.dart';
 import 'screens/search.dart';
 import 'screens/settings.dart';
 import 'screens/shortcuts.dart';
+import 'screens/sources_box.dart';
 import 'screens/hsk.dart';
 import 'screens/weather.dart';
 import 'workers.dart';
@@ -103,12 +104,21 @@ const _bgDark = LinearGradient(
     end: Alignment.bottomRight,
     colors: [Color(0xff101c33), Color(0xff16233f), Color(0xff1b2a4a)]);
 
-/* the app bar of the two windows wears the gradient of the web */
+/* the app bar of the two windows wears the gradient of the web; every
+   screen shares this template, the information button it carries opens
+   the table of the sources of the application */
 PreferredSizeWidget gradientAppBar(String title) => AppBar(
       title: Text(title),
       flexibleSpace: Container(
           decoration: const BoxDecoration(gradient: appGradient)),
       foregroundColor: Colors.white,
+      actions: [
+        Builder(
+            builder: (context) => IconButton(
+                tooltip: translate('infos'),
+                icon: const Icon(Icons.info_outline),
+                onPressed: () => showSourcesBox(context))),
+      ],
     );
 
 class LestangOutilsApp extends StatefulWidget {

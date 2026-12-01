@@ -740,6 +740,27 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 118, le bouton Informations et le tableau des sources ( code seul
+  )** : le gabarit de la barre d application, gradientAppBar, porte
+  desormais un bouton Informations qui ouvre la boite flottante SourcesBox
+  sur chaque ecran : le tableau de cinq colonnes ( nom, licence, site
+  web, publication, utilite ) liste toutes les sources de l application
+  — les 21 sources de conjugaison de sources.json, les donnees des
+  cartes ( IGN Admin Express, Eurostat GISCO, Natural Earth,
+  HydroRIVERS, UNECE, MarineRegions, GeoNames, OpenStreetMap ), Wikidata
+  et flag-icons, les sources du HSK ( norme GF 0025-2021,
+  complete-hsk-vocabulary, CC-CEDICT, CFDICT, Make Me a Hanzi, polices
+  Arphic ) et les fournisseurs meteo ( Open-Meteo, Meteo-France, MET
+  Norvege, IPMA, JMA, NWS, BOM, HKO ) ; le site web de chaque source
+  ouvre le navigateur, le contenu du tableau reste en francais comme
+  l ecran Informations, le titre et les tetes de colonnes suivent la
+  langue de l interface ( cinq nouvelles cles l10n x 8 langues,
+  regenerees depuis les ARB par tools/arb_to_l10n.py ). Les sept cles
+  des lots 114-115 ( favoris, PDF des verbes, meteo ), ajoutees a la
+  main dans l10n.dart, manquaient des fichiers ARB : elles vivent
+  desormais dans les huit ARB, la source de verite. flutter analyze
+  : 107 infos, 0 erreur ; flutter test : TESTS OK: 158 + meteo + PDF,
+  All tests passed.
 - **Lot 117, les favicons dans le dossier support ( code seul
   )** : le png des domaines quittait le dossier temporaire, mange
   du nettoyeur de disque de Windows, de la purge de /tmp au
