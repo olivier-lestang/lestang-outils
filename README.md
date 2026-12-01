@@ -969,6 +969,56 @@ Détail du procédé :
   roumain : Segoe UI sous Windows, Roboto sous Android, DejaVu sous
   Linux ). TESTS OK: 158 ( plus le document PDF des neuf langues :
   en-tete %PDF et pages a l appui ).
+- **Lot 124, les instituts de numerisation au tableau des sources
+  ( code seul )** : le tableau du bouton Informations credite
+  aussi les instituts qui ont numerise les dictionnaires, avec
+  la licence qu ils accordent. ( 1 ) Dictionarul Academiei : la
+  numerisation anastatique est l oeuvre du CLRE ( Corpus
+  lexicografic romanesc electronic ), projet fondamental de
+  l Academia Romana mene au departement de lexicologie et
+  lexicographie de l Institutul de Filologie Romana « A.
+  Philippide » ( filiala Iasi ), lancee dans un projet UEFISCDI
+  2010-2013 ; pas de licence formelle : les donnees SOLIROM sont
+  en acces libre pour le public et l institut publie son mode
+  de citation ( ligne du tableau : acces libre, citation
+  souhaitee ). ( 2 ) Internet Archive : les scans des
+  dictionnaires historiques ( Petrocchi, Figueiredo, Sanders,
+  Slownik warszawski ), domaine public. ( 3 ) Project
+  Gutenberg : la transcription du Webster 1913, source du
+  GCIDE, domaine public. ( 4 ) Wikimedia Foundation : la
+  fondation qui heberge les Wiktionnaires et Wikidata ( CC
+  BY-SA 4.0 ). L Academie francaise et la Real Academia
+  publient elles-memes leurs editions historiques ( 8e
+  1932-1935, 1913-1914 ) : l institut est deja la ligne du
+  dictionnaire, le tableau ne le repete pas.
+- **Lot 123, restauration des accents du français des sens du
+  Dictionarul Academiei ( script )** : l OCR Tesseract ( modele
+  ron standard comme tessdata_best, essayes sur la page « abate »
+  du scan CLRE ) n ecrit aucun accent français, les gloses du DA
+  sont donc arrivees sans eux ; tools/da_accents.py les restaure
+  par le lexique des definitions françaises de conjugation_fr.db.
+  La carte sans-accent -> accent ne retient que les candidats
+  uniques assez frequents, et la restauration ne touche un mot
+  que s il n est ni un mot roumain ( definitions ro. Wiktionary +
+  lexiques du depot ), ni une abreviation de dictionnaire, ni un
+  mot français courant ecrit sans accent ; un point final de
+  phrase ne bloque pas. Les cles refusees sont verifiees une a
+  une : mots roumains sans diacritique ( « dela » = de la,
+  « regal », « regi », « regiment », « complement », « jure »,
+  « bati », « scene », « ecu », « alle » ), mauvais mot français
+  rendu par l OCR ( « metre » = mettre, « coiter » = couter,
+  « mere » = mener ), formes ambigues ( « fosse », « gonfle »,
+  « jetes », « delivre » ). Sur la base passee au lot 122 :
+  173 sens modifies, 173 segments du payload, 538 mots
+  retrouvent leur accent ( etre, separer, decouvrir, proteger,
+  defendre, etablir, tete, apres, aupres, armee, epouvante...
+  « Devier » devient « Dévier » ). Le rapport liste les formes
+  laissees a trancher a la main ( « place », « ferme », « garde »,
+  « passe », « chasse », « force »... et « reconnaitre », la
+  forme nue etant attestee dans la base française ). Tour a
+  blanc sans --ecrire, idempotent, ne touche que la source DA (
+  la definition ro. Wiktionary reste en tete ), a lancer de la
+  racine apres da_modern.py, puis committer la base.
 - **Lot 122, la modernisation du roumain des sens du Dictionarul
   Academiei ( script )** : tools/da_modern.py passe les sens DA
   de l orthographe de 1904 a celle d aujourd hui, la ou la

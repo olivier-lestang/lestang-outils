@@ -70,6 +70,19 @@ const appSources = <_SourceRow>[
       '1900-1927', 'définitions polonaises'),
   _SourceRow('Dictionarul Academiei', 'domaine public', 'dlr1.solirom.ro',
       '1913-1949', 'définitions roumaines historiques'),
+  // institutes behind the digitizations of the dictionaries
+  _SourceRow(
+      'Academia Romana ( Institutul de Filologie Romana A. Philippide )',
+      'accès libre, citation souhaitée', 'clre.solirom.ro', '2010-2013',
+      'numérisation du Dictionarul Academiei ( corpus CLRE, Iași )'),
+  _SourceRow('Internet Archive', 'domaine public', 'archive.org',
+      'en continu',
+      'scans des dictionnaires historiques ( Petrocchi, Figueiredo, Sanders, Słownik warszawski )'),
+  _SourceRow('Project Gutenberg', 'domaine public', 'gutenberg.org',
+      'en continu', 'transcription du Webster 1913 ( source du GCIDE )'),
+  _SourceRow('Wikimedia Foundation', 'CC BY-SA 4.0',
+      'wikimediafoundation.org', 'en continu',
+      'les Wiktionnaires et Wikidata ( fondation qui les héberge )'),
   // maps ( texts of the info screen )
   _SourceRow('IGN Admin Express', 'licence ouverte ( Etalab )',
       'geo.api.gouv.fr', 'en continu', 'communes et départements de France'),
