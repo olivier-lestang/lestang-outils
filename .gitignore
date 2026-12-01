@@ -21,3 +21,5 @@ Desktop.ini
 
 # Python
 __pycache__/
+# Corpus Kott ( OCR brut, ~40 Mo )
+tools/kott_ocr/

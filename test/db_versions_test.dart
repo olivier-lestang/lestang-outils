@@ -2,9 +2,11 @@
    assets/db carries in its meta table the content fingerprint that
    assets/db/versions.json lists ( openAssetDb compares the two, the
    installed copy of a rebuilt database always refreshes on the
-   user's machine ), and every language whose definitions cite a
+   user's machine ), every language whose definitions cite a
    historical dictionary keeps a non-empty historic pool for the
-   random verb button. A host without the sqlite3 native library
+   random verb button, and the Czech Kott attestations of kott.db
+   feed the badge of the conjugation screen and the historic pool
+   of the Czech draw. A host without the sqlite3 native library
    skips silently.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
@@ -52,8 +54,8 @@ void main() {
        Academia, Italian Petrocchi, Portuguese Figueiredo, German
        Sanders, Polish Słownik warszawski, Romanian Academia ) draw
        their random verbs from that pool first; Czech only knows the
-       Wiktionary, its pool stays empty and the draw falls back on
-       the defined pool */
+       Wiktionary in its definitions, its pool widens with the Kott
+       attestations of kott.db ( next test ) */
     const langues = ['fr', 'en', 'es', 'it', 'pt', 'de', 'pl', 'ro'];
     for (final lg in langues) {
       final db = sqlite3.open('assets/db/conjugation_$lg.db',
@@ -67,5 +69,34 @@ void main() {
               'button would draw Wiktionary-only verbs');
       db.dispose();
     }
+  });
+
+  test('the Czech pool of the draw reads the Kott attestations', () {
+    /* kott.db holds the attestations of the Czech dictionary of Kott
+       ( 1878-1893 ): the badge of the conjugation screen reads the
+       attested headword, the draw adds the attested verbs to the
+       historic pool of the Czech language; every attestation must
+       cite a verb of the Czech conjugation database, otherwise the
+       badge and the pool would speak of a verb the app cannot show */
+    final db = sqlite3.open('assets/db/kott.db', mode: OpenMode.readOnly);
+    final rs = db.select('SELECT verb FROM kott');
+    expect(rs, isNotEmpty, reason: 'kott.db carries no attestation');
+    expect(rs.length, greaterThan(3000),
+        reason: 'kott.db carries only ${rs.length} attestations, the '
+            'extraction chain of tools/kott_extract.py produces about '
+            '3 600');
+    final cs = sqlite3.open('assets/db/conjugation_cs.db',
+        mode: OpenMode.readOnly);
+    final verbs = {
+      for (final r in cs.select('SELECT DISTINCT verb FROM verbs'))
+        r['verb'] as String
+    };
+    cs.dispose();
+    for (final r in rs) {
+      expect(verbs.contains(r['verb'] as String), isTrue,
+          reason: 'the attestation of ${r['verb']} cites a verb absent '
+              'from the Czech conjugation database');
+    }
+    db.dispose();
   });
 }

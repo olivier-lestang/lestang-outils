@@ -418,14 +418,40 @@ class _VerbCardState extends State<_VerbCard> {
             '${t('dé-aux')} : ${cap['auxiliaire']}'
             '${cap.containsKey('groupe') ? ' • ${t('dé-groupe')} ${cap['groupe']}' : ''}',
             style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
-      Text(
-          j.verbSource(v) == 'w' ? t('src-wikt') : t('src-gene'),
-          style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withOpacity(.55))),
+      /* the line of the conjugation source, followed by the badge of
+         the Kott dictionary ( 1878-1893 ) when the verb carries a
+         Czech attestation: the tooltip gives the attested headword
+         of the dictionary, kott.db holds one per attested verb */
+      Wrap(spacing: 7, crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+        Text(j.verbSource(v) == 'w' ? t('src-wikt') : t('src-gene'),
+            style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withOpacity(.55))),
+        if (j.kottOf(v).isNotEmpty)
+          Tooltip(
+              message: '${t('kott-atteste')} : ${j.kottOf(v)}',
+              child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withOpacity(.30))),
+                  child: Text('Kott 1878-1893',
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withOpacity(.55))))),
+      ]),
       const SizedBox(height: 8),
     ];
     if (language == 'en') {

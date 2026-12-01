@@ -1,6 +1,7 @@
 /* Access to the embedded SQLite databases: one database per domain,
    the conjugations of each language ( conjugation_xx.db ), the maps
-   and the countries ( geo.db ), the Chinese vocabulary ( hsk.db ).
+   and the countries ( geo.db ), the Chinese vocabulary ( hsk.db ),
+   the Czech dictionary attestations ( kott.db, Kott 1878-1893 ).
    They travel in the assets under assets/db/, the first opening of
    each copies it to the application folder; the copy is refreshed
    whenever its stamped version ( meta table ) differs from the
@@ -147,22 +148,37 @@ Future<ConjugTables> conjugationTables(String language) async {
      stays empty and the draw falls back on the second; ro carries
      the Dictionarul Academiei ( 1913-1949 ), its first pool is the
      verbs of the Academia */
-  List<String> verbsOf(String sql) => [
+  Set<String> verbsOf(String sql) => {
         for (final r in db.select(sql)) r['verb'] as String
-      ];
+      };
   final historic = verbsOf(
       'SELECT DISTINCT d.verb FROM definitions d JOIN sources s'
       ' ON s.id = d.source_id WHERE s.name NOT LIKE \'%Wiktionary%\''
       ' AND s.name NOT LIKE \'%Wiktionnaire%\'');
   final defined =
       verbsOf('SELECT DISTINCT verb FROM definitions');
+  /* the Czech attestations of Kott ( 1878-1893 ) live in their own
+     database, like the geography in geo.db: the conjugation databases
+     keep an identical schema ( the workshop verify enforces it ).
+     The badge of the conjugation screen reads the attested headword,
+     the draw widens the historic pool of the Czech language with the
+     attested verbs: they carry the meaning of a dictionary of the
+     domain, the same title as the other historic pools */
+  final kott = <String, String>{};
+  if (language == 'cs') {
+    final kdb = await openAssetDb('kott.db');
+    for (final r in kdb.select('SELECT verb, kott FROM kott')) {
+      kott[r['verb'] as String] = r['kott'] as String;
+    }
+    historic.addAll(kott.keys);
+  }
   /* the four raw strings parse in a background isolate: the tables of
      a language build in one pass and the interface never freezes,
      the status bar counts the worker while it runs */
   AppWorkers.spawned++;
   try {
-    final set = await _parseConjugation(
-        language, tpl, verbs, defs, vsrc, historic, defined);
+    final set = await _parseConjugation(language, tpl, verbs, defs, vsrc,
+        historic.toList(), defined.toList(), kott);
     _conjCache[language] = set;
     return set;
   } finally {
@@ -177,9 +193,9 @@ Future<ConjugTables> conjugationTables(String language) async {
    message stays clean and the isolate accepts it */
 Future<ConjugTables> _parseConjugation(String language, String tpl,
     String verbs, String defs, String vsrc, List<String> historic,
-    List<String> defined) {
+    List<String> defined, Map<String, String> kott) {
   return Isolate.run(() => ConjugTables.from(language, tpl, verbs, defs,
-      vsrc, historic: historic, defined: defined));
+      vsrc, historic: historic, defined: defined, kott: kott));
 }
 
 /* ---------------- geography ---------------- */

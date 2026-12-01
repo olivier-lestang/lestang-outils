@@ -754,6 +754,38 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 135, Kott tcheque : attestations, badge et tirage ( code
+  + donnees )** : les 3 594 verbes attestes dans le dictionnaire
+  tcheque de Kott ( Cesko-nemecky slovnik, 1878-1893, domaine
+  public, OCR de la Bibliotheque nationale de Tchequie ) arrivent
+  dans l app. La chaine d extraction arrive avec ses outils :
+  tools/kott_dl.py ( telechargeur reproductible, six uuids
+  Kramerius stables de la Bibliotheque nationale, six scans
+  Google de secours d archive.org, corpus OCR de ~40 Mo jamais
+  committe, tools/kott_ocr/ entre au .gitignore ) et
+  tools/kott_extract.py ( modernisation de l orthographe
+  pre-1953, revue humaine des 11 rejets et 5 overrides, tour a
+  blanc CONFORME : 3 594 / 4 134 verbes attestes ).
+  tools/kott_apply.py grave assets/db/kott.db, une
+  base a part comme geo.db ( le workbench verify exige un schema
+  identique sur les neuf bases de conjugaison ), depuis
+  tools/kott_verbes.json, avec l empreinte db_versions et le
+  garde-fou : chaque verbe atteste existe dans conjugation_cs.db.
+  L ecran de conjugaison tcheque porte un badge Kott 1878-1893 a
+  cote de la ligne de source, l infobulle donne la vedette
+  attestee ; le tirage au hasard du tcheque elargit son pool
+  historique des verbes attestes ( UNION dans lib/database.dart ),
+  le tableau Informations gagne la ligne Kott, la cle
+  kott-atteste rejoint les huit langues de l interface. Au
+  passage, les sept cles meteo ( meteo-auj, parametres, defaut,
+  indispo, public, prive, ville ) qui vivaient dans l10n.dart
+  mais plus dans les ARB reviennent dans les huit ARB ( le piege
+  du lot 118 ), arb_to_l10n regenere sans perte. Test
+  db_versions_test : le pool tcheque du tirage lit les
+  attestations de kott.db. Runbook : python tools/kott_apply.py
+  ( tour a blanc ) puis --ecrire, committer assets/db/kott.db,
+  assets/db/versions.json et le code, le badge et le tirage
+  s activent au prochain demarrage.
 - **Lot 134, cartes, le globe de Equal Earth disparait au premier zoom
   ( code seul )** : correction du lot 133. La fenetre visible de la
   carte ( le rectangle du canvas vu a travers la transformation )

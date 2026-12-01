@@ -1595,6 +1595,10 @@ class ConjugTables {
   final String language;
   final ConjSet set;
   final Set<String> fromWiktionary; // verbs whose source is the Wiktionary
+  /* the headwords attested by the Czech Kott dictionary ( 1878-1893 )
+     of kott.db, read by lib/database.dart: an empty map for every
+     other language */
+  final Map<String, String> kott;
   final Fr fr;
   final En en;
   final Es es;
@@ -1606,7 +1610,7 @@ class ConjugTables {
   final Ro? ro;
 
   ConjugTables(this.language, this.set, this.fromWiktionary,
-      [Map<String, SlTok>? toks])
+      [Map<String, SlTok>? toks, this.kott = const {}])
       : fr = Fr(set),
         en = En(set),
         es = Es(set),
@@ -2538,7 +2542,8 @@ class ConjugTables {
   factory ConjugTables.from(String language, String tplStr,
       String verbsStr, String defsStr, String vsrcStr,
       {List<String> historic = const [],
-      List<String> defined = const []}) {
+      List<String> defined = const [],
+      Map<String, String> kott = const {}}) {
     if (language == 'cs') {
       // the Czech database of the workshop wrote the caron of the
       // pair \"těžknout / ztěžknout\" with the breve of the Latin
@@ -2580,7 +2585,7 @@ class ConjugTables {
       for (final l in vsrcStr.split('\n')) {
         if (l.isNotEmpty) fromWikit.add(l);
       }
-      return ConjugTables(language, set, fromWikit, toks);
+      return ConjugTables(language, set, fromWikit, toks, kott);
     }
     final set = ConjSet.from(tplStr, verbsStr, defsStr,
         stems: _stemmed[language] ?? false,
@@ -2592,8 +2597,13 @@ class ConjugTables {
     for (final l in vsrcStr.split('\n')) {
       if (l.isNotEmpty) fromWikit.add(l);
     }
-    return ConjugTables(language, set, fromWikit);
+    return ConjugTables(language, set, fromWikit, null, kott);
   }
+
+  /// The headword of the verb as attested in the Kott dictionary
+  /// ( 1878-1893 ), the empty string when the verb has no attestation
+  /// or the language is not Czech.
+  String kottOf(String v) => kott[v] ?? '';
 
   /// The source of the conjugation of a verb: 'w' Wiktionary (CC BY-SA
   /// 4.0), 'g' home-made generator of the project (MIT, public domain

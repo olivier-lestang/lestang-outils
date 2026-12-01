@@ -70,6 +70,12 @@ const appSources = <_SourceRow>[
       '1900-1927', 'définitions polonaises'),
   _SourceRow('Dictionarul Academiei', 'domaine public', 'dlr1.solirom.ro',
       '1913-1949', 'définitions roumaines historiques'),
+  // the Czech dictionary of the attestations: the badge of the
+  // conjugation screen and the historic pool of the Czech draw read
+  // its attestations from kott.db, the OCR text comes from the
+  // digital library of the national library of the Czech Republic
+  _SourceRow('Kott', 'domaine public', 'kramerius5.nkp.cz',
+      '1878-1893', 'attestations tchèques ( badge et tirage au hasard )'),
   // institutes behind the digitizations of the dictionaries
   _SourceRow(
       'Academia Romana ( Institutul de Filologie Romana A. Philippide )',
