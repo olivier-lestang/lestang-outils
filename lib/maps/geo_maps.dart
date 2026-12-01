@@ -715,7 +715,12 @@ class MapPainter extends CustomPainter {
     final st = settings.layers['frontieres']!;
     final aspect = settings.bounds.width / 2;
     final level = tileLevelFor(zoom, fit.scale, aspect);
-    final plane = _visiblePlane(visible, fit);
+    /* the transformed rectangle grows with the zoom ( the whole canvas
+       seen through the transformation ): without the intersection a
+       deep zoom would ask the store for every tile of the level,
+       the window of the plane never leaves the bounds of the map */
+    final plane = _visiblePlane(visible, fit)
+        .intersect(Rect.fromLTRB(-aspect, -1, aspect, 1));
     final tiles = tilesInPlane(level, plane, center, aspect, worldEqualEarth);
     final gkey = _geometryKey(size);
     final fills = Path();

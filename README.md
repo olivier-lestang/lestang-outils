@@ -754,6 +754,21 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 134, cartes, le globe de Equal Earth disparait au premier zoom
+  ( code seul )** : correction du lot 133. La fenetre visible de la
+  carte ( le rectangle du canvas vu a travers la transformation )
+  depasse l ovale de la projection des le premier zoom, ses coins
+  tombent hors du domaine de l inversion : la latitude revenait NaN,
+  les comparaisons NaN gardaient les sentinelles de la boite
+  lon/lat et la plage des tuiles se fermait sur une selection vide,
+  le globe entier disparait ; la carte plate n a pas de domaine
+  limite, elle ne buguait pas. Deux corrections : ( 1 )
+  planeLonLatBounds borne les coins au bord du plan normalise avant
+  l inversion, la boite reste finie et conservatrice ; ( 2 ) la
+  fenetre est coupee aux bornes du plan avant la selection, sans
+  cette intersection un zoom profond demandait toutes les tuiles du
+  niveau ( le rectangle transforme grandit avec le zoom ). Test
+  tiles_test +1 ( 36 au total ).
 - **Lot 133, cartes, tuiles du monde et communes de France ( code
   seul )** : quatre travaux d Olivier. ( 1 ) Refonte tuilee de la
   couche frontieres de la carte du monde : le peintre batissait

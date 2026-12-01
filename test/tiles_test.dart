@@ -137,4 +137,30 @@ void main() {
       expect(math.log(g) / math.ln2, z.toDouble());
     }
   });
+
+  test('a window bigger than the oval keeps finite bounds', () {
+    /* the zoom shows the grey margins around the map: the corners of
+       the window sit outside the oval and the inversion clamps to
+       the edge of the plane, the sentinels of the box never leak
+       ( the NaN of an out-of-range latitude kept them before and
+       the tile range closed on an empty selection, the globe of
+       Equal Earth vanished at the first zoom ) */
+    final b = planeLonLatBounds(
+        Rect.fromLTRB(-3.0, -1.5, 3.0, 1.5), eeAspect, true);
+    /* the bounds stay finite and ordered: the clamped corner of the
+       normalized square sits outside the oval, its longitude runs
+       past 180, a conservative superset the index range trims */
+    expect(b[0], greaterThanOrEqualTo(-400.0));
+    expect(b[1], lessThanOrEqualTo(400.0));
+    expect(b[2], greaterThanOrEqualTo(-90.0));
+    expect(b[3], lessThanOrEqualTo(90.0));
+    expect(b[2], lessThanOrEqualTo(b[3]));
+    /* the whole map in view still selects tiles at every level */
+    for (final z in [1, 4, 8]) {
+      expect(
+          tilesInPlane(z, Rect.fromLTRB(-eeAspect, -1, eeAspect, 1), 0.0,
+              eeAspect, true),
+          isNotEmpty);
+    }
+  });
 }

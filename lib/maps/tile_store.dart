@@ -115,7 +115,16 @@ List<double> planeLonLatBounds(
   ]) {
     double lon, lat;
     if (equalEarth) {
-      final inv = eeInv(c.dx / eeAspect, c.dy);
+      /* a corner of the window sits outside the oval at the first zoom
+         already ( the screen shows the grey margins around the map
+         and the transformed rectangle grows with the zoom ): the
+         inversion clamps to the edge of the normalized plane, the
+         bounds stay conservative. Without the clamp the latitude
+         came back NaN, the NaN comparisons kept the sentinels of
+         the box and the tile range closed on an empty selection:
+         the globe of Equal Earth vanished at the first zoom */
+      final inv = eeInv((c.dx / eeAspect).clamp(-1.0, 1.0),
+          c.dy.clamp(-1.0, 1.0));
       lon = inv[0];
       lat = inv[1];
     } else {
