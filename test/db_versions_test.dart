@@ -28,7 +28,7 @@ void main() {
     final noms = Directory('assets/db')
         .listSync()
         .whereType<File>()
-        .map((f) => f.uri.pathSegments!.last)
+        .map((f) => f.uri.pathSegments.last)
         .where((n) => n.endsWith('.db'))
         .toSet();
     expect(noms, manifest.keys.toSet(),
@@ -60,8 +60,8 @@ void main() {
           mode: OpenMode.readOnly);
       final rs = db.select(
           'SELECT DISTINCT d.verb FROM definitions d JOIN sources s'
-          ' ON s.id = d.source_id WHERE s.name NOT LIKE \'%Wiktionary%\''
-          ' AND s.name NOT LIKE \'%Wiktionnaire%\'');
+          ' ON s.id = d.source_id WHERE s.name NOT LIKE '%Wiktionary%''
+          ' AND s.name NOT LIKE '%Wiktionnaire%'');
       expect(rs, isNotEmpty,
           reason: 'the historic pool of $lg is empty: the random verb '
               'button would draw Wiktionary-only verbs');
