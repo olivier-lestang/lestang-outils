@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../glass_card.dart';
 import '../l10n.dart';
 
 const _sets = <String, String>{
@@ -69,7 +70,8 @@ class _PasswordScreenState extends State<PasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final t = widget.translator;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return GlassCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SelectableText(_output.isEmpty ? '—' : _output,
           style: const TextStyle(
               fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 1)),
@@ -121,35 +123,41 @@ class _PasswordScreenState extends State<PasswordScreen> {
           ),
         ],
       ),
+      /* the four options of the web card, the checkboxes of the
+         glass template: upper, lower, digits, symbols, then the wide
+         ambiguous-character row of the site */
       if (_type == 'password')
-        Wrap(
-          spacing: 12,
-          runSpacing: 6,
-          children: [
-            for (final e in _opts.entries)
-              FilterChip(
-                label: Text(e.key == 'upper'
-                    ? 'A-Z'
-                    : e.key == 'lower'
-                        ? 'a-z'
-                        : e.key == 'digits'
-                            ? '0-9'
-                            : '!@#…'),
-                selected: e.value,
-                onSelected: (b) {
-                  _opts[e.key] = b;
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            children: [
+              for (final e in _opts.entries)
+                OptionCheckbox(
+                  label: e.key == 'upper'
+                      ? 'Majuscules (A-Z)'
+                      : e.key == 'lower'
+                          ? 'Minuscules (a-z)'
+                          : e.key == 'digits'
+                              ? 'Chiffres (0-9)'
+                              : 'Symboles (!@#…)',
+                  value: e.value,
+                  onChanged: (b) {
+                    _opts[e.key] = b;
+                    _generate();
+                  },
+                ),
+              OptionCheckbox(
+                label: 'Exclure les caractères ambigus (0 O 1 l I |)',
+                value: _noAmbiguous,
+                onChanged: (b) {
+                  _noAmbiguous = b;
                   _generate();
                 },
               ),
-            FilterChip(
-              label: const Text('0 O 1 l I |'),
-              selected: _noAmbiguous,
-              onSelected: (b) {
-                _noAmbiguous = b;
-                _generate();
-              },
-            ),
-          ],
+            ],
+          ),
         ),
       const SizedBox(height: 12),
       Wrap(spacing: 8, children: [
@@ -170,6 +178,6 @@ class _PasswordScreenState extends State<PasswordScreen> {
           label: Text(t('copier')),
         ),
       ]),
-    ]);
+    ]));
   }
 }

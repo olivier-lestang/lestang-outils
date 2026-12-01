@@ -740,6 +740,35 @@ Détail du procédé :
   vraie base, apply teste sur copie ( aboli 1 sens, aborda 2
   sens, source "DA 1913-1949" ajoutee apres ro. Wiktionary
   dans defs et dans definitions ), reprise a l identique.
+- **Lot 119, le bloc translucide des mini-applications du site ( code seul
+  )** : le verre du web arrive dans l application. ( 1 ) lib/glass_card.dart
+  ( nouveau gabarit ) : GlassCard porte le bloc .card/.glass de styles.css
+  — verre rgba(15,21,42,.5) en theme sombre, verre clair #f3f4f9, bordure
+  blanche a 14 % d alpha, flou blur(18px) + saturate(150%) via BackdropFilter
+  et ImageFilter.compose, ombre 0 8 32 rgba(2,6,20,.5), rayon 1 rem, padding
+  de deux espaces, barre d accent de 3 px du degrade bleu en tete de carte
+  ; le bloc se centre dans la fenetre ( Center + ConstrainedBox, 560 px au
+  plus ). OptionCheckbox : le gabarit des cases a cocher ( case + libelle,
+  la ligne entiere repond au clic comme le label du web ). ( 2 ) Mot de
+  passe : l ecran vit dans un GlassCard centre, les quatre options du site
+  remplacent les FilterChip — Majuscules (A-Z), Minuscules (a-z), Chiffres
+  (0-9), Symboles (!@#…) en cases du gabarit, puis la rangee large
+  d exclusion des caracteres ambigus. ( 3 ) Compresseur de PDF : l ecran
+  vit dans un GlassCard centre ; deux lignes d information sous l aide — le
+  moteur ( pdfium via package printing + JPEG via package image + assemblage
+  via package pdf ) et le nombre de coeurs de la machine (
+  Platform.numberOfProcessors ) ; le taux de progression s affiche en
+  LinearProgressIndicator avec le pourcentage : la rasterisation occupe la
+  premiere moitie de la barre ( page connue par l analyse des octets
+  /Type /Page, repli sur le rail indetermine si les objets vivent dans un
+  flux compresse ), l encodage JPEG occupe la seconde moitie ; l encodage
+  des pages tourne desormais en multicoeurs : un pool d un worker par coeur
+  prend les pages dans un curseur partage, chaque page encodee dans son
+  propre isolate via compute ; le nom propose a l enregistrement est
+  celui du fichier original + suffixe -compressé traduit dans la langue
+  de l interface ( nouvelle cle l10n pdf-compressé x 8 langues, ARB
+  puis tools/arb_to_l10n.py ) + .pdf. flutter analyze : 107 infos,
+  0 erreur ; flutter test : 12 tests, All tests passed.
 - **Lot 118, le bouton Informations et le tableau des sources ( code seul
   )** : le gabarit de la barre d application, gradientAppBar, porte
   desormais un bouton Informations qui ouvre la boite flottante SourcesBox
