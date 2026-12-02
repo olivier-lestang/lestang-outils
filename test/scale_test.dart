@@ -1,13 +1,16 @@
 /* The scale bar of the three maps: the distance of the bar keeps a
    round step that fits the width of the panel, whatever the zoom,
-   and the gates of the layers ( the transports at ten kilometres,
-   the labels of the cities at one ) read the same helper.
+   and the gates of the layers ( the transports at fifteen kilometres,
+   the labels of the cities at one ) read the same helper; the strips
+   of the rulers of the world read their ticks on the true meridian.
    SPDX-License-Identifier: MIT. */
-import 'dart:ui' show Rect;
+import 'dart:ui' show Rect, Size;
 
+import 'package:flutter/widgets.dart' show Matrix4;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/maps/geo_maps.dart';
 import 'package:lestang_outils/features/maps/map_settings.dart';
+import 'package:lestang_outils/features/maps/world_projection.dart';
 
 void main() {
   /* the world at rest ( around forty kilometres per pixel ) takes the
@@ -71,8 +74,15 @@ void main() {
       'lgv', 'transilien', 'metro', 'tramway', 'autres',
     ]);
     expect(cardGroups['france']!['regions']!.layers, ['regions']);
-    expect(cardGroups['france']!['departements']!.layers,
-        ['departements', 'contour']);
+    /* the contour of the country left the group of the departments
+       ( lot 153 ): the green tint of France and its outlines follow
+       the contour alone, a key outside every group stays lit and the
+       map keeps its country even when every switch sleeps */
+    expect(cardGroups['france']!['departements']!.layers, ['departements']);
+    expect(groupVisible('france', 'contour',
+        {'regions': false, 'departements': false, 'villes': false}), isTrue);
+    expect(groupVisible('france', 'departements', {'departements': false}),
+        isFalse);
     expect(cardGroupBreaks['france'], {'zee', 'departementales'});
     expect(cardGroups['union']!.keys.toList(), [
       'membres', 'autres', 'zee', 'lacs', 'lacs-fins',
@@ -80,9 +90,9 @@ void main() {
       'capitales', 'villes', 'panonceaux',
     ]);
     /* the Metro button of the Union card borrows the layers of the
-       France card ( lot 152 ), the world borrows the rivers and the
-       high-speed lines of the Union and breaks its legend before
-       its cities */
+       France card ( lot 152 ), the rivers and the high-speed lines
+       of the world live in the base itself ( lot 153 ) and the world
+       breaks its legend before its cities */
     expect(cardGroups['union']!['metro']!.layers,
         ['paris', 'villes-transports']);
     expect(cardGroups['union']!['metro']!.points,
@@ -103,5 +113,45 @@ void main() {
     expect(cardGroups['union']!.containsKey('voisins'), isFalse);
     expect(cardGroupBreaks['union'],
         {'autres', 'departementales', 'lgv'});
+  });
+
+  /* the lit buttons of the world answer their layers: the lot 152
+     passed every layer to the painter and the clicks of the chips
+     changed nothing; the continents stay because the painter alone
+     keeps its frontieres layer ( see _painterLayers ) */
+  test('the rivers and the lines of the world answer their buttons', () {
+    expect(groupVisible('monde', 'fleuves', {'fleuves': false}), isFalse);
+    expect(groupVisible('monde', 'lgv', {'lgv': false}), isFalse);
+    expect(groupVisible('monde', 'fleuves', {'fleuves': true}), isTrue);
+    expect(groupVisible('monde', 'lgv', const <String, bool>{}), isTrue);
+    expect(groupVisible('monde', 'frontieres', {'frontieres': false}),
+        isFalse);
+  });
+
+  /* the ticks of the strips sit on the true meridian ( lot 153 ): the
+     Equal Earth projection bends the meridians and the tick of the
+     strip used to read the equator, one longitude for another at the
+     high latitudes; the bisection puts the tick back on the crossing
+     of the strip and the inverse projection reads the meridian
+     again */
+  test('the tick of a meridian reads its own longitude', () {
+    const b = Rect.fromLTRB(-eeAspect, 1, eeAspect, -1);
+    final fit = mapFit(b, const Size(821.84, 400));
+    final x = rulerLonTickX(-160, 12, fit, Matrix4.identity(),
+        equalEarth: true, aspect: eeAspect);
+    expect(x.isNaN, isFalse);
+    final px = (x - fit.dx) / fit.scale;
+    final inv = eeInv(px / eeAspect, (fit.dy - 12) / fit.scale);
+    expect(inv[0], closeTo(-160, 0.001));
+    /* the flat map of the web keeps its vertical meridians */
+    const flat = Rect.fromLTRB(-2, 1, 2, -1);
+    final fitFlat = mapFit(flat, const Size(800, 400));
+    expect(
+        rulerLonTickX(-160, 12, fitFlat, Matrix4.identity(),
+            equalEarth: false, aspect: 2),
+        closeTo(fitFlat.dx + -160 / 180 * 2 * fitFlat.scale, 1e-9));
+    /* the parallels stay horizontal on both projections */
+    expect(rulerLatPlaneY(60, true), ee(60, 0).dy);
+    expect(rulerLatPlaneY(60, false), closeTo(60 / 90, 1e-12));
   });
 }

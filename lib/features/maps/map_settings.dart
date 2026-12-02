@@ -34,8 +34,13 @@ class CardGroup {
 const cardGroups = <String, Map<String, CardGroup>>{
   'france': {
     'regions': CardGroup('grp-regions', layers: ['regions']),
+    /* the contour of the country ( metropole and Corsica ) left the
+       group of the departments ( lot 153 ): the outlines and the
+       green tint of France follow the contour alone, a key outside
+       every group stays lit, the map keeps its country even when
+       every switch sleeps */
     'departements': CardGroup('grp-departements',
-        layers: ['departements', 'contour']),
+        layers: ['departements']),
     'villes': CardGroup('grp-villes',
         layers: ['communes'],
         points: ['grandes-villes', 'chefs-lieux', 'villes',
@@ -94,9 +99,10 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'frontieres': CardGroup('grp-frontieres', layers: ['frontieres']),
     'villes': CardGroup('grp-villes', points: ['villes']),
     'horloges': CardGroup('grp-horloges'),
-    /* the rivers and the high-speed lines of the world borrow the
-       layers of the Union card of the embedded base, the world card
-       projects them like its own lon/lat lines */
+    /* the rivers and the high-speed lines of the world live in the
+       base itself ( lot 153, monde/fleuves and monde/lgv ): the whole
+       planet answers their buttons, the layers of the Union kept
+       the rivers and the lines inside Europe alone */
     'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
     'lgv': CardGroup('grp-lgv', layers: ['lgv']),
     'regles': CardGroup('grp-regles'),

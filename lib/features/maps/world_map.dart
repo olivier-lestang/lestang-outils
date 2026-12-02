@@ -25,7 +25,11 @@ import 'package:lestang_outils/features/maps/world_projection.dart';
 /* the layers and points of the world map in the database: the
    country layer never paints, the tap of the card reads it to name
    the country under the finger */
-const worldLayers = <String>['frontieres', 'pays'];
+/* the layers of the world: the tiled borders, the rings of the
+   countries for the taps, the rivers and the high-speed lines of the
+   base ( lot 153: Europe of the Union and of France, the world of
+   Natural Earth and the drawn lines, monde/fleuves and monde/lgv ) */
+const worldLayers = <String>['frontieres', 'pays', 'fleuves', 'lgv'];
 const worldPoints = <String>['villes'];
 
 /* a world map style: gradient background, land, borders, night veil,
@@ -89,10 +93,12 @@ MapSettings worldSettings(bool light, [WorldStyle? style, bool equalEarth = true
   return MapSettings(
     {
       'frontieres': StrokeStyle(st.border, 0.4, fill: st.land, closes: true),
-      /* the rivers and the high-speed lines of the world ( lot 152 ):
-         the layers borrow the geometry of the Union card, one plain
-         colour each, readable over the four styles and over both
-         themes; the high-speed line keeps its dashes of the web */
+      /* the rivers and the high-speed lines of the world ( lot 153 ):
+         the layers live in the base itself ( monde/fleuves and
+         monde/lgv ), Europe of the Union and of France plus the
+         world of Natural Earth and the drawn lines, one plain colour
+         each, readable over the four styles and over both themes;
+         the high-speed line keeps its dashes of the web */
       'fleuves': const StrokeStyle(Color(0xff74c0fc), 0.6),
       'lgv': const StrokeStyle(Color(0xffb197fc), 1.2, dashes: [4.0, 2.5]),
     },
