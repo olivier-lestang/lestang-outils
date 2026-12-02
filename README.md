@@ -43,16 +43,16 @@ Les bases par domaine ( `assets/db/` ) se reconstruisent à partir des
 fichiers de données du projet web :
 
 ```bash
-node tools/extract.js <chemin-du-projet-web>/web/ tools/raw.json
-python3 tools/clean_en.py        # lexique anglais : filtre + doubles formes
-python3 tools/dedupe.py            # aucun doublon, toutes langues
+node tools/conjugation/extract.js <chemin-du-projet-web>/web/ tools/raw.json
+python3 tools/conjugation/clean_en.py        # lexique anglais : filtre + doubles formes
+python3 tools/conjugation/dedupe.py            # aucun doublon, toutes langues
 # comblement des verbes sans définition depuis les Wiktionary
 # monolingues ( la collecte a déjà été faite, voir le bullet
 # « Comblement des définitions manquantes » ) :
-python3 tools/fill_defs.py tools/raw.json tools/wikt_defs.json tools/withdrawn_wikt.json tools/raw.json
-python3 tools/build_pl_cs.py
-python3 tools/build_ro.py
-python3 tools/complete_natives.py tools/raw.json
+python3 tools/conjugation/fill_defs.py tools/raw.json tools/conjugation/wikt_defs.json tools/conjugation/withdrawn_wikt.json tools/raw.json
+python3 tools/conjugation/build_pl_cs.py
+python3 tools/conjugation/build_ro.py
+python3 tools/conjugation/complete_natives.py tools/raw.json
 python3 tools/build_db.py
 # build_db.py ecrit assets/db/geo.db ( features, places, countries,
 # frontieres du monde 1:10M ) et recopie tel quel hsk.db ( la base
@@ -70,24 +70,24 @@ python3 tools/build_db.py
 # GUI SQLite ; l ancien tools/workshop.db ( 81 Mo, toutes langues )
 # est supprime, recuperable dans l historique git. Migration unique
 # vers ce format :
-#   python3 tools/reconcile_defs.py     # une seule fois : format de
+#   python3 tools/conjugation/reconcile_defs.py     # une seule fois : format de
 #                                      # workbench.py + sources.json
 # Flux d edition, les tables sont la source de verite :
 #   ... editions SQL dans conjugation_xx.db ...
-#   python3 tools/workbench.py export   # tables -> payload + cles de
+#   python3 tools/conjugation/workbench.py export   # tables -> payload + cles de
 #                                      # conjugaison de raw.json +
 #                                      # assets/db/sources.json (
 #                                      # n ecrit que ce qui a change )
-#   python3 tools/regen_test_data.py    # test/data.json depuis le brut
-#   python3 tools/workbench.py verify   # controle bloquant : schema
+#   python3 tools/conjugation/regen_test_data.py    # test/data.json depuis le brut
+#   python3 tools/conjugation/workbench.py verify   # controle bloquant : schema
 #                                      # des neuf bases, sources.json,
 #                                      # payload, raw.json
 # En cas de base perdue ( secours ) :
-#   python3 tools/workbench.py import fr  # raw.json + sources.json ->
+#   python3 tools/conjugation/workbench.py import fr  # raw.json + sources.json ->
 #                                        # la base ; classes a
 #                                        # recalculer, commentaires
 #                                        # non transportes
-#   python3 tools/classes.py            # groupe/particularite des
+#   python3 tools/conjugation/classes.py            # groupe/particularite des
 #                                      # verbes, utile apres un import
 # Les scripts d enrichissement historiques ( clean_texts,
 # dictionaries_pd, sanders_extract, spelling, typos_ocr, add_wikt,
@@ -111,18 +111,18 @@ essayés, appliqués, puis **abandonnés comme filtres** : tous les verbes du
 Wiktionary sont désormais conservés (voir « Détail du procédé »). Depuis la
 version 1.3.0, Petrocchi et Figueiredo sont en revanche réutilisés comme
 **source des définitions** it/pt (sans filtrer la base) via
-`tools/dictionaries_pd.py`. Les scripts
-`tools/filter_webster.py`, `parse_figueiredo.py`, `filter_figueiredo.py`,
+`tools/dictionaries/dictionaries_pd.py`. Les scripts
+`tools/dictionaries/filter_webster.py`, `parse_figueiredo.py`, `filter_figueiredo.py`,
 `parse_petrocchi.py`, `parse_crusca.py` et `filter_italian.py` restent dans
 le dépôt pour référence, avec les URLs des OCR des dictionnaires listées
 plus bas.
 
 Les langues polonaise (pl) et tchèque (cs) n'existent pas dans le moteur
-web : leurs chaînes sont construites par `python3 tools/build_pl_cs.py`
-depuis les listes déjà vérifiées `tools/pl_ok.json` / `tools/cs_ok.json`
+web : leurs chaînes sont construites par `python3 tools/conjugation/build_pl_cs.py`
+depuis les listes déjà vérifiées `tools/dictionaries/pl_ok.json` / `tools/dictionaries/cs_ok.json`
 (extraction kaiki/Wiktionary vérifiée forme par forme). Le roumain (ro) est
-construit de la même manière par `python3 tools/build_ro.py` depuis
-`tools/ro_ok_*.json` (table ro-conj complète du Wiktionary, formes copiées
+construit de la même manière par `python3 tools/conjugation/build_ro.py` depuis
+`tools/dictionaries/ro_ok_*.json` (table ro-conj complète du Wiktionary, formes copiées
 verbatim).
 
 La source de chaque verbe est stockée dans la base (ligne `vsrc` par langue :
@@ -130,7 +130,7 @@ la liste des verbes venus du Wiktionary, les autres venant du générateur
 maison) et affichée sur chaque fiche de conjugaison. Pour la reconstruire
 après une nouvelle extraction : extraire les données du moteur web **tel
 qu'avant enrichissement** dans `tools/raw_orig.json`, puis lancer
-`python3 tools/add_vsrc.py` avant `build_db.py`.
+`python3 tools/conjugation/add_vsrc.py` avant `build_db.py`.
 
 ## Architecture
 
@@ -754,6 +754,23 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 150, cartes et ateliers** : la légende des cartes de France et
+  d Europe se réorganise, Régions et Départements séparés en deux
+  boutons, retours à la ligne après Fleuves ( transports ) et après
+  Routes départementales ; Eaux territoriales devient Zone économique
+  exclusive, Autres devient Autres États ( carte d Europe ), boutons
+  Routes des pays voisins et Routes européennes retirés ( le bouton
+  Routes départementales commande l ancienne couche voisins ). Les
+  transports en commun n apparaissent sous dix kilomètres que si la
+  barre d échelle lit dix kilomètres ou moins, sauf les lignes à
+  grande vitesse toujours affichées ; les étiquettes des villes ne
+  persistent qu à un kilomètre ou moins. Les seuils lisent la barre
+  via le helper kmPerPixel, testés dans test/scale_test.dart ( 61/61 ).
+  tools/ se découpe en modules : tools/maps/ ( cartes ), tools/conjugation/
+  ( conjugaisons ), tools/dictionaries/ ( dictionnaires ) ; raw.json et
+  raw_orig.json restent à la racine, partagés par les cartes et les
+  conjugaisons ; tous les chemins des scripts, du README et de
+  tools/data_flow.md suivent. Version 1.7.2+150.
 - **Lot 149, code en anglais** : tous les identifiants de code passent en
   anglais, les dossiers suivent ( lib/features/tools ex outils,
   chinese ex chinois, maps ex cartes ; conjugation l était déjà ).

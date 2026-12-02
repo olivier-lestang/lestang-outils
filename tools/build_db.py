@@ -8,9 +8,9 @@ des constantes de donnees du projet vibetab) :
 
 Depuis le lot 107, les bases de conjugaison ne se construisent plus ici :
 assets/db/conjugation_{xx}.db EST l atelier, on l edite directement ( GUI
-SQLite ) et tools/workbench.py regenere son payload, les cles de
+SQLite ) et tools/conjugation/workbench.py regenere son payload, les cles de
 conjugaison de raw.json et assets/db/sources.json ; en cas de base
-perdue, tools/workbench.py import <langue> la reconstruit depuis raw.json
+perdue, tools/conjugation/workbench.py import <langue> la reconstruit depuis raw.json
 et sources.json ( classes grammaticales a recalculer, commentaires de
 verbes non transportes ).
 
@@ -36,13 +36,13 @@ import sqlite3
 import struct
 import sys
 
-import db_versions
+ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ICI, 'maps'))
 
+import db_versions
 import build_countries
 import world_borders_10m
 import world_countries_110m
-
-ICI = os.path.dirname(os.path.abspath(__file__))
 SORTIES = os.path.join(ICI, '..', 'assets', 'db')
 
 # meme valeur que databaseVersion dans lib/core/database.dart

@@ -19,7 +19,7 @@ l'asset quand elle diffère.
 
 Sources lues : assets/lestang_outils.db ( payload, geo, points, pays,
 hsk_* ) et tools/workshop.db ( tables normalisées ). La table pays
-manquante demande tools/build_countries.py, les tables hsk_*
+manquante demande tools/maps/build_countries.py, les tables hsk_*
 manquantes demandent tools/hsk_to_db.py : lancez-les d'abord, une
 base fraîchement clonée ne les contient pas.
 
@@ -102,7 +102,7 @@ def main():
     have = tables(old)
     manquantes = []
     if 'pays' not in have:
-        manquantes.append('python3 tools/build_countries.py  ( table pays )')
+        manquantes.append('python3 tools/maps/build_countries.py  ( table pays )')
     for t in ('hsk_mots', 'hsk_francais', 'hsk_traits'):
         if t not in have:
             manquantes.append('python3 tools/hsk_to_db.py  ( table %s )' % t)

@@ -15,7 +15,7 @@ flowchart LR
     WD["Wikidata CC0 + flag-icons"]
     HS["drkameleon, CFDICT, Make Me a Hanzi"]
   end
-  subgraph TR["Fichiers de transport du dépôt (tools/)"]
+  subgraph TR["Fichiers de transport du dépôt<br>( tools/, tools/maps/ )"]
     RAW["raw.json<br>conjugaisons et cartes compactes"]
     CJ["countries.json gelé"]
     WB["world-borders-10m.b64.part*"]
@@ -102,17 +102,19 @@ depuis la migration unique, hsk.db est sa propre source de vérité et
 |---|---|---|---|---|
 | Rôle | l'atelier SQL de la langue ET sa livraison : charge utile compacte lue par l'app, tables normalisées éditées dans un GUI SQLite | liste transportée des 21 sources d'attribution, garde côté app | livraison des cartes et des pays | livraison du chinois, sa propre source de vérité |
 | Contenu | payload ( tpl, verbs, defs, vsrc ) + verbs, verb_rows, models, definitions, verb_sources, sources, meta | id, name, characters | features, places, countries, meta | hsk_words, hsk_french, hsk_strokes |
-| Lue par | `lib/core/database.dart` ( payload, pools du tirage ), l'atelier s'édite dans un GUI SQLite | `lib/core/database.dart` ( contrôle des id cités ), `tools/workbench.py` | `lib/core/database.dart` ( features, places, countries ) | `lib/features/chinese/` ( hsk_words, hsk_french, hsk_strokes ) |
+| Lue par | `lib/core/database.dart` ( payload, pools du tirage ), l'atelier s'édite dans un GUI SQLite | `lib/core/database.dart` ( contrôle des id cités ), `tools/conjugation/workbench.py` | `lib/core/database.dart` ( features, places, countries ) | `lib/features/chinese/` ( hsk_words, hsk_french, hsk_strokes ) |
 
 ## Conjugaisons
 
-1. `node tools/extract.js <projet-web>/web/ tools/raw.json` : les
+1. `node tools/conjugation/extract.js <projet-web>/web/ tools/raw.json` : les
    constantes du projet web deviennent un transport compact, quatre
    chaînes par langue (`tpl`, `verbs`, `defs`, `vsrc`).
-2. Les scripts de nettoyage et d'enrichissement transforment
+2. Les scripts de nettoyage et d'enrichissement de
+   `tools/conjugation/` ( et `tools/dictionaries/` pour
+   `dictionaries_pd.py` ) transforment
    `tools/raw.json` en place : `clean_en.py`, `dedupe.py`,
    `fill_defs.py` (comblement depuis les Wiktionary monolingues,
-   journaux dans `tools/wikt_defs.json` et `withdrawn_wikt.json`),
+   journaux dans `tools/conjugation/wikt_defs.json` et `withdrawn_wikt.json`),
    `build_pl_cs.py`, `build_ro.py`, `complete_natives.py`,
    `clean_texts.py`, `dictionaries_pd.py`, `sanders_extract.py`,
    `spelling.py`, `typos_ocr.py`, `add_wikt.py`, `dump_native.py`,
@@ -123,10 +125,10 @@ depuis la migration unique, hsk.db est sa propre source de vérité et
    la source ) et le texte intégral, `verbs` porte verb_group,
    pattern et comment. `classes.py` recalcule les classes
    grammaticales dans les neuf bases.
-4. `python3 tools/workbench.py export` régénère depuis les tables
+4. `python3 tools/conjugation/workbench.py export` régénère depuis les tables
    le payload de chaque base, les clés de conjugaison de
    `tools/raw.json` et `assets/db/sources.json` ;
-   `python3 tools/workbench.py verify` bloque si le schéma des neuf
+   `python3 tools/conjugation/workbench.py verify` bloque si le schéma des neuf
    bases diverge, si les sources divergent ou si tables, payload et
    raw.json ne concordent plus ; `workbench.py import <langue>`
    reste un secours ( reconstruit la base depuis raw.json et
@@ -151,7 +153,7 @@ enrichissement.
 Les sources externes (contours et routes IGN/geo.api.gouv.fr,
 Eurostat GISCO, Natural Earth, HydroRIVERS, UNECE, MarineRegions,
 GeoNames, extraits OpenStreetMap de Geofabrik) passent par les scripts
-de préparation (`lakes_prepare.py`, `make_union_lakes.py`,
+de préparation de `tools/maps/` (`lakes_prepare.py`, `make_union_lakes.py`,
 `make_france_points.py`, `world_borders_10m.py` qui décode
 `world-borders-10m.b64.part*`) puis par `build_db.py`, qui écrit les
 géométries en BLOB float32 dans `features` et les repères dans
@@ -161,11 +163,11 @@ construction.
 
 ## Pays ( table `countries` de geo.db )
 
-1. `tools/fetch_wikidata.py` collecte les faits des 255 pays et
+1. `tools/maps/fetch_wikidata.py` collecte les faits des 255 pays et
    territoires ISO 3166-1 depuis Wikidata (CC0) ;
-2. `tools/merge_countries.py` y fusionne les drapeaux SVG de la
-   collection flag-icons (MIT) et écrit le `tools/countries.json` gelé ;
-3. `python3 tools/build_countries.py` crée la table `countries` de
+2. `tools/maps/merge_countries.py` y fusionne les drapeaux SVG de la
+   collection flag-icons (MIT) et écrit le `tools/maps/countries.json` gelé ;
+3. `python3 tools/maps/build_countries.py` crée la table `countries` de
    `assets/db/geo.db` (name, population, languages, currencies,
    area, calling_codes, flag) ; `build_db.py` l'appelle aussi, une
    reconstruction complète inclut donc les pays.
