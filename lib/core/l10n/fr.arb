@@ -321,6 +321,7 @@
   "affichage": "Affichage",
   "affichage-grille": "Grille",
   "affichage-liste": "Liste",
+  "sans-favicon": "Sans favicon (initiale)",
   "historique": "Historique",
   "historique-note": "Les 20 derniers mots de passe, effacés au bout de 7 jours.",
   "effacer-historique": "Effacer l'historique"

@@ -321,6 +321,7 @@
   "affichage": "Display",
   "affichage-grille": "Grid",
   "affichage-liste": "List",
+  "sans-favicon": "No favicon (initial)",
   "historique": "History",
   "historique-note": "The last 20 passwords, erased after 7 days.",
   "effacer-historique": "Clear the history"

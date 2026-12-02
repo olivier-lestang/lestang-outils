@@ -217,6 +217,7 @@
   "affichage": "Vista",
   "affichage-grille": "Griglia",
   "affichage-liste": "Elenco",
+  "sans-favicon": "Senza favicon (iniziale)",
   "historique": "Cronologia",
   "historique-note": "Le ultime 20 password, cancellate dopo 7 giorni.",
   "effacer-historique": "Cancellare la cronologia"

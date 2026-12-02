@@ -217,6 +217,7 @@
   "affichage": "Vista",
   "affichage-grille": "Cuadrícula",
   "affichage-liste": "Lista",
+  "sans-favicon": "Sin favicon (inicial)",
   "historique": "Historial",
   "historique-note": "Las 20 últimas contraseñas, borradas tras 7 días.",
   "effacer-historique": "Borrar el historial"

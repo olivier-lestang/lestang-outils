@@ -217,6 +217,7 @@
   "affichage": "Vista",
   "affichage-grille": "Grelha",
   "affichage-liste": "Lista",
+  "sans-favicon": "Sem favicon (inicial)",
   "historique": "Histórico",
   "historique-note": "As 20 últimas senhas, apagadas após 7 dias.",
   "effacer-historique": "Apagar o histórico"

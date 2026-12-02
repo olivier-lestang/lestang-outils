@@ -217,6 +217,7 @@
   "affichage": "Ansicht",
   "affichage-grille": "Raster",
   "affichage-liste": "Liste",
+  "sans-favicon": "Ohne Favicon (Anfangsbuchstabe)",
   "historique": "Verlauf",
   "historique-note": "Die letzten 20 Kennwörter, nach 7 Tagen gelöscht.",
   "effacer-historique": "Verlauf löschen"
