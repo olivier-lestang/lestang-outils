@@ -313,8 +313,8 @@ class Fr {
     };
   }
 
-  String _part(int i, List<String> pp, bool etre) {
-    if (!etre) return pp[0];
+  String _part(int i, List<String> pp, bool auxEtre) {
+    if (!auxEtre) return pp[0];
     final sing = i <= 2;
     final base = pp[sing ? 0 : 1];
     final alt = pp[sing ? 2 : 3];
@@ -323,7 +323,7 @@ class Fr {
   }
 
   Tense _rowsSix(List<String> pers, bool clitic, List<String> forms6,
-      List<String>? pp, bool etre, List<String> fin) {
+      List<String>? pp, bool auxEtre, List<String> ending) {
     final labels = <String>[], vals = <String>[];
     for (var i = 0; i < 6; i++) {
       final fx = i < forms6.length ? forms6[i] : '';
@@ -343,7 +343,7 @@ class Fr {
          participle of some defective verbs empty ) displays nothing,
          never a bare auxiliary with a trailing space */
       if (pp != null) {
-        final part = _part(i, pp, etre);
+        final part = _part(i, pp, auxEtre);
         if (part.isEmpty) {
           vals.add('');
           labels.add(pers[i]);
@@ -354,14 +354,14 @@ class Fr {
       vals.add(f2);
       labels.add(_elide(pers[i], f2.split(' ').first));
     }
-    return Tense('', labels, vals, fin);
+    return Tense('', labels, vals, ending);
   }
 
   Tense _renamed(String name, Tense r) =>
       Tense(name, r.pers, r.val, r.end);
 
   List<String> _imperativeRows(
-      List<String> impe, bool clitic, List<String>? pp, bool etre) {
+      List<String> impe, bool clitic, List<String>? pp, bool auxEtre) {
     final out = <String>[];
     for (var i = 0; i < 3; i++) {
       final fx = i < impe.length ? impe[i] : '';
@@ -371,7 +371,7 @@ class Fr {
       }
       var cell = fx + (clitic ? '-${['toi', 'nous', 'vous'][i]}' : '');
       if (pp != null) {
-        final part = _part(i == 0 ? 0 : (i == 1 ? 3 : 4), pp, etre);
+        final part = _part(i == 0 ? 0 : (i == 1 ? 3 : 4), pp, auxEtre);
         if (part.isEmpty) {
           out.add('');
           continue;
@@ -683,10 +683,10 @@ class Es {
         : const <String>[];
     final ppc = field(10);
     List<String> pp4;
-    List<String> finPp4;
+    List<String> ppEndings4;
     if (_one(stem, ppc.isNotEmpty ? ppc[0] : '').isNotEmpty) {
       pp4 = ppc.map((x) => _one(stem, x)).toList();
-      finPp4 = ppc;
+      ppEndings4 = ppc;
     } else {
       final b = baseOf(v);
       var ok = false;
@@ -701,7 +701,7 @@ class Es {
         ok = true;
       }
       pp4 = ok ? out4 : List.filled(4, '');
-      finPp4 = ok ? cbb : List.filled(4, '');
+      ppEndings4 = ok ? cbb : List.filled(4, '');
     }
     return {
       'pri': glueFullForms(stem, field(0), 6),
@@ -722,7 +722,7 @@ class Es {
       ],
       'gerBrut': field(9),
       'pp4': pp4,
-      'finPp4': finPp4,
+      'finPp4': ppEndings4,
       'finPri': field(0),
       'finPii': field(1),
       'finIfi': field(2),
@@ -1271,7 +1271,7 @@ class It {
         Tense(name, per2, r.full(pieces), iberianEnds(r.stem, pieces));
 
     final moods = <Mood>[];
-    final finPp = clitTail.isEmpty &&
+    final ppEnding = clitTail.isEmpty &&
             r.stem.isNotEmpty &&
             pp.startsWith(r.stem) &&
             pp.length > r.stem.length
@@ -1292,7 +1292,7 @@ class It {
             : '${auxName.substring(0, auxName.length - 1)}$clitTail ${agree(0)}';
     moods.add(Mood('Infinito', [
       Tense('presente', ['—'], [v]),
-      Tense('passato', ['—'], [infPassato], [finPp]),
+      Tense('passato', ['—'], [infPassato], [ppEnding]),
     ]));
     moods.add(Mood('Indicativo', [
       simple('presente', c[0]),
@@ -1319,7 +1319,7 @@ class It {
       Tense('presente', impPer, r.full(impF), iberianEnds(r.stem, impF)),
     ]));
     moods.add(Mood('Participio', [
-      Tense('passato', ['participio passato'], [pp], [finPp]),
+      Tense('passato', ['participio passato'], [pp], [ppEnding]),
     ]));
     return moods;
   }
@@ -1415,7 +1415,7 @@ class Pt {
     }
 
     final moods = <Mood>[];
-    final finPp = r.stem.isNotEmpty && pp.startsWith(r.stem) && pp.length > r.stem.length
+    final ppEnding = r.stem.isNotEmpty && pp.startsWith(r.stem) && pp.length > r.stem.length
         ? pp.substring(r.stem.length)
         : conjDerivedEnd(pp, v);
     moods.add(Mood('Infinitivo', [
@@ -1423,7 +1423,7 @@ class Pt {
       Tense('composto', ['—'],
           /* the infinitivo composto carries "ter" itself, never the
              first person of its conjugation */
-          [pp.isEmpty ? '' : 'ter $pp'], [finPp]),
+          [pp.isEmpty ? '' : 'ter $pp'], [ppEnding]),
     ]));
     moods.add(Mood('Indicativo', [
       simple('presente', r.c[0]),
@@ -1452,7 +1452,7 @@ class Pt {
       Tense('presente', impPer, impVal, impEnd),
     ]));
     moods.add(Mood('Particípio', [
-      Tense('passado', ['particípio passado'], [pp], [finPp]),
+      Tense('passado', ['particípio passado'], [pp], [ppEnding]),
     ]));
     return moods;
   }
@@ -1517,7 +1517,7 @@ class De {
             ...Rraw.skip(2)
           ]
         : Rraw;
-    final rend = c.length > 1 &&
+    final ptEndings = c.length > 1 &&
             (c[1].length > 1 ? c[1][1] == 'est' : false) &&
             (R.length > 1 && (R[1] == 'last' || R[1] == 'aßt'))
         ? [...c[1].take(1), 'st', ...c[1].skip(2)]
@@ -1549,7 +1549,7 @@ class De {
     ]));
     moods.add(Mood('Indikativ', [
       Tense('Präsens', _PERS_DE, P, c[0]),
-      Tense('Präteritum', _PERS_DE, R, rend),
+      Tense('Präteritum', _PERS_DE, R, ptEndings),
       Tense('Perfekt', _PERS_DE, compound(_aux(auxName, 0), sheet.pp), _auxEnd(auxName, 0)),
       Tense('Plusquamperfekt', _PERS_DE, compound(_aux(auxName, 1), sheet.pp), _auxEnd(auxName, 1)),
       Tense('Futur I', _PERS_DE, compound(_aux('werden', 0), v), _auxEnd('werden', 0)),
@@ -2827,7 +2827,7 @@ class Pl {
   static List<List<String>> _present2(SlTok t) {
     final s1 = t.c[1], p3 = t.c[2];
     final stem = s1.endsWith('ę') || s1.endsWith('m') ? s1.substring(0, s1.length - 1) : s1;
-    final voy = stem.isNotEmpty && 'aeiyouą'.contains(stem[stem.length - 1]);
+    final vowel = stem.isNotEmpty && 'aeiyouą'.contains(stem[stem.length - 1]);
     String s2, s3, p1, p2;
     List<String> ends;
     final end1 = stem.isNotEmpty && s1.startsWith(stem) && s1.length > stem.length
@@ -2836,7 +2836,7 @@ class Pl {
     final endP3 = stem.isNotEmpty && p3.startsWith(stem) && p3.length > stem.length
         ? p3.substring(stem.length)
         : '';
-    if (voy) {
+    if (vowel) {
       s2 = stem + 'sz';
       s3 = stem;
       p1 = stem + 'my';
