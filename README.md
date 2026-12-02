@@ -770,7 +770,9 @@ Détail du procédé :
   ( conjugaisons ), tools/dictionaries/ ( dictionnaires ) ; raw.json et
   raw_orig.json restent à la racine, partagés par les cartes et les
   conjugaisons ; tous les chemins des scripts, du README et de
-  tools/data_flow.md suivent. Un warning invalid_null_aware_operator de
+  tools/data_flow.md suivent. Ménage du glossaire : les clés mortes
+  grp-voisins, grp-eroutes et grp-transports disparaissent des huit
+  langues et des ARB. Un warning invalid_null_aware_operator de
   main.dart ( herite du lot 147 ) faisait echouer la CI depuis sa
   creation : corrige, la CI passe enfin au vert. Version 1.7.2+150.
 - **Lot 149, code en anglais** : tous les identifiants de code passent en
