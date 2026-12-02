@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: 71a68cbc962fc3bb14f52c45300a28cbb79a679c)/* The data of the world map, ported from the web sources of the
+/* The data of the world map, ported from the web sources of the
    Drive folder nouvel-onglet-sources: the world city list
    ( WM_CITYLIST of js/monde/monde.js ), the real time zones with
    their IANA names per country and their longitude bands for the
