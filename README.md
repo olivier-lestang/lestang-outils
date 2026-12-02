@@ -760,6 +760,15 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 155, icônes météo en SVG** : les émojis du ciel cèdent la place à
+  29 icônes vectorielles dans assets/icon/meteo/, une par temps nommée
+  wmo-<code>-<temps>.svg ( 28 codes WMO + la lune des nuits claires ),
+  relief par dégradés et halo blanc pour les fonds clairs et foncés ;
+  weather.dart affiche des SvgPicture.asset ( 18 px par jour, 30 px au
+  bloc ) et sa table WMO devient code -> libellé, les codes 56, 57, 66
+  et 67 ( verglas ) entrent à la table et au glossaire des quatre
+  langues complètes, un code inattendu retombe sur l'icône de sa
+  famille, version 1.7.7+155.
 - **Lot 154, raccourcis centrés, triés et roulants** : les tuiles
   centrent leur icône et leur titre ( la colonne du badge collait à
   gauche quand le titre courait plus court que la tuile, le Stack
