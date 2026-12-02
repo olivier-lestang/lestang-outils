@@ -332,6 +332,12 @@
   "affichage-grille": "Grid",
   "affichage-liste": "List",
   "sans-favicon": "No favicon (initial)",
+  "flou": "Block blur",
+  "flou-aide": "The translucent blur of the blocks. In automatic mode, it steps away by itself when the app lags ( weak graphics card ).",
+  "flou-auto": "Automatic",
+  "flou-actif": "Enabled",
+  "flou-desactive": "Disabled",
+  "frame-time": "Frame time",
   "historique": "History",
   "historique-note": "The last 20 passwords, erased after 7 days.",
   "effacer-historique": "Clear the history"

@@ -218,6 +218,12 @@
   "affichage-grille": "Cuadrícula",
   "affichage-liste": "Lista",
   "sans-favicon": "Sin favicon (inicial)",
+  "flou": "Desenfoque de los bloques",
+  "flou-aide": "El desenfoque translúcido de los bloques. En modo automático, se retira solo cuando la aplicación va lenta ( tarjeta gráfica débil ).",
+  "flou-auto": "Automático",
+  "flou-actif": "Activado",
+  "flou-desactive": "Desactivado",
+  "frame-time": "Frame time",
   "historique": "Historial",
   "historique-note": "Las 20 últimas contraseñas, borradas tras 7 días.",
   "effacer-historique": "Borrar el historial"

@@ -218,6 +218,12 @@
   "affichage-grille": "Grelha",
   "affichage-liste": "Lista",
   "sans-favicon": "Sem favicon (inicial)",
+  "flou": "Desfoque dos blocos",
+  "flou-aide": "O desfoque translúcido dos blocos. No modo automático, ele se retira sozinho quando a aplicação engasga ( placa gráfica fraca ).",
+  "flou-auto": "Automático",
+  "flou-actif": "Ativado",
+  "flou-desactive": "Desativado",
+  "frame-time": "Frame time",
   "historique": "Histórico",
   "historique-note": "As 20 últimas senhas, apagadas após 7 dias.",
   "effacer-historique": "Apagar o histórico"

@@ -218,6 +218,12 @@
   "affichage-grille": "Griglia",
   "affichage-liste": "Elenco",
   "sans-favicon": "Senza favicon (iniziale)",
+  "flou": "Sfocatura dei blocchi",
+  "flou-aide": "La sfocatura traslucida dei blocchi. In modalità automatica si ritira da sola quando l'applicazione rallenta ( scheda grafica debole ).",
+  "flou-auto": "Automatico",
+  "flou-actif": "Attivato",
+  "flou-desactive": "Disattivato",
+  "frame-time": "Frame time",
   "historique": "Cronologia",
   "historique-note": "Le ultime 20 password, cancellate dopo 7 giorni.",
   "effacer-historique": "Cancellare la cronologia"

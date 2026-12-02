@@ -332,6 +332,12 @@
   "affichage-grille": "网格",
   "affichage-liste": "列表",
   "sans-favicon": "无网站图标（显示首字母）",
+  "flou": "块模糊",
+  "flou-aide": "块块的半透明模糊。自动模式下，应用卡顿时（显卡较弱）模糊会自动退去。",
+  "flou-auto": "自动",
+  "flou-actif": "已启用",
+  "flou-desactive": "已禁用",
+  "frame-time": "帧时间",
   "historique": "历史",
   "historique-note": "最近 20 个密码，7 天后清除。",
   "effacer-historique": "清除历史"

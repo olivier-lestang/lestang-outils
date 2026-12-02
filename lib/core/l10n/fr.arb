@@ -332,6 +332,12 @@
   "affichage-grille": "Grille",
   "affichage-liste": "Liste",
   "sans-favicon": "Sans favicon (initiale)",
+  "flou": "Flou des blocs",
+  "flou-aide": "Le flou translucide des blocs. En automatique, il se retire de lui-même si l'application rame ( carte graphique faible ).",
+  "flou-auto": "Automatique",
+  "flou-actif": "Activé",
+  "flou-desactive": "Désactivé",
+  "frame-time": "Frame time",
   "historique": "Historique",
   "historique-note": "Les 20 derniers mots de passe, effacés au bout de 7 jours.",
   "effacer-historique": "Effacer l'historique"

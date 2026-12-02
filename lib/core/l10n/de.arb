@@ -218,6 +218,12 @@
   "affichage-grille": "Raster",
   "affichage-liste": "Liste",
   "sans-favicon": "Ohne Favicon (Anfangsbuchstabe)",
+  "flou": "Block-Unschärfe",
+  "flou-aide": "Die durchscheinende Unschärfe der Blöcke. Im automatischen Modus zieht sie sich von selbst zurück, wenn die Anwendung ruckelt ( schwache Grafikkarte ).",
+  "flou-auto": "Automatisch",
+  "flou-actif": "Aktiviert",
+  "flou-desactive": "Deaktiviert",
+  "frame-time": "Frame time",
   "historique": "Verlauf",
   "historique-note": "Die letzten 20 Kennwörter, nach 7 Tagen gelöscht.",
   "effacer-historique": "Verlauf löschen"

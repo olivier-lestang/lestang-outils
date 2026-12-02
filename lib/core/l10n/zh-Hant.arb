@@ -332,6 +332,12 @@
   "affichage-grille": "格狀",
   "affichage-liste": "清單",
   "sans-favicon": "無網站圖示（顯示首字母）",
+  "flou": "塊模糊",
+  "flou-aide": "塊塊的半透明模糊。自動模式下，應用卡頓時（顯示卡較弱）模糊會自動退去。",
+  "flou-auto": "自動",
+  "flou-actif": "已啟用",
+  "flou-desactive": "已停用",
+  "frame-time": "幀時間",
   "historique": "歷史",
   "historique-note": "最近 20 個密碼，7 天後清除。",
   "effacer-historique": "清除歷史"
