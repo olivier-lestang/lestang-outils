@@ -681,7 +681,7 @@ class MapPainter extends CustomPainter {
       if (map == 'monde') {
         for (final f in layer.features) {
           if (!st.closes) {
-            /* lot 155: a river or a high-speed line is an OPEN
+            /* lot 156: a river or a high-speed line is an OPEN
                polyline: the ring loop below wrapped every piece
                around ( ( 2 i + 2 ) % length ) and its closing chord
                drew a straight line from the mouth of every river

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Les lignes a grande vitesse du monde entier ( lot 155 ).
+"""Les lignes a grande vitesse du monde entier ( lot 156 ).
 
 Le lot 153 gravait une vingtaine de corridors traces a la main, des
 lignes de trois a cinq points entre deux grandes gares : les vrais

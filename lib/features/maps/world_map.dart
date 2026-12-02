@@ -104,7 +104,7 @@ MapSettings worldSettings(bool light, [WorldStyle? style, bool equalEarth = true
     },
     {
       'villes': const PointStyle(Color(0xffe03131), 1.8, minZoom: -1),
-      /* the stations of the high-speed lines ( lot 155 ): the
+      /* the stations of the high-speed lines ( lot 156 ): the
          colour of their lines, they wait for the first zoom like
          the rivers, the bubble of the pointer keeps the name of
          the station and of its lines ( no label, like the
