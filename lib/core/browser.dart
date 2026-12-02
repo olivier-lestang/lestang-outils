@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 /* one named browser: the install paths relative to the roots of
    Windows, the command names looked up in the PATH of Linux, and the
    flag of its private mode */
+/// One browser the shortcuts can open: its executable paths per platform and its private-mode arguments.
 class BrowserChoice {
   final String id;
   final String label;
@@ -27,6 +28,7 @@ class BrowserChoice {
 
 const browserDefault = BrowserChoice('default', 'Default', [], [], []);
 
+/// The browsers the app knows, the most common first.
 const browserChoices = <BrowserChoice>[
   browserDefault,
   BrowserChoice(
@@ -55,6 +57,7 @@ const browserChoices = <BrowserChoice>[
       ['--private-window']),
 ];
 
+/// The browser of [id], the default one when unknown.
 BrowserChoice browserById(String id) {
   for (final b in browserChoices) {
     if (b.id == id) return b;
@@ -66,6 +69,7 @@ BrowserChoice browserById(String id) {
    when the browser is not installed: the Windows roots come from the
    environment ( ProgramFiles, ProgramFiles(x86), LocalAppData ), the
    Linux names walk the PATH */
+/// The installed executable of [b], null when the browser is absent.
 String? findBrowserExe(BrowserChoice b) {
   if (b.id == 'default') return null;
   try {

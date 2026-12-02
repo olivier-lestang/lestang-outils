@@ -29,6 +29,7 @@ const _timeout = Duration(seconds: 10);
 /* the icon links of a page, best first: the svg vector, then the
    apple-touch icons, then the sizes; every address resolved
    against the base of the page */
+/// The icon links of an HTML page, resolved against [base].
 List<Uri> extractIconLinks(String html, Uri base) {
   final out = <Uri>[];
   final seen = <String>{};
@@ -154,6 +155,7 @@ const _headers = {
 
 /* the sniffed bytes of a candidate: the png, jpeg, gif and webp
    pass through, the ico decodes, the svg rasterizes */
+/// Converts a downloaded icon ( ico, png, svg ) to PNG bytes, null when impossible.
 Uint8List? convertIcon(Uint8List b) {
   bool at(int i, int v) => b.length > i && b[i] == v;
   if (at(0, 0x89) && at(1, 0x50) && at(2, 0x4e) && at(3, 0x47)) return b;

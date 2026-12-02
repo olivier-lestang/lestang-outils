@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
    the radius, the shading and the speed of the animation live here,
    the rest of the application calls showFloatingBox and inherits
    every change */
+/// The look of the floating boxes: rounded, frosted, away from the edges.
 class FloatingBoxTheme {
   final EdgeInsets margins;
   final double maxWidth, radius, elevation, grow;
@@ -34,6 +35,7 @@ class FloatingBoxTheme {
 
 const floatingBoxTheme = FloatingBoxTheme();
 
+/// Shows one floating box above [context], the pattern of every dialog of the app.
 Future<T?> showFloatingBox<T>(
     {required BuildContext context, required WidgetBuilder builder,
     FloatingBoxTheme box = floatingBoxTheme}) {

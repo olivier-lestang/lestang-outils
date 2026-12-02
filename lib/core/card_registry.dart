@@ -4,6 +4,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 /* the keys also serve as labels in the glossary */
+/// The keys of every card of the application, in the fixed order of the registry.
 const cardKeys = <String>[
   'accueil',
   'conj-fr',
@@ -32,6 +33,7 @@ const cardKeys = <String>[
 /* the six categories of the side panel, in their registry order: the
    settings reorder them, every category but the settings one hides at
    will ( the settings always stay reachable ) */
+/// The keys of the categories of the side panel.
 const categoryKeys = <String>[
   'accueil',
   'conjugaison',
@@ -44,6 +46,7 @@ const categoryKeys = <String>[
 
 /* the cards of one category, the membership of the side panel: the
    rows of the panel read it */
+/// The cards of each category, the groups the panel walks through.
 const categoryCards = <String, List<String>>{
   'accueil': ['accueil'],
   'conjugaison': [
@@ -59,6 +62,7 @@ const categoryCards = <String, List<String>>{
 
 /* the persisted order of the categories: the unknown ones drop out, a
    new category lines up at its registry place */
+/// The category order chosen in the settings, the registry order by default.
 Future<List<String>> readCategoryOrder() async {
   final p = await SharedPreferences.getInstance();
   final raw = p.getStringList('ordre-categories') ?? const [];
@@ -78,6 +82,7 @@ Future<List<String>> readCategoryOrder() async {
   return filtered;
 }
 
+/// Persists the category order of the settings.
 Future<void> writeCategoryOrder(List<String> order) async {
   final p = await SharedPreferences.getInstance();
   await p.setStringList('ordre-categories', order);
@@ -85,6 +90,7 @@ Future<void> writeCategoryOrder(List<String> order) async {
 
 /* the categories the user hides: the settings always stay, the panel
    skips the others */
+/// The categories hidden from the side panel in the settings.
 Future<Set<String>> readHiddenCategories() async {
   final p = await SharedPreferences.getInstance();
   final raw = p.getStringList('categories-cachees') ?? const [];

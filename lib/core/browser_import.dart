@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /* one visited site of a history */
+/// One site of an imported browser history: url, title, visit count.
 class ImportedSite {
   final String url;
   final String title;
@@ -24,6 +25,7 @@ class ImportedSite {
 /* the history database of one browser, per platform; Firefox keeps
    one places.sqlite per profile, the profile folder is returned and
    the caller scans it */
+/// The history database of an installed browser, null when absent.
 String? historyFileOf(String browserId) {
   try {
     if (Platform.isWindows) {
@@ -61,6 +63,7 @@ String? historyFileOf(String browserId) {
 }
 
 /* the browsers whose history file exists on this machine */
+/// The browsers whose history can be imported on this machine.
 Future<List<String>> importableHistories() async {
   final out = <String>[];
   for (final id in ['chrome', 'edge', 'firefox']) {

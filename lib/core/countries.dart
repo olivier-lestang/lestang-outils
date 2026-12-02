@@ -4,8 +4,6 @@
    row, a code without a translation falls back to the English name
    the city list carries.
    SPDX-License-Identifier: MIT. */
-import 'package:lestang_outils/core/l10n.dart' show appLanguage;
-
 const Map<String, Map<String, String>> _names = {
   'AD': {
     'fr': 'Andorre', 'en': 'Andorra', 'es': 'Andorra', 'pt': 'Andorra',
@@ -881,7 +879,7 @@ const Map<String, Map<String, String>> _names = {
   },
 };
 
-/* the name of a country in the language of the interface, the English
-   name of the city list stands in when the code has no entry */
-String countryName(String cc, String english) =>
-    _names[cc]?[appLanguage] ?? english;
+/// The name of a country in [language], the English name of the city
+/// list stands in when the code has no entry.
+String countryName(String cc, String english, String language) =>
+    _names[cc]?[language] ?? english;

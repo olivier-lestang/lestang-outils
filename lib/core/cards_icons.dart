@@ -34,6 +34,7 @@ const _europeChains = <List<double>>[
    colour comes from the IconTheme, like every other icon of the
    buttons, so the selected button tints them like the Material
    icons. */
+/// The painted icon of one card of the registry ( flags and map pictograms ).
 class CardIcon extends StatelessWidget {
   const CardIcon(this.name, {super.key});
 

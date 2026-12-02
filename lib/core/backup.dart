@@ -20,6 +20,7 @@ const _mimes = {
 
 /* Writes [bytes] to a file named [name]. Returns false if the user
    cancels; throws on a write error. */
+/// Saves [bytes] under [name] in the backup folder of the app, false when it fails.
 Future<bool> saveBytes(String name, List<int> bytes) async {
   final ext = name.contains('.')
       ? name.substring(name.lastIndexOf('.') + 1).toLowerCase()
@@ -53,5 +54,6 @@ Future<bool> saveBytes(String name, List<int> bytes) async {
 }
 
 /* Text variant: encodes to UTF-8 then saves. */
+/// Saves [text] as UTF-8 under [name] in the backup folder.
 Future<bool> saveText(String name, String text) =>
     saveBytes(name, utf8.encode(text));

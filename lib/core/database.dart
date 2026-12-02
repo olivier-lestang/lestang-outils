@@ -68,6 +68,7 @@ final Map<String, Future<Database>> _opening = {};
 /// whenever its stamped version differs from the manifest entry:
 /// without this, the database of the first launch would stay forever,
 /// even after an application update or a rebuilt database.
+/// Opens one of the embedded databases of assets/db, the heavy layers decode in a background isolate.
 Future<Database> openAssetDb(String name) {
   final cached = _dbs[name];
   if (cached != null) return Future.value(cached);
@@ -131,6 +132,7 @@ Future<Set<int>> _bundledSourceIds() async {
 
 /// Loads the four compact strings of a language from its own database
 /// then decodes them once.
+/// The conjugation tables of one language, cached after the first read.
 Future<ConjugTables> conjugationTables(String language) async {
   final cache = _conjCache[language];
   if (cache != null) return cache;
@@ -218,6 +220,7 @@ Future<ConjugTables> _parseConjugation(String language, String tpl,
 /* ---------------- geography ---------------- */
 
 /// A geometry feature: label + Float32 points (x, y, x, y...).
+/// One decoded feature of a map layer ( a polygon, a line ).
 class GeoFeature {
   final String label;
   final Float32List points;
@@ -243,12 +246,14 @@ class GeoFeature {
 }
 
 /// A complete layer of a map.
+/// A decoded layer of a map, the cache of the database.
 class GeoLayer {
   final List<GeoFeature> features;
   GeoLayer(this.features);
 }
 
 /// A named point: name, position in the plane, free-form info.
+/// A named point of a map layer ( a city, a station ).
 class NamedPoint {
   final String name;
   final double x;
@@ -274,6 +279,7 @@ GeoFeature _decodeGeo(_RawGeo r) {
   return GeoFeature(r.label, Float32List.view(copy.buffer, 0, r.n * 2));
 }
 
+/// The decoded layer [layerName] of [map], from the cache or from the database.
 Future<GeoLayer> layer(String map, String layerName) async {
   /* the decoded layers stay in memory once loaded: the geometry of
      the three maps weighs about six megabytes decoded, reloading a
@@ -302,6 +308,7 @@ Future<GeoLayer> layer(String map, String layerName) async {
   }
 }
 
+/// The named points of one layer of a map.
 Future<List<NamedPoint>> points(String map, String layerName) async {
   final cacheKey = '$map/$layerName';
   final cached = _pointCache[cacheKey];
@@ -323,6 +330,7 @@ Future<List<NamedPoint>> points(String map, String layerName) async {
    back. The handles of the databases stay open, they weigh nothing,
    a revisited screen decodes again in its isolate, the visit costs
    a fraction of a second */
+/// Gives the cached layers back to the machine, keeping [keepMap] and [keepLanguage] when given ( lot 140 ).
 void trimCaches({String? keepMap, String? keepLanguage}) {
   if (keepMap == null) {
     _layerCache.clear();
@@ -340,6 +348,7 @@ void trimCaches({String? keepMap, String? keepLanguage}) {
 /// population, official languages, currencies, area in km2,
 /// telephone calling codes and flag. Built by tools/build_countries.py
 /// from Wikidata ( CC0 ) and the flag-icons collection ( MIT ).
+/// One country of the world table ( code, name, languages, currencies, area, population ).
 class Country {
   final String code;
   final String name;
@@ -354,6 +363,7 @@ class Country {
 }
 
 /// Loads the country table of geo.db, ordered by English name.
+/// Every country of the world table.
 Future<List<Country>> countries() async {
   final db = await openAssetDb('geo.db');
   final rs = db.select('SELECT code, name, population, languages,'
