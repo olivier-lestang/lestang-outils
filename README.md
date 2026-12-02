@@ -760,6 +760,28 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 158, les gares du monde en bordures** : le lot 156 gravait
+  un point par station de railway=station et la requête attrapait
+  le métro et le tram avec ( vingt points autour du seul maglev de
+  Shanghai, dont des stations de métro ), la carte du monde
+  saupoudrait la moitié de l Asie. Les gares deviennent les
+  BORDURES de leurs bâtiments : les polygones building=train_station
+  et les aires railway=station d OpenStreetMap, hors métro, tram,
+  monorail et funiculaire, à moins de deux kilomètres d un tronçon
+  gardé, gravés en anneaux dans features ( monde/lgv-gares, violet
+  des lignes, remplissage léger, fermeture du contour ), une
+  bordure par bâtiment même en relation multipolygone ( les cours
+  internes se remplissent ). Une gare sans bâtiment dans OSM ne
+  grave rien : elle reste sur sa ligne colorée, comme Lorraine TGV
+  sur le site, et les points monde/lgv-stations du lot 156
+  s effacent à la gravure. Le bouton « Lignes à grande vitesse »
+  pilote lignes et bordures ensemble.
+  RUNBOOK : python tools\maps\world_lgv.py --gares-seules ( les
+  lignes du gel servent telles quelles, seules les bordures se
+  retéléchargent ) puis --ecrire, committer assets\db\geo.db,
+  assets\db\versions.json et tools\maps\world-lgv.b64 ; sans lui
+  la carte garde les points du lot 156, seul l allègement du
+  bouton ( plus de couche de points ) est actif au git pull.
 - **Lot 157, raccourcis à leur place** : les mini blocs de tuiles se
   centrent dans le grand bloc et l'ascenseur colle à la bordure
   droite ( le GlassCard laisse son padding à l'écran ), un

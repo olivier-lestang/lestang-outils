@@ -28,9 +28,15 @@ import 'package:lestang_outils/features/maps/world_projection.dart';
 /* the layers of the world: the tiled borders, the rings of the
    countries for the taps, the rivers and the high-speed lines of the
    base ( lot 153: Europe of the Union and of France, the world of
-   Natural Earth and the drawn lines, monde/fleuves and monde/lgv ) */
-const worldLayers = <String>['frontieres', 'pays', 'fleuves', 'lgv'];
-const worldPoints = <String>['villes', 'lgv-stations'];
+   Natural Earth and the drawn lines, monde/fleuves and monde/lgv ),
+   then the outlines of the station buildings ( lot 158,
+   monde/lgv-gares : the rings of the kept train_station buildings
+   and station areas, the metro and the tram excluded ; a station
+   without a building stays on its coloured line, like Lorraine
+   TGV on the web ) */
+const worldLayers = <String>['frontieres', 'pays', 'fleuves', 'lgv',
+  'lgv-gares'];
+const worldPoints = <String>['villes'];
 
 /* a world map style: gradient background, land, borders, night veil,
    graticule and outline, the WM_STYLES values of the web */
@@ -101,16 +107,17 @@ MapSettings worldSettings(bool light, [WorldStyle? style, bool equalEarth = true
          the high-speed line keeps its dashes of the web */
       'fleuves': const StrokeStyle(Color(0xff74c0fc), 0.6),
       'lgv': const StrokeStyle(Color(0xffb197fc), 1.2, dashes: [4.0, 2.5]),
+      /* the outlines of the station buildings ( lot 158 ): the
+         colour of their lines, a faint fill inside and the closing
+         edge of the rings, drawn over the lines like the borders
+         over the land ; a building covers less than a pixel at
+         the scale of the planet, the stations appear on zoom like
+         on the web */
+      'lgv-gares': const StrokeStyle(Color(0xffb197fc), 0.5,
+          fill: Color(0x33b197fc), closes: true),
     },
     {
       'villes': const PointStyle(Color(0xffe03131), 1.8, minZoom: -1),
-      /* the stations of the high-speed lines ( lot 156 ): the
-         colour of their lines, they wait for the first zoom like
-         the rivers, the bubble of the pointer keeps the name of
-         the station and of its lines ( no label, like the
-         stations of the transports of France ) */
-      'lgv-stations': const PointStyle(Color(0xffb197fc), 1.3,
-          minZoom: 3.0),
     },
     {
       /* the labels only appear on zoom: at the scale of the whole

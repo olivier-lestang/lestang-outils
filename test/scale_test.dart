@@ -102,11 +102,11 @@ void main() {
       'frontieres', 'villes', 'horloges', 'fleuves', 'lgv', 'regles',
     ]);
     expect(cardGroups['monde']!['fleuves']!.layers, ['fleuves']);
-    expect(cardGroups['monde']!['lgv']!.layers, ['lgv']);
-    /* the stations of the high-speed lines follow the button of
-       their lines ( lot 156 ), like the stations of the France
-       card follow the transports */
-    expect(cardGroups['monde']!['lgv']!.points, ['lgv-stations']);
+    /* the lines and the station buildings travel under one
+       button ( lot 158 ), no station point anymore */
+    expect(cardGroups['monde']!['lgv']!.layers,
+        ['lgv', 'lgv-gares']);
+    expect(cardGroups['monde']!['lgv']!.points, isEmpty);
     expect(cardGroupBreaks['monde'], {'frontieres'});
     expect(cardGroups['union']!['autres']!.title, 'grp-etats');
     expect(cardGroups['union']!['departementales']!.layers,
@@ -128,10 +128,11 @@ void main() {
     expect(groupVisible('monde', 'lgv', {'lgv': false}), isFalse);
     expect(groupVisible('monde', 'fleuves', {'fleuves': true}), isTrue);
     expect(groupVisible('monde', 'lgv', const <String, bool>{}), isTrue);
-    /* the stations of the lines sleep with their button ( lot 156 ) */
+    /* the station buildings sleep with the button of their
+       lines ( lot 158 ) */
     expect(
-        groupVisible('monde', 'lgv-stations', {'lgv': false}), isFalse);
-    expect(groupVisible('monde', 'lgv-stations', const <String, bool>{}),
+        groupVisible('monde', 'lgv-gares', {'lgv': false}), isFalse);
+    expect(groupVisible('monde', 'lgv-gares', const <String, bool>{}),
         isTrue);
     expect(groupVisible('monde', 'frontieres', {'frontieres': false}),
         isFalse);

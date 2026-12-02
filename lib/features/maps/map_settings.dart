@@ -104,8 +104,10 @@ const cardGroups = <String, Map<String, CardGroup>>{
        planet answers their buttons, the layers of the Union kept
        the rivers and the lines inside Europe alone */
     'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
-    'lgv': CardGroup('grp-lgv', layers: ['lgv'],
-        points: ['lgv-stations']),
+    /* the lines and the station buildings travel together ( lot
+       158 ) : one button, the buildings follow their lines */
+    'lgv': CardGroup('grp-lgv',
+        layers: ['lgv', 'lgv-gares']),
     'regles': CardGroup('grp-regles'),
   },
 };
