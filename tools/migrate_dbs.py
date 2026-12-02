@@ -14,7 +14,7 @@ L'ancienne base unique assets/lestang_outils.db se sépare en :
     hsk_strokes ), noms anglais.
 
 Chaque base porte sa table meta : la valeur version doit rester égale
-à databaseVersion dans lib/database.dart, l'application recopie
+à databaseVersion dans lib/core/database.dart, l'application recopie
 l'asset quand elle diffère.
 
 Sources lues : assets/lestang_outils.db ( payload, geo, points, pays,
@@ -41,7 +41,7 @@ OLD = os.path.join(HERE, '..', 'assets', 'lestang_outils.db')
 WORKSHOP = os.path.join(HERE, 'workshop.db')
 OUT = os.path.join(HERE, '..', 'assets', 'db')
 
-# même valeur que databaseVersion dans lib/database.dart
+# même valeur que databaseVersion dans lib/core/database.dart
 VERSION = '1.6.0'
 
 CONJ_SCHEMA = """

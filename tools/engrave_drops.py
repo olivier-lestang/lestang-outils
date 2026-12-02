@@ -3,7 +3,7 @@
 # Les lots 101 a 105 bloquaient les graphies mortes ( obsolete, archaic,
 # dated, nonstandard, misspelling... form of X ) et les variantes mortes
 # du tri par corpus dans les ensembles _duplicates et _enDrops de
-# lib/conj/engines.dart : 3 420 verbes restaient dans raw.json et dans
+# lib/features/conjugation/engines.dart : 3 420 verbes restaient dans raw.json et dans
 # l atelier mais invisibles. Ce script les supprime DEFINITIVEMENT des
 # deux cotes, sauvegarde integrale a l appui ( tools/drops_backup.json
 # pour raw.json, historique git pour l atelier ), et rend le filtre du
@@ -89,7 +89,7 @@ VARIANTE = re.compile(
 
 
 def bloques(engines):
-    """The blocked sets of lib/conj/engines.dart : _duplicates + _enDrops."""
+    """The blocked sets of lib/features/conjugation/engines.dart : _duplicates + _enDrops."""
     src = open(engines, encoding='utf-8').read()
     out = {}
     i = src.index('_duplicates = <String, Set<String>>{')

@@ -38,7 +38,7 @@ flowchart LR
     FR[("hsk_french : lu par l'app")]
     ST[("hsk_strokes : lu par l'app")]
   end
-  APP["lib/database.dart puis les écrans"]
+  APP["lib/core/database.dart puis les écrans"]
   WEB -->|"extract.js"| RAW
   RAW -->|"nettoyages, enrichissements"| RAW
   RAW -->|"workbench.py import<br>( secours uniquement )"| N
@@ -63,7 +63,7 @@ flowchart LR
   W --> APP
   FR --> APP
   ST --> APP
-  APP["lib/database.dart puis les écrans"]
+  APP["lib/core/database.dart puis les écrans"]
   WEB -->|"extract.js"| RAW
   RAW -->|"nettoyages, enrichissements"| RAW
   RAW -->|"workshop.py import"| ATL
@@ -102,7 +102,7 @@ depuis la migration unique, hsk.db est sa propre source de vérité et
 |---|---|---|---|---|
 | Rôle | l'atelier SQL de la langue ET sa livraison : charge utile compacte lue par l'app, tables normalisées éditées dans un GUI SQLite | liste transportée des 21 sources d'attribution, garde côté app | livraison des cartes et des pays | livraison du chinois, sa propre source de vérité |
 | Contenu | payload ( tpl, verbs, defs, vsrc ) + verbs, verb_rows, models, definitions, verb_sources, sources, meta | id, name, characters | features, places, countries, meta | hsk_words, hsk_french, hsk_strokes |
-| Lue par | `lib/database.dart` ( payload, pools du tirage ), l'atelier s'édite dans un GUI SQLite | `lib/database.dart` ( contrôle des id cités ), `tools/workbench.py` | `lib/database.dart` ( features, places, countries ) | `lib/hsk/` ( hsk_words, hsk_french, hsk_strokes ) |
+| Lue par | `lib/core/database.dart` ( payload, pools du tirage ), l'atelier s'édite dans un GUI SQLite | `lib/core/database.dart` ( contrôle des id cités ), `tools/workbench.py` | `lib/core/database.dart` ( features, places, countries ) | `lib/features/chinois/` ( hsk_words, hsk_french, hsk_strokes ) |
 
 ## Conjugaisons
 
@@ -132,11 +132,11 @@ depuis la migration unique, hsk.db est sa propre source de vérité et
    reste un secours ( reconstruit la base depuis raw.json et
    sources.json, classes à recalculer, commentaires non
    transportés ).
-5. Côté application, `lib/database.dart` ouvre la base de la
+5. Côté application, `lib/core/database.dart` ouvre la base de la
    langue, vérifie que chaque id de source cité par `definitions`
    figure dans `sources.json`, charge les quatre chaînes et les
    décode en une passe dans un isolate (`ConjugTables.from`,
-   `lib/conj/engines.dart`).
+   `lib/features/conjugation/engines.dart`).
 
 `tools/raw.json` reste le pont entre l'atelier et la livraison : c'est
 le transport de l'extraction du web ( step 1 ), la cible des
@@ -191,19 +191,19 @@ utilisée par le dialogue des villes marquées de la carte du monde.
    vérité, `build_db.py` la recopie telle quelle ; une correction se
    fait directement dans la base ( un GUI SQLite suffit ) ;
 4. l'écran HSK charge les trois tables en une passe à sa première
-   ouverture (`lib/hsk/hsk_data.dart` charge et trie les mots,
+   ouverture (`lib/features/chinois/hsk_data.dart` charge et trie les mots,
    `hsk_french.dart` les sens français, `hanzi_strokes.dart` décode
    les médianes et retourne l'axe y).
 
 ## Glossaire de l'interface ( fichiers ARB )
 
 Les traductions de l'interface vivent dans les huit fichiers ARB de
-`lib/l10n/` (fr, en, es, pt, it, de, zh-Hans, zh-Hant) : un ARB est
+`lib/core/l10n/` (fr, en, es, pt, it, de, zh-Hans, zh-Hant) : un ARB est
 du JSON avec, en plus, `@@locale` pour la langue et des entrées `@clé`
 documentant les substituts ; les quatre langues partielles (es, pt,
 it, de) ne portent que leurs clés propres, les manquantes retombent
 sur le français à l'exécution. `python3 tools/arb_to_l10n.py`
-régénère les huit blocs du glossaire de `lib/l10n.dart` depuis les
+régénère les huit blocs du glossaire de `lib/core/l10n.dart` depuis les
 ARB : l'application lit toujours la constante, la source de vérité
 des textes est le fichier ARB. `lib/countries.dart` reste la seule
 constante multilingue écrite à la main.

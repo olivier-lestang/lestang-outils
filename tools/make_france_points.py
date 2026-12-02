@@ -1,4 +1,4 @@
-# Writes lib/maps/france_points.dart from the sub-prefectures of
+# Writes lib/features/cartes/france_points.dart from the sub-prefectures of
 # tools/raw.json ( FR_SUBPREFS_STR ), the same points as the web.
 # SPDX-License-Identifier: MIT.
 import json

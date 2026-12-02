@@ -45,7 +45,7 @@ import world_countries_110m
 ICI = os.path.dirname(os.path.abspath(__file__))
 SORTIES = os.path.join(ICI, '..', 'assets', 'db')
 
-# meme valeur que databaseVersion dans lib/database.dart
+# meme valeur que databaseVersion dans lib/core/database.dart
 VERSION = '1.6.0'
 
 GEO_SCHEMA = """
@@ -394,7 +394,7 @@ def principal(brut, dossier):
 
     # les pays suivent la geo : build_countries ecrit la table countries
     # puis la version de meta ( meme valeur que databaseVersion dans
-    # lib/database.dart : la copie installee par l application est
+    # lib/core/database.dart : la copie installee par l application est
     # reprise depuis l asset si elle differe )
     build_countries.fill(db)
     db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)',

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Regenerates the eight glossary blocks of lib/l10n.dart from the ARB
-   files of lib/l10n/ ( one per interface language: fr, en, es, pt, it,
+"""Regenerates the eight glossary blocks of lib/core/l10n.dart from the ARB
+   files of lib/core/l10n/ ( one per interface language: fr, en, es, pt, it,
    de, zh-Hans, zh-Hant ). The ARB files are the source of truth of the
    interface translations, this script writes the runtime glossary the
-   application reads; the rest of lib/l10n.dart ( the scaffold around
+   application reads; the rest of lib/core/l10n.dart ( the scaffold around
    the blocks ) stays untouched.
    The keys keep their historical form, hyphens and accents ( for
    example 'hsk-mots' ): the glossary is read at runtime through the
@@ -22,8 +22,8 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-L10N = os.path.join(HERE, '..', 'lib', 'l10n.dart')
-ARBS = os.path.join(HERE, '..', 'lib', 'l10n')
+L10N = os.path.join(HERE, '..', 'lib', 'core', 'l10n.dart')
+ARBS = os.path.join(HERE, '..', 'lib', 'core', 'l10n')
 LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant']
 
 
@@ -70,7 +70,7 @@ def main():
             end += 1
         lines[i:end + 1] = block(locale).split('\n')
     open(L10N, 'w', encoding='utf-8').write('\n'.join(lines))
-    print('lib/l10n.dart regenere depuis les ARB (%d langues)' % len(LOCALES))
+    print('lib/core/l10n.dart regenere depuis les ARB (%d langues)' % len(LOCALES))
 
 
 if __name__ == '__main__':

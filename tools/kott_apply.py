@@ -8,7 +8,7 @@
 # conjugation_cs.db ; l ecran de conjugation y lit la vedette
 # atteste de son badge, le tirage au hasard du tcheque pioche
 # dans le pool historique etendu des verbes attestes ( UNION
-# dans lib/database.dart ).
+# dans lib/core/database.dart ).
 # Sans --ecrire : tour a blanc, verifie le JSON, le garde-fou
 # ( chaque verbe atteste existe dans conjugation_cs.db ) et, si
 # kott.db existe deja, sa conformite au JSON. Avec --ecrire :

@@ -754,6 +754,21 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 146, architecture : arborescence en couches** : lib/ est
+  reorganise en deux niveaux. lib/core/ rassemble les librairies
+  partagees ( l10n.dart + l10n/, database.dart, memory.dart,
+  style.dart, browser.dart, browser_import.dart, card_registry.dart,
+  backup.dart, favicon.dart, glass_card.dart, floating_box.dart,
+  ico.dart, numerals.dart, panel_icons.dart, cards_icons.dart,
+  countries.dart, search_bar.dart, raster.dart, qr_engine.dart,
+  workers.dart ) ; lib/features/ rassemble les domaines :
+  conjugation/ ( ex conj/ ), cartes/ ( ex maps/ ), chinois/
+  ( ex hsk/ ), outils/ ( ex screens/ ) ; lib/main.dart reste a la
+  racine. Tous les imports relatifs sont devenus des imports package
+  ( package:lestang_outils/... ), 61 fichiers deplaces, chaque import
+  verifie resolvable par script ; tools/arb_to_l10n.py et les
+  commentaires de tools/ suivent les nouveaux chemins. Aucun
+  changement de code, 57/57 tests.
 - **Lot 145, raccourcis : import de l historique des navigateurs** :
   nouvelle librairie browser_import.dart. Sur le bureau, les bases
   SQLite de Chrome et Edge ( %LocalAppData%\...\User Data\Default\

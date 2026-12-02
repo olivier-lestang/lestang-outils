@@ -3,7 +3,7 @@
 
 Le lot 83 rafraichissait la copie installee d une base ( le dossier de
 l application, pas l asset embarque ) quand son meta.version differait
-de la constante databaseVersion de lib/database.dart : la constante n a
+de la constante databaseVersion de lib/core/database.dart : la constante n a
 jamais bouge depuis, la base roumaine a change cinq fois, et la copie
 des premiers lancements ne s est jamais rafraichie ( le pool historique
 du tirage au hasard restait vide, cf. le lot 130 ).
@@ -12,7 +12,7 @@ Ici la version d une base EST son contenu : empreinte() hache les
 tables et leurs lignes ( la table meta exclue, elle porte l empreinte
 elle-meme ), grave() ecrit l empreinte dans meta.version, manifeste()
 embarque les empreintes de toutes les bases de assets/db dans
-versions.json ; lib/database.dart compare la version gravee de la copie
+versions.json ; lib/core/database.dart compare la version gravee de la copie
 installee a l entree du manifeste embarque et la rafraichit des qu une
 base change. Plus aucune constante a tenir a jour.
 
