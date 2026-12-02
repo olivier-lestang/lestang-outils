@@ -8,7 +8,7 @@ How the app keeps its memory and its frames light, and how to check it.
   isolate (`AppWorkers`, counted in the status bar) and caches the
   decoded layers with a bound.
 - `core/workers.dart` counts the spawned isolates; the PDF compressor
-  (`features/outils/pdf.dart`) builds its document in the same way.
+  (`features/tools/pdf.dart`) builds its document in the same way.
 - The screens are destroyed on navigation ( no `IndexedStack` ): the
   per-screen caches ( projected geometry, text painters ) leave with
   the `State`.

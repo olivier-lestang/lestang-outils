@@ -1,4 +1,4 @@
-# Writes lib/features/cartes/union_lakes.dart from the lakes_prepare.py payloads.
+# Writes lib/features/maps/union_lakes.dart from the lakes_prepare.py payloads.
 # SPDX-License-Identifier: MIT.
 import sys
 

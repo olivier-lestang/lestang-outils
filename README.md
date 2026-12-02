@@ -754,11 +754,26 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 149, code en anglais** : tous les identifiants de code passent en
+  anglais, les dossiers suivent ( lib/features/tools ex outils,
+  chinese ex chinois, maps ex cartes ; conjugation l était déjà ).
+  Moteur QR : generate, capacity, chooseVersion, QrResult, level,
+  matrix, size, mask, finder, penalty, zigzagCells ( qr_engine.dart et
+  test/qr_test.dart ) ; carte QR : _draw, _svgOf, _preview, _download,
+  _pickLogo, fullPhone, postalCity, lines, scale, margin, usable.
+  Cartes : currencies, area, callingCodes, others, pattern (
+  geo_maps.dart, world_map.dart ) ; conjugaisons : ending, auxEtre,
+  ppEndings4, ppEnding, ptEndings, vowel ( engines.dart,
+  conjugation_screen.dart, verb_pdf.dart ) ; cœur : expected (
+  database.dart ), badge ex pastille ( shortcuts.dart ). Les clés de
+  données ne bougent pas : glossaire l10n, couches autres/pays/membres,
+  gabarits finPp/finPp4/champs/nom, textes UI français figés. Version
+  1.7.1+149, 57/57 tests.
 - **Lot 148, hygiène** : deux warnings unused_element supprimés pour garder la CI
   au vert ( analyze --no-fatal-infos ne tolère que les infos ) :
   _present de la classe Pl dans lib/features/conjugation/engines.dart
   ( la classe appelle _present2 directement ) et la map _sources morte
-  dans lib/features/outils/weather.dart ( les libellés de sources
+  dans lib/features/tools/weather.dart ( les libellés de sources
   passent par le glossaire meteo-src-* via sourceLabel ). Aucun
   changement de comportement, 57/57 tests.
 - **Lot 147, qualite de code et performances** : plus aucune globale

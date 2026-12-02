@@ -102,7 +102,7 @@ depuis la migration unique, hsk.db est sa propre source de vérité et
 |---|---|---|---|---|
 | Rôle | l'atelier SQL de la langue ET sa livraison : charge utile compacte lue par l'app, tables normalisées éditées dans un GUI SQLite | liste transportée des 21 sources d'attribution, garde côté app | livraison des cartes et des pays | livraison du chinois, sa propre source de vérité |
 | Contenu | payload ( tpl, verbs, defs, vsrc ) + verbs, verb_rows, models, definitions, verb_sources, sources, meta | id, name, characters | features, places, countries, meta | hsk_words, hsk_french, hsk_strokes |
-| Lue par | `lib/core/database.dart` ( payload, pools du tirage ), l'atelier s'édite dans un GUI SQLite | `lib/core/database.dart` ( contrôle des id cités ), `tools/workbench.py` | `lib/core/database.dart` ( features, places, countries ) | `lib/features/chinois/` ( hsk_words, hsk_french, hsk_strokes ) |
+| Lue par | `lib/core/database.dart` ( payload, pools du tirage ), l'atelier s'édite dans un GUI SQLite | `lib/core/database.dart` ( contrôle des id cités ), `tools/workbench.py` | `lib/core/database.dart` ( features, places, countries ) | `lib/features/chinese/` ( hsk_words, hsk_french, hsk_strokes ) |
 
 ## Conjugaisons
 
@@ -191,7 +191,7 @@ utilisée par le dialogue des villes marquées de la carte du monde.
    vérité, `build_db.py` la recopie telle quelle ; une correction se
    fait directement dans la base ( un GUI SQLite suffit ) ;
 4. l'écran HSK charge les trois tables en une passe à sa première
-   ouverture (`lib/features/chinois/hsk_data.dart` charge et trie les mots,
+   ouverture (`lib/features/chinese/hsk_data.dart` charge et trie les mots,
    `hsk_french.dart` les sens français, `hanzi_strokes.dart` décode
    les médianes et retourne l'axe y).
 
