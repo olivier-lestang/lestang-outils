@@ -131,6 +131,31 @@ Uint8List? dataUriBytes(Uri u) {
   }
 }
 
+/* the title of an html page: the <title> tag trimmed, its whitespace
+   collapsed, its entities decoded ( the handful the titles carry ),
+   null when the page wears none. The error pages never answer here:
+   the caller keeps their status ( the walls of the big sites greet
+   with Maintenance or Access Denied, a shortcut deserves better ) */
+/// The decoded <title> of an HTML page, null without one.
+String? extractPageTitle(String html) {
+  final m = RegExp(r'<title[^>]*>(.*?)</title>',
+          caseSensitive: false, dotAll: true)
+      .firstMatch(html);
+  if (m == null) return null;
+  var t = m.group(1)!
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&apos;', "'")
+      .trim();
+  if (t.isEmpty) return null;
+  return t;
+}
+
 /* the sniff of an html answer: the pages open with a tag the svg
    documents never carry, an html body harvested for its icon
    links ( the error pages of the big sites ) without confusing
@@ -177,10 +202,10 @@ class Favicons {
      ( leboncoin.com arrives on leboncoin.fr ) and the html answers
      whatever its status, the walls and the error pages of the big
      sites still carry their <link rel="icon"> */
-  Future<({String? html, Uri base})> _getPage(String url) async {
+  Future<({String? html, Uri base, int status})> _getPage(String url) async {
     final start = Uri.tryParse(url);
     if (start == null || !start.scheme.startsWith('http')) {
-      return (html: null, base: start ?? Uri());
+      return (html: null, base: start ?? Uri(), status: 0);
     }
     HttpClient? client;
     try {
@@ -201,14 +226,30 @@ class Favicons {
         base = base.resolve(r.location.toString());
       }
       if (looksLikeHtml(bytes)) {
-        return (html: utf8.decode(bytes, allowMalformed: true), base: base);
+        return (
+          html: utf8.decode(bytes, allowMalformed: true),
+          base: base,
+          status: res.statusCode
+        );
       }
-      return (html: null, base: base);
+      return (html: null, base: base, status: res.statusCode);
     } catch (_) {
-      return (html: null, base: start);
+      return (html: null, base: start, status: 0);
     } finally {
       client?.close(force: true);
     }
+  }
+
+  /* the title of the page a shortcut points to, after its redirects
+     ( leboncoin.com answers on leboncoin.fr ): the visitor that adds
+     an address without a name reads the name of the site itself. The
+     error pages stay silent ( their Maintenance greets, a shortcut
+     deserves the name of the real site ), the caller falls back to
+     the host */
+  Future<String?> pageTitleOf(String url) async {
+    final page = await _getPage(url);
+    if (page.status != 200 || page.html == null) return null;
+    return extractPageTitle(page.html!);
   }
 
   Future<String?> _fetch(String host, String url) async {

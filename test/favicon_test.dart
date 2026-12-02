@@ -194,4 +194,22 @@ void main() {
     expect(looksLikeHtml(utf8.encode('Forbidden')), false);
     expect(looksLikeHtml(const []), false);
   });
+
+  test('the page title decodes and collapses', () {
+    /* the title of a page a nameless shortcut borrows ( lot 157 ):
+       whitespace collapses, entities decode */
+    expect(extractPageTitle('<html><head><title>Leboncoin</title>'),
+        'Leboncoin');
+    expect(extractPageTitle('<TITLE lang="fr">  Site\n  officiel </TITLE>'),
+        'Site officiel');
+    expect(extractPageTitle('<title>Fish &amp; Chips</title>'),
+        'Fish & Chips');
+    expect(extractPageTitle('<title>L&apos;heure&nbsp;bleue</title>'),
+        "L'heure bleue");
+    expect(extractPageTitle('<title>&lt;Sans&gt; &#39;guillemets&#39;</title>'),
+        '<Sans> \'guillemets\'');
+    expect(extractPageTitle('<head><title></title></head>'), isNull);
+    expect(extractPageTitle('<head><title>   </title></head>'), isNull);
+    expect(extractPageTitle('<html>no title at all</html>'), isNull);
+  });
 }

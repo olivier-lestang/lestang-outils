@@ -2,8 +2,11 @@
    a named one launched directly, with its private mode when the
    platform knows it. On the desktop ( Windows, Linux ) the named
    browsers are found in their usual install paths and started
-   detached with their flag ( --incognito, --in-private,
-   --private-window ); on Android, iOS and the other targets only the
+   detached with their flag ( --incognito, --inprivate,
+   --private-window ), and the private mode of the default browser
+   resolves the system choice first ( the UserChoice of the https
+   association on Windows, the desktop settings of Linux ); on
+   Android, iOS and the other targets only the
    default browser answers, the system owns the choice there and the
    private mode is not reachable from an intent.
    SPDX-License-Identifier: MIT. */
@@ -46,7 +49,7 @@ const browserChoices = <BrowserChoice>[
         r'Microsoft\Edge\Application\msedge.exe',
       ],
       ['microsoft-edge', 'microsoft-edge-stable'],
-      ['--in-private']),
+      ['--inprivate']),
   BrowserChoice(
       'firefox',
       'Firefox',
@@ -141,6 +144,46 @@ Future<bool> _launchDefault(Uri u) async {
   return false;
 }
 
+/* the default browser of the system, when the desktop tells its
+   name: the private mode needs the executable, the system choice
+   reads the registry of Windows ( the UserChoice of the https
+   association ) and the desktop settings of Linux. Null when the
+   name stays unknown: the private mode then gives up and the
+   default browser opens without its flag */
+/// The browser the system answers to https, null when unknown.
+Future<BrowserChoice?> defaultBrowser() async {
+  try {
+    if (Platform.isWindows) {
+      final r = await Process.run('reg', const [
+        'query',
+        r'HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice',
+        '/v',
+        'ProgId',
+      ]);
+      final m = RegExp(r'Reg_SZ\s+(\S+)', caseSensitive: false)
+          .firstMatch('${r.stdout}');
+      final progId = (m?.group(1) ?? '').toLowerCase();
+      if (progId.contains('firefox')) return browserById('firefox');
+      if (progId.contains('edge')) return browserById('edge');
+      if (progId.contains('chrome')) return browserById('chrome');
+      return null;
+    }
+    if (Platform.isLinux) {
+      final r = await Process.run('xdg-settings',
+          const ['get', 'default-web-browser']);
+      final name = ('${r.stdout}').toLowerCase();
+      if (name.contains('firefox')) return browserById('firefox');
+      if (name.contains('edge')) return browserById('edge');
+      if (name.contains('chrom')) return browserById('chrome');
+      return null;
+    }
+  } catch (_) {
+    /* a platform that cannot tell its default keeps the quiet
+       fallback of the system browser */
+  }
+  return null;
+}
+
 /* opens the url: the named browser with its private flag when the
    desktop knows it, the default browser of the system as soon as the
    named one is missing or the platform keeps the choice to itself */
@@ -148,7 +191,13 @@ Future<bool> openInBrowser(String url,
     {String browser = 'default', bool private = false}) async {
   final u = Uri.tryParse(url);
   if (u == null) return false;
-  final choice = browserById(browser);
+  var choice = browserById(browser);
+  /* the private mode of the default browser needs its executable:
+   the desktop tells the name of the system choice, the mobile
+   platforms own it and keep the flag to themselves */
+  if (private && choice.id == 'default') {
+    choice = (await defaultBrowser()) ?? choice;
+  }
   final exe = findBrowserExe(choice);
   if (exe != null) {
     try {

@@ -14,6 +14,7 @@ void main() {
   test('the global settings read their defaults', _settings);
   test('the tiles keep their per-tile browser', _tiles);
   test('the old records still read', _legacy);
+  test('the default browser resolves without a word', _defaultResolves);
 }
 
 /* default, chrome, edge, firefox: the default carries no executable
@@ -23,7 +24,7 @@ Future<void> _registry() async {
   expect(browserChoices.first.id, 'default');
   expect(findBrowserExe(browserDefault), isNull);
   expect(browserById('firefox').privateArgs, ['--private-window']);
-  expect(browserById('edge').privateArgs, ['--in-private']);
+  expect(browserById('edge').privateArgs, ['--inprivate']);
   expect(browserById('chrome').privateArgs, ['--incognito']);
   /* an unknown id falls back to the default */
   expect(browserById('netscape').id, 'default');
@@ -94,4 +95,20 @@ Future<void> _legacy() async {
   expect(back[0].priv, isNull);
   expect(back[1].name, '');
   expect(back[1].url, 'Solo');
+}
+
+/* the private mode of the default browser needs the executable: the
+   resolution reads the system and never throws, null when the
+   machine keeps its secret ( the sandbox of the tests owns none ) */
+Future<void> _defaultResolves() async {
+  final b = await defaultBrowser();
+  if (b != null) {
+    expect(
+        browserChoices.map((c) => c.id), contains(b.id));
+    expect(findBrowserExe(b), isNotNull);
+  }
+  /* the flag of Edge carries its single word: --in-private never
+     opened a private window, Edge answers --inprivate */
+  expect(browserById('edge').privateArgs, ['--inprivate']);
+  expect(browserById('edge').privateArgs, isNot(contains('--in-private')));
 }

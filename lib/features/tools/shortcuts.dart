@@ -10,7 +10,11 @@
    alphabet, the choice persists ) and picks its view: the grid of
    the web or the list with the addresses spelled out. The area of
    the tiles scrolls behind a scrollbar that only wakes when the
-   content passes the height of the card.
+   content passes the height of the card, and hugs the right border
+   ( Lot 157 ): the tiles center themselves in the card, a shortcut
+   without a name borrows the title of the site it lands on, and a
+   tile can drop its favicon for its initial ( the walled sites
+   serve placeholders ).
    Simplified port of js/outils/raccourcis.js.
    SPDX-License-Identifier: MIT. */
 import 'dart:io' show File;
@@ -39,7 +43,13 @@ class Shortcut {
      inherits the global private mode */
   String browser;
   bool? priv;
-  Shortcut(this.name, this.url, {this.browser = 'global', this.priv});
+  /* the tile without its favicon ( lot 157 ): the sites behind their
+     anti-bot walls sometimes serve a placeholder ( the yellow and
+     red bar darty greets with ), the visitor that prefers the
+     initial on its gradient tells it here */
+  bool noIcon;
+  Shortcut(this.name, this.url,
+      {this.browser = 'global', this.priv, this.noIcon = false});
 
   String get domain {
     final u = Uri.tryParse(normalizeUrl(url));
@@ -67,9 +77,9 @@ String normalizeUrl(String raw) {
   return u;
 }
 
-/* the records live tab separated ( name, url, browser, private ) so
-   the names keep their spaces; the old records 'name url' of the
-   first versions still read */
+/* the records live tab separated ( name, url, browser, private,
+   noicon ) so the names keep their spaces; the old records 'name url'
+   of the first versions still read */
 Future<List<Shortcut>> readShortcuts() async {
   final p = await SharedPreferences.getInstance();
   final raw = p.getStringList('raccourcis') ?? const [];
@@ -82,7 +92,8 @@ Future<List<Shortcut>> readShortcuts() async {
           browser: parts.length > 2 && parts[2].isNotEmpty ? parts[2] : 'global',
           priv: parts.length > 3 && parts[3].isNotEmpty
               ? parts[3] == '1'
-              : null);
+              : null,
+          noIcon: parts.length > 4 && parts[4] == '1');
     }
     final k = c.indexOf(' ');
     return k < 0
@@ -97,7 +108,7 @@ Future<void> writeShortcuts(List<Shortcut> list) async {
       'raccourcis',
       list
           .map((r) =>
-              '${r.name}\t${r.url}\t${r.browser}\t${r.priv == null ? '' : (r.priv! ? '1' : '0')}')
+              '${r.name}\t${r.url}\t${r.browser}\t${r.priv == null ? '' : (r.priv! ? '1' : '0')}\t${r.noIcon ? '1' : ''}')
           .toList());
 }
 
@@ -225,16 +236,19 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     final name = TextEditingController();
     final url = TextEditingController();
     final urlFocus = FocusNode();
+    var noIcon = false;
     if (index != null && _list != null && index < _list!.length) {
       name.text = _list![index].name;
       url.text = _list![index].url;
+      noIcon = _list![index].noIcon;
     }
     /* the Enter key walks the fields of the site: the first one hands
        the focus to the second, the second one closes the box and
        saves, the same way as the save button */
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
         title:
             Text(index == null ? t('ajouter') : t('editer')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -250,6 +264,14 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
             decoration: InputDecoration(labelText: t('adresse')),
             onSubmitted: (_) => Navigator.pop(context, true),
           ),
+          /* the wall of darty answers a placeholder icon: the visitor
+             that prefers the initial of its gradient unticks the
+             favicon here */
+          OptionCheckbox(
+            label: t('sans-favicon'),
+            value: noIcon,
+            onChanged: (v) => setDialog(() => noIcon = v),
+          ),
         ]),
         actions: [
           TextButton(
@@ -260,6 +282,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
               child: Text(t('enregistrer'))),
         ],
       ),
+      ),
     );
     if (ok != true) return;
     {
@@ -267,7 +290,27 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
          before the record meets the disk */
       final u = normalizeUrl(url.text);
       if (u.isEmpty) return;
-      final fresh = Shortcut(name.text.trim(), u);
+      /* a shortcut without a name borrows the one of its site ( lot
+         157 ): the page walks its redirects first ( leboncoin answers
+         on leboncoin.fr ), the walls and the error pages stay silent
+         and the host without its www. answers instead */
+      var title = name.text.trim().replaceAll(RegExp(r'[\t\n\r]'), ' ');
+      if (title.isEmpty) {
+        final fetched = await widget.icons?.pageTitleOf(u);
+        if (fetched != null && fetched.trim().isNotEmpty) {
+          title = fetched;
+        } else {
+          title = (Uri.tryParse(u)?.host ?? u)
+              .replaceFirst(RegExp(r'^www\.', caseSensitive: false), '');
+        }
+      }
+      /* the edit keeps the per-tile browser settings of the record
+         ( the old code lost them at every save ) */
+      final old = (index != null && _list != null && index < _list!.length)
+          ? _list![index]
+          : null;
+      final fresh =
+          Shortcut(title, u, browser: old?.browser ?? 'global', priv: old?.priv, noIcon: noIcon);
       setState(() {
         if (index != null && _list != null && index < _list!.length) {
           _list![index] = fresh;
@@ -324,7 +367,11 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
          the grid carries it to its place, the site moves the same way */
       setState(() => _moveSource = i);
     } else if (choice == 'dupliquer') {
-      setState(() => _list!.insert(i + 1, Shortcut(_list![i].name, _list![i].url)));
+      final s = _list![i];
+      setState(() => _list!.insert(
+          i + 1,
+          Shortcut(s.name, s.url,
+              browser: s.browser, priv: s.priv, noIcon: s.noIcon)));
       await _save();
     } else if (choice == 'supprimer') {
       setState(() => _list!.removeAt(i));
@@ -445,29 +492,41 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     return GlassCard(
       /* the card of the shortcuts of the web spans 760 px at most */
       maxWidth: 760,
+      /* the padding goes to zero ( lot 157 ): the scrollbar hugs the
+         right border of the card, the margins below belong to the
+         content itself */
+      padding: 0,
       child: LayoutBuilder(builder: (context, constraints) {
         /* the area of the tiles: the scrollbar over a scroll view the
            list fills, capped at the height of the card when the
            constraints bound one ( the first frames of the native
            window of Windows and the ListView of the tests arrive
            without a bound, the grid renders loose there the way it
-           always did, Lot 124 ) */
+           always did, Lot 124 ). The scroll view carries the margins
+           of the content on its left and at its bottom: the thumb
+           alone reaches the border */
         final area = Scrollbar(
           thumbVisibility: _needScroll,
           controller: _scroll,
           child: SingleChildScrollView(
             controller: _scroll,
-            child: _view == 'liste'
-                ? _listBody(order, dark)
-                : _gridBody(order, dark),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(48, 0, 48, 48),
+              child: _view == 'liste'
+                  ? _listBody(order, dark)
+                  : _gridBody(order, dark),
+            ),
           ),
+        );
+        final header = Padding(
+          padding: const EdgeInsets.fromLTRB(48, 48, 48, 8),
+          child: _header(dark),
         );
         if (constraints.maxHeight.isFinite) {
           return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _header(dark),
-                const SizedBox(height: 8),
+                header,
                 Flexible(child: area),
               ]);
         }
@@ -475,8 +534,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _header(dark),
-              const SizedBox(height: 8),
+              header,
               area,
             ]);
       }),
@@ -573,9 +631,12 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
   }
 
   /* the grid of the web: the tiles wrap inside the scroll area, the
-     Add tile closes the last run */
+     Add tile closes the last run, every run centers itself in the
+     card ( the tiles hugged the left edge when the last one did not
+     fill its row, lot 157 ) */
   Widget _gridBody(List<int> order, bool dark) {
     return Wrap(
+      alignment: WrapAlignment.center,
       spacing: 10,
       runSpacing: 10,
       children: [
@@ -587,10 +648,11 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
   }
 
   /* the list of the lot 154: one row per shortcut, the badge at the
-     left, the name and its domain beside, the Add row closes */
+     left, the name and its domain beside, the Add row closes; the
+     rows center themselves the way the grid does */
   Widget _listBody(List<int> order, bool dark) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         for (final i in order)
           _listRow(i, dark),
@@ -1052,13 +1114,17 @@ class _TileIconState extends State<_TileIcon> {
   @override
   void didUpdateWidget(covariant _TileIcon old) {
     super.didUpdateWidget(old);
-    if (old.shortcut.url != widget.shortcut.url) {
+    if (old.shortcut.url != widget.shortcut.url ||
+        old.shortcut.noIcon != widget.shortcut.noIcon) {
       _path = null;
       _load();
     }
   }
 
   void _load() {
+    /* the tile without its favicon ( lot 157 ) keeps the badge of its
+       initial: the placeholder of a walled site never downloads */
+    if (widget.shortcut.noIcon) return;
     (widget.icons ?? favicons)
         .pathOf(widget.shortcut.url)
         .then((p) {
@@ -1071,6 +1137,9 @@ class _TileIconState extends State<_TileIcon> {
     final label = widget.shortcut.name.isEmpty
         ? widget.shortcut.domain
         : widget.shortcut.name;
+    /* the tile without its favicon wears the badge alone, whatever a
+       former download left on the disk */
+    if (widget.shortcut.noIcon) return _badge(label);
     if (_path != null) {
       return Container(
         width: 46,
