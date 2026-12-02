@@ -760,6 +760,19 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 158, phase lunaire dans la météo** : huit icônes de lune
+  rejoignent assets/icon/meteo/ ( nouvelle lune, croissants,
+  quartiers, gibbeuses, pleine lune, mêmes relief et halo que les
+  28 WMO du 155, face sombre en gris nuit ), un bouton lune dans la
+  rangée des unités ajoute ou retire un bloc de phase lunaire (
+  pleine lune affichée quand le bloc siège, nouvelle lune sans lui
+  ) ; la phase répond toute la Terre à la fois, cycle synodique de
+  29,53 jours depuis la nouvelle lune du 6 janvier 2000, huit pas
+  d icône, part éclairée au cosinus, icônes dessinées de la
+  convention nord ( l hémisphère sud voit la lune inversée mais la
+  phase reste la même ), le vœu persiste en préférence meteo-lune,
+  clés du glossaire dans les quatre langues complètes, version
+  1.7.10+158.
 - **Lot 157, raccourcis à leur place** : les mini blocs de tuiles se
   centrent dans le grand bloc et l'ascenseur colle à la bordure
   droite ( le GlassCard laisse son padding à l'écran ), un

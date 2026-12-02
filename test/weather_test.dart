@@ -65,4 +65,24 @@ void main() {
     expect(publicSources, contains('meteofrance'));
     expect(privateSources, contains('wttr'));
   });
+
+  /* the phase of the moon: the cycle starts on the new moon of
+     January 2000, eight icons cut it, the lit face follows the
+     cosine; the phase answers the whole Earth at once */
+  test('the moon phase reads on the synodic cycle', () {
+    final epoch = DateTime.utc(2000, 1, 6, 18, 14);
+    expect(moonIndex(epoch), 0);
+    expect(moonLit(epoch), closeTo(0, 0.01));
+    final full = epoch.add(const Duration(days: 14, hours: 18, minutes: 44));
+    expect(moonIndex(full), 4);
+    expect(moonLit(full), closeTo(1, 0.01));
+    final quarter = epoch.add(const Duration(days: 7, hours: 9, minutes: 11));
+    expect(moonIndex(quarter), 2);
+    expect(moonLit(quarter), closeTo(0.5, 0.01));
+    for (var d = 0; d < 60; d++) {
+      final at = epoch.add(Duration(days: d));
+      expect(moonIndex(at), inInclusiveRange(0, 7));
+      expect(moonLit(at), inInclusiveRange(0.0, 1.0));
+    }
+  });
 }
