@@ -754,6 +754,29 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 152, transports, signets et mots de passe** : les transports en
+  commun des cartes n apparaissent plus sous 15 km de barre ( 10 km
+  avant, kTransportScaleKm, les LGV restent à toute échelle ), la carte
+  d Europe reçoit son bouton Métro qui emprunte les lignes et les
+  stations de la carte de France ( familles m* du seul bouton, mêmes
+  critères d échelle ), la carte du monde va à la ligne avant Villes et
+  gagne les boutons Fleuves et Lignes à grande vitesse ( géométrie
+  empruntée des couches de l Union, projection Equal Earth ), les
+  horloges des villes marquées se centrent dans la fenêtre ( le Center
+  reprend toute la largeur ). Les signets importent les favoris des
+  navigateurs ( Bookmarks JSON de Chrome et Edge, moz_bookmarks de
+  Firefox, plus l historique ), les favicons passent la porte des
+  murs anti-robots ( User-Agent de navigateur, repli sur favicon.ico
+  direct quand la page ne répond pas : leboncoin, boulanger, chrono24,
+  chat.mistral.ai ), un bouton Supprimer ouvre le mode effacement (
+  cercle et croix transparents sur les tuiles, un clic par tuile,
+  chaque suppression s écrit à la seconde, le bouton lit Suppression
+  terminée et referme le mode ). La météo retire le cercle autour des
+  icônes et le survol d une icône dit le temps prévu ( brouillard,
+  ciel dégagé, bruine... ). Le générateur de mots de passe garde les
+  20 derniers tirages des 7 derniers jours, stockés chiffrés par la
+  plateforme ( flutter_secure_storage, DPAPI du compte Windows ),
+  effacés d un clic. Version 1.7.4+152, 65/65 tests.
 - **Lot 151, plein écran et accessibilité** : le bouton Plein écran des cartes
   poussait sa page avec le contexte du State, posé au-dessus du MaterialApp
   où aucun Navigator ne vit ( l exception Navigator operation requested ) :

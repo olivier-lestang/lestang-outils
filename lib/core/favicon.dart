@@ -107,12 +107,30 @@ class Favicons {
         _paths[host] = file.path;
         return file.path;
       }
-      final page = await http
-          .get(Uri.parse(url), headers: _headers)
-          .timeout(_timeout);
-      if (page.statusCode != 200) return null;
-      final html = utf8.decode(page.bodyBytes, allowMalformed: true);
-      for (final link in extractIconLinks(html, Uri.parse(url))) {
+      /* the candidates build themselves: the icon links of the page
+         when it answers, the historic address alone otherwise; the
+         sites behind an anti-bot wall ( leboncoin, boulanger,
+         chrono24 ) or a heavy javascript page ( chat.mistral.ai )
+         used to fail on the html of the front door, the direct
+         favicon.ico then rescued the icon */
+      final links = <Uri>[];
+      try {
+        final page = await http
+            .get(Uri.parse(url), headers: _headers)
+            .timeout(_timeout);
+        if (page.statusCode == 200) {
+          final html = utf8.decode(page.bodyBytes, allowMalformed: true);
+          links.addAll(extractIconLinks(html, Uri.parse(url)));
+        }
+      } catch (_) {
+        /* the page stays silent, the historic address answers */
+      }
+      final base = Uri.tryParse(url);
+      if (base != null && base.scheme.startsWith('http')) {
+        final fallback = base.resolve('/favicon.ico');
+        if (!links.any((u) => u == fallback)) links.add(fallback);
+      }
+      for (final link in links) {
         final png = await _download(link);
         if (png != null) {
           await file.writeAsBytes(png, flush: true);
@@ -148,9 +166,15 @@ class Favicons {
   }
 }
 
+/* the headers of an ordinary browser: the anti-bot walls of the big
+   sites answer 403 to the unknown agents, the icons of leboncoin,
+   boulanger and chrono24 stayed unreachable behind theirs */
 const _headers = {
-  'user-agent': 'Mozilla/5.0 (compatible; LestangOutils/1.0)',
-  'accept': 'image/*,text/html;q=0.8,*/*;q=0.5',
+  'user-agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'accept': 'text/html,application/xhtml+xml,image/*;q=0.8,*/*;q=0.5',
+  'accept-language': 'fr-FR,fr;q=0.9,en;q=0.8',
 };
 
 /* the sniffed bytes of a candidate: the png, jpeg, gif and webp
