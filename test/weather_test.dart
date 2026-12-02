@@ -4,8 +4,8 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/l10n.dart';
-import 'package:lestang_outils/screens/weather.dart';
+import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/features/outils/weather.dart';
 
 void main() {
   test('the source of a city names its provider', () {

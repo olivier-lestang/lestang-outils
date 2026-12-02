@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/l10n.dart';
-import 'package:lestang_outils/screens/shortcuts.dart';
+import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/features/outils/shortcuts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

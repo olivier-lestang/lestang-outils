@@ -7,7 +7,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/qr_engine.dart' as q;
+import 'package:lestang_outils/core/qr_engine.dart' as q;
 
 /* the reader of the maquette, ported: it takes the matrix of the
    engine back to the text, the strictest referee of the encoder */

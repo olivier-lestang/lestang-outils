@@ -6,9 +6,9 @@ import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/maps/geo_maps.dart';
-import 'package:lestang_outils/maps/map_settings.dart';
-import 'package:lestang_outils/screens/shortcuts.dart';
+import 'package:lestang_outils/features/cartes/geo_maps.dart';
+import 'package:lestang_outils/features/cartes/map_settings.dart';
+import 'package:lestang_outils/features/outils/shortcuts.dart';
 
 void main() {
   test('transportGroupOf : metro, transilien, tramway, autres', () {

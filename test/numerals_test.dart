@@ -5,8 +5,8 @@
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/l10n.dart' show appLanguage;
-import 'package:lestang_outils/numerals.dart';
+import 'package:lestang_outils/core/l10n.dart' show appLanguage;
+import 'package:lestang_outils/core/numerals.dart';
 
 void main() {
   test('the thousands follow the display language', () {
