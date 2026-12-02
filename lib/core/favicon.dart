@@ -2,17 +2,27 @@
    of its site — no third party service — the <link rel="icon">
    candidates ranked ( the vector first, the apple-touch-icon and
    the sizes next ), their relative addresses resolved against the
-   page, /favicon.ico as the last resort. The downloaded bytes are
-   sniffed: png, jpeg, gif and webp stay as they are ( the Image
-   widget reads the content, not the name ), an ico decodes here,
-   an svg rasterizes here. The result lives on disk, one png by
-   domain in the support folder of the application — the temporary
-   folder of the cleaner of the disk of Windows, the purge of
-   /tmp of Linux and the sweeps of macOS would eat the icons —
-   and one failure per session keeps the offline user away from
-   the network.
+   page, /favicon.ico as the last resort. The page walks through
+   its redirects to its final host ( leboncoin.com lands on
+   leboncoin.fr ), and the html answers whatever its status: the
+   anti-bot walls and the error pages of the big sites still carry
+   their icon links ( the 403 of darty declares its logo as a
+   data: address, the 404 of boulanger carries its static package ),
+   the same harvest runs on the answers of the candidates. The
+   ladder of the last resort tries the favicon.ico of the final
+   host, then of its bare domain ( www.cdiscount.com answers 403 to
+   the app, cdiscount.com answers the icon ), then the host of the
+   shortcut and its bare domain. The downloaded bytes are sniffed:
+   png, jpeg, gif and webp stay as they are ( the Image widget reads
+   the content, not the name ), an ico decodes here, an svg
+   rasterizes here, a data: address decodes here. The result lives
+   on disk, one png by domain in the support folder of the
+   application — the temporary folder of the cleaner of the disk of
+   Windows, the purge of /tmp of Linux and the sweeps of macOS
+   would eat the icons — and one failure per session keeps the
+   offline user away from the network.
    SPDX-License-Identifier: MIT. */
-import 'dart:convert' show utf8;
+import 'dart:convert' show base64, utf8;
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -60,7 +70,7 @@ List<Uri> extractIconLinks(String html, Uri base) {
       a[m.group(1)!.toLowerCase()] = m.group(2) ?? m.group(3) ?? '';
     }
     final rel = (a['rel'] ?? '').toLowerCase().split(RegExp(r'\s+'));
-    /* mask-icon draws the monochrome template of the platform */
+    /* mask icon draws the monochrome template of the platform */
     final wanted = (rel.contains('icon') ||
             rel.contains('apple-touch-icon')) &&
         !rel.contains('mask');
@@ -75,6 +85,71 @@ List<Uri> extractIconLinks(String html, Uri base) {
   final fallback = base.resolve('/favicon.ico');
   if (seen.add(fallback.toString())) out.add(fallback);
   return out;
+}
+
+/* the ladder of the last resort for one base: the favicon.ico of
+   the host, then the one of its bare domain ( the www. of the
+   everyday sites goes away, cdiscount answers the app where
+   www.cdiscount answers 403 ) */
+/// The favicon.ico fallback addresses of [base], host first, bare domain next.
+List<Uri> faviconFallbacks(Uri base) {
+  final out = <Uri>[base.resolve('/favicon.ico')];
+  final host = base.host;
+  if (host.startsWith('www.')) {
+    final apex = host.substring(4);
+    if (apex.contains('.')) {
+      out.add(Uri(scheme: base.scheme, host: apex, path: '/favicon.ico'));
+    }
+  }
+  return out;
+}
+
+/* the bytes of a data: address ( the 403 of darty declares its
+   logo as a base64 icon ): the payload decodes base64 or
+   percent-encoding, the sniffing of convertIcon reads the result */
+/// The decoded payload of a data: URI, null for anything else.
+Uint8List? dataUriBytes(Uri u) {
+  if (u.scheme != 'data') return null;
+  var s = u.toString();
+  if (s.startsWith('data:')) s = s.substring(5);
+  final comma = s.indexOf(',');
+  if (comma < 0) return null;
+  final meta = s.substring(0, comma).toLowerCase();
+  var payload = s.substring(comma + 1);
+  try {
+    if (meta.contains('base64')) {
+      final norm = payload
+          .replaceAll(RegExp(r'\s'), '')
+          .replaceAll('-', '+')
+          .replaceAll('_', '/');
+      final pad = norm.length % 4 == 0 ? '' : '=' * (4 - norm.length % 4);
+      return base64.decode('$norm$pad');
+    }
+    return Uint8List.fromList(utf8.encode(Uri.decodeComponent(payload)));
+  } catch (_) {
+    return null;
+  }
+}
+
+/* the sniff of an html answer: the pages open with a tag the svg
+   documents never carry, an html body harvested for its icon
+   links ( the error pages of the big sites ) without confusing
+   the vector icons of the candidates */
+/// Whether [bytes] look like an HTML page ( not an icon, not plain text ).
+bool looksLikeHtml(List<int> bytes) {
+  var i = 0;
+  while (i < bytes.length &&
+      (bytes[i] == 0x20 || bytes[i] == 0x09 ||
+          bytes[i] == 0x0a || bytes[i] == 0x0d)) {
+    i++;
+  }
+  if (i >= bytes.length || bytes[i] != 0x3c) return false;
+  final head = utf8
+      .decode(bytes.sublist(i, math.min(bytes.length, i + 2048)),
+          allowMalformed: true)
+      .toLowerCase();
+  return RegExp(r'<(!doctype|html\b|head\b|body\b|link\b|meta\b)')
+      .hasMatch(head);
 }
 
 /* one favicon by domain on disk, the failures of the session are
@@ -97,6 +172,45 @@ class Favicons {
     });
   }
 
+  /* the page of the shortcut through the door of dart:io, the only
+     client that tells the address it lands on: the redirects walk
+     ( leboncoin.com arrives on leboncoin.fr ) and the html answers
+     whatever its status, the walls and the error pages of the big
+     sites still carry their <link rel="icon"> */
+  Future<({String? html, Uri base})> _getPage(String url) async {
+    final start = Uri.tryParse(url);
+    if (start == null || !start.scheme.startsWith('http')) {
+      return (html: null, base: start ?? Uri());
+    }
+    HttpClient? client;
+    try {
+      client = HttpClient()
+        ..connectionTimeout = _timeout
+        ..autoUncompress = true;
+      final req = await client.getUrl(start).timeout(_timeout);
+      _headers.forEach((k, v) => req.headers.set(k, v));
+      final res = await req.close().timeout(_timeout);
+      final bytes = await res
+          .fold<BytesBuilder>(BytesBuilder(), (b, d) => b..add(d))
+          .then<Uint8List>((b) => b.toBytes())
+          .timeout(_timeout);
+      /* the base of the page follows its redirects: the icon links
+         resolve against the final host, the ladder tries it */
+      var base = start;
+      for (final r in res.redirects) {
+        base = base.resolve(r.location.toString());
+      }
+      if (looksLikeHtml(bytes)) {
+        return (html: utf8.decode(bytes, allowMalformed: true), base: base);
+      }
+      return (html: null, base: base);
+    } catch (_) {
+      return (html: null, base: start);
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
   Future<String?> _fetch(String host, String url) async {
     try {
       final dir = await _cacheDir();
@@ -107,31 +221,33 @@ class Favicons {
         _paths[host] = file.path;
         return file.path;
       }
-      /* the candidates build themselves: the icon links of the page
-         when it answers, the historic address alone otherwise; the
-         sites behind an anti-bot wall ( leboncoin, boulanger,
-         chrono24 ) or a heavy javascript page ( chat.mistral.ai )
-         used to fail on the html of the front door, the direct
-         favicon.ico then rescued the icon */
-      final links = <Uri>[];
-      try {
-        final page = await http
-            .get(Uri.parse(url), headers: _headers)
-            .timeout(_timeout);
-        if (page.statusCode == 200) {
-          final html = utf8.decode(page.bodyBytes, allowMalformed: true);
-          links.addAll(extractIconLinks(html, Uri.parse(url)));
+      /* the queue of the candidates grows while it walks: the page
+         first ( whatever it answered, the icon links of the walls
+         and the error pages travel too ), then the ladder of the
+         historic favicon.ico, the final host of the redirects, its
+         bare domain, the host of the shortcut and its bare domain */
+      final page = await _getPage(url);
+      final queue = <Uri>[];
+      void offer(Uri? u) {
+        if (u != null && !queue.contains(u)) queue.add(u);
+      }
+      if (page.html != null) {
+        for (final l in extractIconLinks(page.html!, page.base)) {
+          offer(l);
         }
-      } catch (_) {
-        /* the page stays silent, the historic address answers */
       }
-      final base = Uri.tryParse(url);
-      if (base != null && base.scheme.startsWith('http')) {
-        final fallback = base.resolve('/favicon.ico');
-        if (!links.any((u) => u == fallback)) links.add(fallback);
+      for (final b in [page.base, Uri.tryParse(url)]) {
+        if (b == null || !b.scheme.startsWith('http')) continue;
+        for (final u in faviconFallbacks(b)) {
+          offer(u);
+        }
       }
-      for (final link in links) {
-        final png = await _download(link);
+      /* every candidate downloads in its turn: an html answer
+         ( the 404 of boulanger carries its static package ) gives
+         its own icon links back to the queue, the loop stops at
+         the first icon that converts */
+      for (var i = 0; i < queue.length && i < 12; i++) {
+        final png = await _download(queue[i], queue);
         if (png != null) {
           await file.writeAsBytes(png, flush: true);
           _paths[host] = file.path;
@@ -144,11 +260,27 @@ class Favicons {
     }
   }
 
-  Future<Uint8List?> _download(Uri u) async {
+  Future<Uint8List?> _download(Uri u, List<Uri> queue) async {
     try {
+      /* the data: address of a page ( the 403 of darty ) carries
+         its icon inside itself */
+      if (u.scheme == 'data') {
+        final b = dataUriBytes(u);
+        return b == null ? null : convertIcon(b);
+      }
       final r = await http.get(u, headers: _headers).timeout(_timeout);
-      if (r.statusCode != 200) return null;
-      return convertIcon(r.bodyBytes);
+      final png = convertIcon(r.bodyBytes);
+      if (png != null) return png;
+      /* the failed candidate answers an error page: its icon links
+         join the queue ( the 404 of boulanger carries the png of
+         its favicon package ) */
+      if (looksLikeHtml(r.bodyBytes)) {
+        for (final l in extractIconLinks(
+            utf8.decode(r.bodyBytes, allowMalformed: true), u)) {
+          if (!queue.contains(l)) queue.add(l);
+        }
+      }
+      return null;
     } catch (_) {
       return null;
     }

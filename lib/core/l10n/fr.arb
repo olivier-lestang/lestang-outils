@@ -311,6 +311,12 @@
   "importes": "raccourcis importés",
   "aucun-favori": "Aucun favori de navigateur trouvé sur cette machine.",
   "suppression-terminee": "Suppression terminée",
+  "trier": "Trier",
+  "trier-date": "Date d'ajout",
+  "trier-alpha": "Ordre alphabétique",
+  "affichage": "Affichage",
+  "affichage-grille": "Grille",
+  "affichage-liste": "Liste",
   "historique": "Historique",
   "historique-note": "Les 20 derniers mots de passe, effacés au bout de 7 jours.",
   "effacer-historique": "Effacer l'historique"
