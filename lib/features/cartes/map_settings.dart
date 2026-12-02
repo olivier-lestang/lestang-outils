@@ -1,0 +1,585 @@
+/* The per-map settings, like the dialogs of the web ( france-modale.js,
+   carte-monde-reglages.js, ueConf of carte-union.js ): each group of
+   layers and points switches on and off, the world map chooses its
+   style ( ocean, night, ink, sketch ), its center ( Greenwich
+   meridian, Americas, Oceania ) and its marked cities; everything
+   persists at once in the preferences.
+   SPDX-License-Identifier: MIT. */
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:lestang_outils/core/l10n.dart' show translate;
+import 'package:lestang_outils/core/floating_box.dart';
+import 'package:lestang_outils/core/search_bar.dart';
+import 'package:lestang_outils/core/countries.dart' show countryName;
+import 'package:lestang_outils/features/cartes/world_map.dart' show disputedGroups;
+import 'package:lestang_outils/features/cartes/world_data.dart' show WorldCity;
+
+/* a settings group: the title heads the dialog section ( a key of the
+   glossary, the French text is the fallback ), the layers and points
+   are the database keys it commands */
+class CardGroup {
+  final String title;
+  final List<String> layers;
+  final List<String> points;
+  const CardGroup(this.title,
+      {this.layers = const [], this.points = const []});
+}
+
+/* the groups of each map, those of the web dialogs */
+const cardGroups = <String, Map<String, CardGroup>>{
+  'france': {
+    'departements': CardGroup('grp-departements',
+        layers: ['departements', 'contour']),
+    'autoroutes': CardGroup('grp-autoroutes', layers: ['autoroutes']),
+    'nationales': CardGroup('grp-nationales', layers: ['nationales']),
+    'departementales': CardGroup('grp-departementales',
+        layers: ['departementales']),
+    'lgv': CardGroup('grp-lgv',
+        layers: ['lgv'], points: ['lgv-stations']),
+    'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
+    'zee': CardGroup('grp-zee', layers: ['zee']),
+    'villes': CardGroup('grp-villes',
+        layers: ['communes'],
+        points: ['grandes-villes', 'chefs-lieux', 'villes',
+            'sous-prefectures']),
+    'transilien': CardGroup('grp-transilien',
+        layers: ['paris', 'villes-transports'],
+        points: ['stations', 'paris-stations']),
+    'metro': CardGroup('grp-metro',
+        layers: ['paris', 'villes-transports'],
+        points: ['stations', 'paris-stations']),
+    'tramway': CardGroup('grp-tramway',
+        layers: ['paris', 'villes-transports'],
+        points: ['stations', 'paris-stations']),
+    'autres': CardGroup('grp-autres',
+        layers: ['paris', 'villes-transports'],
+        points: ['stations', 'paris-stations']),
+  },
+  'union': {
+    'membres': CardGroup('grp-membres', layers: ['membres']),
+    'autres': CardGroup('grp-autres',
+        layers: ['hors-ue', 'hors-ue-2', 'hors-ue-3', 'autres']),
+    'zee': CardGroup('grp-zee', layers: ['zee']),
+    'lacs': CardGroup('grp-lacs', layers: ['lacs']),
+    'lacs-fins': CardGroup('grp-lacs-fins', layers: ['lacs-fins']),
+    'fleuves': CardGroup('grp-fleuves', layers: ['fleuves', 'grands-fleuves']),
+    'eroutes': CardGroup('grp-eroutes', layers: ['eroutes']),
+    'voisins': CardGroup('grp-voisins',
+        layers: ['routes-voisins-brutes']),
+    'lgv': CardGroup('grp-lgv',
+        layers: ['lgv'], points: ['lgv-stations']),
+    'capitales': CardGroup('grp-capitales', points: ['capitales']),
+    'villes': CardGroup('grp-villes', points: ['villes']),
+    'panonceaux': CardGroup('grp-panonceaux',
+        points: ['refs-aut', 'refs-rn', 'refs-rd', 'refs-er']),
+  },
+  'monde': {
+    'nuit': CardGroup('grp-nuit'),
+    'soleil': CardGroup('grp-soleil'),
+    'grille': CardGroup('grp-grille'),
+    'fuseaux': CardGroup('grp-fuseaux'),
+    'equal-earth': CardGroup('grp-equal-earth'),
+    'frontieres': CardGroup('grp-frontieres', layers: ['frontieres']),
+    'villes': CardGroup('grp-villes', points: ['villes']),
+    'horloges': CardGroup('grp-horloges'),
+    'regles': CardGroup('grp-regles'),
+  },
+};
+
+/* the styles of the world map, those of WM_STYLES of the web; the
+   labels are keys of the glossary */
+const styleLabels = <String, String>{
+  'ocean': 'style-ocean',
+  'nuit': 'style-nuit',
+  'encre': 'style-encre',
+  'croquis': 'style-croquis',
+};
+
+/* the centers of the world map, those of the web dialog; a small class
+   rather than a double-keyed map: Dart refuses doubles as keys of a
+   const map; the titles are keys of the glossary */
+class WorldCenter {
+  final double value;
+  final String title;
+  const WorldCenter(this.value, this.title);
+}
+
+const worldCenters = <WorldCenter>[
+  WorldCenter(0.0, 'centre-greenwich'),
+  WorldCenter(-90.0, 'centre-ameriques'),
+  WorldCenter(150.0, 'centre-oceanie'),
+];
+
+/* does the key of a layer or of a point group belong to a lit group?
+   a key outside every group stays visible */
+bool groupVisible(String map, String key, Map<String, bool> groups) {
+  /* the four transport groups of the France card share the same
+     layers: a key owned by several groups stays lit while one of
+     its groups burns, the single-owner keys of the other maps keep
+     their former answer */
+  var seen = false;
+  for (final e
+      in (cardGroups[map] ?? const <String, CardGroup>{}).entries) {
+    if (e.value.layers.contains(key) || e.value.points.contains(key)) {
+      seen = true;
+      if (groups[e.key] ?? true) return true;
+    }
+  }
+  return !seen;
+}
+
+/* the transport family of a line code of the France card: the Paris
+   metro ( m1 m14, the m3b m7b branches ), the RER and the Transilien
+   lines ( r* t* ), the trams of Paris and of the cities ( x*, w*,
+   xrouM stays a metro ), the cables and funiculars walk with the
+   others */
+String transportGroupOf(String code) {
+  final c = code.toLowerCase();
+  if (c.startsWith('m')) return 'metro';
+  if (c.startsWith('x')) return c == 'xren' ? 'tramway' : 'metro';
+  if (c.startsWith('w')) return c == 'wroum' ? 'metro' : 'tramway';
+  if (c.startsWith('c')) return 'autres';
+  if (c.startsWith('r') || c.startsWith('t')) return 'transilien';
+  return 'autres';
+}
+
+/* the persisted visibilities of a map: one boolean per group, all lit
+   by default */
+Future<Map<String, bool>> readVisibility(String map) async {
+  final p = await SharedPreferences.getInstance();
+  final m = <String, bool>{};
+  for (final g in (cardGroups[map] ?? const <String, CardGroup>{}).keys) {
+    m[g] = p.getBool('visibilite-$map-$g') ?? true;
+  }
+  /* the clocks stay off until they are lit: they take room under the
+     time slider, the web opens its table on demand */
+  if (map == 'monde' && !p.containsKey('visibilite-monde-horloges')) {
+    m['horloges'] = false;
+  }
+  /* the fine lakes stay off until they are lit: the coarse level shows
+     the great lakes of the Union, the fine one adds the small ones,
+     the weak machines keep their first paint short */
+  if (map == 'union' && !p.containsKey('visibilite-union-lacs-fins')) {
+    m['lacs-fins'] = false;
+  }
+  return m;
+}
+
+Future<void> writeVisibility(String map, String group, bool value) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setBool('visibilite-$map-$group', value);
+}
+
+/* the style of the world map, ocean by default */
+Future<String> readWorldStyle() async {
+  final p = await SharedPreferences.getInstance();
+  final s = p.getString('style-monde') ?? 'ocean';
+  return styleLabels.containsKey(s) ? s : 'ocean';
+}
+
+Future<void> writeWorldStyle(String style) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setString('style-monde', style);
+}
+
+/* the center of the world map, Greenwich meridian by default */
+Future<double> readWorldCenter() async {
+  final p = await SharedPreferences.getInstance();
+  if (!p.containsKey('centrage-monde')) return 0.0;
+  final v = p.getDouble('centrage-monde') ?? 0.0;
+  return worldCenters.any((c) => c.value == v) ? v : 0.0;
+}
+
+Future<void> writeWorldCenter(double center) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setDouble('centrage-monde', center);
+}
+
+/* The Equal Earth projection follows the group switch of the dialog
+   ( visibilite-monde-equal-earth ), like the sun, the graticule and
+   the time zones: one single preference key per option. */
+
+/* the choices of the contested borders menu: one key per conflict,
+   an empty value stays neutral, everything persists as JSON */
+Future<Map<String, String>> readDisputed() async {
+  final p = await SharedPreferences.getInstance();
+  final s = p.getString('conflits-monde');
+  if (s == null || s.isEmpty) return <String, String>{};
+  try {
+    final decoded = jsonDecode(s);
+    if (decoded is Map<String, dynamic>) {
+      return decoded.map((k, v) => MapEntry(k, v.toString()));
+    }
+  } catch (_) {}
+  return <String, String>{};
+}
+
+Future<void> writeDisputed(Map<String, String> conflicts) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setString('conflits-monde', jsonEncode(conflicts));
+}
+
+/* the marked cities of the world map: only the hidden ones persist,
+   all the others stay displayed */
+Future<Set<String>> readHiddenCities() async {
+  final p = await SharedPreferences.getInstance();
+  return (p.getStringList('villes-monde-cachees') ?? const <String>[]).toSet();
+}
+
+Future<void> writeHiddenCities(Set<String> hidden) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setStringList(
+      'villes-monde-cachees', hidden.toList(growable: false)..sort());
+}
+
+/* the settings dialog of a map, like on the web: one switch per group
+   of layers, the styles and the center of the world as radio buttons,
+   the marked cities behind their own box; every change persists at
+   once, the map redraws behind */
+Future<void> mapSettingsDialog(
+    BuildContext context,
+    String map,
+    Map<String, bool> groups,
+    String worldStyle,
+    double worldCenter,
+    Map<String, String> conflicts, {
+    void Function(String group, bool value)? onChanged,
+    void Function(String style)? onStyleChanged,
+    void Function(double center)? onCenterChanged,
+    void Function(Map<String, String> conflicts)? onConflictsChanged,
+    void Function()? onPickCities,
+  }) async {
+  var style = worldStyle;
+  var center = worldCenter;
+  var disputed = conflicts;
+  await showFloatingBox<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setSheet) => SafeArea(
+                child: ListView(shrinkWrap: true, children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                    child: Text(translate('reglages-carte'),
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  for (final e
+                      in (cardGroups[map] ?? const <String, CardGroup>{})
+                          .entries)
+                    SwitchListTile(
+                      title: Text(translate(e.value.title)),
+                      value: groups[e.key] ?? true,
+                      onChanged: (value) {
+                        setSheet(() {});
+                        onChanged?.call(e.key, value);
+                      },
+                    ),
+                  if (map == 'monde') ...[
+                    const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                      child: Text(translate('dlg-contestees')),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.public),
+                      title: Text(translate('dlg-contestees')),
+                      subtitle: Text(translate('dlg-choisir-vues')),
+                      trailing: disputed.values.any((v) => v.isNotEmpty)
+                          ? Badge(
+                              label:
+                                  Text('${disputed.values.where((v) => v.isNotEmpty).length}'),
+                            )
+                          : const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        await disputedBordersDialog(context, disputed,
+                            (updated) {
+                          setSheet(() => disputed = updated);
+                          onConflictsChanged?.call(updated);
+                        });
+                      },
+                    ),
+                    const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                      child: Text(translate('dlg-apparence')),
+                    ),
+                    for (final s in styleLabels.keys)
+                      RadioListTile<String>(
+                        title: Text(translate(styleLabels[s] ?? s)),
+                        value: s,
+                        groupValue: style,
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setSheet(() => style = value);
+                          onStyleChanged?.call(value);
+                        },
+                      ),
+                    const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                      child: Text(translate('dlg-centrage')),
+                    ),
+                    for (final c in worldCenters)
+                      RadioListTile<double>(
+                        title: Text(translate(c.title)),
+                        value: c.value,
+                        groupValue: center,
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setSheet(() => center = value);
+                          onCenterChanged?.call(value);
+                        },
+                      ),
+                    ListTile(
+                      leading: const Icon(Icons.location_city),
+                      title: Text(translate('dlg-villes-marquees')),
+                      subtitle: Text(translate('dlg-choisir-villes')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: onPickCities,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                ]),
+              )));
+}
+
+/* the choices of the eight conflicts, like the unfolding menu of the
+   web: a neutral radio ( dotted or ordinary border ) and one radio
+   per view; an empty value stays neutral and no side is taken */
+Future<void> disputedBordersDialog(
+    BuildContext context,
+    Map<String, String> conflicts,
+    void Function(Map<String, String> updated) onChange) async {
+  /* the neutral label and the value of each radio: the de facto
+     situations read as such, the others as neutral; the labels are
+     keys of the glossary */
+  const neutralLabels = <String, String>{
+    'chypre': 'neutre-chypre',
+    'golan': 'neutre-golan',
+  };
+  const views = <String, List<List<String>>>{
+    'crimee': [
+      ['ua', 'vue-ukrainienne'],
+      ['ru', 'vue-russe'],
+    ],
+    'kashmir': [
+      ['in', 'vue-indienne'],
+      ['pk', 'vue-pakistanaise'],
+    ],
+    'taiwan': [
+      ['cn', 'vue-chinoise'],
+    ],
+    'wsahara': [
+      ['ma', 'vue-marocaine'],
+    ],
+    'kosovo': [
+      ['rs', 'vue-serbe'],
+    ],
+    'chypre': [
+      ['unie', 'ile-unie'],
+    ],
+    'golan': [
+      ['syrien', 'rattache-syrie'],
+    ],
+    'essequibo': [
+      ['ve', 'vue-venezuelienne'],
+    ],
+  };
+  var current = conflicts;
+  await showFloatingBox<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setSheet) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                    child: Text(translate('dlg-contestees'),
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  Flexible(
+                      child: ListView(shrinkWrap: true, children: [
+                    for (final e in disputedGroups.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                        child: Text(translate('conflit-${e.key}'),
+                            style:
+                                Theme.of(context).textTheme.titleSmall),
+                      ),
+                      RadioListTile<String>(
+                        dense: true,
+                        title: Text(translate(neutralLabels[e.key] ?? 'neutre')),
+                        value: '',
+                        groupValue: current[e.key] ?? '',
+                        onChanged: (value) {
+                          setSheet(() {});
+                          final updated = {...current};
+                          updated[e.key] = value ?? '';
+                          current = updated;
+                          onChange(updated);
+                        },
+                      ),
+                      for (final v in views[e.key] ?? const <List<String>>[])
+                        RadioListTile<String>(
+                          dense: true,
+                          title: Text(translate(v[1])),
+                          value: v[0],
+                          groupValue: current[e.key] ?? '',
+                          onChanged: (value) {
+                            setSheet(() {});
+                            final updated = {...current};
+                            updated[e.key] = value ?? '';
+                            current = updated;
+                            onChange(updated);
+                          },
+                        ),
+                    ],
+                  ])),
+                ]),
+              )));
+}
+
+/* The box of the marked cities of the world: a field filters the
+   names, the cities stand grouped by country, the countries and the
+   cities sort in the language of the interface, the country names
+   translate by their code; show all and none at once, every change
+   persists at once. */
+Future<void> worldCitiesDialog(BuildContext context,
+    List<WorldCity> cities, Set<String> hidden,
+    void Function(Set<String> updated) onChange) async {
+  /* the box owns its copy of the hidden set: the checkboxes used to
+     read the set of the opening, every tick after the first rebuilt
+     on a stale copy and the changes fought each other */
+  var hiddenNow = <String>{...hidden};
+  final q = TextEditingController();
+  /* the cities grouped by country, every list sorted by name, the
+     countries sorted by their translated name */
+  final byCountry = <String, List<WorldCity>>{};
+  for (final c in cities) {
+    byCountry.putIfAbsent(c.cc, () => []).add(c);
+  }
+  String cname(String cc) =>
+      countryName(cc, byCountry[cc]!.first.country);
+  final countries = byCountry.keys.toList()
+    ..sort((a, b) => cname(a).compareTo(cname(b)));
+  for (final cc in countries) {
+    byCountry[cc]!.sort((a, b) => a.name.compareTo(b.name));
+  }
+  await showFloatingBox<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setSheet) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                    child: Text(translate('dlg-villes-marquees'),
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Text(
+                        '${cities.length - hiddenNow.length} ${translate('dlg-sur')} ${cities.length}'),
+                  ),
+                  /* the filter reads the names of the cities and the
+                     names of their countries, the shared glass bar
+                     of the application keeps the quiet border inside
+                     the sheet */
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: SearchBarTemplate(
+                      controller: q,
+                      glow: false,
+                      hint: translate('dlg-filtrer'),
+                      onChanged: (_) => setSheet(() {}),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(children: [
+                      TextButton(
+                          onPressed: () {
+                            hiddenNow = <String>{};
+                            onChange(<String>{});
+                            setSheet(() {});
+                          },
+                          child: Text(translate('dlg-tout-afficher'))),
+                      TextButton(
+                          onPressed: () {
+                            hiddenNow = cities
+                                .map((v) => v.name)
+                                .toSet();
+                            onChange({...hiddenNow});
+                            setSheet(() {});
+                          },
+                          child: Text(translate('dlg-aucune'))),
+                    ]),
+                  ),
+                  /* the rows of the list: a country header then its
+                     cities, only the filtered ones; the builder keeps
+                     the box smooth, five hundred tiles never build at
+                     once */
+                  Flexible(
+                      child: _cityRows(context, cities, countries,
+                          byCountry, cname, q.text, hiddenNow, (checked, n) {
+                        if (checked ?? true) {
+                          hiddenNow.remove(n);
+                        } else {
+                          hiddenNow.add(n);
+                        }
+                        onChange({...hiddenNow});
+                        setSheet(() {});
+                      })),
+                ]),
+              )));
+}
+
+/* the virtualized rows of the cities: the header of every country
+   then its cities, only the ones the filter keeps */
+Widget _cityRows(
+    BuildContext context,
+    List<WorldCity> cities,
+    List<String> countries,
+    Map<String, List<WorldCity>> byCountry,
+    String Function(String) cname,
+    String query,
+    Set<String> hiddenNow,
+    void Function(bool? checked, String name) onToggle) {
+  final needle = query.trim().toLowerCase();
+  bool kept(WorldCity c, String country) =>
+      needle.isEmpty ||
+      c.name.toLowerCase().contains(needle) ||
+      country.toLowerCase().contains(needle);
+  final rows = <Object>[];
+  for (final cc in countries) {
+    final country = cname(cc);
+    final kept2 = byCountry[cc]!
+        .where((v) => kept(v, country))
+        .toList(growable: false);
+    if (kept2.isEmpty) continue;
+    rows.add(country);
+    rows.addAll(kept2);
+  }
+  return ListView.builder(
+      itemCount: rows.length,
+      itemBuilder: (context, i) {
+        final row = rows[i];
+        if (row is String) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+            child: Text(row,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+          );
+        }
+        final c = row as WorldCity;
+        return CheckboxListTile(
+          dense: true,
+          value: !hiddenNow.contains(c.name),
+          title: Text(c.name),
+          onChanged: (checked) => onToggle(checked, c.name),
+        );
+      });
+}
