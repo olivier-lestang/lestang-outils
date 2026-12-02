@@ -206,8 +206,12 @@
   "heriter": "Heredar del ajuste global",
   "oui": "Sí",
   "non": "No",
-  "importer": "Importar historial",
-  "aucun-historique": "No se encontró historial de navegador en esta máquina.",
+  "importer": "Importar favoritos",
   "deja-present": "Todo está ya aquí.",
-  "importes": "accesos importados"
+  "importes": "accesos importados",
+  "aucun-favori": "No se encontraron favoritos del navegador en esta máquina.",
+  "suppression-terminee": "Eliminación completada",
+  "historique": "Historial",
+  "historique-note": "Las 20 últimas contraseñas, borradas tras 7 días.",
+  "effacer-historique": "Borrar el historial"
 }

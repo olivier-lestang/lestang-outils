@@ -306,8 +306,12 @@
   "heriter": "Hériter du réglage global",
   "oui": "Oui",
   "non": "Non",
-  "importer": "Importer l'historique",
-  "aucun-historique": "Aucun historique de navigateur trouvé sur cette machine.",
+  "importer": "Importer les favoris",
   "deja-present": "Tout est déjà là.",
-  "importes": "raccourcis importés"
+  "importes": "raccourcis importés",
+  "aucun-favori": "Aucun favori de navigateur trouvé sur cette machine.",
+  "suppression-terminee": "Suppression terminée",
+  "historique": "Historique",
+  "historique-note": "Les 20 derniers mots de passe, effacés au bout de 7 jours.",
+  "effacer-historique": "Effacer l'historique"
 }

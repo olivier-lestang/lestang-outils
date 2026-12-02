@@ -306,8 +306,12 @@
   "heriter": "Inherit the global setting",
   "oui": "Yes",
   "non": "No",
-  "importer": "Import history",
-  "aucun-historique": "No browser history found on this machine.",
+  "importer": "Import favorites",
   "deja-present": "Everything is already here.",
-  "importes": "shortcuts imported"
+  "importes": "shortcuts imported",
+  "aucun-favori": "No browser bookmarks found on this machine.",
+  "suppression-terminee": "Deletion complete",
+  "historique": "History",
+  "historique-note": "The last 20 passwords, erased after 7 days.",
+  "effacer-historique": "Clear the history"
 }

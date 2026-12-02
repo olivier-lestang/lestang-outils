@@ -206,8 +206,12 @@
   "heriter": "Herdar da definição global",
   "oui": "Sim",
   "non": "Não",
-  "importer": "Importar histórico",
-  "aucun-historique": "Nenhum histórico de navegador encontrado nesta máquina.",
+  "importer": "Importar favoritos",
   "deja-present": "Está tudo aqui já.",
-  "importes": "atalhos importados"
+  "importes": "atalhos importados",
+  "aucun-favori": "Nenhum favorito de navegador encontrado nesta máquina.",
+  "suppression-terminee": "Eliminação concluída",
+  "historique": "Histórico",
+  "historique-note": "As 20 últimas senhas, apagadas após 7 dias.",
+  "effacer-historique": "Apagar o histórico"
 }

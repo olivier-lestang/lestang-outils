@@ -206,8 +206,12 @@
   "heriter": "Eredita l'impostazione globale",
   "oui": "Sì",
   "non": "No",
-  "importer": "Importa cronologia",
-  "aucun-historique": "Nessuna cronologia del browser trovata su questa macchina.",
+  "importer": "Importa preferiti",
   "deja-present": "È tutto già presente.",
-  "importes": "segnalibri importati"
+  "importes": "segnalibri importati",
+  "aucun-favori": "Nessun preferito del browser trovato su questa macchina.",
+  "suppression-terminee": "Eliminazione completata",
+  "historique": "Cronologia",
+  "historique-note": "Le ultime 20 password, cancellate dopo 7 giorni.",
+  "effacer-historique": "Cancellare la cronologia"
 }

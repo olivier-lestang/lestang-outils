@@ -206,8 +206,12 @@
   "heriter": "Globale Einstellung erben",
   "oui": "Ja",
   "non": "Nein",
-  "importer": "Verlauf importieren",
-  "aucun-historique": "Kein Browser-Verlauf auf diesem Rechner gefunden.",
+  "importer": "Favoriten importieren",
   "deja-present": "Alles schon da.",
-  "importes": "Lesezeichen importiert"
+  "importes": "Lesezeichen importiert",
+  "aucun-favori": "Keine Browser-Lesezeichen auf diesem Rechner gefunden.",
+  "suppression-terminee": "Löschen abgeschlossen",
+  "historique": "Verlauf",
+  "historique-note": "Die letzten 20 Kennwörter, nach 7 Tagen gelöscht.",
+  "effacer-historique": "Verlauf löschen"
 }

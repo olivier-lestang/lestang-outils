@@ -306,8 +306,12 @@
   "heriter": "继承全局设置",
   "oui": "是",
   "non": "否",
-  "importer": "导入历史记录",
-  "aucun-historique": "在此设备上未找到浏览器历史记录。",
+  "importer": "导入书签",
   "deja-present": "都已存在。",
-  "importes": "个快捷方式已导入"
+  "importes": "个快捷方式已导入",
+  "aucun-favori": "在此设备上未找到浏览器书签。",
+  "suppression-terminee": "删除完成",
+  "historique": "历史",
+  "historique-note": "最近 20 个密码，7 天后清除。",
+  "effacer-historique": "清除历史"
 }

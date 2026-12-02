@@ -306,8 +306,12 @@
   "heriter": "繼承全局設定",
   "oui": "是",
   "non": "否",
-  "importer": "匯入瀏覽紀錄",
-  "aucun-historique": "在此裝置上找不到瀏覽器紀錄。",
+  "importer": "匯入書籤",
   "deja-present": "都已存在。",
-  "importes": "個捷徑已匯入"
+  "importes": "個捷徑已匯入",
+  "aucun-favori": "在此裝置上找不到瀏覽器書籤。",
+  "suppression-terminee": "刪除完成",
+  "historique": "歷史",
+  "historique-note": "最近 20 個密碼，7 天後清除。",
+  "effacer-historique": "清除歷史"
 }
