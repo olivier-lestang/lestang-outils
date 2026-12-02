@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lestang_outils/core/floating_box.dart';
-import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/style.dart';
 
 /* one row of the table: name, license, web site, publication, use in
@@ -159,8 +159,10 @@ class SourcesBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    /* the labels follow the interface language through the root scope */
+    final t = AppScope.of(context).translator;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(translate('sources'),
+      Text(t('sources'),
           style: const TextStyle(fontSize: kFsSubhead, fontWeight: FontWeight.w700)),
       const SizedBox(height: 10),
       Expanded(
@@ -181,11 +183,11 @@ class SourcesBox extends StatelessWidget {
                   const BoxDecoration(color: Color.fromARGB(20, 128, 128, 128)),
               children: [
                 for (final h in [
-                  translate('nom'),
-                  translate('src-licence'),
-                  translate('src-site'),
-                  translate('src-date'),
-                  translate('src-utilite'),
+                  t('nom'),
+                  t('src-licence'),
+                  t('src-site'),
+                  t('src-date'),
+                  t('src-utilite'),
                 ])
                   Padding(
                       padding: const EdgeInsets.all(6),

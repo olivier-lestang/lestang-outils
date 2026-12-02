@@ -8,10 +8,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:screen_retriever/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
 
+import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/card_registry.dart';
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/core/memory.dart';
@@ -89,6 +91,14 @@ Future<void> main() async {
       await windowManager.show();
     });
   }
+  /* the logo of the home screen is preloaded into the asset cache
+     before the first frame ( lot 147 ): the home screen shows it at
+     once instead of waiting for the first read of the bundle */
+  try {
+    await rootBundle.load('assets/icon/app-icon.svg');
+  } catch (_) {
+    /* the asset stays cold, the home screen loads it on its own */
+  }
   runApp(const LestangOutilsApp());
 }
 
@@ -121,7 +131,7 @@ const _bgDark = LinearGradient(
 /* the app bar of the two windows wears the gradient of the web; every
    screen shares this template, the information button it carries opens
    the table of the sources of the application */
-PreferredSizeWidget gradientAppBar(String title,
+PreferredSizeWidget gradientAppBar(String title, Translator translator,
         {VoidCallback? onHome}) =>
     AppBar(
       title: Text(title),
@@ -133,12 +143,12 @@ PreferredSizeWidget gradientAppBar(String title,
            screen ( lot 142 ), it stays away on the home screen itself */
         if (onHome != null)
           IconButton(
-              tooltip: translate('accueil'),
+              tooltip: translator('accueil'),
               icon: const Icon(Icons.home_outlined),
               onPressed: onHome),
         Builder(
             builder: (context) => IconButton(
-                tooltip: translate('infos'),
+                tooltip: translator('infos'),
                 icon: const Icon(Icons.info_outline),
                 onPressed: () => showSourcesBox(context))),
       ],
@@ -170,12 +180,26 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
      the hide of the window trims at once */
   Timer? _trimTimer;
   Timer? _watchTimer;
-  DateTime _lastEmergency = DateTime.fromMillisecondsSinceEpoch(0);
-  SystemMemory? _memory;
+  /* the memory state lives in the controller shared through AppScope
+     ( lot 147 ): the watch refreshes it, the bar and the memory panel
+     listen to it, the trim goes through its door */
+  final MemoryController _memoryCtl = MemoryController();
+  /* the two themes are built once for the life of the app ( lot 147 ):
+     the build of the root no longer recreates a ThemeData at every
+     navigation or language change */
+  late final ThemeData _lightTheme = _buildTheme(Brightness.light);
+  late final ThemeData _darkTheme = _buildTheme(Brightness.dark);
+
+  ThemeData _buildTheme(Brightness brightness) => ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xff3b82f6), brightness: brightness),
+      fontFamily: kLatinFont,
+      fontFamilyFallback: kFontFallback);
 
   void _scheduleTrim() {
     _trimTimer?.cancel();
-    _trimTimer = Timer(idleCacheDelay(_memory), _trimIdleCaches);
+    _trimTimer = Timer(idleCacheDelay(_memoryCtl.memory), _trimIdleCaches);
   }
 
   /* the watch of the machine ( lot 141 ): every five seconds the free
@@ -193,17 +217,12 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   }
 
   void _watchMemory() {
-    final m = systemMemory();
-    if (m == null) return;
-    _memory = m;
-    if (!memoryLow(m)) return;
-    if (DateTime.now().difference(_lastEmergency) <
-        const Duration(minutes: 1)) {
-      return;
-    }
-    _lastEmergency = DateTime.now();
-    _trimIdleCaches();
-    _scheduleTrim();
+    /* the controller reads the machine, fires the emergency trim
+       under one free gigabyte ( at most once a minute ) and notifies
+       the listeners; the idle timer restarts after an emergency */
+    final trims = _memoryCtl.trims;
+    _memoryCtl.refresh();
+    if (_memoryCtl.trims != trims) _scheduleTrim();
   }
 
   /* the map key kept by the trim: the screens of the maps of France,
@@ -265,8 +284,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _memory = systemMemory();
-    memoryTrimHook = _trimIdleCaches;
+    _memoryCtl.onTrimIdle = _trimIdleCaches;
+    _memoryCtl.refresh();
     _scheduleTrim();
     _watch();
     _restore();
@@ -295,7 +314,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     WidgetsBinding.instance.removeObserver(this);
     _trimTimer?.cancel();
     _watchTimer?.cancel();
-    memoryTrimHook = null;
+    _memoryCtl.dispose();
     super.dispose();
   }
 
@@ -316,10 +335,9 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
 
   @override
   Widget build(BuildContext context) {
+    /* the translator is injected from the root down through AppScope,
+       no global language exists anymore ( lot 147 ) */
     final translator = Translator(_language);
-    /* the map dialogs and the status bar read this global language to
-       translate their own labels */
-    appLanguage = _language;
     final light = _theme == AppThemeMode.light ||
         (_theme == AppThemeMode.system &&
             WidgetsBinding.instance.platformDispatcher.platformBrightness ==
@@ -338,23 +356,13 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
          simplified and the traditional share the stack; on Apple
          Segoe UI does not exist and the system answers, SF Pro, the
          -apple-system of the site ( lot 136 ) */
-      theme: light
-          ? ThemeData(
-              useMaterial3: true,
-              colorScheme: ColorScheme.fromSeed(
-                  seedColor: const Color(0xff3b82f6),
-                  brightness: Brightness.light),
-              fontFamily: kLatinFont,
-              fontFamilyFallback: kFontFallback)
-          : ThemeData(
-              useMaterial3: true,
-              colorScheme: ColorScheme.fromSeed(
-                  seedColor: const Color(0xff3b82f6),
-                  brightness: Brightness.dark),
-              fontFamily: kLatinFont,
-              fontFamilyFallback: kFontFallback),
-      home: Scaffold(
-        bottomNavigationBar: const StatusBar(),
+      /* the theme is read from the two instances built once above */
+      theme: light ? _lightTheme : _darkTheme,
+      home: AppScope(
+        translator: translator,
+        memory: _memoryCtl,
+        child: Scaffold(
+        bottomNavigationBar: StatusBar(translator),
         body: DecoratedBox(
           decoration: BoxDecoration(gradient: light ? _bgLight : _bgDark),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -374,6 +382,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
               child: Scaffold(
                 backgroundColor: Colors.transparent,
                 appBar: gradientAppBar(_toolTitle(translator, _navKey()),
+                    translator,
                     onHome: _page == 0 ? null : () => _selectPage(0)),
                 body: Padding(
                   padding: const EdgeInsets.all(14),
@@ -382,6 +391,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
               ),
             ),
           ]),
+        ),
         ),
       ),
     );
@@ -425,8 +435,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                   MaterialPageRoute(
                       builder: (context) => Scaffold(
                           appBar:
-                              gradientAppBar(_toolTitle(translator, key)),
-                          bottomNavigationBar: const StatusBar(),
+                              gradientAppBar(_toolTitle(translator, key), translator),
+                          bottomNavigationBar: StatusBar(translator),
                           body: DecoratedBox(
                               decoration: BoxDecoration(
                                   gradient:
@@ -436,12 +446,12 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                                           : _bgDark),
                               child: Padding(
                                   padding: const EdgeInsets.all(10),
-                                  child: MapScreen(key,
+                                  child: MapScreen(key, translator,
                                       key: ValueKey(key))))))),
             ),
           ),
           const SizedBox(height: 10),
-          Expanded(child: MapScreen(key, key: ValueKey(key))),
+          Expanded(child: MapScreen(key, translator, key: ValueKey(key))),
         ]);
       case 'météo':
         return WeatherScreen(translator);
@@ -711,7 +721,10 @@ class SideButton extends StatelessWidget {
    spawned; on the web target the VM does not expose the memory, the
    bar shows the workers alone */
 class StatusBar extends StatefulWidget {
-  const StatusBar({super.key});
+  /* the labels of the bar follow the display language injected from
+     the root ( lot 147 ) */
+  final Translator translator;
+  const StatusBar(this.translator, {super.key});
 
   @override
   State<StatusBar> createState() => _StatusBarState();
@@ -850,22 +863,30 @@ class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final small =
         Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xff495057);
-    /* the labels of the bar live in the glossary, like the screens */
-    /* the free memory of the machine joins the resident memory of
+    /* the labels of the bar live in the glossary, like the screens;
+       the free memory of the machine joins the resident memory of
        the process ( lot 140 ): the user reads at a glance how much
-       the machine still breathes */
+       the machine still breathes; the total comes from the shared
+       memory controller when the scope is there */
+    final t = widget.translator;
+    final total = AppScope.maybeOf(context)?.memory.memory?.totalBytes ??
+        systemMemory()?.totalBytes ??
+        0;
     final text = _rss > 0
-        ? '${translate('stat-ram')} : ${(_rss / 1048576).toStringAsFixed(0)} Mo${_free >= 0 ? ' · ${translate('stat-ram-libre')} : ${memoryLabel(_free)} / ${memoryLabel(systemMemory()?.totalBytes ?? 0)}' : ''} · ${translate('stat-workers')} : $_workers'
-        : '${translate('stat-workers')} : $_workers';
+        ? '${t('stat-ram')} : ${(_rss / 1048576).toStringAsFixed(0)} Mo${_free >= 0 ? ' · ${t('stat-ram-libre')} : ${memoryLabel(_free)} / ${memoryLabel(total)}' : ''} · ${t('stat-workers')} : $_workers'
+        : '${t('stat-workers')} : $_workers';
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
           border: Border(
               top: BorderSide(color: Theme.of(context).dividerColor))),
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
-      child: Text(text,
-          style: TextStyle(fontSize: kFsCaption, color: small),
-          textAlign: TextAlign.left),
+      /* the text repaints alone when the counters move ( lot 147 ):
+         the rest of the window keeps its own layer */
+      child: RepaintBoundary(
+          child: Text(text,
+              style: TextStyle(fontSize: kFsCaption, color: small),
+              textAlign: TextAlign.left)),
     );
   }
 }

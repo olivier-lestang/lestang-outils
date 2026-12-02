@@ -57,7 +57,7 @@ void main() {
       () {
     /* a window over the Atlantic at the level 2 */
     final tiles = tilesInPlane(
-        2, Rect.fromLTRB(-0.5, -0.2, 0.5, 0.3), 0.0, 2.0, false);
+        2, const Rect.fromLTRB(-0.5, -0.2, 0.5, 0.3), 0.0, 2.0, false);
     expect(tiles, isNotEmpty);
     for (final t in tiles) {
       expect(t[0], inInclusiveRange(0, 3));
@@ -65,7 +65,7 @@ void main() {
     }
     /* a window far outside the plane of the map */
     expect(
-        tilesInPlane(2, Rect.fromLTRB(9, 9, 10, 10), 0.0, 2.0, false),
+        tilesInPlane(2, const Rect.fromLTRB(9, 9, 10, 10), 0.0, 2.0, false),
         isEmpty);
   });
 
@@ -146,7 +146,7 @@ void main() {
        the tile range closed on an empty selection, the globe of
        Equal Earth vanished at the first zoom ) */
     final b = planeLonLatBounds(
-        Rect.fromLTRB(-3.0, -1.5, 3.0, 1.5), eeAspect, true);
+        const Rect.fromLTRB(-3.0, -1.5, 3.0, 1.5), eeAspect, true);
     /* the bounds stay finite and ordered: the clamped corner of the
        normalized square sits outside the oval, its longitude runs
        past 180, a conservative superset the index range trims */
@@ -158,7 +158,7 @@ void main() {
     /* the whole map in view still selects tiles at every level */
     for (final z in [1, 4, 8]) {
       expect(
-          tilesInPlane(z, Rect.fromLTRB(-eeAspect, -1, eeAspect, 1), 0.0,
+          tilesInPlane(z, const Rect.fromLTRB(-eeAspect, -1, eeAspect, 1), 0.0,
               eeAspect, true),
           isNotEmpty);
     }

@@ -191,8 +191,8 @@ class _HskScreenState extends State<HskScreen>
           t('hsk-mots').replaceFirst(
               '{n}',
               shown.length == all.length
-                  ? formatInt(all.length)
-                  : '${formatInt(shown.length)} / ${formatInt(all.length)}'),
+                  ? formatInt(all.length, t.language)
+                  : '${formatInt(shown.length, t.language)} / ${formatInt(all.length, t.language)}'),
           style: const TextStyle(fontSize: kFsLabel)),
       /* a query in the box replaces the tabs by one flat list of the
          matches of the whole standard, each word wearing its level;
@@ -301,7 +301,7 @@ class _WordListState extends State<_WordList> {
   Widget build(BuildContext context) {
     final shown = widget.words;
     if (shown.isEmpty) {
-      return Center(child: Text(translate('aucun-mot')));
+      return Center(child: Text(widget.translator('aucun-mot')));
     }
     /* the sections follow the filtered list: the words come sorted
        by plain pinyin, so one pass collects the letter changes */
@@ -383,7 +383,7 @@ class _WordListState extends State<_WordList> {
                     Expanded(
                         child: Padding(
                             padding: const EdgeInsets.only(right: 4),
-                            child: Text(hskMeaning(w),
+                            child: Text(hskMeaning(w, widget.translator.language),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: kFsBody)))),

@@ -38,13 +38,13 @@ void _load() {
   expect(m.availableBytes, 2147483648);
   expect(m.load, greaterThanOrEqualTo(0));
   expect(m.load, lessThanOrEqualTo(1));
-  expect(SystemMemory(0, 0).load, 0);
+  expect(const SystemMemory(0, 0).load, 0);
 }
 
 /* whole mebibytes under a mebibyte-thousand, one digit above */
 /* the emergency floor of lot 141: the machine under one free
-   gigabyte trims at once, the hook stays null until the main
-   window installs its trim */
+   gigabyte trims at once through the controller of the root scope
+   ( lot 147 ), no global hook anymore */
 void _low() {
   const gib = 1024 * 1024 * 1024;
   expect(memoryLowFloor, gib);
@@ -52,7 +52,18 @@ void _low() {
   expect(memoryLow(const SystemMemory(8 * gib, gib)), isFalse);
   expect(memoryLow(const SystemMemory(8 * gib, gib - 1)), isTrue);
   expect(memoryLow(const SystemMemory(8 * gib, 0)), isTrue);
-  expect(memoryTrimHook, isNull);
+  final c = MemoryController();
+  var trimmed = 0;
+  expect(c.memory, isNull);
+  expect(c.trims, 0);
+  c.trimIdle(); // without a door installed, nothing throws
+  expect(c.trims, 1);
+  expect(trimmed, 0);
+  c.onTrimIdle = () => trimmed++;
+  c.trimIdle();
+  expect(trimmed, 1);
+  c.refresh(); // reads the machine or stays silent, never throws
+  c.dispose();
 }
 
 void _label() {

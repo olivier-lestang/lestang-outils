@@ -317,7 +317,7 @@ class _QrScreenState extends State<QrScreen> {
             : 'https://wa.me/$n';
       case 'addr':
         final iso = _pays;
-        final nom = countryName(iso.toUpperCase(), iso.toUpperCase());
+        final nom = countryName(iso.toUpperCase(), iso.toUpperCase(), widget.translator.language);
         final r = v('rue'), extra = v('extra'), cp = v('cp'), ville = v('ville');
         final cpVille =
             [cp, ville].where((x) => x.isNotEmpty).toList().join(' ');
@@ -561,7 +561,7 @@ class _QrScreenState extends State<QrScreen> {
                 for (final (iso, _) in _ccList)
                   DropdownMenuItem(
                       value: iso,
-                      child: Text(countryName(iso.toUpperCase(), iso.toUpperCase()))),
+                      child: Text(countryName(iso.toUpperCase(), iso.toUpperCase(), widget.translator.language))),
               ],
               onChanged: (v) => setState(() => _pays = v ?? _pays)),
           _field('rue', 'Numéro et rue', hint: ex[0]),
@@ -606,7 +606,7 @@ class _QrScreenState extends State<QrScreen> {
             DropdownMenuItem(
                 value: dial,
                 child: Text(
-                    '${countryName(iso.toUpperCase(), iso.toUpperCase())} (+$dial)')),
+                    '${countryName(iso.toUpperCase(), iso.toUpperCase(), widget.translator.language)} (+$dial)')),
         ],
         onChanged: (v) => setState(() => _cc = v ?? _cc));
   }
@@ -615,7 +615,7 @@ class _QrScreenState extends State<QrScreen> {
   List<String> get _adresseLignes {
     if (_type != 'addr') return const [];
     final iso = _pays;
-    final nom = countryName(iso.toUpperCase(), iso.toUpperCase());
+    final nom = countryName(iso.toUpperCase(), iso.toUpperCase(), widget.translator.language);
     final r = _c['rue']!.text,
         extra = _c['extra']!.text,
         cp = _c['cp']!.text,

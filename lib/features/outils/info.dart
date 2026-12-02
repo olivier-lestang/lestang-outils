@@ -1,10 +1,9 @@
 /* Information: licences and heritage of the project, plus the live
    panel of the memory ( lot 141 ).
    SPDX-License-Identifier: MIT. */
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
+import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/style.dart';
@@ -15,7 +14,7 @@ class InfoScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = const TextStyle(fontSize: kFsBody);
+    const style = TextStyle(fontSize: kFsBody);
     return SingleChildScrollView(
         /* the right padding keeps the scrollbar of the desktop clear
            of the text: the thumb rides over the margin */
@@ -47,7 +46,7 @@ class InfoScreen extends StatelessWidget {
           'calculés sur votre appareil.',
           style: TextStyle(fontSize: kFsBody)),
       const SizedBox(height: 8),
-      Text(
+      const Text(
           'Cartes géographiques : départements, régions, routes '
           '( 2 461 autoroutes, 2 884 nationales, 50 984 départementales ), '
           'fleuves, ZEE et lignes à grande vitesse de France ; membres et '
@@ -56,7 +55,7 @@ class InfoScreen extends StatelessWidget {
           style: style),
       const SizedBox(height: 8),
       const Text('Sources des cartes', style: TextStyle(fontWeight: FontWeight.w600)),
-      Text(
+      const Text(
           'Contours des départements et régions de France : IGN, Admin '
           'Express, via geo.api.gouv.fr. Régions et départements des autres '
           'pays de l Union européenne : Eurostat, unités NUTS 2 et NUTS 3, '
@@ -76,7 +75,7 @@ class InfoScreen extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('Pays et drapeaux',
           style: TextStyle(fontWeight: FontWeight.w600)),
-      Text(
+      const Text(
           'La base des cartes ( assets/db/geo.db ) embarque une table des '
           'pays et territoires de la norme '
           'ISO 3166-1 ( 255 entrées, code à deux lettres ) : nom anglais, '
@@ -98,7 +97,7 @@ class InfoScreen extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('Chinois HSK',
           style: TextStyle(fontWeight: FontWeight.w600)),
-      Text(
+      const Text(
           'Le vocabulaire du test officiel de chinois selon le standard de '
           '2021 ( HSK 3.0, Guojia Hanyu Jiaoyu Zhongwen Shuiping Dengji '
           'Biaozhun, GF 0025-2021 ) : 10 969 mots écrits en hanzi '
@@ -143,7 +142,7 @@ class InfoScreen extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('Niveaux de précision',
           style: TextStyle(fontWeight: FontWeight.w600)),
-      Text(
+      const Text(
           'Les lacs de la carte de l Union offrent deux niveaux : « Lacs » '
           'dessine les grands lacs de la feuille 1:50M de Natural Earth '
           '( 82 lacs ), léger et allumé d office ; « Lacs détaillés » '
@@ -154,7 +153,7 @@ class InfoScreen extends StatelessWidget {
           '0,002° pour le détaillé ) et arrondis au millième de degré.',
           style: style),
       const SizedBox(height: 8),
-      Text(
+      const Text(
           'Précision des tracés : contours administratifs, ZEE, fleuves, '
           'autoroutes, routes nationales et départementales au millième de '
           'degré ( environ 70 mètres en latitude, 110 en longitude au '
@@ -164,7 +163,7 @@ class InfoScreen extends StatelessWidget {
           'carte du monde suivent les contours Natural Earth 1:10M.',
           style: style),
       const SizedBox(height: 8),
-      Text(
+      const Text(
           'Licences : le code est sous licence MIT. Les conjugaisons et les '
           'définitions allemandes viennent du '
           'glossaire du générateur du projet ( SPDX-License-Identifier : MIT ). '
@@ -189,7 +188,7 @@ class InfoScreen extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('Taille de la fenêtre',
           style: TextStyle(fontWeight: FontWeight.w600)),
-      Text(
+      const Text(
           'La fenêtre s ouvre en pixels logiques, pas en pixels '
           'physiques : la mise à l échelle du moniteur ( le DPI de '
           'Windows ) convertit les uns en les autres, la taille '
@@ -323,7 +322,7 @@ class InfoScreen extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('Mémoire',
           style: TextStyle(fontWeight: FontWeight.w600)),
-      Text(
+      const Text(
           'La barre d état affiche la mémoire vive libre de la machine '
           'à côté de celle de l application. Les caches des écrans '
           'quittés retournent à la machine après une période '
@@ -340,80 +339,45 @@ class InfoScreen extends StatelessWidget {
       const SizedBox(height: 6),
       const _MemoryPanel(),
       const SizedBox(height: 8),
-      Text(
+      const Text(
           'Météo : Météo-France, MET Norvège, IPMA Portugal, JMA Japon, NWS États-Unis, BOM Australie, HKO Hong Kong, Open-Meteo et wttr.in ; source nationale par pays, sans clé.',
           style: style),
     ]));
   }
 }
 
-/* the live panel of the memory: the free RAM of the machine refreshes
-   every five seconds like the status bar, the button hands the idle
-   caches back at once through the hook of the main window */
-class _MemoryPanel extends StatefulWidget {
+/* the live panel of the memory: the free RAM of the machine follows
+   the controller of the root scope ( lot 147 ), refreshed by the
+   watch of the main window every five seconds, and the button hands
+   the idle caches back at once through the same controller */
+class _MemoryPanel extends StatelessWidget {
   const _MemoryPanel();
 
   @override
-  State<_MemoryPanel> createState() => _MemoryPanelState();
-}
-
-class _MemoryPanelState extends State<_MemoryPanel> {
-  Timer? _timer;
-  SystemMemory? _memory;
-
-  @override
-  void initState() {
-    super.initState();
-    _memory = systemMemory();
-    _timer =
-        Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
-  }
-
-  void _refresh() {
-    final m = systemMemory();
-    final old = _memory;
-    if (!mounted) return;
-    if (old != null && m != null &&
-        old.availableBytes == m.availableBytes &&
-        old.totalBytes == m.totalBytes) {
-      return;
-    }
-    setState(() => _memory = m);
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final m = _memory;
-    final style = const TextStyle(fontSize: kFsBody);
-    final lines = m == null
-        ? 'Mémoire de la machine : inconnue sur cette plateforme.'
-        : 'Mémoire libre : ${memoryLabel(m.availableBytes)} sur '
-            '${memoryLabel(m.totalBytes)} ( ${(m.load * 100).round()} % '
-            'en cours d usage )\n'
-            'Délai des caches inactifs : '
-            '${idleCacheDelay(m).inMinutes} minutes';
-    return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(lines, style: style),
-          const SizedBox(height: 6),
-          OutlinedButton.icon(
-              /* the trim answers only when the main window installed
-                 its hook: the panel of a preview build stays quiet */
-              onPressed: memoryTrimHook == null
-                  ? null
-                  : () {
-                      memoryTrimHook!();
-                      _refresh();
-                    },
-              icon: const Icon(Icons.memory_outlined, size: 18),
-              label: const Text('Rendre les caches maintenant')),
-        ]);
+    final ctl = AppScope.of(context).memory;
+    const style = TextStyle(fontSize: kFsBody);
+    return ListenableBuilder(
+        listenable: ctl,
+        builder: (context, _) {
+          final m = ctl.memory;
+          final lines = m == null
+              ? 'Mémoire de la machine : inconnue sur cette plateforme.'
+              : 'Mémoire libre : ${memoryLabel(m.availableBytes)} sur '
+                  '${memoryLabel(m.totalBytes)} ( ${(m.load * 100).round()} % '
+                  'en cours d usage )\n'
+                  'Délai des caches inactifs : '
+                  '${idleCacheDelay(m).inMinutes} minutes';
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(lines, style: style),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                    onPressed: () => ctl.trimIdle(),
+                    icon: const Icon(Icons.memory_outlined, size: 18),
+                    label: const Text('Rendre les caches maintenant')),
+              ]);
+        });
   }
 }

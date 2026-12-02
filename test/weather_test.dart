@@ -55,10 +55,10 @@ void main() {
      block without a choice stays default, the chosen source reads
      back on its return */
   test('the chosen source of a city survives the settings', () {
-    final defaut = const WeatherCity('Paris', 'FR', 48.85, 2.35);
+    const defaut = WeatherCity('Paris', 'FR', 48.85, 2.35);
     expect(sourceOf(defaut), 'meteofrance');
     expect(WeatherCity.fromJson(defaut.toJson())!.source, null);
-    final choisie = const WeatherCity('Paris', 'FR', 48.85, 2.35, 'wttr');
+    const choisie = WeatherCity('Paris', 'FR', 48.85, 2.35, 'wttr');
     expect(sourceOf(choisie), 'wttr');
     expect(WeatherCity.fromJson(choisie.toJson())!.source, 'wttr');
     /* the private aggregators sit under the public organisms */

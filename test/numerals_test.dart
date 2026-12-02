@@ -5,26 +5,23 @@
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/core/l10n.dart' show appLanguage;
+import 'package:lestang_outils/core/l10n.dart' show translateIn;
 import 'package:lestang_outils/core/numerals.dart';
 
 void main() {
   test('the thousands follow the display language', () {
-    appLanguage = 'fr';
-    expect(formatInt(57795), '57\u00a0795');
-    appLanguage = 'en';
-    expect(formatInt(57795), '57,795');
-    appLanguage = 'de';
-    expect(formatInt(57795), '57.795');
+    expect(formatInt(57795, 'fr'), '57\u00a0795');
+    expect(formatInt(57795, 'en'), '57,795');
+    expect(formatInt(57795, 'de'), '57.795');
+    expect(translateIn('en', 'habitants'), isNot('habitants'));
+    expect(translateIn('xx', 'habitants'), translateIn('fr', 'habitants'));
   });
 
   test('the years read without the separator', () {
     for (final l in ['fr', 'en', 'de', 'zh-Hans']) {
-      appLanguage = l;
-      expect(formatInt(1878, grouped: false), '1878');
-      expect(formatInt(1878), isNot('1878'));
+      expect(formatInt(1878, l, grouped: false), '1878');
+      expect(formatInt(1878, l), isNot('1878'));
     }
-    appLanguage = 'fr';
   });
 
   test('the temperature welds its degree and its unit', () {
