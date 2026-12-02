@@ -35,9 +35,9 @@ void main() {
   });
 
   /* the lit buttons of the public transports keep their word only
-     under ten kilometres of bar: at zoom four the bar reads twenty,
-     at five it reads ten; the stations follow their lines */
-  test('the transports wait for the bar of ten kilometres', () {
+     under fifteen kilometres of bar: at zoom four the bar reads
+     twenty, at five it reads ten; the stations follow their lines */
+  test('the transports wait for the bar of fifteen kilometres', () {
     const b = Rect.fromLTRB(0, 51.85, 8.3, 41.35);
     expect(scaleDistance(kmPerPixel('france', b, 120, 4)),
         greaterThan(kTransportScaleKm));
@@ -76,9 +76,24 @@ void main() {
     expect(cardGroupBreaks['france'], {'zee', 'departementales'});
     expect(cardGroups['union']!.keys.toList(), [
       'membres', 'autres', 'zee', 'lacs', 'lacs-fins',
-      'fleuves', 'departementales', 'lgv',
+      'fleuves', 'departementales', 'lgv', 'metro',
       'capitales', 'villes', 'panonceaux',
     ]);
+    /* the Metro button of the Union card borrows the layers of the
+       France card ( lot 152 ), the world borrows the rivers and the
+       high-speed lines of the Union and breaks its legend before
+       its cities */
+    expect(cardGroups['union']!['metro']!.layers,
+        ['paris', 'villes-transports']);
+    expect(cardGroups['union']!['metro']!.points,
+        ['stations', 'paris-stations']);
+    expect(cardGroups['monde']!.keys.toList(), [
+      'nuit', 'soleil', 'grille', 'fuseaux', 'equal-earth',
+      'frontieres', 'villes', 'horloges', 'fleuves', 'lgv', 'regles',
+    ]);
+    expect(cardGroups['monde']!['fleuves']!.layers, ['fleuves']);
+    expect(cardGroups['monde']!['lgv']!.layers, ['lgv']);
+    expect(cardGroupBreaks['monde'], {'frontieres'});
     expect(cardGroups['union']!['autres']!.title, 'grp-etats');
     expect(cardGroups['union']!['departementales']!.layers,
         ['routes-voisins-brutes']);

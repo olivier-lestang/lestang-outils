@@ -1,9 +1,10 @@
-/* The import of the browser histories ( lot 145 ): a fake History of
-   Chrome and a fake places.sqlite of Firefox are built in the
-   temporary folder, read through the copy-then-open road, and the
-   sites come back the most visited first. A host without the sqlite3
-   native library skips silently.
+/* The import of the browser bookmarks ( lot 152 ): a fake Bookmarks of
+   Chrome walks its roots recursively, a fake places.sqlite of Firefox
+   reads through the copy-then-open road, and the bookmarks come back
+   in the order of their folders. A host without the sqlite3 native
+   library skips silently.
    SPDX-License-Identifier: MIT. */
+import 'dart:convert' show jsonEncode;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,33 +13,61 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
-  test('a Chrome history reads, most visited first', _chrome);
-  test('a Firefox places reads', _firefox);
+  test('a Chrome Bookmarks file walks its roots', _chrome);
+  test('a Firefox places reads its bookmarks', _firefox);
   test('a missing file reads empty', _missing);
 }
 
-Future<Directory> _temp() async => Directory.systemTemp.createTemp('lo-hist-test');
+Future<Directory> _temp() async =>
+    Directory.systemTemp.createTemp('lo-bookmarks-test');
 
 Future<void> _chrome() async {
   final d = await _temp();
   try {
-    final db = sqlite3.open(p.join(d.path, 'History'));
-    db.execute(
-        'CREATE TABLE urls (url TEXT, title TEXT, visit_count INTEGER)');
-    db.execute(
-        "INSERT INTO urls VALUES ('https://a.example/', 'A', 3),"
-        " ('https://b.example/', 'B', 42),"
-        " ('chrome://settings/', 'Settings', 99),"
-        " ('https://c.example/', NULL, 0)");
-    db.dispose();
-    final sites = await readHistoryFile(p.join(d.path, 'History'), tempDir: d.path);
-    /* visit_count 0 drops out, the order follows the visits */
-    expect(sites.length, 2);
-    expect(sites[0].url, 'https://b.example/');
-    expect(sites[0].visits, 42);
-    expect(sites[1].title, 'A');
-  } on SqliteException {
-    /* no native sqlite3 on this host, the read stays untested */
+    final bookmarks = {
+      'roots': {
+        'bookmark_bar': {
+          'type': 'folder',
+          'name': 'Barre de favoris',
+          'children': [
+            {
+              'type': 'url',
+              'name': 'Example',
+              'url': 'https://example.com/'
+            },
+            {
+              'type': 'folder',
+              'name': 'Dossier',
+              'children': [
+                {
+                  'type': 'url',
+                  'name': 'Deep',
+                  'url': 'https://deep.example/'
+                },
+              ],
+            },
+            /* the pages of the browser itself stay out */
+            {'type': 'url', 'name': 'Settings', 'url': 'chrome://settings'},
+          ],
+        },
+        'other': {
+          'type': 'folder',
+          'name': 'Autres favoris',
+          'children': [
+            {'type': 'url', 'name': '', 'url': 'https://no-title.example/'},
+          ],
+        },
+      },
+    };
+    final f = p.join(d.path, 'Bookmarks');
+    File(f).writeAsStringSync(jsonEncode(bookmarks));
+    final sites = await readBookmarkJson(f);
+    /* the chrome: page drops out, the folders walk recursively */
+    expect(sites.length, 3);
+    expect(sites[0].url, 'https://example.com/');
+    expect(sites[0].title, 'Example');
+    expect(sites[1].url, 'https://deep.example/');
+    expect(sites[2].title, '');
   } finally {
     await d.delete(recursive: true);
   }
@@ -48,17 +77,26 @@ Future<void> _firefox() async {
   final d = await _temp();
   try {
     final db = sqlite3.open(p.join(d.path, 'places.sqlite'));
-    db.execute('CREATE TABLE moz_places (url TEXT, title TEXT, '
-        'visit_count INTEGER, last_visit_date INTEGER)');
-    db.execute("INSERT INTO moz_places VALUES "
-        "('https://ff.example/', 'FF', 7, 1000), "
-        "('https://ff2.example/', 'FF2', 9, 900)");
+    db.execute('CREATE TABLE moz_places (id INTEGER PRIMARY KEY, '
+        'url TEXT)');
+    db.execute('CREATE TABLE moz_bookmarks (type INTEGER, fk INTEGER, '
+        'parent INTEGER, position INTEGER, title TEXT)');
+    db.execute("INSERT INTO moz_places VALUES (1, 'https://ff.example/'),"
+        " (2, 'https://ff2.example/'), (3, 'file:///home/user/doc.html')");
+    db.execute("INSERT INTO moz_bookmarks VALUES "
+        "(1, 1, 4, 0, 'FF'), "
+        "(2, NULL, 4, 1, 'Dossier'), "
+        "(1, 2, 5, 0, 'FF2'), "
+        "(1, 3, 5, 1, 'Local file')");
     db.dispose();
-    final sites =
-        await readHistoryFile(p.join(d.path, 'places.sqlite'), firefox: true, tempDir: d.path);
+    final sites = await readBookmarkSqlite(p.join(d.path, 'places.sqlite'),
+        tempDir: d.path);
+    /* the folder keeps itself out, the file: address drops, the
+       bookmarks come back in the order of their folders */
     expect(sites.length, 2);
-    expect(sites.first.visits, 9);
-    expect(sites.last.url, 'https://ff.example/');
+    expect(sites[0].url, 'https://ff.example/');
+    expect(sites[0].title, 'FF');
+    expect(sites[1].url, 'https://ff2.example/');
   } on SqliteException {
     /* no native sqlite3 on this host */
   } finally {
@@ -69,7 +107,7 @@ Future<void> _firefox() async {
 Future<void> _missing() async {
   final d = await _temp();
   try {
-    final sites = await readBrowserHistory('netscape');
+    final sites = await readBrowserBookmarks('netscape');
     expect(sites, isEmpty);
   } finally {
     await d.delete(recursive: true);
