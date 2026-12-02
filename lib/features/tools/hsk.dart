@@ -402,8 +402,11 @@ class _WordListState extends State<_WordList> {
             },
           )),
           /* the letter bar: a rounded pill from end to end, one cell
-             per section, the pressed letter turns bold and primary */
-          GestureDetector(
+             per section, the pressed letter turns bold and primary; it
+             answers the pointer alone, the list beside it stays the
+             road of the screen readers ( lot 151 ) */
+          ExcludeSemantics(
+            child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapDown: (d) => _press(d.localPosition.dy, cell),
             onTapUp: (_) => _release(),
@@ -436,6 +439,7 @@ class _WordListState extends State<_WordList> {
                                           : hint)))),
                   ]),
             ),
+          ),
           ),
         ]),
         /* the bubble of the current letter: it grows and shows while

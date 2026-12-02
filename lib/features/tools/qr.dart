@@ -672,7 +672,9 @@ class _QrScreenState extends State<QrScreen> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final (fg, bg) in _palette)
-              InkWell(
+              Tooltip(
+                message: '$fg sur $bg',
+                child: InkWell(
                 onTap: () => setState(() {
                   _fg = fg;
                   _bg = bg;
@@ -695,6 +697,7 @@ class _QrScreenState extends State<QrScreen> {
                           decoration: BoxDecoration(
                               color: _hex(fg), shape: BoxShape.circle))),
                 ),
+              ),
               ),
           ]),
           if (!ok)
@@ -733,10 +736,14 @@ class _QrScreenState extends State<QrScreen> {
         decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.grey)),
-        child: CustomPaint(
+        child: Semantics(
+            label: 'Aperçu du QR code',
+            image: true,
+            child: CustomPaint(
           painter: _QrPainter(res, _hex(fg), _hex(bg), _round,
               txt.isEmpty ? null : _logo),
           size: const Size(220, 220),
+        ),
         ),
       ),
       const SizedBox(height: 6),

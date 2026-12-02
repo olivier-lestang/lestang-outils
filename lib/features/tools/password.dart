@@ -106,7 +106,9 @@ class _PasswordScreenState extends State<PasswordScreen> {
             child: Row(children: [
               const Text('4'),
               Expanded(
-                child: Slider(
+                child: Semantics(
+                    label: 'Longueur du mot de passe',
+                    child: Slider(
                   value: _length.toDouble(),
                   min: 4,
                   max: 64,
@@ -116,6 +118,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
                     _length = v.round();
                     _generate();
                   },
+                ),
                 ),
               ),
               const Text('64'),

@@ -115,13 +115,16 @@ class _PdfScreenState extends State<PdfScreen> {
           child: Row(children: [
             Text('${t('pdf-qualite')} : '),
             Expanded(
-              child: Slider(
+              child: Semantics(
+                label: t('pdf-qualite'),
+                child: Slider(
                 value: _quality.toDouble(),
                 min: 30,
                 max: 95,
                 divisions: 13,
                 label: '$_quality',
                 onChanged: (v) => setState(() => _quality = v.round()),
+              ),
               ),
             ),
             SizedBox(width: 40, child: Text('$_quality')),
