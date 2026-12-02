@@ -5,7 +5,7 @@
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/browser.dart';
-import 'package:lestang_outils/features/outils/shortcuts.dart';
+import 'package:lestang_outils/features/tools/shortcuts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

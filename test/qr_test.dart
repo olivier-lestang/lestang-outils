@@ -1,6 +1,6 @@
 /* The QR engine test: the capacities of the showcase ( 271 bytes in L,
    119 in H at version 10 ), the automatic version choice, and the
-   round trip with the reader of the maquette ( relire ): every mask,
+   round trip with the reader of the mockup ( reread ): every mask,
    format bit, interleaving and Reed-Solomon block must line up for
    the reader to give the text back.
    SPDX-License-Identifier: MIT. */
@@ -11,13 +11,13 @@ import 'package:lestang_outils/core/qr_engine.dart' as q;
 
 /* the reader of the maquette, ported: it takes the matrix of the
    engine back to the text, the strictest referee of the encoder */
-(String, String, bool)? _relire(List<List<int>> matrice) {
-  final t = matrice.length;
+(String, String, bool)? _reread(List<List<int>> matrix) {
+  final t = matrix.length;
   final version = (t - 17) ~/ 4;
   final fbits = <int>[
-    for (var i = 0; i <= 5; i++) matrice[8][i],
-    matrice[8][7], matrice[8][8], matrice[7][8],
-    for (var i = 9; i <= 14; i++) matrice[14 - i][8],
+    for (var i = 0; i <= 5; i++) matrix[8][i],
+    matrix[8][7], matrix[8][8], matrix[7][8],
+    for (var i = 9; i <= 14; i++) matrix[14 - i][8],
   ];
   var fv = 0;
   for (final b in fbits) {
@@ -30,9 +30,9 @@ import 'package:lestang_outils/core/qr_engine.dart' as q;
   }
   if (c != 0) return null;
   final data5 = fv >> 10;
-  final masque = data5 & 7;
-  final niveauBits = (data5 >> 3) & 3;
-  final niveau = const {1: 'L', 0: 'M', 3: 'Q', 2: 'H'}[niveauBits]!;
+  final mask = data5 & 7;
+  final levelBits = (data5 >> 3) & 3;
+  final level = const {1: 'L', 0: 'M', 3: 'Q', 2: 'H'}[levelBits]!;
 
   /* the zigzag cells: an empty matrix with the fixed patterns, the
      null cells of it are the data cells, in order */
@@ -48,19 +48,19 @@ import 'package:lestang_outils/core/qr_engine.dart' as q;
         m[tt - 1 - r][c] = 0;
       }
     }
-    void motif(int r, int c) {
+    void finder(int r, int c) {
       for (var i = 0; i < 7; i++) {
         for (var j = 0; j < 7; j++) {
           final bord = i == 0 || i == 6 || j == 0 || j == 6;
-          final centre = i >= 2 && i <= 4 && j >= 2 && j <= 4;
-          m[r + i][c + j] = (bord || centre) ? 1 : 0;
+          final center = i >= 2 && i <= 4 && j >= 2 && j <= 4;
+          m[r + i][c + j] = (bord || center) ? 1 : 0;
         }
       }
     }
 
-    motif(0, 0);
-    motif(0, tt - 7);
-    motif(tt - 7, 0);
+    finder(0, 0);
+    finder(0, tt - 7);
+    finder(tt - 7, 0);
     for (var k = 8; k < tt - 8; k++) {
       m[6][k] = k % 2 == 0 ? 1 : 0;
       m[k][6] = k % 2 == 0 ? 1 : 0;
@@ -106,23 +106,23 @@ import 'package:lestang_outils/core/qr_engine.dart' as q;
     return m;
   }
 
-  final cellules = <List<int>>[];
+  final cells = <List<int>>[];
   {
     final m = vide(version);
     final tt = m.length;
-    var haut = true;
+    var upward = true;
     for (var c = tt - 1; c > 0; c -= 2) {
       if (c == 6) c--;
       for (var i = 0; i < tt; i++) {
-        final r = haut ? tt - 1 - i : i;
-        if (m[r][c] == null) cellules.add([r, c]);
-        if (m[r][c - 1] == null) cellules.add([r, c - 1]);
+        final r = upward ? tt - 1 - i : i;
+        if (m[r][c] == null) cells.add([r, c]);
+        if (m[r][c - 1] == null) cells.add([r, c - 1]);
       }
-      haut = !haut;
+      upward = !upward;
     }
   }
-  int masqueBit(int masque, int r, int c) {
-    switch (masque) {
+  int maskBit(int mask, int r, int c) {
+    switch (mask) {
       case 0: return (r + c) % 2 == 0 ? 1 : 0;
       case 1: return r % 2 == 0 ? 1 : 0;
       case 2: return c % 3 == 0 ? 1 : 0;
@@ -135,16 +135,16 @@ import 'package:lestang_outils/core/qr_engine.dart' as q;
   }
 
   final bits = <int>[];
-  for (final cell in cellules) {
-    bits.add(matrice[cell[0]][cell[1]] ^ masqueBit(masque, cell[0], cell[1]));
+  for (final cell in cells) {
+    bits.add(matrix[cell[0]][cell[1]] ^ maskBit(mask, cell[0], cell[1]));
   }
-  final octets = <int>[];
+  final bytes = <int>[];
   for (var i = 0; i + 8 <= bits.length; i += 8) {
     var b = 0;
     for (var j = 0; j < 8; j++) {
       b = (b << 1) | bits[i + j];
     }
-    octets.add(b);
+    bytes.add(b);
   }
   /* the deinterleaving of the blocks, the mirror of the engine */
   final spec = <String, Map<int, List<Object>>>{
@@ -171,34 +171,34 @@ import 'package:lestang_outils/core/qr_engine.dart' as q;
       7: [26, [[4, 13], [1, 14]]], 8: [26, [[4, 14], [2, 15]]],
       9: [24, [[4, 12], [4, 13]]], 10: [28, [[6, 15], [2, 16]]],
     },
-  }[niveau]![version]!;
+  }[level]![version]!;
   final ecLen = spec[0] as int;
-  final tailles = <int>[];
+  final blockSizes = <int>[];
   for (final g in spec[1] as List) {
     for (var n = 0; n < (g[0] as int); n++) {
-      tailles.add(g[1] as int);
+      blockSizes.add(g[1] as int);
     }
   }
-  final nbBlocs = tailles.length;
+  final blockCount = blockSizes.length;
   var maxLen = 0;
-  for (final x in tailles) {
+  for (final x in blockSizes) {
     if (x > maxLen) maxLen = x;
   }
   var pos = 0;
-  final blocsData = List<List<int>>.generate(nbBlocs, (_) => <int>[]);
+  final blockData = List<List<int>>.generate(blockCount, (_) => <int>[]);
   for (var k = 0; k < maxLen; k++) {
-    for (var i = 0; i < nbBlocs; i++) {
-      if (k < tailles[i]) blocsData[i].add(octets[pos++]);
+    for (var i = 0; i < blockCount; i++) {
+      if (k < blockSizes[i]) blockData[i].add(bytes[pos++]);
     }
   }
   for (var k = 0; k < ecLen; k++) {
-    for (var i = 0; i < nbBlocs; i++) {
+    for (var i = 0; i < blockCount; i++) {
       pos++;
     }
   }
   final dataFinal = <int>[];
-  for (var i = 0; i < nbBlocs; i++) {
-    dataFinal.addAll(blocsData[i].sublist(0, tailles[i]));
+  for (var i = 0; i < blockCount; i++) {
+    dataFinal.addAll(blockData[i].sublist(0, blockSizes[i]));
   }
   final bitsD = <int>[];
   for (final b in dataFinal) {
@@ -207,7 +207,7 @@ import 'package:lestang_outils/core/qr_engine.dart' as q;
     }
   }
   var bp = 0;
-  int lire(int n) {
+  int read(int n) {
     var v = 0;
     for (var qq = 0; qq < n; qq++) {
       v = (v << 1) | bitsD[bp++];
@@ -215,32 +215,32 @@ import 'package:lestang_outils/core/qr_engine.dart' as q;
     return v;
   }
 
-  final modeLu = lire(4);
-  if (modeLu != 4) return null;
-  final lg = lire(version <= 9 ? 8 : 16);
+  final readMode = read(4);
+  if (readMode != 4) return null;
+  final lg = read(version <= 9 ? 8 : 16);
   final u8 = <int>[];
   for (var k = 0; k < lg; k++) {
-    u8.add(lire(8));
+    u8.add(read(8));
   }
-  return (utf8.decode(u8), niveau, true);
+  return (utf8.decode(u8), level, true);
 }
 
 void main() {
   test('the capacities of the showcase: 271 bytes in L, 119 in H', () {
-    expect(q.capacite('L', 10), 271);
-    expect(q.capacite('H', 10), 119);
-    expect(q.capacite('L', 1), 17);
+    expect(q.capacity('L', 10), 271);
+    expect(q.capacity('H', 10), 119);
+    expect(q.capacity('L', 1), 17);
   });
 
   test('the automatic version choice', () {
-    expect(q.choisirVersion('HELLO WORLD', 'L'), 1);
-    expect(q.choisirVersion('https://lestang.paris', 'L'), 2);
-    expect(q.choisirVersion('a' * 271, 'L'), 10);
-    expect(q.choisirVersion('a' * 272, 'L'), null);
+    expect(q.chooseVersion('HELLO WORLD', 'L'), 1);
+    expect(q.chooseVersion('https://lestang.paris', 'L'), 2);
+    expect(q.chooseVersion('a' * 271, 'L'), 10);
+    expect(q.chooseVersion('a' * 272, 'L'), null);
   });
 
   test('the round trip with the reader of the maquette', () {
-    final cas = <(String, String)>[
+    final cases = <(String, String)>[
       ('https://lestang.paris', 'L'),
       ('https://lestang.paris', 'M'),
       ('https://lestang.paris', 'Q'),
@@ -255,21 +255,21 @@ void main() {
       ('a' * 119, 'H'),
       ('a' * 271, 'L'),
     ];
-    for (final (texte, niveau) in cas) {
-      final res = q.generer(texte, niveau);
-      expect(res, isNotNull, reason: 'generation of "$texte" at $niveau');
-      expect(res!.niveau, niveau);
-      expect(res.taille, 17 + 4 * res.version);
-      final relu = _relire(res.matrice);
+    for (final (text, level) in cases) {
+      final res = q.generate(text, level);
+      expect(res, isNotNull, reason: 'generation of "$text" at $level');
+      expect(res!.level, level);
+      expect(res.size, 17 + 4 * res.version);
+      final relu = _reread(res.matrix);
       expect(relu, isNotNull,
-          reason: 'the reader rejects the matrix of "$texte" at $niveau');
-      expect(relu!.$1, texte, reason: 'the text comes back at $niveau');
-      expect(relu.$2, niveau);
+          reason: 'the reader rejects the matrix of "$text" at $level');
+      expect(relu!.$1, text, reason: 'the text comes back at $level');
+      expect(relu.$2, level);
     }
   });
 
   test('a text too long stays too long', () {
-    expect(q.generer('a' * 272, 'L'), null);
-    expect(q.generer('a' * 120, 'H'), null);
+    expect(q.generate('a' * 272, 'L'), null);
+    expect(q.generate('a' * 120, 'H'), null);
   });
 }

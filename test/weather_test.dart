@@ -5,7 +5,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/features/outils/weather.dart';
+import 'package:lestang_outils/features/tools/weather.dart';
 
 void main() {
   test('the source of a city names its provider', () {
@@ -55,12 +55,12 @@ void main() {
      block without a choice stays default, the chosen source reads
      back on its return */
   test('the chosen source of a city survives the settings', () {
-    const defaut = WeatherCity('Paris', 'FR', 48.85, 2.35);
-    expect(sourceOf(defaut), 'meteofrance');
-    expect(WeatherCity.fromJson(defaut.toJson())!.source, null);
-    const choisie = WeatherCity('Paris', 'FR', 48.85, 2.35, 'wttr');
-    expect(sourceOf(choisie), 'wttr');
-    expect(WeatherCity.fromJson(choisie.toJson())!.source, 'wttr');
+    const defaultCity = WeatherCity('Paris', 'FR', 48.85, 2.35);
+    expect(sourceOf(defaultCity), 'meteofrance');
+    expect(WeatherCity.fromJson(defaultCity.toJson())!.source, null);
+    const chosenCity = WeatherCity('Paris', 'FR', 48.85, 2.35, 'wttr');
+    expect(sourceOf(chosenCity), 'wttr');
+    expect(WeatherCity.fromJson(chosenCity.toJson())!.source, 'wttr');
     /* the private aggregators sit under the public organisms */
     expect(publicSources, contains('meteofrance'));
     expect(privateSources, contains('wttr'));

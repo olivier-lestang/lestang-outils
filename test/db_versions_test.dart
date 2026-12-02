@@ -27,22 +27,22 @@ void main() {
       as Map<String, dynamic>;
 
   test('every bundled database matches versions.json', () {
-    final noms = Directory('assets/db')
+    final names = Directory('assets/db')
         .listSync()
         .whereType<File>()
         .map((f) => f.uri.pathSegments.last)
         .where((n) => n.endsWith('.db'))
         .toSet();
-    expect(noms, manifest.keys.toSet(),
+    expect(names, manifest.keys.toSet(),
         reason: 'the manifest must list every database and nothing else');
-    for (final nom in noms) {
-      final db = sqlite3.open('assets/db/$nom', mode: OpenMode.readOnly);
+    for (final name in names) {
+      final db = sqlite3.open('assets/db/$name', mode: OpenMode.readOnly);
       final rs = db.select("SELECT value FROM meta WHERE key='version'");
       expect(rs, isNotEmpty,
-          reason: '$nom carries no stamped version: run the build chain '
+          reason: '$name carries no stamped version: run the build chain '
               '( tools/workbench.py export, tools/build_db.py )');
-      expect(rs.first['value'], manifest[nom],
-          reason: '$nom: the meta stamp differs from versions.json, the '
+      expect(rs.first['value'], manifest[name],
+          reason: '$name: the meta stamp differs from versions.json, the '
               'installed copy would be recopied forever: re-run the chain');
       db.dispose();
     }
@@ -56,8 +56,8 @@ void main() {
        their random verbs from that pool first; Czech only knows the
        Wiktionary in its definitions, its pool widens with the Kott
        attestations of kott.db ( next test ) */
-    const langues = ['fr', 'en', 'es', 'it', 'pt', 'de', 'pl', 'ro'];
-    for (final lg in langues) {
+    const languages = ['fr', 'en', 'es', 'it', 'pt', 'de', 'pl', 'ro'];
+    for (final lg in languages) {
       final db = sqlite3.open('assets/db/conjugation_$lg.db',
           mode: OpenMode.readOnly);
       final rs = db.select(

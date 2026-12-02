@@ -2,7 +2,7 @@
    round step that fits the width of the panel, whatever the zoom.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/features/cartes/geo_maps.dart';
+import 'package:lestang_outils/features/maps/geo_maps.dart';
 
 void main() {
   /* the world at rest ( around forty kilometres per pixel ) takes the

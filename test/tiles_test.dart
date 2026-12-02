@@ -9,8 +9,8 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/features/cartes/tile_store.dart';
-import 'package:lestang_outils/features/cartes/world_projection.dart' show eeAspect;
+import 'package:lestang_outils/features/maps/tile_store.dart';
+import 'package:lestang_outils/features/maps/world_projection.dart' show eeAspect;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
