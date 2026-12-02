@@ -754,6 +754,13 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 148, hygiène** : deux warnings unused_element supprimés pour garder la CI
+  au vert ( analyze --no-fatal-infos ne tolère que les infos ) :
+  _present de la classe Pl dans lib/features/conjugation/engines.dart
+  ( la classe appelle _present2 directement ) et la map _sources morte
+  dans lib/features/outils/weather.dart ( les libellés de sources
+  passent par le glossaire meteo-src-* via sourceLabel ). Aucun
+  changement de comportement, 57/57 tests.
 - **Lot 147, qualite de code et performances** : plus aucune globale
   mutable ( appLanguage et memoryTrimHook disparaissent ) : le
   Translator et le nouveau MemoryController ( ChangeNotifier )

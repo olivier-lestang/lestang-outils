@@ -2820,7 +2820,6 @@ class Pl {
         .replaceAll('te', 'cie');
   }
 
-  static List<String> _present(SlTok t) => _present2(t)[0];
 
   /// The present forms and their endings: the suffixes laid on the
   /// stem are known, the first person and the third of the plural

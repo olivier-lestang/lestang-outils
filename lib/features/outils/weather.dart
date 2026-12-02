@@ -51,18 +51,6 @@ List<String> wmoInfo(int code) => _wmo[code] ?? ['—', '🌡️'];
 
 /* ---------------- national sources per country ---------------- */
 
-const _sources = <String, String>{
-  'open-meteo': 'Open-Meteo',
-  'meteofrance': 'Météo France',
-  'metno': 'MET Norvège',
-  'ipma': 'IPMA Portugal',
-  'jma': 'JMA Japon',
-  'nws': 'NWS États-Unis',
-  'bom': 'BOM Australie',
-  'hko': 'HKO Hong Kong',
-  'wttr': 'wttr.in',
-};
-
 const _national = <String, String>{
   'FR': 'meteofrance',
   'NO': 'metno',
