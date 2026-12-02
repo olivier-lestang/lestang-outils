@@ -631,10 +631,14 @@ class _TileIconState extends State<_TileIcon> {
         ),
         child: Padding(
           padding: const EdgeInsets.all(5),
-          child: Image.file(
+          child: ExcludeSemantics(
+            /* the favicon is decoration, the name of the tile right
+               below speaks for it ( lot 151 ) */
+            child: Image.file(
             File(_path!),
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => _badge(label),
+          ),
           ),
         ),
       );

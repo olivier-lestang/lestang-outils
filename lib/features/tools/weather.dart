@@ -1749,6 +1749,7 @@ class _EditBoxState extends State<_EditBox> {
                 labelText: t('meteo-chercher'),
                 isDense: true,
                 suffixIcon: IconButton(
+                    tooltip: t('meteo-chercher'),
                     icon: const Icon(Icons.search),
                     onPressed: () => _searchCity(_search.text)),
               ),
@@ -1873,6 +1874,7 @@ class _CitiesBoxState extends State<_CitiesBox> {
                           '${sourceLabel(t, sourceOf(_cities[i]))}',
                           style: const TextStyle(fontSize: kFsCaption)),
                       trailing: IconButton(
+                          tooltip: t('supprimer'),
                           icon: const Icon(Icons.delete_outline, size: 20),
                           onPressed: () => _remove(i)),
                     ),
@@ -1884,6 +1886,7 @@ class _CitiesBoxState extends State<_CitiesBox> {
                 labelText: t('meteo-chercher'),
                 isDense: true,
                 suffixIcon: IconButton(
+                    tooltip: t('meteo-chercher'),
                     icon: const Icon(Icons.search),
                     onPressed: () => _searchCity(_search.text)),
               ),

@@ -14,7 +14,7 @@ class HomeScreen extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 320, maxHeight: 320),
         child: SvgPicture.asset('assets/icon/app-icon.svg',
-            fit: BoxFit.contain),
+            fit: BoxFit.contain, semanticsLabel: 'Lestang Outils'),
       ),
     );
   }

@@ -2658,7 +2658,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (widget.map == 'monde') ...[
         Row(children: [
           Expanded(
-            child: Slider(
+            /* the sun slider says its name ( lot 151 ), the value
+               already reads the hour */
+            child: Semantics(
+              label: widget.translator('heure'),
+              child: Slider(
               value:
                   (_time.hour * 2 + (_time.minute >= 30 ? 1 : 0)).toDouble(),
               min: 0,
@@ -2674,6 +2678,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 });
                 _armMinute();
               },
+            ),
             ),
           ),
           /* the clock bar of the web: the half-hour slider, the time,
@@ -2786,7 +2791,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   behavior: HitTestBehavior.opaque,
                   onTapUp: (d) => _handleTap(d.globalPosition, light),
                   child: RepaintBoundary(
-                  child: CustomPaint(
+                  /* the canvas tells its name to the screen readers
+                     ( lot 151 ), the chips and the buttons around keep
+                     their own voice */
+                  child: Semantics(
+                      label: widget.translator('app-\${widget.map}'),
+                      image: true,
+                      child: CustomPaint(
                   size: Size(constraints.maxWidth, h),
                   painter: MapPainter(
                       widget.map,
@@ -2812,6 +2823,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       worldBorders: _groups['frontieres'] ?? true,
                       worldRulers: _groups['regles'] ?? true,
                       center: _worldCenter),
+                  ),
                   ),
                   ),
                 ),
