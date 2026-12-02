@@ -75,17 +75,24 @@ MapSettings franceSettings(bool light) => MapSettings(
             closes: true),
         'departements': StrokeStyle(
             light ? const Color(0x33000000) : const Color(0x33ffffff), 0.6,
-            fill: light ? const Color(0x14669933) : const Color(0x14669933),
             closes: true),
+        /* the tint of the country travels with the contour ( lot 153 ):
+           the departments keep their stroke alone, the metropole and
+           Corsica stay green over their own outline, the two
+           translucent fills no longer double their tint where they
+           used to pile */
         'contour': StrokeStyle(
             light ? const Color(0xff495057) : const Color(0xffced4da), 1.2,
+            fill: light ? const Color(0x14669933) : const Color(0x14669933),
             closes: true),
         /* the outlines of the regions above the departments of the
            same tint: the Régions switch lights them, coarser rings
-           over the finer ones */
+           over the finer ones; the layer holds open boundary
+           segments, the closing used to draw a straight chord back
+           to the first point and whole lines crossed the regions
+           ( lot 153 ) */
         'regions': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2,
-            closes: true),
+            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2),
         'autoroutes': StrokeStyle(
             light ? const Color(0xffc92a2a) : const Color(0xffff8787), 1.0),
         'nationales': StrokeStyle(
@@ -234,35 +241,181 @@ MapSettings unionSettings(bool light) => MapSettings(
       Rect.fromLTRB((15.0 - 23.0) * 0.6918, 67.0, (15.0 + 23.0) * 0.6918, 35.0),
     );
 
-/* the rulers of the world live outside the rectangle of the globe:
-   the latitude strip along its left edge, the longitude strip along
-   its top edge; their sizes read in screen pixels, the zoom of the
-   InteractiveViewer never changes them */
+/* the rulers of the world live outside the rectangle of the globe
+   no more ( lot 153 ): the strips overlay the map at the edges of the
+   window, in screen pixels, their sizes never follow the zoom */
 const double _rulerW = 30, _rulerH = 16;
 
 /* the fit of a map in its box: the scale of the plane and the offsets
-   of its origin; without rulers the map fills the box, with rulers it
-   shrinks into the bottom right corner, the strips along the top and
-   the left stay free; the painter and the pointer share this fit, the
-   one without the other used to place the equator under the finger */
+   of its origin; the map fills the box, the strips of the rulers draw
+   over it from their own painter; the painter and the pointer share
+   this fit, the one without the other used to place the equator under
+   the finger */
 class MapFit {
   final double scale, dx, dy;
   const MapFit(this.scale, this.dx, this.dy);
 }
 
-MapFit mapFit(Rect b, Size size,
-    {required bool rulers, required double inverseScale}) {
-  final left = rulers ? _rulerW * inverseScale : 0.0;
-  final top = rulers ? _rulerH * inverseScale : 0.0;
-  final scale = math.min((size.width - left) / b.width,
-      (size.height - top) / -b.height);
-  final dx = left +
-      ((size.width - left) - b.width * scale) / 2 -
-      b.left * scale;
-  final dy = top +
-      ((size.height - top) + b.height * scale) / 2 +
-      b.top * scale;
+MapFit mapFit(Rect b, Size size) {
+  final scale = math.min(
+      size.width / b.width, size.height / -b.height);
+  final dx =
+      (size.width - b.width * scale) / 2 - b.left * scale;
+  final dy =
+      (size.height + b.height * scale) / 2 + b.top * scale;
   return MapFit(scale, dx, dy);
+}
+
+/* the screen position of a point of the plane under the matrix of the
+   zoom: the strips of the rulers ( lot 153 ) read the very same fit
+   as the painter of the map */
+Offset rulerScreen(Offset plane, MapFit fit, Matrix4 m) =>
+    MatrixUtils.transformPoint(
+        m,
+        Offset(
+            fit.dx + plane.dx * fit.scale,
+            fit.dy - plane.dy * fit.scale));
+
+/* the plane y of a parallel: Equal Earth keeps its horizontal lines,
+   the flat map of the web keeps the plain degrees */
+double rulerLatPlaneY(double lat, bool equalEarth) =>
+    equalEarth ? ee(lat, 0).dy : lat / 90;
+
+/* the screen x where the meridian crosses the horizontal screen line
+   yTick ( lot 153 ): the flat map keeps its meridians vertical, Equal
+   Earth bends them and the latitude of the crossing comes from a
+   bisection, the tick of the strip sits on the true meridian instead
+   of the equator; NaN answers when the whole meridian floats above or
+   under the line, the strip then shows nothing */
+double rulerLonTickX(double r, double yTick, MapFit fit, Matrix4 m,
+    {required bool equalEarth, required double aspect}) {
+  if (!equalEarth) {
+    return rulerScreen(Offset(r / 180 * aspect, 0), fit, m).dx;
+  }
+  Offset at(double lat) {
+    final p = ee(lat, r);
+    return rulerScreen(Offset(p.dx * eeAspect, p.dy), fit, m);
+  }
+
+  final top = at(90), bottom = at(-90);
+  if (top.dy > yTick && bottom.dy > yTick) return double.nan;
+  if (top.dy < yTick && bottom.dy < yTick) return double.nan;
+  var lo = -90.0, hi = 90.0;
+  /* the screen y falls when the latitude rises: the half above the
+     line keeps its upper bound, the half under keeps the lower one */
+  for (var i = 0; i < 48; i++) {
+    final mid = (lo + hi) / 2;
+    if (at(mid).dy < yTick) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return at((lo + hi) / 2).dx;
+}
+
+/* the strips of the rulers of the world, pinned to the edges of the
+   window in screen pixels ( lot 153 ): they used to live inside the
+   rectangle of the globe and the first zoom threw them out of the
+   frame; they overlay the map, they never catch the pointer and the
+   numbers keep their size whatever the zoom */
+class MapRulerPainter extends CustomPainter {
+  final Rect bounds;
+  final TransformationController transformation;
+  final Color textColor;
+  final bool light;
+  final bool equalEarth;
+  final double center;
+
+  MapRulerPainter(this.bounds, this.transformation, this.textColor,
+      {required this.light,
+      required this.equalEarth,
+      required this.center})
+      : super(repaint: transformation);
+
+  @override
+  bool shouldRepaint(MapRulerPainter old) =>
+      old.light != light ||
+      old.equalEarth != equalEarth ||
+      old.center != center ||
+      old.bounds != bounds ||
+      old.textColor != textColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fit = mapFit(bounds, size);
+    final m = transformation.value;
+    final aspect = bounds.width / 2;
+    /* the strips share the rounded corners of the frame of the map */
+    canvas.clipRRect(RRect.fromRectAndRadius(
+        Offset.zero & size, const Radius.circular(12)));
+    final bg = Paint()
+      ..color =
+          light ? const Color(0x14000000) : const Color(0x1fffffff);
+    final stroke = Paint()
+      ..color =
+          light ? const Color(0x66000000) : const Color(0x77ffffff)
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+    /* the longitude strip spans the whole width of the window at its
+       top, the latitude strip sits under it at its left, the corner
+       belongs to the longitudes */
+    canvas.drawRect(Offset.zero & Size(size.width, _rulerH), bg);
+    canvas.drawRect(
+        Rect.fromLTWH(0, _rulerH, _rulerW, size.height - _rulerH), bg);
+    canvas.drawLine(
+        Offset(0, _rulerH), Offset(size.width, _rulerH), stroke);
+    canvas.drawLine(Offset(_rulerW, _rulerH),
+        Offset(_rulerW, size.height), stroke);
+    /* the numbers of the strips live in small texts, the colour of
+       the labels of the painter, in plain screen pixels */
+    void num(String s, Offset at, bool center) {
+      final tp = TextPainter(
+          text: TextSpan(
+              text: s,
+              style: TextStyle(fontSize: 8.5, color: textColor)),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      tp.paint(
+          canvas, center ? at.translate(-tp.width / 2, 0) : at);
+    }
+
+    /* the longitude: a tick every 15 degrees, a number every 30, at
+       the screen x where the true meridian crosses the strip ( lot
+       153 ): the tick of the Equal Earth map used to sit at the
+       equator and read one longitude for another at high latitudes */
+    final tickY = _rulerH * 0.65;
+    for (var r = -180.0; r < 180.0; r += 15) {
+      final x = rulerLonTickX(r, tickY, fit, m,
+          equalEarth: equalEarth, aspect: aspect);
+      if (x.isNaN) continue;
+      canvas.drawLine(Offset(x, tickY), Offset(x, _rulerH), stroke);
+      if (r % 30 != 0) continue;
+      final real = ((r + center + 540) % 360) - 180;
+      num(
+          real == 0
+              ? '0'
+              : '${real.abs().round()}°${real > 0 ? 'E' : 'O'}',
+          Offset(x, 1.5),
+          true);
+    }
+    /* the latitude: a tick every 10 degrees, a number every 30, at
+       the screen y of the parallel, horizontal on both projections */
+    for (var lat = -80.0; lat <= 80.0; lat += 10) {
+      final y = rulerScreen(
+              Offset(fit.dx, rulerLatPlaneY(lat, equalEarth)), fit, m)
+          .dy;
+      canvas.drawLine(
+          Offset(_rulerW * 0.55, y), Offset(_rulerW, y), stroke);
+      if (lat % 30 != 0) continue;
+      num(
+          lat == 0
+              ? '0'
+              : '${lat.abs().round()}°${lat > 0 ? 'N' : 'S'}',
+          Offset(2, y - 10.5),
+          false);
+    }
+  }
 }
 
 /* the round distance of the scale bar: the largest step that keeps
@@ -375,7 +528,6 @@ class MapPainter extends CustomPainter {
   final Map<String, String>
       worldConflicts; // the choices of the disputed borders menu
   final bool worldBorders; // solid border stroke lit or unlit
-  final bool worldRulers; // the latitude and longitude strips
   final double center; // center meridian, like the dialog of the web
 
   MapPainter(this.map, this.layers, this.points, this.settings,
@@ -388,7 +540,6 @@ class MapPainter extends CustomPainter {
       this.worldEqualEarth = true,
       this.worldConflicts = const <String, String>{},
       this.worldBorders = true,
-      this.worldRulers = true,
       this.center = 0})
       : super(repaint: transformation);
 
@@ -408,7 +559,6 @@ class MapPainter extends CustomPainter {
       old.worldTz != worldTz ||
       old.worldEqualEarth != worldEqualEarth ||
       old.worldBorders != worldBorders ||
-      old.worldRulers != worldRulers ||
       old.center != center ||
       old.layers.length != layers.length ||
       old.points.length != points.length ||
@@ -439,7 +589,6 @@ class MapPainter extends CustomPainter {
       map,
       center.toStringAsFixed(6),
       worldEqualEarth.toString(),
-      worldRulers.toString(),
       size.width.toStringAsFixed(2),
       size.height.toStringAsFixed(2),
       b.left.toStringAsFixed(4),
@@ -914,10 +1063,9 @@ class MapPainter extends CustomPainter {
     final m = transformation.value;
     final zoom = m.getMaxScaleOnAxis();
     final inverseScale = 1.0 / zoom;
-    /* the map fits inside the strips of the rulers when they show: the
-       ruler on the screen keeps its size whatever the zoom */
-    final fit = mapFit(b, size,
-        rulers: map == 'monde' && worldRulers, inverseScale: inverseScale);
+    /* the map fills its box, the strips of the rulers overlay it from
+       their own painter in screen pixels ( lot 153 ) */
+    final fit = mapFit(b, size);
     final scale = fit.scale;
     final dx = fit.dx;
     final dy = fit.dy;
@@ -1190,7 +1338,9 @@ class MapPainter extends CustomPainter {
           1.0 / zoom);
     }
     /* the outline of the globe, above everything: it marks the edges of
-       the world map and tells it from the screen background */
+       the world map and tells it from the screen background; the
+       rulers of the globe live in their own painter over the edges
+       of the window ( lot 153 ), this one draws the map alone */
     if (map == 'monde') {
       worldOutline(
           canvas,
@@ -1198,95 +1348,6 @@ class MapPainter extends CustomPainter {
               toPlane(-_aspect, 1), toPlane(_aspect, -1)),
           1.0 / zoom,
           style);
-      /* the rulers of the globe: the longitude along the top edge, the
-         latitude along the left edge; the switch of the settings hides
-         them, only the fit used to listen to it and the strips kept
-         drawing at the very edges of the window */
-      if (worldRulers) {
-        _drawRulers(canvas, toPlane, inverseScale);
-      }
-    }
-  }
-
-  /* the rulers of the world map: the longitude reads along the strip
-     above the rectangle of the globe, the latitude along the strip at
-     its left; every tick sits where the projection puts its meridian
-     at the equator and its parallel at the center meridian, the
-     numbers keep their size whatever the zoom */
-  void _drawRulers(Canvas canvas,
-      Offset Function(double, double) toPlane, double inverseScale) {
-    final rect =
-        Rect.fromPoints(toPlane(-_aspect, 1), toPlane(_aspect, -1));
-    final rh = _rulerH * inverseScale; // height of the longitude strip
-    final rw = _rulerW * inverseScale; // width of the latitude strip
-    final bg = Paint()
-      ..color =
-          light ? const Color(0x14000000) : const Color(0x1fffffff);
-    final stroke = Paint()
-      ..color =
-          light ? const Color(0x66000000) : const Color(0x77ffffff)
-      ..strokeWidth = inverseScale
-      ..style = PaintingStyle.stroke;
-    /* the strips live outside the rectangle of the globe: above its
-       top edge and at the left of its left edge, they never paint
-       over the map */
-    canvas.drawRect(
-        Rect.fromLTWH(rect.left - rw, rect.top - rh,
-            rect.width + rw, rh),
-        bg);
-    canvas.drawRect(
-        Rect.fromLTWH(rect.left - rw, rect.top, rw, rect.height), bg);
-    canvas.drawLine(Offset(rect.left - rw, rect.top),
-        Offset(rect.right, rect.top), stroke);
-    canvas.drawLine(Offset(rect.left, rect.top - rh),
-        Offset(rect.left, rect.bottom), stroke);
-    /* the numbers of the rulers live in small texts, the color of the
-       labels of the painter */
-    void num(String s, Offset at, bool center) {
-      /* shaped at 8.5 then painted under the local counter-scale: the
-         numbers of the strips keep crisp outlines at any zoom, like
-         the labels of the cities ( lot 133 ) */
-      final tp = TextPainter(
-          text: TextSpan(
-              text: s,
-              style: TextStyle(fontSize: 8.5, color: textColor)),
-          textDirection: TextDirection.ltr)
-        ..layout();
-      canvas.save();
-      canvas.translate(
-          at.dx + (center ? -tp.width / 2 * inverseScale : 0.0), at.dy);
-      canvas.scale(inverseScale);
-      tp.paint(canvas, center ? Offset(-tp.width / 2, 0) : Offset.zero);
-      canvas.restore();
-    }
-
-    /* the longitude: a tick every 15 degrees, a number every 30, at
-       the screen x of the meridian on the equator; the ticks read in
-       the lower part of the strip, the numbers sit above them */
-    for (var lon = -180.0; lon < 180.0; lon += 15) {
-      final px = _worldPlane(lon, 0).dx;
-      final x = toPlane(px, 0).dx;
-      canvas.drawLine(Offset(x, rect.top - rh * 0.35),
-          Offset(x, rect.top), stroke);
-      if (lon % 30 != 0) continue;
-      final real = ((lon + center + 540) % 360) - 180;
-      num(real == 0 ? '0' : '${real.abs().round()}°${real > 0 ? 'E' : 'O'}',
-          Offset(x, rect.top - rh + 1.5 * inverseScale), true);
-    }
-    /* the latitude: a tick every 10 degrees, a number every 30, at
-       the screen y of the parallel on the center meridian; the ticks
-       live inside the strip of the ruler, the numbers sit above them
-       instead of over them */
-    for (var lat = -80.0; lat <= 80.0; lat += 10) {
-      final py = worldEqualEarth ? ee(lat, 0).dy : lat / 90;
-      final y = toPlane(0, py).dy;
-      canvas.drawLine(Offset(rect.left - rw * 0.55, y),
-          Offset(rect.left, y), stroke);
-      if (lat % 30 != 0) continue;
-      num(lat == 0 ? '0' : '${lat.abs().round()}°${lat > 0 ? 'N' : 'S'}',
-          Offset(rect.left - rw + 2 * inverseScale,
-              y - 10.5 * inverseScale),
-          false);
     }
   }
 
@@ -1652,12 +1713,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             }))
           .map((c) => db.NamedPoint(c.name, c.lon, c.lat, c.cc))
           .toList();
-      /* the rivers and the high-speed lines borrow the layers of the
-         Union card of the embedded base ( lot 152 ): the world card
-         projects them like its own lon/lat lines, they answer their
-         buttons at every scale */
-      layers['fleuves'] = await db.layer('union', 'fleuves');
-      layers['lgv'] = await db.layer('union', 'lgv');
+      /* the rivers and the high-speed lines of the world now live in
+         the base itself ( lot 153, monde/fleuves and monde/lgv ):
+         the layers of the Union only cover Europe, the borrowed
+         geometry of the lot 152 drew the fleuves and the LGV at
+         every click of their chips and no river answered outside
+         of the continent */
     }
     if (widget.map == 'union') {
       /* the Metro button borrows the lines and the stations of the
@@ -1914,13 +1975,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (scene == null) return null;
     final settings = _settings(light);
     final b = settings.bounds;
-    /* the same fit as the painter: the rulers of the world push the
-       map into the bottom right corner, the pointer and the paint
-       read the plane from the very same rectangle */
+    /* the same fit as the painter: the map fills the box, the strips
+       of the rulers overlay it, the pointer and the paint read the
+       plane from the very same rectangle */
     final inverseScale = 1.0 / _transformation.value.getMaxScaleOnAxis();
     final rulers = widget.map == 'monde' && (_groups['regles'] ?? true);
-    final fit = mapFit(b, size,
-        rulers: rulers, inverseScale: inverseScale);
+    final fit = mapFit(b, size);
     final scale = fit.scale;
     final px = (scene.dx - fit.dx) / scale;
     final py = (fit.dy - scene.dy) / scale;
@@ -1937,23 +1997,46 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       }
     }
     if (widget.map == 'monde') {
-      /* the hover of a ruler names it, like the legend of a chart */
+      /* the hover of a strip reads the coordinate of the map under the
+         finger ( lot 153 ): the strips live in screen pixels at the
+         edges of the window and never follow the zoom, the map under
+         them answers through the same inversion as the bubble of the
+         globe below, the empty parts of the window keep the plain
+         name of the strip */
       if (rulers) {
-        final aspect = b.width / 2;
-        final rect = Rect.fromLTRB(fit.dx - aspect * scale, fit.dy - scale,
-            fit.dx + aspect * scale, fit.dy + scale);
-        final rw = _rulerW * inverseScale, rh = _rulerH * inverseScale;
-        if (scene.dy >= rect.top - rh &&
-            scene.dy < rect.top &&
-            scene.dx >= rect.left - rw &&
-            scene.dx <= rect.right) {
-          return _bubbleText(widget.translator('regle-longitude'), light);
+        final screen =
+            MatrixUtils.transformPoint(_transformation.value, scene);
+        double? lonAt, latAt;
+        if (_equalEarth) {
+          final nx = px / eeAspect;
+          if (nx.abs() <= 1 && py.abs() <= 1) {
+            final inv = eeInv(nx, py);
+            /* the corners of the oval answer nothing: the inversion
+               reads longitudes beyond the very edge of the globe */
+            if (nx.abs() <= ee(inv[1], 180.0).dx) {
+              lonAt = ((inv[0] + _worldCenter + 540) % 360) - 180;
+              latAt = inv[1];
+            }
+          }
+        } else if (px.abs() <= 2 && py.abs() <= 1) {
+          lonAt = ((px * 90.0 + _worldCenter + 540) % 360) - 180;
+          latAt = py * 90.0;
         }
-        if (scene.dx >= rect.left - rw &&
-            scene.dx < rect.left &&
-            scene.dy >= rect.top - rh &&
-            scene.dy <= rect.bottom) {
-          return _bubbleText(widget.translator('regle-latitude'), light);
+        if (screen.dy >= 0 && screen.dy < _rulerH) {
+          return _bubbleText(
+              lonAt == null
+                  ? widget.translator('regle-longitude')
+                  : '${lonAt.toStringAsFixed(1)}°',
+              light);
+        }
+        if (screen.dx >= 0 &&
+            screen.dx < _rulerW &&
+            screen.dy >= _rulerH) {
+          return _bubbleText(
+              latAt == null
+                  ? widget.translator('regle-latitude')
+                  : '${latAt.toStringAsFixed(1)}°',
+              light);
         }
       }
       /* the bubble lives on the globe itself: the inversion of the
@@ -2115,9 +2198,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final settings = _settings(light);
     final b = settings.bounds;
     final inverseScale = 1.0 / _transformation.value.getMaxScaleOnAxis();
-    final rulers = widget.map == 'monde' && (_groups['regles'] ?? true);
-    final fit = mapFit(b, size,
-        rulers: rulers, inverseScale: inverseScale);
+    final fit = mapFit(b, size);
     final scale = fit.scale;
     final px = (scene.dx - fit.dx) / scale;
     final py = (fit.dy - scene.dy) / scale;
@@ -2437,6 +2518,20 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     return m;
   }
 
+  /* the layers of the painter: the lit ones alone; the world keeps
+     its continents when the Frontières switch sleeps ( the stroke
+     alone follows the switch ), its rivers and high-speed lines
+     answer their buttons. The lot 152 passed every layer of the
+     world to the painter: the borrowed fleuves and lgv drew at every
+     click of their chips and the buttons changed nothing */
+  Map<String, db.GeoLayer> _painterLayers() {
+    final shown = _visibleLayers();
+    if (widget.map != 'monde') return shown;
+    final borders = _layers?['frontieres'];
+    if (borders != null) shown['frontieres'] = borders;
+    return shown;
+  }
+
   /* a transport record answers when the family of its code burns:
      the code lives before the pipe of the label, the stations carry
      the codes of their lines behind the commas of the info */
@@ -2547,11 +2642,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         animation: _transformation,
         builder: (context, _) {
           final zoom = _transformation.value.getMaxScaleOnAxis();
-          final inverseScale = 1.0 / zoom;
           final b = settings.bounds;
-          final fit = mapFit(b, size,
-              rulers: widget.map == 'monde' && (_groups['regles'] ?? true),
-              inverseScale: inverseScale);
+          final fit = mapFit(b, size);
           /* one plane unit: a degree of latitude on the countries, the
              whole equator spread over the width of the world; the
              bar and the gates of the layers read the same helper */
@@ -2838,12 +2930,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   size: Size(constraints.maxWidth, h),
                   painter: MapPainter(
                       widget.map,
-                      /* the world keeps its continents when the borders
-                         are switched off: the layer always reaches the
-                         painter, the stroke alone follows the switch */
-                      widget.map == 'monde'
-                          ? (_layers ?? const <String, db.GeoLayer>{})
-                          : _visibleLayers(),
+                      /* the lit layers alone reach the painter; the
+                         world keeps its continents when the borders
+                         are switched off ( the stroke alone follows
+                         the switch ), its fleuves and lgv answer
+                         their buttons ( lot 153 ) */
+                      _painterLayers(),
                       _visiblePoints(),
                       settings,
                       _transformation,
@@ -2858,7 +2950,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       worldEqualEarth: _equalEarth,
                       worldConflicts: _conflicts,
                       worldBorders: _groups['frontieres'] ?? true,
-                      worldRulers: _groups['regles'] ?? true,
                       center: _worldCenter),
                   ),
                   ),
@@ -2867,6 +2958,24 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               ),
             ),
             )),
+            /* the strips of the rulers pin themselves to the edges of
+               the window ( lot 153 ): they used to live inside the
+               rectangle of the globe and the first zoom threw them out
+               of the frame; they overlay the map in screen pixels and
+               never catch the pointer */
+            if (widget.map == 'monde' && (_groups['regles'] ?? true))
+              Positioned.fill(
+                  child: IgnorePointer(
+                      child: CustomPaint(
+                          painter: MapRulerPainter(
+                              settings.bounds,
+                              _transformation,
+                              light
+                                  ? const Color(0xff212529)
+                                  : const Color(0xfff1f3f5),
+                              light: light,
+                              equalEarth: _equalEarth,
+                              center: _worldCenter)))),
             Positioned(
               right: 10,
               bottom: 10,

@@ -760,6 +760,33 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 153, cartes corrigées et règles du monde** : la France garde sa
+  métropole et la Corse vertes quand tout est décoché ( le contour du
+  pays quitte le groupe des départements, la teinte voyage avec lui,
+  les départements gardent leur seul trait ), les frontières des
+  régions cessent de fermer leurs segments ouverts ( les accords
+  droitaient des lignes à travers les régions ) et l anneau de la
+  Corse rejoint la couche ( 27 frontières ). La route fantôme de
+  Lausanne à Luxembourg qui traversait la France part de la carte
+  d Europe. Sur la carte du monde, les boutons Fleuves et Lignes à
+  grande vitesse répondent enfin ( seules les couches allumées
+  atteignent le peintre, les continents restent quand Frontières
+  dort ), les deux couches vivent maintenant dans la base : fleuves
+  et grands fleuves de l Union repris en lon/lat, fleuves du monde
+  entier tirés de Natural Earth 10m ( rangs 1 à 6, simplifiés à 0,01
+  degré, l Union couvre déjà l Europe ), LGV de France et de l Union
+  plus les grandes lignes hors d Europe tracées à la main (
+  Shinkansen, lignes chinoises, KTX, THSR, Haramain, Al Boraq, Whoosh,
+  Afrosiyob, Acela, Turquie ). Les règles s épinglent aux bords de la
+  fenêtre et survivent au zoom ( elles vivaient dans le rectangle du
+  globe et sortaient du cadre ), leurs graduations se posent sur le
+  vrai méridien en Equal Earth ( le point du ruban lit la longitude
+  du croisement, plus celle de l équateur ) et le survol d un ruban
+  lit la coordonnée du point. Après git pull : python
+  tools\maps\world_overlays.py puis commiter assets\db\geo.db et
+  assets\db\versions.json ( sans le runbook les boutons restent
+  muets sur la carte du monde, le reste est actif ). Version
+  1.7.5+153, 67/67 tests.
 - **Lot 152, transports, signets et mots de passe** : les transports en
   commun des cartes n apparaissent plus sous 15 km de barre ( 10 km
   avant, kTransportScaleKm, les LGV restent à toute échelle ), la carte
