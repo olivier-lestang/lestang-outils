@@ -170,6 +170,7 @@
   "grp-panonceaux": "Road number plates",
   "grp-nuit": "Night area (sunlight)",
   "grp-soleil": "Sun position",
+  "grp-lune": "Moon position",
   "grp-grille": "Equator, tropics and polar circles",
   "grp-fuseaux": "Time zones",
   "grp-equal-earth": "Equal Earth projection",

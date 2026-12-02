@@ -170,6 +170,7 @@
   "grp-panonceaux": "Panonceaux des routes",
   "grp-nuit": "Zone de nuit (ensoleillement)",
   "grp-soleil": "Position du soleil",
+  "grp-lune": "Position de la lune",
   "grp-grille": "Équateur, tropiques et cercles polaires",
   "grp-fuseaux": "Fuseaux horaires",
   "grp-equal-earth": "Projection Equal Earth",

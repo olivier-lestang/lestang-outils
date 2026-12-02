@@ -512,6 +512,38 @@ void drawSunSpot(Canvas canvas, Offset Function(double, double) project,
         ..isAntiAlias = true);
 }
 
+/* the sublunar spot, the companion of the sun: the moon stands at
+   the zenith there, a pale dot with a slate rim ( lot 159 ), the
+   same projector, the same window of the center */
+void drawMoonSpot(Canvas canvas, Offset Function(double, double) project,
+    DateTime time, double center, double inverseScale) {
+  final moon = sublunarPoint(time.toUtc());
+  /* the longitude is brought into the window of the center, the
+     projector expects a window longitude */
+  var lon = moon.lon;
+  while (lon > center + 180) {
+    lon -= 360;
+  }
+  while (lon < center - 180) {
+    lon += 360;
+  }
+  final pos = project(lon, moon.lat);
+  canvas.drawCircle(
+      pos,
+      6 * inverseScale,
+      Paint()
+        ..color = const Color(0xf2eef1f6)
+        ..isAntiAlias = true);
+  canvas.drawCircle(
+      pos,
+      6 * inverseScale,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0x803d4668)
+        ..strokeWidth = inverseScale
+        ..isAntiAlias = true);
+}
+
 /* ---------------- the contested borders of the web ---------------- */
 
 /* the eight conflicts of the web menu: the key, the French title of

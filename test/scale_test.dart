@@ -98,9 +98,13 @@ void main() {
     expect(cardGroups['union']!['metro']!.points,
         ['stations', 'paris-stations']);
     expect(cardGroups['monde']!.keys.toList(), [
-      'nuit', 'soleil', 'grille', 'fuseaux', 'equal-earth',
+      'nuit', 'soleil', 'lune', 'grille', 'fuseaux', 'equal-earth',
       'frontieres', 'villes', 'horloges', 'fleuves', 'lgv', 'regles',
     ]);
+    /* the moon travels behind the button of its group, like the
+       sun before it ( lot 159 ) */
+    expect(cardGroups['monde']!['lune']!.layers, isEmpty);
+    expect(cardGroups['monde']!['lune']!.points, isEmpty);
     expect(cardGroups['monde']!['fleuves']!.layers, ['fleuves']);
     /* the lines and the station buildings travel under one
        button ( lot 158 ), no station point anymore */

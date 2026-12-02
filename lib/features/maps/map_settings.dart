@@ -93,6 +93,11 @@ const cardGroups = <String, Map<String, CardGroup>>{
   'monde': {
     'nuit': CardGroup('grp-nuit'),
     'soleil': CardGroup('grp-soleil'),
+    /* the position of the moon ( lot 159 ): its pale dot answers
+       the yellow dot of the sun, the slider of the sun drives both
+       bodies, it travels about thirteen degrees a day and the
+       minute tick keeps up with the planet */
+    'lune': CardGroup('grp-lune'),
     'grille': CardGroup('grp-grille'),
     'fuseaux': CardGroup('grp-fuseaux'),
     'equal-earth': CardGroup('grp-equal-earth'),

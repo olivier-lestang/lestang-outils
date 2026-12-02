@@ -102,6 +102,74 @@ SubsolarPoint subsolarPoint(DateTime utc) {
   return SubsolarPoint(decl, lon);
 }
 
+/* ---------------- sublunar point ( lot 159 ) ---------------- */
+
+/* the point of the earth where the moon stands at the zenith, the
+   companion of the subsolar point: the leading periodic terms of
+   the lunar theory of Meeus ( Astronomical Algorithms, chapter 47,
+   truncated at one hundredth of a degree ), the same code as the
+   sun above; the solar eclipse of April 2024 and the lunar eclipse
+   of March 2025 aligned the moon with the sun and its antipode at
+   a third of a degree, the disc of the moon spans half a degree
+   already */
+SubsolarPoint sublunarPoint(DateTime utc) {
+  final ms = utc.millisecondsSinceEpoch.toDouble();
+  final t = (ms / 86400000 + 2440587.5 - 2451545) / 36525;
+  /* the mean elements of the moon: its mean longitude, the mean
+     elongation from the sun, the anomaly of the sun, the anomaly of
+     the moon and the argument of the latitude */
+  final lp = (218.3164477 + 481267.88123421 * t) % 360;
+  final d = (297.8501921 + 445267.1114034 * t) % 360;
+  final m = (357.5291092 + 35999.0502909 * t) % 360;
+  final mp = (134.9633964 + 477198.8675055 * t) % 360;
+  final f = (93.2720950 + 483202.0175233 * t) % 360;
+  /* the ecliptic longitude of the moon, the leading terms of the
+     table 47.A of Meeus */
+  final lon = lp +
+      6.288774 * math.sin(mp * _rad) +
+      1.274027 * math.sin((2 * d - mp) * _rad) +
+      0.658314 * math.sin(2 * d * _rad) +
+      0.213618 * math.sin(2 * mp * _rad) -
+      0.185116 * math.sin(m * _rad) -
+      0.114332 * math.sin(2 * f * _rad) +
+      0.058793 * math.sin((2 * d - 2 * mp) * _rad) +
+      0.057066 * math.sin((2 * d - m - mp) * _rad) +
+      0.053322 * math.sin((2 * d + mp) * _rad) +
+      0.045758 * math.sin((2 * d - m) * _rad) -
+      0.040923 * math.sin((m - mp) * _rad) -
+      0.034720 * math.sin(d * _rad) -
+      0.030383 * math.sin((m + mp) * _rad) +
+      0.015327 * math.sin((2 * d - 2 * f) * _rad) -
+      0.012521 * math.sin((mp + 2 * f) * _rad) +
+      0.010980 * math.sin((mp - 2 * f) * _rad);
+  /* the ecliptic latitude, the leading terms of the table 47.B */
+  final lat = 5.128122 * math.sin(f * _rad) +
+      0.280602 * math.sin((mp + f) * _rad) +
+      0.277693 * math.sin((mp - f) * _rad) +
+      0.173237 * math.sin((2 * d - f) * _rad) +
+      0.055413 * math.sin((2 * d - mp + f) * _rad) +
+      0.046271 * math.sin((2 * d - mp - f) * _rad);
+  /* the obliquity of the ecliptic turns the ecliptic sphere into
+     the equatorial one: the declination answers the latitude, the
+     right ascension leaves with the sidereal time of Greenwich */
+  final obl = 23.439291 - 0.0130042 * t;
+  final sl = math.sin(lon * _rad), cl = math.cos(lon * _rad);
+  final sb = math.sin(lat * _rad), cb = math.cos(lat * _rad);
+  final dec = math.asin(sb * math.cos(obl * _rad) +
+          cb * math.sin(obl * _rad) * sl) /
+      _rad;
+  final ra = math.atan2(
+          sl * math.cos(obl * _rad) - sb * math.sin(obl * _rad) / cb,
+          cl) /
+      _rad;
+  final gmst = (280.46061837 +
+          360.98564736629 * (ms / 86400000 + 2440587.5 - 2451545)) %
+      360;
+  var l = ra - gmst;
+  l = ((l + 180) % 360 + 360) % 360 - 180;
+  return SubsolarPoint(dec, l);
+}
+
 /* ---------------- night polygon ---------------- */
 
 /* The vertices of the night polygon, in the normalized plane: the
