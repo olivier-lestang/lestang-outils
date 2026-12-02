@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Les lignes a grande vitesse du monde entier ( lot 158 ).
+"""Les lignes a grande vitesse du monde entier ( lot 159 ).
 
 Le lot 153 gravait une vingtaine de corridors traces a la main, des
 lignes de trois a cinq points entre deux grandes gares : les vrais
@@ -15,7 +15,7 @@ geles dans world-lgv.b64 ( gzip + base64, comme world-rivers.b64 ) :
   - les gares : le lot 156 gravait des points de station et la
     requete attrapait le metro et le tram avec ( vingt points pour
     le seul maglev de Shanghai, dont la moitie de stations de
-    metro ). Le lot 158 grave les BORDURES des batiments : les
+    metro ). Le lot 159 grave les BORDURES des batiments : les
     polygones building=train_station et les aires railway=station,
     hors metro, tram, monorail et funiculaire, a moins de deux
     kilometres d un troncon garde. Une gare sans batiment dans OSM
@@ -36,7 +36,7 @@ Usage :
       connectee, avec de la patience ( quelques minutes ) ;
   python tools/maps/world_lgv.py --gares-seules
       garde les lignes du gel actuel et ne retélécharge que les
-      batiments de gares : la voie du lot 158, quand les lignes
+      batiments de gares : la voie du lot 159, quand les lignes
       sont deja gelees ;
   python tools/maps/world_lgv.py [--telecharger|--gares-seules]
       --cache dossier
@@ -451,7 +451,7 @@ def dist_seg_km(px, py, x1, y1, x2, y2):
 
 def lire_figes():
     """Les lignes et les gares gelees de world-lgv.b64 : LG1 (
-    les points du lot 156 ) et LG2 ( les batiments du lot 158 )
+    les points du lot 156 ) et LG2 ( les batiments du lot 159 )
     se lisent tous les deux, la gravure demande LG2."""
     with open(FIGE, 'rb') as f:
         brut = f.read()

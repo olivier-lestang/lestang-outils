@@ -522,7 +522,7 @@ class MapPainter extends CustomPainter {
   final WorldStyle? worldStyle; // style of the dialog, ocean by default
   final bool worldNight; // night zone lit or unlit
   final bool worldSun; // the subsolar spot
-  final bool worldMoon; // the sublunar spot ( lot 159 )
+  final bool worldMoon; // the sublunar spot ( lot 160 )
   final bool worldGrid; // equator, tropics and polar circles
   final bool worldTz; // the time zone borders
   final bool worldEqualEarth; // Equal Earth or flat equirectangular
@@ -1357,7 +1357,7 @@ class MapPainter extends CustomPainter {
           center,
           1.0 / zoom);
     }
-    /* the sublunar spot follows its sun ( lot 159 ), the pale dot
+    /* the sublunar spot follows its sun ( lot 160 ), the pale dot
        beside the yellow one, the same slider drives both */
     if (map == 'monde' && worldMoon) {
       drawMoonSpot(

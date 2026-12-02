@@ -760,7 +760,7 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
-- **Lot 159, la position de la lune** : la carte du monde donne
+- **Lot 160, la position de la lune** : la carte du monde donne
   le point sublunaire, l endroit de la planète où la lune se tient
   au zénith, le pendant exact du point subsolaire jaune du lot
   151 : un point pâle à liseré ardoise à côté du soleil, sous la
@@ -777,7 +777,7 @@ Détail du procédé :
   déjà un demi-degré. Un bouton « Position de la lune » rejoint la
   légende et les réglages ( grp-lune traduit en français, anglais
   et chinois ), sans base de données : tout se calcule au dessin.
-- **Lot 158, les gares du monde en bordures** : le lot 156 gravait
+- **Lot 159, les gares du monde en bordures** : le lot 156 gravait
   un point par station de railway=station et la requête attrapait
   le métro et le tram avec ( vingt points autour du seul maglev de
   Shanghai, dont des stations de métro ), la carte du monde

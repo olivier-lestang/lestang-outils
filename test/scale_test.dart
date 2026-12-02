@@ -102,12 +102,12 @@ void main() {
       'frontieres', 'villes', 'horloges', 'fleuves', 'lgv', 'regles',
     ]);
     /* the moon travels behind the button of its group, like the
-       sun before it ( lot 159 ) */
+       sun before it ( lot 160 ) */
     expect(cardGroups['monde']!['lune']!.layers, isEmpty);
     expect(cardGroups['monde']!['lune']!.points, isEmpty);
     expect(cardGroups['monde']!['fleuves']!.layers, ['fleuves']);
     /* the lines and the station buildings travel under one
-       button ( lot 158 ), no station point anymore */
+       button ( lot 159 ), no station point anymore */
     expect(cardGroups['monde']!['lgv']!.layers,
         ['lgv', 'lgv-gares']);
     expect(cardGroups['monde']!['lgv']!.points, isEmpty);
@@ -133,7 +133,7 @@ void main() {
     expect(groupVisible('monde', 'fleuves', {'fleuves': true}), isTrue);
     expect(groupVisible('monde', 'lgv', const <String, bool>{}), isTrue);
     /* the station buildings sleep with the button of their
-       lines ( lot 158 ) */
+       lines ( lot 159 ) */
     expect(
         groupVisible('monde', 'lgv-gares', {'lgv': false}), isFalse);
     expect(groupVisible('monde', 'lgv-gares', const <String, bool>{}),

@@ -29,7 +29,7 @@ import 'package:lestang_outils/features/maps/world_projection.dart';
    countries for the taps, the rivers and the high-speed lines of the
    base ( lot 153: Europe of the Union and of France, the world of
    Natural Earth and the drawn lines, monde/fleuves and monde/lgv ),
-   then the outlines of the station buildings ( lot 158,
+   then the outlines of the station buildings ( lot 159,
    monde/lgv-gares : the rings of the kept train_station buildings
    and station areas, the metro and the tram excluded ; a station
    without a building stays on its coloured line, like Lorraine
@@ -107,7 +107,7 @@ MapSettings worldSettings(bool light, [WorldStyle? style, bool equalEarth = true
          the high-speed line keeps its dashes of the web */
       'fleuves': const StrokeStyle(Color(0xff74c0fc), 0.6),
       'lgv': const StrokeStyle(Color(0xffb197fc), 1.2, dashes: [4.0, 2.5]),
-      /* the outlines of the station buildings ( lot 158 ): the
+      /* the outlines of the station buildings ( lot 159 ): the
          colour of their lines, a faint fill inside and the closing
          edge of the rings, drawn over the lines like the borders
          over the land ; a building covers less than a pixel at
@@ -513,7 +513,7 @@ void drawSunSpot(Canvas canvas, Offset Function(double, double) project,
 }
 
 /* the sublunar spot, the companion of the sun: the moon stands at
-   the zenith there, a pale dot with a slate rim ( lot 159 ), the
+   the zenith there, a pale dot with a slate rim ( lot 160 ), the
    same projector, the same window of the center */
 void drawMoonSpot(Canvas canvas, Offset Function(double, double) project,
     DateTime time, double center, double inverseScale) {

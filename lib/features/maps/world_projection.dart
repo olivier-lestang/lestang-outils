@@ -102,7 +102,7 @@ SubsolarPoint subsolarPoint(DateTime utc) {
   return SubsolarPoint(decl, lon);
 }
 
-/* ---------------- sublunar point ( lot 159 ) ---------------- */
+/* ---------------- sublunar point ( lot 160 ) ---------------- */
 
 /* the point of the earth where the moon stands at the zenith, the
    companion of the subsolar point: the leading periodic terms of
