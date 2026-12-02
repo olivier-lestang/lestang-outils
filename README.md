@@ -770,7 +770,9 @@ Détail du procédé :
   ( conjugaisons ), tools/dictionaries/ ( dictionnaires ) ; raw.json et
   raw_orig.json restent à la racine, partagés par les cartes et les
   conjugaisons ; tous les chemins des scripts, du README et de
-  tools/data_flow.md suivent. Version 1.7.2+150.
+  tools/data_flow.md suivent. Un warning invalid_null_aware_operator de
+  main.dart ( herite du lot 147 ) faisait echouer la CI depuis sa
+  creation : corrige, la CI passe enfin au vert. Version 1.7.2+150.
 - **Lot 149, code en anglais** : tous les identifiants de code passent en
   anglais, les dossiers suivent ( lib/features/tools ex outils,
   chinese ex chinois, maps ex cartes ; conjugation l était déjà ).

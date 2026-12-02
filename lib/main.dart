@@ -64,7 +64,7 @@ Future<void> main() async {
     try {
       final display =
           await ScreenRetriever.instance.getPrimaryDisplay();
-      final usable = display?.visibleSize;
+      final usable = display.visibleSize;
       if (usable != null) {
         if (usable.height <= 1080) {
           size = Size(math.min(1280.0, usable.width), usable.height);
