@@ -754,6 +754,29 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 147, qualite de code et performances** : plus aucune globale
+  mutable ( appLanguage et memoryTrimHook disparaissent ) : le
+  Translator et le nouveau MemoryController ( ChangeNotifier )
+  descendent de la racine via l InheritedWidget AppScope
+  ( lib/core/app_scope.dart ), les ecrans sans contexte lisent
+  AppScope.of(context), les autres recoivent le translator en
+  parametre ( StatusBar, MapScreen, gradientAppBar, dialogues de
+  map_settings, sources_box ) ; la langue se passe en parametre de
+  translateIn / thousandsSeparator / groupedNumber / populationLabel /
+  countryName / hskMeaning / formatInt. Gestion d etat centralisee pour
+  la memoire : MemoryController.refresh() lit la machine toutes les
+  5 s, trimIdle() passe par sa porte, le panneau Informations ecoute
+  le controleur ( ListenableBuilder ). CI GitHub Actions
+  ( .github/workflows/ci.yml : flutter analyze --no-fatal-infos +
+  flutter test sur push/PR sur main ). Versionnage semantique :
+  pubspec version 1.7.0+147. dartdoc /// sur l API publique de
+  lib/core/. const maximal : lints prefer_const_* dans
+  analysis_options.yaml et corrections. Le build racine ne recree
+  plus le ThemeData a chaque navigation ( deux instances late final ),
+  le logo SVG de l accueil est precharge dans main() ( rootBundle.load
+  de assets/icon/app-icon.svg ), la StatusBar recoit un
+  RepaintBoundary autour de son texte. Documentation du profiling
+  DevTools et des isolats dans docs/PERFORMANCE.md.
 - **Lot 146, architecture : arborescence en couches** : lib/ est
   reorganise en deux niveaux. lib/core/ rassemble les librairies
   partagees ( l10n.dart + l10n/, database.dart, memory.dart,

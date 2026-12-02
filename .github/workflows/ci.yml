@@ -1,0 +1,26 @@
+# CI of Lestang Outils ( lot 147 ): on every push and pull request on
+# main, the analyzer and the test suite run on a fresh runner, like
+# the big teams do. The desktop targets are built by the releases,
+# the web target by the pages.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+      - run: flutter pub get
+      # the style hints ( info ) of the legacy files do not fail the
+      # build, the warnings and the errors do
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test

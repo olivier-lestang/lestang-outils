@@ -6,10 +6,12 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:ui' as ui;
 
+/// The eight interface languages of the glossary.
 const uiLanguages = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant'];
 
-/* the written Chinese follows the script of the system: traditional
-   for Taiwan, Hong Kong and Macau, simplified elsewhere */
+/// The language of the system: the written Chinese follows the script
+/// of the system, traditional for Taiwan, Hong Kong and Macau,
+/// simplified elsewhere; an unknown language falls back to French.
 String systemLanguage() {
   final l = ui.PlatformDispatcher.instance.locale;
   if (l.languageCode == 'zh') {
@@ -23,20 +25,20 @@ String systemLanguage() {
   return uiLanguages.contains(l.languageCode) ? l.languageCode : 'fr';
 }
 
-/* the language the app runs with: the main screen keeps it up to date,
-   the map dialogs and the status bar read it to translate their own
-   labels, which live in the glossary under keys instead of literals */
-String appLanguage = 'fr';
+/// The translation of one key in one language: the screens carry a
+/// [Translator] ( injected by the root [AppScope], never a global ),
+/// the pure function answers the places without a widget tree.
+/// Any key missing from a glossary falls back to French, then to the
+/// key itself.
+String translateIn(String language, String key) =>
+    _glossaries[language]?[key] ?? _glossaries['fr']![key] ?? key;
 
-String translate(String key) =>
-    _glossaries[appLanguage]?[key] ?? _glossaries['fr']![key] ?? key;
-
-/* the thousands separator of the display language, the convention of
-   the reader: a comma for English and Chinese, a point for German,
-   Spanish and Italian, an unbreakable space for French and
-   Portuguese */
-String thousandsSeparator() {
-  switch (appLanguage) {
+/// The thousands separator of a display language, the convention of
+/// the reader: a comma for English and Chinese, a point for German,
+/// Spanish and Italian, an unbreakable space for French and
+/// Portuguese.
+String thousandsSeparator(String language) {
+  switch (language) {
     case 'en':
     case 'zh-Hans':
     case 'zh-Hant':
@@ -50,11 +52,11 @@ String thousandsSeparator() {
   }
 }
 
-/* a whole number grouped by thousands, the reading of the display
-   language */
-String groupedNumber(int n) {
+/// A whole number grouped by thousands, the reading of the given
+/// display language.
+String groupedNumber(int n, String language) {
   final digits = n.abs().toString();
-  final sep = thousandsSeparator();
+  final sep = thousandsSeparator(language);
   final b = StringBuffer();
   for (var i = 0; i < digits.length; i++) {
     if (i > 0 && (digits.length - i) % 3 == 0) b.write(sep);
@@ -63,11 +65,12 @@ String groupedNumber(int n) {
   return n < 0 ? '-$b' : b.toString();
 }
 
-/* the population of a city rounded to the nearest thousand, like the
-   web ( 57 795 reads 58 000, 12 783 reads 13 000 ): the crowds stay
-   legible, the small towns of the base keep their thousand */
-String populationLabel(int n) => translate('habitants')
-    .replaceFirst('{n}', groupedNumber((n / 1000).round() * 1000));
+/// The population of a city rounded to the nearest thousand, like the
+/// web ( 57 795 reads 58 000, 12 783 reads 13 000 ): the crowds stay
+/// legible, the small towns of the base keep their thousand.
+String populationLabel(int n, String language) =>
+    translateIn(language, 'habitants')
+        .replaceFirst('{n}', groupedNumber((n / 1000).round() * 1000, language));
 
 /* Any key missing from a glossary falls back to French. */
 final Map<String, Map<String, String>> _glossaries = {
@@ -1977,12 +1980,18 @@ final Map<String, Map<String, String>> _glossaries = {
   },
 };
 
+/// The translator of one display language, injected from the root
+/// down to every screen: the screens call it like a function,
+/// `translator('key')`, no global language exists anymore.
 class Translator {
+  /// The display language this translator answers in.
   final String language;
+  /// Builds the translator of [language].
   Translator(this.language);
-  String t(String key) =>
-      _glossaries[language]?[key] ?? _glossaries['fr']![key] ?? key;
+  /// The label of [key] in this language, French then the key itself
+  /// as fallbacks.
+  String t(String key) => translateIn(language, key);
 
-  /* the translator is used like a function : translate ( 'key' ) */
+  /* the translator is used like a function : translator ( 'key' ) */
   String call(String key) => t(key);
 }

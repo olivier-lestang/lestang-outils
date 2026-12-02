@@ -8,14 +8,19 @@
 import 'dart:ffi' as ffi;
 import 'dart:io' show File, Platform;
 
-/* the physical memory of the machine, null when the platform does
-   not tell: the web target and the exotic systems stay without a
-   policy, the default delay answers there */
+import 'package:flutter/foundation.dart' show ChangeNotifier;
+
+/// The physical memory of the machine, null when the platform does
+/// not tell: the web target and the exotic systems stay without a
+/// policy, the default delay answers there.
 class SystemMemory {
+  /// The total physical RAM, in bytes.
   final int totalBytes;
+  /// The RAM still available, in bytes.
   final int availableBytes;
+  /// A snapshot of the two counters.
   const SystemMemory(this.totalBytes, this.availableBytes);
-  /* the share of the memory in use, 0 to 1 */
+  /// The share of the memory in use, 0 to 1.
   double get load =>
       totalBytes <= 0 ? 0 : 1 - availableBytes / totalBytes;
 }
@@ -89,7 +94,8 @@ SystemMemory? _linuxMemory() {
   return SystemMemory(total, avail);
 }
 
-/* the physical memory of the machine, null where nobody answers */
+/// The physical memory of the machine, null where nobody answers;
+/// never throws.
 SystemMemory? systemMemory() {
   try {
     if (Platform.isWindows) return _windowsMemory();
@@ -100,11 +106,11 @@ SystemMemory? systemMemory() {
   return null;
 }
 
-/* the idle delay of the caches: the screen the user left keeps its
-   decoded data for this long, then the trim keeps the active screen
-   alone. Thirty minutes on a machine that breathes, the machines
-   pressed for memory let go sooner, a gigabyte of free RAM is the
-   floor of the desktop today */
+/// The idle delay of the caches: the screen the user left keeps its
+/// decoded data for this long, then the trim keeps the active screen
+/// alone. Thirty minutes on a machine that breathes, the machines
+/// pressed for memory let go sooner, a gigabyte of free RAM is the
+/// floor of the desktop today.
 Duration idleCacheDelay(SystemMemory? m) {
   final avail = m?.availableBytes;
   if (avail == null) return const Duration(minutes: 30);
@@ -115,22 +121,64 @@ Duration idleCacheDelay(SystemMemory? m) {
   return const Duration(minutes: 30);
 }
 
-/* the floor of the emergency trim: under one free gigabyte the
-   machine loses its idle caches at once, whatever the delay ( lot
-   141 ); a gigabyte of free RAM is the floor of the desktop today */
+/// The floor of the emergency trim: under one free gigabyte the
+/// machine loses its idle caches at once, whatever the delay ( lot
+/// 141 ); a gigabyte of free RAM is the floor of the desktop today.
 const int memoryLowFloor = 1024 * 1024 * 1024;
 
-/* true when the machine keeps less than a gigabyte free */
+/// True when the machine keeps less than a gigabyte free.
 bool memoryLow(SystemMemory? m) =>
     m != null && m.availableBytes < memoryLowFloor;
 
-/* the trim of the application installs itself here: the watch of the
-   main window calls this door every five seconds, the memory panel
-   of the information screen presses the same button */
-void Function()? memoryTrimHook;
+/// The memory state of the application, shared from the root down
+/// through [AppScope]: the main window refreshes it every five
+/// seconds, the status bar and the memory panel of the information
+/// screen listen to it, and the trim of the idle caches goes through
+/// [trimIdle] instead of a global hook. The emergency trim ( under
+/// one free gigabyte ) fires here at most once a minute.
+class MemoryController extends ChangeNotifier {
+  SystemMemory? _memory;
+  DateTime _lastEmergency = DateTime.fromMillisecondsSinceEpoch(0);
 
-/* the label of a memory in the bar: whole mebibytes under a
-   mebibyte-thousand, gibibytes with one digit above */
+  /// How many times the idle trim ran; the main window restarts its
+  /// idle timer when this counter moves.
+  int trims = 0;
+
+  /// The last reading of the machine, null where the platform keeps
+  /// silent.
+  SystemMemory? get memory => _memory;
+
+  /// The door of the idle trim, installed by the main window: the
+  /// information screen presses the same button.
+  void Function()? onTrimIdle;
+
+  /// Reads the machine again and notifies the listeners; under the
+  /// emergency floor the idle caches go at once ( lot 141 ), at most
+  /// once a minute.
+  void refresh() {
+    final m = systemMemory();
+    if (m == null) return;
+    _memory = m;
+    notifyListeners();
+    if (!memoryLow(m)) return;
+    if (DateTime.now().difference(_lastEmergency) <
+        const Duration(minutes: 1)) {
+      return;
+    }
+    _lastEmergency = DateTime.now();
+    trimIdle();
+  }
+
+  /// Runs the installed trim now and notifies the listeners.
+  void trimIdle() {
+    trims++;
+    onTrimIdle?.call();
+    notifyListeners();
+  }
+}
+
+/// The label of a memory in the bar: whole mebibytes under a
+/// mebibyte-thousand, gibibytes with one digit above.
 String memoryLabel(int bytes) {
   const mib = 1024 * 1024;
   if (bytes < 1024 * mib) return '${(bytes / mib).round()} Mo';

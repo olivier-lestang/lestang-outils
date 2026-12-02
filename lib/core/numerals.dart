@@ -31,12 +31,12 @@ import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/core/l10n.dart' show groupedNumber;
 
-/* the font of the digits and of the Latin text, the site stack */
+/// The font of the digits and of the Latin text, the site stack.
 const String kLatinFont = 'Segoe UI';
 
-/* the families the fallback walks, the CJK companions first: a
-   hanzi skips Segoe UI and answers YaHei, PingFang or Noto, the
-   traditional like the simplified */
+/// The families the fallback walks, the CJK companions first: a
+/// hanzi skips Segoe UI and answers YaHei, PingFang or Noto, the
+/// traditional like the simplified.
 const List<String> kFontFallback = <String>[
   'Microsoft YaHei', 'Microsoft YaHei UI',
   'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Noto Sans CJK SC',
@@ -44,12 +44,12 @@ const List<String> kFontFallback = <String>[
   'DejaVu Sans',
 ];
 
-/* the text style of a number, an hour or a temperature: the font of
-   the site whatever the display language, the weight, the size and
-   the colour of the caller. The optional argument replaces the
-   family itself for the rare places that need another writing ( a
-   monospace table for example ), the fallback keeps the Chinese
-   companions so a mixed line stays readable */
+/// The text style of a number, an hour or a temperature: the font of
+/// the site whatever the display language, the weight, the size and
+/// the colour of the caller. The optional argument replaces the
+/// family itself for the rare places that need another writing ( a
+/// monospace table for example ), the fallback keeps the Chinese
+/// companions so a mixed line stays readable.
 TextStyle numeralStyle(
         {double? fontSize,
         FontWeight? fontWeight,
@@ -63,24 +63,24 @@ TextStyle numeralStyle(
       color: color,
     );
 
-/* a whole number in the writing convention of the display language:
-   the separator of the thousands when grouped stays true, the
-   plain digits when the number is a year ( formatInt(1878) reads
-   1878, formatInt(57895, grouped: false) the same ), a negative
-   number keeps its minus ahead of the group */
-String formatInt(int n, {bool grouped = true}) =>
-    grouped ? groupedNumber(n) : n.toString();
+/// A whole number in the writing convention of [language]: the
+/// separator of the thousands when grouped stays true, the plain
+/// digits when the number is a year ( formatInt(1878, 'fr') reads
+/// 1878, formatInt(57895, 'fr', grouped: false) the same ), a
+/// negative number keeps its minus ahead of the group.
+String formatInt(int n, String language, {bool grouped = true}) =>
+    grouped ? groupedNumber(n, language) : n.toString();
 
-/* a temperature rounded to the degree, the degree sign welded to
-   the number, the unit behind when the screen shows it: the columns
-   of the caller align the strings on the right for the 000° layout
-   without printing the useless zeros ( 5° reads 5°, never 005° ) */
+/// A temperature rounded to the degree, the degree sign welded to
+/// the number, the unit behind when the screen shows it: the columns
+/// of the caller align the strings on the right for the 000° layout
+/// without printing the useless zeros ( 5° reads 5°, never 005° ).
 String formatTemp(double c, {String unit = ''}) =>
     '${c.round().toString()}°$unit';
 
-/* the clock of the site, HH:MM on two digits whatever the language:
-   every hour of the app reads the same writing, the wall clocks of
-   the world map like the sunrise of the weather */
+/// The clock of the site, HH:MM on two digits whatever the language:
+/// every hour of the app reads the same writing, the wall clocks of
+/// the world map like the sunrise of the weather.
 String formatClock(int hour, int minute) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(hour)}:${two(minute)}';
