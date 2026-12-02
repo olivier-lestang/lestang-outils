@@ -1,0 +1,93 @@
+Lestang Outils - base 1.5.64
+============================
+
+Contenu du zip :
+  - LISEZMOI.txt ( ce fichier )
+  - outils/brut.json            donnees brutes pretes a l'emploi
+  - test/data.json             tests Flutter ( 84 assertions )
+  - assets/lestang_outils.db   base preconstruite
+
+Installation : extraire a la racine du depot, puis :
+  git pull ; flutter test
+
+Nouveau de la version 1.5.64 ( lot 43, terminaisons surlignees et en-tete fixe ) :
+  la terminaison de chaque personne est maintenant surlignee ( rouge fonce,
+  gras ) dans toutes les langues, pas seulement en francais : espagnol tous
+  les temps ( compose sur haber et participio compris ), italien et
+  portugais meme pour les modeles a forme pleine, allemand via les modeles
+  et les auxiliaires haben / sein / werden, roumain par plus long prefixe
+  commun et par table pour les temps composes, polonais et tcheque par
+  suffixes calcules. Les formes trop irregulieres ( fi / sunt, essere /
+  sono... ) restent sans surlignage plutot que d'afficher une terminaison
+  fausse. L'en-tete de l'ecran de conjugaison ( nom de la langue, barre de
+  recherche, suggestions ) devient fixe pour les neuf langues : seule la
+  planche du verbe defile. Donnees et definitions inchangees ; base
+  embarquee meta version 1.5.64 ( seul changement de la base ).
+
+Nouveau de la version 1.5.63 ( lot 42bis, retouche des definitions allemandes ) :
+  revue manuelle des 786 sens Sanders du lot 42, sens par sens, contre l'OCR
+  brut du Sanders 1876. 307 sens de bruit supprimes : sens venus en realite des
+  articles voisins ( erzen etait accompagne d'un texte sur la « Mutter »,
+  fischen des sens de schnalzen, haaren des poissons et papillons, zahlen des
+  sens de « einmal », wellen des sens de « schlagen » ), derivatifs nominaux
+  ( Gaffer, Zund-P., Lotsenfisch ), fragments de grammaire et de conjugaison.
+  7 sens reecrits d'apres l'article reel ( diskutieren, lüpfen, erzen, reimen,
+  ringeln, kröpfen, löcken ), 1 sens de kröpfen ajoute. Resultat : 480 sens
+  Sanders conserves, tous verifies ; aucun verbe ne reste sans definition.
+  IMPORTANT : ecrasez bien votre outils/brut.json local par celui du zip.
+Nouveau de la version 1.5.62 ( lot 42 de definitions allemandes ) :
+  - l'extraction du Sanders 1876 est rejouee en multi-sens :
+    110 verbes passent d'un sens unique a leurs sens multiples
+    ( ex. stammen : 4 sens ), 187 verbes gagnent leurs
+    definitions Sanders, 786 sens ecrits ( 177183 sens au total ) ;
+  - les gloses des articles voisins et les references de
+    citations sont filtrees ; un verbe dont l'extraction ne
+    recoupe pas sa definition validee garde son ancien sens ;
+  - brut.json repare : cles roumaines ( RO_TPL_STR, RO_VERBS_STR,
+    RO_VSRC_STR ) et verbs / vsrc cs / en / es / pl realignees
+    sur la base embarquee ;
+  - base embarquee meta version 1.5.62.
+Nouveau de la version 1.5.61 ( lot 41 de presentation ) :
+  - la correspondance exacte passe en tete des suggestions :
+    Entrer apres avoir tape le mot choisi choisit le mot tape,
+    pas le suivant ;
+  - Tab remplit le champ avec la premiere suggestion puis les
+    suivantes, Maj+Tab revient en arriere ;
+  - les noms des modes et des temps ainsi que les definitions
+    commencent par une majuscule a l affichage ;
+  - les prefixes de numero restes de l import Sanders ( ex.
+    « 3) seinen Stamm... » ) sont retires des 55 sens concernes ;
+  - base embarquee meta version 1.5.61.
+Rappel 1.5.62 : lot 42, extraction Sanders 1876 multi-sens ( 110 remplacements, 187 ajouts ), brut.json repare ( cles RO, verbs/vsrc realignes ).
+Rappel 1.5.61 : lot 41, correspondance exacte en tete des suggestions, Tab parcourt les suggestions, majuscules des modes temps et definitions.
+Rappel 1.5.60 : lot 40, la source la plus ancienne gagne les doublons, reglage Definitions du Wiktionary uniquement.
+Rappel 1.5.58 : lot 38, definition anglaise de rain completee.
+Rappel 1.5.57 : lot 37, gabarit commun des planches, temps horizontaux, definitions groupees par source, icones de langue.
+Rappel 1.5.56 : lot 36, etat des ecrans recree par langue et par carte.
+Rappel 1.5.55 : lot 35, base installee mise a jour automatiquement.
+Rappel 1.5.54 : lot 34 de localisation, noms des modes et des temps.
+Rappel 1.5.53 : lot 33 de nettoyage, OCR et templates ( 68 + 593 ).
+Rappel 1.5.52 : lot 32 ro ( 394 ), ROUMAIN EPUISE.
+Rappel 1.5.51 : lot 31 ro ( 500 ).
+Rappel 1.5.50 : lot 30 cs ( 183 ), TCHEQUE EPUISE.
+Rappel 1.5.49 : lot 29 cs ( 500 ).
+Rappel 1.5.47 : lot 27 cs ( 500 ).
+Rappel 1.5.42 : lot 22 es ( 300 ).
+Rappel 1.5.41 : lot 21 es ( 300 ).
+Rappel 1.5.40 : lot 20 es ( 300 ).
+Rappel 1.5.39 : lot 19 es ( 300 ).
+Rappel 1.5.38 : lot 18 es ( 300 ).
+Rappel 1.5.37 : lot 17 es ( 300 ).
+Rappel 1.5.36 : lot 16 fr ( 452 ), français EPUISE.
+Rappel 1.5.35 : lot 15 fr ( 300 ).
+Rappel 1.5.34 : lot 14 fr ( 300 ).
+Rappel 1.5.33 : lot 13 fr ( 300 ) + renvois automatiques
+( fr 81, es 438, cs 29, ro 639 ) et traducteur etendu.
+Rappels : allemand COMPLET depuis 1.5.1 ; italien, portugais
+et polonais EPUISES ; comblement polonais
+( Slownik warszawski, 2 245 verbes ) depuis 1.5.7.
+L'ordre d'affichage ( depuis 1.5.0 ) reste :
+  (1) Wiktionary de la langue de conjugaison
+  (2) angl. Wiktionary en secours traduit
+  (3) dictionnaire du domaine public
+Base : 176 510 sens, 0 sans source. md5 test/data.json inchange.

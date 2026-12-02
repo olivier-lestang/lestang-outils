@@ -760,6 +760,36 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 156, fleuves et LGV du monde ouverts** : sur la carte du
+  monde, presque chaque fleuve et chaque ligne à grande vitesse
+  traînait une ligne droite en pleine mer ou en pleine terre : le
+  peintre refermait chaque tracé comme un anneau ( le segment du
+  dernier point revenait au premier ), une corde droite allait de
+  l embouchure à la source de chaque fleuve et de Shanghai à
+  Pékin pour la LGV. Les couches ouvertes ( closes: false, soit
+  fleuves et lgv ) passent maintenant par le traceur des contours
+  de tuiles, qui dessine une polyligne ouverte du monde sans la
+  fermer et coupe à cheval sur le méridien de couture ; les
+  frontières ( anneaux vrais ) gardent leur boucle. Les LGV du
+  monde entier deviennent aussi précises que celles de la France :
+  les corridors dessinés à la main du lot 153 laissent place aux
+  vrais tracés d OpenStreetMap ( ODbL, gelés dans
+  tools/maps/world-lgv.b64 par tools/maps/world_lgv.py ) : chaque
+  tronçon highspeed=yes ou maxspeed >= 250 ( 240 pour l Acela,
+  étiquetée en miles ), Chine, Japon, Corée, Taïwan, Turquie,
+  Arabie, Maroc, Ouzbékistan, Indonésie, États-Unis, Royaume-Uni,
+  Russie et Inde, simplifié à 0,01 degré ; le maglev de Shanghai
+  ( seul maglev en service commercial au monde, le Chuo
+  Shinkansen japonais reste un chantier ) rejoint le tracé par
+  railway=monorail ; les gares à moins de deux kilomètres des
+  lignes vivent dans places ( monde/lgv-stations ), le nom
+  anglais quand il existe, les noms des lignes dans l info des
+  bulles, aucune étiquette peinte comme les stations de France.
+  RUNBOOK : python tools\maps\world_lgv.py --telecharger ( une
+  fois, sur la machine connectée ) puis --ecrire, committer
+  assets\db\geo.db, assets\db\versions.json et
+  tools\maps\world-lgv.b64 ; sans lui la carte garde les tracés
+  du lot 153, seul le correctif du peintre est actif au git pull.
 - **Lot 155, icônes météo en SVG** : les émojis du ciel cèdent la place à
   29 icônes vectorielles dans assets/icon/meteo/, une par temps nommée
   wmo-<code>-<temps>.svg ( 28 codes WMO + la lune des nuits claires ),

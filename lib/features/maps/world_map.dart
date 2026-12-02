@@ -30,7 +30,7 @@ import 'package:lestang_outils/features/maps/world_projection.dart';
    base ( lot 153: Europe of the Union and of France, the world of
    Natural Earth and the drawn lines, monde/fleuves and monde/lgv ) */
 const worldLayers = <String>['frontieres', 'pays', 'fleuves', 'lgv'];
-const worldPoints = <String>['villes'];
+const worldPoints = <String>['villes', 'lgv-stations'];
 
 /* a world map style: gradient background, land, borders, night veil,
    graticule and outline, the WM_STYLES values of the web */
@@ -104,6 +104,13 @@ MapSettings worldSettings(bool light, [WorldStyle? style, bool equalEarth = true
     },
     {
       'villes': const PointStyle(Color(0xffe03131), 1.8, minZoom: -1),
+      /* the stations of the high-speed lines ( lot 156 ): the
+         colour of their lines, they wait for the first zoom like
+         the rivers, the bubble of the pointer keeps the name of
+         the station and of its lines ( no label, like the
+         stations of the transports of France ) */
+      'lgv-stations': const PointStyle(Color(0xffb197fc), 1.3,
+          minZoom: 3.0),
     },
     {
       /* the labels only appear on zoom: at the scale of the whole
