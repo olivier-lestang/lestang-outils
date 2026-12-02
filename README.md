@@ -754,6 +754,21 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 151, plein écran et accessibilité** : le bouton Plein écran des cartes
+  poussait sa page avec le contexte du State, posé au-dessus du MaterialApp
+  où aucun Navigator ne vit ( l exception Navigator operation requested ) :
+  un Builder lui donne le contexte de la page, sous le Navigator.
+  Accessibilité : le canvas des cartes dit son nom aux lecteurs d écran
+  ( Semantics, app-france/app-union/app-monde ), le slider du soleil de la
+  carte du monde s appelle Heure ( clé du glossaire dans les quatre langues
+  complètes, ARB suivis, les autres retombent sur le français ), les sliders
+  Qualité du PDF et Longueur du mot de passe portent leur nom, les trois
+  boutons muets de la météo reçoivent leurs tooltips ( chercher une ville,
+  supprimer ), les pastilles de la palette du QR annoncent leurs couleurs,
+  l aperçu du QR dit ce qu il est, le logo de l accueil porte le nom
+  Lestang Outils, la favicon d une tuile se tait ( le nom parle dessous )
+  et la barre de lettres du HSK sort de l arbre sémantique ( la liste reste
+  la route accessible ). Version 1.7.3+151, 61/61 tests.
 - **Lot 150, cartes et ateliers** : la légende des cartes de France et
   d Europe se réorganise, Régions et Départements séparés en deux
   boutons, retours à la ligne après Fleuves ( transports ) et après

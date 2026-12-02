@@ -110,6 +110,7 @@
   "defs-wikt-aide": "Hides dictionary definitions in conjugation; when two sources give the same definition, the oldest one is kept.",
   "editer": "Edit",
   "plein-ecran": "Full screen",
+  "heure": "Time",
   "zoomer": "Zoom in",
   "dezoomer": "Zoom out",
   "cadre-reinit": "Reset the view",

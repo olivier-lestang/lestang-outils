@@ -110,6 +110,7 @@
   "defs-wikt-aide": "Masque les définitions des dictionnaires en conjugaison ; en cas de doublon entre sources, la définition la plus ancienne est gardée.",
   "editer": "Modifier",
   "plein-ecran": "Plein écran",
+  "heure": "Heure",
   "zoomer": "Zoomer",
   "dezoomer": "Dézoomer",
   "cadre-reinit": "Réinitialiser la vue",

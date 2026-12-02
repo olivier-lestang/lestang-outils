@@ -423,8 +423,13 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'union':
       case 'monde':
         /* the name of the map sits in the bar of the tool zone: only
-           the full-screen button stays at the top of the content */
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+           the full-screen button stays at the top of the content; the
+           Builder hands the push the context of the page, the one of
+           the State sits above the MaterialApp and knows no
+           Navigator ( lot 151 ) */
+        return Builder(
+            builder: (context) =>
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Align(
             alignment: Alignment.centerRight,
             child: IconButton(
@@ -452,7 +457,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
           ),
           const SizedBox(height: 10),
           Expanded(child: MapScreen(key, translator, key: ValueKey(key))),
-        ]);
+                ]));
       case 'météo':
         return WeatherScreen(translator);
       case 'pdf':
