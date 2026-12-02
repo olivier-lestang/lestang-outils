@@ -311,6 +311,12 @@
   "importes": "個捷徑已匯入",
   "aucun-favori": "在此裝置上找不到瀏覽器書籤。",
   "suppression-terminee": "刪除完成",
+  "trier": "排序",
+  "trier-date": "新增日期",
+  "trier-alpha": "按字母順序",
+  "affichage": "檢視",
+  "affichage-grille": "格狀",
+  "affichage-liste": "清單",
   "historique": "歷史",
   "historique-note": "最近 20 個密碼，7 天後清除。",
   "effacer-historique": "清除歷史"

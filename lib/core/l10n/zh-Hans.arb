@@ -311,6 +311,12 @@
   "importes": "个快捷方式已导入",
   "aucun-favori": "在此设备上未找到浏览器书签。",
   "suppression-terminee": "删除完成",
+  "trier": "排序",
+  "trier-date": "添加日期",
+  "trier-alpha": "按字母顺序",
+  "affichage": "视图",
+  "affichage-grille": "网格",
+  "affichage-liste": "列表",
   "historique": "历史",
   "historique-note": "最近 20 个密码，7 天后清除。",
   "effacer-historique": "清除历史"

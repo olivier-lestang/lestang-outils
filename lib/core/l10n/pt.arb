@@ -211,6 +211,12 @@
   "importes": "atalhos importados",
   "aucun-favori": "Nenhum favorito de navegador encontrado nesta máquina.",
   "suppression-terminee": "Eliminação concluída",
+  "trier": "Ordenar",
+  "trier-date": "Data de adição",
+  "trier-alpha": "Ordem alfabética",
+  "affichage": "Vista",
+  "affichage-grille": "Grelha",
+  "affichage-liste": "Lista",
   "historique": "Histórico",
   "historique-note": "As 20 últimas senhas, apagadas após 7 dias.",
   "effacer-historique": "Apagar o histórico"

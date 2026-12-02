@@ -1,6 +1,7 @@
 /* The favicons of the shortcuts: the svg renderer answers a png,
    the ico container decodes, the icon links of a page come out
    ranked and resolved. SPDX-License-Identifier: MIT. */
+import 'dart:convert' show base64Encode, utf8;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -149,5 +150,48 @@ void main() {
     const png = [0x89, 0x50, 0x4e, 0x47, 1, 2, 3];
     expect(convertIcon(Uint8List.fromList(png)), png);
     expect(convertIcon(Uint8List.fromList([1, 2, 3, 4])), isNull);
+  });
+
+  test('the ladder of the last resort walks to the bare domain', () {
+    /* www.cdiscount.com answers 403 to the app, cdiscount.com
+       answers the icon: the host first, the bare domain next */
+    final ladder =
+        faviconFallbacks(Uri.parse('https://www.cdiscount.com/dir/page.html'));
+    expect(ladder.length, 2);
+    expect(ladder[0], Uri.parse('https://www.cdiscount.com/favicon.ico'));
+    expect(ladder[1], Uri.parse('https://cdiscount.com/favicon.ico'));
+    /* a host without www. keeps its single address */
+    expect(faviconFallbacks(Uri.parse('https://example.com')),
+        [Uri.parse('https://example.com/favicon.ico')]);
+  });
+
+  test('the data addresses decode their payload', () {
+    /* the 403 of darty declares its logo as a base64 icon */
+    final b64 = base64Encode([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    expect(dataUriBytes(Uri.parse('data:image/png;base64,$b64')),
+        Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]));
+    /* the percent-encoded payloads read as text */
+    expect(dataUriBytes(Uri.parse('data:text/plain,hello%20world')),
+        Uint8List.fromList(utf8.encode('hello world')));
+    /* the url-safe base64 variant answers too */
+    expect(dataUriBytes(Uri.parse('data:image/png;base64,AAAB')), isNotNull);
+    /* anything else answers null; the malformed payload dies at the
+       parse of Dart itself, the helper never sees it */
+    expect(dataUriBytes(Uri.parse('https://example.com/icon.png')), isNull);
+    expect(
+        () => Uri.parse('data:image/png;base64,!!'), throwsFormatException);
+  });
+
+  test('the html answers tell themselves apart from the icons', () {
+    /* the error pages of the big sites carry their icon links, an
+       svg document or a plain text wall does not */
+    expect(looksLikeHtml(utf8.encode('<!DOCTYPE html><html>')), true);
+    expect(looksLikeHtml(utf8.encode('  <link rel="icon">')), true);
+    expect(
+        looksLikeHtml(
+            utf8.encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')),
+        false);
+    expect(looksLikeHtml(utf8.encode('Forbidden')), false);
+    expect(looksLikeHtml(const []), false);
   });
 }
