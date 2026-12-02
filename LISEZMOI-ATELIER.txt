@@ -1,0 +1,63 @@
+Atelier SQL Lestang Outils - lestang-atelier-1.5.63.zip
+=======================================================
+
+Contenu : outils/atelier.db (SQLite), la source de verite des
+donnees de conjugaison en tables normalisees :
+  sources, defs ( 176877 sens ), verbes, verbes_lignes, modeles,
+  vsrc ( cf. versions precedentes ).
+
+Nouveau de la version 1.5.63 ( lot 42bis, retouche des definitions allemandes ) :
+  revue manuelle des 786 sens Sanders du lot 42, sens par sens, contre l'OCR
+  brut du Sanders 1876. 307 sens de bruit supprimes : sens venus en realite des
+  articles voisins ( erzen etait accompagne d'un texte sur la « Mutter »,
+  fischen des sens de schnalzen, haaren des poissons et papillons, zahlen des
+  sens de « einmal », wellen des sens de « schlagen » ), derivatifs nominaux
+  ( Gaffer, Zund-P., Lotsenfisch ), fragments de grammaire et de conjugaison.
+  7 sens reecrits d'apres l'article reel ( diskutieren, lüpfen, erzen, reimen,
+  ringeln, kröpfen, löcken ), 1 sens de kröpfen ajoute. Resultat : 480 sens
+  Sanders conserves, tous verifies ; aucun verbe ne reste sans definition.
+Nouveau de la version 1.5.62 ( lot 42 de definitions allemandes ) :
+  - defs : extraction Sanders multi-sens, 786 sens ecrits
+    ( 110 remplacements valides par recoupement avec l'ancien
+    sens, 187 ajouts filtres ) ; la version suit la base.
+Nouveau de la version 1.5.61 ( lot 41 de presentation ) :
+  - defs : les prefixes de numero restes de l import Sanders
+    ( ex. « 3) seinen Stamm... » ) sont retires des 55 sens
+    concernes ; la version suit la base ( meta 1.5.61 ).
+Rappel 1.5.62 : lot 42, atelier.db : 786 sens Sanders multi-sens ecrits, 110 remplacements, 187 ajouts.
+Rappel 1.5.61 : lot 41, prefixes de numero Sanders retires.
+Rappel 1.5.60 : lot 40, doublons conserves dans les donnees, choix de la source a l affichage.
+Rappel 1.5.58 : lot 38, definition anglaise de rain completee.
+Rappel 1.5.57 : lot 37, gabarit commun des planches, temps horizontaux, definitions groupees par source, icones de langue.
+Rappel 1.5.56 : lot 36, etat des ecrans recree par langue et par carte.
+Rappel 1.5.55 : lot 35, base installee mise a jour automatiquement.
+Rappel 1.5.54 : lot 34 de localisation, noms des modes et des temps.
+Rappel 1.5.53 : lot 33 de nettoyage, OCR et templates ( 68 + 593 ).
+Rappel 1.5.52 : lot 32 ro ( 394 ), ROUMAIN EPUISE.
+Rappel 1.5.51 : lot 31 ro ( 500 ).
+Rappel 1.5.50 : lot 30 cs ( 183 ), TCHEQUE EPUISE.
+Rappel 1.5.49 : lot 29 cs ( 500 ).
+Rappel 1.5.47 : lot 27 cs ( 500 ).
+Rappel 1.5.42 : lot 22 es ( 300 ).
+Rappel 1.5.41 : lot 21 es ( 300 ).
+Rappel 1.5.40 : lot 20 es ( 300 ).
+Rappel 1.5.39 : lot 19 es ( 300 ).
+Rappel 1.5.38 : lot 18 es ( 300 ).
+Rappel 1.5.37 : lot 17 es ( 300 ).
+Rappel 1.5.36 : lot 16 fr ( 452 ), français EPUISE.
+Rappel 1.5.35 : lot 15 fr ( 300 ).
+Rappel 1.5.34 : lot 14 fr ( 300 ).
+Rappel 1.5.33 : lot 13 fr ( 300 ) + renvois automatiques
+( fr 81, es 438, cs 29, ro 639 ) et traducteur etendu.
+Rappel 1.5.32 : lot 12 pl ( 141 ), polonais EPUISE.
+Rappel 1.5.31 : lot 11 pl ( 300 ).
+Rappel 1.5.30 : lot 10 pl ( 200 ).
+Rappel 1.5.29 : lot 9 pl ( 200 ).
+Rappel 1.5.28 : lot 8 pl ( 200 ).
+Rappel 1.5.27 : lot 7 pl ( 200 ).
+Rappel 1.5.26 : lot 6 pl ( 200 ).
+Rappel 1.5.25 : lot 5 pl ( 200 ).
+Rappel 1.5.24 : lot 4 pl ( 200 ).
+Rappel 1.5.23 : lot 3 pl ( 200 ).
+Rappel 1.5.22 : lot 2 pl ( 200 ).
+Rappel 1.5.21 : lot 1 pl ( 200 ) + 4 it en rattrapage.

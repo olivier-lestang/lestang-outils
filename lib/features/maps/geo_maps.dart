@@ -680,6 +680,23 @@ class MapPainter extends CustomPainter {
       final pieces = <_StrokePiece>[];
       if (map == 'monde') {
         for (final f in layer.features) {
+          if (!st.closes) {
+            /* lot 155: a river or a high-speed line is an OPEN
+               polyline: the ring loop below wrapped every piece
+               around ( ( 2 i + 2 ) % length ) and its closing chord
+               drew a straight line from the mouth of every river
+               back to its source, across lands and seas. The walker
+               of the tile outlines already draws an open line of
+               the world the right way: recentered longitudes, a
+               segment straddling a seam meridian splits at the two
+               edges */
+            final p = Path();
+            _strokeTileOutline(p, f.points, toPlane, const []);
+            if (p.getBounds().isEmpty) continue;
+            pieces.add(_StrokePiece(p.getBounds(), p));
+            merged.addPath(p, Offset.zero);
+            continue;
+          }
           for (final piece in ringClip(f.points, center)) {
             /* the closing edges along a seam meridian are not stroked
                ( wmStrokeClipped ), the segments inside a skip box of
