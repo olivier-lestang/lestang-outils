@@ -109,6 +109,52 @@ String wmoAsset(int code) {
   return 'assets/icon/meteo/${_wmoIcon[family]}.svg';
 }
 
+/* ---------------- moon phase ---------------- */
+
+/* the phase of the moon answers the whole Earth at once: one cycle
+   of 29.53 days from the new moon of January 2000, the icons cut
+   the cycle in eight; the north hemisphere draws the growing moon
+   lit from its right, the south sees it upside down but the phase
+   stays the same everywhere */
+const _moonIcons = <String>[
+  'moon-new',
+  'moon-waxing-crescent',
+  'moon-first-quarter',
+  'moon-waxing-gibbous',
+  'moon-full',
+  'moon-waning-gibbous',
+  'moon-last-quarter',
+  'moon-waning-crescent',
+];
+
+const _moonLabels = <String>[
+  'lune-nouvelle',
+  'lune-premier-croissant',
+  'lune-premier-quartier',
+  'lune-gibbeuse-croissante',
+  'lune-pleine',
+  'lune-gibbeuse-decroissante',
+  'lune-dernier-quartier',
+  'lune-dernier-croissant',
+];
+
+/* the age of the cycle: 0 at the new moon, 0.5 at the full moon */
+double moonAge(DateTime utc) {
+  const synodic = 29.530588853;
+  final epoch = DateTime.utc(2000, 1, 6, 18, 14);
+  var k = ((utc.difference(epoch).inMinutes / 1440.0) % synodic) / synodic;
+  if (k < 0) k += 1;
+  return k;
+}
+
+/* the icon cuts the cycle in eight, the rounding lands the half
+   steps on the nearest phase */
+int moonIndex(DateTime utc) => (moonAge(utc) * 8 + 0.5).floor() % 8;
+
+/* the share of the lit face: 0 at the new moon, 1 at the full moon */
+double moonLit(DateTime utc) =>
+    (1 - math.cos(2 * math.pi * moonAge(utc))) / 2;
+
 /* ---------------- national sources per country ---------------- */
 
 const _national = <String, String>{
@@ -1086,6 +1132,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
      read on the clock of the city, not on the clock of the user */
   final Map<String, int> _offsets = {};
   String _unit = 'C'; /* the display reads in °C or in °F */
+  bool _moon = false; /* the lunar block shows on demand */
   /* the tip that follows the mouse: its place and its text, null
      without a row under the pointer */
   Offset? _tipPos;
@@ -1096,7 +1143,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
     super.initState();
     SharedPreferences.getInstance().then((p) {
       if (mounted) {
-        setState(() => _unit = p.getString('meteo-unite') == 'F' ? 'F' : 'C');
+        setState(() {
+          _unit = p.getString('meteo-unite') == 'F' ? 'F' : 'C';
+          _moon = p.getBool('meteo-lune') ?? false;
+        });
       }
     });
     readCities().then((v) {
@@ -1113,6 +1163,13 @@ class _WeatherScreenState extends State<WeatherScreen> {
     setState(() => _unit = u);
     final p = await SharedPreferences.getInstance();
     await p.setString('meteo-unite', u);
+  }
+
+  /* the lunar block stays optional, the wish persists */
+  Future<void> _toggleMoon() async {
+    setState(() => _moon = !_moon);
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('meteo-lune', _moon);
   }
 
   double _disp(double c) => _unit == 'F' ? c * 9 / 5 + 32 : c;
@@ -1521,6 +1578,61 @@ class _WeatherScreenState extends State<WeatherScreen> {
     );
   }
 
+  /* the lunar block: the phase answers the whole Earth at once,
+     one card travels with the cities; the icon reads in the north
+     convention, the share of the lit face follows the cosine */
+  Widget _moonBlock() {
+    final t = widget.translator;
+    final now = DateTime.now().toUtc();
+    final i = moonIndex(now);
+    final pct = (moonLit(now) * 100).round();
+    return SizedBox(
+      width: 312,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.onSurface.withOpacity(.06),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(t('phase-lunaire'),
+                style: const TextStyle(
+                    fontSize: kFsSubhead, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: Align(
+                  alignment: Alignment.center,
+                  child: Tooltip(
+                    message: t(_moonLabels[i]),
+                    child: SvgPicture.asset(
+                        'assets/icon/meteo/${_moonIcons[i]}.svg',
+                        width: 30,
+                        height: 30),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(t(_moonLabels[i]),
+                  style: const TextStyle(
+                      fontSize: kFsBody, fontWeight: FontWeight.w600)),
+            ]),
+            const SizedBox(height: 2),
+            Text('${t('lune-eclairee')} : $pct %',
+                style: TextStyle(
+                    fontSize: kFsLabel,
+                    color: Theme.of(context).hintColor)),
+          ],
+        ),
+      ),
+    );
+  }
+
   /* the block and its travels: a press of 1.5 s takes it, the drag
      carries a copy lifted by a shadow and a fifth of a turn scale,
      the place it leaves stays faded, the block under the pointer
@@ -1594,6 +1706,15 @@ class _WeatherScreenState extends State<WeatherScreen> {
           onSelected: (_) => _setUnit('F'),
         ),
         const SizedBox(width: 10),
+        /* the moon button adds or removes the lunar block: full when
+           the block sits, new without it */
+        IconButton(
+            tooltip: t('phase-lunaire'),
+            icon: SvgPicture.asset(
+                'assets/icon/meteo/${_moon ? 'moon-full' : 'moon-new'}.svg',
+                width: 18,
+                height: 18),
+            onPressed: _toggleMoon),
         /* the settings button opens the box of the cities: the list
            with its delete buttons, the search of the geocoding */
         IconButton(
@@ -1620,7 +1741,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
               : Wrap(
                   spacing: 12,
                   runSpacing: 12,
-                  children: [for (final v in _cities!) _draggable(v)],
+                  children: [
+                  if (_moon) _moonBlock(),
+                  for (final v in _cities!) _draggable(v),
+                ],
                 ),
         ),
       ),
