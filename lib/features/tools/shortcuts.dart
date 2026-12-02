@@ -1,11 +1,16 @@
-/* Shortcuts: the tiles of the web ported to the app, inside the glass
-   block of the template ( GlassCard ): every tile carries the badge
-   of its site, the deterministic gradient of the domain with its
-   initial, the cached favicon painted on top when one arrives. The
-   tile menu of the site travels too: open, edit, move, duplicate,
-   delete, behind the three dots of the corner. The addresses repair
-   themselves at the door: https:// walks in front, www. joins the
-   hosts of two labels.
+/* Shortcuts: the tiles of the web ported to the app, inside the
+   glass block of the template ( GlassCard ): every tile carries the
+   badge of its site, the deterministic gradient of the domain with
+   its initial, the cached favicon painted on top when one arrives.
+   The tile menu of the site travels too: open, edit, move,
+   duplicate, delete, behind the three dots of the corner. The
+   addresses repair themselves at the door: https:// walks in front,
+   www. joins the hosts of two labels.
+   The header sorts the list ( the order of the additions or the
+   alphabet, the choice persists ) and picks its view: the grid of
+   the web or the list with the addresses spelled out. The area of
+   the tiles scrolls behind a scrollbar that only wakes when the
+   content passes the height of the card.
    Simplified port of js/outils/raccourcis.js.
    SPDX-License-Identifier: MIT. */
 import 'dart:io' show File;
@@ -16,10 +21,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/core/browser_import.dart';
 import 'package:lestang_outils/core/favicon.dart';
+import 'package:lestang_outils/core/fit_text.dart';
 import 'package:lestang_outils/core/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/floating_box.dart';
 import 'package:lestang_outils/core/style.dart';
+
+/* the numbers of the tiles of the web: 104 px wide, 8 px of inner
+   padding on the sides, the label draws inside 88 px */
+const double _tileWidth = 104, _tilePadH = 8;
 
 class Shortcut {
   String name;
@@ -93,7 +103,10 @@ Future<void> writeShortcuts(List<Shortcut> list) async {
 
 class ShortcutsScreen extends StatefulWidget {
   final Translator translator;
-  const ShortcutsScreen(this.translator, {super.key});
+  /* the favicon store of the tiles, the shared one of the app by
+     default: the tests inject their own */
+  final Favicons? icons;
+  const ShortcutsScreen(this.translator, {super.key, this.icons});
 
   @override
   State<ShortcutsScreen> createState() => _ShortcutsScreenState();
@@ -112,16 +125,86 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
      outline, the next tap of another tile carries it there */
   int _moveSource = -1;
 
+  /* the sort and the view of the header ( lot 154 ): the order of
+     the additions or the alphabet, the grid of the web or the list
+     with the addresses spelled out, both kept between the runs */
+  String _sort = 'date';
+  String _view = 'grille';
+
+  /* the area of the tiles scrolls when the content passes the
+     height of the card, the thumb wakes only then */
+  final _scroll = ScrollController();
+  bool _needScroll = false;
+
   @override
   void initState() {
     super.initState();
-    readShortcuts().then((l) {
-      if (mounted) setState(() => _list = l);
-    });
+    _scroll.addListener(_checkScroll);
+    () async {
+      final p = await SharedPreferences.getInstance();
+      final l = await readShortcuts();
+      if (!mounted) return;
+      setState(() {
+        _list = l;
+        _sort = p.getString('raccourcis-tri') == 'alpha' ? 'alpha' : 'date';
+        _view = p.getString('raccourcis-vue') == 'liste' ? 'liste' : 'grille';
+      });
+    }();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /* the scrollbar wakes when the content passes the height of the
+     card, the thumb stays home while everything fits */
+  void _checkScroll() {
+    if (!_scroll.hasClients) return;
+    final need = _scroll.position.maxScrollExtent > 0;
+    if (need != _needScroll) setState(() => _needScroll = need);
   }
 
   Future<void> _save() async {
     if (_list != null) await writeShortcuts(_list!);
+  }
+
+  /* the sort and the view travel to the disk, the move mode leaves
+     with a sort that reorders the view ( its tile moved under the
+     alphabet would land somewhere else than the eye saw it ) */
+  Future<void> _setSort(String v) async {
+    setState(() {
+      _sort = v;
+      _moveSource = -1;
+    });
+    final p = await SharedPreferences.getInstance();
+    await p.setString('raccourcis-tri', v);
+  }
+
+  Future<void> _setView(String v) async {
+    setState(() => _view = v);
+    final p = await SharedPreferences.getInstance();
+    await p.setString('raccourcis-vue', v);
+  }
+
+  /* the display order: the storage keeps the order of the additions,
+     the alphabet only reorders the view ( date d'ajout by default );
+     the equal labels stay in the order of their arrival */
+  List<int> _displayOrder() {
+    final n = _list?.length ?? 0;
+    final order = List<int>.generate(n, (i) => i);
+    if (_sort == 'alpha' && _list != null) {
+      String label(int i) {
+        final s = _list![i];
+        return (s.name.isEmpty ? s.domain : s.name).toLowerCase();
+      }
+      order.sort((a, b) {
+        final c = label(a).compareTo(label(b));
+        return c != 0 ? c : a - b;
+      });
+    }
+    return order;
   }
 
   /* the effective settings of one tile ( lot 142 ): the per-tile
@@ -196,48 +279,35 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     }
   }
 
-  /* the tile menu of the site: open, edit, move, duplicate, delete */
+  /* the tile menu of the site: open, edit, move, duplicate, delete;
+     the move leaves the alphabet alone ( a move the view reorders
+     the next second would land its tile somewhere else than the eye
+     saw it ) */
   Future<void> _menu(int i) async {
     final t = widget.translator;
+    final entries = <(String, IconData)>[
+      ('ouvrir', Icons.open_in_new),
+      ('editer', Icons.edit),
+      ('navigateur', Icons.public),
+      ('prive', Icons.shield_outlined),
+      if (_sort != 'alpha') ('deplacer', Icons.swap_vert),
+      ('dupliquer', Icons.copy),
+      ('supprimer', Icons.delete),
+    ];
     final choice = await showFloatingBox<String>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.open_in_new),
-            title: Text(t('ouvrir')),
-            onTap: () => Navigator.pop(context, 'ouvrir'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.edit),
-            title: Text(t('editer')),
-            onTap: () => Navigator.pop(context, 'editer'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.public),
-            title: Text(t('tuile-navigateur')),
-            onTap: () => Navigator.pop(context, 'navigateur'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.shield_outlined),
-            title: Text(t('tuile-prive')),
-            onTap: () => Navigator.pop(context, 'prive'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.swap_vert),
-            title: Text(t('deplacer')),
-            onTap: () => Navigator.pop(context, 'deplacer'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.copy),
-            title: Text(t('dupliquer')),
-            onTap: () => Navigator.pop(context, 'dupliquer'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete),
-            title: Text(t('supprimer')),
-            onTap: () => Navigator.pop(context, 'supprimer'),
-          ),
+          for (final e in entries)
+            ListTile(
+              leading: Icon(e.$2),
+              title: Text(e.$1 == 'navigateur'
+                  ? t('tuile-navigateur')
+                  : e.$1 == 'prive'
+                      ? t('tuile-prive')
+                      : t(e.$1)),
+              onTap: () => Navigator.pop(context, e.$1),
+            ),
         ]),
       ),
     );
@@ -368,50 +438,165 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
   Widget build(BuildContext context) {
     if (_list == null) return const Center(child: CircularProgressIndicator());
     final dark = Theme.of(context).brightness == Brightness.dark;
+    /* the scrollbar wakes after the frame that grows the list past
+       the card ( the thumb stays home while everything fits ) */
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkScroll());
+    final order = _displayOrder();
     return GlassCard(
       /* the card of the shortcuts of the web spans 760 px at most */
       maxWidth: 760,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Align(
-        alignment: Alignment.centerRight,
-        child: Wrap(spacing: 4, children: [
-          TextButton.icon(
-            onPressed: _deleting ? null : _importBookmarks,
-            icon: const Icon(Icons.bookmark_border, size: 16),
-            label: Text(widget.translator('importer')),
+      child: LayoutBuilder(builder: (context, constraints) {
+        /* the area of the tiles: the scrollbar over a scroll view the
+           list fills, capped at the height of the card when the
+           constraints bound one ( the first frames of the native
+           window of Windows and the ListView of the tests arrive
+           without a bound, the grid renders loose there the way it
+           always did, Lot 124 ) */
+        final area = Scrollbar(
+          thumbVisibility: _needScroll,
+          controller: _scroll,
+          child: SingleChildScrollView(
+            controller: _scroll,
+            child: _view == 'liste'
+                ? _listBody(order, dark)
+                : _gridBody(order, dark),
           ),
-          /* the delete mode: the label slides to Suppression terminée
-             while the mode burns, the button leaves its red colour
-             and the tiles lose their cross */
-          TextButton.icon(
-            style: TextButton.styleFrom(
-                foregroundColor:
-                    _deleting ? const Color(0xffc92a2a) : null),
-            onPressed: _toggleDeleting,
-            icon: Icon(_deleting ? Icons.check : Icons.delete_outline,
-                size: 16),
-            label: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Text(
-                  widget.translator(_deleting
-                      ? 'suppression-terminee'
-                      : 'supprimer'),
-                  key: ValueKey(_deleting)),
-            ),
-          ),
-        ]),
-      ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 10,
-        runSpacing: 10,
+        );
+        if (constraints.maxHeight.isFinite) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _header(dark),
+                const SizedBox(height: 8),
+                Flexible(child: area),
+              ]);
+        }
+        return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _header(dark),
+              const SizedBox(height: 8),
+              area,
+            ]);
+      }),
+    );
+  }
+
+  /* the header of the lot 154: the sort and the view of the list at
+     the left, the bookmarks and the delete mode at the right */
+  Widget _header(bool dark) {
+    final t = widget.translator;
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 4,
         children: [
-          for (var i = 0; i < _list!.length; i++)
-            _tile(i, dark),
-          _addTile(dark),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _dropdown(
+                  'trier',
+                  _sort,
+                  {'date': t('trier-date'), 'alpha': t('trier-alpha')},
+                  _setSort),
+              _dropdown(
+                  'affichage',
+                  _view,
+                  {'grille': t('affichage-grille'), 'liste': t('affichage-liste')},
+                  _setView),
+            ],
+          ),
+          Wrap(spacing: 4, children: [
+            TextButton.icon(
+              onPressed: _deleting ? null : _importBookmarks,
+              icon: const Icon(Icons.bookmark_border, size: 16),
+              label: Text(widget.translator('importer')),
+            ),
+            /* the delete mode: the label slides to Suppression terminée
+               while the mode burns, the button leaves its red colour
+               and the tiles lose their cross */
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                  foregroundColor:
+                      _deleting ? const Color(0xffc92a2a) : null),
+              onPressed: _toggleDeleting,
+              icon: Icon(_deleting ? Icons.check : Icons.delete_outline,
+                  size: 16),
+              label: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: Text(
+                    widget.translator(_deleting
+                        ? 'suppression-terminee'
+                        : 'supprimer'),
+                    key: ValueKey(_deleting)),
+              ),
+            ),
+          ]),
         ],
       ),
-      ]),
+    );
+  }
+
+  /* one dropdown of the header: the label sits at the left of the
+     current value, the choices open below */
+  Widget _dropdown(String labelKey, String value,
+      Map<String, String> choices, ValueChanged<String> onChanged) {
+    final t = widget.translator;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(t(labelKey),
+          style: TextStyle(
+              fontSize: kFsLabel,
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(.7))),
+      const SizedBox(width: 6),
+      DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: value,
+          isDense: true,
+          style: TextStyle(
+              fontSize: kFsLabel,
+              color: Theme.of(context).colorScheme.onSurface),
+          items: [
+            for (final e in choices.entries)
+              DropdownMenuItem(value: e.key, child: Text(e.value))
+          ],
+          onChanged: (v) {
+            if (v != null && v != value) onChanged(v);
+          },
+        ),
+      ),
+    ]);
+  }
+
+  /* the grid of the web: the tiles wrap inside the scroll area, the
+     Add tile closes the last run */
+  Widget _gridBody(List<int> order, bool dark) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final i in order)
+          _tile(i, dark),
+        _addTile(dark),
+      ],
+    );
+  }
+
+  /* the list of the lot 154: one row per shortcut, the badge at the
+     left, the name and its domain beside, the Add row closes */
+  Widget _listBody(List<int> order, bool dark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final i in order)
+          _listRow(i, dark),
+        const SizedBox(height: 10),
+        _addRow(dark),
+      ],
     );
   }
 
@@ -491,6 +676,31 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       moving: i == _moveSource,
       deleting: _deleting,
       shortcut: s,
+      icons: widget.icons,
+      tooltip: widget.translator(_deleting ? 'supprimer' : 'options'),
+      onTap: () {
+        if (_deleting) {
+          _deleteAt(i);
+        } else if (_moveSource >= 0) {
+          _handleMove(i);
+        } else {
+          _open(i);
+        }
+      },
+      onLongPress: _deleting ? null : () => _menu(i),
+      onMenu: _deleting ? () {} : () => _menu(i),
+    );
+  }
+
+  /* one row of the list view: the same badge, the same menu, the
+     domain spelled out under the name */
+  Widget _listRow(int i, bool dark) {
+    final s = _list![i];
+    return _ListRow(
+      moving: i == _moveSource,
+      deleting: _deleting,
+      shortcut: s,
+      icons: widget.icons,
       tooltip: widget.translator(_deleting ? 'supprimer' : 'options'),
       onTap: () {
         if (_deleting) {
@@ -516,8 +726,8 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       },
       borderRadius: BorderRadius.circular(18),
       child: Container(
-        width: 104,
-        padding: const EdgeInsets.fromLTRB(8, 18, 8, 14),
+        width: _tileWidth,
+        padding: const EdgeInsets.fromLTRB(_tilePadH, 18, _tilePadH, 14),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
@@ -540,16 +750,51 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       ),
     );
   }
+
+  /* the Add row of the list view: the same door at the width of the
+     rows */
+  Widget _addRow(bool dark) {
+    final t = widget.translator;
+    return InkWell(
+      onTap: () {
+        if (_moveSource >= 0) return;
+        _edit();
+      },
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+              color: dark
+                  ? const Color(0x59ffffff)
+                  : const Color(0x5926488c),
+              width: 1.5),
+        ),
+        child: Row(children: [
+          const SizedBox(
+              width: 46,
+              height: 46,
+              child: Center(child: Icon(Icons.add, size: 28))),
+          const SizedBox(width: 12),
+          Text(t('ajouter'), style: const TextStyle(fontSize: kFsLabel)),
+        ]),
+      ),
+    );
+  }
 }
 
 /* The tile itself: the mouse wakes the three dots of the corner
    ( the site keeps them hidden until the hover ), the touch opens
    the same menu through the long press; the badge and the name
-   stay centred, the Stack stays loose so the column sizes the tile. */
+   stay centred ( the Stack centers its column, the column centers
+   its children ), the Stack stays loose so the column sizes the
+   tile. */
 class _HoverTile extends StatefulWidget {
   final bool moving;
   final bool deleting;
   final Shortcut shortcut;
+  final Favicons? icons;
   final String tooltip;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -558,6 +803,7 @@ class _HoverTile extends StatefulWidget {
     required this.moving,
     required this.deleting,
     required this.shortcut,
+    this.icons,
     required this.tooltip,
     required this.onTap,
     required this.onLongPress,
@@ -582,8 +828,8 @@ class _HoverTileState extends State<_HoverTile> {
         onLongPress: widget.onLongPress,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          width: 104,
-          padding: const EdgeInsets.fromLTRB(8, 18, 8, 14),
+          width: _tileWidth,
+          padding: const EdgeInsets.fromLTRB(_tilePadH, 18, _tilePadH, 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
@@ -607,6 +853,10 @@ class _HoverTileState extends State<_HoverTile> {
           child: Stack(
             fit: StackFit.loose,
             clipBehavior: Clip.none,
+            /* the alignment centers the column of the badge and the
+               label: without it the column hugs the left edge when
+               the label runs narrower than the tile */
+            alignment: Alignment.topCenter,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -616,17 +866,22 @@ class _HoverTileState extends State<_HoverTile> {
                      stays under it */
                   widget.deleting
                       ? Stack(children: [
-                          _TileIcon(s),
+                          _TileIcon(s, icons: widget.icons),
                           const Positioned.fill(
                               child: _DeleteMark()),
                         ])
-                      : _TileIcon(s),
+                      : _TileIcon(s, icons: widget.icons),
                   const SizedBox(height: 10),
-                  Text(
-                    s.name.isEmpty ? s.domain : s.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  /* the label fits its box ( lot 154 ): a name that
+                     overflows by a few percents shrinks a little
+                     ( Mairie de Paris whole at 95 % ) instead of
+                     growing an ellipsis wider than the letters it
+                     eats */
+                  FitText(
+                    text: s.name.isEmpty ? s.domain : s.name,
                     style: const TextStyle(fontSize: kFsLabel),
+                    maxWidth: _tileWidth - 2 * _tilePadH,
+                    textAlign: TextAlign.center,
                   ),
                 ],
               ),
@@ -654,6 +909,119 @@ class _HoverTileState extends State<_HoverTile> {
   }
 }
 
+/* The row of the list view ( lot 154 ): the badge of the tile at the
+   left, the name and its domain beside, the same three dots under
+   the mouse, the same borders of the move and the delete modes. */
+class _ListRow extends StatefulWidget {
+  final bool moving;
+  final bool deleting;
+  final Shortcut shortcut;
+  final Favicons? icons;
+  final String tooltip;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final VoidCallback onMenu;
+  const _ListRow({
+    required this.moving,
+    required this.deleting,
+    required this.shortcut,
+    this.icons,
+    required this.tooltip,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onMenu,
+  });
+
+  @override
+  State<_ListRow> createState() => _ListRowState();
+}
+
+class _ListRowState extends State<_ListRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.shortcut;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: InkWell(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: widget.moving
+                    ? const Color(0xccffd25e)
+                    : widget.deleting
+                        ? const Color(0x80fa5252)
+                        : Colors.transparent,
+                width: 1.5),
+            color: widget.moving
+                ? const Color(0x24ffd25e)
+                : widget.deleting
+                    ? const Color(0x14fa5252)
+                    : Theme.of(context).colorScheme.onSurface
+                        .withOpacity(.04),
+          ),
+          child: Row(children: [
+            widget.deleting
+                ? Stack(children: [
+                    _TileIcon(s, icons: widget.icons),
+                    const Positioned.fill(child: _DeleteMark()),
+                  ])
+                : _TileIcon(s, icons: widget.icons),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LayoutBuilder(
+                      builder: (context, constraints) => FitText(
+                            text: s.name.isEmpty ? s.domain : s.name,
+                            style: const TextStyle(
+                                fontSize: kFsBody,
+                                fontWeight: FontWeight.w500),
+                            maxWidth: constraints.maxWidth,
+                          )),
+                  Text(
+                    s.domain,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: kFsMicro,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withOpacity(.55)),
+                  ),
+                ],
+              ),
+            ),
+            AnimatedOpacity(
+              opacity: _hover ? 1 : 0,
+              duration: const Duration(milliseconds: 120),
+              child: IconButton(
+                icon: const Icon(Icons.more_vert, size: 16),
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints(minWidth: 32, minHeight: 32),
+                tooltip: widget.tooltip,
+                onPressed: widget.onMenu,
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /* The badge of a tile: the deterministic gradient of the domain
    carries the initial of the site, the cached favicon paints on top
    when one arrives ( offline, a domain without an icon: the badge
@@ -661,7 +1029,8 @@ class _HoverTileState extends State<_HoverTile> {
    of 46 px, the radius of 14 px, the letter of 19 px bold. */
 class _TileIcon extends StatefulWidget {
   final Shortcut shortcut;
-  const _TileIcon(this.shortcut);
+  final Favicons? icons;
+  const _TileIcon(this.shortcut, {this.icons});
 
   @override
   State<_TileIcon> createState() => _TileIconState();
@@ -673,7 +1042,26 @@ class _TileIconState extends State<_TileIcon> {
   @override
   void initState() {
     super.initState();
-    favicons.pathOf(widget.shortcut.url).then((p) {
+    _load();
+  }
+
+  /* a tile that changes its shortcut ( a deletion shifts the grid,
+     the elements recycle without their keys ) reloads the icon of
+     its new address: the state keeps the path of the old one
+     otherwise and the favicons stay a step behind their names */
+  @override
+  void didUpdateWidget(covariant _TileIcon old) {
+    super.didUpdateWidget(old);
+    if (old.shortcut.url != widget.shortcut.url) {
+      _path = null;
+      _load();
+    }
+  }
+
+  void _load() {
+    (widget.icons ?? favicons)
+        .pathOf(widget.shortcut.url)
+        .then((p) {
       if (mounted) setState(() => _path = p);
     });
   }

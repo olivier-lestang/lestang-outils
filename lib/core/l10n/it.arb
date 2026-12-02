@@ -211,6 +211,12 @@
   "importes": "segnalibri importati",
   "aucun-favori": "Nessun preferito del browser trovato su questa macchina.",
   "suppression-terminee": "Eliminazione completata",
+  "trier": "Ordina",
+  "trier-date": "Data di aggiunta",
+  "trier-alpha": "Ordine alfabetico",
+  "affichage": "Vista",
+  "affichage-grille": "Griglia",
+  "affichage-liste": "Elenco",
   "historique": "Cronologia",
   "historique-note": "Le ultime 20 password, cancellate dopo 7 giorni.",
   "effacer-historique": "Cancellare la cronologia"

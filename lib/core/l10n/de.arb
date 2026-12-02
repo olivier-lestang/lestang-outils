@@ -211,6 +211,12 @@
   "importes": "Lesezeichen importiert",
   "aucun-favori": "Keine Browser-Lesezeichen auf diesem Rechner gefunden.",
   "suppression-terminee": "Löschen abgeschlossen",
+  "trier": "Sortieren",
+  "trier-date": "Hinzufügedatum",
+  "trier-alpha": "Alphabetische Reihenfolge",
+  "affichage": "Ansicht",
+  "affichage-grille": "Raster",
+  "affichage-liste": "Liste",
   "historique": "Verlauf",
   "historique-note": "Die letzten 20 Kennwörter, nach 7 Tagen gelöscht.",
   "effacer-historique": "Verlauf löschen"

@@ -37,4 +37,5 @@ flutter:
   assets:
     - assets/db/
     - assets/icon/
+    - assets/icon/meteo/
 

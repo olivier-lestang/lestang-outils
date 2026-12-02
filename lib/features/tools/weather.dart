@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,34 +21,93 @@ import 'package:lestang_outils/core/style.dart';
 
 /* ---------------- WMO codes: French labels and icons ---------------- */
 
-const _wmo = <int, List<String>>{
-  0: ['Ciel dégagé', '☀️'],
-  1: ['Peu nuageux', '🌤️'],
-  2: ['Partiellement nuageux', '⛅'],
-  3: ['Couvert', '☁️'],
-  45: ['Brouillard', '🌫️'],
-  48: ['Brouillard givrant', '🌫️'],
-  51: ['Bruine légère', '🌦️'],
-  53: ['Bruine', '🌦️'],
-  55: ['Bruine forte', '🌦️'],
-  61: ['Pluie légère', '🌧️'],
-  63: ['Pluie', '🌧️'],
-  65: ['Pluie forte', '🌧️'],
-  71: ['Neige légère', '🌨️'],
-  73: ['Neige', '🌨️'],
-  75: ['Neige forte', '❄️'],
-  77: ['Grésil', '🌨️'],
-  80: ['Averses légères', '🌦️'],
-  81: ['Averses', '🌦️'],
-  82: ['Averses fortes', '⛈️'],
-  85: ['Averses de neige', '🌨️'],
-  86: ['Fortes averses de neige', '❄️'],
-  95: ['Orage', '⛈️'],
-  96: ['Orage avec grêle', '⛈️'],
-  99: ['Orage violent', '⛈️'],
+const _wmo = <int, String>{
+  0: 'Ciel dégagé',
+  1: 'Peu nuageux',
+  2: 'Partiellement nuageux',
+  3: 'Couvert',
+  45: 'Brouillard',
+  48: 'Brouillard givrant',
+  51: 'Bruine légère',
+  53: 'Bruine',
+  55: 'Bruine forte',
+  56: 'Bruine verglaçante légère',
+  57: 'Bruine verglaçante forte',
+  61: 'Pluie légère',
+  63: 'Pluie',
+  65: 'Pluie forte',
+  66: 'Pluie verglaçante légère',
+  67: 'Pluie verglaçante forte',
+  71: 'Neige légère',
+  73: 'Neige',
+  75: 'Neige forte',
+  77: 'Grésil',
+  80: 'Averses légères',
+  81: 'Averses',
+  82: 'Averses fortes',
+  85: 'Averses de neige',
+  86: 'Fortes averses de neige',
+  95: 'Orage',
+  96: 'Orage avec grêle',
+  99: 'Orage violent',
 };
 
-List<String> wmoInfo(int code) => _wmo[code] ?? ['—', '🌡️'];
+/* the sky icons: one SVG asset per code, named after the official WMO
+   description, a white halo keeps them legible on light and dark
+   backgrounds, the gradients draw the relief; the moon takes over
+   the clear nights ( codes 0 and 1 ) */
+const _wmoIcon = <int, String>{
+  0: 'wmo-0-clear-sky',
+  1: 'wmo-1-mainly-clear',
+  2: 'wmo-2-partly-cloudy',
+  3: 'wmo-3-overcast',
+  45: 'wmo-45-fog',
+  48: 'wmo-48-rime-fog',
+  51: 'wmo-51-light-drizzle',
+  53: 'wmo-53-drizzle',
+  55: 'wmo-55-dense-drizzle',
+  56: 'wmo-56-light-freezing-drizzle',
+  57: 'wmo-57-dense-freezing-drizzle',
+  61: 'wmo-61-slight-rain',
+  63: 'wmo-63-moderate-rain',
+  65: 'wmo-65-heavy-rain',
+  66: 'wmo-66-light-freezing-rain',
+  67: 'wmo-67-heavy-freezing-rain',
+  71: 'wmo-71-slight-snowfall',
+  73: 'wmo-73-moderate-snowfall',
+  75: 'wmo-75-heavy-snowfall',
+  77: 'wmo-77-snow-grains',
+  80: 'wmo-80-slight-rain-showers',
+  81: 'wmo-81-rain-showers',
+  82: 'wmo-82-violent-rain-showers',
+  85: 'wmo-85-slight-snow-showers',
+  86: 'wmo-86-heavy-snow-showers',
+  95: 'wmo-95-thunderstorm',
+  96: 'wmo-96-thunderstorm-with-hail',
+  99: 'wmo-99-severe-thunderstorm-with-hail',
+};
+
+String wmoLabel(int code) => _wmo[code] ?? '—';
+
+/* an unexpected code falls back on the icon of its family */
+String wmoAsset(int code) {
+  final exact = _wmoIcon[code];
+  if (exact != null) return 'assets/icon/meteo/$exact.svg';
+  final family = code < 45
+      ? 3
+      : code < 51
+          ? 45
+          : code < 61
+              ? 53
+              : code < 71
+                  ? 63
+                  : code < 80
+                      ? 73
+                      : code < 95
+                          ? 81
+                          : 95;
+  return 'assets/icon/meteo/${_wmoIcon[family]}.svg';
+}
 
 /* ---------------- national sources per country ---------------- */
 
@@ -1264,7 +1324,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
   String _skyLabel(int? code) {
     if (code == null) return '';
     final t = widget.translator;
-    return _wmo.containsKey(code) ? t('wmo-$code') : wmoInfo(code)[0];
+    return _wmo.containsKey(code) ? t('wmo-$code') : wmoLabel(code);
   }
 
   /* one day of the forecast: the date, the sky, the probability of
@@ -1299,14 +1359,14 @@ class _WeatherScreenState extends State<WeatherScreen> {
             width: 24,
             child: sky == null
                 ? null
-                : /* the plain glyph of the sky, the hover tells the
+                : /* the SVG icon of the sky, the hover tells the
                    name of the weather ( brouillard, ciel dégagé,
                    bruine... ), the badge of the circle only crowded
                    the row */
                     Tooltip(
                   message: _skyLabel(sky),
-                  child: Text(wmoInfo(sky)[1],
-                      style: const TextStyle(fontSize: kFsCaption)),
+                  child: SvgPicture.asset(wmoAsset(sky),
+                      width: 18, height: 18),
                 )),
         SizedBox(
             width: 34,
@@ -1358,7 +1418,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
     final t = widget.translator;
     final reading = _readings[v.key()];
     final err = _errors[v.key()];
-    final info = reading == null ? null : wmoInfo(reading.code);
     /* the sun icons of the codes read wrong at night: the sunrise and
        the sunset of the city say if it is dark there, the clear and
        the mainly clear skies show the moon then; the rise and the
@@ -1369,16 +1428,18 @@ class _WeatherScreenState extends State<WeatherScreen> {
         srss[1] == null ||
         nowUtc.isBefore(srss[0]!) ||
         nowUtc.isAfter(srss[1]!);
-    final icon = (night && reading != null && reading.code <= 1)
-        ? '🌙'
-        : (info?[1] ?? '🌡️');
+    final icon = reading == null
+        ? null
+        : (night && reading.code <= 1
+            ? 'assets/icon/meteo/moon.svg'
+            : wmoAsset(reading.code));
     /* the label of the code lives in the glossary, the French text of
        the table stays the fallback */
     final label = reading == null
         ? ''
         : (_wmo.containsKey(reading.code)
             ? t('wmo-${reading.code}')
-            : info![0]);
+            : wmoLabel(reading.code));
     final bounds = weekBounds(reading?.days ?? const []);
     return SizedBox(
       width: 312,
@@ -1419,9 +1480,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
                   style: const TextStyle(color: Colors.red, fontSize: kFsLabel))
             else ...[
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                /* the plain glyph of the sky, the hover tells the
+                /* the SVG icon of the sky, the hover tells the
                    name of the weather; the circle of the badge went
-                   away, the glyph speaks alone */
+                   away, the icon speaks alone */
                 SizedBox(
                   width: 40,
                   height: 40,
@@ -1429,9 +1490,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     alignment: Alignment.center,
                     child: Tooltip(
                       message: label,
-                      child: Text(icon,
-                          style:
-                              const TextStyle(fontSize: kFsScreenTitle)),
+                      child: SvgPicture.asset(icon!,
+                          width: 30, height: 30),
                     ),
                   ),
                 ),
