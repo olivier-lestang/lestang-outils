@@ -14,6 +14,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'package:lestang_outils/core/frame_time.dart' show frameTimes;
+
 /* the glass fill and the glass border of the theme, shared by the
    card and by the pieces of glass the screens build themselves ( the
    shortcut tiles, the pills ): one place, every change */
@@ -93,23 +95,34 @@ class GlassCard extends StatelessWidget {
                     ]),
                 child: ClipRRect(
                     borderRadius: BorderRadius.circular(radius),
-                    child: BackdropFilter(
-                        filter: filter,
-                        child: Container(
-                            decoration: BoxDecoration(
-                              color: glassFill(dark),
-                              border: Border.all(color: glassBorder(dark)),
-                            ),
-                            child: Stack(children: [
-                              bar,
-                              Padding(
-                                  padding: EdgeInsets.only(
-                                      left: padding,
-                                      right: padding,
-                                      top: padding + barHeight,
-                                      bottom: padding),
-                                  child: child),
-                            ])))))));
+                    /* the blur asks the GPU at every frame ( the 18 px
+                       backdrop filter is the most expensive piece of
+                       the interface ): the automatic mode of lot 159
+                       takes it away when the frames drag on a weak
+                       machine, the translucency stays */
+                    child: ListenableBuilder(
+                        listenable: frameTimes.blurEnabled,
+                        builder: (_, _) {
+                          final glass = Container(
+                              decoration: BoxDecoration(
+                                color: glassFill(dark),
+                                border: Border.all(color: glassBorder(dark)),
+                              ),
+                              child: Stack(children: [
+                                bar,
+                                Padding(
+                                    padding: EdgeInsets.only(
+                                        left: padding,
+                                        right: padding,
+                                        top: padding + barHeight,
+                                        bottom: padding),
+                                    child: child),
+                              ]));
+                          return frameTimes.blurEnabled.value
+                              ? BackdropFilter(
+                                  filter: filter, child: glass)
+                              : glass;
+                        })))));
   }
 }
 

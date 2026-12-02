@@ -760,6 +760,19 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 159, flou automatique des blocs** : l'app surveille ses
+  propres frames ( le FrameTiming de dart:ui remonte à chaque
+  image rendue ) au lieu de deviner la machine : une fenêtre
+  glissante de 240 frames garde la moyenne, trois évaluations
+  lentes de suite ( moyenne au-dessus de 24 ms ) déclarent la
+  machine lente et retirent le flou translucide des blocs pour
+  toute la session ( un flou qui reviendrait asphyxierait les
+  frames à nouveau, l'hystérésis sert l'utilisateur ), la
+  carte garde son fond translucide seul. Les réglages portent
+  le choix Automatique / Activé / Désactivé ( préférence « flou »,
+  automatique par défaut ) et affichent le frame time moyen en
+  direct avec son fps. Le verdict se relance au prochain
+  démarrage de l'app.
 - **Lot 158, phase lunaire dans la météo** : huit icônes de lune
   rejoignent assets/icon/meteo/ ( nouvelle lune, croissants,
   quartiers, gibbeuses, pleine lune, mêmes relief et halo que les

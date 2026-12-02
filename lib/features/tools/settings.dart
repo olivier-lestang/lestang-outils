@@ -1,5 +1,7 @@
-/* Settings: language, theme, card order, preference backup.
-   The choices live in shared_preferences. SPDX-License-Identifier: MIT. */
+/* Settings: language, theme, card order, preference backup, the
+   global browser, the blur of the glass blocks and its live frame
+   time ( lot 159 ). The choices live in shared_preferences.
+   SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/card_registry.dart' show categoryKeys;
+import 'package:lestang_outils/core/frame_time.dart' show BlurMode, frameTimes;
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 
@@ -221,6 +224,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
         subtitle: Text(t('navigateur-par-tuile-aide'),
             style: const TextStyle(fontSize: kFsLabel)),
       ),
+      const SizedBox(height: 16),
+      /* the blur of the glass blocks ( lot 159 ): automatic ( the
+         verdict of the frame times, the blur steps away on the
+         machine that rams it ), always on, always off; the live
+         frame time of the app reads under it */
+      Text(t('flou'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 6),
+        child: Text(t('flou-aide'),
+            style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
+      ),
+      ListenableBuilder(
+          listenable: frameTimes,
+          builder: (_, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(spacing: 8, children: [
+                      for (final m in BlurMode.values)
+                        ChoiceChip(
+                          label: Text(t(m == BlurMode.auto
+                              ? 'flou-auto'
+                              : m == BlurMode.on
+                                  ? 'flou-actif'
+                                  : 'flou-desactive')),
+                          selected: frameTimes.mode == m,
+                          onSelected: (_) => frameTimes.setMode(m),
+                        ),
+                    ]),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                          '${t('frame-time')} : '
+                          '${frameTimes.averageMs.toStringAsFixed(1)} ms '
+                          '(${frameTimes.fps.round()} fps)',
+                          style: const TextStyle(
+                              fontSize: kFsLabel, color: Colors.grey)),
+                    ),
+                  ])),
       const SizedBox(height: 16),
       Text(t('defs-wikt'),
           style: const TextStyle(fontWeight: FontWeight.w600)),

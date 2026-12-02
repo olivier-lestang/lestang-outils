@@ -16,6 +16,7 @@ import 'package:window_manager/legacy.dart';
 import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/card_registry.dart';
 import 'package:lestang_outils/core/database.dart' as db;
+import 'package:lestang_outils/core/frame_time.dart' show frameTimes;
 import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/cards_icons.dart';
 import 'package:lestang_outils/core/panel_icons.dart';
@@ -284,6 +285,11 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    /* the frame times start here: the engine reports every frame,
+       the automatic mode of the glass blur reads the verdict and
+       the settings display the live average ( lot 159 ) */
+    frameTimes.start();
+    frameTimes.readMode();
     _memoryCtl.onTrimIdle = _trimIdleCaches;
     _memoryCtl.refresh();
     _scheduleTrim();
