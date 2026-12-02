@@ -760,6 +760,34 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 161, organiseur de pages PDF** : nouvelle carte
+  'pdf-pages' de la catégorie Outils ( entre le compresseur et le QR
+  code, lib/features/tools/pdf_pages.dart + pdf_pages_model.dart ),
+  le compresseur du lot 72 reste intact. Le document s'ouvre par
+  pdfium ( package pdfrx 3.2, licence MIT, aucune dépendance de
+  production au-dessus de MIT ou Apache ), la grille de vignettes
+  vivantes réordonne par glisser-déposer ( package reorderable_grid
+  1.0.13, MIT ), un tap sélectionne, les petits boutons pivotent (
+  90 degrés cumulés ) et suppriment. L'export PDF reconstruit un
+  vrai document pdfium à partir des pages conservées, chaque page
+  enveloppée dans sa rotation : les vecteurs et le texte ne
+  rastérisent jamais. L'export JPEG demande un dossier, rend chaque
+  page conservée au DPI choisi ( 72/96/150/220 ) puis encode en
+  JPEG ( package image ) avec des noms numérotés et incrémentés
+  ( document-001.jpg, document-002.jpg... ), la série saute par-
+  dessus les fichiers existants du dossier. La sélection commande
+  l'export quand elle existe, toutes les pages affichées sinon.
+  Le modèle pur ( ordre, sélection, numérotation, BGRA vers JPEG )
+  vit sans import de plugin, test/pdf_pages_test.dart le couvre
+  ( 7 tests, 104 au total ) ; pdfrxFlutterInitialize s'appelle avant
+  le premier PdfDocument.openFile. ATTENTION Windows : pdfrx
+  construit par liens symboliques, le mode Développeur de Windows
+  doit être activé avant flutter run -d windows ( sinon erreur du
+  build ), la CI ubuntu n'est pas concernée. Après git pull :
+  flutter pub get, flutter analyze, flutter test, puis vérif
+  visuelle ( ouvrir un PDF, réordonner deux pages, en pivoter une,
+  en supprimer une, exporter en PDF puis en JPEG et vérifier la
+  numérotation ).
 - **Lot 159, flou automatique des blocs** : l'app surveille ses
   propres frames ( le FrameTiming de dart:ui remonte à chaque
   image rendue ) au lieu de deviner la machine : une fenêtre
