@@ -71,11 +71,11 @@ final _tints = [for (final c in conjTintColors) _solid(c)];
    document carries the fonts, the styles carry the colours */
 const _ink10 = pw.TextStyle(fontSize: 10, color: _ink);
 const _grey9 = pw.TextStyle(fontSize: 9, color: _grey);
-final _title10 = pw.TextStyle(
+const _title10 = pw.TextStyle(
     fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: _ink);
-final _head11 = pw.TextStyle(
+const _head11 = pw.TextStyle(
     fontSize: 11, fontWeight: pw.FontWeight.bold, color: _burgundy);
-final _boldBurgundy = pw.TextStyle(
+const _boldBurgundy = pw.TextStyle(
     fontSize: 10, color: _burgundy, fontWeight: pw.FontWeight.bold);
 
 /* The first letter in uppercase, the rest unchanged */
@@ -109,7 +109,7 @@ Future<Uint8List> verbPdf(ConjugTables j, Translator t, String v,
   final moods = j.render(v, clitic: clitic);
   final content = <pw.Widget>[
     pw.Text(cap['titre'] ?? v,
-        style: pw.TextStyle(
+        style: const pw.TextStyle(
             fontSize: 20, fontWeight: pw.FontWeight.bold, color: _ink)),
   ];
   if (cap.containsKey('auxiliaire')) {
@@ -239,7 +239,7 @@ List<pw.Widget> _englishGrid(ConjugTables j, String v) {
                 pw.Padding(
                     padding: const pw.EdgeInsets.all(4),
                     child: pw.Text(r['verbe']!,
-                        style: pw.TextStyle(
+                        style: const pw.TextStyle(
                             fontSize: 10,
                             color: _ink,
                             fontWeight: pw.FontWeight.bold))),
@@ -258,5 +258,5 @@ List<pw.Widget> _englishGrid(ConjugTables j, String v) {
 pw.Widget _gridHead(String s) => pw.Padding(
     padding: const pw.EdgeInsets.all(4),
     child: pw.Text(s,
-        style: pw.TextStyle(
+        style: const pw.TextStyle(
             fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: _burgundy)));

@@ -10,7 +10,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:lestang_outils/core/l10n.dart' show translate;
+import 'package:lestang_outils/core/app_scope.dart' show AppScope;
 import 'package:lestang_outils/core/floating_box.dart';
 import 'package:lestang_outils/core/search_bar.dart';
 import 'package:lestang_outils/core/countries.dart' show countryName;
@@ -253,6 +253,8 @@ Future<void> mapSettingsDialog(
     void Function()? onPickCities,
   }) async {
   var style = worldStyle;
+  /* the labels follow the interface language through the root scope */
+  final t = AppScope.of(context).translator;
   var center = worldCenter;
   var disputed = conflicts;
   await showFloatingBox<void>(
@@ -262,14 +264,14 @@ Future<void> mapSettingsDialog(
                 child: ListView(shrinkWrap: true, children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                    child: Text(translate('reglages-carte'),
+                    child: Text(t('reglages-carte'),
                         style: Theme.of(context).textTheme.titleMedium),
                   ),
                   for (final e
                       in (cardGroups[map] ?? const <String, CardGroup>{})
                           .entries)
                     SwitchListTile(
-                      title: Text(translate(e.value.title)),
+                      title: Text(t(e.value.title)),
                       value: groups[e.key] ?? true,
                       onChanged: (value) {
                         setSheet(() {});
@@ -280,12 +282,12 @@ Future<void> mapSettingsDialog(
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                      child: Text(translate('dlg-contestees')),
+                      child: Text(t('dlg-contestees')),
                     ),
                     ListTile(
                       leading: const Icon(Icons.public),
-                      title: Text(translate('dlg-contestees')),
-                      subtitle: Text(translate('dlg-choisir-vues')),
+                      title: Text(t('dlg-contestees')),
+                      subtitle: Text(t('dlg-choisir-vues')),
                       trailing: disputed.values.any((v) => v.isNotEmpty)
                           ? Badge(
                               label:
@@ -303,11 +305,11 @@ Future<void> mapSettingsDialog(
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                      child: Text(translate('dlg-apparence')),
+                      child: Text(t('dlg-apparence')),
                     ),
                     for (final s in styleLabels.keys)
                       RadioListTile<String>(
-                        title: Text(translate(styleLabels[s] ?? s)),
+                        title: Text(t(styleLabels[s] ?? s)),
                         value: s,
                         groupValue: style,
                         onChanged: (value) {
@@ -319,11 +321,11 @@ Future<void> mapSettingsDialog(
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                      child: Text(translate('dlg-centrage')),
+                      child: Text(t('dlg-centrage')),
                     ),
                     for (final c in worldCenters)
                       RadioListTile<double>(
-                        title: Text(translate(c.title)),
+                        title: Text(t(c.title)),
                         value: c.value,
                         groupValue: center,
                         onChanged: (value) {
@@ -334,8 +336,8 @@ Future<void> mapSettingsDialog(
                       ),
                     ListTile(
                       leading: const Icon(Icons.location_city),
-                      title: Text(translate('dlg-villes-marquees')),
-                      subtitle: Text(translate('dlg-choisir-villes')),
+                      title: Text(t('dlg-villes-marquees')),
+                      subtitle: Text(t('dlg-choisir-villes')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: onPickCities,
                     ),
@@ -352,6 +354,8 @@ Future<void> disputedBordersDialog(
     BuildContext context,
     Map<String, String> conflicts,
     void Function(Map<String, String> updated) onChange) async {
+  /* the labels follow the interface language through the root scope */
+  final t = AppScope.of(context).translator;
   /* the neutral label and the value of each radio: the de facto
      situations read as such, the others as neutral; the labels are
      keys of the glossary */
@@ -395,7 +399,7 @@ Future<void> disputedBordersDialog(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                    child: Text(translate('dlg-contestees'),
+                    child: Text(t('dlg-contestees'),
                         style: Theme.of(context).textTheme.titleMedium),
                   ),
                   Flexible(
@@ -403,13 +407,13 @@ Future<void> disputedBordersDialog(
                     for (final e in disputedGroups.entries) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                        child: Text(translate('conflit-${e.key}'),
+                        child: Text(t('conflit-${e.key}'),
                             style:
                                 Theme.of(context).textTheme.titleSmall),
                       ),
                       RadioListTile<String>(
                         dense: true,
-                        title: Text(translate(neutralLabels[e.key] ?? 'neutre')),
+                        title: Text(t(neutralLabels[e.key] ?? 'neutre')),
                         value: '',
                         groupValue: current[e.key] ?? '',
                         onChanged: (value) {
@@ -423,7 +427,7 @@ Future<void> disputedBordersDialog(
                       for (final v in views[e.key] ?? const <List<String>>[])
                         RadioListTile<String>(
                           dense: true,
-                          title: Text(translate(v[1])),
+                          title: Text(t(v[1])),
                           value: v[0],
                           groupValue: current[e.key] ?? '',
                           onChanged: (value) {
@@ -448,6 +452,8 @@ Future<void> disputedBordersDialog(
 Future<void> worldCitiesDialog(BuildContext context,
     List<WorldCity> cities, Set<String> hidden,
     void Function(Set<String> updated) onChange) async {
+  /* the labels follow the interface language through the root scope */
+  final t = AppScope.of(context).translator;
   /* the box owns its copy of the hidden set: the checkboxes used to
      read the set of the opening, every tick after the first rebuilt
      on a stale copy and the changes fought each other */
@@ -460,7 +466,7 @@ Future<void> worldCitiesDialog(BuildContext context,
     byCountry.putIfAbsent(c.cc, () => []).add(c);
   }
   String cname(String cc) =>
-      countryName(cc, byCountry[cc]!.first.country);
+      countryName(cc, byCountry[cc]!.first.country, t.language);
   final countries = byCountry.keys.toList()
     ..sort((a, b) => cname(a).compareTo(cname(b)));
   for (final cc in countries) {
@@ -473,13 +479,13 @@ Future<void> worldCitiesDialog(BuildContext context,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                    child: Text(translate('dlg-villes-marquees'),
+                    child: Text(t('dlg-villes-marquees'),
                         style: Theme.of(context).textTheme.titleMedium),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
-                        '${cities.length - hiddenNow.length} ${translate('dlg-sur')} ${cities.length}'),
+                        '${cities.length - hiddenNow.length} ${t('dlg-sur')} ${cities.length}'),
                   ),
                   /* the filter reads the names of the cities and the
                      names of their countries, the shared glass bar
@@ -490,7 +496,7 @@ Future<void> worldCitiesDialog(BuildContext context,
                     child: SearchBarTemplate(
                       controller: q,
                       glow: false,
-                      hint: translate('dlg-filtrer'),
+                      hint: t('dlg-filtrer'),
                       onChanged: (_) => setSheet(() {}),
                     ),
                   ),
@@ -503,7 +509,7 @@ Future<void> worldCitiesDialog(BuildContext context,
                             onChange(<String>{});
                             setSheet(() {});
                           },
-                          child: Text(translate('dlg-tout-afficher'))),
+                          child: Text(t('dlg-tout-afficher'))),
                       TextButton(
                           onPressed: () {
                             hiddenNow = cities
@@ -512,7 +518,7 @@ Future<void> worldCitiesDialog(BuildContext context,
                             onChange({...hiddenNow});
                             setSheet(() {});
                           },
-                          child: Text(translate('dlg-aucune'))),
+                          child: Text(t('dlg-aucune'))),
                     ]),
                   ),
                   /* the rows of the list: a country header then its

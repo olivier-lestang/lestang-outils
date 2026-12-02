@@ -18,8 +18,8 @@ import 'package:lestang_outils/features/chinois/speech.dart';
 
 /* the word carries its meaning in the language of the user when the
    French table covers it, in English otherwise */
-String hskMeaning(HskWord word) =>
-    appLanguage == 'fr' ? hskFrench(word.hanzi) ?? word.meaning : word.meaning;
+String hskMeaning(HskWord word, String language) =>
+    language == 'fr' ? hskFrench(word.hanzi) ?? word.meaning : word.meaning;
 
 /* the writing of one word: the strokes of every character run on one
    controller, the characters without a median table stay plain */
@@ -84,7 +84,7 @@ class _StrokeDialogState extends State<_StrokeDialog>
     final t = widget.translator;
     final scheme = Theme.of(context).colorScheme;
     const side = 158.0;
-    final meaning = hskMeaning(widget.word);
+    final meaning = hskMeaning(widget.word, t.language);
     return SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(

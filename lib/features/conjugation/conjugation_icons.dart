@@ -140,7 +140,7 @@ class _PortugalPainter extends CustomPainter {
     canvas.drawRRect(
         RRect.fromRectAndRadius(
             Rect.fromCenter(
-                center: Offset(24 * 2 / 5, 8), width: 1.8, height: 4.2),
+                center: const Offset(24 * 2 / 5, 8), width: 1.8, height: 4.2),
             const Radius.circular(.4)),
         Paint()..color = const Color(0xffffffff));
     final blue = Paint()..color = const Color(0xff001e5c);

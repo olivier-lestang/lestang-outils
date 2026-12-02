@@ -91,7 +91,7 @@ MapSettings worldSettings(bool light, [WorldStyle? style, bool equalEarth = true
       'frontieres': StrokeStyle(st.border, 0.4, fill: st.land, closes: true),
     },
     {
-      'villes': PointStyle(const Color(0xffe03131), 1.8, minZoom: -1),
+      'villes': const PointStyle(Color(0xffe03131), 1.8, minZoom: -1),
     },
     {
       /* the labels only appear on zoom: at the scale of the whole
