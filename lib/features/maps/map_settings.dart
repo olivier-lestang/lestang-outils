@@ -28,23 +28,26 @@ class CardGroup {
       {this.layers = const [], this.points = const []});
 }
 
-/* the groups of each map, those of the web dialogs */
+/* the groups of each map, those of the web dialogs; the order lines
+   the chips of the legend up, one block per line ( the breaks of
+   cardGroupBreaks below ) */
 const cardGroups = <String, Map<String, CardGroup>>{
   'france': {
+    'regions': CardGroup('grp-regions', layers: ['regions']),
     'departements': CardGroup('grp-departements',
         layers: ['departements', 'contour']),
+    'villes': CardGroup('grp-villes',
+        layers: ['communes'],
+        points: ['grandes-villes', 'chefs-lieux', 'villes',
+            'sous-prefectures']),
+    'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
+    'zee': CardGroup('grp-zee', layers: ['zee']),
     'autoroutes': CardGroup('grp-autoroutes', layers: ['autoroutes']),
     'nationales': CardGroup('grp-nationales', layers: ['nationales']),
     'departementales': CardGroup('grp-departementales',
         layers: ['departementales']),
     'lgv': CardGroup('grp-lgv',
         layers: ['lgv'], points: ['lgv-stations']),
-    'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
-    'zee': CardGroup('grp-zee', layers: ['zee']),
-    'villes': CardGroup('grp-villes',
-        layers: ['communes'],
-        points: ['grandes-villes', 'chefs-lieux', 'villes',
-            'sous-prefectures']),
     'transilien': CardGroup('grp-transilien',
         layers: ['paris', 'villes-transports'],
         points: ['stations', 'paris-stations']),
@@ -60,21 +63,20 @@ const cardGroups = <String, Map<String, CardGroup>>{
   },
   'union': {
     'membres': CardGroup('grp-membres', layers: ['membres']),
-    'autres': CardGroup('grp-autres',
+    'autres': CardGroup('grp-etats',
         layers: ['hors-ue', 'hors-ue-2', 'hors-ue-3', 'autres']),
     'zee': CardGroup('grp-zee', layers: ['zee']),
     'lacs': CardGroup('grp-lacs', layers: ['lacs']),
     'lacs-fins': CardGroup('grp-lacs-fins', layers: ['lacs-fins']),
     'fleuves': CardGroup('grp-fleuves', layers: ['fleuves', 'grands-fleuves']),
-    'eroutes': CardGroup('grp-eroutes', layers: ['eroutes']),
-    'voisins': CardGroup('grp-voisins',
+    'departementales': CardGroup('grp-departementales',
         layers: ['routes-voisins-brutes']),
     'lgv': CardGroup('grp-lgv',
         layers: ['lgv'], points: ['lgv-stations']),
     'capitales': CardGroup('grp-capitales', points: ['capitales']),
     'villes': CardGroup('grp-villes', points: ['villes']),
     'panonceaux': CardGroup('grp-panonceaux',
-        points: ['refs-aut', 'refs-rn', 'refs-rd', 'refs-er']),
+        points: ['refs-aut', 'refs-rn', 'refs-rd']),
   },
   'monde': {
     'nuit': CardGroup('grp-nuit'),
@@ -112,6 +114,30 @@ const worldCenters = <WorldCenter>[
   WorldCenter(-90.0, 'centre-ameriques'),
   WorldCenter(150.0, 'centre-oceanie'),
 ];
+
+/* the lines after which the chips of the legend go down a line: the
+   states and the waters first, the roads then, the transports last */
+const cardGroupBreaks = <String, Set<String>>{
+  'france': {'zee', 'departementales'},
+  'union': {'autres', 'departementales', 'lgv'},
+};
+
+/* the public transports of the cities wait for the approach of the
+   scale: the lit buttons keep their word only when the bar of the
+   map reads ten kilometres or less, the high-speed lines answer at
+   every scale ( their keys stay out of the set ) */
+const publicTransportKeys = <String>{
+  'paris',
+  'villes-transports',
+  'stations',
+  'paris-stations',
+};
+const kTransportScaleKm = 10.0;
+
+/* the persistent name of a city reads the bar too: one kilometre or
+   less, the labels would crowd the whole country at rest, the bubble
+   of the pointer tells the name elsewhere */
+const kCityLabelScaleKm = 1.0;
 
 /* does the key of a layer or of a point group belong to a lit group?
    a key outside every group stays visible */

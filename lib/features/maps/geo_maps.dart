@@ -80,6 +80,12 @@ MapSettings franceSettings(bool light) => MapSettings(
         'contour': StrokeStyle(
             light ? const Color(0xff495057) : const Color(0xffced4da), 1.2,
             closes: true),
+        /* the outlines of the regions above the departments of the
+           same tint: the Régions switch lights them, coarser rings
+           over the finer ones */
+        'regions': StrokeStyle(
+            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2,
+            closes: true),
         'autoroutes': StrokeStyle(
             light ? const Color(0xffc92a2a) : const Color(0xffff8787), 1.0),
         'nationales': StrokeStyle(
@@ -189,9 +195,6 @@ MapSettings unionSettings(bool light) => MapSettings(
             light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.7),
         'grands-fleuves': StrokeStyle(
             light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 1.0),
-        'eroutes': StrokeStyle(
-            light ? const Color(0xff2f9e44) : const Color(0xff69db7c), 1.4,
-            fill: null),
         'routes-voisins-brutes': StrokeStyle(
             light ? const Color(0x88a8891c) : const Color(0x88d4b83a), 0.5),
         'lgv': StrokeStyle(
@@ -261,6 +264,15 @@ double scaleDistance(double kmPerPx, [double maxWidth = 90]) {
     if (t <= maxWidth * kmPerPx) dist = t;
   }
   return dist;
+}
+
+/* the kilometres one screen pixel weighs: one plane unit reads a
+   degree of latitude on the two cards of the countries, the whole
+   equator spread over the width of the world; the gates of the
+   layers and the labels of the cities read the bar through it */
+double kmPerPixel(String map, Rect bounds, double scale, double zoom) {
+  final kmPerUnit = map == 'monde' ? 111.32 * 360 / bounds.width : 111.32;
+  return kmPerUnit / (scale * zoom);
 }
 
 /* the label of the bar: metres under the kilometre, whole kilometres
@@ -900,6 +912,10 @@ class MapPainter extends CustomPainter {
        map: the off-screen strokes stay out of the drawn path at a
        high zoom, the chip machines raster only what the eye sees */
     final visible = MatrixUtils.transformRect(m, Offset.zero & size);
+    /* the kilometres of one pixel of the screen, the reading of the
+       bar: the gates of the transports and of the labels answer it */
+    final kmPerPx = kmPerPixel(map, b, scale, zoom);
+    final barKm = scaleDistance(kmPerPx);
 
     final style = worldStyle ?? worldStyles['ocean']!;
     /* the rectangle behind the globe stays grey: in Equal Earth the
@@ -969,6 +985,12 @@ class MapPainter extends CustomPainter {
          of the web ( sc >= 90 pixels per degree ): the outlines of the
          towns would smother the whole country at rest */
       if (map == 'france' && e.key == 'communes' && scale * zoom < 90) {
+        continue;
+      }
+      /* the public transports wait for the approach of the scale: the
+         lit buttons keep their word under ten kilometres of bar, the
+         high-speed lines answer at every scale */
+      if (publicTransportKeys.contains(e.key) && barKm > kTransportScaleKm) {
         continue;
       }
       /* the tiled pass above already stroked the world borders, the
@@ -1065,8 +1087,7 @@ class MapPainter extends CustomPainter {
        whole country their rings weigh less than a pixel, they arrive
        with the zoom instead of painting noise ( lot 133, the rings
        of the Union card, lon/lat degrees ) */
-    if (map == 'france' &&
-        scaleDistance(111.32 / (scale * zoom)) <= 200) {
+    if (map == 'france' && barKm <= 200) {
       final fill = Paint()
         ..color =
             light ? const Color(0xffc3ccd9) : const Color(0xff3d4668);
@@ -1093,6 +1114,11 @@ class MapPainter extends CustomPainter {
       final st = e.value;
       final minZoom = st.minZoom ?? 0;
       if (zoom < minZoom) continue;
+      /* the stations of the transports wait for the scale like their
+         lines: no point of a family the map keeps off the screen */
+      if (publicTransportKeys.contains(e.key) && barKm > kTransportScaleKm) {
+        continue;
+      }
       final paint = Paint()..color = st.color;
       for (final pt in list) {
         final pos = _toScreen(pt.x, pt.y, toPlane);
@@ -1105,7 +1131,13 @@ class MapPainter extends CustomPainter {
         canvas.drawCircle(pos, st.radius * inverseScale, paint);
       }
       final labelZoom = settings.labelsMinZoom[e.key];
-      if (labelZoom != null && zoom >= labelZoom) {
+      /* the persistent name of a city reads the bar: one kilometre or
+         less on the cards of the countries, the bubble of the pointer
+         answers the rest; the world keeps the zoom of the web */
+      if (labelZoom != null &&
+          (map == 'monde'
+              ? zoom >= labelZoom
+              : barKm <= kCityLabelScaleKm)) {
         for (final pt in list) {
           _label(canvas, pt.name, _toScreen(pt.x, pt.y, toPlane),
               offset: (st.radius + 2) * inverseScale,
@@ -1120,7 +1152,6 @@ class MapPainter extends CustomPainter {
         'refs-aut': [const Color(0xffd0141a), Colors.white],
         'refs-rn': [const Color(0xffd0141a), Colors.white],
         'refs-rd': [const Color(0xffe8c220), Colors.black],
-        'refs-er': [const Color(0xff1a8f3c), Colors.white],
       };
       for (final e in shields.entries) {
         final list = points[e.key];
@@ -1445,6 +1476,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'voisins',
       'departements',
       'contour',
+      'regions',
       'zee',
       'fleuves',
       'departementales',
@@ -1465,7 +1497,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'fleuves',
       'grands-fleuves',
       'routes-voisins-brutes',
-      'eroutes',
       'lgv'
     ],
     'monde': worldLayers,
@@ -1485,8 +1516,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'lgv-stations',
       'refs-aut',
       'refs-rn',
-      'refs-rd',
-      'refs-er'
+      'refs-rd'
     ],
     'monde': worldPoints,
   };
@@ -1864,6 +1894,17 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final px = (scene.dx - fit.dx) / scale;
     final py = (fit.dy - scene.dy) / scale;
     final shown = _visiblePoints();
+    /* the stations out of the scale of the transports stay silent:
+       the pointer names nothing the map does not show */
+    if (widget.map != 'monde') {
+      final barKm = scaleDistance(kmPerPixel(
+          widget.map, b, fit.scale,
+          _transformation.value.getMaxScaleOnAxis()));
+      if (barKm > kTransportScaleKm) {
+        shown.removeWhere(
+            (k, _) => publicTransportKeys.contains(k));
+      }
+    }
     if (widget.map == 'monde') {
       /* the hover of a ruler names it, like the legend of a chart */
       if (rulers) {
@@ -2413,7 +2454,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         children: [
           for (final e
               in (cardGroups[widget.map] ?? const <String, CardGroup>{})
-                  .entries)
+                  .entries) ...[
             FilterChip(
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
@@ -2430,6 +2471,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 _armMinute();
               },
             ),
+            /* the line breaks of the legend: one block per line, the
+               groups of cardGroupBreaks close theirs */
+            if ((cardGroupBreaks[widget.map] ?? const <String>{})
+                .contains(e.key))
+              const SizedBox(width: double.infinity, height: 0),
+          ],
         ],
       );
 
@@ -2470,10 +2517,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               rulers: widget.map == 'monde' && (_groups['regles'] ?? true),
               inverseScale: inverseScale);
           /* one plane unit: a degree of latitude on the countries, the
-             whole equator spread over the width of the world */
-          final kmPerUnit =
-              widget.map == 'monde' ? 111.32 * 360 / b.width : 111.32;
-          final kmPerPx = kmPerUnit / (fit.scale * zoom);
+             whole equator spread over the width of the world; the
+             bar and the gates of the layers read the same helper */
+          final kmPerPx =
+              kmPerPixel(widget.map, b, fit.scale, zoom);
           final dist = scaleDistance(kmPerPx);
           final px = (dist / kmPerPx).roundToDouble();
           final label = scaleLabel(dist);
