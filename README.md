@@ -760,6 +760,33 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 154, raccourcis centrés, triés et roulants** : les tuiles
+  centrent leur icône et leur titre ( la colonne du badge collait à
+  gauche quand le titre courait plus court que la tuile, le Stack
+  du badge centre maintenant sa colonne ), et le titre qui déborde
+  à peine rétrécit au lieu de pousser des points de suspension plus
+  larges que les lettres qu'ils mangent ( nouveau module partagé
+  lib/core/fit_text.dart, mesuré au TextPainter : le texte entier
+  s'il tient, réduit à 86 % au minimum s'il déborde d'un poil,
+  sinon l'ellipse au vrai caractère en coupant le moins de lettres ).
+  La suppression d'une tuile recharge la favicon de la tuile qui
+  prend sa place ( l'état du badge gardait l'icône de l'ancien
+  site ). Les favicons traversent maintenant les redirections (
+  leboncoin.com atterrit sur leboncoin.fr et son favicon répond ),
+  lisent les pages d'erreur et les murs anti-bots qui portent leurs
+  <link rel=icon> ( le 404 de boulanger pointe son paquet
+  statique, le 403 de darty déclare son logo en data: ), essaient
+  le domaine nu quand le www. refuse l'application (
+  www.cdiscount.com répond 403, cdiscount.com répond l'icône ).
+  L'en-tête gagne une liste Trier ( date d'ajout, ordre
+  alphabétique ; l'alphabet ne trie que la vue, l'ordre sur le
+  disque reste celui des ajouts, Déplacer s'efface le temps du
+  tri alphabétique ) et une liste Affichage ( grille, liste : la
+  liste épèle le domaine sous le nom ), les deux choix persistent
+  entre les lancements. La zone des tuiles défile derrière un
+  ascenseur qui ne se réveille que lorsque le contenu dépasse la
+  carte. Clés l10n trier, trier-date, trier-alpha, affichage,
+  affichage-grille, affichage-liste dans les huit ARB.
 - **Lot 153, cartes corrigées et règles du monde** : la France garde sa
   métropole et la Corse vertes quand tout est décoché ( le contour du
   pays quitte le groupe des départements, la teinte voyage avec lui,
