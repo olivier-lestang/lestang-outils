@@ -13,6 +13,10 @@ void main() {
   testWidgets('the list view spells the domain under the name', _listView);
   testWidgets('a tile that shifts reloads the favicon of its new site',
       _faviconFollows);
+  testWidgets('a nameless shortcut borrows the title of its site',
+      _titleAuto);
+  testWidgets('a tile without its favicon wears its initial', _noIcon);
+  test('the records keep their favicon switch', _recordNoIcon);
 }
 
 /* The fake favicon store of the deterministic tests: the path of a
@@ -22,6 +26,11 @@ class _FakeFavicons extends Favicons {
   @override
   Future<String?> pathOf(String url) async =>
       '${Uri.tryParse(url)?.host ?? ''}.png';
+
+  /* the title the site answers to a nameless shortcut ( lot 157 ) */
+  @override
+  Future<String?> pageTitleOf(String url) async =>
+      'Le titre de ${Uri.tryParse(url)?.host}';
 }
 
 Future<void> _pump(WidgetTester tester, Map<String, Object> prefs) async {
@@ -128,4 +137,73 @@ Future<void> _faviconFollows(WidgetTester tester) async {
           w.image is FileImage &&
           (w.image as FileImage).file.path == 'alpha.example.com.png'),
       findsNothing);
+}
+
+/* A shortcut added without a name borrows the title of the site it
+   lands on ( lot 157 ): the page answers after its redirects, the
+   fallback host stays away when the site speaks. */
+Future<void> _titleAuto(WidgetTester tester) async {
+  await _pump(tester, {
+    'raccourcis': <String>[],
+  });
+  /* the Add tile opens the dialog */
+  await tester.tap(find.text('Ajouter').last);
+  await tester.pumpAndSettle();
+  /* the name stays empty, the address alone answers */
+  await tester.enterText(find.byType(TextField).last, 'leboncoin.fr');
+  await tester.tap(find.text('Enregistrer'));
+  await tester.pumpAndSettle();
+  expect(
+      find.byWidgetPredicate((w) =>
+          w is FitText && w.text == 'Le titre de www.leboncoin.fr'),
+      findsOneWidget);
+  expect(
+      find.byWidgetPredicate(
+          (w) => w is FitText && w.text == 'www.leboncoin.fr'),
+      findsNothing);
+}
+
+/* A tile without its favicon ( lot 157 ) keeps the badge of its
+   initial: the placeholder of a walled site never paints. */
+Future<void> _noIcon(WidgetTester tester) async {
+  await _pump(tester, {
+    'raccourcis': [
+      'Darty\thttps://www.darty.com\tglobal\t\t1',
+      'Bravo\thttps://bravo.example.com',
+    ],
+  });
+  /* the neighbour wears the favicon of its host, the walled tile
+     keeps its badge */
+  expect(
+      find.byWidgetPredicate((w) =>
+          w is Image &&
+          w.image is FileImage &&
+          (w.image as FileImage).file.path == 'www.darty.com.png'),
+      findsNothing);
+  expect(
+      find.byWidgetPredicate((w) =>
+          w is Image &&
+          w.image is FileImage &&
+          (w.image as FileImage).file.path == 'bravo.example.com.png'),
+      findsOneWidget);
+}
+
+/* The fifth field of the record travels through the disk: the tiles
+   without a favicon stay without one after a round trip ( and the
+   legacy records keep their icon ). */
+Future<void> _recordNoIcon() async {
+  SharedPreferences.setMockInitialValues({});
+  final list = [
+    Shortcut('Darty', 'https://www.darty.com', noIcon: true),
+    Shortcut('Bravo', 'https://bravo.example.com'),
+  ];
+  await writeShortcuts(list);
+  final back = await readShortcuts();
+  expect(back[0].noIcon, isTrue);
+  expect(back[1].noIcon, isFalse);
+  SharedPreferences.setMockInitialValues({
+    'raccourcis': ['Solo\thttps://solo.example.com'],
+  });
+  final legacy = await readShortcuts();
+  expect(legacy[0].noIcon, isFalse);
 }
