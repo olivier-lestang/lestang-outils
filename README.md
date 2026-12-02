@@ -1039,3 +1039,988 @@ Détail du procédé :
   conj/core.dart et maps/world_map.dart, conservees telles quelles
   pour ne pas faire de bruit dans l historique. flutter analyze par
   fichier = No issues sur tous les fichiers touches ; main.dart hors
+  analyse ( OOM du bac a sable, syntaxe verifiee par dart format
+  --output=none ) ; 54/54 tests.
+- **Lot 142, raccourcis : navigateur au choix et navigation privee,
+  ecran d accueil au logo** : trois demandes d Olivier. ( 1 ) LE
+  NAVIGATEUR AU CHOIX : nouvelle librairie browser.dart, la liste
+  des navigateurs ( defaut, Chrome, Edge, Firefox ), la detection de
+  leur executable sur le bureau ( chemins d installation de Windows
+  via ProgramFiles/LocalAppData, noms du PATH de Linux ) et
+  l ouverture detachee avec le drapeau du mode prive ( --incognito,
+  --in-private, --private-window ) ; repli sur le navigateur par
+  defaut quand le navigateur nomme manque ou refuse de demarrer, et
+  sur toutes les plateformes sans bureau ( Android, iOS, web ) ou
+  seule l appli par defaut repond, le mode prive n y est pas
+  accessible par intent. REGLAGE GLOBAL dans les parametres :
+  pastilles du navigateur, interrupteur navigation privee, et
+  interrupteur « Reglage par tuile » qui, desactive, fait dormir
+  temporairement le reglage de chaque tuile ( toutes les tuiles
+  ouvrent alors avec le navigateur global ). REGLAGE PAR TUILE : le
+  menu de la tuile gagne « Navigateur de la tuile » ( heriter du
+  global, ou un navigateur installe ) et « Navigation privee de la
+  tuile » ( heriter, oui, non ) ; les enregistrements passent en
+  champs separes par des tabulations, les anciens « nom url » se
+  relisent. ( 2 ) L ECRAN D ACCUEIL : nouvelle carte « accueil » en
+  tete du registre ( categorie propre, page par defaut au
+  demarrage ), ecran lib/screens/home.dart = le logo de l app
+  ( assets/icon/app-icon.svg, rendu par flutter_svg, 320 px au
+  centre ) ; le panneau lateral s elargit de 232 a 320 px pendant
+  l accueil ( AnimatedContainer ) ; un bouton home dans la barre du
+  haut ramene a l accueil depuis tout autre ecran. ( 3 ) 13 nouvelles
+  cles l10n dans les 8 langues, 5 tests dans test/browser_test.dart
+  ( registre, lookup, reglage global, aller-retour des tuiles,
+  anciens enregistrements ), 54 tests au total.
+- **Lot 141, memoire : panneau dans Informations, seuil d un gigaoctet
+  libre** : trois reponses aux voeux d Olivier. ( 1 ) LE PANNEAU
+  MEMOIRE : l ecran Informations du panneau lateral gagne une
+  section Memoire, un panneau vivant rafraichi toutes les cinq
+  secondes affiche la memoire libre de la machine sur sa memoire
+  totale et le pourcentage en cours d usage, le delai courant des
+  caches inactifs, et un bouton « Rendre les caches maintenant »
+  qui vide sur le champ les caches des ecrans quittes ; le texte
+  explique la politique entiere ( dix minutes sous un gigaoctet
+  libre, vingt minutes sous quatre, trente minutes sinon, fenetre
+  reduite trimme tout de suite ). ( 2 ) LE SEUIL : la machine qui
+  tombe sous un gigaoctet libre perd ses caches inactifs sur le
+  champ, la surveillance lit la memoire toutes les cinq secondes et
+  ne retrimme pas plus d une fois par minute, le temps que la
+  memoire liberee paraisse dans les compteurs. ( 3 ) LA FENETRE
+  REDUITE : la surveillance continue derriere la fenetre reduite du
+  bureau ( les minuteurs du bureau battent derriere une fenetre
+  cachee ), seul le minuteur d inactivite s arrete et le trim part
+  a la cachette ; sous Android le proces gele le processus, le
+  minuteur ne se reveille jamais et le systeme reprend la memoire
+  tout seul. Nouveaux dans memory.dart : memoryLowFloor,
+  memoryLow ( ) et memoryTrimHook, la porte que la fenetre
+  principale installe et que le panneau presse.
+- **Lot 140, memoire : RAM libre lue, caches inactifs rendus, politique
+  selon la machine** : la reponse au voeu d Olivier d une memoire bien
+  tenue. ( 1 ) LA RAM RESTANTE : la memoire physique totale et
+  disponible se lit dans la nouvelle librairie memory.dart par
+  GlobalMemoryStatusEx de kernel32 sur Windows ( la meme route FFI que
+  la memoire residente de la barre ) et par /proc/meminfo
+  ( MemAvailable ) sur Linux, null sur les autres cibles ; la barre
+  d etat affiche desormais RAM : 220 Mo · libre : 5.4 Go / 16.0 Go ·
+  workers : 3, la cle stat-ram-libre entre dans les huit langues.
+  ( 2 ) LE DELAI D INACTIVITE : un timer arme au demarrage et recharge
+  a chaque navigation rend les caches des ecrans quittes apres
+  10 minutes quand la machine garde moins d un gigaoctet libre,
+  20 minutes sous quatre gigaoctets, 30 minutes sinon ; la fenetre
+  cachee ( minimisation ) trimme tout de suite, le retour rearme le
+  timer. ( 3 ) LE CONTENU DU TRIM : seul l ecran actif garde ses
+  donnees decodees ; les couches et les points des autres cartes, les
+  tables de conjugaison des autres langues, les 600 tuiles
+  construites du monde, les etiquettes formees du peintre et les
+  trois caches du chinois ( mots du programme, medians des traits,
+  sens francais ) retournent a la machine ; les poignees des bases
+  restent ouvertes, une carte revisitee redecode en une fraction de
+  seconde. ( 4 ) LE COMPRESSEUR DE PDF : rien ne restait a liberer,
+  le blob et les images vivent dans des variables locales de
+  _compress, le ramasse-miettes les prend a la fin de la compression,
+  aucun timer de 30 minutes necessaire. ( 5 ) Les ecrans sont deja
+  detruits au changement de page et leurs caches partent avec eux,
+  le lot ne touche que les caches globaux.
+- **Lot 139, cartes et meteo : horloges recentrees, iles Anglo-
+  Normandes, ascenseur du tableau et seconde chance de la source** :
+  quatre corrections d Olivier. ( 1 ) HORLOGES DU MONDE : le Wrap se
+  cale sur la largeur de son contenu, l alignement au centre ne
+  comptait que dedans, la rangee entiere restait a gauche quand elle
+  ne remplissait pas l ecran ; un Center autour du Wrap la recentre.
+  ( 2 ) FRANCE, GUERNESEY ET JERSEY : les anneaux des iles vivent
+  deja dans les unites de la carte de France ( longitude resserree
+  par le cosinus du 46e parallele ), la multiplication du lot 133
+  appliquait le cosinus une seconde fois et jetait les iles au
+  milieu du Cotentin ; elles retrouvent la Manche. ( 3 ) UNION ET
+  MONDE : la barre horizontale du tableau des pays choisis affiche
+  une poignee visible ( Scrollbar + controleur dedie ), une colonne
+  coupee au bord de la fenetre se retrouve. ( 4 ) METEO : quand
+  l organisme national ( Meteo France via le modele meteofrance
+  d Open-Meteo ) reste sans reponse au chargement, l orchestrateur
+  retombait tout de suite sur la prevision generale et l etiquette
+  veridique du bloc disait Open-Meteo pour toute la seance ; la
+  source demandee garde une seconde chance de 800 ms avant le
+  repli, l etiquette redevient Meteo France des que le modele
+  repond. Tests : 43 attendus, inchanges.
+- **Lot 138, cartes : ouverture securisee, tuiles chaudes, pilules et
+  points en double** : six corrections d Olivier. ( 1 ) FRANCE ET
+  OUVERTURE : openAssetDb serialise ses ouvertures concurrentes, les
+  ecrans chargeaient une dizaine de couches en parallele et autant de
+  recopies de geo.db se marchaient dessus, la copie installee se
+  corrompait et la carte restait sur sa roue a chaque lancement ( une
+  copie cassee se repare au premier demarrage du lot ). ( 2 ) MONDE :
+  le cache des tuiles devient un vrai LRU, l age d une tuile se
+  rafraichit a chaque dessin, une longue navigation au zoom profond
+  n evoquait plus les tuiles visibles et les rebatissait en boucle ;
+  une seule notification par vague de tuiles construites. ( 3 ) FENETRE
+  : WindowOptions porte le titre de l application, la fenetre native
+  affichait encore le nom du projet genere lestang_outils. ( 4 ) FRANCE
+  : la bulle d une station de transport affiche le nom en gras et une
+  pilule par ligne, la couleur et le numero de la ligne comme les
+  pastilles du site ( badge explicite du label sinon derive du code,
+  m3b -> 3b, ra -> A, tj -> J ). ( 5 ) FRANCE : un point doublonne dans
+  une couche de rang superieur ne se dessine plus deux fois, Paris
+  apparaissait cote a cote a fort zoom ( chefs-lieux contre
+  grandes-villes, villes contre les deux, meme nom et moins de cinq
+  centiemes de degre ). ( 6 ) SURVOL : le rayon de captage des villes
+  suit le zoom ( quatorze pixels a l ecran, le seuil nu comptait
+  quatorze pixels en unites de carte, la bulle nommait un arret de
+  tramway a trois cents pixels du curseur a x27 ). Tests :
+  transportBadgeOf et transportColorOf ( 43 attendus ).
+- **Lot 137, cartes : lignes de transport, stations au survol, tableau
+  des pays et horloges centrees** : quatre travaux d Olivier. ( 1 )
+  FRANCE : transportColorOf coupe la couleur au deuxieme pipe (
+  widfT3a|#FF5A00|T3a ), les lignes villes-transports a trois champs
+  peignaient en couleur de repli, chaque ligne retrouve sa teinte.
+  ( 2 ) STATIONS : les etiquettes de lgv-stations et paris-stations
+  quittent labelsMinZoom ( france et union ), les noms ne se peignent
+  plus, la bulle flottante du survol reste le seul nom ( module
+  commun aux trois cartes ). ( 3 ) UNION ET MONDE : un clic sur un
+  pays ouvre sous le plan le tableau de toutes les informations de la
+  base ( nom, population, langues, monnaies, superficie, indicatifs
+  ), un pays par colonne dans l ordre des clics, un second clic le
+  retire ; la carte monde lit la nouvelle couche pays 1:110M (
+  tools/world_countries_110m.py, world-countries-110m.b64, 286
+  anneaux ISO, jamais peinte, lue par le clic ), la carte union lit
+  membres et autres ; un clic pres d une ville garde sa bulle, six
+  cles pays-* rejoignent les huit ARB. ( 4 ) MONDE : la rangee des
+  horloges se centre ( WrapAlignment.center ). Runbook : python
+  tools\build_db.py puis commiter assets\db\geo.db et
+  assets\db\versions.json ( tiles.db inchangee ).
+- **Lot 136, gabarits : chiffres, polices, barres de recherche et
+  blocs ( code seul )** : sept travaux d Olivier. ( 1 ) METEO :
+  les barres de temperature gravissent la gamme un degre a la fois (
+  5 a 10 trace 5-6, 6-7... 9-10, chaque segment porte la couleur de
+  son degre ), les temperatures alignent sur le format 000° sans
+  imprimer les zeros inutiles, une espace de part et d autre de
+  chaque barre, le signe du degre soude au chiffre ( plus d espace
+  avant ° ), et chaque icone du ciel porte son badge a bord gris
+  clair : la lune ne se perdait plus sur le fond de nuit. ( 2 )
+  LE GABARIT DU GRAND BLOC triple l espace interieur sur ses quatre
+  bords ( le padding du GlassCard passe de 16 a 48 ), tous les
+  ecrans qui l utilisent respirent. ( 3 ) LE GABARIT DE LA BARRE DE
+  RECHERCHE vit dans lib/search_bar.dart : un champ, un argument
+  booleen glow pour la bordure qui s illumine au clic, une liste
+  d actions pour les boutons ( le de du verbe au hasard ), et le
+  bouton Rechercher du port de la recherche web disparait ( le
+  Entree porte la soumission ) ; le gabarit remplace les barres des
+  conjugaisons, du HSK et du filtre des villes du monde. ( 4 ) LES
+  CHIFFRES ET LES POLICES dans lib/numerals.dart : le theme porte la
+  police du site ( Segoe UI, le fallback marches YaHei, PingFang et
+  Noto pour les hanzi des deux ecritures, SF Pro repond tout seul
+  sur Apple ), formatInt formate les nombres dans la convention de
+  la langue d affichage ( le separateur disparait pour les annees,
+  formatInt(1878, grouped: false) ), formatTemp soude le degre,
+  formatClock ecrit HH:MM partout ; les huit langues de l interface
+  lisent toutes les chiffres arabes, une neuvieme langue a ecriture
+  propre n aurait que ce module a toucher. ( 5 ) L APPLICATION
+  RENOMMEE Lestang - Boite a outils ( le titre de la fenetre, les
+  huit glossaires et leurs ARB ; le nom du paquet Dart reste
+  lestang_outils : le changer deplacerait le cache de l application
+  chez l utilisateur ). Tests numerals_test +4 ( 41 au total ).
+- **Lot 135, Kott tcheque : attestations, badge et tirage ( code
+  + donnees )** : les 3 594 verbes attestes dans le dictionnaire
+  tcheque de Kott ( Cesko-nemecky slovnik, 1878-1893, domaine
+  public, OCR de la Bibliotheque nationale de Tchequie ) arrivent
+  dans l app. La chaine d extraction arrive avec ses outils :
+  tools/kott_dl.py ( telechargeur reproductible, six uuids
+  Kramerius stables de la Bibliotheque nationale, six scans
+  Google de secours d archive.org, corpus OCR de ~40 Mo jamais
+  committe, tools/kott_ocr/ entre au .gitignore ) et
+  tools/kott_extract.py ( modernisation de l orthographe
+  pre-1953, revue humaine des 11 rejets et 5 overrides, tour a
+  blanc CONFORME : 3 594 / 4 134 verbes attestes ).
+  tools/kott_apply.py grave assets/db/kott.db, une
+  base a part comme geo.db ( le workbench verify exige un schema
+  identique sur les neuf bases de conjugaison ), depuis
+  tools/kott_verbes.json, avec l empreinte db_versions et le
+  garde-fou : chaque verbe atteste existe dans conjugation_cs.db.
+  L ecran de conjugaison tcheque porte un badge Kott 1878-1893 a
+  cote de la ligne de source, l infobulle donne la vedette
+  attestee ; le tirage au hasard du tcheque elargit son pool
+  historique des verbes attestes ( UNION dans lib/database.dart ),
+  le tableau Informations gagne la ligne Kott, la cle
+  kott-atteste rejoint les huit langues de l interface. Au
+  passage, les sept cles meteo ( meteo-auj, parametres, defaut,
+  indispo, public, prive, ville ) qui vivaient dans l10n.dart
+  mais plus dans les ARB reviennent dans les huit ARB ( le piege
+  du lot 118 ), arb_to_l10n regenere sans perte. Test
+  db_versions_test : le pool tcheque du tirage lit les
+  attestations de kott.db. Runbook : python tools/kott_apply.py
+  ( tour a blanc ) puis --ecrire, committer assets/db/kott.db,
+  assets/db/versions.json et le code, le badge et le tirage
+  s activent au prochain demarrage.
+- **Lot 134, cartes, le globe de Equal Earth disparait au premier zoom
+  ( code seul )** : correction du lot 133. La fenetre visible de la
+  carte ( le rectangle du canvas vu a travers la transformation )
+  depasse l ovale de la projection des le premier zoom, ses coins
+  tombent hors du domaine de l inversion : la latitude revenait NaN,
+  les comparaisons NaN gardaient les sentinelles de la boite
+  lon/lat et la plage des tuiles se fermait sur une selection vide,
+  le globe entier disparait ; la carte plate n a pas de domaine
+  limite, elle ne buguait pas. Deux corrections : ( 1 )
+  planeLonLatBounds borne les coins au bord du plan normalise avant
+  l inversion, la boite reste finie et conservatrice ; ( 2 ) la
+  fenetre est coupee aux bornes du plan avant la selection, sans
+  cette intersection un zoom profond demandait toutes les tuiles du
+  niveau ( le rectangle transforme grandit avec le zoom ). Test
+  tiles_test +1 ( 36 au total ).
+- **Lot 133, cartes, tuiles du monde et communes de France ( code
+  seul )** : quatre travaux d Olivier. ( 1 ) Refonte tuilee de la
+  couche frontieres de la carte du monde : le peintre batissait
+  aujourd hui un chemin unique de pres de 4 000 anneaux a chaque
+  changement de cadrage, la RAM et le CPU suivent la planete
+  entiere ; le nouveau tools/build_tiles.py decoupe la couche en
+  tuiles geographiques ( grille de 2^z sur 2^z, neuf niveaux,
+  simplification Douglas-Peucker par niveau, remplissage coupe par
+  Sutherland-Hodgman, aretes originales pour le trait, jamais les
+  bords de coupe ), lib/maps/tile_store.dart ouvre tiles.db,
+  choisit le niveau, garde en cache les tuiles construites et le
+  peintre ne trace que les tuiles visibles ; sans tiles.db le
+  dessin retombe a l identique d avant, la tuile est une
+  acceleration, jamais une dependance. ( 2 ) Les etiquettes de
+  villes de la carte de France se pixelisaient au zoom : le texte
+  etait faconne a 10/zoom puis grandi, il se facade a sa taille
+  pleine et se peint mis a l echelle localement. ( 3 ) La case
+  Villes trace maintenant les limites administratives des communes
+  de plus de 10 000 habitants ( couche communes, le meme jeu de
+  donnees que le site web, integre par tools/build_db.py ) au-dela
+  du seuil de zoom du site. ( 4 ) Guernesey et Jersey apparaissent
+  sur la carte de France des l echelle de 200 km. Tests tiles_test
+  +10 ( 35 au total ). Runbook : python tools/build_db.py puis
+  python tools/build_tiles.py, committer assets/db/geo.db,
+  assets/db/tiles.db et assets/db/versions.json, le tuilage et les
+  communes s activent au prochain demarrage.
+- **Lot 132, cartes, regles muettes et echelle des trois cartes ( code
+  seul )** : deux corrections d Olivier. ( 1 ) Le commutateur
+  Afficher les regles du monde laissait les bandeaux de longitude et
+  de latitude peints au bord de la fenetre : seul le cadrage
+  ( mapFit ) ecoutait le commutateur, le dessin ( _drawRulers )
+  tournait toujours et trait les bandeaux sur le plan elargi, visibles
+  d un cote selon la largeur ; le peintre garde le dessin derriere le
+  meme test que le cadrage. ( 2 ) Les trois cartes gagnent l echelle
+  et le niveau de zoom en bas a droite : un petit panneau discret
+  ( les couleurs des bulles, sombre sur theme clair, clair sur theme
+  sombre ) montre le zoom ( x0,8 a x200 ), une barre de deux pixels
+  et sa distance ; le degre de latitude donne les kilometres des
+  cartes de France et de l Union, l equateur ( 360 degres sur la
+  largeur du plan ) ceux du monde, la barre garde un pas rond (
+  100 m a 5 000 km, scaleDistance et scaleLabel tirees en fonctions
+  de premier niveau ) sous quatre-vingt-dix pixels, le panneau
+  ecoute le seul controleur de transformation et ne reveille jamais
+  le peintre de la carte ( IgnorePointer, il ne prend pas la souris ).
+  Test scale_test +1 ( 25 au total ).
+- **Lot 131, meteo, source reelle et repli retente ( code seul )** : un
+  bloc pouvait annoncer Open-Meteo en ne montrant que trois jours : la
+  chaine de repli ( source demandee, open-meteo, wttr.in ) tombe en
+  silence sur wttr.in quand Open-Meteo repond mal une fois, et le
+  libelle du bloc restait la source demandee. Deux corrections :
+  ( 1 ) loadWeather retourne un WeatherAnswer ( la lecture et le nom
+  de la source qui a reellement repondu ), le libelle du bas du bloc
+  suit cette source la, le repli ne se deguise plus ; ( 2 ) l echec
+  d Open-Meteo retente une fois apres 800 ms avant de descendre vers
+  wttr.in, qui ne connait que trois jours, le repli court devient
+  rare. Le tableau Informations de la boite des sources se met au
+  niveau du code : seules les previsions de Meteo-France voyagent
+  via Open-Meteo ( horizon du modele de quatre jours, verifie sur
+  l API ), met.no, IPMA, JMA, NWS, BOM et HKO se lisent sur leurs
+  API directes ( la mention via Open-Meteo etait fausse ), les
+  horizons de chaque source entrent dans la colonne utilite (
+  Open-Meteo sept jours, IPMA cinq a sept, JMA un a deux, wttr.in
+  trois en repli ) et wttr.in, absent du tableau, y entre.
+- **Lot 128, meteo, deplacement, sources et pire du jour ( code seul )** :
+  un appui long de 1,5 s prend un bloc et le deplace sur un autre
+  ( la copie portee grandit, penche et porte une ombre, la place
+  laissee palit, la cible trace son contour jaune, la liste
+  persiste ). La roue dentee de chaque bloc ouvre ses parametres :
+  la ville se remplace par la recherche, la source se choisit dans
+  une liste groupee organismes publics puis prives, la case
+  organisme par defaut gèle la liste sur la source nationale. La
+  meme liste siege dans la boite d ajout des villes. Le bloc gagne
+  l horloge locale a gauche du lever du soleil. Les barres
+  revetent l echelle de couleurs des services meteo ( violet a
+  rouge selon la temperature ). Le zoom du survol des dates
+  disparait. Le jour sans prevision ne montre plus le thermometre
+  et porte une infobulle qui suit la souris. L icone du jour est
+  le pire temps prevu pour le reste de la journee ( codes horaires
+  d Open-Meteo ). Les probabilites de pluie s arrondissent par
+  pas de 10 % et le 0 % reste muet. Correction de la nuit : la
+  comparaison lit l horloge utc reelle, la lune d Auckland et le
+  soleil de New York rentraient dans l ordre.
+- **Lot 127, meteo sur sept jours ( code seul )** : le bloc de chaque
+  ville gagne la prevision du jour puis des six jours suivants,
+  chaque ligne avec sa probabilite de pluie et sa barre d extremes
+  bornee sur les minimum-maximum de la semaine ; l heure de lever et
+  de coucher du soleil monte sous le ciel actuel, la source reste en
+  bas du bloc. Le survol d une date grandit sa ligne de 20 % dans les
+  blocs de toutes les villes a la fois. Les neuf sources livrent les
+  jours qu elles ont : Open-Meteo en donne sept avec la pluie,
+  wttr.in trois, les autres entre un et sept selon leur API. Deux
+  corrections au passage : les codes de zones JMA ecrivaient sept
+  chiffres ( l echec basculait en silence sur Open-Meteo pour la
+  moitie du Japon ) et le lecteur JSON accepte les tableaux ( la
+  source JMA repond par un tableau ).
+- **Lot 126, coeur natif 0.6.3 ( lock seul )** : les trois paquets
+  transitifs du coeur natif poses par le Lot 124 ( cnativeapi,
+  nativeapi, nativeapi_flutter ) passent de 0.6.2 a 0.6.3, une simple
+  revision de maintenance. Le pubspec ne bouge pas, seul le lock
+  avance ; le coeur C se recompile au prochain build.
+- **Lot 125, tuile de raccourci et hauteur non bornee ( code seul )** :
+  la montee du Lot 124 ( coeur natif de window_manager ) revele des
+  premieres trames ou la fenetre Windows n offre pas encore de hauteur
+  bornee : le Stack de la tuile en mode expand transmettait alors une
+  hauteur infinie a la colonne et la mise en page plantait. Le Stack
+  passe en mode loose, la tuile garde le meme dessin, et un test
+  nouvelle replique la contrainte non bornee ( la grille dans un
+  ListView ) : il echoue avec l ancien code, passe avec le nouveau.
+- **Lot 124, window_manager et screen_retriever sur le coeur natif
+  ( code seul )** : montee de window_manager 0.4.3 vers 0.7.1 et de
+  screen_retriever 0.2.2 vers 0.4.1, les deux derniers paquets restes
+  en arriere. Ces versions utilisent le nouveau coeur natif cnativeapi
+  qui compile du C a chaque build ( MSVC en local sous Windows, deja
+  requis par Flutter ). Les imports passent sur les ponts legacy.dart
+  qui gardent l API actuelle, donc aucune consequence pour l app :
+  fenetre de demarrage identique.
+- **Lot 123, mise a jour des dependances ( code seul )** : 60 paquets
+  montes. Directs : sqlite3 2.9.4 -> 3.9.2 ( sqlite3_flutter_libs
+  supprime, marque fin de vie : la bibliotheque native arrive
+  desormais par le hook du paquet, precompilee, plus de plugin ),
+  share_plus 10.1.4 -> 13.3.1, timezone 0.10.1 -> 0.11.2 ( base IANA
+  2026e, Location.offset en Duration, Etc/UTC par defaut ),
+  flutter_lints 4 -> 6 ( regles prefer_const retirees,
+  strict_top_level_inference et unnecessary_underscores ajoutees,
+  22 -> 18 signalements, 0 erreur ). Transitifs majeurs : image
+  4.13.1, pdf 3.13.1, printing 5.15.1, xml 7.1.0, petitparser 7.1.0,
+  win32 6.4.0, plateforme des plugins Android/iOS/macOS rafraichie.
+  GARDES EXPRES : window_manager 0.4.3 et screen_retriever 0.2.2
+  ( les 0.7/0.4 exigent le nouveau coeur natif cnativeapi, compile en
+  C a chaque build, et ne portent aucune amelioration pour la fenetre
+  de demarrage de l app ; la montee serait un lot dedie ), qr 3.0.3
+  ( plafonne par pdf ), cross_file et material_color_utilities (
+  plafonnes par le SDK ). sdk minimal 3.13.0 ( le lock exige Dart
+  3.13 / Flutter 3.47, valides en local sur Flutter 3.50.1 ).
+  Correction accompagnee : errorBuilder (_, _, _) de shortcuts.dart (
+  regle unnecessary_underscores de flutter_lints 6 ). 18 tests
+  All tests passed, analyze par fichier 0 erreur.
+- **Lot 121, recherche, carte de France et signets ( code seul )** :
+  ( 1 ) Icône de l Union revenue dans le panneau lateral : la cle du
+  registre est union, la table iconOf ne connaissait que europe ;
+  chaque carte retrouve aussi son libelle court et son infobulle (
+  europe, signets, compresseur, QR, parametres ). ( 2 ) Écran
+  Recherche refait a l image du site : barre de verre de 56 px au
+  rayon de 22, loupe a gauche, verre renforce + ombre bleue au
+  focus, bouton Rechercher en degrade revele au focus, rangee
+  centree de boutons Rechercher sur { moteur } ( degrade bleu,
+  moteur en gras, rayon 13, padding 11 x 22 ) un par emplacement,
+  roue des reglages ; Entree = moteur 1, une URL saisie s ouvre
+  telle quelle ( normalizeUrl partagee avec les signets ) ; modale
+  de reglages portee du site : rangees Moteur { N } avec listes
+  groupees ( groupes en gras, moteurs tries alphabetiquement ),
+  croix de suppression, Ajouter un moteur, moteurs personnalises
+  ( nom + URL contenant {q}, messages d erreur du site ), Annuler
+  qui abandonne / Enregistrer ; preferences recherche-moteurs (
+  liste des emplacements, defaut google, gmaps, mistral ) et
+  recherche-perso ( nom|url ). ( 3 ) Signets : bouton d options
+  visible seulement au survol de la souris ( appui long tactile
+  garde le menu ), icone et nom centres, la touche Entree
+  enregistre la saisie ( champ nom vers champ URL vers boite ).
+  ( 4 ) Carte de France : frontieres des pays voisins remises (
+  nouvelle couche voisins gravee par tools/build_db.py depuis
+  FR_NAT_STR, teinte #c3ccd9 clair / #3d4668 sombre, trait fin ;
+  RUNBOOK : rm assets/db/geo.db puis python tools\build_db.py,
+  committer le geo.db reconstruit ), et transports scindes en 4
+  boutons Transilien / Metro / Tramway / Autres ( transportGroupOf
+  du code de ligne, groupes grp-transilien, grp-metro, grp-tramway,
+  grp-autres ), chaque ligne garde la couleur de son etiquette de
+  la base ( m1|#FFBE00 ), les stations suivent les familles de
+  leurs lignes. Tests +2 : familles de transport et normalizeUrl (
+  test/transport_test.dart, 18 tests au total ).
+- **Lot 120, QR, categories et signets ( code seul )** : ( 1 ) Nouveau
+  generateur de QR codes dans la categorie Outils, entre Compresseur et
+  Mot de passe : portage complet de la maquette HTML du site — moteur
+  ISO 18004 en pur Dart ( lib/qr_engine.dart, versions 1 a 10, niveaux
+  L/M/Q/H, Reed-Solomon, 8 masques + penalites ), 7 types de contenu (
+  lien, texte, telephone, email, SMS, WhatsApp, adresse ), indicatifs
+  pays, carres ou module arrondi, couleurs avec controle de contraste
+  WCAG 3:1, logo central ( jamais conserve, niveau H automatique ),
+  filigrane https://lestang.paris, compteur d octets, exports JPEG / PNG
+  512 / SVG ( WebP abandonne : aucun encodeur Dart pur ). Valide par
+  aller-retour avec le lecteur porte dans test/qr_test.dart ( 4 tests ).
+  ( 2 ) Hauteur des blocs translucides : la carte s ajuste a son
+  contenu ( mainAxisSize.min ), elle ne remplit plus la fenetre.
+  ( 3 ) Themes : Bleu ciel ( clair actuel ), Bleu foncé ( nouveau nom
+  du sombre ), Systeme ( alternance ). ( 4 ) Reglages : Ordre des
+  categories ( remplace Ordre des cartes ) — six categories (
+  Conjugaison, HSK, Cartes, Internet, Outils, Reglages ) reordonnables,
+  bouton poussoir afficher/masquer sur toutes sauf Reglages ; le panneau
+  lateraux se reconstruit depuis l ordre et les categories cachees.
+  ( 5 ) Signets : le bloc translucide du gabarit, les tuiles du site (
+  rayon 18, pastille 46 px a degrade deterministe du domaine, favicon
+  par-dessus, bouton Options ⋮ ), tuile Ajouter en pointilles, menu
+  ouvrir / modifier / deplacer / dupliquer / supprimer ; les adresses
+  se reparent a l entree ( https:// puis www. sur les hotes a deux
+  labels ). TESTS OK: 158 ( + 4 tests QR, 16 au total ).
+- **Lot 119, le bloc translucide des mini-applications du site ( code seul
+  )** : le verre du web arrive dans l application. ( 1 ) lib/glass_card.dart
+  ( nouveau gabarit ) : GlassCard porte le bloc .card/.glass de styles.css
+  — verre rgba(15,21,42,.5) en theme sombre, verre clair #f3f4f9, bordure
+  blanche a 14 % d alpha, flou blur(18px) + saturate(150%) via BackdropFilter
+  et ImageFilter.compose, ombre 0 8 32 rgba(2,6,20,.5), rayon 1 rem, padding
+  de deux espaces, barre d accent de 3 px du degrade bleu en tete de carte
+  ; le bloc se centre dans la fenetre ( Center + ConstrainedBox, 560 px au
+  plus ). OptionCheckbox : le gabarit des cases a cocher ( case + libelle,
+  la ligne entiere repond au clic comme le label du web ). ( 2 ) Mot de
+  passe : l ecran vit dans un GlassCard centre, les quatre options du site
+  remplacent les FilterChip — Majuscules (A-Z), Minuscules (a-z), Chiffres
+  (0-9), Symboles (!@#…) en cases du gabarit, puis la rangee large
+  d exclusion des caracteres ambigus. ( 3 ) Compresseur de PDF : l ecran
+  vit dans un GlassCard centre ; deux lignes d information sous l aide — le
+  moteur ( pdfium via package printing + JPEG via package image + assemblage
+  via package pdf ) et le nombre de coeurs de la machine (
+  Platform.numberOfProcessors ) ; le taux de progression s affiche en
+  LinearProgressIndicator avec le pourcentage : la rasterisation occupe la
+  premiere moitie de la barre ( page connue par l analyse des octets
+  /Type /Page, repli sur le rail indetermine si les objets vivent dans un
+  flux compresse ), l encodage JPEG occupe la seconde moitie ; l encodage
+  des pages tourne desormais en multicoeurs : un pool d un worker par coeur
+  prend les pages dans un curseur partage, chaque page encodee dans son
+  propre isolate via compute ; le nom propose a l enregistrement est
+  celui du fichier original + suffixe -compressé traduit dans la langue
+  de l interface ( nouvelle cle l10n pdf-compressé x 8 langues, ARB
+  puis tools/arb_to_l10n.py ) + .pdf. flutter analyze : 107 infos,
+  0 erreur ; flutter test : 12 tests, All tests passed.
+- **Lot 118, le bouton Informations et le tableau des sources ( code seul
+  )** : le gabarit de la barre d application, gradientAppBar, porte
+  desormais un bouton Informations qui ouvre la boite flottante SourcesBox
+  sur chaque ecran : le tableau de cinq colonnes ( nom, licence, site
+  web, publication, utilite ) liste toutes les sources de l application
+  — les 21 sources de conjugaison de sources.json, les donnees des
+  cartes ( IGN Admin Express, Eurostat GISCO, Natural Earth,
+  HydroRIVERS, UNECE, MarineRegions, GeoNames, OpenStreetMap ), Wikidata
+  et flag-icons, les sources du HSK ( norme GF 0025-2021,
+  complete-hsk-vocabulary, CC-CEDICT, CFDICT, Make Me a Hanzi, polices
+  Arphic ) et les fournisseurs meteo ( Open-Meteo, Meteo-France, MET
+  Norvege, IPMA, JMA, NWS, BOM, HKO ) ; le site web de chaque source
+  ouvre le navigateur, le contenu du tableau reste en francais comme
+  l ecran Informations, le titre et les tetes de colonnes suivent la
+  langue de l interface ( cinq nouvelles cles l10n x 8 langues,
+  regenerees depuis les ARB par tools/arb_to_l10n.py ). Les sept cles
+  des lots 114-115 ( favoris, PDF des verbes, meteo ), ajoutees a la
+  main dans l10n.dart, manquaient des fichiers ARB : elles vivent
+  desormais dans les huit ARB, la source de verite. flutter analyze
+  : 107 infos, 0 erreur ; flutter test : TESTS OK: 158 + meteo + PDF,
+  All tests passed.
+- **Lot 117, les favicons dans le dossier support ( code seul
+  )** : le png des domaines quittait le dossier temporaire, mange
+  du nettoyeur de disque de Windows, de la purge de /tmp au
+  demarrage de Linux, des balayages de macOS ; il vit desormais
+  dans le dossier support de l application ( %APPDATA% sous
+  Windows, ~/Library/Application Support sous macOS,
+  ~/.local/share sous Linux, les fichiers internes sous Android
+  ), le seul durable sur les quatre plateformes, detruit seulement
+  par la desinstallation ; le decodeur ico garde ses quatre
+  profondeurs ( 32, 24, 8 et 4 bits ) au vu d une enquete sur
+  environ deux cents favicons de sites reels : aucune entree 16
+  bits rencontree, le 2 bits n existe pas dans le format, debian
+  porte les seules entrees 1 bit croisees et le tri de l app en
+  choisit une plus profonde. TESTS OK: 158.
+- **Lot 116, les favicons des raccourcis ( code seul )** : chaque
+  tuile porte la favicon de son site a gauche du nom ( 28 px ),
+  l initiale du nom dans la pastille de l app tant que l icone
+  voyage et quand rien n arrive ( hors ligne, site sans icone ) ;
+  l icone vient du html du site lui-meme, sans service tiers :
+  les balises link rel icon sont relevees et classees ( le svg
+  vectoriel d abord, l apple-touch-icon et les tailles ensuite,
+  mask-icon ecarte ), les adresses relatives resolues contre la
+  page, l adresse historique /favicon.ico en dernier recours, le
+  premier candidat qui se convertit gagne ; le png, le jpeg, le
+  gif et le webp passent tels quels, le .ico se decode sur place
+  ( la charge png telle quelle, le dib 32, 24, 8 ou 4 bits avec sa
+  palette et son masque and, la largeur lue dans l entete du dib
+  quand l octet de l entree ment ), le svg se rasterise sur place
+  : le rendu de l icone de l application ( make_icon.py ) est
+  porte en Dart dans raster.dart et elargi pour les documents du
+  web — toutes les commandes de chemin ( les arcs compris ),
+  rects, cercles, ellipses et polygones, les transforms des
+  groupes, les fills herites, les deux fill-rules, le
+  sur-echantillonnage 4x, un ecriture png a la bibliothque
+  standard seule ( le deflate de dart:io, le crc32 ecrit ici ),
+  ce que le rendu ne connait pas ( texte, css, filtres ) est
+  ignore et la tuile garde son initiale ; le resultat se cache
+  sur disque, un png par domaine dans le dossier de cache de
+  l application, un echec par session evite de revenir vers le
+  reseau. TESTS OK: 158 ( plus le rasteriseur, le decodeur ico
+  et les liens des pages ).
+- **Lot 115, la meteo en blocs par ville ( code seul )** : l ecran
+  laisse la carte unique et les puces horizontales pour un Wrap de
+  blocs a la maniere du site web, un bloc par ville ( 300 px de
+  large ) porte le nom, l icone et la temperature du moment, le
+  label du temps, la journee en cours ( maximum et minimum ), le
+  lendemain, et le lever et le coucher du soleil a l heure de la
+  ville ( le decalage horaire de chaque ville arrive d Open-Meteo
+  avec timezone=auto, mis en cache par ville, sans lui l heure
+  reste celle de l utilisateur ), une ligne fine cite la source ; le
+  bouton de reglage ( engrenage ) ouvre la boite flottante des
+  villes : chaque ville garde son bouton supprimer, un champ
+  cherche la ville sur le geocoding d Open-Meteo et propose des
+  suggestions en puces, la lecture des villes restees reprend a l
+  identique ; quand la source nationale est Meteo France le bloc
+  ecrit « Meteo France (via Open-Meteo) », les autres sources gardent
+  leur nom traduit ; les intitules de l ecran ( Meteo, Villes,
+  infobulle du reglage ) sont traduits dans les huit langues de l
+  interface. TESTS OK: 158 ( plus la meteo : l etiquette de la
+  source nomme son fournisseur ).
+- **Lot 114, HSK sans majuscules ni accents, favoris de la conjugaison
+  ( code seul )** : le pinyin s affiche en minuscules partout ( le
+  nom propre garde sa capitale dans la base, l app la plie au
+  chargement, liste, dialogue des traits et ecriture comprise ) ; la
+  recherche du HSK devient insensible a la casse et aux tons : la
+  requete se plie par le meme pinyinPlain que les mots ( precalcule
+  par mot au chargement, plus de pliage a chaque frappe ), hanzi ecrit
+  tel quel, et une requete cherche dans les sept niveaux a la fois :
+  les onglets cedent la place a une liste plate des resultats du
+  standard entier, chaque ligne porte la pastille de son niveau (
+  HSK 1 a HSK 7-9 ), la barre de lettres garde son a..z ( la fusion
+  hskAllWords se trie sur le pinyin pli, le niveau departage ), le
+  radical filtre la liste plate comme les onglets ; les verbes
+  favoris de la conjugaison : une etoile dans l en-tete de la carte (
+  infobulle traduite dans les huit langues de l interface ), des
+  puces de rappel au-dessus des suggestions rappellent le verbe en
+  un appui, la liste vit dans les reglages de l application ( une
+  StringList par langue, cle favoris-<lang> : la base de chaque
+  langue reste la source de verite ). TESTS OK: 158 ( plus le HSK :
+  pinyin minuscule, forme pliee, niveau et fusion triee ; plus le PDF
+  des neuf langues ).
+- **Lot 113, la conjugaison en verre et le verbe en PDF ( code seul
+  )** : une forme conjugee ne tombe jamais a la ligne ( softWrap
+  coupe sur les formes, les personnes et les titres des cartes, et
+  la mesure de la largeur des cartes fusionne le style de la page
+  et prend sa marge : la carte compte la ligne entiere, l etrangle
+  eventuel peint au bord plutot que de couper ) ; les cartes d une
+  meme rangee s alignent en haut ( le Row passe en start, plus de
+  centrage vertical ) ; le bloc devient un panneau de verre
+  translucide : un voile blanc fonce du haut vers la teinte, une
+  bordure fine claire, et une ombre plus large et plus basse,
+  detachee de la bordure ou elle se fondait ( flou 9, decale de 2
+  ), la marge gauche de la table ( 8 px, celle de l ascenseur etant
+  deja a droite ) rend l ombre des blocs de gauche que le bord de
+  la fenetre coupait ; le verbe s enregistre en PDF : un bouton pres
+  du titre ( infobulle traduite dans les huit langues de l
+  interface ), le document A4 porte le titre, l auxiliaire et le
+  groupe, puis chaque mode en tete coloree et ses cartes deux par
+  ligne, teintes solidifiees sur le blanc du papier, terminaison en
+  gras bordeaux, parentheses en gris ; le dialogue d enregistrement
+  de la plateforme nomme le fichier ( dialogue natif au bureau,
+  feuille de partage sur Android ), et la police du systeme porte
+  les diacritiques que les fontes incluses du format ne connaissent
+  pas ( le caron du tcheque, la barre du l polonais, la virgule du s
+  roumain : Segoe UI sous Windows, Roboto sous Android, DejaVu sous
+  Linux ). TESTS OK: 158 ( plus le document PDF des neuf langues :
+  en-tete %PDF et pages a l appui ).
+- **Lot 122, la modernisation du roumain des sens du Dictionarul
+  Academiei ( script )** : tools/da_modern.py passe les sens DA
+  de l orthographe de 1904 a celle d aujourd hui, la ou la
+  langue a change depuis ; le français des gloses reste tel
+  quel ( il est historique ), et l accord â/î du DA est deja
+  celui de la reforme de 1993 ( rien a corriger de ce cote ).
+  Les guillemets du DA recouvrent autant les gloses françaises
+  que les citations roumaines ( renvois « „A nimici/a anulă... »,
+  « (pe lăngă cineva) » ) : les regles aux motifs impossibles
+  en français ( a-breve, i-circonflexe, s/t a virgule )
+  s appliquent donc aussi dedans, seuls « aci », « pre » et
+  « po » restent hors gloses, et « Prans » garde sa correction
+  meme dans une glose française ( marque de region, pas
+  d orthographe française ). ( 1 ) Pronoms et adverbes
+  archaiques : toute la famille en -va de 1904 perd son
+  a-breve final, parfois lu a-circonflexe par l OCR ( cineva,
+  cuiva, undeva, ceva, altceva, altcineva ; « sant » devient
+  « sunt », « santeti » devient « sunteti », « oaricine »
+  devient « oricine », « aci » devient « aici », « cind »
+  devient « cand » ). ( 2 ) La preposition « pre » ( l ancien
+  accusatif ) et son OCR « po » deviennent « pe » ; garde :
+  « pret » et ses derives ne bougent pas, le « pre- » des
+  troncations est refuse, les gloses françaises sont
+  epargnees. ( 3 ) Les elisions de 1904 prennent le trait
+  d union moderne : « intr'o » et « intr'un » ( avec ou sans
+  accent circonflexe ), « printr' », « dintr' » deviennent
+  « intr-o », « intr-un », « printr-o », « dintr-o ». ( 4 )
+  Les infinitifs de 1904 apres « a » et ses clitiques
+  ( se, nu, o, le, i, si ) finissaient par l a-breve, le
+  « ea » long s ecrivait « e-a » ( « a lua », « a avea »,
+  « a sta », « a se aseza », « a marita », « a insura » ),
+  guillemets compris : la correction ne s applique que si le
+  verbe moderne existe dans les lexiques du depot
+  ( tools/native_ro.json et tools/da_ocr/da_verbes.json,
+  script a lancer de la racine ) ; « a umplea » reste en
+  place ( pas un infinitif de dictionnaire ) et passe au
+  rapport. ( 5 ) OCR : « ete » devient « etc » devant le point
+  ou la virgule, « Prans » devient « Trans » ( le P lu pour
+  le T ), « s'au » devient « s-au ». Sur la base passee au
+  premier passage, le second ( guillemets compris, famille
+  -va, po ) touche encore 240 sens. Tour a blanc sans
+  --ecrire, idempotent, ne touche que la source DA ( la
+  definition ro. Wiktionary reste en tete ), a lancer apres
+  da_rename.py et da_ortho.py, puis committer la base ; les
+  troncations douteuses ( « adeva », « inva », « la cova »,
+  « a ma », les mots colles « peceva », « cinevas. » ) et
+  les verbes trop abimes par l OCR restent en place et sont
+  listes dans le rapport.
+- **Lot 121, coherence orthographique des sens du Dictionarul Academiei
+  ( script )** : tools/da_ortho.py harmonise les sens DA graves dans
+  conjugation_ro.db avec le reste de la base. ( 1 ) Diacritiques a
+  virgule : l extraction melait s/t a cedille et s/t a virgule
+  ( 1 954 signes ), les definitions roumaines Wiktionary sont
+  entierement a virgule, la base devient homogene. ( 2 ) Numerotation
+  des sens restauree : 1 degre lu « 10. », « 19. », « 49. » ( garde :
+  pas de chiffre avant, les references de pages « 11, 519. » restent
+  intactes ; ~900 cas ) et « 1% », « 20%. » = 1 degre, 2 degres.
+  ( 3 ) « II. » lus « IL. », « Il. », « LI. », « LU. », « LIL. »,
+  « 1LI. » ( 74 ; garde : pas de lettre avant, ABOLI. reste intact ).
+  ( 4 ) Guillemets : les fermants mal lus ( guillemet ouvrant
+  anglais ) deviennent le fermant roumain, les rares ouvrants mal
+  lus deviennent l ouvrant roumain ( 243 ). ( 5 ) « € » = e des
+  gloses francaises ( 31 ; l exception « MARCOVICI, €. 15/ » est une
+  reference de page, laissee intacte et signalee ). ( 6 ) Coquilles
+  verifiees une a une : mettre et sa famille, etre, cote,
+  venerienne, « cours deau » -> « cours d'eau », « & peine » ->
+  « a peine », nevalabil, flatter, regarder, expulser, endormir,
+  apostrophes parasites apres a ( « a'iesi » -> « a iesi » ). Tour
+  a blanc sans --ecrire, idempotent, ne touche que la source DA
+  ( ni les autres sources ni les autres langues, la definition
+  ro. Wiktionary reste en tete ) ; liste a la fin les suspects
+  laisses en place ( troncations « ... », guillemets non
+  apparies, « Benierii », « la cova », pages trop brouillees ) a
+  revoir a la main page CLRE a l appui. tools/da_ocr/da_verbes.json
+  reste l extraction brute, non corrigee. A lancer apres le
+  renommage da_rename.py, puis committer la base.
+- **Lot 112, la conjugaison s habille pour la tablette ( code seul )**
+  : la marge du panneau passe a 16 px du bord de la fenetre ( les
+  rangees de boutons, les titres de categorie et les filets ; les
+  cibles de 52 px ne bougent pas : sur un ecran tactile le doigt
+  derive pres du bord, un appui rate tombe dans la marge ) ; l ecran
+  de conjugaison, toutes langues, plafonne son contenu a 1220 px (
+  Center + ConstrainedBox : la fenetre s etire, la barre de
+  recherche et la table ne suivent pas ) ; l auxiliaire et le groupe
+  s affichent comme le francais quand la langue en use : haben ou
+  sein pour l allemand ( pas de groupe a signaler ), haber et 1a/2a/3a
+  pour l espagnol, avere ou essere et la conjugaison pour l italien,
+  ter et le numero pour le portugais ( les verbes en -por gardent
+  leur 2a latine ), a avea et I/a II-a/a III-a/a IV-a pour le
+  roumain ( a bea conjugue comme la premiere, la regle des -ea cede
+  devant lui ) ; le polonais et le tcheque classent par aspect et ne
+  changent pas ; les petites cartes de temps portent une ombre (
+  BoxShadow 0x2b, flou 5, decale de 1,5 ) ; les cartes se rangent en
+  rangees equilibrees, le text-wrap: balance du texte applique aux
+  cartes : quatre par rangee pour le francais et le roumain, trois
+  pour les autres, et jamais une de moins quand la fenetre
+  retrecit — la rangee se divise par deux ( _perRow par langue,
+  _rowCounts equilibre et refuse un compte interdit : huit temps
+  francais font quatre et quatre, jamais trois, trois et deux ), la
+  largeur des cartes se mesure une fois par verbe au TextPainter (
+  le passage ne se rejoue pas a chaque frappe ) ; l ascenseur du
+  bureau ne recouvre plus rien : la table de conjugaison, les
+  reglages, les informations et la liste HSK gardent 12 px de marge
+  a droite pour le pouce ( 6 px dessous pour la liste horizontale
+  des villes de la meteo ), le panneau lateral est deja degage par
+  sa nouvelle marge. TESTS OK: 158 ( les en-tetes des cinq langues
+  passent au controle : haber 1a, freir 3a, venire essere 3a, ter
+  1a, haben sans groupe, les quatre groupes roumains ).
+- **Lot 111, europe lisible : les iles sous la Corse et les points
+  interieurs sautent ( code seul )** : l icone Europe garde six
+  dessins, le continent uni ( le Jutland coud a la marche cotiere ),
+  la Grande-Bretagne, l Irlande, la Sicile, la Sardaigne et la Corse
+  ( make_card_icons.py : l aire d un anneau se pese en degres carres
+  plomber par le cosinus de la latitude moyenne, les anneaux plus
+  petits que la Corse sortent de la boite du continent ; ce qui
+  reste des frontieres terrestres jamais dessinees pareil des deux
+  cotes — enclaves ( Bosnie, Andorre, Liechtenstein ) et lambeaux de
+  couture — vit cache dans la masse terrestre, drop_nested le jette :
+  une chaine dont tous les points s abritent dans une autre chaine
+  gardee, ou a moins de 0,002 degre de son contour, n est pas une
+  cote ; le seuil se pilote par EPS, la Corse reste par construction
+  ) ; plus de points isoles dans les mers ni de griffures dans
+  l interieur du continent, le panneau gagne en lisibilite sans
+  perdre une seule terre exploitable a cette echelle.
+- **Lot 110, europe aux seules cotes, compresseur PDF repris, icones
+  en documents SVG** : l icone Europe perd ses frontieres interieures,
+  seules les bordures terre/mer restent ( make_card_icons.py : les
+  aretes des anneaux de geo.db sont arrondies et comptees, une arete
+  partagee par deux pays est une frontiere et saute, une arete en
+  simple exemplaire est une cote ou une coupe du cadre et reste ;
+  les fragments sous-pixel disparaissent apres simplification,
+  46 chaines ) ; le compresseur PDF passe par compute et une
+  fonction de premier niveau _encodeJpeg ( l Isolate.run ecrit dans
+  l etat de l ecran fermait sur l arbre des elements, un completer
+  non envoyable soulevait « Illegal argument in isolate message :
+  object is unsendable », le message record reste envoyable ) ;
+  les trois icones de cartes existent desormais en documents de
+  travail SVG dans assets/icon ( france.svg, europe.svg, monde.svg,
+  meme geometrie que lib/cards_icons.dart, non embarquees dans
+  l application ).
+- **Lot 109, habillage du panneau et des icones, compresseur PDF
+  diagnostique ( code seul )** : le panneau laterale passe au degrade
+  bleu clair ( dbeafe vers bfdbfe, bordure 93c5fd, le theme sombre
+  ne change pas ) ; l ombre des drapeaux du panneau entoure les
+  quatre cotes ( Offset.zero au lieu du decalage vers le bas ) ;
+  l icone Europe se recadre : l ouest du Portugal et de l Irlande,
+  le nord des Shetland, le sud de l Espagne, et a l est une limite
+  des etats baltes a la mer Egee choisie pour remplir l icone (
+  Scandinavie, Islande, Crete, Bielorussie, Ukraine, Roumanie et
+  Turquie restent hors cadre, 73 anneaux ) ; l icone France se
+  centre sur la seule France metropolitaine, la Corse dessinee sous
+  le cadre sans deplacer le centrage, l echelle recule juste assez
+  pour la garder dans l icone ( make_card_icons.py, regenerate ) ;
+  le compresseur PDF interroge les capacites du plugin avant de
+  ratisser ( garde canRaster : un plugin absent laissait la roue
+  tourner sans fin ni message, l erreur se lit desormais ) ; les
+  messages d erreur du compresseur, de la meteo et des reglages
+  deviennent selectionnables, celui de la meteo porte la cause (
+  l exception ) a cote du texte traduit.
+- **Lot 107, l atelier eclate en neuf bases et le workshop supprime (
+  code et scripts )** : tools/workshop.db ( 81 Mo, toutes langues )
+  et tools/workshop.py quittent le depot ( l historique git les
+  garde ) ; les neuf bases conjugation_{xx}.db deviennent l atelier
+  editable, la table definitions passe au format du payload (
+  etiquette = nom de la source, texte integral ; les source_id de
+  l atelier sont conserves par verbe et rang : 173 348 sens, 0 sans
+  source ; 11 lignes vides hors payload disparaissent : transvect
+  en, dix graphies pl ), les colonnes added ( dates d ajout par lot )
+  disparaissent des tables verbs et definitions ; tools/workbench.py
+  ( verify, export, import, stats ) gere chaque base : l export
+  regenere payload, les cles de conjugaison de raw.json et
+  assets/db/sources.json ( la liste des 21 sources, chargee par
+  l app qui bloque si une base cite un id inconnu ) ; tools/
+  reconcile_defs.py fait la migration unique ; tools/build_db.py ne
+  construit plus que geo.db et recopie hsk.db ; tools/classes.py
+  balaie les neuf bases ; verify bloque si les neuf bases ne
+  portent pas le meme schema ou si les sources divergent ;
+  TESTS OK : 152, comptes inchanges : en 17 147, fr 8 467, es 8 721,
+  de 4 117, it 11 968, pt 5 809, pl 9 049, cs 4 134, ro 6 640 ;
+  les bases binaires migrees se committent localement
+  ( python3 tools/reconcile_defs.py ) avec sources.json.
+- **Lot 106, gravure des blocus dans les donnees ( code et scripts )**
+  : les filtres des lots 101 a 105 ( 3 420 verbes, _duplicates et
+  _enDrops de lib/conj/engines.dart ) ne sont plus seulement des
+  blocus au chargement, ils sont graves dans les donnees : raw.json
+  perd les segments, les definitions et les vsrc des 3 420 graphies
+  mortes ( sauvegarde integrale dans tools/drops_backup.json ),
+  l atelier tools/workshop.db perd les memes lignes, grave en place
+  par tools/engrave_drops.py atelier et jamais re-importe ( l import
+  detruirait les 21 sources, environ 800 sens et 9 938 attributions
+  que raw.json ne transporte pas ) ; la colonne verbs.comment apparait
+  dans l atelier et dans les bases par langue, les 44 graphies
+  rectifiees de 1990 ( « trainer », « bruler », « couter »,
+  « entrelouer », « contrattaquer »... ) restent et portent le
+  commentaire « Orthographe post-1990 » ; les definitions des verbes
+  standards que le lot 103 gardait mal definis sont restaurees (
+  anglais : « dose », « loose », « peak », « hurdle », « keel »,
+  « rook », « clout », source « projet » ; « rain » et allemand
+  « stutzen » portaient deja de vraies definitions ) ; 239 pronoms
+  italiens perdus de raw.json ( « accalorarsi », « accasciarsi »... )
+  sont recuperes de test/data.json, cote brut et cote atelier ; les
+  10 coquilles polonaises vides ( « stawić », « zbić »... ) restent
+  dehors, assertion pl : 10 defs manquantes ; le filtre du moteur
+  reste en place comme filet de securite ; tools/
+  regen_test_data.py regenere test/data.json depuis le raw grave ;
+  TESTS OK : 152, comptes inchanges : en 17 147, fr 8 467, es 8 721,
+  de 4 117, it 11 968, pt 5 809, pl 9 049, cs 4 134, ro 6 640,
+  0 sens sans source ; les bases binaires se reconstruisent
+  localement ( engrave_drops.py raw, puis atelier, puis
+  regen_test_data.py, puis build_db.py ) et se committent avec
+  raw.json, data.json et workshop.db.
+- **Lot 105, chasse aux marqueurs oublies du premier audit ( code seul )**
+  : la passe du lot 103 ne lisait que les etiquettes obsolete/archaic
+  /dated/nonstandard/misspelling en tete de definition ; ce lot balaie
+  les marqueurs restants : 166 entrees ignorees au chargement,
+  portugais 131 ( les graphies pre-reforme signalees « pre-reform
+  spelling ( used until 1911/1943/1990 ) » : « crear », « collar »,
+  « accusar », « efectuar », « activar », « metter »... et la graphie
+  prescrite jamais appliquee « precindir » ), espagnol 12 ( « creyer
+  », « subjectar », les formes rares corpus-mortes « embabucar »,
+  « fedatear »... ), italien 7 ( l ancien « occidere », les variantes
+  corpus-mortes « soprastampare », « onrare »... ), roumain 6 ( les
+  « alternative form of » gloses oublies du lot 104 : « horcăni »,
+  « hărăci »... ), allemand 3 ( « plazieren », « numerieren »,
+  « schneuzen », graphies non standard avant la reforme ), polonais 3
+  ( « adjustować », « adjutantować », « foljować », pre-1936 ),
+  francais 3 ( « havoir », « sacagner », « épatter » ) et anglais 1
+  ( « clowd », Early Modern ) ; la methode garde le seuil strict du
+  lot 104 : une variante marquee rare/uncommon/regional ne disparait
+  que si aucune forme flechie n apparait dans le corpus OpenSubtitles
+  ( le portugais verifie sur les listes europeenne et bresilienne ),
+  les vivantes restent : « transplantar » ( es ), « contentarsi » (
+  it ), « dialog », « exam », « burglarise » ( en ), « substanciar
+  »... ; les graphies rectifiees francaises « post-1990 » ( « trainer
+  », « bruler », « couter »... ) et les standards regionaux vivants
+  ( US/GB, suisse, bresilien/europeen ) restent aussi, la def les
+  marque variantes d un jumeau present mais elles sont en usage ;
+  1 assertion ciblee s ajoute ( total 152 ) ; comptes : en 17 147,
+  fr 8 467, es 8 721, de 4 117, it 11 968, pt 5 809, pl 9 049, cs 4
+  134, ro 6 640, les bases binaires restent inchangees.
+- **Lot 104, tri corpus des variantes « alternative form of » ( code seul )**
+  : le lot 103 laissait les variantes que leurs definitions marquent
+  comme « alternative form of » d un autre mot present ; elles sont
+  triees par la frequence des sous-titres ( corpus OpenSubtitles 2018,
+  listes hermitdave/FrequencyWords, le portugais verifie sur les
+  listes europeenne et bresilienne ) : la variante est ignoree au
+  chargement quand aucune de ses formes flechies n apparait dans le
+  corpus ; 772 entrees disparaissent : anglais 7 ( « stymy »,
+  « rarify », « zombiefy »... ), francais 26 ( « abandouner »,
+  « subtendre », « alcoholiser », « écarbouiller »... ), espagnol 79
+  ( « anihilar », « manutener », « lambear », « dezmar »... ),
+  italien 444 ( « abondare », « iudicare », « hospitare », les
+  prefixes sopr-/sovr- et trans-/tras-... ), portugais 46 ( « startar
+  », « atenazar », « apoupar »... ), allemand 21 ( « hupfen »,
+  « rören », « kebbeln », les -ieren avant 1902... ), roumain 133
+  ( « micșura », « îmbla », « coprinde »... ), polonais 7 et tcheque
+  9 ( nouvelle cle « cs » ) ; les variantes vivantes restent :
+  « appeller » ( fr ), « resbalar » ( pt, bresilien ), « schmooz »,
+  « advertize » ( en ), « laudare » ( it )... ; 1 assertion ciblee
+  s ajoute ( total 151 ) ; comptes : en 17 148, fr 8 470, es 8 733,
+  de 4 120, it 11 975, pt 5 940, pl 9 052, cs 4 134, ro 6 646, les
+  bases binaires restent inchangees.
+- **Lot 103, chasse aux anciennes orthographes ( code seul )** : les
+  neuf bases contenaient des graphies passees que leurs definitions
+  marquent comme forme obsolete, archaique, datee, non standard ou
+  fautive d un autre mot present ; elles sont ignorees au
+  chargement : anglais 688 entrees ( _enDrops passe a 1 915 :
+  « beholde », « chuse », « shew », « supercede », « teeth », « judg
+  », « imagin », « examin »... ), francais 28 ( « doubter » (=
+  douter ), « déjeûner » d avant 1990, « oevrer » (= oeuvrer),
+  « sursoir », « failler »... ), espagnol 143 ( « bolver »,
+  « comprehender », « captivar »... ), portugais 88 ( « durmir »,
+  « analizar », « soffrer », les -isar pre-reforme... ), allemand 77
+  ( les -iren et -ieren pre-1902, « beurtheilen », « vertheidigen
+  »... ), roumain 191 ( surtout les graphies pre-1993, « sii »,
+  « frângi », « preferi »... ), italien 10 et polonais 5 (
+  « lubieć » sans l accent ) ; les verbes standards dont la
+  definition ne garde qu un sens de variante restent ( anglais
+  « rain », « dose », « loose », « peak », « hurdle », « keel »,
+  « rook », « clout », allemand « stutzen » ) : leurs definitions
+  sont a retablir a l atelier ; les variantes modernes «
+  alternative form of » ( US/GB, regionales ) et les mots anciens
+  qui ne sont pas des graphies variantes ( « thou », « keck »,
+  « swike » ) restent aussi ; bug moteur : le filtre des doublons ne
+  s appliquait pas au polonais, tcheque et roumain, dont les
+  entrees portent des champs « : » et contournent le filtre de
+  ConjSet.from, la branche de chargement dediee filtre desormais ;
+  la coquille « abrem » de abrir signalee au lot 98 etait deja
+  couverte par la regle de l imperatif du lot 99 ; 8 assertions
+  ciblees s ajoutent ( total 150 ) ; comptes : en 17 155, fr 8 496,
+  es 8 812, de 4 141, it 12 419, pt 5 986, pl 9 059, ro 6 779,
+  les bases binaires restent inchangees.
+- **Lot 102, icone et lexique anglais ( code seul )** : le dessin
+  vectoriel de l icone de l application est remplace par la nouvelle
+  version ( le SVG du depot reste la seule source,
+  tools/make_icon.py rasterise vers les plateformes sur la machine de
+  l auteur ) ; l audit du lexique anglais ignore desormais 1 227
+  entrees au chargement : les mots frequents du corpus OpenSubtitles
+  ( seuil 100 ) qu aucune forme conjuguee n accompagne ( « lifeboat
+  », « they », « about »... ) et les graphies obsolete ou
+  alternatives dont l entree moderne existe ( « acknowledg »,
+  « joyn », « preferr », « liek »... ) ; les verbes rares mais
+  reels trouves parmi les candidats restent ( « resum », « defin »,
+  « adulter », « entwin » ) ainsi que les archaiques et dialectaux
+  ( « thou », « keck », « mardle », « swike » ) ; la grille de « lie
+  » montre desormais les deux sens cote a cote ( « lay/lied », «
+  lain/lied » ) ; deux scories allemandes ( « crèmen », «
+  apérölen » ) sont ignorees elles aussi ; le scan permanent couvre
+  desormais la grille anglaise ( preterit et participe remplis,
+  sans stem double ) et 5 assertions ciblees s ajoutent ( total 142
+  ) ; l anglais passe de 19 070 a 17 843 entrees, les bases binaires
+  restent inchangees, l atelier pourra graver les filtres.
+- **Lot 101 de la deuxieme chasse aux conjugaisons ( code seul )** : le
+  fichier test-binaire.tmp pousse par erreur au lot precedent est
+  supprime du depot ; le verificateur exhaustif balaie 4 445 536
+  cellules : l imperatif italien de cogliere et togliere et l imparfait
+  portugais de trazer avaient perdu les marqueurs de formes entieres
+  de leurs modeles ( « coglicogli », « traztrazia » ), le moteur marque
+  desormais un champ entier quand aucune piece ne porte le marqueur ;
+  le subjonctif et l imperatif archaiques de dar ecrivaient « des » et
+  « den » avec l accent du vieil espagnol, seul « dé » le garde (
+  « estés » et « estén » de estar restent intacts ) ; le modele de
+  descollar portait un trema illegal apres le c ( « descuello » ),
+  degollar garde le sien ( « degüello » ) et les verbes en -guar
+  gardent le trema devant e et i seulement ( « aguo, agua, agüe,
+  agüé » ) ; les doublons de graphies des bases binaires sont
+  ignorees au chargement : 11 francais en ligature latine
+  ( « prætendre » ), 10 portugais d avant la reforme de 1990
+  ( « agüentar », « agùentar » ) et 2 espagnols en cedille archaique
+  ( « almorçar », « çabullir » ), les graphies modernes restent ; la
+  paire tcheque « těžknout / ztěžknout » ecrivait le caron avec un
+  breve dans les donnees de conjugaison, le moteur le corrige au
+  chargement ; 11 assertions ciblees s ajoutent ( total 137 ) et le
+  scan permanent refuse desormais le trema illegal et le breve tcheque ;
+  l analyse du lexique anglais ( environ 1 322 entrees parasites
+  probables, troncations comme « resum » ou « defin », « lie » sans
+  lay/lain ) et deux entrees allemandes absurdes ( « crèmen »,
+  « apérölen » ) restent pour l atelier, elles vivent dans les bases
+  binaires.
+- **Lot 100 de la deuxieme chasse aux conjugaisons ( code seul )** : les
+  corrections se deduisent du moteur quand les donnees restent
+  muettes ; l italien affichait la citation litteraire des composes
+  pronominaux sur toutes les personnes ( « sono lavatosi » ), les
+  2 498 verbes clitiques retrouvent le pronom devant l auxiliaire
+  et l accord du participe ( « mi sono lavato », « ci siamo lavati »,
+  « me la sono cavata », « gliel ho fatta » avec l elision ), le
+  passe infinitif portait la premiere personne de l auxiliaire au
+  lieu de son infinitif ( « ho parlato » devenait « avere parlato »,
+  « essersi lavato », « avergliela fatta » ) ; le meme defaut
+  touchait l espagnol et le portugais ( « ha amado » devient
+  « haber amado », « habersela freido » avec le clitique et son
+  accent, « tenho falado » devient « ter falado » ) ; l imperatif
+  espagnol des quatre verbes pronominaux que la base laissait vide
+  se derive de la base simple avec l accent ecrit qui suit le
+  decallage de la syllabe tonique ( « aleg-rate » ecrit avec l
+  accent, « aleg-remonos », « aleg-raos » sans accent, « dig-nate »,
+  « ilumi-nate », « ilumi-nese » ), les composes des combinaisons
+  idiomatiques espagnoles remettent le clitique devant l auxiliaire
+  ( « me la he freido », « le he chingado » ) ; les 17 participes
+  italiens que le generateur laissait vides sont restitues
+  ( famille « volto », « striso », « permasto », « sospinto »,
+  verifications Treccani, Crusca et Wikizionario, « suggere » reste
+  vide : son participe ne s emploie pas ) ; l allemand abandonne
+  les deuxiemes personnes archaiques « lasest » et « assest »
+  ( « last », « asst » ecrit avec son s z ) ; le participe francais
+  « ete » remplit les quatre cases de sa ligne ( invariable ) ; le
+  balayage des 60 402 verbes passe au test permanent avec le refus
+  des accents toniques italiens, 18 assertions ciblees de plus
+  ( 126 au total ) ;
+- **Lot 99 de la grande verification des conjugaisons ( code seul )** : les
+  60 402 verbes conjugues des huit langues a modele passent au balayage
+  complet ( plus les 19 070 verbes irreguliers anglais ), le constat :
+  l italien de la base ecrivait l accent de dictionnaire sur la syllabe
+  tonique dans presque tous ses modeles ( « vizio » s affichait avec un
+  accent grave sur sa premiere syllabe, « scompa- » tonique dans le
+  participe, tous les temps composes touches ), le moteur depouille ces
+  accents parasites et ne garde que les accents finaux legitimes
+  ( la troisieme personne de essere, les futurs, « puo » ), l accord du
+  pluriel avec essere revient dans les temps composes ( « siamo
+  scomparsi » ), l imperatif portugais de voce et voces suit le present
+  du conjuntivo ( tocar : « toque », « toquem », ir : « va », « vao » ),
+  le gerondio espagnol pronominal porte son accent ecrit et son
+  clitique attache ( « alegrandose » avec l accent ecrit sur le
+  a du suffixe ),
+  les cellules tiret des donnees ne s affichent plus et un participe
+  vide ne laisse plus d espace trainant apres l auxiliaire ( francais
+  deffectif « chaloir » ) ; le test ajoute un balayage des 60 402
+  verbes qui refuse toute cellule tiret ou mal coupee, plus 9
+  assertions ciblees ( italien « vizio » et « siamo scomparsi »,
+  portugais « toquem », espagnol « alegrandose » et « tinendo »,
+  francais « chaloir » et « eclore » ) ;
+- **Lot 98 des pieges de conjugaison ( code seul )** : audit des 9 langues
+  sur les verges piege connus, cinq corrections moteurs : les champs de
+  formes entieres marques « ! » sur la premiere personne ne collent plus
+  le radical devant les autres ( italien « avhai », portugais
+  « dormdormes », « estar »... restaures sur toutes les personnes ), le
+  gerondio espagnol garde son radical ( « llegando », « durmiendo » ),
+  le participe passe compose francais reste invariable avec avoir
+  ( « avons aime », « avons eu », « avons ete » ; l accord reste avec
+  etre ), le Konjunktiv II allemand sans modele propre devient la
+  periphrase « wurde » ( et non une copie du futur I ), et le feminin
+  tcheque du passe et du conditionnel perd son espace parasite
+  ( « psala jsem » ) ; 13 assertions de non-regression ajoutees au test ;
+- **Lot 97 de l ombre des drapeaux ( code seul )** : l encadre bleu autour des drapeaux du panneau laisse place a une ombre porte discrete ( noir a 25 %, flou 3 px, descente de 1.5 px ), le champ du drapeau garde sa taille 30x20 et la hauteur reste la meme pour tous les pays ;
+- **Lot 96 de l icone sous Linux ( code seul )** : tools/make_icon.py installe aussi l icone sous Linux, le systeme qui n a pas de dossier runner pour l icone : les lanceurs de 16 a 512 px entrent dans le theme hicolor de l utilisateur ( ~/.local/share/icons/hicolor/<taille>x<taille>/apps/lestang_outils.png ), le fichier linux/runner/my_application.cc du runner recoit la ligne gtk_window_set_icon_name( window, "lestang_outils" ) inseree devant gtk_window_set_title ( le patch ne s applique qu une fois, la fenetre prend l icone du theme a l ouverture ), et une entree .desktop ecrite dans ~/.local/share/applications/ nomme la meme icone pour les menus des environnements de bureau ( l Exec pointe vers le paquet de build/linux/x64/release/bundle quand il existe, sinon vers le nom lestang_outils attendu dans le PATH ) ; les cinq plateformes s installent d un seul lancement du script ;
+- **Lot 95 de l installation de l icone sur les quatre plateformes ( code seul )** : tools/make_icon.py n imprime plus de conseils a suivre a la main, il installe lui-meme l icone dans chaque dossier de plateforme qu il trouve a cote du depot ( les runners windows/, android/, ios/ et macos/ sont generes par flutter create et vivent hors depot, l icone elle-meme est binaire et ne passe pas la passerelle GitHub du bac a sable ) : windows/runner/resources/app_icon.ico remplace le fichier du runner, android/app/src/main/res/mipmap-mdpi a xxxhdpi recoit ic_launcher.png et ic_launcher_round.png, macos/Runner/Resources/app_icon.icns recoit un conteneur icns ecrit a la main ( entrees PNG embarquees 16 a 1024 ), ios/Runner/Assets.xcassets/AppIcon.appiconset/ recoit toutes les tailles que son Contents.json nomme ( la taille en pixels d un fichier est la taille de son entree fois son echelle, 20 a 3x = 60, 83.5 a 2x = 167 ), le jeu classique du modele Xcode est ecrit si le dossier arrive sans lui ; le redimensionnement du rendu maitre passe a la moyenne d aire ponderee a n importe quel rapport ( l ancienne division entiere echouait sur 48 et 167 et echantillonnait le coin haut gauche ) ; apres git pull : python3 tools/make_icon.py installe tout, build/icon garde le rendu 1024 pour les boutiques ;
+- **Lot 94 des trois icones du panneau et des drapeaux officiels ( code seul )** : le compresseur de PDF, les parametres et les informations quittent les icones Material pour les trois dessins de la maquette ( lib/panel_icons.dart : la feuille au coin plie avec les lettres PDF, l engrenage et son moyeu vide, le cercle d information et sa tige, memes traits et memes epaisseurs que le SVG, la couleur suit l IconTheme du bouton ) ; les drapeaux du panneau passent au drapeau officiel : l Espagne prend ses quartiers rouge quart jaune moitie rouge quart et ses armoiries simplifiees a l echelle du drapeau ( chateau de Castille sur lion de Leon ), le Portugal sa sphere armillaire et son ecusson aux cinq besants bleus, tous les drapeaux ont la meme hauteur ( champ 30x20 dans un cadre 33x23 ) et l encadre bleu du site remplace les coins arrondis ;
