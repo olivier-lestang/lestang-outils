@@ -204,8 +204,8 @@ pw.Widget _formText(Tense tp, int i) {
        of the built-in fonts of the format */
     return pw.Text('-', style: _grey9);
   }
-  final fin = tp.end == null ? '' : (i < tp.end!.length ? tp.end![i] : '');
-  final pieces = conjFormPieces(tp.val[i], fin);
+  final ending = tp.end == null ? '' : (i < tp.end!.length ? tp.end![i] : '');
+  final pieces = conjFormPieces(tp.val[i], ending);
   return pw.RichText(
       text: pw.TextSpan(style: _ink10, children: [
     for (final p in pieces) ...[

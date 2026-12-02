@@ -656,8 +656,8 @@ class _VerbCardState extends State<_VerbCard> {
 
   /* the width of a form, painted with the very spans the card shows
      ( the grey of the parentheses, the bold of the ending ) */
-  double _formWidth(String val, String fin) {
-    final pieces = conjFormPieces(val, fin);
+  double _formWidth(String val, String ending) {
+    final pieces = conjFormPieces(val, ending);
     final endStyle = conjEndingStyle(context);
     final greyStyle = conjParenStyle(context);
     final spans = <InlineSpan>[
@@ -832,11 +832,11 @@ class _VerbCardState extends State<_VerbCard> {
     );
   }
 
-  /* a full form; the ending carried by fin goes bold in the colour of
+  /* a full form; the ending goes bold in the colour of
      the template ( burgundy in light, pink in dark ), the segments
      between parentheses switch to grey. One line, never two. */
-  Widget _form(String val, String fin) {
-    final pieces = conjFormPieces(val, fin);
+  Widget _form(String val, String ending) {
+    final pieces = conjFormPieces(val, ending);
     final endStyle = conjEndingStyle(context);
     final greyStyle = conjParenStyle(context);
     return Text.rich(

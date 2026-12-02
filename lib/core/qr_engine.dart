@@ -64,7 +64,7 @@ List<int> rs(List<int> dataWords, int ecLen) {
 }
 
 /* the format bits of the levels: L=01, M=00, Q=11, H=10 */
-const _niveaux = {'L': 1, 'M': 0, 'Q': 3, 'H': 2};
+const _levels = {'L': 1, 'M': 0, 'Q': 3, 'H': 2};
 
 /* the official EC block table ( ISO 18004, versions 1-10 ): the length
    of the error correction, then the groups [ count, words ] */
@@ -94,9 +94,9 @@ const _table = <String, Map<int, List<Object>>>{
   },
 };
 
-int _donneesTotales(String niveau, int v) {
+int _dataCodewords(String level, int v) {
   var t = 0;
-  final b = _table[niveau]![v]!;
+  final b = _table[level]![v]!;
   for (final g in b[1] as List) {
     t += (g[0] as int) * (g[1] as int);
   }
@@ -105,8 +105,8 @@ int _donneesTotales(String niveau, int v) {
 
 /* the payload capacity of a version: the data words minus the mode,
    the length and the terminator */
-int capacite(String niveau, int v) {
-  final bitsTotal = _donneesTotales(niveau, v) * 8;
+int capacity(String level, int v) {
+  final bitsTotal = _dataCodewords(level, v) * 8;
   final overhead = 4 + (v <= 9 ? 8 : 16);
   return (bitsTotal - overhead) ~/ 8;
 }
@@ -117,23 +117,23 @@ const _centres = <int, List<int>>{
   7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50],
 };
 
-int _tailleMat(int v) => 17 + 4 * v;
+int _matrixSize(int v) => 17 + 4 * v;
 
-/// The smallest QR version holding [texte] at [niveau], null when none fits.
-int? choisirVersion(String texte, String niveau) {
-  final n = utf8.encode(texte).length;
+/// The smallest QR version holding [text] at [level], null when none fits.
+int? chooseVersion(String text, String level) {
+  final n = utf8.encode(text).length;
   for (var v = 1; v <= 10; v++) {
-    if (n <= capacite(niveau, v)) return v;
+    if (n <= capacity(level, v)) return v;
   }
   return null;
 }
 
 /* the data codewords: mode, length, payload, terminator, padding,
    then the error correction and the interleaving of the blocks */
-List<int>? _fluxDonnees(String texte, int version, String niveau) {
-  final octets = utf8.encode(texte);
-  final d = _donneesTotales(niveau, version);
-  if (octets.length > capacite(niveau, version)) return null;
+List<int>? _dataStream(String text, int version, String level) {
+  final bytes = utf8.encode(text);
+  final d = _dataCodewords(level, version);
+  if (bytes.length > capacity(level, version)) return null;
   final bits = <int>[];
   void push(int val, int n) {
     for (var u = n - 1; u >= 0; u--) {
@@ -142,59 +142,59 @@ List<int>? _fluxDonnees(String texte, int version, String niveau) {
   }
 
   push(4, 4);
-  push(octets.length, version <= 9 ? 8 : 16);
-  for (final o in octets) {
+  push(bytes.length, version <= 9 ? 8 : 16);
+  for (final o in bytes) {
     push(o, 8);
   }
-  final limite = d * 8;
-  push(0, (limite - bits.length) < 4 ? limite - bits.length : 4);
+  final limit = d * 8;
+  push(0, (limit - bits.length) < 4 ? limit - bits.length : 4);
   while (bits.length % 8 != 0) {
     bits.add(0);
   }
   final pad = [0xEC, 0x11];
   var p = 0;
-  while (bits.length < limite) {
+  while (bits.length < limit) {
     push(pad[p++ % 2], 8);
   }
-  final octetsData = <int>[];
+  final dataBytes = <int>[];
   for (var k = 0; k < bits.length; k += 8) {
     var b = 0;
     for (var q = 0; q < 8; q++) {
       b = (b << 1) | bits[k + q];
     }
-    octetsData.add(b);
+    dataBytes.add(b);
   }
-  final spec = _table[niveau]![version]!;
+  final spec = _table[level]![version]!;
   final ecLen = spec[0] as int;
-  final blocs = <List<int>>[];
+  final blocks = <List<int>>[];
   var pos = 0;
   for (final g in spec[1] as List) {
     for (var n = 0; n < (g[0] as int); n++) {
-      blocs.add(octetsData.sublist(pos, pos + (g[1] as int)));
+      blocks.add(dataBytes.sublist(pos, pos + (g[1] as int)));
       pos += g[1] as int;
     }
   }
-  final ecBlocs = blocs.map((bl) => rs(bl, ecLen)).toList();
-  final finalOctets = <int>[];
+  final ecBlocks = blocks.map((bl) => rs(bl, ecLen)).toList();
+  final finalBytes = <int>[];
   var maxLen = 0;
-  for (final bl in blocs) {
+  for (final bl in blocks) {
     if (bl.length > maxLen) maxLen = bl.length;
   }
   for (var k = 0; k < maxLen; k++) {
-    for (final bl in blocs) {
-      if (k < bl.length) finalOctets.add(bl[k]);
+    for (final bl in blocks) {
+      if (k < bl.length) finalBytes.add(bl[k]);
     }
   }
   for (var k = 0; k < ecLen; k++) {
-    for (final bl in ecBlocs) {
-      finalOctets.add(bl[k]);
+    for (final bl in ecBlocks) {
+      finalBytes.add(bl[k]);
     }
   }
-  return finalOctets;
+  return finalBytes;
 }
 
 List<List<int?>> _matriceVide(int v) {
-  final t = _tailleMat(v);
+  final t = _matrixSize(v);
   return [
     for (var r = 0; r < t; r++)
       [for (var c = 0; c < t; c++) null]
@@ -206,12 +206,12 @@ List<List<int?>> _copie(List<List<int?>> m) => [
     ];
 
 /* one finder pattern, 7 x 7 */
-void _motif(List<List<int?>> m, int r, int c) {
+void _finder(List<List<int?>> m, int r, int c) {
   for (var i = 0; i < 7; i++) {
     for (var j = 0; j < 7; j++) {
       final bord = i == 0 || i == 6 || j == 0 || j == 6;
-      final centre = i >= 2 && i <= 4 && j >= 2 && j <= 4;
-      m[r + i][c + j] = (bord || centre) ? 1 : 0;
+      final center = i >= 2 && i <= 4 && j >= 2 && j <= 4;
+      m[r + i][c + j] = (bord || center) ? 1 : 0;
     }
   }
 }
@@ -228,7 +228,7 @@ int _bitsVersion(int v) {
 /* the empty matrix with every fixed pattern: finders, separators,
    timing, alignment, dark module, format and version areas */
 List<List<int?>> _traceMotifs(List<List<int?>> m, int v) {
-  final t = _tailleMat(v);
+  final t = _matrixSize(v);
   for (var r = 0; r <= 7; r++) {
     for (var c = 0; c <= 7; c++) {
       m[r][c] = 0;
@@ -236,9 +236,9 @@ List<List<int?>> _traceMotifs(List<List<int?>> m, int v) {
       m[t - 1 - r][c] = 0;
     }
   }
-  _motif(m, 0, 0);
-  _motif(m, 0, t - 7);
-  _motif(m, t - 7, 0);
+  _finder(m, 0, 0);
+  _finder(m, 0, t - 7);
+  _finder(m, t - 7, 0);
   for (var k = 8; k < t - 8; k++) {
     m[6][k] = k % 2 == 0 ? 1 : 0;
     m[k][6] = k % 2 == 0 ? 1 : 0;
@@ -282,18 +282,18 @@ List<List<int?>> _traceMotifs(List<List<int?>> m, int v) {
 }
 
 /* the 15 format bits: level and mask, BCH protected, masked */
-List<int> _formatBits(String niveau, int masque) {
-  final f = (_niveaux[niveau]! << 3) | masque;
+List<int> _formatBits(String level, int mask) {
+  final f = (_levels[level]! << 3) | mask;
   var c = f << 10;
   for (var i = 14; i >= 10; i--) {
     if ((c >> i) & 1 == 1) c ^= 0x537 << (i - 10);
   }
-  final mot = ((f << 10) | c) ^ 0x5412;
-  return [for (var i = 0; i < 15; i++) (mot >> (14 - i)) & 1];
+  final word = ((f << 10) | c) ^ 0x5412;
+  return [for (var i = 0; i < 15; i++) (word >> (14 - i)) & 1];
 }
 
-void _placeFormat(List<List<int?>> m, String niveau, int masque) {
-  final f = _formatBits(niveau, masque);
+void _placeFormat(List<List<int?>> m, String level, int mask) {
+  final f = _formatBits(level, mask);
   final t = m.length;
   for (var i = 0; i <= 5; i++) {
     m[8][i] = f[i];
@@ -313,8 +313,8 @@ void _placeFormat(List<List<int?>> m, String niveau, int masque) {
   }
 }
 
-int _masqueBit(int masque, int r, int c) {
-  switch (masque) {
+int _maskBit(int mask, int r, int c) {
+  switch (mask) {
     case 0:
       return (r + c) % 2 == 0 ? 1 : 0;
     case 1:
@@ -335,25 +335,25 @@ int _masqueBit(int masque, int r, int c) {
 }
 
 /* the free cells, column pairs in zigzag from the right */
-List<List<int>> _cellulesZigzag(List<List<int?>> m) {
+List<List<int>> _zigzagCells(List<List<int?>> m) {
   final t = m.length;
   final cell = <List<int>>[];
-  var haut = true;
+  var upward = true;
   for (var c = t - 1; c > 0; c -= 2) {
     if (c == 6) c--;
     for (var i = 0; i < t; i++) {
-      final r = haut ? t - 1 - i : i;
+      final r = upward ? t - 1 - i : i;
       if (m[r][c] == null) cell.add([r, c]);
       if (m[r][c - 1] == null) cell.add([r, c - 1]);
     }
-    haut = !haut;
+    upward = !upward;
   }
   return cell;
 }
 
 /* the penalty score of a mask: runs, blocks, the finder-like pattern
    and the dark ratio */
-int _penalite(List<List<int?>> m) {
+int _penalty(List<List<int?>> m) {
   final t = m.length;
   var p = 0;
   for (var r = 0; r < t; r++) {
@@ -419,51 +419,51 @@ int _penalite(List<List<int?>> m) {
       if (ok) p += 40;
     }
   }
-  var noirs = 0;
+  var darks = 0;
   for (var r = 0; r < t; r++) {
     for (var c = 0; c < t; c++) {
-      if (m[r][c] == 1) noirs++;
+      if (m[r][c] == 1) darks++;
     }
   }
-  p += ((100 * noirs) / (t * t) - 50).abs() ~/ 5 * 10;
+  p += ((100 * darks) / (t * t) - 50).abs() ~/ 5 * 10;
   return p;
 }
 
 /* one QR generation: the matrix of the best mask, its version, level
    and size. A null result means the text stays too long. */
 /// The result of a QR encoding: the matrix and the version chosen.
-class QrResultat {
-  final List<List<int>> matrice;
+class QrResult {
+  final List<List<int>> matrix;
   final int version;
-  final String niveau;
-  final int taille;
-  const QrResultat(this.matrice, this.version, this.niveau, this.taille);
+  final String level;
+  final int size;
+  const QrResult(this.matrix, this.version, this.level, this.size);
 }
 
-/// Encodes [texte] as a QR code at the given error level, null when too long.
-QrResultat? generer(String texte, String niveau) {
-  final version = choisirVersion(texte, niveau);
+/// Encodes [text] as a QR code at the given error level, null when too long.
+QrResult? generate(String text, String level) {
+  final version = chooseVersion(text, level);
   if (version == null) return null;
-  final octets = _fluxDonnees(texte, version, niveau)!;
+  final bytes = _dataStream(text, version, level)!;
   final base = _traceMotifs(_matriceVide(version), version);
-  final cellules = _cellulesZigzag(base);
-  List<List<int>>? meilleur;
-  var meilleurScore = 1 << 30;
-  for (var masque = 0; masque < 8; masque++) {
+  final cells = _zigzagCells(base);
+  List<List<int>>? best;
+  var bestScore = 1 << 30;
+  for (var mask = 0; mask < 8; mask++) {
     final m = _copie(base);
-    for (var k = 0; k < cellules.length; k++) {
-      final r = cellules[k][0], c = cellules[k][1];
-      final bit = k < octets.length * 8
-          ? (octets[k >> 3] >> (7 - (k & 7))) & 1
+    for (var k = 0; k < cells.length; k++) {
+      final r = cells[k][0], c = cells[k][1];
+      final bit = k < bytes.length * 8
+          ? (bytes[k >> 3] >> (7 - (k & 7))) & 1
           : 0;
-      m[r][c] = bit ^ _masqueBit(masque, r, c);
+      m[r][c] = bit ^ _maskBit(mask, r, c);
     }
-    _placeFormat(m, niveau, masque);
-    final score = _penalite(m);
-    if (score < meilleurScore) {
-      meilleurScore = score;
-      meilleur = [for (final l in m) [for (final x in l) x!]];
+    _placeFormat(m, level, mask);
+    final score = _penalty(m);
+    if (score < bestScore) {
+      bestScore = score;
+      best = [for (final l in m) [for (final x in l) x!]];
     }
   }
-  return QrResultat(meilleur!, version, niveau, _tailleMat(version));
+  return QrResult(best!, version, level, _matrixSize(version));
 }

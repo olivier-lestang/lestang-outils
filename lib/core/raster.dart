@@ -221,8 +221,8 @@ class _Pen {
     _c1 = null;
   }
 
-  /* the elliptical arc of the A command, sampled on the centre
-     parametrisation ( the standard endpoint to centre walk ) */
+  /* the elliptical arc of the A command, sampled on the center
+     parametrization ( the standard endpoint to center walk ) */
   void arc(double rx, double ry, double deg, bool large, bool sweep,
       Offset end) {
     if (_cur.isEmpty) move(end);

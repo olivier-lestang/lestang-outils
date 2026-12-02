@@ -84,15 +84,15 @@ Future<Database> _openAssetDbSlow(String name) async {
   final path = p.join(dir.path, name);
   final f = File(path);
   if (f.existsSync()) {
-    final attendue = (await _bundledVersions())[name];
+    final expected = (await _bundledVersions())[name];
     var upToDate = false;
-    if (attendue != null) {
+    if (expected != null) {
       try {
         final probe = sqlite3.open(path, mode: OpenMode.readOnly);
         final rs =
             probe.select('SELECT value FROM meta WHERE key=?', ['version']);
         upToDate =
-            rs.isNotEmpty && (rs.first['value'] as String) == attendue;
+            rs.isNotEmpty && (rs.first['value'] as String) == expected;
         probe.dispose();
       } catch (_) {
         upToDate = false;
