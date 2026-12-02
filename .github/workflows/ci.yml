@@ -13,6 +13,8 @@ on:
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -20,7 +22,19 @@ jobs:
           channel: stable
           flutter-version: 3.50.1
       - run: flutter pub get
-      # the style hints ( info ) of the legacy files do not fail the
-      # build, the warnings and the errors do
-      - run: flutter analyze --no-fatal-infos
+      # temporary ( lot 150 ): the diary issue tells the analyze output
+      - name: analyze with diary
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > /tmp/analyze.txt 2>&1
+          code=$?
+          echo "EXIT_CODE=$code" >> /tmp/analyze.txt
+          if [ $code -ne 0 ]; then
+            tail -c 40000 /tmp/analyze.txt > /tmp/issue_body.txt
+            gh issue create --title "Diagnostic CI : analyze exit $code" --body-file /tmp/issue_body.txt || true
+          fi
+          exit $code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       - run: flutter test
