@@ -24,6 +24,12 @@ flutter build apk --release          # Android
 flutter build windows --release      # Windows, etc.
 ```
 
+Sur Windows, le module sécurisé des mots de passe ( flutter_secure_storage,
+lot 152 ) demande le composant ATL de Visual Studio : Installeur Visual
+Studio, Modifier, Composants individuels, cocher C++ ATL for latest
+v143 build tools (x86 & x64), puis flutter clean et le build repart.
+Sans ce composant, la compilation s arrête sur atlstr.h introuvable.
+
 Les tests (moteurs de conjugaison, plus de 100 contrôles sur les données
 réelles et un balayage des 60 402 verbes conjugues) :
 
