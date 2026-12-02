@@ -5,9 +5,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:lestang_outils/favicon.dart';
-import 'package:lestang_outils/ico.dart';
-import 'package:lestang_outils/raster.dart';
+import 'package:lestang_outils/core/favicon.dart';
+import 'package:lestang_outils/core/ico.dart';
+import 'package:lestang_outils/core/raster.dart';
 
 void main() {
   test('the svg renderer paints a filled square', () {

@@ -4,8 +4,8 @@
    without the assets skips silently.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/memory.dart';
-import 'package:lestang_outils/database.dart' as db;
+import 'package:lestang_outils/core/memory.dart';
+import 'package:lestang_outils/core/database.dart' as db;
 
 void main() {
   test('the idle delay follows the free memory', _delay);

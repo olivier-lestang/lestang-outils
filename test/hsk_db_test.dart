@@ -4,9 +4,9 @@
    a host without the sqlite3 native library skips silently.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/hsk/hanzi_strokes.dart';
-import 'package:lestang_outils/hsk/hsk_data.dart';
-import 'package:lestang_outils/hsk/hsk_french.dart';
+import 'package:lestang_outils/features/chinois/hanzi_strokes.dart';
+import 'package:lestang_outils/features/chinois/hsk_data.dart';
+import 'package:lestang_outils/features/chinois/hsk_french.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {

@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/conj/engines.dart';
-import 'package:lestang_outils/conj/verb_pdf.dart';
-import 'package:lestang_outils/l10n.dart';
+import 'package:lestang_outils/features/conjugation/engines.dart';
+import 'package:lestang_outils/features/conjugation/verb_pdf.dart';
+import 'package:lestang_outils/core/l10n.dart';
 
 void main() {
   test('the conjugation engines', _verify);
