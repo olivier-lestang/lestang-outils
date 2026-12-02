@@ -119,6 +119,7 @@ const _centres = <int, List<int>>{
 
 int _tailleMat(int v) => 17 + 4 * v;
 
+/// The smallest QR version holding [texte] at [niveau], null when none fits.
 int? choisirVersion(String texte, String niveau) {
   final n = utf8.encode(texte).length;
   for (var v = 1; v <= 10; v++) {
@@ -430,6 +431,7 @@ int _penalite(List<List<int?>> m) {
 
 /* one QR generation: the matrix of the best mask, its version, level
    and size. A null result means the text stays too long. */
+/// The result of a QR encoding: the matrix and the version chosen.
 class QrResultat {
   final List<List<int>> matrice;
   final int version;
@@ -438,6 +440,7 @@ class QrResultat {
   const QrResultat(this.matrice, this.version, this.niveau, this.taille);
 }
 
+/// Encodes [texte] as a QR code at the given error level, null when too long.
 QrResultat? generer(String texte, String niveau) {
   final version = choisirVersion(texte, niveau);
   if (version == null) return null;

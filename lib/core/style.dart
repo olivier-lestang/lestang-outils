@@ -9,6 +9,7 @@
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 
+/// The typographic scale of the whole application ( lot 145 ): one size per role, from the status bar to the display logo, so every screen reads the same.
 const double kFsMicro = 10.0; // status bar, micro labels
 const double kFsCaption = 11.0; // panel group headers, tooltips
 const double kFsLabel = 12.0; // buttons, chips, tile labels
@@ -21,6 +22,7 @@ const double kFsScreenTitle = 22.0; // screen title
 const double kFsDisplay = 26.0; // big display ( logo text, glyphs )
 
 /* one style in one call: ts(kFsBody, weight: FontWeight.w600) */
+/// One text style in one call: `ts(kFsBody, weight: FontWeight.w600)`.
 TextStyle ts(double size,
         {FontWeight? weight, Color? color, double? letterSpacing}) =>
     TextStyle(

@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/glass_card.dart' show glassFill, glassFillStrong, glassBorder;
 import 'package:lestang_outils/core/style.dart';
 
+/// The search field shared by the screens, with its clear button.
 class SearchBarTemplate extends StatefulWidget {
   final TextEditingController controller;
   final String hint;

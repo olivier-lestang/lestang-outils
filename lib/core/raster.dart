@@ -43,6 +43,7 @@ Uint8List _chunk(String tag, List<int> data) {
 }
 
 /* the PNG of straight RGBA bytes, like the png() of make_icon.py */
+/// Encodes raw RGBA pixels as a PNG file.
 Uint8List pngBytes(int width, int height, Uint8List rgba) {
   final raw = BytesBuilder();
   final stride = width * 4;
@@ -779,6 +780,7 @@ Uint8List _coverage(List<List<Offset>> subpaths, int n, bool evenOdd) {
 
 /* the answer of the renderer: the png of the document at size ×
    size, null when nothing paints */
+/// Rasterizes an SVG document to PNG bytes at [size], null when it fails ( used for the favicons ).
 Uint8List? rasterizeSvgToPng(String doc, {int size = 64}) {
   final d = _parseDoc(doc);
   if (d.shapes.isEmpty) return null;

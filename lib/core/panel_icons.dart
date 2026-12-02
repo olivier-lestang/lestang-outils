@@ -136,10 +136,13 @@ Widget _panelIcon(CustomPainter Function(Color color) builder) => SizedBox(
     );
 
 /* the PDF document of the compressor */
+/// The PDF glyph of the side panel.
 Widget pdfIcon() => _panelIcon((color) => _PdfPainter(color));
 
 /* the gear of the settings */
+/// The gear glyph of the side panel.
 Widget settingsIcon() => _panelIcon((color) => _GearPainter(color));
 
 /* the information circle */
+/// The info glyph of the side panel.
 Widget infoIcon() => _panelIcon((color) => _InfoPainter(color));

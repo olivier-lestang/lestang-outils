@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 /* the glass fill and the glass border of the theme, shared by the
    card and by the pieces of glass the screens build themselves ( the
    shortcut tiles, the pills ): one place, every change */
+/// The fill colour of a glass card in the given brightness.
 Color glassFill(bool dark) =>
     dark ? const Color(0x800f152a) : const Color(0xb8f3f4f9);
 
@@ -27,6 +28,7 @@ Color glassBorder(bool dark) =>
 Color glassFillStrong(bool dark) =>
     dark ? const Color(0xb8152a3a) : const Color(0xd0e2e6f0);
 
+/// The frosted card of the application ( dart:ui blur behind a translucent fill ).
 class GlassCard extends StatelessWidget {
   final Widget child;
 

@@ -18,6 +18,7 @@ class _Entry {
 }
 
 /* the png bytes of the largest readable image of the container */
+/// Reads the largest PNG entry of an .ico file, null when none.
 Uint8List? icoToPng(Uint8List b) {
   if (b.length < 6) return null;
   final head = ByteData.sublistView(b, 0, 6);
