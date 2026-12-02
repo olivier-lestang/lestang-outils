@@ -29,6 +29,7 @@ import 'package:lestang_outils/features/tools/info.dart';
 import 'package:lestang_outils/features/tools/password.dart';
 import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
+import 'package:lestang_outils/features/tools/pdf_pages.dart';
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -273,6 +274,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return translator('app-monde');
       case 'pdf':
         return translator('app-pdf');
+      case 'pdf-pages':
+        return translator('app-pdf-pages');
       case 'qr':
         return translator('app-qr');
       case 'réglages':
@@ -468,6 +471,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return WeatherScreen(translator);
       case 'pdf':
         return PdfScreen(translator);
+      case 'pdf-pages':
+        return PdfPagesScreen(translator);
       case 'recherche':
         return SearchScreen(translator);
       case 'raccourcis':
@@ -578,6 +583,7 @@ class SidePanel extends StatelessWidget {
           'monde' => const CardIcon('monde'),
           'météo' => const Icon(Icons.wb_sunny),
           'pdf' => pdfIcon(),
+          'pdf-pages' => const Icon(Icons.pages),
           'qr' => const Icon(Icons.qr_code_2),
           'recherche' => const Icon(Icons.search),
           'raccourcis' => const Icon(Icons.bookmarks),
@@ -594,6 +600,7 @@ class SidePanel extends StatelessWidget {
           'monde' => ('monde', 'app-monde'),
           'raccourcis' => ('signets', 'raccourcis'),
           'pdf' => ('compresseur', 'app-pdf'),
+          'pdf-pages' => ('organiseur', 'app-pdf-pages'),
           'qr' => ('qr', 'app-qr'),
           'réglages' => ('parametres', 'parametres'),
           _ => (key, key),

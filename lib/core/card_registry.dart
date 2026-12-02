@@ -22,6 +22,7 @@ const cardKeys = <String>[
   'monde',
   'météo',
   'pdf',
+  'pdf-pages',
   'qr',
   'recherche',
   'raccourcis',
@@ -56,7 +57,7 @@ const categoryCards = <String, List<String>>{
   'cat-hsk': ['hsk'],
   'cartes': ['france', 'union', 'monde'],
   'cat-internet': ['météo', 'recherche', 'raccourcis'],
-  'cat-outils': ['pdf', 'qr', 'motdepasse'],
+  'cat-outils': ['pdf', 'pdf-pages', 'qr', 'motdepasse'],
   'réglages': ['réglages', 'infos'],
 };
 
