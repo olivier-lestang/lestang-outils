@@ -200,6 +200,13 @@ MapSettings unionSettings(bool light) => MapSettings(
         'lgv': StrokeStyle(
             light ? const Color(0xff6741d9) : const Color(0xff9775fa), 1.4,
             dashes: [4.0, 2.5]),
+        /* the metro of Paris borrowed from the France card ( lot
+           152 ): the stroke answers the bare records, every line
+           keeps the colour of its label at the draw */
+        'paris': StrokeStyle(
+            light ? const Color(0xff862e9c) : const Color(0xffe64980), 0.8),
+        'villes-transports': StrokeStyle(
+            light ? const Color(0xff0b7285) : const Color(0xff3bc9db), 0.6),
       },
       {
         'capitales': PointStyle(
@@ -211,6 +218,14 @@ MapSettings unionSettings(bool light) => MapSettings(
         'lgv-stations': PointStyle(
             light ? const Color(0xff5f3dc4) : const Color(0xffb197fc), 1.3,
             minZoom: 5.0),
+        /* the stations of the borrowed metro of Paris, the same
+           radii and zooms as the France card */
+        'stations': PointStyle(
+            light ? const Color(0xffc2255c) : const Color(0xffff74b6), 0.9,
+            minZoom: 6.0),
+        'paris-stations': PointStyle(
+            light ? const Color(0xffc2255c) : const Color(0xffff74b6), 0.9,
+            minZoom: 26.0),
       },
       {
         'capitales': -1,
@@ -496,10 +511,11 @@ class MapPainter extends CustomPainter {
          plus the merged path of the whole layer; the width follows the
          zoom at the draw only */
       if (st.color.alpha == 0 && st.width == 0) continue;
-      /* the transport lines of the France card: one path per feature,
-         the colour of each line travels in the label of the base
-         ( m1|#FFBE00 ), the merged stroke of the layer stays out */
-      if (map == 'france' &&
+      /* the transport lines of the France card and the borrowed
+         metro of the Union card: one path per feature, the colour of
+         each line travels in the label of the base ( m1|#FFBE00 ),
+         the merged stroke of the layer stays out */
+      if ((map == 'france' || map == 'union') &&
           (e.key == 'paris' || e.key == 'villes-transports')) {
         geo.tints[e.key] = [
           for (final f in layer.features)
@@ -988,8 +1004,8 @@ class MapPainter extends CustomPainter {
         continue;
       }
       /* the public transports wait for the approach of the scale: the
-         lit buttons keep their word under ten kilometres of bar, the
-         high-speed lines answer at every scale */
+         lit buttons keep their word under fifteen kilometres of bar,
+         the high-speed lines answer at every scale */
       if (publicTransportKeys.contains(e.key) && barKm > kTransportScaleKm) {
         continue;
       }
@@ -1004,10 +1020,10 @@ class MapPainter extends CustomPainter {
       if (map == 'monde' && e.key == 'frontieres' && !worldBorders) {
         continue;
       }
-      /* the transport lines of the France card: every line keeps the
-         colour of its label, the stroke of the style answers the
-         bare records */
-      if (map == 'france' &&
+      /* the transport lines of the France card and the borrowed
+         metro of the Union card: every line keeps the colour of its
+         label, the stroke of the style answers the bare records */
+      if ((map == 'france' || map == 'union') &&
           (e.key == 'paris' || e.key == 'villes-transports')) {
         final tinted = geo.tints[e.key] ?? const <Path>[];
         for (var i = 0; i < layer.features.length && i < tinted.length; i++) {
@@ -1636,8 +1652,23 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             }))
           .map((c) => db.NamedPoint(c.name, c.lon, c.lat, c.cc))
           .toList();
+      /* the rivers and the high-speed lines borrow the layers of the
+         Union card of the embedded base ( lot 152 ): the world card
+         projects them like its own lon/lat lines, they answer their
+         buttons at every scale */
+      layers['fleuves'] = await db.layer('union', 'fleuves');
+      layers['lgv'] = await db.layer('union', 'lgv');
     }
     if (widget.map == 'union') {
+      /* the Metro button borrows the lines and the stations of the
+         France card of the embedded base ( lot 152 ): the geometry
+         draws once for both cards, the bar of the scale gates the
+         display like on the France card */
+      layers['paris'] = await db.layer('france', 'paris');
+      layers['villes-transports'] =
+          await db.layer('france', 'villes-transports');
+      pts['stations'] = await db.points('france', 'stations');
+      pts['paris-stations'] = await db.points('france', 'paris-stations');
       /* the lakes and the Channel Islands travel as Dart constants
          ( union_lakes.dart ), the embedded base holds the geometry of
          the web: two levels of detail answer the two switches of the
@@ -1663,7 +1694,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
          prefectures only */
       pts['sous-prefectures'] = plainPoints(franceSubPrefsStr);
     }
-    if (widget.map == 'france') {
+    if (widget.map == 'france' || widget.map == 'union') {
       /* the colour and the badge of every transport line, read once
          from the labels of the two line layers: the codes of the
          stations ( the info field, comma separated ) find their pill
@@ -2389,9 +2420,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _layers?.forEach((key, layer) {
       if (!groupVisible(widget.map, key, _groups)) return;
       /* the four transport buttons of the France card share their
-         layers: a line stays only when the family of its code burns
-         among the lit groups */
-      if (widget.map == 'france' &&
+         layers, the Metro button of the Union card borrows them: a
+         line stays only when the family of its code burns among the
+         lit groups */
+      if ((widget.map == 'france' || widget.map == 'union') &&
           (key == 'paris' || key == 'villes-transports')) {
         final kept = <db.GeoFeature>[
           for (final f in layer.features)
@@ -2410,17 +2442,21 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      the codes of their lines behind the commas of the info */
   bool _transportOn(String label) {
     final k = label.indexOf('|');
-    return _groups[transportGroupOf(
-            k < 0 ? label : label.substring(0, k))] ??
-        true;
+    final family =
+        transportGroupOf(k < 0 ? label : label.substring(0, k));
+    /* the Union card borrows the layers of the France card for its
+       Metro button alone: the other families have no button there */
+    if (widget.map == 'union') return family == 'metro';
+    return _groups[family] ?? true;
   }
 
   Map<String, List<db.NamedPoint>> _visiblePoints() {
     final m = <String, List<db.NamedPoint>>{};
     _points?.forEach((key, list) {
       if (!groupVisible(widget.map, key, _groups)) return;
-      /* a station stays when one of the families of its lines burns */
-      if (widget.map == 'france' &&
+      /* a station stays when one of the families of its lines burns
+         ( the Metro button of the Union card keeps the metro ones ) */
+      if ((widget.map == 'france' || widget.map == 'union') &&
           (key == 'stations' || key == 'paris-stations')) {
         final kept = <db.NamedPoint>[
           for (final v in list)
@@ -2724,11 +2760,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
               /* the Wrap sizes itself to its content, the alignment
-                 centers the clocks inside that width only: without
-                 the Center the whole block sat on the left edge of
-                 the screen when the row did not fill it */
+                 only centers the clocks inside that width: the Center
+                 takes the whole width of the window instead, without
+                 any widthFactor the block centers itself on the page
+                 ( a widthFactor of one shrank the Center to its
+                 child and the clocks sat on the left edge ) */
               child: Center(
-                widthFactor: 1,
                 child: Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 10,

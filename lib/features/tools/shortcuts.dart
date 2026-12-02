@@ -102,6 +102,12 @@ class ShortcutsScreen extends StatefulWidget {
 class _ShortcutsScreenState extends State<ShortcutsScreen> {
   List<Shortcut>? _list;
 
+  /* the delete mode of lot 152: the tiles wear the transparent
+     circle with the cross, one tap per tile removes it and saves at
+     once, the button closes the mode and reads Suppression terminée
+     while it burns */
+  bool _deleting = false;
+
   /* the move mode of the site: the picked tile wears the dashed
      outline, the next tap of another tile carries it there */
   int _moveSource = -1;
@@ -327,6 +333,24 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     await _save();
   }
 
+  /* the delete mode opens and closes: the move mode leaves with it,
+     the tiles answer one tap each */
+  void _toggleDeleting() {
+    setState(() {
+      _deleting = !_deleting;
+      if (_deleting) _moveSource = -1;
+    });
+  }
+
+  /* one tap of the delete mode: the tile goes away and the list saves
+     at once, a window closed or a screen changed without touching
+     the closing button keeps every removal */
+  void _deleteAt(int i) {
+    if (_list == null || i >= _list!.length) return;
+    setState(() => _list!.removeAt(i));
+    _save();
+  }
+
   /* the move mode lands its tile: the source slides to the target,
          the target keeps its own rank */
   void _handleMove(int target) {
@@ -350,11 +374,32 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Align(
         alignment: Alignment.centerRight,
-        child: TextButton.icon(
-          onPressed: _importHistory,
-          icon: const Icon(Icons.history, size: 16),
-          label: Text(widget.translator('importer')),
-        ),
+        child: Wrap(spacing: 4, children: [
+          TextButton.icon(
+            onPressed: _deleting ? null : _importBookmarks,
+            icon: const Icon(Icons.bookmark_border, size: 16),
+            label: Text(widget.translator('importer')),
+          ),
+          /* the delete mode: the label slides to Suppression terminée
+             while the mode burns, the button leaves its red colour
+             and the tiles lose their cross */
+          TextButton.icon(
+            style: TextButton.styleFrom(
+                foregroundColor:
+                    _deleting ? const Color(0xffc92a2a) : null),
+            onPressed: _toggleDeleting,
+            icon: Icon(_deleting ? Icons.check : Icons.delete_outline,
+                size: 16),
+            label: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Text(
+                  widget.translator(_deleting
+                      ? 'suppression-terminee'
+                      : 'supprimer'),
+                  key: ValueKey(_deleting)),
+            ),
+          ),
+        ]),
       ),
       const SizedBox(height: 8),
       Wrap(
@@ -370,19 +415,20 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     );
   }
 
-  /* the import of the history of a desktop browser ( lot 145 ): the
-     most visited sites become tiles, the ones already present stay
-     put, the favicons arrive by themselves through the tile icon */
-  Future<void> _importHistory() async {
+  /* the import of the bookmarks of a desktop browser ( lot 152, the
+     history of lot 145 went away ): the favourite sites of the
+     browser become tiles, the ones already present stay put, the
+     favicons arrive by themselves through the tile icon */
+  Future<void> _importBookmarks() async {
     final t = widget.translator;
-    final avail = await importableHistories();
+    final avail = await importableBookmarks();
     void snack(String msg) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(msg)));
     }
     if (avail.isEmpty) {
-      snack(t('aucun-historique'));
+      snack(t('aucun-favori'));
       return;
     }
     final labels = {
@@ -409,7 +455,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       ),
     );
     if (id == null) return;
-    final sites = await readBrowserHistory(id, limit: 200);
+    final sites = await readBrowserBookmarks(id, limit: 200);
     final seen = <String>{for (final s in _list ?? const <Shortcut>[]) s.url};
     final fresh = <Shortcut>[];
     for (final s in sites) {
@@ -418,9 +464,9 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       if (!u.startsWith('https://') && !u.startsWith('http://')) continue;
       if (seen.contains(u)) continue;
       seen.add(u);
-      /* the title becomes the name of the tile, flat and short: the
-         records live tab separated, a tab in a title would break the
-         record */
+      /* the title of the bookmark becomes the name of the tile, flat
+         and short: the records live tab separated, a tab in a title
+         would break the record */
       var name = s.title.replaceAll(RegExp(r'[\t\n\r]'), ' ').trim();
       if (name.length > 24) name = name.substring(0, 24);
       if (name.isEmpty) name = Uri.tryParse(u)?.host ?? u;
@@ -443,17 +489,20 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     final s = _list![i];
     return _HoverTile(
       moving: i == _moveSource,
+      deleting: _deleting,
       shortcut: s,
-      tooltip: widget.translator('options'),
+      tooltip: widget.translator(_deleting ? 'supprimer' : 'options'),
       onTap: () {
-        if (_moveSource >= 0) {
+        if (_deleting) {
+          _deleteAt(i);
+        } else if (_moveSource >= 0) {
           _handleMove(i);
         } else {
           _open(i);
         }
       },
-      onLongPress: () => _menu(i),
-      onMenu: () => _menu(i),
+      onLongPress: _deleting ? null : () => _menu(i),
+      onMenu: _deleting ? () {} : () => _menu(i),
     );
   }
 
@@ -499,13 +548,15 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
    stay centred, the Stack stays loose so the column sizes the tile. */
 class _HoverTile extends StatefulWidget {
   final bool moving;
+  final bool deleting;
   final Shortcut shortcut;
   final String tooltip;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback? onLongPress;
   final VoidCallback onMenu;
   const _HoverTile({
     required this.moving,
+    required this.deleting,
     required this.shortcut,
     required this.tooltip,
     required this.onTap,
@@ -538,11 +589,16 @@ class _HoverTileState extends State<_HoverTile> {
             border: Border.all(
                 color: widget.moving
                     ? const Color(0xccffd25e)
-                    : Colors.transparent,
+                    : widget.deleting
+                        ? const Color(0x80fa5252)
+                        : Colors.transparent,
                 width: 1.5),
             color: widget.moving
                 ? const Color(0x24ffd25e)
-                : Theme.of(context).colorScheme.onSurface.withOpacity(.04),
+                : widget.deleting
+                    ? const Color(0x14fa5252)
+                    : Theme.of(context).colorScheme.onSurface
+                        .withOpacity(.04),
           ),
           /* the Stack stays loose: the expand mode forces the column
              into an infinite height when a frame arrives without a
@@ -555,7 +611,16 @@ class _HoverTileState extends State<_HoverTile> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _TileIcon(s),
+                  /* the delete mode draws the transparent circle with
+                     the cross over the badge of the tile, the icon
+                     stays under it */
+                  widget.deleting
+                      ? Stack(children: [
+                          _TileIcon(s),
+                          const Positioned.fill(
+                              child: _DeleteMark()),
+                        ])
+                      : _TileIcon(s),
                   const SizedBox(height: 10),
                   Text(
                     s.name.isEmpty ? s.domain : s.name,
@@ -676,6 +741,30 @@ class _TileIconState extends State<_TileIcon> {
         label.isEmpty ? '?' : label[0].toUpperCase(),
         style: const TextStyle(
             fontSize: kFsHeading, fontWeight: FontWeight.w700, color: Colors.white),
+      ),
+    );
+  }
+}
+
+/* The mark of the delete mode ( lot 152 ): the transparent circle
+   with the cross over the badge of a tile, a pointer eats nothing,
+   the tap of the whole tile removes the shortcut. */
+class _DeleteMark extends StatelessWidget {
+  const _DeleteMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Center(
+        child: Container(
+          width: 46,
+          height: 46,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color(0x59212529),
+          ),
+          child: const Icon(Icons.close, color: Colors.white, size: 28),
+        ),
       ),
     );
   }

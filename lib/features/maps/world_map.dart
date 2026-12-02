@@ -89,6 +89,12 @@ MapSettings worldSettings(bool light, [WorldStyle? style, bool equalEarth = true
   return MapSettings(
     {
       'frontieres': StrokeStyle(st.border, 0.4, fill: st.land, closes: true),
+      /* the rivers and the high-speed lines of the world ( lot 152 ):
+         the layers borrow the geometry of the Union card, one plain
+         colour each, readable over the four styles and over both
+         themes; the high-speed line keeps its dashes of the web */
+      'fleuves': const StrokeStyle(Color(0xff74c0fc), 0.6),
+      'lgv': const StrokeStyle(Color(0xffb197fc), 1.2, dashes: [4.0, 2.5]),
     },
     {
       'villes': const PointStyle(Color(0xffe03131), 1.8, minZoom: -1),

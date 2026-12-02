@@ -1258,6 +1258,15 @@ class _WeatherScreenState extends State<WeatherScreen> {
     });
   }
 
+  /* the name of a weather code in the language of the interface,
+     the French text of the table as the fallback: the hover of a sky
+     icon reads it ( brouillard, ciel dégagé, bruine... ) */
+  String _skyLabel(int? code) {
+    if (code == null) return '';
+    final t = widget.translator;
+    return _wmo.containsKey(code) ? t('wmo-$code') : wmoInfo(code)[0];
+  }
+
   /* one day of the forecast: the date, the sky, the probability of
      rain, the extremes and their bar; the rows keep the same columns
      from one block to the next, the numbers stay right aligned; the
@@ -1290,18 +1299,15 @@ class _WeatherScreenState extends State<WeatherScreen> {
             width: 24,
             child: sky == null
                 ? null
-                : Container(
-                    width: 18,
-                    height: 18,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border:
-                          Border.all(color: const Color(0x80adb5bd)),
-                    ),
-                    child: Text(wmoInfo(sky)[1],
-                        style: const TextStyle(fontSize: kFsCaption)),
-                  )),
+                : /* the plain glyph of the sky, the hover tells the
+                   name of the weather ( brouillard, ciel dégagé,
+                   bruine... ), the badge of the circle only crowded
+                   the row */
+                    Tooltip(
+                  message: _skyLabel(sky),
+                  child: Text(wmoInfo(sky)[1],
+                      style: const TextStyle(fontSize: kFsCaption)),
+                )),
         SizedBox(
             width: 34,
             child: Text(_rain(d),
@@ -1413,20 +1419,21 @@ class _WeatherScreenState extends State<WeatherScreen> {
                   style: const TextStyle(color: Colors.red, fontSize: kFsLabel))
             else ...[
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                /* every sky icon wears its badge: the emojis of the
-                   weather stay pale glyphs, the light grey border of
-                   the badge tells the moon from the night background,
-                   the cloud was the only one readable before */
-                Container(
+                /* the plain glyph of the sky, the hover tells the
+                   name of the weather; the circle of the badge went
+                   away, the glyph speaks alone */
+                SizedBox(
                   width: 40,
                   height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0x80adb5bd)),
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: Tooltip(
+                      message: label,
+                      child: Text(icon,
+                          style:
+                              const TextStyle(fontSize: kFsScreenTitle)),
+                    ),
                   ),
-                  child: Text(icon,
-                      style: const TextStyle(fontSize: kFsScreenTitle)),
                 ),
                 const SizedBox(width: 10),
                 Text(

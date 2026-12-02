@@ -73,6 +73,13 @@ const cardGroups = <String, Map<String, CardGroup>>{
         layers: ['routes-voisins-brutes']),
     'lgv': CardGroup('grp-lgv',
         layers: ['lgv'], points: ['lgv-stations']),
+    /* the metro of Paris on the Union card: the lines and the
+       stations travel from the France card of the embedded base,
+       the metro family alone answers the button, the bar of the
+       scale gates them like on the France card */
+    'metro': CardGroup('grp-metro',
+        layers: ['paris', 'villes-transports'],
+        points: ['stations', 'paris-stations']),
     'capitales': CardGroup('grp-capitales', points: ['capitales']),
     'villes': CardGroup('grp-villes', points: ['villes']),
     'panonceaux': CardGroup('grp-panonceaux',
@@ -87,6 +94,11 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'frontieres': CardGroup('grp-frontieres', layers: ['frontieres']),
     'villes': CardGroup('grp-villes', points: ['villes']),
     'horloges': CardGroup('grp-horloges'),
+    /* the rivers and the high-speed lines of the world borrow the
+       layers of the Union card of the embedded base, the world card
+       projects them like its own lon/lat lines */
+    'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
+    'lgv': CardGroup('grp-lgv', layers: ['lgv']),
     'regles': CardGroup('grp-regles'),
   },
 };
@@ -120,19 +132,23 @@ const worldCenters = <WorldCenter>[
 const cardGroupBreaks = <String, Set<String>>{
   'france': {'zee', 'departementales'},
   'union': {'autres', 'departementales', 'lgv'},
+  /* the world breaks before its cities: the styles and the border
+     stay on the first line, the cities, their clocks, the rivers
+     and the high-speed lines take the second one */
+  'monde': {'frontieres'},
 };
 
 /* the public transports of the cities wait for the approach of the
    scale: the lit buttons keep their word only when the bar of the
-   map reads ten kilometres or less, the high-speed lines answer at
-   every scale ( their keys stay out of the set ) */
+   map reads fifteen kilometres or less, the high-speed lines answer
+   at every scale ( their keys stay out of the set ) */
 const publicTransportKeys = <String>{
   'paris',
   'villes-transports',
   'stations',
   'paris-stations',
 };
-const kTransportScaleKm = 10.0;
+const kTransportScaleKm = 15.0;
 
 /* the persistent name of a city reads the bar too: one kilometre or
    less, the labels would crowd the whole country at rest, the bubble

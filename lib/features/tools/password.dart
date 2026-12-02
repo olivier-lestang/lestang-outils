@@ -1,7 +1,9 @@
 /* Password: uniform cryptographic drawing, 100 % local.
    Port of the web card ( js/outils/mot-de-passe.js ): four types,
    length 4 to 64, character sets of choice, ambiguous ones excluded
-   at will. SPDX-License-Identifier: MIT. */
+   at will. The history of lot 152 keeps the twenty last draws of the
+   last seven days behind the secure storage of the platform.
+   SPDX-License-Identifier: MIT. */
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'package:flutter/services.dart';
 
 import 'package:lestang_outils/core/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/password_history.dart';
 import 'package:lestang_outils/core/style.dart';
 
 const _sets = <String, String>{
@@ -41,11 +44,40 @@ class _PasswordScreenState extends State<PasswordScreen> {
   final _opts = {'upper': true, 'lower': true, 'digits': true, 'symbols': true};
   bool _noAmbiguous = false;
   String _output = '';
+  /* the twenty last draws of the last seven days, the newest last,
+     the display reads the list backwards, the storage prunes it at
+     every write */
+  List<PasswordRecord> _history = const [];
 
   @override
   void initState() {
     super.initState();
     _generate();
+    passwordHistory.read().then((h) {
+      if (mounted) setState(() => _history = h);
+    });
+  }
+
+  /* the button of a deliberate draw records its password: the
+     automatic draw of the opening stays out, the slider and the
+     options only prepare the next one */
+  Future<void> _generateAndRecord() async {
+    _generate();
+    final fresh = await passwordHistory.add(_output);
+    if (mounted) setState(() => _history = fresh);
+  }
+
+  /* the stamp of a record reads like a clock: the hour alone today,
+     the day and the hour before */
+  String _stamp(int at) {
+    final d = DateTime.fromMillisecondsSinceEpoch(at);
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final hm = '${two(d.hour)}:${two(d.minute)}';
+    final sameDay = d.year == now.year &&
+        d.month == now.month &&
+        d.day == now.day;
+    return sameDay ? hm : '${d.day}/${d.month} $hm';
   }
 
   void _generate() {
@@ -169,7 +201,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
       const SizedBox(height: 12),
       Wrap(spacing: 8, children: [
         FilledButton.icon(
-          onPressed: _generate,
+          onPressed: _generateAndRecord,
           icon: const Icon(Icons.refresh),
           label:
               Text(t('aleatoire').contains('hasard') ? 'Générer' : 'Generate'),
@@ -185,6 +217,62 @@ class _PasswordScreenState extends State<PasswordScreen> {
           label: Text(t('copier')),
         ),
       ]),
+      /* the history of lot 152: the twenty last draws of the last
+         seven days, the newest first, one copy button each; the
+         section stays hidden until the first deliberate draw */
+      if (_history.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        Row(children: [
+          Text(t('historique'),
+              style: const TextStyle(
+                  fontSize: kFsSubhead, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: () async {
+              await passwordHistory.clear();
+              if (mounted) {
+                setState(() => _history = const []);
+              }
+            },
+            icon: const Icon(Icons.delete_outline, size: 16),
+            label: Text(t('effacer-historique')),
+          ),
+        ]),
+        Text(t('historique-note'),
+            style: TextStyle(
+                fontSize: kFsCaption,
+                color: Theme.of(context).hintColor)),
+        const SizedBox(height: 6),
+        for (var i = _history.length - 1; i >= 0; i--)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              Expanded(
+                child: SelectableText(_history[i].password,
+                    style: const TextStyle(
+                        fontSize: kFsLabel, letterSpacing: .4)),
+              ),
+              Text(_stamp(_history[i].at),
+                  style: TextStyle(
+                      fontSize: kFsCaption,
+                      color: Theme.of(context).hintColor)),
+              IconButton(
+                tooltip: t('copier'),
+                icon: const Icon(Icons.copy, size: 14),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                    minWidth: 28, minHeight: 28),
+                onPressed: () {
+                  Clipboard.setData(
+                      ClipboardData(text: _history[i].password));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(t('copie-ok')),
+                      duration: const Duration(seconds: 1)));
+                },
+              ),
+            ]),
+          ),
+      ],
     ]));
   }
 }
