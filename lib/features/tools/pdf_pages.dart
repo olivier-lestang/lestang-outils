@@ -261,12 +261,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               icon: const Icon(Icons.folder_open),
               label: Text(t('pdf-pages-ouvrir')),
             ),
-              if (Platform.isWindows)
-                            OutlinedButton.icon(
-                              onPressed: _busy ? null : _makeDefault,
-                              icon: const Icon(Icons.app_registration),
-                              label: Text(t('pdf-pages-defaut')),
-                            ),
+if (Platform.isWindows)
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _makeDefault,
+                icon: const Icon(Icons.app_registration),
+                label: Text(t('pdf-pages-defaut')),
+              ),
             if (_docs.isNotEmpty) ...[
               OutlinedButton.icon(
                 onPressed: _busy ? null : _close,
