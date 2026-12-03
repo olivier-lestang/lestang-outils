@@ -760,6 +760,7 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 185 : visionneuse PDF par défaut surveillée** : mini-module au démarrage de Windows ( clé Run HKCU, argument `--pdf-default-check` traité avant le démarrage du moteur Flutter, délai d'une minute sur SSD et de deux minutes sur disque classique selon Get-PhysicalDisk, toast PowerShell si l'association est perdue ), section « visionneuse par défaut » dans les réglages ( définir comme visionneuse, vérifier maintenant, interrupteur de vérification au boot ), module en couches `lib/features/pdf_default/` ( domaine pur testé, ports et cas d'utilisation, infrastructure Windows ) et tests.
 - **Lot 184 : pastille de modification sur les onglets, confirmation avant fermeture ( onglet, ecran, fenetre ), autosave de session restauree apres un crash.
 - **Lot 182 : le rendu des pages passe par le worker sandbox ( un seul worker confine pour tous les fichiers ouverts, JPEG par fichiers in/out ), les exports ouvrent encore le moteur dans le parent mais seulement au moment de l export.
 - **Lot 181 : sandbox OS reutilisable ( lib/core/os_sandbox, Windows Job Object + low integrity, macOS seatbelt, Linux bwrap ) et worker PDF confine qui parse/rend les pages dans un processus enfant ; onglets : un onglet par fichier PDF meme quand un seul est ouvert ( lot 180 ).
