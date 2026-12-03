@@ -592,9 +592,9 @@ class SidePanel extends StatelessWidget {
           'union' => ('europe', 'app-union'),
           'monde' => ('monde', 'app-monde'),
           'raccourcis' => ('signets', 'raccourcis'),
-          'pdf' => ('compresseur', 'app-pdf'),
-          'pdf-pages' => ('organiseur', 'app-pdf-pages'),
-          'qr' => ('qr', 'app-qr'),
+          'pdf' => ('court-pdf', 'app-pdf'),
+          'pdf-pages' => ('court-organiseur', 'app-pdf-pages'),
+          'qr' => ('court-qr', 'app-qr'),
           'réglages' => ('parametres', 'parametres'),
           /* the information button reads Infos on the panel, its
              tooltip keeps the full name of the screen ( lot 171 ) */
@@ -602,14 +602,16 @@ class SidePanel extends StatelessWidget {
           'licences' => ('licences', 'app-licences'),
           _ => (key, key),
         };
-    /* the layout of one category ( lot 171 ): the logo and the HSK
-       sit centred, one button a row, their tap zone hugs the
-       button; the conjugations walk two by two, a lone language
-       keeps the left column; the tools and the settings walk
-       three by three, the remainder keeps the left column */
+    /* the layout of one category ( lot 171 ): the logo sits
+       centred on its row, its tap zone hugs the button; the HSK,
+       the conjugations and the tools walk two by two, a lone
+       button keeps the left column ( the HSK lines up with the
+       Roumaine, the tools read Compres. de PDF then Organiseur
+       on their row ); the cards, the internet tools and the
+       settings walk three by three */
     SideLayout layoutOf(String cat) => switch (cat) {
-          'accueil' || 'cat-hsk' => SideLayout.one,
-          'conjugaison' => SideLayout.two,
+          'accueil' => SideLayout.one,
+          'cat-hsk' || 'conjugaison' || 'cat-outils' => SideLayout.two,
           _ => SideLayout.three,
         };
 

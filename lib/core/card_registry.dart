@@ -47,14 +47,12 @@ const categoryKeys = <String>[
 ];
 
 /* the cards of one category, the membership of the side panel: the
-   rows of the panel read it. The home group carries the logo, the
-   settings, the information and the licences on one line under it
-   ( lot 166 ); the settings category keeps its place in the order
-   of the settings, first and last locked, its buttons live in the
-   home group now and the panel skips the empty group */
+   rows of the panel read it. The home group carries the logo alone
+   ( lot 171 ), the settings stay the last group of the panel with
+   the settings, the information and the licences on one line */
 /// The cards of each category, the groups the panel walks through.
 const categoryCards = <String, List<String>>{
-  'accueil': ['accueil', 'réglages', 'infos', 'licences'],
+  'accueil': ['accueil'],
   'conjugaison': [
     'conj-fr', 'conj-en', 'conj-es', 'conj-de', 'conj-it', 'conj-pt',
     'conj-pl', 'conj-cs', 'conj-ro',
@@ -63,7 +61,7 @@ const categoryCards = <String, List<String>>{
   'cartes': ['france', 'union', 'monde'],
   'cat-internet': ['météo', 'recherche', 'raccourcis'],
   'cat-outils': ['pdf', 'pdf-pages', 'qr', 'motdepasse'],
-  'réglages': [],
+  'réglages': ['réglages', 'infos', 'licences'],
 };
 
 /* the nine languages of the conjugation: the settings switch every

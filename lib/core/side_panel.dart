@@ -5,11 +5,12 @@
    the button, it never spans the panel ), two buttons per row ( a
    lone button keeps the left column, Roumanian under Polish ), or
    three buttons per row ( the remainder keeps the left column ).
-   The header comes optional, the label of a button balances its
-   lines the way text-wrap: balance does, every label top-aligns
-   inside a fixed box of labelLines lines so the icons of a row
-   read at one level, and a label too long ends on a period,
-   never on an ellipsis.
+   The header comes optional, every icon sits in the same 30 px
+   box so the labels of a row read at one level, the label of a
+   button balances its lines the way text-wrap: balance does, a
+   word never reads across two lines, every label top-aligns
+   inside a fixed box of labelLines lines, and a label too long
+   ends on a period, never on an ellipsis.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 
@@ -156,7 +157,17 @@ class SideButtonTemplate extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                IconTheme(data: IconThemeData(color: iconColor), child: icon),
+                /* every icon sits in the same 30 px box, whatever its
+                   own size ( the painted icons of the panel run 30
+                   px, the material ones 24 ): the column of a button
+                   keeps one height, the labels of a row read at one
+                   level even when the icons mix their kinds */
+                IconTheme(
+                    data: IconThemeData(color: iconColor),
+                    child: SizedBox(
+                        width: 30,
+                        height: 30,
+                        child: Center(child: icon))),
                 /* the logo button carries no title: the label stays
                    empty and the logo sits alone */
                 if (label.isNotEmpty) ...[
@@ -256,11 +267,13 @@ class BalancedLabel extends StatelessWidget {
        through to its cut */
     if (wrapped.length <= maxLines &&
         wrapped.every((line) => widthOf(line) <= maxWidth)) {
-      /* the balance of two lines: a text that already fits on one
-         line keeps its line, the wrap that needs two balances them;
-         every split at a word boundary fits, the one that shrinks
-         the wider line wins */
-      if (balance && maxLines == 2 && wrapped.length == 2) {
+      /* the balance of two lines: a label of several words reads
+         on two balanced lines even when it would fit on one, the
+         way text-wrap: balance does once the wrap settles on two
+         lines; a single word keeps its line, a word never reads
+         across two lines; every split at a word boundary fits, the
+         one that shrinks the wider line wins */
+      if (balance && maxLines == 2 && words.length > 1) {
         var best = <String>[];
         var bestScore = double.infinity;
         for (var i = 1; i < words.length; i++) {

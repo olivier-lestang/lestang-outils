@@ -23,6 +23,7 @@ void main() {
   testWidgets('the two-button layout keeps a lone button on the left',
       _loneKeepsLeft);
   testWidgets('the centred layout hugs its button', _huggedButton);
+  testWidgets('the labels of a row read at one level', _labelsAtOneLevel);
 }
 
 const _style = TextStyle(fontSize: kFsMicro);
@@ -33,24 +34,23 @@ List<String> _lines(String text,
 
 void _singleLine() {
   expect(_lines('QR'), ['QR']);
-  /* the width of the box grows: a text that fits stays on one line
-     even under a two-line budget */
+  /* a single word keeps its line whatever the budget */
   expect(_lines('Chinois', maxWidth: 80), ['Chinois']);
 }
 
 void _balanced() {
-  /* the greedy wrap would read Compress. alone on its line, the
-     balance splits so the two lines read at even widths */
-  final two = _lines('Compresseur PDF', maxWidth: 60);
-  expect(two.length, 2);
+  /* a label of several words reads on two balanced lines even
+     when it would fit on one, the way the panel reads Compres.
+     then de PDF; a word never reads across two lines */
+  final two = _lines('Compres. de PDF', maxWidth: 96);
+  expect(two, ['Compres.', 'de PDF']);
   final widths = two
       .map((line) => _paint(line, _style))
       .map((painter) => painter.width)
       .toList();
-  expect(widths.every((w) => w <= 60), isTrue);
-  /* the wider balanced line never runs wider than the greedy one */
-  final greedy = _paint('Compresseur', _style).width;
-  expect(widths.reduce((a, b) => a > b ? a : b), lessThanOrEqualTo(greedy));
+  expect(widths.every((w) => w <= 96), isTrue);
+  expect(widths.reduce((a, b) => a > b ? a : b),
+      lessThanOrEqualTo(_paint('Compres. de', _style).width));
 }
 
 void _period() {
@@ -117,4 +117,40 @@ Future<void> _huggedButton(WidgetTester tester) async {
                   children: [_button('Météo')])))));
   final ink = tester.getSize(find.byType(InkWell));
   expect(ink.width, lessThan(320));
+}
+
+Future<void> _labelsAtOneLevel(WidgetTester tester) async {
+  /* the painted icons of the panel run 30 px, the material ones
+     24: every icon sits in the same 30 px box, the labels of the
+     row read at one level, Licences aligns with Paramètres */
+  await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+          body: SideGroupTemplate(
+              title: 'Réglages',
+              layout: SideLayout.three,
+              children: [
+                SideButtonTemplate(
+                    selected: false,
+                    icon: const SizedBox(
+                        width: 30, height: 30, child: Placeholder()),
+                    label: 'Paramètres',
+                    tooltip: 'Paramètres',
+                    onTap: () {}),
+                SideButtonTemplate(
+                    selected: false,
+                    icon: const Icon(Icons.info_outline),
+                    label: 'Infos',
+                    tooltip: 'Infos',
+                    onTap: () {}),
+                SideButtonTemplate(
+                    selected: false,
+                    icon: const Icon(Icons.copyright_outlined),
+                    label: 'Licences',
+                    tooltip: 'Licences',
+                    onTap: () {}),
+              ]))));
+  final tops = ['Paramètres', 'Infos', 'Licences']
+      .map((t) => tester.getTopLeft(find.text(t)).dy)
+      .toSet();
+  expect(tops, hasLength(1));
 }

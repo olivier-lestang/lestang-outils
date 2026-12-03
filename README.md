@@ -765,16 +765,20 @@ Détail du procédé :
   pour core/side_panel.dart. SideGroupTemplate accepte un titre
   facultatif ( masque pour la categorie Accueil ) et trois
   dispositions : un bouton centre par rangee dont la zone
-  d appui epouse le bouton au lieu de traverser le panneau, deux
-  boutons par rangee ou le bouton seul garde la colonne de gauche
-  ( Roumaine sous Polonaise ), trois boutons par rangee. Le titre
+  d appui epouse le bouton au lieu de traverser le panneau ( le
+  logo seul ), deux boutons par rangee ou le bouton seul garde la
+  colonne de gauche ( le Chinois HSK s aligne sur la Roumaine,
+  les outils lisent Compres. de PDF puis Organiseur, QR code
+  seul en dessous ), trois boutons par rangee. Chaque icone vit
+  dans la meme boite de trente pixels, peinte ou materielle,
+  les titres d une rangee se lisent au meme niveau. Le titre
   d un bouton lit sur deux lignes equilibrees a la maniere de
-  text-wrap: balance, la boite du titre garde sa hauteur et
-  aligne ses lignes en haut, les titres d une meme rangee se
-  lisent au meme niveau, et un titre coupe finit sur un point,
-  jamais sur les points de suspension de la plateforme. La
-  categorie Reglages revient en bas du panneau avec les boutons
-  Parametres, Infos et Licences, elle reste impossible a masquer.
+  text-wrap: balance, aucun mot ne se coupe sur deux lignes, la
+  boite du titre garde sa hauteur et aligne ses lignes en haut,
+  et un titre coupe finit sur un point, jamais sur les points de
+  suspension de la plateforme. La categorie Reglages revient en
+  bas du panneau avec les boutons Parametres, Infos et Licences,
+  elle reste impossible a masquer.
 - **Lot 170, les gares du monde en carres lisibles et desservies** :
   meme sous la barre des cent kilometres le contour d une gare
   couvre moins d un pixel d ecran, la carte semait des points sans
