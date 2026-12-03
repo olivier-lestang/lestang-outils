@@ -13,8 +13,14 @@
    shapes over the page ( the rectangles, the ellipses, the lines,
    the highlights, the freehand ), the marks move and delete at the
    finger, the annotated export bakes them into a true PDF, visible
-   in every reader. All under an MIT or related Apache license.
+   in every reader. The lot 173 gives the texts their languages:
+   the fonts of the assets of the app embed in the export ( the
+   Chinese, the Arabic, the Hebrew, the Devanagari, the Bengali,
+   the Thai, the Burmese, the Korean, the Japanese ), the pure
+   Latin keeps its Helvetica of always. All under an MIT or
+   related Apache license.
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -22,7 +28,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HardwareKeyboard, LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, LogicalKeyboardKey, rootBundle;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;
@@ -32,6 +39,7 @@ import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/features/tools/pdf_fonts.dart';
 import 'package:lestang_outils/features/tools/pdf_marks.dart';
 import 'package:lestang_outils/features/tools/pdf_pages_model.dart';
 import 'package:lestang_outils/features/tools/pdf_stamper.dart';
@@ -1084,6 +1092,41 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      its texts, its shapes and its highlights in place. The marks
      follow their page: the un-rotation walks them from the display
      frame back into the media frame, the y axis flips under them */
+  /* The fonts of the annotations read from the assets: the
+     manifest lists the files of the folder, the name of the file
+     gives the key of the font ( NotoSansSC-Regular.ttf reads as
+     NotoSansSC ). A missing folder, a missing manifest or a
+     broken font never blocks the export: the Latin keeps its
+     Helvetica, the other scripts report at the end. */
+  Future<Map<String, Uint8List>> _fontAssets() async {
+    final out = <String, Uint8List>{};
+    try {
+      final manifest =
+          jsonDecode(await rootBundle.loadString('AssetManifest.json'))
+              as Map<String, dynamic>;
+      const prefix = 'assets/fonts/';
+      for (final key in manifest.keys) {
+        if (!key.startsWith(prefix)) continue;
+        final name = key.substring(prefix.length);
+        if (name.isEmpty ||
+            name.contains('/') ||
+            !name.toLowerCase().endsWith('.ttf')) {
+          continue;
+        }
+        final stop = name.indexOf(RegExp('[-\[]'));
+        final fontKey = stop > 0
+            ? name.substring(0, stop)
+            : name.substring(0, name.length - 4);
+        final data = await rootBundle.load(key);
+        out[fontKey] =
+            data.buffer.asUint8List(data.offsetInBytes, data.length);
+      }
+    } catch (_) {
+      /* no manifest or no fonts: the pure Latin keeps its path */
+    }
+    return out;
+  }
+
   Future<void> _exportAnnotated() async {
     final t = widget.translator;
     final doc = _doc;
@@ -1108,6 +1151,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
          turned the page by it, the reader turns the page the same
          way ), the media frame opens under the file rotation of
          the engine page */
+      /* the fonts of the assets shape the texts of the marks: a
+         font the user never downloaded never blocks the export (
+         its scripts report at the end, the rest draws ) */
+      final encoder = PdfTextEncoder(assets: await _fontAssets());
       final stamps = <PdfStamp>[];
       for (var i = 0; i < pages.length; i++) {
         final m = pages[i];
@@ -1124,8 +1171,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
           for (final k in pageMarks)
             unrotateMark(k, (m.rotation ~/ 90) % 4, mediaW, mediaH),
         ];
-        stamps.add(PdfStamp(
-            i + 1, pdfMarkContent(inMedia, pageW: mediaW, pageH: mediaH)));
+        stamps.add(PdfStamp(i + 1,
+            pdfMarkContent(inMedia,
+                pageW: mediaW, pageH: mediaH, encoder: encoder)));
       }
 
       final out = await PdfDocument.createNew(sourceName: '$_base.pdf');
@@ -1140,16 +1188,27 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
         await out.dispose();
       }
 
+      /* the subsets of the fonts the marks used ride with the
+         stamps: the stamper embeds them once, the texts of the
+         languages of the site read in every reader */
+      final embeds = encoder.embeds();
+
       /* the stamp runs off the interface thread: the big files
          never freeze the run */
       final stamped =
-          await compute(stampPdfTask, (bytes, stamps));
+          await compute(stampPdfTask, (bytes, stamps, embeds));
 
       final saved = await saveBytes('$_base-${t('pdf-pages-annoté')}.pdf',
           stamped);
       if (saved && mounted) {
-        setState(() => _result =
-            '${pages.length} ${t('pdf-pages')} ${t('pdf-pages-enregistré')}');
+        /* the characters no font drew tell the user: nothing drops
+           silently, the run keeps its honesty */
+        final missing = encoder.missingChars.isNotEmpty ||
+            encoder.missingFonts.isNotEmpty;
+        setState(() => _result = missing
+            ? t('pdf-pages-police-manquante')
+            : '${pages.length} ${t('pdf-pages')} '
+                '${t('pdf-pages-enregistré')}');
       }
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');

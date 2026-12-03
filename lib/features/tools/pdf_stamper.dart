@@ -14,11 +14,18 @@
    ( LsF, a standard Helvetica no reader needs embedded ) and the
    soft state of the highlight ( LsGs, the multiply blend ). The
    stamper writes plain Dart: no plugin, no widget, the tests
-   drive it from byte arrays. All under an MIT or related Apache
+   drive it from byte arrays. The lot 173 adds the fonts of the
+   languages of the site: every embedded TrueType subset lands in
+   the update as a Type0 font ( the glyphs read by their ids, the
+   widths in the /W array, the file of the outlines in the
+   FontFile2 stream ), the resources of the pages reference them
+   beside the Helvetica. All under an MIT or related Apache
    license. SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
+import 'pdf_fonts.dart';
 
 /* one stamp: the page of the document ( 1-based, in the order of
    the pages of the file ) and the content stream to add under the
@@ -730,7 +737,8 @@ class _Tokenizer {
    new offsets in the new section ), then closes with its own cross
    reference subsection and its trailer chained to the previous
    section through /Prev. The bytes of the original never move. */
-Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps) {
+Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
+    {List<PdfFontEmbed> embeds = const []}) {
   if (stamps.isEmpty) return src;
   final pdf = _Pdf.parse(src);
   if (pdf.encrypted) {
@@ -757,6 +765,21 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps) {
   final gsNum = next++;
   final fontRef = PdfStampRef(fontNum, 0);
   final gsRef = PdfStampRef(gsNum, 0);
+
+  /* the objects of every embedded font: the parent font of the
+     Type0, its descendant, the descriptor, the stream of the
+     outlines */
+  final _fontRefs = <String, PdfStampRef>{};
+  final fontObjs = <_FontObjects>[];
+  for (final embed in embeds) {
+    final type0Num = next++;
+    final cidNum = next++;
+    final descNum = next++;
+    final fileNum = next++;
+    _fontRefs[embed.key] = PdfStampRef(type0Num, 0);
+    fontObjs.add(_FontObjects(embed, type0Num, cidNum, descNum,
+        fileNum));
+  }
 
   /* the work of every page: the redefined dictionary and the new
      stream object */
@@ -820,6 +843,10 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps) {
       if (f is Map<String, dynamic>) fontsDict = Map<String, dynamic>.from(f);
     }
     fontsDict['LsF'] = fontRef;
+    for (final embed in embeds) {
+      fontsDict[pdfFontResourceName(embed.key)] =
+          _fontRefs[embed.key];
+    }
     resDict['Font'] = fontsDict;
     var extg = resDict['ExtGState'];
     var extgDict = <String, dynamic>{};
@@ -860,6 +887,49 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps) {
      text under the colour, the alpha keeps it readable */
   objectOut(gsNum, '<< /Type /ExtGState /BM /Multiply /ca 0.4 >>');
 
+  /* the embedded fonts: the Type0 reads the glyphs by their ids,
+     the descendant carries the widths, the descriptor shows the
+     metrics, the FontFile2 holds the subset of the outlines */
+  for (final f in fontObjs) {
+    final baseName = 'LsUB-${pdfFontResourceName(f.embed.key)}';
+    final widths = StringBuffer('[');
+    final gids = [...f.embed.gids]..sort();
+    for (final gid in gids) {
+      final w = f.embed.width1000[gid] ?? 0;
+      widths.write('$gid $w ');
+    }
+    widths.write(']');
+    final fileData =
+        Uint8List.fromList(ZLibCodec(level: 9).encode(f.embed.ttf));
+    final head =
+        '<< /Length ${fileData.length} /Filter /FlateDecode '
+        '/Length1 ${f.embed.ttf.length} >>\nstream\n';
+    offsets[f.fileNum] = src.length + out.length;
+    out.add(utf8.encode('${f.fileNum} 0 obj\n'));
+    out.add(utf8.encode(head));
+    out.add(fileData);
+    out.add(utf8.encode('\nendstream\nendobj\n'));
+    objectOut(
+        f.descNum,
+        '<< /Type /FontDescriptor /FontName /$baseName '
+        '/Flags 4 /FontBBox [${f.embed.bbox1000.join(' ')}] '
+        '/ItalicAngle 0 /Ascent ${f.embed.ascent1000} '
+        '/Descent ${f.embed.descent1000} /CapHeight '
+        '${f.embed.ascent1000} /StemV 80 /FontFile2 '
+        '${f.fileNum} 0 R >>');
+    objectOut(
+        f.cidNum,
+        '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$baseName '
+        '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) '
+        '/Supplement 0 >> /FontDescriptor ${f.descNum} 0 R '
+        '/CIDToGIDMap /Identity /DW 1000 /W $widths >>');
+    objectOut(
+        f.type0Num,
+        '<< /Type /Font /Subtype /Type0 /BaseFont /$baseName '
+        '/Encoding /Identity-H '
+        '/DescendantFonts [${f.cidNum} 0 R] >>');
+  }
+
   for (final e in newStreams.entries) {
     final data = utf8.encode(e.value);
     offsets[e.key] = src.length + out.length;
@@ -878,7 +948,12 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps) {
      objects keep their number ( their old offsets die ), the new
      objects follow them, the entries rise in order */
   final xrefAt = src.length + out.length;
-  final nums = [...redefs.keys, ...newStreams.keys, fontNum, gsNum]..sort();
+  final nums = [...redefs.keys, ...newStreams.keys, fontNum, gsNum,
+    ...[for (final f in fontObjs) f.type0Num],
+    ...[for (final f in fontObjs) f.cidNum],
+    ...[for (final f in fontObjs) f.descNum],
+    ...[for (final f in fontObjs) f.fileNum],
+  ]..sort();
   final sections = <List<int>>[];
   var start = -2;
   var count = 0;
@@ -903,6 +978,15 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps) {
   buf.write('startxref\n$xrefAt\n%%EOF\n');
   out.add(utf8.encode(buf.toString()));
   return out.toBytes();
+}
+
+/* the seats of one embedded font: the numbers the update gave
+   to the font of the glyphs and its companions */
+class _FontObjects {
+  final PdfFontEmbed embed;
+  final int type0Num, cidNum, descNum, fileNum;
+  const _FontObjects(this.embed, this.type0Num, this.cidNum,
+      this.descNum, this.fileNum);
 }
 
 /* Reads the structure of one file for the tests: the pages of the
@@ -1007,5 +1091,6 @@ String _writeValue(dynamic v) {
 
 /* The stamp in a background isolate: the big files never freeze
    the interface thread, the compute of the organiser calls it */
-Uint8List stampPdfTask((Uint8List, List<PdfStamp>) args) =>
-    stampPdf(args.$1, args.$2);
+Uint8List stampPdfTask(
+    (Uint8List, List<PdfStamp>, List<PdfFontEmbed>) args) =>
+    stampPdf(args.$1, args.$2, embeds: args.$3);

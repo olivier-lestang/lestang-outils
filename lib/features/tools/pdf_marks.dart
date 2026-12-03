@@ -14,6 +14,13 @@
    Windows ANSI bytes ), the shapes draw with the operators of the
    page description language. All under an MIT or related Apache
    license. SPDX-License-Identifier: MIT. */
+import 'pdf_fonts.dart';
+
+/* The lot 173 adds the fonts of the languages of the site: the
+   text of a mark splits into runs when the caller gives an
+   encoder ( the pure Latin marks keep their single Helvetica
+   run, the marks of the other scripts read in the embedded
+   fonts, glyph by glyph in the hex strings ). */
 
 /* the tools of the edit bar: select moves the marks on the stage,
    the others place one mark at a time */
@@ -215,12 +222,13 @@ List<double> _displayToBase(double x, double y, int q, double baseW,
    resources of the stream ( the font LsF and the soft state LsGs )
    live in the stamper, one place for every page. */
 String pdfMarkContent(List<PdfMarkModel> marks,
-    {required double pageW, required double pageH}) {
+    {required double pageW, required double pageH,
+    PdfTextEncoder? encoder}) {
   final out = StringBuffer();
   for (final m in marks) {
     switch (m.type) {
       case PdfMarkType.text:
-        _writeText(out, m, pageH);
+        _writeText(out, m, pageH, encoder);
         break;
       case PdfMarkType.rect:
         /* the rectangle reads the box, the outline runs around it */
@@ -286,10 +294,20 @@ String pdfMarkContent(List<PdfMarkModel> marks,
    colour of the fill, the lines of the text walk down from the
    corner, the accents travel in the Windows ANSI bytes ( the base
    fonts read one byte per glyph, the ligatures of the French read
-   as their CP1252 code ). */
-void _writeText(StringBuffer out, PdfMarkModel m, double pageH) {
+   as their CP1252 code ). The encoder of the lot 173 splits the
+   lines into runs: the pure Latin lines keep their single
+   Helvetica run ( the stream reads the same as before ), the
+   lines of the other scripts walk their runs one after another (
+   every run picks its font, the glyphs travel in the hex strings,
+   the position walks behind each run the width of its glyphs ). */
+void _writeText(StringBuffer out, PdfMarkModel m, double pageH,
+    PdfTextEncoder? encoder) {
   if (m.text.isEmpty) return;
-  final lines = m.text.split('\n');
+  final lines = encoder == null
+      ? [for (final line in m.text.split('\n')) PdfTextLine(
+          [if (line.isNotEmpty)
+            PdfTextPiece.helvetica(line, 0)])]
+      : encoder.encode(m.text);
   /* the lines walk down from the top of the box, the leading keeps
      a third of the size between them */
   final leading = m.fontSize * 1.35;
@@ -298,11 +316,52 @@ void _writeText(StringBuffer out, PdfMarkModel m, double pageH) {
   out.write('BT /LsF ${_n(m.fontSize)} Tf ${_rgbFill(m.color)} '
       '${_n(leading)} TL '
       '${_n(m.x)} ${_n(baseline)} Td\n');
-  out.write('(${_pdfText(lines[0])}) Tj\n');
-  for (var i = 1; i < lines.length; i++) {
-    out.write('T* (${_pdfText(lines[i])}) Tj\n');
+  /* the font of the seat starts as the Helvetica of the header: a
+     run only writes its font when the previous run changed it */
+  var seat = 'LsF';
+  for (var i = 0; i < lines.length; i++) {
+    var lead = '';
+    if (i > 0) {
+      if (lines[i].pieces.isEmpty) {
+        /* the empty lines keep their seat: the line break walks
+           down even when nothing draws */
+        out.write('T*\n');
+        continue;
+      }
+      lead = 'T* ';
+    }
+    for (final piece in lines[i].pieces) {
+      if (piece.fontKey == null) {
+        if (seat != 'LsF') {
+          out.write('/LsF ${_n(m.fontSize)} Tf ');
+          seat = 'LsF';
+        }
+        out.write('$lead(${_pdfText(piece.latin)}) Tj\n');
+        lead = '';
+      } else {
+        final name = pdfFontResourceName(piece.fontKey!);
+        if (seat != name) {
+          out.write('/$name ${_n(m.fontSize)} Tf ');
+          seat = name;
+        }
+        out.write('$lead${_hexGids(piece.gids)} Tj\n');
+        lead = '';
+      }
+    }
   }
   out.write('ET\n');
+}
+
+/* the glyphs of one run as the hex string of the stream: every
+   glyph reads as its four hex digits, the Identity-H mapping of
+   the embedded fonts walks the ids as they are */
+String _hexGids(List<int> gids) {
+  final out = StringBuffer('<');
+  for (final gid in gids) {
+    out.write(gid.toRadixString(16).padLeft(4, '0'));
+  }
+  out.write('>');
+  return out.toString();
 }
 
 /* one text to the literal string of the stream: the reserved
@@ -328,25 +387,9 @@ String _pdfText(String s) {
   return out.toString();
 }
 
-/* one character to its Windows ANSI byte, -1 when the page of the
-   code holds nothing for it: the marks of the editor write in the
-   languages of the interface ( the accents of the French, the
-   umlauts of the German, the accents of the Portuguese, the
-   Spanish question ) */
-int _cp1252(int code) {
-  if (code >= 0x20 && code <= 0x7e) return code;
-  if (code >= 0xa0 && code <= 0xff) return code;
-  const latin1 = {
-    0x20ac: 0x80, 0x201a: 0x82, 0x0192: 0x83, 0x201e: 0x84,
-    0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x02c6: 0x88,
-    0x2030: 0x89, 0x0160: 0x8a, 0x2039: 0x8b, 0x0152: 0x8c,
-    0x017d: 0x8e, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93,
-    0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
-    0x02dc: 0x98, 0x2122: 0x99, 0x0161: 0x9a, 0x203a: 0x9b,
-    0x0153: 0x9c, 0x017e: 0x9e, 0x0178: 0x9f,
-  };
-  return latin1[code] ?? -1;
-}
+/* one character to its Windows ANSI byte: the shared map lives in
+   the fonts of the lot 173, the stream keeps its single source */
+int _cp1252(int code) => pdfCp1252(code);
 
 /* the colour of the fill: three numbers from 0 to 1, the operator
    rg of the page language */

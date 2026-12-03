@@ -1,9 +1,13 @@
-/* The tests of the marks of the PDF editor ( lot 172 ): the
+/* The tests of the marks of the PDF editor ( lot 172, the runs
+   of the fonts of the lot 173 ): the
    model reads in pure Dart, the tests drive the un-rotation of
    the displayed pages, the generator of the content streams and
    the hit test of the gestures. SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/features/tools/pdf_fonts.dart';
 import 'package:lestang_outils/features/tools/pdf_marks.dart';
+
+import 'pdf_fonts_test.dart' show buildTtf;
 
 void main() {
   /* the base frame of the tests: 200 x 100 points, the marks of
@@ -239,5 +243,45 @@ void main() {
           color: 0x0000ff)
     ], pageW: 200, pageH: 100);
     expect(s.startsWith('0.0 0.0 1.0 RG '), true);
+  });
+
+  test('a pure Latin text reads the same with and without the encoder', () {
+    final m = PdfMarkModel(
+        type: PdfMarkType.text,
+        page: 1,
+        x: 10,
+        y: 20,
+        w: 0,
+        h: 0,
+        text: 'Bonjour\ndeux');
+    final plain = pdfMarkContent([m], pageW: 200, pageH: 100);
+    final enc = PdfTextEncoder(assets: {
+      'NotoSans': buildTtf({0x42: 1}),
+    });
+    final shaped =
+        pdfMarkContent([m], pageW: 200, pageH: 100, encoder: enc);
+    expect(shaped, plain);
+  });
+
+  test('the text of another script reads its glyphs in the hex strings',
+      () {
+    final m = PdfMarkModel(
+        type: PdfMarkType.text,
+        page: 1,
+        x: 10,
+        y: 20,
+        w: 0,
+        h: 0,
+        text: '中');
+    final enc = PdfTextEncoder(assets: {
+      'NotoSansSC': buildTtf({0x4e2d: 7}),
+    });
+    final s = pdfMarkContent([m], pageW: 200, pageH: 100, encoder: enc);
+    /* the run picks its font, the glyph reads as its four hex
+       digits */
+    expect(s.contains('/LsUNotoSansSC 14 Tf <0007> Tj'), true);
+    expect(s.contains('/LsF'), true);
+    /* the subsets answer for the stamper */
+    expect(enc.embeds().single.key, 'NotoSansSC');
   });
 }

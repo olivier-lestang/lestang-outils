@@ -1,4 +1,5 @@
-/* The tests of the stamper of the PDF editor ( lot 172 ): the
+/* The tests of the stamper of the PDF editor ( lot 172, the
+   fonts of the lot 173 ): the
    fixtures write themselves by hand ( a two page file with a
    classic cross reference, a one page file with a cross
    reference stream ), the tests check the law of the incremental
@@ -10,6 +11,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/features/tools/pdf_fonts.dart';
 import 'package:lestang_outils/features/tools/pdf_stamper.dart';
 
 /* A two page file with a classic cross reference: the resources
@@ -187,6 +189,43 @@ void main() {
     expect(info.pageObjects, [4]);
     expect(info.contentObjects[4]!.length, 2);
     expect(info.contentObjects[4]![0], 5);
+  });
+
+  test('the embedded fonts land in the update as the Type0 of the glyphs',
+      () {
+    final src = _classic();
+    /* the subset of the fixture: one glyph of the width of 500 */
+    final embed = PdfFontEmbed('NotoSans', Uint8List(64), [2],
+        {2: 500}, 800, -200, [0, -200, 1000, 800]);
+    final out = stampPdf(src, const [PdfStamp(1, 'q Q')],
+        embeds: [embed]);
+    expect(out.sublist(0, src.length), src);
+    final tail = latin1.decode(out.sublist(src.length));
+    /* the Type0, its descendant and its descriptor sit in the
+       update */
+    expect(tail.contains('/Subtype /Type0'), true);
+    expect(tail.contains('/Subtype /CIDFontType2'), true);
+    expect(tail.contains('/Type /FontDescriptor'), true);
+    expect(tail.contains('/FontFile2'), true);
+    expect(tail.contains('/Encoding /Identity-H'), true);
+    expect(tail.contains('/CIDToGIDMap /Identity'), true);
+    /* the widths of the used glyphs walk in the /W array */
+    expect(tail.contains('/W [2 500 ]'), true);
+    /* the resources of the page reference the font by its name */
+    expect(tail.contains('/LsUNotoSans'), true);
+    /* the structure of the pages keeps its law */
+    final info = readPdfStampInfo(out);
+    expect(info.contentObjects[3]!.length, 2);
+  });
+
+  test('the embeds ride the task of the background isolate', () {
+    final src = _classic();
+    final embed = PdfFontEmbed('Amiri', Uint8List(32), [1], {1: 500},
+        800, -200, [0, -200, 1000, 800]);
+    final out = stampPdfTask((src, const [PdfStamp(1, 'q Q')], [embed]));
+    expect(out.sublist(0, src.length), src);
+    final tail = latin1.decode(out.sublist(src.length));
+    expect(tail.contains('/LsUAmiri'), true);
   });
 
   test('a stamp twice chains three cross references', () {
