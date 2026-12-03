@@ -22,7 +22,10 @@
    their tool, Ctrl + Z undoes, Delete removes, Ctrl + C and
    Ctrl + V carry the marks across the pages ) and the
    insertions of pages ( a blank page, the pages of another
-   PDF ). All under an MIT or
+   PDF ). The lot 176 answers the menu of the improvements:
+   the redaction paints its opaque black box and the export
+   rasterises its page ( the text under it dies for good ),
+   Ctrl + Y restores what Ctrl + Z removed. All under an MIT or
    related Apache license.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
@@ -120,6 +123,15 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   /* the clipboard of the lot 174: Ctrl + C keeps the selected
      mark, Ctrl + V drops its copy on the page on stage */
   PdfMarkModel? _markClip;
+
+  /* the redo of the lot 176: the marks Ctrl + Z pulled wait
+     here, Ctrl + Y drops them back, the next change of the
+     stage empties the pile */
+  final List<PdfMarkModel> _redoMarks = [];
+
+  /* the warning of the redaction answers once per document: the
+     tool never opens its box without the word irreversible */
+  bool _warnedRedact = false;
 
   /* the identity of the next inserted page: the uid never
      collides with the numbers of the opened file */
@@ -516,8 +528,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               _pickTool(PdfMarkTool.highlight),
           SingleActivator(LogicalKeyboardKey.digit8): () =>
               _pickTool(PdfMarkTool.freehand),
+          SingleActivator(LogicalKeyboardKey.digit9): () =>
+              _pickTool(PdfMarkTool.redact),
           SingleActivator(LogicalKeyboardKey.keyZ, control: true):
               _undoMark,
+          SingleActivator(LogicalKeyboardKey.keyY, control: true):
+              _redoMark,
           SingleActivator(LogicalKeyboardKey.delete): _deleteSelected,
           SingleActivator(LogicalKeyboardKey.keyC, control: true):
               _copyMark,
@@ -648,6 +664,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                           'pdf-pages-outil-surlignage'),
                                       (PdfMarkTool.freehand, Icons.gesture,
                                           'pdf-pages-outil-main'),
+                                      (PdfMarkTool.redact,
+                                          Icons.visibility_off,
+                                          'pdf-pages-outil-caviardage'),
                                     ])
                                       SizedBox(
                                           width: 40,
@@ -742,6 +761,17 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                             iconSize: 18,
                                             onPressed: _marks.isEmpty ? null : _undoMark,
                                             icon: const Icon(Icons.undo))),
+                                    SizedBox(
+                                        width: 40,
+                                        height: 40,
+                                        child: IconButton(
+                                            tooltip: t('pdf-pages-refaire'),
+                                            padding: EdgeInsets.zero,
+                                            iconSize: 18,
+                                            onPressed: _redoMarks.isEmpty
+                                                ? null
+                                                : _redoMark,
+                                            icon: const Icon(Icons.redo))),
                                     SizedBox(
                                         width: 40,
                                         height: 40,
@@ -880,17 +910,26 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                keeps a floor, the freehand keeps its first stretch */
             if (draft.type == PdfMarkType.freehand) {
               if (draft.points.length >= 4) {
-                setState(() => _marks.add(draft));
+                setState(() {
+                  _redoMarks.clear();
+                  _marks.add(draft);
+                });
               }
             } else if (draft.type == PdfMarkType.line ||
                 draft.type == PdfMarkType.arrow) {
             /* the flat runs keep their length: an arrow along
             one axis never dies at the floor of the box */
             if (draft.w >= kMarkMinSize || draft.h >= kMarkMinSize) {
-            setState(() => _marks.add(draft));
+            setState(() {
+              _redoMarks.clear();
+              _marks.add(draft);
+            });
             }
             } else if (draft.w >= kMarkMinSize && draft.h >= kMarkMinSize) {
-            setState(() => _marks.add(draft));
+            setState(() {
+              _redoMarks.clear();
+              _marks.add(draft);
+            });
             }
           },
           onPanCancel: () => setState(() => _draft = null),
@@ -925,6 +964,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
             _drawStart = d.localPosition;
             final moved = s.moved(dx, dy);
             setState(() {
+              _redoMarks.clear();
               final i = _marks.indexOf(s);
               if (i >= 0) _marks[i] = moved;
               _selected = moved;
@@ -938,19 +978,60 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
 
   /* The helpers of the bar and of the keyboard ( lot 174 ): one
    behaviour answers the button and its shortcut */
-  void _pickTool(PdfMarkTool tool) => setState(() {
-        _tool = tool;
-        _selected = null;
-      });
+  void _pickTool(PdfMarkTool tool) {
+    /* the redaction warns once per document: its boxes burn the
+       text under them for good in the export, the user opens
+       the tool knowing it */
+    if (tool == PdfMarkTool.redact && !_warnedRedact) {
+      final t = widget.translator;
+      showDialog<void>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+                  title: Text(t('pdf-pages-outil-caviardage')),
+                  content: Text(t('pdf-pages-caviardage-aide')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(dialog).pop(),
+                        child: Text(t('annuler'))),
+                    FilledButton(
+                        onPressed: () {
+                          Navigator.of(dialog).pop();
+                          setState(() {
+                            _warnedRedact = true;
+                            _tool = tool;
+                            _selected = null;
+                          });
+                        },
+                        child: Text(t('pdf-pages-caviardage-ok'))),
+                  ]));
+      return;
+    }
+    setState(() {
+      _tool = tool;
+      _selected = null;
+    });
+  }
 
   void _undoMark() => setState(() {
-        if (_marks.isEmpty) return;
-        _marks.removeLast();
-        _selected = null;
-      });
+    if (_marks.isEmpty) return;
+    /* the last mark leaves the stage into the pile of the
+       redo: Ctrl + Y drops it back */
+    _redoMarks.add(_marks.removeLast());
+    _selected = null;
+  });
+
+  /* the redo of the lot 176: the pile answers from its top, the
+     mark lands back at the end of the stage */
+  void _redoMark() => setState(() {
+    if (_redoMarks.isEmpty) return;
+    final back = _redoMarks.removeLast();
+    _marks.add(back);
+    _selected = back;
+  });
 
   void _deleteSelected() => setState(() {
         if (_selected == null) return;
+        _redoMarks.clear();
         _marks.remove(_selected);
         _selected = null;
       });
@@ -979,6 +1060,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
           text: clip.text,
           color: clip.color,
           fontSize: clip.fontSize);
+      _redoMarks.clear();
       _marks.add(dropped);
       _selected = dropped;
     });
@@ -1072,6 +1154,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       return PdfMarkType.arrow;
       case PdfMarkTool.highlight:
         return PdfMarkType.highlight;
+      case PdfMarkTool.redact:
+        return PdfMarkType.redact;
       default:
         return PdfMarkType.freehand;
     }
@@ -1108,6 +1192,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
           }).then((words) {
         if (words is! String || words.trim().isEmpty) return;
         setState(() {
+          _redoMarks.clear();
           _marks.add(PdfMarkModel(
               type: PdfMarkType.text,
               page: m.uid,
@@ -1358,15 +1443,61 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       _progress = null;
     });
     try {
-      /* the stamps of every kept page that carries marks: the
-         marks un-rotate by the rotation of the tile ( the display
-         turned the page by it, the reader turns the page the same
-         way ), the media frame opens under the file rotation of
-         the engine page */
       /* the fonts of the assets shape the texts of the marks: a
          font the user never downloaded never blocks the export (
          its scripts report at the end, the rest draws ) */
       final encoder = PdfTextEncoder(assets: await _fontAssets());
+
+      /* the redaction of the lot 176 cooks its pages: the pages
+         that carry a redaction lose their text for good, the run
+         rasterises them at the DPI of the bar ( the image under
+         the black boxes answers nothing to any reader ), the
+         pages without redaction keep their vectors */
+      final redacted = <int>{
+        for (final k in _marks)
+          if (k.type == PdfMarkType.redact) k.page,
+      };
+      PdfDocument? rasterDoc;
+      File? rasterFile;
+      if (redacted.isNotEmpty) {
+        final raster = pw.Document();
+        for (final m in pages) {
+          if (!redacted.contains(m.uid)) continue;
+          final page = docs[m.docIndex]
+              .pages[m.number - 1]
+              .rotatedTo(_rotationOf(m));
+          final jpeg = await _renderJpeg(page);
+          final boxes = [
+            for (final k in _marks)
+              if (k.page == m.uid && k.type == PdfMarkType.redact) k,
+          ];
+          raster.addPage(pw.Page(
+              pageFormat: pdfx.PdfPageFormat(page.width, page.height),
+              margin: pw.EdgeInsets.zero,
+              build: (c) => pw.Stack(fit: pw.StackFit.expand, children: [
+                    pw.Image(pw.MemoryImage(jpeg), fit: pw.BoxFit.cover),
+                    for (final k in boxes)
+                      pw.Positioned(
+                          left: k.x,
+                          top: k.y,
+                          width: k.w,
+                          height: k.h,
+                          child: pw.Container(color: pdfx.PdfColors.black)),
+                  ])));
+        }
+        rasterFile = File(
+            '${Directory.systemTemp.path}/lestang-caviarde-$_nextUid.pdf');
+        await rasterFile.writeAsBytes(await raster.save(), flush: true);
+        rasterDoc = await PdfDocument.openFile(rasterFile.path);
+      }
+
+      /* the stamps of every kept page that carries marks: the
+         marks un-rotate by the rotation of the tile ( the display
+         turned the page by it, the reader turns the page the same
+         way ), the media frame opens under the file rotation of
+         the engine page ; the rasterised pages answer in the
+         frame of the display, the redaction lives inside their
+         image already */
       final stamps = <PdfStamp>[];
       for (var i = 0; i < pages.length; i++) {
         final m = pages[i];
@@ -1375,6 +1506,21 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
             if (k.page == m.uid) k,
         ];
         if (pageMarks.isEmpty) continue;
+        if (redacted.contains(m.uid)) {
+          final page = docs[m.docIndex]
+              .pages[m.number - 1]
+              .rotatedTo(_rotationOf(m));
+          final rest = [
+            for (final k in pageMarks)
+              if (k.type != PdfMarkType.redact) k,
+          ];
+          if (rest.isEmpty) continue;
+          stamps.add(PdfStamp(i + 1,
+              pdfMarkContent(rest,
+                  pageW: page.width, pageH: page.height,
+                  encoder: encoder)));
+          continue;
+        }
         final engine = docs[m.docIndex].pages[m.number - 1];
         final fileTurns = engine.rotation.index;
         final mediaW = (fileTurns & 1) == 1 ? engine.height : engine.width;
@@ -1391,13 +1537,27 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       final out = await PdfDocument.createNew(sourceName: '$_base.pdf');
       Uint8List bytes;
       try {
+        var rasterAt = 0;
         out.pages = [
           for (final m in pages)
-            docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m))
+            redacted.contains(m.uid)
+                ? rasterDoc!.pages[rasterAt++]
+                : docs[m.docIndex]
+                    .pages[m.number - 1]
+                    .rotatedTo(_rotationOf(m))
         ];
         bytes = await out.encodePdf();
       } finally {
         await out.dispose();
+      }
+      /* the raster leaves with its file: its pages travelled
+         into the run */
+      await rasterDoc?.dispose();
+      final burn = rasterFile;
+      if (burn != null) {
+        try {
+          await burn.delete();
+        } catch (_) {}
       }
 
       /* the subsets of the fonts the marks used ride with the
@@ -1589,6 +1749,13 @@ class _MarksPainter extends CustomPainter {
         break;
         case PdfMarkType.highlight:
           wash.color = color.withValues(alpha: 0.4);
+          canvas.drawRect(rect, wash);
+          break;
+        case PdfMarkType.redact:
+          /* the redaction fills in the plain opaque black: the
+             painter mirrors the export, the text under it never
+             shows through */
+          wash.color = const Color(0xff000000);
           canvas.drawRect(rect, wash);
           break;
         case PdfMarkType.freehand:
