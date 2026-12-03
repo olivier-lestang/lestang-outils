@@ -38,7 +38,7 @@
     All under an MIT or
    related Apache license.
    SPDX-License-Identifier: MIT. */
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -60,6 +60,7 @@ import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
+import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/features/tools/pdf_fonts.dart';
 import 'package:lestang_outils/features/tools/pdf_marks.dart';
@@ -115,6 +116,10 @@ class PdfTab {
   /// parent, the sandbox worker renders the pages, the engine
   /// documents materialise only at the export.
   final List<String> docPaths = [];
+
+  /// The dot of the tab ( lot 184 ): true from the first unsaved
+  /// change until a successful annotated export.
+  bool dirty = false;
   List<PdfPageModel> pages = [];
   final List<PdfMarkModel> marks = [];
   final List<PdfMarkModel> redoMarks = [];
@@ -250,6 +255,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   final Map<String, WorkerDoc> _workerDocs = {};
   final Map<String, Uint8List> _jpegCache = {};
 
+  /* the session file of the lot 184: a short delay after every
+     change, a heartbeat every 15 seconds while a tab is dirty, the
+     JSON survives a crash and comes back at the next start */
+  Timer? _autosaveTimer;
+  Timer? _sessionTimer;
+
   bool get _drawing =>
       _tool != PdfMarkTool.select && _tool != PdfMarkTool.text;
 
@@ -261,7 +272,22 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
        lot 178 ): the double click of the explorer walks here,
        the path opens at once */
     pdfHandOver.addListener(_takeHandOver);
+    pdfPagesSaveRequest.addListener(_onSaveRequest);
     _takeHandOver();
+    _sessionTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (_tabs.any((t) => t.dirty)) _writeSession();
+    });
+    unawaited(_restoreSession());
+  }
+
+  /* a confirmation of the app asked the organiser to save ( lot
+     184 ): the annotated export answers through the completer */
+  void _onSaveRequest() {
+    final c = pdfSaveCompleter;
+    if (c == null || c.isCompleted) return;
+    _exportAnnotated().then((ok) {
+      if (!c.isCompleted) c.complete(ok);
+    });
   }
 
   /* the door of the system files: the path lands in the
@@ -292,6 +318,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final client = _client;
     _client = null;
     if (client != null) unawaited(client.dispose());
+    pdfPagesSaveRequest.removeListener(_onSaveRequest);
+    _autosaveTimer?.cancel();
+    _sessionTimer?.cancel();
+    /* the last snapshot of the session leaves with the screen */
+    unawaited(_writeSession());
     super.dispose();
   }
 
@@ -554,8 +585,14 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                           borderRadius: BorderRadius.circular(10),
                           child: Padding(
                               padding: const EdgeInsets.all(2),
-                              child: Icon(Icons.close,
-                                  size: 15,
+                              /* the dot of the unsaved changes ( lot
+                                 184 ) replaces the cross, like the
+                                 editors do */
+                              child: tab.dirty
+                                  ? Icon(Icons.circle,
+                                      size: 10, color: scheme.primary)
+                                  : Icon(Icons.close,
+                                      size: 15,
                                   color: active
                                       ? scheme.onPrimaryContainer
                                       : Colors.grey))),
@@ -581,8 +618,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final area = ReorderableGridView.extent(
       maxCrossAxisExtent: _extent,
       childAspectRatio: 0.62,
-      onReorder: (oldIndex, newIndex) =>
-          setState(() => reorderPages(_pages, oldIndex, newIndex)),
+      onReorder: (oldIndex, newIndex) => setState(() {
+        reorderPages(_pages, oldIndex, newIndex);
+        _touch();
+      }),
       children: [
         for (var i = 0; i < _pages.length; i++) _tile(t, i),
       ],
@@ -676,8 +715,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                         iconSize: 18,
                         onPressed: _busy
                             ? null
-                            : () => setState(
-                                () => m.rotation = (m.rotation + 90) % 360),
+                            : () => setState(() {
+                                  m.rotation = (m.rotation + 90) % 360;
+                                  _touch();
+                                }),
                         icon: const Icon(Icons.rotate_90_degrees_cw))),
                 SizedBox(
                     width: 40,
@@ -695,6 +736,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                   _marks
                                       .removeWhere((k) => k.page == gone.uid);
                                   if (_pages.isEmpty) _closeZoom();
+                                  _touch();
                                 });
                               },
                         icon: const Icon(Icons.delete_outline))),
@@ -836,6 +878,7 @@ Positioned(
                                           final m = _pages[_zoomed!];
                                           m.rotation =
                                               (m.rotation + 90) % 360;
+                                          _touch();
                                         }),
                                     icon: const Icon(
                                         Icons.rotate_90_degrees_cw))),
@@ -955,6 +998,7 @@ const VerticalDivider(width: 6),
                                       SizedBox(
                                           width: 40,
                                           height: 40,
+
                                           child: IconButton(
                                               tooltip: t('pdf-pages-taille'),
                                               padding: EdgeInsets.zero,
@@ -1018,6 +1062,214 @@ const VerticalDivider(width: 6),
                                                 Icons.delete_outline))),
                                   ]))))),
             ])));
+  }
+
+  /* One mutation of the run ( lot 184 ): the tab wears its dot, the
+     global flag wakes the guards of the navigation and of the
+     window, the session file follows on a short delay. No setState
+     here: the callers already rebuild. */
+  void _touch() {
+    final c = _cur;
+    if (c == null) return;
+    c.dirty = true;
+    pdfPagesDirty.value = _tabs.any((t) => t.dirty);
+    _scheduleAutosave();
+  }
+
+  void _scheduleAutosave() {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) _writeSession();
+    });
+  }
+
+  /* Every new mark walks through here: the redo pile clears and the
+     tab turns dirty */
+  void _addMark(PdfMarkModel m) {
+    _redoMarks.clear();
+    _marks.add(m);
+    _touch();
+  }
+
+  /* The session file ( lot 184 ): every open tab with its paths,
+     its pages and its marks, written atomically */
+  Future<void> _writeSession() async {
+    final tabs = <Map<String, dynamic>>[];
+    for (final tab in _tabs) {
+      tabs.add({
+        'path': tab.path,
+        'base': tab.base,
+        'dirty': tab.dirty,
+        'docPaths': tab.docPaths,
+        'pages': [
+          for (final p in tab.pages)
+            pageToMap(p.number, p.docIndex, p.uid, p.rotation, p.selected)
+        ],
+        'marks': [
+          for (final m in tab.marks)
+            markToMap(
+                type: m.type.index,
+                page: m.page,
+                x: m.x,
+                y: m.y,
+                w: m.w,
+                h: m.h,
+                points: m.points,
+                text: m.text,
+                color: m.color,
+                fontSize: m.fontSize)
+        ],
+        'redoMarks': [
+          for (final m in tab.redoMarks)
+            markToMap(
+                type: m.type.index,
+                page: m.page,
+                x: m.x,
+                y: m.y,
+                w: m.w,
+                h: m.h,
+                points: m.points,
+                text: m.text,
+                color: m.color,
+                fontSize: m.fontSize)
+        ],
+      });
+    }
+    await writePdfSession(sessionEncode(tabs));
+  }
+
+  /// One saved mark map back to a model, null when it is not one.
+  PdfMarkModel? _markFromSaved(dynamic mm) {
+    final m = markFromMap(mm);
+    if (m == null) return null;
+    final ti = (m['t'] as int).clamp(0, PdfMarkType.values.length - 1);
+    return PdfMarkModel(
+      type: PdfMarkType.values[ti],
+      page: m['p'] as int,
+      x: m['x'] as double,
+      y: m['y'] as double,
+      w: m['w'] as double,
+      h: m['h'] as double,
+      points: (m['pts'] as List).cast<double>(),
+      text: m['txt'] as String,
+      color: m['c'] as int,
+      fontSize: m['fs'] as double,
+    );
+  }
+
+  /* The session of the last run ( lot 184 ): the app crashed or was
+     killed, the tabs come back with their pages, their marks and
+     their dot; the temp files of the inserted pages may be gone,
+     their pages drop out */
+  Future<void> _restoreSession() async {
+    if (kIsWeb) return;
+    try {
+      final f = await pdfSessionFile();
+      if (!await f.exists()) return;
+      final saved = sessionDecode(await f.readAsString());
+      if (saved.isEmpty) return;
+      var dirtyTabs = 0;
+      for (final st in saved) {
+        final path = st['path'];
+        if (path is! String || path.isEmpty) continue;
+        if (!File(path).existsSync()) continue;
+        await _openPath(path);
+        final tab = _tabs.isNotEmpty ? _tabs.last : null;
+        if (tab == null || tab.path != path) continue;
+        final savedPaths =
+            ((st['docPaths'] as List?) ?? const []).whereType<String>().toList();
+        final savedPages =
+            ((st['pages'] as List?) ?? const []).whereType<Map>().toList();
+        final docIndexes = [
+          for (final p in savedPages) (p['d'] as num?)?.toInt() ?? 0
+        ];
+        final existing = {
+          for (final p in savedPaths)
+            if (File(p).existsSync()) p
+        };
+        final remap = remapRestoredPaths(
+            mainPath: path,
+            savedPaths: savedPaths.isEmpty ? [path] : savedPaths,
+            pageDocIndexes: docIndexes,
+            existing: existing);
+        final paths = (remap[0] as List).cast<String>();
+        final newIndexes = (remap[1] as List).cast<int>();
+        tab.docPaths..clear()..addAll(paths);
+        final pages = <PdfPageModel>[];
+        final keptUids = <int>{};
+        for (var i = 0; i < savedPages.length; i++) {
+          final di = i < newIndexes.length ? newIndexes[i] : -1;
+          final pm = pageFromMap(savedPages[i]);
+          if (di < 0 || pm == null) continue;
+          pages.add(PdfPageModel(pm['n'] as int,
+              docIndex: di,
+              uid: pm['u'] as int,
+              rotation: pm['r'] as int,
+              selected: pm['s'] as bool));
+          keptUids.add(pm['u'] as int);
+        }
+        tab.pages = pages;
+        tab.marks
+          ..clear()
+          ..addAll([
+            for (final mm in ((st['marks'] as List?) ?? const []))
+              if (_markFromSaved(mm) case final mk?)
+                if (keptUids.contains(mk.page)) mk,
+          ]);
+        tab.redoMarks
+          ..clear()
+          ..addAll([
+            for (final mm in ((st['redoMarks'] as List?) ?? const []))
+              if (_markFromSaved(mm) case final mk?)
+                if (keptUids.contains(mk.page)) mk,
+          ]);
+        tab.dirty = st['dirty'] == true;
+        if (tab.dirty) dirtyTabs++;
+      }
+      if (!mounted) return;
+      pdfPagesDirty.value = _tabs.any((t) => t.dirty);
+      if (_tabs.isNotEmpty) {
+        setState(() {});
+        if (dirtyTabs > 0 && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(widget.translator('pdf-pages-session-restauree'))));
+        }
+      }
+    } catch (_) {
+      /* a broken session never blocks the start */
+    }
+  }
+
+  /* The confirmation of a dirty tab ( lot 184 ): save the annotated
+     export, close without saving, or stay */
+  Future<bool> _confirmCloseTab(PdfTab tab) async {
+    final t = widget.translator;
+    final choice = await showDialog<String>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(t('pdf-pages-fermer-titre')),
+              content: Text(t('pdf-pages-fermer-corps')
+                  .replaceAll('{name}', tab.base)),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop('cancel'),
+                    child: Text(t('annuler'))),
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop('discard'),
+                    child: Text(t('pdf-pages-sans-enregistrer'))),
+                FilledButton(
+                    onPressed: () => Navigator.of(dialog).pop('save'),
+                    child: Text(t('enregistrer'))),
+              ],
+            ));
+    if (choice == 'save') {
+      final ok = await _exportAnnotated();
+      if (!ok) return false;
+      tab.dirty = false;
+      pdfPagesDirty.value = _tabs.any((t) => t.dirty);
+      return true;
+    }
+    return choice == 'discard';
   }
 
   /* The sandbox worker starts on the first open ( lot 182 ): the
@@ -1266,7 +1518,7 @@ const VerticalDivider(width: 6),
               if (draft.points.length >= 4) {
                 setState(() {
                   _redoMarks.clear();
-                  _marks.add(draft);
+                  _addMark(draft);
                 });
               }
             } else if (draft.type == PdfMarkType.line ||
@@ -1276,13 +1528,13 @@ const VerticalDivider(width: 6),
             if (draft.w >= kMarkMinSize || draft.h >= kMarkMinSize) {
             setState(() {
               _redoMarks.clear();
-              _marks.add(draft);
+              _addMark(draft);
             });
             }
             } else if (draft.w >= kMarkMinSize && draft.h >= kMarkMinSize) {
             setState(() {
               _redoMarks.clear();
-              _marks.add(draft);
+              _addMark(draft);
             });
             }
           },
@@ -1326,6 +1578,7 @@ const VerticalDivider(width: 6),
               if (i >= 0) _marks[i] = moved;
               _selected = moved;
               _refreshLens(d.localPosition);
+              _touch();
             });
           },
           onPanEnd: (d) {
@@ -1544,8 +1797,7 @@ const VerticalDivider(width: 6),
         points: points,
         color: kMarkColors.last);
     setState(() {
-      _redoMarks.clear();
-      _marks.add(mark);
+      _addMark(mark);
       _selected = mark;
     });
   }
@@ -1592,6 +1844,7 @@ const VerticalDivider(width: 6),
        redo: Ctrl + Y drops it back */
     _redoMarks.add(_marks.removeLast());
     _selected = null;
+    _touch();
   });
 
   /* the redo of the lot 176: the pile answers from its top, the
@@ -1601,6 +1854,7 @@ const VerticalDivider(width: 6),
     final back = _redoMarks.removeLast();
     _marks.add(back);
     _selected = back;
+    _touch();
   });
 
   void _deleteSelected() => setState(() {
@@ -1608,6 +1862,7 @@ const VerticalDivider(width: 6),
         _redoMarks.clear();
         _marks.remove(_selected);
         _selected = null;
+        _touch();
       });
 
   void _copyMark() {
@@ -1634,8 +1889,7 @@ const VerticalDivider(width: 6),
           text: clip.text,
           color: clip.color,
           fontSize: clip.fontSize);
-      _redoMarks.clear();
-      _marks.add(dropped);
+      _addMark(dropped);
       _selected = dropped;
     });
   }
@@ -1680,6 +1934,7 @@ const VerticalDivider(width: 6),
         _docPaths.add(tmp.path);
         _pages.insert(_insertAt(),
             PdfPageModel(1, docIndex: _docPaths.length - 1, uid: _nextUid++));
+        _touch();
       });
       _closeZoom();
     } catch (e) {
@@ -1721,6 +1976,7 @@ const VerticalDivider(width: 6),
           for (var i = 1; i <= n; i++)
             PdfPageModel(i, docIndex: _docPaths.length - 1, uid: _nextUid++)
         ]);
+        _touch();
       });
       _closeZoom();
     } catch (e) {
@@ -1743,6 +1999,7 @@ const VerticalDivider(width: 6),
         return PdfMarkType.ellipse;
       case PdfMarkTool.line:
       return PdfMarkType.line;
+
       case PdfMarkTool.arrow:
       return PdfMarkType.arrow;
       case PdfMarkTool.highlight:
@@ -1786,7 +2043,7 @@ const VerticalDivider(width: 6),
         if (words is! String || words.trim().isEmpty) return;
         setState(() {
           _redoMarks.clear();
-          _marks.add(PdfMarkModel(
+          _addMark(PdfMarkModel(
               type: PdfMarkType.text,
               page: m.uid,
               x: x,
@@ -1815,9 +2072,15 @@ const VerticalDivider(width: 6),
      the open button back */
   void _close() => _closeTab(_tab);
 
-  void _closeTab(int i) {
+  /* lot 184: a dirty tab asks before it closes ( save the annotated
+     export, close without saving, or stay ) */
+  Future<void> _closeTab(int i) async {
     if (i < 0 || i >= _tabs.length) return;
     final tab = _tabs[i];
+    if (tab.dirty) {
+      final ok = await _confirmCloseTab(tab);
+      if (!ok || !mounted) return;
+    }
     final old = List.of(tab.docs);
     /* the worker closes the documents of this tab, the cache drops
        their rendered tiles */
@@ -1846,6 +2109,7 @@ const VerticalDivider(width: 6),
     for (final d in old) {
       d.dispose();
     }
+    unawaited(_writeSession());
   }
 
   /* Walks the strip to another tab: the zoom closes, the editor
@@ -2128,10 +2392,10 @@ const VerticalDivider(width: 6),
     return out;
   }
 
-  Future<void> _exportAnnotated() async {
+  Future<bool> _exportAnnotated() async {
     final t = widget.translator;
     final docs = await _materializeDocs();
-    if (docs.isEmpty || _marks.isEmpty) return;
+    if (docs.isEmpty || _marks.isEmpty) return false;
     final pages = _kept();
     if (!pages.any((m) => _marks.any((k) => k.page == m.uid))) {
       /* every marked page left the run: nothing to bake, the run
@@ -2139,7 +2403,7 @@ const VerticalDivider(width: 6),
       if (mounted) {
         setState(() => _result = t('pdf-pages-marque-hors'));
       }
-      return;
+      return false;
     }
     setState(() {
       _busy = true;
@@ -2286,8 +2550,10 @@ const VerticalDivider(width: 6),
             : '${pages.length} ${t('pdf-pages')} '
                 '${t('pdf-pages-enregistré')}');
       }
+      return saved;
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+      return false;
     } finally {
       if (mounted) {
         setState(() {
