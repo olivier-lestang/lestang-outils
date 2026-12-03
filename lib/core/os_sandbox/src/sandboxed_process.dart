@@ -1,0 +1,53 @@
+/* The launcher of a sandboxed child process ( lot 181 ): Windows goes
+   through the native channel ( Job Object + low integrity token ),
+   macOS and Linux wrap the command with sandbox-exec / bwrap,
+   Android and iOS rely on the sandbox of the app itself. The child
+   always gets the working directory as its only writable place.
+   SPDX-License-Identifier: MIT. */
+import 'dart:io';
+
+import 'sandbox_channel.dart';
+import 'sandbox_command.dart';
+import 'sandbox_profile.dart';
+
+class SandboxedProcess {
+  SandboxedProcess._({required this.profile, this.process, this.pid});
+
+  final SandboxProfile profile;
+
+  /// The dart handle when the spawn went through Process.start,
+  /// null when the native side spawned the child.
+  final Process? process;
+
+  /// The pid when the native side spawned the child.
+  final int? pid;
+
+  static Future<SandboxedProcess> start(
+      SandboxProfile profile, String exe, List<String> args) async {
+    if (profile.needsNativeSpawn) {
+      final pid = await spawnInJob(exe, args, profile.workDir);
+      if (pid != null) {
+        return SandboxedProcess._(
+            profile: profile, process: null, pid: pid);
+      }
+      /* the native side is absent ( old build ): plain spawn, the
+         caller reads the kind of the profile to warn the user */
+    }
+    final cmd = SandboxCommand.wrap(profile, exe, args);
+    final p = await Process.start(
+      cmd != null ? cmd.first : exe,
+      cmd != null ? cmd.sublist(1) : args,
+      workingDirectory: profile.workDir,
+    );
+    return SandboxedProcess._(profile: profile, process: p);
+  }
+
+  Future<void> kill() async {
+    if (process != null) {
+      process!.kill();
+      await process!.exitCode;
+    } else if (pid != null) {
+      await killSpawned(pid!);
+    }
+  }
+}
