@@ -1,0 +1,1011 @@
+/* The stamper of the PDF editor ( lot 163 ): the annotations of
+   the organiser write INSIDE the file, as a true PDF, visible in
+   every reader ( Acrobat, the browsers, the printers ). The
+   engine of pdfium reads the pages but never writes them, so the
+   stamper speaks the file format itself: it parses the cross
+   reference chain ( the classic tables of the old files, the
+   compressed streams of the modern ones ), reads the page tree,
+   then APPENDS its own objects at the end of the file ( the
+   incremental update of the ISO 32000: the original bytes never
+   move, a reader that ignores the update still opens the
+   original ). Every stamped page grows its /Contents into an
+   array ( the original stream first, the stream of the marks
+   under it ), its /Resources gains the base font of the texts
+   ( LsF, a standard Helvetica no reader needs embedded ) and the
+   soft state of the highlight ( LsGs, the multiply blend ). The
+   stamper writes plain Dart: no plugin, no widget, the tests
+   drive it from byte arrays. All under an MIT or related Apache
+   license. SPDX-License-Identifier: MIT. */
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+/* one stamp: the page of the document ( 1-based, in the order of
+   the pages of the file ) and the content stream to add under the
+   original one */
+class PdfStamp {
+  final int page;
+  final String content;
+  const PdfStamp(this.page, this.content);
+}
+
+/* the stamper refuses the encrypted files: the organiser decrypts
+   them first ( the pipeline of the export re-encodes the pages
+   through pdfium before the stamp runs ) */
+class PdfStampException implements Exception {
+  final String message;
+  const PdfStampException(this.message);
+  @override
+  String toString() => message;
+}
+
+/* an indirect reference of the file: the number and the generation
+   of the object */
+class PdfStampRef {
+  final int num, gen;
+  const PdfStampRef(this.num, this.gen);
+  @override
+  bool operator ==(Object other) =>
+      other is PdfStampRef && other.num == num && other.gen == gen;
+  @override
+  int get hashCode => Object.hash(num, gen);
+}
+
+/* the info of one parsed file: the tests read it back to check a
+   stamp, the organiser reads it never ( pdfium stays the reader
+   of the app ) */
+class PdfStampInfo {
+  final bool encrypted;
+  final int size;
+  /* the object number of every page in the order of the tree, and
+     the object numbers of the content streams of the LAST version
+     of every page */
+  final List<int> pageObjects;
+  final Map<int, List<int>> contentObjects;
+  const PdfStampInfo(this.encrypted, this.size, this.pageObjects,
+      this.contentObjects);
+}
+
+/* the entry of the cross reference: the offset of a normal object
+   ( type 1 ) or the seat of the object inside its stream ( type 2,
+   the pair of the number of the object stream and the index of the
+   object inside it ); the free entries never live here, the
+   stamper never redefines a hole */
+class _XRefEntry {
+  final int offset, gen, objstmNum, index;
+  const _XRefEntry(this.offset, this.gen, this.objstmNum, this.index);
+}
+
+/* one parsed stream object: the dictionary and the raw bytes of
+   the data ( the flate decode inflates them when the reader asks
+   for the content, the raw bytes stay for the offsets ) */
+class _StreamObject {
+  final Map<String, dynamic> dict;
+  final Uint8List data;
+  const _StreamObject(this.dict, this.data);
+}
+
+/* Reads one file: the cross reference chain of every update ( the
+   last one first, the /Prev links back to the elders ), the
+   trailer, the page tree. The reader accepts the classic tables
+   ( "xref" ) and the compressed sections of the modern files
+   ( /Type /XRef, the entries cut from the /W widths of the
+   stream ), the object streams included. */
+class _Pdf {
+  final Uint8List b;
+  final Map<int, _XRefEntry> xref = {};
+  Map<String, dynamic> trailer = {};
+  int size = 0;
+  int lastXrefOffset = 0;
+  bool encrypted = false;
+
+  _Pdf(this.b);
+
+  /* the object streams read once: the number of the stream to the
+     objects parsed out of it */
+  final Map<int, Map<int, dynamic>> _objstmCache = {};
+
+  static _Pdf parse(Uint8List bytes) {
+    final p = _Pdf(bytes);
+    final start = _lastStartXref(bytes);
+    if (start < 0) {
+      throw const PdfStampException('startxref missing');
+    }
+    p.lastXrefOffset = start;
+    var at = start;
+    var guard = 0;
+    while (at > 0 && guard++ < 64) {
+      at = p._readXrefSection(at);
+    }
+    if (p.size == 0) {
+      throw const PdfStampException('trailer missing');
+    }
+    p.encrypted = p.trailer.containsKey('Encrypt');
+    return p;
+  }
+
+  /* the offset of the last startxref of the file: the updates
+     chain their sections behind it */
+  static int _lastStartXref(Uint8List b) {
+    final from = b.length > 4096 ? b.length - 4096 : 0;
+    for (var i = b.length - 9; i >= from; i--) {
+      if (b[i] == 0x73 /* s */ &&
+          String.fromCharCodes(b, i, i + 9) == 'startxref') {
+        return _readIntAt(b, i + 9);
+      }
+    }
+    return -1;
+  }
+
+  /* one integer written after the keyword, the blanks and the
+     comments of the tail never count */
+  static int _readIntAt(Uint8List b, int from) {
+    var i = from;
+    while (i < b.length && (b[i] == 0x20 || b[i] == 0x0a || b[i] == 0x0d ||
+        b[i] == 0x09)) {
+      i++;
+    }
+    var n = 0;
+    var digits = 0;
+    while (i < b.length && b[i] >= 0x30 && b[i] <= 0x39) {
+      n = n * 10 + (b[i] - 0x30);
+      i++;
+      digits++;
+    }
+    return digits > 0 ? n : -1;
+  }
+
+  /* One section of the chain: the classic table answers "xref",
+     the modern one opens a /Type /XRef object. The section returns
+     the offset of the PREVIOUS one ( the /Prev of the trailer, or
+     the /XRefStm of the hybrid files ), the last section keeps
+     the trailer of the file. */
+  int _readXrefSection(int at) {
+    final t = _Tokenizer(b, at);
+    t.skipBlanks();
+    if (t.keywordIs('xref')) {
+      /* the classic table: the subsections walk the entries as
+         plain twenty byte lines */
+      while (true) {
+        t.skipBlanks();
+        final first = t.readInt();
+        final count = t.readInt();
+        if (first < 0 || count < 0) break;
+        t.skipBlanksAndEndOfLine();
+        for (var i = 0; i < count; i++) {
+          final off = t.readInt();
+          final gen = t.readInt();
+          final type = t.readByte();
+          t.skipEndOfLine();
+          if (type == 0x6e /* n */ && off > 0) {
+            /* the newest section wins: the chain walks from the
+               last update back to the elders, an older entry never
+               overrides a younger one */
+            xref.putIfAbsent(
+                first + i, () => _XRefEntry(off, gen, 0, 0));
+          }
+        }
+      }
+      t.skipBlanks();
+      if (!t.keywordIs('trailer')) {
+        throw const PdfStampException('trailer missing');
+      }
+      final dict = t.parseValue();
+      if (dict is! Map<String, dynamic>) {
+        throw const PdfStampException('trailer broken');
+      }
+      _takeTrailer(dict);
+      final prev = dict['Prev'];
+      final hybrid = dict['XRefStm'];
+      if (hybrid is int && hybrid > 0) {
+        /* the hybrid files keep a second section in a stream: the
+           entries of the object streams live there */
+        _readXrefSection(hybrid);
+      }
+      return prev is int ? prev : 0;
+    }
+
+    /* the modern section: a stream object, its dictionary carries
+       /W, /Index and /Prev, its data cuts the entries */
+    final obj = _objectAt(at);
+    if (obj is! _StreamObject) {
+      throw const PdfStampException('xref broken');
+    }
+    final dict = obj.dict;
+    final w = dict['W'];
+    if (w is! List || w.length < 3) {
+      throw const PdfStampException('xref widths broken');
+    }
+    final widths = [for (final x in w) x is int ? x : 0];
+    final index = dict['Index'] is List
+        ? [for (final x in dict['Index'] as List) x is int ? x : 0]
+        : [0, sizeOf(dict)];
+    final data = obj.data;
+    var pos = 0;
+    for (var pair = 0; pair + 1 < index.length; pair += 2) {
+      final first = index[pair];
+      final count = index[pair + 1];
+      for (var i = 0; i < count; i++) {
+        final type = _cutInt(data, pos, widths[0]);
+        pos += widths[0];
+        final f2 = _cutInt(data, pos, widths[1]);
+        pos += widths[1];
+        final f3 = _cutInt(data, pos, widths[2]);
+        pos += widths[2];
+        if (type == 1) {
+          xref[first + i] = _XRefEntry(f2, f3, 0, 0);
+        } else if (type == 2) {
+          xref[first + i] = _XRefEntry(0, 0, f2, f3);
+        }
+      }
+    }
+    _takeTrailer(dict);
+    final prev = dict['Prev'];
+    return prev is int ? prev : 0;
+  }
+
+  /* the trailer of the LAST section wins, the /Size keeps its
+     highest value ( the updates only grow the file ) */
+  void _takeTrailer(Map<String, dynamic> dict) {
+    if (size == 0) {
+      trailer = dict;
+      final s = dict['Size'];
+      if (s is int && s > size) size = s;
+    }
+    final s = dict['Size'];
+    if (s is int && s > size) size = s;
+  }
+
+  static int sizeOf(Map<String, dynamic> dict) {
+    final s = dict['Size'];
+    return s is int ? s : 0;
+  }
+
+  /* one integer cut from the stream of a modern section, the
+     widths of /W read big endian */
+  static int _cutInt(Uint8List d, int pos, int width) {
+    var n = 0;
+    for (var i = 0; i < width; i++) {
+      n = (n << 8) | d[pos + i];
+    }
+    return n;
+  }
+
+  /* One object of the file: the normal entries parse at their
+     offset, the entries of the object streams read out of their
+     parent ( read once, cached ). The generation never matters
+     for the update, the stamper always writes generation 0. */
+  dynamic _objectAt(int offset) {
+    final t = _Tokenizer(b, offset);
+    t.skipBlanks();
+    final num = t.readInt();
+    final gen = t.readInt();
+    if (num < 0 || gen < 0 || !t.keywordIs('obj')) {
+      throw const PdfStampException('object header broken');
+    }
+    t.skipBlanks();
+    return _parseStreamOrValue(t);
+  }
+
+  dynamic object(int num) {
+    final e = xref[num];
+    if (e == null) return null;
+    if (e.objstmNum > 0) {
+      final objs = _objectStream(e.objstmNum);
+      return objs[num];
+    }
+    return _objectAt(e.offset);
+  }
+
+  /* the objects of one object stream: the header counts the pairs
+     ( number, offset ), the bodies start at /First */
+  Map<int, dynamic> _objectStream(int num) {
+    final cached = _objstmCache[num];
+    if (cached != null) return cached;
+    final obj = object(num);
+    if (obj is! _StreamObject) {
+      throw const PdfStampException('object stream broken');
+    }
+    final n = obj.dict['N'] is int ? obj.dict['N'] as int : 0;
+    final first = obj.dict['First'] is int ? obj.dict['First'] as int : 0;
+    final raw = obj.data;
+    final t = _Tokenizer(raw, 0);
+    final map = <int, dynamic>{};
+    for (var i = 0; i < n; i++) {
+      t.skipBlanks();
+      final onum = t.readInt();
+      final off = t.readInt();
+      if (onum < 0 || off < 0) break;
+      final bt = _Tokenizer(raw, first + off);
+      map[onum] = _parseStreamOrValue(bt);
+    }
+    _objstmCache[num] = map;
+    return map;
+  }
+
+  /* the body of one object: a dictionary follows into its stream
+     when the keyword arrives, the plain values answer alone */
+  dynamic _parseStreamOrValue(_Tokenizer t) {
+    final v = t.parseValue();
+    t.skipBlanks();
+    if (v is Map<String, dynamic> && t.keywordIs('stream')) {
+      t.skipEndOfLine();
+      final start = t.at;
+      var length = 0;
+      final l = v['Length'];
+      if (l is int) {
+        length = l;
+      } else if (l is PdfStampRef) {
+        final lo = object(l.num);
+        length = lo is int ? lo : 0;
+      }
+      Uint8List data;
+      var usedScan = false;
+      if (length > 0 && start + length <= b.length) {
+        data = Uint8List.sublistView(b, start, start + length);
+        /* the /Length lies sometimes: the endstream keyword must
+           sit right behind the data ( a blank or an end of line
+           between them ), the scan takes over when it does not */
+        var k = start + length;
+        while (k < b.length &&
+            (b[k] == 0x20 || b[k] == 0x0a || b[k] == 0x0d ||
+                b[k] == 0x09)) {
+          k++;
+        }
+        if (String.fromCharCodes(b, k, k + 9) != 'endstream') {
+          usedScan = true;
+        }
+      } else {
+        usedScan = true;
+      }
+      if (usedScan) {
+        /* the fallback scans the keyword: the streams of the
+           stamps never need it, the streams of the wild files
+           sometimes do */
+        final tail = String.fromCharCodes(b, start,
+            b.length > start + 1 << 24 ? start + (1 << 24) : b.length);
+        final end = tail.indexOf('endstream');
+        if (end < 0) {
+          throw const PdfStampException('stream end missing');
+        }
+        data = Uint8List.sublistView(b, start, start + end);
+      }
+      /* the flate decode inflates the data when the dictionary
+         asks for it, the plain streams answer as they are */
+      final filter = v['Filter'];
+      if (filter == 'FlateDecode') {
+        data = Uint8List.fromList(ZLibCodec().decode(data));
+      } else if (filter is List && filter.contains('FlateDecode')) {
+        data = Uint8List.fromList(ZLibCodec().decode(data));
+      }
+      return _StreamObject(v, data);
+    }
+    return v;
+  }
+
+  /* the pages of the tree, in order: the /Pages nodes walk their
+     /Kids, the /Page leaves answer alone */
+  List<int> _pageNumbers() {
+    final root = trailer['Root'];
+    if (root is! PdfStampRef) {
+      throw const PdfStampException('root missing');
+    }
+    final rootDict = object(root.num);
+    if (rootDict is! Map<String, dynamic>) {
+      throw const PdfStampException('root broken');
+    }
+    final pagesRef = rootDict['Pages'];
+    if (pagesRef is! PdfStampRef) {
+      throw const PdfStampException('page tree missing');
+    }
+    final out = <int>[];
+    _walkPages(pagesRef, out, 0);
+    return out;
+  }
+
+  void _walkPages(PdfStampRef ref, List<int> out, int depth) {
+    if (depth > 32) {
+      throw const PdfStampException('page tree loops');
+    }
+    final node = object(ref.num);
+    if (node is! Map<String, dynamic>) return;
+    final kids = node['Kids'];
+    if (kids is List) {
+      for (final kid in kids) {
+        if (kid is PdfStampRef) _walkPages(kid, out, depth + 1);
+      }
+    } else {
+      out.add(ref.num);
+    }
+  }
+
+  /* the dictionary of one page, read through the last version of
+     the object chain ( the update of the stamper wins ) */
+  Map<String, dynamic> pageDict(int pageNum) {
+    final nums = _pageNumbers();
+    if (pageNum < 1 || pageNum > nums.length) {
+      throw const PdfStampException('page out of range');
+    }
+    final d = object(nums[pageNum - 1]);
+    if (d is! Map<String, dynamic>) {
+      throw const PdfStampException('page broken');
+    }
+    return d;
+  }
+}
+
+/* the tokenizer of the file format: it walks the bytes, reads the
+   names, the numbers, the strings, the dictionaries and the
+   arrays, and answers the keywords of the structure */
+class _Tokenizer {
+  final Uint8List b;
+  int at;
+  _Tokenizer(this.b, this.at);
+
+  bool get _blank =>
+      at < b.length &&
+      (b[at] == 0x20 || b[at] == 0x09 || b[at] == 0x0a ||
+          b[at] == 0x0d || b[at] == 0x0c || b[at] == 0x00);
+
+  void skipBlanks() {
+    while (at < b.length) {
+      if (_blank) {
+        at++;
+      } else if (b[at] == 0x25 /* % */) {
+        while (at < b.length && b[at] != 0x0a && b[at] != 0x0d) {
+          at++;
+        }
+      } else {
+        break;
+      }
+    }
+  }
+
+  /* the entries of the classic tables end with an end of line, the
+     two byte terminator never enters the numbers */
+  void skipBlanksAndEndOfLine() {
+    skipBlanks();
+    if (at < b.length && (b[at] == 0x0d || b[at] == 0x0a)) {
+      at++;
+      if (at < b.length && b[at] == 0x0a && b[at - 1] == 0x0d) at++;
+    }
+  }
+
+  void skipEndOfLine() {
+    if (at < b.length && b[at] == 0x0d) at++;
+    if (at < b.length && b[at] == 0x0a) at++;
+  }
+
+  /* one keyword: the letters match in place, the reader moves past
+     them, a mismatch never moves ( the caller decides ) */
+  bool keywordIs(String word) {
+    skipBlanks();
+    for (var i = 0; i < word.length; i++) {
+      if (at + i >= b.length || b[at + i] != word.codeUnitAt(i)) {
+        return false;
+      }
+    }
+    at += word.length;
+    return true;
+  }
+
+  int readByte() {
+    skipBlanks();
+    if (at >= b.length) return -1;
+    return b[at++];
+  }
+
+  int readInt() {
+    skipBlanks();
+    var sign = 1;
+    if (at < b.length && (b[at] == 0x2b || b[at] == 0x2d)) {
+      if (b[at] == 0x2d) sign = -1;
+      at++;
+    }
+    var n = 0;
+    var digits = 0;
+    while (at < b.length && b[at] >= 0x30 && b[at] <= 0x39) {
+      n = n * 10 + (b[at] - 0x30);
+      at++;
+      digits++;
+    }
+    return digits > 0 ? sign * n : -1;
+  }
+
+  /* one value of the file: the dictionaries, the arrays, the
+     names, the strings, the numbers and the references ( the
+     "num gen R" triple reads as one reference ) */
+  dynamic parseValue() {
+    skipBlanks();
+    if (at >= b.length) return null;
+    final c = b[at];
+    if (c == 0x3c /* < */) {
+      if (at + 1 < b.length && b[at + 1] == 0x3c) return _readDict();
+      return _readHexString();
+    }
+    if (c == 0x5b /* [ */) return _readArray();
+    if (c == 0x2f /* / */) return _readName();
+    if (c == 0x28 /* ( */) return _readString();
+    if (c == 0x74 /* t */ &&
+        String.fromCharCodes(b, at, at + 4) == 'true') {
+      at += 4;
+      return true;
+    }
+    if (c == 0x66 /* f */ &&
+        String.fromCharCodes(b, at, at + 5) == 'false') {
+      at += 5;
+      return false;
+    }
+    if (c == 0x6e /* n */ &&
+        String.fromCharCodes(b, at, at + 4) == 'null') {
+      at += 4;
+      return null;
+    }
+    /* the numbers read alone or as the first two words of a
+       reference: the peek of the "R" keyword decides */
+    final save = at;
+    final first = _readNumber();
+    if (first is int) {
+      final peekGen = at;
+      final gen = _readNumber();
+      if (gen is int) {
+        skipBlanks();
+        if (at < b.length && b[at] == 0x52 /* R */) {
+          at++;
+          return PdfStampRef(first, gen);
+        }
+      }
+      at = peekGen;
+    }
+    at = save;
+    return _readNumber();
+  }
+
+  dynamic _readNumber() {
+    skipBlanks();
+    final start = at;
+    while (at < b.length &&
+        ((b[at] >= 0x30 && b[at] <= 0x39) ||
+            b[at] == 0x2b || b[at] == 0x2d || b[at] == 0x2e)) {
+      at++;
+    }
+    if (at == start) return -1;
+    final s = String.fromCharCodes(b, start, at);
+    if (s.contains('.')) return double.parse(s);
+    return int.parse(s);
+  }
+
+  String _readName() {
+    at++; /* the slash */
+    final out = StringBuffer();
+    while (at < b.length) {
+      final c = b[at];
+      if (c == 0x23 /* # */) {
+        final hex = String.fromCharCodes(b, at + 1, at + 3);
+        out.writeCharCode(int.parse(hex, radix: 16));
+        at += 3;
+      } else if (_blank || c == 0x2f || c == 0x3c || c == 0x3e ||
+          c == 0x5b || c == 0x5d || c == 0x28 || c == 0x29) {
+        break;
+      } else {
+        out.writeCharCode(c);
+        at++;
+      }
+    }
+    return out.toString();
+  }
+
+  String _readString() {
+    at++; /* the opening parenthesis */
+    final out = StringBuffer();
+    var depth = 1;
+    while (at < b.length) {
+      final c = b[at];
+      if (c == 0x5c /* \ */) {
+        at++;
+        if (at >= b.length) break;
+        final e = b[at];
+        if (e == 0x6e) {
+          out.write('\n');
+        } else if (e == 0x72) {
+          out.write('\r');
+        } else if (e == 0x74) {
+          out.write('\t');
+        } else if (e == 0x62) {
+          out.writeCharCode(8);
+        } else if (e == 0x66) {
+          out.writeCharCode(12);
+        } else if (e >= 0x30 && e <= 0x37) {
+          /* the octal escape reads up to three digits */
+          var o = 0;
+          var digits = 0;
+          while (at < b.length &&
+              b[at] >= 0x30 &&
+              b[at] <= 0x37 &&
+              digits < 3) {
+            o = o * 8 + (b[at] - 0x30);
+            at++;
+            digits++;
+          }
+          out.writeCharCode(o);
+          continue;
+        } else if (e == 0x0d || e == 0x0a) {
+          /* the line continuation drops the end of line */
+          at++;
+          if (at < b.length && (b[at] == 0x0d || b[at] == 0x0a) &&
+              b[at] != b[at - 1]) {
+            at++;
+          }
+          continue;
+        } else {
+          out.writeCharCode(e);
+        }
+        at++;
+      } else if (c == 0x28 /* ( */) {
+        depth++;
+        out.writeCharCode(c);
+        at++;
+      } else if (c == 0x29 /* ) */) {
+        depth--;
+        if (depth == 0) {
+          at++;
+          break;
+        }
+        out.writeCharCode(c);
+        at++;
+      } else {
+        out.writeCharCode(c);
+        at++;
+      }
+    }
+    return out.toString();
+  }
+
+  String _readHexString() {
+    at++; /* the opening bracket */
+    final hex = StringBuffer();
+    while (at < b.length && b[at] != 0x3e /* > */) {
+      if ((b[at] >= 0x30 && b[at] <= 0x39) ||
+          (b[at] >= 0x61 && b[at] <= 0x66) ||
+          (b[at] >= 0x41 && b[at] <= 0x46)) {
+        hex.writeCharCode(b[at]);
+      }
+      at++;
+    }
+    if (at < b.length) at++;
+    final s = hex.toString();
+    if (s.length.isOdd) return '$s0';
+    return String.fromCharCodes([
+      for (var i = 0; i + 1 < s.length; i += 2)
+        int.parse(s.substring(i, i + 2), radix: 16)
+    ]);
+  }
+
+  Map<String, dynamic> _readDict() {
+    at += 2; /* the two opening brackets */
+    final map = <String, dynamic>{};
+    while (true) {
+      skipBlanks();
+      if (at + 1 < b.length && b[at] == 0x3e && b[at + 1] == 0x3e) {
+        at += 2;
+        return map;
+      }
+      if (at >= b.length) return map;
+      if (b[at] != 0x2f /* / */) {
+        /* the dictionaries hold names as keys, anything else breaks
+           the read: the value parser stays honest */
+        at++;
+        continue;
+      }
+      final key = _readName();
+      final before = at;
+      map[key] = parseValue();
+      if (at == before) at++;
+    }
+  }
+
+  List<dynamic> _readArray() {
+    at++; /* the opening bracket */
+    final list = <dynamic>[];
+    while (true) {
+      skipBlanks();
+      if (at < b.length && b[at] == 0x5d /* ] */) {
+        at++;
+        return list;
+      }
+      if (at >= b.length) return list;
+      final before = at;
+      list.add(parseValue());
+      /* a stray byte never stalls the reader: the unknown moves
+         on, the next token answers */
+      if (at == before) at++;
+    }
+  }
+}
+
+/* Writes the incremental update of one file: the stamps arrive as
+   ( page, content ), the pages count from 1 in the order of the
+   page tree. The writer appends the stream objects, redefines the
+   dictionaries of the stamped pages ( the same object numbers, the
+   new offsets in the new section ), then closes with its own cross
+   reference subsection and its trailer chained to the previous
+   section through /Prev. The bytes of the original never move. */
+Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps) {
+  if (stamps.isEmpty) return src;
+  final pdf = _Pdf.parse(src);
+  if (pdf.encrypted) {
+    throw const PdfStampException('encrypted pdf');
+  }
+
+  /* the pages of the tree, the stamps group by position */
+  final pages = pdf._pageNumbers();
+  final byPage = <int, String>{};
+  for (final s in stamps) {
+    if (s.page < 1 || s.page > pages.length) {
+      throw const PdfStampException('page out of range');
+    }
+    byPage[s.page] = s.content;
+  }
+
+  /* the numbers of the new objects: the file grows after its
+     highest number */
+  var next = pdf.size;
+  for (final e in pdf.xref.keys) {
+    if (e >= next) next = e + 1;
+  }
+  final fontNum = next++;
+  final gsNum = next++;
+  final fontRef = PdfStampRef(fontNum, 0);
+  final gsRef = PdfStampRef(gsNum, 0);
+
+  /* the work of every page: the redefined dictionary and the new
+     stream object */
+  final redefs = <int, Map<String, dynamic>>{};
+  final newStreams = <int, String>{};
+  for (final entry in byPage.entries) {
+    final dict = Map<String, dynamic>.from(pdf.pageDict(entry.key));
+
+    /* the contents of the page: the old streams keep their seat
+       at the head of the array, the stream of the marks closes it */
+    final old = dict['Contents'];
+    final contents = <dynamic>[];
+    if (old is PdfStampRef) {
+      contents.add(old);
+    } else if (old is List) {
+      contents.addAll(old);
+    }
+    final contentNum = next++;
+    contents.add(PdfStampRef(contentNum, 0));
+    dict['Contents'] = contents;
+
+    /* the resources of the page: the inheritance walks the
+       parents ( the pages of the flat trees often keep none ),
+       the font and the soft state join the existing dictionaries
+       without touching the rest */
+    var res = dict['Resources'];
+    var resDict = <String, dynamic>{};
+    if (res is Map<String, dynamic>) {
+      resDict = Map<String, dynamic>.from(res);
+    } else if (res is PdfStampRef) {
+      final r = pdf.object(res.num);
+      if (r is Map<String, dynamic>) resDict = Map<String, dynamic>.from(r);
+    } else {
+      /* the inheritance: the /Resources of the parent node feeds
+         the pages that keep none */
+      var parent = dict['Parent'];
+      var guard = 0;
+      while (parent is PdfStampRef && guard++ < 32) {
+        final p = pdf.object(parent.num);
+        if (p is! Map<String, dynamic>) break;
+        final pr = p['Resources'];
+        if (pr is Map<String, dynamic>) {
+          resDict = Map<String, dynamic>.from(pr);
+          break;
+        } else if (pr is PdfStampRef) {
+          final r = pdf.object(pr.num);
+          if (r is Map<String, dynamic>) {
+            resDict = Map<String, dynamic>.from(r);
+            break;
+          }
+        }
+        parent = p['Parent'];
+      }
+    }
+    var fonts = resDict['Font'];
+    var fontsDict = <String, dynamic>{};
+    if (fonts is Map<String, dynamic>) {
+      fontsDict = Map<String, dynamic>.from(fonts);
+    } else if (fonts is PdfStampRef) {
+      final f = pdf.object(fonts.num);
+      if (f is Map<String, dynamic>) fontsDict = Map<String, dynamic>.from(f);
+    }
+    fontsDict['LsF'] = fontRef;
+    resDict['Font'] = fontsDict;
+    var extg = resDict['ExtGState'];
+    var extgDict = <String, dynamic>{};
+    if (extg is Map<String, dynamic>) {
+      extgDict = Map<String, dynamic>.from(extg);
+    } else if (extg is PdfStampRef) {
+      final g = pdf.object(extg.num);
+      if (g is Map<String, dynamic>) {
+        extgDict = Map<String, dynamic>.from(g);
+      }
+    }
+    extgDict['LsGs'] = gsRef;
+    resDict['ExtGState'] = extgDict;
+    dict['Resources'] = resDict;
+
+    redefs[pages[entry.key - 1]] = dict;
+    newStreams[contentNum] = entry.value;
+  }
+
+  /* the update writes itself: the objects first, the offsets of
+     the section follow, the trailer closes the chain */
+  final out = BytesBuilder(copy: false);
+  out.add(src);
+  final offsets = <int, int>{};
+  void objectOut(int num, String body) {
+    offsets[num] = src.length + out.length;
+    out.add(utf8.encode('$num 0 obj\n$body\nendobj\n'));
+  }
+
+  /* the font of the texts: a base font, no embedding, the readers
+     hold it since the first release of the format */
+  objectOut(
+      fontNum,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica '
+      '/Encoding /WinAnsiEncoding >>');
+
+  /* the soft state of the highlight: the multiply blend washes the
+     text under the colour, the alpha keeps it readable */
+  objectOut(gsNum, '<< /Type /ExtGState /BM /Multiply /ca 0.4 >>');
+
+  for (final e in newStreams.entries) {
+    final data = utf8.encode(e.value);
+    offsets[e.key] = src.length + out.length;
+    final head = '<< /Length ${data.length} >>\nstream\n';
+    out.add(utf8.encode('${e.key} 0 obj\n'));
+    out.add(utf8.encode(head));
+    out.add(data);
+    out.add(utf8.encode('\nendstream\nendobj\n'));
+  }
+
+  for (final e in redefs.entries) {
+    objectOut(e.key, _writeDict(e.value));
+  }
+
+  /* the cross reference subsections of the update: the redefined
+     objects keep their number ( their old offsets die ), the new
+     objects follow them, the entries rise in order */
+  final xrefAt = src.length + out.length;
+  final nums = [...redefs.keys, ...newStreams.keys, fontNum, gsNum]..sort();
+  final sections = <List<int>>[];
+  var start = -2;
+  var count = 0;
+  for (final n in nums) {
+    if (n != start + count) {
+      if (count > 0) sections.add([start, count]);
+      start = n;
+      count = 0;
+    }
+    count++;
+  }
+  sections.add([start, count]);
+  final buf = StringBuffer('xref\n');
+  for (final s in sections) {
+    buf.write('${s[0]} ${s[1]}\n');
+    for (var n = s[0]; n < s[0] + s[1]; n++) {
+      buf.write('${offsets[n]!.toString().padLeft(10, '0')} 00000 n \n');
+    }
+  }
+  buf.write('trailer\n<< /Size $next /Root ${_writeValue(pdf.trailer['Root'])}'
+      ' /Prev ${pdf.lastXrefOffset} >>\n');
+  buf.write('startxref\n$xrefAt\n%%EOF\n');
+  out.add(utf8.encode(buf.toString()));
+  return out.toBytes();
+}
+
+/* Reads the structure of one file for the tests: the pages of the
+   tree in order, the content streams of the last version of every
+   page, the encryption flag of the trailer */
+PdfStampInfo readPdfStampInfo(Uint8List bytes) {
+  final pdf = _Pdf.parse(bytes);
+  final pages = pdf._pageNumbers();
+  final contents = <int, List<int>>{};
+  for (final num in pages) {
+    final dict = pdf.object(num);
+    final list = <int>[];
+    if (dict is Map<String, dynamic>) {
+      final c = dict['Contents'];
+      if (c is PdfStampRef) {
+        list.add(c.num);
+      } else if (c is List) {
+        for (final x in c) {
+          if (x is PdfStampRef) list.add(x.num);
+        }
+      }
+    }
+    contents[num] = list;
+  }
+  return PdfStampInfo(pdf.encrypted, pdf.size, pages, contents);
+}
+
+/* the dictionary of one object back to the syntax of the file: the
+   parser only reads what the writer writes back, the streams stay
+   behind their references */
+String _writeDict(Map<String, dynamic> dict) {
+  final out = StringBuffer('<<');
+  for (final e in dict.entries) {
+    out.write(' /${_writeName(e.key)} ${_writeValue(e.value)}');
+  }
+  out.write(' >>');
+  return out.toString();
+}
+
+/* one name of the file: the regular letters pass, the others
+   escape in the # form of the specification */
+String _writeName(String name) {
+  final out = StringBuffer();
+  for (final c in name.runes) {
+    if (c >= 0x21 && c <= 0x7e && c != 0x23 && c != 0x25) {
+      out.writeCharCode(c);
+    } else {
+      out.write('#${c.toRadixString(16).padLeft(2, '0')}');
+    }
+  }
+  return out.toString();
+}
+
+/* one value of the file back to its syntax: the parser maps the
+   values of Dart onto the tokens of the format, the numbers drop
+   their tail */
+String _writeValue(dynamic v) {
+  if (v == null) return 'null';
+  if (v is bool) return v ? 'true' : 'false';
+  if (v is int) return '$v';
+  if (v is double) {
+    return v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(4);
+  }
+  if (v is String) {
+    final out = StringBuffer('(');
+    for (final c in v.runes) {
+      if (c == 0x28 || c == 0x29 || c == 0x5c) {
+        out.write('\\${String.fromCharCode(c)}');
+      } else if (c == 0x0a) {
+        out.write('\\n');
+      } else if (c == 0x0d) {
+        out.write('\\r');
+      } else if (c == 0x09) {
+        out.write('\\t');
+      } else if (c < 0x20) {
+        out.write('\\${c.toRadixString(8).padLeft(3, '0')}');
+      } else if (c <= 0x7e) {
+        out.writeCharCode(c);
+      } else {
+        /* the wide characters travel as their UTF-8 bytes in the
+           literal escape: the parser reads them back the same */
+        for (final byte in String.fromCharCode(c).codeUnits) {
+          out.write('\\${byte.toRadixString(8).padLeft(3, '0')}');
+        }
+      }
+    }
+    out.write(')');
+    return out.toString();
+  }
+  if (v is PdfStampRef) return '${v.num} ${v.gen} R';
+  if (v is List) {
+    final out = StringBuffer('[');
+    for (final x in v) {
+      out.write(' ${_writeValue(x)}');
+    }
+    out.write(' ]');
+    return out.toString();
+  }
+  if (v is Map<String, dynamic>) return _writeDict(v);
+  return 'null';
+}
+
+/* The stamp in a background isolate: the big files never freeze
+   the interface thread, the compute of the organiser calls it */
+Uint8List stampPdfTask((Uint8List, List<PdfStamp>) args) =>
+    stampPdf(args.$1, args.$2);

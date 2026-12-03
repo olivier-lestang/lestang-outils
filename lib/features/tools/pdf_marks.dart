@@ -1,0 +1,371 @@
+/* The annotations of the PDF editor ( lot 163 ): the model of one
+   mark lives in pure Dart, no widget and no plugin, the tests read
+   it like the page model. A mark carries its kind ( text, rect,
+   ellipse, line, highlight, freehand ), the number of the original
+   page it belongs to, a box in points of the DISPLAYED page ( x
+   and y from the top left corner, the display rotates the page the
+   way the organiser shows it ), the strokes of the freehand as a
+   flat run of points, the text, the colour and the size of the run.
+   The generator writes the content stream of the PDF language: the
+   box of the display un-rotates into the media frame of the page
+   first, the y axis flips under it ( the PDF counts from the
+   bottom ), the text runs in the standard Helvetica ( a base font
+   the readers know without embedding, the accents travel in the
+   Windows ANSI bytes ), the shapes draw with the operators of the
+   page description language. All under an MIT or related Apache
+   license. SPDX-License-Identifier: MIT. */
+
+/* the tools of the edit bar: select moves the marks on the stage,
+   the others place one mark at a time */
+enum PdfMarkTool {
+  select,
+  text,
+  rect,
+  ellipse,
+  line,
+  highlight,
+  freehand,
+}
+
+/* the kinds of the marks, one per drawing operator of the stream */
+enum PdfMarkType {
+  text,
+  rect,
+  ellipse,
+  line,
+  highlight,
+  freehand,
+}
+
+/* the width of the strokes of the outlines, in points */
+const double kMarkStroke = 1.5;
+
+/* the smallest box a gesture keeps: a tremble of the hand never
+   leaves a dot on the page */
+const double kMarkMinSize = 3.0;
+
+/* the steps of the freehand: two points closer than this fold into
+   one, a slow draw never bloats the stream */
+const double kMarkFreehandStep = 2.0;
+
+class PdfMarkModel {
+  final PdfMarkType type;
+
+  /* the number of the ORIGINAL page the mark belongs to: the marks
+     follow their page through the reorders and the deletions */
+  final int page;
+
+  /* the box in points of the displayed page, x and y from the top
+     left corner: the text reads its top left corner, the shapes
+     read the whole box, the line runs from corner to corner */
+  final double x, y, w, h;
+
+  /* the freehand keeps its points flat ( x0, y0, x1, y1 ... ) in
+     the same frame as the box, the other kinds leave it empty */
+  final List<double> points;
+
+  /* the text of the mark, the colour 0xRRGGBB and the size of the
+     font in points ( the height of the highlight fades the colour
+     itself at the stream ) */
+  final String text;
+  final int color;
+  final double fontSize;
+
+  const PdfMarkModel({
+    required this.type,
+    required this.page,
+    this.x = 0,
+    this.y = 0,
+    this.w = 0,
+    this.h = 0,
+    this.points = const [],
+    this.text = '',
+    this.color = 0xffdc2626,
+    this.fontSize = 14,
+  });
+
+  PdfMarkModel withBox({
+    double? x,
+    double? y,
+    double? w,
+    double? h,
+    List<double>? points,
+  }) =>
+      PdfMarkModel(
+        type: type,
+        page: page,
+        x: x ?? this.x,
+        y: y ?? this.y,
+        w: w ?? this.w,
+        h: h ?? this.h,
+        points: points ?? this.points,
+        text: text,
+        color: color,
+        fontSize: fontSize,
+      );
+
+  PdfMarkModel moved(double dx, double dy) => withBox(x: x + dx, y: y + dy);
+
+  /* the box padded for the hit test: a finger lands fat around a
+     thin line, the tap of the user never misses its mark */
+  bool hits(double px, double py) {
+    const pad = 4.0;
+    if (type == PdfMarkType.line) {
+      /* the line answers inside its box grown by the padding, the
+         ends count as much as the middle */
+      return px >= x - pad &&
+          px <= x + w + pad &&
+          py >= y - pad &&
+          py <= y + h + pad;
+    }
+    if (type == PdfMarkType.freehand) {
+      /* the freehand answers around any of its points, the mark
+         owns only the ink it drew */
+      for (var i = 0; i + 1 < points.length; i += 2) {
+        if ((px - points[i]).abs() <= pad + kMarkStroke &&
+            (py - points[i + 1]).abs() <= pad + kMarkStroke) {
+          return true;
+        }
+      }
+      return false;
+    }
+    return px >= x - pad &&
+        px <= x + w + pad &&
+        py >= y - pad &&
+        py <= y + h + pad;
+  }
+}
+
+/* Un-rotates one mark of the display frame back into the base
+   frame of the page: the display turns the page by quarter turns
+   ( the rotation the organiser set on the tile ), the marks travel
+   with it, the export writes the content of the page in the base
+   frame. The arguments give the quarter turns ( 0 to 3, clockwise
+   as the Pivot button adds them ) and the size of the BASE frame
+   ( the media box of the page once the reader turned it back ). */
+PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
+    double baseH) {
+  final q = quarterTurns % 4;
+  if (q == 0) return m;
+
+  /* the four corners of the box walk back to the base frame, the
+     new box keeps the smallest square that holds them: the turns
+     stay right angles, the box never tilts */
+  double x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+  for (var i = 0; i < 4; i++) {
+    final cx = (i & 1) == 1 ? m.x + m.w : m.x;
+    final cy = (i & 2) == 2 ? m.y + m.h : m.y;
+    final p = _displayToBase(cx, cy, q, baseW, baseH);
+    if (i == 0) {
+      x1 = x2 = p[0];
+      y1 = y2 = p[1];
+    } else {
+      if (p[0] < x1) x1 = p[0];
+      if (p[0] > x2) x2 = p[0];
+      if (p[1] < y1) y1 = p[1];
+      if (p[1] > y2) y2 = p[1];
+    }
+  }
+
+  final points = <double>[];
+  for (var i = 0; i + 1 < m.points.length; i += 2) {
+    final p =
+        _displayToBase(m.points[i], m.points[i + 1], q, baseW, baseH);
+    points..add(p[0])..add(p[1]);
+  }
+
+  return PdfMarkModel(
+    type: m.type,
+    page: m.page,
+    x: x1,
+    y: y1,
+    w: x2 - x1,
+    h: y2 - y1,
+    points: points,
+    text: m.text,
+    color: m.color,
+    fontSize: m.fontSize,
+  );
+}
+
+/* one point of the display frame back to the base frame: the three
+   turns read as the mirror of the three ways a pixel moves when
+   the page turns clockwise ( a quarter, a half, three quarters ) */
+List<double> _displayToBase(double x, double y, int q, double baseW,
+    double baseH) {
+  switch (q) {
+    case 1:
+      /* the page turned one quarter clockwise: the top of the base
+         shows at the left of the display */
+      return [y, baseH - x];
+    case 2:
+      return [baseW - x, baseH - y];
+    default:
+      /* three quarters clockwise: the top of the base shows at
+         the right of the display */
+      return [baseW - y, x];
+  }
+}
+
+/* Writes the content stream of the marks of one page: the marks
+   arrive in the frame of the BASE page ( x and y from the top left
+   corner of the media frame, the caller un-rotated them ), the
+   stream writes in the true frame of the PDF ( y from the bottom ),
+   the operator names follow the page description language. The
+   resources of the stream ( the font LsF and the soft state LsGs )
+   live in the stamper, one place for every page. */
+String pdfMarkContent(List<PdfMarkModel> marks,
+    {required double pageW, required double pageH}) {
+  final out = StringBuffer();
+  for (final m in marks) {
+    switch (m.type) {
+      case PdfMarkType.text:
+        _writeText(out, m, pageH);
+        break;
+      case PdfMarkType.rect:
+        /* the rectangle reads the box, the outline runs around it */
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w '
+            '${_n(m.x)} ${_n(pageH - m.y - m.h)} '
+            '${_n(m.w)} ${_n(m.h)} re S\n');
+        break;
+      case PdfMarkType.ellipse:
+        /* the ellipse draws four Bézier arcs around the box, the
+           constant 0.5523 keeps the arcs round ( the circle magic
+           number of the vector tools ) */
+        final cx = m.x + m.w / 2, cy = pageH - m.y - m.h / 2;
+        final rx = m.w / 2, ry = m.h / 2;
+        final kx = rx * 0.5523, ky = ry * 0.5523;
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w '
+            '${_n(cx - rx)} ${_n(cy)} m '
+            '${_n(cx - rx)} ${_n(cy + ky)} '
+            '${_n(cx - kx)} ${_n(cy + ry)} '
+            '${_n(cx)} ${_n(cy + ry)} c '
+            '${_n(cx + kx)} ${_n(cy + ry)} '
+            '${_n(cx + rx)} ${_n(cy + ky)} '
+            '${_n(cx + rx)} ${_n(cy)} c '
+            '${_n(cx + rx)} ${_n(cy - ky)} '
+            '${_n(cx + kx)} ${_n(cy - ry)} '
+            '${_n(cx)} ${_n(cy - ry)} c '
+            '${_n(cx - kx)} ${_n(cy - ry)} '
+            '${_n(cx - rx)} ${_n(cy - ky)} '
+            '${_n(cx - rx)} ${_n(cy)} c S\n');
+        break;
+      case PdfMarkType.line:
+        /* the line runs from the top left corner of the box to the
+           bottom right one, the round caps close it politely */
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J '
+            '${_n(m.x)} ${_n(pageH - m.y - m.h)} m '
+            '${_n(m.x + m.w)} ${_n(pageH - m.y)} l S\n');
+        break;
+      case PdfMarkType.highlight:
+        /* the highlight paints a soft wash over the text: the
+           state LsGs multiplies the pixels under it, the colour
+           keeps the reading possible */
+        out.write('q /LsGs gs ${_rgbFill(m.color)} '
+            '${_n(m.x)} ${_n(pageH - m.y - m.h)} '
+            '${_n(m.w)} ${_n(m.h)} re f Q\n');
+        break;
+      case PdfMarkType.freehand:
+        /* the freehand joins its points, the round caps and joins
+           keep the line smooth at every corner */
+        if (m.points.length < 4) break;
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J 1 j '
+            '${_n(m.points[0])} ${_n(pageH - m.points[1])} m ');
+        for (var i = 2; i + 1 < m.points.length; i += 2) {
+          out.write('${_n(m.points[i])} '
+              '${_n(pageH - m.points[i + 1])} l ');
+        }
+        out.write('S\n');
+        break;
+    }
+  }
+  return out.toString();
+}
+
+/* The text of one mark: the font and the size of the run, the
+   colour of the fill, the lines of the text walk down from the
+   corner, the accents travel in the Windows ANSI bytes ( the base
+   fonts read one byte per glyph, the ligatures of the French read
+   as their CP1252 code ). */
+void _writeText(StringBuffer out, PdfMarkModel m, double pageH) {
+  if (m.text.isEmpty) return;
+  final lines = m.text.split('\n');
+  /* the lines walk down from the top of the box, the leading keeps
+     a third of the size between them */
+  final leading = m.fontSize * 1.35;
+  final baseline =
+      pageH - m.y - m.fontSize * 0.8;
+  out.write('BT /LsF ${_n(m.fontSize)} Tf ${_rgbFill(m.color)} '
+      '${_n(leading)} TL '
+      '${_n(m.x)} ${_n(baseline)} Td\n');
+  out.write('(${_pdfText(lines[0])}) Tj\n');
+  for (var i = 1; i < lines.length; i++) {
+    out.write('T* (${_pdfText(lines[i])}) Tj\n');
+  }
+  out.write('ET\n');
+}
+
+/* one text to the literal string of the stream: the reserved
+   characters escape, the letters outside the plain ASCII turn
+   into their Windows ANSI byte in octal, the marks never break
+   the syntax of the page */
+String _pdfText(String s) {
+  final out = StringBuffer();
+  for (final code in s.runes) {
+    if (code == 0x28 || code == 0x29 || code == 0x5c) {
+      out.write('\\${String.fromCharCode(code)}');
+    } else if (code >= 0x20 && code <= 0x7e) {
+      out.write(String.fromCharCode(code));
+    } else {
+      final byte = _cp1252(code);
+      if (byte >= 0) {
+        out.write('\\${byte.toRadixString(8).padLeft(3, '0')}');
+      }
+      /* the letters outside the Windows ANSI page drop: the
+         stream never writes a glyph the base font cannot show */
+    }
+  }
+  return out.toString();
+}
+
+/* one character to its Windows ANSI byte, -1 when the page of the
+   code holds nothing for it: the marks of the editor write in the
+   languages of the interface ( the accents of the French, the
+   umlauts of the German, the accents of the Portuguese, the
+   Spanish question ) */
+int _cp1252(int code) {
+  if (code >= 0x20 && code <= 0x7e) return code;
+  if (code >= 0xa0 && code <= 0xff) return code;
+  const latin1 = {
+    0x20ac: 0x80, 0x201a: 0x82, 0x0192: 0x83, 0x201e: 0x84,
+    0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x02c6: 0x88,
+    0x2030: 0x89, 0x0160: 0x8a, 0x2039: 0x8b, 0x0152: 0x8c,
+    0x017d: 0x8e, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93,
+    0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+    0x02dc: 0x98, 0x2122: 0x99, 0x0161: 0x9a, 0x203a: 0x9b,
+    0x0153: 0x9c, 0x017e: 0x9e, 0x0178: 0x9f,
+  };
+  return latin1[code] ?? -1;
+}
+
+/* the colour of the fill: three numbers from 0 to 1, the operator
+   rg of the page language */
+String _rgbFill(int color) =>
+    '${_c((color >> 16) & 0xff)} ${_c((color >> 8) & 0xff)} '
+    '${_c(color & 0xff)} rg ';
+
+/* the colour of the stroke: the operator RG */
+String _rgbStroke(int color) =>
+    '${_c((color >> 16) & 0xff)} ${_c((color >> 8) & 0xff)} '
+    '${_c(color & 0xff)} RG ';
+
+/* three decimals read clean in the stream, the eye never tells
+   the difference at the screen */
+double _c(int v) => (v / 255.0 * 1000).round() / 1000;
+
+/* one number of the stream: two decimals read clean, the whole
+   numbers drop their tail, the stream stays short */
+String _n(double v) {
+  final r = (v * 100).round() / 100.0;
+  return r.toString();
+}
