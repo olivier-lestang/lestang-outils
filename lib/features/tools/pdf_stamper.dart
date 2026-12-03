@@ -872,7 +872,7 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
   out.add(src);
   final offsets = <int, int>{};
   void objectOut(int num, String body) {
-    offsets[num] = src.length + out.length;
+    offsets[num] = out.length;
     out.add(utf8.encode('$num 0 obj\n$body\nendobj\n'));
   }
 
@@ -904,7 +904,7 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
     final head =
         '<< /Length ${fileData.length} /Filter /FlateDecode '
         '/Length1 ${f.embed.ttf.length} >>\nstream\n';
-    offsets[f.fileNum] = src.length + out.length;
+    offsets[f.fileNum] = out.length;
     out.add(utf8.encode('${f.fileNum} 0 obj\n'));
     out.add(utf8.encode(head));
     out.add(fileData);
@@ -932,7 +932,7 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
 
   for (final e in newStreams.entries) {
     final data = utf8.encode(e.value);
-    offsets[e.key] = src.length + out.length;
+    offsets[e.key] = out.length;
     final head = '<< /Length ${data.length} >>\nstream\n';
     out.add(utf8.encode('${e.key} 0 obj\n'));
     out.add(utf8.encode(head));
@@ -947,7 +947,7 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
   /* the cross reference subsections of the update: the redefined
      objects keep their number ( their old offsets die ), the new
      objects follow them, the entries rise in order */
-  final xrefAt = src.length + out.length;
+  final xrefAt = out.length;
   final nums = [...redefs.keys, ...newStreams.keys, fontNum, gsNum,
     ...[for (final f in fontObjs) f.type0Num],
     ...[for (final f in fontObjs) f.cidNum],

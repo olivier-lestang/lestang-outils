@@ -198,19 +198,21 @@ class PdfTtfFont {
       final platform = _u16(at);
       final encoding = _u16(at + 2);
       final offset = _u32(at + 4);
-      /* the format of the subtable reads its first field: the
-         format 4 keeps it on two bytes, the format 12 spreads it
-         on four ( the little two byte read answers 0, the wide
-         one tells the truth ) */
-      final format = _u16(offset);
-      final formatWide = format == 0 ? _u32(offset) : format;
+      /* the offset of the subtable counts from the head of the
+         cmap table, the format of the subtable reads at that
+         seat: the format 4 keeps it on two bytes, the format 12
+         spreads it on four ( the little two byte read answers 0,
+         the wide one tells the truth ) */
+      final subAt = cmapAt + offset;
+      final format = _u16(subAt);
+      final formatWide = format == 0 ? _u32(subAt) : format;
       if (format == 4 && best4 < 0 &&
           (platform == 3 && encoding == 1 || platform == 0)) {
-        best4 = offset;
+        best4 = subAt;
       }
       if (formatWide == 12 && best12 < 0 &&
           (platform == 3 && encoding == 10 || platform == 0)) {
-        best12 = offset;
+        best12 = subAt;
       }
     }
     if (best12 >= 0) {

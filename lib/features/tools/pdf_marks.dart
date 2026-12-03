@@ -449,5 +449,7 @@ double _c(int v) => (v / 255.0 * 1000).round() / 1000;
    numbers drop their tail, the stream stays short */
 String _n(double v) {
   final r = (v * 100).round() / 100.0;
-  return r.toString();
+  /* the whole numbers drop the tail of the double: the stream
+     reads "10" where Dart answers "10.0" */
+  return r == r.truncate() ? r.truncate().toString() : r.toString();
 }

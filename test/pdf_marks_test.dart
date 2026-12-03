@@ -38,7 +38,7 @@ void main() {
     final m = PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
     final u = unrotateMark(m, 3, baseW, baseH);
-    expect(u.x, 40);
+    expect(u.x, 140);
     expect(u.y, 10);
     expect(u.w, 40);
     expect(u.h, 30);
@@ -297,8 +297,8 @@ void main() {
     final d = m.moved(5, -7);
     expect(d.points, [15, 13, 45, 53]);
     /* the hit test reads the box like the line */
-    expect(d.hits(40, 60), true);
-    expect(d.hits(45, 65), true);
+    expect(d.hits(45, 50), true);
+    expect(d.hits(45, 65), false);
   });
 
   test('the arrow writes its line and its filled head', () {

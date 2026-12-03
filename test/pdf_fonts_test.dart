@@ -124,7 +124,7 @@ Uint8List buildTtf(Map<int, int> cmap, {int upem = 1000}) {
   _u32(head, 0x5f0f3cf5); /* the magic */
   _u16(head, 0); /* the flags */
   _u16(head, upem);
-  for (var i = 0; i < 8; i++) {
+  for (var i = 0; i < 16; i++) {
     head.addByte(0); /* the dates */
   }
   _u16(head, 0);
