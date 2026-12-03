@@ -109,6 +109,40 @@ void main() {
     expect(store.cached('gk', 1, 0, 0), isNull);
   });
 
+  test('the tiles of a view die with the view ( lot 165 )', () async {
+    final store = TileStore.instance;
+    store.request('vue-1', 2, 1, 1, () => 'tile-1');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(store.cached('vue-1', 2, 1, 1), 'tile-1');
+    /* a new geometry key: the recentred window moved, the tiles of the
+       old view never answer again, the store empties instead of
+       stacking dead Paths in the LRU until the eviction catches up */
+    store.request('vue-2', 2, 1, 1, () => 'tile-2');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(store.cached('vue-2', 2, 1, 1), 'tile-2');
+    expect(store.built.length, 1);
+    expect(store.cached('vue-1', 2, 1, 1), isNull);
+    /* back to the first view: the store emptied again, the tile
+       rebuilds on demand */
+    expect(store.cached('vue-1', 2, 1, 1), isNull);
+  });
+
+  test('the vertex budget bounds the warm cache ( lot 165 )', () async {
+    final store = TileStore.instance;
+    /* tiles of 400k vertices each: three exceed the budget of 1.2M,
+       a plain count of entries would keep them all */
+    for (var i = 0; i < 6; i++) {
+      store.request('gk-budget', 3, i, 0, () => i,
+          (value) => 400000 + (value as int));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(store.built.length, lessThanOrEqualTo(4));
+    expect(store.builtPoints, lessThanOrEqualTo(kTilePointBudget));
+    /* the oldest tiles left first, the newest stay warm */
+    expect(store.cached('gk-budget', 3, 0, 0), isNull);
+    expect(store.cached('gk-budget', 3, 5, 0), isNotNull);
+  });
+
   test('the seam split draws the two halves of a crossing segment',
       () {
     /* a segment from lon 175 to lon -175 crosses the seam at 180: the

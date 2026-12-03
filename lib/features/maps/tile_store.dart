@@ -2,6 +2,13 @@
    geographic tiles by tools/build_tiles.py, loaded per visible tile
    instead of one huge path for the whole planet ( lot 133 ).
 
+   Lot 165: the tiles of a view die with the view ( the geometry key
+   changes with the center and the window, a tile of an old key never
+   answers again and the store empties at the switch instead of
+   stacking dead views in the LRU ), and the warm cache carries a
+   vertex budget: a deep zoom hoarded megabytes of dense Paths under a
+   plain count of entries.
+
    The database assets/db/tiles.db travels with the application like
    geo.db: when it is missing the store stays inactive and the painter
    draws exactly as before, the tile is an acceleration, never a
@@ -30,6 +37,14 @@ const int kTileMaxLevel = 8;
    spans roughly this many pixels, the tiles neither pile up nor
    stretch beyond recognition */
 const double kTileTargetPx = 400;
+
+/* the vertex budget of the warm cache ( lot 165 ): a count of entries
+   alone let a deep zoom pile up dense tiles, one built border tile of
+   the level 8 holds thousands of vertices and its two Paths weigh a
+   megabyte of native heap each. The store evicts the oldest tiles
+   until the stored vertices fall under this budget, whatever their
+   density */
+const int kTilePointBudget = 1200000;
 
 /* one decoded row of the tiles database */
 class TileRow {
@@ -191,6 +206,15 @@ class TileStore extends ChangeNotifier {
   final Map<String, Object> built = <String, Object>{};
   final Set<String> _pending = <String>{};
 
+  /* the geometry key the warm tiles belong to ( lot 165 ): the built
+     paths project the recentered window of a precise view, a tile of
+     another key never answers the current painter */
+  String? _gkey;
+  int _builtPoints = 0;
+  final Map<String, int> _weights = <String, int>{};
+
+  int get builtPoints => _builtPoints;
+
   bool get active => _database != null;
 
   /* opens tiles.db once: a missing asset leaves the store inactive,
@@ -208,7 +232,28 @@ class TileStore extends ChangeNotifier {
 
   static String key(String gkey, int z, int x, int y) => '$gkey|$z/$x/$y';
 
+  /* the built tiles of a view die with the view ( lot 165 ): the
+     geometry key carries the center, the projection and the size of
+     the window, and the recentring of Equal Earth shifts every vertex
+     by a latitude-dependent amount, no canvas matrix ever reuses a
+     tile of another center. The plain LRU of the lot 133 kept the
+     dead entries warm until six hundred newer tiles pushed them out:
+     a navigation of a few seconds stacked views and views of dense
+     Paths in the native heap, the world map took hundreds of
+     megabytes for nothing. The first question of a new key empties
+     the store, the visible tiles rebuild in the background while the
+     raw rings of the layer answer meanwhile */
+  void _switchKey(String gkey) {
+    if (_gkey == gkey) return;
+    _gkey = gkey;
+    built.clear();
+    _weights.clear();
+    _builtPoints = 0;
+    _pending.clear();
+  }
+
   Object? cached(String gkey, int z, int x, int y) {
+    _switchKey(gkey);
     final k = key(gkey, z, x, y);
     final v = built[k];
     /* the hit refreshes the age of the tile: the eviction below takes
@@ -241,7 +286,9 @@ class TileStore extends ChangeNotifier {
      its paint, the store wakes the screen once the tile is ready,
      nothing blocks the frame */
   void request(
-      String gkey, int z, int x, int y, Object Function() build) {
+      String gkey, int z, int x, int y, Object Function() build,
+      [int Function(Object)? weigh]) {
+    _switchKey(gkey);
     final k = key(gkey, z, x, y);
     if (built.containsKey(k) || _pending.contains(k)) return;
     _pending.add(k);
@@ -256,11 +303,19 @@ class TileStore extends ChangeNotifier {
       }
       _pending.remove(k);
       built[k] = value;
+      final w = weigh?.call(value) ?? 0;
+      _weights[k] = w;
+      _builtPoints += w;
       /* the warm cache stays bounded: the least recently drawn tile
          leaves first, the visible tiles stay warm because every draw
-         refreshes their age in cached() */
-      while (built.length > 600) {
-        built.remove(built.keys.first);
+         refreshes their age in cached(); the budget of the lot 165
+         counts the stored vertices, the count of entries alone let a
+         deep zoom hoard megabytes of dense Paths */
+      while (built.length > 600 || _builtPoints > kTilePointBudget) {
+        if (built.isEmpty) break;
+        final oldest = built.keys.first;
+        built.remove(oldest);
+        _builtPoints -= _weights.remove(oldest) ?? 0;
       }
       _queueNotify();
     });
@@ -272,6 +327,8 @@ class TileStore extends ChangeNotifier {
      tiles answer by the raw rings of the layer meanwhile */
   void trim() {
     built.clear();
+    _weights.clear();
+    _builtPoints = 0;
     _pending.clear();
   }
 
