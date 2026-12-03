@@ -175,6 +175,100 @@ def contour_pays(e, joint, cosmo):
     return cle, seg_avec_cordes(e[i + 1:], joint, 1000.0, cosmo)
 
 
+def dissolution_anneaux(anneaux, groupe=None):
+    """Dissolution par annulation d'aretes ( lot 166 ).
+
+    Les anneaux d'un maillage topologique partagent leurs sommets :
+    chaque arete interieure possede sa jumelle opposee chez le
+    voisin. Les jumelles d'un meme groupe s'annulent, les aretes
+    restantes se cousent en anneaux : la frontiere produite herite
+    les sommets du maillage et se superpose au pixel pres a ses
+    composantes. groupe(cle) donne la cle de regroupement ( la
+    region d'un departement ) ; les aretes interieures a un meme
+    groupe disparaissent. Retourne { groupe : [ anneaux ] } ; la cle
+    '*' groupe tout le maillage quand groupe vaut None."""
+    fwd = {}
+    for cle, rr in anneaux.items():
+        g = '*' if groupe is None else groupe(cle)
+        for p in rr:
+            for j in range(len(p)):
+                a = (round(p[j][0], 6), round(p[j][1], 6))
+                b = (round(p[(j + 1) % len(p)][0], 6),
+                     round(p[(j + 1) % len(p)][1], 6))
+                fwd[(a, b, g)] = fwd.get((a, b, g), 0) + 1
+    restantes = []
+    for (a, b, g), n in fwd.items():
+        if fwd.get((b, a, g), 0) > 0:
+            continue  # arete interieure au groupe : annulee
+        for _ in range(n):
+            restantes.append((a, b, g))
+    sortantes = {}
+    for i, (a, b, g) in enumerate(restantes):
+        sortantes.setdefault((a, g), []).append(i)
+    pris = [False] * len(restantes)
+    out = {}
+    for i, (a, b, g) in enumerate(restantes):
+        if pris[i]:
+            continue
+        pris[i] = True
+        anneau = [a, b]
+        while True:
+            suivant = None
+            for k in sortantes.get((anneau[-1], g), ()):
+                if not pris[k]:
+                    suivant = k
+                    break
+            if suivant is None:
+                break  # pointe de raccord ouverte : on garde ce qui existe
+            pris[suivant] = True
+            bout = restantes[suivant][1]
+            if bout == anneau[0]:
+                break  # boucle fermee
+            anneau.append(bout)
+        out.setdefault(g, []).append(anneau)
+    return out
+
+
+def collage_bords(anneaux, tolerance=0.002, pas=0.1):
+    """Retourne colle(x, y) ( lot 166 ) : le point projete sur la
+    bordure du maillage la plus proche quand il est assez proche,
+    sinon None. Un sommet d'une autre couche qui suit une frontiere
+    s'y colle : le fleuve qui trace une limite et le contour d'une
+    ville possee sur une bordure se superposent au trait. Les
+    coordonnees vivent dans le plan reduit ( degres fois COS ), la
+    tolerance 0.002 vaut ~220 metres."""
+    aretes = []
+    cases = {}
+    for rr in anneaux.values():
+        for p in rr:
+            for j in range(len(p)):
+                a, b = p[j], p[(j + 1) % len(p)]
+                i = len(aretes)
+                aretes.append((a, b))
+                x0, x1 = sorted((a[0], b[0]))
+                y0, y1 = sorted((a[1], b[1]))
+                for cx in range(int(x0 / pas) - 1, int(x1 / pas) + 2):
+                    for cy in range(int(y0 / pas) - 1, int(y1 / pas) + 2):
+                        cases.setdefault((cx, cy), []).append(i)
+
+    def colle(px, py):
+        cx, cy = int(px / pas), int(py / pas)
+        meilleur, proj = tolerance, None
+        for i in cases.get((cx, cy), ()):
+            (ax, ay), (bx, by) = aretes[i]
+            dx, dy = bx - ax, by - ay
+            l = dx * dx + dy * dy
+            t = 0.0 if l == 0 else max(0.0, min(1.0,
+                ((px - ax) * dx + (py - ay) * dy) / l))
+            qx, qy = ax + t * dx, ay + t * dy
+            d = math.hypot(px - qx, py - qy)
+            if d < meilleur:
+                meilleur, proj = d, (qx, qy)
+        return proj
+
+    return colle
+
+
 def principal(brut, dossier):
     os.makedirs(dossier, exist_ok=True)
     # la base se reconstruit de zero : une copie anterieure ne survit
@@ -197,6 +291,7 @@ def principal(brut, dossier):
 
     # ---------------------------------------------- carte de France
     # contours administratifs reels (milliemes, premier absolu puis deltas)
+    anneaux_dept = {}
     for e in brut['FR_DEPTS_GEOM_STR'].split(';'):
         eq = e.find('=')
         if eq < 1:
@@ -219,15 +314,48 @@ def principal(brut, dossier):
             pts.append((x / 1000.0 * COS, y / 1000.0))
         if len(pts) > 3:
             geom('france', 'departements', pts, code)
+            anneaux_dept.setdefault(code, []).append(pts)
+    region_dept = {}
     for e in brut['FR_DEPTS_STR'].split(';'):
         f = e.split('|')
         if len(f) >= 3:
             pt('france', 'chefs-lieux', f[1], float(f[2]) * COS, float(f[3]),
                'code=%s;region=%s' % (f[0], f[4] if len(f) > 4 else ''))
-    for p in traces(brut['FR_REGION_BORDERS_STR'], joint, 1000.0, COS):
-        geom('france', 'regions', p)
-    for p in traces(brut['FR_OUTER_STR'], joint, 1000.0, COS):
+        if len(f) >= 5:
+            region_dept[f[0]] = f[4]
+    # lot 166 : les regions et le contour heritent des sommets des
+    # departements ( dissolution par annulation d'aretes ). Les
+    # numerisations separees FR_REGION_BORDERS_STR et FR_OUTER_STR ne
+    # se superposaient jamais a leurs composantes ; les frontieres
+    # derivees suivent le maillage au pixel pres.
+    regions = dissolution_anneaux(
+        anneaux_dept, lambda c: region_dept.get(c, c))
+    n = 0
+    for r in sorted(regions):
+        for p in regions[r]:
+            geom('france', 'regions', p)
+            n += 1
+    print('  FR regions dissoutes : %d anneaux' % n)
+    n = 0
+    for p in dissolution_anneaux(anneaux_dept)['*']:
         geom('france', 'contour', p)
+        n += 1
+    print('  FR contour dissous : %d anneaux' % n)
+    # le collage des sommets proches d'une bordure de departement :
+    # les fleuves qui tracent une limite et les contours des villes
+    # qui touchent une frontiere s'y superposent ( lot 166 )
+    colle = collage_bords(anneaux_dept)
+
+    def colles(pts):
+        out, dernier = [], None
+        for (x, y) in pts:
+            q = colle(x, y)
+            if q is None:
+                q = (x, y)
+            if q != dernier:
+                out.append(q)
+                dernier = q
+        return out
     for couche, cle in [('autoroutes', 'FR_AUT_STR'), ('nationales', 'FR_RN_STR')]:
         n = 0
         for seg in brut[cle].split(';'):
@@ -247,7 +375,10 @@ def principal(brut, dossier):
                                ('zee', 'FR_ZEE_STR', 1000.0),
                                ('lgv', 'FR_LGV_STR', 1000.0)]:
         for seg in brut[cle].split(';'):
-            geom('france', couche, deltas_seg(seg, unite, COS))
+            pts = deltas_seg(seg, unite, COS)
+            if couche == 'fleuves':
+                pts = colles(pts)  # lot 166 : colle aux bordures proches
+            geom('france', couche, pts)
     for e in brut['FR_LGV_STATIONS_STR'].split(';'):
         f = e.split('|')
         if len(f) >= 3:
@@ -267,6 +398,7 @@ def principal(brut, dossier):
             continue
         tete = e[:i].split('|')
         p = deltas_seg(e[i + 1:], 1000.0, COS)
+        p = colles(p)  # lot 166 : les villes se posent sur les bordures
         if len(p) > 4:
             geom('france', 'communes', p,
                  tete[1] if len(tete) > 1 else tete[0])

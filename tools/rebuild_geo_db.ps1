@@ -1,4 +1,4 @@
-# Reconstruit geo.db avec la couche voisins du Lot 121, puis commite le binaire.
+# Reconstruit geo.db (dissolution des regions/contour depuis le maillage depuis le Lot 167), puis commite le binaire.
 # Usage : powershell -ExecutionPolicy Bypass -File tools\rebuild_geo_db.ps1
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
@@ -16,11 +16,11 @@ if ($LASTEXITCODE -ne 0) { throw "build_db.py a echoue" }
 
 # Verification : la couche voisins doit exister, les couches transports doivent rester
 Write-Host "== 4/4 verification" -ForegroundColor Cyan
-python -c "import sqlite3; db = sqlite3.connect(r'assets\db\geo.db'); v = db.execute('SELECT COUNT(*) FROM features WHERE map=? AND layer=?', ('france','voisins')).fetchone()[0]; t = db.execute('SELECT COUNT(*) FROM features WHERE map=? AND layer=?', ('france','paris')).fetchone()[0]; print('voisins:', v, 'paris:', t); db.close(); exit(0 if v > 0 and t > 0 else 1)"
-if ($LASTEXITCODE -ne 0) { throw "verification echouee : couche voisins absente" }
+python -c "import sqlite3; db = sqlite3.connect(r'assets\db\geo.db'); v = db.execute('SELECT COUNT(*) FROM features WHERE map=? AND layer=?', ('france','voisins')).fetchone()[0]; t = db.execute('SELECT COUNT(*) FROM features WHERE map=? AND layer=?', ('france','paris')).fetchone()[0]; r = db.execute('SELECT COUNT(*) FROM features WHERE map=? AND layer=?', ('france','regions')).fetchone()[0]; c = db.execute('SELECT COUNT(*) FROM features WHERE map=? AND layer=?', ('france','contour')).fetchone()[0]; d = db.execute('SELECT COUNT(*) FROM features WHERE map=? AND layer=?', ('france','departements')).fetchone()[0]; print('voisins:', v, 'paris:', t, 'regions:', r, 'contour:', c, 'departements:', d); db.close(); exit(0 if v > 0 and t > 0 and r >= 68 and c >= 51 and d == 160 else 1)"
+if ($LASTEXITCODE -ne 0) { throw "verification echouee : couches absentes ou comptages inattendus" }
 
 Write-Host "geo.db reconstruit : $((Get-Item 'assets\db\geo.db').Length / 1MB) Mo" -ForegroundColor Green
 
 git add assets\db\geo.db
-git commit -m "Lot 121 : geo.db reconstruit (couche voisins, 4 groupes de transports)"
+git commit -m "Lot 167 : geo.db reconstruit (regions et contour dissous depuis le maillage des departements)"
 git push
