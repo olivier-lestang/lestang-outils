@@ -457,6 +457,25 @@ def principal(brut, dossier):
         iso, p = contour_pays(e, joint, COS)
         if iso and len(p) > 2:
             geom('union', 'zee', p, iso)
+    # lot 169 : les routes des voisins arrivent d une numerisation a
+    # parfois corrompue, des chaines tirees au cordeau sur des
+    # centaines de kilometres ( l artefact Luxembourg-Jura de la carte
+    # de l Europe ) ; une vraie nationale marche par pas de 1 a 3 km,
+    # au dela de 25 km par segment la chaine est un artefact.
+    RoutesPropres = 0
+    def routes_propres(pts):
+        # None quand la chaine moyenne depasse le seuil, les points
+        # sinon ; le plan reduit compte les kilometres au rythme des
+        # 111 km par degre.
+        nonlocal RoutesPropres
+        if len(pts) > 2:
+            d = sum(math.hypot(pts[k + 1][0] - pts[k][0],
+                               pts[k + 1][1] - pts[k][1])
+                    for k in range(len(pts) - 1))
+            if d / (len(pts) - 1) > 0.225:
+                RoutesPropres += 1
+                return None
+        return pts
     for couche, cle, unite in [
             ('fleuves', 'UE_RIVERS_STR', 1000.0),
             ('grands-fleuves', 'UE_MAJ_STR', 1000.0),
@@ -469,9 +488,17 @@ def principal(brut, dossier):
                 j = seg.find('=', i + 1)
                 corps = seg[j + 1:] if j > i else seg[i + 1:]
                 for morceau in corps.split(';'):
-                    geom('union', couche, deltas_seg(morceau, unite, COS))
+                    p = routes_propres(deltas_seg(morceau, unite, COS))
+                    if p:
+                        geom('union', couche, p)
+            elif couche == 'routes-voisins-brutes':
+                # les chaines nues passent le meme crible
+                p = routes_propres(deltas_seg(seg, unite, COS))
+                if p:
+                    geom('union', couche, p)
             else:
                 geom('union', couche, deltas_seg(seg, unite, COS))
+    print('  UE routes voisins epurees : %d chaines tombees' % RoutesPropres)
     for e in brut['UE_LGV_STATIONS_STR'].split(';'):
         f = e.split('|')
         if len(f) >= 3:

@@ -70,12 +70,27 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'membres': CardGroup('grp-membres', layers: ['membres']),
     'autres': CardGroup('grp-etats',
         layers: ['hors-ue', 'hors-ue-2', 'hors-ue-3', 'autres']),
+    /* the geometry of metropolitan France borrowed from the France
+       card of the embedded base ( lot 169 ): the outlines of the
+       regions and of the departments draw over the coarse member
+       polygon, the towns wait for the zoom like on the France card */
+    'regions': CardGroup('grp-regions', layers: ['regions']),
+    'departements': CardGroup('grp-departements',
+        layers: ['departements']),
+    'communes': CardGroup('grp-villes', layers: ['communes']),
     'zee': CardGroup('grp-zee', layers: ['zee']),
     'lacs': CardGroup('grp-lacs', layers: ['lacs']),
     'lacs-fins': CardGroup('grp-lacs-fins', layers: ['lacs-fins']),
-    'fleuves': CardGroup('grp-fleuves', layers: ['fleuves', 'grands-fleuves']),
+    'fleuves': CardGroup('grp-fleuves',
+        layers: ['fleuves', 'grands-fleuves', 'fr-fleuves']),
+    /* the French networks join their neighbours ( lot 169 ): the
+       autoroutes, the nationales and the departementales of France
+       borrow the France card, the borrowed roads wait for the
+       approach of the scale like the outlines of the towns */
     'departementales': CardGroup('grp-departementales',
-        layers: ['routes-voisins-brutes']),
+        layers: ['routes-voisins-brutes', 'fr-departementales']),
+    'autoroutes': CardGroup('grp-autoroutes', layers: ['fr-autoroutes']),
+    'nationales': CardGroup('grp-nationales', layers: ['fr-nationales']),
     'lgv': CardGroup('grp-lgv',
         layers: ['lgv'], points: ['lgv-stations']),
     /* the metro of Paris on the Union card: the lines and the
@@ -145,7 +160,7 @@ const worldCenters = <WorldCenter>[
    states and the waters first, the roads then, the transports last */
 const cardGroupBreaks = <String, Set<String>>{
   'france': {'zee', 'departementales'},
-  'union': {'autres', 'departementales', 'lgv'},
+  'union': {'autres', 'regions', 'zee', 'departementales', 'lgv'},
   /* the world breaks before its cities: the styles and the border
      stay on the first line, the cities, their clocks, the rivers
      and the high-speed lines take the second one */
