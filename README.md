@@ -766,6 +766,21 @@ Détail du procédé :
   boite flottante, plus d'AppScope ) et gagne les bibliotheques Dart
   ( pdf, printing/pdfium, image, pdfrx, share_plus, flutter_tts, sqlite3 ) ;
   clés licences et app-licences dans les 8 langues.
+- **Lot 165, memoire de la carte du monde** : les tuiles chaudes de la couche
+  frontieres mouraient avec leur vue mais restaient dans le LRU : la cle de
+  geometrie embarque le centre recentre, la projection et la taille de la
+  fenetre, chaque panoramique reconstruisait les tuiles visibles sous une
+  nouvelle cle et les centaines d'entrees mortes ne partaient qu'en poussant
+  le plafond de 600 : quelques secondes de navigation empilaient des centaines
+  de megaoctets de Paths natifs ( la carte du monde prenait ~800 Mo de RAM ).
+  Deux garde-fous dans tile_store.dart : le changement de cle vide le cache (
+  _switchKey, les tuiles d'une vue perimee ne servent jamais la vue courante :
+  le recentrage Equal Earth decale chaque sommet d'un montant dependant de la
+  latitude, aucune matrice de canvas ne reutilise une tuile d'un autre centre )
+  et le budget kTilePointBudget ( 1,2 M de sommets stockes, _TileGeom pese ses
+  sommets, l'eviction suit la densite des tuiles au lieu du seul compte
+  d'entrees ). Deux tests dans tiles_test ( purge a la clef perimee, budget ),
+  aucune regenerance de base : tiles.db et geo.db restent inchangees.
 - Lot 164 : badges des dictionnaires sous le titre du verbe ( un badge par
   dictionnaire qui possede le verbe, ordre chronologique, Wiktionary en
   dernier, kott.db pour le tcheque ) et note d'usage en infobulle sur le

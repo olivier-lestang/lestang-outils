@@ -482,7 +482,10 @@ String? _geometryCacheKey;
 class _TileGeom {
   final Path fill;
   final Path stroke;
-  const _TileGeom(this.fill, this.stroke);
+  /* the vertices the tile stores in the warm cache: the budget of the
+     lot 165 weighs the built tiles, the evictions follow the density */
+  final int points;
+  const _TileGeom(this.fill, this.stroke, this.points);
 }
 
 /* the lon/lat bounds of every feature of a layer, computed once per
@@ -904,7 +907,9 @@ class MapPainter extends CustomPainter {
       final rows = tileStore.rows(z, x, y);
       final fill = Path();
       final stroke = Path();
+      var points = 0;
       for (final r in rows) {
+        points += r.pts.length ~/ 2;
         if (r.kind == 'p') {
           for (final piece in ringClip(r.pts, here)) {
             for (var i = 0; i + 1 < piece.length; i += 2) {
@@ -921,8 +926,8 @@ class MapPainter extends CustomPainter {
           _strokeTileOutline(stroke, r.pts, toPlane, skip);
         }
       }
-      return _TileGeom(fill, stroke);
-    });
+      return _TileGeom(fill, stroke, points);
+    }, (value) => (value as _TileGeom).points);
   }
 
   /* the world borders drawn per tile: the warm tiles add their built
