@@ -3,6 +3,7 @@
    selection flag; the helpers below stay free of every plugin
    import, the test suite runs them without the pdfium engine.
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
@@ -112,3 +113,125 @@ int tabAfterClose(int remaining, int closed) {
 /// The tab a path wakes ( lot 180 ): its index when the file is
 /// already open, -1 when a new tab has to open.
 int tabOfPath(List<String> paths, String path) => paths.indexOf(path);
+
+/* The session file of the organiser ( lot 184 ): the unsaved work
+   survives a crash, the file is read back at the next start. The
+   marks and the pages ride as plain JSON maps, the enum of the
+   mark type travels as its index. */
+
+/// One mark as a JSON map: the type rides as its enum index.
+Map<String, dynamic> markToMap({
+  required int type,
+  required int page,
+  required double x,
+  required double y,
+  required double w,
+  required double h,
+  required List<double> points,
+  required String text,
+  required int color,
+  required double fontSize,
+}) =>
+    {
+      't': type,
+      'p': page,
+      'x': x,
+      'y': y,
+      'w': w,
+      'h': h,
+      'pts': points,
+      'txt': text,
+      'c': color,
+      'fs': fontSize,
+    };
+
+/// The inverse of [markToMap] with normalised numbers, null when
+/// the value is not a mark map.
+Map<String, dynamic>? markFromMap(dynamic m) {
+  if (m is! Map) return null;
+  final t = m['t'];
+  final p = m['p'];
+  if (t is! int || p is! int) return null;
+  return {
+    't': t,
+    'p': p,
+    'x': (m['x'] as num?)?.toDouble() ?? 0.0,
+    'y': (m['y'] as num?)?.toDouble() ?? 0.0,
+    'w': (m['w'] as num?)?.toDouble() ?? 0.0,
+    'h': (m['h'] as num?)?.toDouble() ?? 0.0,
+    'pts': ((m['pts'] as List?) ?? const [])
+        .whereType<num>()
+        .map((e) => e.toDouble())
+        .toList(),
+    'txt': (m['txt'] as String?) ?? '',
+    'c': (m['c'] as num?)?.toInt() ?? 0xffdc2626,
+    'fs': (m['fs'] as num?)?.toDouble() ?? 14.0,
+  };
+}
+
+/// One page as a JSON map: n the original number, d the document
+/// index, u the uid, r the rotation, s the selection.
+Map<String, dynamic> pageToMap(
+        int number, int docIndex, int uid, int rotation, bool selected) =>
+    {'n': number, 'd': docIndex, 'u': uid, 'r': rotation, 's': selected};
+
+/// The inverse of [pageToMap], null when the value is not a page.
+Map<String, dynamic>? pageFromMap(dynamic m) {
+  if (m is! Map) return null;
+  final n = m['n'];
+  final u = m['u'];
+  if (n is! int || u is! int) return null;
+  return {
+    'n': n,
+    'd': (m['d'] as num?)?.toInt() ?? 0,
+    'u': u,
+    'r': (m['r'] as num?)?.toInt() ?? 0,
+    's': m['s'] == true,
+  };
+}
+
+/// Encodes the session: the list of the tab maps under a version.
+String sessionEncode(List<Map<String, dynamic>> tabs) =>
+    jsonEncode({'v': 1, 'tabs': tabs});
+
+/// Decodes a session, an empty list when the text is not one.
+List<Map<String, dynamic>> sessionDecode(String text) {
+  try {
+    final v = jsonDecode(text);
+    if (v is! Map) return const [];
+    final tabs = v['tabs'];
+    if (tabs is! List) return const [];
+    return [
+      for (final t in tabs)
+        if (t is Map) Map<String, dynamic>.from(t),
+    ];
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// Maps the saved document paths of a restored tab onto the files
+/// that still exist ( lot 184 ): the temp files of the inserted
+/// pages may be gone after a crash. Returns the kept paths and,
+/// for every saved page ( in order ), its new docIndex or -1 when
+/// the page drops out.
+List<dynamic> remapRestoredPaths({
+  required String mainPath,
+  required List<String> savedPaths,
+  required List<int> pageDocIndexes,
+  required Set<String> existing,
+}) {
+  final paths = <String>[];
+  final indexOf = <int, int>{};
+  for (var i = 0; i < savedPaths.length; i++) {
+    final p = savedPaths[i];
+    if (p == mainPath || existing.contains(p)) {
+      indexOf[i] = paths.length;
+      paths.add(p);
+    }
+  }
+  return [
+    paths,
+    [for (final d in pageDocIndexes) indexOf[d] ?? -1],
+  ];
+}
