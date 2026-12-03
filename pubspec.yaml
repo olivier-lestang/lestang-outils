@@ -1,7 +1,7 @@
 name: lestang_outils
 description: Lestang Outils, multiplateformes, conjugaisons et cartes au quotidien. MIT.
 publish_to: 'none'
-version: 1.7.22+176
+version: 1.7.21+171
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -39,5 +39,4 @@ flutter:
   assets:
     - assets/db/
     - assets/icon/
-    - assets/fonts/
 
