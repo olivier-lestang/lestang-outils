@@ -8,7 +8,7 @@
    five outlines that never sat on each other, the borders of the
    card zigzagged along whichever layer painted last; one source at
    three scales replaces them, the scales answer the bar of the map
-   ( lot 172 ).
+   ( lot 176 ).
    Every country keeps its outer rings only ( the holes of the
    enclaves never paint ), clipped to the window lon -12..42,
    lat 33..68, projected x = lon * cos(46.245 degres), y = lat like

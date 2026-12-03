@@ -760,7 +760,7 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
-- **Lot 172, les pays de l Union passent a Natural Earth a trois
+- **Lot 176, les pays de l Union passent a Natural Earth a trois
   echelles** : les cinq numerisations de raw.json ( membres,
   autres, hors-ue 2 et 3 ) ne se superposaient jamais et leurs
   bordures en zigzag changeaient de trace au gre du dernier layer

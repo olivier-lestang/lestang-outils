@@ -67,7 +67,7 @@ const cardGroups = <String, Map<String, CardGroup>>{
         points: ['stations', 'paris-stations']),
   },
   'union': {
-    /* the states at the three Natural Earth scales ( lot 172 ):
+    /* the states at the three Natural Earth scales ( lot 176 ):
        one button per family, the painter of the card answers the
        bar of the map and draws the scale of the moment */
     'membres': CardGroup('grp-membres',

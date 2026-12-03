@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Rebuilds the country layers of the Union card of geo.db from the
-   Natural Earth scales ( lot 172 ): six layers replace the five hand
+   Natural Earth scales ( lot 176 ): six layers replace the five hand
    digitised ones of raw.json, membres-110m, membres-50m, membres-10m
    and autres-110m, autres-50m, autres-10m, one ISO 3166-1 alpha-2
    label per ring; the painter of the card answers the scale of its

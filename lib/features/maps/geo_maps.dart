@@ -169,7 +169,7 @@ const overseasFrames = <String, Rect>{
 /* European Union: same units as France */
 MapSettings unionSettings(bool light) => MapSettings(
       {
-        /* lot 172: the countries of the Union come from Natural
+        /* lot 176: the countries of the Union come from Natural
            Earth at three scales, one pair of styles per scale;
            the painter answers the bar of the map, the states keep
            their tint at every scale, the grey neighbours keep
@@ -659,7 +659,7 @@ class MapPainter extends CustomPainter {
       /* the fill of the layer, closed subpaths of the clipped
          rings; the three scales of the Union build their tinted
          paths side by side, the painter picks its scale
-         ( lot 172 ) */
+         ( lot 176 ) */
       if (map == 'union' && e.key.startsWith('membres-')) {
         /* one pastel tint per member state, like the web */
         geo.tints[e.key] = [
@@ -1140,7 +1140,7 @@ class MapPainter extends CustomPainter {
        bar: the gates of the transports and of the labels answer it */
     final kmPerPx = kmPerPixel(map, b, scale, zoom);
     final barKm = scaleDistance(kmPerPx);
-    /* the scale of the countries of the Union ( lot 172 ): the
+    /* the scale of the countries of the Union ( lot 176 ): the
        coarse outlines at rest, the middle ones under eight
        hundred kilometres of bar, the fine ones under three
        hundred; the painter draws the active pair alone, the
@@ -1955,7 +1955,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       layers['lacs-fins'] =
           db.GeoLayer(plainFeatures(unionLakesFineStr));
       /* Guernsey and Jersey join the three scales of the grey
-         neighbours ( lot 172 ): the tap of the finger reads the
+         neighbours ( lot 176 ): the tap of the finger reads the
          fine one */
       for (final scale in ['autres-110m', 'autres-50m', 'autres-10m']) {
         final others = layers[scale];

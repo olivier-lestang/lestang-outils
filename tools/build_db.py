@@ -44,6 +44,8 @@ import build_countries
 import world_borders_10m
 import world_countries_110m
 import union_countries_ne
+import world_overlays
+import world_lgv
 SORTIES = os.path.join(ICI, '..', 'assets', 'db')
 
 # meme valeur que databaseVersion dans lib/core/database.dart
@@ -442,7 +444,7 @@ def principal(brut, dossier):
         print('  voisins de la France : %d contours' % n)
 
     # ---------------------------------------------- carte de l Union
-    # lot 172 : les pays passent a Natural Earth a trois echelles,
+    # lot 176 : les pays passent a Natural Earth a trois echelles,
     # union_countries_ne les grave depuis son fichier b64 ; les cinq
     # numerisations de raw.json ( membres, autres, hors-ue 2 et 3 )
     # ne se superposaient jamais, leurs traces en zigzag laissent
@@ -569,13 +571,21 @@ def principal(brut, dossier):
     nb, sommets = world_countries_110m.fill(os.path.join(dossier, 'geo.db'))
     print('  Monde : %d pays 1:110M, %d sommets' % (nb, sommets))
 
-    # les pays de l Union suivent la geo ( lot 172 ) : la couche ne
+    # les pays de l Union suivent la geo ( lot 176 ) : la couche ne
     # vit ni dans raw.json ni dans le depot, union_countries_ne la
     # decode depuis son fichier b64 aux trois echelles 110m, 50m et
     # 10m de Natural Earth, six couches membres et autres dont le
     # peintre de la carte suit la barre
     nb, sommets = union_countries_ne.fill(os.path.join(dossier, 'geo.db'))
     print('  UE pays Natural Earth : %d contours, %d sommets' % (nb, sommets))
+
+    # les fleuves et les lignes grande vitesse du monde ne vivent pas
+    # dans raw.json ( lots 153 et 170 ) : world_overlays decode les
+    # formes Natural Earth figees, world_lgv son gel OSM ; les deux
+    # gravures s enchainent ici pour qu une base reconstruite reste
+    # entiere, le lgv OSM ecrase le lgv grossier des overlays
+    world_overlays.remplir(os.path.join(dossier, 'geo.db'))
+    world_lgv.ecrire(os.path.join(dossier, 'geo.db'))
 
     # le HSK est sa propre source de verite : la base existante se
     # recopie telle quelle, elle ne se regenere pas
