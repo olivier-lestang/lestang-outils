@@ -261,7 +261,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               icon: const Icon(Icons.folder_open),
               label: Text(t('pdf-pages-ouvrir')),
             ),
-if (Platform.isWindows)
+            if (Platform.isWindows)
               OutlinedButton.icon(
                 onPressed: _busy ? null : _makeDefault,
                 icon: const Icon(Icons.app_registration),
