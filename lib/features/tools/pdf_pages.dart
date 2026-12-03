@@ -11,12 +11,13 @@
    the DPI and the JPEG quality of the run ). All under an MIT or
    related Apache license. SPDX-License-Identifier: MIT. */
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HardwareKeyboard;
+import 'package:flutter/services.dart' show HardwareKeyboard, LogicalKeyboardKey;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;
@@ -658,7 +659,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      the run, the encode of the package image at the quality of the
      run, the bytes answer to the compressed export and to the
      JPEG series of the folder */
-  Future<List<int>> _renderJpeg(PdfPage page) async {
+  Future<Uint8List> _renderJpeg(PdfPage page) async {
     final scale = _dpi / 72.0;
     /* the pixel size of the render grows with the DPI of the
        run, the clamp keeps the giant pages of the PDF posters
