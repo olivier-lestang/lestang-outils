@@ -44,7 +44,7 @@ void main() {
       () {
     expect(jpegName('lettre', 7), 'lettre-007.jpg');
     expect(jpegName('lettre', 123), 'lettre-123.jpg');
-    final taken = {'lettre-001.jpg': 1, 'lettre-002.jpg': 1};
+    final taken = {'lettre-001.jpg', 'lettre-002.jpg'};
     expect(firstFreeNumber(taken, 'lettre'), 3);
     /* a series of a folder that never saw the base starts at 1 */
     expect(firstFreeNumber({}, 'lettre'), 1);

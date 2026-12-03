@@ -82,7 +82,7 @@ Uint8List? bgraToJpeg((Uint8List, int, int, int) args) {
         g = (g * a + 255 * (255 - a)) ~/ 255;
         b = (b * a + 255 * (255 - a)) ~/ 255;
       }
-      image.setPixelR(x, y, r, g, b);
+      image.setPixelRgba(x, y, r, g, b, 255);
     }
   }
   return img.encodeJpg(image, quality: quality);
