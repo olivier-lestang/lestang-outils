@@ -121,6 +121,19 @@
   "pdf-pages-organisé": "整理",
   "pdf-pages-enregistré": "已保存",
   "pdf-pages-erreur": "无法读取此文档。",
+  "pdf-pages-fermer-titre": "关闭此标签页？",
+  "pdf-pages-fermer-corps": "“{name}”有未保存的修改。",
+  "@pdf-pages-fermer-corps": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-pages-sans-enregistrer": "不保存而关闭",
+  "pdf-pages-quitter-titre": "离开整理器？",
+  "pdf-pages-quitter-corps": "打开的文档有未保存的修改。",
+  "pdf-pages-session-restauree": "崩溃后已恢复会话。",
   "pdf-pages-origine": "保存原始页面",
   "pdf-pages-compression": "压缩保存",
   "pdf-pages-retour": "返回缩略图",
