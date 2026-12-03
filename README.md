@@ -760,6 +760,37 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 162, plein écran des blocs et grand organiseur PDF** :
+  GlassCard gagne deux arguments : 'full' étire le bloc sur toute
+  la zone que l'outil lui donne ( le panneau latéral et la barre
+  de titre restent en dehors ), et 'animate' règle l'animation des
+  changements de taille ( 250 ms, ease in out, Aligné en haut ) ;
+  null ( défaut ) garde l'animation et la coupe dès que le système
+  demande des animations réduites ( maybeDisableAnimationsOf, le
+  commutateur Effets d'animation de Windows ), false garde les
+  changements instantanés, true force l'animation ( pour les
+  tests ). L'organiseur de pages passe en full : le bloc occupe
+  presque toute la fenêtre. La grille zoom : Ctrl + molette ( le
+  clavier matériel répond car les événements de pointeur ne portent
+  pas de modificateur ) et pincement à deux doigts via un Listener
+  brut qui ne vole pas le glisser-déposer des tuiles ( pas de
+  reconnaissance de geste dans l'arène ), l'étalon des tuiles se
+  cale entre 110 et 420 px. Le double-clic ( ou double-tap ) ouvre
+  une page sur tout le bloc : balayage PageView d'une page à
+  l'autre, InteractiveViewer pour pincer-zoomer dans la page, Échap
+  ou le bouton de la grille en haut à droite pour revenir, pastille
+  de verre ( glassFillStrong ) avec le numéro de page et le
+  pivoter. Deux boutons d'export PDF : « Enregistrer les pages
+  d'origine » ( les vecteurs restent, comme le lot 161 ) et
+  « Enregistrer avec compression » ( chaque page rendue au DPI puis
+  JPEG de la qualité, assemblées par le package pdf, le texte
+  devient une image, le fichier rétrécit ) : l'option DPI/qualité
+  s'applique au PDF compressé et aux JPEG, une micro-note le dit
+  sous les curseurs. Tactile : cibles de 40 px pour pivoter et
+  supprimer, double-tap, pincement, balayage, bouton retour.
+  Glossaire : pdf-pages-aide réécrite + 5 clés ( origine,
+  compression, retour, zoom, reglages-note ) dans les 8 ARB,
+  l10n.dart régénéré. Version 1.7.14+162.
 - **Lot 161, organiseur de pages PDF** : nouvelle carte
   'pdf-pages' de la catégorie Outils ( entre le compresseur et le QR
   code, lib/features/tools/pdf_pages.dart + pdf_pages_model.dart ),
