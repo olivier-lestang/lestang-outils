@@ -760,6 +760,7 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 174** : éditeur PDF : outil flèche, raccourcis clavier (touches 1 à 8 pour les outils, Ctrl+Z annuler, Suppr supprimer, Ctrl+C/Ctrl+V copier-coller une annotation entre pages), insertion de pages (page blanche ou pages d un autre PDF) ;
 - **Lot 173, éditeur de PDF, les langues du site** : les textes
   de l'éditeur écrivent dans toutes les écritures du site (
   latin étendu, grec, cyrillique, hébreu, arabe avec ses
