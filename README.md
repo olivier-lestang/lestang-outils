@@ -760,6 +760,17 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 169, la France sur la carte de l'Europe et routes voisines
+  epurees** : la carte de l'Union emprunte la geometrie de la
+  metropole a la carte de France de la base embarquee, le contour
+  vert, les regions, les departements, les communes, les fleuves et
+  les reseaux routiers dessinent sur le polygone grossier des
+  membres ( clef fr-* dans geo_maps.dart, la geometrie se grave une
+  seule fois ), les communes attendent le zoom comme sur la carte de
+  France et les routes empruntees attendent la barre des 200 km ;
+  les chaines corrompues des routes des voisins tombent a la gravure
+  ( au-dela de 25 km par segment, l'artefact du cordeau Luxembourg
+  Jura ), le runbook tools/rebuild_geo_db.ps1 suit son cours.
 - **Lot 167, bordures coherentes des cartes** : les regions, le contour
   national, les fleuves et les communes ne se superposaient pas aux
   departements car regions ( FR_REGION_BORDERS_STR ) et contour

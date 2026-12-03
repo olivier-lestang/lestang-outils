@@ -198,6 +198,31 @@ MapSettings unionSettings(bool light) => MapSettings(
             light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.4,
             fill: light ? const Color(0x331c7ed6) : const Color(0x33a5d8ff),
             closes: true),
+        /* metropolitan France borrowed from the France card ( lot 169
+           ): the same strokes as the France card, the layers draw
+           above the coarse fills of the member states, the contour
+           keeps its green tint and its outline over the member
+           polygon of France */
+        'contour': StrokeStyle(
+            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2,
+            fill: const Color(0x14669933),
+            closes: true),
+        'regions': StrokeStyle(
+            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2),
+        'departements': StrokeStyle(
+            light ? const Color(0x33000000) : const Color(0x33ffffff), 0.6,
+            closes: true),
+        'communes': StrokeStyle(
+            light ? const Color(0x8c8660c0) : const Color(0x99ba9ae8), 0.6,
+            closes: true),
+        'fr-fleuves': StrokeStyle(
+            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.7),
+        'fr-autoroutes': StrokeStyle(
+            light ? const Color(0xffc92a2a) : const Color(0xffff8787), 1.0),
+        'fr-nationales': StrokeStyle(
+            light ? const Color(0xffe8590c) : const Color(0xffff922b), 0.8),
+        'fr-departementales': StrokeStyle(
+            light ? const Color(0x88a8891c) : const Color(0x88d4b83a), 0.5),
         'fleuves': StrokeStyle(
             light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.7),
         'grands-fleuves': StrokeStyle(
@@ -1172,8 +1197,21 @@ class MapPainter extends CustomPainter {
       if (st.color.alpha == 0 && st.width == 0) continue;
       /* the communes wait for the approach of the zoom, the threshold
          of the web ( sc >= 90 pixels per degree ): the outlines of the
-         towns would smother the whole country at rest */
-      if (map == 'france' && e.key == 'communes' && scale * zoom < 90) {
+         towns would smother the whole country at rest, the borrowed
+         communes of the Union card follow the same gate */
+      if ((map == 'france' || map == 'union') &&
+          e.key == 'communes' &&
+          scale * zoom < 90) {
+        continue;
+      }
+      /* the French networks of the Union card wait for the approach
+         of the scale ( lot 169 ): above two hundred kilometres of bar
+         the borrowed roads would smother the continent, they draw
+         with the zoom, the rivers answer at every scale */
+      if (map == 'union' &&
+          e.key.startsWith('fr-') &&
+          e.key != 'fr-fleuves' &&
+          barKm > 200) {
         continue;
       }
       /* the public transports wait for the approach of the scale: the
@@ -1758,6 +1796,21 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
          of the continent */
     }
     if (widget.map == 'union') {
+      /* metropolitan France joins its neighbours ( lot 169 ): the
+         outline, the regions, the departments and the towns borrow
+         the France card of the embedded base, the geometry draws
+         once for both cards, the keys of the styles above answer
+         the borrowed layers, the French networks borrow the card
+         as well and wait for the approach of the scale */
+      layers['contour'] = await db.layer('france', 'contour');
+      layers['regions'] = await db.layer('france', 'regions');
+      layers['departements'] = await db.layer('france', 'departements');
+      layers['communes'] = await db.layer('france', 'communes');
+      layers['fr-fleuves'] = await db.layer('france', 'fleuves');
+      layers['fr-autoroutes'] = await db.layer('france', 'autoroutes');
+      layers['fr-nationales'] = await db.layer('france', 'nationales');
+      layers['fr-departementales'] =
+          await db.layer('france', 'departementales');
       /* the Metro button borrows the lines and the stations of the
          France card of the embedded base ( lot 152 ): the geometry
          draws once for both cards, the bar of the scale gates the
