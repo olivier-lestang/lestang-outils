@@ -760,45 +760,47 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
-- **Lot 160, la position de la lune** : la carte du monde donne
-  le point sublunaire, l endroit de la planète où la lune se tient
-  au zénith, le pendant exact du point subsolaire jaune du lot
-  151 : un point pâle à liseré ardoise à côté du soleil, sous la
-  main du même curseur d heure ( la lune traverse le ciel en un
-  jour, treize degrés vers l est par rapport aux étoiles, le
-  réveil à la minute la suit ). Le calcul vit dans
-  world_projection.dart : les principaux termes périodiques de la
-  théorie lunaire de Meeus ( Astronomical Algorithms, chapitre 47 ),
-  l ascension droite devient longitude par le temps sidéral de
-  Greenwich ; validé par les éclipses, l éclipse solaire du
-  8 avril 2024 aligne le point sublunaire sur le subsolaire à un
-  tiers de degré près, l éclipse lunaire du 14 mars 2025 le pose à
-  l antipode du soleil au même écart, le disque de la lune en couvre
-  déjà un demi-degré. Un bouton « Position de la lune » rejoint la
-  légende et les réglages ( grp-lune traduit en français, anglais
-  et chinois ), sans base de données : tout se calcule au dessin.
-- **Lot 159, les gares du monde en bordures** : le lot 156 gravait
-  un point par station de railway=station et la requête attrapait
-  le métro et le tram avec ( vingt points autour du seul maglev de
-  Shanghai, dont des stations de métro ), la carte du monde
-  saupoudrait la moitié de l Asie. Les gares deviennent les
-  BORDURES de leurs bâtiments : les polygones building=train_station
-  et les aires railway=station d OpenStreetMap, hors métro, tram,
-  monorail et funiculaire, à moins de deux kilomètres d un tronçon
-  gardé, gravés en anneaux dans features ( monde/lgv-gares, violet
-  des lignes, remplissage léger, fermeture du contour ), une
-  bordure par bâtiment même en relation multipolygone ( les cours
-  internes se remplissent ). Une gare sans bâtiment dans OSM ne
-  grave rien : elle reste sur sa ligne colorée, comme Lorraine TGV
-  sur le site, et les points monde/lgv-stations du lot 156
-  s effacent à la gravure. Le bouton « Lignes à grande vitesse »
-  pilote lignes et bordures ensemble.
-  RUNBOOK : python tools\maps\world_lgv.py --gares-seules ( les
-  lignes du gel servent telles quelles, seules les bordures se
-  retéléchargent ) puis --ecrire, committer assets\db\geo.db,
-  assets\db\versions.json et tools\maps\world-lgv.b64 ; sans lui
-  la carte garde les points du lot 156, seul l allègement du
-  bouton ( plus de couche de points ) est actif au git pull.
+- **Lot 161, organiseur de pages PDF** : nouvelle carte
+  'pdf-pages' de la catégorie Outils ( entre le compresseur et le QR
+  code, lib/features/tools/pdf_pages.dart + pdf_pages_model.dart ),
+  le compresseur du lot 72 reste intact. Le document s'ouvre par
+  pdfium ( package pdfrx 3.2, licence MIT, aucune dépendance de
+  production au-dessus de MIT ou Apache ), la grille de vignettes
+  vivantes réordonne par glisser-déposer ( package reorderable_grid
+  1.0.13, MIT ), un tap sélectionne, les petits boutons pivotent (
+  90 degrés cumulés ) et suppriment. L'export PDF reconstruit un
+  vrai document pdfium à partir des pages conservées, chaque page
+  enveloppée dans sa rotation : les vecteurs et le texte ne
+  rastérisent jamais. L'export JPEG demande un dossier, rend chaque
+  page conservée au DPI choisi ( 72/96/150/220 ) puis encode en
+  JPEG ( package image ) avec des noms numérotés et incrémentés
+  ( document-001.jpg, document-002.jpg... ), la série saute par-
+  dessus les fichiers existants du dossier. La sélection commande
+  l'export quand elle existe, toutes les pages affichées sinon.
+  Le modèle pur ( ordre, sélection, numérotation, BGRA vers JPEG )
+  vit sans import de plugin, test/pdf_pages_test.dart le couvre
+  ( 7 tests, 104 au total ) ; pdfrxFlutterInitialize s'appelle avant
+  le premier PdfDocument.openFile. ATTENTION Windows : pdfrx
+  construit par liens symboliques, le mode Développeur de Windows
+  doit être activé avant flutter run -d windows ( sinon erreur du
+  build ), la CI ubuntu n'est pas concernée. Après git pull :
+  flutter pub get, flutter analyze, flutter test, puis vérif
+  visuelle ( ouvrir un PDF, réordonner deux pages, en pivoter une,
+  en supprimer une, exporter en PDF puis en JPEG et vérifier la
+  numérotation ).
+- **Lot 159, flou automatique des blocs** : l'app surveille ses
+  propres frames ( le FrameTiming de dart:ui remonte à chaque
+  image rendue ) au lieu de deviner la machine : une fenêtre
+  glissante de 240 frames garde la moyenne, trois évaluations
+  lentes de suite ( moyenne au-dessus de 24 ms ) déclarent la
+  machine lente et retirent le flou translucide des blocs pour
+  toute la session ( un flou qui reviendrait asphyxierait les
+  frames à nouveau, l'hystérésis sert l'utilisateur ), la
+  carte garde son fond translucide seul. Les réglages portent
+  le choix Automatique / Activé / Désactivé ( préférence « flou »,
+  automatique par défaut ) et affichent le frame time moyen en
+  direct avec son fps. Le verdict se relance au prochain
+  démarrage de l'app.
 - **Lot 158, phase lunaire dans la météo** : huit icônes de lune
   rejoignent assets/icon/meteo/ ( nouvelle lune, croissants,
   quartiers, gibbeuses, pleine lune, mêmes relief et halo que les
