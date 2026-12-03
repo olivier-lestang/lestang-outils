@@ -15,7 +15,9 @@ import 'package:lestang_outils/core/glass_card.dart' show glassFill, glassBorder
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/search_bar.dart';
 import 'package:lestang_outils/features/conjugation/core.dart';
+import 'package:lestang_outils/features/conjugation/dictionary_badges.dart';
 import 'package:lestang_outils/features/conjugation/engines.dart';
+import 'package:lestang_outils/features/conjugation/tense_notes.dart';
 import 'package:lestang_outils/features/conjugation/verb_pdf.dart';
 import 'package:lestang_outils/core/style.dart';
 
@@ -441,39 +443,25 @@ class _VerbCardState extends State<_VerbCard> {
             '${t('dé-aux')} : ${cap['auxiliaire']}'
             '${cap.containsKey('groupe') ? ' • ${t('dé-groupe')} ${cap['groupe']}' : ''}',
             style: TextStyle(fontSize: kFsBody, color: Theme.of(context).hintColor)),
-      /* the line of the conjugation source, followed by the badge of
-         the Kott dictionary ( 1878-1893 ) when the verb carries a
-         Czech attestation: the tooltip gives the attested headword
-         of the dictionary, kott.db holds one per attested verb */
-      Wrap(spacing: 7, crossAxisAlignment: WrapCrossAlignment.center,
+      /* the line of the conjugation source and the badges of the
+         dictionaries that hold the verb: one badge per dictionary,
+         the chronological order of publication, the Wiktionary last
+         ( dictionary_badges.dart holds the catalogue ). The source
+         sentence and every badge carry the height of the line: their
+         vertical centers coincide exactly */
+      Wrap(spacing: 7, runSpacing: 3, crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-        Text(j.verbSource(v) == 'w' ? t('src-wikt') : t('src-gene'),
-            style: TextStyle(
-                fontSize: kFsLabel,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withOpacity(.55))),
-        if (j.kottOf(v).isNotEmpty)
-          Tooltip(
-              message: '${t('kott-atteste')} : ${j.kottOf(v)}',
-              child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withOpacity(.30))),
-                  child: Text('Kott 1878-1893',
-                      style: TextStyle(
-                          fontSize: kFsMicro,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withOpacity(.55))))),
+        SizedBox(
+            height: kBadgeLineHeight,
+            child: Center(
+                child: Text(j.verbSource(v) == 'w' ? t('src-wikt') : t('src-gene'),
+                    style: TextStyle(
+                        fontSize: kFsLabel,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withOpacity(.55))))),
+        for (final d in verbDictionaries(j, v)) DictionaryBadge(d, t),
       ]),
       const SizedBox(height: 8),
     ];
@@ -708,7 +696,7 @@ class _VerbCardState extends State<_VerbCard> {
              tense are copied, never across several tenses */
           SizedBox(
             width: cardW,
-            child: SelectionArea(child: _tenseCard(m.tenses[i + k])),
+            child: SelectionArea(child: _tenseCard(m.name, m.tenses[i + k])),
           ),
         ],
       ]));
@@ -760,7 +748,7 @@ class _VerbCardState extends State<_VerbCard> {
      person never falls to the line below, the measure of the row
      already counts its single line ( softWrap off, the rare
      stranger paints past the edge rather than wrapping ) */
-  Widget _tenseCard(Tense tp) {
+  Widget _tenseCard(String mood, Tense tp) {
     final tint = _tints[conjTenseTint(tp.name)];
     final bright = Theme.of(context).brightness == Brightness.light;
     final pane = Color.alphaBlend(Colors.white24, tint);
@@ -793,10 +781,11 @@ class _VerbCardState extends State<_VerbCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(_capitalize(tp.name),
-              softWrap: false,
-              overflow: TextOverflow.visible,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: kFsBody)),
+          /* the title of the tense carries the tooltip of its
+             context of use, with the example of the literature of
+             the public domain when one exists
+             ( tense_notes.dart ) */
+          _tenseTitle(mood, tp),
           const SizedBox(height: 2),
           for (var i = 0; i < tp.val.length; i++)
             if (tp.val[i].isNotEmpty || tp.pers[i].isNotEmpty)
@@ -830,6 +819,22 @@ class _VerbCardState extends State<_VerbCard> {
         ],
       ),
     );
+  }
+
+  /* the title of a tense, its tooltip when the language holds a
+     note: the context of use in the language of the conjugation,
+     with an example of the literature of the public domain */
+  Widget _tenseTitle(String mood, Tense tp) {
+    final title = Text(_capitalize(tp.name),
+        softWrap: false,
+        overflow: TextOverflow.visible,
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: kFsBody));
+    final note = tenseNote(language, mood, tp.name);
+    return note.isEmpty
+        ? title
+        : Tooltip(
+            message: note,
+            waitDuration: const Duration(milliseconds: 300), child: title);
   }
 
   /* a full form; the ending goes bold in the colour of
