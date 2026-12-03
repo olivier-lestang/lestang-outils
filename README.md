@@ -760,6 +760,24 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 167, bordures coherentes des cartes** : les regions, le contour
+  national, les fleuves et les communes ne se superposaient pas aux
+  departements car regions ( FR_REGION_BORDERS_STR ) et contour
+  ( FR_OUTER_STR ) etaient des numerisations independantes du maillage.
+  build_db.py les remplace par une dissolution du maillage lui-meme :
+  dissolution_anneaux annule les aretes jumeles ( les frontieres
+  interieures partagees par deux departements ) et coud les aretes
+  restantes en anneaux, par groupe de region puis pour le contour
+  national ; les 13 regions ( 68 anneaux ) et le contour ( 51 anneaux,
+  iles comprises ) heritent ainsi exactement les sommets du maillage,
+  plus aucun decalage au pixel. collage_bords colle a 220 m pres les
+  sommets des fleuves et des communes qui longent une limite de
+  departement : un fleuve qui trace une frontiere la trace desormais
+  exactement, une ville posee sur une bordure n'en deborde plus ; les
+  communes cotieres plus fines que le maillage restent integres ( 377
+  communes debordent du cote grossier, sans amputation ). Le runbook
+  tools/rebuild_geo_db.ps1 verifie les comptages ( regions, contour,
+  departements ) apres la gravure.
 - Lot 166 : panneau lateral, pilules du site web et ascenseur gabarit.
   La categorie Accueil ne montre plus son en-tete : le bouton maison
   devient le logo de l'application sans titre, et Parametres,
