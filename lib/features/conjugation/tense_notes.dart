@@ -202,6 +202,10 @@ const _notes = <String, Map<String, String>>{
         '« zrobiłbym, gdybym mógł ».',
     'Tryb rozkazujący|czas teraźniejszy': 'Rozkaz, prośba : '
         '« pracuj », « pracujmy », « pracujcie ».',
+    /* the irregular tables of być and iść label their imperative
+       'présent', the regular verbs keep the Polish name above */
+    'Tryb rozkazujący|présent': 'Rozkaz, prośba : « bądź » ( być ), '
+        '« idź » ( iść ) ; temat nieregularny.',
   },
   'cs': {
     'Oznamovací způsob|přítomný': 'Děj probíhající nyní nebo '
@@ -214,6 +218,10 @@ const _notes = <String, Map<String, String>>{
         'podmínka, zdvořilost.',
     'Rozkazovací způsob|přítomný': 'Rozkaz : « dělej », '
         '« dělejme », « dělejte ».',
+    /* the irregular table of být labels its imperative 'présent',
+       the regular verbs keep the Czech name above */
+    'Rozkazovací způsob|présent': 'Rozkaz : « buď », « buďme », '
+        '« buďte » ( být ).',
   },
   'ro': {
     'Infinitiv|prezent': 'Forma din dicționar.',
