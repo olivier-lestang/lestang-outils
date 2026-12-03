@@ -498,7 +498,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                         )),
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
-                                                box.size, box.constraints)),
+                                                box.biggest, box)),
                                       ])))));
                 },
               )),
@@ -725,9 +725,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       if (_draft != null) _draft!,
     ];
 
-    Offset toScreen(double x, double y) => Offset(x * scale, y * scale);
-
-    Widget layer = CustomPaint(
+      Widget layer = CustomPaint(
         painter: _MarksPainter(
             marks: marks,
             scale: scale,
@@ -870,7 +868,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      the bar, the colour keeps the one of the palette, the mark
      lands at the point of the tap */
   Future<void> _askText(Translator t, PdfPageModel m, double x, double y) =>
-      showDialog<void>(
+      showDialog<String>(
           context: context,
           builder: (context) {
             final controller = TextEditingController();
@@ -1119,7 +1117,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
             : name.substring(0, name.length - 4);
         final data = await rootBundle.load(key);
         out[fontKey] =
-            data.buffer.asUint8List(data.offsetInBytes, data.length);
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
       }
     } catch (_) {
       /* no manifest or no fonts: the pure Latin keeps its path */
