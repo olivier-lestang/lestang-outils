@@ -43,6 +43,9 @@ import db_versions
 import build_countries
 import world_borders_10m
 import world_countries_110m
+import union_countries_ne
+import world_overlays
+import world_lgv
 SORTIES = os.path.join(ICI, '..', 'assets', 'db')
 
 # meme valeur que databaseVersion dans lib/core/database.dart
@@ -441,18 +444,13 @@ def principal(brut, dossier):
         print('  voisins de la France : %d contours' % n)
 
     # ---------------------------------------------- carte de l Union
-    for couche, cle in [('membres', 'UE_MEMBERS_STR'), ('autres', 'UE_OTHERS_STR'),
-                        ('hors-ue', 'UE_HORSNE_STR'), ('hors-ue-2', 'UE_HORS2_STR'),
-                        ('hors-ue-3', 'UE_HORS3_STR')]:
-        if cle not in brut:
-            continue
-        n = 0
-        for e in brut[cle].split(';'):
-            iso, p = contour_pays(e, joint, COS)
-            if iso and len(p) > 2:
-                geom('union', couche, p, iso)
-                n += 1
-        print('  UE %s : %d contours' % (couche, n))
+    # lot 176 : les pays passent a Natural Earth a trois echelles,
+    # union_countries_ne les grave depuis son fichier b64 ; les cinq
+    # numerisations de raw.json ( membres, autres, hors-ue 2 et 3 )
+    # ne se superposaient jamais, leurs traces en zigzag laissent
+    # la place aux contours admin_0_countries coupes a la fenetre
+    # de la carte, la gravure telecharge les GeoJSON une premiere
+    # fois quand le fichier b64 manque
     for e in brut['UE_ZEE_STR'].split(';'):
         iso, p = contour_pays(e, joint, COS)
         if iso and len(p) > 2:
@@ -572,6 +570,22 @@ def principal(brut, dossier):
     # le pays sous le doigt et remplir le tableau des pays choisis
     nb, sommets = world_countries_110m.fill(os.path.join(dossier, 'geo.db'))
     print('  Monde : %d pays 1:110M, %d sommets' % (nb, sommets))
+
+    # les pays de l Union suivent la geo ( lot 176 ) : la couche ne
+    # vit ni dans raw.json ni dans le depot, union_countries_ne la
+    # decode depuis son fichier b64 aux trois echelles 110m, 50m et
+    # 10m de Natural Earth, six couches membres et autres dont le
+    # peintre de la carte suit la barre
+    nb, sommets = union_countries_ne.fill(os.path.join(dossier, 'geo.db'))
+    print('  UE pays Natural Earth : %d contours, %d sommets' % (nb, sommets))
+
+    # les fleuves et les lignes grande vitesse du monde ne vivent pas
+    # dans raw.json ( lots 153 et 170 ) : world_overlays decode les
+    # formes Natural Earth figees, world_lgv son gel OSM ; les deux
+    # gravures s enchainent ici pour qu une base reconstruite reste
+    # entiere, le lgv OSM ecrase le lgv grossier des overlays
+    world_overlays.remplir(os.path.join(dossier, 'geo.db'))
+    world_lgv.ecrire(os.path.join(dossier, 'geo.db'))
 
     # le HSK est sa propre source de verite : la base existante se
     # recopie telle quelle, elle ne se regenere pas

@@ -169,24 +169,31 @@ const overseasFrames = <String, Rect>{
 /* European Union: same units as France */
 MapSettings unionSettings(bool light) => MapSettings(
       {
-        'membres': StrokeStyle(
+        /* lot 176: the countries of the Union come from Natural
+           Earth at three scales, one pair of styles per scale;
+           the painter answers the bar of the map, the states keep
+           their tint at every scale, the grey neighbours keep
+           their fill */
+        'membres-110m': StrokeStyle(
             light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
             closes: true),
-        'autres': StrokeStyle(
+        'membres-50m': StrokeStyle(
+            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
+            closes: true),
+        'membres-10m': StrokeStyle(
+            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
+            closes: true),
+        'autres-110m': StrokeStyle(
             light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
             fill: light ? const Color(0x336b705c) : const Color(0x3394a396),
             closes: true),
-        'hors-ue': StrokeStyle(
-            light ? const Color(0xff868e96) : const Color(0xff6c757d), 0.4,
-            fill: light ? const Color(0x14adb5bd) : const Color(0x14349db4),
+        'autres-50m': StrokeStyle(
+            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
+            fill: light ? const Color(0x336b705c) : const Color(0x3394a396),
             closes: true),
-        'hors-ue-2': StrokeStyle(
-            light ? const Color(0xff868e96) : const Color(0xff6c757d), 0.4,
-            fill: light ? const Color(0x14adb5bd) : const Color(0x14349db4),
-            closes: true),
-        'hors-ue-3': StrokeStyle(
-            light ? const Color(0xff868e96) : const Color(0xff6c757d), 0.4,
-            fill: light ? const Color(0x14adb5bd) : const Color(0x14349db4),
+        'autres-10m': StrokeStyle(
+            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
+            fill: light ? const Color(0x336b705c) : const Color(0x3394a396),
             closes: true),
         'zee': StrokeStyle(const Color(0x00000000), 0,
             fill: light ? const Color(0x221c7ed6) : const Color(0x22191970)),
@@ -649,8 +656,11 @@ class MapPainter extends CustomPainter {
       if (map == 'monde' && tileStore.active && e.key == 'frontieres') {
         continue;
       }
-      /* the fill of the layer, closed subpaths of the clipped rings */
-      if (map != 'monde' && e.key == 'membres') {
+      /* the fill of the layer, closed subpaths of the clipped
+         rings; the three scales of the Union build their tinted
+         paths side by side, the painter picks its scale
+         ( lot 176 ) */
+      if (map == 'union' && e.key.startsWith('membres-')) {
         /* one pastel tint per member state, like the web */
         geo.tints[e.key] = [
           for (final f in layer.features)
@@ -1130,6 +1140,14 @@ class MapPainter extends CustomPainter {
        bar: the gates of the transports and of the labels answer it */
     final kmPerPx = kmPerPixel(map, b, scale, zoom);
     final barKm = scaleDistance(kmPerPx);
+    /* the scale of the countries of the Union ( lot 176 ): the
+       coarse outlines at rest, the middle ones under eight
+       hundred kilometres of bar, the fine ones under three
+       hundred; the painter draws the active pair alone, the
+       other variants sleep in the cache */
+    final unionScale = map == 'union'
+        ? (barKm > 800 ? '110m' : (barKm > 300 ? '50m' : '10m'))
+        : '';
 
     final style = worldStyle ?? worldStyles['ocean']!;
     /* the rectangle behind the globe stays grey: in Equal Earth the
@@ -1166,7 +1184,12 @@ class MapPainter extends CustomPainter {
       final layer = layers[e.key];
       if (layer == null) continue;
       final st = e.value;
-      if (map != 'monde' && e.key == 'membres') {
+      if (map == 'union' &&
+          (e.key.startsWith('membres-') || e.key.startsWith('autres-')) &&
+          !e.key.endsWith('-' + unionScale)) {
+        continue;
+      }
+      if (map == 'union' && e.key.startsWith('membres-')) {
         /* one pastel tint per member state, like the web */
         final tinted = geo.tints[e.key] ?? const <Path>[];
         for (var i = 0; i < layer.features.length && i < tinted.length; i++) {
@@ -1202,6 +1225,11 @@ class MapPainter extends CustomPainter {
       final layer = layers[e.key];
       if (layer == null) continue;
       final st = e.value;
+      if (map == 'union' &&
+          (e.key.startsWith('membres-') || e.key.startsWith('autres-')) &&
+          !e.key.endsWith('-' + unionScale)) {
+        continue;
+      }
       if (st.color.alpha == 0 && st.width == 0) continue;
       /* the communes wait for the approach of the zoom, the threshold
          of the web ( sc >= 90 pixels per degree ): the outlines of the
@@ -1736,11 +1764,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'villes-transports'
     ],
     'union': [
-      'hors-ue',
-      'hors-ue-2',
-      'hors-ue-3',
-      'autres',
-      'membres',
+      'autres-110m',
+      'autres-50m',
+      'autres-10m',
+      'membres-110m',
+      'membres-50m',
+      'membres-10m',
       'zee',
       'fleuves',
       'grands-fleuves',
@@ -1925,8 +1954,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       layers['lacs'] = db.GeoLayer(plainFeatures(unionLakesStr));
       layers['lacs-fins'] =
           db.GeoLayer(plainFeatures(unionLakesFineStr));
-      final others = layers['autres'];
-      if (others != null) {
+      /* Guernsey and Jersey join the three scales of the grey
+         neighbours ( lot 176 ): the tap of the finger reads the
+         fine one */
+      for (final scale in ['autres-110m', 'autres-50m', 'autres-10m']) {
+        final others = layers[scale];
+        if (others == null) continue;
         final enriched = [...others.features];
         for (final ring in guernseyRings) {
           enriched.add(db.GeoFeature('GG', Float32List.fromList(ring)));
@@ -1934,7 +1967,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         for (final ring in jerseyRings) {
           enriched.add(db.GeoFeature('JE', Float32List.fromList(ring)));
         }
-        layers['autres'] = db.GeoLayer(enriched);
+        layers[scale] = db.GeoLayer(enriched);
       }
     }
     if (widget.map == 'france') {
@@ -2316,8 +2349,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
        claim the Channel, the pointer over Guernsey read Poland or
        Slovakia */
     {
-      final layer =
-          _layers?[widget.map == 'france' ? 'departements' : 'membres'];
+      final layer = _layers?[
+          widget.map == 'france' ? 'departements' : 'membres-10m'];
       if (layer != null) {
         for (final f in layer.features) {
           if (!f.bounds.contains(Offset(px, py)) ||
@@ -2341,7 +2374,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       /* the grey neighbours answer in their turn: Guernsey and Jersey
          sit between two members, the island under the finger names
          itself, not the country around */
-      final layer = _layers?['autres'];
+      final layer = _layers?['autres-10m'];
       if (layer != null) {
         for (final f in layer.features) {
           if (!f.bounds.contains(Offset(px, py)) ||
@@ -2403,7 +2436,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           }
         }
       }
-      for (final name in ['membres', 'autres']) {
+      for (final name in ['membres-10m', 'autres-10m']) {
         final layer = _layers?[name];
         if (layer == null) continue;
         for (final f in layer.features) {
