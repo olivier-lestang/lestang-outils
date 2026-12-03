@@ -125,14 +125,23 @@ Future<bool> registerPdfReader() async {
   const progId = 'LestangOutils.pdf';
   const appName = 'Lestang Outils';
   final runs = <List<String>>[
-    ['add', 'HKCU\\Software\\Classes\\LestangOutils.pdf', '/ve', '/t', 'REG_SZ', '/d', 'Document PDF Lestang Outils', '/f'],
-        'add', 'HKCU\\Software\\Classes\\LestangOutils.pdf\\DefaultIcon', '/ve', '/t', 'REG_SZ', '/d', 'EXEPATH,0', '/f'],
-        'add', 'HKCU\\Software\\Classes\\LestangOutils.pdf\\shell\\open\\command', '/ve', '/t', 'REG_SZ', '/d', '"EXEPATH" "%1"', '/f'],
-        'add', 'HKCU\\Software\\Clestang\\Capabilities', '/v', 'ApplicationName', '/t', 'REG_SZ', '/d', 'Lestang Outils', '/f'],
-        'add', 'HKCU\\Software\\Clestang\\Capabilities', '/v', 'ApplicationDescription', '/t', 'REG_SZ', '/d', 'Organiseur et editeur de PDF de Lestang Outils', '/f'],
-        'add', 'HKCU\\Software\\Clestang\\Capabilities\\FileAssociations', '/v', '.pdf', '/t', 'REG_SZ', '/d', 'LestangOutils.pdf', '/f'],
-        'add', 'HKCU\\Software\\RegisteredApplications', '/v', 'Lestang Outils', '/t', 'REG_SZ', '/d', 'Software\\Clestang\\Capabilities', '/f'],
-  ];
+    ['add', 'HKCU\\Software\\Classes\\' + progId, '/ve', '/t',
+        'REG_SZ', '/d', 'Document PDF Lestang Outils', '/f'],
+    ['add',
+        'HKCU\\Software\\Classes\\' + progId + '\\DefaultIcon',
+        '/ve', '/t', 'REG_SZ', '/d', exe + ',0', '/f'],
+    ['add',
+        'HKCU\\Software\\Classes\\' + progId + '\\shell\\open\\command',
+        '/ve', '/t', 'REG_SZ', '/d', '"' + exe + '" "%1"', '/f'],
+    ['add', 'HKCU\\Software\\Clestang\\Capabilities', '/v',
+        'ApplicationName', '/t', 'REG_SZ', '/d', appName, '/f'],
+    ['add', 'HKCU\\Software\\Clestang\\Capabilities', '/v',
+        'ApplicationDescription', '/t', 'REG_SZ', '/d',
+        'Organiseur et editeur de PDF de Lestang Outils', '/f'],
+    ['add', 'HKCU\\Software\\Clestang\\Capabilities\\FileAssociations',
+        '/v', '.pdf', '/t', 'REG_SZ', '/d', progId, '/f'],
+    ['add', 'HKCU\\Software\\RegisteredApplications', '/v', appName,
+        '/t', 'REG_SZ', '/d', 'Software\\Clestang\\Capabilities', '/f'],
   ];
   for (final args in runs) {
     final r = await Process.run('reg', args);
