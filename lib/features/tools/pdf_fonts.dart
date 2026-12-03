@@ -118,6 +118,13 @@ class PdfTtfFont {
   int _u32(int at) =>
       (data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3];
 
+  /* one signed word of the file: the negative coordinates and
+     the descents keep their two's complement */
+  int _s16(int at) {
+    final v = _u16(at);
+    return v > 0x7fff ? v - 0x10000 : v;
+  }
+
   /* the offset of one table of the directory, -1 when the font
      keeps none: the tables of the outlines rule the parse */
   int _table(String tag) {
@@ -153,10 +160,10 @@ class PdfTtfFont {
     if (indexToLocFormat != 0 && indexToLocFormat != 1) {
       throw const PdfFontException('loca format broken');
     }
-    bboxUnits = [_u16(headAt + 36), _u16(headAt + 38),
-      _u16(headAt + 40), _u16(headAt + 42)];
+    bboxUnits = [_s16(headAt + 36), _s16(headAt + 38),
+      _s16(headAt + 40), _s16(headAt + 42)];
     ascentUnits = _u16(hheaAt + 4);
-    descentUnits = _u16(hheaAt + 6);
+    descentUnits = _s16(hheaAt + 6);
     numGlyphs = _u16(maxpAt + 4);
     if (numGlyphs < 1 || unitsPerEm <= 0) {
       throw const PdfFontException('font metrics broken');

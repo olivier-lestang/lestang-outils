@@ -142,7 +142,7 @@ Uint8List buildTtf(Map<int, int> cmap, {int upem = 1000}) {
   final hhea = BytesBuilder();
   _u32(hhea, 0x00010000);
   _u16(hhea, 800); /* the ascent */
-  _u16(hhea, 0xfe70); /* the descent, -200 */
+  _u16(hhea, 0xff38); /* the descent, -200 */
   _u16(hhea, 0); /* the gap */
   _u16(hhea, 1000);
   _u16(hhea, 0);
@@ -469,9 +469,24 @@ Uint8List _glyphSpan(PdfTtfFont f, int gid) {
   /* the offsets of the loca answer through the advances of the
      test: the builder of the fixture keeps the glyphs behind each
      other, the span walks the bytes of the fixture */
-  final at = _locaOf(f, gid);
-  final end = _locaOf(f, gid + 1);
+  /* the offsets of the loca count from the head of the glyf
+     table: the span walks the bytes of the table in the file */
+  final glyfAt = _tableOf(f, 'glyf');
+  final at = glyfAt + _locaOf(f, gid);
+  final end = glyfAt + _locaOf(f, gid + 1);
   return Uint8List.sublistView(d, at, end);
+}
+
+int _tableOf(PdfTtfFont f, String tag) {
+  final d = f.data;
+  final count = (d[4] << 8) | d[5];
+  for (var i = 0; i < count; i++) {
+    final e = 12 + i * 16;
+    if (String.fromCharCodes(d, e, e + 4) == tag) {
+      return (d[e + 8] << 24) | (d[e + 9] << 16) | (d[e + 10] << 8) | d[e + 11];
+    }
+  }
+  return -1;
 }
 
 int _locaOf(PdfTtfFont f, int gid) {

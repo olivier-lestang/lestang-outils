@@ -239,10 +239,14 @@ class _Pdf {
         pos += widths[1];
         final f3 = _cutInt(data, pos, widths[2]);
         pos += widths[2];
+        /* the newest section wins: the chain walks from the last
+           update back to the elders, an older entry never
+           overrides a younger one ( the classic table reads the
+           same ) */
         if (type == 1) {
-          xref[first + i] = _XRefEntry(f2, f3, 0, 0);
+          xref.putIfAbsent(first + i, () => _XRefEntry(f2, f3, 0, 0));
         } else if (type == 2) {
-          xref[first + i] = _XRefEntry(0, 0, f2, f3);
+          xref.putIfAbsent(first + i, () => _XRefEntry(0, 0, f2, f3));
         }
       }
     }
