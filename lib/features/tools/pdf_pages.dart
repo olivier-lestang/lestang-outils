@@ -25,12 +25,18 @@
    PDF ). The lot 176 answers the menu of the improvements:
    the redaction paints its opaque black box and the export
    rasterises its page ( the text under it dies for good ),
-   Ctrl + Y restores what Ctrl + Z removed. All under an MIT or
+   Ctrl + Y restores what Ctrl + Z removed. The lot 177 reads
+    the menu again: the hand keeps its signature in the
+    preferences and drops it again on any page, the lines and
+    the arrows snap to their 45 degrees and to the frames of
+    their neighbours, the lens of glass aims the exact word
+    under the finger. All under an MIT or
    related Apache license.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui show Image;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute;
@@ -42,6 +48,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:reorderable_grid/reorderable_grid.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/glass_card.dart';
@@ -68,6 +75,11 @@ const List<int> kMarkColors = [
   0xfffacc15,
   0xff171717,
 ];
+
+/* the lens of the precision ( lot 177 ): the bubble reads the
+   page under the finger at the triple, the capture keeps the
+   double of the layout pixels */
+const double kLensMag = 3.0, kLensRatio = 2.0, kLensSize = 150.0;
 
 class PdfPagesScreen extends StatefulWidget {
   final Translator translator;
@@ -129,7 +141,22 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      stage empties the pile */
   final List<PdfMarkModel> _redoMarks = [];
 
-  /* the warning of the redaction answers once per document: the
+    /* the signature of the lot 177: the drawn hand lives in the
+   preferences of the user, normalised in a box of two to one,
+   the button drops it again on any page and the user redraws
+   their hand whenever it changes */
+  List<double>? _signature;
+  bool _signatureLoaded = false;
+  
+  /* the lens of the lot 177: the boundary of the page on stage
+     gives its shot while a run draws or a mark moves, the bubble
+     aims the exact word under the finger */
+  final GlobalKey _lensBoundary = GlobalKey();
+  ui.Image? _lensShot;
+  Offset? _lensAt;
+  bool _lensBusy = false;
+  
+/* the warning of the redaction answers once per document: the
      tool never opens its box without the word irreversible */
   bool _warnedRedact = false;
 
@@ -145,6 +172,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     /* the engine document holds native memory, the screen never
        leaks it: an open document dies with its screen */
     _pageController?.dispose();
+    _lensShot?.dispose();
     for (final d in _docs) {
       d.dispose();
     }
@@ -550,6 +578,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 onPageChanged: (i) => setState(() {
                   _zoomed = i;
                   _selected = null;
+                  _lensShot?.dispose();
+                  _lensShot = null;
+                  _lensAt = null;
                 }),
                 itemBuilder: (context, i) {
                   final m = _pages[i];
@@ -565,7 +596,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                           child: AspectRatio(
                               aspectRatio: _aspectRatioOf(m),
                               child: LayoutBuilder(
-                                  builder: (context, box) => Stack(children: [
+                                  builder: (context, box) => RepaintBoundary(
+                   key: _lensBoundary,
+                   child: Stack(children: [
                                         Positioned.fill(
                                             child: PdfPageView(
                                           document: _docs[m.docIndex],
@@ -577,10 +610,23 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
                                                 box.biggest, box)),
-                                      ])))));
+                                      ]))))));
                 },
               )),
-              Positioned(
+                            if (_lensShot != null && _lensAt != null)
+                Positioned(
+                    top: 8,
+                    left: 8,
+                    /* the lens sits in the free corner: the glass never
+                       eats the touch of the finger */
+                    child: IgnorePointer(
+                        child: CustomPaint(
+                            painter: _LensPainter(
+                                shot: _lensShot!,
+                                at: _lensAt!,
+                                dark: dark),
+                            size: const Size(kLensSize, kLensSize)))),
+Positioned(
                   top: 8,
                   right: 8,
                   /* a small pill of glass over the page, the chip
@@ -682,7 +728,18 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                                     _selected = null;
                                                   }),
                                               icon: Icon(e.$2))),
-                                    const VerticalDivider(width: 6),
+                                                                        const VerticalDivider(width: 6),
+                                    SizedBox(
+                                        width: 40,
+                                        height: 40,
+                                        child: IconButton(
+                                            tooltip: t('pdf-pages-signature'),
+                                            padding: EdgeInsets.zero,
+                                            iconSize: 18,
+                                            onPressed: _sign,
+                                            icon: const Icon(
+                                                Icons.history_edu))),
+const VerticalDivider(width: 6),
                                     for (final c in kMarkColors)
                                       Padding(
                                           padding: const EdgeInsets.symmetric(
@@ -880,8 +937,21 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                   _drawStart != null) {
               final x1 = _drawStart!.dx / scale,
                   y1 = _drawStart!.dy / scale;
-              final x2 = d.localPosition.dx / scale,
+              var x2 = d.localPosition.dx / scale,
                   y2 = d.localPosition.dy / scale;
+              /* the magnetism ( lot 177 ): the head sticks to the
+              frames of the neighbours first, the aim walks to
+              its ray of 45 degrees when no frame answers */
+              final end = snappedPointToMarks(x2, y2,
+                  [for (final k in _marks) if (k.page == m.uid) k]);
+              if (end[0] == x2 && end[1] == y2) {
+                final ray = snappedLineEnd(x1, y1, x2, y2);
+                x2 = ray[0];
+                y2 = ray[1];
+              } else {
+                x2 = end[0];
+                y2 = end[1];
+              }
               /* the box keeps the square that holds the ends */
               _draft = _draft!.withBox(
                   x: x1 < x2 ? x1 : x2,
@@ -889,6 +959,29 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                   w: (x2 - x1).abs(),
                   h: (y2 - y1).abs(),
                   points: [x1, y1, x2, y2]);
+              _refreshLens(d.localPosition);
+              } else if (_tool == PdfMarkTool.line &&
+                  _drawStart != null) {
+              final x1 = _drawStart!.dx / scale,
+                  y1 = _drawStart!.dy / scale;
+              final x2 = d.localPosition.dx / scale,
+                  y2 = d.localPosition.dy / scale;
+              /* the magnetism ( lot 177 ): the end sticks to the
+              frames of the neighbours first, the aim walks to
+              its ray of 45 degrees when no frame answers */
+              var end = snappedPointToMarks(x2, y2,
+                  [for (final k in _marks) if (k.page == m.uid) k]);
+              if (end[0] == x2 && end[1] == y2) {
+                end = snappedLineEnd(x1, y1, x2, y2);
+              }
+              final ex = end[0], ey = end[1];
+              _draft = _draft!.withBox(
+                  x: x1 < ex ? x1 : ex,
+                  y: y1 < ey ? y1 : ey,
+                  w: (ex - x1).abs(),
+                  h: (ey - y1).abs(),
+                  points: [x1, y1, ex, ey]);
+              _refreshLens(d.localPosition);
               } else if (_drawStart != null) {
               final x1 = _drawStart!.dx / scale,
                     y1 = _drawStart!.dy / scale;
@@ -904,6 +997,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
           },
           onPanEnd: (d) {
             final draft = _draft;
+            _hideLens();
             setState(() => _draft = null);
             if (draft == null) return;
             /* the trembles of the hand never leave a dot: the box
@@ -932,7 +1026,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
             });
             }
           },
-          onPanCancel: () => setState(() => _draft = null),
+          onPanCancel: () {
+            setState(() => _draft = null);
+            _hideLens();
+          },
           child: layer);
     } else {
       /* the select tool taps a mark, the drag of a selected mark
@@ -968,15 +1065,232 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               final i = _marks.indexOf(s);
               if (i >= 0) _marks[i] = moved;
               _selected = moved;
+              _refreshLens(d.localPosition);
             });
           },
-          onPanEnd: (d) => _drawStart = null,
+          onPanEnd: (d) {
+            _drawStart = null;
+            _hideLens();
+          },
           child: layer);
     }
     return layer;
   }
 
-  /* The helpers of the bar and of the keyboard ( lot 174 ): one
+    /* The lens of the precision ( lot 177 ): the boundary of the
+     page gives its shot while the drag runs, the capture waits
+     its turn, a slow finger never piles the frames */
+  Future<void> _refreshLens(Offset at) async {
+    if (_lensBusy) return;
+    _lensBusy = true;
+    try {
+      final ctx = _lensBoundary.currentContext;
+      if (ctx == null) return;
+      final boundary = ctx.findRenderObject() as RenderRepaintBoundary;
+      final shot = await boundary.toImage(pixelRatio: kLensRatio);
+      if (!mounted) {
+        shot.dispose();
+        return;
+      }
+      final old = _lensShot;
+      setState(() {
+        _lensShot = shot;
+        _lensAt = at;
+      });
+      old?.dispose();
+    } catch (_) {
+      /* a capture on a frame that tears down never breaks the
+         draw */
+    } finally {
+      _lensBusy = false;
+    }
+  }
+
+  /* the finger lifts: the bubble leaves the stage */
+  void _hideLens() {
+    final old = _lensShot;
+    if (old == null && _lensAt == null) return;
+    setState(() {
+      _lensShot = null;
+      _lensAt = null;
+    });
+    old?.dispose();
+  }
+
+  /* The signature ( lot 177 ): the hand writes its ink once, the
+     preference keeps the trace, every page takes it back at the
+     size the user picks */
+  Future<void> _sign() async {
+    if (_zoomed == null) return;
+    final t = widget.translator;
+    if (!_signatureLoaded) {
+      _signatureLoaded = true;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('pdf-pages-signature');
+        if (raw != null && raw.isNotEmpty) {
+          _signature = (jsonDecode(raw) as List)
+              .map((e) => (e as num).toDouble())
+              .toList();
+        }
+      } catch (_) {
+        /* a broken preference never blocks the pad */
+      }
+    }
+    if (!mounted) return;
+    if (_signature == null) {
+      await _askSignature(t);
+      if (_signature != null) _placeSignature(0.32);
+      return;
+    }
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: Text(t('pdf-pages-signature')),
+                content: Wrap(spacing: 6, runSpacing: 6, children: [
+                  OutlinedButton(
+                      onPressed: () {
+                        Navigator.of(dialog).pop();
+                        _placeSignature(0.22);
+                      },
+                      child: const Text('S')),
+                  OutlinedButton(
+                      onPressed: () {
+                        Navigator.of(dialog).pop();
+                        _placeSignature(0.32);
+                      },
+                      child: const Text('M')),
+                  OutlinedButton(
+                      onPressed: () {
+                        Navigator.of(dialog).pop();
+                        _placeSignature(0.45);
+                      },
+                      child: const Text('L')),
+                  OutlinedButton(
+                      onPressed: () {
+                        Navigator.of(dialog).pop();
+                        _askSignature(t);
+                      },
+                      child: Text(t('pdf-pages-signature-retenter'))),
+                ])));
+  }
+
+  /* the pad of the first call: the finger writes its single
+     stroke, the save walks the trace into the preference */
+  Future<void> _askSignature(Translator t) async {
+    const padSize = Size(320, 180);
+    final pad = <double>[];
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => StatefulBuilder(
+            builder: (_, redraw) => AlertDialog(
+                    title: Text(t('pdf-pages-signature')),
+                    content: SizedBox(
+                        width: padSize.width,
+                        height: padSize.height + 34,
+                        child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(t('pdf-pages-signature-aide'),
+                                  style: const TextStyle(fontSize: kFsBody)),
+                              const SizedBox(height: 6),
+                              Expanded(
+                                  child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: Colors.grey)),
+                                      child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onPanStart: (d) => redraw(() {
+                                                pad
+                                                  ..clear()
+                                                  ..add(d.localPosition.dx)
+                                                  ..add(d.localPosition.dy);
+                                              }),
+                                          onPanUpdate: (d) => redraw(() {
+                                                final x = d.localPosition.dx,
+                                                    y = d.localPosition.dy;
+                                                if (pad.length >= 2 &&
+                                                    ((pad[pad.length - 2] -
+                                                                    x)
+                                                                .abs() >=
+                                                            kMarkFreehandStep ||
+                                                        (pad[pad.length - 1] -
+                                                                    y)
+                                                                .abs() >=
+                                                            kMarkFreehandStep)) {
+                                                  pad..add(x)..add(y);
+                                                }
+                                              }),
+                                          child: CustomPaint(
+                                              painter: _PadPainter(pad),
+                                              size: padSize)))),
+                            ])),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.of(dialog).pop(),
+                          child: Text(t('annuler'))),
+                      FilledButton(
+                          onPressed: () {
+                            Navigator.of(dialog).pop();
+                            if (pad.length < 4) return;
+                            final norm = <double>[];
+                            for (var i = 0; i + 1 < pad.length; i += 2) {
+                              norm
+                                ..add((pad[i] / padSize.width)
+                                    .clamp(0.0, 1.0))
+                                ..add((pad[i + 1] / padSize.height)
+                                    .clamp(0.0, 1.0));
+                            }
+                            _signature = norm;
+                            SharedPreferences.getInstance().then((prefs) =>
+                                prefs.setString('pdf-pages-signature',
+                                    jsonEncode(norm)));
+                          },
+                          child: Text(t('enregistrer'))),
+                    ])));
+  }
+
+  /* the saved hand lands on the page on stage: the trace keeps
+     the ratio of the pad, the mark answers the drag like every
+     mark of the stage */
+  void _placeSignature(double factor) {
+    final sig = _signature;
+    final i = _zoomed;
+    if (sig == null || i == null || i >= _pages.length) return;
+    final m = _pages[i];
+    final page =
+        _docs.isEmpty ? null : _docs[m.docIndex].pages[m.number - 1];
+    final turn = (m.rotation ~/ 90) % 2 == 1;
+    final displayW =
+        turn ? (page?.height ?? 842.0) : (page?.width ?? 595.0);
+    final displayH =
+        turn ? (page?.width ?? 595.0) : (page?.height ?? 842.0);
+    final w = displayW * factor, h = w / 2;
+    final x = (displayW - w) / 2, y = displayH * 0.72 - h / 2;
+    final points = <double>[];
+    for (var k = 0; k + 1 < sig.length; k += 2) {
+      points
+        ..add(x + sig[k] * w)
+        ..add(y + sig[k + 1] * h);
+    }
+    final mark = PdfMarkModel(
+        type: PdfMarkType.freehand,
+        page: m.uid,
+        x: x,
+        y: y,
+        w: w,
+        h: h,
+        points: points,
+        color: kMarkColors.last);
+    setState(() {
+      _redoMarks.clear();
+      _marks.add(mark);
+      _selected = mark;
+    });
+  }
+
+/* The helpers of the bar and of the keyboard ( lot 174 ): one
    behaviour answers the button and its shortcut */
   void _pickTool(PdfMarkTool tool) {
     /* the redaction warns once per document: its boxes burn the
@@ -1721,7 +2035,14 @@ class _MarksPainter extends CustomPainter {
           break;
         case PdfMarkType.line:
         stroke.color = color;
-        canvas.drawLine(rect.topLeft, rect.bottomRight, stroke);
+                if (m.points.length >= 4) {
+            canvas.drawLine(
+                Offset(m.points[0] * scale, m.points[1] * scale),
+                Offset(m.points[2] * scale, m.points[3] * scale),
+                stroke);
+          } else {
+            canvas.drawLine(rect.topLeft, rect.bottomRight, stroke);
+          }
         break;
         case PdfMarkType.arrow:
         /* the arrow runs its points tail to head, the filled
@@ -1798,4 +2119,98 @@ class _MarksPainter extends CustomPainter {
       /* the list builds again at every layer: a mark that moved
          keeps the length of the list, the identity answers it */
       !identical(old.marks, marks);
+}
+/* The lens of the precision ( lot 177 ): the bubble reads the
+   shot of the boundary around the finger, the glass keeps the
+   exact word at the triple, the red cross of the centre aims
+   it. */
+class _LensPainter extends CustomPainter {
+  final ui.Image shot;
+  final Offset at;
+  final bool dark;
+
+  const _LensPainter({
+    required this.shot,
+    required this.at,
+    required this.dark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.width < size.height ? size.width : size.height;
+    final glass = Rect.fromLTWH(0, 0, side, side);
+    /* the source keeps its centre on the finger: the glass walks
+       with the aim, the frame of the shot never runs out */
+    var src = Rect.fromCenter(
+        center: at * kLensRatio,
+        width: side / kLensMag * kLensRatio,
+        height: side / kLensMag * kLensRatio);
+    final frame =
+        Rect.fromLTWH(0, 0, shot.width.toDouble(), shot.height.toDouble());
+    if (src.left < frame.left) {
+      src = src.shift(Offset(frame.left - src.left, 0));
+    }
+    if (src.top < frame.top) {
+      src = src.shift(Offset(0, frame.top - src.top));
+    }
+    if (src.right > frame.right) {
+      src = src.shift(Offset(frame.right - src.right, 0));
+    }
+    if (src.bottom > frame.bottom) {
+      src = src.shift(Offset(0, frame.bottom - src.bottom));
+    }
+    canvas.save();
+    canvas.clipPath(Path()..addOval(glass));
+    canvas.drawImageRect(
+        shot,
+        src,
+        glass,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..isAntiAlias = true);
+    canvas.restore();
+    /* the red cross of the centre aims the exact word */
+    final cross = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = const Color(0xffdc2626);
+    final c = glass.center;
+    canvas.drawLine(c - const Offset(10, 0), c + const Offset(10, 0), cross);
+    canvas.drawLine(c - const Offset(0, 10), c + const Offset(0, 10), cross);
+    final border = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = dark ? Colors.white : const Color(0xff171717);
+    canvas.drawPath(Path()..addOval(glass), border);
+  }
+
+  @override
+  bool shouldRepaint(_LensPainter old) => old.shot != shot || old.at != at;
+}
+
+/* the pad of the signature: the trace of the finger reads in
+   the ink of the site */
+class _PadPainter extends CustomPainter {
+  final List<double> points;
+
+  const _PadPainter(this.points);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length < 4) return;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 2.5
+      ..color = const Color(0xff171717);
+    final path = Path()..moveTo(points[0], points[1]);
+    for (var i = 2; i + 1 < points.length; i += 2) {
+      path.lineTo(points[i], points[i + 1]);
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_PadPainter old) => old.points != points;
 }
