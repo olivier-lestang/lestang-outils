@@ -87,6 +87,35 @@ const List<int> kMarkColors = [
    double of the layout pixels */
 const double kLensMag = 3.0, kLensRatio = 2.0, kLensSize = 150.0;
 
+/* One tab of the organiser ( lot 180 ): a file opened with the
+   picker or handed over by the system, the documents of the run
+   ( the opened file first, the insertions behind ), the pages,
+   the marks and the editor settings live in the tab, the strip
+   of the screen walks from one tab to the next without mixing
+   them. */
+class PdfTab {
+  PdfTab(this.path, this.base);
+
+  /// The path of the opened file, the key of the tab: a second
+  /// hand over of the same file wakes its tab, no twin opens.
+  final String path;
+
+  /// The name without the extension, the label of the tab.
+  String base;
+
+  final List<PdfDocument> docs = [];
+  List<PdfPageModel> pages = [];
+  final List<PdfMarkModel> marks = [];
+  final List<PdfMarkModel> redoMarks = [];
+  PdfMarkModel? draft;
+  PdfMarkModel? selected;
+  PdfMarkTool tool = PdfMarkTool.select;
+  int markColor = kMarkColors.first;
+  double markFont = 14;
+  bool warnedRedact = false;
+  int nextUid = 1000000;
+}
+
 class PdfPagesScreen extends StatefulWidget {
   final Translator translator;
   const PdfPagesScreen(this.translator, {super.key});
@@ -96,13 +125,61 @@ class PdfPagesScreen extends StatefulWidget {
 }
 
 class _PdfPagesScreenState extends State<PdfPagesScreen> {
-  /* The documents of the stage: the first one holds the opened
-     file, the insertions of the lot 174 ( a blank page, the
-     pages of another PDF ) append theirs, the pages of the
-     model read their docIndex in the list */
-  final List<PdfDocument> _docs = [];
-  List<PdfPageModel> _pages = [];
-  String _base = '';
+  /* The tabs of the organiser ( lot 180 ): one tab per opened
+     file, the strip shows even a single tab like the web
+     browsers do, the editor state of a file lives in its tab,
+     the bar of the tools answers the active one */
+  final List<PdfTab> _tabs = [];
+  int _tab = 0;
+  PdfTab? get _cur =>
+      _tabs.isEmpty ? null : _tabs[_tab.clamp(0, _tabs.length - 1)];
+
+  /* the delegates of the editor state: every read and write
+     walks to the active tab */
+  static final List<PdfDocument> _noDocs = [];
+  static final List<PdfPageModel> _noPages = [];
+  static final List<PdfMarkModel> _noMarks = [];
+  List<PdfDocument> get _docs => _cur?.docs ?? _noDocs;
+  List<PdfPageModel> get _pages => _cur?.pages ?? _noPages;
+  String get _base => _cur?.base ?? '';
+  List<PdfMarkModel> get _marks => _cur?.marks ?? _noMarks;
+  List<PdfMarkModel> get _redoMarks => _cur?.redoMarks ?? _noMarks;
+  PdfMarkTool get _tool => _cur?.tool ?? PdfMarkTool.select;
+  set _tool(PdfMarkTool v) {
+    final c = _cur;
+    if (c != null) c.tool = v;
+  }
+  int get _markColor => _cur?.markColor ?? kMarkColors.first;
+  set _markColor(int v) {
+    final c = _cur;
+    if (c != null) c.markColor = v;
+  }
+  double get _markFont => _cur?.markFont ?? 14;
+  set _markFont(double v) {
+    final c = _cur;
+    if (c != null) c.markFont = v;
+  }
+  PdfMarkModel? get _draft => _cur?.draft;
+  set _draft(PdfMarkModel? v) {
+    final c = _cur;
+    if (c != null) c.draft = v;
+  }
+  PdfMarkModel? get _selected => _cur?.selected;
+  set _selected(PdfMarkModel? v) {
+    final c = _cur;
+    if (c != null) c.selected = v;
+  }
+  bool get _warnedRedact => _cur?.warnedRedact ?? false;
+  set _warnedRedact(bool v) {
+    final c = _cur;
+    if (c != null) c.warnedRedact = v;
+  }
+  int get _nextUid => _cur?.nextUid ?? 1000000;
+  set _nextUid(int v) {
+    final c = _cur;
+    if (c != null) c.nextUid = v;
+  }
+
   int _dpi = 150;
   int _quality = 90;
   bool _busy = false;
@@ -125,35 +202,22 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      swipes of the user in the middle of their fling */
   PageController? _pageController;
 
-  /* the editor ( lot 172 ): the marks live in the display frame
-     of their page, they follow it through the reorders; the tool
-     of the bar, the colour and the size of the run answer the
-     buttons; the draft grows under the finger of a draw, the
-     selection waits for the next tap */
-  final List<PdfMarkModel> _marks = [];
-  PdfMarkTool _tool = PdfMarkTool.select;
-  int _markColor = kMarkColors.first;
-  double _markFont = 14;
-  PdfMarkModel? _draft;
-  PdfMarkModel? _selected;
+  /* the editor ( lot 172 ): the draft grows under the finger of a
+     draw, the selection waits for the next tap, both live in the
+     active tab now */
   Offset? _drawStart;
 
   /* the clipboard of the lot 174: Ctrl + C keeps the selected
      mark, Ctrl + V drops its copy on the page on stage */
   PdfMarkModel? _markClip;
 
-  /* the redo of the lot 176: the marks Ctrl + Z pulled wait
-     here, Ctrl + Y drops them back, the next change of the
-     stage empties the pile */
-  final List<PdfMarkModel> _redoMarks = [];
-
-    /* the signature of the lot 177: the drawn hand lives in the
-   preferences of the user, normalised in a box of two to one,
-   the button drops it again on any page and the user redraws
-   their hand whenever it changes */
+  /* the signature of the lot 177: the drawn hand lives in the
+     preferences of the user, normalised in a box of two to one,
+     the button drops it again on any page and the user redraws
+     their hand whenever it changes */
   List<double>? _signature;
   bool _signatureLoaded = false;
-  
+
   /* the lens of the lot 177: the boundary of the page on stage
      gives its shot while a run draws or a mark moves, the bubble
      aims the exact word under the finger */
@@ -161,17 +225,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   ui.Image? _lensShot;
   Offset? _lensAt;
   bool _lensBusy = false;
-  
-/* the warning of the redaction answers once per document: the
-     tool never opens its box without the word irreversible */
-  bool _warnedRedact = false;
-
-  /* the identity of the next inserted page: the uid never
-     collides with the numbers of the opened file */
-  int _nextUid = 1000000;
 
   bool get _drawing =>
       _tool != PdfMarkTool.select && _tool != PdfMarkTool.text;
+
 
   @override
   void initState() {
@@ -201,8 +258,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
        leaks it: an open document dies with its screen */
     _pageController?.dispose();
     _lensShot?.dispose();
-    for (final d in _docs) {
-      d.dispose();
+    for (final tab in _tabs) {
+      for (final d in tab.docs) {
+        d.dispose();
+      }
     }
     super.dispose();
   }
@@ -303,6 +362,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               ),
             ],
           ]),
+          if (_tabs.isNotEmpty) _tabStrip(t),
           if (_docs.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(spacing: 10, runSpacing: 8, children: [
@@ -406,6 +466,71 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                             style: const TextStyle(
                                 fontSize: kFsBody, color: Colors.grey)))),
         ]));
+  }
+
+  /* The strip of the tabs ( lot 180 ): one chip per opened file,
+     even a single one like the web browsers show, the cross closes
+     the tab, the plus opens a file in a new tab */
+  Widget _tabStrip(Translator t) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: SizedBox(
+          height: 38,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (var i = 0; i < _tabs.length; i++) _tabChip(t, i),
+            const SizedBox(width: 4),
+            SizedBox(
+                height: 38,
+                child: IconButton(
+                    tooltip: t('pdf-pages-ouvrir'),
+                    onPressed: _busy ? null : _open,
+                    icon: const Icon(Icons.add))),
+          ])));
+
+  Widget _tabChip(Translator t, int i) {
+    final tab = _tabs[i];
+    final active = i == _tab;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: Material(
+            color: active ? scheme.primaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => _selectTab(i),
+                child: Container(
+                    constraints: const BoxConstraints(maxWidth: 190),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.picture_as_pdf,
+                          size: 16,
+                          color: active
+                              ? scheme.onPrimaryContainer
+                              : scheme.primary),
+                      const SizedBox(width: 6),
+                      ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 118),
+                          child: Text('${tab.base}.pdf',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: kFsBody,
+                                  fontWeight: active ? FontWeight.w600 : null,
+                                  color: active
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurface))),
+                      const SizedBox(width: 2),
+                      InkWell(
+                          onTap: () => _closeTab(i),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Icon(Icons.close,
+                                  size: 15,
+                                  color: active
+                                      ? scheme.onPrimaryContainer
+                                      : Colors.grey))),
+                    ])))));
   }
 
   /* the raw pointers of the pinch: a Listener keeps out of the
@@ -1565,26 +1690,39 @@ const VerticalDivider(width: 6),
     return swap ? h / w : w / h;
   }
 
-  void _close() {
-    /* the grid rebuilds without the document first, the thumbnails
-       never render against a disposed engine document */
-    final old = List.of(_docs);
+  /* Closes the active tab ( lot 180 ): its engine documents die
+     with it, the strip lands on a neighbour, an empty strip brings
+     the open button back */
+  void _close() => _closeTab(_tab);
+
+  void _closeTab(int i) {
+    if (i < 0 || i >= _tabs.length) return;
+    final tab = _tabs[i];
+    final old = List.of(tab.docs);
     setState(() {
-      _docs.clear();
-      _pages = [];
+      _tabs.removeAt(i);
+      _tab = tabAfterClose(_tabs.length, i);
       _zoomed = null;
-      final oldController = _pageController;
-      _pageController = null;
-      _marks.clear();
-      _draft = null;
-      _selected = null;
       _result = '';
       _progress = null;
+      final oldController = _pageController;
+      _pageController = null;
       if (oldController != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => oldController.dispose());
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => oldController.dispose());
       }
     });
-    for (final d in old) { d.dispose(); }
+    for (final d in old) {
+      d.dispose();
+    }
+  }
+
+  /* Walks the strip to another tab: the zoom closes, the editor
+     reads the state of the new active tab */
+  void _selectTab(int i) {
+    if (i < 0 || i >= _tabs.length || i == _tab) return;
+    _closeZoom();
+    setState(() => _tab = i);
   }
 
   Future<void> _open() async {
@@ -1595,9 +1733,11 @@ const VerticalDivider(width: 6),
     await _openPath(file.path);
   }
 
-  /* The door of the system files ( lot 178 ): the command line
-     of the explorer opens its PDF at once, the same loader
-     answers the button and the hand over of the second run */
+  /* The door of the system files and of the picker ( lots 178 and
+     180 ): the command line of the explorer and the second run hand
+     their file over, the picker opens a new one; a file already on
+     a tab wakes its tab, a new file opens a new tab, the strip shows
+     the tabs even when a single one lives */
   Future<void> _openPath(String path) async {
     setState(() {
       _busy = true;
@@ -1609,20 +1749,47 @@ const VerticalDivider(width: 6),
          engine wants its one time init first */
       await pdfrxFlutterInitialize();
       final doc = await PdfDocument.openFile(path);
-      final old = List.of(_docs);
+      final base = path
+          .split(RegExp(r'[\\/]'))
+          .last
+          .replaceFirst(RegExp(r'\\.pdf$', caseSensitive: false), '');
+      var i = tabOfPath(_tabs.map((e) => e.path).toList(), path);
+      List<PdfDocument> old = const [];
       setState(() {
-        _docs..clear()..add(doc);
-        _base = path
-            .split(RegExp(r'[\\/]'))
-            .last
-            .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
-        _pages = [
-          for (var i = 1; i <= doc.pages.length; i++)
-            PdfPageModel(i, uid: i)
-        ];
+        if (i >= 0) {
+          final tab = _tabs[i];
+          old = List.of(tab.docs);
+          tab.docs..clear()..add(doc);
+          tab.pages = [
+            for (var k = 1; k <= doc.pages.length; k++)
+              PdfPageModel(k, uid: k)
+          ];
+          tab.marks.clear();
+          tab.redoMarks.clear();
+          tab.draft = null;
+          tab.selected = null;
+        } else {
+          final tab = PdfTab(path, base);
+          tab.docs.add(doc);
+          tab.pages = [
+            for (var k = 1; k <= doc.pages.length; k++)
+              PdfPageModel(k, uid: k)
+          ];
+          _tabs.add(tab);
+          i = _tabs.length - 1;
+        }
+        _tab = i;
         _zoomed = null;
+        final oldController = _pageController;
+        _pageController = null;
+        if (oldController != null) {
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => oldController.dispose());
+        }
       });
-      for (final d in old) { d.dispose(); }
+      for (final d in old) {
+        d.dispose();
+      }
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
     } finally {
