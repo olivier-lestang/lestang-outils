@@ -760,6 +760,33 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 171, le panneau lateral passe en gabarits** : l apparence
+  d une categorie du panneau et de ses boutons quitte main.dart
+  pour core/side_panel.dart. SideGroupTemplate accepte un titre
+  facultatif ( masque pour la categorie Accueil ) et trois
+  dispositions : un bouton centre par rangee dont la zone
+  d appui epouse le bouton au lieu de traverser le panneau, deux
+  boutons par rangee ou le bouton seul garde la colonne de gauche
+  ( Roumaine sous Polonaise ), trois boutons par rangee. Le titre
+  d un bouton lit sur deux lignes equilibrees a la maniere de
+  text-wrap: balance, la boite du titre garde sa hauteur et
+  aligne ses lignes en haut, les titres d une meme rangee se
+  lisent au meme niveau, et un titre coupe finit sur un point,
+  jamais sur les points de suspension de la plateforme. La
+  categorie Reglages revient en bas du panneau avec les boutons
+  Parametres, Infos et Licences, elle reste impossible a masquer.
+- **Lot 170, les gares du monde en carres lisibles et desservies** :
+  meme sous la barre des cent kilometres le contour d une gare
+  couvre moins d un pixel d ecran, la carte semait des points sans
+  forme le long des lignes rapides. geo_maps dessine chaque gare
+  en carre de cinq pixels d ecran tant que son vrai contour reste
+  plus petit que sept, le contour reprend la main a l approche du
+  batiment, la forme d une gare se lit a chaque echelle et la
+  carte du monde garde ses lignes seules au-dela de la barre. La
+  gravure ne garde aussi que les gares desservies : la colle de
+  deux kilometres du gel attrapait les batiments qui longent la
+  ligne sans l emprunter, world_lgv resserre a cent cinquante
+  metres du trace, 2314 bordures restent sur les 3880 du gel.
 - **Lot 169, la France sur la carte de l'Europe et routes voisines
   epurees** : la carte de l'Union emprunte la geometrie de la
   metropole a la carte de France de la base embarquee, le contour

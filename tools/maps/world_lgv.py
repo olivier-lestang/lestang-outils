@@ -28,6 +28,10 @@ converties en lon/lat comme au lot 153 : la couche monde/lgv se
 reconstruit ENTIEREMENT a chaque passage ( idempotent ), les gares
 vivent dans features, couche monde/lgv-gares ( des anneaux ), et le
 --ecrire efface aussi les points monde/lgv-stations du lot 156.
+La gravure ne garde que les gares desservies ( lot 170 ) : un
+batiment dont un sommet vit a moins de cent cinquante metres d un
+segment du trace, la colle de deux kilometres du gel gardait aussi
+les batiments qui longent la ligne sans l emprunter.
 
 Usage :
   python tools/maps/world_lgv.py --telecharger
@@ -48,8 +52,9 @@ Usage :
       pays et n ecrit rien ;
   python tools/maps/world_lgv.py --ecrire [chemin de geo.db]
       grave monde/lgv et monde/lgv-gares ( defaut
-      assets/db/geo.db ), efface monde/lgv-stations, puis meta +
-      versions.json.
+      assets/db/geo.db ), ne grave que les gares desservies ( colle
+      de cent cinquante metres, lot 170 ), efface
+      monde/lgv-stations, puis meta + versions.json.
 
 SPDX-License-Identifier: MIT.
 """
@@ -69,6 +74,7 @@ FIGE = os.path.join(ICI, 'world-lgv.b64')
 MAGIC = 'LG2'
 DP_EPS = 0.01      # degres, la maille des fleuves du lot 153
 GARE_KM = 2.0      # une gare colle a son trace a moins de deux km
+DESSERVIE_KM = 0.15  # une gare desservie touche son trace : 150 m
 CELL = 0.05        # la maille de la grille de collage, en degres
 
 # les modes urbains ne sont pas des gares de grandes lignes : le
@@ -449,6 +455,58 @@ def dist_seg_km(px, py, x1, y1, x2, y2):
     return math.hypot(ax - t * bx, ay - t * by)
 
 
+def gares_desservies(lignes, gares):
+    """Les gares dont un sommet touche un segment du trace a moins
+    de cent cinquante metres ( lot 170 ) : la grille couvre les
+    sommets ET les segments comme au telechargement, la distance
+    se mesure au segment, pas au sommet."""
+    grille = {}
+    for i, pts in enumerate(lignes):
+        for x, y in pts:
+            c = (int(math.floor(x / CELL)), int(math.floor(y / CELL)))
+            grille.setdefault(c, []).append(i)
+        for k in range(len(pts) - 1):
+            x1, y1 = pts[k]
+            x2, y2 = pts[k + 1]
+            pas = max(1, int(math.hypot(x2 - x1, y2 - y1)
+                             / (CELL / 2.0)))
+            for s in range(1, pas):
+                x = x1 + (x2 - x1) * s / pas
+                y = y1 + (y2 - y1) * s / pas
+                c = (int(math.floor(x / CELL)),
+                     int(math.floor(y / CELL)))
+                grille.setdefault(c, []).append(i)
+    gardees = []
+    for g in gares:
+        proche = False
+        for x, y in g['pts']:
+            cx, cy = int(math.floor(x / CELL)), \
+                int(math.floor(y / CELL))
+            for dx in (-1, 0, 1):
+                if proche:
+                    break
+                for dy in (-1, 0, 1):
+                    for i in grille.get((cx + dx, cy + dy), ()):
+                        pts = lignes[i]
+                        for k in range(len(pts) - 1):
+                            if dist_seg_km(x, y,
+                                           pts[k][0], pts[k][1],
+                                           pts[k + 1][0],
+                                           pts[k + 1][1]) \
+                                    <= DESSERVIE_KM:
+                                proche = True
+                                break
+                        if proche:
+                            break
+                    if proche:
+                        break
+            if proche:
+                break
+        if proche:
+            gardees.append(g)
+    return gardees
+
+
 def lire_figes():
     """Les lignes et les gares gelees de world-lgv.b64 : LG1 (
     les points du lot 156 ) et LG2 ( les batiments du lot 159 )
@@ -495,7 +553,8 @@ def comptages():
 def ecrire(chemin):
     """Grave monde/lgv ( France + Union + le monde ), les bordures
     monde/lgv-gares, efface les points monde/lgv-stations du lot
-    156, puis meta + versions.json."""
+    156, ne garde que les gares desservies ( 150 m de colle, lot
+    170 ), puis meta + versions.json."""
     import sqlite3
     from world_overlays import blob, debloc, en_lalon
     data = lire_figes()
@@ -531,11 +590,19 @@ def ecrire(chemin):
           ' %d du monde )'
           % (total, total_fu, len(data['lignes'])))
 
-    # 2. les gares : les bordures des batiments, monde/lgv-gares,
-    # et les points du lot 156 partent
+    # 2. les gares : seules les desservies ( lot 170 ) ; la colle
+    # de deux kilometres du gel gardait aussi les batiments qui
+    # longent la ligne sans l emprunter, la gravure resserre sur
+    # le trace lui-meme
+    trace = [debloc(g) for (g,) in db.execute(
+        "SELECT geom FROM features WHERE map='monde'"
+        " AND layer='lgv'")]
+    gardees = gares_desservies(trace, data['gares'])
+    print('gares desservies : %d gardees sur %d ( colle de cent'
+          ' cinquante metres )' % (len(gardees), len(data['gares'])))
     db.execute("DELETE FROM features WHERE map='monde'"
                " AND layer='lgv-gares'")
-    for g in data['gares']:
+    for g in gardees:
         pts = [(p[0], p[1]) for p in g['pts']]
         db.execute("INSERT INTO features(map, layer, label, n,"
                     " geom) VALUES('monde','lgv-gares',?,?,?)",

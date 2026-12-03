@@ -1180,13 +1180,12 @@ class MapPainter extends CustomPainter {
       if (map == 'monde' && e.key == 'frontieres' && tileStore.active) {
         continue;
       }
-      /* the station buildings of the world card wait for the approach
-         of the scale ( lot 168 ): a ring covers less than a pixel at
-         the scale of the planet, the whole net drew its three
-         thousand eight hundred rings as a fine violet dust over the
-         continents, the borders appear under a hundred kilometres of
-         bar, a station without a building keeps its coloured line */
-      if (map == 'monde' && e.key == 'lgv-gares' && barKm > 100) {
+      /* the station buildings of the world card draw in their own
+         pass below ( lot 168, the squares of lot 170 ): a ring
+         covers less than a pixel at the scale of the planet, the
+         whole net drew its rings as a fine violet dust over the
+         continents, the generic passes never touch them */
+      if (map == 'monde' && e.key == 'lgv-gares') {
         continue;
       }
       final p = geo.fills[e.key];
@@ -1229,13 +1228,10 @@ class MapPainter extends CustomPainter {
       if (publicTransportKeys.contains(e.key) && barKm > kTransportScaleKm) {
         continue;
       }
-      /* the station buildings of the world card wait for the approach
-         of the scale ( lot 168 ): a ring covers less than a pixel at
-         the scale of the planet, the whole net drew its three
-         thousand eight hundred rings as a fine violet dust over the
-         continents, the borders appear under a hundred kilometres of
-         bar, a station without a building keeps its coloured line */
-      if (map == 'monde' && e.key == 'lgv-gares' && barKm > 100) {
+      /* the station buildings of the world card draw in their own
+         pass below ( lot 168, the squares of lot 170 ): the generic
+         passes never touch them */
+      if (map == 'monde' && e.key == 'lgv-gares') {
         continue;
       }
       /* the tiled pass above already stroked the world borders, the
@@ -1347,6 +1343,90 @@ class MapPainter extends CustomPainter {
       }
       for (final ring in jerseyRings) {
         _drawIslandRing(canvas, ring, toPlane, fill, stroke);
+      }
+    }
+    /* the station buildings of the world card draw above their lines
+       ( lot 168, the squares of lot 170 ): under a hundred kilometres
+       of bar a ring of the base covers less than a screen pixel
+       until the station itself fills the view, the whole net read as
+       a dust of shapeless points; each ring smaller than a readable
+       outline draws as a square of five screen pixels, the footprint
+       of a building stays legible at every zoom and the true outline
+       takes over when the ring itself grows */
+    if (map == 'monde' && barKm <= 100) {
+      final st = settings.layers['lgv-gares'];
+      final layer = layers['lgv-gares'];
+      if (st != null && layer != null) {
+        const square = 5.0;
+        const readable = 7.0;
+        final fill = st.fill == null
+            ? null
+            : (Paint()..color = st.fill!);
+        final squareStroke = Paint()
+          ..style = PaintingStyle.stroke
+          ..color = st.color
+          ..strokeWidth = 1.0 * inverseScale
+          ..isAntiAlias = true;
+        final ringStroke = Paint()
+          ..style = PaintingStyle.stroke
+          ..color = st.color
+          ..strokeWidth = st.width * inverseScale
+          ..isAntiAlias = true;
+        for (final f in layer.features) {
+          final pieces = ringClip(f.points, center);
+          if (pieces.isEmpty) continue;
+          final piece = pieces.first;
+          var n = 0;
+          var sx = 0.0;
+          var sy = 0.0;
+          var left = 0.0;
+          var top = 0.0;
+          var right = 0.0;
+          var bottom = 0.0;
+          var first = true;
+          for (var i = 0; i + 1 < piece.length; i += 2) {
+            final q = _worldScreen(piece[i], piece[i + 1], toPlane);
+            sx += q.dx;
+            sy += q.dy;
+            n++;
+            if (first) {
+              left = q.dx;
+              top = q.dy;
+              right = q.dx;
+              bottom = q.dy;
+              first = false;
+            } else {
+              if (q.dx < left) left = q.dx;
+              if (q.dx > right) right = q.dx;
+              if (q.dy < top) top = q.dy;
+              if (q.dy > bottom) bottom = q.dy;
+            }
+          }
+          if (n == 0) continue;
+          final screenWide = (right - left) * zoom;
+          final screenHigh = (bottom - top) * zoom;
+          if (screenWide < readable && screenHigh < readable) {
+            final r = Rect.fromCenter(
+                center: Offset(sx / n, sy / n),
+                width: square * inverseScale,
+                height: square * inverseScale);
+            if (fill != null) canvas.drawRect(r, fill);
+            canvas.drawRect(r, squareStroke);
+            continue;
+          }
+          final p = Path();
+          for (var i = 0; i + 1 < piece.length; i += 2) {
+            final q = _worldScreen(piece[i], piece[i + 1], toPlane);
+            if (i == 0) {
+              p.moveTo(q.dx, q.dy);
+            } else {
+              p.lineTo(q.dx, q.dy);
+            }
+          }
+          p.close();
+          if (fill != null) canvas.drawPath(p, fill);
+          canvas.drawPath(p, ringStroke);
+        }
       }
     }
     /* points and labels: radii and texts counter-scaled, constant size
