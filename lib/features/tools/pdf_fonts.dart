@@ -1134,7 +1134,7 @@ class PdfTextEncoder {
         clusterGids.add(gid);
         clusterUnits += (font.advance1000(gid)) / 1000;
         _used.putIfAbsent(key!, () => <int>{}).add(gid);
-        _chars.putIfAbsent(key!, () => <int, int>{}).putIfAbsent(cp, () => gid);
+        _chars.putIfAbsent(key, () => <int, int>{}).putIfAbsent(cp, () => gid);
       }
       if (clusterGids.isEmpty) continue;
       if (pieceKey != key) {
@@ -1194,7 +1194,7 @@ List<int> _shapeArabic(List<int> cps) {
   /* the walk only starts when the line holds Arabic bases */
   var any = false;
   for (final cp in cps) {
-    if (familyOf(cp) == 'Amiri') {
+    if (PdfTextEncoder.familyOf(cp) == 'Amiri') {
       any = true;
       break;
     }
