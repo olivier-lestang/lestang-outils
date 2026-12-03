@@ -83,12 +83,19 @@ class PdfRenderClient {
     }
   }
 
-  /// Renders one page to JPEG inside the sandbox.
+  /// Renders one page to JPEG inside the sandbox, [rotation] is
+  /// the number of quarter turns baked into the pixels ( lot 182 ).
   Future<Uint8List?> renderJpeg(
-      String path, int page, double scale) async {
+      String path, int page, double scale,
+      {int rotation = 0}) async {
     try {
-      final r = await _send(
-          {'cmd': 'render', 'path': path, 'page': page, 'scale': scale});
+      final r = await _send({
+        'cmd': 'render',
+        'path': path,
+        'page': page,
+        'scale': scale,
+        'rot': rotation,
+      });
       if (r['ok'] != true) return null;
       final j = r['jpeg'];
       return j is String ? base64Decode(j) : null;
