@@ -789,6 +789,23 @@ Détail du procédé :
   temps rendu par les moteurs porte sa note ) et
   dictionary_badges_test ( ordre chronologique, Wiktionary en
   dernier, un dictionnaire une seule fois ).
+- **Lot 163, éditeur de PDF** : la grande page de l'organiseur
+  devient un éditeur : une barre d'outils ( sélection, texte,
+  rectangle, ellipse, ligne, surlignage, main levée ) dessine des
+  annotations par-dessus la page, chaque marque se déplace à la
+  main, se retire d'un geste, et porte la couleur et la taille
+  choisies ; le texte est écrit en Helvetica vectoriel ( accents
+  compris ), le surlignage est une fusion translucide, et «
+  Enregistrer avec annotations » grave chaque marque dans le PDF
+  par mise à jour incrémentale ( octets d'origine intacts, lisible
+  par tout lecteur ), sans toucher aux pages non annotées. Le
+  tamponneur ( pdf_stamper ) parle le format PDF lui-même : xref
+  classic et flux, il refuse seulement les fichiers chiffrés (
+  le compresseur les ré-encode d'abord ). Deux tests nouveaux :
+  pdf_marks_test ( unrotate sur pages pivotées, générateur de
+  flux, échappements CP1252 ) et pdf_stamper_test ( préfixe
+  intact, /Contents en tableau, ressources héritées, page hors
+  bornes ).
 - **Lot 162, plein écran des blocs et grand organiseur PDF** :
   GlassCard gagne deux arguments : 'full' étire le bloc sur toute
   la zone que l'outil lui donne ( le panneau latéral et la barre
