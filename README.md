@@ -760,6 +760,7 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 182 : le rendu des pages passe par le worker sandbox ( un seul worker confine pour tous les fichiers ouverts, JPEG par fichiers in/out ), les exports ouvrent encore le moteur dans le parent mais seulement au moment de l export.
 - **Lot 181 : sandbox OS reutilisable ( lib/core/os_sandbox, Windows Job Object + low integrity, macOS seatbelt, Linux bwrap ) et worker PDF confine qui parse/rend les pages dans un processus enfant ; onglets : un onglet par fichier PDF meme quand un seul est ouvert ( lot 180 ).
 - **Lot 180, visionneuse sur macOS et Android** : un onglet par fichier ouvert dans l organisateur ( barre d onglets style navigateur, un seul fichier affiche quand meme son onglet, croix pour fermer, le fichier remis par le systeme reveille son onglet ou en ouvre un nouveau ).
 - **Lot 179, visionneuse sur macOS et Android** : plateformes macOS et Android, ouverture des PDF remis par le système (événements Apple du Finder, intent ACTION_VIEW Android, instance unique, canal natif `lestang/pdf`), arborescences `android/` et `macos/` ajoutées au dépôt.
