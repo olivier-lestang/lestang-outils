@@ -771,6 +771,14 @@ Détail du procédé :
   les chaines corrompues des routes des voisins tombent a la gravure
   ( au-dela de 25 km par segment, l'artefact du cordeau Luxembourg
   Jura ), le runbook tools/rebuild_geo_db.ps1 suit son cours.
+- **Lot 168, les gares du monde attendent la barre** : a l echelle de
+  la planete un anneau de gare couvre moins d un pixel, la carte
+  saupoudrait une fine poussiere violette le long des lignes rapides.
+  geo_maps garde les anneaux lgv-gares sous la barre des cent
+  kilometres, remplissage et trait ensemble : les bordures paraissent
+  a l approche du pays et de la gare, la ligne coloree reste seule
+  au reste du monde, une gare sans batiment garde sa ligne comme
+  Lorraine TGV sur le site.
 - **Lot 167, bordures coherentes des cartes** : les regions, le contour
   national, les fleuves et les communes ne se superposaient pas aux
   departements car regions ( FR_REGION_BORDERS_STR ) et contour
