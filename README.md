@@ -760,6 +760,20 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 172, les pays de l Union passent a Natural Earth a trois
+  echelles** : les cinq numerisations de raw.json ( membres,
+  autres, hors-ue 2 et 3 ) ne se superposaient jamais et leurs
+  bordures en zigzag changeaient de trace au gre du dernier layer
+  peint ; elles laissent la place aux contours admin_0_countries
+  de Natural Earth coupes a la fenetre de la carte ( lon -12..42,
+  lat 33..68 ), graves par tools/maps/union_countries_ne.py
+  depuis le b64 construit par tools/maps/union_borders_ne_prepare.py
+  ( le fichier ne vit pas dans le depot, la gravure le
+  telecharge une premiere fois ) : six couches membres-110m/50m/10m
+  et autres-110m/50m/10m dont le peintre suit la barre, plus de
+  800 km le grossier, moins de 300 le fin, le clic lit la couche
+  fine, les groupes membres et etats de la legende pilotent les
+  trois echelles d un coup.
 - **Lot 171, le panneau lateral passe en gabarits** : l apparence
   d une categorie du panneau et de ses boutons quitte main.dart
   pour core/side_panel.dart. SideGroupTemplate accepte un titre

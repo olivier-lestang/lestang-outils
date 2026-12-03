@@ -67,9 +67,13 @@ const cardGroups = <String, Map<String, CardGroup>>{
         points: ['stations', 'paris-stations']),
   },
   'union': {
-    'membres': CardGroup('grp-membres', layers: ['membres']),
+    /* the states at the three Natural Earth scales ( lot 172 ):
+       one button per family, the painter of the card answers the
+       bar of the map and draws the scale of the moment */
+    'membres': CardGroup('grp-membres',
+        layers: ['membres-110m', 'membres-50m', 'membres-10m']),
     'autres': CardGroup('grp-etats',
-        layers: ['hors-ue', 'hors-ue-2', 'hors-ue-3', 'autres']),
+        layers: ['autres-110m', 'autres-50m', 'autres-10m']),
     /* the geometry of metropolitan France borrowed from the France
        card of the embedded base ( lot 169 ): the outlines of the
        regions and of the departments draw over the coarse member
