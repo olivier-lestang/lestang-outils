@@ -38,6 +38,7 @@
     All under an MIT or
    related Apache license.
    SPDX-License-Identifier: MIT. */
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -63,6 +64,10 @@ import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/features/tools/pdf_fonts.dart';
 import 'package:lestang_outils/features/tools/pdf_marks.dart';
 import 'package:lestang_outils/features/tools/pdf_pages_model.dart';
+import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_render_client.dart'
+    show PdfRenderClient;
+import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_protocol.dart'
+    show WorkerDoc;
 import 'package:lestang_outils/features/tools/pdf_stamper.dart';
 
 /* the floor and the ceiling of the thumbnail zoom: the wheel and
@@ -104,6 +109,12 @@ class PdfTab {
   String base;
 
   final List<PdfDocument> docs = [];
+
+  /// The path of every document of the run, parallel to [docs]
+  /// ( lot 182 ): the navigation never opens the engine in the
+  /// parent, the sandbox worker renders the pages, the engine
+  /// documents materialise only at the export.
+  final List<String> docPaths = [];
   List<PdfPageModel> pages = [];
   final List<PdfMarkModel> marks = [];
   final List<PdfMarkModel> redoMarks = [];
@@ -139,7 +150,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   static final List<PdfDocument> _noDocs = [];
   static final List<PdfPageModel> _noPages = [];
   static final List<PdfMarkModel> _noMarks = [];
+  static final List<String> _noPaths = [];
   List<PdfDocument> get _docs => _cur?.docs ?? _noDocs;
+  List<String> get _docPaths => _cur?.docPaths ?? _noPaths;
   List<PdfPageModel> get _pages => _cur?.pages ?? _noPages;
   String get _base => _cur?.base ?? '';
   List<PdfMarkModel> get _marks => _cur?.marks ?? _noMarks;
@@ -226,6 +239,17 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   Offset? _lensAt;
   bool _lensBusy = false;
 
+  /* the sandbox worker of the lot 182: the pages render as JPEG in
+     the confined child process, the map keys the open documents of
+     the worker by their path, the cache keeps the rendered tiles by
+     their exact size key. One worker serves every open file: the
+     documents live side by side in it, a crashed worker respawns on
+     the next open */
+  PdfRenderClient? _client;
+  bool _clientFailed = false;
+  final Map<String, WorkerDoc> _workerDocs = {};
+  final Map<String, Uint8List> _jpegCache = {};
+
   bool get _drawing =>
       _tool != PdfMarkTool.select && _tool != PdfMarkTool.text;
 
@@ -263,6 +287,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
         d.dispose();
       }
     }
+    /* the worker dies with the screen: the confined child never
+       outlives its parent */
+    final client = _client;
+    _client = null;
+    if (client != null) unawaited(client.dispose());
     super.dispose();
   }
 
@@ -628,15 +657,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
             Expanded(
                 child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: SizedBox(
-                        width: double.infinity,
-                        child: PdfPageView(
-                          document: _docs[m.docIndex],
-                          pageNumber: m.number,
-                          rotationOverride: _rotationOf(m),
-                          alignment: Alignment.center,
-                          backgroundColor: Colors.white,
-                        )))),
+                    child: LayoutBuilder(
+                        builder: (context, box) =>
+                            _pageView(m, box.maxWidth)))),
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 2, 2),
               child: Row(children: [
@@ -759,13 +782,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                    key: _lensBoundary,
                    child: Stack(children: [
                                         Positioned.fill(
-                                            child: PdfPageView(
-                                          document: _docs[m.docIndex],
-                                          pageNumber: m.number,
-                                          rotationOverride: _rotationOf(m),
-                                          alignment: Alignment.center,
-                                          backgroundColor: Colors.white,
-                                        )),
+                                            child: _pageView(
+                                                m, box.maxWidth)),
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
                                                 box.biggest, box)),
@@ -1002,6 +1020,89 @@ const VerticalDivider(width: 6),
             ])));
   }
 
+  /* The sandbox worker starts on the first open ( lot 182 ): the
+     child runs under the OS sandbox profile, a worker that cannot
+     start ( no sandbox on this machine ) disables itself for the
+     session and the engine answers in the parent like before */
+  Future<PdfRenderClient?> _ensureClient() async {
+    if (_client != null) return _client;
+    if (_clientFailed) return null;
+    try {
+      _client = await PdfRenderClient.start();
+      return _client;
+    } catch (_) {
+      _clientFailed = true;
+      return null;
+    }
+  }
+
+  /// The path of the document a page lives in, null when the tab
+  /// holds no path for it.
+  String? _docPathOf(PdfPageModel m) {
+    final c = _cur;
+    if (c == null || m.docIndex < 0 || m.docIndex >= c.docPaths.length) {
+      return null;
+    }
+    return c.docPaths[m.docIndex];
+  }
+
+  /// The width and height of the page in points, read from the
+  /// sandbox worker, null when the worker holds no size for it.
+  List<double>? _pageSizeOf(PdfPageModel m) {
+    final path = _docPathOf(m);
+    if (path == null) return null;
+    final w = _workerDocs[path];
+    final i = m.number - 1;
+    if (w == null || i < 0 || i >= w.sizes.length) return null;
+    return w.sizes[i];
+  }
+
+  /* The exports still walk the engine in the parent ( the lot 183
+     moves them to the pure package ): the documents materialise here,
+     only at the export, never during the navigation */
+  Future<List<PdfDocument>> _materializeDocs() async {
+    final c = _cur;
+    if (c == null) return const [];
+    await pdfrxFlutterInitialize();
+    while (c.docs.length < c.docPaths.length) {
+      c.docs.add(await PdfDocument.openFile(c.docPaths[c.docs.length]));
+    }
+    return c.docs;
+  }
+
+  /* One page on stage ( lot 182 ): the sandbox worker renders it to
+     a JPEG, the tile and the zoom show the image; without a worker
+     the engine view answers like before */
+  Widget _pageView(PdfPageModel m, double targetWidth) {
+    final path = _docPathOf(m);
+    final wdoc = path == null ? null : _workerDocs[path];
+    if (_client == null || wdoc == null) {
+      if (m.docIndex >= _docs.length) {
+        return Container(color: Colors.white);
+      }
+      return PdfPageView(
+        document: _docs[m.docIndex],
+        pageNumber: m.number,
+        rotationOverride: _rotationOf(m),
+        alignment: Alignment.center,
+        backgroundColor: Colors.white,
+      );
+    }
+    final i = m.number - 1;
+    final size =
+        (i >= 0 && i < wdoc.sizes.length) ? wdoc.sizes[i] : const [595.0, 842.0];
+    return _SandboxPage(
+      client: _client!,
+      path: path,
+      page: m.number,
+      rotation: _rotationOf(m).index,
+      pageW: size[0],
+      pageH: size[1],
+      targetWidth: targetWidth,
+      cache: _jpegCache,
+    );
+  }
+
   /* The layer of ink over one page: the painter draws the marks
      in the frame of the display, the gestures answer the tool on
      stage ( the tap of the text writes its words, the drag of the
@@ -1014,10 +1115,10 @@ const VerticalDivider(width: 6),
     /* the points of the display: the page counts its points at 72
        dpi, the widget counts its pixels, the scale walks between
        them */
-    final page = _docs.isEmpty ? null : _docs[m.docIndex].pages[m.number - 1];
+    final size = _pageSizeOf(m);
     final displayW = ((m.rotation ~/ 90) % 2) == 1
-        ? (page?.height ?? 842.0)
-        : (page?.width ?? 595.0);
+        ? (size?[1] ?? 842.0)
+        : (size?[0] ?? 595.0);
     final scale = displayW > 0 ? size.width / displayW : 1.0;
     final marks = [
       for (final k in _marks)
@@ -1247,6 +1348,7 @@ const VerticalDivider(width: 6),
       if (ctx == null) return;
       final boundary = ctx.findRenderObject() as RenderRepaintBoundary;
       final shot = await boundary.toImage(pixelRatio: kLensRatio);
+
       if (!mounted) {
         shot.dispose();
         return;
@@ -1418,13 +1520,12 @@ const VerticalDivider(width: 6),
     final i = _zoomed;
     if (sig == null || i == null || i >= _pages.length) return;
     final m = _pages[i];
-    final page =
-        _docs.isEmpty ? null : _docs[m.docIndex].pages[m.number - 1];
+    final size = _pageSizeOf(m);
     final turn = (m.rotation ~/ 90) % 2 == 1;
     final displayW =
-        turn ? (page?.height ?? 842.0) : (page?.width ?? 595.0);
+        turn ? (size?[1] ?? 842.0) : (size?[0] ?? 595.0);
     final displayH =
-        turn ? (page?.width ?? 595.0) : (page?.height ?? 842.0);
+        turn ? (size?[0] ?? 595.0) : (size?[1] ?? 842.0);
     final w = displayW * factor, h = w / 2;
     final x = (displayW - w) / 2, y = displayH * 0.72 - h / 2;
     final points = <double>[];
@@ -1565,11 +1666,20 @@ const VerticalDivider(width: 6),
       final tmp = File(
           '${Directory.systemTemp.path}/lestang-blanc-$_nextUid.pdf');
       await tmp.writeAsBytes(await doc.save(), flush: true);
-      final blank = await PdfDocument.openFile(tmp.path);
+      /* lot 182: the blank page opens in the worker like any file */
+      final client = await _ensureClient();
+      WorkerDoc? w;
+      if (client != null) {
+        w = await client.open(tmp.path);
+        if (w != null) _workerDocs[tmp.path] = w;
+      }
+      PdfDocument? blank;
+      if (w == null) blank = await PdfDocument.openFile(tmp.path);
       setState(() {
-        _docs.add(blank);
+        if (blank != null) _docs.add(blank);
+        _docPaths.add(tmp.path);
         _pages.insert(_insertAt(),
-            PdfPageModel(1, docIndex: _docs.length - 1, uid: _nextUid++));
+            PdfPageModel(1, docIndex: _docPaths.length - 1, uid: _nextUid++));
       });
       _closeZoom();
     } catch (e) {
@@ -1594,12 +1704,22 @@ const VerticalDivider(width: 6),
     setState(() => _busy = true);
     try {
       await pdfrxFlutterInitialize();
-      final doc = await PdfDocument.openFile(file.path);
+      /* lot 182: the inserted file opens in the worker as well */
+      final client = await _ensureClient();
+      WorkerDoc? w;
+      if (client != null) {
+        w = await client.open(file.path);
+        if (w != null) _workerDocs[file.path] = w;
+      }
+      PdfDocument? doc;
+      if (w == null) doc = await PdfDocument.openFile(file.path);
+      final n = w?.pageCount ?? doc!.pages.length;
       setState(() {
-        _docs.add(doc);
+        if (doc != null) _docs.add(doc);
+        _docPaths.add(file.path);
         _pages.insertAll(_insertAt(), [
-          for (var i = 1; i <= doc.pages.length; i++)
-            PdfPageModel(i, docIndex: _docs.length - 1, uid: _nextUid++)
+          for (var i = 1; i <= n; i++)
+            PdfPageModel(i, docIndex: _docPaths.length - 1, uid: _nextUid++)
         ]);
       });
       _closeZoom();
@@ -1683,9 +1803,9 @@ const VerticalDivider(width: 6),
      letterboxes by itself, the ratio keeps the white page from
      stretching on the wide screens */
   double _aspectRatioOf(PdfPageModel m) {
-    final page = _docs.isEmpty ? null : _docs[m.docIndex].pages[m.number - 1];
-    final w = page?.width ?? 595.0;
-    final h = page?.height ?? 842.0;
+    final size = _pageSizeOf(m);
+    final w = size?[0] ?? 595.0;
+    final h = size?[1] ?? 842.0;
     final swap = ((m.rotation ~/ 90) % 2) == 1;
     return swap ? h / w : w / h;
   }
@@ -1699,6 +1819,17 @@ const VerticalDivider(width: 6),
     if (i < 0 || i >= _tabs.length) return;
     final tab = _tabs[i];
     final old = List.of(tab.docs);
+    /* the worker closes the documents of this tab, the cache drops
+       their rendered tiles */
+    final client = _client;
+    if (client != null) {
+      for (final p in tab.docPaths) {
+        _workerDocs.remove(p);
+        unawaited(client.closeDoc(p));
+      }
+    }
+    _jpegCache.removeWhere(
+        (k, _) => tab.docPaths.any((p) => k.startsWith('$p|')));
     setState(() {
       _tabs.removeAt(i);
       _tab = tabAfterClose(_tabs.length, i);
@@ -1748,7 +1879,18 @@ const VerticalDivider(width: 6),
       /* the document API runs before any pdfrx widget builds, the
          engine wants its one time init first */
       await pdfrxFlutterInitialize();
-      final doc = await PdfDocument.openFile(path);
+      /* lot 182: the file opens in the sandbox worker, the parent
+         never runs pdfium on it; without a worker the engine opens
+         in the parent like before */
+      final client = await _ensureClient();
+      WorkerDoc? wdoc;
+      if (client != null) {
+        wdoc = await client.open(path);
+        if (wdoc != null) _workerDocs[path] = wdoc;
+      }
+      PdfDocument? doc;
+      if (wdoc == null) doc = await PdfDocument.openFile(path);
+      final pageCount = wdoc?.pageCount ?? doc!.pages.length;
       final base = path
           .split(RegExp(r'[\\/]'))
           .last
@@ -1759,9 +1901,11 @@ const VerticalDivider(width: 6),
         if (i >= 0) {
           final tab = _tabs[i];
           old = List.of(tab.docs);
-          tab.docs..clear()..add(doc);
+          tab.docs..clear();
+          if (doc != null) tab.docs.add(doc);
+          tab.docPaths..clear()..add(path);
           tab.pages = [
-            for (var k = 1; k <= doc.pages.length; k++)
+            for (var k = 1; k <= pageCount; k++)
               PdfPageModel(k, uid: k)
           ];
           tab.marks.clear();
@@ -1770,9 +1914,10 @@ const VerticalDivider(width: 6),
           tab.selected = null;
         } else {
           final tab = PdfTab(path, base);
-          tab.docs.add(doc);
+          if (doc != null) tab.docs.add(doc);
+          tab.docPaths.add(path);
           tab.pages = [
-            for (var k = 1; k <= doc.pages.length; k++)
+            for (var k = 1; k <= pageCount; k++)
               PdfPageModel(k, uid: k)
           ];
           _tabs.add(tab);
@@ -1850,7 +1995,7 @@ const VerticalDivider(width: 6),
      vectors and the text of the source never rasterise */
   Future<void> _exportOriginal() async {
     final t = widget.translator;
-    final docs = _docs;
+    final docs = await _materializeDocs();
     if (docs.isEmpty) return;
     final pages = _kept();
     setState(() {
@@ -1895,7 +2040,7 @@ const VerticalDivider(width: 6),
      answers the same trade */
   Future<void> _exportCompressed() async {
     final t = widget.translator;
-    final docs = _docs;
+    final docs = await _materializeDocs();
     if (docs.isEmpty) return;
     final pages = _kept();
     setState(() {
@@ -1985,7 +2130,7 @@ const VerticalDivider(width: 6),
 
   Future<void> _exportAnnotated() async {
     final t = widget.translator;
-    final docs = _docs;
+    final docs = await _materializeDocs();
     if (docs.isEmpty || _marks.isEmpty) return;
     final pages = _kept();
     if (!pages.any((m) => _marks.any((k) => k.page == m.uid))) {
@@ -2188,7 +2333,7 @@ const VerticalDivider(width: 6),
      already taken in the folder, the writes never overwrite */
   Future<void> _exportJpeg() async {
     final t = widget.translator;
-    final docs = _docs;
+    final docs = await _materializeDocs();
     if (docs.isEmpty) return;
     final pages = _kept();
     final dir = await getDirectoryPath(
@@ -2235,6 +2380,104 @@ const VerticalDivider(width: 6),
         });
       }
     }
+  }
+}
+
+/* One page rendered by the sandbox worker ( lot 182 ): the tile and
+   the zoom ask their JPEG at the width they show, the worker bakes
+   the rotation of the tile into the pixels, the cache keeps every
+   exact size once rendered */
+class _SandboxPage extends StatefulWidget {
+  final PdfRenderClient client;
+  final String path;
+  final int page;
+  final int rotation;
+  final double pageW;
+  final double pageH;
+  final double targetWidth;
+  final Map<String, Uint8List> cache;
+
+  const _SandboxPage({
+    required this.client,
+    required this.path,
+    required this.page,
+    required this.rotation,
+    required this.pageW,
+    required this.pageH,
+    required this.targetWidth,
+    required this.cache,
+  });
+
+  @override
+  State<_SandboxPage> createState() => _SandboxPageState();
+}
+
+class _SandboxPageState extends State<_SandboxPage> {
+  Uint8List? _jpeg;
+  bool _loading = false;
+  String? _key;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SandboxPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _load();
+  }
+
+  void _load() {
+    final swap = (widget.rotation & 1) == 1;
+    final dispW = swap ? widget.pageH : widget.pageW;
+    if (dispW <= 0) return;
+    final scale = widget.targetWidth / dispW;
+    final key =
+        '${widget.path}|${widget.page}|${widget.rotation}|${(scale * 1000).round()}';
+    if (key == _key) return;
+    _key = key;
+    final cached = widget.cache[key];
+    if (cached != null) {
+      setState(() {
+        _jpeg = cached;
+        _loading = false;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _jpeg = null;
+    });
+    widget.client
+        .renderJpeg(widget.path, widget.page, scale,
+            rotation: widget.rotation)
+        .then((j) {
+      if (!mounted || key != _key) return;
+      if (j != null) widget.cache[key] = j;
+      setState(() {
+        _jpeg = j;
+        _loading = false;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      alignment: Alignment.center,
+      child: _jpeg == null
+          ? (_loading
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.broken_image, color: Colors.grey))
+          : Image.memory(_jpeg!,
+              fit: BoxFit.contain, gaplessPlayback: true),
+    );
   }
 }
 
