@@ -43,6 +43,7 @@ import 'package:lestang_outils/features/tools/hsk.dart';
 import 'package:lestang_outils/features/tools/weather.dart';
 import 'package:lestang_outils/core/workers.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/core/side_panel.dart';
 
 /* The window opens at the same logical size on every screen: a
    physical size in the runner would shrink on the dense displays (
@@ -544,38 +545,13 @@ class SidePanel extends StatelessWidget {
   /* the panel widens while the home screen shows ( lot 142 ) */
   final bool wide;
 
-  Widget _category(String key, bool light) => Padding(
-        /* the panel keeps 16 px between its buttons and the edge of
-           the window: on a tablet the fingers drift near the border,
-           a tap that misses lands on the margin, not on a tool */
-        padding: const EdgeInsets.fromLTRB(16, 10, 14, 2),
-        child: Text(translator(key).toUpperCase(),
-            style: TextStyle(
-                fontSize: kFsCaption,
-                fontWeight: FontWeight.w600,
-                letterSpacing: .6,
-                color: light ? const Color(0xff64748b) : Colors.white54)),
-      );
-
-  /* one row of the panel: two or three buttons side by side */
-  Widget _row(List<Widget> items) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: items[i]),
-              ]
-            ]),
-      );
-
   Widget _sep() => const Divider(height: 1, indent: 16, endIndent: 12);
 
   @override
   Widget build(BuildContext context) {
     final light = Theme.of(context).brightness == Brightness.light;
     Widget button(int index, Widget icon, String labelKey, String tooltipKey) =>
-        SideButton(
+        SideButtonTemplate(
           selected: selected == index,
           icon: icon,
           label: translator(labelKey),
@@ -620,40 +596,25 @@ class SidePanel extends StatelessWidget {
           'pdf-pages' => ('organiseur', 'app-pdf-pages'),
           'qr' => ('qr', 'app-qr'),
           'réglages' => ('parametres', 'parametres'),
+          /* the information button reads Infos on the panel, its
+             tooltip keeps the full name of the screen ( lot 171 ) */
+          'infos' => ('court-infos', 'infos'),
           'licences' => ('licences', 'app-licences'),
           _ => (key, key),
         };
-    /* the rows of one category: the conjugations walk two by two,
-       the tools go three by three */
-    List<List<String>> rowsOf(String cat, List<String> cards) {
-      if (cat == 'conjugaison') {
-        return [
-          for (var i = 0; i < cards.length; i += 2)
-            cards.sublist(i, i + 2 > cards.length ? cards.length : i + 2)
-        ];
-      }
-      /* the home group: the logo keeps its row to itself, the
-         settings, the information and the licences line up on one
-         horizontal level under it ( lot 166 ) */
-      if (cat == 'accueil') {
-        final rest = cards.skip(1).toList();
-        return [
-          [cards.first],
-          for (var i = 0; i < rest.length; i += 3)
-            rest.sublist(i, i + 3 > rest.length ? rest.length : i + 3)
-        ];
-      }
-      final per = cat == 'cat-hsk' ? 1 : 3;
-      return [
-        for (var i = 0; i < cards.length; i += per)
-          cards.sublist(i, i + per > cards.length ? cards.length : i + per)
-      ];
-    }
+    /* the layout of one category ( lot 171 ): the logo and the HSK
+       sit centred, one button a row, their tap zone hugs the
+       button; the conjugations walk two by two, a lone language
+       keeps the left column; the tools and the settings walk
+       three by three, the remainder keeps the left column */
+    SideLayout layoutOf(String cat) => switch (cat) {
+          'accueil' || 'cat-hsk' => SideLayout.one,
+          'conjugaison' => SideLayout.two,
+          _ => SideLayout.three,
+        };
 
     /* the cards of one category the panel shows: a hidden category
-       leaves, a disabled language of the conjugation leaves, the
-       empty settings group leaves ( its buttons live in the home
-       group now, lot 166 ) */
+       leaves, a disabled language of the conjugation leaves */
     List<String> cardsOf(String cat) => (categoryCards[cat] ?? const <String>[])
         .where((k) =>
             !k.startsWith('conj-') ||
@@ -688,90 +649,27 @@ class SidePanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            /* one category per group of the panel: the header, then
-               the rows of its cards; a separator between the groups */
+            /* one category per group of the panel: the template of
+               lot 171 draws the header and the rows, a separator
+               between the groups */
             for (var g = 0; g < visible.length; g++) ...[
               if (g > 0) _sep(),
-              /* the home group wears no header: the logo of the
-                 application opens the panel ( lot 166 ) */
-              if (visible[g] != 'accueil') _category(visible[g], light),
-              for (final row in rowsOf(visible[g], cardsOf(visible[g])))
-                _row([
-                  for (final key in row)
+              SideGroupTemplate(
+                title: translator(visible[g]),
+                /* the home group wears no header: the logo of the
+                   application opens the panel */
+                showTitle: visible[g] != 'accueil',
+                layout: layoutOf(visible[g]),
+                children: [
+                  for (final key in cardsOf(visible[g]))
                     key.startsWith('conj-')
                         ? conj(key.substring(5), cardKeys.indexOf(key))
                         : button(cardKeys.indexOf(key), iconOf(key),
                             labelsOf(key).$1, labelsOf(key).$2)
-                ]),
+                ],
+              ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/* One button of the side panel: the icon centred over its short name,
-   a 52 px touch target, the full name of the tool as a tooltip. */
-class SideButton extends StatelessWidget {
-  const SideButton(
-      {super.key,
-      required this.selected,
-      required this.icon,
-      required this.label,
-      required this.tooltip,
-      required this.onTap});
-
-  final bool selected;
-  final Widget icon;
-  final String label;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final light = Theme.of(context).brightness == Brightness.light;
-    /* the icons of the panel wear the blue of the web ( light ) or its
-       clear shade ( dark ), except the selected button which keeps the
-       tint of its container; the flags keep their own colours */
-    final iconColor = selected
-        ? scheme.onPrimaryContainer
-        : (light ? const Color(0xff2563eb) : const Color(0xff60a5fa));
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: selected ? scheme.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconTheme(data: IconThemeData(color: iconColor), child: icon),
-                /* the logo button carries no title: the label stays
-                   empty and the logo sits alone ( lot 166 ) */
-                if (label.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: kFsMicro,
-                          fontWeight: selected ? FontWeight.w600 : null,
-                          color: selected
-                              ? scheme.onPrimaryContainer
-                              : scheme.onSurface)),
-                ],
-              ],
-            ),
-          ),
         ),
       ),
     );
