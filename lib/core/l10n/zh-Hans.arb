@@ -139,6 +139,7 @@
   "pdf-pages-ecrire": "写入",
   "pdf-pages-texte-placeholder": "要写入的文字",
   "pdf-pages-marque-hors": "批注的页面不在选区中。",
+  "pdf-pages-police-manquante": "已保存，但部分文字缺少字体：请查看 assets/fonts/LISEZMOI.txt。",
   "recherche": "搜索",
   "recherche-chercher": "搜索…",
   "meteo-chercher": "添加城市…",

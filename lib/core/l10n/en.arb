@@ -139,6 +139,7 @@
   "pdf-pages-ecrire": "Write",
   "pdf-pages-texte-placeholder": "Text to write",
   "pdf-pages-marque-hors": "The annotated pages are not in the selection.",
+  "pdf-pages-police-manquante": "Saved, but some scripts lack their font: see assets/fonts/LISEZMOI.txt.",
   "recherche": "Search",
   "recherche-chercher": "Search…",
   "meteo-chercher": "Add a city…",

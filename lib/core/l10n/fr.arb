@@ -139,6 +139,7 @@
   "pdf-pages-ecrire": "Écrire",
   "pdf-pages-texte-placeholder": "Texte à écrire",
   "pdf-pages-marque-hors": "Les pages annotées ne sont pas dans la sélection.",
+  "pdf-pages-police-manquante": "Enregistré, mais certaines écritures manquent de police : voir assets/fonts/LISEZMOI.txt.",
   "recherche": "Recherche",
   "recherche-chercher": "Rechercher…",
   "meteo-chercher": "Ajouter une ville…",
