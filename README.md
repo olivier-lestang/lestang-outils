@@ -760,12 +760,98 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 172, éditeur de PDF** : la grande page de l'organiseur
+  devient un éditeur : une barre d'outils ( sélection, texte,
+  rectangle, ellipse, ligne, surlignage, main levée ) dessine des
+  annotations par-dessus la page, chaque marque se déplace à la
+  main, se retire d'un geste, et porte la couleur et la taille
+  choisies ; le texte est écrit en Helvetica vectoriel ( accents
+  compris ), le surlignage est une fusion translucide, et «
+  Enregistrer avec annotations » grave chaque marque dans le PDF
+  par mise à jour incrémentale ( octets d'origine intacts, lisible
+  par tout lecteur ), sans toucher aux pages non annotées. Le
+  tamponneur ( pdf_stamper ) parle le format PDF lui-même : xref
+  classic et flux, il refuse seulement les fichiers chiffrés (
+  le compresseur les ré-encode d'abord ). Deux tests nouveaux :
+  pdf_marks_test ( unrotate sur pages pivotées, générateur de
+  flux, échappements CP1252 ) et pdf_stamper_test ( préfixe
+  intact, /Contents en tableau, ressources héritées, page hors
+  bornes ).
+- **Lot 169, la France sur la carte de l'Europe et routes voisines
+  epurees** : la carte de l'Union emprunte la geometrie de la
+  metropole a la carte de France de la base embarquee, le contour
+  vert, les regions, les departements, les communes, les fleuves et
+  les reseaux routiers dessinent sur le polygone grossier des
+  membres ( clef fr-* dans geo_maps.dart, la geometrie se grave une
+  seule fois ), les communes attendent le zoom comme sur la carte de
+  France et les routes empruntees attendent la barre des 200 km ;
+  les chaines corrompues des routes des voisins tombent a la gravure
+  ( au-dela de 25 km par segment, l'artefact du cordeau Luxembourg
+  Jura ), le runbook tools/rebuild_geo_db.ps1 suit son cours.
+- **Lot 168, les gares du monde attendent la barre** : a l echelle de
+  la planete un anneau de gare couvre moins d un pixel, la carte
+  saupoudrait une fine poussiere violette le long des lignes rapides.
+  geo_maps garde les anneaux lgv-gares sous la barre des cent
+  kilometres, remplissage et trait ensemble : les bordures paraissent
+  a l approche du pays et de la gare, la ligne coloree reste seule
+  au reste du monde, une gare sans batiment garde sa ligne comme
+  Lorraine TGV sur le site.
+- **Lot 167, bordures coherentes des cartes** : les regions, le contour
+  national, les fleuves et les communes ne se superposaient pas aux
+  departements car regions ( FR_REGION_BORDERS_STR ) et contour
+  ( FR_OUTER_STR ) etaient des numerisations independantes du maillage.
+  build_db.py les remplace par une dissolution du maillage lui-meme :
+  dissolution_anneaux annule les aretes jumeles ( les frontieres
+  interieures partagees par deux departements ) et coud les aretes
+  restantes en anneaux, par groupe de region puis pour le contour
+  national ; les 13 regions ( 68 anneaux ) et le contour ( 51 anneaux,
+  iles comprises ) heritent ainsi exactement les sommets du maillage,
+  plus aucun decalage au pixel. collage_bords colle a 220 m pres les
+  sommets des fleuves et des communes qui longent une limite de
+  departement : un fleuve qui trace une frontiere la trace desormais
+  exactement, une ville posee sur une bordure n'en deborde plus ; les
+  communes cotieres plus fines que le maillage restent integres ( 377
+  communes debordent du cote grossier, sans amputation ). Le runbook
+  tools/rebuild_geo_db.ps1 verifie les comptages ( regions, contour,
+  departements ) apres la gravure.
+- Lot 166 : panneau lateral, pilules du site web et ascenseur gabarit.
+  La categorie Accueil ne montre plus son en-tete : le bouton maison
+  devient le logo de l'application sans titre, et Parametres,
+  Informations et Licences s'alignent sur une meme ligne sous le
+  logo ; la categorie Reglages, vide desormais, quitte le panneau
+  et reste verrouillee en derniere place de l'ordre ( Accueil
+  verrouillee en premiere, plus de poignee de tri pour les deux ).
+  Sous Conjugaison, dans l'ordre des categories, les neuf langues
+  s'affichent decalees d'une tabulation, chacune avec son
+  interrupteur : une langue desactivee quitte le panneau ( cle
+  langues-conj-cachees ). Les boutons en forme d'oeil et les
+  interrupteurs standard sont remplaces par la pilule du site web
+  ( lib/core/pill.dart, .pill de styles.css : piste 54x30, bouton
+  blanc 22 px, vert degrade a l'etat actif ), et l'ascenseur des
+  cartes vit dans un gabarit ( lib/core/scroll_area.dart ) qui le
+  tient a 16 px de la bordure droite et etire le contenu sur toute
+  la largeur de la carte : les raccourcis se centrent enfin.
 - Lot 163 : les licences quittent le bouton de la barre de titre pour une carte
   Licences du panneau lateral, a droite d'Informations ; la table des sources
   s'affiche dans le bloc principal de la fenetre ( LicencesScreen, plus de
   boite flottante, plus d'AppScope ) et gagne les bibliotheques Dart
   ( pdf, printing/pdfium, image, pdfrx, share_plus, flutter_tts, sqlite3 ) ;
   clés licences et app-licences dans les 8 langues.
+- **Lot 165, memoire de la carte du monde** : les tuiles chaudes de la couche
+  frontieres mouraient avec leur vue mais restaient dans le LRU : la cle de
+  geometrie embarque le centre recentre, la projection et la taille de la
+  fenetre, chaque panoramique reconstruisait les tuiles visibles sous une
+  nouvelle cle et les centaines d'entrees mortes ne partaient qu'en poussant
+  le plafond de 600 : quelques secondes de navigation empilaient des centaines
+  de megaoctets de Paths natifs ( la carte du monde prenait ~800 Mo de RAM ).
+  Deux garde-fous dans tile_store.dart : le changement de cle vide le cache (
+  _switchKey, les tuiles d'une vue perimee ne servent jamais la vue courante :
+  le recentrage Equal Earth decale chaque sommet d'un montant dependant de la
+  latitude, aucune matrice de canvas ne reutilise une tuile d'un autre centre )
+  et le budget kTilePointBudget ( 1,2 M de sommets stockes, _TileGeom pese ses
+  sommets, l'eviction suit la densite des tuiles au lieu du seul compte
+  d'entrees ). Deux tests dans tiles_test ( purge a la clef perimee, budget ),
+  aucune regenerance de base : tiles.db et geo.db restent inchangees.
 - Lot 164 : badges des dictionnaires sous le titre du verbe ( un badge par
   dictionnaire qui possede le verbe, ordre chronologique, Wiktionary en
   dernier, kott.db pour le tcheque ) et note d'usage en infobulle sur le
@@ -789,23 +875,6 @@ Détail du procédé :
   temps rendu par les moteurs porte sa note ) et
   dictionary_badges_test ( ordre chronologique, Wiktionary en
   dernier, un dictionnaire une seule fois ).
-- **Lot 163, éditeur de PDF** : la grande page de l'organiseur
-  devient un éditeur : une barre d'outils ( sélection, texte,
-  rectangle, ellipse, ligne, surlignage, main levée ) dessine des
-  annotations par-dessus la page, chaque marque se déplace à la
-  main, se retire d'un geste, et porte la couleur et la taille
-  choisies ; le texte est écrit en Helvetica vectoriel ( accents
-  compris ), le surlignage est une fusion translucide, et «
-  Enregistrer avec annotations » grave chaque marque dans le PDF
-  par mise à jour incrémentale ( octets d'origine intacts, lisible
-  par tout lecteur ), sans toucher aux pages non annotées. Le
-  tamponneur ( pdf_stamper ) parle le format PDF lui-même : xref
-  classic et flux, il refuse seulement les fichiers chiffrés (
-  le compresseur les ré-encode d'abord ). Deux tests nouveaux :
-  pdf_marks_test ( unrotate sur pages pivotées, générateur de
-  flux, échappements CP1252 ) et pdf_stamper_test ( préfixe
-  intact, /Contents en tableau, ressources héritées, page hors
-  bornes ).
 - **Lot 162, plein écran des blocs et grand organiseur PDF** :
   GlassCard gagne deux arguments : 'full' étire le bloc sur toute
   la zone que l'outil lui donne ( le panneau latéral et la barre
