@@ -11,9 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/core/backup.dart';
-import 'package:lestang_outils/core/card_registry.dart' show categoryKeys;
+import 'package:lestang_outils/core/card_registry.dart'
+    show categoryKeys, conjLanguages;
 import 'package:lestang_outils/core/frame_time.dart' show BlurMode, frameTimes;
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pill.dart';
 import 'package:lestang_outils/core/style.dart';
 
 enum AppThemeMode { system, light, dark }
@@ -38,13 +40,18 @@ class SettingsScreen extends StatefulWidget {
   final AppThemeMode theme;
   final List<String> categoryOrder;
   final Set<String> hiddenCategories;
+  /* the languages of the conjugation switched off: their buttons
+     leave the side panel ( lot 166 ) */
+  final Set<String> hiddenLanguages;
   final void Function(String language) onLanguage;
   final void Function(AppThemeMode theme) onTheme;
   final void Function(List<String> order) onCategoryOrder;
   final void Function(Set<String> hidden) onHiddenCategories;
+  final void Function(Set<String> hidden) onHiddenLanguages;
   const SettingsScreen(this.language, this.theme, this.categoryOrder,
-      this.hiddenCategories, this.onLanguage, this.onTheme,
-      this.onCategoryOrder, this.onHiddenCategories,
+      this.hiddenCategories, this.hiddenLanguages, this.onLanguage,
+      this.onTheme, this.onCategoryOrder, this.onHiddenCategories,
+      this.onHiddenLanguages,
       {super.key});
 
   @override
@@ -209,20 +216,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onSelected: (_) => _setBrowser(b.id),
           ),
       ]),
-      SwitchListTile(
+      /* the pill of the web ( lot 166 ): every toggle of the
+         settings reads the template of the site */
+      ListTile(
         dense: true,
-        value: _priv,
-        onChanged: _setPriv,
         title: Text(t('navigateur-prive')),
-        subtitle: Text(t('navigateur-prive-aide'), style: const TextStyle(fontSize: kFsLabel)),
+        subtitle: Text(t('navigateur-prive-aide'),
+            style: const TextStyle(fontSize: kFsLabel)),
+        trailing: PillSwitch(value: _priv, onChanged: _setPriv),
       ),
-      SwitchListTile(
+      ListTile(
         dense: true,
-        value: _perTile,
-        onChanged: _setPerTile,
         title: Text(t('navigateur-par-tuile')),
         subtitle: Text(t('navigateur-par-tuile-aide'),
             style: const TextStyle(fontSize: kFsLabel)),
+        trailing: PillSwitch(value: _perTile, onChanged: _setPerTile),
       ),
       const SizedBox(height: 16),
       /* the blur of the glass blocks ( lot 159 ): automatic ( the
@@ -265,17 +273,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       const SizedBox(height: 16),
       Text(t('defs-wikt'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
-      SwitchListTile(
+      ListTile(
         dense: true,
-        value: _wiktOnly,
-        onChanged: _toggleWikt,
         title: Text(t('defs-wikt-titre')),
-        subtitle: Text(t('defs-wikt-aide'), style: const TextStyle(fontSize: kFsLabel)),
+        subtitle: Text(t('defs-wikt-aide'),
+            style: const TextStyle(fontSize: kFsLabel)),
+        trailing: PillSwitch(value: _wiktOnly, onChanged: _toggleWikt),
       ),
       const SizedBox(height: 16),
-      /* the six categories replace the twenty cards of the old
-         order: they line up, the eye hides or shows every one of
-         them, the settings always stay visible */
+      /* the categories line up under the order of the settings: the
+         home group stays first, the settings one stays last, their
+         drag handles went away ( lot 166 ); the pill of the web
+         replaces the eye of the lots before, the languages of the
+         conjugation walk under their category, one tab to their
+         right, every one of them switches on its own */
       Text(t('ordre-categories'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
@@ -288,32 +299,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (newIndex > oldIndex) newIndex--;
             final e = list.removeAt(oldIndex);
             list.insert(newIndex, e);
+            /* the home group never leaves the first place, the
+               settings never leave the last ( lot 166 ) */
+            list
+              ..remove('accueil')
+              ..remove('réglages');
+            list.insert(0, 'accueil');
+            list.add('réglages');
             widget.onCategoryOrder(list);
           },
           itemBuilder: (context, i) {
             final cat = widget.categoryOrder[i];
+            final locked = cat == 'accueil' || cat == 'réglages';
             final hidden = widget.hiddenCategories.contains(cat);
-            return ListTile(
+            final row = ListTile(
               key: ValueKey(cat),
               dense: true,
-              leading: const Icon(Icons.drag_handle),
+              leading: locked ? null : const Icon(Icons.drag_handle),
               title: Text(t(cat),
                   style: TextStyle(color: hidden ? Colors.grey : null)),
-              /* the push button of the visible categories: the
-                 settings one carries none, it never leaves */
-              trailing: cat == 'réglages'
+              /* the pill of the web carries the visible categories:
+                 the locked ones carry none, they never leave */
+              trailing: locked
                   ? null
-                  : IconButton(
-                      tooltip: hidden ? t('afficher') : t('masquer'),
-                      icon: Icon(hidden
-                          ? Icons.visibility_off
-                          : Icons.visibility),
-                      onPressed: () {
+                  : PillSwitch(
+                      value: !hidden,
+                      onChanged: (v) {
                         final set = {...widget.hiddenCategories};
-                        hidden ? set.remove(cat) : set.add(cat);
+                        v ? set.remove(cat) : set.add(cat);
                         widget.onHiddenCategories(set);
                       },
                     ),
+            );
+            /* the nine languages of the conjugation under their
+               category: a tab to their right, the pill switches
+               every one of them, a disabled language leaves the
+               side panel ( lot 166 ) */
+            if (cat != 'conjugaison') return row;
+            return Column(
+              key: ValueKey(cat),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                row,
+                for (final lang in conjLanguages)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 32),
+                    child: ListTile(
+                      dense: true,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 16),
+                      title: Text(t('court-$lang')),
+                      trailing: PillSwitch(
+                        value: !widget.hiddenLanguages.contains(lang),
+                        onChanged: (v) {
+                          final set = {...widget.hiddenLanguages};
+                          v ? set.remove(lang) : set.add(lang);
+                          widget.onHiddenLanguages(set);
+                        },
+                      ),
+                    ),
+                  ),
+              ],
             );
           },
         ),

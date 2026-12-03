@@ -141,7 +141,8 @@ Future<void> _settings(WidgetTester tester) async {
   await tester.pumpWidget(MaterialApp(
       home: Scaffold(
           body: SettingsScreen('fr', AppThemeMode.system, const [],
-              const {}, (_) {}, (_) {}, (_) {}, (_) {}))));
+              const {}, const {}, (_) {}, (_) {}, (_) {}, (_) {},
+              (_) {}))));
   expect(find.text('Flou des blocs'), findsOneWidget);
   expect(find.text('Automatique'), findsOneWidget);
   expect(find.text('Activé'), findsOneWidget);

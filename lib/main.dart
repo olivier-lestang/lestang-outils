@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:screen_retriever/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
@@ -165,6 +166,9 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   int _page = 0;
   List<String> _catOrder = categoryKeys;
   Set<String> _catHidden = {};
+  /* the languages of the conjugation the user switched off: their
+     buttons leave the side panel ( lot 166 ) */
+  Set<String> _langHidden = {};
 
   /* the panel shows the cards in the fixed order of the registry: the
      order of the categories moves the groups of the panel, the
@@ -327,12 +331,14 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     final t = await readTheme();
     final catOrder = await readCategoryOrder();
     final catHidden = await readHiddenCategories();
+    final langHidden = await readHiddenLanguages();
     if (mounted) {
       setState(() {
         _language = l;
         _theme = t;
         _catOrder = catOrder;
         _catHidden = catHidden;
+        _langHidden = langHidden;
       });
     }
   }
@@ -379,6 +385,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
               translator: translator,
               categoryOrder: _catOrder,
               hiddenCategories: _catHidden,
+              hiddenLanguages: _langHidden,
               wide: _navKey() == 'accueil',
             ),
             const VerticalDivider(width: 0),
@@ -478,7 +485,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return PasswordScreen(translator);
       case 'réglages':
         return SettingsScreen(_language, _theme, _catOrder, _catHidden,
-            (l) async {
+            _langHidden, (l) async {
           final p = await SharedPreferences.getInstance();
           await p.setString('langue', l);
           setState(() => _language = l);
@@ -498,6 +505,9 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         }, (catHidden) async {
           await writeHiddenCategories(catHidden);
           setState(() => _catHidden = catHidden);
+        }, (langHidden) async {
+          await writeHiddenLanguages(langHidden);
+          setState(() => _langHidden = langHidden);
         });
       case 'infos':
         return InfoScreen(translator);
@@ -520,6 +530,7 @@ class SidePanel extends StatelessWidget {
       required this.translator,
       required this.categoryOrder,
       required this.hiddenCategories,
+      required this.hiddenLanguages,
       this.wide = false});
 
   final int selected;
@@ -527,6 +538,9 @@ class SidePanel extends StatelessWidget {
   final Translator translator;
   final List<String> categoryOrder;
   final Set<String> hiddenCategories;
+  /* the languages of the conjugation switched off in the settings:
+     their buttons leave the panel ( lot 166 ) */
+  final Set<String> hiddenLanguages;
   /* the panel widens while the home screen shows ( lot 142 ) */
   final bool wide;
 
@@ -570,9 +584,11 @@ class SidePanel extends StatelessWidget {
         );
     Widget conj(String language, int index) =>
         button(index, plainFlag(language), 'court-$language', 'conj-$language');
-    /* the icon of one card of the registry */
+    /* the icon of one card of the registry: the home button wears the
+       logo of the application, no house, no title ( lot 166 ) */
     Widget iconOf(String key) => switch (key) {
-          'accueil' => const Icon(Icons.home_outlined),
+          'accueil' => SvgPicture.asset('assets/icon/app-icon.svg',
+              height: 30, fit: BoxFit.contain),
           'hsk' => chinaFlag(),
           'france' => const CardIcon('france'),
           'union' => const CardIcon('europe'),
@@ -593,6 +609,9 @@ class SidePanel extends StatelessWidget {
     /* the short name and the tooltip of one card: the label of the
        panel and the full name of the tool differ for many cards */
     (String, String) labelsOf(String key) => switch (key) {
+          /* the logo button carries its tooltip alone: the home
+             group shows no title under the logo ( lot 166 ) */
+          'accueil' => ('', 'accueil'),
           'france' => ('france', 'app-france'),
           'union' => ('europe', 'app-union'),
           'monde' => ('monde', 'app-monde'),
@@ -606,35 +625,47 @@ class SidePanel extends StatelessWidget {
         };
     /* the rows of one category: the conjugations walk two by two,
        the tools go three by three */
-    List<List<String>> rowsOf(String cat) {
-      final cards = categoryCards[cat] ?? const <String>[];
+    List<List<String>> rowsOf(String cat, List<String> cards) {
       if (cat == 'conjugaison') {
         return [
           for (var i = 0; i < cards.length; i += 2)
             cards.sublist(i, i + 2 > cards.length ? cards.length : i + 2)
         ];
       }
-      /* the settings card keeps its row to itself, the licences line
-         up to the right of the information card ( lot 163 ) */
-      if (cat == 'réglages') {
+      /* the home group: the logo keeps its row to itself, the
+         settings, the information and the licences line up on one
+         horizontal level under it ( lot 166 ) */
+      if (cat == 'accueil') {
         final rest = cards.skip(1).toList();
         return [
           [cards.first],
-          for (var i = 0; i < rest.length; i += 2)
-            rest.sublist(i, i + 2 > rest.length ? rest.length : i + 2)
+          for (var i = 0; i < rest.length; i += 3)
+            rest.sublist(i, i + 3 > rest.length ? rest.length : i + 3)
         ];
       }
-      final per = cat == 'cat-hsk' || cat == 'accueil' ? 1 : 3;
+      final per = cat == 'cat-hsk' ? 1 : 3;
       return [
         for (var i = 0; i < cards.length; i += per)
           cards.sublist(i, i + per > cards.length ? cards.length : i + per)
       ];
     }
 
+    /* the cards of one category the panel shows: a hidden category
+       leaves, a disabled language of the conjugation leaves, the
+       empty settings group leaves ( its buttons live in the home
+       group now, lot 166 ) */
+    List<String> cardsOf(String cat) => (categoryCards[cat] ?? const <String>[])
+        .where((k) =>
+            !k.startsWith('conj-') ||
+            !hiddenLanguages.contains(k.substring(5)))
+        .toList();
+
     /* the visible categories in the order of the settings: a hidden
        one leaves the panel, its buttons never leave the registry */
-    final visible =
-        categoryOrder.where((c) => !hiddenCategories.contains(c)).toList();
+    final visible = categoryOrder
+        .where((c) => !hiddenCategories.contains(c))
+        .where((c) => cardsOf(c).isNotEmpty)
+        .toList();
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
@@ -661,8 +692,10 @@ class SidePanel extends StatelessWidget {
                the rows of its cards; a separator between the groups */
             for (var g = 0; g < visible.length; g++) ...[
               if (g > 0) _sep(),
-              _category(visible[g], light),
-              for (final row in rowsOf(visible[g]))
+              /* the home group wears no header: the logo of the
+                 application opens the panel ( lot 166 ) */
+              if (visible[g] != 'accueil') _category(visible[g], light),
+              for (final row in rowsOf(visible[g], cardsOf(visible[g])))
                 _row([
                   for (final key in row)
                     key.startsWith('conj-')
@@ -721,17 +754,21 @@ class SideButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconTheme(data: IconThemeData(color: iconColor), child: icon),
-                const SizedBox(height: 4),
-                Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: kFsMicro,
-                        fontWeight: selected ? FontWeight.w600 : null,
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurface)),
+                /* the logo button carries no title: the label stays
+                   empty and the logo sits alone ( lot 166 ) */
+                if (label.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: kFsMicro,
+                          fontWeight: selected ? FontWeight.w600 : null,
+                          color: selected
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurface)),
+                ],
               ],
             ),
           ),

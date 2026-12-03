@@ -47,10 +47,14 @@ const categoryKeys = <String>[
 ];
 
 /* the cards of one category, the membership of the side panel: the
-   rows of the panel read it */
+   rows of the panel read it. The home group carries the logo, the
+   settings, the information and the licences on one line under it
+   ( lot 166 ); the settings category keeps its place in the order
+   of the settings, first and last locked, its buttons live in the
+   home group now and the panel skips the empty group */
 /// The cards of each category, the groups the panel walks through.
 const categoryCards = <String, List<String>>{
-  'accueil': ['accueil'],
+  'accueil': ['accueil', 'réglages', 'infos', 'licences'],
   'conjugaison': [
     'conj-fr', 'conj-en', 'conj-es', 'conj-de', 'conj-it', 'conj-pt',
     'conj-pl', 'conj-cs', 'conj-ro',
@@ -59,8 +63,15 @@ const categoryCards = <String, List<String>>{
   'cartes': ['france', 'union', 'monde'],
   'cat-internet': ['météo', 'recherche', 'raccourcis'],
   'cat-outils': ['pdf', 'pdf-pages', 'qr', 'motdepasse'],
-  'réglages': ['réglages', 'infos', 'licences'],
+  'réglages': [],
 };
+
+/* the nine languages of the conjugation: the settings switch every
+   one of them, a disabled language leaves the side panel */
+/// The languages of the conjugation cards, in their registry order.
+const conjLanguages = <String>[
+  'fr', 'en', 'es', 'de', 'it', 'pt', 'pl', 'cs', 'ro',
+];
 
 /* the persisted order of the categories: the unknown ones drop out, a
    new category lines up at its registry place */
@@ -90,18 +101,34 @@ Future<void> writeCategoryOrder(List<String> order) async {
   await p.setStringList('ordre-categories', order);
 }
 
-/* the categories the user hides: the settings always stay, the panel
-   skips the others */
+/* the categories the user hides: the home group and the settings
+   one always stay, the panel skips the others */
 /// The categories hidden from the side panel in the settings.
 Future<Set<String>> readHiddenCategories() async {
   final p = await SharedPreferences.getInstance();
   final raw = p.getStringList('categories-cachees') ?? const [];
-  return raw.where((c) => c != 'réglages').toSet();
+  return raw
+      .where((c) => c != 'réglages' && c != 'accueil')
+      .toSet();
 }
 
 Future<void> writeHiddenCategories(Set<String> hidden) async {
   final p = await SharedPreferences.getInstance();
   await p.setStringList('categories-cachees', hidden.toList());
+}
+
+/* the languages the user switches off: a disabled language of the
+   conjugation leaves the side panel the way a hidden category does */
+/// The languages of the conjugation switched off in the settings.
+Future<Set<String>> readHiddenLanguages() async {
+  final p = await SharedPreferences.getInstance();
+  final raw = p.getStringList('langues-conj-cachees') ?? const [];
+  return raw.where(conjLanguages.contains).toSet();
+}
+
+Future<void> writeHiddenLanguages(Set<String> hidden) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setStringList('langues-conj-cachees', hidden.toList());
 }
 
 Future<List<String>> readOrder() async {

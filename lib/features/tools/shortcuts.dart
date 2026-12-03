@@ -29,6 +29,7 @@ import 'package:lestang_outils/core/fit_text.dart';
 import 'package:lestang_outils/core/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/floating_box.dart';
+import 'package:lestang_outils/core/scroll_area.dart';
 import 'package:lestang_outils/core/style.dart';
 
 /* the numbers of the tiles of the web: 104 px wide, 8 px of inner
@@ -497,26 +498,26 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
          content itself */
       padding: 0,
       child: LayoutBuilder(builder: (context, constraints) {
-        /* the area of the tiles: the scrollbar over a scroll view the
-           list fills, capped at the height of the card when the
-           constraints bound one ( the first frames of the native
+        /* the area of the tiles reads the template of the card ( lot
+           166 ): the scrollbar rides 16 px off the right border of
+           the card, the content stretches to the full width of the
+           card, the runs of the grid and the rows of the list centre
+           against the card and no longer against the shrunken block
+           of the scroll child; the height stays capped at the one
+           the constraints bound ( the first frames of the native
            window of Windows and the ListView of the tests arrive
            without a bound, the grid renders loose there the way it
-           always did, Lot 124 ). The scroll view carries the margins
-           of the content on its left and at its bottom: the thumb
-           alone reaches the border */
-        final area = Scrollbar(
-          thumbVisibility: _needScroll,
+           always did, Lot 124 ) */
+        final area = ScrollArea(
           controller: _scroll,
-          child: SingleChildScrollView(
-            controller: _scroll,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(48, 0, 48, 48),
-              child: _view == 'liste'
-                  ? _listBody(order, dark)
-                  : _gridBody(order, dark),
-            ),
-          ),
+          thumbVisible: _needScroll,
+          /* the content keeps its 48 px of air on its left and at its
+             bottom, its 32 px plus the 16 px band of the thumb make
+             the 48 px of the right margin */
+          padding: const EdgeInsets.fromLTRB(48, 0, 32, 48),
+          child: _view == 'liste'
+              ? _listBody(order, dark)
+              : _gridBody(order, dark),
         );
         final header = Padding(
           padding: const EdgeInsets.fromLTRB(48, 48, 48, 8),

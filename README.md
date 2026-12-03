@@ -760,6 +760,23 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- Lot 166 : panneau lateral, pilules du site web et ascenseur gabarit.
+  La categorie Accueil ne montre plus son en-tete : le bouton maison
+  devient le logo de l'application sans titre, et Parametres,
+  Informations et Licences s'alignent sur une meme ligne sous le
+  logo ; la categorie Reglages, vide desormais, quitte le panneau
+  et reste verrouillee en derniere place de l'ordre ( Accueil
+  verrouillee en premiere, plus de poignee de tri pour les deux ).
+  Sous Conjugaison, dans l'ordre des categories, les neuf langues
+  s'affichent decalees d'une tabulation, chacune avec son
+  interrupteur : une langue desactivee quitte le panneau ( cle
+  langues-conj-cachees ). Les boutons en forme d'oeil et les
+  interrupteurs standard sont remplaces par la pilule du site web
+  ( lib/core/pill.dart, .pill de styles.css : piste 54x30, bouton
+  blanc 22 px, vert degrade a l'etat actif ), et l'ascenseur des
+  cartes vit dans un gabarit ( lib/core/scroll_area.dart ) qui le
+  tient a 16 px de la bordure droite et etire le contenu sur toute
+  la largeur de la carte : les raccourcis se centrent enfin.
 - Lot 163 : les licences quittent le bouton de la barre de titre pour une carte
   Licences du panneau lateral, a droite d'Informations ; la table des sources
   s'affiche dans le bloc principal de la fenetre ( LicencesScreen, plus de
