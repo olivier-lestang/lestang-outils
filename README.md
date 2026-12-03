@@ -783,10 +783,20 @@ Détail du procédé :
   plus petit que sept, le contour reprend la main a l approche du
   batiment, la forme d une gare se lit a chaque echelle et la
   carte du monde garde ses lignes seules au-dela de la barre. La
-  gravure ne garde aussi que les gares desservies : la colle de
-  deux kilometres du gel attrapait les batiments qui longent la
-  ligne sans l emprunter, world_lgv resserre a cent cinquante
-  metres du trace, 2314 bordures restent sur les 3880 du gel.
+  gravure ne garde aussi que les gares desservies : la geometrie
+  ne le dit pas, le Shinkansen passe sous Atami sans s y arreter
+  et les corridors japonais portent leurs gares classiques cote a
+  cote, seuls les services savent ou les trains s arretent. Le
+  gel passe en LG3 : les relations route=train qui roulent sur
+  les voies grande vitesse figent leurs points d arret ( role
+  stop, platform, station ou halt ), une gare est desservie quand
+  son batiment porte un role d arret ou qu un point d arret vit
+  dans son anneau ou a moins de deux cent cinquante metres, le
+  champ desservie voyage avec chaque bordure du gel. Et les gares
+  sans batiment dans OpenStreetMap ( le Maroc, l Arabie saoudite,
+  la Chine ) vivent en noeuds railway=station : leur gravure
+  dessine un carre de quarante metres quand un service s y
+  arrete, la vraie bordure reste le privilege des batiments.
 - **Lot 169, la France sur la carte de l'Europe et routes voisines
   epurees** : la carte de l'Union emprunte la geometrie de la
   metropole a la carte de France de la base embarquee, le contour

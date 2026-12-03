@@ -18,20 +18,37 @@ geles dans world-lgv.b64 ( gzip + base64, comme world-rivers.b64 ) :
     metro ). Le lot 159 grave les BORDURES des batiments : les
     polygones building=train_station et les aires railway=station,
     hors metro, tram, monorail et funiculaire, a moins de deux
-    kilometres d un troncon garde. Une gare sans batiment dans OSM
-    ne grave rien : elle reste sur sa ligne coloree, comme
-    Lorraine TGV sur le site. Le format du gel passe de LG1 a LG2,
-    le champ info des bulles part avec les points.
+    kilometres d un troncon garde. Une gare sans batiment vit en
+    NOEUD railway=station ( le Maroc, l Arabie saoudite, la
+    Chine ) : le noeud se fige en point et la gravure le dessine
+    en carre de quarante metres, la vraie bordure reste le
+    privilege des batiments, Lorraine TGV reste sur sa ligne
+    coloree sur le site de la France.
+  - le verdict desservie ( lot 170 ) : la geometrie ne le dit
+    pas, le Shinkansen passe sous Atami sans s y arreter, les
+    corridors japonais portent leurs gares classiques cote a
+    cote, les batiments chinois touchent la voie sans la
+    traverser. Seuls les SERVICES savent ou les trains s arretent
+    : les relations route=train qui comptent un troncon grande
+    vitesse parmi leurs membres figent leurs points d arret (
+    role stop, platform, station ou halt, les noeuds en
+    coordonnees et les quais en sommets ), une gare est desservie
+    quand son batiment porte un role d arret ou qu un point d
+    arret vit dans son anneau ou a moins de deux cent cinquante
+    metres. Le verdict s applique aux bordures et aux points des
+    gares sans batiment. Le gel passe de LG2 a LG3, le champ
+    desservie voyage avec chaque bordure et chaque point.
 
 Les LGV de la France et de l Union restent celles de la base,
 converties en lon/lat comme au lot 153 : la couche monde/lgv se
 reconstruit ENTIEREMENT a chaque passage ( idempotent ), les gares
-vivent dans features, couche monde/lgv-gares ( des anneaux ), et le
---ecrire efface aussi les points monde/lgv-stations du lot 156.
-La gravure ne garde que les gares desservies ( lot 170 ) : un
-batiment dont un sommet vit a moins de cent cinquante metres d un
-segment du trace, la colle de deux kilometres du gel gardait aussi
-les batiments qui longent la ligne sans l emprunter.
+vivent dans features, couche monde/lgv-gares ( des anneaux et des
+carres ), et le --ecrire efface aussi les points monde/lgv-stations
+du lot 156.
+La gravure ne garde que les gares desservies ( lot 170 ) : le
+premier jet collait les bordures a cent cinquante metres du trace
+et gardait les batiments qui longent la ligne sans l emprunter,
+les services qui roulent sur les voies ont le dernier mot.
 
 Usage :
   python tools/maps/world_lgv.py --telecharger
@@ -39,9 +56,10 @@ Usage :
       regenere world-lgv.b64 ; a lancer une fois, sur une machine
       connectee, avec de la patience ( quelques minutes ) ;
   python tools/maps/world_lgv.py --gares-seules
-      garde les lignes du gel actuel et ne retélécharge que les
-      batiments de gares : la voie du lot 159, quand les lignes
-      sont deja gelees ;
+      garde les lignes du gel actuel et retélécharge les batiments
+      de gares ET les services grande vitesse qui disent leurs
+      arrets : la voie du lot 159 quand les lignes sont deja
+      gelees, le verdict desservie du lot 170 exige les services ;
   python tools/maps/world_lgv.py [--telecharger|--gares-seules]
       --cache dossier
       garde chaque reponse brute d Overpass dans le dossier : une
@@ -52,8 +70,8 @@ Usage :
       pays et n ecrit rien ;
   python tools/maps/world_lgv.py --ecrire [chemin de geo.db]
       grave monde/lgv et monde/lgv-gares ( defaut
-      assets/db/geo.db ), ne grave que les gares desservies ( colle
-      de cent cinquante metres, lot 170 ), efface
+      assets/db/geo.db ), ne grave que les gares desservies ( le
+      champ du gel LG3, lot 170 ), efface
       monde/lgv-stations, puis meta + versions.json.
 
 SPDX-License-Identifier: MIT.
@@ -66,15 +84,17 @@ import math
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 FIGE = os.path.join(ICI, 'world-lgv.b64')
-MAGIC = 'LG2'
+MAGIC = 'LG3'
 DP_EPS = 0.01      # degres, la maille des fleuves du lot 153
 GARE_KM = 2.0      # une gare colle a son trace a moins de deux km
-DESSERVIE_KM = 0.15  # une gare desservie touche son trace : 150 m
+SPOT_KM = 0.25     # un point d arret sert sa gare : 250 m ou moins
+ROLES_ARRET = ('stop', 'platform', 'station', 'halt')
 CELL = 0.05        # la maille de la grille de collage, en degres
 
 # les modes urbains ne sont pas des gares de grandes lignes : le
@@ -129,13 +149,18 @@ PAYS = {
 MAGLEV = ('Chine ( maglev )', (30.8, 121.3, 31.5, 122.0))
 
 
-def requete(q):
+def requete(q, attente=None):
     """Un POST Overpass : les miroirs tombent en cascade, seize
     essais au total ; un essai ne garde jamais la main plus de
     quatre minutes ( un miroir muet rend la main en une minute et
     demie, une grosse tuile de la Chine garde le temps de
-    repondre ). Avec --cache, la reponse gele et la relance
-    repart de la sans reposer la question."""
+    repondre ), sauf attente passee pour une requete lourde ( la
+    recursion des services ). Un refus 400 arrete tout de suite :
+    la requete ne plait pas au serveur, reessayer quinze fois ne
+    la rendra pas correcte, et le corps de la reponse, celui qui
+    explique le refus, se lit dans le message. Avec --cache, la
+    reponse gele et la relance repart de la sans reposer la
+    question."""
     if _cache[0]:
         p = os.path.join(_cache[0],
                          hashlib.md5(q.encode('utf-8')).hexdigest()
@@ -148,7 +173,9 @@ def requete(q):
     for essai in range(1, 17):
         i = (_gagnant[0] + essai - 1) % len(MIROIRS)
         url = MIROIRS[i]
-        if essai <= 3:
+        if attente:
+            delai = attente
+        elif essai <= 3:
             delai = 90
         elif essai <= 8:
             delai = 150
@@ -165,6 +192,23 @@ def requete(q):
                 with open(p, 'wb') as f:
                     f.write(json.dumps(reponse).encode('utf-8'))
             return reponse
+        except urllib.error.HTTPError as e:
+            texte = ''
+            try:
+                texte = ' '.join(
+                    e.read()[:400].decode('utf-8', 'replace')
+                    .split())
+            except Exception:
+                pass
+            if e.code == 400:
+                raise SystemExit(
+                    'Overpass refuse la requete ( %s ) : %s'
+                    % (url.split('/')[2], texte))
+            derniere = e
+            print('  miroir muet ( %s ), essai %d a %d s : %s %s'
+                  % (url.split('/')[2], essai, delai, e,
+                     ('' if not texte else '| ' + texte)))
+            time.sleep(min(20, 2 * essai))
         except Exception as e:
             derniere = e
             print('  miroir muet ( %s ), essai %d a %d s : %s'
@@ -268,11 +312,13 @@ def anneau_de(el):
 
 def telecharger(gares_seules=False):
     """Interroge Overpass pays par pays puis fige le resultat ;
-    gares_seules garde les lignes du gel actuel ( LG1 ou LG2 ) et
-    ne retélécharge que les batiments."""
+    gares_seules garde les lignes du gel actuel et retélécharge les
+    batiments de gares ET les services grande vitesse, le verdict
+    desservie ( lot 170 ) se fige avec chaque bordure ( LG3 )."""
     from world_overlays import dp
     lignes, gares = [], []
     vus_troncons, vus_sorties = set(), set()
+    servis_tous, spots_tous = set(), []
     gelees = None
     if gares_seules:
         if not os.path.exists(FIGE):
@@ -292,6 +338,8 @@ def telecharger(gares_seules=False):
         total, total_gares = 0, 0
         nos_lignes = lignes_de(pays) or []
         vus_batiments = set()
+        noeuds_pays, quais_pays = set(), set()
+        services_pays = 0
         for boite in boites:
             bb = boite_txt(boite)
             if gelees is None:
@@ -334,15 +382,35 @@ def telecharger(gares_seules=False):
                     total += 1
             # les gares de la boite : les batiments, ways et
             # relations, leurs anneaux se collent apres au reseau
-            # du pays par la grille de cellules
+            # du pays par la grille de cellules ; les gares sans
+            # batiment vivent en noeuds railway=station, le noeud
+            # se fige en point et la gravure dessinera son carre
             q = ('[out:json][timeout:300];'
                  '(way["building"="train_station"]%s;'
                  'way["railway"="station"]%s;'
                  'relation["building"="train_station"]%s;'
-                 'relation["railway"="station"]%s;);'
-                 'out geom;' % (bb, bb, bb, bb))
+                 'relation["railway"="station"]%s;'
+                 'node["railway"="station"]%s;);'
+                 'out geom;' % (bb, bb, bb, bb, bb))
             r = requete(q)
             for el in r.get('elements', []):
+                if el.get('type') == 'node':
+                    # une gare sans batiment : le noeud garde ses
+                    # coordonnees, pas d anneau, la gravure fera
+                    # un carre ( lot 170 )
+                    tags = el.get('tags', {})
+                    if not gare_garde(tags):
+                        continue
+                    if ('node', el['id']) in vus_batiments:
+                        continue
+                    vus_batiments.add(('node', el['id']))
+                    nos_lignes.append({'gare': True, 'point': True,
+                                       'pays': pays,
+                                       'id': ('node', el['id']),
+                                       'nom': nom_de(tags),
+                                       'pts': [(el['lon'],
+                                                el['lat'])]})
+                    continue
                 if el.get('type') not in ('way', 'relation'):
                     continue
                 if (el['type'], el['id']) in vus_batiments:
@@ -356,6 +424,19 @@ def telecharger(gares_seules=False):
                                        'id': (el['type'], el['id']),
                                        'nom': nom_de(tags),
                                        'pts': pts})
+            # les services grande vitesse de la boite et leurs
+            # arrets ( lot 170 ) : le verdict desservie se fige
+            # avec la bordure, la requete repasse par les voies
+            # comme le telechargement des troncons
+            s, no, qu, nb = arrets_de(
+                requete_services(bb, monorail, mini))
+            # update, pas |= : la relecture relie le nom et le
+            # ferait vivre dans la fermeture, la methode touche
+            # l ensemble du telechargement
+            servis_tous.update(s)
+            noeuds_pays |= no
+            quais_pays |= qu
+            services_pays += nb
         # le collage : un batiment garde quand un de ses sommets
         # vit a moins de deux kilometres d un troncon ; la grille
         # couvre les sommets ET les segments ( la simplification
@@ -417,17 +498,36 @@ def telecharger(gares_seules=False):
                 continue
             vus_sorties.add(cle)
             gares.append({'pays': pays, 'nom': g['nom'],
+                          'osm': g['id'],
+                          'point': g.get('point', False),
                           'pts': [list(p) for p in g['pts']]})
             total_gares += 1
         if gelees is None:
             lignes.extend([l for l in nos_lignes if 'gare' not in l])
-        print('%s : %d troncons, %d gares'
+        spots_tous.extend(coords_de('node', noeuds_pays))
+        spots_tous.extend(coords_de('way', quais_pays))
+        print('%s : %d troncons, %d gares, %d services'
               % (pays, len([l for l in nos_lignes
-                            if 'gare' not in l]), total_gares))
+                            if 'gare' not in l]), total_gares,
+                 services_pays))
 
     for pays, (mini, boites) in PAYS.items():
         chercher(pays, mini, boites)
     chercher(MAGLEV[0], 300, [MAGLEV[1]], monorail=True)
+
+    # le verdict desservie ( lot 170 ) : chaque bordure garde
+    # l arret d un service grande vitesse porte par son batiment,
+    # ou vivant dans son anneau, ou a moins de deux cent cinquante
+    # metres de son bord
+    grille_spots = {}
+    for x, y in spots_tous:
+        c = (int(math.floor(x / CELL)), int(math.floor(y / CELL)))
+        grille_spots.setdefault(c, []).append((x, y))
+    for g in gares:
+        g['desservie'] = desservie_de(g, servis_tous, grille_spots)
+    print('%d points d arret, %d gares desservies sur %d'
+          % (len(spots_tous),
+             sum(1 for g in gares if g['desservie']), len(gares)))
 
     corps = json.dumps({'lignes': lignes, 'gares': gares},
                        ensure_ascii=False, indent=1)
@@ -455,67 +555,176 @@ def dist_seg_km(px, py, x1, y1, x2, y2):
     return math.hypot(ax - t * bx, ay - t * by)
 
 
-def gares_desservies(lignes, gares):
-    """Les gares dont un sommet touche un segment du trace a moins
-    de cent cinquante metres ( lot 170 ) : la grille couvre les
-    sommets ET les segments comme au telechargement, la distance
-    se mesure au segment, pas au sommet."""
+def requete_services(bb, monorail, mini):
+    """Les services qui roulent sur les voies grande vitesse de la
+    boite ( lot 170 ) : les relations route=train ( le maglev de
+    Shanghai porte aussi route=monorail ) qui comptent un troncon
+    grande vitesse parmi leurs membres, avec la liste complete de
+    leurs membres ( le out du corps la rend ). La geometrie d une
+    gare ne dit pas si les trains s y arretent, seul le service
+    le sait. La recursion au-dessus des voies se laisse du temps :
+    une grosse tuile de la Chine compte des milliers de troncons."""
+    if monorail:
+        q = ('[out:json][timeout:600];'
+             'way["railway"="monorail"]["maxspeed"~"%s"]%s;'
+             'rel(bw)["route"~"^(train|monorail)$"];'
+             'out;' % (regex_vitesse(mini), bb))
+    else:
+        q = ('[out:json][timeout:600];'
+             '(way["railway"="rail"]["highspeed"="yes"]%s;'
+             'way["railway"="rail"]["maxspeed"~"%s"]%s;);'
+             'rel(bw)["route"="train"];'
+             'out;' % (bb, regex_vitesse(mini), bb))
+    return requete(q, attente=360)
+
+
+def arrets_de(reponse):
+    """Les arrets des services renvoyes par requete_services : les
+    elements qui portent un role d arret ( le batiment de gare
+    lui-meme parfois ), les noeuds d arret a requeter en
+    coordonnees, les quais a requeter en sommets, et le nombre de
+    services vus."""
+    servis, noeuds, quais = set(), set(), set()
+    services = 0
+    for el in reponse.get('elements', []):
+        if el.get('type') != 'relation':
+            continue
+        tags = el.get('tags', {})
+        if tags.get('disused') == 'yes' or tags.get('construction'):
+            continue
+        services += 1
+        for m in el.get('members', []):
+            if m.get('role') not in ROLES_ARRET:
+                continue
+            servis.add((m.get('type'), m.get('ref')))
+            if m.get('type') == 'node':
+                noeuds.add(m['ref'])
+            elif m.get('type') == 'way':
+                quais.add(m['ref'])
+    return servis, noeuds, quais, services
+
+
+def coords_de(nature, ids, taille=800):
+    """La geometrie des points d arret d un pays : les noeuds en
+    lon/lat, les quais en leurs sommets, par paquets pour epargner
+    les miroirs ( lot 170 )."""
+    points = []
+    ids = sorted(ids)
+    for i in range(0, len(ids), taille):
+        lot = ','.join(str(n) for n in ids[i:i + taille])
+        if nature == 'node':
+            q = ('[out:json][timeout:300];node(id:%s);out;' % lot)
+        else:
+            q = ('[out:json][timeout:300];way(id:%s);out geom;'
+                 % lot)
+        for el in requete(q).get('elements', []):
+            if nature == 'node':
+                points.append((el['lon'], el['lat']))
+            else:
+                for g in el.get('geometry', []):
+                    points.append((g['lon'], g['lat']))
+    return points
+
+
+def dedans(x, y, pts):
+    """Le ray casting : le point vit-il dans l anneau."""
+    n = len(pts)
+    interieur = False
+    j = n - 1
+    for i in range(n):
+        xi, yi = pts[i]
+        xj, yj = pts[j]
+        if ((yi > y) != (yj > y)) and \
+                (x < (xj - xi) * (y - yi) / (yj - yi) + xi):
+            interieur = not interieur
+        j = i
+    return interieur
+
+
+def desservie_de(g, servis, grille_spots):
+    """Vrai quand un service grande vitesse s arrete dans la gare (
+    lot 170 ) : son batiment porte un role d arret d un service,
+    ou un point d arret vit dans son anneau ou a moins de deux
+    cent cinquante metres de son bord."""
+    if tuple(g.get('osm', ())) in servis:
+        return True
+    pts = g['pts']
+    cx0 = int(math.floor(min(p[0] for p in pts) / CELL)) - 1
+    cx1 = int(math.floor(max(p[0] for p in pts) / CELL)) + 1
+    cy0 = int(math.floor(min(p[1] for p in pts) / CELL)) - 1
+    cy1 = int(math.floor(max(p[1] for p in pts) / CELL)) + 1
+    n = len(pts)
+    for cx in range(cx0, cx1 + 1):
+        for cy in range(cy0, cy1 + 1):
+            for x, y in grille_spots.get((cx, cy), ()):
+                if dedans(x, y, pts):
+                    return True
+                for j in range(n):
+                    q1 = pts[j]
+                    q2 = pts[(j + 1) % n]
+                    if dist_seg_km(x, y, q1[0], q1[1],
+                                   q2[0], q2[1]) <= SPOT_KM:
+                        return True
+    return False
+
+
+def carre_de(lon, lat):
+    """Les quatre coins du carre d une gare sans batiment ( lot
+    170 ) : quarante metres de cote, la vraie bordure reste le
+    privilege des batiments, le carre remplace l absente."""
+    d = 0.00018 / max(0.2, math.cos(math.radians(lat)))
+    return [[lon - d, lat - 0.00018], [lon + d, lat - 0.00018],
+            [lon + d, lat + 0.00018], [lon - d, lat + 0.00018]]
+
+
+def gardees_finales(gardees):
+    """Les bordures puis les carres a graver ( lot 170 ) : un
+    point ne grave son carre qu a plus de six cents metres de
+    toute bordure gardee et de tout autre carre, la vraie
+    bordure garde la place, le carre ne la double jamais."""
+    anneaux = [g for g in gardees if not g.get('point')]
     grille = {}
-    for i, pts in enumerate(lignes):
-        for x, y in pts:
-            c = (int(math.floor(x / CELL)), int(math.floor(y / CELL)))
-            grille.setdefault(c, []).append(i)
-        for k in range(len(pts) - 1):
-            x1, y1 = pts[k]
-            x2, y2 = pts[k + 1]
-            pas = max(1, int(math.hypot(x2 - x1, y2 - y1)
-                             / (CELL / 2.0)))
-            for s in range(1, pas):
-                x = x1 + (x2 - x1) * s / pas
-                y = y1 + (y2 - y1) * s / pas
-                c = (int(math.floor(x / CELL)),
-                     int(math.floor(y / CELL)))
-                grille.setdefault(c, []).append(i)
-    gardees = []
-    for g in gares:
+    for g in anneaux:
+        pts = g['pts']
+        cx = sum(p[0] for p in pts) / len(pts)
+        cy = sum(p[1] for p in pts) / len(pts)
+        c = (int(math.floor(cx / CELL)), int(math.floor(cy / CELL)))
+        grille.setdefault(c, []).append((cx, cy))
+    carres = []
+    for g in sorted((g for g in gardees if g.get('point')),
+                    key=lambda g: (g['nom'], g['pts'][0][0])):
+        x, y = g['pts'][0]
+        c = (int(math.floor(x / CELL)), int(math.floor(y / CELL)))
         proche = False
-        for x, y in g['pts']:
-            cx, cy = int(math.floor(x / CELL)), \
-                int(math.floor(y / CELL))
-            for dx in (-1, 0, 1):
+        for dcx in (-1, 0, 1):
+            for dcy in (-1, 0, 1):
+                for px, py in grille.get((c[0] + dcx,
+                                          c[1] + dcy), ()):
+                    if math.hypot(px - x, py - y) * 111.0 <= 0.6:
+                        proche = True
+                        break
                 if proche:
                     break
-                for dy in (-1, 0, 1):
-                    for i in grille.get((cx + dx, cy + dy), ()):
-                        pts = lignes[i]
-                        for k in range(len(pts) - 1):
-                            if dist_seg_km(x, y,
-                                           pts[k][0], pts[k][1],
-                                           pts[k + 1][0],
-                                           pts[k + 1][1]) \
-                                    <= DESSERVIE_KM:
-                                proche = True
-                                break
-                        if proche:
-                            break
-                    if proche:
-                        break
             if proche:
                 break
         if proche:
-            gardees.append(g)
-    return gardees
+            continue
+        grille.setdefault(c, []).append((x, y))
+        carres.append(g)
+    return anneaux, carres
 
 
 def lire_figes():
     """Les lignes et les gares gelees de world-lgv.b64 : LG1 (
-    les points du lot 156 ) et LG2 ( les batiments du lot 159 )
-    se lisent tous les deux, la gravure demande LG2."""
+    les points du lot 156 ), LG2 ( les batiments du lot 159 ) et
+    LG3 ( le verdict desservie du lot 170 ) se lisent tous, la
+    gravure demande LG3."""
     with open(FIGE, 'rb') as f:
         brut = f.read()
     lignes = brut.split(b'\n')
     if lignes[0].decode('ascii', 'replace').strip() not in ('LG1',
-                                                            'LG2'):
+                                                            'LG2',
+                                                            'LG3'):
         raise SystemExit('world-lgv.b64 : format inconnu')
     corps = gzip.decompress(
         base64.b64decode(b''.join(lignes[1:])))
@@ -539,22 +748,26 @@ def comptages():
         nb = len([g for g in data['gares'] if g['pays'] == pays])
         so = sum(len(g.get('pts', []))
                  for g in data['gares'] if g['pays'] == pays)
+        gd = len([g for g in data['gares']
+                  if g['pays'] == pays and g.get('desservie')])
         total_sommets += so
         print('%-18s %5d troncons %8d points %5d gares'
-              % (pays, tr, pts, nb))
+              ' ( %d desservies )' % (pays, tr, pts, nb, gd))
     print('total : %d lignes, %d points, %d gares, %d sommets'
           % (len(data['lignes']), total_pts, len(data['gares']),
              total_sommets))
     print('gravure : monde/lgv recoit ces lignes plus celles de la'
-          ' France et de l Union, monde/lgv-gares les %d bordures'
-          % len(data['gares']))
+          ' France et de l Union, monde/lgv-gares les %d gares'
+          ' desservies ( bordures et carres )'
+          % sum(1 for g in data['gares'] if g.get('desservie')))
 
 
 def ecrire(chemin):
     """Grave monde/lgv ( France + Union + le monde ), les bordures
-    monde/lgv-gares, efface les points monde/lgv-stations du lot
-    156, ne garde que les gares desservies ( 150 m de colle, lot
-    170 ), puis meta + versions.json."""
+    et les carres monde/lgv-gares, efface les points
+    monde/lgv-stations du lot 156, ne garde que les gares
+    desservies ( le champ du gel, lot 170 ), puis meta +
+    versions.json."""
     import sqlite3
     from world_overlays import blob, debloc, en_lalon
     data = lire_figes()
@@ -563,6 +776,10 @@ def ecrire(chemin):
         raise SystemExit('world-lgv.b64 : format LG1, les gares ne'
                          ' sont que des points ; lancez'
                          ' --gares-seules ou --telecharger')
+    if data['gares'] and 'desservie' not in data['gares'][0]:
+        raise SystemExit('world-lgv.b64 : gel LG2 sans verdict'
+                         ' desservie ; lancez --gares-seules pour'
+                         ' figer les services ( lot 170 )')
     db = sqlite3.connect(chemin)
 
     # 1. monde/lgv se reconstruit en entier : les lignes de la
@@ -590,20 +807,28 @@ def ecrire(chemin):
           ' %d du monde )'
           % (total, total_fu, len(data['lignes'])))
 
-    # 2. les gares : seules les desservies ( lot 170 ) ; la colle
-    # de deux kilometres du gel gardait aussi les batiments qui
-    # longent la ligne sans l emprunter, la gravure resserre sur
-    # le trace lui-meme
-    trace = [debloc(g) for (g,) in db.execute(
-        "SELECT geom FROM features WHERE map='monde'"
-        " AND layer='lgv'")]
-    gardees = gares_desservies(trace, data['gares'])
-    print('gares desservies : %d gardees sur %d ( colle de cent'
-          ' cinquante metres )' % (len(gardees), len(data['gares'])))
+    # 2. les gares : seules les desservies ( lot 170 ) ; les
+    # services qui roulent sur les voies grande vitesse disent ou
+    # les trains s arretent, la colle de cent cinquante metres du
+    # premier jet gardait aussi les batiments qui longent la
+    # ligne sans l emprunter ; la gare sans batiment vit en
+    # point, sa gravure dessine un carre
+    gardees = [g for g in data['gares'] if g['desservie']]
+    anneaux, carres = gardees_finales(gardees)
+    print('gares desservies : %d gardees sur %d ( les services :'
+          ' %d bordures, %d carres )'
+          % (len(gardees), len(data['gares']), len(anneaux),
+             len(carres)))
     db.execute("DELETE FROM features WHERE map='monde'"
                " AND layer='lgv-gares'")
-    for g in gardees:
+    for g in anneaux:
         pts = [(p[0], p[1]) for p in g['pts']]
+        db.execute("INSERT INTO features(map, layer, label, n,"
+                    " geom) VALUES('monde','lgv-gares',?,?,?)",
+                    (g['nom'], len(pts), blob(pts)))
+    for g in carres:
+        pts = [(p[0], p[1]) for p in carre_de(g['pts'][0][0],
+                                              g['pts'][0][1])]
         db.execute("INSERT INTO features(map, layer, label, n,"
                     " geom) VALUES('monde','lgv-gares',?,?,?)",
                     (g['nom'], len(pts), blob(pts)))
@@ -613,8 +838,8 @@ def ecrire(chemin):
     partis = db.execute("DELETE FROM places WHERE map='monde'"
                         " AND layer='lgv-stations'"
                         ).rowcount
-    print('monde/lgv-gares : %d bordures, %d points de station'
-          ' effaces' % (nb, partis))
+    print('monde/lgv-gares : %d bordures et carres, %d points de'
+          ' station effaces' % (nb, partis))
 
     db.commit()
     db.close()
