@@ -760,26 +760,45 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
-- **Lot 160, clé de traduction manquante** : l'écran de compression
-  PDF appelait `t('pdf-apres')` alors que le glossaire ne connaît que
-  la clé accentuée « pdf-après » ( l'app affichait donc littéralement
-  « pdf-apres » dans le résultat ). Appel corrigé, et un test
-  ( test/l10n_keys_test.dart ) scanne désormais tous les appels
-  littéraux à `t('…')` de lib/ et vérifie leur présence dans le
-  glossaire, pour qu'aucune clé ne manque plus jamais.
-- **Lot 159, flou automatique des blocs** : l'app surveille ses
-  propres frames ( le FrameTiming de dart:ui remonte à chaque
-  image rendue ) au lieu de deviner la machine : une fenêtre
-  glissante de 240 frames garde la moyenne, trois évaluations
-  lentes de suite ( moyenne au-dessus de 24 ms ) déclarent la
-  machine lente et retirent le flou translucide des blocs pour
-  toute la session ( un flou qui reviendrait asphyxierait les
-  frames à nouveau, l'hystérésis sert l'utilisateur ), la
-  carte garde son fond translucide seul. Les réglages portent
-  le choix Automatique / Activé / Désactivé ( préférence « flou »,
-  automatique par défaut ) et affichent le frame time moyen en
-  direct avec son fps. Le verdict se relance au prochain
-  démarrage de l'app.
+- **Lot 160, la position de la lune** : la carte du monde donne
+  le point sublunaire, l endroit de la planète où la lune se tient
+  au zénith, le pendant exact du point subsolaire jaune du lot
+  151 : un point pâle à liseré ardoise à côté du soleil, sous la
+  main du même curseur d heure ( la lune traverse le ciel en un
+  jour, treize degrés vers l est par rapport aux étoiles, le
+  réveil à la minute la suit ). Le calcul vit dans
+  world_projection.dart : les principaux termes périodiques de la
+  théorie lunaire de Meeus ( Astronomical Algorithms, chapitre 47 ),
+  l ascension droite devient longitude par le temps sidéral de
+  Greenwich ; validé par les éclipses, l éclipse solaire du
+  8 avril 2024 aligne le point sublunaire sur le subsolaire à un
+  tiers de degré près, l éclipse lunaire du 14 mars 2025 le pose à
+  l antipode du soleil au même écart, le disque de la lune en couvre
+  déjà un demi-degré. Un bouton « Position de la lune » rejoint la
+  légende et les réglages ( grp-lune traduit en français, anglais
+  et chinois ), sans base de données : tout se calcule au dessin.
+- **Lot 159, les gares du monde en bordures** : le lot 156 gravait
+  un point par station de railway=station et la requête attrapait
+  le métro et le tram avec ( vingt points autour du seul maglev de
+  Shanghai, dont des stations de métro ), la carte du monde
+  saupoudrait la moitié de l Asie. Les gares deviennent les
+  BORDURES de leurs bâtiments : les polygones building=train_station
+  et les aires railway=station d OpenStreetMap, hors métro, tram,
+  monorail et funiculaire, à moins de deux kilomètres d un tronçon
+  gardé, gravés en anneaux dans features ( monde/lgv-gares, violet
+  des lignes, remplissage léger, fermeture du contour ), une
+  bordure par bâtiment même en relation multipolygone ( les cours
+  internes se remplissent ). Une gare sans bâtiment dans OSM ne
+  grave rien : elle reste sur sa ligne colorée, comme Lorraine TGV
+  sur le site, et les points monde/lgv-stations du lot 156
+  s effacent à la gravure. Le bouton « Lignes à grande vitesse »
+  pilote lignes et bordures ensemble.
+  RUNBOOK : python tools\maps\world_lgv.py --gares-seules ( les
+  lignes du gel servent telles quelles, seules les bordures se
+  retéléchargent ) puis --ecrire, committer assets\db\geo.db,
+  assets\db\versions.json et tools\maps\world-lgv.b64 ; sans lui
+  la carte garde les points du lot 156, seul l allègement du
+  bouton ( plus de couche de points ) est actif au git pull.
 - **Lot 158, phase lunaire dans la météo** : huit icônes de lune
   rejoignent assets/icon/meteo/ ( nouvelle lune, croissants,
   quartiers, gibbeuses, pleine lune, mêmes relief et halo que les

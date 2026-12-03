@@ -93,6 +93,11 @@ const cardGroups = <String, Map<String, CardGroup>>{
   'monde': {
     'nuit': CardGroup('grp-nuit'),
     'soleil': CardGroup('grp-soleil'),
+    /* the position of the moon ( lot 160 ): its pale dot answers
+       the yellow dot of the sun, the slider of the sun drives both
+       bodies, it travels about thirteen degrees a day and the
+       minute tick keeps up with the planet */
+    'lune': CardGroup('grp-lune'),
     'grille': CardGroup('grp-grille'),
     'fuseaux': CardGroup('grp-fuseaux'),
     'equal-earth': CardGroup('grp-equal-earth'),
@@ -104,8 +109,10 @@ const cardGroups = <String, Map<String, CardGroup>>{
        planet answers their buttons, the layers of the Union kept
        the rivers and the lines inside Europe alone */
     'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
-    'lgv': CardGroup('grp-lgv', layers: ['lgv'],
-        points: ['lgv-stations']),
+    /* the lines and the station buildings travel together ( lot
+       158 ) : one button, the buildings follow their lines */
+    'lgv': CardGroup('grp-lgv',
+        layers: ['lgv', 'lgv-gares']),
     'regles': CardGroup('grp-regles'),
   },
 };

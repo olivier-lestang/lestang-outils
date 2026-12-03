@@ -522,6 +522,7 @@ class MapPainter extends CustomPainter {
   final WorldStyle? worldStyle; // style of the dialog, ocean by default
   final bool worldNight; // night zone lit or unlit
   final bool worldSun; // the subsolar spot
+  final bool worldMoon; // the sublunar spot ( lot 160 )
   final bool worldGrid; // equator, tropics and polar circles
   final bool worldTz; // the time zone borders
   final bool worldEqualEarth; // Equal Earth or flat equirectangular
@@ -535,6 +536,7 @@ class MapPainter extends CustomPainter {
       {this.worldStyle,
       this.worldNight = true,
       this.worldSun = false,
+      this.worldMoon = false,
       this.worldGrid = false,
       this.worldTz = false,
       this.worldEqualEarth = true,
@@ -555,6 +557,7 @@ class MapPainter extends CustomPainter {
       old.worldStyle != worldStyle ||
       old.worldNight != worldNight ||
       old.worldSun != worldSun ||
+      old.worldMoon != worldMoon ||
       old.worldGrid != worldGrid ||
       old.worldTz != worldTz ||
       old.worldEqualEarth != worldEqualEarth ||
@@ -1354,6 +1357,16 @@ class MapPainter extends CustomPainter {
           center,
           1.0 / zoom);
     }
+    /* the sublunar spot follows its sun ( lot 160 ), the pale dot
+       beside the yellow one, the same slider drives both */
+    if (map == 'monde' && worldMoon) {
+      drawMoonSpot(
+          canvas,
+          (lon, lat) => _worldScreen(lon, lat, toPlane),
+          worldTime,
+          center,
+          1.0 / zoom);
+    }
     /* the outline of the globe, above everything: it marks the edges of
        the world map and tells it from the screen background; the
        rulers of the globe live in their own painter over the edges
@@ -1635,15 +1648,17 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   /* the minute of the world, only when something on the screen reads
-     the current time: the night zone, the sun or the clocks of the
-     marked cities; on the other maps and with everything switched off
-     the machine sleeps, nothing wakes it for a redraw nobody sees */
+     the current time: the night zone, the sun, the moon or the clocks
+     of the marked cities; on the other maps and with everything
+     switched off the machine sleeps, nothing wakes it for a redraw
+     nobody sees */
   void _armMinute() {
     _ticker?.cancel();
     _ticker = null;
     if (widget.map != 'monde' || _pinnedTime) return;
     final needed = (_groups['nuit'] ?? true) ||
         (_groups['soleil'] ?? true) ||
+        (_groups['lune'] ?? true) ||
         (_groups['horloges'] ?? false);
     if (!needed) return;
     final left =
@@ -2614,8 +2629,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               onSelected: (value) {
                 writeVisibility(widget.map, e.key, value);
                 setState(() => _groups[e.key] = value);
-                /* a switched-on night, sun or clocks brings the minute
-                   back */
+                /* a switched-on night, sun, moon or clocks brings
+                   the minute back */
                 _armMinute();
               },
             ),
@@ -2701,7 +2716,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         onChanged: (group, value) {
       writeVisibility(widget.map, group, value);
       setState(() => _groups[group] = value);
-      /* a switched-on night, sun or clocks brings the minute back */
+      /* a switched-on night, sun, moon or clocks brings the minute
+         back */
       _armMinute();
     }, onStyleChanged: (style) {
       writeWorldStyle(style);
@@ -2962,6 +2978,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       worldStyle: worldStyles[_worldStyle],
                       worldNight: _groups['nuit'] ?? true,
                       worldSun: _groups['soleil'] ?? true,
+                      worldMoon: _groups['lune'] ?? true,
                       worldGrid: _groups['grille'] ?? true,
                       worldTz: _groups['fuseaux'] ?? true,
                       worldEqualEarth: _equalEarth,

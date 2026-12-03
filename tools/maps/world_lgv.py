@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Les lignes a grande vitesse du monde entier ( lot 156 ).
+"""Les lignes a grande vitesse du monde entier ( lot 159 ).
 
 Le lot 153 gravait une vingtaine de corridors traces a la main, des
 lignes de trois a cinq points entre deux grandes gares : les vrais
@@ -12,33 +12,50 @@ geles dans world-lgv.b64 ( gzip + base64, comme world-rivers.b64 ) :
   - le maglev de Shanghai, railway=monorail a 300 et 430 km/h, le
     SEUL maglev du monde en service commercial : le Chuo Shinkansen
     japonais vit comme chantier dans OSM, il ne grave rien ;
-  - les gares : les noeuds railway=station a moins de deux
-    kilometres d un troncon garde, le nom anglais quand il existe
-    ( une vedette chinoise ou coreenne resterait muette ), le nom
-    des lignes qui la servent dans info, comme les stations de
-    transport de la carte de France.
+  - les gares : le lot 156 gravait des points de station et la
+    requete attrapait le metro et le tram avec ( vingt points pour
+    le seul maglev de Shanghai, dont la moitie de stations de
+    metro ). Le lot 159 grave les BORDURES des batiments : les
+    polygones building=train_station et les aires railway=station,
+    hors metro, tram, monorail et funiculaire, a moins de deux
+    kilometres d un troncon garde. Une gare sans batiment dans OSM
+    ne grave rien : elle reste sur sa ligne coloree, comme
+    Lorraine TGV sur le site. Le format du gel passe de LG1 a LG2,
+    le champ info des bulles part avec les points.
 
 Les LGV de la France et de l Union restent celles de la base,
 converties en lon/lat comme au lot 153 : la couche monde/lgv se
-reconstruit ENTIEREMENT a chaque passage ( idempotent ), les
-gares vivent dans places, couche monde/lgv-stations.
+reconstruit ENTIEREMENT a chaque passage ( idempotent ), les gares
+vivent dans features, couche monde/lgv-gares ( des anneaux ), et le
+--ecrire efface aussi les points monde/lgv-stations du lot 156.
 
 Usage :
   python tools/maps/world_lgv.py --telecharger
       interroge Overpass ( miroirs en cascade, reprises ) et
       regenere world-lgv.b64 ; a lancer une fois, sur une machine
       connectee, avec de la patience ( quelques minutes ) ;
+  python tools/maps/world_lgv.py --gares-seules
+      garde les lignes du gel actuel et ne retélécharge que les
+      batiments de gares : la voie du lot 159, quand les lignes
+      sont deja gelees ;
+  python tools/maps/world_lgv.py [--telecharger|--gares-seules]
+      --cache dossier
+      garde chaque reponse brute d Overpass dans le dossier : une
+      relance reprend la ou la precedente s est arretee, pratique
+      quand les miroirs tombent ;
   python tools/maps/world_lgv.py
       tour a blanc : lit world-lgv.b64, imprime les comptages par
       pays et n ecrit rien ;
   python tools/maps/world_lgv.py --ecrire [chemin de geo.db]
-      grave monde/lgv et monde/lgv-stations ( defaut
-      assets/db/geo.db ), puis meta + versions.json.
+      grave monde/lgv et monde/lgv-gares ( defaut
+      assets/db/geo.db ), efface monde/lgv-stations, puis meta +
+      versions.json.
 
 SPDX-License-Identifier: MIT.
 """
 import base64
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -49,10 +66,16 @@ import urllib.request
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 FIGE = os.path.join(ICI, 'world-lgv.b64')
-MAGIC = 'LG1'
+MAGIC = 'LG2'
 DP_EPS = 0.01      # degres, la maille des fleuves du lot 153
 GARE_KM = 2.0      # une gare colle a son trace a moins de deux km
 CELL = 0.05        # la maille de la grille de collage, en degres
+
+# les modes urbains ne sont pas des gares de grandes lignes : le
+# lot 156 les attrapait parce que leurs stations portent aussi
+# railway=station ( vingt points autour du maglev de Shanghai,
+# dont des stations de metro )
+URBAIN = ('subway', 'light_rail', 'tram', 'monorail', 'funicular')
 
 MIROIRS = [
     'https://overpass.kumi.systems/api/interpreter',
@@ -64,6 +87,10 @@ MIROIRS = [
 # le miroir du dernier succes : la requete suivante l essaie en
 # premier, un miroir qui repond reste devant
 _gagnant = [0]
+
+# le dossier du cache des reponses brutes ( option --cache ), nul
+# par defaut
+_cache = [None]
 
 # un pays : le seuil en km/h ( le mini est local, la requete sert
 # d un regex large puis le tri se fait ici ), puis ses boites (
@@ -101,7 +128,15 @@ def requete(q):
     essais au total ; un essai ne garde jamais la main plus de
     quatre minutes ( un miroir muet rend la main en une minute et
     demie, une grosse tuile de la Chine garde le temps de
-    repondre )."""
+    repondre ). Avec --cache, la reponse gele et la relance
+    repart de la sans reposer la question."""
+    if _cache[0]:
+        p = os.path.join(_cache[0],
+                         hashlib.md5(q.encode('utf-8')).hexdigest()
+                         + '.json')
+        if os.path.exists(p):
+            with open(p, 'rb') as f:
+                return json.loads(f.read().decode('utf-8'))
     corps = urllib.parse.urlencode({'data': q}).encode('utf-8')
     derniere = None
     for essai in range(1, 17):
@@ -119,7 +154,11 @@ def requete(q):
                 {'User-Agent': 'lestang-outils/1.0 ( LGV du monde )'})
             with urllib.request.urlopen(rq, timeout=delai) as r:
                 _gagnant[0] = i
-                return json.loads(r.read().decode('utf-8'))
+                reponse = json.loads(r.read().decode('utf-8'))
+            if _cache[0]:
+                with open(p, 'wb') as f:
+                    f.write(json.dumps(reponse).encode('utf-8'))
+            return reponse
         except Exception as e:
             derniere = e
             print('  miroir muet ( %s ), essai %d a %d s : %s'
@@ -178,6 +217,16 @@ def garde(tags, pays, mini):
     return True
 
 
+def gare_garde(tags):
+    """Vrai quand le batiment est une gare de grandes lignes : le
+    metro, le tram, le monorail et le funiculaire portent aussi
+    railway=station ou building=train_station, leurs balises
+    station=* ou railway=* les trahissent."""
+    if tags.get('station') in URBAIN or tags.get('railway') in URBAIN:
+        return False
+    return True
+
+
 def nom_de(tags):
     """Le nom d affichage : l anglais d abord, la vedette locale
     sinon, la ligne sans nom reste muette."""
@@ -188,72 +237,125 @@ def boite_txt(boite):
     return '(%s,%s,%s,%s)' % boite
 
 
-def telecharger():
-    """Interroge Overpass pays par pays puis fige le resultat."""
+def anneau_de(el):
+    """Les anneaux d un batiment de gare : le way est son propre
+    anneau, la relation multipolygone prete ceux de ses membres
+    externes ( les cours internes se remplissent, la carte garde
+    la bordure vue de loin ). Le point final qui boucle l anneau
+    part : le peintre ferme tout seul."""
+    if el.get('type') == 'way':
+        brute = [el.get('geometry', [])]
+    else:
+        brute = [m.get('geometry', []) for m in el.get('members', [])
+                 if m.get('type') == 'way'
+                 and m.get('role', 'outer') != 'inner']
+    anneaux = []
+    for geom in brute:
+        pts = [(round(g['lon'], 6), round(g['lat'], 6))
+               for g in geom]
+        if len(pts) > 1 and pts[0] == pts[-1]:
+            pts = pts[:-1]
+        if len(pts) >= 3:
+            anneaux.append(pts)
+    return anneaux
+
+
+def telecharger(gares_seules=False):
+    """Interroge Overpass pays par pays puis fige le resultat ;
+    gares_seules garde les lignes du gel actuel ( LG1 ou LG2 ) et
+    ne retélécharge que les batiments."""
     from world_overlays import dp
     lignes, gares = [], []
     vus_troncons, vus_sorties = set(), set()
+    gelees = None
+    if gares_seules:
+        if not os.path.exists(FIGE):
+            raise SystemExit('world-lgv.b64 manque : lancez'
+                             ' --telecharger sur une machine'
+                             ' connectee')
+        gelees = lire_figes()
+        lignes = gelees['lignes']
+        print('lignes reprises du gel : %d' % len(lignes))
+
+    def lignes_de(pays):
+        if gelees is None:
+            return None
+        return [l for l in lignes if l['pays'] == pays]
 
     def chercher(pays, mini, boites, monorail=False):
         total, total_gares = 0, 0
-        nos_lignes = []
-        vus_noeuds = set()
+        nos_lignes = lignes_de(pays) or []
+        vus_batiments = set()
         for boite in boites:
             bb = boite_txt(boite)
-            if monorail:
-                q = ('[out:json][timeout:300];'
-                     'way["railway"="monorail"]["maxspeed"~"%s"]%s;'
-                     'out geom;' % (regex_vitesse(mini), bb))
-            else:
-                q = ('[out:json][timeout:300];'
-                     '(way["railway"="rail"]["highspeed"="yes"]%s;'
-                     'way["railway"="rail"]["maxspeed"~"%s"]%s;);'
-                     'out geom;'
-                     % (bb, regex_vitesse(mini), bb))
-            r = requete(q)
-            for el in r.get('elements', []):
-                if el.get('type') != 'way':
-                    continue
-                if el['id'] in vus_troncons:
-                    continue
+            if gelees is None:
                 if monorail:
-                    ok = en_kmh(el.get('tags', {}).get('maxspeed', ''),
-                                pays) >= mini
+                    q = ('[out:json][timeout:300];'
+                         'way["railway"="monorail"]["maxspeed"~"%s"]%s;'
+                         'out geom;' % (regex_vitesse(mini), bb))
                 else:
-                    ok = garde(el.get('tags', {}), pays, mini)
-                if not ok:
-                    continue
-                pts = [(g['lon'], g['lat'])
-                       for g in el.get('geometry', [])]
-                if len(pts) < 2:
-                    continue
-                vus_troncons.add(el['id'])
-                simple = dp(pts, DP_EPS)
-                if len(simple) < 2:
-                    continue
-                nos_lignes.append({'pays': pays,
-                                   'nom': nom_de(el.get('tags', {})),
-                                   'pts': simple})
-                total += 1
-            # les gares de la boite : elles se collent apres au
-            # reseau du pays, par une grille de cellules
+                    q = ('[out:json][timeout:300];'
+                         '(way["railway"="rail"]["highspeed"="yes"]%s;'
+                         'way["railway"="rail"]["maxspeed"~"%s"]%s;);'
+                         'out geom;'
+                         % (bb, regex_vitesse(mini), bb))
+                r = requete(q)
+                for el in r.get('elements', []):
+                    if el.get('type') != 'way':
+                        continue
+                    if el['id'] in vus_troncons:
+                        continue
+                    if monorail:
+                        ok = en_kmh(
+                            el.get('tags', {}).get('maxspeed', ''),
+                            pays) >= mini
+                    else:
+                        ok = garde(el.get('tags', {}), pays, mini)
+                    if not ok:
+                        continue
+                    pts = [(g['lon'], g['lat'])
+                           for g in el.get('geometry', [])]
+                    if len(pts) < 2:
+                        continue
+                    vus_troncons.add(el['id'])
+                    simple = dp(pts, DP_EPS)
+                    if len(simple) < 2:
+                        continue
+                    nos_lignes.append({'pays': pays,
+                                       'nom': nom_de(
+                                           el.get('tags', {})),
+                                       'pts': simple})
+                    total += 1
+            # les gares de la boite : les batiments, ways et
+            # relations, leurs anneaux se collent apres au reseau
+            # du pays par la grille de cellules
             q = ('[out:json][timeout:300];'
-                 'node["railway"~"^(station|halt)$"]%s;out;' % bb)
+                 '(way["building"="train_station"]%s;'
+                 'way["railway"="station"]%s;'
+                 'relation["building"="train_station"]%s;'
+                 'relation["railway"="station"]%s;);'
+                 'out geom;' % (bb, bb, bb, bb))
             r = requete(q)
             for el in r.get('elements', []):
-                if el.get('type') != 'node' or el['id'] in vus_noeuds:
+                if el.get('type') not in ('way', 'relation'):
                     continue
-                vus_noeuds.add(el['id'])
-                nos_lignes.append({'gare': True, 'pays': pays,
-                                   'id': el['id'],
-                                   'nom': nom_de(el.get('tags', {})),
-                                   'x': el['lon'], 'y': el['lat']})
-        # le collage : chaque gare garde les lignes a moins de deux
-        # kilometres, leurs noms rejoignent info ; la grille couvre
-        # les sommets ET les segments ( la simplification de
-        # Douglas-Peucker allonge les segments, une gare entre deux
-        # sommets espaces doit trouver sa ligne ), la distance se
-        # mesure au segment, pas au sommet
+                if (el['type'], el['id']) in vus_batiments:
+                    continue
+                tags = el.get('tags', {})
+                if not gare_garde(tags):
+                    continue
+                vus_batiments.add((el['type'], el['id']))
+                for pts in anneau_de(el):
+                    nos_lignes.append({'gare': True, 'pays': pays,
+                                       'id': (el['type'], el['id']),
+                                       'nom': nom_de(tags),
+                                       'pts': pts})
+        # le collage : un batiment garde quand un de ses sommets
+        # vit a moins de deux kilometres d un troncon ; la grille
+        # couvre les sommets ET les segments ( la simplification
+        # de Douglas-Peucker allonge les segments, un batiment
+        # entre deux sommets espaces doit trouver sa ligne ), la
+        # distance se mesure au segment, pas au sommet
         grille = {}
         for i, l in enumerate(nos_lignes):
             if 'gare' in l:
@@ -274,41 +376,48 @@ def telecharger():
                          int(math.floor(y / CELL)))
                     grille.setdefault(c, []).append(i)
         for g in [l for l in nos_lignes if 'gare' in l]:
-            cx, cy = int(math.floor(g['x'] / CELL)), \
-                int(math.floor(g['y'] / CELL))
-            proches = set()
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    for i in grille.get((cx + dx, cy + dy), ()):
-                        l = nos_lignes[i]
-                        d = min(dist_seg_km(g['x'], g['y'],
-                                            l['pts'][k][0], l['pts'][k][1],
-                                            l['pts'][k + 1][0],
-                                            l['pts'][k + 1][1])
-                                for k in range(len(l['pts']) - 1))
-                        if d <= GARE_KM:
-                            proches.add(i)
-            if not proches:
+            proche = False
+            for x, y in g['pts']:
+                cx, cy = int(math.floor(x / CELL)), \
+                    int(math.floor(y / CELL))
+                for dx in (-1, 0, 1):
+                    if proche:
+                        break
+                    for dy in (-1, 0, 1):
+                        for i in grille.get((cx + dx, cy + dy), ()):
+                            l = nos_lignes[i]
+                            for k in range(len(l['pts']) - 1):
+                                if dist_seg_km(x, y,
+                                               l['pts'][k][0],
+                                               l['pts'][k][1],
+                                               l['pts'][k + 1][0],
+                                               l['pts'][k + 1][1]) \
+                                        <= GARE_KM:
+                                    proche = True
+                                    break
+                            if proche:
+                                break
+                        if proche:
+                            break
+            if not proche:
                 continue
             # une gare deja gravee par un autre panier pays ne se
             # grave pas deux fois ( Shanghai telechargee par la
             # Chine puis par le maglev )
-            cle = (g['nom'], round(g['x'], 4), round(g['y'], 4))
+            sx = sum(p[0] for p in g['pts']) / len(g['pts'])
+            sy = sum(p[1] for p in g['pts']) / len(g['pts'])
+            cle = (g['nom'], round(sx, 4), round(sy, 4))
             if cle in vus_sorties:
                 continue
             vus_sorties.add(cle)
-            noms = []
-            for i in proches:
-                n = nos_lignes[i]['nom']
-                if n and n not in noms:
-                    noms.append(n)
             gares.append({'pays': pays, 'nom': g['nom'],
-                          'x': round(g['x'], 6), 'y': round(g['y'], 6),
-                          'info': ', '.join(noms[:3])})
+                          'pts': [list(p) for p in g['pts']]})
             total_gares += 1
-        lignes.extend([l for l in nos_lignes if 'gare' not in l])
+        if gelees is None:
+            lignes.extend([l for l in nos_lignes if 'gare' not in l])
         print('%s : %d troncons, %d gares'
-              % (pays, total, total_gares))
+              % (pays, len([l for l in nos_lignes
+                            if 'gare' not in l]), total_gares))
 
     for pays, (mini, boites) in PAYS.items():
         chercher(pays, mini, boites)
@@ -341,11 +450,14 @@ def dist_seg_km(px, py, x1, y1, x2, y2):
 
 
 def lire_figes():
-    """Les lignes et les gares gelees de world-lgv.b64."""
+    """Les lignes et les gares gelees de world-lgv.b64 : LG1 (
+    les points du lot 156 ) et LG2 ( les batiments du lot 159 )
+    se lisent tous les deux, la gravure demande LG2."""
     with open(FIGE, 'rb') as f:
         brut = f.read()
     lignes = brut.split(b'\n')
-    if lignes[0].decode('ascii', 'replace').strip() != MAGIC:
+    if lignes[0].decode('ascii', 'replace').strip() not in ('LG1',
+                                                            'LG2'):
         raise SystemExit('world-lgv.b64 : format inconnu')
     corps = gzip.decompress(
         base64.b64decode(b''.join(lignes[1:])))
@@ -362,26 +474,36 @@ def comptages():
         p[1] += len(l['pts'])
     for g in data['gares']:
         par_pays.setdefault(g['pays'], [0, 0])
-    total_pts = 0
+    total_pts, total_sommets = 0, 0
     for pays in list(PAYS) + [MAGLEV[0]]:
         tr, pts = par_pays.get(pays, [0, 0])
         total_pts += pts
         nb = len([g for g in data['gares'] if g['pays'] == pays])
+        so = sum(len(g.get('pts', []))
+                 for g in data['gares'] if g['pays'] == pays)
+        total_sommets += so
         print('%-18s %5d troncons %8d points %5d gares'
               % (pays, tr, pts, nb))
-    print('total : %d lignes, %d points, %d gares'
-          % (len(data['lignes']), total_pts, len(data['gares'])))
+    print('total : %d lignes, %d points, %d gares, %d sommets'
+          % (len(data['lignes']), total_pts, len(data['gares']),
+             total_sommets))
     print('gravure : monde/lgv recoit ces lignes plus celles de la'
-          ' France et de l Union, monde/lgv-stations les %d gares'
+          ' France et de l Union, monde/lgv-gares les %d bordures'
           % len(data['gares']))
 
 
 def ecrire(chemin):
-    """Grave monde/lgv ( France + Union + le monde ) et
-    monde/lgv-stations, puis meta + versions.json."""
+    """Grave monde/lgv ( France + Union + le monde ), les bordures
+    monde/lgv-gares, efface les points monde/lgv-stations du lot
+    156, puis meta + versions.json."""
     import sqlite3
     from world_overlays import blob, debloc, en_lalon
     data = lire_figes()
+    if 'pts' not in (data['gares'][0] if data['gares'] else
+                     {'pts': []}):
+        raise SystemExit('world-lgv.b64 : format LG1, les gares ne'
+                         ' sont que des points ; lancez'
+                         ' --gares-seules ou --telecharger')
     db = sqlite3.connect(chemin)
 
     # 1. monde/lgv se reconstruit en entier : les lignes de la
@@ -409,17 +531,23 @@ def ecrire(chemin):
           ' %d du monde )'
           % (total, total_fu, len(data['lignes'])))
 
-    # 2. les gares : la couche de points monde/lgv-stations
-    db.execute("DELETE FROM places WHERE map='monde'"
-               " AND layer='lgv-stations'")
+    # 2. les gares : les bordures des batiments, monde/lgv-gares,
+    # et les points du lot 156 partent
+    db.execute("DELETE FROM features WHERE map='monde'"
+               " AND layer='lgv-gares'")
     for g in data['gares']:
-        db.execute("INSERT INTO places VALUES(?,?,?,?,?,?)",
-                   ('monde', 'lgv-stations', g['nom'],
-                    g['x'], g['y'], g['info']))
-    nb = db.execute("SELECT count(*) FROM places WHERE"
-                    " map='monde' AND layer='lgv-stations'"
+        pts = [(p[0], p[1]) for p in g['pts']]
+        db.execute("INSERT INTO features(map, layer, label, n,"
+                    " geom) VALUES('monde','lgv-gares',?,?,?)",
+                    (g['nom'], len(pts), blob(pts)))
+    nb = db.execute("SELECT count(*) FROM features WHERE"
+                    " map='monde' AND layer='lgv-gares'"
                     ).fetchone()[0]
-    print('monde/lgv-stations : %d gares' % nb)
+    partis = db.execute("DELETE FROM places WHERE map='monde'"
+                        " AND layer='lgv-stations'"
+                        ).rowcount
+    print('monde/lgv-gares : %d bordures, %d points de station'
+          ' effaces' % (nb, partis))
 
     db.commit()
     db.close()
@@ -434,8 +562,18 @@ def ecrire(chemin):
 
 def main():
     args = sys.argv[1:]
+    gares_seules = '--gares-seules' in args
+    if '--cache' in args:
+        i = args.index('--cache')
+        if i + 1 >= len(args):
+            raise SystemExit('--cache demande un dossier')
+        _cache[0] = args[i + 1]
+        if not os.path.isdir(_cache[0]):
+            os.makedirs(_cache[0])
     if '--telecharger' in args:
         telecharger()
+    elif gares_seules:
+        telecharger(gares_seules=True)
     elif '--ecrire' in args:
         chemin = None
         for a in args:

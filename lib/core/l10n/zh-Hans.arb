@@ -170,6 +170,7 @@
   "grp-panonceaux": "道路编号牌",
   "grp-nuit": "黑夜区域（日照）",
   "grp-soleil": "太阳位置",
+  "grp-lune": "月亮位置",
   "grp-grille": "赤道、回归线与极圈",
   "grp-fuseaux": "时区",
   "grp-equal-earth": "Equal Earth 投影",
