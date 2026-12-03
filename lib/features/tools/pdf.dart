@@ -262,7 +262,7 @@ class _PdfScreenState extends State<PdfScreen> {
         setState(() {
           _result = '$pages ${t('pdf-pages')}\n'
               '${t('pdf-avant')} : ${_humanSize(inputBytes.length)} → '
-              '${t('pdf-apres')} : ${_humanSize(outputBytes.length)} '
+              '${t('pdf-après')} : ${_humanSize(outputBytes.length)} '
               '(${(100 - outputBytes.length * 100 / inputBytes.length).toStringAsFixed(0)} % ${t('pdf-gagne')})';
         });
       }

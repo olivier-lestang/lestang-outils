@@ -760,6 +760,13 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 160, clé de traduction manquante** : l'écran de compression
+  PDF appelait `t('pdf-apres')` alors que le glossaire ne connaît que
+  la clé accentuée « pdf-après » ( l'app affichait donc littéralement
+  « pdf-apres » dans le résultat ). Appel corrigé, et un test
+  ( test/l10n_keys_test.dart ) scanne désormais tous les appels
+  littéraux à `t('…')` de lib/ et vérifie leur présence dans le
+  glossaire, pour qu'aucune clé ne manque plus jamais.
 - **Lot 159, flou automatique des blocs** : l'app surveille ses
   propres frames ( le FrameTiming de dart:ui remonte à chaque
   image rendue ) au lieu de deviner la machine : une fenêtre
