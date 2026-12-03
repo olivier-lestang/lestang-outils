@@ -101,3 +101,14 @@ Uint8List? bgraToJpeg((Uint8List, int, int, int) args) {
   }
   return img.encodeJpg(image, quality: quality);
 }
+/// The tab the strip lands on when one tab closes ( lot 180 ): the
+/// right neighbour, the left one at the end of the strip, 0 when
+/// the last tab closed ( the strip hides then ).
+int tabAfterClose(int remaining, int closed) {
+  if (remaining <= 0) return 0;
+  return closed < remaining ? closed : remaining - 1;
+}
+
+/// The tab a path wakes ( lot 180 ): its index when the file is
+/// already open, -1 when a new tab has to open.
+int tabOfPath(List<String> paths, String path) => paths.indexOf(path);

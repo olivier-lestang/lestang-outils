@@ -75,4 +75,15 @@ void main() {
     expect(bgraToJpeg((short, 2, 1, 95)), isNull);
     expect(bgraToJpeg((Uint8List(0), 0, 0, 95)), isNull);
   });
+  test('the strip lands on a neighbour when a tab closes', () {
+    expect(tabAfterClose(2, 0), 0);
+    expect(tabAfterClose(2, 1), 1); /* the last closed: the left one */
+    expect(tabAfterClose(0, 0), 0); /* the strip hides */
+  });
+
+  test('a path wakes its tab or asks for a new one', () {
+    expect(tabOfPath(['a.pdf', 'b.pdf'], 'b.pdf'), 1);
+    expect(tabOfPath(['a.pdf'], 'c.pdf'), -1);
+  });
+
 }
