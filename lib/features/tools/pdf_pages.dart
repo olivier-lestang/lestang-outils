@@ -30,7 +30,12 @@
     preferences and drops it again on any page, the lines and
     the arrows snap to their 45 degrees and to the frames of
     their neighbours, the lens of glass aims the exact word
-    under the finger. All under an MIT or
+    under the finger. The lot 178 opens the door of the
+    system: the double click of the explorer hands its file
+    to the app, the second run leaves it to the first one,
+    the association writes its keys of the registry of the
+    user.
+    All under an MIT or
    related Apache license.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
@@ -53,6 +58,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/features/tools/pdf_fonts.dart';
 import 'package:lestang_outils/features/tools/pdf_marks.dart';
@@ -168,7 +174,29 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       _tool != PdfMarkTool.select && _tool != PdfMarkTool.text;
 
   @override
+  void initState() {
+    super.initState();
+    /* the system may hand its file before the card builds (
+       lot 178 ): the double click of the explorer walks here,
+       the path opens at once */
+    pdfHandOver.addListener(_takeHandOver);
+    _takeHandOver();
+  }
+
+  /* the door of the system files: the path lands in the
+     notifier, the organiser takes it, an empty request never
+     opens a ghost document */
+  void _takeHandOver() {
+    final path = pdfHandOver.value;
+    if (path == null || path.isEmpty) return;
+    pdfHandOver.value = null;
+    _openPath(path);
+  }
+
+
+  @override
   void dispose() {
+  pdfHandOver.removeListener(_takeHandOver);
     /* the engine document holds native memory, the screen never
        leaks it: an open document dies with its screen */
     _pageController?.dispose();
@@ -233,6 +261,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               icon: const Icon(Icons.folder_open),
               label: Text(t('pdf-pages-ouvrir')),
             ),
+              if (Platform.isWindows)
+                            OutlinedButton.icon(
+                              onPressed: _busy ? null : _makeDefault,
+                              icon: const Icon(Icons.app_registration),
+                              label: Text(t('pdf-pages-defaut')),
+                            ),
             if (_docs.isNotEmpty) ...[
               OutlinedButton.icon(
                 onPressed: _busy ? null : _close,
@@ -1554,11 +1588,17 @@ const VerticalDivider(width: 6),
   }
 
   Future<void> _open() async {
-    final t = widget.translator;
     final file = await openFile(acceptedTypeGroups: const [
       XTypeGroup(label: 'PDF', extensions: ['pdf'])
     ]);
     if (file == null) return;
+    await _openPath(file.path);
+  }
+
+  /* The door of the system files ( lot 178 ): the command line
+     of the explorer opens its PDF at once, the same loader
+     answers the button and the hand over of the second run */
+  Future<void> _openPath(String path) async {
     setState(() {
       _busy = true;
       _result = '';
@@ -1568,11 +1608,11 @@ const VerticalDivider(width: 6),
       /* the document API runs before any pdfrx widget builds, the
          engine wants its one time init first */
       await pdfrxFlutterInitialize();
-      final doc = await PdfDocument.openFile(file.path);
+      final doc = await PdfDocument.openFile(path);
       final old = List.of(_docs);
       setState(() {
         _docs..clear()..add(doc);
-        _base = file.path
+        _base = path
             .split(RegExp(r'[\\/]'))
             .last
             .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
@@ -1594,6 +1634,44 @@ const VerticalDivider(width: 6),
       }
     }
   }
+
+  /* The registration of the association ( lot 178 ): the keys
+     of the registry live under HKCU, no admin password asks
+     for its turn, the settings of Windows open on the page
+     of the defaults, the click of the user alone signs the
+     choice */
+  Future<void> _makeDefault() async {
+    final t = widget.translator;
+    final go = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: Text(t('pdf-pages-defaut')),
+                content: Text(t('pdf-pages-defaut-aide')),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.of(dialog).pop(false),
+                      child: Text(t('annuler'))),
+                  FilledButton(
+                      onPressed: () => Navigator.of(dialog).pop(true),
+                      child: Text(t('pdf-pages-defaut'))),
+                ]));
+    if (go != true) return;
+    final done = await registerPdfReader();
+    if (!mounted) return;
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: Text(t('pdf-pages-defaut')),
+                content: Text(done
+                    ? t('pdf-pages-defaut-ok')
+                    : t('pdf-pages-defaut-echec')),
+                actions: [
+                  FilledButton(
+                      onPressed: () => Navigator.of(dialog).pop(),
+                      child: Text(t('oui'))),
+                ]));
+  }
+
 
   /* The pages of one run: the selection when it holds one page at
      least, every displayed page otherwise */
