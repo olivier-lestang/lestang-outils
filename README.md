@@ -760,6 +760,35 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- Lot 163 : les licences quittent le bouton de la barre de titre pour une carte
+  Licences du panneau lateral, a droite d'Informations ; la table des sources
+  s'affiche dans le bloc principal de la fenetre ( LicencesScreen, plus de
+  boite flottante, plus d'AppScope ) et gagne les bibliotheques Dart
+  ( pdf, printing/pdfium, image, pdfrx, share_plus, flutter_tts, sqlite3 ) ;
+  clés licences et app-licences dans les 8 langues.
+- Lot 164 : badges des dictionnaires sous le titre du verbe ( un badge par
+  dictionnaire qui possede le verbe, ordre chronologique, Wiktionary en
+  dernier, kott.db pour le tcheque ) et note d'usage en infobulle sur le
+  titre de chaque temps, dans la langue de la conjugaison, avec un exemple
+  du domaine public ( tense_notes.dart, les 99 mode-temps des 8 langues ).
+- **Lot 164, badges de dictionnaires et notes des temps** : le
+  badge du Kott devient un module partage ( dictionary_badges.dart ),
+  une pastille par dictionnaire qui tient le verbe, dans toutes les
+  langues de conjugaison. L infobulle dit que le verbe est present
+  dans le dictionnaire ( cle badge-present, {dico} remplace par le
+  nom : Littré 1872, Kott 1878-1893 sous son titre
+  tcheco-allemand, Academie 1932-1935... ), les pastilles suivent
+  l ordre chronologique de parution et le Wiktionary ferme la
+  ligne ; la phrase de source et chaque badge portent la hauteur
+  kBadgeLineHeight, leurs centres verticaux coincident enfin.
+  Le titre de chaque temps porte une infobulle ( tense_notes.dart )
+  : le contexte d emploi dans la langue de conjugation, avec un
+  exemple de la litterature du domaine public quand un sur existe
+  ( Descartes, Corneille, Cervantes, Dante, Manzoni, Heine,
+  Camoes, Mickiewicz... ). Deux tests : tense_notes_test ( chaque
+  temps rendu par les moteurs porte sa note ) et
+  dictionary_badges_test ( ordre chronologique, Wiktionary en
+  dernier, un dictionnaire une seule fois ).
 - **Lot 162, plein écran des blocs et grand organiseur PDF** :
   GlassCard gagne deux arguments : 'full' étire le bloc sur toute
   la zone que l'outil lui donne ( le panneau latéral et la barre

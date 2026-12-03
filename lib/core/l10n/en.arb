@@ -20,6 +20,8 @@
   "conj-pt": "Portuguese conjugation",
   "réglages": "Settings",
   "infos": "About",
+  "licences": "Licenses",
+  "app-licences": "Licenses and data sources",
   "app-hsk": "HSK",
   "app-france": "Map of France",
   "app-union": "Map of Europe",
@@ -47,7 +49,15 @@
   "dé-groupe": "Group",
   "src-gene": "Conjugation: project generator (MIT)",
   "src-wikt": "Conjugation: Wiktionary (CC BY-SA 4.0)",
-  "kott-atteste": "attested in Kott",
+  "@badge-present": {
+    "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
+    "placeholders": {
+      "dico": {
+        "type": "String"
+      }
+    }
+  },
+  "badge-present": "This verb is present in the dictionary {dico}",
   "indisponible": "No definition available for this verb.",
   "forme-pronominale": "Pronominal form",
   "aleatoire": "A verb at random",

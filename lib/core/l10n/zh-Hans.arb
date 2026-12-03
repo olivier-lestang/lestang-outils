@@ -20,6 +20,8 @@
   "conj-pt": "葡萄牙语动词变位",
   "réglages": "设置",
   "infos": "关于",
+  "licences": "许可",
+  "app-licences": "许可与数据来源",
   "app-hsk": "HSK",
   "app-france": "法国地图",
   "app-union": "欧洲地图",
@@ -47,7 +49,15 @@
   "dé-groupe": "分组",
   "src-gene": "动词变位：项目生成器（MIT）",
   "src-wikt": "动词变位：维基词典（CC BY-SA 4.0）",
-  "kott-atteste": "见于 Kott 词典",
+  "@badge-present": {
+    "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
+    "placeholders": {
+      "dico": {
+        "type": "String"
+      }
+    }
+  },
+  "badge-present": "该动词见于{dico}",
   "indisponible": "该动词暂无释义。",
   "forme-pronominale": "代词形式",
   "aleatoire": "随机一个动词",

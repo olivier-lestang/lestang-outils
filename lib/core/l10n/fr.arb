@@ -20,6 +20,8 @@
   "conj-pt": "Conjugaison portugaise",
   "réglages": "Réglages",
   "infos": "Informations",
+  "licences": "Licences",
+  "app-licences": "Licences et sources des données",
   "app-hsk": "HSK",
   "app-france": "Carte de France",
   "app-union": "Carte de l'Europe",
@@ -47,7 +49,15 @@
   "dé-groupe": "Groupe",
   "src-gene": "Conjugaison : générateur du projet (MIT)",
   "src-wikt": "Conjugaison : Wiktionary (CC BY-SA 4.0)",
-  "kott-atteste": "attesté chez Kott",
+  "@badge-present": {
+    "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
+    "placeholders": {
+      "dico": {
+        "type": "String"
+      }
+    }
+  },
+  "badge-present": "Ce verbe est présent dans le dictionnaire {dico}",
   "indisponible": "Définition indisponible pour ce verbe.",
   "forme-pronominale": "Forme pronominale",
   "aleatoire": "Un verbe au hasard",
