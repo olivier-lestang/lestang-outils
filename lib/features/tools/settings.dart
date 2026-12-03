@@ -14,7 +14,9 @@ import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/card_registry.dart' show categoryKeys;
 import 'package:lestang_outils/core/frame_time.dart' show BlurMode, frameTimes;
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pdf_default.dart' show registerPdfReader;
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 
 enum AppThemeMode { system, light, dark }
 
@@ -58,6 +60,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _browser = 'default';
   bool _priv = false;
   bool _perTile = true;
+  /* the boot check of the default PDF viewer ( lot 185 ) */
+  bool _bootCheck = false;
   List<BrowserChoice> _browsers = const [browserDefault];
 
   @override
@@ -70,6 +74,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _browser = p.getString('navigateur') ?? 'default';
           _priv = p.getBool('navigateur-prive') ?? false;
           _perTile = p.getBool('navigateur-par-tuile') ?? true;
+          _bootCheck = p.getBool('pdf-check-boot') ?? false;
         });
       }
     });
@@ -98,6 +103,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _setPerTile(bool v) {
     setState(() => _perTile = v);
     SharedPreferences.getInstance().then((p) => p.setBool('navigateur-par-tuile', v));
+  }
+
+  /* lot 185: the registration of the app as a possible PDF viewer
+     writes the ProgId in the registry of the user and opens the
+     Windows settings for the final choice of the user */
+  Future<void> _makeDefault() async {
+    final ok = await registerPdfReader();
+    if (!mounted) return;
+    final t = Translator(widget.language);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+            ok ? t('pdf-pages-defaut-ok') : t('pdf-pages-defaut-echec'))));
+  }
+
+  /* lot 185: reads the two registry keys and tells the verdict */
+  Future<void> _checkNow() async {
+    final ports = pdfDefaultPorts();
+    final state = await CheckPdfDefaultUseCase(ports.registry)
+        .call(Platform.resolvedExecutable);
+    if (!mounted) return;
+    final t = Translator(widget.language);
+    final msg = state == PdfDefaultState.isDefault
+        ? t('pdf-defaut-ok')
+        : state == PdfDefaultState.notDefault
+            ? t('pdf-defaut-ko')
+            : t('pdf-defaut-inconnu');
+    await showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+                title: Text(t('pdf-defaut-section')),
+                content: Text(msg),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(t('pdf-defaut-fermer'))),
+                ]));
+  }
+
+  /* lot 185: the Run key of the current user carries the command of
+     the boot check, the preference remembers the choice */
+  void _setBootCheck(bool v) {
+    setState(() => _bootCheck = v);
+    SharedPreferences.getInstance()
+        .then((p) => p.setBool('pdf-check-boot', v));
+    final sched = BootCheckSchedule(pdfDefaultPorts().scheduler);
+    if (v) {
+      sched.enable(Platform.resolvedExecutable);
+    } else {
+      sched.disable();
+    }
   }
 
   /* export: every preference into a JSON file */
@@ -326,6 +381,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       ),
       const SizedBox(height: 16),
+      /* the default PDF viewer of Windows ( lot 185 ): define the
+         app, check the association now, or let the mini module of
+         the boot watch it and toast when it is lost */
+      if (Platform.isWindows) ...[
+        Text(t('pdf-defaut-section'),
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 6),
+          child: Text(t('pdf-defaut-section-aide'),
+              style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
+        ),
+        Wrap(spacing: 10, children: [
+          OutlinedButton.icon(
+              onPressed: _makeDefault,
+              icon: const Icon(Icons.app_registration),
+              label: Text(t('pdf-pages-defaut'))),
+          OutlinedButton.icon(
+              onPressed: _checkNow,
+              icon: const Icon(Icons.fact_check),
+              label: Text(t('pdf-defaut-verifier'))),
+        ]),
+        SwitchListTile(
+          dense: true,
+          value: _bootCheck,
+          onChanged: _setBootCheck,
+          title: Text(t('pdf-defaut-boot')),
+          subtitle: Text(t('pdf-defaut-boot-aide'),
+              style: const TextStyle(fontSize: kFsLabel)),
+        ),
+        const SizedBox(height: 16),
+      ],
       Text(t('sauvegarde'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),

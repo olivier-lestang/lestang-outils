@@ -23,6 +23,7 @@ import 'package:lestang_outils/core/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_main.dart';
+import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/numerals.dart' show kLatinFont, kFontFallback;
@@ -70,6 +71,24 @@ Future<void> main(List<String> args) async {
      with --pdf-worker parses and renders the PDF files inside the
      OS sandbox, the main process never runs pdfium on an untrusted
      file itself */
+  /* the mini module of the lot 185: the Run key relaunches the exe
+     with --pdf-default-check at the boot of Windows, the process
+     sleeps ( one minute on an SSD, two on a plain disk ), reads the
+     registry and toasts when the app lost its place of default PDF
+     viewer; the Flutter engine never starts, the process stays light */
+  if (args.contains(kBootCheckArg)) {
+    if (Platform.isWindows) {
+      final ports = pdfDefaultPorts();
+      await BootCheckRunner(
+        check: CheckPdfDefaultUseCase(ports.registry),
+        notifier: ports.notifier,
+        disks: ports.disks,
+      ).run(Platform.resolvedExecutable,
+          toastTitle: kBootToastTitle, toastBody: kBootToastBody);
+    }
+    return;
+  }
+
   if (args.contains('--pdf-worker')) {
     await runPdfWorker(args);
     return;
