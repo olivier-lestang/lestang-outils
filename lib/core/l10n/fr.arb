@@ -121,6 +121,19 @@
   "pdf-pages-organisé": "organisé",
   "pdf-pages-enregistré": "enregistrées",
   "pdf-pages-erreur": "Ce document ne peut pas être lu.",
+  "pdf-pages-fermer-titre": "Fermer cet onglet ?",
+  "pdf-pages-fermer-corps": "« {name} » a des modifications non enregistrées.",
+  "@pdf-pages-fermer-corps": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-pages-sans-enregistrer": "Fermer sans enregistrer",
+  "pdf-pages-quitter-titre": "Quitter l'organiseur ?",
+  "pdf-pages-quitter-corps": "Des documents ouverts ont des modifications non enregistrées.",
+  "pdf-pages-session-restauree": "Session restaurée après un arrêt brutal.",
   "pdf-pages-origine": "Enregistrer les pages d'origine",
   "pdf-pages-compression": "Enregistrer avec compression",
   "pdf-pages-retour": "Revenir aux vignettes",
