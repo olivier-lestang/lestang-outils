@@ -1155,6 +1155,15 @@ class MapPainter extends CustomPainter {
       if (map == 'monde' && e.key == 'frontieres' && tileStore.active) {
         continue;
       }
+      /* the station buildings of the world card wait for the approach
+         of the scale ( lot 168 ): a ring covers less than a pixel at
+         the scale of the planet, the whole net drew its three
+         thousand eight hundred rings as a fine violet dust over the
+         continents, the borders appear under a hundred kilometres of
+         bar, a station without a building keeps its coloured line */
+      if (map == 'monde' && e.key == 'lgv-gares' && barKm > 100) {
+        continue;
+      }
       final p = geo.fills[e.key];
       if (p == null) continue;
       canvas.drawPath(p, Paint()..color = st.fill!);
@@ -1180,6 +1189,15 @@ class MapPainter extends CustomPainter {
          lit buttons keep their word under fifteen kilometres of bar,
          the high-speed lines answer at every scale */
       if (publicTransportKeys.contains(e.key) && barKm > kTransportScaleKm) {
+        continue;
+      }
+      /* the station buildings of the world card wait for the approach
+         of the scale ( lot 168 ): a ring covers less than a pixel at
+         the scale of the planet, the whole net drew its three
+         thousand eight hundred rings as a fine violet dust over the
+         continents, the borders appear under a hundred kilometres of
+         bar, a station without a building keeps its coloured line */
+      if (map == 'monde' && e.key == 'lgv-gares' && barKm > 100) {
         continue;
       }
       /* the tiled pass above already stroked the world borders, the
