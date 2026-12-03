@@ -1174,8 +1174,9 @@ const VerticalDivider(width: 6),
         if (path is! String || path.isEmpty) continue;
         if (!File(path).existsSync()) continue;
         await _openPath(path);
-        final tab = _tabs.isNotEmpty ? _tabs.last : null;
-        if (tab == null || tab.path != path) continue;
+        final matches = _tabs.where((t) => t.path == path).toList();
+        if (matches.isEmpty) continue;
+        final tab = matches.first;
         final savedPaths =
             ((st['docPaths'] as List?) ?? const []).whereType<String>().toList();
         final savedPages =
@@ -1998,8 +1999,8 @@ const VerticalDivider(width: 6),
       case PdfMarkTool.ellipse:
         return PdfMarkType.ellipse;
       case PdfMarkTool.line:
-      return PdfMarkType.line;
 
+      return PdfMarkType.line;
       case PdfMarkTool.arrow:
       return PdfMarkType.arrow;
       case PdfMarkTool.highlight:
