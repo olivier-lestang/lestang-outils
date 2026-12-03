@@ -17,6 +17,10 @@
    The redaction of the lot 176 fills its box in an opaque
    black: the export rasterises its page, the text under it
    never reads again.
+   The lot 177 magnetises the runs: the end of a line snaps
+   to its nearest ray of 45 degrees and to the frames of the
+   neighbour marks, the line keeps its two ends the way the
+   arrow always did.
    All under an MIT or related Apache
    license. SPDX-License-Identifier: MIT. */
 import 'dart:math' as math;
@@ -67,6 +71,41 @@ const double kMarkMinSize = 3.0;
 /* the steps of the freehand: two points closer than this fold into
    one, a slow draw never bloats the stream */
 const double kMarkFreehandStep = 2.0;
+
+/* The magnetism of the lines ( lot 177 ): the hand trembles, the
+   snap pulls the end of a run back to the ray it aims at. The
+   angle walks to the nearest multiple of 45 degrees when the
+   drag lives inside the tolerance, the length of the run never
+   bends. The caller reads [ x2, y2 ], the start never moves. */
+List<double> snappedLineEnd(double x1, double y1, double x2, double y2,
+    {double tolerance = 7.0}) {
+  final dx = x2 - x1, dy = y2 - y1;
+  final run = math.sqrt(dx * dx + dy * dy);
+  if (run < 1) return [x2, y2];
+  final angle = math.atan2(dy, dx);
+  final ray = (angle / (math.pi / 4)).roundToDouble() * (math.pi / 4);
+  if ((angle - ray).abs() > tolerance * math.pi / 180) return [x2, y2];
+  return [x1 + math.cos(ray) * run, y1 + math.sin(ray) * run];
+}
+
+/* The ends also stick to the frames of their neighbours: an end
+   that lands near the edge of a mark walks onto it, the aim
+   lands on the border of the box it borrows. The caller passes
+   the marks of the page on stage, the gap reads in points. */
+List<double> snappedPointToMarks(
+    double x, double y, Iterable<PdfMarkModel> marks,
+    {double gap = 6.0}) {
+  var px = x, py = y;
+  for (final k in marks) {
+    for (final edge in [k.x, k.x + k.w]) {
+      if ((x - edge).abs() <= gap) px = edge;
+    }
+    for (final edge in [k.y, k.y + k.h]) {
+      if ((y - edge).abs() <= gap) py = edge;
+    }
+  }
+  return [px, py];
+}
 
 class PdfMarkModel {
   final PdfMarkType type;
@@ -282,11 +321,20 @@ String pdfMarkContent(List<PdfMarkModel> marks,
             '${_n(cx - rx)} ${_n(cy)} c S\n');
         break;
       case PdfMarkType.line:
-        /* the line runs from the top left corner of the box to the
-           bottom right one, the round caps close it politely */
-        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J '
-            '${_n(m.x)} ${_n(pageH - m.y - m.h)} m '
-            '${_n(m.x + m.w)} ${_n(pageH - m.y)} l S\n');
+        /* the line runs its two ends when the drag kept them (
+           the snap of the lot 177 walks its points ), the plain
+           box keeps its old diagonal */
+        if (m.points.length >= 4) {
+          out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J '
+              '${_n(m.points[0])} ${_n(pageH - m.points[1])} m '
+              '${_n(m.points[2])} ${_n(pageH - m.points[3])} l S\n');
+        } else {
+          /* the line runs from the top left corner of the box to the
+             bottom right one, the round caps close it politely */
+          out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J '
+              '${_n(m.x)} ${_n(pageH - m.y - m.h)} m '
+              '${_n(m.x + m.w)} ${_n(pageH - m.y)} l S\n');
+        }
         break;
       case PdfMarkType.arrow:
         /* the arrow ( lot 174 ) runs its two ends tail to head,

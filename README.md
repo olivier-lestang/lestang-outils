@@ -760,6 +760,7 @@ Détail du procédé :
   sur copie ( aboli 1 sens, aborda 2 sens, source ajoutee
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
+- **Lot 177, signature, magnétisme et loupe** : éditeur PDF : le bouton signature dessine la signature manuscrite une fois ( tracé gardé en préférence ), la repose d'un clic sur la page courante en trois tailles et la laisse déplacer ou supprimer comme toute annotation ; magnétisme des lignes et flèches ( l'extrémité s'aligne sur les angles nets 0/45/90° et sur les bords des annotations voisines ) ; loupe de précision ( bulle en haut à gauche pendant le tracé ou le déplacement, la page lue sous le doigt au triple ).
 - **Lot 176, caviardage et Ctrl + Y** : l'outil caviardage couvre le texte d'un noir opaque et l'export annoté ré-encode ses pages en image, le texte sous les boîtes noires est détruit pour de bon dans tout lecteur ( avertissement clair au premier choix de l'outil ; le rectangle décoratif laisse le texte sélectionnable dessous ) ; Ctrl + Y rétablit la dernière annotation retirée par Ctrl + Z, la pile s'efface au premier changement de la scène.
 - **Lot 175** : éditeur PDF : outil flèche, raccourcis clavier (touches 1 à 8 pour les outils, Ctrl+Z annuler, Suppr supprimer, Ctrl+C/Ctrl+V copier-coller une annotation entre pages), insertion de pages (page blanche ou pages d un autre PDF) ;
 - **Lot 173, éditeur de PDF, les langues du site** : les textes
