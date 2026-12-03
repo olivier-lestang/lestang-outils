@@ -21,6 +21,7 @@ import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/cards_icons.dart';
 import 'package:lestang_outils/core/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
+import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_main.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/numerals.dart' show kLatinFont, kFontFallback;
@@ -59,6 +60,15 @@ import 'package:lestang_outils/core/style.dart';
    them than the full height of a 1080p screen ( the 27 inch 1440p
    of the author asked for the correction ). */
 Future<void> main(List<String> args) async {
+  /* the sandbox worker ( lot 181 ): the same executable relaunched
+     with --pdf-worker parses and renders the PDF files inside the
+     OS sandbox, the main process never runs pdfium on an untrusted
+     file itself */
+  if (args.contains('--pdf-worker')) {
+    await runPdfWorker(args);
+    return;
+  }
+
   WidgetsFlutterBinding.ensureInitialized();
 
   /* The files the system hands over ( lot 178 ): Windows passes
