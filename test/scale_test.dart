@@ -84,9 +84,14 @@ void main() {
     expect(groupVisible('france', 'departements', {'departements': false}),
         isFalse);
     expect(cardGroupBreaks['france'], {'zee', 'departementales'});
+    /* the Union card borrowed the groups of metropolitan France
+       ( lot 169 ): the regions, the departments and the towns of
+       the France card joined the legend, their outlines wait for
+       the zoom like on the France card */
     expect(cardGroups['union']!.keys.toList(), [
-      'membres', 'autres', 'zee', 'lacs', 'lacs-fins',
-      'fleuves', 'departementales', 'lgv', 'metro',
+      'membres', 'autres', 'regions', 'departements', 'communes',
+      'zee', 'lacs', 'lacs-fins', 'fleuves', 'departementales',
+      'autoroutes', 'nationales', 'lgv', 'metro',
       'capitales', 'villes', 'panonceaux',
     ]);
     /* the Metro button of the Union card borrows the layers of the
@@ -113,14 +118,18 @@ void main() {
     expect(cardGroups['monde']!['lgv']!.points, isEmpty);
     expect(cardGroupBreaks['monde'], {'frontieres'});
     expect(cardGroups['union']!['autres']!.title, 'grp-etats');
+    /* the borrowed departmental roads joined the neighbouring ones
+       under the same button ( lot 169 ) */
     expect(cardGroups['union']!['departementales']!.layers,
-        ['routes-voisins-brutes']);
+        ['routes-voisins-brutes', 'fr-departementales']);
     expect(cardGroups['union']!['panonceaux']!.points,
         ['refs-aut', 'refs-rn', 'refs-rd']);
     expect(cardGroups['union']!.containsKey('eroutes'), isFalse);
     expect(cardGroups['union']!.containsKey('voisins'), isFalse);
+    /* the borrowed groups of France break their own lines around
+       the waters and the roads ( lot 169 ) */
     expect(cardGroupBreaks['union'],
-        {'autres', 'departementales', 'lgv'});
+        {'autres', 'regions', 'zee', 'departementales', 'lgv'});
   });
 
   /* the lit buttons of the world answer their layers: the lot 152
