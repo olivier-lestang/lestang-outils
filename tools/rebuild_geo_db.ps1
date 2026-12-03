@@ -1,7 +1,7 @@
 # Reconstruit geo.db (dissolution des regions/contour depuis le maillage depuis le Lot 167,
 # pays de l Union a trois echelles Natural Earth depuis le Lot 172), puis commite le binaire.
 # Premier lot 172 : build_db.py telecharge les GeoJSON de Natural Earth dans le dossier
-# temporaire et construit tools/maps/union-countries-ne.b64, les gravures suivantes le réutilisent.
+# temporaire et construit tools/maps/union-countries-ne.b64, les gravures suivantes le reutilisent.
 # Usage : powershell -ExecutionPolicy Bypass -File tools\rebuild_geo_db.ps1
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
