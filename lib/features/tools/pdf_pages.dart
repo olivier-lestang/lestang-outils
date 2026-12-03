@@ -9,7 +9,7 @@
    back to the grid. The PDF export answers twice: the original
    pages keep their vectors, the compressed run rasterises them (
    the DPI and the JPEG quality of the run ). The full page turns
-   into an editor ( lot 163 ): the bar of tools writes texts and
+   into an editor ( lot 172 ): the bar of tools writes texts and
    shapes over the page ( the rectangles, the ellipses, the lines,
    the highlights, the freehand ), the marks move and delete at the
    finger, the annotated export bakes them into a true PDF, visible
@@ -87,7 +87,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      swipes of the user in the middle of their fling */
   PageController? _pageController;
 
-  /* the editor ( lot 163 ): the marks live in the display frame
+  /* the editor ( lot 172 ): the marks live in the display frame
      of their page, they follow it through the reorders; the tool
      of the bar, the colour and the size of the run answer the
      buttons; the draft grows under the finger of a draw, the
@@ -445,7 +445,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      a trackpad walks the pages, the pinch and the wheel of the
      mouse pan and zoom inside the page, the Escape key and the
      button of the corner come back to the grid. The editor draws
-     its marks over the page ( lot 163 ): the bar of tools at the
+     its marks over the page ( lot 172 ): the bar of tools at the
      top left, the layer of ink over the page answers the gestures
      of the tool on stage */
   Widget _zoomView(Translator t) {
@@ -1076,7 +1076,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     }
   }
 
-  /* The annotated export ( lot 163 ): the kept pages assemble the
+  /* The annotated export ( lot 172 ): the kept pages assemble the
      same vector way as the original export ( the reorders, the
      rotations and the deletions ride along ), then the marks bake
      into the fresh file as true PDF content: the stamper appends

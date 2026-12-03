@@ -1,4 +1,4 @@
-/* The stamper of the PDF editor ( lot 163 ): the annotations of
+/* The stamper of the PDF editor ( lot 172 ): the annotations of
    the organiser write INSIDE the file, as a true PDF, visible in
    every reader ( Acrobat, the browsers, the printers ). The
    engine of pdfium reads the pages but never writes them, so the
