@@ -346,7 +346,7 @@ class _Pdf {
         final lo = object(l.num);
         length = lo is int ? lo : 0;
       }
-      Uint8List data;
+      late Uint8List data;
       var usedScan = false;
       if (length > 0 && start + length <= b.length) {
         data = Uint8List.sublistView(b, start, start + length);
@@ -681,7 +681,7 @@ class _Tokenizer {
     }
     if (at < b.length) at++;
     final s = hex.toString();
-    if (s.length.isOdd) return '$s0';
+    if (s.length.isOdd) return '0$s';
     return String.fromCharCodes([
       for (var i = 0; i + 1 < s.length; i += 2)
         int.parse(s.substring(i, i + 2), radix: 16)
