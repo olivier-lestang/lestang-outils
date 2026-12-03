@@ -3,7 +3,7 @@
    Flutter + embedded SQLite. SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:ffi' as ffi;
-import 'dart:io' show File, Platform;
+import 'dart:io' show exit, File, Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -20,6 +20,7 @@ import 'package:lestang_outils/core/frame_time.dart' show frameTimes;
 import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/cards_icons.dart';
 import 'package:lestang_outils/core/panel_icons.dart';
+import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/numerals.dart' show kLatinFont, kFontFallback;
@@ -57,8 +58,35 @@ import 'package:lestang_outils/core/style.dart';
    their usable size, a fixed template would show less content on
    them than the full height of a 1080p screen ( the 27 inch 1440p
    of the author asked for the correction ). */
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  /* The files the system hands over ( lot 178 ): Windows passes
+     the path of a double clicked PDF on the command line, the
+     second run leaves its file to the first one and exits, the
+     first run holds the lock and watches the requests */
+  final handOver = PdfHandOver();
+  if (!kIsWeb && Platform.isWindows) {
+    final arg = pdfFromArguments(args);
+    if (handOver.claim()) {
+      handOver.watch((path) async {
+        if (path.isNotEmpty) pdfHandOver.value = path;
+        /* the request brings the window back: a second run
+           of the app never stays buried in the task bar */
+        try {
+          await windowManager.show();
+          await windowManager.focus();
+        } catch (_) {
+          /* the window manager stays silent: the file still
+             opens */
+        }
+      });
+      if (arg != null) pdfHandOver.value = arg;
+    } else {
+      handOver.handOver(arg ?? '');
+      exit(0);
+    }
+  }
   if (!kIsWeb &&
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
     await windowManager.ensureInitialized();
@@ -249,6 +277,15 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     }
   }
 
+  /* the walk to the organiser ( lot 178 ): the hand over of
+     the system selects the card, the screen itself opens
+     the file */
+  void _takePdfHandOver() {
+    if (pdfHandOver.value == null) return;
+    final i = cardKeys.indexOf('pdf-pages');
+    if (i >= 0 && _page != i) _selectPage(i);
+  }
+
   void _selectPage(int i) {
     setState(() => _page = i);
     _scheduleTrim();
@@ -293,6 +330,9 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     _scheduleTrim();
     _watch();
     _restore();
+    /* the system may hand a PDF over ( lot 178 ): the root walks
+           to the card of the organiser, the screen takes the path */
+        pdfHandOver.addListener(_takePdfHandOver);
   }
 
   /* the hidden window works on nothing: the idle timer stops and
@@ -318,6 +358,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     WidgetsBinding.instance.removeObserver(this);
     _trimTimer?.cancel();
     _watchTimer?.cancel();
+    pdfHandOver.removeListener(_takePdfHandOver);
     _memoryCtl.dispose();
     super.dispose();
   }

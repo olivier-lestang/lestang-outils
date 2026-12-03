@@ -1,0 +1,53 @@
+/* The hand over of the system files ( lot 178 ): the filter of
+   the arguments and the single instance read like the models of
+   the core, the keys of the registry stay on the machine of the
+   user ( reg.exe answers there ).
+   SPDX-License-Identifier: MIT. */
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/pdf_default.dart';
+
+void main() {
+  test('the argument filter keeps the real PDF alone', () {
+    final base = Directory.systemTemp.path;
+    final pdf =
+        File(base + Platform.pathSeparator + 'lot178-teste.pdf');
+    pdf.writeAsStringSync('pdf');
+    try {
+      /* the flags of the engine stay out, a missing file never
+         reaches the organiser, the case of the extension never
+         blocks the pass */
+      expect(pdfFromArguments(['--flavor', pdf.path]), pdf.path);
+      expect(pdfFromArguments(['--flavor']), null);
+      expect(
+          pdfFromArguments(
+              [pdf.path.replaceFirst('teste', 'inconnu')]),
+          null);
+      expect(
+          pdfFromArguments([pdf.path.toUpperCase()]),
+          pdf.path.toUpperCase());
+    } finally {
+      pdf.deleteSync();
+    }
+  });
+
+  test('the first run claims the lock, the second one hands over',
+      () async {
+    /* the locks of the files answer per handle on Windows alone */
+    if (!Platform.isWindows) return;
+    final first = PdfHandOver();
+    final second = PdfHandOver();
+    expect(first.claim(), true);
+    /* the second run meets the lock of the first one */
+    expect(second.claim(), false);
+    var seen = '';
+    first.watch((path) => seen = path);
+    second.handOver('C:\\exemple.pdf');
+    /* the watch reads at every half second */
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    expect(seen, 'C:\\exemple.pdf');
+    first.dispose();
+    second.dispose();
+  }, timeout: const Timeout(Duration(seconds: 5)));
+}
