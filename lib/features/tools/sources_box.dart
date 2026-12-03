@@ -1,18 +1,19 @@
-/* The table of the sources of the application: the information button of
-   the gradient app bar ( the template every screen shares ) opens this
-   box. Each row of the table names a source, its license, its web site
-   ( a tap opens the browser ), the date of the publication and the role
-   the source plays in the application. The data of the conjugation
-   comes from assets/db/sources.json, the maps and the HSK from the
-   texts of the info screen, the weather providers from the weather
-   screen. The content stays in French, like the info screen; only the
-   title and the headers of the columns follow the interface language.
+/* The table of the licences of the application: the Licences card of
+   the side panel ( lot 163, to the right of the information card )
+   shows this table in the main block of the window. Each row of the
+   table names a source, its license, its web site ( a tap opens the
+   browser ), the date of the publication and the role the source
+   plays in the application. The data of the conjugation comes from
+   assets/db/sources.json, the maps and the HSK from the texts of the
+   info screen, the weather providers from the weather screen, the
+   Dart libraries from pubspec.yaml. The content stays in French,
+   like the info screen; only the title and the headers of the
+   columns follow the interface language.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:lestang_outils/core/floating_box.dart';
-import 'package:lestang_outils/core/app_scope.dart';
+import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 
 /* one row of the table: name, license, web site, publication, use in
@@ -75,7 +76,8 @@ const appSources = <_SourceRow>[
   // conjugation screen and the historic pool of the Czech draw read
   // its attestations from kott.db, the OCR text comes from the
   // digital library of the national library of the Czech Republic
-  _SourceRow('Kott', 'domaine public', 'kramerius5.nkp.cz',
+  _SourceRow('Dictionnaire tchéco-allemand · Kott', 'domaine public',
+      'kramerius5.nkp.cz',
       '1878-1893', 'attestations tchèques ( badge et tirage au hasard )'),
   // institutes behind the digitizations of the dictionaries
   _SourceRow(
@@ -148,26 +150,47 @@ const appSources = <_SourceRow>[
       'prévisions de Hong Kong ( API directe )'),
   _SourceRow('wttr.in', 'libre avec attribution', 'wttr.in', 'en continu',
       'prévisions de repli ( trois jours ) quand les autres sources se taisent'),
+  // the Dart libraries of pubspec.yaml the screens lean on
+  _SourceRow('pdf ( DavBfr )', 'Apache-2.0', 'pub.dev', '-',
+      'écriture des fiches PDF des conjugaisons et reconstruction des PDF de l organiseur'),
+  _SourceRow('printing ( DavBfr, pdfium )', 'Apache-2.0', 'pub.dev', '-',
+      'rastérisation des pages du compresseur PDF'),
+  _SourceRow('image', 'MIT', 'pub.dev', '-',
+      'décodage et encodage JPEG du compresseur PDF'),
+  _SourceRow('pdfrx', 'BSD-3-Clause', 'pub.dev', '-',
+      'affichage des pages et vignettes des PDF de l organiseur'),
+  _SourceRow('share_plus', 'MIT', 'pub.dev', '-',
+      'feuille de partage des fichiers sous Android'),
+  _SourceRow('flutter_tts', 'MIT', 'pub.dev', '-',
+      'voix de l appareil qui lit les mots du HSK'),
+  _SourceRow('sqlite3 ( SQLite : domaine public )', 'MIT', 'pub.dev', '-',
+      'lecture des bases embarquées'),
 ];
 
-/* the table of the sources, scrollable when the window is small: the
-   header of the columns follows the interface language, the content
-   stays in French like the info screen */
-class SourcesBox extends StatelessWidget {
-  const SourcesBox({super.key});
+/* the table of the licences fills the main block of the window and
+   scrolls on its own: the header of the columns follows the interface
+   language, the content stays in French like the info screen */
+class LicencesScreen extends StatelessWidget {
+  final Translator translator;
+  const LicencesScreen(this.translator, {super.key});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    /* the labels follow the interface language through the root scope */
-    final t = AppScope.of(context).translator;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(t('sources'),
-          style: const TextStyle(fontSize: kFsSubhead, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 10),
-      Expanded(
-          child: SingleChildScrollView(
-              child: Table(
+    final t = translator;
+    return SingleChildScrollView(
+        /* the right padding keeps the scrollbar of the desktop clear
+           of the table: the thumb rides over the margin */
+        padding: const EdgeInsets.only(right: 12),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+          Text(t('sources'),
+              style: const TextStyle(
+                  fontSize: kFsSubhead, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Table(
         border: TableBorder.all(width: 0.5, color: Colors.grey),
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
         columnWidths: const {
@@ -231,12 +254,7 @@ class SourcesBox extends StatelessWidget {
                   child: Text(s.use, style: const TextStyle(fontSize: kFsCaption))),
             ]),
         ],
-      ))),
-    ]);
+      ),
+            ]));
   }
 }
-
-/* the information button of the app bar calls this helper: the box
-   floats away from the edges of the window like every box of the app */
-Future<void> showSourcesBox(BuildContext context) =>
-    showFloatingBox(context: context, builder: (_) => const SourcesBox());

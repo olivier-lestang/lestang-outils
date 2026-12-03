@@ -29,6 +29,7 @@ const cardKeys = <String>[
   'motdepasse',
   'réglages',
   'infos',
+  'licences',
 ];
 
 /* the six categories of the side panel, in their registry order: the
@@ -58,7 +59,7 @@ const categoryCards = <String, List<String>>{
   'cartes': ['france', 'union', 'monde'],
   'cat-internet': ['météo', 'recherche', 'raccourcis'],
   'cat-outils': ['pdf', 'pdf-pages', 'qr', 'motdepasse'],
-  'réglages': ['réglages', 'infos'],
+  'réglages': ['réglages', 'infos', 'licences'],
 };
 
 /* the persisted order of the categories: the unknown ones drop out, a

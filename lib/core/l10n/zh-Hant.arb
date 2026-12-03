@@ -20,6 +20,8 @@
   "conj-pt": "葡萄牙語動詞變位",
   "réglages": "設定",
   "infos": "關於",
+  "licences": "授權條款",
+  "app-licences": "授權條款與資料來源",
   "app-hsk": "HSK",
   "app-france": "法國地圖",
   "app-union": "歐洲地圖",
@@ -47,7 +49,15 @@
   "dé-groupe": "分組",
   "src-gene": "動詞變位：專案產生器（MIT）",
   "src-wikt": "動詞變位：維基詞典（CC BY-SA 4.0）",
-  "kott-atteste": "見於 Kott 詞典",
+  "@badge-present": {
+    "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
+    "placeholders": {
+      "dico": {
+        "type": "String"
+      }
+    }
+  },
+  "badge-present": "該動詞見於{dico}",
   "indisponible": "該動詞暫無釋義。",
   "forme-pronominale": "代詞形式",
   "aleatoire": "隨機一個動詞",
@@ -97,7 +107,7 @@
   "pdf-erreur": "無法壓縮此檔案。",
   "app-pdf-pages": "PDF 頁面整理器",
   "pdf-pages-titre": "整理 PDF 的頁面",
-  "pdf-pages-aide": "開啟一個 PDF 檢視其頁面：拖放排序，刪除或旋轉頁面，然後將所有顯示的頁面或僅所選頁面儲存為 PDF 或 JPEG。",
+  "pdf-pages-aide": "開啟一個 PDF 檢視其頁面：拖放排序，刪除或旋轉頁面，縮放縮圖（Ctrl + 滾輪或捏合），雙擊放大顯示單頁（按 Esc 返回），然後將所有顯示的頁面或僅所選頁面儲存為：原始 PDF、壓縮 PDF 或 JPEG。",
   "pdf-pages-ouvrir": "開啟 PDF…",
   "pdf-pages-fermer": "關閉文件",
   "pdf-pages-tout": "全選",
@@ -109,6 +119,11 @@
   "pdf-pages-organisé": "整理",
   "pdf-pages-enregistré": "已儲存",
   "pdf-pages-erreur": "無法讀取此文件。",
+  "pdf-pages-origine": "儲存原始頁面",
+  "pdf-pages-compression": "壓縮儲存",
+  "pdf-pages-retour": "返回縮圖",
+  "pdf-pages-zoom": "縮圖大小：Ctrl + 滾輪或捏合",
+  "pdf-pages-reglages-note": "DPI 和品質適用於壓縮 PDF 和 JPEG。",
   "recherche": "搜尋",
   "recherche-chercher": "搜尋…",
   "meteo-chercher": "新增城市…",

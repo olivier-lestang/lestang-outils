@@ -20,6 +20,8 @@
   "conj-pt": "Portugiesische Konjugation",
   "réglages": "Einstellungen",
   "infos": "Informationen",
+  "licences": "Lizenzen",
+  "app-licences": "Lizenzen und Datenquellen",
   "app-hsk": "HSK",
   "app-france": "Karte von Frankreich",
   "app-union": "Karte von Europa",
@@ -47,7 +49,15 @@
   "dé-groupe": "Gruppe",
   "src-gene": "Konjugation: Projekt-Generator (MIT)",
   "src-wikt": "Konjugation: Wiktionary (CC BY-SA 4.0)",
-  "kott-atteste": "belegt im Kott",
+  "@badge-present": {
+    "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
+    "placeholders": {
+      "dico": {
+        "type": "String"
+      }
+    }
+  },
+  "badge-present": "Dieses Verb ist im Wörterbuch {dico} vorhanden",
   "indisponible": "Definition für dieses Verb nicht verfügbar.",
   "forme-pronominale": "Pronominalform",
   "aleatoire": "Ein Verb nach dem Zufall",
@@ -97,7 +107,7 @@
   "pdf-erreur": "Diese Datei kann nicht komprimiert werden.",
   "app-pdf-pages": "PDF-Organisator",
   "pdf-pages-titre": "Die Seiten eines PDF neu anordnen",
-  "pdf-pages-aide": "Öffnen Sie ein PDF, um seine Seiten zu sehen: Ordnen Sie sie per Drag-and-Drop neu, löschen oder drehen Sie die gewünschten Seiten und speichern Sie alle angezeigten Seiten oder nur eine Auswahl als PDF oder JPEG.",
+  "pdf-pages-aide": "Öffnen Sie ein PDF, um seine Seiten zu sehen: Ordnen Sie sie per Drag-and-Drop neu, löschen oder drehen Sie die gewünschten Seiten, vergrößern Sie die Miniaturansichten ( Ctrl + Rad oder Ziehen ), doppelklicken Sie, um eine Seite groß anzuzeigen ( Esc kehrt zurück ), und speichern Sie alle angezeigten Seiten oder nur eine Auswahl: Original-PDF, komprimiertes PDF oder JPEG.",
   "pdf-pages-ouvrir": "Ein PDF öffnen…",
   "pdf-pages-fermer": "Dokument schließen",
   "pdf-pages-tout": "Alles auswählen",
@@ -109,6 +119,11 @@
   "pdf-pages-organisé": "neu angeordnet",
   "pdf-pages-enregistré": "gespeichert",
   "pdf-pages-erreur": "Dieses Dokument kann nicht gelesen werden.",
+  "pdf-pages-origine": "Originalseiten speichern",
+  "pdf-pages-compression": "Mit Komprimierung speichern",
+  "pdf-pages-retour": "Zurück zu den Miniaturansichten",
+  "pdf-pages-zoom": "Größe der Miniaturansichten: Ctrl + Rad oder ziehen",
+  "pdf-pages-reglages-note": "DPI und Qualität gelten für das komprimierte PDF und die JPEGs.",
   "recherche": "Suche",
   "recherche-chercher": "Suchen…",
   "meteo-chercher": "Eine Stadt hinzufügen…",

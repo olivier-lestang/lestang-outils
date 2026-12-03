@@ -20,6 +20,8 @@
   "conj-pt": "Coniugazione portoghese",
   "réglages": "Impostazioni",
   "infos": "Informazioni",
+  "licences": "Licenze",
+  "app-licences": "Licenze e fonti dei dati",
   "app-hsk": "HSK",
   "app-france": "Mappa di Francia",
   "app-union": "Mappa dell'Europa",
@@ -47,7 +49,15 @@
   "dé-groupe": "Gruppo",
   "src-gene": "Coniugazione: generatore del progetto (MIT)",
   "src-wikt": "Coniugazione: Wiktionary (CC BY-SA 4.0)",
-  "kott-atteste": "attestato nel Kott",
+  "@badge-present": {
+    "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
+    "placeholders": {
+      "dico": {
+        "type": "String"
+      }
+    }
+  },
+  "badge-present": "Questo verbo è presente nel dizionario {dico}",
   "indisponible": "Definizione non disponibile per questo verbo.",
   "forme-pronominale": "Forma pronominale",
   "aleatoire": "Un verbo a caso",
@@ -97,7 +107,7 @@
   "pdf-erreur": "Questo file non può essere compresso.",
   "app-pdf-pages": "Organizzatore di PDF",
   "pdf-pages-titre": "Riorganizzare le pagine di un PDF",
-  "pdf-pages-aide": "Apri un PDF per vederne le pagine: riordinale trascinandole, elimina o ruota quelle che vuoi e salva tutte le pagine mostrate o solo una selezione, in PDF o in JPEG.",
+  "pdf-pages-aide": "Apri un PDF per vederne le pagine: riordinale trascinandole, elimina o ruota quelle che vuoi, ingrandisci le miniature ( Ctrl + rotella o pinch ), fai doppio clic per vedere una pagina in grande ( Esc per tornare ) e salva tutte le pagine mostrate o solo una selezione: PDF originale, PDF compresso o JPEG.",
   "pdf-pages-ouvrir": "Apri un PDF…",
   "pdf-pages-fermer": "Chiudi il documento",
   "pdf-pages-tout": "Seleziona tutto",
@@ -109,6 +119,11 @@
   "pdf-pages-organisé": "riorganizzato",
   "pdf-pages-enregistré": "salvate",
   "pdf-pages-erreur": "Questo documento non può essere letto.",
+  "pdf-pages-origine": "Salva le pagine originali",
+  "pdf-pages-compression": "Salva con compressione",
+  "pdf-pages-retour": "Torna alle miniature",
+  "pdf-pages-zoom": "Dimensione delle miniature: Ctrl + rotella o pinch",
+  "pdf-pages-reglages-note": "DPI e qualità si applicano al PDF compresso e ai JPEG.",
   "recherche": "Ricerca",
   "recherche-chercher": "Cercare…",
   "meteo-chercher": "Aggiungere una città…",

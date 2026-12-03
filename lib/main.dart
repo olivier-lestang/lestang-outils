@@ -131,8 +131,8 @@ const _bgDark = LinearGradient(
     colors: [Color(0xff101c33), Color(0xff16233f), Color(0xff1b2a4a)]);
 
 /* the app bar of the two windows wears the gradient of the web; every
-   screen shares this template, the information button it carries opens
-   the table of the sources of the application */
+   screen shares this template, the home button it carries returns to
+   the logo screen, the licences live in the side panel ( lot 163 ) */
 PreferredSizeWidget gradientAppBar(String title, Translator translator,
         {VoidCallback? onHome}) =>
     AppBar(
@@ -148,11 +148,6 @@ PreferredSizeWidget gradientAppBar(String title, Translator translator,
               tooltip: translator('accueil'),
               icon: const Icon(Icons.home_outlined),
               onPressed: onHome),
-        Builder(
-            builder: (context) => IconButton(
-                tooltip: translator('infos'),
-                icon: const Icon(Icons.info_outline),
-                onPressed: () => showSourcesBox(context))),
       ],
     );
 
@@ -506,6 +501,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         });
       case 'infos':
         return InfoScreen(translator);
+      case 'licences':
+        return LicencesScreen(translator);
     }
     return const SizedBox.shrink();
   }
@@ -590,6 +587,7 @@ class SidePanel extends StatelessWidget {
           'motdepasse' => const Icon(Icons.key),
           'réglages' => settingsIcon(),
           'infos' => infoIcon(),
+          'licences' => const Icon(Icons.copyright_outlined),
           _ => const SizedBox.shrink(),
         };
     /* the short name and the tooltip of one card: the label of the
@@ -603,6 +601,7 @@ class SidePanel extends StatelessWidget {
           'pdf-pages' => ('organiseur', 'app-pdf-pages'),
           'qr' => ('qr', 'app-qr'),
           'réglages' => ('parametres', 'parametres'),
+          'licences' => ('licences', 'app-licences'),
           _ => (key, key),
         };
     /* the rows of one category: the conjugations walk two by two,
@@ -615,8 +614,17 @@ class SidePanel extends StatelessWidget {
             cards.sublist(i, i + 2 > cards.length ? cards.length : i + 2)
         ];
       }
-      final per =
-          cat == 'cat-hsk' || cat == 'réglages' || cat == 'accueil' ? 1 : 3;
+      /* the settings card keeps its row to itself, the licences line
+         up to the right of the information card ( lot 163 ) */
+      if (cat == 'réglages') {
+        final rest = cards.skip(1).toList();
+        return [
+          [cards.first],
+          for (var i = 0; i < rest.length; i += 2)
+            rest.sublist(i, i + 2 > rest.length ? rest.length : i + 2)
+        ];
+      }
+      final per = cat == 'cat-hsk' || cat == 'accueil' ? 1 : 3;
       return [
         for (var i = 0; i < cards.length; i += per)
           cards.sublist(i, i + per > cards.length ? cards.length : i + per)
