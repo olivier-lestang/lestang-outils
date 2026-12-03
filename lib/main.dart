@@ -87,6 +87,14 @@ Future<void> main(List<String> args) async {
       exit(0);
     }
   }
+  /* The hand over of macOS and Android ( lot 179 ): the Apple
+     events of the Finder and the ACTION_VIEW intent walk
+     through the channel of the runner, the Dart side listens
+     from the start, the files the system asked first follow */
+  if (!kIsWeb && (Platform.isMacOS || Platform.isAndroid)) {
+    attachNativeHandOver();
+  }
+
   if (!kIsWeb &&
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
     await windowManager.ensureInitialized();

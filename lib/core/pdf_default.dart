@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 
 /* the notifier the screens share: a path lands here when the
    system opens a PDF through the app, the root of the app walks
@@ -33,6 +34,43 @@ String? pdfFromArguments(List<String> args) {
     return a;
   }
   return null;
+}
+
+/* The native hand over of macOS and Android ( lot 179 ): the
+   Apple events of the Finder and the ACTION_VIEW intent of
+   Android push their file through the channel of the runner,
+   the Dart side answers ready once it listens, the files the
+   system asked before that follow the same door. */
+void attachNativeHandOver() {
+  const channel = MethodChannel('lestang/pdf');
+  channel.setMethodCallHandler((call) async {
+    if (call.method != 'open') return null;
+    final arg = call.arguments;
+    if (arg is String && arg.isNotEmpty) {
+      pdfHandOver.value = arg;
+    } else if (arg is List) {
+      for (final entry in arg) {
+        if (entry is String && entry.isNotEmpty) {
+          pdfHandOver.value = entry;
+          break;
+        }
+      }
+    }
+    return null;
+  });
+  channel.invokeMethod('ready').then((pending) {
+    if (pending is List) {
+      for (final entry in pending) {
+        if (entry is String && entry.isNotEmpty) {
+          pdfHandOver.value = entry;
+          break;
+        }
+      }
+    }
+  }).catchError((_) {
+    /* the platform without the door stays quiet, the app
+       opens its files from its own screen */
+  });
 }
 
 /* The single instance: the first run locks the file until it
