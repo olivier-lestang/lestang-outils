@@ -14,6 +14,9 @@
    Windows ANSI bytes ), the shapes draw with the operators of the
    page description language. The arrow of the lot 174 runs
    its two ends, the filled triangle of its head closes it.
+   The redaction of the lot 176 fills its box in an opaque
+   black: the export rasterises its page, the text under it
+   never reads again.
    All under an MIT or related Apache
    license. SPDX-License-Identifier: MIT. */
 import 'dart:math' as math;
@@ -38,6 +41,8 @@ enum PdfMarkTool {
   arrow,
   highlight,
   freehand,
+  /* the lot 176: the redaction burns an opaque black box */
+  redact,
 }
 
 /* the kinds of the marks, one per drawing operator of the stream */
@@ -49,6 +54,7 @@ enum PdfMarkType {
   arrow,
   highlight,
   freehand,
+  redact,
 }
 
 /* the width of the strokes of the outlines, in points */
@@ -323,6 +329,14 @@ String pdfMarkContent(List<PdfMarkModel> marks,
               '${_n(pageH - m.points[i + 1])} l ');
         }
         out.write('S\n');
+        break;
+      case PdfMarkType.redact:
+        /* the redaction ( lot 176 ) paints its box in an opaque
+           black: no wash, no soft state, the export rasterises
+           its page and the text under it never reads again */
+        out.write('0 0 0 rg '
+            '${_n(m.x)} ${_n(pageH - m.y - m.h)} '
+            '${_n(m.w)} ${_n(m.h)} re f\n');
         break;
     }
   }

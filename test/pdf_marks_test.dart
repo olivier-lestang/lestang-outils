@@ -285,6 +285,21 @@ void main() {
     expect(enc.embeds().single.key, 'NotoSansSC');
   });
 
+  test('the redaction paints an opaque black box', () {
+    final m = PdfMarkModel(
+        type: PdfMarkType.redact,
+        page: 1,
+        x: 10,
+        y: 20,
+        w: 30,
+        h: 40);
+    final s = pdfMarkContent([m], pageW: 200, pageH: 100);
+    /* the black comes from nowhere else: the box fills in the
+       plain opaque ink, the colour of the palette never enters */
+    expect(s.contains('0 0 0 rg '), true);
+    expect(s.contains('10 40 30 40 re f'), true);
+  });
+
   test('the arrow moves its two ends', () {
     final m = PdfMarkModel(
         type: PdfMarkType.arrow,
