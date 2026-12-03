@@ -10,10 +10,24 @@ import 'package:image/image.dart' as img;
 /// One page of the organiser: the original number of the page in
 /// the opened document, the cumulative rotation and the selection.
 class PdfPageModel {
-  PdfPageModel(this.number, {this.rotation = 0, this.selected = false});
+  PdfPageModel(this.number,
+      {this.docIndex = 0,
+      this.uid = 0,
+      this.rotation = 0,
+      this.selected = false});
 
-  /// The number of the page in the document, the first page is 1.
+  /// The number of the page in its document, the first page is 1.
   final int number;
+
+  /// The document the page lives in: 0 the opened file, the
+  /// insertions of the lot 174 ( a blank page, the pages of
+  /// another PDF ) count theirs behind.
+  final int docIndex;
+
+  /// The identity of the page on stage: the marks and the keys of
+  /// the grid read it, the numbers of two documents would collide
+  /// once the pages of another PDF join the run.
+  final int uid;
 
   /// The cumulative rotation in degrees, always 0, 90, 180 or 270.
   int rotation;

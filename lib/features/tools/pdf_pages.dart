@@ -8,8 +8,24 @@
    the whole block, the Escape key or the button of the corner comes
    back to the grid. The PDF export answers twice: the original
    pages keep their vectors, the compressed run rasterises them (
-   the DPI and the JPEG quality of the run ). All under an MIT or
-   related Apache license. SPDX-License-Identifier: MIT. */
+   the DPI and the JPEG quality of the run ). The full page turns
+   into an editor ( lot 172 ): the bar of tools writes texts and
+   shapes over the page ( the rectangles, the ellipses, the lines,
+   the highlights, the freehand ), the marks move and delete at the
+   finger, the annotated export bakes them into a true PDF, visible
+   in every reader. The lot 173 gives the texts their languages:
+   the fonts of the assets of the app embed in the export ( the
+   Chinese, the Arabic, the Hebrew, the Devanagari, the Bengali,
+   the Thai, the Burmese, the Korean, the Japanese ), the pure
+   Latin keeps its Helvetica of always. The lot 174 adds the
+   arrows, the shortcuts of the keyboard ( the digits pick
+   their tool, Ctrl + Z undoes, Delete removes, Ctrl + C and
+   Ctrl + V carry the marks across the pages ) and the
+   insertions of pages ( a blank page, the pages of another
+   PDF ). All under an MIT or
+   related Apache license.
+   SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -17,7 +33,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HardwareKeyboard, LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, LogicalKeyboardKey, rootBundle;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;
@@ -27,12 +44,27 @@ import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/features/tools/pdf_fonts.dart';
+import 'package:lestang_outils/features/tools/pdf_marks.dart';
 import 'package:lestang_outils/features/tools/pdf_pages_model.dart';
+import 'package:lestang_outils/features/tools/pdf_stamper.dart';
 
 /* the floor and the ceiling of the thumbnail zoom: the wheel and
    the pinch clamp the tile extent inside, a page stays readable
    and the giant tiles never push the grid out of the window */
 const double kThumbMin = 110.0, kThumbMax = 420.0;
+
+/* the palette of the marks: the colours of the site, the yellow
+   washes the highlights, the ink writes over everything */
+const List<int> kMarkColors = [
+  0xffdc2626,
+  0xffea580c,
+  0xff16a34a,
+  0xff2563eb,
+  0xff9333ea,
+  0xfffacc15,
+  0xff171717,
+];
 
 class PdfPagesScreen extends StatefulWidget {
   final Translator translator;
@@ -43,7 +75,11 @@ class PdfPagesScreen extends StatefulWidget {
 }
 
 class _PdfPagesScreenState extends State<PdfPagesScreen> {
-  PdfDocument? _doc;
+  /* The documents of the stage: the first one holds the opened
+     file, the insertions of the lot 174 ( a blank page, the
+     pages of another PDF ) append theirs, the pages of the
+     model read their docIndex in the list */
+  final List<PdfDocument> _docs = [];
   List<PdfPageModel> _pages = [];
   String _base = '';
   int _dpi = 150;
@@ -68,12 +104,38 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      swipes of the user in the middle of their fling */
   PageController? _pageController;
 
+  /* the editor ( lot 172 ): the marks live in the display frame
+     of their page, they follow it through the reorders; the tool
+     of the bar, the colour and the size of the run answer the
+     buttons; the draft grows under the finger of a draw, the
+     selection waits for the next tap */
+  final List<PdfMarkModel> _marks = [];
+  PdfMarkTool _tool = PdfMarkTool.select;
+  int _markColor = kMarkColors.first;
+  double _markFont = 14;
+  PdfMarkModel? _draft;
+  PdfMarkModel? _selected;
+  Offset? _drawStart;
+
+  /* the clipboard of the lot 174: Ctrl + C keeps the selected
+     mark, Ctrl + V drops its copy on the page on stage */
+  PdfMarkModel? _markClip;
+
+  /* the identity of the next inserted page: the uid never
+     collides with the numbers of the opened file */
+  int _nextUid = 1000000;
+
+  bool get _drawing =>
+      _tool != PdfMarkTool.select && _tool != PdfMarkTool.text;
+
   @override
   void dispose() {
     /* the engine document holds native memory, the screen never
        leaks it: an open document dies with its screen */
     _pageController?.dispose();
-    _doc?.dispose();
+    for (final d in _docs) {
+      d.dispose();
+    }
     super.dispose();
   }
 
@@ -131,7 +193,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               icon: const Icon(Icons.folder_open),
               label: Text(t('pdf-pages-ouvrir')),
             ),
-            if (_doc != null) ...[
+            if (_docs.isNotEmpty) ...[
               OutlinedButton.icon(
                 onPressed: _busy ? null : _close,
                 icon: const Icon(Icons.close),
@@ -152,9 +214,22 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 label: Text(
                     _anySelected ? t('pdf-pages-aucun') : t('pdf-pages-tout')),
               ),
+              /* the lot 174 inserts pages: a blank one, the
+                 pages of another PDF, after the last selected
+                 tile, at the end when nothing is selected */
+              OutlinedButton.icon(
+                onPressed: _busy || _docs.isEmpty ? null : _insertBlank,
+                icon: const Icon(Icons.note_add),
+                label: Text(t('pdf-pages-page-blanche')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy || _docs.isEmpty ? null : _insertPdf,
+                icon: const Icon(Icons.post_add),
+                label: Text(t('pdf-pages-inserer-pdf')),
+              ),
             ],
           ]),
-          if (_doc != null) ...[
+          if (_docs.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(spacing: 10, runSpacing: 8, children: [
               FilledButton.icon(
@@ -166,6 +241,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 onPressed: _busy || _pages.isEmpty ? null : _exportCompressed,
                 icon: const Icon(Icons.compress),
                 label: Text(t('pdf-pages-compression')),
+              ),
+              FilledButton.icon(
+                onPressed: _busy || _marks.isEmpty ? null : _exportAnnotated,
+                icon: const Icon(Icons.draw),
+                label: Text(t('pdf-pages-annoter')),
               ),
               FilledButton.icon(
                 onPressed: _busy || _pages.isEmpty ? null : _exportJpeg,
@@ -222,7 +302,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                      '${_pages.length} ${t('pdf-pages')}${_anySelected ? ', ${exportPages(_pages).length} ${t('pdf-pages-selection')}' : ''}',
+                      '${_pages.length} ${t('pdf-pages')}${_anySelected ? ', ${exportPages(_pages).length} ${t('pdf-pages-selection')}' : ''}${_marks.isNotEmpty ? ', ${_marks.length} ${t('pdf-pages-annotations')}' : ''}',
                       style: const TextStyle(
                           fontSize: kFsLabel, color: Colors.grey))),
             if (_busy)
@@ -327,11 +407,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final m = _pages[index];
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      key: ValueKey('page-${m.number}'),
+      key: ValueKey('page-${m.uid}'),
       padding: const EdgeInsets.all(4),
       child: Material(
         color: m.selected
-            ? Theme.of(context).colorScheme.primary.withOpacity(.25)
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: .25)
             : glassFill(dark),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
@@ -352,7 +432,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                     child: SizedBox(
                         width: double.infinity,
                         child: PdfPageView(
-                          document: _doc,
+                          document: _docs[m.docIndex],
                           pageNumber: m.number,
                           rotationOverride: _rotationOf(m),
                           alignment: Alignment.center,
@@ -387,8 +467,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                         onPressed: _busy
                             ? null
                             : () {
+                                final gone = _pages[index];
                                 setState(() {
                                   _pages.removeAt(index);
+                                  _marks
+                                      .removeWhere((k) => k.page == gone.uid);
                                   if (_pages.isEmpty) _closeZoom();
                                 });
                               },
@@ -404,12 +487,42 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   /* The page opened over the whole block: the swipe of a finger or
      a trackpad walks the pages, the pinch and the wheel of the
      mouse pan and zoom inside the page, the Escape key and the
-     button of the corner come back to the grid */
+     button of the corner come back to the grid. The editor draws
+     its marks over the page ( lot 172 ): the bar of tools at the
+     top left, the layer of ink over the page answers the gestures
+     of the tool on stage */
   Widget _zoomView(Translator t) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): _closeZoom,
+          SingleActivator(LogicalKeyboardKey.escape): _closeZoom,
+          /* the lot 174 walks the bar from the keyboard: the
+             digits pick their tool, Ctrl + Z undoes, Delete
+             removes the selected mark, Ctrl + C and Ctrl + V
+             copy and paste it across the pages */
+          SingleActivator(LogicalKeyboardKey.digit1): () =>
+              _pickTool(PdfMarkTool.select),
+          SingleActivator(LogicalKeyboardKey.digit2): () =>
+              _pickTool(PdfMarkTool.text),
+          SingleActivator(LogicalKeyboardKey.digit3): () =>
+              _pickTool(PdfMarkTool.rect),
+          SingleActivator(LogicalKeyboardKey.digit4): () =>
+              _pickTool(PdfMarkTool.ellipse),
+          SingleActivator(LogicalKeyboardKey.digit5): () =>
+              _pickTool(PdfMarkTool.line),
+          SingleActivator(LogicalKeyboardKey.digit6): () =>
+              _pickTool(PdfMarkTool.arrow),
+          SingleActivator(LogicalKeyboardKey.digit7): () =>
+              _pickTool(PdfMarkTool.highlight),
+          SingleActivator(LogicalKeyboardKey.digit8): () =>
+              _pickTool(PdfMarkTool.freehand),
+          SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+              _undoMark,
+          SingleActivator(LogicalKeyboardKey.delete): _deleteSelected,
+          SingleActivator(LogicalKeyboardKey.keyC, control: true):
+              _copyMark,
+          SingleActivator(LogicalKeyboardKey.keyV, control: true):
+              _pasteMark,
         },
         child: Focus(
             autofocus: true,
@@ -418,21 +531,37 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                   child: PageView.builder(
                 itemCount: _pages.length,
                 controller: _pageController!,
-                onPageChanged: (i) => setState(() => _zoomed = i),
+                onPageChanged: (i) => setState(() {
+                  _zoomed = i;
+                  _selected = null;
+                }),
                 itemBuilder: (context, i) {
                   final m = _pages[i];
+                  /* the pan of the zoom gives way to the draw: the
+                     tool on stage owns the drag of one finger, the
+                     pinch of two keeps the zoom of the page, the
+                     select tool keeps the pan of the navigation */
                   return InteractiveViewer(
                       maxScale: 8,
+                      panEnabled: _tool == PdfMarkTool.select &&
+                          _selected == null,
                       child: Center(
                           child: AspectRatio(
                               aspectRatio: _aspectRatioOf(m),
-                              child: PdfPageView(
-                                document: _doc,
-                                pageNumber: m.number,
-                                rotationOverride: _rotationOf(m),
-                                alignment: Alignment.center,
-                                backgroundColor: Colors.white,
-                              ))));
+                              child: LayoutBuilder(
+                                  builder: (context, box) => Stack(children: [
+                                        Positioned.fill(
+                                            child: PdfPageView(
+                                          document: _docs[m.docIndex],
+                                          pageNumber: m.number,
+                                          rotationOverride: _rotationOf(m),
+                                          alignment: Alignment.center,
+                                          backgroundColor: Colors.white,
+                                        )),
+                                        Positioned.fill(
+                                            child: _marksLayer(t, m,
+                                                box.biggest, box)),
+                                      ])))));
                 },
               )),
               Positioned(
@@ -481,14 +610,522 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                     onPressed: _closeZoom,
                                     icon: const Icon(Icons.grid_view))),
                           ])))),
+              /* the bar of tools of the editor: the six tools, the
+                 palette, the size of the text, the undo and the
+                 delete, everything answers a surface of 40 px */
+              Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Material(
+                      color: glassFillStrong(dark),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: glassBorder(dark))),
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 2),
+                          child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final e in [
+                                      (PdfMarkTool.select,
+                                          Icons.near_me,
+                                          'pdf-pages-outil-selection'),
+                                      (PdfMarkTool.text, Icons.text_fields,
+                                          'pdf-pages-outil-texte'),
+                                      (PdfMarkTool.rect, Icons.crop_square,
+                                          'pdf-pages-outil-rectangle'),
+                                      (PdfMarkTool.ellipse, Icons.circle_outlined,
+                                          'pdf-pages-outil-ellipse'),
+                                      (PdfMarkTool.line, Icons.linear_scale,
+                                          'pdf-pages-outil-ligne'),
+                                      (PdfMarkTool.arrow, Icons.north_east,
+                                          'pdf-pages-outil-fleche'),
+                                      (PdfMarkTool.highlight,
+                                          Icons.highlight,
+                                          'pdf-pages-outil-surlignage'),
+                                      (PdfMarkTool.freehand, Icons.gesture,
+                                          'pdf-pages-outil-main'),
+                                    ])
+                                      SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: IconButton(
+                                              tooltip: t(e.$3),
+                                              padding: EdgeInsets.zero,
+                                              iconSize: 18,
+                                              isSelected:
+                                                  _tool == e.$1,
+                                              onPressed: () => setState(() {
+                                                    _tool = e.$1;
+                                                    _selected = null;
+                                                  }),
+                                              icon: Icon(e.$2))),
+                                    const VerticalDivider(width: 6),
+                                    for (final c in kMarkColors)
+                                      Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 1),
+                                          child: InkWell(
+                                              onTap: () => setState(
+                                                  () => _markColor = c),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              child: Container(
+                                                  width: 28,
+                                                  height: 28,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
+                                                        color: _markColor == c
+                                                            ? Colors.white
+                                                            : Colors
+                                                                .transparent,
+                                                        width: 2),
+                                                  ),
+                                                  child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              5),
+                                                      child: Container(
+                                                          decoration:
+                                                              BoxDecoration(
+                                                        shape:
+                                                            BoxShape.circle,
+                                                        color: Color(c),
+                                                      )))))),
+                                    if (_tool == PdfMarkTool.text ||
+                                        _tool == PdfMarkTool.freehand) ...[
+                                      const VerticalDivider(width: 6),
+                                      SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: IconButton(
+                                              tooltip: t('pdf-pages-taille'),
+                                              padding: EdgeInsets.zero,
+                                              iconSize: 18,
+                                              onPressed: () => setState(() =>
+                                                  _markFont = (_markFont - 2)
+                                                      .clamp(8.0, 96.0)
+                                                      .toDouble()),
+                                              icon: const Icon(
+                                                  Icons.text_decrease))),
+                                      SizedBox(
+                                          width: 34,
+                                          child: Text('${_markFont.round()}',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                  fontSize: kFsLabel))),
+                                      SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: IconButton(
+                                              tooltip: t('pdf-pages-taille'),
+                                              padding: EdgeInsets.zero,
+                                              iconSize: 18,
+                                              onPressed: () => setState(() =>
+                                                  _markFont = (_markFont + 2)
+                                                      .clamp(8.0, 96.0)
+                                                      .toDouble()),
+                                              icon: const Icon(
+                                                  Icons.text_increase))),
+                                    ],
+                                    const VerticalDivider(width: 6),
+                                    SizedBox(
+                                        width: 40,
+                                        height: 40,
+                                        child: IconButton(
+                                            tooltip: t('pdf-pages-annuler'),
+                                            padding: EdgeInsets.zero,
+                                            iconSize: 18,
+                                            onPressed: _marks.isEmpty ? null : _undoMark,
+                                            icon: const Icon(Icons.undo))),
+                                    SizedBox(
+                                        width: 40,
+                                        height: 40,
+                                        child: IconButton(
+                                            tooltip: t('supprimer'),
+                                            padding: EdgeInsets.zero,
+                                            iconSize: 18,
+                                            onPressed: _selected == null ? null : _deleteSelected,
+                                            icon: const Icon(
+                                                Icons.delete_outline))),
+                                  ]))))),
             ])));
   }
+
+  /* The layer of ink over one page: the painter draws the marks
+     in the frame of the display, the gestures answer the tool on
+     stage ( the tap of the text writes its words, the drag of the
+     shapes draws their box, the freehand follows the finger, the
+     select tool taps and moves ). The layer never eats the pinch
+     of two fingers: the zoom of the page keeps working under the
+     draw */
+  Widget _marksLayer(
+      Translator t, PdfPageModel m, Size size, BoxConstraints constraints) {
+    /* the points of the display: the page counts its points at 72
+       dpi, the widget counts its pixels, the scale walks between
+       them */
+    final page = _docs.isEmpty ? null : _docs[m.docIndex].pages[m.number - 1];
+    final displayW = ((m.rotation ~/ 90) % 2) == 1
+        ? (page?.height ?? 842.0)
+        : (page?.width ?? 595.0);
+    final scale = displayW > 0 ? size.width / displayW : 1.0;
+    final marks = [
+      for (final k in _marks)
+        if (k.page == m.uid) k,
+      if (_draft != null) _draft!,
+    ];
+
+      Widget layer = CustomPaint(
+        painter: _MarksPainter(
+            marks: marks,
+            scale: scale,
+            selected: _selected,
+            theme: Theme.of(context)),
+        size: Size.infinite);
+
+    if (_tool == PdfMarkTool.text) {
+      /* the tap of the text tool asks its words: the dialogue
+         writes at the point of the tap, the mark lands under the
+         finger */
+      layer = GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTapUp: (d) => _askText(t, m,
+              d.localPosition.dx / scale, d.localPosition.dy / scale),
+          child: layer);
+    } else if (_drawing) {
+      /* the shapes and the freehand draw under the drag of one
+         finger, the draft lives until the finger lifts */
+      layer = GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (d) => setState(() {
+                _drawStart = d.localPosition;
+                if (_tool == PdfMarkTool.freehand) {
+                  _draft = PdfMarkModel(
+                      type: PdfMarkType.freehand,
+                      page: m.uid,
+                      points: [
+                        d.localPosition.dx / scale,
+                        d.localPosition.dy / scale
+                      ],
+                      color: _markColor);
+                } else if (_tool == PdfMarkTool.arrow) {
+                /* the arrow keeps its two ends: the head lands
+                at the end of the drag */
+                _draft = PdfMarkModel(
+                type: PdfMarkType.arrow,
+                page: m.uid,
+                points: [
+                d.localPosition.dx / scale,
+                d.localPosition.dy / scale,
+                d.localPosition.dx / scale,
+                d.localPosition.dy / scale
+                ],
+                color: _markColor);
+                } else {
+                _draft = PdfMarkModel(
+                type: _markTypeOf(_tool),
+                page: m.uid,
+                color: _markColor);
+                }
+              }),
+          onPanUpdate: (d) {
+            if (_draft == null) return;
+            setState(() {
+              if (_tool == PdfMarkTool.freehand) {
+                final pts = _draft!.points;
+                final x = d.localPosition.dx / scale,
+                    y = d.localPosition.dy / scale;
+                /* the points of the freehand keep their step: a slow
+                   draw never bloats the ink */
+                if ((pts[pts.length - 2] - x).abs() >=
+                        kMarkFreehandStep ||
+                    (pts[pts.length - 1] - y).abs() >= kMarkFreehandStep) {
+                  pts..add(x)..add(y);
+                }
+              } else if (_tool == PdfMarkTool.arrow &&
+                  _drawStart != null) {
+              final x1 = _drawStart!.dx / scale,
+                  y1 = _drawStart!.dy / scale;
+              final x2 = d.localPosition.dx / scale,
+                  y2 = d.localPosition.dy / scale;
+              /* the box keeps the square that holds the ends */
+              _draft = _draft!.withBox(
+                  x: x1 < x2 ? x1 : x2,
+                  y: y1 < y2 ? y1 : y2,
+                  w: (x2 - x1).abs(),
+                  h: (y2 - y1).abs(),
+                  points: [x1, y1, x2, y2]);
+              } else if (_drawStart != null) {
+              final x1 = _drawStart!.dx / scale,
+                    y1 = _drawStart!.dy / scale;
+                final x2 = d.localPosition.dx / scale,
+                    y2 = d.localPosition.dy / scale;
+                _draft = _draft!.withBox(
+                    x: x1 < x2 ? x1 : x2,
+                    y: y1 < y2 ? y1 : y2,
+                    w: (x2 - x1).abs(),
+                    h: (y2 - y1).abs());
+              }
+            });
+          },
+          onPanEnd: (d) {
+            final draft = _draft;
+            setState(() => _draft = null);
+            if (draft == null) return;
+            /* the trembles of the hand never leave a dot: the box
+               keeps a floor, the freehand keeps its first stretch */
+            if (draft.type == PdfMarkType.freehand) {
+              if (draft.points.length >= 4) {
+                setState(() => _marks.add(draft));
+              }
+            } else if (draft.type == PdfMarkType.line ||
+                draft.type == PdfMarkType.arrow) {
+            /* the flat runs keep their length: an arrow along
+            one axis never dies at the floor of the box */
+            if (draft.w >= kMarkMinSize || draft.h >= kMarkMinSize) {
+            setState(() => _marks.add(draft));
+            }
+            } else if (draft.w >= kMarkMinSize && draft.h >= kMarkMinSize) {
+            setState(() => _marks.add(draft));
+            }
+          },
+          onPanCancel: () => setState(() => _draft = null),
+          child: layer);
+    } else {
+      /* the select tool taps a mark, the drag of a selected mark
+         moves it around its page */
+      layer = GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTapUp: (d) {
+            final px = d.localPosition.dx / scale,
+                py = d.localPosition.dy / scale;
+            setState(() {
+              PdfMarkModel? hit;
+              for (final k in marks) {
+                if (k.hits(px, py)) hit = k;
+              }
+              _selected = hit;
+            });
+          },
+          onPanStart: (d) {
+            if (_selected == null) return;
+            _drawStart = d.localPosition;
+          },
+          onPanUpdate: (d) {
+            final s = _selected;
+            if (s == null) return;
+            final dx =
+                (d.localPosition.dx - (_drawStart?.dx ?? 0)) / scale;
+            final dy =
+                (d.localPosition.dy - (_drawStart?.dy ?? 0)) / scale;
+            _drawStart = d.localPosition;
+            final moved = s.moved(dx, dy);
+            setState(() {
+              final i = _marks.indexOf(s);
+              if (i >= 0) _marks[i] = moved;
+              _selected = moved;
+            });
+          },
+          onPanEnd: (d) => _drawStart = null,
+          child: layer);
+    }
+    return layer;
+  }
+
+  /* The helpers of the bar and of the keyboard ( lot 174 ): one
+   behaviour answers the button and its shortcut */
+  void _pickTool(PdfMarkTool tool) => setState(() {
+        _tool = tool;
+        _selected = null;
+      });
+
+  void _undoMark() => setState(() {
+        if (_marks.isEmpty) return;
+        _marks.removeLast();
+        _selected = null;
+      });
+
+  void _deleteSelected() => setState(() {
+        if (_selected == null) return;
+        _marks.remove(_selected);
+        _selected = null;
+      });
+
+  void _copyMark() {
+    if (_selected != null) _markClip = _selected;
+  }
+
+  /* the paste drops the copy on the page on stage, the offset
+     keeps the paste apart from its original when both live on
+     the same page */
+  void _pasteMark() {
+    final clip = _markClip;
+    final i = _zoomed;
+    if (clip == null || i == null || i >= _pages.length) return;
+    setState(() {
+      final dropped = PdfMarkModel(
+          type: clip.type,
+          page: _pages[i].uid,
+          x: clip.x + 12,
+          y: clip.y + 12,
+          w: clip.w,
+          h: clip.h,
+          points:
+              clip.points.isEmpty ? clip.points : List.of(clip.points),
+          text: clip.text,
+          color: clip.color,
+          fontSize: clip.fontSize);
+      _marks.add(dropped);
+      _selected = dropped;
+    });
+  }
+
+  /* The insertions of the lot 174: the blank page writes its
+     tiny PDF to a temp file, the engine opens it like any other
+     document, the pages of another PDF open the same way. The
+     new pages land after the last selected tile, at the end
+     when nothing is selected */
+  int _insertAt() {
+    for (var i = _pages.length - 1; i >= 0; i--) {
+      if (_pages[i].selected) return i + 1;
+    }
+    return _pages.length;
+  }
+
+  Future<void> _insertBlank() async {
+    final t = widget.translator;
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await pdfrxFlutterInitialize();
+      final doc = pw.Document();
+      doc.addPage(pw.Page(
+          pageFormat: pdfx.PdfPageFormat.a4,
+          margin: pw.EdgeInsets.zero,
+          build: (c) => pw.SizedBox()));
+      final tmp = File(
+          '${Directory.systemTemp.path}/lestang-blanc-$_nextUid.pdf');
+      await tmp.writeAsBytes(await doc.save(), flush: true);
+      final blank = await PdfDocument.openFile(tmp.path);
+      setState(() {
+        _docs.add(blank);
+        _pages.insert(_insertAt(),
+            PdfPageModel(1, docIndex: _docs.length - 1, uid: _nextUid++));
+      });
+      _closeZoom();
+    } catch (e) {
+      if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _insertPdf() async {
+    final t = widget.translator;
+    if (_busy) return;
+    final file = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'PDF', extensions: ['pdf'])
+    ]);
+    if (file == null) return;
+    setState(() => _busy = true);
+    try {
+      await pdfrxFlutterInitialize();
+      final doc = await PdfDocument.openFile(file.path);
+      setState(() {
+        _docs.add(doc);
+        _pages.insertAll(_insertAt(), [
+          for (var i = 1; i <= doc.pages.length; i++)
+            PdfPageModel(i, docIndex: _docs.length - 1, uid: _nextUid++)
+        ]);
+      });
+      _closeZoom();
+    } catch (e) {
+      if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
+    }
+  }
+
+  PdfMarkType _markTypeOf(PdfMarkTool tool) {
+    switch (tool) {
+      case PdfMarkTool.rect:
+        return PdfMarkType.rect;
+      case PdfMarkTool.ellipse:
+        return PdfMarkType.ellipse;
+      case PdfMarkTool.line:
+      return PdfMarkType.line;
+      case PdfMarkTool.arrow:
+      return PdfMarkType.arrow;
+      case PdfMarkTool.highlight:
+        return PdfMarkType.highlight;
+      default:
+        return PdfMarkType.freehand;
+    }
+  }
+
+  /* the dialogue of the text: the words, the size keeps the one of
+     the bar, the colour keeps the one of the palette, the mark
+     lands at the point of the tap */
+  Future<void> _askText(Translator t, PdfPageModel m, double x, double y) =>
+      showDialog<String>(
+          context: context,
+          builder: (context) {
+            final controller = TextEditingController();
+            return AlertDialog(
+              title: Text(t('pdf-pages-outil-texte')),
+              content: TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: null,
+                decoration:
+                    InputDecoration(hintText: t('pdf-pages-texte-placeholder')),
+                onSubmitted: (value) => Navigator.of(context).pop(value),
+              ),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(t('annuler'))),
+                FilledButton(
+                    onPressed: () =>
+                        Navigator.of(context).pop(controller.text),
+                    child: Text(t('pdf-pages-ecrire'))),
+              ],
+            );
+          }).then((words) {
+        if (words is! String || words.trim().isEmpty) return;
+        setState(() {
+          _marks.add(PdfMarkModel(
+              type: PdfMarkType.text,
+              page: m.uid,
+              x: x,
+              y: y,
+              w: 0,
+              h: 0,
+              text: words,
+              color: _markColor,
+              fontSize: _markFont));
+        });
+      });
 
   /* the true aspect ratio of the page once rotated: the page view
      letterboxes by itself, the ratio keeps the white page from
      stretching on the wide screens */
   double _aspectRatioOf(PdfPageModel m) {
-    final page = _doc?.pages[m.number - 1];
+    final page = _docs.isEmpty ? null : _docs[m.docIndex].pages[m.number - 1];
     final w = page?.width ?? 595.0;
     final h = page?.height ?? 842.0;
     final swap = ((m.rotation ~/ 90) % 2) == 1;
@@ -498,20 +1135,23 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   void _close() {
     /* the grid rebuilds without the document first, the thumbnails
        never render against a disposed engine document */
-    final old = _doc;
+    final old = List.of(_docs);
     setState(() {
-      _doc = null;
+      _docs.clear();
       _pages = [];
       _zoomed = null;
       final oldController = _pageController;
       _pageController = null;
+      _marks.clear();
+      _draft = null;
+      _selected = null;
       _result = '';
       _progress = null;
       if (oldController != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => oldController.dispose());
       }
     });
-    old?.dispose();
+    for (final d in old) { d.dispose(); }
   }
 
   Future<void> _open() async {
@@ -530,19 +1170,20 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
          engine wants its one time init first */
       await pdfrxFlutterInitialize();
       final doc = await PdfDocument.openFile(file.path);
-      final old = _doc;
+      final old = List.of(_docs);
       setState(() {
-        _doc = doc;
+        _docs..clear()..add(doc);
         _base = file.path
             .split(RegExp(r'[\\/]'))
             .last
             .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
         _pages = [
-          for (var i = 1; i <= doc.pages.length; i++) PdfPageModel(i)
+          for (var i = 1; i <= doc.pages.length; i++)
+            PdfPageModel(i, uid: i)
         ];
         _zoomed = null;
       });
-      old?.dispose();
+      for (final d in old) { d.dispose(); }
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
     } finally {
@@ -565,8 +1206,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      vectors and the text of the source never rasterise */
   Future<void> _exportOriginal() async {
     final t = widget.translator;
-    final doc = _doc;
-    if (doc == null) return;
+    final docs = _docs;
+    if (docs.isEmpty) return;
     final pages = _kept();
     setState(() {
       _busy = true;
@@ -578,7 +1219,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       try {
         out.pages = [
           for (final m in pages)
-            doc.pages[m.number - 1].rotatedTo(_rotationOf(m))
+            docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m))
         ];
         final bytes = await out.encodePdf();
         final saved =
@@ -610,8 +1251,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      answers the same trade */
   Future<void> _exportCompressed() async {
     final t = widget.translator;
-    final doc = _doc;
-    if (doc == null) return;
+    final docs = _docs;
+    if (docs.isEmpty) return;
     final pages = _kept();
     setState(() {
       _busy = true;
@@ -622,7 +1263,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       final document = pw.Document();
       var done = 0;
       for (final m in pages) {
-        final page = doc.pages[m.number - 1].rotatedTo(_rotationOf(m));
+        final page = docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m));
         final jpeg = await _renderJpeg(page);
         document.addPage(pw.Page(
           pageFormat:
@@ -655,6 +1296,144 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     }
   }
 
+  /* The annotated export ( lot 172 ): the kept pages assemble the
+     same vector way as the original export ( the reorders, the
+     rotations and the deletions ride along ), then the marks bake
+     into the fresh file as true PDF content: the stamper appends
+     its streams to the pages, the file opens in every reader with
+     its texts, its shapes and its highlights in place. The marks
+     follow their page: the un-rotation walks them from the display
+     frame back into the media frame, the y axis flips under them */
+  /* The fonts of the annotations read from the assets: the
+     manifest lists the files of the folder, the name of the file
+     gives the key of the font ( NotoSansSC-Regular.ttf reads as
+     NotoSansSC ). A missing folder, a missing manifest or a
+     broken font never blocks the export: the Latin keeps its
+     Helvetica, the other scripts report at the end. */
+  Future<Map<String, Uint8List>> _fontAssets() async {
+    final out = <String, Uint8List>{};
+    try {
+      final manifest =
+          jsonDecode(await rootBundle.loadString('AssetManifest.json'))
+              as Map<String, dynamic>;
+      const prefix = 'assets/fonts/';
+      for (final key in manifest.keys) {
+        if (!key.startsWith(prefix)) continue;
+        final name = key.substring(prefix.length);
+        if (name.isEmpty ||
+            name.contains('/') ||
+            !name.toLowerCase().endsWith('.ttf')) {
+          continue;
+        }
+        final stop = name.indexOf(RegExp('[-\[]'));
+        final fontKey = stop > 0
+            ? name.substring(0, stop)
+            : name.substring(0, name.length - 4);
+        final data = await rootBundle.load(key);
+        out[fontKey] =
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      }
+    } catch (_) {
+      /* no manifest or no fonts: the pure Latin keeps its path */
+    }
+    return out;
+  }
+
+  Future<void> _exportAnnotated() async {
+    final t = widget.translator;
+    final docs = _docs;
+    if (docs.isEmpty || _marks.isEmpty) return;
+    final pages = _kept();
+    if (!pages.any((m) => _marks.any((k) => k.page == m.uid))) {
+      /* every marked page left the run: nothing to bake, the run
+         keeps its honesty */
+      if (mounted) {
+        setState(() => _result = t('pdf-pages-marque-hors'));
+      }
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _result = '';
+      _progress = null;
+    });
+    try {
+      /* the stamps of every kept page that carries marks: the
+         marks un-rotate by the rotation of the tile ( the display
+         turned the page by it, the reader turns the page the same
+         way ), the media frame opens under the file rotation of
+         the engine page */
+      /* the fonts of the assets shape the texts of the marks: a
+         font the user never downloaded never blocks the export (
+         its scripts report at the end, the rest draws ) */
+      final encoder = PdfTextEncoder(assets: await _fontAssets());
+      final stamps = <PdfStamp>[];
+      for (var i = 0; i < pages.length; i++) {
+        final m = pages[i];
+        final pageMarks = [
+          for (final k in _marks)
+            if (k.page == m.uid) k,
+        ];
+        if (pageMarks.isEmpty) continue;
+        final engine = docs[m.docIndex].pages[m.number - 1];
+        final fileTurns = engine.rotation.index;
+        final mediaW = (fileTurns & 1) == 1 ? engine.height : engine.width;
+        final mediaH = (fileTurns & 1) == 1 ? engine.width : engine.height;
+        final inMedia = [
+          for (final k in pageMarks)
+            unrotateMark(k, (m.rotation ~/ 90) % 4, mediaW, mediaH),
+        ];
+        stamps.add(PdfStamp(i + 1,
+            pdfMarkContent(inMedia,
+                pageW: mediaW, pageH: mediaH, encoder: encoder)));
+      }
+
+      final out = await PdfDocument.createNew(sourceName: '$_base.pdf');
+      Uint8List bytes;
+      try {
+        out.pages = [
+          for (final m in pages)
+            docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m))
+        ];
+        bytes = await out.encodePdf();
+      } finally {
+        await out.dispose();
+      }
+
+      /* the subsets of the fonts the marks used ride with the
+         stamps: the stamper embeds them once, the texts of the
+         languages of the site read in every reader */
+      final embeds = encoder.embeds();
+
+      /* the stamp runs off the interface thread: the big files
+         never freeze the run */
+      final stamped =
+          await compute(stampPdfTask, (bytes, stamps, embeds));
+
+      final saved = await saveBytes('$_base-${t('pdf-pages-annoté')}.pdf',
+          stamped);
+      if (saved && mounted) {
+        /* the characters no font drew tell the user: nothing drops
+           silently, the run keeps its honesty */
+        final missing = encoder.missingChars.isNotEmpty ||
+            encoder.missingFonts.isNotEmpty;
+        setState(() => _result = missing
+            ? t('pdf-pages-police-manquante')
+            : '${pages.length} ${t('pdf-pages')} '
+                '${t('pdf-pages-enregistré')}');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
+    }
+  }
+
   /* One page to a JPEG buffer: the render of pdfium at the DPI of
      the run, the encode of the package image at the quality of the
      run, the bytes answer to the compressed export and to the
@@ -673,8 +1452,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
         fullHeight: h.toDouble());
     if (rendered == null) throw Exception('render: ${page.pageNumber}');
     try {
+      /* the render hands its pixels over as a plain byte list on
+         some engines: the copy feeds the record the encode wants */
       final jpeg = await compute(bgraToJpeg,
-          (rendered.pixels, rendered.width, rendered.height, _quality));
+          (Uint8List.fromList(rendered.pixels), rendered.width,
+              rendered.height, _quality));
       if (jpeg == null) throw Exception('encode: ${page.pageNumber}');
       return jpeg;
     } finally {
@@ -687,8 +1469,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      already taken in the folder, the writes never overwrite */
   Future<void> _exportJpeg() async {
     final t = widget.translator;
-    final doc = _doc;
-    if (doc == null) return;
+    final docs = _docs;
+    if (docs.isEmpty) return;
     final pages = _kept();
     final dir = await getDirectoryPath(
         confirmButtonText: t('pdf-pages-export-jpeg'));
@@ -710,7 +1492,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       var n = firstFreeNumber(taken, _base);
       var done = 0;
       for (final m in pages) {
-        final page = doc.pages[m.number - 1].rotatedTo(_rotationOf(m));
+        final page = docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m));
         final jpeg = await _renderJpeg(page);
         await File('$dir/${jpegName(_base, n)}')
             .writeAsBytes(jpeg, flush: true);
@@ -735,4 +1517,118 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       }
     }
   }
+}
+
+/* The painter of the layer of ink: every mark draws in the frame
+   of the display, the scale of the page walks its points into
+   pixels, the selected mark wears the frame of the theme. The
+   painter mirrors the operators of the generator of the marks
+   ( the stamp writes the same shapes into the file ) */
+class _MarksPainter extends CustomPainter {
+  final List<PdfMarkModel> marks;
+  final double scale;
+  final PdfMarkModel? selected;
+  final ThemeData theme;
+
+  const _MarksPainter({
+    required this.marks,
+    required this.scale,
+    required this.selected,
+    required this.theme,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = kMarkStroke * scale;
+    final wash = Paint()..style = PaintingStyle.fill;
+
+    for (final m in marks) {
+      final color = Color(m.color);
+      final rect = Rect.fromLTWH(m.x * scale, m.y * scale, m.w * scale,
+          m.h * scale);
+      switch (m.type) {
+        case PdfMarkType.rect:
+          stroke.color = color;
+          canvas.drawRect(rect, stroke);
+          break;
+        case PdfMarkType.ellipse:
+          stroke.color = color;
+          canvas.drawOval(rect, stroke);
+          break;
+        case PdfMarkType.line:
+        stroke.color = color;
+        canvas.drawLine(rect.topLeft, rect.bottomRight, stroke);
+        break;
+        case PdfMarkType.arrow:
+        /* the arrow runs its points tail to head, the filled
+        triangle of the head closes the run: the painter
+        mirrors the operators of the stream */
+        if (m.points.length < 4) break;
+        stroke.color = color;
+        wash.color = color;
+        final tail = Offset(m.points[0] * scale, m.points[1] * scale);
+        final tip = Offset(m.points[2] * scale, m.points[3] * scale);
+        canvas.drawLine(tail, tip, stroke);
+        final v = tip - tail;
+        if (v.distance < 1) break;
+        final u = v / v.distance;
+        final n = Offset(-u.dy, u.dx);
+        const head = 10.0;
+        final hs = head * scale;
+        final base = tip - u * hs;
+        final path = Path()
+        ..moveTo(tip.dx, tip.dy)
+        ..lineTo(base.dx + n.dx * hs * 0.4, base.dy + n.dy * hs * 0.4)
+        ..lineTo(base.dx - n.dx * hs * 0.4, base.dy - n.dy * hs * 0.4)
+        ..close();
+        canvas.drawPath(path, wash);
+        break;
+        case PdfMarkType.highlight:
+          wash.color = color.withValues(alpha: 0.4);
+          canvas.drawRect(rect, wash);
+          break;
+        case PdfMarkType.freehand:
+          if (m.points.length < 4) break;
+          stroke.color = color;
+          final path = Path()
+            ..moveTo(m.points[0] * scale, m.points[1] * scale);
+          for (var i = 2; i + 1 < m.points.length; i += 2) {
+            path.lineTo(m.points[i] * scale, m.points[i + 1] * scale);
+          }
+          canvas.drawPath(path, stroke);
+          break;
+        case PdfMarkType.text:
+          if (m.text.isEmpty) break;
+          final tp = TextPainter(
+              text: TextSpan(
+                  text: m.text,
+                  style: TextStyle(color: color, fontSize: m.fontSize * scale)),
+              textDirection: TextDirection.ltr)
+            ..layout();
+          tp.paint(canvas, Offset(m.x * scale, m.y * scale));
+          break;
+      }
+      /* the frame of the selection: the mark on stage answers the
+         delete button of the bar */
+      if (identical(m, selected)) {
+        final frame = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = theme.colorScheme.primary;
+        canvas.drawRect(rect.inflate(3 * scale.clamp(0.5, 4.0)), frame);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarksPainter old) =>
+      old.scale != scale ||
+      old.selected != selected ||
+      /* the list builds again at every layer: a mark that moved
+         keeps the length of the list, the identity answers it */
+      !identical(old.marks, marks);
 }

@@ -1,0 +1,243 @@
+/* The tests of the stamper of the PDF editor ( lot 172, the
+   fonts of the lot 173 ): the
+   fixtures write themselves by hand ( a two page file with a
+   classic cross reference, a one page file with a cross
+   reference stream ), the tests check the law of the incremental
+   update: the original bytes never move, the stamped pages grow
+   their contents into an array, the resources arrive through
+   the parent, and the stranger pages answer with an error.
+   SPDX-License-Identifier: MIT. */
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/features/tools/pdf_fonts.dart';
+import 'package:lestang_outils/features/tools/pdf_stamper.dart';
+
+/* A two page file with a classic cross reference: the resources
+   live on the parent node ( the pages keep none ), the contents
+   answer one stream each. The builder computes the offsets of the
+   classic table itself. */
+Uint8List _classic({bool encrypted = false}) {
+  final bodies = <int, String>{
+    1: '<< /Type /Catalog /Pages 2 0 R >>',
+    2: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources '
+        '<< /Font << /F1 5 0 R >> >> >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] '
+        '/Contents 6 0 R >>',
+    4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] '
+        '/Contents 7 0 R >>',
+    5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    6: '<< /Length 3 >>\nstream\nBT\nendstream',
+    7: '<< /Length 2 >>\nstream\nET\nendstream',
+  };
+  if (encrypted) bodies[8] = '<< /Filter /Standard /V 1 >>';
+  final out0 = '%PDF-1.4\n';
+  var out = out0;
+  final offsets = <int, int>{};
+  for (final e in bodies.entries) {
+    offsets[e.key] = out.length;
+    out += '${e.key} 0 obj\n${e.value}\nendobj\n';
+  }
+  final xrefAt = out.length;
+  final size = (encrypted ? 9 : 8);
+  out += 'xref\n0 $size\n0000000000 65535 f \n';
+  for (var n = 1; n <= bodies.length; n++) {
+    out += '${offsets[n]!.toString().padLeft(10, '0')} 00000 n \n';
+  }
+  out += 'trailer\n<< /Size $size /Root 1 0 R'
+      '${encrypted ? ' /Encrypt 8 0 R' : ''} >>\n';
+  out += 'startxref\n$xrefAt\n%%EOF\n';
+  return Uint8List.fromList(latin1.encode(out));
+}
+
+/* A one page file with a cross reference stream ( the modern
+   layout, the entries cut from the /W widths, no compression ):
+   the stamper reads it and stamps it the same. */
+Uint8List _xrefStream() {
+  final header = '%PDF-1.5\n';
+  final bodies = <int, String>{
+    2: '<< /Type /Catalog /Pages 3 0 R >>',
+    3: '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+    4: '<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] '
+        '/Contents 5 0 R >>',
+    5: '<< /Length 3 >>\nstream\nBT\nendstream',
+  };
+  /* the entry width: one byte of type, two of offset, one of
+     generation, six objects of four bytes ( the free seat and the
+     five live ones ) */
+  const w = 4, count = 6;
+  final obj1Head =
+      '1 0 obj\n<< /Type /XRef /Size 6 /W [1 2 1] /Root 2 0 R '
+      '/Length ${w * count} >>\nstream\n';
+  final obj1Tail = '\nendstream\nendobj\n';
+  final obj1Len = obj1Head.length + w * count + obj1Tail.length;
+  final at1 = header.length;
+  final offsets = <int, int>{};
+  var at = at1 + obj1Len;
+  for (final e in bodies.entries) {
+    offsets[e.key] = at;
+    at += '${e.key} 0 obj\n${e.value}\nendobj\n'.length;
+  }
+  final data = BytesBuilder();
+  void entry(int type, int f2, int f3) {
+    data.addByte(type);
+    data.addByte((f2 >> 8) & 0xff);
+    data.addByte(f2 & 0xff);
+    data.addByte(f3);
+  }
+
+  entry(0, 0, 0);
+  entry(1, at1, 0);
+  entry(1, offsets[2]!, 0);
+  entry(1, offsets[3]!, 0);
+  entry(1, offsets[4]!, 0);
+  entry(1, offsets[5]!, 0);
+  final out = StringBuffer(header);
+  out.write(obj1Head);
+  final bytes = data.toBytes();
+  for (final b in bytes) {
+    out.writeCharCode(b);
+  }
+
+  out.write(obj1Tail);
+  for (final e in bodies.entries) {
+    out.write('${e.key} 0 obj\n${e.value}\nendobj\n');
+  }
+  out.write('startxref\n$at1\n%%EOF\n');
+  return Uint8List.fromList(latin1.encode(out.toString()));
+}
+
+void main() {
+  test('the update never touches the original bytes', () {
+    final src = _classic();
+    final out = stampPdf(src, const [PdfStamp(1, '1 0 0 RG 10 10 5 5 re S')]);
+    expect(out.length, greaterThan(src.length));
+    expect(out.sublist(0, src.length), src);
+    /* the new cross reference chains to the old one */
+    final tail = latin1.decode(out.sublist(src.length));
+    expect(tail.contains('startxref'), true);
+    expect(tail.contains('%%EOF'), true);
+  });
+
+  test('an empty stamp answers the file untouched', () {
+    final src = _classic();
+    expect(stampPdf(src, const []), same(src));
+  });
+
+  test('the stamped page grows its contents into an array', () {
+    final src = _classic();
+    final out = stampPdf(src, const [PdfStamp(1, 'q Q')]);
+    final info = readPdfStampInfo(out);
+    expect(info.encrypted, false);
+    expect(info.pageObjects, [3, 4]);
+    /* page one keeps its original stream under the new one */
+    expect(info.contentObjects[3]!.length, 2);
+    expect(info.contentObjects[3]![0], 6);
+    /* page two never moved */
+    expect(info.contentObjects[4]!.length, 1);
+    expect(info.contentObjects[4]![0], 7);
+    /* the stream of the mark sits in the update */
+    final tail = latin1.decode(out.sublist(src.length));
+    expect(tail.contains('stream\nq Q\nendstream'), true);
+  });
+
+  test('two pages stamp together, the stranger answers', () {
+    final src = _classic();
+    final out = stampPdf(src, const [
+      PdfStamp(1, 'q Q'),
+      PdfStamp(2, 'q Q'),
+    ]);
+    final info = readPdfStampInfo(out);
+    expect(info.contentObjects[3]!.length, 2);
+    expect(info.contentObjects[4]!.length, 2);
+    expect(() => stampPdf(src, const [PdfStamp(3, 'q Q')]),
+        throwsA(isA<PdfStampException>()));
+    expect(() => stampPdf(src, const [PdfStamp(0, 'q Q')]),
+        throwsA(isA<PdfStampException>()));
+  });
+
+  test('the resources inherit from the parent and gain the font', () {
+    final src = _classic();
+    final out = stampPdf(src, const [PdfStamp(2, 'BT /LsF 14 Tf ET')]);
+    final tail = latin1.decode(out.sublist(src.length));
+    /* the redefined page carries its own resources now, the
+       inherited font stays, the new ones join */
+    expect(tail.contains('/LsF'), true);
+    expect(tail.contains('/LsGs'), true);
+    expect(tail.contains('/F1'), true);
+    expect(tail.contains('/Type /Font /Subtype /Type1 '
+        '/BaseFont /Helvetica'), true);
+    expect(tail.contains('/BM /Multiply'), true);
+    expect(tail.contains('/Contents [ 7 0 R'), true);
+  });
+
+  test('the encrypted files answer with an error', () {
+    final src = _classic(encrypted: true);
+    expect(() => stampPdf(src, const [PdfStamp(1, 'q Q')]),
+        throwsA(isA<PdfStampException>()));
+  });
+
+  test('the cross reference streams read the same', () {
+    final src = _xrefStream();
+    final before = readPdfStampInfo(src);
+    expect(before.pageObjects, [4]);
+    expect(before.contentObjects[4]!, [5]);
+    final out = stampPdf(src, const [PdfStamp(1, 'q Q')]);
+    expect(out.sublist(0, src.length), src);
+    final info = readPdfStampInfo(out);
+    expect(info.pageObjects, [4]);
+    expect(info.contentObjects[4]!.length, 2);
+    expect(info.contentObjects[4]![0], 5);
+  });
+
+  test('the embedded fonts land in the update as the Type0 of the glyphs',
+      () {
+    final src = _classic();
+    /* the subset of the fixture: one glyph of the width of 500 */
+    final embed = PdfFontEmbed('NotoSans', Uint8List(64), [2],
+        {2: 500}, 800, -200, [0, -200, 1000, 800]);
+    final out = stampPdf(src, const [PdfStamp(1, 'q Q')],
+        embeds: [embed]);
+    expect(out.sublist(0, src.length), src);
+    final tail = latin1.decode(out.sublist(src.length));
+    /* the Type0, its descendant and its descriptor sit in the
+       update */
+    expect(tail.contains('/Subtype /Type0'), true);
+    expect(tail.contains('/Subtype /CIDFontType2'), true);
+    expect(tail.contains('/Type /FontDescriptor'), true);
+    expect(tail.contains('/FontFile2'), true);
+    expect(tail.contains('/Encoding /Identity-H'), true);
+    expect(tail.contains('/CIDToGIDMap /Identity'), true);
+    /* the widths of the used glyphs walk in the /W array */
+    expect(tail.contains('/W [2 500 ]'), true);
+    /* the resources of the page reference the font by its name */
+    expect(tail.contains('/LsUNotoSans'), true);
+    /* the structure of the pages keeps its law */
+    final info = readPdfStampInfo(out);
+    expect(info.contentObjects[3]!.length, 2);
+  });
+
+  test('the embeds ride the task of the background isolate', () {
+    final src = _classic();
+    final embed = PdfFontEmbed('Amiri', Uint8List(32), [1], {1: 500},
+        800, -200, [0, -200, 1000, 800]);
+    final out = stampPdfTask((src, const [PdfStamp(1, 'q Q')], [embed]));
+    expect(out.sublist(0, src.length), src);
+    final tail = latin1.decode(out.sublist(src.length));
+    expect(tail.contains('/LsUAmiri'), true);
+  });
+
+  test('a stamp twice chains three cross references', () {
+    final src = _classic();
+    final once = stampPdf(src, const [PdfStamp(1, 'q Q')]);
+    final twice = stampPdf(once, const [PdfStamp(1, 'q Q')]);
+    expect(twice.sublist(0, once.length), once);
+    final info = readPdfStampInfo(twice);
+    expect(info.contentObjects[3]!.length, 3);
+    expect(info.contentObjects[3]![0], 6);
+    /* the trailer of the second update points at the first one */
+    final tail = latin1.decode(twice.sublist(once.length));
+    expect(tail.contains('/Prev'), true);
+  });
+}

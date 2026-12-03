@@ -1,0 +1,34 @@
+Les polices de l'éditeur de PDF ( lot 173 )
+==========================================
+
+Ce dossier doit contenir les polices TrueType ( .ttf ) des langues du
+site. Chaque fichier manquant ne bloque jamais l'application ni
+l'export : les annotations purement latines gardent leur Helvetica
+intégrée, et l'export affiche un avertisseissement localisé pour les
+écritures dont la police est absente.
+
+Téléchargez chaque fichier depuis le dépôt google/fonts
+( https://github.com/google/fonts ) et renommez-le EXACTEMENT comme
+indiqué ( clé = nom du fichier jusqu'au premier tiret ) :
+
+  NotoSans-Regular.ttf        ofl/notosans/NotoSans[wdth,wght].ttf
+  NotoSansHebrew-Regular.ttf ofl/notosanshebrew/NotoSansHebrew[wght].ttf
+  Amiri-Regular.ttf           ofl/amiri/Amiri-Regular.ttf
+  NotoSansThai-Regular.ttf    ofl/notosansthai/NotoSansThai[wdth,wght].ttf
+  NotoSansDevanagari-Regular.ttf ofl/notosansdevanagari/NotoSansDevanagari[wdth,wght].ttf
+  NotoSansBengali-Regular.ttf    ofl/notosansbengali/NotoSansBengali[wdth,wght].ttf
+  NotoSansMyanmar-Regular.ttf    ofl/notosansmyanmar/NotoSansMyanmar[wdth,wght].ttf
+  NotoSansSC-Regular.ttf      ofl/notosanssc/NotoSansSC[wght].ttf
+  NotoSansJP-Regular.ttf      ofl/notosansjp/NotoSansJP[wght].ttf
+  NotoSansKR-Regular.ttf      ofl/notosanskr/NotoSansKR[wght].ttf
+
+Poids indicatif des fichiers complets : environ 0,5 Mo chacun sauf
+les CJK ( SC ~10 Mo, JP ~5,5 Mo, KR ~5,5 Mo ), soit environ 24 Mo
+ajoutés à l'application. Seul le sous-ensemble des glyphes réellement
+utilisés ( quelques dizaines de Ko au plus ) est intégré dans chaque
+PDF exporté ; une annotation purement latine n'ajoute rien du tout.
+
+Le pipeline accepte les polices variables de google/fonts ( le
+premier axe suffit ) : elles restent en TrueType ( table glyf ),
+condition requise par le sous-ensembleur. Une police CFF/OTF est
+ignorée avec un avertisseissement.
