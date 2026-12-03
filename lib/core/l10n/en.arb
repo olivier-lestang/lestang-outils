@@ -121,6 +121,19 @@
   "pdf-pages-organisé": "organised",
   "pdf-pages-enregistré": "saved",
   "pdf-pages-erreur": "This document cannot be read.",
+  "pdf-pages-fermer-titre": "Close this tab?",
+  "pdf-pages-fermer-corps": "\"{name}\" has unsaved changes.",
+  "@pdf-pages-fermer-corps": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-pages-sans-enregistrer": "Close without saving",
+  "pdf-pages-quitter-titre": "Leave the organiser?",
+  "pdf-pages-quitter-corps": "Open documents have unsaved changes.",
+  "pdf-pages-session-restauree": "Session restored after a crash.",
   "pdf-pages-origine": "Save the original pages",
   "pdf-pages-compression": "Save with compression",
   "pdf-pages-retour": "Back to the thumbnails",
