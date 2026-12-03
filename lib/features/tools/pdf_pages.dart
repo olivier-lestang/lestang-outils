@@ -17,7 +17,12 @@
    the fonts of the assets of the app embed in the export ( the
    Chinese, the Arabic, the Hebrew, the Devanagari, the Bengali,
    the Thai, the Burmese, the Korean, the Japanese ), the pure
-   Latin keeps its Helvetica of always. All under an MIT or
+   Latin keeps its Helvetica of always. The lot 174 adds the
+   arrows, the shortcuts of the keyboard ( the digits pick
+   their tool, Ctrl + Z undoes, Delete removes, Ctrl + C and
+   Ctrl + V carry the marks across the pages ) and the
+   insertions of pages ( a blank page, the pages of another
+   PDF ). All under an MIT or
    related Apache license.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
@@ -70,7 +75,11 @@ class PdfPagesScreen extends StatefulWidget {
 }
 
 class _PdfPagesScreenState extends State<PdfPagesScreen> {
-  PdfDocument? _doc;
+  /* The documents of the stage: the first one holds the opened
+     file, the insertions of the lot 174 ( a blank page, the
+     pages of another PDF ) append theirs, the pages of the
+     model read their docIndex in the list */
+  final List<PdfDocument> _docs = [];
   List<PdfPageModel> _pages = [];
   String _base = '';
   int _dpi = 150;
@@ -108,6 +117,14 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   PdfMarkModel? _selected;
   Offset? _drawStart;
 
+  /* the clipboard of the lot 174: Ctrl + C keeps the selected
+     mark, Ctrl + V drops its copy on the page on stage */
+  PdfMarkModel? _markClip;
+
+  /* the identity of the next inserted page: the uid never
+     collides with the numbers of the opened file */
+  int _nextUid = 1000000;
+
   bool get _drawing =>
       _tool != PdfMarkTool.select && _tool != PdfMarkTool.text;
 
@@ -116,7 +133,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     /* the engine document holds native memory, the screen never
        leaks it: an open document dies with its screen */
     _pageController?.dispose();
-    _doc?.dispose();
+    for (final d in _docs) {
+      d.dispose();
+    }
     super.dispose();
   }
 
@@ -174,7 +193,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               icon: const Icon(Icons.folder_open),
               label: Text(t('pdf-pages-ouvrir')),
             ),
-            if (_doc != null) ...[
+            if (_docs.isNotEmpty) ...[
               OutlinedButton.icon(
                 onPressed: _busy ? null : _close,
                 icon: const Icon(Icons.close),
@@ -195,9 +214,22 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 label: Text(
                     _anySelected ? t('pdf-pages-aucun') : t('pdf-pages-tout')),
               ),
+              /* the lot 174 inserts pages: a blank one, the
+                 pages of another PDF, after the last selected
+                 tile, at the end when nothing is selected */
+              OutlinedButton.icon(
+                onPressed: _busy || _docs.isEmpty ? null : _insertBlank,
+                icon: const Icon(Icons.note_add),
+                label: Text(t('pdf-pages-page-blanche')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy || _docs.isEmpty ? null : _insertPdf,
+                icon: const Icon(Icons.post_add),
+                label: Text(t('pdf-pages-inserer-pdf')),
+              ),
             ],
           ]),
-          if (_doc != null) ...[
+          if (_docs.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(spacing: 10, runSpacing: 8, children: [
               FilledButton.icon(
@@ -375,7 +407,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final m = _pages[index];
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      key: ValueKey('page-${m.number}'),
+      key: ValueKey('page-${m.uid}'),
       padding: const EdgeInsets.all(4),
       child: Material(
         color: m.selected
@@ -400,7 +432,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                     child: SizedBox(
                         width: double.infinity,
                         child: PdfPageView(
-                          document: _doc,
+                          document: _docs[m.docIndex],
                           pageNumber: m.number,
                           rotationOverride: _rotationOf(m),
                           alignment: Alignment.center,
@@ -435,8 +467,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                         onPressed: _busy
                             ? null
                             : () {
+                                final gone = _pages[index];
                                 setState(() {
                                   _pages.removeAt(index);
+                                  _marks
+                                      .removeWhere((k) => k.page == gone.uid);
                                   if (_pages.isEmpty) _closeZoom();
                                 });
                               },
@@ -461,6 +496,33 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     return CallbackShortcuts(
         bindings: {
           SingleActivator(LogicalKeyboardKey.escape): _closeZoom,
+          /* the lot 174 walks the bar from the keyboard: the
+             digits pick their tool, Ctrl + Z undoes, Delete
+             removes the selected mark, Ctrl + C and Ctrl + V
+             copy and paste it across the pages */
+          SingleActivator(LogicalKeyboardKey.digit1): () =>
+              _pickTool(PdfMarkTool.select),
+          SingleActivator(LogicalKeyboardKey.digit2): () =>
+              _pickTool(PdfMarkTool.text),
+          SingleActivator(LogicalKeyboardKey.digit3): () =>
+              _pickTool(PdfMarkTool.rect),
+          SingleActivator(LogicalKeyboardKey.digit4): () =>
+              _pickTool(PdfMarkTool.ellipse),
+          SingleActivator(LogicalKeyboardKey.digit5): () =>
+              _pickTool(PdfMarkTool.line),
+          SingleActivator(LogicalKeyboardKey.digit6): () =>
+              _pickTool(PdfMarkTool.arrow),
+          SingleActivator(LogicalKeyboardKey.digit7): () =>
+              _pickTool(PdfMarkTool.highlight),
+          SingleActivator(LogicalKeyboardKey.digit8): () =>
+              _pickTool(PdfMarkTool.freehand),
+          SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+              _undoMark,
+          SingleActivator(LogicalKeyboardKey.delete): _deleteSelected,
+          SingleActivator(LogicalKeyboardKey.keyC, control: true):
+              _copyMark,
+          SingleActivator(LogicalKeyboardKey.keyV, control: true):
+              _pasteMark,
         },
         child: Focus(
             autofocus: true,
@@ -490,7 +552,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                   builder: (context, box) => Stack(children: [
                                         Positioned.fill(
                                             child: PdfPageView(
-                                          document: _doc,
+                                          document: _docs[m.docIndex],
                                           pageNumber: m.number,
                                           rotationOverride: _rotationOf(m),
                                           alignment: Alignment.center,
@@ -579,6 +641,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                           'pdf-pages-outil-ellipse'),
                                       (PdfMarkTool.line, Icons.linear_scale,
                                           'pdf-pages-outil-ligne'),
+                                      (PdfMarkTool.arrow, Icons.north_east,
+                                          'pdf-pages-outil-fleche'),
                                       (PdfMarkTool.highlight,
                                           Icons.highlight,
                                           'pdf-pages-outil-surlignage'),
@@ -676,12 +740,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                             tooltip: t('pdf-pages-annuler'),
                                             padding: EdgeInsets.zero,
                                             iconSize: 18,
-                                            onPressed: _marks.isEmpty
-                                                ? null
-                                                : () => setState(() {
-                                                      _marks.removeLast();
-                                                      _selected = null;
-                                                    }),
+                                            onPressed: _marks.isEmpty ? null : _undoMark,
                                             icon: const Icon(Icons.undo))),
                                     SizedBox(
                                         width: 40,
@@ -690,12 +749,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                             tooltip: t('supprimer'),
                                             padding: EdgeInsets.zero,
                                             iconSize: 18,
-                                            onPressed: _selected == null
-                                                ? null
-                                                : () => setState(() {
-                                                      _marks.remove(_selected);
-                                                      _selected = null;
-                                                    }),
+                                            onPressed: _selected == null ? null : _deleteSelected,
                                             icon: const Icon(
                                                 Icons.delete_outline))),
                                   ]))))),
@@ -714,14 +768,14 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     /* the points of the display: the page counts its points at 72
        dpi, the widget counts its pixels, the scale walks between
        them */
-    final page = _doc?.pages[m.number - 1];
+    final page = _docs.isEmpty ? null : _docs[m.docIndex].pages[m.number - 1];
     final displayW = ((m.rotation ~/ 90) % 2) == 1
         ? (page?.height ?? 842.0)
         : (page?.width ?? 595.0);
     final scale = displayW > 0 ? size.width / displayW : 1.0;
     final marks = [
       for (final k in _marks)
-        if (k.page == m.number) k,
+        if (k.page == m.uid) k,
       if (_draft != null) _draft!,
     ];
 
@@ -752,17 +806,30 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 if (_tool == PdfMarkTool.freehand) {
                   _draft = PdfMarkModel(
                       type: PdfMarkType.freehand,
-                      page: m.number,
+                      page: m.uid,
                       points: [
                         d.localPosition.dx / scale,
                         d.localPosition.dy / scale
                       ],
                       color: _markColor);
+                } else if (_tool == PdfMarkTool.arrow) {
+                /* the arrow keeps its two ends: the head lands
+                at the end of the drag */
+                _draft = PdfMarkModel(
+                type: PdfMarkType.arrow,
+                page: m.uid,
+                points: [
+                d.localPosition.dx / scale,
+                d.localPosition.dy / scale,
+                d.localPosition.dx / scale,
+                d.localPosition.dy / scale
+                ],
+                color: _markColor);
                 } else {
-                  _draft = PdfMarkModel(
-                      type: _markTypeOf(_tool),
-                      page: m.number,
-                      color: _markColor);
+                _draft = PdfMarkModel(
+                type: _markTypeOf(_tool),
+                page: m.uid,
+                color: _markColor);
                 }
               }),
           onPanUpdate: (d) {
@@ -779,8 +846,21 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                     (pts[pts.length - 1] - y).abs() >= kMarkFreehandStep) {
                   pts..add(x)..add(y);
                 }
+              } else if (_tool == PdfMarkTool.arrow &&
+                  _drawStart != null) {
+              final x1 = _drawStart!.dx / scale,
+                  y1 = _drawStart!.dy / scale;
+              final x2 = d.localPosition.dx / scale,
+                  y2 = d.localPosition.dy / scale;
+              /* the box keeps the square that holds the ends */
+              _draft = _draft!.withBox(
+                  x: x1 < x2 ? x1 : x2,
+                  y: y1 < y2 ? y1 : y2,
+                  w: (x2 - x1).abs(),
+                  h: (y2 - y1).abs(),
+                  points: [x1, y1, x2, y2]);
               } else if (_drawStart != null) {
-                final x1 = _drawStart!.dx / scale,
+              final x1 = _drawStart!.dx / scale,
                     y1 = _drawStart!.dy / scale;
                 final x2 = d.localPosition.dx / scale,
                     y2 = d.localPosition.dy / scale;
@@ -802,8 +882,15 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               if (draft.points.length >= 4) {
                 setState(() => _marks.add(draft));
               }
+            } else if (draft.type == PdfMarkType.line ||
+                draft.type == PdfMarkType.arrow) {
+            /* the flat runs keep their length: an arrow along
+            one axis never dies at the floor of the box */
+            if (draft.w >= kMarkMinSize || draft.h >= kMarkMinSize) {
+            setState(() => _marks.add(draft));
+            }
             } else if (draft.w >= kMarkMinSize && draft.h >= kMarkMinSize) {
-              setState(() => _marks.add(draft));
+            setState(() => _marks.add(draft));
             }
           },
           onPanCancel: () => setState(() => _draft = null),
@@ -849,6 +936,130 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     return layer;
   }
 
+  /* The helpers of the bar and of the keyboard ( lot 174 ): one
+   behaviour answers the button and its shortcut */
+  void _pickTool(PdfMarkTool tool) => setState(() {
+        _tool = tool;
+        _selected = null;
+      });
+
+  void _undoMark() => setState(() {
+        if (_marks.isEmpty) return;
+        _marks.removeLast();
+        _selected = null;
+      });
+
+  void _deleteSelected() => setState(() {
+        if (_selected == null) return;
+        _marks.remove(_selected);
+        _selected = null;
+      });
+
+  void _copyMark() {
+    if (_selected != null) _markClip = _selected;
+  }
+
+  /* the paste drops the copy on the page on stage, the offset
+     keeps the paste apart from its original when both live on
+     the same page */
+  void _pasteMark() {
+    final clip = _markClip;
+    final i = _zoomed;
+    if (clip == null || i == null || i >= _pages.length) return;
+    setState(() {
+      final dropped = PdfMarkModel(
+          type: clip.type,
+          page: _pages[i].uid,
+          x: clip.x + 12,
+          y: clip.y + 12,
+          w: clip.w,
+          h: clip.h,
+          points:
+              clip.points.isEmpty ? clip.points : List.of(clip.points),
+          text: clip.text,
+          color: clip.color,
+          fontSize: clip.fontSize);
+      _marks.add(dropped);
+      _selected = dropped;
+    });
+  }
+
+  /* The insertions of the lot 174: the blank page writes its
+     tiny PDF to a temp file, the engine opens it like any other
+     document, the pages of another PDF open the same way. The
+     new pages land after the last selected tile, at the end
+     when nothing is selected */
+  int _insertAt() {
+    for (var i = _pages.length - 1; i >= 0; i--) {
+      if (_pages[i].selected) return i + 1;
+    }
+    return _pages.length;
+  }
+
+  Future<void> _insertBlank() async {
+    final t = widget.translator;
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await pdfrxFlutterInitialize();
+      final doc = pw.Document();
+      doc.addPage(pw.Page(
+          pageFormat: pdfx.PdfPageFormat.a4,
+          margin: pw.EdgeInsets.zero,
+          build: (c) => pw.SizedBox()));
+      final tmp = File(
+          '${Directory.systemTemp.path}/lestang-blanc-$_nextUid.pdf');
+      await tmp.writeAsBytes(await doc.save(), flush: true);
+      final blank = await PdfDocument.openFile(tmp.path);
+      setState(() {
+        _docs.add(blank);
+        _pages.insert(_insertAt(),
+            PdfPageModel(1, docIndex: _docs.length - 1, uid: _nextUid++));
+      });
+      _closeZoom();
+    } catch (e) {
+      if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _insertPdf() async {
+    final t = widget.translator;
+    if (_busy) return;
+    final file = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'PDF', extensions: ['pdf'])
+    ]);
+    if (file == null) return;
+    setState(() => _busy = true);
+    try {
+      await pdfrxFlutterInitialize();
+      final doc = await PdfDocument.openFile(file.path);
+      setState(() {
+        _docs.add(doc);
+        _pages.insertAll(_insertAt(), [
+          for (var i = 1; i <= doc.pages.length; i++)
+            PdfPageModel(i, docIndex: _docs.length - 1, uid: _nextUid++)
+        ]);
+      });
+      _closeZoom();
+    } catch (e) {
+      if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
+    }
+  }
+
   PdfMarkType _markTypeOf(PdfMarkTool tool) {
     switch (tool) {
       case PdfMarkTool.rect:
@@ -856,7 +1067,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       case PdfMarkTool.ellipse:
         return PdfMarkType.ellipse;
       case PdfMarkTool.line:
-        return PdfMarkType.line;
+      return PdfMarkType.line;
+      case PdfMarkTool.arrow:
+      return PdfMarkType.arrow;
       case PdfMarkTool.highlight:
         return PdfMarkType.highlight;
       default:
@@ -897,7 +1110,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
         setState(() {
           _marks.add(PdfMarkModel(
               type: PdfMarkType.text,
-              page: m.number,
+              page: m.uid,
               x: x,
               y: y,
               w: 0,
@@ -912,7 +1125,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      letterboxes by itself, the ratio keeps the white page from
      stretching on the wide screens */
   double _aspectRatioOf(PdfPageModel m) {
-    final page = _doc?.pages[m.number - 1];
+    final page = _docs.isEmpty ? null : _docs[m.docIndex].pages[m.number - 1];
     final w = page?.width ?? 595.0;
     final h = page?.height ?? 842.0;
     final swap = ((m.rotation ~/ 90) % 2) == 1;
@@ -922,9 +1135,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   void _close() {
     /* the grid rebuilds without the document first, the thumbnails
        never render against a disposed engine document */
-    final old = _doc;
+    final old = List.of(_docs);
     setState(() {
-      _doc = null;
+      _docs.clear();
       _pages = [];
       _zoomed = null;
       final oldController = _pageController;
@@ -938,7 +1151,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) => oldController.dispose());
       }
     });
-    old?.dispose();
+    for (final d in old) { d.dispose(); }
   }
 
   Future<void> _open() async {
@@ -957,19 +1170,20 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
          engine wants its one time init first */
       await pdfrxFlutterInitialize();
       final doc = await PdfDocument.openFile(file.path);
-      final old = _doc;
+      final old = List.of(_docs);
       setState(() {
-        _doc = doc;
+        _docs..clear()..add(doc);
         _base = file.path
             .split(RegExp(r'[\\/]'))
             .last
             .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
         _pages = [
-          for (var i = 1; i <= doc.pages.length; i++) PdfPageModel(i)
+          for (var i = 1; i <= doc.pages.length; i++)
+            PdfPageModel(i, uid: i)
         ];
         _zoomed = null;
       });
-      old?.dispose();
+      for (final d in old) { d.dispose(); }
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
     } finally {
@@ -992,8 +1206,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      vectors and the text of the source never rasterise */
   Future<void> _exportOriginal() async {
     final t = widget.translator;
-    final doc = _doc;
-    if (doc == null) return;
+    final docs = _docs;
+    if (docs.isEmpty) return;
     final pages = _kept();
     setState(() {
       _busy = true;
@@ -1005,7 +1219,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       try {
         out.pages = [
           for (final m in pages)
-            doc.pages[m.number - 1].rotatedTo(_rotationOf(m))
+            docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m))
         ];
         final bytes = await out.encodePdf();
         final saved =
@@ -1037,8 +1251,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      answers the same trade */
   Future<void> _exportCompressed() async {
     final t = widget.translator;
-    final doc = _doc;
-    if (doc == null) return;
+    final docs = _docs;
+    if (docs.isEmpty) return;
     final pages = _kept();
     setState(() {
       _busy = true;
@@ -1049,7 +1263,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       final document = pw.Document();
       var done = 0;
       for (final m in pages) {
-        final page = doc.pages[m.number - 1].rotatedTo(_rotationOf(m));
+        final page = docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m));
         final jpeg = await _renderJpeg(page);
         document.addPage(pw.Page(
           pageFormat:
@@ -1127,10 +1341,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
 
   Future<void> _exportAnnotated() async {
     final t = widget.translator;
-    final doc = _doc;
-    if (doc == null || _marks.isEmpty) return;
+    final docs = _docs;
+    if (docs.isEmpty || _marks.isEmpty) return;
     final pages = _kept();
-    if (!pages.any((m) => _marks.any((k) => k.page == m.number))) {
+    if (!pages.any((m) => _marks.any((k) => k.page == m.uid))) {
       /* every marked page left the run: nothing to bake, the run
          keeps its honesty */
       if (mounted) {
@@ -1158,10 +1372,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
         final m = pages[i];
         final pageMarks = [
           for (final k in _marks)
-            if (k.page == m.number) k,
+            if (k.page == m.uid) k,
         ];
         if (pageMarks.isEmpty) continue;
-        final engine = doc.pages[m.number - 1];
+        final engine = docs[m.docIndex].pages[m.number - 1];
         final fileTurns = engine.rotation.index;
         final mediaW = (fileTurns & 1) == 1 ? engine.height : engine.width;
         final mediaH = (fileTurns & 1) == 1 ? engine.width : engine.height;
@@ -1179,7 +1393,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       try {
         out.pages = [
           for (final m in pages)
-            doc.pages[m.number - 1].rotatedTo(_rotationOf(m))
+            docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m))
         ];
         bytes = await out.encodePdf();
       } finally {
@@ -1255,8 +1469,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      already taken in the folder, the writes never overwrite */
   Future<void> _exportJpeg() async {
     final t = widget.translator;
-    final doc = _doc;
-    if (doc == null) return;
+    final docs = _docs;
+    if (docs.isEmpty) return;
     final pages = _kept();
     final dir = await getDirectoryPath(
         confirmButtonText: t('pdf-pages-export-jpeg'));
@@ -1278,7 +1492,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       var n = firstFreeNumber(taken, _base);
       var done = 0;
       for (final m in pages) {
-        final page = doc.pages[m.number - 1].rotatedTo(_rotationOf(m));
+        final page = docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m));
         final jpeg = await _renderJpeg(page);
         await File('$dir/${jpegName(_base, n)}')
             .writeAsBytes(jpeg, flush: true);
@@ -1346,9 +1560,33 @@ class _MarksPainter extends CustomPainter {
           canvas.drawOval(rect, stroke);
           break;
         case PdfMarkType.line:
-          stroke.color = color;
-          canvas.drawLine(rect.topLeft, rect.bottomRight, stroke);
-          break;
+        stroke.color = color;
+        canvas.drawLine(rect.topLeft, rect.bottomRight, stroke);
+        break;
+        case PdfMarkType.arrow:
+        /* the arrow runs its points tail to head, the filled
+        triangle of the head closes the run: the painter
+        mirrors the operators of the stream */
+        if (m.points.length < 4) break;
+        stroke.color = color;
+        wash.color = color;
+        final tail = Offset(m.points[0] * scale, m.points[1] * scale);
+        final tip = Offset(m.points[2] * scale, m.points[3] * scale);
+        canvas.drawLine(tail, tip, stroke);
+        final v = tip - tail;
+        if (v.distance < 1) break;
+        final u = v / v.distance;
+        final n = Offset(-u.dy, u.dx);
+        const head = 10.0;
+        final hs = head * scale;
+        final base = tip - u * hs;
+        final path = Path()
+        ..moveTo(tip.dx, tip.dy)
+        ..lineTo(base.dx + n.dx * hs * 0.4, base.dy + n.dy * hs * 0.4)
+        ..lineTo(base.dx - n.dx * hs * 0.4, base.dy - n.dy * hs * 0.4)
+        ..close();
+        canvas.drawPath(path, wash);
+        break;
         case PdfMarkType.highlight:
           wash.color = color.withValues(alpha: 0.4);
           canvas.drawRect(rect, wash);
