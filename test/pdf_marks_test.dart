@@ -284,4 +284,54 @@ void main() {
     /* the subsets answer for the stamper */
     expect(enc.embeds().single.key, 'NotoSansSC');
   });
+
+  test('the arrow moves its two ends', () {
+    final m = PdfMarkModel(
+        type: PdfMarkType.arrow,
+        page: 1,
+        x: 10,
+        y: 20,
+        w: 30,
+        h: 40,
+        points: [10, 20, 40, 60]);
+    final d = m.moved(5, -7);
+    expect(d.points, [15, 13, 45, 53]);
+    /* the hit test reads the box like the line */
+    expect(d.hits(40, 60), true);
+    expect(d.hits(45, 65), true);
+  });
+
+  test('the arrow writes its line and its filled head', () {
+    final m = PdfMarkModel(
+        type: PdfMarkType.arrow,
+        page: 1,
+        x: 10,
+        y: 20,
+        w: 30,
+        h: 40,
+        points: [10, 20, 40, 60]);
+    final s = pdfMarkContent([m], pageW: 200, pageH: 100);
+    expect(s.contains('1 J '), true);
+    expect(s.contains('10 80 m '), true);
+    expect(s.contains('40 40 l S '), true);
+    expect(s.endsWith('f\n'), true);
+    /* the un-rotation walks the ends like the ink */
+    final u = unrotateMark(m, 1, 200, 100);
+    expect(u.points, [20, 90, 60, 60]);
+  });
+
+  test('the moved freehand walks its ink with its box', () {
+    final m = PdfMarkModel(
+        type: PdfMarkType.freehand,
+        page: 1,
+        x: 10,
+        y: 20,
+        w: 30,
+        h: 40,
+        points: [12, 22, 30, 50]);
+    final d = m.moved(2, 3);
+    expect(d.points, [14, 25, 32, 53]);
+    expect(d.x, 12);
+    expect(d.y, 23);
+  });
 }

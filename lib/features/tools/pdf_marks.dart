@@ -12,8 +12,12 @@
    bottom ), the text runs in the standard Helvetica ( a base font
    the readers know without embedding, the accents travel in the
    Windows ANSI bytes ), the shapes draw with the operators of the
-   page description language. All under an MIT or related Apache
+   page description language. The arrow of the lot 174 runs
+   its two ends, the filled triangle of its head closes it.
+   All under an MIT or related Apache
    license. SPDX-License-Identifier: MIT. */
+import 'dart:math' as math;
+
 import 'pdf_fonts.dart';
 
 /* The lot 173 adds the fonts of the languages of the site: the
@@ -30,6 +34,8 @@ enum PdfMarkTool {
   rect,
   ellipse,
   line,
+  /* the lot 174: the arrow draws from the tail to the head */
+  arrow,
   highlight,
   freehand,
 }
@@ -40,6 +46,7 @@ enum PdfMarkType {
   rect,
   ellipse,
   line,
+  arrow,
   highlight,
   freehand,
 }
@@ -111,13 +118,23 @@ class PdfMarkModel {
         fontSize: fontSize,
       );
 
-  PdfMarkModel moved(double dx, double dy) => withBox(x: x + dx, y: y + dy);
+  PdfMarkModel moved(double dx, double dy) => withBox(
+      x: x + dx,
+      y: y + dy,
+      /* the freehand and the arrow carry their points: the move
+         walks them with the box, the ink never stays behind */
+      points: points.isEmpty
+          ? points
+          : [
+              for (var i = 0; i < points.length; i++)
+                points[i] + (i.isOdd ? dy : dx)
+            ]);
 
   /* the box padded for the hit test: a finger lands fat around a
      thin line, the tap of the user never misses its mark */
   bool hits(double px, double py) {
     const pad = 4.0;
-    if (type == PdfMarkType.line) {
+    if (type == PdfMarkType.line || type == PdfMarkType.arrow) {
       /* the line answers inside its box grown by the padding, the
          ends count as much as the middle */
       return px >= x - pad &&
@@ -264,6 +281,28 @@ String pdfMarkContent(List<PdfMarkModel> marks,
         out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J '
             '${_n(m.x)} ${_n(pageH - m.y - m.h)} m '
             '${_n(m.x + m.w)} ${_n(pageH - m.y)} l S\n');
+        break;
+      case PdfMarkType.arrow:
+        /* the arrow ( lot 174 ) runs its two ends tail to head,
+           the filled triangle of the head closes the run, the
+           points travel through the un-rotation like the ink */
+        if (m.points.length < 4) break;
+        final ax = m.points[2] - m.points[0];
+        final ay = m.points[3] - m.points[1];
+        final run = math.sqrt(ax * ax + ay * ay);
+        if (run < 1) break;
+        const head = 10.0;
+        final ux = ax / run, uy = ay / run;
+        final bx = m.points[2] - ux * head, by = m.points[3] - uy * head;
+        final nx = -uy * head * 0.4, ny = ux * head * 0.4;
+        out.write('${_rgbStroke(m.color)}${_rgbFill(m.color)}'
+            '${_n(kMarkStroke)} w 1 J '
+            '${_n(m.points[0])} ${_n(pageH - m.points[1])} m '
+            '${_n(m.points[2])} ${_n(pageH - m.points[3])} l S '
+            '${_n(m.points[2])} ${_n(pageH - m.points[3])} m '
+            '${_n(bx + nx)} ${_n(pageH - by - ny)} l '
+            '${_n(bx - nx)} ${_n(pageH - by + ny)} l '
+            'f\n');
         break;
       case PdfMarkType.highlight:
         /* the highlight paints a soft wash over the text: the
