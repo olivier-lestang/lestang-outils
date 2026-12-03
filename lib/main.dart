@@ -21,6 +21,7 @@ import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/cards_icons.dart';
 import 'package:lestang_outils/core/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
+import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_main.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
 import 'package:lestang_outils/core/l10n.dart';
@@ -59,6 +60,11 @@ import 'package:lestang_outils/core/style.dart';
    their usable size, a fixed template would show less content on
    them than the full height of a 1080p screen ( the 27 inch 1440p
    of the author asked for the correction ). */
+/* the key of the navigator: the guards of the lot 184 ( leaving the
+   PDF organiser, closing the window ) show their confirmations from
+   the root context */
+final _navigatorKey = GlobalKey<NavigatorState>();
+
 Future<void> main(List<String> args) async {
   /* the sandbox worker ( lot 181 ): the same executable relaunched
      with --pdf-worker parses and renders the PDF files inside the
@@ -108,6 +114,10 @@ Future<void> main(List<String> args) async {
   if (!kIsWeb &&
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
     await windowManager.ensureInitialized();
+    /* lot 184: the window asks before it closes while the organiser
+       holds unsaved changes */
+    await windowManager.setPreventClose(true);
+    windowManager.addListener(_WindowCloseGuard(_navigatorKey));
     var size = const Size(1280, 720);
     try {
       final display =
@@ -304,9 +314,50 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     if (i >= 0 && _page != i) _selectPage(i);
   }
 
-  void _selectPage(int i) {
+  /* lot 184: leaving the organiser with unsaved changes asks first */
+  void _selectPage(int i) async {
+    if (i == _page) return;
+    if (_navKey() == 'pdf-pages' && pdfPagesDirty.value) {
+      final ok = await _confirmLeavePdf();
+      if (!ok || !mounted) return;
+    }
     setState(() => _page = i);
     _scheduleTrim();
+  }
+
+  /* The confirmation of the unsaved PDF changes: save the annotated
+     export through the organiser, leave without saving, or stay */
+  Future<bool> _confirmLeavePdf() async {
+    final ctx = _navigatorKey.currentContext;
+    if (ctx == null) return true;
+    final translator = Translator(_language);
+    final choice = await showDialog<String>(
+        context: ctx,
+        builder: (dialog) => AlertDialog(
+              title: Text(translator('pdf-pages-quitter-titre')),
+              content: Text(translator('pdf-pages-quitter-corps')),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop('cancel'),
+                    child: Text(translator('annuler'))),
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop('discard'),
+                    child: Text(translator('pdf-pages-sans-enregistrer'))),
+                FilledButton(
+                    onPressed: () => Navigator.of(dialog).pop('save'),
+                    child: Text(translator('enregistrer'))),
+              ],
+            ));
+    if (choice == 'save') {
+      final c = Completer<bool>();
+      pdfSaveCompleter = c;
+      pdfPagesSaveRequest.value++;
+      final ok = await c.future
+          .timeout(const Duration(minutes: 2), onTimeout: () => false);
+      pdfSaveCompleter = null;
+      return ok;
+    }
+    return choice == 'discard';
   }
 
   /* the bar of the tool zone carries the full name of the tool */
@@ -371,6 +422,17 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     }
   }
 
+  /* lot 184: Android asks before it exits, the unsaved PDF changes
+     get their confirmation too */
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if (pdfPagesDirty.value) {
+      final ok = await _confirmLeavePdf();
+      if (!ok) return AppExitResponse.cancel;
+    }
+    return AppExitResponse.exit;
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -406,6 +468,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             WidgetsBinding.instance.platformDispatcher.platformBrightness ==
                 Brightness.light);
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Lestang - Boîte à outils',
       /* the blue family of the web replaces the purple of the default
          Material 3 seed: every chip, slider, switch and button of the
@@ -973,5 +1036,66 @@ class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
               style: TextStyle(fontSize: kFsCaption, color: small),
               textAlign: TextAlign.left)),
     );
+  }
+}
+/* The guard of the window ( lot 184 ): the close button asks while
+   the PDF organiser holds unsaved changes ( save the annotated
+   export, close without saving, or stay ), a clean close drops the
+   session file */
+class _WindowCloseGuard extends WindowListener {
+  _WindowCloseGuard(this._navigatorKey);
+  final GlobalKey<NavigatorState> _navigatorKey;
+
+  @override
+  Future<void> onWindowClose() async {
+    if (pdfPagesDirty.value) {
+      final ctx = _navigatorKey.currentContext;
+      if (ctx != null) {
+        String lang = 'fr';
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          lang = prefs.getString('langue') ?? 'fr';
+        } catch (_) {}
+        final translator = Translator(lang);
+        final choice = await showDialog<String>(
+            context: ctx,
+            builder: (dialog) => AlertDialog(
+                  title: Text(translator('pdf-pages-quitter-titre')),
+                  content: Text(translator('pdf-pages-quitter-corps')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(dialog).pop('cancel'),
+                        child: Text(translator('annuler'))),
+                    TextButton(
+                        onPressed: () => Navigator.of(dialog).pop('discard'),
+                        child:
+                            Text(translator('pdf-pages-sans-enregistrer'))),
+                    FilledButton(
+                        onPressed: () => Navigator.of(dialog).pop('save'),
+                        child: Text(translator('enregistrer'))),
+                  ],
+                ));
+        if (choice == 'save') {
+          final c = Completer<bool>();
+          pdfSaveCompleter = c;
+          pdfPagesSaveRequest.value++;
+          final ok = await c.future
+              .timeout(const Duration(minutes: 2), onTimeout: () => false);
+          pdfSaveCompleter = null;
+          /* the export failed or was cancelled: the window stays */
+          if (!ok) return;
+          await clearPdfSession();
+        } else if (choice == 'discard') {
+          /* the session file stays: the unsaved work comes back at
+             the next start, nothing is lost */
+        } else {
+          return;
+        }
+      }
+    } else {
+      /* nothing unsaved: the session file has no reason to stay */
+      await clearPdfSession();
+    }
+    await windowManager.destroy();
   }
 }
