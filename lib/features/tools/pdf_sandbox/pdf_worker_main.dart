@@ -54,6 +54,7 @@ Future<void> runPdfWorker(List<String> args) async {
       final path = r['path'];
       final page = r['page'];
       final scale = r['scale'];
+      final rot = r['rot'];
       if (path is! String || page is! int || scale is! num) {
         return {'ok': false, 'error': 'bad args'};
       }
@@ -61,8 +62,11 @@ Future<void> runPdfWorker(List<String> args) async {
       if (doc == null) return {'ok': false, 'error': 'not open'};
       try {
         final p = doc.pages[page - 1];
-        final w = (p.width * scale).round();
-        final h = (p.height * scale).round();
+        /* the rotation of the tile bakes into the pixels ( lot
+           182 ): an odd number of quarter turns swaps the axes */
+        final swap = rot is int && (rot & 1) == 1;
+        final w = ((swap ? p.height : p.width) * scale).round();
+        final h = ((swap ? p.width : p.height) * scale).round();
         final rendered = await p.render(width: w, height: h);
         final pixels = Uint8List.fromList(rendered.pixels);
         final jpeg = bgraToJpeg(
