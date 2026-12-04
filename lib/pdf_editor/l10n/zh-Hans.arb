@@ -61,5 +61,14 @@
   "pdf-pages-ecrire": "写入",
   "pdf-pages-texte-placeholder": "要写入的文字",
   "pdf-pages-marque-hors": "批注的页面不在选区中。",
-  "pdf-pages-police-manquante": "已保存，但部分文字缺少字体：请查看 assets/fonts/LISEZMOI.txt。"
+  "pdf-pages-police-manquante": "已保存，但部分文字缺少字体：请查看 assets/fonts/LISEZMOI.txt。",
+  "pdf-nav-premiere": "首页",
+  "pdf-nav-precedente": "上一页",
+  "pdf-nav-suivante": "下一页",
+  "pdf-nav-derniere": "末页",
+  "pdf-nav-une-page": "单页显示",
+  "pdf-nav-multi-pages": "多页显示",
+  "pdf-nav-zoom-moins": "缩小",
+  "pdf-nav-zoom-plus": "放大",
+  "pdf-nav-zoom-taux": "缩放比例"
 }
