@@ -115,6 +115,8 @@
   "pdf-defaut-inconnu": "The association could not be read from the registry.",
   "pdf-defaut-fermer": "Close",
   "pdf-editeur-ouverture-echec": "Could not open the PDF editor window.",
+  "pdf-editeur-bouton": "PDF editor",
+  "pdf-editeur-bouton-aide": "Opens the PDF editor window",
   "pdf-infos": "Info",
   "pdf-infos-titre": "Document information",
   "pdf-doc-fichier": "File",
