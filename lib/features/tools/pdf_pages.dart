@@ -71,6 +71,9 @@ import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_protocol.da
     show WorkerDoc;
 import 'package:lestang_outils/features/tools/pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
+import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
+    show logSecurityEvent;
+import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart';
 import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart' show Printing;
 import 'package:url_launcher/url_launcher.dart' show launchUrl;
@@ -279,6 +282,18 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   List<String> _recent = const [];
   final HistoryLog _history = HistoryLog();
   bool _dashed = false;
+
+  /* the trust panel of the lot 187 ( the paths already warned ), the
+     url policy of the lot 189 ( the allowed domains ), the watch of
+     the sandbox worker of the lot 191 ( respawns with a backoff )
+     and the search over every tab of the lot 190 ( the tab of a hit
+     rides next to it ) */
+  final Set<String> _warnedPaths = {};
+  List<String> _urlAllow = const [];
+  int _respawns = 0;
+  DateTime? _lastSpawn;
+  bool _lastMissingFonts = false;
+  List<int> _searchTab = const [];
 
   /* the session file of the lot 184: a short delay after every
      change, a heartbeat every 15 seconds while a tab is dirty, the
@@ -503,6 +518,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 onPressed: _busy ? null : _showHistory,
                 icon: const Icon(Icons.history),
                 label: Text(t('pdf-historique')),
+              ),
+              /* the lot 187: the trust panel of the document, the
+                 worker scans the raw file inside the sandbox */
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _showDocInfo,
+                icon: const Icon(Icons.info_outline),
+                label: Text(t('pdf-infos')),
               ),
             ],
           ]),
@@ -1206,11 +1228,14 @@ const VerticalDivider(width: 6),
           recentDecode(prefs.getString(kRecentPrefKey) ?? '');
       final mode = viewModeOf(prefs.getString(kViewModePrefKey));
       final night = prefs.getBool(kNightPrefKey) ?? false;
+      final allow =
+          urlAllowDecode(prefs.getString(kUrlAllowPrefKey) ?? '');
       if (!mounted) return;
       setState(() {
         _recent = recents;
         _viewMode = mode;
         _night = night;
+        _urlAllow = allow;
       });
     } catch (_) {
       /* broken preferences read as the defaults */
@@ -1460,6 +1485,7 @@ const VerticalDivider(width: 6),
         _runSearch(_searchController.text);
       } else {
         _searchHits = const [];
+        _searchTab = const [];
         _hitIndex = -1;
       }
     });
@@ -1495,27 +1521,41 @@ const VerticalDivider(width: 6),
             icon: const Icon(Icons.keyboard_arrow_down)),
       ]));
 
+  /* lot 190: the search walks every open tab ( the main file of
+     each one ) through the worker, the tab of a hit rides next to
+     the hit in _searchTab */
   Future<void> _runSearch(String query) async {
     final q = query.trim();
     setState(() => _searchQuery = q);
     final client = _client;
-    final path = _docPaths.isEmpty ? null : _docPaths.first;
-    if (client == null || path == null || q.isEmpty) {
+    if (client == null || q.isEmpty || _tabs.isEmpty) {
       if (mounted) {
         setState(() {
           _searchHits = const [];
+          _searchTab = const [];
           _hitIndex = -1;
         });
       }
       return;
     }
-    final hits = await client.search(path, q);
+    final hits = <SearchHit>[];
+    final tabs = <int>[];
+    for (var ti = 0; ti < _tabs.length; ti++) {
+      final paths = _tabs[ti].docPaths;
+      if (paths.isEmpty) continue;
+      final found = await client.search(paths.first, q);
+      for (final h in found) {
+        hits.add(h);
+        tabs.add(ti);
+      }
+    }
     if (!mounted || _searchQuery != q) return;
     setState(() {
       _searchHits = hits;
+      _searchTab = tabs;
       _hitIndex = hits.isEmpty ? -1 : 0;
     });
-    if (hits.isNotEmpty) _goToHit(hits.first);
+    if (hits.isNotEmpty) _goToHit(0);
   }
 
   void _goHit(int dir) {
@@ -1524,10 +1564,15 @@ const VerticalDivider(width: 6),
     if (i >= _searchHits.length) i = 0;
     if (i < 0) i = _searchHits.length - 1;
     setState(() => _hitIndex = i);
-    _goToHit(_searchHits[i]);
+    _goToHit(i);
   }
 
-  void _goToHit(SearchHit h) {
+  /* lot 190: a hit may live in another tab, the tab wakes first */
+  void _goToHit(int index) {
+    if (index < 0 || index >= _searchHits.length) return;
+    final h = _searchHits[index];
+    final tab = index < _searchTab.length ? _searchTab[index] : _tab;
+    if (tab != _tab) _selectTab(tab);
     final idx = _pages
         .indexWhere((p) => p.docIndex == 0 && p.number == h.page);
     if (idx >= 0) _zoomTo(idx);
@@ -1538,8 +1583,12 @@ const VerticalDivider(width: 6),
      display frame turns them with the rotation of the tile */
   Widget _hitsLayer(PdfPageModel m, Size size) {
     final hits = [
-      for (final h in _searchHits)
-        if (h.page == m.number && m.docIndex == 0) h,
+      for (var i = 0; i < _searchHits.length; i++)
+        if (i < _searchTab.length &&
+            _searchTab[i] == _tab &&
+            _searchHits[i].page == m.number &&
+            m.docIndex == 0)
+          _searchHits[i],
     ];
     if (hits.isEmpty || size.width <= 0) return const SizedBox.shrink();
     final psize = _pageSizeOf(m);
@@ -1648,6 +1697,12 @@ const VerticalDivider(width: 6),
   /* The print ( lot 186 ): every kept page renders at 150 dpi in
      the sandbox worker and lands in a fresh PDF handed to the
      system print dialog */
+  /* The print ( lot 186, the annotations of the lot 190 ): every
+     kept page renders at 150 dpi and lands in a fresh PDF handed to
+     the system print dialog; when the run carries marks, the
+     annotated document is baked once ( the same bytes the export
+     saves ) and every page renders from it, the marks ride with
+     the print */
   Future<void> _print() async {
     final t = widget.translator;
     if (_busy || _pages.isEmpty) return;
@@ -1658,18 +1713,40 @@ const VerticalDivider(width: 6),
     });
     try {
       final doc = pw.Document();
-      for (final m in _kept()) {
-        final path = _docPathOf(m);
-        final client = _client;
-        Uint8List? jpeg;
-        if (client != null && path != null) {
-          jpeg = await client.renderJpeg(path, m.number, 150 / 72,
-              rotation: (m.rotation ~/ 90) % 4);
+      final client = await _ensureClient();
+      String? annPath;
+      WorkerDoc? annDoc;
+      if (_marks.isNotEmpty) {
+        final annotated = await _annotatedBytes();
+        if (annotated != null && client != null) {
+          annPath =
+              '${Directory.systemTemp.path}/lestang-print-$_nextUid.pdf';
+          await File(annPath).writeAsBytes(annotated, flush: true);
+          annDoc = await client.open(annPath);
+          if (annDoc != null) {
+            _workerDocs[annPath] = annDoc;
+          } else {
+            annPath = null;
+          }
         }
-        if (jpeg == null && m.docIndex < _docs.length) {
-          final pages = _docs[m.docIndex].pages;
-          if (m.number >= 1 && m.number <= pages.length) {
-            jpeg = await _renderJpeg(pages[m.number - 1]);
+      }
+      final kept = _kept();
+      for (var i = 0; i < kept.length; i++) {
+        final m = kept[i];
+        Uint8List? jpeg;
+        if (annDoc != null && annPath != null && client != null) {
+          jpeg = await client.renderJpeg(annPath, i + 1, 150 / 72);
+        } else {
+          final path = _docPathOf(m);
+          if (client != null && path != null) {
+            jpeg = await client.renderJpeg(path, m.number, 150 / 72,
+                rotation: (m.rotation ~/ 90) % 4);
+          }
+          if (jpeg == null && m.docIndex < _docs.length) {
+            final pages = _docs[m.docIndex].pages;
+            if (m.number >= 1 && m.number <= pages.length) {
+              jpeg = await _renderJpeg(pages[m.number - 1]);
+            }
           }
         }
         if (jpeg == null) continue;
@@ -1678,6 +1755,13 @@ const VerticalDivider(width: 6),
             build: (c) => pw.Center(
                 child: pw.Image(pw.MemoryImage(jpeg),
                     fit: pw.BoxFit.contain))));
+      }
+      if (annPath != null && client != null) {
+        await client.closeDoc(annPath);
+        _workerDocs.remove(annPath);
+        try {
+          await File(annPath).delete();
+        } catch (_) {}
       }
       await Printing.layoutPdf(
           onLayout: (_) async => doc.save(), name: '$_base.pdf');
@@ -1713,6 +1797,151 @@ const VerticalDivider(width: 6),
             pdfRectToDisplay(
                 r[0], r[1], r[2], r[3], q, baseW, baseH, dispW, dispH)
         ]);
+  }
+
+  /* lot 189: an external url opens only after a confirmation that
+     shows the domain, the box can allow the domain once for all
+     ( the list persists in the preferences ) */
+  Future<void> _confirmUrl(String url) async {
+    final t = widget.translator;
+    if (!schemeAllowed(url)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('pdf-url-refuse'))));
+      }
+      return;
+    }
+    final domain = domainOf(url);
+    if (domain != null && urlAllows(_urlAllow, domain)) {
+      unawaited(launchUrl(Uri.parse(url)));
+      return;
+    }
+    var always = false;
+    final open = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => StatefulBuilder(
+            builder: (dialog, setState) => AlertDialog(
+                  title: Text(t('pdf-url-titre')),
+                  content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t('pdf-url-texte')),
+                        const SizedBox(height: 6),
+                        SelectableText(url,
+                            style: const TextStyle(fontSize: kFsBody)),
+                        if (domain != null) ...[
+                          const SizedBox(height: 6),
+                          Text(t('pdf-url-domaine')
+                              .replaceAll('{domain}', domain)),
+                          const SizedBox(height: 6),
+                          Row(children: [
+                            Checkbox(
+                                value: always,
+                                onChanged: (v) =>
+                                    setState(() => always = v ?? false)),
+                            Expanded(child: Text(t('pdf-url-toujours'))),
+                          ]),
+                        ],
+                      ]),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(dialog).pop(false),
+                        child: Text(t('annuler'))),
+                    FilledButton(
+                        onPressed: () => Navigator.of(dialog).pop(true),
+                        child: Text(t('pdf-url-ouvrir'))),
+                  ])));
+    if (open != true || !mounted) return;
+    if (always && domain != null) {
+      final next = urlAllowAdd(_urlAllow, domain);
+      setState(() => _urlAllow = next);
+      unawaited(SharedPreferences.getInstance().then((prefs) =>
+          prefs.setString(kUrlAllowPrefKey, urlAllowEncode(next))));
+    }
+    unawaited(launchUrl(Uri.parse(url)));
+  }
+
+  /* lot 187: the trust panel of the document, the worker scans the
+     raw file inside the sandbox ( the Info dictionary, the
+     encryption, the embedded JavaScript that never runs, the open
+     action, the signature ) */
+  Future<void> _showDocInfo() async {
+    final t = widget.translator;
+    final client = _client ?? await _ensureClient();
+    final path = _docPaths.isEmpty ? null : _docPaths.first;
+    if (client == null || path == null) return;
+    final info =
+        await FetchDocInfoUseCase(workerDocInfo(client)).call(path);
+    if (!mounted || info == null) return;
+    final warnings = docWarningKeys(info);
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(t('pdf-infos-titre')),
+              content: SizedBox(
+                  width: 400,
+                  child: ListView(shrinkWrap: true, children: [
+                    _infoRow(t('pdf-doc-fichier'), recentLabel(path)),
+                    _infoRow(t('pdf-doc-pages'), '${info.pageCount}'),
+                    _infoRow(t('pdf-doc-titre'), info.title),
+                    _infoRow(t('pdf-doc-auteur'), info.author),
+                    _infoRow(t('pdf-doc-sujet'), info.subject),
+                    _infoRow(t('pdf-doc-motscles'), info.keywords),
+                    _infoRow(t('pdf-doc-createur'), info.creator),
+                    _infoRow(t('pdf-doc-producteur'), info.producer),
+                    _infoRow(t('pdf-doc-creation'), info.creationDate),
+                    _infoRow(
+                        t('pdf-doc-modification'), info.modDate),
+                    const Divider(),
+                    if (warnings.isEmpty)
+                      Text(t('pdf-doc-risque-ok'),
+                          style: const TextStyle(color: Colors.green))
+                    else
+                      for (final w in warnings)
+                        Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(t(w),
+                                style:
+                                    const TextStyle(color: Colors.orange))),
+                  ])),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(t('pdf-defaut-fermer'))),
+              ],
+            ));
+  }
+
+  Widget _infoRow(String label, String value) {
+    final t = widget.translator;
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child:
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+              width: 130,
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: kFsLabel, color: Colors.grey))),
+          Expanded(
+              child: Text(value.isEmpty ? t('pdf-doc-vide') : value,
+                  style: const TextStyle(fontSize: kFsBody))),
+        ]));
+  }
+
+  /* lot 187: a risky file warns once per path at its open, the
+     worker scans it and the snackbar tells what it found */
+  Future<void> _warnIfRisky(String path) async {
+    final client = _client;
+    if (client == null || _warnedPaths.contains(path)) return;
+    _warnedPaths.add(path);
+    final info =
+        await FetchDocInfoUseCase(workerDocInfo(client)).call(path);
+    if (!mounted || info == null) return;
+    if (riskOf(info) == DocRisk.none) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.translator('pdf-doc-avert-ouvert'))));
   }
 
   /* The pipette ( lot 186 ): one fresh render of the page, the
@@ -2026,17 +2255,53 @@ const VerticalDivider(width: 6),
 
   /* The sandbox worker starts on the first open ( lot 182 ): the
      child runs under the OS sandbox profile, a worker that cannot
-     start ( no sandbox on this machine ) disables itself for the
-     session and the engine answers in the parent like before */
+     start ( no sandbox on this machine, the spawn is fail closed
+     since the lot 191 ) disables itself for the session and the
+     engine answers in the parent like before. The lot 191 adds the
+     watch: a confined child that leaves its job is killed, the
+     client respawns with a backoff ( 1, 2, 4, 8 then 30 s, five
+     tries ) and the app falls back to the in-process render when
+     the respawns run out */
   Future<PdfRenderClient?> _ensureClient() async {
     if (_client != null) return _client;
     if (_clientFailed) return null;
+    final now = DateTime.now();
+    final since =
+        _lastSpawn == null ? null : now.difference(_lastSpawn!);
+    final backoff =
+        Duration(seconds: _respawns >= 4 ? 30 : (1 << _respawns));
+    if (since != null && since < backoff) return null;
+    _lastSpawn = now;
     try {
-      _client = await PdfRenderClient.start();
+      final c = await PdfRenderClient.start();
+      c.onViolation = _onSandboxViolation;
+      _client = c;
+      _respawns = 0;
       return _client;
     } catch (_) {
-      _clientFailed = true;
+      _respawns++;
+      if (_respawns >= 5) {
+        _clientFailed = true;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(widget.translator('pdf-sandbox-echec'))));
+        }
+      }
       return null;
+    }
+  }
+
+  /* lot 191: the watchdog saw the worker leave its confinement, the
+     child is killed, the event lands in the Windows event log and
+     the snackbar tells the user, the next open respawns */
+  void _onSandboxViolation(String msg) {
+    logSecurityEvent('pdf worker sandbox: $msg');
+    final old = _client;
+    _client = null;
+    if (old != null) unawaited(old.dispose());
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(widget.translator('pdf-sandbox-alerte'))));
     }
   }
 
@@ -2366,7 +2631,10 @@ const VerticalDivider(width: 6),
                     p.docIndex == m.docIndex && p.number == link.destPage);
                 if (idx >= 0) _zoomTo(idx);
               } else if (link.url != null) {
-                unawaited(launchUrl(Uri.parse(link.url!)));
+                /* lot 189: an external url opens only after a
+                   confirmation that shows the domain, the domain
+                   can be allowed once for all */
+                _confirmUrl(link.url!);
               }
               return;
             }
@@ -3032,6 +3300,8 @@ const VerticalDivider(width: 6),
         d.dispose();
       }
       _remember(path);
+      /* lot 187: a risky file warns once at its open */
+      unawaited(_warnIfRisky(path));
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
     } finally {
@@ -3225,10 +3495,13 @@ const VerticalDivider(width: 6),
     return out;
   }
 
-  Future<bool> _exportAnnotated() async {
+  /* The annotated run as bytes ( lot 190 ): the kept pages with the
+     marks baked in, the same bytes the export saves and the print
+     rasterises. Null when there is nothing to bake. */
+  Future<Uint8List?> _annotatedBytes() async {
     final t = widget.translator;
     final docs = await _materializeDocs();
-    if (docs.isEmpty || _marks.isEmpty) return false;
+    if (docs.isEmpty || _marks.isEmpty) return null;
     final pages = _kept();
     if (!pages.any((m) => _marks.any((k) => k.page == m.uid))) {
       /* every marked page left the run: nothing to bake, the run
@@ -3236,13 +3509,8 @@ const VerticalDivider(width: 6),
       if (mounted) {
         setState(() => _result = t('pdf-pages-marque-hors'));
       }
-      return false;
+      return null;
     }
-    setState(() {
-      _busy = true;
-      _result = '';
-      _progress = null;
-    });
     try {
       /* the fonts of the assets shape the texts of the marks: a
          font the user never downloaded never blocks the export (
@@ -3370,17 +3638,33 @@ const VerticalDivider(width: 6),
          never freeze the run */
       final stamped =
           await compute(stampPdfTask, (bytes, stamps, embeds));
+      _lastMissingFonts = encoder.missingChars.isNotEmpty ||
+          encoder.missingFonts.isNotEmpty;
+      return stamped;
+    } catch (e) {
+      if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+      return null;
+    }
+  }
 
+  Future<bool> _exportAnnotated() async {
+    final t = widget.translator;
+    setState(() {
+      _busy = true;
+      _result = '';
+      _progress = null;
+    });
+    try {
+      final stamped = await _annotatedBytes();
+      if (stamped == null) return false;
       final saved = await saveBytes('$_base-${t('pdf-pages-annoté')}.pdf',
           stamped);
       if (saved && mounted) {
         /* the characters no font drew tell the user: nothing drops
            silently, the run keeps its honesty */
-        final missing = encoder.missingChars.isNotEmpty ||
-            encoder.missingFonts.isNotEmpty;
-        setState(() => _result = missing
+        setState(() => _result = _lastMissingFonts
             ? t('pdf-pages-police-manquante')
-            : '${pages.length} ${t('pdf-pages')} '
+            : '${_kept().length} ${t('pdf-pages')} '
                 '${t('pdf-pages-enregistré')}');
       }
       return saved;
