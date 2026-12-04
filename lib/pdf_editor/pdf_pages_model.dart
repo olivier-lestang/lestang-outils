@@ -72,34 +72,38 @@ int firstFreeNumber(Set<String> existing, String base) {
 }
 
 /// BGRA pixels to JPEG: the render of pdfium hands BGRA8888 over,
-/// the encode of the package image wants RGB. A pixel of an alpha
-/// below 255 composites over white, the PDF pages render opaque and
-/// the guard stays for the malformed buffers. A top level function:
-/// the message of the compute call carries only sendable values (
-/// a closure written inside the state drags the whole element tree
-/// into the isolate message and the isolate refuses it ).
+/// the encoder of the package image wants RGBA storage. A top level
+/// function: the message of the compute call carries only sendable
+/// values ( a closure written inside the state drags the whole
+/// element tree into the isolate message and the isolate refuses
+/// it ). lot 206septier: the old loop wrote the millions of pixels
+/// of a boosted tile one by one through setPixelRgba, a crawl in
+/// the debug VM ( the zoom tile missed its 60 s slot and the viewer
+/// kept the base tile stretched = the pixelized page ); fromBytes
+/// copies the rows with setRange and swaps the blue and the red
+/// channels through the pixel views of the package, the same job
+/// without the per pixel call. The pages of pdfium render opaque (
+/// the alpha byte sits at 255 ), the JPEG format knows no alpha and
+/// the encoder drops the channel: the compositing pass over white
+/// died with the loop.
 Uint8List? bgraToJpeg((Uint8List, int, int, int) args) {
   final (pixels, width, height, quality) = args;
   if (width <= 0 || height <= 0 || pixels.length < width * height * 4) {
     return null;
   }
-  final image = img.Image(width: width, height: height);
-  for (var y = 0; y < height; y++) {
-    for (var x = 0; x < width; x++) {
-      final i = (y * width + x) * 4;
-      var b = pixels[i];
-      var g = pixels[i + 1];
-      var r = pixels[i + 2];
-      final a = pixels[i + 3];
-      if (a < 255) {
-        /* composite over white, the JPEG format knows no alpha */
-        r = (r * a + 255 * (255 - a)) ~/ 255;
-        g = (g * a + 255 * (255 - a)) ~/ 255;
-        b = (b * a + 255 * (255 - a)) ~/ 255;
-      }
-      image.setPixelRgba(x, y, r, g, b, 255);
-    }
-  }
+  /* a view of the exact pixel span: the buffer of a render can be
+     wider than the page and the bytesOffset of fromBytes lands the
+     rows at the right place */
+  final bgra = pixels.length == width * height * 4
+      ? pixels
+      : Uint8List.sublistView(pixels, 0, width * height * 4);
+  final image = img.Image.fromBytes(
+      width: width,
+      height: height,
+      bytes: bgra.buffer,
+      bytesOffset: bgra.offsetInBytes,
+      numChannels: 4,
+      order: img.ChannelOrder.bgra);
   return img.encodeJpg(image, quality: quality);
 }
 /// The tab the strip lands on when one tab closes ( lot 180 ): the
