@@ -4,10 +4,11 @@
 import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io' show exit, File, Platform;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show AppExitResponse, rootBundle;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:lestang_outils/core/window_setup/window_setup.dart'
     show prepareAppWindow;
 import 'package:shared_preferences/shared_preferences.dart';
