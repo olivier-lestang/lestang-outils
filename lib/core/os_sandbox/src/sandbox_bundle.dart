@@ -34,6 +34,11 @@ String? _memoExe;
 /// the same instant never walk the same tree twice.
 Future<void> _chain = Future.value();
 
+/// lot 206quinzecier: the last refusal of the bundle preparation:
+/// the log of the run reads the file or the folder that refused the
+/// copy instead of a bare null, the error of the spawn carries it.
+String? containerBundleFailure;
+
 String _nameOf(String path) => path.split(RegExp(r'[\\/]')).last;
 
 /// True when [path] lives inside [base] ( Windows separators and
@@ -62,7 +67,11 @@ Future<bool> _copyTree(Directory src, Directory dst) async {
       }
     }
     return true;
-  } catch (_) {
+  } catch (e) {
+    /* lot 206quinzecier: the refusal of the copy tells its source
+       and its reason, a broken bundle never wears the final name */
+    containerBundleFailure =
+        'copy of ${src.path} into ${dst.path}: $e';
     return false;
   }
 }
@@ -92,7 +101,13 @@ Future<String?> _prepare(String base, String exe, String key) async {
       partial.deleteSync(recursive: true);
     } catch (_) {}
   }
-  if (!File('${dst.path}/$exeName').existsSync()) return null;
+  if (!File('${dst.path}/$exeName').existsSync()) {
+    /* lot 206quinzecier: a copy that never landed tells its
+       missing file */
+    containerBundleFailure =
+        'the copy never landed: $exeName missing in ${dst.path}';
+    return null;
+  }
   /* the folders of the older builds leave on a best effort sweep:
      the locked files of a live worker stay, no copy of this build
      ever walks into them */
@@ -114,15 +129,25 @@ Future<String?> _prepare(String base, String exe, String key) async {
 /// when the channel is absent or the copy failed ( the caller
 /// spawns no child at all, its in-process path answers ).
 Future<String?> containerBundleExe() async {
+  containerBundleFailure = null;
   final base = await containerWorkDir();
-  if (base == null) return null;
+  if (base == null) {
+    /* lot 206quinzecier: the refusal of the folder rides the story
+       of the bundle */
+    containerBundleFailure =
+        'no container folder: '
+        '${containerWorkDirFailure ?? 'unknown refusal'}';
+    return null;
+  }
   final exe = Platform.resolvedExecutable;
   /* the exe already lives inside the profile: the copy exists */
   if (_inside(exe, base)) return exe;
   FileStat st;
   try {
     st = File(exe).statSync();
-  } catch (_) {
+  } catch (e) {
+    /* lot 206quinzecier: the stat of the exe tells its refusal */
+    containerBundleFailure = 'stat of $exe failed: $e';
     return null;
   }
   final key = 'bundle-${st.size}-${st.modified.millisecondsSinceEpoch}';
