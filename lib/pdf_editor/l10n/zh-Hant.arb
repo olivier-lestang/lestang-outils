@@ -61,5 +61,14 @@
   "pdf-pages-ecrire": "寫入",
   "pdf-pages-texte-placeholder": "要寫入的文字",
   "pdf-pages-marque-hors": "批註的頁面不在選取範圍內。",
-  "pdf-pages-police-manquante": "已儲存，但部分文字缺少字型：請查看 assets/fonts/LISEZMOI.txt。"
+  "pdf-pages-police-manquante": "已儲存，但部分文字缺少字型：請查看 assets/fonts/LISEZMOI.txt。",
+  "pdf-nav-premiere": "首頁",
+  "pdf-nav-precedente": "上一頁",
+  "pdf-nav-suivante": "下一頁",
+  "pdf-nav-derniere": "末頁",
+  "pdf-nav-une-page": "單頁顯示",
+  "pdf-nav-multi-pages": "多頁顯示",
+  "pdf-nav-zoom-moins": "縮小",
+  "pdf-nav-zoom-plus": "放大",
+  "pdf-nav-zoom-taux": "縮放比例"
 }
