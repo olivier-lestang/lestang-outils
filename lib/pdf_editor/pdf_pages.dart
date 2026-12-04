@@ -292,8 +292,15 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      history and the dashed stroke of the new shapes. The lot 205
      removes the night mode: the pages and the thumbnails of the PDF
      never invert their pixels */
-  PdfViewMode _viewMode = PdfViewMode.grid;
-  bool _railOpen = false;
+  /* lot 206vingtcinqier: the open lands on the FIRST page of the
+     run, the pages scroll one under the other and the vertical
+     band of the thumbnails sits at the left of the block; the grid
+     of the thumbnails in the middle of the window waits for the
+     button of the multi pages ( the run read an open that asked
+     its N thumbnails to the worker before the first page could
+     show ) */
+  PdfViewMode _viewMode = PdfViewMode.continuous;
+  bool _railOpen = true;
   bool _searchOpen = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -625,8 +632,14 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final pts = Rect.fromLTRB(cx0 * kx, cy0 * ky, cx1 * kx, cy1 * ky);
     if (pts.width < 1 || pts.height < 1) return null;
     /* the tile renders at the scale of the matrix: the width on
-       stage times the scale, in pixels */
-    return _ZoomCrop(pts, (cx1 - cx0) * s);
+       stage times the scale, in pixels. Lot 206vingtcinqier: the
+       physical pixels of the screen ride on top ( the device
+       pixel ratio of Windows walks between 1.25 and 1.5 ): the
+       run read a page soft at 400 %, the tile drew its pixels at
+       the logical size and the screen stretched them, the crop
+       now renders one pixel per dot of the panel */
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return _ZoomCrop(pts, (cx1 - cx0) * s * dpr);
   }
 
   /* the cursor of the zoom view ( lot 205 ): the select tool glides
@@ -851,10 +864,85 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Tooltip(
                       message: t('pdf-nav-zoom-taux'),
-                      child: Text('${(s * 100).round()}%',
-                          style: const TextStyle(
-                              fontSize: kFsLabel, color: Colors.grey)))),
+                      /* lot 206vingtcinqier: the rate opens its own
+                         editor, a click walks the value in */
+                      child: InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: () => _zoomRateDialog(t),
+                          child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 2),
+                              child: Text('${(s * 100).round()}%',
+                                  style: const TextStyle(
+                                      fontSize: kFsLabel,
+                                      color: Colors.grey)))))),
             ])));
+  }
+
+  /* lot 206vingtcinqier: the editor of the zoom rate, the ask of
+     the run: a click on the rate of the bar opens a small card,
+     the value walks in by the keyboard ( the field takes its
+     percent, the enter applies it ) and the predefined rates of
+     the readers sit at its side, a tap on one of them applies it
+     at once. The write rides the slider of the lot
+     206vingtquartier, the same anchor at the center of the view,
+     the same clamp between 100 and 800 */
+  Future<void> _zoomRateDialog(Translator t) async {
+    final ctrl = TextEditingController(
+        text: '${(_zoomScaleNow() * 100).round()}');
+    void apply(double v) {
+      _zoomSlider(v / 100.0);
+      Navigator.of(context).pop();
+    }
+
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: Text(t('pdf-nav-zoom-taux')),
+                content: SizedBox(
+                    width: 340,
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                              width: 110,
+                              child: TextField(
+                                  controller: ctrl,
+                                  autofocus: true,
+                                  keyboardType: TextInputType.number,
+                                  decoration: InputDecoration(
+                                      hintText: t('pdf-nav-zoom-valeur'),
+                                      suffixText: '%'),
+                                  onSubmitted: (raw) {
+                                    final v = double.tryParse(
+                                        raw.replaceAll(',', '.'));
+                                    if (v != null && v > 0) apply(v);
+                                  })),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final rate in const [
+                                      50,
+                                      75,
+                                      100,
+                                      125,
+                                      150,
+                                      200,
+                                      300,
+                                      400,
+                                      600,
+                                      800
+                                    ])
+                                      ActionChip(
+                                          label: Text('$rate%'),
+                                          onPressed: () =>
+                                              apply(rate.toDouble())),
+                                  ])),
+                        ]))));
+    ctrl.dispose();
   }
 
   /* lot 206undecier: the answers of the crop tile walk to the pill:
@@ -3128,6 +3216,12 @@ const VerticalDivider(width: 6),
       cacheLimit: _cacheFloor,
     );
     if (crop == null) return base;
+    /* lot 206vingtcinqier: the pixel budget of the crop walks with
+       the device pixel ratio: the cap keeps a sane heap at the
+       size of the screen, the dpr rides on top or the run reads
+       the tile capped back under its sharp scale */
+    final cropDpr = MediaQuery.devicePixelRatioOf(context);
+    final cropBudget = (_tilePixels * cropDpr * cropDpr).round();
     /* lot 206octier: the crop covers the visible frame of the page
        with its sharp tile, the base tile stays under it: the rect of
        the crop walks from the display points of the page to the
@@ -3151,7 +3245,7 @@ const VerticalDivider(width: 6),
             pageW: size[0],
             pageH: size[1],
             targetWidth: targetWidth,
-            budget: _tilePixels,
+            budget: cropBudget,
             cache: _jpegCache,
             cacheLimit: _cacheFloor,
             crop: crop.pts,
@@ -4118,6 +4212,15 @@ const VerticalDivider(width: 6),
         }
         _tab = i;
         _zoomed = null;
+        /* lot 206vingtcinqier: every open lands on the first page
+           under the vertical band of the thumbnails, whatever the
+           saved mode says: the grid in the middle asked its N
+           tiles to the worker and the first page waited behind
+           them, the pages scroll one under the other and the
+           thumbnails of the band walk in alone, the worker answers
+           the visible ones first */
+        _viewMode = PdfViewMode.continuous;
+        _railOpen = true;
         final oldController = _pageController;
         _pageController = null;
         if (oldController != null) {
