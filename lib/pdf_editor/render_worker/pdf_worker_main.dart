@@ -41,6 +41,45 @@ Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
       'children': [for (final c in n.children) outlineNodeToMap(c)],
     };
 
+/* lot 206octier: the render of one sub-region of the page, the
+   architecture of the mature readers: the rect walks in display
+   points, the scale of the zoom maps it into the pixels of the
+   full page, and pdfrx answers the pixels of the crop alone (
+   its fullWidth keeps the scale ). The clamp of the lot 205 stays:
+   a giant zoom never crosses the sane buffer. No dart:math here,
+   two ifs keep the min and the floor of every edge. */
+Future<PdfPageImage?> _renderCrop(
+    PdfPage p, List<double> pts, double scale, bool swap) async {
+  final dispW = swap ? p.height : p.width;
+  final dispH = swap ? p.width : p.height;
+  var vs = scale;
+  if (dispW > 0 && 8192 / dispW < vs) vs = 8192 / dispW;
+  if (dispH > 0 && 8192 / dispH < vs) vs = 8192 / dispH;
+  if (vs <= 0) return null;
+  final fw = (dispW * vs).round();
+  final fh = (dispH * vs).round();
+  if (fw < 1 || fh < 1) return null;
+  var x = (pts[0] * vs).round();
+  var y = (pts[1] * vs).round();
+  var w = (pts[2] * vs).round();
+  var h = (pts[3] * vs).round();
+  if (x < 0) x = 0;
+  if (x > fw - 1) x = fw - 1;
+  if (y < 0) y = 0;
+  if (y > fh - 1) y = fh - 1;
+  if (w < 1) w = 1;
+  if (w > fw - x) w = fw - x;
+  if (h < 1) h = 1;
+  if (h > fh - y) h = fh - y;
+  return p.render(
+      x: x,
+      y: y,
+      width: w,
+      height: h,
+      fullWidth: fw.toDouble(),
+      fullHeight: fh.toDouble());
+}
+
 /// Inflates the FlateDecode streams of a raw PDF text: the markers
 /// of the dangerous entries hide inside the compressed streams too.
 /// Only the chunks under 4 Mo are tried, a broken stream is skipped.
@@ -114,6 +153,17 @@ Future<void> runPdfWorker(List<String> args) async {
       if (path is! String || page is! int || scale is! num) {
         return {'ok': false, 'error': 'bad args'};
       }
+      /* lot 206octier: the crop walks the rect of the visible area
+         in display points ( left, top, width, height, the axes
+         already swapped by the rotation ), a request without it
+         keeps the whole page on the road of the lot 205 */
+      var cropPts = const <double>[];
+      final rawCrop = r['crop'];
+      if (rawCrop is List &&
+          rawCrop.length == 4 &&
+          rawCrop.every((v) => v is num && v >= 0)) {
+        cropPts = [for (final v in rawCrop) (v as num).toDouble()];
+      }
       final doc = docs[path];
       if (doc == null) return {'ok': false, 'error': 'not open'};
       try {
@@ -131,7 +181,10 @@ Future<void> runPdfWorker(List<String> args) async {
             .round()
             .clamp(1, 8192)
             .toInt();
-        final rendered = await p.render(width: w, height: h);
+        final rendered = cropPts.length == 4
+            ? await _renderCrop(
+                p, cropPts, (scale as num).toDouble(), swap)
+            : await p.render(width: w, height: h);
         /* pdfrx stays silent on a failed render: the page answers
            its error */
         if (rendered == null) {
