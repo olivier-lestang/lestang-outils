@@ -828,3 +828,224 @@ Détail du procédé :
   au reste du monde, une gare sans batiment garde sa ligne comme
   Lorraine TGV sur le site.
 - **Lot 167, bordures coherentes des cartes** : les regions, le contour
+  national, les fleuves et les communes ne se superposaient pas aux
+  departements car regions ( FR_REGION_BORDERS_STR ) et contour
+  ( FR_OUTER_STR ) etaient des numerisations independantes du maillage.
+  build_db.py les remplace par une dissolution du maillage lui-meme :
+  dissolution_anneaux annule les aretes jumeles ( les frontieres
+  interieures partagees par deux departements ) et coud les aretes
+  restantes en anneaux, par groupe de region puis pour le contour
+  national ; les 13 regions ( 68 anneaux ) et le contour ( 51 anneaux,
+  iles comprises ) heritent ainsi exactement les sommets du maillage,
+  plus aucun decalage au pixel. collage_bords colle a 220 m pres les
+  sommets des fleuves et des communes qui longent une limite de
+  departement : un fleuve qui trace une frontiere la trace desormais
+  exactement, une ville posee sur une bordure n'en deborde plus ; les
+  communes cotieres plus fines que le maillage restent integres ( 377
+  communes debordent du cote grossier, sans amputation ). Le runbook
+  tools/rebuild_geo_db.ps1 verifie les comptages ( regions, contour,
+  departements ) apres la gravure.
+- Lot 166 : panneau lateral, pilules du site web et ascenseur gabarit.
+  La categorie Accueil ne montre plus son en-tete : le bouton maison
+  devient le logo de l'application sans titre, et Parametres,
+  Informations et Licences s'alignent sur une meme ligne sous le
+  logo ; la categorie Reglages, vide desormais, quitte le panneau
+  et reste verrouillee en derniere place de l'ordre ( Accueil
+  verrouillee en premiere, plus de poignee de tri pour les deux ).
+  Sous Conjugaison, dans l'ordre des categories, les neuf langues
+  s'affichent decalees d'une tabulation, chacune avec son
+  interrupteur : une langue desactivee quitte le panneau ( cle
+  langues-conj-cachees ). Les boutons en forme d'oeil et les
+  interrupteurs standard sont remplaces par la pilule du site web
+  ( lib/core/pill.dart, .pill de styles.css : piste 54x30, bouton
+  blanc 22 px, vert degrade a l'etat actif ), et l'ascenseur des
+  cartes vit dans un gabarit ( lib/core/scroll_area.dart ) qui le
+  tient a 16 px de la bordure droite et etire le contenu sur toute
+  la largeur de la carte : les raccourcis se centrent enfin.
+- Lot 163 : les licences quittent le bouton de la barre de titre pour une carte
+  Licences du panneau lateral, a droite d'Informations ; la table des sources
+  s'affiche dans le bloc principal de la fenetre ( LicencesScreen, plus de
+  boite flottante, plus d'AppScope ) et gagne les bibliotheques Dart
+  ( pdf, printing/pdfium, image, pdfrx, share_plus, flutter_tts, sqlite3 ) ;
+  clés licences et app-licences dans les 8 langues.
+- **Lot 165, memoire de la carte du monde** : les tuiles chaudes de la couche
+  frontieres mouraient avec leur vue mais restaient dans le LRU : la cle de
+  geometrie embarque le centre recentre, la projection et la taille de la
+  fenetre, chaque panoramique reconstruisait les tuiles visibles sous une
+  nouvelle cle et les centaines d'entrees mortes ne partaient qu'en poussant
+  le plafond de 600 : quelques secondes de navigation empilaient des centaines
+  de megaoctets de Paths natifs ( la carte du monde prenait ~800 Mo de RAM ).
+  Deux garde-fous dans tile_store.dart : le changement de cle vide le cache (
+  _switchKey, les tuiles d'une vue perimee ne servent jamais la vue courante :
+  le recentrage Equal Earth decale chaque sommet d'un montant dependant de la
+  latitude, aucune matrice de canvas ne reutilise une tuile d'un autre centre )
+  et le budget kTilePointBudget ( 1,2 M de sommets stockes, _TileGeom pese ses
+  sommets, l'eviction suit la densite des tuiles au lieu du seul compte
+  d'entrees ). Deux tests dans tiles_test ( purge a la clef perimee, budget ),
+  aucune regenerance de base : tiles.db et geo.db restent inchangees.
+- Lot 164 : badges des dictionnaires sous le titre du verbe ( un badge par
+  dictionnaire qui possede le verbe, ordre chronologique, Wiktionary en
+  dernier, kott.db pour le tcheque ) et note d'usage en infobulle sur le
+  titre de chaque temps, dans la langue de la conjugaison, avec un exemple
+  du domaine public ( tense_notes.dart, les 99 mode-temps des 8 langues ).
+- **Lot 164, badges de dictionnaires et notes des temps** : le
+  badge du Kott devient un module partage ( dictionary_badges.dart ),
+  une pastille par dictionnaire qui tient le verbe, dans toutes les
+  langues de conjugaison. L infobulle dit que le verbe est present
+  dans le dictionnaire ( cle badge-present, {dico} remplace par le
+  nom : Littré 1872, Kott 1878-1893 sous son titre
+  tcheco-allemand, Academie 1932-1935... ), les pastilles suivent
+  l ordre chronologique de parution et le Wiktionary ferme la
+  ligne ; la phrase de source et chaque badge portent la hauteur
+  kBadgeLineHeight, leurs centres verticaux coincident enfin.
+  Le titre de chaque temps porte une infobulle ( tense_notes.dart )
+  : le contexte d emploi dans la langue de conjugation, avec un
+  exemple de la litterature du domaine public quand un sur existe
+  ( Descartes, Corneille, Cervantes, Dante, Manzoni, Heine,
+  Camoes, Mickiewicz... ). Deux tests : tense_notes_test ( chaque
+  temps rendu par les moteurs porte sa note ) et
+  dictionary_badges_test ( ordre chronologique, Wiktionary en
+  dernier, un dictionnaire une seule fois ).
+- **Lot 162, plein écran des blocs et grand organiseur PDF** :
+  GlassCard gagne deux arguments : 'full' étire le bloc sur toute
+  la zone que l'outil lui donne ( le panneau latéral et la barre
+  de titre restent en dehors ), et 'animate' règle l'animation des
+  changements de taille ( 250 ms, ease in out, Aligné en haut ) ;
+  null ( défaut ) garde l'animation et la coupe dès que le système
+  demande des animations réduites ( maybeDisableAnimationsOf, le
+  commutateur Effets d'animation de Windows ), false garde les
+  changements instantanés, true force l'animation ( pour les
+  tests ). L'organiseur de pages passe en full : le bloc occupe
+  presque toute la fenêtre. La grille zoom : Ctrl + molette ( le
+  clavier matériel répond car les événements de pointeur ne portent
+  pas de modificateur ) et pincement à deux doigts via un Listener
+  brut qui ne vole pas le glisser-déposer des tuiles ( pas de
+  reconnaissance de geste dans l'arène ), l'étalon des tuiles se
+  cale entre 110 et 420 px. Le double-clic ( ou double-tap ) ouvre
+  une page sur tout le bloc : balayage PageView d'une page à
+  l'autre, InteractiveViewer pour pincer-zoomer dans la page, Échap
+  ou le bouton de la grille en haut à droite pour revenir, pastille
+  de verre ( glassFillStrong ) avec le numéro de page et le
+  pivoter. Deux boutons d'export PDF : « Enregistrer les pages
+  d'origine » ( les vecteurs restent, comme le lot 161 ) et
+  « Enregistrer avec compression » ( chaque page rendue au DPI puis
+  JPEG de la qualité, assemblées par le package pdf, le texte
+  devient une image, le fichier rétrécit ) : l'option DPI/qualité
+  s'applique au PDF compressé et aux JPEG, une micro-note le dit
+  sous les curseurs. Tactile : cibles de 40 px pour pivoter et
+  supprimer, double-tap, pincement, balayage, bouton retour.
+  Glossaire : pdf-pages-aide réécrite + 5 clés ( origine,
+  compression, retour, zoom, reglages-note ) dans les 8 ARB,
+  l10n.dart régénéré. Version 1.7.14+162.
+- **Lot 161, organiseur de pages PDF** : nouvelle carte
+  'pdf-pages' de la catégorie Outils ( entre le compresseur et le QR
+  code, lib/features/tools/pdf_pages.dart + pdf_pages_model.dart ),
+  le compresseur du lot 72 reste intact. Le document s'ouvre par
+  pdfium ( package pdfrx 3.2, licence MIT, aucune dépendance de
+  production au-dessus de MIT ou Apache ), la grille de vignettes
+  vivantes réordonne par glisser-déposer ( package reorderable_grid
+  1.0.13, MIT ), un tap sélectionne, les petits boutons pivotent (
+  90 degrés cumulés ) et suppriment. L'export PDF reconstruit un
+  vrai document pdfium à partir des pages conservées, chaque page
+  enveloppée dans sa rotation : les vecteurs et le texte ne
+  rastérisent jamais. L'export JPEG demande un dossier, rend chaque
+  page conservée au DPI choisi ( 72/96/150/220 ) puis encode en
+  JPEG ( package image ) avec des noms numérotés et incrémentés
+  ( document-001.jpg, document-002.jpg... ), la série saute par-
+  dessus les fichiers existants du dossier. La sélection commande
+  l'export quand elle existe, toutes les pages affichées sinon.
+  Le modèle pur ( ordre, sélection, numérotation, BGRA vers JPEG )
+  vit sans import de plugin, test/pdf_pages_test.dart le couvre
+  ( 7 tests, 104 au total ) ; pdfrxFlutterInitialize s'appelle avant
+  le premier PdfDocument.openFile. ATTENTION Windows : pdfrx
+  construit par liens symboliques, le mode Développeur de Windows
+  doit être activé avant flutter run -d windows ( sinon erreur du
+  build ), la CI ubuntu n'est pas concernée. Après git pull :
+  flutter pub get, flutter analyze, flutter test, puis vérif
+  visuelle ( ouvrir un PDF, réordonner deux pages, en pivoter une,
+  en supprimer une, exporter en PDF puis en JPEG et vérifier la
+  numérotation ).
+- **Lot 159, flou automatique des blocs** : l'app surveille ses
+  propres frames ( le FrameTiming de dart:ui remonte à chaque
+  image rendue ) au lieu de deviner la machine : une fenêtre
+  glissante de 240 frames garde la moyenne, trois évaluations
+  lentes de suite ( moyenne au-dessus de 24 ms ) déclarent la
+  machine lente et retirent le flou translucide des blocs pour
+  toute la session ( un flou qui reviendrait asphyxierait les
+  frames à nouveau, l'hystérésis sert l'utilisateur ), la
+  carte garde son fond translucide seul. Les réglages portent
+  le choix Automatique / Activé / Désactivé ( préférence « flou »,
+  automatique par défaut ) et affichent le frame time moyen en
+  direct avec son fps. Le verdict se relance au prochain
+  démarrage de l'app.
+- **Lot 158, phase lunaire dans la météo** : huit icônes de lune
+  rejoignent assets/icon/meteo/ ( nouvelle lune, croissants,
+  quartiers, gibbeuses, pleine lune, mêmes relief et halo que les
+  28 WMO du 155, face sombre en gris nuit ), un bouton lune dans la
+  rangée des unités ajoute ou retire un bloc de phase lunaire (
+  pleine lune affichée quand le bloc siège, nouvelle lune sans lui
+  ) ; la phase répond toute la Terre à la fois, cycle synodique de
+  29,53 jours depuis la nouvelle lune du 6 janvier 2000, huit pas
+  d icône, part éclairée au cosinus, icônes dessinées de la
+  convention nord ( l hémisphère sud voit la lune inversée mais la
+  phase reste la même ), le vœu persiste en préférence meteo-lune,
+  clés du glossaire dans les quatre langues complètes, version
+  1.7.10+158.
+- **Lot 157, raccourcis à leur place** : les mini blocs de tuiles se
+  centrent dans le grand bloc et l'ascenseur colle à la bordure
+  traînait une ligne droite en pleine mer ou en pleine terre : le
+  peintre refermait chaque tracé comme un anneau ( le segment du
+  dernier point revenait au premier ), une corde droite allait de
+  l embouchure à la source de chaque fleuve et de Shanghai à
+  Pékin pour la LGV. Les couches ouvertes ( closes: false, soit
+  fleuves et lgv ) passent maintenant par le traceur des contours
+  de tuiles, qui dessine une polyligne ouverte du monde sans la
+  fermer et coupe à cheval sur le méridien de couture ; les
+  frontières ( anneaux vrais ) gardent leur boucle. Les LGV du
+  monde entier deviennent aussi précises que celles de la France :
+  les corridors dessinés à la main du lot 153 laissent place aux
+  vrais tracés d OpenStreetMap ( ODbL, gelés dans
+  tools/maps/world-lgv.b64 par tools/maps/world_lgv.py ) : chaque
+  tronçon highspeed=yes ou maxspeed >= 250 ( 240 pour l Acela,
+  étiquetée en miles ), Chine, Japon, Corée, Taïwan, Turquie,
+  Arabie, Maroc, Ouzbékistan, Indonésie, États-Unis, Royaume-Uni,
+  Russie et Inde, simplifié à 0,01 degré ; le maglev de Shanghai
+  ( seul maglev en service commercial au monde, le Chuo
+  Shinkansen japonais reste un chantier ) rejoint le tracé par
+  railway=monorail ; les gares à moins de deux kilomètres des
+  lignes vivent dans places ( monde/lgv-stations ), le nom
+  anglais quand il existe, les noms des lignes dans l info des
+  bulles, aucune étiquette peinte comme les stations de France.
+  RUNBOOK : python tools\maps\world_lgv.py --telecharger ( une
+  fois, sur la machine connectée ) puis --ecrire, committer
+  assets\db\geo.db, assets\db\versions.json et
+  tools\maps\world-lgv.b64 ; sans lui la carte garde les tracés
+  du lot 153, seul le correctif du peintre est actif au git pull.
+- **Lot 155, icônes météo en SVG** : les émojis du ciel cèdent la place à
+  29 icônes vectorielles dans assets/icon/meteo/, une par temps nommée
+  wmo-<code>-<temps>.svg ( 28 codes WMO + la lune des nuits claires ),
+  relief par dégradés et halo blanc pour les fonds clairs et foncés ;
+  weather.dart affiche des SvgPicture.asset ( 18 px par jour, 30 px au
+  bloc ) et sa table WMO devient code -> libellé, les codes 56, 57, 66
+  et 67 ( verglas ) entrent à la table et au glossaire des quatre
+  langues complètes, un code inattendu retombe sur l'icône de sa
+  famille, version 1.7.7+155.
+- **Lot 154, raccourcis centrés, triés et roulants** : les tuiles
+  centrent leur icône et leur titre ( la colonne du badge collait à
+  gauche quand le titre courait plus court que la tuile, le Stack
+  du badge centre maintenant sa colonne ), et le titre qui déborde
+  à peine rétrécit au lieu de pousser des points de suspension plus
+  larges que les lettres qu'ils mangent ( nouveau module partagé
+  lib/core/fit_text.dart, mesuré au TextPainter : le texte entier
+  s'il tient, réduit à 86 % au minimum s'il déborde d'un poil,
+  sinon l'ellipse au vrai caractère en coupant le moins de lettres ).
+  La suppression d'une tuile recharge la favicon de la tuile qui
+  prend sa place ( l'état du badge gardait l'icône de l'ancien
+  site ). Les favicons traversent maintenant les redirections (
+  leboncoin.com atterrit sur leboncoin.fr et son favicon répond ),
+  lisent les pages d'erreur et les murs anti-bots qui portent leurs
+  <link rel=icon> ( le 404 de boulanger pointe son paquet
+  statique, le 403 de darty déclare son logo en data: ), essaient
+  le domaine nu quand le www. refuse l'application (
+  www.cdiscount.com répond 403, cdiscount.com répond l'icône ).
+  L'en-tête gagne une liste Trier ( date d'ajout, ordre
