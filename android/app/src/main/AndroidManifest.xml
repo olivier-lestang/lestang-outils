@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="Lestang - Éditeur PDF"
+        android:label="Lestang - Éditeur de PDF"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -25,7 +25,8 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- the PDF files of the system land in the organiser (lot 179);
-                 since the lot 213 the launcher app is the editor itself -->
+                 since the lot 213 the launcher app is the editor itself,
+                 renamed "Lestang - Éditeur de PDF" by the lot 214 -->
             <intent-filter android:icon="@mipmap/ic_launcher">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
