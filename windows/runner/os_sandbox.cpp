@@ -339,6 +339,17 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     DeleteProcThreadAttributeList(attrs);
     return 0;
   }
+  /* lot 206quinquier: the attribute list travels WITH the startup
+     info. The list was built and filled since the lot 204 but
+     never attached: si.lpAttributeList stayed null, the
+     EXTENDED_STARTUPINFO_PRESENT flag announced an absent list and
+     CreateProcessW happily started the child as a plain medium
+     integrity process. The AppContainer of the lot 204 never
+     reached a single worker: the watchdog saw the truth (
+     appContainer = false in its banner ), the job alone was the
+     wall, the profile of the container and its capabilities were
+     promises without a process to wear them. */
+  si.lpAttributeList = attrs;
   const BOOL ok = CreateProcessW(
       ToWide(exe).c_str(), cmd.data(), nullptr, nullptr, FALSE,
       EXTENDED_STARTUPINFO_PRESENT, nullptr,
@@ -472,12 +483,21 @@ flutter::EncodableMap CheckChild(DWORD pid) {
     GetTokenInformation(tok, TokenIntegrityLevel, nullptr, 0, &len);
     std::vector<BYTE> b(len ? len : 256);
     if (GetTokenInformation(tok, TokenIntegrityLevel, b.data(), len, &len)) {
-      PSID sid = reinterpret_cast<PSID>(b.data());
-      DWORD subCount = *GetSidSubAuthorityCount(sid);
-      if (subCount > 0) {
-        DWORD level = *GetSidSubAuthority(sid, subCount - 1);
-        r[flutter::EncodableValue("integrity")] =
-            flutter::EncodableValue(static_cast<int>(level));
+      /* lot 206quinquier: the buffer holds a TOKEN_MANDATORY_LABEL,
+         its Label field POINTS at the SID inside the same buffer.
+         The old code read the pointer bytes themselves as the SID:
+         the sub authority walk landed in the heap, the answers
+         were garbage ( nine digits where 0x1000 and 0x2000 were
+         expected ) and the garbage above 0x1000 rang the alarm of
+         a violation that never was */
+      PSID sid = reinterpret_cast<TOKEN_MANDATORY_LABEL *>(b.data())->Label;
+      if (sid != nullptr && IsValidSid(sid)) {
+        UCHAR subCount = *GetSidSubAuthorityCount(sid);
+        if (subCount > 0) {
+          DWORD level = *GetSidSubAuthority(sid, subCount - 1);
+          r[flutter::EncodableValue("integrity")] =
+              flutter::EncodableValue(static_cast<int>(level));
+        }
       }
     }
     /* lot 204: the token of the child must carry its AppContainer */
