@@ -71,5 +71,6 @@
   "pdf-nav-zoom-moins": "縮小",
   "pdf-nav-zoom-plus": "放大",
   "pdf-nav-zoom-taux": "縮放比例",
-  "pdf-nav-zoom-valeur": "百分比數值"
+  "pdf-nav-zoom-valeur": "百分比數值",
+  "pdf-rail-fermer": "關閉頁面欄"
 }
