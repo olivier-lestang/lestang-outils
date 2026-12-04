@@ -252,6 +252,19 @@ bool GrantExeDirTree(const std::wstring &exe) {
   return true;
 }
 
+/* Lot 204quater follow up: the ACE walk of the exe tree is DISABLED.
+   On the first live run the walk emptied the DACL of the built exe (
+   a zero ACE DACL denies everything to everyone, the rebuilds were
+   denied their chmod ), the read merge write cycle of
+   SetNamedSecurityInfoW proved unable to preserve the inherited
+   descriptors. Until a provably safe grant lands ( the roadmap:
+   the worker spawns a per build COPY of the bundle inside the
+   container profile, no ACL write on the shared tree ever again ),
+   the spawn stays fail closed: the confined child never starts, the
+   callers fall back to their in-process paths, no unconfined child
+   runs. macOS and Linux keep their confinement. */
+static const bool kGrantExeTreeEnabled = false;
+
 // Spawns the child inside the Job Object and the AppContainer ( lot
 // 191 + 204, fail closed ): without the container, without the
 // capability the net profile asks for, when the working tree cannot
@@ -264,7 +277,7 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   if (g_job == nullptr) return 0;
   if (!EnsureContainer()) return 0;
   if (net && !EnsureNetCapability()) return 0;
-  if (!GrantExeDirTree(ToWide(exe))) return 0;
+  if (kGrantExeTreeEnabled && !GrantExeDirTree(ToWide(exe))) return 0;
   std::wstring cmd = L"\"" + ToWide(exe) + L"\"";
   for (const auto &a : args) {
     cmd += L" \"" + ToWide(a) + L"\"";
