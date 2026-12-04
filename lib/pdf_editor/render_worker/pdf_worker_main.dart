@@ -409,16 +409,6 @@ Future<void> runPdfWorker(List<String> args) async {
      can read it again */
   bool _scanning = false;
 
-  Future<void> scan() async {
-    if (_scanning) return;
-    _scanning = true;
-    try {
-      await _scanPass();
-    } finally {
-      _scanning = false;
-    }
-  }
-
   Future<void> _scanPass() async {
     List<File> files;
     try {
@@ -466,6 +456,19 @@ Future<void> runPdfWorker(List<String> args) async {
           wlog('request failed: $e');
         }
       }
+    }
+  }
+
+  /* the guard wrapper walks AFTER its pass: a local function of
+     the Dart reads only the locals declared BEFORE it ( the
+     lesson of the failed build of the lot 206vingtsixier ) */
+  Future<void> scan() async {
+    if (_scanning) return;
+    _scanning = true;
+    try {
+      await _scanPass();
+    } finally {
+      _scanning = false;
     }
   }
 
