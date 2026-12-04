@@ -7,6 +7,7 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
+import 'sandbox_bundle.dart';
 import 'sandbox_channel.dart';
 import 'sandbox_command.dart';
 import 'sandbox_profile.dart';
@@ -29,7 +30,17 @@ class SandboxedProcess {
   static Future<SandboxedProcess> start(
       SandboxProfile profile, String exe, List<String> args) async {
     if (profile.needsNativeSpawn) {
-      final pid = await spawnInJob(exe, args, profile.workDir,
+      /* lot 206quinquier: the confined child reads its bundle as a
+         copy inside the profile of its container, the exe of the
+         build tree carries no ACE for the container and a child
+         spawned from it could not read its own image; without a
+         copy there is no child at all ( fail closed, the caller
+         keeps its in-process path ) */
+      final bundled = await containerBundleExe();
+      if (bundled == null) {
+        throw StateError('no container bundle for the sandboxed child');
+      }
+      final pid = await spawnInJob(bundled, args, profile.workDir,
           netAccess: profile.netAccess);
       if (pid != null) {
         return SandboxedProcess._(
