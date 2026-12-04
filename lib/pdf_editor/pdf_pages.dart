@@ -79,7 +79,7 @@ import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart';
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
     show PdfRenderClient;
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart'
-    show WorkerDoc;
+    show PdfRawTile, WorkerDoc;
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
