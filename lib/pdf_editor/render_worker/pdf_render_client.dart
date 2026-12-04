@@ -40,9 +40,18 @@ class PdfRenderClient {
   /// rides in every file name and is validated in every response.
   final String token;
   int _id = 0;
+  int _copyId = 0;
   Timer? _timer;
   Timer? _watchdog;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
+
+  /// The copies of the opened PDFs ( lot 204 ): the key is the
+  /// original path the caller knows, the value the copy inside the
+  /// working folder the worker reads. The confinement container of
+  /// the worker reads no other user path, the parent hands every
+  /// document over as a copy and the worker never learns the
+  /// original location.
+  final Map<String, String> _copies = {};
 
   /// Called when the watchdog sees the child leave its confinement
   /// ( lot 191 ): the client is already dead, the caller respawns.
@@ -52,7 +61,13 @@ class PdfRenderClient {
   /// when no confinement is available ( lot 191, fail closed ): the
   /// caller falls back to the in-process render.
   static Future<PdfRenderClient> start() async {
-    final workDir = await Directory.systemTemp.createTemp('lestang-sandbox-');
+    /* lot 204: the working folder lives inside the profile folder
+       of the confinement container, the only place of the user
+       profile the child reaches ( the system temp is not one );
+       without the container the spawn fails closed and the caller
+       falls back to the in-process render */
+    final base = await containerWorkDir() ?? Directory.systemTemp;
+    final workDir = await base.createTemp('lestang-render-');
     final token = newSessionToken();
     /* lot 191: the working folder is locked to the current user,
        SYSTEM and Administrators before the child starts, a low
@@ -105,9 +120,11 @@ class PdfRenderClient {
   }
 
   /// The watchdog of the lot 191: the child must stay inside its job
-  /// and keep an integrity level at or below low ( 0x1000 ), a
-  /// violation kills it, fails the pending calls and wakes
-  /// onViolation.
+  /// and keep an integrity level at or below low ( 0x1000 ); since
+  /// the lot 204 its token must also carry the AppContainer ( the
+  /// flag is missing on the builds before the lot 204 and never
+  /// reads as a violation ). A violation kills it, fails the
+  /// pending calls and wakes onViolation.
   Future<void> _checkConfined() async {
     final pid = process.pid;
     if (pid == null) return; /* spawned through Process.start */
@@ -115,9 +132,13 @@ class PdfRenderClient {
     if (r == null) return;
     final inJob = r['inJob'] == true;
     final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
-    if (inJob && integrity <= 0x1000) return;
-    final msg =
-        'worker pid $pid out of confinement (inJob=$inJob integrity=$integrity)';
+    final appContainer = r['appContainer'];
+    if (inJob && integrity <= 0x1000 && (appContainer == null ||
+        appContainer == true)) {
+      return;
+    }
+    final msg = 'worker pid $pid out of confinement '
+        '(inJob=$inJob integrity=$integrity appContainer=$appContainer)';
     onViolation?.call(msg);
     await _die();
   }
@@ -127,6 +148,7 @@ class PdfRenderClient {
     _watchdog?.cancel();
     _timer = null;
     _watchdog = null;
+    _copies.clear();
     for (final c in _pending.values) {
       c.complete({'ok': false, 'error': 'sandbox violation'});
     }
@@ -148,10 +170,32 @@ class PdfRenderClient {
     return c.future.timeout(const Duration(seconds: 60));
   }
 
-  /// Opens a PDF inside the sandbox, returns its document.
-  Future<WorkerDoc?> open(String path) async {
+  /// Copies one PDF into the working folder ( lot 204 ) and returns
+  /// the path the worker reads, null when the file cannot be handed
+  /// over. A document already copied keeps its copy, the worker
+  /// reads the copy and never the original location.
+  String? _ensureCopy(String path) {
+    final existing = _copies[path];
+    if (existing != null && File(existing).existsSync()) return existing;
     try {
-      final r = await _send({'cmd': 'open', 'path': path});
+      final dir = Directory('$workDir/files')..createSync(recursive: true);
+      final target = '${dir.path}/doc-${_copyId++}.pdf';
+      File(path).copySync(target);
+      _copies[path] = target;
+      return target;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Opens a PDF inside the sandbox, returns its document. The lot
+  /// 204 hands the file over as a copy inside the working folder:
+  /// the confined worker reads no path outside it.
+  Future<WorkerDoc?> open(String path) async {
+    final workerPath = _ensureCopy(path);
+    if (workerPath == null) return null;
+    try {
+      final r = await _send({'cmd': 'open', 'path': workerPath});
       if (r['ok'] != true) return null;
       final doc = r['doc'];
       return doc is Map<String, dynamic> ? WorkerDoc.fromMap(doc) : null;
@@ -166,8 +210,10 @@ class PdfRenderClient {
   Future<Uint8List?> renderJpeg(
       String path, int page, double scale,
       {int rotation = 0, bool invert = false}) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
     try {
-      final r = await _send(renderCmd(path, page, scale,
+      final r = await _send(renderCmd(workerPath, page, scale,
           rot: rotation, invert: invert));
       if (r['ok'] != true) return null;
       final j = r['jpeg'];
@@ -181,8 +227,10 @@ class PdfRenderClient {
   /// the hits carry their merged character rects in PDF page
   /// coordinates ( y up ).
   Future<List<SearchHit>> search(String path, String query) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return const [];
     try {
-      final r = await _send(searchCmd(path, query));
+      final r = await _send(searchCmd(workerPath, query));
       if (r['ok'] != true) return const [];
       final hits = r['hits'];
       if (hits is! List) return const [];
@@ -201,8 +249,10 @@ class PdfRenderClient {
 
   /// The outline of the document ( lot 186 ), empty when it has none.
   Future<List<OutlineNode>> outline(String path) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return const [];
     try {
-      final r = await _send(outlineCmd(path));
+      final r = await _send(outlineCmd(workerPath));
       if (r['ok'] != true) return const [];
       return outlineFromWorker(r['outline']);
     } catch (_) {
@@ -213,8 +263,10 @@ class PdfRenderClient {
   /// The links of the document ( lot 186 ): rects in PDF page
   /// coordinates ( y up ), either an url or a destination page.
   Future<List<PageLink>> links(String path) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return const [];
     try {
-      final r = await _send(linksCmd(path));
+      final r = await _send(linksCmd(workerPath));
       if (r['ok'] != true) return const [];
       return linksFromWorker(r['links']);
     } catch (_) {
@@ -225,8 +277,10 @@ class PdfRenderClient {
   /// The raw trust information of the document ( lot 187 ), the
   /// domain of pdf_docinfo parses the map.
   Future<Map<String, dynamic>?> docInfoRaw(String path) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
     try {
-      final r = await _send(docInfoCmd(path));
+      final r = await _send(docInfoCmd(workerPath));
       if (r['ok'] != true) return null;
       final m = r['info'];
       return m is Map<String, dynamic> ? m : null;
@@ -236,8 +290,15 @@ class PdfRenderClient {
   }
 
   Future<void> closeDoc(String path) async {
+    /* lot 204: the copy of the document leaves with the handle */
+    final workerPath = _copies.remove(path);
+    if (workerPath != null) {
+      try {
+        File(workerPath).deleteSync();
+      } catch (_) {}
+    }
     try {
-      await _send({'cmd': 'close', 'path': path});
+      await _send({'cmd': 'close', 'path': workerPath ?? path});
     } catch (_) {}
   }
 
