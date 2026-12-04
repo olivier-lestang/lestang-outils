@@ -656,54 +656,120 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      item of the page view and it only heard the wheel when the hit
      test of the item succeeded; it now wraps the whole page view
      with an opaque hit behaviour, the wheel answers anywhere over
-     the zoom area, even over the void around the page. The scale
-     grows around the pointer ( the word under the finger never
-     moves ), the translation stays clamped so the page never
-     leaves its frame. The InteractiveViewer keeps the drag of the
+     the zoom area, even over the void around the page. Lot
+     206vingtquartier: the scale grows around the CENTER of the
+     view ( the run read a page that slid toward the bottom right
+     at every notch, the anchor at the cursor walked the page away
+     from wherever the hand rested ), the page grows symmetric and
+     nothing slides. The InteractiveViewer keeps the drag of the
      hand and the clamp of its pan, its own zoom stays off (
      scaleEnabled ). The pill counts the wheel events and shows the
      scale: a count at zero with a dead wheel points at the hit
      test or the delivery of the events, a count that climbs with
      a scale at one points at the matrix of the viewer */
-  void _onZoomAreaSignal(PointerSignalEvent e, Size area) {
-    if (e is! PointerScrollEvent || e.scrollDelta.dy == 0) return;
+  /* lot 206vingtquartier: the one road of every write of the zoom
+     matrix, the wheel, the two steps of the bar and its slider.
+     The anchor sits at the CENTER of the view, the page grows and
+     shrinks symmetric around the middle of the screen and nothing
+     slides ( the run read a page that walked toward the bottom
+     right at every notch ). The translation stays clamped so the
+     child never leaves its frame, the matrix stays a plain scale
+     and translation ( this screen never rotates ) */
+  void _zoomWriteScale(double s1, Size area) {
+    if (area.width <= 0 || area.height <= 0) return;
     final i = _zoomed;
     if (i == null || i < 0 || i >= _pages.length) return;
-    final uid = _pages[i].uid;
-    final ctrl = _zoomCtrls.putIfAbsent(uid, () => _newZoomCtrl(uid));
+    final page = _pages[i];
+    final ctrl =
+        _zoomCtrls.putIfAbsent(page.uid, () => _newZoomCtrl(page.uid));
     final s0 = ctrl.value.getMaxScaleOnAxis();
-    /* one notch of the wheel ( delta 20 ) walks the scale by a
-       factor of 1.11, a run of notches rides an exponential, the
-       scale never leaves the floor of one and the ceiling of
-       eight */
-    final s1 = (s0 * math.exp(-e.scrollDelta.dy / 200))
-        .clamp(1.0, 8.0)
-        .toDouble();
-    final f = e.localPosition;
+    s1 = s1.clamp(1.0, 8.0).toDouble();
+    if ((s1 - s0).abs() < 0.001) return;
+    final c = Offset(area.width / 2, area.height / 2);
     final o = Offset(ctrl.value[12], ctrl.value[13]);
-    /* the anchor: the pointer keeps its word under the finger,
-       the translation follows o' = f - ( f - o ) * r */
+    /* the anchor: the center keeps its word, the translation
+       follows o' = c - ( c - o ) * r */
     final r = s1 / s0;
-    var nx = f.dx - (f.dx - o.dx) * r;
-    var ny = f.dy - (f.dy - o.dy) * r;
+    var nx = c.dx - (c.dx - o.dx) * r;
+    var ny = c.dy - (c.dy - o.dy) * r;
     /* the clamp: the child of the InteractiveViewer fills its
        frame, the page never shows the void behind it, the
        translation walks between ( 1 - scale ) * size and zero,
        the same bounds the pan of the viewer holds */
     nx = nx.clamp((1 - s1) * area.width, 0.0).toDouble();
     ny = ny.clamp((1 - s1) * area.height, 0.0).toDouble();
-    /* the matrix of the viewer stays a plain scale and translation
-       ( this screen never rotates ): the clone of the current one
-       keeps its shape, the four entries walk, the controller hands
-       it back to the viewer */
+    /* the clone of the current matrix keeps its shape, the four
+       entries walk, the controller hands it back to the viewer */
     final m = ctrl.value.clone();
     m.setEntry(0, 0, s1);
     m.setEntry(1, 1, s1);
     m.setEntry(0, 3, nx);
     m.setEntry(1, 3, ny);
     ctrl.value = m;
+  }
+
+  void _onZoomAreaSignal(PointerSignalEvent e, Size area) {
+    if (e is! PointerScrollEvent || e.scrollDelta.dy == 0) return;
+    final i = _zoomed;
+    if (i == null || i < 0 || i >= _pages.length) return;
+    final uid = _pages[i].uid;
+    final ctrl = _zoomCtrls.putIfAbsent(uid, () => _newZoomCtrl(uid));
+    /* one notch of the wheel ( delta 20 ) walks the scale by a
+       factor of 1.11, a run of notches rides an exponential, the
+       floor of one and the ceiling of eight live in the write */
+    _zoomWriteScale(
+        ctrl.value.getMaxScaleOnAxis() * math.exp(-e.scrollDelta.dy / 200),
+        area);
     /* the diagnostics of the pill: one more wheel event heard */
     setState(() => _wheelSeen++);
+  }
+
+  /* lot 206vingtquartier: one step of the two zoom buttons of the
+     bar, the scale walks by the factor, the write anchors at the
+     center of the view like every zoom of the lot */
+  void _zoomStep(double factor) {
+    final i = _zoomed;
+    if (i == null || i < 0 || i >= _pages.length) return;
+    final g = _zoomGeom[_pages[i].uid];
+    if (g == null || g.area.width <= 0) return;
+    final ctrl = _zoomCtrls[_pages[i].uid];
+    _zoomWriteScale(
+        (ctrl?.value.getMaxScaleOnAxis() ?? 1.0) * factor, g.area);
+    setState(() {});
+  }
+
+  /* lot 206vingtquartier: the slider of the bar walks the scale
+     of the page on stage, the write anchors at the center of the
+     view like every zoom of the lot */
+  void _zoomSlider(double v) {
+    final i = _zoomed;
+    if (i == null || i < 0 || i >= _pages.length) return;
+    final g = _zoomGeom[_pages[i].uid];
+    if (g == null || g.area.width <= 0) return;
+    _zoomWriteScale(v, g.area);
+    setState(() {});
+  }
+
+  /* lot 206vingtquartier: the bar walks the pages of the zoom
+     view, first, previous, next and last, the same straight jump
+     the arrows of the lot 205 ride */
+  void _goZoomPage(int target) {
+    final c = _pageController;
+    if (c == null || _zoomed == null || _pages.isEmpty) return;
+    if (target < 0 || target >= _pages.length || target == _zoomed) return;
+    c.jumpToPage(target);
+  }
+
+  /* lot 206vingtquartier: the bar leaves the zoom on the reading
+     the run asks, one page under the other or the grid of all of
+     them */
+  void _zoomToMode(PdfViewMode mode) {
+    if (_viewMode == mode) {
+      _closeZoom();
+      return;
+    }
+    setState(() => _viewMode = mode);
+    _closeZoom();
   }
 
   /* lot 206sextier: the scale of the page on stage, shown in the
@@ -712,6 +778,83 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final i = _zoomed;
     if (i == null || i < 0 || i >= _pages.length) return 1.0;
     return _zoomCtrls[_pages[i].uid]?.value.getMaxScaleOnAxis() ?? 1.0;
+  }
+
+  /* lot 206vingtquartier: the floating bar of the zoom view, the
+     nine asks of the run: first page, previous page, the page on
+     stage over all of them, next page, last page, the reading of
+     one page under the other or the grid of all of them, the two
+     steps of the zoom, its slider and its rate in percent. The
+     glass of the pills keeps the style, the two buttons of the
+     reading hold their isSelected, the dead buttons ( the first
+     page on the first, the last on the last ) go grey */
+  Widget _zoomNavBar(Translator t, bool dark) {
+    final i = _zoomed ?? 0;
+    final total = _pages.length;
+    final s = _zoomScaleNow().clamp(1.0, 8.0).toDouble();
+    Widget btn(IconData icon, String tip, VoidCallback? onTap,
+        {bool selected = false}) {
+      return SizedBox(
+          width: 40,
+          height: 40,
+          child: IconButton(
+              tooltip: tip,
+              padding: EdgeInsets.zero,
+              iconSize: 18,
+              isSelected: selected,
+              onPressed: onTap,
+              icon: Icon(icon)));
+    }
+
+    return Material(
+        color: glassFillStrong(dark),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: glassBorder(dark))),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              btn(Icons.first_page, t('pdf-nav-premiere'),
+                  i <= 0 ? null : () => _goZoomPage(0)),
+              btn(Icons.chevron_left, t('pdf-nav-precedente'),
+                  i <= 0 ? null : () => _goZoomPage(i - 1)),
+              Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text('${i + 1} / $total',
+                      style: const TextStyle(
+                          fontSize: kFsLabel, color: Colors.grey))),
+              btn(Icons.chevron_right, t('pdf-nav-suivante'),
+                  i + 1 >= total ? null : () => _goZoomPage(i + 1)),
+              btn(Icons.last_page, t('pdf-nav-derniere'),
+                  i + 1 >= total ? null : () => _goZoomPage(total - 1)),
+              const VerticalDivider(width: 6),
+              btn(Icons.filter_1, t('pdf-nav-une-page'),
+                  () => _zoomToMode(PdfViewMode.continuous),
+                  selected: _viewMode == PdfViewMode.continuous),
+              btn(Icons.apps, t('pdf-nav-multi-pages'),
+                  () => _zoomToMode(PdfViewMode.grid),
+                  selected: _viewMode == PdfViewMode.grid),
+              const VerticalDivider(width: 6),
+              btn(Icons.remove, t('pdf-nav-zoom-moins'),
+                  s <= 1.001 ? null : () => _zoomStep(1 / 1.25)),
+              SizedBox(
+                  width: 130,
+                  height: 28,
+                  child: Slider(
+                      min: 1.0,
+                      max: 8.0,
+                      value: s,
+                      onChanged: _zoomSlider)),
+              btn(Icons.add, t('pdf-nav-zoom-plus'),
+                  s >= 7.999 ? null : () => _zoomStep(1.25)),
+              Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Tooltip(
+                      message: t('pdf-nav-zoom-taux'),
+                      child: Text('${(s * 100).round()}%',
+                          style: const TextStyle(
+                              fontSize: kFsLabel, color: Colors.grey)))),
+            ])));
   }
 
   /* lot 206undecier: the answers of the crop tile walk to the pill:
@@ -1735,6 +1878,16 @@ const VerticalDivider(width: 6),
                                             icon: const Icon(
                                                 Icons.delete_outline))),
                                   ]))))),
+              /* lot 206vingtquartier: the floating bar of the run,
+                 bottom right over the page: the pages walk first,
+                 back, forward and last around the number of the
+                 page on stage, the reading walks one page under
+                 the other or the grid of all of them, the zoom
+                 walks its two steps, its slider and its rate */
+              Positioned(
+                  bottom: 16,
+                  right: 16,
+                  child: _zoomNavBar(t, dark)),
             ])));
   }
 
