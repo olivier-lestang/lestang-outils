@@ -890,14 +890,20 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   Future<void> _zoomRateDialog(Translator t) async {
     final ctrl = TextEditingController(
         text: '${(_zoomScaleNow() * 100).round()}');
-    void apply(double v) {
-      _zoomSlider(v / 100.0);
-      Navigator.of(context).pop();
-    }
-
     await showDialog<void>(
         context: context,
-        builder: (dialog) => AlertDialog(
+        builder: (dialog) {
+          /* lot 206vingtsixier: the pop of the apply rides the
+             context of the dialog itself, never the context of
+             the page behind it: the page died with its editor on
+             the typed rate of the run of the lot 206vingtcinqier,
+             the dialog dies alone now */
+          void apply(double v) {
+            _zoomSlider(v / 100.0);
+            Navigator.of(dialog).pop();
+          }
+
+          return AlertDialog(
                 title: Text(t('pdf-nav-zoom-taux')),
                 content: SizedBox(
                     width: 340,
@@ -941,7 +947,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                           onPressed: () =>
                                               apply(rate.toDouble())),
                                   ])),
-                        ]))));
+                        ])));
+        });
     ctrl.dispose();
   }
 
@@ -2108,7 +2115,12 @@ const VerticalDivider(width: 6),
      is open */
   Widget _area(Translator t) {
     final body = _zoomed == null ? _bodyForMode(t) : _zoomView(t);
-    if (!_railOpen || _zoomed != null || _pages.isEmpty) return body;
+    /* lot 206vingtsixier: the rail stays at the side of the zoom
+       view too, the run of the lot 206vingtcinqier lost it on the
+       first double click and the toggle of the ribbon had no
+       effect while the zoom stayed open. A tap on a thumb of the
+       rail walks the zoom onto its page through _zoomTo */
+    if (!_railOpen || _pages.isEmpty) return body;
     return Row(children: [
       SizedBox(width: 96, child: _rail(t)),
       const SizedBox(width: 8),
