@@ -149,7 +149,9 @@ std::wstring ContainerDir() {
   if (!g_containerDir.empty()) return g_containerDir;
   if (!EnsureContainer()) return std::wstring();
   PWSTR dir = nullptr;
-  if (FAILED(GetAppContainerFolderPath(g_containerSid, &dir)) ||
+  /* The first argument of GetAppContainerFolderPath is the moniker
+     string ( PCWSTR ), not the SID ( lot 204 fix ). */
+  if (FAILED(GetAppContainerFolderPath(kContainerName, &dir)) ||
       dir == nullptr) {
     return std::wstring();
   }
@@ -180,7 +182,11 @@ bool GrantContainerAccess(const std::wstring &path, DWORD access,
   const DWORD set = SetEntriesInAclW(1, &ea, dacl, &merged);
   LocalFree(dacl);
   if (set != ERROR_SUCCESS || merged == nullptr) return false;
-  const DWORD done = SetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT,
+  /* SetNamedSecurityInfoW takes a mutable LPWSTR, wstring::c_str()
+     returns a const pointer ( lot 204 fix ). */
+  std::wstring mutable_path(path);
+  const DWORD done = SetNamedSecurityInfoW(mutable_path.data(),
+                                           SE_FILE_OBJECT,
                                            DACL_SECURITY_INFORMATION, merged,
                                            nullptr, nullptr, nullptr);
   LocalFree(merged);
