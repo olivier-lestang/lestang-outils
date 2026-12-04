@@ -17,6 +17,8 @@
    core/os_sandbox, it also serves the network worker of the
    internet tools ).
    SPDX-License-Identifier: MIT. */
+import 'dart:typed_data';
+
 export 'package:lestang_outils/core/file_channel/file_channel.dart';
 
 /// One document opened inside the worker.
@@ -58,12 +60,32 @@ class WorkerDoc {
    the PDF worker. */
 
 /// The render request ( lot 181/182, invert of the lot 186, crop
-/// of the lot 206octier ): [crop] walks the rect of the visible
-/// area in display points ( left, top, width, height, the axes
-/// already swapped by the rotation ), null renders the whole page.
+/// of the 206octier, raw of the 206douzecier ): [crop] walks the
+/// rect of the visible area in display points ( left, top, width,
+/// height, the axes already swapped by the rotation ), null
+/// renders the whole page; [raw] asks the BGRA buffer of the
+/// pixels instead of an encoded JPEG: the pure Dart encoder asks
+/// half a minute to minutes of a debug VM for the crop of a
+/// zoomed page, the raw answer lands in seconds.
 Map<String, dynamic> renderCmd(String path, int page, double scale,
-    {int rot = 0, bool invert = false, List<double>? crop}) =>
-    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert, 'crop': crop};
+        {int rot = 0,
+        bool invert = false,
+        List<double>? crop,
+        bool raw = false}) =>
+    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert, 'crop': crop, 'raw': raw};
+
+/* lot 206douzecier: the raw answer of a crop render, the BGRA
+   buffer of the visible area with its size in pixels: pdfium
+   renders the clip natively in a blink, no encode rides the
+   answer, the parent uploads the bytes to the gpu and the zoom
+   reads sharp behind the debounce. Pure value, the test suite
+   walks it */
+class PdfRawTile {
+  final Uint8List pixels;
+  final int width;
+  final int height;
+  const PdfRawTile(this.pixels, this.width, this.height);
+}
 
 /// The search request ( lot 186 ): the worker answers the hits of
 /// every page with their merged character rects in PDF page
