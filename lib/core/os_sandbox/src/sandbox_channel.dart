@@ -1,29 +1,52 @@
 /* The native channel of the sandbox ( lot 181 ): on Windows the Dart
-   side cannot create a Job Object, the runner does it and spawns the
-   child with a low integrity token. On the other platforms the
-   channel is absent and the caller spawns a plain process.
+   side cannot create a Job Object nor an AppContainer, the runner
+   does both and spawns the child inside ( lot 204 ). On the other
+   platforms the channel is absent and the caller spawns a plain
+   process wrapped by its OS sandbox command.
    The lot 191 adds the watch of the confinement: hardenDir locks the
    working folder to the current user, checkChild reads the job and
    the integrity level of a spawned child. The lot 192 adds selfCheck
    ( the Authenticode signature and the SHA-256 of the exe ) and
-   logSecurity ( one line in the Windows event log ).
+   logSecurity ( one line in the Windows event log ). The lot 204
+   adds containerWorkDir ( the profile folder of the AppContainer,
+   the only user path a child reaches ) and the net flag of the
+   spawn ( the internetClient capability of the network worker ).
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/services.dart';
 
 const MethodChannel osSandboxChannel = MethodChannel('os_sandbox');
 
-/// Spawns exe inside the Windows Job Object, returns its pid, or
-/// null when the native side is absent ( other platforms ).
+/// Spawns exe inside the Windows Job Object and AppContainer ( lot
+/// 204 ), with [netAccess] true only for the network worker: the
+/// child then carries the internetClient capability ( outbound
+/// connections alone ). Returns its pid, or null when the native
+/// side is absent ( other platforms ) or refused the confinement.
 Future<int?> spawnInJob(
-    String exe, List<String> args, String workDir) async {
+    String exe, List<String> args, String workDir,
+    {bool netAccess = false}) async {
   try {
     final r = await osSandboxChannel.invokeMethod<Map>('spawn', {
       'exe': exe,
       'args': args,
       'workDir': workDir,
+      'net': netAccess,
     });
     final pid = r?['pid'];
     return pid is int ? pid : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The base directory of the confined children on Windows ( lot
+/// 204 ): the AppContainer profile folder, the only place of the
+/// user profile a child reaches. The working folders must live
+/// inside it, null elsewhere ( the callers stay on the system temp
+/// and the spawn then fails closed ).
+Future<String?> containerWorkDir() async {
+  try {
+    final r = await osSandboxChannel.invokeMethod<String>('containerTemp');
+    return r is String && r.isNotEmpty ? r : null;
   } catch (_) {
     return null;
   }
@@ -41,10 +64,11 @@ Future<bool> killSpawned(int pid) async {
   }
 }
 
-/// Locks a directory ( and its content ) to the current user, SYSTEM
-/// and Administrators ( lot 191 ): the DACL is rebuilt, a low
-/// integrity process of another app can no longer write in the
-/// working folder of the sandbox. False where the channel is absent.
+/// Locks a directory ( and its content ) to the current user, SYSTEM,
+/// Administrators and the confinement container ( lot 191 + 204 ):
+/// the DACL is rebuilt, a low integrity process of another app can
+/// no longer write in the working folder of the sandbox. False where
+/// the channel is absent.
 Future<bool> hardenSandboxDir(String path) async {
   try {
     final r = await osSandboxChannel.invokeMethod<bool>('hardenDir', {
@@ -56,9 +80,12 @@ Future<bool> hardenSandboxDir(String path) async {
   }
 }
 
-/// Reads the confinement of a spawned child ( lot 191 ): inJob tells
-/// whether the process still belongs to the Job Object, integrity is
-/// its token integrity level ( 0x1000 = low ). Null where the
+/// Reads the confinement of a spawned child ( lot 191 + 204 ):
+/// inJob tells whether the process still belongs to the Job Object,
+/// integrity is its token integrity level ( 0x1000 = low ),
+/// appContainer tells whether its token carries the AppContainer of
+/// the lot 204 ( the flag is absent on the builds before the lot
+/// 204, a missing key never reads as a violation ). Null where the
 /// channel is absent.
 Future<Map<String, dynamic>?> checkSpawnedConfined(int pid) async {
   try {
