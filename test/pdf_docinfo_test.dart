@@ -37,7 +37,8 @@ void main() {
     });
 
     test('hexadecimal field without BOM reads as latin1', () {
-      final raw = '/Author <4F6C69766572>';
+      /* "Olivier" in latin1: 4F 6C 69 76 69 65 72 */
+      final raw = '/Author <4F6C6976696572>';
       expect(scanDocInfo(raw).author, 'Olivier');
     });
 
