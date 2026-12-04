@@ -111,7 +111,7 @@ def charge_cartes(base):
         roumains.update(mots(t))
     db.close()
     for chemin in ('tools/dictionaries/native_ro.json',
-                   'tools/da_ocr/da_verbes.json'):
+                   'temp/da_ocr/da_verbes.json'):
         if os.path.exists(chemin):
             with open(chemin, encoding='utf-8') as f:
                 roumains |= {c.lower()

@@ -1,0 +1,31 @@
+Lestang Outils - dossier temporaire ( lot 196 )
+================================================
+
+Ce dossier regroupe les fichiers de DEVELOPPEMENT qui ne servent
+pas a l utilisateur final : ils ne sont pas embarques dans le zip
+distribue ( lestang-outils-base-*.zip ) et ils alourdissent le
+depot. Ils restent dans le depot pour que les scripts de tools/
+continuent de tourner chez le mainteneur.
+
+Contenu : temp/da_ocr/ rassemble l OCR du Dictionarul Academiei
+( roumain, 1913-1949 ) : les pages OCR brutes ( pages/, pages4/,
+plusieurs milliers de fichiers ) et les JSON derives
+( da_verbes, entrees_pages, entrees_liens, fiches, match,
+pages_uniques, da_echecs, index ). Les scripts de
+tools/conjugation/ lisent temp/da_ocr/ ( ocr_da.py, da_modern.py,
+da_accents.py ).
+
+Deplacement effectue par l API GitHub ( lot 196 ) : les sept JSON
+de tools/da_ocr/ ont ete deplaces dans temp/da_ocr/.
+
+A faire a la main chez le mainteneur ( l API GitHub ne deplace pas
+les dossiers de milliers de fichiers ), depuis la racine du depot :
+
+  git mv tools/da_ocr/index.json temp/da_ocr/index.json
+  git mv tools/da_ocr/pages temp/da_ocr/pages
+  git mv tools/da_ocr/pages4 temp/da_ocr/pages4
+  git commit -m "lot 196 : l OCR du DA rejoint temp/da_ocr"
+
+Le dossier tools/da_ocr/ vide restant peut alors etre supprime :
+
+  git rm -r tools/da_ocr   ( s il ne reste que des fichiers vides )
