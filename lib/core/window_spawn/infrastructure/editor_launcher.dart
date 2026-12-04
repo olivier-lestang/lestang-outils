@@ -1,17 +1,24 @@
-/* The macOS launcher bundle of the standalone PDF editor ( lot 212 ):
-   the Dock of macOS groups the windows by bundle, an editor window
-   born from the executable of the main app would sit under the icon
-   of the main app. The editor window then rides a small launcher
-   bundle of its own, written in ~/Applications at its first spawn:
-   its executable is a symlink to the binary of the main app ( argv
-   0 points at the launcher, AppKit reads the bundle around it ),
-   its frameworks and its flutter assets are symlinks to the main
-   bundle, and its icon is the red editor icon. The Dart layer is
-   pure on purpose: the paths, the plist and the link targets are
-   functions the test suite walks, only the provisioning touches
-   the disk. When anything refuses ( a read only home, a locked
-   folder ), the spawn falls back to the bare executable of today:
-   a window that still opens, grouped like before the lot 212.
+/* The macOS launcher bundles of the two roles ( lot 212, lot 214 ):
+   the Dock of macOS groups the windows by bundle, a window born from
+   the executable of the main app would sit under the icon of the main
+   app. Each role then rides a small launcher bundle of its own,
+   written in ~/Applications at its first spawn: the editor bundle
+   "Lestang - Éditeur de PDF.app" ( the red icon, the bundle id
+   com.example.lestangOutils.PdfEditor, lot 212 ) and, since the lot
+   214, the tools bundle "Lestang - Outils.app" ( the blue icon, the
+   bundle id com.example.lestangOutils.Tools, so the windows of the
+   tools role group under their own blue icon in the Dock ). Both
+   bundles borrow the main bundle: the executable is a symlink to the
+   binary of the main app ( argv 0 points at the launcher, AppKit
+   reads the bundle around it ), the frameworks and the flutter
+   assets are symlinks to the main bundle, and the icon is decoded
+   from its base64 asset ( the repository transports text only ).
+   The Dart layer is pure on purpose: the paths, the plist and the
+   link targets are functions the test suite walks, only the
+   provisioning touches the disk. When anything refuses ( a read
+   only home, a locked folder ), the spawn falls back to the bare
+   executable of today: a window that still opens, grouped like
+   before.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert' show base64Decode;
 import 'dart:io';
@@ -19,27 +26,57 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 
-/// The display name of the launcher bundle ( the Dock shows it ),
-/// the same name the desktop shortcut of the editor and the
-/// taskbar group of Windows carry.
-const String kEditorLauncherName = 'Lestang - Éditeur PDF';
+/// The display name of the editor launcher bundle ( the Dock shows
+/// it ), the same name the desktop shortcut of the editor and the
+/// taskbar group of Windows carry ( lot 214: "Éditeur de PDF" ).
+const String kEditorLauncherName = 'Lestang - Éditeur de PDF';
 
-/// The executable inside the launcher bundle, ASCII on purpose: a
-/// name the scripts of the shell type without an accent.
-const String kEditorLauncherExecutable = 'lestang_editeur_pdf';
+/// The display name of the tools launcher bundle ( lot 214: the
+/// toolbox becomes the tools, with the blue icon of its own ).
+const String kToolsLauncherName = 'Lestang - Outils';
 
-/// The bundle identifier of the launcher, the same string as the
-/// AppUserModel ID the Windows runner gives to the editor process:
-/// one identity of the editor, two platforms.
+/// The executable inside a launcher bundle, ASCII on purpose: the
+/// stem of the binary itself ( lot 214: LestangPdfEditor on every
+/// platform ), a name the scripts of the shell type without an
+/// accent.
+const String kEditorLauncherExecutable = 'LestangPdfEditor';
+const String kToolsLauncherExecutable = 'LestangPdfEditor';
+
+/// The bundle identifier of the editor launcher, the same string as
+/// the AppUserModel ID the Windows runner gives to the editor
+/// process and the application id of the editor launch on Linux:
+/// one identity of the editor, three platforms.
 const String kEditorLauncherBundleId = 'com.example.lestangOutils.PdfEditor';
 
-/// The icon file of the launcher bundle ( the red editor icon ).
+/// The bundle identifier of the tools launcher ( lot 214 ): the same
+/// string as the AppUserModel ID the Windows runner gives to the
+/// tools process and the application id of the tools launch on
+/// Linux.
+const String kToolsLauncherBundleId = 'com.example.lestangOutils.Tools';
+
+/// The icon file of the editor launcher bundle ( the red editor
+/// icon ).
 const String kEditorLauncherIconFile = 'AppIconEditor.icns';
 
-/// The asset that carries the bytes of the icon, base64: the
-/// repository transports text, dart:convert unfolds it into the
-/// icns file of the bundle at the provisioning.
-const String kEditorLauncherIconAsset = 'assets/icon/app-icon-editor.icns.b64';
+/// The icon file of the tools launcher bundle ( the blue app icon,
+/// lot 214 ).
+const String kToolsLauncherIconFile = 'AppIcon.icns';
+
+/// The asset that carries the bytes of the editor icon, base64: the
+/// repository transports text, dart:convert unfolds it into the icns
+/// file of the bundle at the provisioning.
+const String kEditorLauncherIconAsset =
+    'assets/icon/app-icon-editor.icns.b64';
+
+/// The asset that carries the bytes of the tools icon, base64
+/// ( lot 214: the blue app icon rendered into an icns ).
+const String kToolsLauncherIconAsset = 'assets/icon/app-icon.icns.b64';
+
+/// The name of the editor launcher bundle before the lot 214: the
+/// provisioning of the lot 214 removes it once, when its plist
+/// proves it was written by this app ( never a folder it does not
+/// own ).
+const String kLegacyEditorLauncherName = 'Lestang - Éditeur PDF';
 
 /// The root of the .app bundle that carries the executable [exe]
 /// on macOS ( <bundle>/Contents/MacOS/<binary> ), null when the
@@ -56,16 +93,30 @@ String? macAppBundleRootOf(String exe) {
   return parts.sublist(0, parts.length - 3).join('/');
 }
 
-/// The path of the executable of the launcher when its bundle
+/// The path of the executable of the launcher whose bundle is
+/// [name].app under [home] ( ~/Applications ).
+String launcherExecutableOf(String home, String name, String executable) =>
+    '$home/Applications/$name.app/Contents/MacOS/$executable';
+
+/// The path of the executable of the editor launcher when its bundle
 /// lives under [home] ( ~/Applications ).
 String editorLauncherExecutableOf(String home) =>
-    '$home/Applications/$kEditorLauncherName.app/Contents/MacOS/'
-    '$kEditorLauncherExecutable';
+    launcherExecutableOf(home, kEditorLauncherName, kEditorLauncherExecutable);
 
-/// The Info.plist of the launcher bundle: the identity the Dock
-/// reads, a bundle of its own with its own icon, its own name and
-/// its own identifier.
-String editorLauncherInfoPlist() => '''
+/// The path of the executable of the tools launcher when its bundle
+/// lives under [home] ( ~/Applications, lot 214 ).
+String toolsLauncherExecutableOf(String home) =>
+    launcherExecutableOf(home, kToolsLauncherName, kToolsLauncherExecutable);
+
+/// The Info.plist of a launcher bundle: the identity the Dock reads,
+/// a bundle of its own with its own icon, its own name and its own
+/// identifier.
+String launcherInfoPlist(
+        {required String name,
+        required String bundleId,
+        required String executable,
+        required String iconFile}) =>
+    '''
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -73,17 +124,17 @@ String editorLauncherInfoPlist() => '''
 	<key>CFBundleDevelopmentRegion</key>
 	<string>fr</string>
 	<key>CFBundleDisplayName</key>
-	<string>$kEditorLauncherName</string>
+	<string>$name</string>
 	<key>CFBundleExecutable</key>
-	<string>$kEditorLauncherExecutable</string>
+	<string>$executable</string>
 	<key>CFBundleIconFile</key>
-	<string>$kEditorLauncherIconFile</string>
+	<string>$iconFile</string>
 	<key>CFBundleIdentifier</key>
-	<string>$kEditorLauncherBundleId</string>
+	<string>$bundleId</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$kEditorLauncherName</string>
+	<string>$name</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -100,10 +151,26 @@ String editorLauncherInfoPlist() => '''
 </plist>
 ''';
 
-/* The provisioning runs once per process: the second editor window
-   walks the bundle the first one wrote. */
-bool _launcherEnsured = false;
-String? _launcherExecutable;
+/// The Info.plist of the editor launcher bundle.
+String editorLauncherInfoPlist() => launcherInfoPlist(
+    name: kEditorLauncherName,
+    bundleId: kEditorLauncherBundleId,
+    executable: kEditorLauncherExecutable,
+    iconFile: kEditorLauncherIconFile);
+
+/// The Info.plist of the tools launcher bundle ( lot 214 ).
+String toolsLauncherInfoPlist() => launcherInfoPlist(
+    name: kToolsLauncherName,
+    bundleId: kToolsLauncherBundleId,
+    executable: kToolsLauncherExecutable,
+    iconFile: kToolsLauncherIconFile);
+
+/* One provisioning per role per process: the second window of a
+   role walks the bundle the first one wrote. */
+bool _editorEnsured = false;
+String? _editorLauncherExecutable;
+bool _toolsEnsured = false;
+String? _toolsLauncherExecutable;
 
 /// Ensures the launcher bundle of the editor exists in
 /// ~/Applications, returns the executable to spawn. Null when the
@@ -113,13 +180,62 @@ String? _launcherExecutable;
 /// bare executable, the editor window always opens.
 Future<String?> ensureEditorLauncherBundle(String exe) async {
   if (!Platform.isMacOS) return null;
-  if (_launcherEnsured) return _launcherExecutable;
-  _launcherEnsured = true;
-  _launcherExecutable = await _provisionLauncherBundle(exe);
-  return _launcherExecutable;
+  if (_editorEnsured) return _editorLauncherExecutable;
+  _editorEnsured = true;
+  await _removeLegacyEditorBundle();
+  _editorLauncherExecutable = await _provisionLauncherBundle(exe,
+      name: kEditorLauncherName,
+      bundleId: kEditorLauncherBundleId,
+      executable: kEditorLauncherExecutable,
+      iconFile: kEditorLauncherIconFile,
+      iconAsset: kEditorLauncherIconAsset);
+  return _editorLauncherExecutable;
 }
 
-Future<String?> _provisionLauncherBundle(String exe) async {
+/// Ensures the launcher bundle of the tools role exists in
+/// ~/Applications ( lot 214 ), returns the executable to spawn. Null
+/// outside macOS or when the provisioning refused: the tools window
+/// then opens from the bare executable, grouped under the main
+/// bundle like before.
+Future<String?> ensureToolsLauncherBundle(String exe) async {
+  if (!Platform.isMacOS) return null;
+  if (_toolsEnsured) return _toolsLauncherExecutable;
+  _toolsEnsured = true;
+  _toolsLauncherExecutable = await _provisionLauncherBundle(exe,
+      name: kToolsLauncherName,
+      bundleId: kToolsLauncherBundleId,
+      executable: kToolsLauncherExecutable,
+      iconFile: kToolsLauncherIconFile,
+      iconAsset: kToolsLauncherIconAsset);
+  return _toolsLauncherExecutable;
+}
+
+/* Removes the launcher bundle the lot 212 wrote under the old name
+   ( lot 214 renamed it ): only when its Info.plist carries the
+   editor bundle id, so a folder the app does not own is never
+   touched. A refusal changes nothing, the new bundle lands next to
+   the old one. */
+Future<void> _removeLegacyEditorBundle() async {
+  try {
+    final String? home = Platform.environment['HOME'];
+    if (home == null || home.isEmpty) return;
+    final Directory legacy =
+        Directory('$home/Applications/$kLegacyEditorLauncherName.app');
+    final File plist = File('${legacy.path}/Contents/Info.plist');
+    if (!plist.existsSync()) return;
+    if (!plist.readAsStringSync().contains(kEditorLauncherBundleId)) return;
+    await legacy.delete(recursive: true);
+  } catch (e) {
+    debugPrint('the legacy editor launcher refused to be removed: $e');
+  }
+}
+
+Future<String?> _provisionLauncherBundle(String exe,
+    {required String name,
+    required String bundleId,
+    required String executable,
+    required String iconFile,
+    required String iconAsset}) async {
   try {
     final String? mainRoot = macAppBundleRootOf(exe);
     if (mainRoot == null) return null;
@@ -132,8 +248,7 @@ Future<String?> _provisionLauncherBundle(String exe) async {
         Directory('$mainRoot/Contents/Resources/flutter_assets');
     if (!frameworks.existsSync() || !flutterAssets.existsSync()) return null;
 
-    final String contents =
-        '$home/Applications/$kEditorLauncherName.app/Contents';
+    final String contents = '$home/Applications/$name.app/Contents';
     await Directory('$contents/MacOS').create(recursive: true);
     await Directory('$contents/Resources').create(recursive: true);
 
@@ -141,28 +256,31 @@ Future<String?> _provisionLauncherBundle(String exe) async {
        only when they differ ( the provisioning is idempotent, the
        icon of a new version replaces itself ) */
     await _writeWhenDifferent(
-        '$contents/Info.plist', editorLauncherInfoPlist());
-    final String iconData =
-        await rootBundle.loadString(kEditorLauncherIconAsset);
+        '$contents/Info.plist',
+        launcherInfoPlist(
+            name: name,
+            bundleId: bundleId,
+            executable: executable,
+            iconFile: iconFile));
+    final String iconData = await rootBundle.loadString(iconAsset);
     final List<int> iconBytes =
         base64Decode(iconData.replaceAll(RegExp(r'\s'), ''));
-    await _writeBytesWhenDifferent(
-        '$contents/Resources/$kEditorLauncherIconFile', iconBytes);
+    await _writeBytesWhenDifferent('$contents/Resources/$iconFile', iconBytes);
 
     /* the borrowed parts: the executable, the frameworks and the
        flutter assets of the main bundle, links so one binary serves
        the two identities ( no copy, an update of the app updates
-       the editor too ) */
-    await _linkWhenDifferent('$contents/MacOS/$kEditorLauncherExecutable', exe);
+       both roles too ) */
+    await _linkWhenDifferent('$contents/MacOS/$executable', exe);
     await _linkWhenDifferent('$contents/Frameworks', frameworks.path);
     await _linkWhenDifferent('$contents/Resources/flutter_assets',
         flutterAssets.path);
-    return '$contents/MacOS/$kEditorLauncherExecutable';
+    return '$contents/MacOS/$executable';
   } catch (e) {
-    /* a provisioning that refuses never blocks the editor: the
+    /* a provisioning that refuses never blocks the role: the
        console of the debug run tells why, the window opens like
        before the lot 212 */
-    debugPrint('the editor launcher bundle refused: $e');
+    debugPrint('the launcher bundle refused: $e');
     return null;
   }
 }
