@@ -147,8 +147,10 @@ Future<void> runPdfWorker(List<String> args) async {
         /* the night mode of the lot 186 inverts the pixels before
            the encode */
         if (invert) invertBgra(pixels);
+        /* lot 206septier: 80 for the tiles of the zoom, the page
+           reads sharp and the encode of the worker drops a notch */
         final jpeg = bgraToJpeg(
-            (pixels, rendered.width, rendered.height, 90));
+            (pixels, rendered.width, rendered.height, 80));
         if (jpeg == null) return {'ok': false, 'error': 'render failed'};
         return {'ok': true, 'jpeg': base64Encode(jpeg)};
       } catch (e) {
