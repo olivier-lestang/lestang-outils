@@ -45,15 +45,27 @@ class SandboxedProcess {
             '( ${containerBundleFailure
                 ?? 'the preparation answered null without a reason'} )');
       }
-      final pid = await spawnInJob(bundled, args, profile.workDir,
+      var pid = await spawnInJob(bundled, args, profile.workDir,
           netAccess: profile.netAccess);
+      if (pid == null) {
+        /* lot 206vingtier: a first refusal rides one short retry:
+           the exe of a fresh bundle copy sometimes waits the scan
+           of an antivirus on its first execution, a locked image
+           answers once and never again, the second refusal alone
+           fails closed */
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        pid = await spawnInJob(bundled, args, profile.workDir,
+            netAccess: profile.netAccess);
+      }
       if (pid != null) {
         return SandboxedProcess._(
             profile: profile, process: null, pid: pid);
       }
-      /* the native side is absent ( old build ): no Job Object, no
-         child at all */
-      throw StateError('no native sandbox on this machine');
+      /* the native side refused ( an old build without the channel,
+         or the confinement that broke ): no Job Object, no child
+         at all, the refusal rides the story of the channel */
+      throw StateError('no native sandbox on this machine '
+          '( ${spawnFailure ?? 'the channel answered without a reason'} )');
     }
     final cmd = SandboxCommand.wrap(profile, exe, args);
     if (cmd == null &&
