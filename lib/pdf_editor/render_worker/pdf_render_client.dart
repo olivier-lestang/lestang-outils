@@ -283,6 +283,31 @@ class PdfRenderClient {
     }
   }
 
+  /// Renders the crop of one page to RAW pixels inside the sandbox
+  /// ( lot 206douzecier ): the worker answers the BGRA buffer of
+  /// the visible area alone, no encode rides the answer, the tile
+  /// lands in seconds even on the debug VM ( the pure Dart JPEG of
+  /// a zoomed crop crossed the window of the client ). The base
+  /// tiles keep the JPEG road of the lot 181: their small pages
+  /// encode in seconds.
+  Future<PdfRawTile?> renderRaw(String path, int page, double scale,
+      {int rotation = 0, List<double>? crop}) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
+    try {
+      final r = await _send(renderCmd(workerPath, page, scale,
+          rot: rotation, crop: crop, raw: true));
+      if (r['ok'] != true) return null;
+      final b64 = r['raw'];
+      final w = r['w'];
+      final h = r['h'];
+      if (b64 is! String || w is! int || h is! int) return null;
+      return PdfRawTile(base64Decode(b64), w, h);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Searches [query] in every page of the document ( lot 186 ):
   /// the hits carry their merged character rects in PDF page
   /// coordinates ( y up ).
