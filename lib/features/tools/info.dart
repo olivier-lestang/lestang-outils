@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/launch_modes.dart' show toolboxTitle;
 import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/style.dart';
 
@@ -20,8 +21,12 @@ class InfoScreen extends StatelessWidget {
            of the text: the thumb rides over the margin */
         padding: const EdgeInsets.only(right: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Lestang - Boîte à outils',
-          style: TextStyle(fontSize: kFsScreenTitle, fontWeight: FontWeight.w600)),
+      /* lot 214: the title of this window follows its role, the tools
+         since the rename ( the toolbox was "Lestang - Boîte à
+         outils" ) */
+      Text(toolboxTitle(translator.language),
+          style: const TextStyle(
+              fontSize: kFsScreenTitle, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
       const Text(
           'Conjugaison : anglais 19 070, italien 12 429, polonais 9 064, '
