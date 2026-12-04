@@ -58,7 +58,11 @@ void main() {
        provisioning reads the same bytes through rootBundle */
     final String encoded =
         File('assets/icon/app-icon-editor.icns.b64').readAsStringSync();
-    final List<int> bytes = base64Decode(encoded);
+    /* the asset rides in 76 char lines ( git friendly ), the
+       provisioning strips the whitespace before the decode, the
+       test reads the same way */
+    final List<int> bytes =
+        base64Decode(encoded.replaceAll(RegExp(r'\s'), ''));
     /* the icns magic, then the total size the header announces */
     expect(String.fromCharCodes(bytes.sublist(0, 4)), 'icns');
     final int announced =
