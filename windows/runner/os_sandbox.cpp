@@ -80,7 +80,12 @@ void EnsureJob() {
   ext.BasicLimitInformation.ActiveProcessLimit = 1;
   /* the memory cap lives on the extended struct itself, not on
      its BasicLimitInformation member */
-  ext.JobMemoryLimit = 512ull * 1024 * 1024;
+  /* lot 206: the zoom tiles of the lot 205 render at eight
+     megapixels ( a 32 MB bitmap walks to the encoder on top of the
+     engine, the open documents and the copies of the heap ): the
+     old 512 MB cap killed the worker on its first boosted tile,
+     the cap now leaves room for the peaks of the zoom */
+  ext.JobMemoryLimit = 1536ull * 1024 * 1024;
   SetInformationJobObject(g_job, JobObjectExtendedLimitInformation, &ext,
                           sizeof(ext));
 }
@@ -393,8 +398,14 @@ flutter::EncodableMap CheckChild(DWORD pid) {
   flutter::EncodableMap r;
   r[flutter::EncodableValue("inJob")] = flutter::EncodableValue(false);
   r[flutter::EncodableValue("integrity")] = flutter::EncodableValue(0);
+  /* lot 206: a pid the system refuses to open means the child left
+     the stage ( the memory cap of the job killed it mid tile, a
+     crash ): the map answers alive = false, the Dart side reads a
+     death, respawns quietly and never mistakes it for an escape */
+  r[flutter::EncodableValue("alive")] = flutter::EncodableValue(false);
   HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
   if (!h) return r;
+  r[flutter::EncodableValue("alive")] = flutter::EncodableValue(true);
   if (g_job) {
     BOOL inJob = FALSE;
     if (IsProcessInJob(h, g_job, &inJob)) {
