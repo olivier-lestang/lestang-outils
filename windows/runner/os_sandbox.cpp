@@ -57,6 +57,12 @@ std::wstring g_containerDir;
    of the run reads the exact broken call instead of a bare error */
 int g_containerFailStage = 0;
 HRESULT g_containerFailCode = 0;
+/* lot 206vingtier: the last refusal of the native spawn: each leg
+   names the call that broke with its system code, the spawn stays
+   fail closed but the answer of the channel carries the reason
+   instead of a bare zero ( the run of the 206dixneufier traced a
+   spawn that answered 0 without a word, the whole chain guessed ) */
+std::string g_spawnFailure;
 
 std::wstring ToWide(const std::string &s) {
   if (s.empty()) return std::wstring();
@@ -353,10 +359,27 @@ static const bool kGrantExeTreeEnabled = false;
 // unconfined child ever runs.
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
             const std::string &workDir, bool net) {
+  /* lot 206vingtier: every leg of the refusal tells its call and
+     its code, the run reads the exact broken leg of the spawn */
+  g_spawnFailure.clear();
   HANDLE job = MakeJob();
-  if (job == nullptr) return 0;
-  if (!EnsureContainer()) return 0;
-  if (net && !EnsureNetCapability()) return 0;
+  if (job == nullptr) {
+    g_spawnFailure =
+        "MakeJob refused (code " + std::to_string(GetLastError()) + ")";
+    return 0;
+  }
+  if (!EnsureContainer()) {
+    g_spawnFailure = "the container refused (stage " +
+                     std::to_string(g_containerFailStage) + ", code " +
+                     std::to_string(static_cast<long>(g_containerFailCode)) +
+                     ")";
+    return 0;
+  }
+  if (net && !EnsureNetCapability()) {
+    g_spawnFailure = "the net capability refused (code " +
+                     std::to_string(GetLastError()) + ")";
+    return 0;
+  }
   if (kGrantExeTreeEnabled && !GrantExeDirTree(ToWide(exe))) return 0;
   std::wstring cmd = L"\"" + ToWide(exe) + L"\"";
   for (const auto &a : args) {
@@ -371,7 +394,11 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   std::vector<BYTE> attrBuf(attrSize);
   auto *attrs =
       reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
-  if (!InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize)) return 0;
+  if (!InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize)) {
+    g_spawnFailure = "the attribute list refused (code " +
+                     std::to_string(GetLastError()) + ")";
+    return 0;
+  }
   SECURITY_CAPABILITIES caps = {};
   caps.AppContainerSid = g_containerSid;
   caps.Capabilities = net ? &g_netCapability : nullptr;
@@ -380,6 +407,8 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   if (!UpdateProcThreadAttribute(
           attrs, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &caps,
           sizeof(caps), nullptr, nullptr)) {
+    g_spawnFailure = "the security capabilities refused (code " +
+                     std::to_string(GetLastError()) + ")";
     DeleteProcThreadAttributeList(attrs);
     return 0;
   }
@@ -399,13 +428,21 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
       EXTENDED_STARTUPINFO_PRESENT, nullptr,
       dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
   DeleteProcThreadAttributeList(attrs);
-  if (!ok) return 0;
+  if (!ok) {
+    g_spawnFailure = "CreateProcessW refused (code " +
+                     std::to_string(GetLastError()) + ")";
+    return 0;
+  }
   if (!AssignProcessToJobObject(job, pi.hProcess)) {
     /* fail closed: a process the job refuses is terminated at once */
+    const DWORD assign_error = GetLastError();
     TerminateProcess(pi.hProcess, 1);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     CloseHandle(job);
+    g_spawnFailure = "the job refused the process (code " +
+                     std::to_string(assign_error) +
+                     ", the child died before its job)";
     return 0;
   }
   CloseHandle(pi.hThread);
@@ -682,8 +719,13 @@ void HandleCall(
     }
     const DWORD pid = Spawn(exe, argv, workDir, net);
     if (pid == 0) {
+      /* lot 206vingtier: the refusal carries the leg and the code
+         of the native call, the log of the run names the exact
+         broken call */
       result->Error("spawn_failed",
-                    "CreateProcess failed or confinement refused (fail closed)");
+                    "CreateProcess failed or confinement refused "
+                    "(fail closed): " +
+                        g_spawnFailure);
       return;
     }
     flutter::EncodableMap r;
