@@ -198,14 +198,26 @@ bool EnsureNetCapability() {
 std::wstring ContainerDir() {
   if (!g_containerDir.empty()) return g_containerDir;
   if (!EnsureContainer()) return std::wstring();
+  /* lot 206seizier: GetAppContainerFolderPath reads the SID STRING
+     of the container ( S-1-15-2-... ), never its moniker: the
+     moniker of the lot 204 answered ERROR_INVALID_SID
+     ( 0x80070539, stage 3 of the lot 206quinzecier ) on the machine
+     of the run, the whole sandbox road stayed closed behind it. The
+     SID of the profile converts to its text first ( sddl ) */
+  LPWSTR sidText = nullptr;
+  if (!ConvertSidToStringSidW(g_containerSid, &sidText) ||
+      sidText == nullptr) {
+    g_containerFailStage = 3;
+    g_containerFailCode = HRESULT_FROM_WIN32(GetLastError());
+    return std::wstring();
+  }
   PWSTR dir = nullptr;
-  /* The first argument of GetAppContainerFolderPath is the moniker
-     string ( PCWSTR ), not the SID ( lot 204 fix ). */
-  const HRESULT path = GetAppContainerFolderPath(kContainerName, &dir);
+  const HRESULT path = GetAppContainerFolderPath(sidText, &dir);
+  LocalFree(sidText);
   if (FAILED(path) || dir == nullptr) {
     /* lot 206quinzecier: the refusal of the path carries its stage
        and its code */
-    g_containerFailStage = 3;
+    g_containerFailStage = 4;
     g_containerFailCode = path;
     return std::wstring();
   }
@@ -214,7 +226,7 @@ std::wstring ContainerDir() {
      workers write inside */
   if (GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES) {
     if (!CreateDirectoryW(dir, nullptr)) {
-      g_containerFailStage = 4;
+      g_containerFailStage = 5;
       g_containerFailCode = HRESULT_FROM_WIN32(GetLastError());
       CoTaskMemFree(dir);
       return std::wstring();
