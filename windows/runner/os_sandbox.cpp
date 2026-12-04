@@ -17,12 +17,25 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace {
 
-HANDLE g_job = nullptr;
+/* Lot 206quater: a pid alone is not an identity. Windows hands the
+   numbers around again, a worker that died can wear the pid of a
+   fresh innocent process three seconds later, the watchdog then
+   read that innocent as an escape and the kill shot it. The runner
+   keeps the real handle of every child it spawned: the handle names
+   the very process whatever the system does with the numbers, a
+   check or a kill never reaches anything else. One entry per
+   child, its process handle and the handle of its private job. */
+struct ChildProc {
+  HANDLE proc;
+  HANDLE job;
+};
+std::map<DWORD, ChildProc> g_children;
 
 // The AppContainer profile of every confined child ( lot 204 ). The
 // profile is created once per user, its folder is the only place of
@@ -58,16 +71,22 @@ std::string ToUtf8(const std::wstring &w) {
   return s;
 }
 
-// The sandbox of the child: one process, no UI of its own, killed
-// when the job handle closes ( the app dies ), a memory cap.
-void EnsureJob() {
-  if (g_job) return;
-  g_job = CreateJobObjectW(nullptr, nullptr);
-  if (!g_job) return;
+/* The sandbox of one child ( lot 206quater ): a private Job Object
+   per spawn, no UI of its own, killed when the job handle closes (
+   the app dies ), a memory cap of its own. The lot 191 shared a
+   single job between every worker: its active process limit of one
+   refused a second worker ( the detached window of the lot
+   204quater runs a second editor ), and the cap counted the render
+   and the network worker together, the fall of one took the other.
+   A job per child keeps them independent; a child of a child
+   inherits the job of its parent anyway, no active process limit
+   is needed. */
+HANDLE MakeJob() {
+  HANDLE job = CreateJobObjectW(nullptr, nullptr);
+  if (!job) return nullptr;
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION ext = {};
   ext.BasicLimitInformation.LimitFlags =
       JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |
-      JOB_OBJECT_LIMIT_ACTIVE_PROCESS |
       JOB_OBJECT_LIMIT_JOB_MEMORY |
       JOB_OBJECT_UILIMIT_HANDLES |
       JOB_OBJECT_UILIMIT_DESKTOP |
@@ -77,7 +96,6 @@ void EnsureJob() {
       JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS |
       JOB_OBJECT_UILIMIT_READCLIPBOARD |
       JOB_OBJECT_UILIMIT_WRITECLIPBOARD;
-  ext.BasicLimitInformation.ActiveProcessLimit = 1;
   /* the memory cap lives on the extended struct itself, not on
      its BasicLimitInformation member */
   /* lot 206bis: the cap walks with the machine instead of a fixed
@@ -95,8 +113,9 @@ void EnsureJob() {
     capMb = eighth < 256ull ? 256ull : (eighth > 1024ull ? 1024ull : eighth);
   }
   ext.JobMemoryLimit = capMb * 1024 * 1024;
-  SetInformationJobObject(g_job, JobObjectExtendedLimitInformation, &ext,
+  SetInformationJobObject(job, JobObjectExtendedLimitInformation, &ext,
                           sizeof(ext));
+  return job;
 }
 
 // Creates the AppContainer profile once and caches its SID ( lot
@@ -290,8 +309,8 @@ static const bool kGrantExeTreeEnabled = false;
 // unconfined child ever runs.
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
             const std::string &workDir, bool net) {
-  EnsureJob();
-  if (g_job == nullptr) return 0;
+  HANDLE job = MakeJob();
+  if (job == nullptr) return 0;
   if (!EnsureContainer()) return 0;
   if (net && !EnsureNetCapability()) return 0;
   if (kGrantExeTreeEnabled && !GrantExeDirTree(ToWide(exe))) return 0;
@@ -326,15 +345,29 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
       dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
   DeleteProcThreadAttributeList(attrs);
   if (!ok) return 0;
-  if (!AssignProcessToJobObject(g_job, pi.hProcess)) {
+  if (!AssignProcessToJobObject(job, pi.hProcess)) {
     /* fail closed: a process the job refuses is terminated at once */
     TerminateProcess(pi.hProcess, 1);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
+    CloseHandle(job);
     return 0;
   }
   CloseHandle(pi.hThread);
-  CloseHandle(pi.hProcess);
+  /* lot 206quater: the handle of the child and of its job stay in
+     the table, the checks and the kills name the process itself,
+     the pid only finds the entry; the graves of the dead children
+     leave the table first, the map never grows with the respawns */
+  for (auto it = g_children.begin(); it != g_children.end();) {
+    if (WaitForSingleObject(it->second.proc, 0) != WAIT_TIMEOUT) {
+      CloseHandle(it->second.proc);
+      CloseHandle(it->second.job);
+      it = g_children.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  g_children[pi.dwProcessId] = ChildProc{pi.hProcess, job};
   return pi.dwProcessId;
 }
 
@@ -412,15 +445,26 @@ flutter::EncodableMap CheckChild(DWORD pid) {
      crash ): the map answers alive = false, the Dart side reads a
      death, respawns quietly and never mistakes it for an escape */
   r[flutter::EncodableValue("alive")] = flutter::EncodableValue(false);
-  HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-  if (!h) return r;
+  /* lot 206quater: the handle of the spawn, never the number: a
+     pid the table does not know is a dead child whose watcher
+     respawned already, never an escape, and no innocent process
+     that wears the recycled number is ever read */
+  const auto it = g_children.find(pid);
+  if (it == g_children.end()) return r;
+  HANDLE h = it->second.proc;
+  /* the handle answers the first question alone: WAIT_OBJECT_0
+     means the child left the stage, WAIT_TIMEOUT that it runs */
+  if (WaitForSingleObject(h, 0) != WAIT_TIMEOUT) {
+    CloseHandle(it->second.proc);
+    CloseHandle(it->second.job);
+    g_children.erase(it);
+    return r;
+  }
   r[flutter::EncodableValue("alive")] = flutter::EncodableValue(true);
-  if (g_job) {
-    BOOL inJob = FALSE;
-    if (IsProcessInJob(h, g_job, &inJob)) {
-      r[flutter::EncodableValue("inJob")] =
-          flutter::EncodableValue(inJob == TRUE);
-    }
+  BOOL inJob = FALSE;
+  if (IsProcessInJob(h, it->second.job, &inJob)) {
+    r[flutter::EncodableValue("inJob")] =
+        flutter::EncodableValue(inJob == TRUE);
   }
   HANDLE tok = nullptr;
   if (OpenProcessToken(h, TOKEN_QUERY, &tok)) {
@@ -446,7 +490,8 @@ flutter::EncodableMap CheckChild(DWORD pid) {
     }
     CloseHandle(tok);
   }
-  CloseHandle(h);
+  /* the handle of the child stays in the table: the next check and
+     the eventual kill still name the same process */
   return r;
 }
 
@@ -599,11 +644,13 @@ void HandleCall(
       }
     }
     bool ok = false;
+    /* lot 206quater: the kill names the child of the table alone, a
+       pid the runner never spawned is never opened, a recycled
+       number never takes the shot of a dead worker */
     if (pid > 0) {
-      HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(pid));
-      if (h) {
-        ok = TerminateProcess(h, 1) != FALSE;
-        CloseHandle(h);
+      const auto it = g_children.find(static_cast<DWORD>(pid));
+      if (it != g_children.end()) {
+        ok = TerminateProcess(it->second.proc, 1) != FALSE;
       }
     }
     result->Success(flutter::EncodableValue(ok));
