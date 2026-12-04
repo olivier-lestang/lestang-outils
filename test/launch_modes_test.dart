@@ -1,4 +1,4 @@
-/* The pure parts of the launch modes ( lot 193, lot 197 ): the
+/* The pure parts of the launch modes ( lot 193, lot 197, lot 198 ): the
    arguments of the standalone PDF editor window, of the detached
    window of a dragged out tab and of the net worker, the title of
    the editor window, the paths and the PowerShell script of the two
@@ -28,6 +28,18 @@ void main() {
     /* the detached window still opens the editor mode */
     expect(pdfEditorModeOf(editorWindowArgs('C:/a.pdf')), isTrue);
     expect(newWindowModeOf(editorWindowArgs('C:/a.pdf')), isTrue);
+  });
+
+  test('the args of the editor window opened from the main app ( lot 198 )',
+      () {
+    /* the icon click spawns the editor without a file: the window
+       joins the editor hand over, a second click focuses it */
+    expect(editorLaunchArgs(null), [kPdfEditorArg]);
+    expect(newWindowModeOf(editorLaunchArgs(null)), isFalse);
+    /* a file the system hands over rides along */
+    expect(editorLaunchArgs('C:/docs/a.pdf'), [kPdfEditorArg, 'C:/docs/a.pdf']);
+    expect(pdfEditorModeOf(editorLaunchArgs('C:/a.pdf')), isTrue);
+    expect(newWindowModeOf(editorLaunchArgs('C:/a.pdf')), isFalse);
   });
 
   test('the editor window has its own title', () {
