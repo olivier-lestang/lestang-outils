@@ -39,8 +39,9 @@
    related Apache license.
    Lot 198: the editor lives in its own directory, lib/pdf_editor/
    ( a Dart package only exposes lib/, the sources cannot sit at
-   the root of the project ), the sandbox worker moved along in
-   its sandbox/ subfolder.
+   the root of the project ). Lot 199: the render worker lives in
+   its render_worker/ subfolder, the shared confinement module is
+   core/os_sandbox ( it also serves the network worker ).
    SPDX-License-Identifier: MIT. */
 import 'dart:async' show Timer, unawaited;
 import 'dart:convert';
@@ -72,9 +73,9 @@ import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/pdf_fonts.dart';
 import 'package:lestang_outils/pdf_editor/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart';
-import 'package:lestang_outils/pdf_editor/sandbox/pdf_render_client.dart'
+import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
     show PdfRenderClient;
-import 'package:lestang_outils/pdf_editor/sandbox/pdf_worker_protocol.dart'
+import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart'
     show WorkerDoc;
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
