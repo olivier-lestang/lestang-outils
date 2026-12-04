@@ -42,7 +42,13 @@ class NetWorkerClient implements NetTransport {
   /// confinement is available ( fail closed, lot 191 ): the caller
   /// falls back to the direct transport.
   static Future<NetWorkerClient> start() async {
-    final workDir = await Directory.systemTemp.createTemp('lestang-net-');
+    /* lot 204: the working folder lives inside the profile folder of
+       the confinement container, the only place of the user profile
+       the child reaches ( the system temp is not one ); without the
+       container the spawn fails closed and the gate falls back to
+       the direct transport */
+    final base = await containerWorkDir() ?? Directory.systemTemp;
+    final workDir = await base.createTemp('lestang-net-');
     final token = newSessionToken();
     await hardenSandboxDir(workDir.path);
     final profile = SandboxProfile.forCurrent(
@@ -94,9 +100,15 @@ class NetWorkerClient implements NetTransport {
     if (r == null) return;
     final inJob = r['inJob'] == true;
     final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
-    if (inJob && integrity <= 0x1000) return;
-    onViolation?.call(
-        'net worker pid $pid out of confinement (inJob=$inJob integrity=$integrity)');
+    final appContainer = r['appContainer'];
+    /* the lot 204 adds the AppContainer flag, missing on the builds
+       before it, a missing key never reads as a violation */
+    if (inJob && integrity <= 0x1000 &&
+        (appContainer == null || appContainer == true)) {
+      return;
+    }
+    onViolation?.call('net worker pid $pid out of confinement '
+        '(inJob=$inJob integrity=$integrity appContainer=$appContainer)');
     await _die();
   }
 
