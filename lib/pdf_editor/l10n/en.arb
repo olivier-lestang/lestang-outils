@@ -71,5 +71,6 @@
   "pdf-nav-zoom-moins": "Zoom out",
   "pdf-nav-zoom-plus": "Zoom in",
   "pdf-nav-zoom-taux": "Zoom rate",
-  "pdf-nav-zoom-valeur": "Value in %"
+  "pdf-nav-zoom-valeur": "Value in %",
+  "pdf-rail-fermer": "Close the page rail"
 }
