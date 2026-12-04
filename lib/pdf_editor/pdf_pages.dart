@@ -46,6 +46,7 @@
 import 'dart:async' show Timer, unawaited;
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui show Image;
 import 'dart:ui' show Offset, Rect;
@@ -310,6 +311,16 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   bool _lastMissingFonts = false;
   List<int> _searchTab = const [];
 
+  /* the zoom of the lot 205: one transformation controller per page
+     of the zoom view ( keyed by the uid of the page, a deletion
+     never shifts the keys ), the boost re-renders the tile at the
+     scale of the zoom so the pixels stay sharp, the hand of the
+     select tool glides the page */
+  final Map<int, TransformationController> _zoomCtrls = {};
+  final Map<int, int> _zoomBoosts = {};
+  final Map<int, Timer> _zoomBoostTimers = {};
+  bool _pageGrab = false;
+
   /* the session file of the lot 184: a short delay after every
      change, a heartbeat every 15 seconds while a tab is dirty, the
      JSON survives a crash and comes back at the next start */
@@ -367,6 +378,16 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
        leaks it: an open document dies with its screen */
     _pageController?.dispose();
     _lensShot?.dispose();
+    /* lot 205: the transformation controllers of the zoom die with
+       the screen */
+    for (final c in _zoomCtrls.values) {
+      c.dispose();
+    }
+    _zoomCtrls.clear();
+    for (final t in _zoomBoostTimers.values) {
+      t.cancel();
+    }
+    _zoomBoostTimers.clear();
     for (final tab in _tabs) {
       for (final d in tab.docs) {
         d.dispose();
@@ -417,6 +438,65 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     if (old != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     }
+    /* lot 205: the controllers of the pages leave with the view, the
+       next zoom starts every page at the scale of one */
+    for (final t in _zoomBoostTimers.values) {
+      t.cancel();
+    }
+    _zoomBoostTimers.clear();
+    _zoomBoosts.clear();
+    final ctrls = List.of(_zoomCtrls.values);
+    _zoomCtrls.clear();
+    if (ctrls.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final c in ctrls) {
+          c.dispose();
+        }
+      });
+    }
+  }
+
+  /* lot 205: the controller of one page of the zoom view, the
+     listener walks the matrix and re-renders the tile in steps */
+  TransformationController _newZoomCtrl(int uid) {
+    final c = TransformationController();
+    c.addListener(() {
+      final s = c.value.getMaxScaleOnAxis();
+      /* the boost walks in steps: one render by step, the quantized
+         scale keeps the cache keys few */
+      final next =
+          s <= 1.02 ? 1 : (s <= 2 ? 2 : (s <= 3 ? 3 : (s <= 4 ? 4 : 6)));
+      if (next == (_zoomBoosts[uid] ?? 1)) return;
+      _zoomBoostTimers[uid]?.cancel();
+      _zoomBoostTimers[uid] = Timer(const Duration(milliseconds: 350), () {
+        _zoomBoostTimers.remove(uid);
+        if (!mounted || _zoomed == null) return;
+        setState(() => _zoomBoosts[uid] = next);
+      });
+    });
+    return c;
+  }
+
+  /* the cursor of the zoom view ( lot 205 ): the select tool glides
+     the page with a hand, a mark under the selection moves it */
+  MouseCursor _zoomCursor() {
+    if (_tool != PdfMarkTool.select) return MouseCursor.defer;
+    if (_selected != null) return SystemMouseCursors.move;
+    return _pageGrab
+        ? SystemMouseCursors.grabbing
+        : SystemMouseCursors.grab;
+  }
+
+  /* the arrow keys walk the pages of the zoom view ( lot 205 ) */
+  void _walkZoomPage(int delta) {
+    final c = _pageController;
+    final i = _zoomed;
+    if (c == null || i == null) return;
+    final to = i + delta;
+    if (to < 0 || to >= _pages.length) return;
+    c.animateScrollToPage(to,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.ease);
   }
 
   @override
@@ -1031,6 +1111,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
           SingleActivator(LogicalKeyboardKey.keyF, control: true):
               _toggleSearch,
           SingleActivator(LogicalKeyboardKey.keyP, control: true): _print,
+          /* lot 205: the arrows walk the pages of the zoom */
+          SingleActivator(LogicalKeyboardKey.arrowLeft):
+              () => _walkZoomPage(-1),
+          SingleActivator(LogicalKeyboardKey.arrowRight):
+              () => _walkZoomPage(1),
         },
         child: Focus(
             autofocus: true,
@@ -1052,11 +1137,28 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                      tool on stage owns the drag of one finger, the
                      pinch of two keeps the zoom of the page, the
                      select tool keeps the pan of the navigation */
+                  /* lot 205: the controller of the page walks the
+                     zoom, the boost re-renders the tile at the scale
+                     of the zoom, the hand of the select tool glides
+                     the page */
+                  final ctrl = _zoomCtrls.putIfAbsent(
+                      m.uid, () => _newZoomCtrl(m.uid));
+                  final boost = (_zoomBoosts[m.uid] ?? 1).toDouble();
                   return InteractiveViewer(
+                      controller: ctrl,
                       maxScale: 8,
                       panEnabled: _tool == PdfMarkTool.select &&
                           _selected == null,
-                      child: Center(
+                      child: MouseRegion(
+                          cursor: _zoomCursor(),
+                          child: Listener(
+                              onPointerDown: (_) =>
+                                  setState(() => _pageGrab = true),
+                              onPointerUp: (_) =>
+                                  setState(() => _pageGrab = false),
+                              onPointerCancel: (_) =>
+                                  setState(() => _pageGrab = false),
+                              child: Center(
                           child: AspectRatio(
                               aspectRatio: _aspectRatioOf(m),
                               child: LayoutBuilder(
@@ -1065,7 +1167,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                    child: Stack(children: [
                                         Positioned.fill(
                                             child: _pageView(
-                                                m, box.maxWidth)),
+                                                m, box.maxWidth,
+                                                boost: boost)),
                                         /* the lot 186: the hits of the
                                            search wash over the page */
                                         Positioned.fill(
@@ -1073,7 +1176,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
                                                 box.biggest, box)),
-                                      ]))))));
+                                      ]))))))));
                 },
               )),
                             if (_lensShot != null && _lensAt != null)
@@ -2434,6 +2537,41 @@ const VerticalDivider(width: 6),
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(widget.translator('pdf-sandbox-alerte'))));
     }
+    /* lot 205: the documents of the tabs lived in the working folder
+       of the dead worker, the respawn hands them over again, the
+       tiles render again instead of staying broken */
+    unawaited(_reopenWorkerDocs());
+  }
+
+  /* lot 205: the worker that replaced a dead one re-opens every
+     document of the tabs, the copies live in its fresh working
+     folder; the backoff of the spawn walks its own clock, the loop
+     tries until the client comes back or gives up */
+  Future<void> _reopenWorkerDocs() async {
+    final paths = _workerDocs.keys.toList();
+    if (paths.isEmpty) return;
+    for (var attempt = 0; attempt < 6 && mounted; attempt++) {
+      final client = await _ensureClient();
+      if (client != null) {
+        for (final p in paths) {
+          final w = await client.open(p);
+          if (mounted) {
+            setState(() {
+              if (w != null) {
+                _workerDocs[p] = w;
+              } else {
+                _workerDocs.remove(p);
+              }
+            });
+          }
+        }
+        /* the tiles of the dead worker never answer again: the cache
+           drops and every page asks its fresh copy */
+        if (mounted) setState(() => _jpegCache.clear());
+        return;
+      }
+      await Future<void>.delayed(const Duration(seconds: 5));
+    }
   }
 
   /// The path of the document a page lives in, null when the tab
@@ -2473,7 +2611,10 @@ const VerticalDivider(width: 6),
   /* One page on stage ( lot 182 ): the sandbox worker renders it to
      a JPEG, the tile and the zoom show the image; without a worker
      the engine view answers like before */
-  Widget _pageView(PdfPageModel m, double targetWidth) {
+  /* the boost of the lot 205: the zoom view asks its tile at the
+     scale of the zoom, every other view keeps the width it shows */
+  Widget _pageView(PdfPageModel m, double targetWidth,
+      {double boost = 1.0}) {
     final path = _docPathOf(m);
     final wdoc = path == null ? null : _workerDocs[path];
     if (_client == null || wdoc == null) {
@@ -2500,7 +2641,7 @@ const VerticalDivider(width: 6),
       rotation: _rotationOf(m).index,
       pageW: size[0],
       pageH: size[1],
-      targetWidth: targetWidth,
+      targetWidth: targetWidth * boost,
       cache: _jpegCache,
       /* the lot 186: the night mode inverts the rendered pixels */
       night: _night,
@@ -2749,7 +2890,10 @@ const VerticalDivider(width: 6),
           child: layer);
     } else {
       /* the select tool taps a mark, the drag of a selected mark
-         moves it around its page */
+         moves it around its page; the lot 205 frees the drag of the
+         empty page: without a mark under the selection the pan
+         recognizers stay out of the arena and the hand of the
+         InteractiveViewer glides the page */
       layer = GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTapUp: (d) {
@@ -2779,11 +2923,14 @@ const VerticalDivider(width: 6),
               _selected = hit;
             });
           },
-          onPanStart: (d) {
-            if (_selected == null) return;
-            _drawStart = d.localPosition;
-          },
-          onPanUpdate: (d) {
+          onPanStart: _selected == null
+              ? null
+              : (DragStartDetails d) {
+                  _drawStart = d.localPosition;
+                },
+          onPanUpdate: _selected == null
+              ? null
+              : (DragUpdateDetails d) {
             final s = _selected;
             if (s == null) return;
             final dx =
@@ -2801,10 +2948,12 @@ const VerticalDivider(width: 6),
               _touch();
             });
           },
-          onPanEnd: (d) {
-            _drawStart = null;
-            _hideLens();
-          },
+          onPanEnd: _selected == null
+              ? null
+              : (DragEndDetails d) {
+                  _drawStart = null;
+                  _hideLens();
+                },
           child: layer);
     }
     return layer;
@@ -3912,7 +4061,15 @@ const VerticalDivider(width: 6),
 /* One page rendered by the sandbox worker ( lot 182 ): the tile and
    the zoom ask their JPEG at the width they show, the worker bakes
    the rotation of the tile into the pixels, the cache keeps every
-   exact size once rendered */
+   exact size once rendered. The lot 205 walks the width with the
+   zoom: the tile re-renders in steps inside the pixel budget, the
+   page stays sharp at any zoom */
+
+/* the pixel budget of one tile ( lot 205 ): the render of the worker
+   and the decode of the parent never cross it, a giant zoom keeps
+   the sharpest copy the budget allows */
+const int kMaxTilePixels = 8 * 1024 * 1024;
+
 class _SandboxPage extends StatefulWidget {
   final PdfRenderClient client;
   final String path;
@@ -3948,6 +4105,16 @@ class _SandboxPageState extends State<_SandboxPage> {
   bool _loading = false;
   String? _key;
 
+  /* the content of the tile on stage ( path, page, rotation, night,
+     lot 205 ): a sharper copy of the same content swaps in without
+     a flash, a different content clears the stage first */
+  String _content = '';
+
+  /* the retries of a failed render ( lot 205 ): a worker that dies
+     mid tile comes back, the tile tries again, a broken tile never
+     sticks to the page */
+  int _attempts = 0;
+
   @override
   void initState() {
     super.initState();
@@ -3957,39 +4124,76 @@ class _SandboxPageState extends State<_SandboxPage> {
   @override
   void didUpdateWidget(covariant _SandboxPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    /* lot 205: a respawned worker hands over a new client, a tile
+       left broken by the dead one renders again */
+    if (oldWidget.client != widget.client) {
+      _key = null;
+      _attempts = 0;
+    }
     _load();
   }
 
   void _load() {
     final swap = (widget.rotation & 1) == 1;
     final dispW = swap ? widget.pageH : widget.pageW;
-    if (dispW <= 0) return;
-    final scale = widget.targetWidth / dispW;
-    final key =
-        '${widget.path}|${widget.page}|${widget.rotation}|${(scale * 1000).round()}|${widget.night ? 'n' : ''}';
+    final dispH = swap ? widget.pageW : widget.pageH;
+    if (dispW <= 0 || dispH <= 0) return;
+    var scale = widget.targetWidth / dispW;
+    /* the boost never crosses the pixel budget ( lot 205 ): the
+       decoded bitmap of the parent and the render buffer of the
+       worker stay inside a sane heap, the zoom keeps its steps */
+    final maxScale = math.sqrt(kMaxTilePixels / (dispW * dispH));
+    if (scale > maxScale) scale = maxScale;
+    final content =
+        '${widget.path}|${widget.page}|${widget.rotation}|${widget.night ? 'n' : ''}';
+    final key = '$content|${(scale * 1000).round()}';
     if (key == _key) return;
     _key = key;
+    final sameContent = _content == content;
+    _content = content;
     final cached = widget.cache[key];
     if (cached != null) {
       setState(() {
         _jpeg = cached;
         _loading = false;
+        _attempts = 0;
       });
       return;
     }
     setState(() {
       _loading = true;
-      _jpeg = null;
+      /* the stale tile of the same content stays on stage while its
+         sharper copy renders, a different content never shows its
+         stale picture */
+      if (!sameContent) _jpeg = null;
     });
     widget.client
         .renderJpeg(widget.path, widget.page, scale,
             rotation: widget.rotation, invert: widget.night)
         .then((j) {
       if (!mounted || key != _key) return;
-      if (j != null) widget.cache[key] = j;
+      if (j != null) {
+        /* the cache keeps a floor: a long zoom never piles the tiles
+           of every step ( lot 205 ) */
+        if (widget.cache.length > 48) widget.cache.clear();
+        widget.cache[key] = j;
+      }
       setState(() {
-        _jpeg = j;
         _loading = false;
+        if (j != null) {
+          _jpeg = j;
+          _attempts = 0;
+          return;
+        }
+        /* a render that fails ( the worker died, the document left )
+           tries again a few times before the broken tile shows */
+        if (_attempts < 4) {
+          _attempts++;
+          _key = null;
+          Timer(const Duration(milliseconds: 500), () {
+            if (mounted) _load();
+          });
+        }
       });
     });
   }
