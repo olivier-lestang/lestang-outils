@@ -75,14 +75,22 @@ void attachNativeHandOver() {
 
 /* The single instance: the first run locks the file until it
    dies, the lock of a dead process releases by itself, the runs
-   that follow drop their request in the request file and leave. */
+   that follow drop their request in the request file and leave.
+   The [channel] names a second door of its own ( lot 197 ): the
+   standalone editor windows hand their files over between them on
+   '-editor', apart from the main app, and a detached window (
+   --new-window ) never claims any of them. The empty channel keeps
+   the historical file names. */
 class PdfHandOver {
-  PdfHandOver() {
+  PdfHandOver([this.channel = '']) {
     final base = Directory.systemTemp.path;
     final sep = Platform.pathSeparator;
-    _lockFile = File(base + sep + 'lestang-outils.lock');
-    _requestFile = File(base + sep + 'lestang-outils-open.txt');
+    _lockFile = File(base + sep + 'lestang-outils$channel.lock');
+    _requestFile = File(base + sep + 'lestang-outils$channel-open.txt');
   }
+
+  /// The suffix of the lock and request files, '' for the main app.
+  final String channel;
 
   late final File _lockFile;
   late final File _requestFile;

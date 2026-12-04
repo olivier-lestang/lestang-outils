@@ -23,6 +23,13 @@ final ValueNotifier<int> pdfPagesSaveRequest = ValueNotifier<int>(0);
 /// annotated export landed on the disk.
 Completer<bool>? pdfSaveCompleter;
 
+/// Whether a freshly started window restores the saved session
+/// ( lot 197 ): the first editor window of the app does, a window
+/// detached from a tab drag ( --new-window ) opens on its file
+/// alone and leaves the session to the window it came from.
+final ValueNotifier<bool> pdfSessionRestoreEnabled =
+    ValueNotifier<bool>(true);
+
 /// The name of the session file in the support directory of the app.
 const String pdfSessionFileName = 'pdf-session.json';
 

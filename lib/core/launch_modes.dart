@@ -1,8 +1,10 @@
-/* The launch modes of the executable ( lot 193 ): the main app with
-   its side panel, the standalone PDF editor window ( --pdf-editor,
-   the second desktop shortcut opens it directly, without the panel )
-   and the confined network worker ( --net-worker, lot 195 ). Pure
-   code, the test suite walks it. SPDX-License-Identifier: MIT. */
+/* The launch modes of the executable ( lot 193, lot 197 ): the main
+   app with its side panel, the standalone PDF editor window (
+   --pdf-editor, the second desktop shortcut opens it directly,
+   without the panel ), the detached editor window spawned by a tab
+   dragged out of the strip ( --new-window, lot 197 ) and the
+   confined network worker ( --net-worker, lot 195 ). Pure code, the
+   test suite walks it. SPDX-License-Identifier: MIT. */
 
 /// The argument that opens the standalone PDF editor window.
 const String kPdfEditorArg = '--pdf-editor';
@@ -10,11 +12,25 @@ const String kPdfEditorArg = '--pdf-editor';
 /// The argument that runs the confined network worker ( lot 195 ).
 const String kNetWorkerArg = '--net-worker';
 
+/// The argument of a detached editor window ( lot 197 ): the window
+/// spawned by dragging a tab out of the strip. It opens on its file
+/// only and never joins the editor single instance hand over.
+const String kNewWindowArg = '--new-window';
+
 /// True when the args ask for the standalone PDF editor window.
 bool pdfEditorModeOf(List<String> args) => args.contains(kPdfEditorArg);
 
 /// True when the args ask for the confined network worker.
 bool netWorkerModeOf(List<String> args) => args.contains(kNetWorkerArg);
+
+/// True when the args ask for a detached editor window ( lot 197 ).
+bool newWindowModeOf(List<String> args) => args.contains(kNewWindowArg);
+
+/// The args that relaunch the executable as a detached editor window
+/// on [path]: the editor mode plus the new window marker plus the
+/// file, so the window opens on that document alone.
+List<String> editorWindowArgs(String path) =>
+    [kPdfEditorArg, kNewWindowArg, path];
 
 /// The title of the standalone editor window, French then English.
 const String kPdfEditorTitleFr = 'Lestang - Éditeur PDF';
