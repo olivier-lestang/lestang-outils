@@ -1,4 +1,4 @@
-/* The launch modes of the executable ( lot 193, lot 197 ): the main
+/* The launch modes of the executable ( lot 193, lot 197, lot 198 ): the main
    app with its side panel, the standalone PDF editor window (
    --pdf-editor, the second desktop shortcut opens it directly,
    without the panel ), the detached editor window spawned by a tab
@@ -31,6 +31,14 @@ bool newWindowModeOf(List<String> args) => args.contains(kNewWindowArg);
 /// file, so the window opens on that document alone.
 List<String> editorWindowArgs(String path) =>
     [kPdfEditorArg, kNewWindowArg, path];
+
+/// The args that open the standalone editor window ( lot 198 ): on
+/// [path] when the system hands a file over, without a file when the
+/// icon of the main app is clicked. Without the new window marker the
+/// window joins the editor hand over, so a second click focuses the
+/// editor window already open instead of spawning another one.
+List<String> editorLaunchArgs(String? path) =>
+    path == null ? [kPdfEditorArg] : [kPdfEditorArg, path];
 
 /// The title of the standalone editor window, French then English.
 const String kPdfEditorTitleFr = 'Lestang - Éditeur PDF';

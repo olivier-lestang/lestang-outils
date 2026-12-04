@@ -25,8 +25,9 @@ import 'package:lestang_outils/core/cards_icons.dart';
 import 'package:lestang_outils/core/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
-import 'package:lestang_outils/core/window_spawn/window_spawn.dart' show WindowFadeIn;
-import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_main.dart';
+import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
+    show WindowFadeIn, canSpawnDetachedProcess, spawnEditorWindow;
+import 'package:lestang_outils/pdf_editor/sandbox/pdf_worker_main.dart';
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
@@ -38,7 +39,7 @@ import 'package:lestang_outils/features/tools/info.dart';
 import 'package:lestang_outils/features/tools/password.dart';
 import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
-import 'package:lestang_outils/features/tools/pdf_pages.dart';
+import 'package:lestang_outils/pdf_editor/pdf_editor.dart';
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -435,19 +436,50 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   }
 
   /* the walk to the organiser ( lot 178 ): the hand over of
-     the system selects the card, the screen itself opens
-     the file */
+     the system selected the card, the screen itself opened
+     the file. Lot 198: on the desktop the file the system hands
+     over opens in the standalone editor window, the main app
+     keeps its tool on screen */
   void _takePdfHandOver() {
-    if (pdfHandOver.value == null) return;
+    final path = pdfHandOver.value;
+    if (path == null) return;
+    if (!widget.pdfEditor && canSpawnDetachedProcess()) {
+      pdfHandOver.value = null;
+      unawaited(_openEditorWindow(path));
+      return;
+    }
     final i = cardKeys.indexOf('pdf-pages');
     if (i >= 0 && _page != i) _selectPage(i);
   }
+
+  /* lot 198: opens the standalone editor window ( --pdf-editor ), on
+     [path] when the system hands a file over, without a file when the
+     icon of the panel is clicked: the window then joins the editor
+     hand over, a second click focuses the window already open */
+  Future<void> _openEditorWindow(String? path) async {
+    final ok = await spawnEditorWindow(Platform.resolvedExecutable, path);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(Translator(_language)('pdf-editeur-ouverture-echec'))));
+    }
+  }
+
+  /* the registry key of the page [i] */
+  String _keyOf(int i) => cardKeys[i.clamp(0, cardKeys.length - 1)];
 
   /* lot 184: leaving the organiser with unsaved changes asks first */
   void _selectPage(int i) async {
     if (i == _page) return;
     /* lot 193: the standalone editor window stays on the editor */
     if (widget.pdfEditor) return;
+    /* lot 198: in the main app the editor card opens the standalone
+       editor window, the tool on screen stays ( the weather stays
+       the weather ); on the web and the mobile there is no child
+       process, the organiser still opens inside the app */
+    if (_keyOf(i) == 'pdf-pages' && canSpawnDetachedProcess()) {
+      unawaited(_openEditorWindow(null));
+      return;
+    }
     if (_navKey() == 'pdf-pages' && pdfPagesDirty.value) {
       final ok = await _confirmLeavePdf();
       if (!ok || !mounted) return;
@@ -653,11 +685,13 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             Expanded(
               child: Scaffold(
                 backgroundColor: Colors.transparent,
-                appBar: gradientAppBar(_toolTitle(translator, _navKey()),
-                    translator,
-                    onHome: (!widget.pdfEditor && _page != 0)
-                        ? () => _selectPage(0)
-                        : null),
+                /* lot 198: the editor window shows no title bar and no
+                   side panel, the editor alone fills the window */
+                appBar: widget.pdfEditor
+                    ? null
+                    : gradientAppBar(_toolTitle(translator, _navKey()),
+                        translator,
+                        onHome: _page != 0 ? () => _selectPage(0) : null),
                 body: Padding(
                   padding: const EdgeInsets.all(14),
                   child: _currentPage(translator),
