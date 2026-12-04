@@ -376,7 +376,24 @@ class PdfRenderClient {
          mute worker ) tells its reason */
       renderDebugLog('open failed ( timeout of 60 s or dead '
           'worker ): $e');
+      /* lot 206dixhuitier: the state of the worker log tells the run
+         whether the Dart of the child ever started: an absent log
+         after a minute is a child that never ran its first line, a
+         log with lines is a child stuck deeper */
+      renderDebugLog('worker log: ${_workerLogState()}');
       return null;
+    }
+  }
+
+  /* lot 206dixhuitier: the size of the log of the worker, absent
+     when the Dart of the child never wrote its first line */
+  String _workerLogState() {
+    try {
+      final f = File('$workDir/worker-debug.log');
+      if (!f.existsSync()) return 'absent';
+      return '${f.lengthSync()} bytes';
+    } catch (_) {
+      return 'unknown';
     }
   }
 
