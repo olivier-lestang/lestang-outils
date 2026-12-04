@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_color">#FFFFFF</color>
+    <!-- lot 213: the launcher icon is the red editor icon ( the
+         editor is the main app on Android ), the mid red of the
+         gradient of the svg, flat so the old boxes read it too -->
+    <color name="ic_launcher_color">#8C1F3B</color>
 </resources>
