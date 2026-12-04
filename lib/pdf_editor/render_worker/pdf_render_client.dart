@@ -72,6 +72,11 @@ class PdfRenderClient {
   /* lot 206dixseptier: how far the relay read the log of the
      worker, the next pass picks up the new lines */
   int _workerLogLen = 0;
+  /* lot 206dixneufier: the same cursor for the two logs of the
+     runner of the child, the milestones of the cpp and the stderr
+     of the process */
+  int _cppLogLen = 0;
+  int _errLogLen = 0;
   /* lot 206ter: the poll walks with the work, a dead client never
      wakes again */
   bool _fast = false;
@@ -212,29 +217,45 @@ class PdfRenderClient {
      the parent relays every new line of worker-debug.log to the
      debug log of the run: a worker that boots, sees its requests
      and answers tells each step, a worker that stays silent tells
-     that its Dart never ran */
-  void _relayWorkerLog() {
-    if (!kDebugMode) return;
+     that its Dart never ran.
+     Lot 206dixneufier: the runner of the child owns two logs of
+     its own inside the same folder, worker-cpp.log carries the
+     milestones of the cpp ( the engine that runs, the plugins
+     that register, the pump that starts ) and worker-stderr.log
+     carries the stderr of the whole process ( the words of the
+     engine and of the Dart VM, the child of an AppContainer owns
+     no console ), the parent relays the three files, each with
+     its own cursor */
+  int _relayFile(String name, String prefix, int from) {
     try {
-      final f = File('$workDir/worker-debug.log');
-      if (!f.existsSync()) return;
+      final f = File('$workDir/$name');
+      if (!f.existsSync()) return from;
       final len = f.lengthSync();
-      if (len <= _workerLogLen) return;
+      if (len <= from) return from;
       final raf = f.openSync();
       try {
-        raf.setPositionSync(_workerLogLen);
-        final bytes = raf.readSync(len - _workerLogLen);
-        _workerLogLen = len;
+        raf.setPositionSync(from);
+        final bytes = raf.readSync(len - from);
         final text = utf8.decode(bytes, allowMalformed: true);
         for (final l in text.split('\n')) {
-          if (l.trim().isNotEmpty) renderDebugLog('worker| $l');
+          if (l.trim().isNotEmpty) renderDebugLog('$prefix $l');
         }
       } finally {
         raf.closeSync();
       }
+      return len;
     } catch (_) {
       /* the relay never breaks the poll */
+      return from;
     }
+  }
+
+  void _relayWorkerLog() {
+    if (!kDebugMode) return;
+    _workerLogLen =
+        _relayFile('worker-debug.log', 'worker|', _workerLogLen);
+    _cppLogLen = _relayFile('worker-cpp.log', 'cpp|', _cppLogLen);
+    _errLogLen = _relayFile('worker-stderr.log', 'err|', _errLogLen);
   }
 
   /// The watchdog of the lot 191: the child must stay inside its
@@ -386,15 +407,24 @@ class PdfRenderClient {
   }
 
   /* lot 206dixhuitier: the size of the log of the worker, absent
-     when the Dart of the child never wrote its first line */
+     when the Dart of the child never wrote its first line.
+     Lot 206dixneufier: the three logs of the folder tell their
+     state together, the dart log names a child that booted, the
+     cpp log names a runner that reached its milestones, the err
+     log carries the words of the engine */
   String _workerLogState() {
-    try {
-      final f = File('$workDir/worker-debug.log');
-      if (!f.existsSync()) return 'absent';
-      return '${f.lengthSync()} bytes';
-    } catch (_) {
-      return 'unknown';
+    String one(String name) {
+      try {
+        final f = File('$workDir/$name');
+        if (!f.existsSync()) return 'absent';
+        return '${f.lengthSync()} b';
+      } catch (_) {
+        return 'unknown';
+      }
     }
+
+    return 'dart ${one('worker-debug.log')}, '
+        'cpp ${one('worker-cpp.log')}, err ${one('worker-stderr.log')}';
   }
 
   /// Renders one page to JPEG inside the sandbox, [rotation] is
