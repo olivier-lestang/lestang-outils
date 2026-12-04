@@ -329,6 +329,11 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   Set<String> _catHidden = {};
   /* the categories the user installed ( lot 194 ) */
   Set<String> _catInstalled = {};
+  /* lot 204quater: a spawn of the standalone editor window that
+     failed once stays failed for the run, the files the system
+     hands over open in the organiser of the main window again (
+     the web and the mobile always work this way ) */
+  bool _spawnEditorBroken = false;
 
   /* the panel shows the cards in the fixed order of the registry: the
      order of the categories moves the groups of the panel, the
@@ -421,7 +426,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   void _takePdfHandOver() {
     final path = pdfHandOver.value;
     if (path == null) return;
-    if (!widget.pdfEditor && canSpawnDetachedProcess()) {
+    if (!widget.pdfEditor && canSpawnDetachedProcess() &&
+        !_spawnEditorBroken) {
       pdfHandOver.value = null;
       unawaited(_openEditorWindow(path));
       return;
@@ -436,10 +442,20 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
      hand over, a second click focuses the window already open */
   Future<void> _openEditorWindow(String? path) async {
     final ok = await spawnEditorWindow(Platform.resolvedExecutable, path);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(Translator(_language)('pdf-editeur-ouverture-echec'))));
-    }
+    if (ok) return;
+    /* lot 204quater: the root state sits above the MaterialApp, its
+       own context knows no ScaffoldMessenger ( the crash of the
+       first live run ): the navigator key walks below it. A failed
+       spawn breaks the standalone window for the run, the file of
+       the hand over goes back to the notifier and the organiser of
+       the main window takes it, like the web and the mobile */
+    _spawnEditorBroken = true;
+    if (!mounted) return;
+    if (path != null) pdfHandOver.value = path;
+    final ctx = _navigatorKey.currentContext;
+    final messenger = ctx == null ? null : ScaffoldMessenger.maybeOf(ctx);
+    messenger?.showSnackBar(SnackBar(
+        content: Text(Translator(_language)('pdf-editeur-ouverture-echec'))));
   }
 
   /* the registry key of the page [i] */
@@ -454,7 +470,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
        editor window, the tool on screen stays ( the weather stays
        the weather ); on the web and the mobile there is no child
        process, the organiser still opens inside the app */
-    if (_keyOf(i) == 'pdf-pages' && canSpawnDetachedProcess()) {
+    if (_keyOf(i) == 'pdf-pages' && canSpawnDetachedProcess() &&
+        !_spawnEditorBroken) {
       unawaited(_openEditorWindow(null));
       return;
     }
