@@ -70,5 +70,6 @@
   "pdf-nav-multi-pages": "Multi-page view",
   "pdf-nav-zoom-moins": "Zoom out",
   "pdf-nav-zoom-plus": "Zoom in",
-  "pdf-nav-zoom-taux": "Zoom rate"
+  "pdf-nav-zoom-taux": "Zoom rate",
+  "pdf-nav-zoom-valeur": "Value in %"
 }
