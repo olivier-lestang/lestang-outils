@@ -4,7 +4,10 @@ project(lestang_outils LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "lestang_outils")
+# lot 214: the main app is the PDF editor, the executable is
+# LestangPdfEditor.exe ( the tools role runs from the same file with
+# --toolbox, it carries its own AppUserModel ID in app_identity.cpp ).
+set(BINARY_NAME "LestangPdfEditor")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
