@@ -26,11 +26,15 @@ class PdfDefaultPorts {
 }
 
 class _StubRegistry implements RegistryReader {
+  const _StubRegistry();
+
   @override
   Future<String?> readDefaultValue(String keyPath) async => null;
 }
 
 class _StubScheduler implements BootScheduler {
+  const _StubScheduler();
+
   @override
   Future<bool> isScheduled(String valueName) async => false;
   @override
@@ -40,11 +44,15 @@ class _StubScheduler implements BootScheduler {
 }
 
 class _StubNotifier implements SystemNotifier {
+  const _StubNotifier();
+
   @override
   Future<void> showToast(String title, String body) async {}
 }
 
 class _StubDisks implements DiskTypeReader {
+  const _StubDisks();
+
   @override
   Future<bool> isPrimaryDiskSsd() async => true;
 }

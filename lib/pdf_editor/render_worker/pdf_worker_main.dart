@@ -58,7 +58,8 @@ String inflateStreams(String raw, List<int> bytes) {
     pos = e + 9;
     if (e - a > 4 * 1024 * 1024 || e <= a) continue;
     try {
-      final dec = ZLibDecoder().decode(bytes.sublist(a, e));
+      /* ZLibDecoder comes from dart:io: its method is convert */
+      final dec = ZLibDecoder().convert(bytes.sublist(a, e));
       out.write(latin1.decode(dec));
     } catch (_) {
       /* not a zlib stream: the next marker is looked for */
@@ -123,6 +124,11 @@ Future<void> runPdfWorker(List<String> args) async {
         final w = ((swap ? p.height : p.width) * scale).round();
         final h = ((swap ? p.width : p.height) * scale).round();
         final rendered = await p.render(width: w, height: h);
+        /* pdfrx stays silent on a failed render: the page answers
+           its error */
+        if (rendered == null) {
+          return {'ok': false, 'error': 'render failed'};
+        }
         final pixels = Uint8List.fromList(rendered.pixels);
         /* the night mode of the lot 186 inverts the pixels before
            the encode */
@@ -252,7 +258,7 @@ Future<void> runPdfWorker(List<String> args) async {
   }
 
   Future<void> scan() async {
-    List<FileSystemEntity> files;
+    List<File> files;
     try {
       files = inDir.listSync().whereType<File>().toList();
     } catch (_) {

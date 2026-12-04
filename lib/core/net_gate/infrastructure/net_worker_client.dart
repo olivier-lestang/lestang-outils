@@ -59,7 +59,7 @@ class NetWorkerClient implements NetTransport {
 
   void _poll() {
     final out = Directory('$workDir/out');
-    List<FileSystemEntity> files;
+    List<File> files;
     try {
       files = out.listSync().whereType<File>().toList();
     } catch (_) {

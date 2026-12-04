@@ -34,8 +34,6 @@ import 'package:lestang_outils/core/ico.dart';
 import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
 import 'package:lestang_outils/core/raster.dart';
 
-const _timeout = Duration(seconds: 10);
-
 /* the icon links of a page, best first: the svg vector, then the
    apple-touch icons, then the sizes; every address resolved
    against the base of the page */

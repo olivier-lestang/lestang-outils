@@ -59,7 +59,7 @@ List<String> urlAllowDecode(String raw) {
   try {
     final v = jsonDecode(raw);
     if (v is! List) return const [];
-    return [for (final e in v) if (e is String) e as String];
+    return [for (final e in v) if (e is String) e];
   } catch (_) {
     return const [];
   }

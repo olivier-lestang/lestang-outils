@@ -99,7 +99,7 @@ Future<void> runNetWorker(List<String> args) async {
   outDir.createSync(recursive: true);
   final prefix = 'req-$token-';
   while (true) {
-    List<FileSystemEntity> files;
+    List<File> files;
     try {
       files = inDir.listSync().whereType<File>().toList();
     } catch (_) {

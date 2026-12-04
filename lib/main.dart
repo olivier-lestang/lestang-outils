@@ -7,7 +7,7 @@ import 'dart:io' show exit, File, Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AppExitResponse, rootBundle;
 import 'package:lestang_outils/core/window_setup/window_setup.dart'
     show prepareAppWindow;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -790,7 +790,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         }, (catHidden) async {
           await writeHiddenCategories(catHidden);
           setState(() => _catHidden = catHidden);
-        }, (installed) async {
+        }, _catInstalled, (installed) async {
           /* lot 194: the installable categories are persisted here */
           await writeInstalledCategories(installed);
           setState(() => _catInstalled = installed);
