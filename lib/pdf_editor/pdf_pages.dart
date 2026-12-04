@@ -598,7 +598,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 icon: const Icon(Icons.app_registration),
                 label: Text(t('pdf-pages-defaut')),
               ),
-            if (_docs.isNotEmpty) ...[
+            /* lot 206quater: the ribbon walks with the tab, not
+               with the documents of the parent: since the lot 182
+               the pages of a living worker hold no parent document
+               and the ribbon disappeared although the tab read
+               fine, the two lone buttons of the empty stage were
+               all a worker read left on screen */
+            if (_cur != null) ...[
               OutlinedButton.icon(
                 onPressed: _busy ? null : _close,
                 icon: const Icon(Icons.close),
@@ -623,12 +629,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                  pages of another PDF, after the last selected
                  tile, at the end when nothing is selected */
               OutlinedButton.icon(
-                onPressed: _busy || _docs.isEmpty ? null : _insertBlank,
+                onPressed: _busy || _cur == null ? null : _insertBlank,
                 icon: const Icon(Icons.note_add),
                 label: Text(t('pdf-pages-page-blanche')),
               ),
               OutlinedButton.icon(
-                onPressed: _busy || _docs.isEmpty ? null : _insertPdf,
+                onPressed: _busy || _cur == null ? null : _insertPdf,
                 icon: const Icon(Icons.post_add),
                 label: Text(t('pdf-pages-inserer-pdf')),
               ),
@@ -687,10 +693,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               ),
             ],
           ]),
-          if (_searchOpen && _docs.isNotEmpty) _searchBar(t),
+          if (_searchOpen && _cur != null) _searchBar(t),
           if (_outlineOpen && _outline.isNotEmpty) _outlinePanel(t),
           if (_tabs.isNotEmpty) _tabStrip(t),
-          if (_docs.isNotEmpty) ...[
+          if (_cur != null) ...[
             const SizedBox(height: 8),
             Wrap(spacing: 10, runSpacing: 8, children: [
               FilledButton.icon(
@@ -2612,8 +2618,12 @@ const VerticalDivider(width: 6),
     _client = null;
     if (old != null) unawaited(old.dispose());
     if (mounted) {
+      /* lot 206quater: the technical line rides along the
+         localized one, the next sighting of the banner tells
+         which wall broke instead of a bare label */
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(widget.translator('pdf-sandbox-alerte'))));
+          content: Text(
+              '${widget.translator('pdf-sandbox-alerte')}\n$msg')));
     }
     /* lot 205: the documents of the tabs lived in the working folder
        of the dead worker, the respawn hands them over again, the
