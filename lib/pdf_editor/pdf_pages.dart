@@ -43,12 +43,12 @@
    its render_worker/ subfolder, the shared confinement module is
    core/os_sandbox ( it also serves the network worker ).
    SPDX-License-Identifier: MIT. */
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show Completer, Timer, unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui show Image;
+import 'dart:ui' as ui show Image, PixelFormat, decodeImageFromPixels;
 import 'dart:ui' show Offset, Rect;
 import 'package:flutter/rendering.dart'
     show RenderBox, RenderRepaintBoundary;
@@ -4493,6 +4493,12 @@ class _SandboxPageState extends State<_SandboxPage> {
   bool _loading = false;
   String? _key;
 
+  /* lot 206douzecier: the gpu texture of the raw crop tile: the
+     worker answers the BGRA clip natively rendered, the parent
+     owns the decode and the native memory, the old texture leaves
+     with the swap */
+  ui.Image? _raw;
+
   /* the content of the tile on stage ( path, page, rotation, lot
      205 ): a sharper copy of the same content swaps in without a
      flash, a different content clears the stage first */
@@ -4507,6 +4513,14 @@ class _SandboxPageState extends State<_SandboxPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    /* lot 206douzecier: the texture of the last crop leaves with
+       the tile, the native memory never outlives the widget */
+    _raw?.dispose();
+    super.dispose();
   }
 
   @override
@@ -4583,50 +4597,109 @@ class _SandboxPageState extends State<_SandboxPage> {
          stale picture */
       if (!sameContent) _jpeg = null;
     });
-    widget.client
-        .renderJpeg(widget.path, widget.page, scale,
-            rotation: widget.rotation,
-            crop: crop == null
-                ? null
-                : [crop.left, crop.top, crop.width, crop.height])
-        .then((j) {
-      if (!mounted || key != _key) return;
-      if (j != null) {
-        /* the cache keeps a floor: a long zoom never piles the tiles
-           of every step ( lot 205 ) */
-        if (widget.cache.length > widget.cacheLimit) {
-          widget.cache.clear();
-        }
-        widget.cache[key] = j;
-        /* lot 206undecier: the tile lands, its size in K walks to
-           the pill of the zoom */
-        widget.onTile?.call(j.lengthInBytes ~/ 1024);
-      }
-      /* lot 206undecier: the empty answer counts its failure in
-         the pill before the retry */
-      if (j == null) widget.onTileError?.call();
-      setState(() {
-        _loading = false;
-        if (j != null) {
-          _jpeg = j;
-          _attempts = 0;
+    /* lot 206douzecier: the crop rides the raw road, the whole
+       page keeps the JPEG road: the BGRA clip of the worker lands
+       in seconds ( pdfium renders it natively ), the pure Dart
+       JPEG of a zoomed crop asked half a minute to minutes of the
+       debug VM and never landed inside the window of the client */
+    if (crop != null) {
+      widget.client
+          .renderRaw(widget.path, widget.page, scale,
+              rotation: widget.rotation,
+              crop: [crop.left, crop.top, crop.width, crop.height])
+          .then((t) {
+        if (!mounted || key != _key) return;
+        if (t == null) {
+          _tileFailed();
           return;
         }
-        /* a render that fails ( the worker died, the document left )
-           tries again: lot 206 walks the death of a worker through
-           a slow road ( the watchdog sees it in three seconds, the
-           respawn and the re-opening of the documents take a few
-           more ), the eight spaced retries of the tile cover the
-           return of the renderer */
-        if (_attempts < 8) {
-          _attempts++;
-          _key = null;
-          Timer(Duration(milliseconds: 500 + _attempts * 500), () {
-            if (mounted) _load();
+        _decodeBgra(t).then((img) {
+          if (!mounted || key != _key) {
+            img?.dispose();
+            return;
+          }
+          if (img == null) {
+            _tileFailed();
+            return;
+          }
+          /* lot 206undecier: the tile lands, its size in K walks
+             to the pill of the zoom */
+          widget.onTile?.call(t.pixels.lengthInBytes ~/ 1024);
+          final old = _raw;
+          setState(() {
+            _loading = false;
+            _raw = img;
+            _attempts = 0;
           });
-        }
+          old?.dispose();
+        });
+      });
+      return;
+    }
+    widget.client
+        .renderJpeg(widget.path, widget.page, scale,
+            rotation: widget.rotation)
+        .then((j) {
+      if (!mounted || key != _key) return;
+      if (j == null) {
+        _tileFailed();
+        return;
+      }
+      /* the cache keeps a floor: a long zoom never piles the tiles
+         of every step ( lot 205 ) */
+      if (widget.cache.length > widget.cacheLimit) {
+        widget.cache.clear();
+      }
+      widget.cache[key] = j;
+      /* lot 206undecier: the tile lands, its size in K walks to
+         the pill of the zoom */
+      widget.onTile?.call(j.lengthInBytes ~/ 1024);
+      setState(() {
+        _loading = false;
+        _jpeg = j;
+        _attempts = 0;
       });
     });
+  }
+
+  /* lot 206douzecier: the failed answer of a tile walks the same
+     road whatever the payload: the pill counts the failure, the
+     spaced retries cover the return of the renderer */
+  void _tileFailed() {
+    /* lot 206undecier: the empty answer counts its failure in the
+       pill before the retry */
+    widget.onTileError?.call();
+    setState(() {
+      _loading = false;
+      /* a render that fails ( the worker died, the document left )
+         tries again: lot 206 walks the death of a worker through
+         a slow road ( the watchdog sees it in three seconds, the
+         respawn and the re-opening of the documents take a few
+         more ), the eight spaced retries of the tile cover the
+         return of the renderer */
+      if (_attempts < 8) {
+        _attempts++;
+        _key = null;
+        Timer(Duration(milliseconds: 500 + _attempts * 500), () {
+          if (mounted) _load();
+        });
+      }
+    });
+  }
+
+  /* lot 206douzecier: the BGRA buffer of the worker walks to a gpu
+     texture, the raster thread owns the copy, a broken buffer
+     answers like a failed render */
+  Future<ui.Image?> _decodeBgra(PdfRawTile t) {
+    final c = Completer<ui.Image?>();
+    try {
+      ui.decodeImageFromPixels(
+          t.pixels, t.width, t.height, ui.PixelFormat.bgra8888,
+          (img) => c.complete(img));
+    } catch (_) {
+      c.complete(null);
+    }
+    return c.future;
   }
 
   @override
@@ -4639,17 +4712,22 @@ class _SandboxPageState extends State<_SandboxPage> {
     return Container(
       color: crop ? null : Colors.white,
       alignment: Alignment.center,
-      child: _jpeg == null
-          ? (crop
-              ? const SizedBox.shrink()
-              : (_loading
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.broken_image, color: Colors.grey)))
-          : Image.memory(_jpeg!,
-              fit: BoxFit.contain, gaplessPlayback: true),
+      /* lot 206douzecier: the raw crop fills its frame ( the box
+         of the overlay wears the aspect of the crop ), the bytes
+         land as a gpu texture, the base tiles keep their JPEG */
+      child: _raw != null
+          ? RawImage(image: _raw, fit: BoxFit.fill)
+          : (_jpeg == null
+              ? (crop
+                  ? const SizedBox.shrink()
+                  : (_loading
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.broken_image, color: Colors.grey)))
+              : Image.memory(_jpeg!,
+                  fit: BoxFit.contain, gaplessPlayback: true)),
     );
   }
 }
