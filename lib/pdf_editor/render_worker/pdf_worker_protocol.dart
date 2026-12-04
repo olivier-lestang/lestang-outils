@@ -66,13 +66,19 @@ class WorkerDoc {
 /// renders the whole page; [raw] asks the BGRA buffer of the
 /// pixels instead of an encoded JPEG: the pure Dart encoder asks
 /// half a minute to minutes of a debug VM for the crop of a
-/// zoomed page, the raw answer lands in seconds.
+/// zoomed page, the raw answer lands in seconds. [pri] ( lot
+/// 206vingthuitier ) names the priority in the queue of the
+/// worker: 0 the page on stage, 1 the neighbour of the implicit
+/// scrolling, 2 the thumbnails of the rail, a call without pri (
+/// the open, the reads of the user, the base of the continuous
+/// view ) walks first.
 Map<String, dynamic> renderCmd(String path, int page, double scale,
         {int rot = 0,
         bool invert = false,
         List<double>? crop,
-        bool raw = false}) =>
-    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert, 'crop': crop, 'raw': raw};
+        bool raw = false,
+        int pri = 0}) =>
+    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert, 'crop': crop, 'raw': raw, 'pri': pri};
 
 /* lot 206douzecier: the raw answer of a crop render, the BGRA
    buffer of the visible area with its size in pixels: pdfium
