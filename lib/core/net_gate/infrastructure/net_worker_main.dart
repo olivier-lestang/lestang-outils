@@ -18,6 +18,27 @@ import '../../file_channel/file_channel.dart';
 import '../../launch_modes.dart' show kNetWorkerArg;
 import '../domain/net_policy.dart';
 
+/* lot 208: the width of one pass: the requests of a pass answer in
+   waves of [kNetPassWidth] parallel calls, the weather screen reads
+   its nine cities at once and the sequential await of the old loop
+   chained them ( ~7 s for a refresh, and one dns lookup and one tls
+   handshake per city on top of it ) */
+const int kNetPassWidth = 8;
+
+/// The waves of one pass ( lot 208 ): the requests answer in groups
+/// of [kNetPassWidth], the tail keeps its own shorter wave. Pure and
+/// tested: the loop of the worker slices the files of its pass with
+/// it, the order inside a wave never matters ( every answer carries
+/// its id ).
+List<List<File>> netPassWaves(List<File> files) {
+  final waves = <List<File>>[];
+  for (var i = 0; i < files.length; i += kNetPassWidth) {
+    waves.add(files.sublist(
+        i, i + kNetPassWidth > files.length ? files.length : i + kNetPassWidth));
+  }
+  return waves;
+}
+
 /// One HTTP answer as a JSON map for the parent process.
 Map<String, dynamic> _responseToMap(HttpClientResponse res, Uint8List body,
     String finalUrl) {
@@ -31,14 +52,14 @@ Map<String, dynamic> _responseToMap(HttpClientResponse res, Uint8List body,
 }
 
 /// Fetches [url] with the policy re-checked at every step, returns
-/// the response map or an error map.
+/// the response map or an error map. The [client] belongs to the
+/// loop of the worker ( lot 208 ): its keep-alive pool carries the
+/// dns lookup and the tls handshake of a whole refresh, the client
+/// per call of the lot 195 paid them again for every city.
 Future<Map<String, dynamic>> _httpGet(String url,
-    Map<String, String>? headers, NetPolicy policy) async {
+    Map<String, String>? headers, NetPolicy policy, HttpClient client) async {
   var current = url;
   var redirects = 0;
-  final client = HttpClient()
-    ..connectionTimeout = policy.timeout
-    ..autoUncompress = true;
   try {
     while (true) {
       final v = policy.checkUrl(current);
@@ -75,13 +96,59 @@ Future<Map<String, dynamic>> _httpGet(String url,
     }
   } catch (e) {
     return {'ok': false, 'error': '$e'};
-  } finally {
-    client.close(force: true);
+  }
+}
+
+/* lot 208: one request of a wave: the file dies in its own handler,
+   the answer lands in out/ with its id, a half written request
+   waits the next pass; the handler never throws, a wave of
+   Future.wait always completes */
+Future<void> _answerOne(File f, String workDir, String prefix, String token,
+    NetPolicy policy, HttpClient client) async {
+  try {
+    final name = f.path.split(RegExp(r'[\\/]')).last;
+    /* only the requests of this session are read ( lot 191 ) */
+    if (!name.startsWith(prefix)) {
+      f.deleteSync();
+      return;
+    }
+    final id = int.tryParse(name.substring(prefix.length, name.length - 5));
+    final r = parseResponse(f.readAsStringSync());
+    f.deleteSync();
+    if (r == null || id == null || r['token'] != token) return;
+    Map<String, dynamic> res;
+    final cmd = r['cmd'];
+    if (cmd == 'ping') {
+      res = {'ok': true, 'pong': true};
+    } else if (cmd == 'httpget') {
+      final url = r['url'];
+      if (url is! String) {
+        res = {'ok': false, 'error': 'no url'};
+      } else {
+        final h = r['headers'];
+        res = await _httpGet(
+            url,
+            h is Map
+                ? h.map((k, v) => MapEntry('$k', '$v'))
+                : null,
+            policy,
+            client);
+      }
+    } else {
+      res = {'ok': false, 'error': 'unknown cmd'};
+    }
+    res['id'] = id;
+    res['token'] = token;
+    File('$workDir/out/${responseFileName(token, id)}')
+        .writeAsStringSync(encodeRequest(res));
+  } catch (_) {
+    /* a half written request waits the next pass */
   }
 }
 
 /// Reads the requests of the in/ folder, answers in out/, forever.
-/// The loop wakes every 20 ms, exits on a stop file.
+/// The loop wakes every 20 ms, exits on a stop file, and answers a
+/// pass in waves of eight parallel calls ( lot 208 ).
 Future<void> runNetWorker(List<String> args) async {
   final workDir = args.isNotEmpty && args.first == kNetWorkerArg && args.length > 1
       ? args[1]
@@ -98,6 +165,13 @@ Future<void> runNetWorker(List<String> args) async {
   inDir.createSync(recursive: true);
   outDir.createSync(recursive: true);
   final prefix = 'req-$token-';
+  /* lot 208: one client for the life of the worker: its keep-alive
+     pool carries the connections of the whole session, the dns
+     lookup and the tls handshake of a host are paid once per
+     refresh instead of once per city */
+  final http = HttpClient()
+    ..connectionTimeout = policy.timeout
+    ..autoUncompress = true;
   while (true) {
     List<File> files;
     try {
@@ -105,45 +179,13 @@ Future<void> runNetWorker(List<String> args) async {
     } catch (_) {
       files = const [];
     }
-    for (final f in files) {
-      try {
-        final name = f.path.split(RegExp(r'[\\/]')).last;
-        /* only the requests of this session are read ( lot 191 ) */
-        if (!name.startsWith(prefix)) {
-          f.deleteSync();
-          continue;
-        }
-        final id = int.tryParse(name.substring(prefix.length, name.length - 5));
-        final r = parseResponse(f.readAsStringSync());
-        f.deleteSync();
-        if (r == null || id == null || r['token'] != token) continue;
-        Map<String, dynamic> res;
-        final cmd = r['cmd'];
-        if (cmd == 'ping') {
-          res = {'ok': true, 'pong': true};
-        } else if (cmd == 'httpget') {
-          final url = r['url'];
-          if (url is! String) {
-            res = {'ok': false, 'error': 'no url'};
-          } else {
-            final h = r['headers'];
-            res = await _httpGet(
-                url,
-                h is Map
-                    ? h.map((k, v) => MapEntry('$k', '$v'))
-                    : null,
-                policy);
-          }
-        } else {
-          res = {'ok': false, 'error': 'unknown cmd'};
-        }
-        res['id'] = id;
-        res['token'] = token;
-        File('$workDir/out/${responseFileName(token, id)}')
-            .writeAsStringSync(encodeRequest(res));
-      } catch (_) {
-        /* a half written request waits the next pass */
-      }
+    /* lot 208: the requests of one pass answer in waves, the ones
+       that land during a wave wait the next pass ( 20 ms ) */
+    for (final wave in netPassWaves(files)) {
+      await Future.wait([
+        for (final f in wave)
+          _answerOne(f, workDir, prefix, token, policy, http),
+      ]);
     }
     await Future<void>.delayed(const Duration(milliseconds: 20));
   }
