@@ -121,8 +121,16 @@ Future<void> runPdfWorker(List<String> args) async {
         /* the rotation of the tile bakes into the pixels ( lot
            182 ): an odd number of quarter turns swaps the axes */
         final swap = rot is int && (rot & 1) == 1;
-        final w = ((swap ? p.height : p.width) * scale).round();
-        final h = ((swap ? p.width : p.height) * scale).round();
+        /* lot 205: the zoom asks its tiles at the scale of the zoom,
+           the clamp keeps a giant zoom inside a sane buffer */
+        final w = ((swap ? p.height : p.width) * scale)
+            .round()
+            .clamp(1, 8192)
+            .toInt();
+        final h = ((swap ? p.width : p.height) * scale)
+            .round()
+            .clamp(1, 8192)
+            .toInt();
         final rendered = await p.render(width: w, height: h);
         /* pdfrx stays silent on a failed render: the page answers
            its error */
