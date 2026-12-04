@@ -1,0 +1,519 @@
+/* The main of the confined render worker ( lot 181 ): the same executable
+   relaunched with --pdf-worker <workDir> parses and renders the PDF
+   files inside the OS sandbox. The main process never runs pdfium on
+   an untrusted file itself: a memory corruption in pdfium stays in
+   the confined child, it cannot reach the memory, the files or the
+   UI of the app.
+   The lot 186 extends the protocol with the reading requests: the
+   text search ( the hits with their character rects ), the outline
+   and the links, all read by pdfium inside the sandbox, plus the
+   invert flag of the render for the night mode.
+   The lot 187 adds the docinfo request: the raw bytes of the file
+   are scanned ( latin1 plus the inflated streams ) by the pure
+   domain of pdf_docinfo. The lot 191 adds the session token: the
+   worker reads only the request files that carry its own token and
+   repeats the token in every response, a file planted in the
+   working folder by another process is ignored.
+   Lot 199: the folder is the render worker of the PDF editor, the
+   name "sandbox" was confusing ( the confinement itself is the
+   shared module core/os_sandbox, it also serves the network
+   worker of the internet tools ).
+   SPDX-License-Identifier: MIT. */
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:pdfrx/pdfrx.dart';
+
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
+    show findHits, invertBgra, mergeRects;
+import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
+    show scanDocInfo;
+import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart'
+    show bgraToJpeg;
+import 'pdf_worker_protocol.dart';
+
+/// One outline node as the JSON map the parent parses.
+Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
+      'title': n.title,
+      'page': n.dest?.pageNumber ?? 1,
+      'children': [for (final c in n.children) outlineNodeToMap(c)],
+    };
+
+/* lot 206octier: the render of one sub-region of the page, the
+   architecture of the mature readers: the rect walks in display
+   points, the scale of the zoom maps it into the pixels of the
+   full page, and pdfrx answers the pixels of the crop alone (
+   its fullWidth keeps the scale ). The clamp of the lot 205 stays:
+   a giant zoom never crosses the sane buffer. No dart:math here,
+   two ifs keep the min and the floor of every edge.
+   Lot 206nonier: pdfrx 3.2.0 names its rendered image PdfImage (
+   the PdfPageImage of the old docs does not exist ), the answer
+   of render is a Future<PdfImage?>. */
+Future<PdfImage?> _renderCrop(
+    PdfPage p, List<double> pts, double scale, bool swap) async {
+  final dispW = swap ? p.height : p.width;
+  final dispH = swap ? p.width : p.height;
+  var vs = scale;
+  if (dispW > 0 && 8192 / dispW < vs) vs = 8192 / dispW;
+  if (dispH > 0 && 8192 / dispH < vs) vs = 8192 / dispH;
+  if (vs <= 0) return null;
+  final fw = (dispW * vs).round();
+  final fh = (dispH * vs).round();
+  if (fw < 1 || fh < 1) return null;
+  var x = (pts[0] * vs).round();
+  var y = (pts[1] * vs).round();
+  var w = (pts[2] * vs).round();
+  var h = (pts[3] * vs).round();
+  if (x < 0) x = 0;
+  if (x > fw - 1) x = fw - 1;
+  if (y < 0) y = 0;
+  if (y > fh - 1) y = fh - 1;
+  if (w < 1) w = 1;
+  if (w > fw - x) w = fw - x;
+  if (h < 1) h = 1;
+  if (h > fh - y) h = fh - y;
+  return p.render(
+      x: x,
+      y: y,
+      width: w,
+      height: h,
+      fullWidth: fw.toDouble(),
+      fullHeight: fh.toDouble());
+}
+
+/// Inflates the FlateDecode streams of a raw PDF text: the markers
+/// of the dangerous entries hide inside the compressed streams too.
+/// Only the chunks under 4 Mo are tried, a broken stream is skipped.
+String inflateStreams(String raw, List<int> bytes) {
+  final out = StringBuffer();
+  var pos = 0;
+  while (true) {
+    final k = raw.indexOf('stream', pos);
+    if (k < 0) break;
+    var a = k + 6;
+    if (a < raw.length && raw.codeUnitAt(a) == 13) a++;
+    if (a < raw.length && raw.codeUnitAt(a) == 10) a++;
+    final e = raw.indexOf('endstream', a);
+    if (e < 0) break;
+    pos = e + 9;
+    if (e - a > 4 * 1024 * 1024 || e <= a) continue;
+    try {
+      /* ZLibDecoder comes from dart:io: its method is convert */
+      final dec = ZLibDecoder().convert(bytes.sublist(a, e));
+      out.write(latin1.decode(dec));
+    } catch (_) {
+      /* not a zlib stream: the next marker is looked for */
+    }
+  }
+  return out.toString();
+}
+
+/// Reads the requests of the in/ folder, answers in out/, forever.
+Future<void> runPdfWorker(List<String> args) async {
+  final workDir = args.length > 1 && args.first == '--pdf-worker'
+      ? args[1]
+      : '';
+  /* lot 191: the session token comes with the working directory */
+  final token = args.length > 2 ? args[2] : '';
+  if (workDir.isEmpty) {
+    stderr.writeln('usage: --pdf-worker <workDir> [token]');
+    exit(64);
+  }
+  /* lot 206dixseptier: the confined worker cannot write outside its
+     working folder, but its story lives INSIDE it: every step of
+     the boot and of the loop lands in worker-debug.log at the root
+     of the workDir, and the parent relays the lines to its own
+     debug log, a mute child tells its silence instead of costing a
+     guess */
+  File? _workerDebugLog;
+  void wlog(String line) {
+    try {
+      _workerDebugLog ??= File('$workDir/worker-debug.log');
+      _workerDebugLog!.writeAsStringSync(
+          '${DateTime.now().toIso8601String()} $line\n',
+          mode: FileMode.append);
+    } catch (_) {
+      /* the log never breaks the worker */
+    }
+  }
+
+  wlog('worker up token=$token');
+  /* lot 206dixseptier: the init of pdfium rides the log too, a hang
+     or a throw of the native loader reads here */
+  await pdfrxFlutterInitialize();
+  wlog('pdfium ready');
+  final docs = <String, PdfDocument>{};
+  final inDir = Directory('$workDir/in');
+  final outDir = Directory('$workDir/out');
+  /* lot 206vingttroisier: a worker that cannot create its folders
+     dies LOUD and FAST. The unhandled exception of the run of the
+     206vingtdeuxier killed the root isolate alone, the engine
+     kept pumping a zombie and the parent waited the whole minute
+     for an answer that no isolate could write. The refusal rides
+     the stderr ( the inherited pipe of the spawn carries it to
+     the debug log of the parent ) and the process exits at once,
+     the watchdog reads the death on its next pass. */
+  try {
+    inDir.createSync(recursive: true);
+    outDir.createSync(recursive: true);
+  } catch (e) {
+    // ignore: avoid_print
+    print('worker folders refused: $e');
+    exit(1);
+  }
+  wlog('folders ready');
+
+  Future<Map<String, dynamic>> handle(Map<String, dynamic> r) async {
+    final cmd = r['cmd'];
+    if (cmd == 'ping') return {'ok': true, 'pong': true};
+    if (cmd == 'open') {
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'no path'};
+      try {
+        final doc = await PdfDocument.openFile(path);
+        docs[path] = doc;
+        return {
+          'ok': true,
+          'doc': WorkerDoc(path, doc.pages.length, [
+              for (final p in doc.pages) [p.width, p.height],
+            ]).toMap(),
+        };
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'render') {
+      final path = r['path'];
+      final page = r['page'];
+      final scale = r['scale'];
+      final rot = r['rot'];
+      final invert = r['invert'] == true;
+      if (path is! String || page is! int || scale is! num) {
+        return {'ok': false, 'error': 'bad args'};
+      }
+      /* lot 206octier: the crop walks the rect of the visible area
+         in display points ( left, top, width, height, the axes
+         already swapped by the rotation ), a request without it
+         keeps the whole page on the road of the lot 205 */
+      var cropPts = const <double>[];
+      final rawCrop = r['crop'];
+      if (rawCrop is List &&
+          rawCrop.length == 4 &&
+          rawCrop.every((v) => v is num && v >= 0)) {
+        cropPts = [for (final v in rawCrop) (v as num).toDouble()];
+      }
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final p = doc.pages[page - 1];
+        /* the rotation of the tile bakes into the pixels ( lot
+           182 ): an odd number of quarter turns swaps the axes */
+        final swap = rot is int && (rot & 1) == 1;
+        /* lot 205: the zoom asks its tiles at the scale of the zoom,
+           the clamp keeps a giant zoom inside a sane buffer */
+        final w = ((swap ? p.height : p.width) * scale)
+            .round()
+            .clamp(1, 8192)
+            .toInt();
+        final h = ((swap ? p.width : p.height) * scale)
+            .round()
+            .clamp(1, 8192)
+            .toInt();
+        /* lot 206vingtseptier: the base road of the tile ( the
+           thumbnails, the continuous view, the base of the zoom )
+           rides fullWidth/fullHeight: in pdfrx 3.x the pair
+           width/height names the SUB-AREA of the page in pixels (
+           the corner at the origin, 72 dpi ), the run read a corner
+           of the page in every thumbnail. The pair
+           fullWidth/fullHeight names the virtual size the whole
+           page scales into, the same road the crop rides since the
+           lot 205 */
+        final rendered = cropPts.length == 4
+            ? await _renderCrop(
+                p, cropPts, (scale as num).toDouble(), swap)
+            : await p.render(
+                fullWidth: w.toDouble(), fullHeight: h.toDouble());
+        /* pdfrx stays silent on a failed render: the page answers
+           its error */
+        if (rendered == null) {
+          return {'ok': false, 'error': 'render failed'};
+        }
+        /* lot 206douzecier: a raw render answers the BGRA buffer
+           alone, no encoder rides the tile: pdfium renders the clip
+           natively in a blink, while the pure Dart JPEG of the
+           crop of a zoomed page ( around 1.7 megapixels ) asked
+           half a minute to minutes of the debug VM, the tile
+           never landed inside the window of the client. The parent
+           uploads the bytes to the gpu, the zoom reads sharp
+           behind the debounce, the small base tiles keep the JPEG
+           road of the lot 181 */
+        if (r['raw'] == true) {
+          final w = rendered.width;
+          final h = rendered.height;
+          final b64 = base64Encode(rendered.pixels);
+          rendered.dispose();
+          return {'ok': true, 'raw': b64, 'w': w, 'h': h};
+        }
+        /* lot 206: the inversion died with the night mode, the
+           plain pixels walk to the encoder without a copy: the
+           peak of one boosted tile halves, the worker stays under
+           the memory cap of its job */
+        final pixels = invert
+            ? Uint8List.fromList(rendered.pixels)
+            : rendered.pixels;
+        /* the night mode of the lot 186 inverts the pixels before
+           the encode */
+        if (invert) invertBgra(pixels);
+        /* lot 206septier: 80 for the tiles of the zoom, the page
+           reads sharp and the encode of the worker drops a notch */
+        final jpeg = bgraToJpeg(
+            (pixels, rendered.width, rendered.height, 80));
+        /* lot 206nonier: the PdfImage of pdfrx carries the raw
+           buffer, its contract asks a dispose after use: the
+           native memory of every tile leaves with the encode done,
+           the peak of the worker stays flat ( the encode reads the
+           pixels before, the copy of the invert path owns its
+           bytes ) */
+        rendered.dispose();
+        if (jpeg == null) return {'ok': false, 'error': 'render failed'};
+        return {'ok': true, 'jpeg': base64Encode(jpeg)};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'search') {
+      final path = r['path'];
+      final query = r['query'];
+      if (path is! String || query is! String) {
+        return {'ok': false, 'error': 'bad args'};
+      }
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final hits = <Map<String, dynamic>>[];
+        for (var pi = 0; pi < doc.pages.length; pi++) {
+          final p = doc.pages[pi];
+          String? text;
+          try {
+            text = await p.loadSearchText();
+          } catch (_) {
+            /* a page without a search text falls back to the raw */
+          }
+          text ??= (await p.loadText())?.fullText;
+          if (text == null || text.isEmpty) continue;
+          final found = findHits(text, query);
+          if (found.isEmpty) continue;
+          final raw = await p.loadText();
+          final charRects = raw?.charRects ?? const [];
+          for (final h in found) {
+            final rects = <List<double>>[];
+            final end = h.start + h.length;
+            for (var ci = h.start; ci < end && ci < charRects.length; ci++) {
+              final cr = charRects[ci];
+              /* the rects leave in PDF page coordinates ( y up ),
+                 the parent converts them to its display frame */
+              rects.add([cr.left, cr.top, cr.right, cr.bottom]);
+            }
+            hits.add({
+              'page': pi + 1,
+              'start': h.start,
+              'len': h.length,
+              'rects': mergeRects(rects),
+            });
+          }
+        }
+        return {'ok': true, 'hits': hits};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'outline') {
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final nodes = await doc.loadOutline();
+        return {
+          'ok': true,
+          'outline': [for (final n in nodes) outlineNodeToMap(n)],
+        };
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'links') {
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final links = <Map<String, dynamic>>[];
+        for (var pi = 0; pi < doc.pages.length; pi++) {
+          final p = doc.pages[pi];
+          try {
+            final ls = await p.loadLinks(compact: true);
+            for (final l in ls) {
+              links.add({
+                'page': pi + 1,
+                'rects': [
+                  for (final rc in l.rects)
+                    [rc.left, rc.top, rc.right, rc.bottom],
+                ],
+                'url': l.url?.toString(),
+                'dest': l.dest?.pageNumber,
+              });
+            }
+          } catch (_) {
+            /* a page without readable annotations answers nothing */
+          }
+        }
+        return {'ok': true, 'links': links};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'docinfo') {
+      /* lot 187: the trust panel, the raw bytes of the file scanned
+         by the pure domain, the page count from pdfium */
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      try {
+        final bytes = File(path).readAsBytesSync();
+        final raw = latin1.decode(bytes) + inflateStreams(latin1.decode(bytes), bytes);
+        final doc = docs[path];
+        final info = scanDocInfo(raw, pageCount: doc?.pages.length ?? 0);
+        return {'ok': true, 'info': info.toMap()};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'close') {
+      final path = r['path'];
+      final doc = path is String ? docs.remove(path) : null;
+      doc?.dispose();
+      return {'ok': true};
+    }
+    return {'ok': false, 'error': 'unknown cmd'};
+  }
+
+  /* lot 206dixseptier: the throttles of the error lines of the
+     scan, a broken folder or a half written request would spam the
+     log every twenty milliseconds */
+  int _scanErrors = 0;
+  int _reqErrors = 0;
+
+  /* lot 206vingtsixier: one scan at a time. The periodic timer
+     fires every twenty milliseconds into an async scan, the open
+     handler of a big file suspends for seconds while its request
+     file still sits on the folder: every next tick read the same
+     request again and relaunched it, the run of the lot
+     206vingtcinqier traced the same open handled seventy five
+     times inside one minute, its storm of duplicated answers met
+     the sixty seconds timeout of the parent and the first page
+     froze with it ( the crash of the typed rate landed in the
+     same storm ). The guard below keeps one pass at a time, the
+     request file dies inside its own pass before the next pass
+     can read it again */
+  bool _scanning = false;
+
+  Future<void> _scanPass() async {
+    List<File> files;
+    try {
+      files = inDir.listSync().whereType<File>().toList();
+    } catch (e) {
+      /* lot 206dixseptier: a poll that cannot read its folder says
+         so, the silence of a mute child reads here */
+      if (_scanErrors < 10) {
+        _scanErrors++;
+        wlog('scan failed: $e');
+      }
+      return;
+    }
+    final prefix = 'req-$token-';
+    /* lot 206vingthuitier: the pass reads every request first,
+       then walks them BY PRIORITY: the single worker serializes
+       every render of the editor ( the thumbnails of the rail,
+       the base tiles, the sharp whole pages of the zoom ), the
+       file order of the folder ( alphabetical names, req-...-10
+       walks before req-...-2 ) never owns the queue again. The
+       renders carry their pri ( 0 the page on stage, 1 the
+       neighbour, 2 the thumbnails ), a call without pri ( the
+       open, the reads of the user ) walks first, the id keeps
+       the order inside a priority */
+    final reqs = <Map<String, dynamic>>[];
+    final reqFiles = <File>[];
+    for (final f in files) {
+      /* lot 191: only the requests of this session are read, a
+         foreign file stays for its own worker */
+      final name = f.path.split(RegExp(r'[\\/]')).last;
+      if (!name.startsWith(prefix)) continue;
+      try {
+        final r = parseResponse(f.readAsStringSync());
+        if (r == null || r['token'] != token) {
+          f.deleteSync();
+          continue;
+        }
+        reqs.add(r);
+        reqFiles.add(f);
+      } catch (e) {
+        /* a half written request waits the next pass */
+      }
+    }
+    final order = List<int>.generate(reqs.length, (k) => k);
+    order.sort((a, b) {
+      final pa = reqs[a]['pri'] is int ? reqs[a]['pri'] as int : 0;
+      final pb = reqs[b]['pri'] is int ? reqs[b]['pri'] as int : 0;
+      if (pa != pb) return pa.compareTo(pb);
+      final ia = reqs[a]['id'] is int ? reqs[a]['id'] as int : 0;
+      final ib = reqs[b]['id'] is int ? reqs[b]['id'] as int : 0;
+      return ia.compareTo(ib);
+    });
+    for (final k in order) {
+      final f = reqFiles[k];
+      final r = reqs[k];
+      try {
+        final id = r['id'];
+        /* lot 206dixseptier: a request rides the log before its
+           handler, a hang of the open or of the render reads here */
+        wlog('request id=$id cmd=${r['cmd']} seen');
+        final res = await handle(r);
+        if (id is int) {
+          res['id'] = id;
+          res['token'] = token;
+          File('${outDir.path}/${responseFileName(token, id)}')
+              .writeAsStringSync(jsonEncode(res));
+          wlog('answer id=$id written');
+        }
+        f.deleteSync();
+      } catch (e) {
+        /* a half written request waits the next pass */
+        /* lot 206dixseptier: a handler that dies says its reason,
+           throttled like the scan */
+        if (_reqErrors < 10) {
+          _reqErrors++;
+          wlog('request failed: $e');
+        }
+      }
+    }
+  }
+
+  /* the guard wrapper walks AFTER its pass: a local function of
+     the Dart reads only the locals declared BEFORE it ( the
+     lesson of the failed build of the lot 206vingtsixier ) */
+  Future<void> scan() async {
+    if (_scanning) return;
+    _scanning = true;
+    try {
+      await _scanPass();
+    } finally {
+      _scanning = false;
+    }
+  }
+
+  Timer.periodic(const Duration(milliseconds: 20), (_) => scan());
+  /* the worker lives until the parent kills it */
+  await Completer<void>().future;
+}

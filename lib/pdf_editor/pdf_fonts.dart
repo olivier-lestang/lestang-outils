@@ -23,7 +23,6 @@
    order, the numbers and the Latin inside them keep their own
    order. All under an MIT or related Apache license.
    SPDX-License-Identifier: MIT. */
-import 'dart:convert';
 import 'dart:typed_data';
 
 /* the refusal of the fonts: a broken asset throws one clear

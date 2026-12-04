@@ -1,0 +1,114 @@
+/* The protocol of the confined render worker ( lot 181 ): one JSON request
+   per file in the in/ folder of the working directory, one JSON
+   response per file in out/, the ids keep the pairs. Files instead
+   of pipes: the native spawn of Windows hands no pipe to Dart.
+   Pure code, the test suite walks it.
+   The lot 186 adds the reading requests: search ( the text of every
+   page with its hit rects in PDF page coordinates ), outline ( the
+   bookmarks as nested maps ) and links ( the link annotations with
+   their rects ), and the invert flag of the render for the night
+   mode. The lot 187 adds the docinfo request ( the trust panel ),
+   the lot 191 adds the session token: the file names carry it and
+   every response repeats it, a file planted in the working folder
+   by another process cannot spoof an answer. The lot 195 factors
+   the channel out to core/file_channel. Lot 199: the folder is
+   the render worker of the PDF editor, the name "sandbox" was
+   confusing ( the confinement itself is the shared module
+   core/os_sandbox, it also serves the network worker of the
+   internet tools ).
+   SPDX-License-Identifier: MIT. */
+import 'dart:typed_data';
+
+export 'package:lestang_outils/core/file_channel/file_channel.dart';
+
+/// One document opened inside the worker.
+class WorkerDoc {
+  WorkerDoc(this.path, this.pageCount, this.sizes);
+
+  final String path;
+  final int pageCount;
+
+  /// The width and height of every page, in points.
+  final List<List<double>> sizes;
+
+  Map<String, dynamic> toMap() => {
+        'path': path,
+        'pages': pageCount,
+        'sizes': sizes,
+      };
+
+  static WorkerDoc? fromMap(Map<String, dynamic> m) {
+    final path = m['path'];
+    final pages = m['pages'];
+    if (path is! String || pages is! int) return null;
+    final raw = m['sizes'];
+    final sizes = <List<double>>[];
+    if (raw is List) {
+      for (final s in raw) {
+        if (s is List && s.length == 2) {
+          sizes.add([(s[0] as num).toDouble(), (s[1] as num).toDouble()]);
+        }
+      }
+    }
+    return WorkerDoc(path, pages, sizes);
+  }
+}
+
+/* lot 195: the file names, the JSON encode/decode and the session
+   token moved to the shared core/file_channel ( the net worker uses
+   the same channel ), they stay re-exported here for the callers of
+   the PDF worker. */
+
+/// The render request ( lot 181/182, invert of the lot 186, crop
+/// of the 206octier, raw of the 206douzecier ): [crop] walks the
+/// rect of the visible area in display points ( left, top, width,
+/// height, the axes already swapped by the rotation ), null
+/// renders the whole page; [raw] asks the BGRA buffer of the
+/// pixels instead of an encoded JPEG: the pure Dart encoder asks
+/// half a minute to minutes of a debug VM for the crop of a
+/// zoomed page, the raw answer lands in seconds. [pri] ( lot
+/// 206vingthuitier ) names the priority in the queue of the
+/// worker: 0 the page on stage, 1 the neighbour of the implicit
+/// scrolling, 2 the thumbnails of the rail, a call without pri (
+/// the open, the reads of the user, the base of the continuous
+/// view ) walks first.
+Map<String, dynamic> renderCmd(String path, int page, double scale,
+        {int rot = 0,
+        bool invert = false,
+        List<double>? crop,
+        bool raw = false,
+        int pri = 0}) =>
+    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert, 'crop': crop, 'raw': raw, 'pri': pri};
+
+/* lot 206douzecier: the raw answer of a crop render, the BGRA
+   buffer of the visible area with its size in pixels: pdfium
+   renders the clip natively in a blink, no encode rides the
+   answer, the parent uploads the bytes to the gpu and the zoom
+   reads sharp behind the debounce. Pure value, the test suite
+   walks it */
+class PdfRawTile {
+  final Uint8List pixels;
+  final int width;
+  final int height;
+  const PdfRawTile(this.pixels, this.width, this.height);
+}
+
+/// The search request ( lot 186 ): the worker answers the hits of
+/// every page with their merged character rects in PDF page
+/// coordinates ( y up ).
+Map<String, dynamic> searchCmd(String path, String query) =>
+    {'cmd': 'search', 'path': path, 'query': query};
+
+/// The outline request ( lot 186 ): nested maps title/page/children.
+Map<String, dynamic> outlineCmd(String path) =>
+    {'cmd': 'outline', 'path': path};
+
+/// The links request ( lot 186 ): one map per link with page, rects
+/// in PDF page coordinates, url and dest.
+Map<String, dynamic> linksCmd(String path) => {'cmd': 'links', 'path': path};
+
+/// The docinfo request ( lot 187 ): the worker scans the raw bytes of
+/// the file ( Info dictionary, encryption, JavaScript, open action,
+/// signature ) and answers the map of a DocInfo.
+Map<String, dynamic> docInfoCmd(String path) =>
+    {'cmd': 'docinfo', 'path': path};

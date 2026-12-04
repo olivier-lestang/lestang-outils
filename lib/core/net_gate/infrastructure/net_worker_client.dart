@@ -1,0 +1,206 @@
+/* The client of the confined network worker ( lot 195 ): the app
+   spawns the same executable with --net-worker inside the OS sandbox
+   with network access ( the profile forCurrent(netAccess: true) ) and
+   talks to it through the file channel with a session token ( lot
+   191 ), the working folder is locked to the current user before the
+   child starts, a watchdog checks the confinement every three
+   seconds and kills the child on a violation, a child that simply
+   died ( lot 206 ) respawns without an alarm. When the worker cannot
+   start the gate falls back to the direct transport.
+   SPDX-License-Identifier: MIT. */
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import '../../file_channel/file_channel.dart';
+import '../../launch_modes.dart' show kNetWorkerArg;
+import '../../os_sandbox/os_sandbox.dart';
+import '../application/net_gate.dart';
+
+class NetWorkerClient implements NetTransport {
+  NetWorkerClient._(this.process, this.workDir, this.token) {
+    Directory('$workDir/in').createSync(recursive: true);
+    Directory('$workDir/out').createSync(recursive: true);
+  }
+
+  final SandboxedProcess process;
+  final String workDir;
+
+  /// The session token of the lot 191, rides in every file name and
+  /// is validated in every response.
+  final String token;
+  int _id = 0;
+  Timer? _timer;
+  Timer? _watchdog;
+  /* lot 206ter: the poll walks with the work, a dead client never
+     wakes again */
+  bool _fast = false;
+  bool _dead = false;
+  final Map<int, Completer<Map<String, dynamic>>> _pending = {};
+
+  /// Called when the watchdog sees the child leave its confinement:
+  /// the client is already dead, the gate falls back to direct.
+  void Function(String message)? onViolation;
+
+  /// Called when the watchdog sees the child die ( lot 206 ): a
+  /// dead worker is no escape, the client dies quietly and the
+  /// gate respawns, the alarm stays for the true violations.
+  void Function()? onDied;
+
+  /// Spawns the net worker inside the OS sandbox. Throws when no
+  /// confinement is available ( fail closed, lot 191 ): the caller
+  /// falls back to the direct transport.
+  static Future<NetWorkerClient> start() async {
+    /* lot 204: the working folder lives inside the profile folder of
+       the confinement container, the only place of the user profile
+       the child reaches ( the system temp is not one ); without the
+       container the spawn fails closed and the gate falls back to
+       the direct transport */
+    final basePath = await containerWorkDir() ?? Directory.systemTemp.path;
+    final workDir = await Directory(basePath).createTemp('lestang-net-');
+    final token = newSessionToken();
+    await hardenSandboxDir(workDir.path);
+    final profile = SandboxProfile.forCurrent(
+        workDir: workDir.path, readDirs: const [], netAccess: true);
+    final proc = await SandboxedProcess.start(
+        profile, Platform.resolvedExecutable, [kNetWorkerArg, workDir.path, token]);
+    final client = NetWorkerClient._(proc, workDir.path, token);
+    /* lot 206ter: the poll of the answers walks with the work: fast
+       while calls wait, slow once idle */
+    client._schedule();
+    /* lot 206: the walk shortens to three seconds, a dead child
+       comes back before its callers give up */
+    client._watchdog = Timer.periodic(
+        const Duration(seconds: 3), (_) => client._checkConfined());
+    return client;
+  }
+
+  /* lot 206ter: the poll of the answers runs at 20 ms only while
+     calls wait, it slows to half a second once the last answer
+     landed: the empty scan of an idle worker wakes the machine
+     twenty five times less often */
+  void _schedule() {
+    if (_dead) return;
+    final wantFast = _pending.isNotEmpty;
+    if (_timer != null && wantFast == _fast) return;
+    _timer?.cancel();
+    _fast = wantFast;
+    _timer = Timer.periodic(
+        Duration(milliseconds: wantFast ? 20 : 500), (_) => _poll());
+  }
+
+  void _poll() {
+    final out = Directory('$workDir/out');
+    List<File> files;
+    try {
+      files = out.listSync().whereType<File>().toList();
+    } catch (_) {
+      return;
+    }
+    final prefix = 'res-$token-';
+    for (final f in files) {
+      try {
+        final name = f.path.split(RegExp(r'[\\/]')).last;
+        if (!name.startsWith(prefix)) {
+          f.deleteSync();
+          continue;
+        }
+        final r = parseResponse(f.readAsStringSync());
+        f.deleteSync();
+        if (r == null || r['token'] != token) continue;
+        final id = r['id'];
+        if (id is int) {
+          final c = _pending.remove(id);
+          c?.complete(r);
+        }
+      } catch (_) {
+        /* a half written response waits the next pass */
+      }
+    }
+    /* lot 206ter: the poll walks with the work after every pass */
+    _schedule();
+  }
+
+  /* lot 205: the AppContainer child keeps the medium integrity of
+     its parent ( the lot 204 dropped the low integrity token ),
+     the container is the wall, the old integrity rule only guards
+     the builds without a container */
+  Future<void> _checkConfined() async {
+    final pid = process.pid;
+    if (pid == null) return; /* spawned through Process.start */
+    final r = await checkSpawnedConfined(pid);
+    if (r == null) return;
+    /* lot 206: a pid the system cannot open is a dead child, not an
+       escape: the worker died, the client dies quietly and the gate
+       respawns */
+    if (r['alive'] != true) {
+      onDied?.call();
+      await _die();
+      return;
+    }
+    final inJob = r['inJob'] == true;
+    final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
+    final appContainer = r['appContainer'];
+    if (inJob && (appContainer == true || integrity <= 0x1000)) {
+      return;
+    }
+    onViolation?.call('net worker pid $pid out of confinement '
+        '(inJob=$inJob integrity=$integrity appContainer=$appContainer)');
+    await _die();
+  }
+
+  Future<void> _die() async {
+    /* lot 206ter: a dead client never wakes its poll again */
+    _dead = true;
+    _timer?.cancel();
+    _watchdog?.cancel();
+    _timer = null;
+    _watchdog = null;
+    for (final c in _pending.values) {
+      c.complete({'ok': false, 'error': 'sandbox violation'});
+    }
+    _pending.clear();
+    await process.kill();
+    try {
+      Directory(workDir).deleteSync(recursive: true);
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> _send(Map<String, dynamic> r) {
+    final id = ++_id;
+    r['id'] = id;
+    r['token'] = token;
+    final c = Completer<Map<String, dynamic>>();
+    _pending[id] = c;
+    File('$workDir/in/${requestFileName(token, id)}')
+        .writeAsStringSync(encodeRequest(r));
+    /* lot 206ter: a call that waits wakes the fast poll at once */
+    _schedule();
+    return c.future.timeout(const Duration(seconds: 30));
+  }
+
+  @override
+  Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
+    final r = await _send({
+      'cmd': 'httpget',
+      'url': url,
+      if (headers != null) 'headers': headers,
+    });
+    if (r['ok'] != true) {
+      throw NetException('net worker: ${r['error'] ?? 'failed'}');
+    }
+    final body = r['body'];
+    return NetResponse(
+      status: r['status'] is int ? r['status'] as int : 0,
+      body: body is String ? base64Decode(body) : Uint8List(0),
+      contentType: r['contentType'] is String ? r['contentType'] as String : null,
+      finalUrl: r['finalUrl'] is String ? r['finalUrl'] as String : url,
+    );
+  }
+
+  Future<void> dispose() async {
+    if (_timer == null && _watchdog == null) return;
+    await _die();
+  }
+}

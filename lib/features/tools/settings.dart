@@ -12,11 +12,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/card_registry.dart'
-    show categoryKeys, conjLanguages;
+    show categoryKeys, categorySpecs;
 import 'package:lestang_outils/core/frame_time.dart' show BlurMode, frameTimes;
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/pill.dart';
+import 'package:lestang_outils/core/pdf_default.dart' show registerPdfReader;
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 
 enum AppThemeMode { system, light, dark }
 
@@ -40,18 +41,17 @@ class SettingsScreen extends StatefulWidget {
   final AppThemeMode theme;
   final List<String> categoryOrder;
   final Set<String> hiddenCategories;
-  /* the languages of the conjugation switched off: their buttons
-     leave the side panel ( lot 166 ) */
-  final Set<String> hiddenLanguages;
+  /* the installed categories ( lot 194 ) */
+  final Set<String> installedCategories;
   final void Function(String language) onLanguage;
   final void Function(AppThemeMode theme) onTheme;
   final void Function(List<String> order) onCategoryOrder;
   final void Function(Set<String> hidden) onHiddenCategories;
-  final void Function(Set<String> hidden) onHiddenLanguages;
+  final void Function(Set<String> installed) onInstalledCategories;
   const SettingsScreen(this.language, this.theme, this.categoryOrder,
-      this.hiddenCategories, this.hiddenLanguages, this.onLanguage,
-      this.onTheme, this.onCategoryOrder, this.onHiddenCategories,
-      this.onHiddenLanguages,
+      this.hiddenCategories, this.onLanguage, this.onTheme,
+      this.onCategoryOrder, this.onHiddenCategories, this.installedCategories,
+      this.onInstalledCategories,
       {super.key});
 
   @override
@@ -65,6 +65,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _browser = 'default';
   bool _priv = false;
   bool _perTile = true;
+  /* the boot check of the default PDF viewer ( lot 185 ) */
+  bool _bootCheck = false;
   List<BrowserChoice> _browsers = const [browserDefault];
 
   @override
@@ -77,6 +79,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _browser = p.getString('navigateur') ?? 'default';
           _priv = p.getBool('navigateur-prive') ?? false;
           _perTile = p.getBool('navigateur-par-tuile') ?? true;
+          _bootCheck = p.getBool('pdf-check-boot') ?? false;
         });
       }
     });
@@ -105,6 +108,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _setPerTile(bool v) {
     setState(() => _perTile = v);
     SharedPreferences.getInstance().then((p) => p.setBool('navigateur-par-tuile', v));
+  }
+
+  /* lot 185: the registration of the app as a possible PDF viewer
+     writes the ProgId in the registry of the user and opens the
+     Windows settings for the final choice of the user */
+  Future<void> _makeDefault() async {
+    final ok = await registerPdfReader();
+    if (!mounted) return;
+    final t = Translator(widget.language);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+            ok ? t('pdf-pages-defaut-ok') : t('pdf-pages-defaut-echec'))));
+  }
+
+  /* lot 185: reads the two registry keys and tells the verdict */
+  Future<void> _checkNow() async {
+    final ports = pdfDefaultPorts();
+    final state = await CheckPdfDefaultUseCase(ports.registry)
+        .call(Platform.resolvedExecutable);
+    if (!mounted) return;
+    final t = Translator(widget.language);
+    final msg = state == PdfDefaultState.isDefault
+        ? t('pdf-defaut-ok')
+        : state == PdfDefaultState.notDefault
+            ? t('pdf-defaut-ko')
+            : t('pdf-defaut-inconnu');
+    await showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+                title: Text(t('pdf-defaut-section')),
+                content: Text(msg),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(t('pdf-defaut-fermer'))),
+                ]));
+  }
+
+  /* lot 185: the Run key of the current user carries the command of
+     the boot check, the preference remembers the choice */
+  void _setBootCheck(bool v) {
+    setState(() => _bootCheck = v);
+    SharedPreferences.getInstance()
+        .then((p) => p.setBool('pdf-check-boot', v));
+    final sched = BootCheckSchedule(pdfDefaultPorts().scheduler);
+    if (v) {
+      sched.enable(Platform.resolvedExecutable);
+    } else {
+      sched.disable();
+    }
   }
 
   /* export: every preference into a JSON file */
@@ -216,21 +269,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onSelected: (_) => _setBrowser(b.id),
           ),
       ]),
-      /* the pill of the web ( lot 166 ): every toggle of the
-         settings reads the template of the site */
-      ListTile(
+      SwitchListTile(
         dense: true,
+        value: _priv,
+        onChanged: _setPriv,
         title: Text(t('navigateur-prive')),
-        subtitle: Text(t('navigateur-prive-aide'),
-            style: const TextStyle(fontSize: kFsLabel)),
-        trailing: PillSwitch(value: _priv, onChanged: _setPriv),
+        subtitle: Text(t('navigateur-prive-aide'), style: const TextStyle(fontSize: kFsLabel)),
       ),
-      ListTile(
+      SwitchListTile(
         dense: true,
+        value: _perTile,
+        onChanged: _setPerTile,
         title: Text(t('navigateur-par-tuile')),
         subtitle: Text(t('navigateur-par-tuile-aide'),
             style: const TextStyle(fontSize: kFsLabel)),
-        trailing: PillSwitch(value: _perTile, onChanged: _setPerTile),
       ),
       const SizedBox(height: 16),
       /* the blur of the glass blocks ( lot 159 ): automatic ( the
@@ -273,20 +325,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       const SizedBox(height: 16),
       Text(t('defs-wikt'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
-      ListTile(
+      SwitchListTile(
         dense: true,
+        value: _wiktOnly,
+        onChanged: _toggleWikt,
         title: Text(t('defs-wikt-titre')),
-        subtitle: Text(t('defs-wikt-aide'),
-            style: const TextStyle(fontSize: kFsLabel)),
-        trailing: PillSwitch(value: _wiktOnly, onChanged: _toggleWikt),
+        subtitle: Text(t('defs-wikt-aide'), style: const TextStyle(fontSize: kFsLabel)),
       ),
       const SizedBox(height: 16),
-      /* the categories line up under the order of the settings: the
-         home group stays first, the settings one stays last, their
-         drag handles went away ( lot 166 ); the pill of the web
-         replaces the eye of the lots before, the languages of the
-         conjugation walk under their category, one tab to their
-         right, every one of them switches on its own */
+      /* the six categories replace the twenty cards of the old
+         order: they line up, the eye hides or shows every one of
+         them, the settings always stay visible */
       Text(t('ordre-categories'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
@@ -299,68 +348,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (newIndex > oldIndex) newIndex--;
             final e = list.removeAt(oldIndex);
             list.insert(newIndex, e);
-            /* the home group never leaves the first place, the
-               settings never leave the last ( lot 166 ) */
-            list
-              ..remove('accueil')
-              ..remove('réglages');
-            list.insert(0, 'accueil');
-            list.add('réglages');
             widget.onCategoryOrder(list);
           },
           itemBuilder: (context, i) {
             final cat = widget.categoryOrder[i];
-            final locked = cat == 'accueil' || cat == 'réglages';
             final hidden = widget.hiddenCategories.contains(cat);
-            final row = ListTile(
+            return ListTile(
               key: ValueKey(cat),
               dense: true,
-              leading: locked ? null : const Icon(Icons.drag_handle),
+              leading: const Icon(Icons.drag_handle),
               title: Text(t(cat),
                   style: TextStyle(color: hidden ? Colors.grey : null)),
-              /* the pill of the web carries the visible categories:
-                 the locked ones carry none, they never leave */
-              trailing: locked
+              /* the push button of the visible categories: the
+                 settings one carries none, it never leaves */
+              trailing: cat == 'réglages'
                   ? null
-                  : PillSwitch(
-                      value: !hidden,
-                      onChanged: (v) {
+                  : IconButton(
+                      tooltip: hidden ? t('afficher') : t('masquer'),
+                      icon: Icon(hidden
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () {
                         final set = {...widget.hiddenCategories};
-                        v ? set.remove(cat) : set.add(cat);
+                        hidden ? set.remove(cat) : set.add(cat);
                         widget.onHiddenCategories(set);
                       },
                     ),
-            );
-            /* the nine languages of the conjugation under their
-               category: a tab to their right, the pill switches
-               every one of them, a disabled language leaves the
-               side panel ( lot 166 ) */
-            if (cat != 'conjugaison') return row;
-            return Column(
-              key: ValueKey(cat),
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                row,
-                for (final lang in conjLanguages)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 32),
-                    child: ListTile(
-                      dense: true,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 16),
-                      title: Text(t('court-$lang')),
-                      trailing: PillSwitch(
-                        value: !widget.hiddenLanguages.contains(lang),
-                        onChanged: (v) {
-                          final set = {...widget.hiddenLanguages};
-                          v ? set.remove(lang) : set.add(lang);
-                          widget.onHiddenLanguages(set);
-                        },
-                      ),
-                    ),
-                  ),
-              ],
             );
           },
         ),
@@ -373,6 +386,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       ),
       const SizedBox(height: 16),
+      /* lot 194: the installable categories ( conjugation, HSK,
+         internet ): the user chooses to install them or not; a
+         category that is not installed hides from the panel and its
+         data is not loaded, a future installer can drop it from the
+         package */
+      Text(t('categories-installables'),
+          style: const TextStyle(fontWeight: FontWeight.w600)),
+      Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 6),
+        child: Text(t('categorie-installable-aide'),
+            style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
+      ),
+      for (final spec in categorySpecs.values)
+        if (spec.installable)
+          SwitchListTile(
+            dense: true,
+            value: widget.installedCategories.contains(spec.key),
+            onChanged: (v) {
+              final set = {...widget.installedCategories};
+              if (v) {
+                set.add(spec.key);
+              } else {
+                set.remove(spec.key);
+              }
+              widget.onInstalledCategories(set);
+            },
+            title: Text(t(spec.key)),
+          ),
+      const SizedBox(height: 16),
+      /* the default PDF viewer of Windows ( lot 185 ): define the
+         app, check the association now, or let the mini module of
+         the boot watch it and toast when it is lost */
+      if (Platform.isWindows) ...[
+        Text(t('pdf-defaut-section'),
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 6),
+          child: Text(t('pdf-defaut-section-aide'),
+              style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
+        ),
+        Wrap(spacing: 10, children: [
+          OutlinedButton.icon(
+              onPressed: _makeDefault,
+              icon: const Icon(Icons.app_registration),
+              label: Text(t('pdf-pages-defaut'))),
+          OutlinedButton.icon(
+              onPressed: _checkNow,
+              icon: const Icon(Icons.fact_check),
+              label: Text(t('pdf-defaut-verifier'))),
+        ]),
+        SwitchListTile(
+          dense: true,
+          value: _bootCheck,
+          onChanged: _setBootCheck,
+          title: Text(t('pdf-defaut-boot')),
+          subtitle: Text(t('pdf-defaut-boot-aide'),
+              style: const TextStyle(fontSize: kFsLabel)),
+        ),
+        const SizedBox(height: 16),
+      ],
       Text(t('sauvegarde'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),

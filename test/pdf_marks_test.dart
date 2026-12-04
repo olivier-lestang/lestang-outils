@@ -4,8 +4,8 @@
    the displayed pages, the generator of the content streams and
    the hit test of the gestures. SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/features/tools/pdf_fonts.dart';
-import 'package:lestang_outils/features/tools/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor/pdf_fonts.dart';
+import 'package:lestang_outils/pdf_editor/pdf_marks.dart';
 
 import 'pdf_fonts_test.dart' show buildTtf;
 
@@ -285,6 +285,21 @@ void main() {
     expect(enc.embeds().single.key, 'NotoSansSC');
   });
 
+  test('the redaction paints an opaque black box', () {
+    final m = PdfMarkModel(
+        type: PdfMarkType.redact,
+        page: 1,
+        x: 10,
+        y: 20,
+        w: 30,
+        h: 40);
+    final s = pdfMarkContent([m], pageW: 200, pageH: 100);
+    /* the black comes from nowhere else: the box fills in the
+       plain opaque ink, the colour of the palette never enters */
+    expect(s.contains('0 0 0 rg '), true);
+    expect(s.contains('10 40 30 40 re f'), true);
+  });
+
   test('the arrow moves its two ends', () {
     final m = PdfMarkModel(
         type: PdfMarkType.arrow,
@@ -333,5 +348,55 @@ void main() {
     expect(d.points, [14, 25, 32, 53]);
     expect(d.x, 12);
     expect(d.y, 23);
+  });
+
+  test('the magnet snaps the end of a run to its nearest ray', () {
+    /* the aim drifts inside the tolerance: the end walks onto the
+       nearest ray, the length of the run never bends */
+    final flat = snappedLineEnd(10, 20, 60, 22);
+    expect(flat[0], closeTo(60.04, 0.02));
+    expect(flat[1], 20);
+    final diag = snappedLineEnd(0, 0, 30, 32);
+    expect(diag[0], closeTo(31.0, 0.02));
+    expect(diag[1], closeTo(31.0, 0.02));
+    final up = snappedLineEnd(0, 0, 1, 40);
+    expect(up[0], closeTo(0, 0.02));
+    expect(up[1], closeTo(40.01, 0.02));
+    /* an aim between the rays keeps its own angle */
+    final skew = snappedLineEnd(0, 0, 17.32, 10);
+    expect(skew[0], closeTo(17.32, 0.001));
+    expect(skew[1], closeTo(10, 0.001));
+  });
+
+  test('the ends stick to the frames of the neighbour marks', () {
+    final rect = PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
+    final near = snappedPointToMarks(15.5, 25, [rect]);
+    expect(near[0], 10);
+    /* the aim sits 5 points from the left edge and 5 from the top
+       one, both stick: the end walks onto the corner of the frame */
+    expect(near[1], 20);
+    final low = snappedPointToMarks(50, 18, [rect]);
+    expect(low[0], 50);
+    expect(low[1], 20);
+    /* a far point never jumps */
+    final far = snappedPointToMarks(80, 90, [rect]);
+    expect(far, [80, 90]);
+  });
+
+  test('the line keeps its two ends when the drag kept them', () {
+    final m = PdfMarkModel(
+        type: PdfMarkType.line,
+        page: 1,
+        x: 0,
+        y: 0,
+        w: 30,
+        h: 30,
+        points: [0, 30, 30, 0]);
+    final s = pdfMarkContent([m], pageW: 200, pageH: 100);
+    /* the run climbs from the bottom left to the top right, the
+       diagonal of the box never mirrors it */
+    expect(s.contains('0 70 m '), true);
+    expect(s.contains('30 100 l S'), true);
   });
 }

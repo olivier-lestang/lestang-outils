@@ -1,0 +1,613 @@
+/* The client of the confined render worker ( lot 181 ): the app spawns the
+   same executable as a confined child process ( os_sandbox ) and
+   talks to it through the in/ out/ folders of the working
+   directory. The lot 186 adds the reading calls: the text search,
+   the outline and the links, parsed by the pure domain of
+   pdf_reading, and the invert flag of the render ( night mode ).
+   The lot 187 adds the docinfo call ( the trust panel ).
+   The lot 191 hardens the channel: a random 128 bit session token
+   rides in every file name and every response, the working folder
+   is locked to the current user before the child starts, a
+   watchdog checks the confinement of the child every three seconds
+   and kills it on a violation ( onViolation ), a child that simply
+   died respawns quietly ( onDied, lot 206 ), the spawn itself is
+   fail closed ( SandboxedProcess refuses to start a child without
+   confinement ).
+   Lot 199: the folder is the render worker of the PDF editor, the
+   name "sandbox" was confusing ( the confinement itself is the
+   shared module core/os_sandbox, it also serves the network
+   worker of the internet tools ).
+   Lot 206ter: the poll of the answers walks with the work ( fast
+   while calls wait, slow once idle ), the machine sleeps with the
+   app.
+   SPDX-License-Identifier: MIT. */
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kDebugMode;
+
+import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
+
+import 'pdf_worker_protocol.dart';
+
+/* lot 206trezecier: the debug log of the render channel, the
+   suggestion of the run: the confined worker cannot write outside
+   its working folder, the PARENT owns the log alone. Every line
+   carries its clock and lands next to the executable of the debug
+   run ( the build folder of the project ), the release never
+   writes. The log tells exactly which link of the chain dies: the
+   send, the answer, the timeout, the landed tile */
+void renderDebugLog(String line) {
+  if (!kDebugMode) return;
+  try {
+    final exe = File(Platform.resolvedExecutable).parent.path;
+    File('$exe/render-debug.log').writeAsStringSync(
+        '${DateTime.now().toIso8601String()} $line\n',
+        mode: FileMode.append);
+  } catch (_) {
+    /* a read only build folder never breaks the app */
+  }
+}
+
+class PdfRenderClient {
+  PdfRenderClient._(this.process, this.workDir, this.token) {
+    Directory('$workDir/in').createSync(recursive: true);
+    Directory('$workDir/out').createSync(recursive: true);
+  }
+
+  final SandboxedProcess process;
+  final String workDir;
+
+  /// The session token of the lot 191: 16 random bytes as hex, it
+  /// rides in every file name and is validated in every response.
+  final String token;
+  int _id = 0;
+  int _copyId = 0;
+  Timer? _timer;
+  Timer? _watchdog;
+
+  /* lot 206dixseptier: how far the relay read the log of the
+     worker, the next pass picks up the new lines */
+  int _workerLogLen = 0;
+  /* lot 206dixneufier: the same cursor for the two logs of the
+     runner of the child, the milestones of the cpp and the stderr
+     of the process */
+  int _cppLogLen = 0;
+  int _errLogLen = 0;
+  /* lot 206ter: the poll walks with the work, a dead client never
+     wakes again */
+  bool _fast = false;
+  bool _dead = false;
+  /* lot 206vingtdeuxier: the watchdog logs the full confinement
+     of the child once per client, the SID of its AppContainer
+     rides beside the SDDL of the working folder and the log of
+     the run compares the ACE of the DACL with the principal of
+     the token */
+  bool _confinedLogged = false;
+  final Map<int, Completer<Map<String, dynamic>>> _pending = {};
+
+  /// The copies of the opened PDFs ( lot 204 ): the key is the
+  /// original path the caller knows, the value the copy inside the
+  /// working folder the worker reads. The confinement container of
+  /// the worker reads no other user path, the parent hands every
+  /// document over as a copy and the worker never learns the
+  /// original location.
+  final Map<String, String> _copies = {};
+
+  /// Called when the watchdog sees the child leave its confinement
+  /// ( lot 191 ): the client is already dead, the caller respawns.
+  void Function(String message)? onViolation;
+
+  /// Called when the watchdog sees the child die ( lot 206 ): a
+  /// dead worker ( the memory cap of its job, a crash ) is no
+  /// escape, the client dies quietly and the caller respawns
+  /// without alarming the user.
+  void Function()? onDied;
+
+  /// Spawns the worker inside the OS sandbox of the platform. Throws
+  /// when no confinement is available ( lot 191, fail closed ): the
+  /// caller falls back to the in-process render.
+  static Future<PdfRenderClient> start() async {
+    /* lot 204: the working folder lives inside the profile folder
+       of the confinement container, the only place of the user
+       profile the child reaches ( the system temp is not one );
+       without the container the spawn fails closed and the caller
+       falls back to the in-process render */
+    /* lot 206quatorzecier: the folder of the container tells its
+       story first: a null answer means the channel or the profile
+       refused, the spawn below fails closed and every page renders
+       in the parent, the run reads it here instead of guessing */
+    final container = await containerWorkDir();
+    if (container == null) {
+      /* lot 206quinzecier: the refusal of the channel rides the log
+         with its message, the stage and the code of the native call
+         tell the leg that broke */
+      renderDebugLog('client start: no container folder '
+          '( ${containerWorkDirFailure ?? 'unknown refusal'} ), '
+          'the spawn fails closed');
+    }
+    final basePath = container ?? Directory.systemTemp.path;
+    final workDir = await Directory(basePath).createTemp('lestang-render-');
+    renderDebugLog('client start: workDir=${workDir.path}');
+    final token = newSessionToken();
+    /* lot 191: the working folder is locked to the current user,
+       SYSTEM and Administrators before the child starts, a low
+       integrity process of another app cannot plant files in it */
+    final hardened = await hardenSandboxDir(workDir.path);
+    /* lot 206vingtetunier: the hardening tells the run whether the
+       DACL of the working folder answered: a false means the child
+       may not write a single log inside it and the inherited pipe
+       alone carries its words */
+    renderDebugLog('client start: hardened=$hardened');
+    /* lot 206vingtdeuxier: the SDDL of the working folder answers
+       whether the ACE of the container stands in the REAL
+       descriptor: the run of the 206vingtetunier saw the child
+       refused at the write of its own folder ( code 5 ) while the
+       hardening said success, the DACL of the folder here and
+       the SID of the token of the child ( the watchdog logs it
+       once ) name the broken leg without a guess */
+    final acl = await readDirAcl(workDir.path);
+    renderDebugLog('client start: acl=${acl ?? 'unreadable'}');
+    final profile = SandboxProfile.forCurrent(
+        workDir: workDir.path, readDirs: [Directory.current.path]);
+    final exe = Platform.resolvedExecutable;
+    final proc = await SandboxedProcess.start(
+        profile, exe, ['--pdf-worker', workDir.path, token]);
+    /* lot 206quatorzecier: a spawn that lands tells its pid, a run
+       with a pid and no answer says the child dies at startup */
+    renderDebugLog('client start: worker spawned '
+        'pid=${proc.pid ?? proc.process?.pid}');
+    final client = PdfRenderClient._(proc, workDir.path, token);
+    /* lot 206ter: the poll of the answers walks with the work: fast
+       while calls wait, slow once idle, a laptop sleeps with the
+       app */
+    client._schedule();
+    /* lot 191: the watchdog walks the confinement of the child;
+       lot 206 shortens the walk to three seconds: a worker that
+       dies mid tile comes back before the tiles give up */
+    client._watchdog = Timer.periodic(
+        const Duration(seconds: 3), (_) => client._checkConfined());
+    return client;
+  }
+
+  /* lot 206ter: the poll of the answers runs at 20 ms only while
+     calls wait, it slows to half a second once the last answer
+     landed: the empty scan of an idle worker wakes the machine
+     twenty five times less often, the energy of the laptop stays
+     with the work */
+  void _schedule() {
+    if (_dead) return;
+    final wantFast = _pending.isNotEmpty;
+    if (_timer != null && wantFast == _fast) return;
+    _timer?.cancel();
+    _fast = wantFast;
+    _timer = Timer.periodic(
+        Duration(milliseconds: wantFast ? 20 : 500), (_) => _poll());
+  }
+
+  void _poll() {
+    final out = Directory('$workDir/out');
+    List<File> files;
+    try {
+      files = out.listSync().whereType<File>().toList();
+    } catch (_) {
+      return;
+    }
+    final prefix = 'res-$token-';
+    for (final f in files) {
+      try {
+        /* lot 191: only the responses of this session are read, a
+           planted file is dropped without a look */
+        final name = f.path.split(RegExp(r'[\\/]')).last;
+        if (!name.startsWith(prefix)) {
+          f.deleteSync();
+          continue;
+        }
+        final r = parseResponse(f.readAsStringSync());
+        f.deleteSync();
+        if (r == null || r['token'] != token) continue;
+        final id = r['id'];
+        if (id is int) {
+          /* lot 206trezecier: the answer lands in the debug log
+             with its payload ( the jpeg or the raw buffer and its
+             size ), a run without its answer tells the worker
+             died or never saw the request */
+          final j = r['jpeg'];
+          final raw = r['raw'];
+          renderDebugLog('answer id=$id ok=${r['ok']}'
+              '${j is String ? ' jpeg=${j.length}' : ''}'
+              '${raw is String ? ' raw=${raw.length} w=${r['w']} h=${r['h']}' : ''}');
+          final c = _pending.remove(id);
+          c?.complete(r);
+        }
+      } catch (_) {
+        /* a half written response waits the next pass */
+      }
+    }
+    /* lot 206ter: the poll walks with the work after every pass */
+    _relayWorkerLog();
+    _schedule();
+  }
+
+  /* lot 206dixseptier: the worker writes its story inside its
+     working folder ( the confined child reaches nothing else ),
+     the parent relays every new line of worker-debug.log to the
+     debug log of the run: a worker that boots, sees its requests
+     and answers tells each step, a worker that stays silent tells
+     that its Dart never ran.
+     Lot 206dixneufier: the runner of the child owns two logs of
+     its own inside the same folder, worker-cpp.log carries the
+     milestones of the cpp ( the engine that runs, the plugins
+     that register, the pump that starts ) and worker-stderr.log
+     carries the stderr of the whole process ( the words of the
+     engine and of the Dart VM, the child of an AppContainer owns
+     no console ), the parent relays the three files, each with
+     its own cursor */
+  int _relayFile(String name, String prefix, int from) {
+    try {
+      final f = File('$workDir/$name');
+      if (!f.existsSync()) return from;
+      final len = f.lengthSync();
+      if (len <= from) return from;
+      final raf = f.openSync();
+      try {
+        raf.setPositionSync(from);
+        final bytes = raf.readSync(len - from);
+        final text = utf8.decode(bytes, allowMalformed: true);
+        for (final l in text.split('\n')) {
+          if (l.trim().isNotEmpty) renderDebugLog('$prefix $l');
+        }
+      } finally {
+        raf.closeSync();
+      }
+      return len;
+    } catch (_) {
+      /* the relay never breaks the poll */
+      return from;
+    }
+  }
+
+  void _relayWorkerLog() {
+    if (!kDebugMode) return;
+    _workerLogLen =
+        _relayFile('worker-debug.log', 'worker|', _workerLogLen);
+    _cppLogLen = _relayFile('worker-cpp.log', 'cpp|', _cppLogLen);
+    _errLogLen = _relayFile('worker-stderr.log', 'err|', _errLogLen);
+  }
+
+  /// The watchdog of the lot 191: the child must stay inside its
+  /// job. The wall itself comes in two shapes: since the lot 204
+  /// the child runs inside the AppContainer ( the token carries the
+  /// container and the integrity stays medium, the container is the
+  /// wall ), the children of the older builds wore the low
+  /// integrity level ( 0x1000 ). A child inside the container
+  /// passes whatever its integrity reads, a child without a
+  /// container must stay low ( the flag is missing on the builds
+  /// before the lot 204 and never reads as a violation ). A
+  /// violation kills it, fails the pending calls and wakes
+  /// onViolation.
+  Future<void> _checkConfined() async {
+    final pid = process.pid;
+    if (pid == null) return; /* spawned through Process.start */
+    final r = await checkSpawnedConfined(pid);
+    if (r == null) return;
+    /* lot 206: a pid the system cannot open is a dead child, not an
+       escape: the worker died ( the memory cap of its job killed it
+       mid tile, a crash ), the client dies quietly and the caller
+       respawns, the snackbar stays for the true violations alone */
+    if (r['alive'] != true) {
+      onDied?.call();
+      await _die();
+      return;
+    }
+    final inJob = r['inJob'] == true;
+    final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
+    final appContainer = r['appContainer'];
+    /* lot 205: the AppContainer child keeps the medium integrity of
+       its parent since the lot 204 dropped the low integrity token,
+       the old integrity rule only guards the builds without a
+       container */
+    if (inJob && (appContainer == true || integrity <= 0x1000)) {
+      /* lot 206vingtdeuxier: the first pass of the watchdog logs
+         the full confinement once, the SID of the AppContainer
+         of the child rides with it: the SDDL of the working
+         folder ( client start: acl= ) and this SID name a
+         mismatched ACE or a missing one, a write refused in the
+         working folder ( code 5 ) reads its broken leg in the
+         log instead of a guess */
+      if (!_confinedLogged) {
+        _confinedLogged = true;
+        renderDebugLog('worker confined: inJob=$inJob '
+            'integrity=$integrity appContainer=$appContainer '
+            'containerSid=${r['containerSid'] ?? 'unknown'}');
+      }
+      return;
+    }
+    final msg = 'worker pid $pid out of confinement '
+        '(inJob=$inJob integrity=$integrity appContainer=$appContainer)';
+    onViolation?.call(msg);
+    await _die();
+  }
+
+  Future<void> _die() async {
+    /* lot 206ter: a dead client never wakes its poll again */
+    _dead = true;
+    _timer?.cancel();
+    _watchdog?.cancel();
+    _timer = null;
+    _watchdog = null;
+    _copies.clear();
+    for (final c in _pending.values) {
+      c.complete({'ok': false, 'error': 'sandbox violation'});
+    }
+    _pending.clear();
+    await process.kill();
+    try {
+      Directory(workDir).deleteSync(recursive: true);
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> _send(Map<String, dynamic> r) {
+    final id = ++_id;
+    r['id'] = id;
+    r['token'] = token;
+    /* lot 206trezecier: every render request lands in the debug
+       log with its scale and its crop, the send and the answer
+       pair by their id */
+    /* lot 206quatorzecier: the open and the ping ride the log too,
+       the story of a session reads end to end: a run without its
+       open says the spawn died before the document, an open without
+       its answer says the worker never saw the request */
+    final b = StringBuffer('send id=$id cmd=${r['cmd']}');
+    if (r['cmd'] == 'render') {
+      b.write(' page=${r['page']} scale=${r['scale']}'
+          ' crop=${r['crop']} raw=${r['raw']} pri=${r['pri']}');
+    }
+    renderDebugLog(b.toString());
+    final c = Completer<Map<String, dynamic>>();
+    _pending[id] = c;
+    File('$workDir/in/${requestFileName(token, id)}')
+        .writeAsStringSync(encodeRequest(r));
+    /* lot 206ter: a call that waits wakes the fast poll at once */
+    _schedule();
+    return c.future.timeout(const Duration(seconds: 60));
+  }
+
+  /// Copies one PDF into the working folder ( lot 204 ) and returns
+  /// the path the worker reads, null when the file cannot be handed
+  /// over. A document already copied keeps its copy, the worker
+  /// reads the copy and never the original location.
+  String? _ensureCopy(String path) {
+    final existing = _copies[path];
+    if (existing != null && File(existing).existsSync()) return existing;
+    try {
+      final dir = Directory('$workDir/files')..createSync(recursive: true);
+      final target = '${dir.path}/doc-${_copyId++}.pdf';
+      File(path).copySync(target);
+      _copies[path] = target;
+      return target;
+    } catch (e) {
+      /* lot 206quatorzecier: a document the sandbox cannot hold
+         tells the run why */
+      renderDebugLog('copy of the document failed: $e');
+      return null;
+    }
+  }
+
+  /// Opens a PDF inside the sandbox, returns its document. The lot
+  /// 204 hands the file over as a copy inside the working folder:
+  /// the confined worker reads no path outside it.
+  Future<WorkerDoc?> open(String path) async {
+    final workerPath = _ensureCopy(path);
+    /* lot 206quatorzecier: a copy that never lands tells the run
+       the working folder refused the document */
+    if (workerPath == null) {
+      renderDebugLog('open refused: the copy into the working '
+          'folder failed');
+      return null;
+    }
+    try {
+      final r = await _send({'cmd': 'open', 'path': workerPath});
+      if (r['ok'] != true) {
+        /* lot 206quatorzecier: the open that the worker refuses
+           tells its error */
+        renderDebugLog('open refused: ${r['error']}');
+        return null;
+      }
+      final doc = r['doc'];
+      final w = doc is Map<String, dynamic> ? WorkerDoc.fromMap(doc) : null;
+      /* lot 206quatorzecier: the open that lands tells its page
+         count, a null doc in the answer walks the parent road */
+      renderDebugLog('open done: ${w == null
+          ? 'no doc in the answer'
+          : '${w.pageCount} pages in the worker'}');
+      return w;
+    } catch (e) {
+      /* lot 206quatorzecier: an open that dies ( the timeout of a
+         mute worker ) tells its reason */
+      renderDebugLog('open failed ( timeout of 60 s or dead '
+          'worker ): $e');
+      /* lot 206dixhuitier: the state of the worker log tells the run
+         whether the Dart of the child ever started: an absent log
+         after a minute is a child that never ran its first line, a
+         log with lines is a child stuck deeper */
+      renderDebugLog('worker log: ${_workerLogState()}');
+      return null;
+    }
+  }
+
+  /* lot 206dixhuitier: the size of the log of the worker, absent
+     when the Dart of the child never wrote its first line.
+     Lot 206dixneufier: the three logs of the folder tell their
+     state together, the dart log names a child that booted, the
+     cpp log names a runner that reached its milestones, the err
+     log carries the words of the engine */
+  String _workerLogState() {
+    String one(String name) {
+      try {
+        final f = File('$workDir/$name');
+        if (!f.existsSync()) return 'absent';
+        return '${f.lengthSync()} b';
+      } catch (_) {
+        return 'unknown';
+      }
+    }
+
+    return 'dart ${one('worker-debug.log')}, '
+        'cpp ${one('worker-cpp.log')}, err ${one('worker-stderr.log')}';
+  }
+
+  /// Renders one page to JPEG inside the sandbox, [rotation] is
+  /// the number of quarter turns baked into the pixels ( lot 182 ),
+  /// [invert] turns the pixels for the night mode ( lot 186 ),
+  /// [crop] renders the visible area alone ( lot 206octier ): its
+  /// rect in display points ( left, top, width, height, the axes
+  /// already swapped by the rotation ), the tile stays the size
+  /// of the viewport whatever the zoom says.
+  Future<Uint8List?> renderJpeg(
+      String path, int page, double scale,
+      {int rotation = 0,
+      bool invert = false,
+      List<double>? crop,
+      int pri = 0}) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
+    try {
+      final r = await _send(renderCmd(workerPath, page, scale,
+          rot: rotation, invert: invert, crop: crop, pri: pri));
+      if (r['ok'] != true) {
+        /* lot 206trezecier: the refused render ( the worker answered
+           its error ) lands in the debug log */
+        renderDebugLog('jpeg refused: ${r['error']}');
+        return null;
+      }
+      final j = r['jpeg'];
+      return j is String ? base64Decode(j) : null;
+    } catch (_) {
+      /* lot 206trezecier: a request that dies ( the timeout of a
+         slow or dead worker ) lands in the debug log */
+      renderDebugLog('jpeg failed ( timeout of 60 s or dead worker )');
+      return null;
+    }
+  }
+
+  /// Renders the crop of one page to RAW pixels inside the sandbox
+  /// ( lot 206douzecier ): the worker answers the BGRA buffer of
+  /// the visible area alone, no encode rides the answer, the tile
+  /// lands in seconds even on the debug VM ( the pure Dart JPEG of
+  /// a zoomed crop crossed the window of the client ). The base
+  /// tiles keep the JPEG road of the lot 181: their small pages
+  /// encode in seconds.
+  Future<PdfRawTile?> renderRaw(String path, int page, double scale,
+      {int rotation = 0, List<double>? crop, int pri = 0}) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
+    try {
+      final r = await _send(renderCmd(workerPath, page, scale,
+          rot: rotation, crop: crop, raw: true, pri: pri));
+      if (r['ok'] != true) {
+        /* lot 206trezecier: the refused raw render lands in the
+           debug log with the error of the worker */
+        renderDebugLog('raw refused: ${r['error']}');
+        return null;
+      }
+      final b64 = r['raw'];
+      final w = r['w'];
+      final h = r['h'];
+      if (b64 is! String || w is! int || h is! int) return null;
+      return PdfRawTile(base64Decode(b64), w, h);
+    } catch (_) {
+      /* lot 206trezecier: a raw request that dies ( the timeout of
+         a dead worker ) lands in the debug log */
+      renderDebugLog('raw failed ( timeout of 60 s or dead worker )');
+      return null;
+    }
+  }
+
+  /// Searches [query] in every page of the document ( lot 186 ):
+  /// the hits carry their merged character rects in PDF page
+  /// coordinates ( y up ).
+  Future<List<SearchHit>> search(String path, String query) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return const [];
+    try {
+      final r = await _send(searchCmd(workerPath, query));
+      if (r['ok'] != true) return const [];
+      final hits = r['hits'];
+      if (hits is! List) return const [];
+      final out = <SearchHit>[];
+      for (final h in hits) {
+        if (h is Map<String, dynamic>) {
+          final s = SearchHit.fromMap(h);
+          if (s != null) out.add(s);
+        }
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The outline of the document ( lot 186 ), empty when it has none.
+  Future<List<OutlineNode>> outline(String path) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return const [];
+    try {
+      final r = await _send(outlineCmd(workerPath));
+      if (r['ok'] != true) return const [];
+      return outlineFromWorker(r['outline']);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The links of the document ( lot 186 ): rects in PDF page
+  /// coordinates ( y up ), either an url or a destination page.
+  Future<List<PageLink>> links(String path) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return const [];
+    try {
+      final r = await _send(linksCmd(workerPath));
+      if (r['ok'] != true) return const [];
+      return linksFromWorker(r['links']);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The raw trust information of the document ( lot 187 ), the
+  /// domain of pdf_docinfo parses the map.
+  Future<Map<String, dynamic>?> docInfoRaw(String path) async {
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
+    try {
+      final r = await _send(docInfoCmd(workerPath));
+      if (r['ok'] != true) return null;
+      final m = r['info'];
+      return m is Map<String, dynamic> ? m : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> closeDoc(String path) async {
+    /* lot 204: the copy of the document leaves with the handle */
+    final workerPath = _copies.remove(path);
+    if (workerPath != null) {
+      try {
+        File(workerPath).deleteSync();
+      } catch (_) {}
+    }
+    try {
+      await _send({'cmd': 'close', 'path': workerPath ?? path});
+    } catch (_) {}
+  }
+
+  Future<void> dispose() async {
+    if (_timer == null && _watchdog == null) return;
+    await _die();
+  }
+}

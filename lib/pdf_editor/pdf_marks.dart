@@ -14,8 +14,21 @@
    Windows ANSI bytes ), the shapes draw with the operators of the
    page description language. The arrow of the lot 174 runs
    its two ends, the filled triangle of its head closes it.
+   The redaction of the lot 176 fills its box in an opaque
+   black: the export rasterises its page, the text under it
+   never reads again.
+   The lot 177 magnetises the runs: the end of a line snaps
+   to its nearest ray of 45 degrees and to the frames of the
+   neighbour marks, the line keeps its two ends the way the
+   arrow always did.
+   The lot 186 adds the shapes of the menu: the polygon ( a closed
+   run of points ), the cloud ( a scalloped frame around its box ),
+   the stamp ( a framed text, the date preset included ), the double
+   arrow ( heads on both ends ) and the dashed stroke ( the [4 3] 0 d
+   dash array of the page language ).
    All under an MIT or related Apache
-   license. SPDX-License-Identifier: MIT. */
+   license.
+   SPDX-License-Identifier: MIT. */
 import 'dart:math' as math;
 
 import 'pdf_fonts.dart';
@@ -38,6 +51,16 @@ enum PdfMarkTool {
   arrow,
   highlight,
   freehand,
+  /* the lot 176: the redaction burns an opaque black box */
+  redact,
+  /* the lot 186: the polygon closes its run of points, the cloud
+     scallops around its box, the stamp frames a text, the double
+     arrow heads both ends, the pipette reads a colour on the page */
+  polygon,
+  cloud,
+  stamp,
+  arrow2,
+  pipette,
 }
 
 /* the kinds of the marks, one per drawing operator of the stream */
@@ -49,6 +72,12 @@ enum PdfMarkType {
   arrow,
   highlight,
   freehand,
+  redact,
+  /* the lot 186 */
+  polygon,
+  cloud,
+  stamp,
+  arrow2,
 }
 
 /* the width of the strokes of the outlines, in points */
@@ -61,6 +90,66 @@ const double kMarkMinSize = 3.0;
 /* the steps of the freehand: two points closer than this fold into
    one, a slow draw never bloats the stream */
 const double kMarkFreehandStep = 2.0;
+
+/* The magnetism of the lines ( lot 177 ): the hand trembles, the
+   snap pulls the end of a run back to the ray it aims at. The
+   angle walks to the nearest multiple of 45 degrees when the
+   drag lives inside the tolerance, the length of the run never
+   bends. The caller reads [ x2, y2 ], the start never moves. */
+List<double> snappedLineEnd(double x1, double y1, double x2, double y2,
+    {double tolerance = 7.0}) {
+  final dx = x2 - x1, dy = y2 - y1;
+  final run = math.sqrt(dx * dx + dy * dy);
+  if (run < 1) return [x2, y2];
+  final angle = math.atan2(dy, dx);
+  final ray = (angle / (math.pi / 4)).roundToDouble() * (math.pi / 4);
+  if ((angle - ray).abs() > tolerance * math.pi / 180) return [x2, y2];
+  return [x1 + math.cos(ray) * run, y1 + math.sin(ray) * run];
+}
+
+/* The ends also stick to the frames of their neighbours: an end
+   that lands near the edge of a mark walks onto it, the aim
+   lands on the border of the box it borrows. The caller passes
+   the marks of the page on stage, the gap reads in points. */
+List<double> snappedPointToMarks(
+    double x, double y, Iterable<PdfMarkModel> marks,
+    {double gap = 6.0}) {
+  var px = x, py = y;
+  for (final k in marks) {
+    for (final edge in [k.x, k.x + k.w]) {
+      if ((x - edge).abs() <= gap) px = edge;
+    }
+    for (final edge in [k.y, k.y + k.h]) {
+      if ((y - edge).abs() <= gap) py = edge;
+    }
+  }
+  return [px, py];
+}
+
+/* The scalloped frame of the cloud ( lot 186 ): the perimeter of
+   the box walks side by side, every side carries [bumps] semicircle
+   bumps pointing outward, the run of points closes on itself. The
+   painter and the stream read the same points, the cloud mirrors
+   itself in the file. */
+List<double> cloudPoints(double x, double y, double w, double h,
+    {int bumps = 6, double bump = 6.0}) {
+  final pts = <double>[];
+  void side(
+      double x1, double y1, double x2, double y2, double nx, double ny) {
+    for (var i = 0; i < bumps; i++) {
+      final t = i / bumps;
+      final bx = x1 + (x2 - x1) * t, by = y1 + (y2 - y1) * t;
+      final o = bump * math.sin(math.pi * t);
+      pts..add(bx + nx * o)..add(by + ny * o);
+    }
+  }
+
+  side(x, y, x + w, y, 0, -1);
+  side(x + w, y, x + w, y + h, 1, 0);
+  side(x + w, y + h, x, y + h, 0, 1);
+  side(x, y + h, x, y, -1, 0);
+  return pts;
+}
 
 class PdfMarkModel {
   final PdfMarkType type;
@@ -75,7 +164,8 @@ class PdfMarkModel {
   final double x, y, w, h;
 
   /* the freehand keeps its points flat ( x0, y0, x1, y1 ... ) in
-     the same frame as the box, the other kinds leave it empty */
+     the same frame as the box, the other kinds leave it empty;
+     the polygon of the lot 186 keeps its closed run here too */
   final List<double> points;
 
   /* the text of the mark, the colour 0xRRGGBB and the size of the
@@ -84,6 +174,10 @@ class PdfMarkModel {
   final String text;
   final int color;
   final double fontSize;
+
+  /* the lot 186: a dashed stroke writes the dash array of the page
+     language instead of the plain line */
+  final bool dashed;
 
   const PdfMarkModel({
     required this.type,
@@ -96,6 +190,7 @@ class PdfMarkModel {
     this.text = '',
     this.color = 0xffdc2626,
     this.fontSize = 14,
+    this.dashed = false,
   });
 
   PdfMarkModel withBox({
@@ -104,6 +199,7 @@ class PdfMarkModel {
     double? w,
     double? h,
     List<double>? points,
+    bool? dashed,
   }) =>
       PdfMarkModel(
         type: type,
@@ -116,6 +212,7 @@ class PdfMarkModel {
         text: text,
         color: color,
         fontSize: fontSize,
+        dashed: dashed ?? this.dashed,
       );
 
   PdfMarkModel moved(double dx, double dy) => withBox(
@@ -134,7 +231,9 @@ class PdfMarkModel {
      thin line, the tap of the user never misses its mark */
   bool hits(double px, double py) {
     const pad = 4.0;
-    if (type == PdfMarkType.line || type == PdfMarkType.arrow) {
+    if (type == PdfMarkType.line ||
+        type == PdfMarkType.arrow ||
+        type == PdfMarkType.arrow2) {
       /* the line answers inside its box grown by the padding, the
          ends count as much as the middle */
       return px >= x - pad &&
@@ -142,7 +241,7 @@ class PdfMarkModel {
           py >= y - pad &&
           py <= y + h + pad;
     }
-    if (type == PdfMarkType.freehand) {
+    if (type == PdfMarkType.freehand || type == PdfMarkType.polygon) {
       /* the freehand answers around any of its points, the mark
          owns only the ink it drew */
       for (var i = 0; i + 1 < points.length; i += 2) {
@@ -209,6 +308,7 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     text: m.text,
     color: m.color,
     fontSize: m.fontSize,
+    dashed: m.dashed,
   );
 }
 
@@ -243,15 +343,19 @@ String pdfMarkContent(List<PdfMarkModel> marks,
     PdfTextEncoder? encoder}) {
   final out = StringBuffer();
   for (final m in marks) {
+    /* the lot 186: the dashed stroke writes its dash array before
+       the path and clears it after, the plain stroke stays plain */
+    final dash = m.dashed ? '[4 3] 0 d ' : '';
+    final dashEnd = m.dashed ? '[] 0 d ' : '';
     switch (m.type) {
       case PdfMarkType.text:
         _writeText(out, m, pageH, encoder);
         break;
       case PdfMarkType.rect:
         /* the rectangle reads the box, the outline runs around it */
-        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w '
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w $dash'
             '${_n(m.x)} ${_n(pageH - m.y - m.h)} '
-            '${_n(m.w)} ${_n(m.h)} re S\n');
+            '${_n(m.w)} ${_n(m.h)} re S $dashEnd\n');
         break;
       case PdfMarkType.ellipse:
         /* the ellipse draws four Bézier arcs around the box, the
@@ -260,7 +364,7 @@ String pdfMarkContent(List<PdfMarkModel> marks,
         final cx = m.x + m.w / 2, cy = pageH - m.y - m.h / 2;
         final rx = m.w / 2, ry = m.h / 2;
         final kx = rx * 0.5523, ky = ry * 0.5523;
-        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w '
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w $dash'
             '${_n(cx - rx)} ${_n(cy)} m '
             '${_n(cx - rx)} ${_n(cy + ky)} '
             '${_n(cx - kx)} ${_n(cy + ry)} '
@@ -273,14 +377,23 @@ String pdfMarkContent(List<PdfMarkModel> marks,
             '${_n(cx)} ${_n(cy - ry)} c '
             '${_n(cx - kx)} ${_n(cy - ry)} '
             '${_n(cx - rx)} ${_n(cy - ky)} '
-            '${_n(cx - rx)} ${_n(cy)} c S\n');
+            '${_n(cx - rx)} ${_n(cy)} c S${m.dashed ? ' [] 0 d' : ''}\n');
         break;
       case PdfMarkType.line:
-        /* the line runs from the top left corner of the box to the
-           bottom right one, the round caps close it politely */
-        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J '
-            '${_n(m.x)} ${_n(pageH - m.y - m.h)} m '
-            '${_n(m.x + m.w)} ${_n(pageH - m.y)} l S\n');
+        /* the line runs its two ends when the drag kept them (
+           the snap of the lot 177 walks its points ), the plain
+           box keeps its old diagonal */
+        if (m.points.length >= 4) {
+          out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J $dash'
+              '${_n(m.points[0])} ${_n(pageH - m.points[1])} m '
+              '${_n(m.points[2])} ${_n(pageH - m.points[3])} l S $dashEnd\n');
+        } else {
+          /* the line runs from the top left corner of the box to the
+             bottom right one, the round caps close it politely */
+          out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J $dash'
+              '${_n(m.x)} ${_n(pageH - m.y - m.h)} m '
+              '${_n(m.x + m.w)} ${_n(pageH - m.y)} l S $dashEnd\n');
+        }
         break;
       case PdfMarkType.arrow:
         /* the arrow ( lot 174 ) runs its two ends tail to head,
@@ -296,13 +409,40 @@ String pdfMarkContent(List<PdfMarkModel> marks,
         final bx = m.points[2] - ux * head, by = m.points[3] - uy * head;
         final nx = -uy * head * 0.4, ny = ux * head * 0.4;
         out.write('${_rgbStroke(m.color)}${_rgbFill(m.color)}'
-            '${_n(kMarkStroke)} w 1 J '
+            '${_n(kMarkStroke)} w 1 J $dash'
             '${_n(m.points[0])} ${_n(pageH - m.points[1])} m '
-            '${_n(m.points[2])} ${_n(pageH - m.points[3])} l S '
+            '${_n(m.points[2])} ${_n(pageH - m.points[3])} l S $dashEnd'
             '${_n(m.points[2])} ${_n(pageH - m.points[3])} m '
             '${_n(bx + nx)} ${_n(pageH - by - ny)} l '
             '${_n(bx - nx)} ${_n(pageH - by + ny)} l '
             'f\n');
+        break;
+      case PdfMarkType.arrow2:
+        /* the double arrow ( lot 186 ): the same run with a filled
+           head on BOTH ends */
+        if (m.points.length < 4) break;
+        final ax = m.points[2] - m.points[0];
+        final ay = m.points[3] - m.points[1];
+        final run = math.sqrt(ax * ax + ay * ay);
+        if (run < 1) break;
+        const head = 10.0;
+        final ux = ax / run, uy = ay / run;
+        /* the head at the tip, pointing along the run */
+        var bx = m.points[2] - ux * head, by = m.points[3] - uy * head;
+        var nx = -uy * head * 0.4, ny = ux * head * 0.4;
+        final headTip = '${_n(bx + nx)} ${_n(pageH - by - ny)} l '
+            '${_n(bx - nx)} ${_n(pageH - by + ny)} l f ';
+        /* the head at the tail, pointing against the run */
+        bx = m.points[0] + ux * head;
+        by = m.points[1] + uy * head;
+        final headTail = '${_n(bx - nx)} ${_n(pageH - by + ny)} l '
+            '${_n(bx + nx)} ${_n(pageH - by - ny)} l f ';
+        out.write('${_rgbStroke(m.color)}${_rgbFill(m.color)}'
+            '${_n(kMarkStroke)} w 1 J $dash'
+            '${_n(m.points[0])} ${_n(pageH - m.points[1])} m '
+            '${_n(m.points[2])} ${_n(pageH - m.points[3])} l S $dashEnd'
+            '${_n(m.points[2])} ${_n(pageH - m.points[3])} m $headTip'
+            '${_n(m.points[0])} ${_n(pageH - m.points[1])} m $headTail\n');
         break;
       case PdfMarkType.highlight:
         /* the highlight paints a soft wash over the text: the
@@ -313,16 +453,60 @@ String pdfMarkContent(List<PdfMarkModel> marks,
             '${_n(m.w)} ${_n(m.h)} re f Q\n');
         break;
       case PdfMarkType.freehand:
+      case PdfMarkType.polygon:
         /* the freehand joins its points, the round caps and joins
-           keep the line smooth at every corner */
+           keep the line smooth at every corner; the polygon of the
+           lot 186 closes its run with h before the stroke */
         if (m.points.length < 4) break;
-        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J 1 j '
+        final close = m.type == PdfMarkType.polygon ? 'h ' : '';
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J 1 j $dash'
             '${_n(m.points[0])} ${_n(pageH - m.points[1])} m ');
         for (var i = 2; i + 1 < m.points.length; i += 2) {
           out.write('${_n(m.points[i])} '
               '${_n(pageH - m.points[i + 1])} l ');
         }
-        out.write('S\n');
+        out.write('${close}S $dashEnd\n');
+        break;
+      case PdfMarkType.cloud:
+        /* the cloud ( lot 186 ) draws the same scalloped run as the
+           painter, closed on itself */
+        final pts = cloudPoints(m.x, m.y, m.w, m.h);
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w 1 J 1 j $dash'
+            '${_n(pts[0])} ${_n(pageH - pts[1])} m ');
+        for (var i = 2; i + 1 < pts.length; i += 2) {
+          out.write('${_n(pts[i])} ${_n(pageH - pts[i + 1])} l ');
+        }
+        out.write('h S $dashEnd\n');
+        break;
+      case PdfMarkType.stamp:
+        /* the stamp ( lot 186 ): the frame around the box and the
+           text inside it, written by the same text operator as the
+           plain text marks */
+        out.write('${_rgbStroke(m.color)}${_n(kMarkStroke)} w $dash'
+            '${_n(m.x)} ${_n(pageH - m.y - m.h)} '
+            '${_n(m.w)} ${_n(m.h)} re S $dashEnd\n');
+        if (m.text.isNotEmpty) {
+          _writeText(
+              out,
+              PdfMarkModel(
+                  type: PdfMarkType.text,
+                  page: m.page,
+                  x: m.x + 4,
+                  y: m.y + (m.h - m.fontSize) / 2,
+                  text: m.text,
+                  color: m.color,
+                  fontSize: m.fontSize),
+              pageH,
+              encoder);
+        }
+        break;
+      case PdfMarkType.redact:
+        /* the redaction ( lot 176 ) paints its box in an opaque
+           black: no wash, no soft state, the export rasterises
+           its page and the text under it never reads again */
+        out.write('0 0 0 rg '
+            '${_n(m.x)} ${_n(pageH - m.y - m.h)} '
+            '${_n(m.w)} ${_n(m.h)} re f\n');
         break;
     }
   }

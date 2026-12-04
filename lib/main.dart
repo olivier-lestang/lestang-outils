@@ -3,24 +3,34 @@
    Flutter + embedded SQLite. SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:ffi' as ffi;
-import 'dart:io' show File, Platform;
-import 'dart:math' as math;
+import 'dart:io' show exit, File, Platform;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:screen_retriever/legacy.dart';
+import 'package:lestang_outils/core/window_setup/window_setup.dart'
+    show prepareAppWindow;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
 
 import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/card_registry.dart';
+import 'package:lestang_outils/core/desktop_shortcuts.dart';
+import 'package:lestang_outils/core/launch_modes.dart';
+import 'package:lestang_outils/core/net_gate/net_gate.dart' show runNetWorker;
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/core/frame_time.dart' show frameTimes;
 import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/cards_icons.dart';
 import 'package:lestang_outils/core/panel_icons.dart';
+import 'package:lestang_outils/core/pdf_default.dart';
+import 'package:lestang_outils/core/pdf_session.dart';
+import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
+    show WindowFadeIn, canSpawnDetachedProcess, spawnEditorWindow;
+import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_main.dart';
+import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
+import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/numerals.dart' show kLatinFont, kFontFallback;
@@ -30,7 +40,7 @@ import 'package:lestang_outils/features/tools/info.dart';
 import 'package:lestang_outils/features/tools/password.dart';
 import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
-import 'package:lestang_outils/features/tools/pdf_pages.dart';
+import 'package:lestang_outils/pdf_editor/pdf_editor.dart';
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -43,7 +53,6 @@ import 'package:lestang_outils/features/tools/hsk.dart';
 import 'package:lestang_outils/features/tools/weather.dart';
 import 'package:lestang_outils/core/workers.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/core/side_panel.dart';
 
 /* The window opens at the same logical size on every screen: a
    physical size in the runner would shrink on the dense displays (
@@ -59,41 +68,142 @@ import 'package:lestang_outils/core/side_panel.dart';
    their usable size, a fixed template would show less content on
    them than the full height of a 1080p screen ( the 27 inch 1440p
    of the author asked for the correction ). */
-Future<void> main() async {
+/* the key of the navigator: the guards of the lot 184 ( leaving the
+   PDF organiser, closing the window ) show their confirmations from
+   the root context */
+final _navigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main(List<String> args) async {
+  /* the sandbox worker ( lot 181 ): the same executable relaunched
+     with --pdf-worker parses and renders the PDF files inside the
+     OS sandbox, the main process never runs pdfium on an untrusted
+     file itself */
+  /* the mini module of the lot 185: the Run key relaunches the exe
+     with --pdf-default-check at the boot of Windows, the process
+     sleeps ( one minute on an SSD, two on a plain disk ), reads the
+     registry and toasts when the app lost its place of default PDF
+     viewer; the Flutter engine never starts, the process stays light */
+  if (args.contains(kBootCheckArg)) {
+    if (Platform.isWindows) {
+      final ports = pdfDefaultPorts();
+      await BootCheckRunner(
+        check: CheckPdfDefaultUseCase(ports.registry),
+        notifier: ports.notifier,
+        disks: ports.disks,
+      ).run(Platform.resolvedExecutable,
+          toastTitle: kBootToastTitle, toastBody: kBootToastBody);
+    }
+    return;
+  }
+
+  /* lot 195: the confined network worker answers the HTTP calls of
+     the app ( weather, favicons ) from inside the OS sandbox with
+     network access */
+  if (netWorkerModeOf(args)) {
+    await runNetWorker(args);
+    return;
+  }
+
+  if (args.contains('--pdf-worker')) {
+    await runPdfWorker(args);
+    return;
+  }
+
   WidgetsFlutterBinding.ensureInitialized();
+
+  /* The files the system hands over ( lot 178 ): Windows passes
+     the path of a double clicked PDF on the command line, the
+     second run leaves its file to the first one and exits, the
+     first run holds the lock and watches the requests */
+  /* lot 193: --pdf-editor opens the standalone PDF editor window.
+     lot 197: the editor windows hold a hand over of their own, apart
+     from the main app, and a window detached from a tab drag
+     ( --new-window ) never joins any of them */
+  final editorMode = pdfEditorModeOf(args);
+  final newWindow = newWindowModeOf(args);
+  final handOver = PdfHandOver();
+  if (!kIsWeb && Platform.isWindows && !editorMode) {
+    final arg = pdfFromArguments(args);
+    if (handOver.claim()) {
+      handOver.watch((path) async {
+        if (path.isNotEmpty) pdfHandOver.value = path;
+        /* the request brings the window back: a second run
+           of the app never stays buried in the task bar */
+        try {
+          await windowManager.show();
+          await windowManager.focus();
+        } catch (_) {
+          /* the window manager stays silent: the file still
+             opens */
+        }
+      });
+      if (arg != null) pdfHandOver.value = arg;
+      /* lot 193: the first run writes the two desktop shortcuts ( the
+         app and the standalone PDF editor ) */
+      unawaited(ensureDesktopShortcuts(Platform.resolvedExecutable));
+    } else {
+      handOver.handOver(arg ?? '');
+      exit(0);
+    }
+  }
+  if (!kIsWeb && Platform.isWindows && editorMode) {
+    final arg = pdfFromArguments(args);
+    if (newWindow) {
+      /* lot 197: a window detached from a tab drag is a process of
+         its own: no hand over, no session restore, its file only */
+      pdfSessionRestoreEnabled.value = false;
+      if (arg != null) pdfHandOver.value = arg;
+    } else {
+      /* lot 197: a second --pdf-editor launch hands its file to the
+         first editor window through the '-editor' channel and exits */
+      final editorHandOver = PdfHandOver('-editor');
+      if (editorHandOver.claim()) {
+        editorHandOver.watch((path) async {
+          if (path.isNotEmpty) pdfHandOver.value = path;
+          /* the request brings the editor window back */
+          try {
+            await windowManager.show();
+            await windowManager.focus();
+          } catch (_) {
+            /* the window manager stays silent: the file still
+               opens */
+          }
+        });
+        if (arg != null) pdfHandOver.value = arg;
+      } else {
+        editorHandOver.handOver(arg ?? '');
+        exit(0);
+      }
+    }
+  }
+  /* The hand over of macOS and Android ( lot 179 ): the Apple
+     events of the Finder and the ACTION_VIEW intent walk
+     through the channel of the runner, the Dart side listens
+     from the start, the files the system asked first follow */
+  if (!kIsWeb && (Platform.isMacOS || Platform.isAndroid)) {
+    attachNativeHandOver();
+  }
+
   if (!kIsWeb &&
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
     await windowManager.ensureInitialized();
-    var size = const Size(1280, 720);
+    /* lot 184: the window asks before it closes while the organiser
+       holds unsaved changes */
+    await windowManager.setPreventClose(true);
+    windowManager.addListener(_WindowCloseGuard(_navigatorKey));
+    String bootLang = 'fr';
     try {
-      final display =
-          await ScreenRetriever.instance.getPrimaryDisplay();
-      final usable = display.visibleSize;
-      if (usable != null) {
-        if (usable.height <= 1080) {
-          size = Size(math.min(1280.0, usable.width), usable.height);
-        } else {
-          /* three quarters of the usable size: the content of the
-             window grows with the generous screens, the center of
-             the screen keeps a margin all around */
-          size = Size(usable.width * 0.75, usable.height * 0.75);
-        }
-      }
-    } catch (_) {
-      /* the screen stays silent: the template size answers */
-    }
-    final options = WindowOptions(
-      /* the native title of the window: without it the runner shows
-         the name of the generated project, the MaterialApp title
-         alone only answers the task bar of the platform */
-      title: 'Lestang - Boîte à outils',
-      size: size,
-      minimumSize: const Size(720, 560),
-      center: true,
-    );
-    await windowManager.waitUntilReadyToShow(options, () async {
-      await windowManager.show();
-    });
+      bootLang =
+          (await SharedPreferences.getInstance()).getString('langue') ?? 'fr';
+    } catch (_) {}
+    /* lot 199: the shape of the window ( the size rule, the minimum,
+       the centered place ) lives in the shared window setup module,
+       the main window and the standalone editor windows read the
+       same rule */
+    await prepareAppWindow(
+        title: editorMode
+            ? pdfEditorTitle(bootLang)
+            : 'Lestang - Boîte à outils');
   }
   /* the logo of the home screen is preloaded into the asset cache
      before the first frame ( lot 147 ): the home screen shows it at
@@ -103,7 +213,53 @@ Future<void> main() async {
   } catch (_) {
     /* the asset stays cold, the home screen loads it on its own */
   }
-  runApp(const LestangOutilsApp());
+  runApp(LestangOutilsApp(pdfEditor: editorMode));
+
+  /* lot 192: the integrity of the binary is checked at the start,
+     an alert is logged and shown when the signature or the hash no
+     longer matches the pinned build */
+  if (!kIsWeb) unawaited(_checkIntegrityAtStartup());
+}
+
+/* lot 192: the check of the integrity of the app at the start: the
+   native side verifies the Authenticode signature of its own exe and
+   hashes it ( SHA-256 ), the hash is compared to the one pinned at
+   build time ( --dart-define=APP_BUILD_SHA256=... ), a disagreement
+   is logged in the Windows event log and shown as a blocking dialog
+   ( Quitter / Continuer ) */
+Future<void> _checkIntegrityAtStartup() async {
+  try {
+    final ports = integrityPorts();
+    final verdict = await CheckAppIntegrityUseCase(ports.selfCheck).call();
+    if (verdict.trusted) return;
+    await ports.logEvent('integrity alert: signature=${verdict.signatureOk} '
+        'hash=${verdict.hashOk} ${verdict.detail}');
+    final ctx = _navigatorKey.currentContext;
+    if (ctx == null) return;
+    String lang = 'fr';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      lang = prefs.getString('langue') ?? 'fr';
+    } catch (_) {}
+    final translator = Translator(lang);
+    await showDialog<void>(
+        context: ctx,
+        barrierDismissible: false,
+        builder: (dialog) => AlertDialog(
+              title: Text(translator('pdf-integ-titre')),
+              content: Text(translator('pdf-integ-alerte')),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(translator('pdf-integ-continuer'))),
+                FilledButton(
+                    onPressed: () => exit(0),
+                    child: Text(translator('pdf-integ-quitter'))),
+              ],
+            ));
+  } catch (_) {
+    /* a broken check never blocks the start */
+  }
 }
 
 /* the background isolates the app spawned live in workers.dart: the
@@ -154,7 +310,11 @@ PreferredSizeWidget gradientAppBar(String title, Translator translator,
     );
 
 class LestangOutilsApp extends StatefulWidget {
-  const LestangOutilsApp({super.key});
+  const LestangOutilsApp({super.key, this.pdfEditor = false});
+
+  /// True for the standalone PDF editor window ( lot 193 ): no side
+  /// panel, the organiser fills the whole window.
+  final bool pdfEditor;
 
   @override
   State<LestangOutilsApp> createState() => _LestangOutilsAppState();
@@ -167,9 +327,13 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   int _page = 0;
   List<String> _catOrder = categoryKeys;
   Set<String> _catHidden = {};
-  /* the languages of the conjugation the user switched off: their
-     buttons leave the side panel ( lot 166 ) */
-  Set<String> _langHidden = {};
+  /* the categories the user installed ( lot 194 ) */
+  Set<String> _catInstalled = {};
+  /* lot 204quater: a spawn of the standalone editor window that
+     failed once stays failed for the run, the files the system
+     hands over open in the organiser of the main window again (
+     the web and the mobile always work this way ) */
+  bool _spawnEditorBroken = false;
 
   /* the panel shows the cards in the fixed order of the registry: the
      order of the categories moves the groups of the panel, the
@@ -254,9 +418,104 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     }
   }
 
-  void _selectPage(int i) {
+  /* the walk to the organiser ( lot 178 ): the hand over of
+     the system selected the card, the screen itself opened
+     the file. Lot 198: on the desktop the file the system hands
+     over opens in the standalone editor window, the main app
+     keeps its tool on screen */
+  void _takePdfHandOver() {
+    final path = pdfHandOver.value;
+    if (path == null) return;
+    if (!widget.pdfEditor && canSpawnDetachedProcess() &&
+        !_spawnEditorBroken) {
+      pdfHandOver.value = null;
+      unawaited(_openEditorWindow(path));
+      return;
+    }
+    final i = cardKeys.indexOf('pdf-pages');
+    if (i >= 0 && _page != i) _selectPage(i);
+  }
+
+  /* lot 198: opens the standalone editor window ( --pdf-editor ), on
+     [path] when the system hands a file over, without a file when the
+     icon of the panel is clicked: the window then joins the editor
+     hand over, a second click focuses the window already open */
+  Future<void> _openEditorWindow(String? path) async {
+    final ok = await spawnEditorWindow(Platform.resolvedExecutable, path);
+    if (ok) return;
+    /* lot 204quater: the root state sits above the MaterialApp, its
+       own context knows no ScaffoldMessenger ( the crash of the
+       first live run ): the navigator key walks below it. A failed
+       spawn breaks the standalone window for the run, the file of
+       the hand over goes back to the notifier and the organiser of
+       the main window takes it, like the web and the mobile */
+    _spawnEditorBroken = true;
+    if (!mounted) return;
+    if (path != null) pdfHandOver.value = path;
+    final ctx = _navigatorKey.currentContext;
+    final messenger = ctx == null ? null : ScaffoldMessenger.maybeOf(ctx);
+    messenger?.showSnackBar(SnackBar(
+        content: Text(Translator(_language)('pdf-editeur-ouverture-echec'))));
+  }
+
+  /* the registry key of the page [i] */
+  String _keyOf(int i) => cardKeys[i.clamp(0, cardKeys.length - 1)];
+
+  /* lot 184: leaving the organiser with unsaved changes asks first */
+  void _selectPage(int i) async {
+    if (i == _page) return;
+    /* lot 193: the standalone editor window stays on the editor */
+    if (widget.pdfEditor) return;
+    /* lot 198: in the main app the editor card opens the standalone
+       editor window, the tool on screen stays ( the weather stays
+       the weather ); on the web and the mobile there is no child
+       process, the organiser still opens inside the app */
+    if (_keyOf(i) == 'pdf-pages' && canSpawnDetachedProcess() &&
+        !_spawnEditorBroken) {
+      unawaited(_openEditorWindow(null));
+      return;
+    }
+    if (_navKey() == 'pdf-pages' && pdfPagesDirty.value) {
+      final ok = await _confirmLeavePdf();
+      if (!ok || !mounted) return;
+    }
     setState(() => _page = i);
     _scheduleTrim();
+  }
+
+  /* The confirmation of the unsaved PDF changes: save the annotated
+     export through the organiser, leave without saving, or stay */
+  Future<bool> _confirmLeavePdf() async {
+    final ctx = _navigatorKey.currentContext;
+    if (ctx == null) return true;
+    final translator = Translator(_language);
+    final choice = await showDialog<String>(
+        context: ctx,
+        builder: (dialog) => AlertDialog(
+              title: Text(translator('pdf-pages-quitter-titre')),
+              content: Text(translator('pdf-pages-quitter-corps')),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop('cancel'),
+                    child: Text(translator('annuler'))),
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop('discard'),
+                    child: Text(translator('pdf-pages-sans-enregistrer'))),
+                FilledButton(
+                    onPressed: () => Navigator.of(dialog).pop('save'),
+                    child: Text(translator('enregistrer'))),
+              ],
+            ));
+    if (choice == 'save') {
+      final c = Completer<bool>();
+      pdfSaveCompleter = c;
+      pdfPagesSaveRequest.value++;
+      final ok = await c.future
+          .timeout(const Duration(minutes: 2), onTimeout: () => false);
+      pdfSaveCompleter = null;
+      return ok;
+    }
+    return choice == 'discard';
   }
 
   /* the bar of the tool zone carries the full name of the tool */
@@ -298,6 +557,14 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     _scheduleTrim();
     _watch();
     _restore();
+    /* lot 193: the standalone editor window opens on the organiser */
+    if (widget.pdfEditor) {
+      final i = cardKeys.indexOf('pdf-pages');
+      if (i >= 0) _page = i;
+    }
+    /* the system may hand a PDF over ( lot 178 ): the root walks
+           to the card of the organiser, the screen takes the path */
+        pdfHandOver.addListener(_takePdfHandOver);
   }
 
   /* the hidden window works on nothing: the idle timer stops and
@@ -318,11 +585,23 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     }
   }
 
+  /* lot 184: Android asks before it exits, the unsaved PDF changes
+     get their confirmation too */
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if (pdfPagesDirty.value) {
+      final ok = await _confirmLeavePdf();
+      if (!ok) return AppExitResponse.cancel;
+    }
+    return AppExitResponse.exit;
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _trimTimer?.cancel();
     _watchTimer?.cancel();
+    pdfHandOver.removeListener(_takePdfHandOver);
     _memoryCtl.dispose();
     super.dispose();
   }
@@ -332,14 +611,14 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     final t = await readTheme();
     final catOrder = await readCategoryOrder();
     final catHidden = await readHiddenCategories();
-    final langHidden = await readHiddenLanguages();
+    final catInstalled = await readInstalledCategories();
     if (mounted) {
       setState(() {
         _language = l;
         _theme = t;
         _catOrder = catOrder;
         _catHidden = catHidden;
-        _langHidden = langHidden;
+        _catInstalled = catInstalled;
       });
     }
   }
@@ -354,6 +633,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             WidgetsBinding.instance.platformDispatcher.platformBrightness ==
                 Brightness.light);
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Lestang - Boîte à outils',
       /* the blue family of the web replaces the purple of the default
          Material 3 seed: every chip, slider, switch and button of the
@@ -372,30 +652,45 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       home: AppScope(
         translator: translator,
         memory: _memoryCtl,
+        /* lot 197: a freshly spawned editor window fades its content
+           in instead of popping, the main window shows at once */
+        child: WindowFadeIn(
+        enabled: widget.pdfEditor,
         child: Scaffold(
         bottomNavigationBar: StatusBar(translator),
         body: DecoratedBox(
           decoration: BoxDecoration(gradient: light ? _bgLight : _bgDark),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            /* the side panel fills the height of the window and starts
+            /* lot 193: the standalone editor window has no side panel;
+               the side panel fills the height of the window and starts
                at the top left corner; the bar with the name of the
                selected tool starts on its right */
-            SidePanel(
-              selected: _page,
-              onSelect: _selectPage,
-              translator: translator,
-              categoryOrder: _catOrder,
-              hiddenCategories: _catHidden,
-              hiddenLanguages: _langHidden,
-              wide: _navKey() == 'accueil',
-            ),
-            const VerticalDivider(width: 0),
+            if (!widget.pdfEditor) ...[
+              SidePanel(
+                selected: _page,
+                onSelect: _selectPage,
+                translator: translator,
+                categoryOrder:
+                    visibleCategoryOrder(_catOrder, _catHidden, _catInstalled),
+                hiddenCategories: _catHidden,
+                /* lot 206octier: the bordeaux button of the panel
+                   raises the standalone editor window ( the
+                   hand-over of the lot 198 ) */
+                onOpenEditor: () => unawaited(_openEditorWindow(null)),
+                wide: _navKey() == 'accueil',
+              ),
+              const VerticalDivider(width: 0),
+            ],
             Expanded(
               child: Scaffold(
                 backgroundColor: Colors.transparent,
-                appBar: gradientAppBar(_toolTitle(translator, _navKey()),
-                    translator,
-                    onHome: _page == 0 ? null : () => _selectPage(0)),
+                /* lot 198: the editor window shows no title bar and no
+                   side panel, the editor alone fills the window */
+                appBar: widget.pdfEditor
+                    ? null
+                    : gradientAppBar(_toolTitle(translator, _navKey()),
+                        translator,
+                        onHome: _page != 0 ? () => _selectPage(0) : null),
                 body: Padding(
                   padding: const EdgeInsets.all(14),
                   child: _currentPage(translator),
@@ -405,13 +700,24 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
           ]),
         ),
         ),
+        ),
       ),
     );
   }
 
   Widget _currentPage(Translator translator) {
     if (_page >= cardKeys.length) _page = 0;
+    /* lot 193: the standalone editor window shows the organiser only */
+    if (widget.pdfEditor) return PdfPagesScreen(translator);
     final key = cardKeys[_page];
+    /* lot 194: a card of a category that is not installed shows
+       nothing ( the panel hides it too ) */
+    final cat = categoryOfCard(key);
+    if (cat != null &&
+        categorySpecs[cat]?.installable == true &&
+        !_catInstalled.contains(cat)) {
+      return const SizedBox.shrink();
+    }
     switch (key) {
       case 'accueil':
         return const HomeScreen();
@@ -486,7 +792,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return PasswordScreen(translator);
       case 'réglages':
         return SettingsScreen(_language, _theme, _catOrder, _catHidden,
-            _langHidden, (l) async {
+            (l) async {
           final p = await SharedPreferences.getInstance();
           await p.setString('langue', l);
           setState(() => _language = l);
@@ -506,9 +812,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         }, (catHidden) async {
           await writeHiddenCategories(catHidden);
           setState(() => _catHidden = catHidden);
-        }, (langHidden) async {
-          await writeHiddenLanguages(langHidden);
-          setState(() => _langHidden = langHidden);
+        }, _catInstalled, (installed) async {
+          /* lot 194: the installable categories are persisted here */
+          await writeInstalledCategories(installed);
+          setState(() => _catInstalled = installed);
         });
       case 'infos':
         return InfoScreen(translator);
@@ -531,7 +838,7 @@ class SidePanel extends StatelessWidget {
       required this.translator,
       required this.categoryOrder,
       required this.hiddenCategories,
-      required this.hiddenLanguages,
+      required this.onOpenEditor,
       this.wide = false});
 
   final int selected;
@@ -539,19 +846,82 @@ class SidePanel extends StatelessWidget {
   final Translator translator;
   final List<String> categoryOrder;
   final Set<String> hiddenCategories;
-  /* the languages of the conjugation switched off in the settings:
-     their buttons leave the panel ( lot 166 ) */
-  final Set<String> hiddenLanguages;
+  /* lot 206octier: the bordeaux button of the head of the panel
+     raises the standalone editor window, a second click hands
+     the window that already runs over the shoulder of the one
+     that asks ( the hand-over of the lot 198 ) */
+  final VoidCallback onOpenEditor;
   /* the panel widens while the home screen shows ( lot 142 ) */
   final bool wide;
 
+  Widget _category(String key, bool light) => Padding(
+        /* the panel keeps 16 px between its buttons and the edge of
+           the window: on a tablet the fingers drift near the border,
+           a tap that misses lands on the margin, not on a tool */
+        padding: const EdgeInsets.fromLTRB(16, 10, 14, 2),
+        child: Text(translator(key).toUpperCase(),
+            style: TextStyle(
+                fontSize: kFsCaption,
+                fontWeight: FontWeight.w600,
+                letterSpacing: .6,
+                color: light ? const Color(0xff64748b) : Colors.white54)),
+      );
+
+  /* one row of the panel: two or three buttons side by side */
+  Widget _row(List<Widget> items) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: items[i]),
+              ]
+            ]),
+      );
+
   Widget _sep() => const Divider(height: 1, indent: 16, endIndent: 12);
+
+  /* lot 206octier: the dedicated button of the PDF editor, the
+     bordeaux of the house ( the palette of the app keeps its
+     blues, the editor stands out of the crowd of the tools ):
+     the icon centred over its short name, the same 52 px touch
+     target and the same margins as the buttons under it, the
+     tooltip tells the window it raises. The button lives outside
+     the categories: the editor is a window of its own, not a tool
+     of the page; the organiser card keeps its own shortcut under
+     its category ( the habits of the lot 198 stay ) */
+  Widget _editorButton() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Tooltip(
+          message: translator('pdf-editeur-bouton-aide'),
+          child: Material(
+            color: const Color(0xff800020),
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+                onTap: onOpenEditor,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    alignment: Alignment.center,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.picture_as_pdf,
+                          color: Colors.white),
+                      const SizedBox(height: 4),
+                      Text(translator('pdf-editeur-bouton'),
+                          style: const TextStyle(
+                              fontSize: kFsMicro,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white)),
+                    ]))),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final light = Theme.of(context).brightness == Brightness.light;
     Widget button(int index, Widget icon, String labelKey, String tooltipKey) =>
-        SideButtonTemplate(
+        SideButton(
           selected: selected == index,
           icon: icon,
           label: translator(labelKey),
@@ -560,11 +930,9 @@ class SidePanel extends StatelessWidget {
         );
     Widget conj(String language, int index) =>
         button(index, plainFlag(language), 'court-$language', 'conj-$language');
-    /* the icon of one card of the registry: the home button wears the
-       logo of the application, no house, no title ( lot 166 ) */
+    /* the icon of one card of the registry */
     Widget iconOf(String key) => switch (key) {
-          'accueil' => SvgPicture.asset('assets/icon/app-icon.svg',
-              height: 30, fit: BoxFit.contain),
+          'accueil' => const Icon(Icons.home_outlined),
           'hsk' => chinaFlag(),
           'france' => const CardIcon('france'),
           'union' => const CardIcon('europe'),
@@ -585,50 +953,48 @@ class SidePanel extends StatelessWidget {
     /* the short name and the tooltip of one card: the label of the
        panel and the full name of the tool differ for many cards */
     (String, String) labelsOf(String key) => switch (key) {
-          /* the logo button carries its tooltip alone: the home
-             group shows no title under the logo ( lot 166 ) */
-          'accueil' => ('', 'accueil'),
           'france' => ('france', 'app-france'),
           'union' => ('europe', 'app-union'),
           'monde' => ('monde', 'app-monde'),
           'raccourcis' => ('signets', 'raccourcis'),
-          'pdf' => ('court-pdf', 'app-pdf'),
-          'pdf-pages' => ('court-organiseur', 'app-pdf-pages'),
-          'qr' => ('court-qr', 'app-qr'),
+          'pdf' => ('compresseur', 'app-pdf'),
+          'pdf-pages' => ('organiseur', 'app-pdf-pages'),
+          'qr' => ('qr', 'app-qr'),
           'réglages' => ('parametres', 'parametres'),
-          /* the information button reads Infos on the panel, its
-             tooltip keeps the full name of the screen ( lot 171 ) */
-          'infos' => ('court-infos', 'infos'),
           'licences' => ('licences', 'app-licences'),
           _ => (key, key),
         };
-    /* the layout of one category ( lot 171 ): the logo sits
-       centred on its row, its tap zone hugs the button; the HSK,
-       the conjugations and the tools walk two by two, a lone
-       button keeps the left column ( the HSK lines up with the
-       Roumaine, the tools read Compres. de PDF then Organiseur
-       on their row ); the cards, the internet tools and the
-       settings walk three by three */
-    SideLayout layoutOf(String cat) => switch (cat) {
-          'accueil' => SideLayout.one,
-          'cat-hsk' || 'conjugaison' || 'cat-outils' => SideLayout.two,
-          _ => SideLayout.three,
-        };
-
-    /* the cards of one category the panel shows: a hidden category
-       leaves, a disabled language of the conjugation leaves */
-    List<String> cardsOf(String cat) => (categoryCards[cat] ?? const <String>[])
-        .where((k) =>
-            !k.startsWith('conj-') ||
-            !hiddenLanguages.contains(k.substring(5)))
-        .toList();
+    /* the rows of one category: the conjugations walk two by two,
+       the tools go three by three */
+    List<List<String>> rowsOf(String cat) {
+      final cards = categoryCards[cat] ?? const <String>[];
+      if (cat == 'conjugaison') {
+        return [
+          for (var i = 0; i < cards.length; i += 2)
+            cards.sublist(i, i + 2 > cards.length ? cards.length : i + 2)
+        ];
+      }
+      /* the settings card keeps its row to itself, the licences line
+         up to the right of the information card ( lot 163 ) */
+      if (cat == 'réglages') {
+        final rest = cards.skip(1).toList();
+        return [
+          [cards.first],
+          for (var i = 0; i < rest.length; i += 2)
+            rest.sublist(i, i + 2 > rest.length ? rest.length : i + 2)
+        ];
+      }
+      final per = cat == 'cat-hsk' || cat == 'accueil' ? 1 : 3;
+      return [
+        for (var i = 0; i < cards.length; i += per)
+          cards.sublist(i, i + per > cards.length ? cards.length : i + per)
+      ];
+    }
 
     /* the visible categories in the order of the settings: a hidden
        one leaves the panel, its buttons never leave the registry */
-    final visible = categoryOrder
-        .where((c) => !hiddenCategories.contains(c))
-        .where((c) => cardsOf(c).isNotEmpty)
-        .toList();
+    final visible =
+        categoryOrder.where((c) => !hiddenCategories.contains(c)).toList();
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
@@ -651,27 +1017,90 @@ class SidePanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            /* one category per group of the panel: the template of
-               lot 171 draws the header and the rows, a separator
-               between the groups */
+            /* lot 206octier: the bordeaux button of the editor sits
+               at the head of the panel, above every category: the
+               editor window owns its own door, a click raises the
+               single window of the hand-over */
+            _editorButton(),
+            _sep(),
+            /* one category per group of the panel: the header, then
+               the rows of its cards; a separator between the groups */
             for (var g = 0; g < visible.length; g++) ...[
               if (g > 0) _sep(),
-              SideGroupTemplate(
-                title: translator(visible[g]),
-                /* the home group wears no header: the logo of the
-                   application opens the panel */
-                showTitle: visible[g] != 'accueil',
-                layout: layoutOf(visible[g]),
-                children: [
-                  for (final key in cardsOf(visible[g]))
+              _category(visible[g], light),
+              for (final row in rowsOf(visible[g]))
+                _row([
+                  for (final key in row)
                     key.startsWith('conj-')
                         ? conj(key.substring(5), cardKeys.indexOf(key))
                         : button(cardKeys.indexOf(key), iconOf(key),
                             labelsOf(key).$1, labelsOf(key).$2)
-                ],
-              ),
+                ]),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/* One button of the side panel: the icon centred over its short name,
+   a 52 px touch target, the full name of the tool as a tooltip. */
+class SideButton extends StatelessWidget {
+  const SideButton(
+      {super.key,
+      required this.selected,
+      required this.icon,
+      required this.label,
+      required this.tooltip,
+      required this.onTap});
+
+  final bool selected;
+  final Widget icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final light = Theme.of(context).brightness == Brightness.light;
+    /* the icons of the panel wear the blue of the web ( light ) or its
+       clear shade ( dark ), except the selected button which keeps the
+       tint of its container; the flags keep their own colours */
+    final iconColor = selected
+        ? scheme.onPrimaryContainer
+        : (light ? const Color(0xff2563eb) : const Color(0xff60a5fa));
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: selected ? scheme.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconTheme(data: IconThemeData(color: iconColor), child: icon),
+                const SizedBox(height: 4),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: kFsMicro,
+                        fontWeight: selected ? FontWeight.w600 : null,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface)),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -851,5 +1280,66 @@ class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
               style: TextStyle(fontSize: kFsCaption, color: small),
               textAlign: TextAlign.left)),
     );
+  }
+}
+/* The guard of the window ( lot 184 ): the close button asks while
+   the PDF organiser holds unsaved changes ( save the annotated
+   export, close without saving, or stay ), a clean close drops the
+   session file */
+class _WindowCloseGuard extends WindowListener {
+  _WindowCloseGuard(this._navigatorKey);
+  final GlobalKey<NavigatorState> _navigatorKey;
+
+  @override
+  Future<void> onWindowClose() async {
+    if (pdfPagesDirty.value) {
+      final ctx = _navigatorKey.currentContext;
+      if (ctx != null) {
+        String lang = 'fr';
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          lang = prefs.getString('langue') ?? 'fr';
+        } catch (_) {}
+        final translator = Translator(lang);
+        final choice = await showDialog<String>(
+            context: ctx,
+            builder: (dialog) => AlertDialog(
+                  title: Text(translator('pdf-pages-quitter-titre')),
+                  content: Text(translator('pdf-pages-quitter-corps')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(dialog).pop('cancel'),
+                        child: Text(translator('annuler'))),
+                    TextButton(
+                        onPressed: () => Navigator.of(dialog).pop('discard'),
+                        child:
+                            Text(translator('pdf-pages-sans-enregistrer'))),
+                    FilledButton(
+                        onPressed: () => Navigator.of(dialog).pop('save'),
+                        child: Text(translator('enregistrer'))),
+                  ],
+                ));
+        if (choice == 'save') {
+          final c = Completer<bool>();
+          pdfSaveCompleter = c;
+          pdfPagesSaveRequest.value++;
+          final ok = await c.future
+              .timeout(const Duration(minutes: 2), onTimeout: () => false);
+          pdfSaveCompleter = null;
+          /* the export failed or was cancelled: the window stays */
+          if (!ok) return;
+          await clearPdfSession();
+        } else if (choice == 'discard') {
+          /* the session file stays: the unsaved work comes back at
+             the next start, nothing is lost */
+        } else {
+          return;
+        }
+      }
+    } else {
+      /* nothing unsaved: the session file has no reason to stay */
+      await clearPdfSession();
+    }
+    await windowManager.destroy();
   }
 }

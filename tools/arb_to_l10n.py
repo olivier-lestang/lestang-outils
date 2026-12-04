@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Regenerates the eight glossary blocks of lib/core/l10n.dart from the ARB
-   files of lib/core/l10n/ ( one per interface language: fr, en, es, pt, it,
-   de, zh-Hans, zh-Hant ). The ARB files are the source of truth of the
-   interface translations, this script writes the runtime glossary the
-   application reads; the rest of lib/core/l10n.dart ( the scaffold around
-   the blocks ) stays untouched.
+   sources ( one per interface language: fr, en, es, pt, it, de, zh-Hans,
+   zh-Hant ). The ARB files are the source of truth of the interface
+   translations, this script writes the runtime glossary the application
+   reads; the rest of lib/core/l10n.dart ( the scaffold around the blocks )
+   stays untouched.
+   Lot 199: the sources live in two folders, the app keys in
+   lib/core/l10n/ and the keys of the PDF editor in lib/pdf_editor/l10n/;
+   the blocks of the runtime glossary merge them, the app keys first
+   then the editor keys, a duplicate key across the two folders stops
+   the run.
    The keys keep their historical form, hyphens and accents ( for
    example 'hsk-mots' ): the glossary is read at runtime through the
    translate() function, they are not Dart identifiers, so the official
@@ -23,7 +28,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 L10N = os.path.join(HERE, '..', 'lib', 'core', 'l10n.dart')
-ARBS = os.path.join(HERE, '..', 'lib', 'core', 'l10n')
+ARBS = [os.path.join(HERE, '..', 'lib', 'core', 'l10n'),
+        os.path.join(HERE, '..', 'lib', 'pdf_editor', 'l10n')]
 LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant']
 
 
@@ -33,20 +39,30 @@ def dart_string(text):
 
 
 def block(locale):
-    """the glossary entries of one language, as Dart source"""
-    path = os.path.join(ARBS, locale + '.arb')
-    if not os.path.exists(path):
-        sys.exit('ARB file missing: %s' % path)
-    arb = json.load(open(path, encoding='utf-8'))
-    if arb.get('@@locale') != locale:
-        sys.exit('%s declares @@locale %s' % (path, arb.get('@@locale')))
+    """the glossary entries of one language, as Dart source: the app
+       keys first, then the keys of the PDF editor ( lot 199 )"""
     out = ["  '%s': {" % locale]
-    for key, value in arb.items():
-        if key.startswith('@'):
-            continue
-        if not isinstance(value, str):
-            sys.exit('%s: the value of %s is not a string' % (path, key))
-        out.append('    %s: %s,' % (dart_string(key), dart_string(value)))
+    seen = set()
+    for folder in ARBS:
+        path = os.path.join(folder, locale + '.arb')
+        if not os.path.exists(path):
+            sys.exit('ARB file missing: %s' % path)
+        arb = json.load(open(path, encoding='utf-8'))
+        declared = arb.get('@@locale')
+        if declared is not None and declared != locale:
+            # the app ARB files do not declare @@locale ( the locale is
+            # the file name ), the editor ARB files do ( lot 199 )
+            sys.exit('%s declares @@locale %s' % (path, declared))
+        for key, value in arb.items():
+            if key.startswith('@'):
+                continue
+            if key in seen:
+                sys.exit('%s: the key %s lives in two ARB sources'
+                         % (path, key))
+            if not isinstance(value, str):
+                sys.exit('%s: the value of %s is not a string' % (path, key))
+            out.append('    %s: %s,' % (dart_string(key), dart_string(value)))
+            seen.add(key)
     out.append('  },')
     return '\n'.join(out)
 

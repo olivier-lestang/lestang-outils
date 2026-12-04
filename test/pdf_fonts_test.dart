@@ -11,7 +11,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/features/tools/pdf_fonts.dart';
+import 'package:lestang_outils/pdf_editor/pdf_fonts.dart';
 
 /* the little endian words of the builder */
 void _u16(BytesBuilder b, int v) {

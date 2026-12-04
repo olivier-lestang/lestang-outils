@@ -156,3 +156,80 @@ Future<void> writeOrder(List<String> order) async {
   final p = await SharedPreferences.getInstance();
   await p.setStringList('ordre-cartes', order);
 }
+
+/* the installable categories ( lot 194 ): the heavy or network ones
+   ( conjugation, HSK, internet ) can be left out of the installation,
+   the user chooses in the settings; the always-on ones ( home, maps,
+   tools, settings ) are not installable. A category that is not
+   installed hides from the side panel and its cards are not loaded */
+/// One category of the panel and whether the user may install it.
+class CategorySpec {
+  const CategorySpec(this.key,
+      {this.installable = false, this.installedByDefault = true});
+
+  /// The registry key of the category.
+  final String key;
+
+  /// True when the user chooses to install the category or not.
+  final bool installable;
+
+  /// True when the category is installed until the user removes it.
+  final bool installedByDefault;
+}
+
+/// The specs of every category of the panel.
+const categorySpecs = <String, CategorySpec>{
+  'accueil': CategorySpec('accueil'),
+  'conjugaison': CategorySpec('conjugaison', installable: true),
+  'cat-hsk': CategorySpec('cat-hsk', installable: true),
+  'cartes': CategorySpec('cartes'),
+  'cat-internet': CategorySpec('cat-internet', installable: true),
+  'cat-outils': CategorySpec('cat-outils'),
+  'réglages': CategorySpec('réglages'),
+};
+
+/// The preferences key of the installed categories.
+const String kInstalledCategoriesPrefKey = 'categories-installees';
+
+/// The categories the user installed ( lot 194 ): every installable
+/// one by default, unknown keys drop out.
+Future<Set<String>> readInstalledCategories() async {
+  final p = await SharedPreferences.getInstance();
+  final raw = p.getStringList(kInstalledCategoriesPrefKey);
+  if (raw == null) {
+    return {
+      for (final s in categorySpecs.values)
+        if (s.installable && s.installedByDefault) s.key
+    };
+  }
+  return raw
+      .where((c) => categorySpecs[c]?.installable == true)
+      .toSet();
+}
+
+/// Persists the installed categories.
+Future<void> writeInstalledCategories(Set<String> installed) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setStringList(
+      kInstalledCategoriesPrefKey, installed.toList()..sort());
+}
+
+/// The categories the panel shows: the installed ones, minus the
+/// hidden ones ( a hidden installable category stays installed, it
+/// just leaves the panel ).
+List<String> visibleCategoryOrder(
+    List<String> order, Set<String> hidden, Set<String> installed) => [
+      for (final c in order)
+        if (!hidden.contains(c) &&
+            (categorySpecs[c]?.installable != true || installed.contains(c)))
+          c,
+    ];
+
+/// The category that holds the card [card], null when the card sits
+/// in no category.
+String? categoryOfCard(String card) {
+  for (final e in categoryCards.entries) {
+    if (e.value.contains(card)) return e.key;
+  }
+  return null;
+}

@@ -5,11 +5,12 @@
    become a JPEG of the package image. The tests stay free of every
    plugin import, they run without the pdfium engine.
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:lestang_outils/features/tools/pdf_pages_model.dart';
+import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart';
 
 void main() {
   test('a page moved up lands before its target', () {
@@ -75,4 +76,89 @@ void main() {
     expect(bgraToJpeg((short, 2, 1, 95)), isNull);
     expect(bgraToJpeg((Uint8List(0), 0, 0, 95)), isNull);
   });
+  test('the strip lands on a neighbour when a tab closes', () {
+    expect(tabAfterClose(2, 0), 0);
+    expect(tabAfterClose(2, 1), 1); /* the last closed: the left one */
+    expect(tabAfterClose(0, 0), 0); /* the strip hides */
+  });
+
+  test('a path wakes its tab or asks for a new one', () {
+    expect(tabOfPath(['a.pdf', 'b.pdf'], 'b.pdf'), 1);
+    expect(tabOfPath(['a.pdf'], 'c.pdf'), -1);
+  });
+
+  test('a mark round-trips through its session map', () {
+    final m = markToMap(
+        type: 6,
+        page: 42,
+        x: 1.5,
+        y: 2.5,
+        w: 30,
+        h: 12,
+        points: const [1, 2, 3, 4],
+        text: 'héllo',
+        color: 0xff2563eb,
+        fontSize: 18);
+    final back = markFromMap(jsonDecode(jsonEncode(m)));
+    expect(back, isNotNull);
+    expect(back!['t'], 6);
+    expect(back['p'], 42);
+    expect(back['x'], 1.5);
+    expect(back['pts'], [1.0, 2.0, 3.0, 4.0]);
+    expect(back['txt'], 'héllo');
+    expect(back['c'], 0xff2563eb);
+    expect(back['fs'], 18.0);
+    expect(markFromMap('nope'), isNull);
+    expect(markFromMap({'t': 'x', 'p': 1}), isNull);
+  });
+
+  test('a page round-trips through its session map', () {
+    final back = pageFromMap(jsonDecode(jsonEncode(pageToMap(3, 1, 1000002, 90, true))));
+    expect(back, isNotNull);
+    expect(back!['n'], 3);
+    expect(back['d'], 1);
+    expect(back['u'], 1000002);
+    expect(back['r'], 90);
+    expect(back['s'], true);
+    expect(pageFromMap(42), isNull);
+  });
+
+  test('the session encodes and decodes its tabs', () {
+    final tabs = [
+      {
+        'path': 'a.pdf',
+        'dirty': true,
+        'pages': [pageToMap(1, 0, 1, 0, false)],
+      }
+    ];
+    final back = sessionDecode(sessionEncode(tabs));
+    expect(back.length, 1);
+    expect(back[0]['path'], 'a.pdf');
+    expect(back[0]['dirty'], true);
+    expect(sessionDecode('not json'), isEmpty);
+    expect(sessionDecode('{"v":1}'), isEmpty);
+  });
+
+  test('the restore remaps the paths of a crashed session', () {
+    /* the inserted temp page is gone, its page drops out and the
+       docIndex of the survivor shifts down */
+    final r = remapRestoredPaths(
+      mainPath: 'a.pdf',
+      savedPaths: ['a.pdf', '/tmp/blank.pdf'],
+      pageDocIndexes: [0, 1, 0],
+      existing: {'a.pdf'},
+    );
+    expect(r[0], ['a.pdf']);
+    expect(r[1], [0, -1, 0]);
+    /* everything still there keeps its indexes */
+    final full = remapRestoredPaths(
+      mainPath: 'a.pdf',
+      savedPaths: ['a.pdf', '/tmp/blank.pdf'],
+      pageDocIndexes: [0, 1],
+      existing: {'a.pdf', '/tmp/blank.pdf'},
+    );
+    expect(full[0], ['a.pdf', '/tmp/blank.pdf']);
+    expect(full[1], [0, 1]);
+  });
+
 }

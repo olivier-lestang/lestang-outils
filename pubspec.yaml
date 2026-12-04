@@ -39,5 +39,8 @@ flutter:
   assets:
     - assets/db/
     - assets/icon/
+    # lot 206vingtseptier: a folder of the assets never covers its
+    # sub-folders, the 37 svg of the sky sat out of the bundle.
+    - assets/icon/meteo/
     - assets/fonts/
 

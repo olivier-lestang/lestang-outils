@@ -17,6 +17,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/search_bar.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart' show normalizeUrl;
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/core/url_policy.dart' show schemeAllowed;
 
 class SearchEngine {
   final String id;
@@ -226,7 +227,10 @@ class _SearchScreenState extends State<SearchScreen> {
             caseSensitive: false)
         .hasMatch(v)) {
       final u = Uri.tryParse(normalizeUrl(v));
-      if (u != null && await canLaunchUrl(u)) {
+      /* lot 195: the shared policy refuses the non web schemes */
+      if (u != null &&
+          schemeAllowed(u.toString()) &&
+          await canLaunchUrl(u)) {
         await launchUrl(u, mode: LaunchMode.externalApplication);
       }
       return;
@@ -245,7 +249,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 : 'en')
         .replaceAll('{q}', Uri.encodeComponent(v));
     final u = Uri.tryParse(pattern);
-    if (u != null && await canLaunchUrl(u)) {
+    if (u != null &&
+        schemeAllowed(u.toString()) &&
+        await canLaunchUrl(u)) {
       await launchUrl(u, mode: LaunchMode.externalApplication);
     }
   }

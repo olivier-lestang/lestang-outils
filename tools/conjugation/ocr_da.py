@@ -69,7 +69,8 @@ import time
 import urllib.request
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-DA = os.path.join(ICI, '..', 'da_ocr')
+# lot 196: the OCR of the DA lives in temp/da_ocr ( dev only )
+DA = os.path.join(ICI, '..', '..', 'temp', 'da_ocr')
 PAGES = os.path.join(DA, 'pages')
 BASE_RO = os.path.join(ICI, '..', '..', 'assets', 'db', 'conjugation_ro.db')
 ENTREES = 'https://solirom-cflr.gitlab.io/data/'
