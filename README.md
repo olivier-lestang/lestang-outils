@@ -761,6 +761,7 @@ Détail du procédé :
   apres ro. Wiktionary dans defs et dans definitions ),
   reprise a l identique.
 - **Lot 185 : visionneuse PDF par défaut surveillée** : mini-module au démarrage de Windows ( clé Run HKCU, argument `--pdf-default-check` traité avant le démarrage du moteur Flutter, délai d'une minute sur SSD et de deux minutes sur disque classique selon Get-PhysicalDisk, toast PowerShell si l'association est perdue ), section « visionneuse par défaut » dans les réglages ( définir comme visionneuse, vérifier maintenant, interrupteur de vérification au boot ), module en couches `lib/features/pdf_default/` ( domaine pur testé, ports et cas d'utilisation, infrastructure Windows ) et tests.
+- **Lot 186 : lecture et navigation dans l organisateur PDF** : recherche texte Ctrl+F dans le worker sandbox ( pliure casse/accents, surlignage des occurrences, precedent/suivant ), sommaire clicable, liens du document ( URL et destinations internes ), modes d affichage grille/continu/double page, mode nuit par inversion des pixels rendus, rail de miniatures avec drag pour reordonner, impression Ctrl+P via le worker a 150 dpi, historique detaille des annotations avec retour arriere, liste des fichiers recemment ouverts, nouvelles formes ( polygone, nuage, tampon texte/date, double fleche, trait pointille, pipette de couleur ) ; module en couches `lib/features/pdf_reading/` ( domaine pur teste, ports via le client sandbox existant ) et tests.
 - **Lot 184 : pastille de modification sur les onglets, confirmation avant fermeture ( onglet, ecran, fenetre ), autosave de session restauree apres un crash.
 - **Lot 182 : le rendu des pages passe par le worker sandbox ( un seul worker confine pour tous les fichiers ouverts, JPEG par fichiers in/out ), les exports ouvrent encore le moteur dans le parent mais seulement au moment de l export.
 - **Lot 181 : sandbox OS reutilisable ( lib/core/os_sandbox, Windows Job Object + low integrity, macOS seatbelt, Linux bwrap ) et worker PDF confine qui parse/rend les pages dans un processus enfant ; onglets : un onglet par fichier PDF meme quand un seul est ouvert ( lot 180 ).
@@ -985,18 +986,6 @@ Détail du procédé :
   1.7.10+158.
 - **Lot 157, raccourcis à leur place** : les mini blocs de tuiles se
   centrent dans le grand bloc et l'ascenseur colle à la bordure
-  droite ( le GlassCard laisse son padding à l'écran ), un
-  raccourci ajouté sans titre emprunte le titre du site final
-  ( après les redirections, l'hôte sans www. en secours, les pages
-  d'erreur ne répondent pas ), chaque tuile peut renoncer à son
-  favicon pour son initiale ( les sites murés servent des
-  placeholders, la case « Sans favicon » de l'édition ), et le mode
-  privé du navigateur par défaut se lance vraiment : le drapeau
-  Edge se corrige ( --inprivate, --in-private était ignoré ) et le
-  navigateur par défaut se résout avant l'ouverture ( registre
-  UserChoice de Windows, xdg-settings de Linux ).
-- **Lot 156, fleuves et LGV du monde ouverts** : sur la carte du
-  monde, presque chaque fleuve et chaque ligne à grande vitesse
   traînait une ligne droite en pleine mer ou en pleine terre : le
   peintre refermait chaque tracé comme un anneau ( le segment du
   dernier point revenait au premier ), une corde droite allait de
