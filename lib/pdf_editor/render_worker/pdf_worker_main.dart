@@ -433,6 +433,18 @@ Future<void> runPdfWorker(List<String> args) async {
       return;
     }
     final prefix = 'req-$token-';
+    /* lot 206vingthuitier: the pass reads every request first,
+       then walks them BY PRIORITY: the single worker serializes
+       every render of the editor ( the thumbnails of the rail,
+       the base tiles, the sharp whole pages of the zoom ), the
+       file order of the folder ( alphabetical names, req-...-10
+       walks before req-...-2 ) never owns the queue again. The
+       renders carry their pri ( 0 the page on stage, 1 the
+       neighbour, 2 the thumbnails ), a call without pri ( the
+       open, the reads of the user ) walks first, the id keeps
+       the order inside a priority */
+    final reqs = <Map<String, dynamic>>[];
+    final reqFiles = <File>[];
     for (final f in files) {
       /* lot 191: only the requests of this session are read, a
          foreign file stays for its own worker */
@@ -444,6 +456,25 @@ Future<void> runPdfWorker(List<String> args) async {
           f.deleteSync();
           continue;
         }
+        reqs.add(r);
+        reqFiles.add(f);
+      } catch (e) {
+        /* a half written request waits the next pass */
+      }
+    }
+    final order = List<int>.generate(reqs.length, (k) => k);
+    order.sort((a, b) {
+      final pa = reqs[a]['pri'] is int ? reqs[a]['pri'] as int : 0;
+      final pb = reqs[b]['pri'] is int ? reqs[b]['pri'] as int : 0;
+      if (pa != pb) return pa.compareTo(pb);
+      final ia = reqs[a]['id'] is int ? reqs[a]['id'] as int : 0;
+      final ib = reqs[b]['id'] is int ? reqs[b]['id'] as int : 0;
+      return ia.compareTo(ib);
+    });
+    for (final k in order) {
+      final f = reqFiles[k];
+      final r = reqs[k];
+      try {
         final id = r['id'];
         /* lot 206dixseptier: a request rides the log before its
            handler, a hang of the open or of the render reads here */
