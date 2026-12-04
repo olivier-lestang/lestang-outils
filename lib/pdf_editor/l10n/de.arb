@@ -44,5 +44,14 @@
   "pdf-pages-refaire": "Die letzte Anmerkung wiederherstellen",
   "pdf-pages-ecrire": "Schreiben",
   "pdf-pages-texte-placeholder": "Zu schreibender Text",
-  "pdf-pages-marque-hors": "Die kommentierten Seiten sind nicht in der Auswahl."
+  "pdf-pages-marque-hors": "Die kommentierten Seiten sind nicht in der Auswahl.",
+  "pdf-nav-premiere": "Erste Seite",
+  "pdf-nav-precedente": "Vorherige Seite",
+  "pdf-nav-suivante": "Nächste Seite",
+  "pdf-nav-derniere": "Letzte Seite",
+  "pdf-nav-une-page": "Einseitenansicht",
+  "pdf-nav-multi-pages": "Mehrseitenansicht",
+  "pdf-nav-zoom-moins": "Herauszoomen",
+  "pdf-nav-zoom-plus": "Hineinzoomen",
+  "pdf-nav-zoom-taux": "Zoomfaktor"
 }
