@@ -1,13 +1,17 @@
 /* The client of the sandbox worker ( lot 181 ): the app spawns the
    same executable as a confined child process ( os_sandbox ) and
    talks to it through the in/ out/ folders of the working
-   directory. SPDX-License-Identifier: MIT. */
+   directory. The lot 186 adds the reading calls: the text search,
+   the outline and the links, parsed by the pure domain of
+   pdf_reading, and the invert flag of the render ( night mode ).
+   SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 
 import 'pdf_worker_protocol.dart';
 
@@ -84,23 +88,64 @@ class PdfRenderClient {
   }
 
   /// Renders one page to JPEG inside the sandbox, [rotation] is
-  /// the number of quarter turns baked into the pixels ( lot 182 ).
+  /// the number of quarter turns baked into the pixels ( lot 182 ),
+  /// [invert] turns the pixels for the night mode ( lot 186 ).
   Future<Uint8List?> renderJpeg(
       String path, int page, double scale,
-      {int rotation = 0}) async {
+      {int rotation = 0, bool invert = false}) async {
     try {
-      final r = await _send({
-        'cmd': 'render',
-        'path': path,
-        'page': page,
-        'scale': scale,
-        'rot': rotation,
-      });
+      final r = await _send(renderCmd(path, page, scale,
+          rot: rotation, invert: invert));
       if (r['ok'] != true) return null;
       final j = r['jpeg'];
       return j is String ? base64Decode(j) : null;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Searches [query] in every page of the document ( lot 186 ):
+  /// the hits carry their merged character rects in PDF page
+  /// coordinates ( y up ).
+  Future<List<SearchHit>> search(String path, String query) async {
+    try {
+      final r = await _send(searchCmd(path, query));
+      if (r['ok'] != true) return const [];
+      final hits = r['hits'];
+      if (hits is! List) return const [];
+      final out = <SearchHit>[];
+      for (final h in hits) {
+        if (h is Map<String, dynamic>) {
+          final s = SearchHit.fromMap(h);
+          if (s != null) out.add(s);
+        }
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The outline of the document ( lot 186 ), empty when it has none.
+  Future<List<OutlineNode>> outline(String path) async {
+    try {
+      final r = await _send(outlineCmd(path));
+      if (r['ok'] != true) return const [];
+      return outlineFromWorker(r['outline']);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The links of the document ( lot 186 ): rects in PDF page
+  /// coordinates ( y up ), either an url or a destination page.
+  Future<List<PageLink>> links(String path) async {
+    try {
+      final r = await _send(linksCmd(path));
+      if (r['ok'] != true) return const [];
+      return linksFromWorker(r['links']);
+    } catch (_) {
+      return const [];
     }
   }
 

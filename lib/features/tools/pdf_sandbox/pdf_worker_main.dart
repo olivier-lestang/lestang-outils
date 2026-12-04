@@ -3,7 +3,12 @@
    files inside the OS sandbox. The main process never runs pdfium on
    an untrusted file itself: a memory corruption in pdfium stays in
    the confined child, it cannot reach the memory, the files or the
-   UI of the app. SPDX-License-Identifier: MIT. */
+   UI of the app.
+   The lot 186 extends the protocol with the reading requests: the
+   text search ( the hits with their character rects ), the outline
+   and the links, all read by pdfium inside the sandbox, plus the
+   invert flag of the render for the night mode.
+   SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,9 +16,18 @@ import 'dart:typed_data';
 
 import 'package:pdfrx/pdfrx.dart';
 
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
+    show findHits, invertBgra, mergeRects;
 import 'package:lestang_outils/features/tools/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'pdf_worker_protocol.dart';
+
+/// One outline node as the JSON map the parent parses.
+Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
+      'title': n.title,
+      'page': n.dest?.pageNumber ?? 1,
+      'children': [for (final c in n.children) outlineNodeToMap(c)],
+    };
 
 /// Reads the requests of the in/ folder, answers in out/, forever.
 Future<void> runPdfWorker(List<String> args) async {
@@ -55,6 +69,7 @@ Future<void> runPdfWorker(List<String> args) async {
       final page = r['page'];
       final scale = r['scale'];
       final rot = r['rot'];
+      final invert = r['invert'] == true;
       if (path is! String || page is! int || scale is! num) {
         return {'ok': false, 'error': 'bad args'};
       }
@@ -69,10 +84,105 @@ Future<void> runPdfWorker(List<String> args) async {
         final h = ((swap ? p.width : p.height) * scale).round();
         final rendered = await p.render(width: w, height: h);
         final pixels = Uint8List.fromList(rendered.pixels);
+        /* the night mode of the lot 186 inverts the pixels before
+           the encode */
+        if (invert) invertBgra(pixels);
         final jpeg = bgraToJpeg(
             (pixels, rendered.width, rendered.height, 90));
         if (jpeg == null) return {'ok': false, 'error': 'render failed'};
         return {'ok': true, 'jpeg': base64Encode(jpeg)};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'search') {
+      final path = r['path'];
+      final query = r['query'];
+      if (path is! String || query is! String) {
+        return {'ok': false, 'error': 'bad args'};
+      }
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final hits = <Map<String, dynamic>>[];
+        for (var pi = 0; pi < doc.pages.length; pi++) {
+          final p = doc.pages[pi];
+          String? text;
+          try {
+            text = await p.loadSearchText();
+          } catch (_) {
+            /* a page without a search text falls back to the raw */
+          }
+          text ??= (await p.loadText())?.fullText;
+          if (text == null || text.isEmpty) continue;
+          final found = findHits(text, query);
+          if (found.isEmpty) continue;
+          final raw = await p.loadText();
+          final charRects = raw?.charRects ?? const [];
+          for (final h in found) {
+            final rects = <List<double>>[];
+            final end = h.start + h.length;
+            for (var ci = h.start; ci < end && ci < charRects.length; ci++) {
+              final cr = charRects[ci];
+              /* the rects leave in PDF page coordinates ( y up ),
+                 the parent converts them to its display frame */
+              rects.add([cr.left, cr.top, cr.right, cr.bottom]);
+            }
+            hits.add({
+              'page': pi + 1,
+              'start': h.start,
+              'len': h.length,
+              'rects': mergeRects(rects),
+            });
+          }
+        }
+        return {'ok': true, 'hits': hits};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'outline') {
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final nodes = await doc.loadOutline();
+        return {
+          'ok': true,
+          'outline': [for (final n in nodes) outlineNodeToMap(n)],
+        };
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'links') {
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final links = <Map<String, dynamic>>[];
+        for (var pi = 0; pi < doc.pages.length; pi++) {
+          final p = doc.pages[pi];
+          try {
+            final ls = await p.loadLinks(compact: true);
+            for (final l in ls) {
+              links.add({
+                'page': pi + 1,
+                'rects': [
+                  for (final rc in l.rects)
+                    [rc.left, rc.top, rc.right, rc.bottom],
+                ],
+                'url': l.url?.toString(),
+                'dest': l.dest?.pageNumber,
+              });
+            }
+          } catch (_) {
+            /* a page without readable annotations answers nothing */
+          }
+        }
+        return {'ok': true, 'links': links};
       } catch (e) {
         return {'ok': false, 'error': '$e'};
       }

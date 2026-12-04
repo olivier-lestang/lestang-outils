@@ -2,7 +2,12 @@
    per file in the in/ folder of the working directory, one JSON
    response per file in out/, the ids keep the pairs. Files instead
    of pipes: the native spawn of Windows hands no pipe to Dart.
-   Pure code, the test suite walks it. SPDX-License-Identifier: MIT. */
+   Pure code, the test suite walks it.
+   The lot 186 adds the reading requests: search ( the text of every
+   page with its hit rects in PDF page coordinates ), outline ( the
+   bookmarks as nested maps ) and links ( the link annotations with
+   their rects ), and the invert flag of the render for the night
+   mode. SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 
 /// One document opened inside the worker.
@@ -56,3 +61,22 @@ Map<String, dynamic>? parseResponse(String text) {
     return null;
   }
 }
+
+/// The render request ( lot 181/182, invert of the lot 186 ).
+Map<String, dynamic> renderCmd(String path, int page, double scale,
+    {int rot = 0, bool invert = false}) =>
+    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert};
+
+/// The search request ( lot 186 ): the worker answers the hits of
+/// every page with their merged character rects in PDF page
+/// coordinates ( y up ).
+Map<String, dynamic> searchCmd(String path, String query) =>
+    {'cmd': 'search', 'path': path, 'query': query};
+
+/// The outline request ( lot 186 ): nested maps title/page/children.
+Map<String, dynamic> outlineCmd(String path) =>
+    {'cmd': 'outline', 'path': path};
+
+/// The links request ( lot 186 ): one map per link with page, rects
+/// in PDF page coordinates, url and dest.
+Map<String, dynamic> linksCmd(String path) => {'cmd': 'links', 'path': path};
