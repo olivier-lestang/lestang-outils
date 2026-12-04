@@ -336,6 +336,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      debounce of the matrix reads it to compute the crop of the
      tile */
   final Map<int, _ZoomGeom> _zoomGeom = {};
+
+  /* lot 206quatorzecier: the tile road tells its fallback once per
+     page, the build walks many times a second and the log stays
+     readable */
+  final Set<String> _tileRoadLogged = {};
   final Map<int, Timer> _zoomBoostTimers = {};
   bool _pageGrab = false;
 
@@ -2779,7 +2784,13 @@ const VerticalDivider(width: 6),
         _lastSpawn == null ? null : now.difference(_lastSpawn!);
     final backoff =
         Duration(seconds: _respawns >= 4 ? 30 : (1 << _respawns));
-    if (since != null && since < backoff) return null;
+    if (since != null && since < backoff) {
+      /* lot 206quatorzecier: a spawn that waits its backoff says
+         so, the run sees a road that comes back */
+      renderDebugLog('client spawn skipped ( backoff of '
+          '${backoff.inSeconds} s )');
+      return null;
+    }
     _lastSpawn = now;
     try {
       final c = await PdfRenderClient.start();
@@ -2787,11 +2798,21 @@ const VerticalDivider(width: 6),
       c.onDied = _onWorkerDied;
       _client = c;
       _respawns = 0;
+      /* lot 206quatorzecier: the spawn that lands says so, the
+         sandbox road is open */
+      renderDebugLog('client spawn ok');
       return _client;
-    } catch (_) {
+    } catch (e) {
+      /* lot 206quatorzecier: the spawn that dies says its reason:
+         the missing bundle of the container, the absent native
+         sandbox, the wrapper of the platform, the run reads the
+         exact leg that broke */
+      renderDebugLog('client spawn failed: $e');
       _respawns++;
       if (_respawns >= 5) {
         _clientFailed = true;
+        renderDebugLog('client spawn gave up after five tries, '
+            'the pages render in the parent');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(widget.translator('pdf-sandbox-echec'))));
@@ -2807,6 +2828,9 @@ const VerticalDivider(width: 6),
      documents of the tabs */
   void _onWorkerDied() {
     logSecurityEvent('pdf render worker died, respawn');
+    /* lot 206quatorzecier: the death lands in the debug log too, a
+       spawn that lands and dies right after tells its own story */
+    renderDebugLog('worker died on its own, the client respawns');
     final old = _client;
     _client = null;
     if (old != null) unawaited(old.dispose());
@@ -2818,6 +2842,9 @@ const VerticalDivider(width: 6),
      the snackbar tells the user, the next open respawns */
   void _onSandboxViolation(String msg) {
     logSecurityEvent('pdf worker sandbox: $msg');
+    /* lot 206quatorzecier: the violation lands in the debug log
+       with its technical line, the run pairs it with the spawn */
+    renderDebugLog('worker sandbox violation: $msg');
     final old = _client;
     _client = null;
     if (old != null) unawaited(old.dispose());
@@ -2910,6 +2937,13 @@ const VerticalDivider(width: 6),
     final path = _docPathOf(m);
     final wdoc = path == null ? null : _workerDocs[path];
     if (_client == null || wdoc == null) {
+      /* lot 206quatorzecier: the fallback of the tile road tells
+         its missing leg once per page, the zoom counts crops that
+         no tile ever asks while the road stays off */
+      if (_tileRoadLogged.add('${m.docIndex}|${m.number}')) {
+        renderDebugLog('tile road off: client=${_client == null} '
+            'doc=${wdoc == null} path=$path');
+      }
       if (m.docIndex >= _docs.length) {
         return Container(color: Colors.white);
       }
@@ -3886,6 +3920,12 @@ const VerticalDivider(width: 6),
       WorkerDoc? wdoc;
       if (client != null) {
         wdoc = await client.open(path);
+        /* lot 206quatorzecier: the open of the tab tells its road:
+           the worker answers or the parent renders alone, the log
+           of the run pairs the two legs */
+        renderDebugLog('open of the tab: ${wdoc == null
+            ? 'the parent answers alone'
+            : '${wdoc.pageCount} pages in the worker'}');
         if (wdoc != null) _workerDocs[path] = wdoc;
       }
       PdfDocument? doc;
