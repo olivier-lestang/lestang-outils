@@ -30,7 +30,7 @@ await proc.kill();
 
 | Plateforme | Confinement |
 | --- | --- |
-| Windows | Job Object ( UI desactivee, kill on close, 1 process, 512 Mo ) + token low integrity quand le privilège le permet, spawn natif via le canal `os_sandbox`. Attention : le Job Object ne connait aucune limite reseau, le child garde internet sur Windows ; l AppContainer ( sans capability = reseau coupe, avec `internetClient` = autorise ) est le prochain chantier |
+| Windows | AppContainer ( lot 204, sans capability = aucun reseau, avec `internetClient` = sorties seules vers internet, integrite basse par nature du conteneur ) + Job Object ( UI desactivee, kill on close, 1 process, 512 Mo ), spawn natif via le canal `os_sandbox` ; le dossier de travail vit dans le dossier du conteneur ( `containerTemp` ), les fichiers remis au worker y sont copies par le parent, le child ne lit aucun autre chemin utilisateur |
 | macOS | `sandbox-exec -p` : deny default, lecture du bundle et des dossiers d entree, ecriture uniquement dans workDir, `deny network*` |
 | Linux | `bwrap` : `--unshare-net --unshare-pid`, systeme en lecture seule, workDir en tmpfs |
 | Android / iOS | le sandbox de l app ( uid dedie, stockage scope ) couvre deja tout process enfant |
