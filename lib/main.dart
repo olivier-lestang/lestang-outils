@@ -25,6 +25,7 @@ import 'package:lestang_outils/core/cards_icons.dart';
 import 'package:lestang_outils/core/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
+import 'package:lestang_outils/core/window_spawn/window_spawn.dart' show WindowFadeIn;
 import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_main.dart';
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
@@ -112,9 +113,12 @@ Future<void> main(List<String> args) async {
      the path of a double clicked PDF on the command line, the
      second run leaves its file to the first one and exits, the
      first run holds the lock and watches the requests */
-  /* lot 193: --pdf-editor opens the standalone PDF editor window, a
-     separate process that never joins the single instance hand over */
+  /* lot 193: --pdf-editor opens the standalone PDF editor window.
+     lot 197: the editor windows hold a hand over of their own, apart
+     from the main app, and a window detached from a tab drag
+     ( --new-window ) never joins any of them */
   final editorMode = pdfEditorModeOf(args);
+  final newWindow = newWindowModeOf(args);
   final handOver = PdfHandOver();
   if (!kIsWeb && Platform.isWindows && !editorMode) {
     final arg = pdfFromArguments(args);
@@ -141,10 +145,34 @@ Future<void> main(List<String> args) async {
     }
   }
   if (!kIsWeb && Platform.isWindows && editorMode) {
-    /* the editor window is its own process: no hand over, the file
-       of the command line opens directly in the organiser */
     final arg = pdfFromArguments(args);
-    if (arg != null) pdfHandOver.value = arg;
+    if (newWindow) {
+      /* lot 197: a window detached from a tab drag is a process of
+         its own: no hand over, no session restore, its file only */
+      pdfSessionRestoreEnabled.value = false;
+      if (arg != null) pdfHandOver.value = arg;
+    } else {
+      /* lot 197: a second --pdf-editor launch hands its file to the
+         first editor window through the '-editor' channel and exits */
+      final editorHandOver = PdfHandOver('-editor');
+      if (editorHandOver.claim()) {
+        editorHandOver.watch((path) async {
+          if (path.isNotEmpty) pdfHandOver.value = path;
+          /* the request brings the editor window back */
+          try {
+            await windowManager.show();
+            await windowManager.focus();
+          } catch (_) {
+            /* the window manager stays silent: the file still
+               opens */
+          }
+        });
+        if (arg != null) pdfHandOver.value = arg;
+      } else {
+        editorHandOver.handOver(arg ?? '');
+        exit(0);
+      }
+    }
   }
   /* The hand over of macOS and Android ( lot 179 ): the Apple
      events of the Finder and the ACTION_VIEW intent walk
@@ -597,6 +625,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       home: AppScope(
         translator: translator,
         memory: _memoryCtl,
+        /* lot 197: a freshly spawned editor window fades its content
+           in instead of popping, the main window shows at once */
+        child: WindowFadeIn(
+        enabled: widget.pdfEditor,
         child: Scaffold(
         bottomNavigationBar: StatusBar(translator),
         body: DecoratedBox(
@@ -633,6 +665,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
               ),
             ),
           ]),
+        ),
         ),
         ),
       ),

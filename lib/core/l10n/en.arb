@@ -130,6 +130,7 @@
   "pdf-defaut-ko": "Lestang Outils is no longer the default PDF viewer.",
   "pdf-defaut-inconnu": "The association could not be read from the registry.",
   "pdf-defaut-fermer": "Close",
+  "pdf-pages-detachement-echec": "Could not open a new window for this document.",
   "pdf-infos": "Info",
   "pdf-infos-titre": "Document information",
   "pdf-doc-fichier": "File",

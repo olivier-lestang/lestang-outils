@@ -128,6 +128,7 @@
   "pdf-defaut-ko": "Lestang Outils non è più il visualizzatore PDF predefinito.",
   "pdf-defaut-inconnu": "Impossibile leggere l'associazione nel registro.",
   "pdf-defaut-fermer": "Chiudi",
+  "pdf-pages-detachement-echec": "Impossibile aprire una nuova finestra per questo documento.",
   "pdf-infos": "Info",
   "pdf-infos-titre": "Informazioni sul documento",
   "pdf-doc-fichier": "File",
