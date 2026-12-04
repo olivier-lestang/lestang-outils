@@ -91,10 +91,13 @@ int RunHeadlessWorker(const std::vector<std::string>& args) {
      kernel that never loads, an isolate that dies at its start ),
      words that used to cost the whole minute of a mute timeout */
   const std::wstring err_path = wide_work + L"\\worker-stderr.log";
-  if (work_dir.empty() || _wfreopen(err_path.c_str(), L"a", stderr) == nullptr) {
+  FILE* err_file = nullptr;
+  if (work_dir.empty() ||
+      _wfreopen_s(&err_file, err_path.c_str(), L"a", stderr) != 0) {
     WorkerCppLog(wide_work, "cpp stderr capture failed");
   } else {
-    _wfreopen(err_path.c_str(), L"a", stdout);
+    FILE* out_file = nullptr;
+    _wfreopen_s(&out_file, err_path.c_str(), L"a", stdout);
     WorkerCppLog(wide_work, "cpp stderr captured");
   }
   flutter::DartProject project(L"data");
