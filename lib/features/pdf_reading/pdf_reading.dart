@@ -1,6 +1,7 @@
 /* The reading and navigation feature of the PDF organiser ( lot
    186 ): text search, outline, links, recently opened files, the
-   view modes, the night mode and the detailed history. The layers:
+   view modes, the night mode, the detailed history, and the url
+   policy of the external links ( lot 189 ). The layers:
    domain ( pure, tested ), the worker answers through the sandbox
    client of the lot 181/182. SPDX-License-Identifier: MIT. */
 export 'domain/display.dart';
@@ -9,3 +10,4 @@ export 'domain/links.dart';
 export 'domain/outline.dart';
 export 'domain/recent_files.dart';
 export 'domain/text_search.dart';
+export 'domain/url_policy.dart';

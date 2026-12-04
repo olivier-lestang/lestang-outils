@@ -285,4 +285,45 @@ void main() {
       expect(plain!['d'], isFalse);
     });
   });
+
+  group('url policy ( lot 189 )', () {
+    test('the domain drops the scheme, the case and the www', () {
+      expect(domainOf('https://WWW.Example.COM/x.pdf'), 'example.com');
+      expect(domainOf('http://sub.example.org/'), 'sub.example.org');
+      expect(domainOf('notaurl'), isNull);
+      expect(domainOf('file:///tmp/a.pdf'), isNull);
+    });
+
+    test('only http and https are allowed', () {
+      expect(schemeAllowed('https://example.com'), isTrue);
+      expect(schemeAllowed('http://example.com'), isTrue);
+      expect(schemeAllowed('file:///tmp/x'), isFalse);
+      expect(schemeAllowed('javascript:alert(1)'), isFalse);
+      expect(schemeAllowed('ftp://x'), isFalse);
+    });
+
+    test('the allowed list adds, deduplicates and caps', () {
+      var l = urlAllowAdd(const [], 'Example.com');
+      expect(l, ['example.com']);
+      l = urlAllowAdd(l, 'example.com');
+      expect(l.length, 1);
+      l = urlAllowAdd(l, 'b.org');
+      expect(urlAllows(l, 'B.org'), isTrue);
+      expect(urlAllows(l, 'c.net'), isFalse);
+      l = const [];
+      for (var i = 0; i < 60; i++) {
+        l = urlAllowAdd(l, 'd$i.example');
+      }
+      expect(l.length, kUrlAllowCap);
+      expect(l.first, 'd10.example');
+      expect(urlAllowRemove(l, 'd10.example').length, kUrlAllowCap - 1);
+    });
+
+    test('the encode and decode roundtrip, broken text reads empty', () {
+      final l = ['a.example', 'b.example'];
+      expect(urlAllowDecode(urlAllowEncode(l)), l);
+      expect(urlAllowDecode('not json'), isEmpty);
+      expect(urlAllowDecode('[1, "a"]'), ['a']);
+    });
+  });
 }
