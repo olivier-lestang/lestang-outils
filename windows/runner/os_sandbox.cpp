@@ -160,6 +160,27 @@ std::wstring ContainerDir() {
   return g_containerDir;
 }
 
+// True when the DACL already carries an allow ACE for the container
+// ( lot 204quater follow up ): the tree walk of the next runs then
+// writes nothing, the security descriptors of the exe tree stay
+// untouched once the grant landed.
+static bool HasContainerAce(PACL dacl) {
+  ACL_SIZE_INFORMATION info = {};
+  if (!GetAclInformation(dacl, &info, sizeof(info), AclSizeInformation)) {
+    return false;
+  }
+  for (DWORD i = 0; i < info.AceCount; i++) {
+    void *ace = nullptr;
+    if (!GetAce(dacl, i, &ace) || ace == nullptr) continue;
+    const auto *allowed = reinterpret_cast<const ACCESS_ALLOWED_ACE *>(ace);
+    if (allowed->Header.AceType != ACCESS_ALLOWED_ACE_TYPE) continue;
+    if (EqualSid(const_cast<PSID>(&allowed->SidStart), g_containerSid)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Appends one ACE for the container SID to the DACL of a path ( the
 // existing ACEs stay, the write is additive ): an AppContainer
 // reads a file only when its SID carries an allow ACE.
@@ -171,6 +192,12 @@ bool GrantContainerAccess(const std::wstring &path, DWORD access,
       path.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr,
       nullptr, &dacl, nullptr, nullptr);
   if (got != ERROR_SUCCESS) return false;
+  /* lot 204quater follow up: the grant stays idempotent, an ACE
+     already present skips the write of this pass */
+  if (HasContainerAce(dacl)) {
+    LocalFree(dacl);
+    return true;
+  }
   EXPLICIT_ACCESSW ea = {};
   ea.grfAccessPermissions = access;
   ea.grfAccessMode = GRANT_ACCESS;
@@ -183,12 +210,16 @@ bool GrantContainerAccess(const std::wstring &path, DWORD access,
   LocalFree(dacl);
   if (set != ERROR_SUCCESS || merged == nullptr) return false;
   /* SetNamedSecurityInfoW takes a mutable LPWSTR, wstring::c_str()
-     returns a const pointer ( lot 204 fix ). */
+     returns a const pointer ( lot 204 fix ). UNPROTECTED_DACL keeps
+     the descriptor inheriting: the write never protects the DACL,
+     the inheritable ACEs of the parent keep flowing ( lot 204quater
+     follow up, the chmod of the rebuild was denied after the first
+     walk ). */
   std::wstring mutable_path(path);
-  const DWORD done = SetNamedSecurityInfoW(mutable_path.data(),
-                                           SE_FILE_OBJECT,
-                                           DACL_SECURITY_INFORMATION, merged,
-                                           nullptr, nullptr, nullptr);
+  const DWORD done = SetNamedSecurityInfoW(
+      mutable_path.data(), SE_FILE_OBJECT,
+      DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+      merged, nullptr, nullptr, nullptr);
   LocalFree(merged);
   return done == ERROR_SUCCESS;
 }
