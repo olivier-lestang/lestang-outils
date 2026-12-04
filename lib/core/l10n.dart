@@ -532,6 +532,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-nav-zoom-moins': 'Zoom arrière',
     'pdf-nav-zoom-plus': 'Zoom avant',
     'pdf-nav-zoom-taux': 'Taux du zoom',
+    'pdf-nav-zoom-valeur': 'Valeur en %',
   },
   'en': {
     'titre': 'Lestang - Boîte à outils',
@@ -991,6 +992,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-nav-zoom-moins': 'Zoom out',
     'pdf-nav-zoom-plus': 'Zoom in',
     'pdf-nav-zoom-taux': 'Zoom rate',
+    'pdf-nav-zoom-valeur': 'Value in %',
   },
   'es': {
     'titre': 'Lestang - Boîte à outils',
@@ -1325,6 +1327,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-nav-zoom-moins': 'Reducir zoom',
     'pdf-nav-zoom-plus': 'Ampliar zoom',
     'pdf-nav-zoom-taux': 'Nivel de zoom',
+    'pdf-nav-zoom-valeur': 'Valor en %',
   },
   'pt': {
     'titre': 'Lestang - Boîte à outils',
@@ -1659,6 +1662,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-nav-zoom-moins': 'Reduzir zoom',
     'pdf-nav-zoom-plus': 'Ampliar zoom',
     'pdf-nav-zoom-taux': 'Nível de zoom',
+    'pdf-nav-zoom-valeur': 'Valor em %',
   },
   'it': {
     'titre': 'Lestang - Boîte à outils',
@@ -1993,6 +1997,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-nav-zoom-moins': 'Riduci zoom',
     'pdf-nav-zoom-plus': 'Aumenta zoom',
     'pdf-nav-zoom-taux': 'Livello di zoom',
+    'pdf-nav-zoom-valeur': 'Valore in %',
   },
   'de': {
     'titre': 'Lestang - Boîte à outils',
@@ -2327,6 +2332,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-nav-zoom-moins': 'Herauszoomen',
     'pdf-nav-zoom-plus': 'Hineinzoomen',
     'pdf-nav-zoom-taux': 'Zoomfaktor',
+    'pdf-nav-zoom-valeur': 'Wert in %',
   },
   'zh-Hans': {
     'titre': 'Lestang - Boîte à outils',
@@ -2786,6 +2792,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-nav-zoom-moins': '缩小',
     'pdf-nav-zoom-plus': '放大',
     'pdf-nav-zoom-taux': '缩放比例',
+    'pdf-nav-zoom-valeur': '百分比数值',
   },
   'zh-Hant': {
     'titre': 'Lestang - Boîte à outils',
@@ -3245,6 +3252,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-nav-zoom-moins': '縮小',
     'pdf-nav-zoom-plus': '放大',
     'pdf-nav-zoom-taux': '縮放比例',
+    'pdf-nav-zoom-valeur': '百分比數值',
   },
 };
 
