@@ -81,6 +81,12 @@ class PdfRenderClient {
      wakes again */
   bool _fast = false;
   bool _dead = false;
+  /* lot 206vingtdeuxier: the watchdog logs the full confinement
+     of the child once per client, the SID of its AppContainer
+     rides beside the SDDL of the working folder and the log of
+     the run compares the ACE of the DACL with the principal of
+     the token */
+  bool _confinedLogged = false;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
 
   /// The copies of the opened PDFs ( lot 204 ): the key is the
@@ -136,6 +142,15 @@ class PdfRenderClient {
        may not write a single log inside it and the inherited pipe
        alone carries its words */
     renderDebugLog('client start: hardened=$hardened');
+    /* lot 206vingtdeuxier: the SDDL of the working folder answers
+       whether the ACE of the container stands in the REAL
+       descriptor: the run of the 206vingtetunier saw the child
+       refused at the write of its own folder ( code 5 ) while the
+       hardening said success, the DACL of the folder here and
+       the SID of the token of the child ( the watchdog logs it
+       once ) name the broken leg without a guess */
+    final acl = await readDirAcl(workDir.path);
+    renderDebugLog('client start: acl=${acl ?? 'unreadable'}');
     final profile = SandboxProfile.forCurrent(
         workDir: workDir.path, readDirs: [Directory.current.path]);
     final exe = Platform.resolvedExecutable;
@@ -296,6 +311,19 @@ class PdfRenderClient {
        the old integrity rule only guards the builds without a
        container */
     if (inJob && (appContainer == true || integrity <= 0x1000)) {
+      /* lot 206vingtdeuxier: the first pass of the watchdog logs
+         the full confinement once, the SID of the AppContainer
+         of the child rides with it: the SDDL of the working
+         folder ( client start: acl= ) and this SID name a
+         mismatched ACE or a missing one, a write refused in the
+         working folder ( code 5 ) reads its broken leg in the
+         log instead of a guess */
+      if (!_confinedLogged) {
+        _confinedLogged = true;
+        renderDebugLog('worker confined: inJob=$inJob '
+            'integrity=$integrity appContainer=$appContainer '
+            'containerSid=${r['containerSid'] ?? 'unknown'}');
+      }
       return;
     }
     final msg = 'worker pid $pid out of confinement '
