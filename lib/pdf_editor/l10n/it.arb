@@ -53,5 +53,6 @@
   "pdf-nav-multi-pages": "Visualizzazione a più pagine",
   "pdf-nav-zoom-moins": "Riduci zoom",
   "pdf-nav-zoom-plus": "Aumenta zoom",
-  "pdf-nav-zoom-taux": "Livello di zoom"
+  "pdf-nav-zoom-taux": "Livello di zoom",
+  "pdf-nav-zoom-valeur": "Valore in %"
 }
