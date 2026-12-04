@@ -1,13 +1,14 @@
-/* The Windows identity of the standalone PDF editor ( lot 212 ):
+/* The Windows identity of the PDF editor ( lot 212, lot 213 ):
    the taskbar of Windows groups the windows by AppUserModel ID and
    the Task Manager by process. The editor rides the same
-   executable as the main app ( one binary, the lots 197 and 198
+   executable as the toolbox ( one binary, the lots 197 and 198
    proved it ), so its separation rides an explicit AppUserModel ID
-   set on the editor process alone: the main app keeps the default
-   ID, its pinned shortcut and its taskbar button never move. The
-   red icon of the editor never rides a .ico compiled into the
-   resources: the bytes of the icon pipeline live in
-   editor_icon_data.cpp, they land once in the roaming folder of
+   set on the editor process alone: since the lot 213 the editor is
+   the main app ( the default launch ), the toolbox ( --toolbox )
+   keeps the default ID, its pinned shortcut and its taskbar button
+   never move. The red icon of the editor never rides a .ico
+   compiled into the resources: the bytes of the icon pipeline live
+   in editor_icon_data.cpp, they land once in the roaming folder of
    the user, and the caption, the taskbar, the alt tab, a pin and a
    jump list all read the same file.
    SPDX-License-Identifier: MIT. */
@@ -23,18 +24,24 @@
 
 namespace app_identity {
 
-/* The argument of the standalone editor window, kept in sync with
-   kPdfEditorArg of lib/core/launch_modes.dart ( the comparison
-   wants it narrow, the shell wants it wide ). */
-const char kEditorArg[] = "--pdf-editor";
-const wchar_t kEditorArgWide[] = L"--pdf-editor";
+/* The arguments that keep the default ( blue ) identity of the
+   process: the toolbox since the lot 213 and the workers, which
+   never show a window of the app. Kept in sync with the Dart
+   layer: kToolboxArg and kNetWorkerArg of
+   lib/core/launch_modes.dart, kBootCheckArg of
+   lib/features/pdf_default ( the pdf worker never reaches this
+   call, wWinMain returns before ). */
+const char kToolboxArg[] = "--toolbox";
+const char kNetWorkerArg[] = "--net-worker";
+const char kBootCheckArg[] = "--pdf-default-check";
 
 namespace {
 
 /* The AppUserModel ID of the editor, unique on the machine. The
    same string names the bundle of the macOS launcher of the editor
-   ( kEditorLauncherBundleId of editor_launcher.dart ): one
-   identity of the editor, two platforms. */
+   ( kEditorLauncherBundleId of editor_launcher.dart ) and the
+   application id of the editor launch on Linux ( my_application.cc
+   ): one identity of the editor, three platforms. */
 const wchar_t kEditorAumid[] = L"com.example.lestangOutils.PdfEditor";
 
 /* The display name of the editor group of the taskbar, the name
@@ -109,16 +116,20 @@ void SetProperty(IPropertyStore* store, REFPROPERTYKEY key,
 }  // namespace
 
 bool IsEditorLaunch(const std::vector<std::string>& args) {
+  /* lot 213: the editor is the main app, every launch is an editor
+     launch unless it asks for the toolbox or for a worker */
   for (const auto& arg : args) {
-    if (arg == kEditorArg) return true;
+    if (arg == kToolboxArg || arg == kNetWorkerArg || arg == kBootCheckArg) {
+      return false;
+    }
   }
-  return false;
+  return true;
 }
 
 void ApplyEditorProcessIdentity() {
   /* the explicit AppUserModel ID of the editor process: the
      taskbar and the Task Manager group its windows apart from the
-     main app, the call sits before any window exists so the window
+     toolbox, the call sits before any window exists so the window
      of the editor is born inside its own group */
   ::SetCurrentProcessExplicitAppUserModelID(kEditorAumid);
 }
@@ -147,8 +158,9 @@ void DressEditorWindow(HWND window) {
     }
   }
   /* the relaunch identity of the group: a pin or a jump list
-     relaunches the editor with its argument, under its name and
-     its icon, the main app never owns the group */
+     relaunches the editor ( the default launch, no argument since
+     the lot 213 ), under its name and its icon, the toolbox never
+     owns the group */
   IPropertyStore* store = nullptr;
   if (FAILED(::SHGetPropertyStoreForWindow(
           window, __uuidof(IPropertyStore),
@@ -161,8 +173,7 @@ void DressEditorWindow(HWND window) {
   if (exe_len > 0 && exe_len < 1024) {
     const std::wstring quoted =
         L"\"" + std::wstring(exe, exe_len) + L"\"";
-    SetProperty(store, PKEY_AppUserModel_RelaunchCommand,
-                (quoted + L" " + kEditorArgWide).c_str());
+    SetProperty(store, PKEY_AppUserModel_RelaunchCommand, quoted.c_str());
     SetProperty(store, PKEY_AppUserModel_RelaunchDisplayName,
                 kEditorDisplayName);
     /* the icon of a pin: the stable file of the roaming folder, the
