@@ -12,9 +12,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:lestang_outils/core/glass_card.dart';
+import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/search_bar.dart';
+import 'package:lestang_outils/views/search_bar.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart' show normalizeUrl;
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/core/url_policy.dart' show schemeAllowed;

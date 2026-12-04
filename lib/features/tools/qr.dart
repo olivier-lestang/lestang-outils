@@ -17,7 +17,7 @@ import 'package:image/image.dart' as img;
 
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/countries.dart';
-import 'package:lestang_outils/core/glass_card.dart';
+import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart' show Translator;
 import 'package:lestang_outils/core/qr_engine.dart';
 import 'package:lestang_outils/core/style.dart';

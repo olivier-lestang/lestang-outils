@@ -11,9 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/database.dart' as db;
-import 'package:lestang_outils/core/glass_card.dart' show glassFill, glassBorder;
+import 'package:lestang_outils/views/glass_card.dart' show glassFill, glassBorder;
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/search_bar.dart';
+import 'package:lestang_outils/views/search_bar.dart';
 import 'package:lestang_outils/features/conjugation/core.dart';
 import 'package:lestang_outils/features/conjugation/dictionary_badges.dart';
 import 'package:lestang_outils/features/conjugation/engines.dart';

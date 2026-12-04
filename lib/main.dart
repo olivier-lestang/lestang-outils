@@ -23,8 +23,8 @@ import 'package:lestang_outils/core/net_gate/net_gate.dart' show runNetWorker;
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/core/frame_time.dart' show frameTimes;
 import 'package:lestang_outils/core/memory.dart';
-import 'package:lestang_outils/core/cards_icons.dart';
-import 'package:lestang_outils/core/panel_icons.dart';
+import 'package:lestang_outils/views/cards_icons.dart';
+import 'package:lestang_outils/views/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
@@ -54,7 +54,7 @@ import 'package:lestang_outils/features/tools/hsk.dart';
 import 'package:lestang_outils/features/tools/weather.dart';
 import 'package:lestang_outils/core/workers.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/core/side_panel.dart';
+import 'package:lestang_outils/views/side_panel.dart';
 
 /* The window opens at the same logical size on every screen: a
    physical size in the runner would shrink on the dense displays (

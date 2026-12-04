@@ -10,7 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/core/side_panel.dart';
+import 'package:lestang_outils/views/side_panel.dart';
 import 'package:lestang_outils/core/style.dart' show kFsMicro;
 
 void main() {

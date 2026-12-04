@@ -11,8 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lestang_outils/core/app_scope.dart' show AppScope;
-import 'package:lestang_outils/core/floating_box.dart';
-import 'package:lestang_outils/core/search_bar.dart';
+import 'package:lestang_outils/views/floating_box.dart';
+import 'package:lestang_outils/views/search_bar.dart';
 import 'package:lestang_outils/core/countries.dart' show countryName;
 import 'package:lestang_outils/features/maps/world_map.dart' show disputedGroups;
 import 'package:lestang_outils/features/maps/world_data.dart' show WorldCity;

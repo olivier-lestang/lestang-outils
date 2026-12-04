@@ -17,7 +17,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'package:lestang_outils/core/backup.dart';
-import 'package:lestang_outils/core/glass_card.dart';
+import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 

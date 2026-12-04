@@ -9,7 +9,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:lestang_outils/core/glass_card.dart';
+import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/password_history.dart';
 import 'package:lestang_outils/core/style.dart';

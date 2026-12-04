@@ -14,13 +14,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:lestang_outils/core/floating_box.dart';
+import 'package:lestang_outils/views/floating_box.dart';
 import 'package:lestang_outils/features/chinese/hsk_data.dart';
 import 'package:lestang_outils/features/chinese/speech.dart';
 import 'package:lestang_outils/features/chinese/stroke_dialog.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/numerals.dart' show formatInt;
-import 'package:lestang_outils/core/search_bar.dart';
+import 'package:lestang_outils/views/search_bar.dart';
 import 'package:lestang_outils/core/style.dart';
 
 class HskScreen extends StatefulWidget {

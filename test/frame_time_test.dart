@@ -11,7 +11,7 @@ import 'dart:ui' show FrameTiming;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/frame_time.dart';
-import 'package:lestang_outils/core/glass_card.dart';
+import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

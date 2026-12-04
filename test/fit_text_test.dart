@@ -6,7 +6,7 @@
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/core/fit_text.dart';
+import 'package:lestang_outils/views/fit_text.dart';
 
 const style = TextStyle(fontSize: 12);
 

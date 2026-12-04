@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/favicon.dart';
-import 'package:lestang_outils/core/fit_text.dart';
+import 'package:lestang_outils/views/fit_text.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
 import 'package:shared_preferences/shared_preferences.dart';

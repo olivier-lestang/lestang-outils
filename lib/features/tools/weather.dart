@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:lestang_outils/core/floating_box.dart';
+import 'package:lestang_outils/views/floating_box.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
 import 'package:lestang_outils/features/maps/world_projection.dart' show sunriseSunset;
@@ -1140,10 +1140,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
   final Map<String, int> _offsets = {};
   String _unit = 'C'; /* the display reads in °C or in °F */
   bool _moon = false; /* the lunar block shows on demand */
-  /* the tip that follows the mouse: its place and its text, null
-     without a row under the pointer */
-  Offset? _tipPos;
-  String? _tipText;
 
   @override
   void initState() {
@@ -1460,19 +1456,14 @@ class _WeatherScreenState extends State<WeatherScreen> {
       ]),
     );
     if (d.code == null) {
-      /* the forecast of the day misses: the row keeps its place, the
-         mouse walking over it wakes the explanation */
-      row = MouseRegion(
-        onHover: (e) => setState(() {
-          _tipPos = e.position;
-          _tipText = t('meteo-indispo');
-        }),
-        onExit: (_) => setState(() {
-          _tipPos = null;
-          _tipText = null;
-        }),
-        child: row,
-      );
+      /* the forecast of the day misses: the row keeps its place,
+         the standard Tooltip of the framework tells the reason
+         next to the mouse. lot 206vingtsixier: the hand placed
+         overlay of the lot 188 is gone, it read the pointer in
+         the coordinates of the screen and drew its card in the
+         coordinates of the page, the tip floated far from the
+         row it explained */
+      row = Tooltip(message: t('meteo-indispo'), child: row);
     }
     return row;
   }
@@ -1756,29 +1747,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         ),
       ),
     ]);
-    /* the tip of the day without a forecast rides above everything,
-     it follows the mouse without taking the pointer */
-    if (_tipPos == null || _tipText == null) return screen;
-    final width = MediaQuery.of(context).size.width;
-    final left = (_tipPos!.dx + 14).clamp(0.0, math.max(0.0, width - 240)).toDouble();
-    return Stack(children: [
-      screen,
-      Positioned(
-        left: left,
-        top: (_tipPos!.dy - 34).clamp(0.0, double.infinity).toDouble(),
-        child: IgnorePointer(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xe0333333),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(_tipText!,
-                style: const TextStyle(fontSize: kFsLabel, color: Colors.white)),
-          ),
-        ),
-      ),
-    ]);
+    return screen;
   }
 }
 

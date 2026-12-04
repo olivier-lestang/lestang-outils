@@ -9,7 +9,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:lestang_outils/core/floating_box.dart';
+import 'package:lestang_outils/views/floating_box.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/chinese/hsk_data.dart';
 import 'package:lestang_outils/features/chinese/hsk_french.dart';

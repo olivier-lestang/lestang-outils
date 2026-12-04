@@ -1,18 +1,21 @@
 /* The glass card of the web, ported to the app: the translucent
    block every mini-application of the site lives in ( .glass and
    .card of styles.css ). Every number travels from the style sheet:
-   the glass rgba(15,21,42,.5) of the dark theme, the light glass
-   #f3f4f9, the border of 14 % white alpha, the blur(18px) and the
-   saturate(150%) of the backdrop, the shadow 0 8 32 rgba(2,6,20,.5),
-   the radius of 1 rem, the padding of two spaces and the 3 px bar
-   of the blue gradient at the very top of the card. The card
-   centers itself in the window, away from the edges; the content
-   sets its own height ( a Column inside takes mainAxisSize.min ),
-   the block never stretches to the height of the window. The full
-   layout ( lot 162 ) stretches the block to the whole area the
-   tool zone gives it, the side panel and the title bar excluded,
-   and the size changes of the content run as a short animation
-   unless the system asks for reduced motion.
+   the dark glass rgba(15,21,42,.5) of the dark theme, the white
+   glass rgba(255,255,255,.62) of the light theme ( the site keeps
+   one --glass variable per theme ), the border of the theme, the
+   blur(18px) and the saturate(150%) of the backdrop, the shadow of
+   the theme, the radius of 1 rem and the padding of two spaces (
+   the screens of the app breathe wider ). Lot 211 took the 3 px
+   bar of the blue gradient away: the head of the block reads as
+   plain glass now, the site keeps its bar but the app drops its
+   own. The card centers itself in the window, away from the
+   edges; the content sets its own height ( a Column inside takes
+   mainAxisSize.min ), the block never stretches to the height of
+   the window. The full layout ( lot 162 ) stretches the block to
+   the whole area the tool zone gives it, the side panel and the
+   title bar excluded, and the size changes of the content run as a
+   short animation unless the system asks for reduced motion.
    SPDX-License-Identifier: MIT. */
 import 'dart:ui' as ui;
 
@@ -26,17 +29,19 @@ const Duration kCardAnim = Duration(milliseconds: 250);
 
 /* the glass fill and the glass border of the theme, shared by the
    card and by the pieces of glass the screens build themselves ( the
-   shortcut tiles, the pills ): one place, every change */
+   shortcut tiles, the pills ): one place, every change; the light
+   numbers walk from body.wp-light of the style sheet, the dark ones
+   from its root */
 /// The fill colour of a glass card in the given brightness.
 Color glassFill(bool dark) =>
-    dark ? const Color(0x800f152a) : const Color(0xb8f3f4f9);
+    dark ? const Color(0x800f152a) : const Color(0x9effffff);
 
 Color glassBorder(bool dark) =>
-    dark ? const Color(0x24ffffff) : const Color(0x140f152a);
+    dark ? const Color(0x24ffffff) : const Color(0x291c2233);
 
 /* the stronger glass of the tiles of the web ( --glass-strong ) */
 Color glassFillStrong(bool dark) =>
-    dark ? const Color(0xb8152a3a) : const Color(0xd0e2e6f0);
+    dark ? const Color(0xb80f152a) : const Color(0xe0ffffff);
 
 /// The frosted card of the application ( dart:ui blur behind a translucent fill ).
 class GlassCard extends StatelessWidget {
@@ -58,14 +63,14 @@ class GlassCard extends StatelessWidget {
      animation on, false keeps the changes instant */
   final bool? animate;
 
-  /* the numbers of the template: the radius of 1 rem, the padding of
-     six spaces ( three times the two spaces of the web, the screens
-     asked for air around the blocks ), the 3 px accent bar */
-  final double radius, padding, barHeight;
+  /* the numbers of the template: the radius of 1 rem and the padding
+     of six spaces ( three times the two spaces of the web, the
+     screens asked for air around the blocks ) */
+  final double radius, padding;
   const GlassCard(
       {super.key, required this.child, this.maxWidth = 560,
       this.full = false, this.animate,
-      this.radius = 16, this.padding = 48, this.barHeight = 3});
+      this.radius = 16, this.padding = 48});
 
   @override
   Widget build(BuildContext context) {
@@ -83,23 +88,6 @@ class GlassCard extends StatelessWidget {
           0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat, 0, 0,
           0, 0, 0, 1, 0,
         ]));
-
-    /* the accent bar of the card::before, 3 px of the blue gradient */
-    final bar = Positioned(
-        top: 0,
-        left: 0,
-        right: 0,
-        child: Container(
-            height: barHeight,
-            decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [
-                      Color(0xcc2563eb),
-                      Color(0xcc3b82f6),
-                      Color(0xcc60a5fa)
-                    ]))));
 
     /* the shadow paints outside the clip: a clipped shadow would be
        cut in half by its own rounded corner */
@@ -133,22 +121,15 @@ class GlassCard extends StatelessWidget {
                         color: glassFill(dark),
                         border: Border.all(color: glassBorder(dark)),
                       ),
-                      child: Stack(children: [
-                        bar,
-                        Padding(
-                            padding: EdgeInsets.only(
-                                left: padding,
-                                right: padding,
-                                top: padding + barHeight,
-                                bottom: padding),
-                            child: AnimatedSize(
-                                duration: animated
-                                    ? kCardAnim
-                                    : Duration.zero,
-                                curve: Curves.easeInOutCubic,
-                                alignment: Alignment.topCenter,
-                                child: child)),
-                      ]));
+                      child: Padding(
+                          padding: EdgeInsets.all(padding),
+                          child: AnimatedSize(
+                              duration: animated
+                                  ? kCardAnim
+                                  : Duration.zero,
+                              curve: Curves.easeInOutCubic,
+                              alignment: Alignment.topCenter,
+                              child: child)));
                   return frameTimes.blurEnabled.value
                       ? BackdropFilter(
                           filter: filter, child: glass)
