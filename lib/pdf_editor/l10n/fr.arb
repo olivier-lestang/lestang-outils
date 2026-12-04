@@ -71,5 +71,6 @@
   "pdf-nav-zoom-moins": "Zoom arrière",
   "pdf-nav-zoom-plus": "Zoom avant",
   "pdf-nav-zoom-taux": "Taux du zoom",
-  "pdf-nav-zoom-valeur": "Valeur en %"
+  "pdf-nav-zoom-valeur": "Valeur en %",
+  "pdf-rail-fermer": "Fermer le bandeau des pages"
 }
