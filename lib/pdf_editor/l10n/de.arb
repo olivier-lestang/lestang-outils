@@ -53,5 +53,6 @@
   "pdf-nav-multi-pages": "Mehrseitenansicht",
   "pdf-nav-zoom-moins": "Herauszoomen",
   "pdf-nav-zoom-plus": "Hineinzoomen",
-  "pdf-nav-zoom-taux": "Zoomfaktor"
+  "pdf-nav-zoom-taux": "Zoomfaktor",
+  "pdf-nav-zoom-valeur": "Wert in %"
 }
