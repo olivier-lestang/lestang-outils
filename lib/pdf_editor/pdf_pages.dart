@@ -1370,7 +1370,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   Widget _grid(Translator t) {
     final area = ReorderableGridView.extent(
       maxCrossAxisExtent: _extent,
-      childAspectRatio: 0.62,      onReorder: (oldIndex, newIndex) => setState(() {
+      childAspectRatio: 0.62,
+      onReorder: (oldIndex, newIndex) => setState(() {
         reorderPages(_pages, oldIndex, newIndex);
         _touch();
       }),
@@ -2636,7 +2637,8 @@ const VerticalDivider(width: 6),
   /* lot 187: the trust panel of the document, the worker scans the
      raw file inside the sandbox ( the Info dictionary, the
      encryption, the embedded JavaScript that never runs, the open
-     action, the signature ) */  Future<void> _showDocInfo() async {
+     action, the signature ) */
+  Future<void> _showDocInfo() async {
     /* lot 206vingtseptier: one card at a time, the clicks of the
        run stacked the same dialog over itself */
     if (_docInfoOpen) return;
@@ -4173,7 +4175,8 @@ const VerticalDivider(width: 6),
      the tabs even when a single one lives */
   Future<void> _openPath(String path) async {
     final t = widget.translator;
-    setState(() {      _busy = true;
+    setState(() {
+      _busy = true;
       _result = '';
       _progress = null;
     });
