@@ -262,8 +262,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
 
   /* the lens of the lot 177: the boundary of the page on stage
      gives its shot while a run draws or a mark moves, the bubble
-     aims the exact word under the finger */
-  final GlobalKey _lensBoundary = GlobalKey();
+     aims the exact word under the finger. Lot 206vingthuitier:
+     ONE boundary per page ( keyed by uid ): the implicit
+     scrolling of the zoom keeps the neighbour alive, two live
+     pages never share a GlobalKey again ( the run read the
+     assertion of the _InactiveElements on the first sharp
+     setState, the red screen killed the page ) */
+  final Map<int, GlobalKey> _lensBoundaries = {};
   ui.Image? _lensShot;
   Offset? _lensAt;
   bool _lensBusy = false;
@@ -525,6 +530,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     }
     _zoomBoostTimers.clear();
     _zoomSharps.clear();
+    /* lot 206vingthuitier: the boundaries of the lens leave with
+       the pages of the zoom view */
+    _lensBoundaries.clear();
     _zoomGeom.clear();
     /* lot 206undecier: the counters of the crop leave with the
        zoom view, the next session starts its own read */
@@ -1587,6 +1595,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 }),
                 itemBuilder: (context, i) {
                   final m = _pages[i];
+                  /* lot 206vingthuitier: the render of the page ON
+                     STAGE passes before its neighbour ( pri 1 ) and
+                     before every thumbnail ( pri 2 ): the single
+                     worker walks its queue by priority */
+                  final pri = i == _zoomed ? 0 : 1;
                   /* the pan of the zoom gives way to the draw: the
                      tool on stage owns the drag of one finger, the
                      wheel of the mouse owns the zoom of the page (
@@ -1646,12 +1659,14 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                 dispW: dispW,
                                 dispH: dispH);
                             return RepaintBoundary(
-                                key: _lensBoundary,
+                                key:
+                                    _lensBoundaries.putIfAbsent(m.uid, GlobalKey.new),
                                 child: Stack(children: [
                                         Positioned.fill(
                                             child: _pageView(
                                                 m, frame.maxWidth,
-                                                sharp: sharp)),
+                                                sharp: sharp,
+                                                pri: pri)),
                                         /* the lot 186: the hits of the
                                            search wash over the page */
                                         Positioned.fill(
@@ -2229,7 +2244,10 @@ const VerticalDivider(width: 6),
               child: Stack(children: [
                 AspectRatio(
                     aspectRatio: _aspectRatioOf(m),
-                    child: _pageView(m, 88)),
+                    /* lot 206vingthuitier: a thumbnail never
+                       passes before the page on stage ( pri 2 in
+                       the queue of the worker ) */
+                    child: _pageView(m, 88, pri: 2)),
                 Positioned(
                     left: 2,
                     top: 2,
@@ -3211,7 +3229,7 @@ const VerticalDivider(width: 6),
   /* the boost of the lot 205: the zoom view asks its tile at the
      scale of the zoom, every other view keeps the width it shows */
   Widget _pageView(PdfPageModel m, double targetWidth,
-      {double? sharp}) {
+      {double? sharp, int pri = 0}) {
     final path = _docPathOf(m);
     final wdoc = path == null ? null : _workerDocs[path];
     if (_client == null || wdoc == null) {
@@ -3251,6 +3269,10 @@ const VerticalDivider(width: 6),
       budget: _tilePixels,
       cache: _jpegCache,
       cacheLimit: _cacheFloor,
+      /* lot 206vingthuitier: the priority rides the queue of the
+         single worker: the page on stage first, the neighbour
+         behind, the thumbnails last */
+      pri: pri,
     );
     if (sharp == null || sharp <= 0) return base;
     /* lot 206vingtseptier: the sharp layer of the zoom is the WHOLE
@@ -3274,6 +3296,7 @@ const VerticalDivider(width: 6),
         cache: _jpegCache,
         cacheLimit: _cacheFloor,
         sharpFull: true,
+        pri: pri,
         /* lot 206undecier: the answers of the sharp tile walk to
            the pill of the zoom, the read of the run tells the
            road that dies */
@@ -3449,7 +3472,7 @@ const VerticalDivider(width: 6),
                   w: (x2 - x1).abs(),
                   h: (y2 - y1).abs(),
                   points: [x1, y1, x2, y2]);
-              _refreshLens(d.localPosition);
+              _refreshLens(m.uid, d.localPosition);
               } else if (_tool == PdfMarkTool.line &&
                   _drawStart != null) {
               final x1 = _drawStart!.dx / scale,
@@ -3471,7 +3494,7 @@ const VerticalDivider(width: 6),
                   w: (ex - x1).abs(),
                   h: (ey - y1).abs(),
                   points: [x1, y1, ex, ey]);
-              _refreshLens(d.localPosition);
+              _refreshLens(m.uid, d.localPosition);
               } else if (_drawStart != null) {
               final x1 = _drawStart!.dx / scale,
                     y1 = _drawStart!.dy / scale;
@@ -3593,7 +3616,7 @@ const VerticalDivider(width: 6),
               final i = _marks.indexOf(s);
               if (i >= 0) _marks[i] = moved;
               _selected = moved;
-              _refreshLens(d.localPosition);
+              _refreshLens(m.uid, d.localPosition);
               _touch();
             });
           },
@@ -3611,11 +3634,12 @@ const VerticalDivider(width: 6),
     /* The lens of the precision ( lot 177 ): the boundary of the
      page gives its shot while the drag runs, the capture waits
      its turn, a slow finger never piles the frames */
-  Future<void> _refreshLens(Offset at) async {
+  Future<void> _refreshLens(int uid, Offset at) async {
     if (_lensBusy) return;
     _lensBusy = true;
     try {
-      final ctx = _lensBoundary.currentContext;
+      /* lot 206vingthuitier: the boundary of THE page that draws */
+      final ctx = _lensBoundaries[uid]?.currentContext;
       if (ctx == null) return;
       final boundary = ctx.findRenderObject() as RenderRepaintBoundary;
       final shot = await boundary.toImage(pixelRatio: kLensRatio);
@@ -4781,6 +4805,12 @@ class _SandboxPage extends StatefulWidget {
      at the scale of the matrix, the whole page in one tile, the
      pans of the hand never ask a new one */
   final bool sharpFull;
+  /* lot 206vingthuitier: the priority in the queue of the worker
+     ( 0 the page on stage, 1 the neighbour of the implicit
+     scrolling, 2 the thumbnails of the rail ): the single worker
+     walks its files by priority, the visible page never waits
+     behind a background render */
+  final int pri;
   /* lot 206undecier: the answers of the tile report to the pill of
      the zoom ( onTile hands the size in K of the tile that lands,
      onTileError counts the answer that walks back empty ), the
@@ -4804,6 +4834,7 @@ class _SandboxPage extends StatefulWidget {
     this.crop,
     this.cropPx = 0,
     this.sharpFull = false,
+    this.pri = 0,
     this.onTile,
     this.onTileError,
   });
@@ -4933,6 +4964,7 @@ class _SandboxPageState extends State<_SandboxPage> {
       widget.client
           .renderRaw(widget.path, widget.page, scale,
               rotation: widget.rotation,
+              pri: widget.pri,
               crop: crop == null
                   ? null
                   : [crop.left, crop.top, crop.width, crop.height])
@@ -4970,7 +5002,7 @@ class _SandboxPageState extends State<_SandboxPage> {
     }
     widget.client
         .renderJpeg(widget.path, widget.page, scale,
-            rotation: widget.rotation)
+            rotation: widget.rotation, pri: widget.pri)
         .then((j) {
       if (!mounted || key != _key) return;
       if (j == null) {
