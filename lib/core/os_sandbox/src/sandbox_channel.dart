@@ -85,7 +85,9 @@ Future<bool> hardenSandboxDir(String path) async {
 /// integrity is its token integrity level ( 0x1000 = low ),
 /// appContainer tells whether its token carries the AppContainer of
 /// the lot 204 ( the flag is absent on the builds before the lot
-/// 204, a missing key never reads as a violation ). Null where the
+/// 204, a missing key never reads as a violation; since the lot 204
+/// the confined child keeps the medium integrity of its parent, the
+/// caller treats the container as the wall ). Null where the
 /// channel is absent.
 Future<Map<String, dynamic>?> checkSpawnedConfined(int pid) async {
   try {
