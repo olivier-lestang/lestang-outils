@@ -55,11 +55,20 @@ String _nameOf(String path) => path.split(RegExp(r'[\\/]')).last;
 /// again and the next runs would have replayed the stale kernel
 /// ( the run of the 206dixhuitier traced a fresh copy only
 /// because the key string itself changed with the suffix ).
+/// lot 206vingtier: the label of the image rides FLATTENED in the
+/// key: the real path of the kernel carries a slash, the folder
+/// of the bundle keys on the string and a slash in a key splits
+/// the folder in NESTED directories ( the copy and the stat of the
+/// Dart walk with forward slashes, CreateProcessW on the other
+/// side refuses the path: the run of the 206dixneufier traced a
+/// bundle nested under ...\flutter_assets\kernel_blob.bin-... and
+/// a spawn that answered 0 without a word ).
 String _dartImageKey(Directory exeDir) {
   for (final name in const ['flutter_assets/kernel_blob.bin', 'app.so']) {
     try {
       final st = File('${exeDir.path}/data/$name').statSync();
-      return '$name-${st.size}-${st.modified.millisecondsSinceEpoch}';
+      final flat = name.replaceAll('/', '_');
+      return '$flat-${st.size}-${st.modified.millisecondsSinceEpoch}';
     } catch (_) {
       /* the next image answers */
     }
