@@ -61,5 +61,14 @@
   "pdf-pages-ecrire": "Write",
   "pdf-pages-texte-placeholder": "Text to write",
   "pdf-pages-marque-hors": "The annotated pages are not in the selection.",
-  "pdf-pages-police-manquante": "Saved, but some scripts lack their font: see assets/fonts/LISEZMOI.txt."
+  "pdf-pages-police-manquante": "Saved, but some scripts lack their font: see assets/fonts/LISEZMOI.txt.",
+  "pdf-nav-premiere": "First page",
+  "pdf-nav-precedente": "Previous page",
+  "pdf-nav-suivante": "Next page",
+  "pdf-nav-derniere": "Last page",
+  "pdf-nav-une-page": "Single page view",
+  "pdf-nav-multi-pages": "Multi-page view",
+  "pdf-nav-zoom-moins": "Zoom out",
+  "pdf-nav-zoom-plus": "Zoom in",
+  "pdf-nav-zoom-taux": "Zoom rate"
 }
