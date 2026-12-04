@@ -183,18 +183,23 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
   }
 
-  /* lot 212, lot 213: the editor window tells its own identity to
+  /* lot 212, lot 213, lot 214: each role tells its own identity to
      the shell: the taskbar and the Task Manager of Windows group
      the windows by AppUserModel ID, the editor ( the main app since
-     the lot 213, the default launch ) gets its own group apart
-     from the toolbox ( --toolbox ). The toolbox window keeps the
-     default ID of the process, its pinned shortcut and its taskbar
-     button never move. The call sits before any window exists, the
-     window of the editor is born inside its own group. */
+     the lot 213, the default launch ) gets its own group under
+     com.example.lestangOutils.PdfEditor and the tools ( --toolbox )
+     theirs under com.example.lestangOutils.Tools ( lot 214: the exe
+     is LestangPdfEditor.exe, the default ID of the process would
+     name the editor for both roles ). The calls sit before any
+     window exists, each window is born inside its own group. */
   const bool editor_launch =
       app_identity::IsEditorLaunch(command_line_arguments);
+  const bool tools_launch =
+      app_identity::IsToolsLaunch(command_line_arguments);
   if (editor_launch) {
     app_identity::ApplyEditorProcessIdentity();
+  } else if (tools_launch) {
+    app_identity::ApplyToolsProcessIdentity();
   }
 
   // Attach to console when present (e.g., 'flutter run') or create a
@@ -222,18 +227,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"lestang_outils", origin, size)) {
+  /* lot 214: the class of the window carries the name of the
+     binary, LestangPdfEditor */
+  if (!window.Create(L"LestangPdfEditor", origin, size)) {
     ::CoUninitialize();
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
 
-  /* lot 212, lot 213: the editor window dresses itself with the
-     red icon of the editor and its relaunch identity ( a pin or a
-     jump list relaunches the editor, the default launch, never
-     the toolbox ) */
+  /* lot 212, lot 213, lot 214: the window dresses itself with the
+     identity of its role: the editor wears the red icon of the
+     editor and its relaunch identity ( a pin or a jump list
+     relaunches the editor, the default launch, never the tools ),
+     the tools window claims the relaunch identity of its own group
+     ( the exe with --toolbox, the blue icon of the exe ) */
   if (editor_launch) {
     app_identity::DressEditorWindow(window.GetHandle());
+  } else if (tools_launch) {
+    app_identity::DressToolsWindow(window.GetHandle());
   }
 
   ::MSG msg;
