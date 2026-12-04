@@ -303,10 +303,17 @@ bool GrantContainerAccess(const std::wstring &path, DWORD access,
      follow up, the chmod of the rebuild was denied after the first
      walk ). */
   std::wstring mutable_path(path);
+  /* lot 206vingttroisier: the ACL rode in the OWNER slot since
+     its birth ( the fourth parameter of SetNamedSecurityInfoW ),
+     the DACL slot stayed null and the system sets a NULL DACL:
+     the run of the 206vingtdeuxier read the folder back as
+     NO_ACCESS_CONTROL, no ACE at all, while every grant answered
+     success. The ACL now rides its own slot, the owner and the
+     group stay alone untouched. */
   const DWORD done = SetNamedSecurityInfoW(
       mutable_path.data(), SE_FILE_OBJECT,
       DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
-      merged, nullptr, nullptr, nullptr);
+      nullptr, nullptr, merged, nullptr);
   LocalFree(merged);
   return done == ERROR_SUCCESS;
 }
@@ -609,19 +616,58 @@ bool HardenDir(const std::wstring &root) {
   LocalFree(systemSid);
   LocalFree(adminsSid);
   if (res != ERROR_SUCCESS || !dacl) return false;
-  bool ok = true;
+  /* lot 206vingttroisier: the SACL carries the MANDATORY LABEL of
+     the folder. The confined child walks at LOW integrity ( its
+     token answered 0x1000 in the run of the 206vingtdeuxier ),
+     a folder without a label answers medium by default and the
+     integrity wall refuses every write of a low token on it,
+     whatever the DACL grants. The label rides LOW with the
+     no-write-up policy alone and its ACE inherits, the folders
+     and the copies the parent writes after the harden answer
+     low too. A low process of ANOTHER app still faces the DACL
+     above: the label opens the door of the integrity wall, the
+     ACEs of the container alone name who walks in. */
+  PSID lowSid = nullptr;
+  if (!ConvertStringSidToSidW(L"S-1-16-4096", &lowSid)) {
+    LocalFree(dacl);
+    return false;
+  }
+  std::vector<BYTE> saclBuf(64);
+  PACL sacl = reinterpret_cast<PACL>(saclBuf.data());
+  const bool labelOk =
+      InitializeAcl(sacl, static_cast<DWORD>(saclBuf.size()),
+                    ACL_REVISION_DS) != FALSE &&
+      AddMandatoryAce(sacl, ACL_REVISION_DS,
+                     CONTAINER_INHERIT_ACE | OBJECT_INHERIT_ACE,
+                     SYSTEM_MANDATORY_LABEL_NO_WRITE_UP, lowSid) != FALSE;
+  LocalFree(lowSid);
+  /* lot 206vingttroisier: the calls below carried their ACL in the
+     OWNER slot since the lot 191 ( the fourth parameter of
+     SetNamedSecurityInfoW ), the DACL slot stayed null and the
+     system sets a NULL DACL: the run of the 206vingtdeuxier read
+     the working folder back as NO_ACCESS_CONTROL, no ACE at all,
+     while the hardening answered success for six lots. The ACL
+     now rides its own slot, the owner and the group stay alone
+     untouched, and UNPROTECTED keeps the inheritable ACEs of the
+     profile folder of the container flowing. */
+  bool ok = labelOk;
   std::error_code ec;
   for (auto &entry : std::filesystem::recursive_directory_iterator(
            root, std::filesystem::directory_options::skip_permission_denied, ec)) {
     DWORD r = SetNamedSecurityInfoW(
         const_cast<LPWSTR>(entry.path().c_str()), SE_FILE_OBJECT,
-        DACL_SECURITY_INFORMATION, dacl, nullptr, nullptr, nullptr);
+        DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION |
+            LABEL_SECURITY_INFORMATION,
+        nullptr, nullptr, dacl, sacl);
     if (r != ERROR_SUCCESS) ok = false;
   }
   if (ec) ok = false;
   DWORD r = SetNamedSecurityInfoW(const_cast<LPWSTR>(root.c_str()),
-                                  SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
-                                  dacl, nullptr, nullptr, nullptr);
+                                  SE_FILE_OBJECT,
+                                  DACL_SECURITY_INFORMATION |
+                                      UNPROTECTED_DACL_SECURITY_INFORMATION |
+                                      LABEL_SECURITY_INFORMATION,
+                                  nullptr, nullptr, dacl, sacl);
   if (r != ERROR_SUCCESS) ok = false;
   LocalFree(dacl);
   return ok;
@@ -637,16 +683,23 @@ bool HardenDir(const std::wstring &root) {
 // to describe.
 std::string ReadDirSddl(const std::wstring &path) {
   PSECURITY_DESCRIPTOR sd = nullptr;
+  /* lot 206vingttroisier: the label rides with the DACL ( the
+     low integrity wall answers in the S: part of the string ),
+     the log of the next run reads both walls of the folder */
   const DWORD r = GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT,
-                                        DACL_SECURITY_INFORMATION, nullptr,
-                                        nullptr, nullptr, nullptr, &sd);
+                                        DACL_SECURITY_INFORMATION |
+                                            LABEL_SECURITY_INFORMATION,
+                                        nullptr, nullptr, nullptr, nullptr,
+                                        &sd);
   if (r != ERROR_SUCCESS || sd == nullptr) {
     return "read failed code " + std::to_string(r);
   }
   LPWSTR sddl = nullptr;
   std::string out;
   if (ConvertSecurityDescriptorToStringSecurityDescriptorW(
-          sd, SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &sddl, nullptr)) {
+          sd, SDDL_REVISION_1,
+          DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION, &sddl,
+          nullptr)) {
     out = ToUtf8(sddl);
     LocalFree(sddl);
   } else {
