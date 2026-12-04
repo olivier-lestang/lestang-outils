@@ -3,8 +3,9 @@
    with network access ( the profile forCurrent(netAccess: true) ) and
    talks to it through the file channel with a session token ( lot
    191 ), the working folder is locked to the current user before the
-   child starts, a watchdog checks the confinement every five
-   seconds and kills the child on a violation. When the worker cannot
+   child starts, a watchdog checks the confinement every three
+   seconds and kills the child on a violation, a child that simply
+   died ( lot 206 ) respawns without an alarm. When the worker cannot
    start the gate falls back to the direct transport.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
@@ -38,6 +39,11 @@ class NetWorkerClient implements NetTransport {
   /// the client is already dead, the gate falls back to direct.
   void Function(String message)? onViolation;
 
+  /// Called when the watchdog sees the child die ( lot 206 ): a
+  /// dead worker is no escape, the client dies quietly and the
+  /// gate respawns, the alarm stays for the true violations.
+  void Function()? onDied;
+
   /// Spawns the net worker inside the OS sandbox. Throws when no
   /// confinement is available ( fail closed, lot 191 ): the caller
   /// falls back to the direct transport.
@@ -58,8 +64,10 @@ class NetWorkerClient implements NetTransport {
     final client = NetWorkerClient._(proc, workDir.path, token);
     client._timer = Timer.periodic(
         const Duration(milliseconds: 20), (_) => client._poll());
+    /* lot 206: the walk shortens to three seconds, a dead child
+       comes back before its callers give up */
     client._watchdog = Timer.periodic(
-        const Duration(seconds: 5), (_) => client._checkConfined());
+        const Duration(seconds: 3), (_) => client._checkConfined());
     return client;
   }
 
@@ -102,6 +110,14 @@ class NetWorkerClient implements NetTransport {
     if (pid == null) return; /* spawned through Process.start */
     final r = await checkSpawnedConfined(pid);
     if (r == null) return;
+    /* lot 206: a pid the system cannot open is a dead child, not an
+       escape: the worker died, the client dies quietly and the gate
+       respawns */
+    if (r['alive'] != true) {
+      onDied?.call();
+      await _die();
+      return;
+    }
     final inJob = r['inJob'] == true;
     final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
     final appContainer = r['appContainer'];
