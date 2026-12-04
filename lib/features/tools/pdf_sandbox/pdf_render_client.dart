@@ -16,7 +16,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
@@ -50,7 +49,7 @@ class PdfRenderClient {
   /// caller falls back to the in-process render.
   static Future<PdfRenderClient> start() async {
     final workDir = await Directory.systemTemp.createTemp('lestang-sandbox-');
-    final token = _newToken();
+    final token = newSessionToken();
     /* lot 191: the working folder is locked to the current user,
        SYSTEM and Administrators before the child starts, a low
        integrity process of another app cannot plant files in it */
@@ -67,13 +66,6 @@ class PdfRenderClient {
     client._watchdog = Timer.periodic(
         const Duration(seconds: 5), (_) => client._checkConfined());
     return client;
-  }
-
-  /// 16 random bytes as 32 hex characters.
-  static String _newToken() {
-    final r = Random.secure();
-    final b = List<int>.generate(16, (_) => r.nextInt(256));
-    return b.map((e) => e.toRadixString(16).padLeft(2, '0')).join();
   }
 
   void _poll() {

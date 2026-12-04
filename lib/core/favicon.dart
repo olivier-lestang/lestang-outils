@@ -27,11 +27,11 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:lestang_outils/core/ico.dart';
+import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
 import 'package:lestang_outils/core/raster.dart';
 
 const _timeout = Duration(seconds: 10);
@@ -207,36 +207,23 @@ class Favicons {
     if (start == null || !start.scheme.startsWith('http')) {
       return (html: null, base: start ?? Uri(), status: 0);
     }
-    HttpClient? client;
+    /* lot 195: the page walks through the network gate ( the confined
+       net worker on the desktop ): the redirects are followed by the
+       gate and every one was re-checked, the base of the page is the
+       final url, the icon links resolve against the final host */
     try {
-      client = HttpClient()
-        ..connectionTimeout = _timeout
-        ..autoUncompress = true;
-      final req = await client.getUrl(start).timeout(_timeout);
-      _headers.forEach((k, v) => req.headers.set(k, v));
-      final res = await req.close().timeout(_timeout);
-      final bytes = await res
-          .fold<BytesBuilder>(BytesBuilder(), (b, d) => b..add(d))
-          .then<Uint8List>((b) => b.toBytes())
-          .timeout(_timeout);
-      /* the base of the page follows its redirects: the icon links
-         resolve against the final host, the ladder tries it */
-      var base = start;
-      for (final r in res.redirects) {
-        base = base.resolve(r.location.toString());
-      }
-      if (looksLikeHtml(bytes)) {
+      final r = await netGate().get(url, headers: _headers);
+      final base = Uri.tryParse(r.finalUrl) ?? start;
+      if (looksLikeHtml(r.body)) {
         return (
-          html: utf8.decode(bytes, allowMalformed: true),
+          html: utf8.decode(r.body, allowMalformed: true),
           base: base,
-          status: res.statusCode
+          status: r.status
         );
       }
-      return (html: null, base: base, status: res.statusCode);
+      return (html: null, base: base, status: r.status);
     } catch (_) {
       return (html: null, base: start, status: 0);
-    } finally {
-      client?.close(force: true);
     }
   }
 
@@ -309,15 +296,16 @@ class Favicons {
         final b = dataUriBytes(u);
         return b == null ? null : convertIcon(b);
       }
-      final r = await http.get(u, headers: _headers).timeout(_timeout);
-      final png = convertIcon(r.bodyBytes);
+      /* lot 195: the download walks through the network gate too */
+      final r = await netGate().get(u.toString(), headers: _headers);
+      final png = convertIcon(r.body);
       if (png != null) return png;
       /* the failed candidate answers an error page: its icon links
          join the queue ( the 404 of boulanger carries the png of
          its favicon package ) */
-      if (looksLikeHtml(r.bodyBytes)) {
+      if (looksLikeHtml(r.body)) {
         for (final l in extractIconLinks(
-            utf8.decode(r.bodyBytes, allowMalformed: true), u)) {
+            utf8.decode(r.body, allowMalformed: true), u)) {
           if (!queue.contains(l)) queue.add(l);
         }
       }

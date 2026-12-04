@@ -9,11 +9,23 @@ enum SandboxKind {
   /// spawned by the native channel os_sandbox.
   windowsJob,
 
+  /// Windows with network access ( lot 195, the net worker ): the
+  /// same Job Object and token, the job does not limit the network.
+  windowsNetJob,
+
   /// macOS: sandbox-exec with a generated seatbelt profile.
   macosSeatbelt,
 
+  /// macOS with network access ( lot 195 ): same profile but
+  /// network* is allowed.
+  macosSeatbeltNet,
+
   /// Linux: bubblewrap ( bwrap ) when it is installed.
   linuxBwrap,
+
+  /// Linux with network access ( lot 195 ): same bwrap command
+  /// without --unshare-net.
+  linuxBwrapNet,
 
   /// Android and iOS: the app already runs in its own OS sandbox (
   /// dedicated uid, scoped storage ), a child process inherits it.
@@ -27,7 +39,8 @@ enum SandboxKind {
 /// One sandbox profile: the kind of confinement, the working
 /// directory the child may write to, the directories it may read.
 class SandboxProfile {
-  const SandboxProfile(this.kind, this.workDir, this.readDirs);
+  const SandboxProfile(this.kind, this.workDir, this.readDirs,
+      {this.netAccess = false});
 
   final SandboxKind kind;
 
@@ -37,19 +50,36 @@ class SandboxProfile {
   /// Extra readable directories ( the folder of the input files ).
   final List<String> readDirs;
 
+  /// True when the child may use the network ( lot 195, the net
+  /// worker ): the default keeps the network locked.
+  final bool netAccess;
+
   /// The profile of the current platform.
   static SandboxProfile forCurrent({
     required String workDir,
     List<String> readDirs = const [],
+    bool netAccess = false,
   }) {
     if (Platform.isWindows) {
-      return SandboxProfile(SandboxKind.windowsJob, workDir, readDirs);
+      return SandboxProfile(
+          netAccess ? SandboxKind.windowsNetJob : SandboxKind.windowsJob,
+          workDir,
+          readDirs,
+          netAccess: netAccess);
     }
     if (Platform.isMacOS) {
-      return SandboxProfile(SandboxKind.macosSeatbelt, workDir, readDirs);
+      return SandboxProfile(
+          netAccess ? SandboxKind.macosSeatbeltNet : SandboxKind.macosSeatbelt,
+          workDir,
+          readDirs,
+          netAccess: netAccess);
     }
     if (Platform.isLinux) {
-      return SandboxProfile(SandboxKind.linuxBwrap, workDir, readDirs);
+      return SandboxProfile(
+          netAccess ? SandboxKind.linuxBwrapNet : SandboxKind.linuxBwrap,
+          workDir,
+          readDirs,
+          netAccess: netAccess);
     }
     if (Platform.isAndroid || Platform.isIOS) {
       return SandboxProfile(SandboxKind.appSandbox, workDir, readDirs);
@@ -59,5 +89,6 @@ class SandboxProfile {
 
   /// True when the spawn has to go through the native channel (
   /// Windows spawns inside the Job Object, Dart cannot do it ).
-  bool get needsNativeSpawn => kind == SandboxKind.windowsJob;
+  bool get needsNativeSpawn =>
+      kind == SandboxKind.windowsJob || kind == SandboxKind.windowsNetJob;
 }

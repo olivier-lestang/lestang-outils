@@ -10,8 +10,9 @@
    mode. The lot 187 adds the docinfo request ( the trust panel ),
    the lot 191 adds the session token: the file names carry it and
    every response repeats it, a file planted in the working folder
-   by another process cannot spoof an answer. SPDX-License-Identifier: MIT. */
-import 'dart:convert';
+   by another process cannot spoof an answer. The lot 195 factors
+   the channel out to core/file_channel. SPDX-License-Identifier: MIT. */
+export 'package:lestang_outils/core/file_channel/file_channel.dart';
 
 /// One document opened inside the worker.
 class WorkerDoc {
@@ -46,26 +47,10 @@ class WorkerDoc {
   }
 }
 
-/// The name of the request file of one id inside one session
-/// ( lot 191 ): the token of the session rides in the name, the
-/// worker of another session never reads it.
-String requestFileName(String token, int id) => 'req-$token-$id.json';
-
-/// The name of the response file of one id inside one session.
-String responseFileName(String token, int id) => 'res-$token-$id.json';
-
-/// Encodes one request as a JSON line.
-String encodeRequest(Map<String, dynamic> r) => jsonEncode(r);
-
-/// Parses one response, null when the text is not a JSON object.
-Map<String, dynamic>? parseResponse(String text) {
-  try {
-    final v = jsonDecode(text);
-    return v is Map<String, dynamic> ? v : null;
-  } catch (_) {
-    return null;
-  }
-}
+/* lot 195: the file names, the JSON encode/decode and the session
+   token moved to the shared core/file_channel ( the net worker uses
+   the same channel ), they stay re-exported here for the callers of
+   the PDF worker. */
 
 /// The render request ( lot 181/182, invert of the lot 186 ).
 Map<String, dynamic> renderCmd(String path, int page, double scale,

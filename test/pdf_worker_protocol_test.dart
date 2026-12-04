@@ -1,5 +1,7 @@
 /* The pure protocol of the sandbox worker ( lot 181 ): the file
    names, the JSON encode/decode, the WorkerDoc round trip.
+   The lot 191 adds the session token to the file names, the lot 195
+   factors the channel out to core/file_channel ( re-exported here ).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 
@@ -7,9 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_protocol.dart';
 
 void main() {
-  test('the request and response file names carry the id', () {
-    expect(requestFileName(7), 'req-7.json');
-    expect(responseFileName(7), 'res-7.json');
+  test('the request and response file names carry the token and the id', () {
+    expect(requestFileName('tok', 7), 'req-tok-7.json');
+    expect(responseFileName('tok', 7), 'res-tok-7.json');
+  });
+
+  test('a session token is 32 hex characters and two draws differ', () {
+    final a = newSessionToken();
+    final b = newSessionToken();
+    expect(RegExp(r'^[0-9a-f]{32}$').hasMatch(a), isTrue);
+    expect(a == b, isFalse);
   });
 
   test('a worker doc round trips through its map', () {

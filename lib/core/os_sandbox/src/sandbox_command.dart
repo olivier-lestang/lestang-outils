@@ -15,6 +15,7 @@ class SandboxCommand {
       SandboxProfile p, String exe, List<String> args) {
     switch (p.kind) {
       case SandboxKind.macosSeatbelt:
+      case SandboxKind.macosSeatbeltNet:
         return [
           '/usr/bin/sandbox-exec',
           '-p',
@@ -23,8 +24,10 @@ class SandboxCommand {
           ...args,
         ];
       case SandboxKind.linuxBwrap:
+      case SandboxKind.linuxBwrapNet:
         return bwrap(p, exe, args);
       case SandboxKind.windowsJob:
+      case SandboxKind.windowsNetJob:
       case SandboxKind.appSandbox:
       case SandboxKind.none:
         return null;
@@ -33,7 +36,8 @@ class SandboxCommand {
 
   /// The seatbelt profile of macOS: deny everything by default, let
   /// the child read its own bundle and the input folders, write only
-  /// in its working directory, no network at all.
+  /// in its working directory, no network at all ( lot 195: a profile
+  /// with netAccess allows network* instead ).
   static String seatbelt(SandboxProfile p, String exe) {
     String sub(String dir) => '(subpath ' + quote(dir) + ')';
     final reads = <String>[
@@ -46,17 +50,18 @@ class SandboxCommand {
         '(allow process-exec (literal ' + quote(exe) + '))'
         '(allow file-read* ' + reads.join(' ') + ')'
         '(allow file-write* ' + sub(p.workDir) + ')'
-        '(deny network*)';
+        + (p.netAccess ? '(allow network*)' : '(deny network*)');
   }
 
-  /// The bubblewrap command of Linux: no network namespace, a fresh
-  /// pid namespace, the system read only, the working directory as
-  /// the only writable tmpfs.
+  /// The bubblewrap command of Linux: no network namespace ( lot
+  /// 195: a profile with netAccess keeps the network ), a fresh pid
+  /// namespace, the system read only, the working directory as the
+  /// only writable tmpfs.
   static List<String> bwrap(
       SandboxProfile p, String exe, List<String> args) {
     final cmd = <String>[
       'bwrap',
-      '--unshare-net',
+      if (!p.netAccess) '--unshare-net',
       '--unshare-pid',
       '--ro-bind', '/usr', '/usr',
       '--ro-bind', '/lib', '/lib',

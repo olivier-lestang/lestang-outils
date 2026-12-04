@@ -15,6 +15,8 @@ import 'dart:io' show File, Platform, Process, ProcessStartMode;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'url_policy.dart';
+
 /* one named browser: the install paths relative to the roots of
    Windows, the command names looked up in the PATH of Linux, and the
    flag of its private mode */
@@ -189,6 +191,9 @@ Future<BrowserChoice?> defaultBrowser() async {
    named one is missing or the platform keeps the choice to itself */
 Future<bool> openInBrowser(String url,
     {String browser = 'default', bool private = false}) async {
+  /* lot 195: only the web schemes open a browser, the shared policy
+     refuses file, javascript, the custom schemes */
+  if (!schemeAllowed(url)) return false;
   final u = Uri.tryParse(url);
   if (u == null) return false;
   var choice = browserById(browser);

@@ -10,4 +10,6 @@ export 'domain/links.dart';
 export 'domain/outline.dart';
 export 'domain/recent_files.dart';
 export 'domain/text_search.dart';
-export 'domain/url_policy.dart';
+/* lot 195: the url policy is shared with the internet category, it
+   lives in core now */
+export 'package:lestang_outils/core/url_policy.dart';
