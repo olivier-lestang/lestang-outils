@@ -137,7 +137,13 @@ Future<void> runPdfWorker(List<String> args) async {
         if (rendered == null) {
           return {'ok': false, 'error': 'render failed'};
         }
-        final pixels = Uint8List.fromList(rendered.pixels);
+        /* lot 206: the inversion died with the night mode, the
+           plain pixels walk to the encoder without a copy: the
+           peak of one boosted tile halves, the worker stays under
+           the memory cap of its job */
+        final pixels = invert
+            ? Uint8List.fromList(rendered.pixels)
+            : rendered.pixels;
         /* the night mode of the lot 186 inverts the pixels before
            the encode */
         if (invert) invertBgra(pixels);
