@@ -5,12 +5,16 @@ import 'dart:io' show Platform;
 
 /// The confinement mechanism the platform offers.
 enum SandboxKind {
-  /// Windows: a Job Object with UI limits and a low integrity token,
-  /// spawned by the native channel os_sandbox.
+  /// Windows ( lot 204 ): an AppContainer without any capability (
+  /// no network at all, low integrity by nature of the container )
+  /// inside a Job Object with UI limits, spawned by the native
+  /// channel os_sandbox.
   windowsJob,
 
-  /// Windows with network access ( lot 195, the net worker ): the
-  /// same Job Object and token, the job does not limit the network.
+  /// Windows with network access ( lot 195 + 204, the net worker ):
+  /// the same AppContainer with the internetClient capability alone
+  /// ( outbound connections, no listening socket, no private
+  /// network ).
   windowsNetJob,
 
   /// macOS: sandbox-exec with a generated seatbelt profile.
