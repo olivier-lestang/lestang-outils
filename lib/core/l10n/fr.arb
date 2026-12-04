@@ -130,6 +130,7 @@
   "pdf-defaut-ko": "Lestang Outils n'est plus la visionneuse PDF par défaut.",
   "pdf-defaut-inconnu": "L'association n'a pas pu être lue dans le registre.",
   "pdf-defaut-fermer": "Fermer",
+  "pdf-editeur-ouverture-echec": "Impossible d’ouvrir la fenêtre de l’éditeur PDF.",
   "pdf-pages-detachement-echec": "Impossible d’ouvrir une nouvelle fenêtre pour ce document.",
   "pdf-infos": "Infos",
   "pdf-infos-titre": "Informations du document",

@@ -130,6 +130,7 @@
   "pdf-defaut-ko": "Lestang Outils 已不再是預設 PDF 檢視器。",
   "pdf-defaut-inconnu": "無法從登錄檔讀取關聯。",
   "pdf-defaut-fermer": "關閉",
+  "pdf-editeur-ouverture-echec": "無法開啟 PDF 編輯器視窗。",
   "pdf-pages-detachement-echec": "無法為此文件開啟新視窗。",
   "pdf-infos": "資訊",
   "pdf-infos-titre": "文件資訊",
