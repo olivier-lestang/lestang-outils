@@ -8,12 +8,14 @@
 // mute for a whole minute, its instrumented Dart never wrote its
 // first line. The headless branch owns no window, no view and no
 // D3D device, the engine runs on the pump of ProcessMessages.
-// The confined child also owns no console, its stderr used to
-// land nowhere: the worker branch writes its own milestones into
-// worker-cpp.log and binds the stderr of the whole process into
-// worker-stderr.log, both at the root of the working folder the
-// parent hands over, the parent relays them next to its own
-// debug log ( a mute child costs no guess anymore ).
+// The confined child also owns no console, its stderr rides the
+// inherited pipe of the spawn since the lot 206vingtetunier: the
+// worker branch writes its own milestones into worker-cpp.log at
+// the root of the working folder, the refused ones echo through
+// the pipe by a raw WriteFile on the OS handle ( the lot
+// 206vingtdeuxier tells why the CRT is never touched ), the
+// parent relays everything next to its own debug log ( a mute
+// child costs no guess anymore ).
 
 #include <flutter/dart_project.h>
 #include <flutter/flutter_engine.h>
@@ -45,12 +47,29 @@ void WorkerCppLog(const std::wstring& work_dir, const std::string& line) {
       ::CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr,
                     OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (h == INVALID_HANDLE_VALUE) {
-    /* lot 206vingtetunier: the folder refused the write: the
-       milestone rides the inherited stderr pipe instead, the
+    /* lot 206vingtdeuxier: the folder refused the write, the
+       milestone rides the inherited stderr pipe instead: the
        parent reads the pipe whatever the ACLs of the folder say,
-       and the refusal carries its system code */
-    fprintf(stderr, "cpp %s [file refused code %lu]\n", line.c_str(),
-            static_cast<unsigned long>(::GetLastError()));
+       and the refusal carries its system code. The echo goes
+       through the RAW handle of the OS, never through the CRT:
+       the run of the 206vingtetunier proved that the CRT of the
+       confined child adopted the inherited pipe ( the first
+       line of the log arrived ), but the failed redirection
+       below closed its stderr and the next fprintf raised the
+       assertion of the UCRT ( lowio write.cpp ), its modal
+       dialog froze the child until the human clicked. The code
+       of the refusal is read before any other call, a raw
+       WriteFile cannot assert */
+    const DWORD refusal = ::GetLastError();
+    const std::string echo =
+        "cpp " + line + " [file refused code " +
+        std::to_string(static_cast<unsigned long>(refusal)) + "]\r\n";
+    const HANDLE err = ::GetStdHandle(STD_ERROR_HANDLE);
+    if (err != nullptr && err != INVALID_HANDLE_VALUE) {
+      DWORD written = 0;
+      ::WriteFile(err, echo.data(), static_cast<DWORD>(echo.size()),
+                  &written, nullptr);
+    }
     return;
   }
   ::SetFilePointer(h, 0, nullptr, FILE_END);
@@ -94,20 +113,19 @@ int RunHeadlessWorker(const std::vector<std::string>& args) {
   const std::wstring wide_work = WideOf(work_dir);
   WorkerCppLog(wide_work, "cpp up: worker mode, " +
                               std::to_string(args.size()) + " args");
-  /* the stderr of the confined child lands in its working folder:
-     the engine and the Dart VM tell their failures there ( a
-     kernel that never loads, an isolate that dies at its start ),
-     words that used to cost the whole minute of a mute timeout */
-  const std::wstring err_path = wide_work + L"\\worker-stderr.log";
-  FILE* err_file = nullptr;
-  if (work_dir.empty() ||
-      _wfreopen_s(&err_file, err_path.c_str(), L"a", stderr) != 0) {
-    WorkerCppLog(wide_work, "cpp stderr capture failed");
-  } else {
-    FILE* out_file = nullptr;
-    _wfreopen_s(&out_file, err_path.c_str(), L"a", stdout);
-    WorkerCppLog(wide_work, "cpp stderr captured");
-  }
+  /* lot 206vingtdeuxier: the stderr of the confined child rides
+     the inherited pipe of the spawn alone, the CRT of the child
+     adopted its handles at its birth and the engine, the Dart VM
+     and the echoes of the milestones flow through it to the
+     parent. The redirection of the lot 206vingtetunier into
+     worker-stderr.log is GONE with it: a _wfreopen_s that
+     cannot open its file CLOSES the stream it wanted to rebind,
+     the run of the 206vingtetunier saw worker-cpp.log refused
+     ( code 5, the working folder denied its own child ), the
+     freopen closed the stderr of the CRT, the next milestone
+     raised the assertion dialog of the UCRT and froze the child
+     until the human clicked: no stream of the child is ever
+     closed on a refused file anymore */
   flutter::DartProject project(L"data");
   project.set_dart_entrypoint_arguments(args);
   flutter::FlutterEngine engine(project);
