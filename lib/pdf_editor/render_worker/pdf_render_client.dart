@@ -8,8 +8,9 @@
    The lot 191 hardens the channel: a random 128 bit session token
    rides in every file name and every response, the working folder
    is locked to the current user before the child starts, a
-   watchdog checks the confinement of the child every five seconds
-   and kills it on a violation ( onViolation ), the spawn itself is
+   watchdog checks the confinement of the child every three seconds
+   and kills it on a violation ( onViolation ), a child that simply
+   died respawns quietly ( onDied, lot 206 ), the spawn itself is
    fail closed ( SandboxedProcess refuses to start a child without
    confinement ).
    Lot 199: the folder is the render worker of the PDF editor, the
@@ -57,6 +58,12 @@ class PdfRenderClient {
   /// ( lot 191 ): the client is already dead, the caller respawns.
   void Function(String message)? onViolation;
 
+  /// Called when the watchdog sees the child die ( lot 206 ): a
+  /// dead worker ( the memory cap of its job, a crash ) is no
+  /// escape, the client dies quietly and the caller respawns
+  /// without alarming the user.
+  void Function()? onDied;
+
   /// Spawns the worker inside the OS sandbox of the platform. Throws
   /// when no confinement is available ( lot 191, fail closed ): the
   /// caller falls back to the in-process render.
@@ -81,9 +88,11 @@ class PdfRenderClient {
     final client = PdfRenderClient._(proc, workDir.path, token);
     client._timer = Timer.periodic(
         const Duration(milliseconds: 20), (_) => client._poll());
-    /* lot 191: the watchdog walks the confinement of the child */
+    /* lot 191: the watchdog walks the confinement of the child;
+       lot 206 shortens the walk to three seconds: a worker that
+       dies mid tile comes back before the tiles give up */
     client._watchdog = Timer.periodic(
-        const Duration(seconds: 5), (_) => client._checkConfined());
+        const Duration(seconds: 3), (_) => client._checkConfined());
     return client;
   }
 
@@ -135,6 +144,15 @@ class PdfRenderClient {
     if (pid == null) return; /* spawned through Process.start */
     final r = await checkSpawnedConfined(pid);
     if (r == null) return;
+    /* lot 206: a pid the system cannot open is a dead child, not an
+       escape: the worker died ( the memory cap of its job killed it
+       mid tile, a crash ), the client dies quietly and the caller
+       respawns, the snackbar stays for the true violations alone */
+    if (r['alive'] != true) {
+      onDied?.call();
+      await _die();
+      return;
+    }
     final inJob = r['inJob'] == true;
     final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
     final appContainer = r['appContainer'];
