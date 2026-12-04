@@ -4,7 +4,10 @@ project(runner LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "lestang_outils")
+# lot 214: the main app is the PDF editor, the binary is LestangPdfEditor
+# ( the tools role runs from the same file with --toolbox, it carries its
+# own application id in runner/my_application.cc ).
+set(BINARY_NAME "LestangPdfEditor")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
 set(APPLICATION_ID "com.example.lestangOutils")
@@ -126,26 +129,27 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
     COMPONENT Runtime)
 endif()
 
-# lot 213: the two desktop entries of the app and their icons. The
-# editor is the main app ( the default launch, its own red icon and
-# its own StartupWMClass, so the taskbar of the desktop shell shows
-# it apart ), the toolbox runs with --toolbox ( the blue icon and
-# the plain application id ). The runner of linux/runner maps the
+# lot 213, lot 214: the two desktop entries of the app and their icons,
+# named after the application ids ( the desktop file id convention ).
+# The editor is the main app ( the default launch of LestangPdfEditor,
+# its own red icon and its own StartupWMClass, so the taskbar of the
+# desktop shell shows it apart ), the tools run with --toolbox ( the
+# blue icon and their own id ). The runner of linux/runner maps the
 # launch mode to the same application id and prgname, so X11 maps
 # the window through the wmclass and Wayland through the app_id.
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/lestang-editeur-pdf.desktop"
+  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/com.example.lestangOutils.PdfEditor.desktop"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications"
   COMPONENT Runtime)
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/lestang-outils.desktop"
+  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/com.example.lestangOutils.Tools.desktop"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications"
   COMPONENT Runtime)
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/icons/hicolor/scalable/apps/lestang-editeur-pdf.svg"
+  "${CMAKE_CURRENT_SOURCE_DIR}/icons/hicolor/scalable/apps/com.example.lestangOutils.PdfEditor.svg"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/share/icons/hicolor/scalable/apps"
   COMPONENT Runtime)
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/icons/hicolor/scalable/apps/lestang-outils.svg"
+  "${CMAKE_CURRENT_SOURCE_DIR}/icons/hicolor/scalable/apps/com.example.lestangOutils.Tools.svg"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/share/icons/hicolor/scalable/apps"
   COMPONENT Runtime)
