@@ -120,6 +120,23 @@ Future<bool> hardenSandboxDir(String path) async {
   }
 }
 
+/// Reads the DACL of a folder as its SDDL text ( lot
+/// 206vingtdeuxier ): the log of the run shows the REAL descriptor
+/// of the working folder, the ACE of the confinement container
+/// stands in it or does not, a child refused at the write of its
+/// own folder ( code 5 ) answers with a proof instead of a guess.
+/// Null where the channel is absent or the folder unreadable.
+Future<String?> readDirAcl(String path) async {
+  try {
+    final r = await osSandboxChannel.invokeMethod<String>('dirAcl', {
+      'path': path,
+    });
+    return (r is String && r.isNotEmpty) ? r : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Reads the confinement of a spawned child ( lot 191 + 204 ):
 /// inJob tells whether the process still belongs to the Job Object,
 /// integrity is its token integrity level ( 0x1000 = low ),
