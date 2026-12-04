@@ -329,6 +329,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   final Map<int, Timer> _zoomBoostTimers = {};
   bool _pageGrab = false;
 
+  /* lot 206sextier: the diagnostics of the wheel of the zoom view:
+     the pill counts the wheel events of the session, a count at
+     zero with a dead wheel tells that the events never reach the
+     handler ( the hit test or the delivery ), a count that climbs
+     with a scale at one tells that the matrix never moves */
+  int _wheelSeen = 0;
+
   /* the session file of the lot 184: a short delay after every
      change, a heartbeat every 15 seconds while a tab is dirty, the
      JSON survives a crash and comes back at the next start */
@@ -449,6 +456,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     setState(() {
       _zoomed = index;
       _pageController = PageController(initialPage: index);
+      _wheelSeen = 0;
     });
   }
 
@@ -525,16 +533,26 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     c.jumpToPage(to);
   }
 
-  /* lot 206: the wheel of the mouse writes the matrix of the zoom
-     itself: the scale grows around the pointer ( the word under the
-     finger never moves ), the translation stays clamped so the
-     page never leaves its frame, and the listener of the controller
-     reads the scale for the steps of the boost. The InteractiveViewer
-     below the Listener keeps the drag of the hand and the clamp of
-     its pan, its own zoom is off ( scaleEnabled ) */
-  void _onZoomSignal(
-      PointerSignalEvent e, TransformationController ctrl, BuildContext ctx) {
+  /* lot 206sextier: the wheel of the mouse writes the matrix of
+     the zoom itself. The Listener of the lot 206 sat inside every
+     item of the page view and it only heard the wheel when the hit
+     test of the item succeeded; it now wraps the whole page view
+     with an opaque hit behaviour, the wheel answers anywhere over
+     the zoom area, even over the void around the page. The scale
+     grows around the pointer ( the word under the finger never
+     moves ), the translation stays clamped so the page never
+     leaves its frame. The InteractiveViewer keeps the drag of the
+     hand and the clamp of its pan, its own zoom stays off (
+     scaleEnabled ). The pill counts the wheel events and shows the
+     scale: a count at zero with a dead wheel points at the hit
+     test or the delivery of the events, a count that climbs with
+     a scale at one points at the matrix of the viewer */
+  void _onZoomAreaSignal(PointerSignalEvent e, Size area) {
     if (e is! PointerScrollEvent || e.scrollDelta.dy == 0) return;
+    final i = _zoomed;
+    if (i == null || i < 0 || i >= _pages.length) return;
+    final uid = _pages[i].uid;
+    final ctrl = _zoomCtrls.putIfAbsent(uid, () => _newZoomCtrl(uid));
     final s0 = ctrl.value.getMaxScaleOnAxis();
     /* one notch of the wheel ( delta 20 ) walks the scale by a
        factor of 1.11, a run of notches rides an exponential, the
@@ -554,11 +572,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
        frame, the page never shows the void behind it, the
        translation walks between ( 1 - scale ) * size and zero,
        the same bounds the pan of the viewer holds */
-    final size = ctx.size;
-    if (size != null) {
-      nx = nx.clamp((1 - s1) * size.width, 0.0).toDouble();
-      ny = ny.clamp((1 - s1) * size.height, 0.0).toDouble();
-    }
+    nx = nx.clamp((1 - s1) * area.width, 0.0).toDouble();
+    ny = ny.clamp((1 - s1) * area.height, 0.0).toDouble();
     /* the matrix of the viewer stays a plain scale and translation
        ( this screen never rotates ): the clone of the current one
        keeps its shape, the four entries walk, the controller hands
@@ -569,6 +584,16 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     m.setEntry(0, 3, nx);
     m.setEntry(1, 3, ny);
     ctrl.value = m;
+    /* the diagnostics of the pill: one more wheel event heard */
+    setState(() => _wheelSeen++);
+  }
+
+  /* lot 206sextier: the scale of the page on stage, shown in the
+     pill of the zoom view next to the count of the wheel events */
+  double _zoomScaleNow() {
+    final i = _zoomed;
+    if (i == null || i < 0 || i >= _pages.length) return 1.0;
+    return _zoomCtrls[_pages[i].uid]?.value.getMaxScaleOnAxis() ?? 1.0;
   }
 
   @override
@@ -773,7 +798,6 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                       style: const TextStyle(
                           fontSize: kFsLabel, color: Colors.grey))),
             if (_busy)
-              Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: LinearProgressIndicator(value: _progress)),
           ],
@@ -1190,8 +1214,19 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
         child: Focus(
             autofocus: true,
             child: Stack(children: [
+              /* lot 206sextier: the listener of the wheel sits at
+                 the level of the whole zoom area instead of inside
+                 the items: the opaque behaviour hears the wheel
+                 even over the void around the page, the hit test of
+                 the item never gates the zoom again, and the handler
+                 walks the matrix of the page on stage */
               Positioned.fill(
-                  child: PageView.builder(
+                  child: LayoutBuilder(
+                      builder: (context, box) => Listener(
+                          behavior: HitTestBehavior.opaque,
+                          onPointerSignal: (e) =>
+                              _onZoomAreaSignal(e, box.biggest),
+                          child: PageView.builder(
                 itemCount: _pages.length,
                 controller: _pageController!,
                 onPageChanged: (i) => setState(() {
@@ -1216,18 +1251,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                   final ctrl = _zoomCtrls.putIfAbsent(
                       m.uid, () => _newZoomCtrl(m.uid));
                   final boost = (_zoomBoosts[m.uid] ?? 1).toDouble();
-                  /* lot 206: the wheel of the mouse writes the matrix
-                     of the zoom from this screen: the internal zoom of
-                     the InteractiveViewer is off ( its anchor walked
-                     the page away from the finger on the build of
-                     the field ), the Listener below anchors the scale
-                     at the pointer and clamps the page inside its
-                     frame; the drag keeps the pan and the clamp of
-                     the InteractiveViewer */
-                  return Listener(
-                      onPointerSignal: (e) =>
-                          _onZoomSignal(e, ctrl, context),
-                      child: InteractiveViewer(
+                  /* lot 206sextier: the wheel of the mouse writes the
+                     matrix of the zoom from the listener of the whole
+                     zoom area: the internal zoom of the InteractiveViewer
+                     is off ( its anchor walked the page away from the
+                     finger on the build of the field ), the drag keeps
+                     the pan and the clamp of the InteractiveViewer */
+                  return InteractiveViewer(
                       transformationController: ctrl,
                       scaleEnabled: false,
                       panEnabled: _tool == PdfMarkTool.select &&
@@ -1259,9 +1289,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
                                                 box.biggest, box)),
-                                      ])))))))));
+                                      ]))))))));
                 },
-              )),
+              )))),
                             if (_lensShot != null && _lensAt != null)
                 Positioned(
                     top: 8,
@@ -1293,7 +1323,8 @@ Positioned(
                             Padding(
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 6),
-                                child: Text('${_zoomed! + 1} / ${_pages.length}',
+                                child: Text(
+                                    '${_zoomed! + 1} / ${_pages.length} · x${_zoomScaleNow().toStringAsFixed(1)} · molette $_wheelSeen',
                                     style: const TextStyle(
                                         fontSize: kFsLabel,
                                         color: Colors.grey))),
@@ -1567,7 +1598,6 @@ const VerticalDivider(width: 6),
   Widget _recentList(Translator t) => ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 460),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(t('pdf-recents-titre'),
             style: const TextStyle(
                 fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
@@ -2368,7 +2398,6 @@ const VerticalDivider(width: 6),
     /* the lot 186: the detailed history records the action */
     _record('pdf-hist-ajouter');
     _touch();
-  }
 
   /* The session file ( lot 184 ): every open tab with its paths,
      its pages and its marks, written atomically */
@@ -3169,7 +3198,6 @@ const VerticalDivider(width: 6),
                                   child: DecoratedBox(
                                       decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: Colors.grey)),
                                       child: GestureDetector(
                                           behavior: HitTestBehavior.opaque,
                                           onPanStart: (d) => redraw(() {
@@ -3970,7 +3998,6 @@ const VerticalDivider(width: 6),
                   encoder: encoder)));
           continue;
         }
-        final engine = docs[m.docIndex].pages[m.number - 1];
         final fileTurns = engine.rotation.index;
         final mediaW = (fileTurns & 1) == 1 ? engine.height : engine.width;
         final mediaH = (fileTurns & 1) == 1 ? engine.width : engine.height;
