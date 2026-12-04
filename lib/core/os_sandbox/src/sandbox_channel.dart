@@ -41,16 +41,26 @@ Future<int?> spawnInJob(
   }
 }
 
+/// lot 206quinzecier: the last refusal of the container folder: the
+/// message of the channel carries the stage and the code of the
+/// native call, the debug log of the run reads them instead of a
+/// bare null.
+String? containerWorkDirFailure;
+
 /// The base directory of the confined children on Windows ( lot
 /// 204 ): the AppContainer profile folder, the only place of the
 /// user profile a child reaches. The working folders must live
 /// inside it, null elsewhere ( the callers stay on the system temp
 /// and the spawn then fails closed ).
 Future<String?> containerWorkDir() async {
+  containerWorkDirFailure = null;
   try {
     final r = await osSandboxChannel.invokeMethod<String>('containerTemp');
-    return r is String && r.isNotEmpty ? r : null;
-  } catch (_) {
+    if (r is String && r.isNotEmpty) return r;
+    containerWorkDirFailure = 'the channel answered no folder';
+    return null;
+  } catch (e) {
+    containerWorkDirFailure = '$e';
     return null;
   }
 }
