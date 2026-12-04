@@ -115,6 +115,8 @@
   "pdf-defaut-inconnu": "L'association n'a pas pu être lue dans le registre.",
   "pdf-defaut-fermer": "Fermer",
   "pdf-editeur-ouverture-echec": "Impossible d’ouvrir la fenêtre de l’éditeur PDF.",
+  "pdf-editeur-bouton": "Éditeur PDF",
+  "pdf-editeur-bouton-aide": "Ouvre la fenêtre de l'éditeur PDF",
   "pdf-infos": "Infos",
   "pdf-infos-titre": "Informations du document",
   "pdf-doc-fichier": "Fichier",
