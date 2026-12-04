@@ -33,6 +33,10 @@ class NetWorkerClient implements NetTransport {
   int _id = 0;
   Timer? _timer;
   Timer? _watchdog;
+  /* lot 206ter: the poll walks with the work, a dead client never
+     wakes again */
+  bool _fast = false;
+  bool _dead = false;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
 
   /// Called when the watchdog sees the child leave its confinement:
@@ -62,13 +66,28 @@ class NetWorkerClient implements NetTransport {
     final proc = await SandboxedProcess.start(
         profile, Platform.resolvedExecutable, [kNetWorkerArg, workDir.path, token]);
     final client = NetWorkerClient._(proc, workDir.path, token);
-    client._timer = Timer.periodic(
-        const Duration(milliseconds: 20), (_) => client._poll());
+    /* lot 206ter: the poll of the answers walks with the work: fast
+       while calls wait, slow once idle */
+    client._schedule();
     /* lot 206: the walk shortens to three seconds, a dead child
        comes back before its callers give up */
     client._watchdog = Timer.periodic(
         const Duration(seconds: 3), (_) => client._checkConfined());
     return client;
+  }
+
+  /* lot 206ter: the poll of the answers runs at 20 ms only while
+     calls wait, it slows to half a second once the last answer
+     landed: the empty scan of an idle worker wakes the machine
+     twenty five times less often */
+  void _schedule() {
+    if (_dead) return;
+    final wantFast = _pending.isNotEmpty;
+    if (_timer != null && wantFast == _fast) return;
+    _timer?.cancel();
+    _fast = wantFast;
+    _timer = Timer.periodic(
+        Duration(milliseconds: wantFast ? 20 : 500), (_) => _poll());
   }
 
   void _poll() {
@@ -99,6 +118,8 @@ class NetWorkerClient implements NetTransport {
         /* a half written response waits the next pass */
       }
     }
+    /* lot 206ter: the poll walks with the work after every pass */
+    _schedule();
   }
 
   /* lot 205: the AppContainer child keeps the medium integrity of
@@ -130,6 +151,8 @@ class NetWorkerClient implements NetTransport {
   }
 
   Future<void> _die() async {
+    /* lot 206ter: a dead client never wakes its poll again */
+    _dead = true;
     _timer?.cancel();
     _watchdog?.cancel();
     _timer = null;
@@ -152,6 +175,8 @@ class NetWorkerClient implements NetTransport {
     _pending[id] = c;
     File('$workDir/in/${requestFileName(token, id)}')
         .writeAsStringSync(encodeRequest(r));
+    /* lot 206ter: a call that waits wakes the fast poll at once */
+    _schedule();
     return c.future.timeout(const Duration(seconds: 30));
   }
 
