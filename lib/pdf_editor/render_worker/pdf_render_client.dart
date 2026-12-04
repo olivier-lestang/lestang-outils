@@ -101,8 +101,18 @@ class PdfRenderClient {
        profile the child reaches ( the system temp is not one );
        without the container the spawn fails closed and the caller
        falls back to the in-process render */
-    final basePath = await containerWorkDir() ?? Directory.systemTemp.path;
+    /* lot 206quatorzecier: the folder of the container tells its
+       story first: a null answer means the channel or the profile
+       refused, the spawn below fails closed and every page renders
+       in the parent, the run reads it here instead of guessing */
+    final container = await containerWorkDir();
+    if (container == null) {
+      renderDebugLog('client start: no container folder, '
+          'the spawn fails closed');
+    }
+    final basePath = container ?? Directory.systemTemp.path;
     final workDir = await Directory(basePath).createTemp('lestang-render-');
+    renderDebugLog('client start: workDir=${workDir.path}');
     final token = newSessionToken();
     /* lot 191: the working folder is locked to the current user,
        SYSTEM and Administrators before the child starts, a low
@@ -113,6 +123,10 @@ class PdfRenderClient {
     final exe = Platform.resolvedExecutable;
     final proc = await SandboxedProcess.start(
         profile, exe, ['--pdf-worker', workDir.path, token]);
+    /* lot 206quatorzecier: a spawn that lands tells its pid, a run
+       with a pid and no answer says the child dies at startup */
+    renderDebugLog('client start: worker spawned '
+        'pid=${proc.pid ?? proc.process?.pid}');
     final client = PdfRenderClient._(proc, workDir.path, token);
     /* lot 206ter: the poll of the answers walks with the work: fast
        while calls wait, slow once idle, a laptop sleeps with the
@@ -250,10 +264,16 @@ class PdfRenderClient {
     /* lot 206trezecier: every render request lands in the debug
        log with its scale and its crop, the send and the answer
        pair by their id */
+    /* lot 206quatorzecier: the open and the ping ride the log too,
+       the story of a session reads end to end: a run without its
+       open says the spawn died before the document, an open without
+       its answer says the worker never saw the request */
+    final b = StringBuffer('send id=$id cmd=${r['cmd']}');
     if (r['cmd'] == 'render') {
-      renderDebugLog('send id=$id page=${r['page']} '
-          'scale=${r['scale']} crop=${r['crop']} raw=${r['raw']}');
+      b.write(' page=${r['page']} scale=${r['scale']}'
+          ' crop=${r['crop']} raw=${r['raw']}');
     }
+    renderDebugLog(b.toString());
     final c = Completer<Map<String, dynamic>>();
     _pending[id] = c;
     File('$workDir/in/${requestFileName(token, id)}')
@@ -276,7 +296,10 @@ class PdfRenderClient {
       File(path).copySync(target);
       _copies[path] = target;
       return target;
-    } catch (_) {
+    } catch (e) {
+      /* lot 206quatorzecier: a document the sandbox cannot hold
+         tells the run why */
+      renderDebugLog('copy of the document failed: $e');
       return null;
     }
   }
@@ -286,13 +309,34 @@ class PdfRenderClient {
   /// the confined worker reads no path outside it.
   Future<WorkerDoc?> open(String path) async {
     final workerPath = _ensureCopy(path);
-    if (workerPath == null) return null;
+    /* lot 206quatorzecier: a copy that never lands tells the run
+       the working folder refused the document */
+    if (workerPath == null) {
+      renderDebugLog('open refused: the copy into the working '
+          'folder failed');
+      return null;
+    }
     try {
       final r = await _send({'cmd': 'open', 'path': workerPath});
-      if (r['ok'] != true) return null;
+      if (r['ok'] != true) {
+        /* lot 206quatorzecier: the open that the worker refuses
+           tells its error */
+        renderDebugLog('open refused: ${r['error']}');
+        return null;
+      }
       final doc = r['doc'];
-      return doc is Map<String, dynamic> ? WorkerDoc.fromMap(doc) : null;
-    } catch (_) {
+      final w = doc is Map<String, dynamic> ? WorkerDoc.fromMap(doc) : null;
+      /* lot 206quatorzecier: the open that lands tells its page
+         count, a null doc in the answer walks the parent road */
+      renderDebugLog('open done: ${w == null
+          ? 'no doc in the answer'
+          : '${w.pageCount} pages in the worker'}');
+      return w;
+    } catch (e) {
+      /* lot 206quatorzecier: an open that dies ( the timeout of a
+         mute worker ) tells its reason */
+      renderDebugLog('open failed ( timeout of 60 s or dead '
+          'worker ): $e');
       return null;
     }
   }
