@@ -57,10 +57,13 @@ class WorkerDoc {
    the same channel ), they stay re-exported here for the callers of
    the PDF worker. */
 
-/// The render request ( lot 181/182, invert of the lot 186 ).
+/// The render request ( lot 181/182, invert of the lot 186, crop
+/// of the lot 206octier ): [crop] walks the rect of the visible
+/// area in display points ( left, top, width, height, the axes
+/// already swapped by the rotation ), null renders the whole page.
 Map<String, dynamic> renderCmd(String path, int page, double scale,
-    {int rot = 0, bool invert = false}) =>
-    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert};
+    {int rot = 0, bool invert = false, List<double>? crop}) =>
+    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert, 'crop': crop};
 
 /// The search request ( lot 186 ): the worker answers the hits of
 /// every page with their merged character rects in PDF page
