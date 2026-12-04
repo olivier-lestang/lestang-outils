@@ -627,6 +627,35 @@ bool HardenDir(const std::wstring &root) {
   return ok;
 }
 
+// Reads the DACL of a folder as its SDDL text ( lot
+// 206vingtdeuxier ): the confined child of the run of the
+// 206vingtetunier could not write its own working folder ( code
+// 5, access denied ) while the hardening reported success, the
+// SDDL shows the ACEs of the REAL descriptor, the log of the run
+// reads whether the ACE of the container stands in it, no
+// guess. The empty string answers a folder the system refuses
+// to describe.
+std::string ReadDirSddl(const std::wstring &path) {
+  PSECURITY_DESCRIPTOR sd = nullptr;
+  const DWORD r = GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT,
+                                        DACL_SECURITY_INFORMATION, nullptr,
+                                        nullptr, nullptr, nullptr, &sd);
+  if (r != ERROR_SUCCESS || sd == nullptr) {
+    return "read failed code " + std::to_string(r);
+  }
+  LPWSTR sddl = nullptr;
+  std::string out;
+  if (ConvertSecurityDescriptorToStringSecurityDescriptorW(
+          sd, SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &sddl, nullptr)) {
+    out = ToUtf8(sddl);
+    LocalFree(sddl);
+  } else {
+    out = "sddl failed code " + std::to_string(GetLastError());
+  }
+  LocalFree(sd);
+  return out;
+}
+
 // Reads the confinement of a spawned child ( lot 191 ): inJob tells
 // whether it still belongs to the Job Object, integrity is the rid
 // of its token integrity level ( 0x1000 = low, above = violation ).
@@ -694,6 +723,36 @@ flutter::EncodableMap CheckChild(DWORD pid) {
                            sizeof(isContainer), &acLen)) {
       r[flutter::EncodableValue("appContainer")] =
           flutter::EncodableValue(isContainer != FALSE);
+    }
+    /* lot 206vingtdeuxier: the SID of the AppContainer OF THE
+       TOKEN of the child, not the one the parent believes it
+       grants: the run of the 206vingtetunier saw the child
+       refused at the write of its own working folder ( code 5 )
+       while the hardening said success, the two strings of the
+       log ( the SDDL of the folder and this SID ) name a
+       mismatched ACE or a missing one without any guess. The
+       buffer holds a TOKEN_APPCONTAINER_INFORMATION, its member
+       is a PSID inside the same buffer ( the lesson of the
+       TOKEN_MANDATORY_LABEL of the lot 206quinquier ), a token
+       without a container answers a null member and the key
+       simply stays away */
+    DWORD sidLen = 0;
+    GetTokenInformation(tok, TokenAppContainerSid, nullptr, 0, &sidLen);
+    if (sidLen > 0) {
+      std::vector<BYTE> cb(sidLen);
+      if (GetTokenInformation(tok, TokenAppContainerSid, cb.data(), sidLen,
+                              &sidLen)) {
+        const PSID acSid =
+            reinterpret_cast<TOKEN_APPCONTAINER_INFORMATION *>(cb.data())
+                ->TokenAppContainer;
+        LPWSTR sidText = nullptr;
+        if (acSid != nullptr && IsValidSid(acSid) &&
+            ConvertSidToStringSidW(acSid, &sidText)) {
+          r[flutter::EncodableValue("containerSid")] =
+              flutter::EncodableValue(ToUtf8(sidText));
+          LocalFree(sidText);
+        }
+      }
     }
     CloseHandle(tok);
   }
@@ -887,6 +946,23 @@ void HandleCall(
     }
     result->Success(flutter::EncodableValue(
         path.empty() ? false : HardenDir(ToWide(path))));
+  } else if (call.method_name() == "dirAcl") {
+    const auto *args = std::get_if<flutter::EncodableMap>(call.arguments());
+    std::string path;
+    if (args) {
+      for (const auto &kv : *args) {
+        const auto *k = std::get_if<std::string>(&kv.first);
+        if (k && *k == "path") {
+          if (const auto *v = std::get_if<std::string>(&kv.second)) path = *v;
+        }
+      }
+    }
+    /* lot 206vingtdeuxier: the SDDL of the working folder answers
+       to the Dart side, the client logs it beside its hardening
+       and the log of the run compares the real DACL with the
+       SID of the token of the child */
+    result->Success(flutter::EncodableValue(
+        path.empty() ? std::string() : ReadDirSddl(ToWide(path))));
   } else if (call.method_name() == "checkChild") {
     const auto *args = std::get_if<flutter::EncodableMap>(call.arguments());
     int pid = 0;
