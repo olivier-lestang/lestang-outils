@@ -5,7 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = lestang_outils
+// lot 214: the main app is the PDF editor, the bundle and its
+// executable are LestangPdfEditor ( the displayed name lives in
+// CFBundleDisplayName of Runner/Info.plist ).
+PRODUCT_NAME = LestangPdfEditor
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils
