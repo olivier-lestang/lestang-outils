@@ -279,6 +279,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   final Map<String, WorkerDoc> _workerDocs = {};
   final Map<String, Uint8List> _jpegCache = {};
 
+  /* lot 206bis: the pixel budget of one tile and the floor of the
+     cache walk with the ram of the machine: a small machine ( 8 GB
+     and under ) renders its zoom at 4 Mpx and keeps 24 tiles, a
+     big one earns 8 Mpx and 48, the defaults fit the small side */
+  int _tilePixels = 4 * 1024 * 1024;
+  int _cacheFloor = 24;
+
   /* the reading and navigation of the lot 186: the view mode of the
      page area, the rail of thumbnails, the search bar, the outline
      panel, the links, the recently opened files, the detailed
@@ -349,6 +356,24 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     });
     unawaited(_restoreSession());
     unawaited(_loadPrefs());
+    /* lot 206bis: the ram of the machine walks the budget of the
+       tiles, the call fails quiet on the platforms without the
+       channel and the small default stays */
+    unawaited(_readMachineBudget());
+  }
+
+  /* lot 206bis: the ram of the machine walks the tile budget: 8 Mpx
+     above 12 GB, 4 under, the machine of a friend with 8 GB keeps
+     its air and still renders sharper than the width of its
+     screen */
+  Future<void> _readMachineBudget() async {
+    final mb = await machineRamMb();
+    if (!mounted || mb == null) return;
+    final big = mb >= 12 * 1024;
+    setState(() {
+      _tilePixels = big ? kMaxTilePixels : 4 * 1024 * 1024;
+      _cacheFloor = big ? 48 : 24;
+    });
   }
 
   /* a confirmation of the app asked the organiser to save ( lot
@@ -2695,7 +2720,9 @@ const VerticalDivider(width: 6),
       pageW: size[0],
       pageH: size[1],
       targetWidth: targetWidth * boost,
+      budget: _tilePixels,
       cache: _jpegCache,
+      cacheLimit: _cacheFloor,
     );
   }
 
@@ -4116,9 +4143,11 @@ const VerticalDivider(width: 6),
    zoom: the tile re-renders in steps inside the pixel budget, the
    page stays sharp at any zoom */
 
-/* the pixel budget of one tile ( lot 205 ): the render of the worker
-   and the decode of the parent never cross it, a giant zoom keeps
-   the sharpest copy the budget allows */
+/* the ceiling of the pixel budget of one tile ( lot 205, the
+   budget itself walks with the ram of the machine since the lot
+   206bis ): the render of the worker and the decode of the parent
+   never cross their budget, a giant zoom keeps the sharpest copy
+   the budget allows */
 const int kMaxTilePixels = 8 * 1024 * 1024;
 
 class _SandboxPage extends StatefulWidget {
@@ -4129,7 +4158,9 @@ class _SandboxPage extends StatefulWidget {
   final double pageW;
   final double pageH;
   final double targetWidth;
+  final int budget;
   final Map<String, Uint8List> cache;
+  final int cacheLimit;
 
   const _SandboxPage({
     required this.client,
@@ -4139,7 +4170,9 @@ class _SandboxPage extends StatefulWidget {
     required this.pageW,
     required this.pageH,
     required this.targetWidth,
+    required this.budget,
     required this.cache,
+    required this.cacheLimit,
   });
 
   @override
@@ -4185,10 +4218,12 @@ class _SandboxPageState extends State<_SandboxPage> {
     final dispH = swap ? widget.pageW : widget.pageH;
     if (dispW <= 0 || dispH <= 0) return;
     var scale = widget.targetWidth / dispW;
-    /* the boost never crosses the pixel budget ( lot 205 ): the
-       decoded bitmap of the parent and the render buffer of the
-       worker stay inside a sane heap, the zoom keeps its steps */
-    final maxScale = math.sqrt(kMaxTilePixels / (dispW * dispH));
+    /* the boost never crosses the pixel budget ( lot 205, the
+       budget walks with the ram of the machine since the lot
+       206bis ): the decoded bitmap of the parent and the render
+       buffer of the worker stay inside a sane heap, the zoom keeps
+       its steps */
+    final maxScale = math.sqrt(widget.budget / (dispW * dispH));
     if (scale > maxScale) scale = maxScale;
     final content =
         '${widget.path}|${widget.page}|${widget.rotation}';
@@ -4221,7 +4256,9 @@ class _SandboxPageState extends State<_SandboxPage> {
       if (j != null) {
         /* the cache keeps a floor: a long zoom never piles the tiles
            of every step ( lot 205 ) */
-        if (widget.cache.length > 48) widget.cache.clear();
+        if (widget.cache.length > widget.cacheLimit) {
+          widget.cache.clear();
+        }
         widget.cache[key] = j;
       }
       setState(() {
