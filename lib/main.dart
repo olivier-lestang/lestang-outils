@@ -9,6 +9,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/window_setup/window_setup.dart'
     show prepareAppWindow;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,6 +54,7 @@ import 'package:lestang_outils/features/tools/hsk.dart';
 import 'package:lestang_outils/features/tools/weather.dart';
 import 'package:lestang_outils/core/workers.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/core/side_panel.dart';
 
 /* The window opens at the same logical size on every screen: a
    physical size in the runner would shrink on the dense displays (
@@ -846,82 +848,27 @@ class SidePanel extends StatelessWidget {
   final Translator translator;
   final List<String> categoryOrder;
   final Set<String> hiddenCategories;
-  /* lot 206octier: the bordeaux button of the head of the panel
-     raises the standalone editor window, a second click hands
-     the window that already runs over the shoulder of the one
-     that asks ( the hand-over of the lot 198 ) */
+  /* lot 206vingtsixier: this callback raised the bordeaux button
+     of the head of the panel ( the lot 206octier ), the button
+     is gone with the ask of the run, the field stays wired so
+     the door of the editor comes back with one line the day it
+     is asked again */
   final VoidCallback onOpenEditor;
   /* the panel widens while the home screen shows ( lot 142 ) */
   final bool wide;
 
-  Widget _category(String key, bool light) => Padding(
-        /* the panel keeps 16 px between its buttons and the edge of
-           the window: on a tablet the fingers drift near the border,
-           a tap that misses lands on the margin, not on a tool */
-        padding: const EdgeInsets.fromLTRB(16, 10, 14, 2),
-        child: Text(translator(key).toUpperCase(),
-            style: TextStyle(
-                fontSize: kFsCaption,
-                fontWeight: FontWeight.w600,
-                letterSpacing: .6,
-                color: light ? const Color(0xff64748b) : Colors.white54)),
-      );
-
-  /* one row of the panel: two or three buttons side by side */
-  Widget _row(List<Widget> items) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: items[i]),
-              ]
-            ]),
-      );
-
   Widget _sep() => const Divider(height: 1, indent: 16, endIndent: 12);
 
-  /* lot 206octier: the dedicated button of the PDF editor, the
-     bordeaux of the house ( the palette of the app keeps its
-     blues, the editor stands out of the crowd of the tools ):
-     the icon centred over its short name, the same 52 px touch
-     target and the same margins as the buttons under it, the
-     tooltip tells the window it raises. The button lives outside
-     the categories: the editor is a window of its own, not a tool
-     of the page; the organiser card keeps its own shortcut under
-     its category ( the habits of the lot 198 stay ) */
-  Widget _editorButton() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-        child: Tooltip(
-          message: translator('pdf-editeur-bouton-aide'),
-          child: Material(
-            color: const Color(0xff800020),
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-                onTap: onOpenEditor,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                    constraints: const BoxConstraints(minHeight: 52),
-                    alignment: Alignment.center,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.picture_as_pdf,
-                          color: Colors.white),
-                      const SizedBox(height: 4),
-                      Text(translator('pdf-editeur-bouton'),
-                          style: const TextStyle(
-                              fontSize: kFsMicro,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white)),
-                    ]))),
-          ),
-        ),
-      );
-
+  /* lot 206vingtsixier: the dedicated button of the PDF editor (
+     the lot 206octier ) is gone with the ask of the run: the
+     panel keeps its categories alone, the editor stays reachable
+     through the organiser card and through the pdf hand over of
+     the system, the keys of the l10n stay for the organiser */
   @override
   Widget build(BuildContext context) {
     final light = Theme.of(context).brightness == Brightness.light;
     Widget button(int index, Widget icon, String labelKey, String tooltipKey) =>
-        SideButton(
+        SideButtonTemplate(
           selected: selected == index,
           icon: icon,
           label: translator(labelKey),
@@ -932,7 +879,10 @@ class SidePanel extends StatelessWidget {
         button(index, plainFlag(language), 'court-$language', 'conj-$language');
     /* the icon of one card of the registry */
     Widget iconOf(String key) => switch (key) {
-          'accueil' => const Icon(Icons.home_outlined),
+          /* lot 171: the home button carries the logo of the
+             application instead of the house of the first runs */
+          'accueil' => SvgPicture.asset('assets/icon/app-icon.svg',
+              height: 30, fit: BoxFit.contain),
           'hsk' => chinaFlag(),
           'france' => const CardIcon('france'),
           'union' => const CardIcon('europe'),
@@ -953,48 +903,44 @@ class SidePanel extends StatelessWidget {
     /* the short name and the tooltip of one card: the label of the
        panel and the full name of the tool differ for many cards */
     (String, String) labelsOf(String key) => switch (key) {
+          /* lot 171: the home button carries the logo alone, its
+             label stays empty; the short names of the tools read on
+             the court-* keys of the glossary */
+          'accueil' => ('', 'accueil'),
           'france' => ('france', 'app-france'),
           'union' => ('europe', 'app-union'),
           'monde' => ('monde', 'app-monde'),
           'raccourcis' => ('signets', 'raccourcis'),
-          'pdf' => ('compresseur', 'app-pdf'),
-          'pdf-pages' => ('organiseur', 'app-pdf-pages'),
-          'qr' => ('qr', 'app-qr'),
+          'pdf' => ('court-pdf', 'app-pdf'),
+          'pdf-pages' => ('court-organiseur', 'app-pdf-pages'),
+          'qr' => ('court-qr', 'app-qr'),
           'réglages' => ('parametres', 'parametres'),
+          'infos' => ('court-infos', 'infos'),
           'licences' => ('licences', 'app-licences'),
           _ => (key, key),
         };
-    /* the rows of one category: the conjugations walk two by two,
-       the tools go three by three */
-    List<List<String>> rowsOf(String cat) {
-      final cards = categoryCards[cat] ?? const <String>[];
-      if (cat == 'conjugaison') {
-        return [
-          for (var i = 0; i < cards.length; i += 2)
-            cards.sublist(i, i + 2 > cards.length ? cards.length : i + 2)
-        ];
-      }
-      /* the settings card keeps its row to itself, the licences line
-         up to the right of the information card ( lot 163 ) */
-      if (cat == 'réglages') {
-        final rest = cards.skip(1).toList();
-        return [
-          [cards.first],
-          for (var i = 0; i < rest.length; i += 2)
-            rest.sublist(i, i + 2 > rest.length ? rest.length : i + 2)
-        ];
-      }
-      final per = cat == 'cat-hsk' || cat == 'accueil' ? 1 : 3;
-      return [
-        for (var i = 0; i < cards.length; i += per)
-          cards.sublist(i, i + per > cards.length ? cards.length : i + per)
-      ];
-    }
+    /* lot 171: the layout of one category walks the template: the
+       logo sits centred on its own row, the HSK lines up with the
+       Roumaine of the conjugation ( a table of two columns ), the
+       tools read Compres. de PDF then Organiseur on their two
+       columns, the cards and the internet walk three by three */
+    SideLayout layoutOf(String cat) => switch (cat) {
+          'accueil' => SideLayout.one,
+          'cat-hsk' || 'conjugaison' || 'cat-outils' => SideLayout.two,
+          _ => SideLayout.three,
+        };
+
+    /* the cards of one category, the membership of the registry */
+    List<String> cardsOf(String cat) =>
+        categoryCards[cat] ?? const <String>[];
 
     /* the visible categories in the order of the settings: a hidden
-       one leaves the panel, its buttons never leave the registry */
-    final visible =
-        categoryOrder.where((c) => !hiddenCategories.contains(c)).toList();
+       one leaves the panel, a group without cards never shows, its
+       buttons never leave the registry */
+    final visible = categoryOrder
+        .where((c) => !hiddenCategories.contains(c))
+        .where((c) => cardsOf(c).isNotEmpty)
+        .toList();
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
@@ -1017,90 +963,31 @@ class SidePanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            /* lot 206octier: the bordeaux button of the editor sits
-               at the head of the panel, above every category: the
-               editor window owns its own door, a click raises the
-               single window of the hand-over */
-            _editorButton(),
-            _sep(),
-            /* one category per group of the panel: the header, then
-               the rows of its cards; a separator between the groups */
+            /* lot 206vingtsixier: the bordeaux editor button of
+               the lot 206octier is gone from the head of the
+               panel ( the ask of the run ), the editor stays
+               reachable through the organiser card and through
+               the pdf hand over of the system */
+            /* one category per group of the panel ( lot 171 ): the
+               template draws the header, then the rows of its cards
+               in the layout of the category; a separator between
+               the groups, the home group goes without its header */
             for (var g = 0; g < visible.length; g++) ...[
               if (g > 0) _sep(),
-              _category(visible[g], light),
-              for (final row in rowsOf(visible[g]))
-                _row([
-                  for (final key in row)
+              SideGroupTemplate(
+                title: translator(visible[g]),
+                showTitle: visible[g] != 'accueil',
+                layout: layoutOf(visible[g]),
+                children: [
+                  for (final key in cardsOf(visible[g]))
                     key.startsWith('conj-')
                         ? conj(key.substring(5), cardKeys.indexOf(key))
                         : button(cardKeys.indexOf(key), iconOf(key),
                             labelsOf(key).$1, labelsOf(key).$2)
-                ]),
+                ],
+              ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/* One button of the side panel: the icon centred over its short name,
-   a 52 px touch target, the full name of the tool as a tooltip. */
-class SideButton extends StatelessWidget {
-  const SideButton(
-      {super.key,
-      required this.selected,
-      required this.icon,
-      required this.label,
-      required this.tooltip,
-      required this.onTap});
-
-  final bool selected;
-  final Widget icon;
-  final String label;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final light = Theme.of(context).brightness == Brightness.light;
-    /* the icons of the panel wear the blue of the web ( light ) or its
-       clear shade ( dark ), except the selected button which keeps the
-       tint of its container; the flags keep their own colours */
-    final iconColor = selected
-        ? scheme.onPrimaryContainer
-        : (light ? const Color(0xff2563eb) : const Color(0xff60a5fa));
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: selected ? scheme.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconTheme(data: IconThemeData(color: iconColor), child: icon),
-                const SizedBox(height: 4),
-                Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: kFsMicro,
-                        fontWeight: selected ? FontWeight.w600 : null,
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurface)),
-              ],
-            ),
-          ),
         ),
       ),
     );
