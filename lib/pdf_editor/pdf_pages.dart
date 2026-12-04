@@ -77,7 +77,7 @@ import 'package:lestang_outils/pdf_editor/pdf_fonts.dart';
 import 'package:lestang_outils/pdf_editor/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart';
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
-    show PdfRenderClient;
+    show PdfRenderClient, renderDebugLog;
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart'
     show PdfRawTile, WorkerDoc;
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
@@ -552,6 +552,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
             /* lot 206undecier: the debounce asks a sharp tile, the
                pill of the zoom counts the demand */
             _cropSeen++;
+            /* lot 206trezecier: the crop lands in the debug log
+               with its rect and its wanted pixels */
+            renderDebugLog('crop computed uid=$uid pts=${crop.pts} px=${crop.px}');
           }
         });
       });
@@ -4624,6 +4627,9 @@ class _SandboxPageState extends State<_SandboxPage> {
           }
           /* lot 206undecier: the tile lands, its size in K walks
              to the pill of the zoom */
+          /* lot 206trezecier: the landed raw tile lands in the
+             debug log with its size */
+          renderDebugLog('raw tile landed ${t.width}x${t.height} ${t.pixels.lengthInBytes} B');
           widget.onTile?.call(t.pixels.lengthInBytes ~/ 1024);
           final old = _raw;
           setState(() {
@@ -4653,6 +4659,9 @@ class _SandboxPageState extends State<_SandboxPage> {
       widget.cache[key] = j;
       /* lot 206undecier: the tile lands, its size in K walks to
          the pill of the zoom */
+      /* lot 206trezecier: the landed jpeg tile lands in the debug
+         log with its size */
+      renderDebugLog('jpeg tile landed ${j.lengthInBytes} B');
       widget.onTile?.call(j.lengthInBytes ~/ 1024);
       setState(() {
         _loading = false;
@@ -4668,6 +4677,9 @@ class _SandboxPageState extends State<_SandboxPage> {
   void _tileFailed() {
     /* lot 206undecier: the empty answer counts its failure in the
        pill before the retry */
+    /* lot 206trezecier: the failure lands in the debug log with
+       its attempt count */
+    renderDebugLog('tile failed attempts=$_attempts');
     widget.onTileError?.call();
     setState(() {
       _loading = false;
