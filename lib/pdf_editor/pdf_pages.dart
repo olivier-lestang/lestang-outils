@@ -55,7 +55,8 @@ import 'package:flutter/rendering.dart'
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:flutter/gestures.dart'
+    show PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show HardwareKeyboard, LogicalKeyboardKey, rootBundle;
@@ -497,6 +498,52 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final to = i + delta;
     if (to < 0 || to >= _pages.length) return;
     c.jumpToPage(to);
+  }
+
+  /* lot 206: the wheel of the mouse writes the matrix of the zoom
+     itself: the scale grows around the pointer ( the word under the
+     finger never moves ), the translation stays clamped so the
+     page never leaves its frame, and the listener of the controller
+     reads the scale for the steps of the boost. The InteractiveViewer
+     below the Listener keeps the drag of the hand and the clamp of
+     its pan, its own zoom is off ( scaleEnabled ) */
+  void _onZoomSignal(
+      PointerSignalEvent e, TransformationController ctrl, BuildContext ctx) {
+    if (e is! PointerScrollEvent || e.scrollDelta.dy == 0) return;
+    final s0 = ctrl.value.getMaxScaleOnAxis();
+    /* one notch of the wheel ( delta 20 ) walks the scale by a
+       factor of 1.11, a run of notches rides an exponential, the
+       scale never leaves the floor of one and the ceiling of
+       eight */
+    final s1 = (s0 * math.exp(-e.scrollDelta.dy / 200))
+        .clamp(1.0, 8.0)
+        .toDouble();
+    final f = e.localPosition;
+    final o = Offset(ctrl.value[12], ctrl.value[13]);
+    /* the anchor: the pointer keeps its word under the finger,
+       the translation follows o' = f - ( f - o ) * r */
+    final r = s1 / s0;
+    var nx = f.dx - (f.dx - o.dx) * r;
+    var ny = f.dy - (f.dy - o.dy) * r;
+    /* the clamp: the child of the InteractiveViewer fills its
+       frame, the page never shows the void behind it, the
+       translation walks between ( 1 - scale ) * size and zero,
+       the same bounds the pan of the viewer holds */
+    final size = ctx.size;
+    if (size != null) {
+      nx = nx.clamp((1 - s1) * size.width, 0.0).toDouble();
+      ny = ny.clamp((1 - s1) * size.height, 0.0).toDouble();
+    }
+    /* the matrix of the viewer stays a plain scale and translation
+       ( this screen never rotates ): the clone of the current one
+       keeps its shape, the four entries walk, the controller hands
+       it back to the viewer */
+    final m = ctrl.value.clone();
+    m.setEntry(0, 0, s1);
+    m.setEntry(1, 1, s1);
+    m.setEntry(0, 3, nx);
+    m.setEntry(1, 3, ny);
+    ctrl.value = m;
   }
 
   @override
@@ -1127,8 +1174,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                   final m = _pages[i];
                   /* the pan of the zoom gives way to the draw: the
                      tool on stage owns the drag of one finger, the
-                     pinch of two keeps the zoom of the page, the
-                     select tool keeps the pan of the navigation */
+                     wheel of the mouse owns the zoom of the page (
+                     lot 206, the pinch of the trackpad died with the
+                     internal zoom of the viewer ), the select tool
+                     keeps the pan of the navigation */
                   /* lot 205: the controller of the page walks the
                      zoom, the boost re-renders the tile at the scale
                      of the zoom, the hand of the select tool glides
@@ -1136,11 +1185,20 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                   final ctrl = _zoomCtrls.putIfAbsent(
                       m.uid, () => _newZoomCtrl(m.uid));
                   final boost = (_zoomBoosts[m.uid] ?? 1).toDouble();
-                  /* this Flutter line names the parameter
-                     transformationController, not controller */
-                  return InteractiveViewer(
+                  /* lot 206: the wheel of the mouse writes the matrix
+                     of the zoom from this screen: the internal zoom of
+                     the InteractiveViewer is off ( its anchor walked
+                     the page away from the finger on the build of
+                     the field ), the Listener below anchors the scale
+                     at the pointer and clamps the page inside its
+                     frame; the drag keeps the pan and the clamp of
+                     the InteractiveViewer */
+                  return Listener(
+                      onPointerSignal: (e) =>
+                          _onZoomSignal(e, ctrl, context),
+                      child: InteractiveViewer(
                       transformationController: ctrl,
-                      maxScale: 8,
+                      scaleEnabled: false,
                       panEnabled: _tool == PdfMarkTool.select &&
                           _selected == null,
                       child: MouseRegion(
@@ -1170,7 +1228,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
                                                 box.biggest, box)),
-                                      ]))))))));
+                                      ])))))))));
                 },
               )),
                             if (_lensShot != null && _lensAt != null)
@@ -2491,6 +2549,7 @@ const VerticalDivider(width: 6),
     try {
       final c = await PdfRenderClient.start();
       c.onViolation = _onSandboxViolation;
+      c.onDied = _onWorkerDied;
       _client = c;
       _respawns = 0;
       return _client;
@@ -2505,6 +2564,18 @@ const VerticalDivider(width: 6),
       }
       return null;
     }
+  }
+
+  /* lot 206: the worker died on its own ( the memory cap of its
+     job killed it mid tile, a crash ): a death is no escape, no
+     alarm, the client goes and a fresh worker re-opens the
+     documents of the tabs */
+  void _onWorkerDied() {
+    logSecurityEvent('pdf render worker died, respawn');
+    final old = _client;
+    _client = null;
+    if (old != null) unawaited(old.dispose());
+    unawaited(_reopenWorkerDocs());
   }
 
   /* lot 191: the watchdog saw the worker leave its confinement, the
@@ -4161,11 +4232,15 @@ class _SandboxPageState extends State<_SandboxPage> {
           return;
         }
         /* a render that fails ( the worker died, the document left )
-           tries again a few times before the broken tile shows */
-        if (_attempts < 4) {
+           tries again: lot 206 walks the death of a worker through
+           a slow road ( the watchdog sees it in three seconds, the
+           respawn and the re-opening of the documents take a few
+           more ), the eight spaced retries of the tile cover the
+           return of the renderer */
+        if (_attempts < 8) {
           _attempts++;
           _key = null;
-          Timer(const Duration(milliseconds: 500), () {
+          Timer(Duration(milliseconds: 500 + _attempts * 500), () {
             if (mounted) _load();
           });
         }
