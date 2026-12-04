@@ -67,8 +67,11 @@ void main() {
       'fe80::1',
       'fd00::1',
     ]) {
-      expect(policy.checkUrl('http://$h/'), NetVerdict.blockedHost,
-          reason: h);
+      /* the IPv6 literals travel inside brackets, the RFC 3986 way:
+         an unbracketed double colon is not an authority at all and
+         the verdict would read badUrl instead of blockedHost */
+      final u = h.contains(':') ? 'http://[$h]/' : 'http://$h/';
+      expect(policy.checkUrl(u), NetVerdict.blockedHost, reason: h);
     }
     /* 172.15 and 172.32 are public, they leave */
     expect(policy.checkUrl('http://172.15.0.1/'), NetVerdict.allowed);
