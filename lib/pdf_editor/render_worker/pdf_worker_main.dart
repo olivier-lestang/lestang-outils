@@ -221,10 +221,20 @@ Future<void> runPdfWorker(List<String> args) async {
             .round()
             .clamp(1, 8192)
             .toInt();
+        /* lot 206vingtseptier: the base road of the tile ( the
+           thumbnails, the continuous view, the base of the zoom )
+           rides fullWidth/fullHeight: in pdfrx 3.x the pair
+           width/height names the SUB-AREA of the page in pixels (
+           the corner at the origin, 72 dpi ), the run read a corner
+           of the page in every thumbnail. The pair
+           fullWidth/fullHeight names the virtual size the whole
+           page scales into, the same road the crop rides since the
+           lot 205 */
         final rendered = cropPts.length == 4
             ? await _renderCrop(
                 p, cropPts, (scale as num).toDouble(), swap)
-            : await p.render(width: w, height: h);
+            : await p.render(
+                fullWidth: w.toDouble(), fullHeight: h.toDouble());
         /* pdfrx stays silent on a failed render: the page answers
            its error */
         if (rendered == null) {
