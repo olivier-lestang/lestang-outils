@@ -123,6 +123,10 @@ Future<void> main(List<String> args) async {
      Windows, macOS, Linux and Android ( the default launch ), the
      toolbox runs with --toolbox; the web keeps its own rule and
      iOS shows the editor alone.
+     lot 214: the binary is LestangPdfEditor on the desktop, the
+     editor shows "Lestang - Éditeur de PDF" / "Lestang - PDF
+     Editor", the toolbox becomes the tools ("Lestang - Outils" /
+     "Lestang - Tools").
      lot 197: a window detached from a tab drag ( --new-window )
      never joins any hand over */
   final editorMode = editorModeOf(args,
@@ -194,7 +198,9 @@ Future<void> main(List<String> args) async {
   /* lot 213: on macOS the editor is the main app, its launcher
      bundle is provisioned at the first start ( the Dock groups by
      bundle, the red editor icon needs its own bundle from the
-     boot, not only at the first editor spawn ) */
+     boot, not only at the first editor spawn ); lot 214 renames
+     the bundle and provisions the tools one at the first spawn
+     of the tools role */
   if (!kIsWeb && Platform.isMacOS && editorMode) {
     unawaited(ensureEditorLauncherBundle(Platform.resolvedExecutable));
   }
@@ -481,10 +487,11 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         content: Text(Translator(_language)('pdf-editeur-ouverture-echec'))));
   }
 
-  /* lot 213: the shortcut of the editor that opens the toolbox: on
-     the desktop a detached toolbox window ( --toolbox on the bare
-     executable, the blue identity ), on Android the toolbox inside
-     this window. The web and iOS never see it ( no toolbox there ) */
+  /* lot 213, lot 214: the shortcut of the editor that opens the
+     tools: on the desktop a detached tools window ( --toolbox, the
+     blue identity of its own on macOS and Windows ), on Android
+     the tools inside this window. The web and iOS never see it
+     ( no tools window there ) */
   void _openToolbox() {
     if (!kIsWeb && canSpawnDetachedProcess()) {
       unawaited(spawnToolboxWindow(Platform.resolvedExecutable));
@@ -731,8 +738,9 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                 /* lot 198: the editor window shows no side panel;
                    since the lot 213 it carries its own bar:
                    its title and the shortcut that opens the
-                   toolbox ( hidden on the web and on iOS, the two
-                   platforms without a toolbox window ) */
+                   tools ( hidden on the web and on iOS, the two
+                   platforms without a tools window ); lot 214:
+                   the renamed titles */
                 appBar: _editor
                     ? AppBar(
                         backgroundColor: Colors.transparent,
