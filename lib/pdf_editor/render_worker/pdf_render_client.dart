@@ -68,6 +68,10 @@ class PdfRenderClient {
   int _copyId = 0;
   Timer? _timer;
   Timer? _watchdog;
+
+  /* lot 206dixseptier: how far the relay read the log of the
+     worker, the next pass picks up the new lines */
+  int _workerLogLen = 0;
   /* lot 206ter: the poll walks with the work, a dead client never
      wakes again */
   bool _fast = false;
@@ -199,7 +203,38 @@ class PdfRenderClient {
       }
     }
     /* lot 206ter: the poll walks with the work after every pass */
+    _relayWorkerLog();
     _schedule();
+  }
+
+  /* lot 206dixseptier: the worker writes its story inside its
+     working folder ( the confined child reaches nothing else ),
+     the parent relays every new line of worker-debug.log to the
+     debug log of the run: a worker that boots, sees its requests
+     and answers tells each step, a worker that stays silent tells
+     that its Dart never ran */
+  void _relayWorkerLog() {
+    if (!kDebugMode) return;
+    try {
+      final f = File('$workDir/worker-debug.log');
+      if (!f.existsSync()) return;
+      final len = f.lengthSync();
+      if (len <= _workerLogLen) return;
+      final raf = f.openSync();
+      try {
+        raf.setPositionSync(_workerLogLen);
+        final bytes = raf.readSync(len - _workerLogLen);
+        _workerLogLen = len;
+        final text = utf8.decode(bytes, allowMalformed: true);
+        for (final l in text.split('\n')) {
+          if (l.trim().isNotEmpty) renderDebugLog('worker| $l');
+        }
+      } finally {
+        raf.closeSync();
+      }
+    } catch (_) {
+      /* the relay never breaks the poll */
+    }
   }
 
   /// The watchdog of the lot 191: the child must stay inside its
