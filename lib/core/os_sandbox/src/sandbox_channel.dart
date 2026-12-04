@@ -11,6 +11,9 @@
    adds containerWorkDir ( the profile folder of the AppContainer,
    the only user path a child reaches ) and the net flag of the
    spawn ( the internetClient capability of the network worker ).
+   The lot 206 adds the alive flag of checkChild ( a dead child is
+   no escape ), the lot 206bis adds machineRam ( the ram of the
+   machine, the budgets of the app walk with it ).
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/services.dart';
 
@@ -47,6 +50,20 @@ Future<String?> containerWorkDir() async {
   try {
     final r = await osSandboxChannel.invokeMethod<String>('containerTemp');
     return r is String && r.isNotEmpty ? r : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The physical ram of the machine in MB ( lot 206bis ): the
+/// budgets of the app walk with it ( the tile budget of the zoom,
+/// the floor of its cache ), a small machine never pays the
+/// sharpness of a big one. Null where the channel is absent or the
+/// system refuses to answer, the callers keep their small default.
+Future<int?> machineRamMb() async {
+  try {
+    final r = await osSandboxChannel.invokeMethod<int>('machineRam');
+    return (r is int && r > 0) ? r : null;
   } catch (_) {
     return null;
   }
