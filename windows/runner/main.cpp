@@ -190,15 +190,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
 
-  /* lot 206vingtsixier: Impeller stays off on the window path of
-     Windows. The Flutter 3.50 of the run made Impeller the default
-     renderer and the sky icons of the weather ( every one of them
-     a gradient svg of flutter_svg ) stopped drawing on it, the
-     raster path of the gradients on Windows Impeller still fails
-     on several drivers ( the tracker of the engine counts the
-     broken gradients in several open issues ). Skia rendered them
-     right since the first lot, the switch below walks the engine
-     back to it until the renderer of the gradients lands fixed */
+  /* lot 206vingtseptier: Impeller stays off on the window path of
+     Windows ( the switch of the lot 206vingtsixier rides again ).
+     The sky icons of the weather never drew since the first lot:
+     the folder assets/icon/ of the pubspec never covers its
+     sub-folders, the 37 svg of assets/icon/meteo/ sat out of the
+     bundle ( the lot 206vingtsixier blamed the gradients of
+     Impeller, the assets entry of the pubspec of this lot names
+     the real root ). The switch stays down anyway: the raster of
+     the gradients of Impeller on Windows still reads broken on
+     several drivers, Skia keeps the window path of the run */
   project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
