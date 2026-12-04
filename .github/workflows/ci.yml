@@ -31,6 +31,18 @@ jobs:
           sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get
       # the style hints ( info ) of the legacy files do not fail the
-      # build, the warnings and the errors do
-      - run: flutter analyze --no-fatal-infos
+      # build, the warnings and the errors do. The lot 206undecier
+      # publishes the full output of the analyzer in the summary of
+      # the run: a failure reads from the Actions tab, the files and
+      # the lines sit in the page, nobody downloads the logs
+      - name: Analyze
+        run: |
+          flutter analyze --no-fatal-infos > analyze.txt 2>&1 && rc=0 || rc=$?
+          {
+            echo "## flutter analyze"
+            echo '```'
+            cat analyze.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - run: flutter test
