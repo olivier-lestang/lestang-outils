@@ -107,9 +107,14 @@ List<String> docWarningKeys(DocInfo i) => [
 /// open actions are high ( they change what the file does ), the
 /// signature alone is only a low note ( it certifies, it does not
 /// threaten ).
+/// lot 206vingtseptier: the HIGH risk keeps the encryption and the
+/// JavaScript alone: a bare open action opens a view ( most of the
+/// guides of the brands carry one ), it reads LOW with a signature,
+/// the status bar stays silent for it ( the panel of the
+/// informations keeps its note ).
 DocRisk riskOf(DocInfo i) {
-  if (i.encrypted || i.javascript || i.openAction) return DocRisk.high;
-  if (i.signature) return DocRisk.low;
+  if (i.encrypted || i.javascript) return DocRisk.high;
+  if (i.openAction || i.signature) return DocRisk.low;
   return DocRisk.none;
 }
 
