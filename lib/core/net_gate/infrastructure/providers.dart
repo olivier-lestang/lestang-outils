@@ -17,6 +17,18 @@ import 'net_worker_client.dart';
 class DesktopTransport implements NetTransport {
   NetTransport? _inner;
   Future<NetTransport>? _starting;
+  /* lot 207: three workers dead in one session hand their calls to
+     the direct transport for the rest of it */
+  int _deaths = 0;
+
+  /* lot 207: a dead worker unhooks itself wherever it sits, a fresh
+     start takes the next call; three deaths in one session fall
+     back on the direct transport for good */
+  void _died(NetWorkerClient w) {
+    _starting = null;
+    if (_inner == w) _inner = null;
+    if (++_deaths >= 3) _inner ??= DirectTransport();
+  }
 
   Future<NetTransport> _start() {
     final s = _starting;
@@ -30,6 +42,10 @@ class DesktopTransport implements NetTransport {
           if (!identical(_inner, w)) return;
           _inner = DirectTransport();
         };
+        /* lot 207: the gate listens to the death too ( the lot 206
+           gave the client its alarm, the transport ignored it ): a
+           dead worker never stays wired */
+        w.onDied = () => _died(w);
         return w;
       } catch (_) {
         /* fail open on the transport, fail closed on the policy:
@@ -43,7 +59,13 @@ class DesktopTransport implements NetTransport {
 
   @override
   Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
-    final t = _inner ?? await _start();
+    var t = _inner ?? await _start();
+    /* lot 207: a worker that died before its first call never gets
+       wired, the call restarts the transport */
+    if (t is NetWorkerClient && t.dead) {
+      _died(t);
+      t = _inner ?? await _start();
+    }
     _inner ??= t;
     return t.get(url, headers: headers);
   }

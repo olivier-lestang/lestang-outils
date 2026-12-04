@@ -48,6 +48,10 @@ class NetWorkerClient implements NetTransport {
   /// gate respawns, the alarm stays for the true violations.
   void Function()? onDied;
 
+  /* lot 207: a dead client answers at once, no call ever writes
+     into the deleted working folder */
+  bool get dead => _dead;
+
   /// Spawns the net worker inside the OS sandbox. Throws when no
   /// confinement is available ( fail closed, lot 191 ): the caller
   /// falls back to the direct transport.
@@ -136,7 +140,7 @@ class NetWorkerClient implements NetTransport {
        respawns */
     if (r['alive'] != true) {
       onDied?.call();
-      await _die();
+      await _die('worker died');
       return;
     }
     final inJob = r['inJob'] == true;
@@ -147,18 +151,19 @@ class NetWorkerClient implements NetTransport {
     }
     onViolation?.call('net worker pid $pid out of confinement '
         '(inJob=$inJob integrity=$integrity appContainer=$appContainer)');
-    await _die();
+    await _die('sandbox violation');
   }
 
-  Future<void> _die() async {
+  Future<void> _die(String error) async {
     /* lot 206ter: a dead client never wakes its poll again */
     _dead = true;
     _timer?.cancel();
     _watchdog?.cancel();
     _timer = null;
     _watchdog = null;
+    /* lot 207: the pending calls read the true cause of death */
     for (final c in _pending.values) {
-      c.complete({'ok': false, 'error': 'sandbox violation'});
+      c.complete({'ok': false, 'error': error});
     }
     _pending.clear();
     await process.kill();
@@ -168,6 +173,12 @@ class NetWorkerClient implements NetTransport {
   }
 
   Future<Map<String, dynamic>> _send(Map<String, dynamic> r) {
+    /* lot 207: a dead client completes at once, the caller never
+       writes into the deleted working folder */
+    if (_dead) {
+      return Future<Map<String, dynamic>>.value(
+          const <String, dynamic>{'ok': false, 'error': 'worker died'});
+    }
     final id = ++_id;
     r['id'] = id;
     r['token'] = token;
@@ -201,6 +212,6 @@ class NetWorkerClient implements NetTransport {
 
   Future<void> dispose() async {
     if (_timer == null && _watchdog == null) return;
-    await _die();
+    await _die('worker died');
   }
 }
