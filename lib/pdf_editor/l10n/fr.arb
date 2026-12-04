@@ -61,5 +61,14 @@
   "pdf-pages-ecrire": "Écrire",
   "pdf-pages-texte-placeholder": "Texte à écrire",
   "pdf-pages-marque-hors": "Les pages annotées ne sont pas dans la sélection.",
-  "pdf-pages-police-manquante": "Enregistré, mais certaines écritures manquent de police : voir assets/fonts/LISEZMOI.txt."
+  "pdf-pages-police-manquante": "Enregistré, mais certaines écritures manquent de police : voir assets/fonts/LISEZMOI.txt.",
+  "pdf-nav-premiere": "Première page",
+  "pdf-nav-precedente": "Page précédente",
+  "pdf-nav-suivante": "Page suivante",
+  "pdf-nav-derniere": "Dernière page",
+  "pdf-nav-une-page": "Affichage une seule page",
+  "pdf-nav-multi-pages": "Affichage multi-pages",
+  "pdf-nav-zoom-moins": "Zoom arrière",
+  "pdf-nav-zoom-plus": "Zoom avant",
+  "pdf-nav-zoom-taux": "Taux du zoom"
 }
