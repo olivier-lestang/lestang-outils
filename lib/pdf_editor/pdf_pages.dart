@@ -83,7 +83,7 @@ import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
-    show logSecurityEvent;
+    show logSecurityEvent, machineRamMb;
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart';
 import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart' show Printing;
