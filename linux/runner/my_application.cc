@@ -4,14 +4,15 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
-/* lot 213: the PDF editor is the main app, the toolbox runs with
-   --toolbox. The two launches are two applications for the desktop
-   shell: each rides its own application id and its own prgname, so
-   the taskbar shows the editor apart ( its red icon, its own
-   .desktop entry ) and the toolbox under the plain id. The
-   StartupWMClass of the two .desktop entries matches the id: X11
-   maps the window through the wmclass ( the prgname ), Wayland
-   through the app_id ( the application id of the GtkApplication ). */
+/* lot 213, lot 214: the PDF editor is the main app, the tools run
+   with --toolbox. The two launches are two applications for the
+   desktop shell: each rides its own application id and its own
+   prgname, so the taskbar shows the editor apart ( its red icon,
+   its own .desktop entry ) and the tools under their own id ( the
+   blue icon ). The StartupWMClass of the two .desktop entries
+   matches the id: X11 maps the window through the wmclass ( the
+   prgname ), Wayland through the app_id ( the application id of
+   the GtkApplication ). */
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
@@ -26,6 +27,14 @@ struct _MyApplication {
    platforms. */
 static const char kEditorApplicationId[] =
     "com.example.lestangOutils.PdfEditor";
+
+/* The application id of the tools role ( lot 214 ): the same string
+   as the AppUserModel ID of the tools process on Windows
+   ( kToolsAumid of app_identity.cpp ) and the bundle id of the
+   macOS tools launcher ( kToolsLauncherBundleId of
+   editor_launcher.dart ): one identity of the tools, three
+   platforms. */
+static const char kToolsApplicationId[] = "com.example.lestangOutils.Tools";
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
@@ -51,9 +60,9 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  /* lot 213: the title follows the role of the launch */
-  gtk_window_set_title(window, self->toolbox ? "Lestang - Boîte à outils"
-                                             : "Lestang - Éditeur PDF");
+  /* lot 213, lot 214: the title follows the role of the launch */
+  gtk_window_set_title(window, self->toolbox ? "Lestang - Outils"
+                                             : "Lestang - Éditeur de PDF");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -143,8 +152,9 @@ MyApplication* my_application_new(gboolean toolbox) {
      ( the StartupWMClass of the entry matches this id on X11 and
      Wayland alike ). The editor is the main app since the lot 213:
      the default launch rides the editor id, --toolbox rides the
-     plain APPLICATION_ID. */
-  const char* app_id = toolbox ? APPLICATION_ID : kEditorApplicationId;
+     tools id since the lot 214 ( the binary is LestangPdfEditor,
+     the tools are the secondary role ). */
+  const char* app_id = toolbox ? kToolsApplicationId : kEditorApplicationId;
   g_set_prgname(app_id);
 
   MyApplication* self = MY_APPLICATION(g_object_new(
