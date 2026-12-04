@@ -1,10 +1,14 @@
-/* The launch modes of the executable ( lot 193, lot 197, lot 198 ): the main
-   app with its side panel, the standalone PDF editor window (
-   --pdf-editor, the second desktop shortcut opens it directly,
-   without the panel ), the detached editor window spawned by a tab
-   dragged out of the strip ( --new-window, lot 197 ) and the
-   confined network worker ( --net-worker, lot 195 ). Pure code, the
-   test suite walks it. SPDX-License-Identifier: MIT. */
+/* The launch modes of the executable ( lot 193, lot 197, lot 198,
+   lot 213 ): lot 213 flips the roles, the PDF editor is the main
+   app on Windows, macOS, Linux and Android ( the default launch,
+   no argument ), the toolbox runs with --toolbox, and the web
+   keeps its own rule ( no argument opens the toolbox, iOS shows
+   the editor alone ). The standalone editor window keeps its
+   --pdf-editor argument ( the second desktop shortcut and the file
+   association name it ), the detached editor window spawned by a
+   tab dragged out of the strip keeps --new-window ( lot 197 ) and
+   the confined network worker keeps --net-worker ( lot 195 ).
+   Pure code, the test suite walks it. SPDX-License-Identifier: MIT. */
 
 /// The argument that opens the standalone PDF editor window.
 const String kPdfEditorArg = '--pdf-editor';
@@ -17,6 +21,11 @@ const String kNetWorkerArg = '--net-worker';
 /// only and never joins the editor single instance hand over.
 const String kNewWindowArg = '--new-window';
 
+/// The argument that opens the toolbox window ( lot 213 ): the
+/// roles flipped, the editor is the main app ( the default launch ),
+/// the toolbox is the secondary one.
+const String kToolboxArg = '--toolbox';
+
 /// True when the args ask for the standalone PDF editor window.
 bool pdfEditorModeOf(List<String> args) => args.contains(kPdfEditorArg);
 
@@ -26,6 +35,22 @@ bool netWorkerModeOf(List<String> args) => args.contains(kNetWorkerArg);
 /// True when the args ask for a detached editor window ( lot 197 ).
 bool newWindowModeOf(List<String> args) => args.contains(kNewWindowArg);
 
+/// True when the args ask for the toolbox window ( lot 213 ).
+bool toolboxModeOf(List<String> args) => args.contains(kToolboxArg);
+
+/// The main mode of the executable ( lot 213 ): the PDF editor is
+/// the main app on Windows, macOS, Linux and Android, so the
+/// default launch ( no argument, or --pdf-editor ) opens it and
+/// --toolbox opens the toolbox. The web keeps its own rule ( no
+/// argument opens the toolbox, --pdf-editor the editor ) and iOS
+/// shows the editor alone.
+bool editorModeOf(List<String> args,
+    {required bool isWeb, required bool isIOS}) {
+  if (isWeb) return pdfEditorModeOf(args);
+  if (isIOS) return true;
+  return !toolboxModeOf(args);
+}
+
 /// The args that relaunch the executable as a detached editor window
 /// on [path]: the editor mode plus the new window marker plus the
 /// file, so the window opens on that document alone.
@@ -34,11 +59,16 @@ List<String> editorWindowArgs(String path) =>
 
 /// The args that open the standalone editor window ( lot 198 ): on
 /// [path] when the system hands a file over, without a file when the
-/// icon of the main app is clicked. Without the new window marker the
+/// icon of the app is clicked. Without the new window marker the
 /// window joins the editor hand over, so a second click focuses the
 /// editor window already open instead of spawning another one.
 List<String> editorLaunchArgs(String? path) =>
     path == null ? [kPdfEditorArg] : [kPdfEditorArg, path];
+
+/// The args that open the toolbox window ( lot 213 ): the bare
+/// executable with the toolbox argument, the blue identity of the
+/// main binary on every desktop.
+List<String> toolboxLaunchArgs() => [kToolboxArg];
 
 /// The title of the standalone editor window, French then English.
 const String kPdfEditorTitleFr = 'Lestang - Éditeur PDF';
@@ -48,19 +78,44 @@ const String kPdfEditorTitleEn = 'Lestang - PDF editor';
 String pdfEditorTitle(String lang) =>
     lang == 'en' ? kPdfEditorTitleEn : kPdfEditorTitleFr;
 
+/// The title of the toolbox window, French then English ( lot 213 ).
+const String kToolboxTitleFr = 'Lestang - Boîte à outils';
+const String kToolboxTitleEn = 'Lestang - Toolbox';
+
+/// The title of the toolbox window in [lang] ('fr' by default).
+String toolboxTitle(String lang) =>
+    lang == 'en' ? kToolboxTitleEn : kToolboxTitleFr;
+
+/// The label of the shortcut of the editor that opens the toolbox,
+/// French then English ( lot 213 ).
+const String kOpenToolboxFr = 'Ouvrir la boîte à outils';
+const String kOpenToolboxEn = 'Open the toolbox';
+
+/// The label of the open-toolbox shortcut in [lang] ('fr' by default).
+String openToolboxLabel(String lang) =>
+    lang == 'en' ? kOpenToolboxEn : kOpenToolboxFr;
+
 /// The name of the main desktop shortcut ( without the .lnk ).
 const String kAppShortcutName = 'Lestang Outils';
 
-/// The name of the PDF editor desktop shortcut ( without the .lnk ).
+/// The name of the PDF editor desktop shortcut ( without the .lnk ):
+/// the editor is the main app since the lot 213, the shortcut
+/// carries no argument.
 const String kPdfEditorShortcutName = 'Lestang - Éditeur PDF';
+
+/// The name of the toolbox desktop shortcut ( without the .lnk,
+/// lot 213 ).
+const String kToolboxShortcutName = 'Lestang - Boîte à outils';
 
 /// The .lnk path of the shortcut [name] on the desktop [desktopDir].
 String lnkPath(String desktopDir, String name) => '$desktopDir\\$name.lnk';
 
-/// The arguments of the shortcut [name]: the editor shortcut carries
-/// the editor argument, the main one carries none.
+/// The arguments of the shortcut [name]: the toolbox shortcut
+/// carries the toolbox argument ( lot 213 ), the editor shortcut
+/// carries none ( the editor is the default launch since the
+/// lot 213 ).
 String shortcutArgumentsOf(String name) =>
-    name == kPdfEditorShortcutName ? kPdfEditorArg : '';
+    name == kToolboxShortcutName ? kToolboxArg : '';
 
 /// The desktop folder from the environment ( Windows ), null when the
 /// environment tells none.
@@ -70,31 +125,55 @@ String? desktopDirOf(Map<String, String> env) {
   return '$home\\Desktop';
 }
 
+/// The path of the red editor icon inside the roaming folder of the
+/// user on Windows ( lot 212: the runner writes it there before the
+/// Dart runs, lot 213: the editor shortcut points at it ), null when
+/// the environment tells no roaming folder.
+String? editorIconRoamingPathOf(Map<String, String> env) {
+  final appdata = env['APPDATA'];
+  if (appdata == null || appdata.isEmpty) return null;
+  return '$appdata\\Lestang Outils\\editor_icon.ico';
+}
+
+/// The marker file that tells the shortcuts of the layout of the
+/// lot 213 are in place ( the refresh of an older layout runs once,
+/// the next starts keep the fast path ), null without roaming folder.
+String? shortcutsMarkerPathOf(Map<String, String> env) {
+  final appdata = env['APPDATA'];
+  if (appdata == null || appdata.isEmpty) return null;
+  return '$appdata\\Lestang Outils\\shortcuts-213.txt';
+}
+
 /// The PowerShell script that creates one desktop shortcut pointing at
-/// [exe] with [arguments], idempotent: the shortcut is ( re )created
-/// only when it is missing or when its target changed.
+/// [exe] with [arguments] and the icon [icon] ( the icon of the exe
+/// itself when [icon] is empty or missing ), idempotent: the shortcut
+/// is ( re )created only when it is missing or when its target, its
+/// arguments or its icon changed.
 String createShortcutScript(
     {required String exe,
     required String lnk,
     required String name,
-    String arguments = ''}) {
+    String arguments = '',
+    String icon = ''}) {
   /* single quotes double inside a PowerShell single quoted string */
   String q(String s) => "'" + s.replaceAll("'", "''") + "'";
   final dir = exe.replaceAll(RegExp(r'\\[^\\]+$'), '');
   return """
 \$lnk = ${q(lnk)}
 \$exe = ${q(exe)}
+\$icon = ${q(icon)}
+if (-not (\$icon -and (Test-Path \$icon))) { \$icon = \$exe + ',0' }
 if (Test-Path \$lnk) {
   \$ws0 = New-Object -ComObject WScript.Shell
   \$sc0 = \$ws0.CreateShortcut(\$lnk)
-  if (\$sc0.TargetPath -eq \$exe -and \$sc0.Arguments -eq ${q(arguments)}) { exit 0 }
+  if (\$sc0.TargetPath -eq \$exe -and \$sc0.Arguments -eq ${q(arguments)} -and \$sc0.IconLocation -eq \$icon) { exit 0 }
 }
 \$ws = New-Object -ComObject WScript.Shell
 \$sc = \$ws.CreateShortcut(\$lnk)
 \$sc.TargetPath = \$exe
 \$sc.Arguments = ${q(arguments)}
 \$sc.WorkingDirectory = ${q(dir)}
-\$sc.IconLocation = \$exe + ',0'
+\$sc.IconLocation = \$icon
 \$sc.Description = ${q(name)}
 \$sc.Save()
 """;
