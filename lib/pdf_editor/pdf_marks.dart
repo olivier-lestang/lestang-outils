@@ -377,7 +377,7 @@ String pdfMarkContent(List<PdfMarkModel> marks,
             '${_n(cx)} ${_n(cy - ry)} c '
             '${_n(cx - kx)} ${_n(cy - ry)} '
             '${_n(cx - rx)} ${_n(cy - ky)} '
-            '${_n(cx - rx)} ${_n(cy)} c S $dashEnd\n');
+            '${_n(cx - rx)} ${_n(cy)} c S${m.dashed ? ' [] 0 d' : ''}\n');
         break;
       case PdfMarkType.line:
         /* the line runs its two ends when the drag kept them (
