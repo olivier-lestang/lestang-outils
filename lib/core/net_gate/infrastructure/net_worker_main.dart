@@ -18,14 +18,14 @@ import '../../file_channel/file_channel.dart';
 import '../../launch_modes.dart' show kNetWorkerArg;
 import '../domain/net_policy.dart';
 
-/* lot 208: the width of one pass: the requests of a pass answer in
+/* lot 210: the width of one pass: the requests of a pass answer in
    waves of [kNetPassWidth] parallel calls, the weather screen reads
    its nine cities at once and the sequential await of the old loop
    chained them ( ~7 s for a refresh, and one dns lookup and one tls
    handshake per city on top of it ) */
 const int kNetPassWidth = 8;
 
-/// The waves of one pass ( lot 208 ): the requests answer in groups
+/// The waves of one pass ( lot 210 ): the requests answer in groups
 /// of [kNetPassWidth], the tail keeps its own shorter wave. Pure and
 /// tested: the loop of the worker slices the files of its pass with
 /// it, the order inside a wave never matters ( every answer carries
@@ -53,7 +53,7 @@ Map<String, dynamic> _responseToMap(HttpClientResponse res, Uint8List body,
 
 /// Fetches [url] with the policy re-checked at every step, returns
 /// the response map or an error map. The [client] belongs to the
-/// loop of the worker ( lot 208 ): its keep-alive pool carries the
+/// loop of the worker ( lot 210 ): its keep-alive pool carries the
 /// dns lookup and the tls handshake of a whole refresh, the client
 /// per call of the lot 195 paid them again for every city.
 Future<Map<String, dynamic>> _httpGet(String url,
@@ -99,7 +99,7 @@ Future<Map<String, dynamic>> _httpGet(String url,
   }
 }
 
-/* lot 208: one request of a wave: the file dies in its own handler,
+/* lot 210: one request of a wave: the file dies in its own handler,
    the answer lands in out/ with its id, a half written request
    waits the next pass; the handler never throws, a wave of
    Future.wait always completes */
@@ -148,7 +148,7 @@ Future<void> _answerOne(File f, String workDir, String prefix, String token,
 
 /// Reads the requests of the in/ folder, answers in out/, forever.
 /// The loop wakes every 20 ms, exits on a stop file, and answers a
-/// pass in waves of eight parallel calls ( lot 208 ).
+/// pass in waves of eight parallel calls ( lot 210 ).
 Future<void> runNetWorker(List<String> args) async {
   final workDir = args.isNotEmpty && args.first == kNetWorkerArg && args.length > 1
       ? args[1]
@@ -165,7 +165,7 @@ Future<void> runNetWorker(List<String> args) async {
   inDir.createSync(recursive: true);
   outDir.createSync(recursive: true);
   final prefix = 'req-$token-';
-  /* lot 208: one client for the life of the worker: its keep-alive
+  /* lot 210: one client for the life of the worker: its keep-alive
      pool carries the connections of the whole session, the dns
      lookup and the tls handshake of a host are paid once per
      refresh instead of once per city */
@@ -179,7 +179,7 @@ Future<void> runNetWorker(List<String> args) async {
     } catch (_) {
       files = const [];
     }
-    /* lot 208: the requests of one pass answer in waves, the ones
+    /* lot 210: the requests of one pass answer in waves, the ones
        that land during a wave wait the next pass ( 20 ms ) */
     for (final wave in netPassWaves(files)) {
       await Future.wait([
