@@ -395,7 +395,31 @@ Future<void> runPdfWorker(List<String> args) async {
   int _scanErrors = 0;
   int _reqErrors = 0;
 
+  /* lot 206vingtsixier: one scan at a time. The periodic timer
+     fires every twenty milliseconds into an async scan, the open
+     handler of a big file suspends for seconds while its request
+     file still sits on the folder: every next tick read the same
+     request again and relaunched it, the run of the lot
+     206vingtcinqier traced the same open handled seventy five
+     times inside one minute, its storm of duplicated answers met
+     the sixty seconds timeout of the parent and the first page
+     froze with it ( the crash of the typed rate landed in the
+     same storm ). The guard below keeps one pass at a time, the
+     request file dies inside its own pass before the next pass
+     can read it again */
+  bool _scanning = false;
+
   Future<void> scan() async {
+    if (_scanning) return;
+    _scanning = true;
+    try {
+      await _scanPass();
+    } finally {
+      _scanning = false;
+    }
+  }
+
+  Future<void> _scanPass() async {
     List<File> files;
     try {
       files = inDir.listSync().whereType<File>().toList();
