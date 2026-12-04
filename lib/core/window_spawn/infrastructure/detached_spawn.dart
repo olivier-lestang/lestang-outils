@@ -26,8 +26,11 @@ Future<bool> spawnDetachedProcess(String exe, List<String> args) async {
   try {
     await Process.start(exe, args, mode: ProcessStartMode.detached);
     return true;
-  } catch (_) {
-    /* a spawn that refuses never blocks the caller */
+  } catch (e) {
+    /* a spawn that refuses never blocks the caller, but the console
+       of the debug run tells why ( lot 204quater: the error path
+       stayed silent until the first live run crashed ) */
+    debugPrint('spawn of the detached window failed: $e');
     return false;
   }
 }
