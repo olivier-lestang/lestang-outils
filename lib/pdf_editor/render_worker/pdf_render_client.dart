@@ -26,10 +26,31 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 
 import 'pdf_worker_protocol.dart';
+
+/* lot 206trezecier: the debug log of the render channel, the
+   suggestion of the run: the confined worker cannot write outside
+   its working folder, the PARENT owns the log alone. Every line
+   carries its clock and lands next to the executable of the debug
+   run ( the build folder of the project ), the release never
+   writes. The log tells exactly which link of the chain dies: the
+   send, the answer, the timeout, the landed tile */
+void renderDebugLog(String line) {
+  if (!kDebugMode) return;
+  try {
+    final exe = File(Platform.resolvedExecutable).parent.path;
+    File('$exe/render-debug.log').writeAsStringSync(
+        '${DateTime.now().toIso8601String()} $line\n',
+        mode: FileMode.append);
+  } catch (_) {
+    /* a read only build folder never breaks the app */
+  }
+}
 
 class PdfRenderClient {
   PdfRenderClient._(this.process, this.workDir, this.token) {
@@ -143,6 +164,15 @@ class PdfRenderClient {
         if (r == null || r['token'] != token) continue;
         final id = r['id'];
         if (id is int) {
+          /* lot 206trezecier: the answer lands in the debug log
+             with its payload ( the jpeg or the raw buffer and its
+             size ), a run without its answer tells the worker
+             died or never saw the request */
+          final j = r['jpeg'];
+          final raw = r['raw'];
+          renderDebugLog('answer id=$id ok=${r['ok']}'
+              '${j is String ? ' jpeg=${j.length}' : ''}'
+              '${raw is String ? ' raw=${raw.length} w=${r['w']} h=${r['h']}' : ''}');
           final c = _pending.remove(id);
           c?.complete(r);
         }
@@ -217,6 +247,13 @@ class PdfRenderClient {
     final id = ++_id;
     r['id'] = id;
     r['token'] = token;
+    /* lot 206trezecier: every render request lands in the debug
+       log with its scale and its crop, the send and the answer
+       pair by their id */
+    if (r['cmd'] == 'render') {
+      renderDebugLog('send id=$id page=${r['page']} '
+          'scale=${r['scale']} crop=${r['crop']} raw=${r['raw']}');
+    }
     final c = Completer<Map<String, dynamic>>();
     _pending[id] = c;
     File('$workDir/in/${requestFileName(token, id)}')
@@ -275,10 +312,18 @@ class PdfRenderClient {
     try {
       final r = await _send(renderCmd(workerPath, page, scale,
           rot: rotation, invert: invert, crop: crop));
-      if (r['ok'] != true) return null;
+      if (r['ok'] != true) {
+        /* lot 206trezecier: the refused render ( the worker answered
+           its error ) lands in the debug log */
+        renderDebugLog('jpeg refused: ${r['error']}');
+        return null;
+      }
       final j = r['jpeg'];
       return j is String ? base64Decode(j) : null;
     } catch (_) {
+      /* lot 206trezecier: a request that dies ( the timeout of a
+         slow or dead worker ) lands in the debug log */
+      renderDebugLog('jpeg failed ( timeout of 60 s or dead worker )');
       return null;
     }
   }
@@ -297,13 +342,21 @@ class PdfRenderClient {
     try {
       final r = await _send(renderCmd(workerPath, page, scale,
           rot: rotation, crop: crop, raw: true));
-      if (r['ok'] != true) return null;
+      if (r['ok'] != true) {
+        /* lot 206trezecier: the refused raw render lands in the
+           debug log with the error of the worker */
+        renderDebugLog('raw refused: ${r['error']}');
+        return null;
+      }
       final b64 = r['raw'];
       final w = r['w'];
       final h = r['h'];
       if (b64 is! String || w is! int || h is! int) return null;
       return PdfRawTile(base64Decode(b64), w, h);
     } catch (_) {
+      /* lot 206trezecier: a raw request that dies ( the timeout of
+         a dead worker ) lands in the debug log */
+      renderDebugLog('raw failed ( timeout of 60 s or dead worker )');
       return null;
     }
   }
