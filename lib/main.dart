@@ -24,6 +24,7 @@ import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_main.dart';
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
+import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/numerals.dart' show kLatinFont, kFontFallback;
@@ -177,6 +178,52 @@ Future<void> main(List<String> args) async {
     /* the asset stays cold, the home screen loads it on its own */
   }
   runApp(const LestangOutilsApp());
+
+  /* lot 192: the integrity of the binary is checked at the start,
+     an alert is logged and shown when the signature or the hash no
+     longer matches the pinned build */
+  if (!kIsWeb) unawaited(_checkIntegrityAtStartup());
+}
+
+/* lot 192: the check of the integrity of the app at the start: the
+   native side verifies the Authenticode signature of its own exe and
+   hashes it ( SHA-256 ), the hash is compared to the one pinned at
+   build time ( --dart-define=APP_BUILD_SHA256=... ), a disagreement
+   is logged in the Windows event log and shown as a blocking dialog
+   ( Quitter / Continuer ) */
+Future<void> _checkIntegrityAtStartup() async {
+  try {
+    final ports = integrityPorts();
+    final verdict = await CheckAppIntegrityUseCase(ports.selfCheck).call();
+    if (verdict.trusted) return;
+    await ports.logEvent('integrity alert: signature=${verdict.signatureOk} '
+        'hash=${verdict.hashOk} ${verdict.detail}');
+    final ctx = _navigatorKey.currentContext;
+    if (ctx == null) return;
+    String lang = 'fr';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      lang = prefs.getString('langue') ?? 'fr';
+    } catch (_) {}
+    final translator = Translator(lang);
+    await showDialog<void>(
+        context: ctx,
+        barrierDismissible: false,
+        builder: (dialog) => AlertDialog(
+              title: Text(translator('pdf-integ-titre')),
+              content: Text(translator('pdf-integ-alerte')),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(translator('pdf-integ-continuer'))),
+                FilledButton(
+                    onPressed: () => exit(0),
+                    child: Text(translator('pdf-integ-quitter'))),
+              ],
+            ));
+  } catch (_) {
+    /* a broken check never blocks the start */
+  }
 }
 
 /* the background isolates the app spawned live in workers.dart: the
