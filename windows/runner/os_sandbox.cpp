@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -351,6 +352,80 @@ bool GrantExeDirTree(const std::wstring &exe) {
    runs. macOS and Linux keep their confinement. */
 static const bool kGrantExeTreeEnabled = false;
 
+/* lot 206vingtetunier: the debug log of the run, next to the exe of
+   the parent. The Dart side writes it with its renderDebugLog, the
+   C++ side appends the words of the children: both open the file in
+   append mode, a line lands whole. */
+std::wstring DebugLogPath() {
+  wchar_t buf[MAX_PATH];
+  const DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+  if (n == 0 || n >= MAX_PATH) return std::wstring();
+  std::wstring p(buf, n);
+  const size_t cut = p.find_last_of(L"\\/");
+  if (cut == std::wstring::npos) return std::wstring();
+  return p.substr(0, cut) + L"\\render-debug.log";
+}
+
+/* The local clock of one line, the same shape as the stamps of the
+   Dart side of the log. */
+std::string StampNow() {
+  FILETIME utc;
+  GetSystemTimeAsFileTime(&utc);
+  FILETIME local;
+  if (!FileTimeToLocalFileTime(&utc, &local)) return std::string();
+  SYSTEMTIME st;
+  if (!FileTimeToSystemTime(&local, &st)) return std::string();
+  char b[48];
+  std::snprintf(b, sizeof(b), "%04u-%02u-%02uT%02u:%02u:%02u.%03u ",
+                st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute,
+                st.wSecond, st.wMilliseconds);
+  return b;
+}
+
+/* One line from the stderr of a child ( lot 206vingtetunier ): the
+   confined child owns no console and its working folder may refuse
+   every write, the inherited pipe alone crosses the wall. The
+   prefix pipe| tells the words of a child from the lines the Dart
+   side relays. */
+void AppendChildLog(const std::string &line) {
+  const std::wstring path = DebugLogPath();
+  if (path.empty() || line.empty()) return;
+  const HANDLE h =
+      CreateFileW(path.c_str(), FILE_APPEND_DATA,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
+                  FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return;
+  ::SetFilePointer(h, 0, nullptr, FILE_END);
+  const std::string stamped = StampNow() + "pipe| " + line + "\r\n";
+  DWORD written = 0;
+  ::WriteFile(h, stamped.data(), static_cast<DWORD>(stamped.size()),
+              &written, nullptr);
+  ::CloseHandle(h);
+}
+
+/* The reader of the stderr pipe of one child ( lot 206vingtetunier
+   ): a detached thread, blocking on the pipe, ending at the EOF (
+   the death of the child closes its end ), every whole line lands
+   in the debug log of the run. */
+void PipeReader(HANDLE pipe) {
+  char buf[4096];
+  std::string pending;
+  for (;;) {
+    DWORD n = 0;
+    if (!ReadFile(pipe, buf, sizeof(buf), &n, nullptr) || n == 0) break;
+    pending.append(buf, buf + n);
+    size_t nl;
+    while ((nl = pending.find('\n')) != std::string::npos) {
+      std::string line = pending.substr(0, nl);
+      pending.erase(0, nl + 1);
+      if (!line.empty() && line.back() == '\r') line.pop_back();
+      if (!line.empty()) AppendChildLog(line);
+    }
+  }
+  if (!pending.empty()) AppendChildLog(pending);
+  ::CloseHandle(pipe);
+}
+
 // Spawns the child inside the Job Object and the AppContainer ( lot
 // 191 + 204, fail closed ): without the container, without the
 // capability the net profile asks for, when the working tree cannot
@@ -423,16 +498,43 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
      wall, the profile of the container and its capabilities were
      promises without a process to wear them. */
   si.lpAttributeList = attrs;
+  /* lot 206vingtetunier: the stderr of the child rides an INHERITED
+     PIPE instead of the void. A confined GUI child owns no console,
+     its stderr went nowhere, and the run of the 206vingtier traced
+     a child alive and mute for a whole minute without one written
+     byte, not even its first milestone. The pipe crosses the
+     container, the parent reads it whatever the ACLs of the working
+     folder say, and the child keeps its own redirection: the worker
+     binds its stderr into worker-stderr.log when the folder
+     answers, the pipe then carries the rest alone */
+  HANDLE pipeRead = nullptr;
+  HANDLE pipeWrite = nullptr;
+  SECURITY_ATTRIBUTES inheritable = {sizeof(SECURITY_ATTRIBUTES), nullptr,
+                                     TRUE};
+  if (!CreatePipe(&pipeRead, &pipeWrite, &inheritable, 0)) {
+    g_spawnFailure = "the stderr pipe refused (code " +
+                     std::to_string(GetLastError()) + ")";
+    DeleteProcThreadAttributeList(attrs);
+    return 0;
+  }
+  SetHandleInformation(pipeRead, HANDLE_FLAG_INHERIT, 0);
+  si.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
+  si.StartupInfo.hStdInput = nullptr;
+  si.StartupInfo.hStdOutput = pipeWrite;
+  si.StartupInfo.hStdError = pipeWrite;
   const BOOL ok = CreateProcessW(
-      ToWide(exe).c_str(), cmd.data(), nullptr, nullptr, FALSE,
+      ToWide(exe).c_str(), cmd.data(), nullptr, nullptr, TRUE,
       EXTENDED_STARTUPINFO_PRESENT, nullptr,
       dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
+  CloseHandle(pipeWrite);
   DeleteProcThreadAttributeList(attrs);
   if (!ok) {
     g_spawnFailure = "CreateProcessW refused (code " +
                      std::to_string(GetLastError()) + ")";
+    CloseHandle(pipeRead);
     return 0;
   }
+  std::thread(PipeReader, pipeRead).detach();
   if (!AssignProcessToJobObject(job, pi.hProcess)) {
     /* fail closed: a process the job refuses is terminated at once */
     const DWORD assign_error = GetLastError();
