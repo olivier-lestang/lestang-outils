@@ -28,7 +28,8 @@ import 'package:lestang_outils/views/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
-    show WindowFadeIn, canSpawnDetachedProcess, spawnEditorWindow;
+    show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
+        spawnEditorWindow, spawnToolboxWindow;
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_main.dart';
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
@@ -117,52 +118,33 @@ Future<void> main(List<String> args) async {
      the path of a double clicked PDF on the command line, the
      second run leaves its file to the first one and exits, the
      first run holds the lock and watches the requests */
-  /* lot 193: --pdf-editor opens the standalone PDF editor window.
-     lot 197: the editor windows hold a hand over of their own, apart
-     from the main app, and a window detached from a tab drag
-     ( --new-window ) never joins any of them */
-  final editorMode = pdfEditorModeOf(args);
+  /* lot 193: --pdf-editor still names the editor window.
+     lot 213: the roles flip, the PDF editor is the main app on
+     Windows, macOS, Linux and Android ( the default launch ), the
+     toolbox runs with --toolbox; the web keeps its own rule and
+     iOS shows the editor alone.
+     lot 197: a window detached from a tab drag ( --new-window )
+     never joins any hand over */
+  final editorMode = editorModeOf(args,
+      isWeb: kIsWeb, isIOS: !kIsWeb && Platform.isIOS);
+  final toolboxMode = !kIsWeb && toolboxModeOf(args);
   final newWindow = newWindowModeOf(args);
   final handOver = PdfHandOver();
-  if (!kIsWeb && Platform.isWindows && !editorMode) {
-    final arg = pdfFromArguments(args);
-    if (handOver.claim()) {
-      handOver.watch((path) async {
-        if (path.isNotEmpty) pdfHandOver.value = path;
-        /* the request brings the window back: a second run
-           of the app never stays buried in the task bar */
-        try {
-          await windowManager.show();
-          await windowManager.focus();
-        } catch (_) {
-          /* the window manager stays silent: the file still
-             opens */
-        }
-      });
-      if (arg != null) pdfHandOver.value = arg;
-      /* lot 193: the first run writes the two desktop shortcuts ( the
-         app and the standalone PDF editor ) */
-      unawaited(ensureDesktopShortcuts(Platform.resolvedExecutable));
-    } else {
-      handOver.handOver(arg ?? '');
-      exit(0);
-    }
-  }
-  if (!kIsWeb && Platform.isWindows && editorMode) {
+  if (!kIsWeb && Platform.isWindows) {
     final arg = pdfFromArguments(args);
     if (newWindow) {
       /* lot 197: a window detached from a tab drag is a process of
          its own: no hand over, no session restore, its file only */
       pdfSessionRestoreEnabled.value = false;
       if (arg != null) pdfHandOver.value = arg;
-    } else {
-      /* lot 197: a second --pdf-editor launch hands its file to the
-         first editor window through the '-editor' channel and exits */
-      final editorHandOver = PdfHandOver('-editor');
-      if (editorHandOver.claim()) {
-        editorHandOver.watch((path) async {
+    } else if (!toolboxMode) {
+      /* lot 213: the editor is the main app, it owns the default
+         channel: a second launch hands its file over and exits */
+      if (handOver.claim()) {
+        handOver.watch((path) async {
           if (path.isNotEmpty) pdfHandOver.value = path;
-          /* the request brings the editor window back */
+          /* the request brings the window back: a second run
+             never stays buried in the task bar */
           try {
             await windowManager.show();
             await windowManager.focus();
@@ -172,8 +154,31 @@ Future<void> main(List<String> args) async {
           }
         });
         if (arg != null) pdfHandOver.value = arg;
+        /* lot 193: the first run writes the two desktop shortcuts
+           ( the editor and the toolbox, lot 213 ) */
+        unawaited(ensureDesktopShortcuts(Platform.resolvedExecutable));
       } else {
-        editorHandOver.handOver(arg ?? '');
+        handOver.handOver(arg ?? '');
+        exit(0);
+      }
+    } else {
+      /* lot 213: the toolbox window ( --toolbox ) owns a channel of
+         its own, a second --toolbox launch focuses it and exits */
+      final toolboxHandOver = PdfHandOver('-toolbox');
+      if (toolboxHandOver.claim()) {
+        toolboxHandOver.watch((path) async {
+          if (path.isNotEmpty) pdfHandOver.value = path;
+          try {
+            await windowManager.show();
+            await windowManager.focus();
+          } catch (_) {
+            /* the window manager stays silent: the window still
+               comes back */
+          }
+        });
+        if (arg != null) pdfHandOver.value = arg;
+      } else {
+        toolboxHandOver.handOver(arg ?? '');
         exit(0);
       }
     }
@@ -184,6 +189,14 @@ Future<void> main(List<String> args) async {
      from the start, the files the system asked first follow */
   if (!kIsWeb && (Platform.isMacOS || Platform.isAndroid)) {
     attachNativeHandOver();
+  }
+
+  /* lot 213: on macOS the editor is the main app, its launcher
+     bundle is provisioned at the first start ( the Dock groups by
+     bundle, the red editor icon needs its own bundle from the
+     boot, not only at the first editor spawn ) */
+  if (!kIsWeb && Platform.isMacOS && editorMode) {
+    unawaited(ensureEditorLauncherBundle(Platform.resolvedExecutable));
   }
 
   if (!kIsWeb &&
@@ -203,9 +216,7 @@ Future<void> main(List<String> args) async {
        the main window and the standalone editor windows read the
        same rule */
     await prepareAppWindow(
-        title: editorMode
-            ? pdfEditorTitle(bootLang)
-            : 'Lestang - Boîte à outils');
+        title: editorMode ? pdfEditorTitle(bootLang) : toolboxTitle(bootLang));
   }
   /* the logo of the home screen is preloaded into the asset cache
      before the first frame ( lot 147 ): the home screen shows it at
@@ -336,6 +347,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
      hands over open in the organiser of the main window again (
      the web and the mobile always work this way ) */
   bool _spawnEditorBroken = false;
+  /* lot 213: this window is the editor ( the main app ) or the
+     toolbox; on Android the shortcut of the editor swaps between
+     the two inside this window */
+  bool _editor = false;
 
   /* the panel shows the cards in the fixed order of the registry: the
      order of the categories moves the groups of the panel, the
@@ -428,8 +443,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   void _takePdfHandOver() {
     final path = pdfHandOver.value;
     if (path == null) return;
-    if (!widget.pdfEditor && canSpawnDetachedProcess() &&
-        !_spawnEditorBroken) {
+    if (!_editor && canSpawnDetachedProcess() && !_spawnEditorBroken) {
       pdfHandOver.value = null;
       unawaited(_openEditorWindow(path));
       return;
@@ -443,6 +457,13 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
      icon of the panel is clicked: the window then joins the editor
      hand over, a second click focuses the window already open */
   Future<void> _openEditorWindow(String? path) async {
+    /* lot 213: on the mobile no child process exists, the editor
+       opens inside this window ( the web keeps its in-app card ) */
+    if (!kIsWeb && !canSpawnDetachedProcess()) {
+      if (path != null) pdfHandOver.value = path;
+      setState(() => _editor = true);
+      return;
+    }
     final ok = await spawnEditorWindow(Platform.resolvedExecutable, path);
     if (ok) return;
     /* lot 204quater: the root state sits above the MaterialApp, its
@@ -460,14 +481,26 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         content: Text(Translator(_language)('pdf-editeur-ouverture-echec'))));
   }
 
+  /* lot 213: the shortcut of the editor that opens the toolbox: on
+     the desktop a detached toolbox window ( --toolbox on the bare
+     executable, the blue identity ), on Android the toolbox inside
+     this window. The web and iOS never see it ( no toolbox there ) */
+  void _openToolbox() {
+    if (!kIsWeb && canSpawnDetachedProcess()) {
+      unawaited(spawnToolboxWindow(Platform.resolvedExecutable));
+    } else if (!kIsWeb) {
+      setState(() => _editor = false);
+    }
+  }
+
   /* the registry key of the page [i] */
   String _keyOf(int i) => cardKeys[i.clamp(0, cardKeys.length - 1)];
 
   /* lot 184: leaving the organiser with unsaved changes asks first */
   void _selectPage(int i) async {
     if (i == _page) return;
-    /* lot 193: the standalone editor window stays on the editor */
-    if (widget.pdfEditor) return;
+    /* lot 193: the editor window stays on the editor */
+    if (_editor) return;
     /* lot 198: in the main app the editor card opens the standalone
        editor window, the tool on screen stays ( the weather stays
        the weather ); on the web and the mobile there is no child
@@ -475,6 +508,12 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     if (_keyOf(i) == 'pdf-pages' && canSpawnDetachedProcess() &&
         !_spawnEditorBroken) {
       unawaited(_openEditorWindow(null));
+      return;
+    }
+    /* lot 213: on the mobile no child process exists, the editor
+       card of the toolbox switches this window to the editor */
+    if (!kIsWeb && !canSpawnDetachedProcess() && _keyOf(i) == 'pdf-pages') {
+      setState(() => _editor = true);
       return;
     }
     if (_navKey() == 'pdf-pages' && pdfPagesDirty.value) {
@@ -548,6 +587,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   @override
   void initState() {
     super.initState();
+    _editor = widget.pdfEditor;
     WidgetsBinding.instance.addObserver(this);
     /* the frame times start here: the engine reports every frame,
        the automatic mode of the glass blur reads the verdict and
@@ -559,8 +599,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     _scheduleTrim();
     _watch();
     _restore();
-    /* lot 193: the standalone editor window opens on the organiser */
-    if (widget.pdfEditor) {
+    /* lot 193: the editor window opens on the organiser */
+    if (_editor) {
       final i = cardKeys.indexOf('pdf-pages');
       if (i >= 0) _page = i;
     }
@@ -636,7 +676,9 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                 Brightness.light);
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      title: 'Lestang - Boîte à outils',
+      /* lot 213: the title follows the role of the window, the
+         editor is the main app on the desktop and the mobile */
+      title: _editor ? pdfEditorTitle(_language) : toolboxTitle(_language),
       /* the blue family of the web replaces the purple of the default
          Material 3 seed: every chip, slider, switch and button of the
          application derives from the light blue #3b82f6 ( PATCH213 ),
@@ -657,7 +699,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         /* lot 197: a freshly spawned editor window fades its content
            in instead of popping, the main window shows at once */
         child: WindowFadeIn(
-        enabled: widget.pdfEditor,
+        enabled: _editor,
         child: Scaffold(
         bottomNavigationBar: StatusBar(translator),
         body: DecoratedBox(
@@ -667,7 +709,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                the side panel fills the height of the window and starts
                at the top left corner; the bar with the name of the
                selected tool starts on its right */
-            if (!widget.pdfEditor) ...[
+            if (!_editor) ...[
               SidePanel(
                 selected: _page,
                 onSelect: _selectPage,
@@ -686,10 +728,25 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             Expanded(
               child: Scaffold(
                 backgroundColor: Colors.transparent,
-                /* lot 198: the editor window shows no title bar and no
-                   side panel, the editor alone fills the window */
-                appBar: widget.pdfEditor
-                    ? null
+                /* lot 198: the editor window shows no side panel;
+                   since the lot 213 it carries its own bar:
+                   its title and the shortcut that opens the
+                   toolbox ( hidden on the web and on iOS, the two
+                   platforms without a toolbox window ) */
+                appBar: _editor
+                    ? AppBar(
+                        backgroundColor: Colors.transparent,
+                        elevation: 0,
+                        title: Text(pdfEditorTitle(_language)),
+                        actions: [
+                          if (!kIsWeb && !Platform.isIOS)
+                            IconButton(
+                              tooltip: openToolboxLabel(_language),
+                              icon: const Icon(Icons.widgets_outlined),
+                              onPressed: _openToolbox,
+                            ),
+                        ],
+                      )
                     : gradientAppBar(_toolTitle(translator, _navKey()),
                         translator,
                         onHome: _page != 0 ? () => _selectPage(0) : null),
@@ -709,8 +766,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
 
   Widget _currentPage(Translator translator) {
     if (_page >= cardKeys.length) _page = 0;
-    /* lot 193: the standalone editor window shows the organiser only */
-    if (widget.pdfEditor) return PdfPagesScreen(translator);
+    /* lot 193: the editor window shows the organiser only */
+    if (_editor) return PdfPagesScreen(translator);
     final key = cardKeys[_page];
     /* lot 194: a card of a category that is not installed shows
        nothing ( the panel hides it too ) */
