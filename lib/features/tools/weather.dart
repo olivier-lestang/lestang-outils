@@ -10,11 +10,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lestang_outils/core/floating_box.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
 import 'package:lestang_outils/features/maps/world_projection.dart' show sunriseSunset;
 import 'package:lestang_outils/core/numerals.dart';
 import 'package:lestang_outils/core/style.dart';
@@ -364,8 +364,15 @@ dynamic _get(dynamic d, String path) {
    gzip body over without dart noticing: the reader unwraps it when
    the plain decoding fails */
 Future<dynamic> _json(Uri u, {Map<String, String>? headers}) async {
-  final r = await http.get(u, headers: headers);
-  return jsonDecode(utf8.decode(r.bodyBytes));
+  /* lot 195: every HTTP call walks through the network gate ( the
+     confined net worker on the desktop ), the gzip bodies that some
+     servers hand over plain are unwrapped when the decoding fails */
+  final r = await netGate().get(u.toString(), headers: headers);
+  try {
+    return jsonDecode(utf8.decode(r.body));
+  } catch (_) {
+    return jsonDecode(utf8.decode(gzip.decode(r.body)));
+  }
 }
 
 /* reading via the Open-Meteo APIs ( meteofrance source included ):
@@ -1083,9 +1090,9 @@ Future<WeatherAnswer> loadWeather(WeatherCity v, String source) async {
    stays silent */
 Future<List<WeatherCity>> searchCity(String q) async {
   try {
-    final r = await http.get(Uri.parse(
-        'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(q)}&count=8&language=fr&format=json'));
-    final d = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    final r = await netGate().get(
+        'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(q)}&count=8&language=fr&format=json');
+    final d = jsonDecode(utf8.decode(r.body)) as Map<String, dynamic>;
     final res = (d['results'] as List?) ?? const [];
     final found = <WeatherCity>[];
     for (final e in res) {
