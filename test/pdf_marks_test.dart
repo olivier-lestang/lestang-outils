@@ -373,7 +373,9 @@ void main() {
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
     final near = snappedPointToMarks(15.5, 25, [rect]);
     expect(near[0], 10);
-    expect(near[1], 25);
+    /* the aim sits 5 points from the left edge and 5 from the top
+       one, both stick: the end walks onto the corner of the frame */
+    expect(near[1], 20);
     final low = snappedPointToMarks(50, 18, [rect]);
     expect(low[0], 50);
     expect(low[1], 20);
