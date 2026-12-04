@@ -279,12 +279,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   final Map<String, Uint8List> _jpegCache = {};
 
   /* the reading and navigation of the lot 186: the view mode of the
-     page area, the night mode that inverts the rendered pixels, the
-     rail of thumbnails, the search bar, the outline panel, the links,
-     the recently opened files, the detailed history and the dashed
-     stroke of the new shapes */
+     page area, the rail of thumbnails, the search bar, the outline
+     panel, the links, the recently opened files, the detailed
+     history and the dashed stroke of the new shapes. The lot 205
+     removes the night mode: the pages and the thumbnails of the PDF
+     never invert their pixels */
   PdfViewMode _viewMode = PdfViewMode.grid;
-  bool _night = false;
   bool _railOpen = false;
   bool _searchOpen = false;
   final TextEditingController _searchController = TextEditingController();
@@ -487,16 +487,16 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
         : SystemMouseCursors.grab;
   }
 
-  /* the arrow keys walk the pages of the zoom view ( lot 205 ) */
+  /* the arrow keys walk the pages of the zoom view ( lot 205 ):
+     this Flutter line dropped PageController.animateScrollToPage,
+     the arrows jump straight to their page */
   void _walkZoomPage(int delta) {
     final c = _pageController;
     final i = _zoomed;
     if (c == null || i == null) return;
     final to = i + delta;
     if (to < 0 || to >= _pages.length) return;
-    c.animateScrollToPage(to,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.ease);
+    c.jumpToPage(to);
   }
 
   @override
@@ -561,9 +561,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 label: Text(t('pdf-pages-inserer-pdf')),
               ),
               /* the reading and the navigation of the lot 186:
-                 the search, the outline, the view modes, the night
-                 mode, the rail of thumbnails, the print and the
-                 detailed history */
+                 the search, the outline, the view modes, the rail of
+                 thumbnails, the print and the detailed history */
               OutlinedButton.icon(
                 onPressed: _busy ? null : _toggleSearch,
                 icon: Icon(_searchOpen ? Icons.search_off : Icons.search),
@@ -587,13 +586,6 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                     : _viewMode == PdfViewMode.continuous
                         ? t('pdf-mode-continu')
                         : t('pdf-mode-double')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () => _toggleNight(!_night),
-                icon: Icon(_night ? Icons.dark_mode : Icons.light_mode),
-                label: Text(t('pdf-mode-nuit')),
               ),
               OutlinedButton.icon(
                 onPressed: _busy
@@ -1144,8 +1136,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                   final ctrl = _zoomCtrls.putIfAbsent(
                       m.uid, () => _newZoomCtrl(m.uid));
                   final boost = (_zoomBoosts[m.uid] ?? 1).toDouble();
+                  /* this Flutter line names the parameter
+                     transformationController, not controller */
                   return InteractiveViewer(
-                      controller: ctrl,
+                      transformationController: ctrl,
                       maxScale: 8,
                       panEnabled: _tool == PdfMarkTool.select &&
                           _selected == null,
@@ -1447,22 +1441,21 @@ const VerticalDivider(width: 6),
   }
 
   /* The preferences of the reading ( lot 186 ): the recently
-     opened files, the view mode and the night mode come back at
-     the next start */
+     opened files, the view mode and the allowed url domains come
+     back at the next start; the lot 205 drops the night mode, the
+     pages of the PDF keep their true colours */
   Future<void> _loadPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final recents =
           recentDecode(prefs.getString(kRecentPrefKey) ?? '');
       final mode = viewModeOf(prefs.getString(kViewModePrefKey));
-      final night = prefs.getBool(kNightPrefKey) ?? false;
       final allow =
           urlAllowDecode(prefs.getString(kUrlAllowPrefKey) ?? '');
       if (!mounted) return;
       setState(() {
         _recent = recents;
         _viewMode = mode;
-        _night = night;
         _urlAllow = allow;
       });
     } catch (_) {
@@ -1909,17 +1902,6 @@ const VerticalDivider(width: 6),
     setState(() => _viewMode = next);
     unawaited(SharedPreferences.getInstance().then((prefs) =>
         prefs.setString(kViewModePrefKey, viewModeName(next))));
-  }
-
-  /* The night mode inverts the rendered pixels ( lot 186 ): the
-     cache keys carry the flag, the stale tiles drop out */
-  Future<void> _toggleNight(bool on) async {
-    setState(() {
-      _night = on;
-      _jpegCache.clear();
-    });
-    unawaited(SharedPreferences.getInstance().then(
-        (prefs) => prefs.setBool(kNightPrefKey, on)));
   }
 
   /* The print ( lot 186 ): every kept page renders at 150 dpi in
@@ -2643,8 +2625,6 @@ const VerticalDivider(width: 6),
       pageH: size[1],
       targetWidth: targetWidth * boost,
       cache: _jpegCache,
-      /* the lot 186: the night mode inverts the rendered pixels */
-      night: _night,
     );
   }
 
@@ -4080,10 +4060,6 @@ class _SandboxPage extends StatefulWidget {
   final double targetWidth;
   final Map<String, Uint8List> cache;
 
-  /* the lot 186: the night mode asks the worker to invert the
-     pixels of the render */
-  final bool night;
-
   const _SandboxPage({
     required this.client,
     required this.path,
@@ -4093,7 +4069,6 @@ class _SandboxPage extends StatefulWidget {
     required this.pageH,
     required this.targetWidth,
     required this.cache,
-    this.night = false,
   });
 
   @override
@@ -4105,9 +4080,9 @@ class _SandboxPageState extends State<_SandboxPage> {
   bool _loading = false;
   String? _key;
 
-  /* the content of the tile on stage ( path, page, rotation, night,
-     lot 205 ): a sharper copy of the same content swaps in without
-     a flash, a different content clears the stage first */
+  /* the content of the tile on stage ( path, page, rotation, lot
+     205 ): a sharper copy of the same content swaps in without a
+     flash, a different content clears the stage first */
   String _content = '';
 
   /* the retries of a failed render ( lot 205 ): a worker that dies
@@ -4145,7 +4120,7 @@ class _SandboxPageState extends State<_SandboxPage> {
     final maxScale = math.sqrt(kMaxTilePixels / (dispW * dispH));
     if (scale > maxScale) scale = maxScale;
     final content =
-        '${widget.path}|${widget.page}|${widget.rotation}|${widget.night ? 'n' : ''}';
+        '${widget.path}|${widget.page}|${widget.rotation}';
     final key = '$content|${(scale * 1000).round()}';
     if (key == _key) return;
     _key = key;
@@ -4169,7 +4144,7 @@ class _SandboxPageState extends State<_SandboxPage> {
     });
     widget.client
         .renderJpeg(widget.path, widget.page, scale,
-            rotation: widget.rotation, invert: widget.night)
+            rotation: widget.rotation)
         .then((j) {
       if (!mounted || key != _key) return;
       if (j != null) {
