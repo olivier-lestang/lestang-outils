@@ -5,13 +5,19 @@
    editor hand over lock. Lot 198 clicks the editor icon of the main
    app with --pdf-editor, a window that joins it, so a second click
    focuses the window already open. Detached mode in both cases, the
-   child survives the window it came from.
+   child survives the window it came from. Lot 212 gives the editor
+   its own identity in the shell: on macOS the spawn walks the
+   launcher bundle of ~/Applications ( the Dock groups by bundle ),
+   elsewhere the bare executable answers ( the runner of Windows
+   dresses the window itself ). A provisioning that refuses falls
+   back to the bare executable, the window always opens.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
 import '../../launch_modes.dart' show editorLaunchArgs, editorWindowArgs;
+import 'editor_launcher.dart' show ensureEditorLauncherBundle;
 
 /// True when this platform can spawn a child process of the app:
 /// the desktop only, the web and the mobile have none.
@@ -38,10 +44,22 @@ Future<bool> spawnDetachedProcess(String exe, List<String> args) async {
 /// Launches a new standalone editor window on [path] ( lot 197 ),
 /// returns true when the process started.
 Future<bool> spawnDetachedEditorWindow(String exe, String path) async =>
-    spawnDetachedProcess(exe, editorWindowArgs(path));
+    _spawnEditorProcess(exe, editorWindowArgs(path));
 
 /// Opens the standalone editor window ( lot 198 ): on [path] when the
 /// system hands a file over, without a file when the icon of the main
 /// app is clicked. Returns true when the process started.
 Future<bool> spawnEditorWindow(String exe, String? path) async =>
-    spawnDetachedProcess(exe, editorLaunchArgs(path));
+    _spawnEditorProcess(exe, editorLaunchArgs(path));
+
+/* lot 212: the editor process rides its own identity in the shell.
+   On macOS the Dock groups the windows by bundle, so the spawn
+   walks the launcher bundle the Dart provisions in ~/Applications
+   ( the editor icon of its own ); the other platforms keep the
+   bare executable, the identity of the editor lives in the
+   runner of Windows. A launcher that never provisions answers
+   null: the bare executable opens the window like before. */
+Future<bool> _spawnEditorProcess(String exe, List<String> args) async {
+  final String? target = await ensureEditorLauncherBundle(exe);
+  return spawnDetachedProcess(target ?? exe, args);
+}
