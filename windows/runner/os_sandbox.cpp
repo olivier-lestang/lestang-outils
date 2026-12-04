@@ -52,6 +52,11 @@ SID_AND_ATTRIBUTES g_netCapability = {};
 bool g_netCapabilityReady = false;
 bool g_exeDirGranted = false;
 std::wstring g_containerDir;
+/* lot 206quinzecier: the stage and the code of the last refusal of
+   the container, the message of containerTemp carries them, the log
+   of the run reads the exact broken call instead of a bare error */
+int g_containerFailStage = 0;
+HRESULT g_containerFailCode = 0;
 
 std::wstring ToWide(const std::string &s) {
   if (s.empty()) return std::wstring();
@@ -128,10 +133,22 @@ bool EnsureContainer() {
       kContainerName, kContainerName, kContainerDescription, nullptr, 0,
       &sid);
   if (FAILED(created)) {
-    if (created != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)) return false;
+    if (created != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)) {
+      /* lot 206quinzecier: the refusal of the profile carries its
+         stage and its code, a machine that cannot hold the profile
+         reads its reason in the log of the run */
+      g_containerFailStage = 1;
+      g_containerFailCode = created;
+      return false;
+    }
     sid = nullptr;
-    if (FAILED(DeriveAppContainerSidFromAppContainerName(kContainerName,
-                                                         &sid))) {
+    const HRESULT derived = DeriveAppContainerSidFromAppContainerName(
+        kContainerName, &sid);
+    if (FAILED(derived)) {
+      /* lot 206quinzecier: the derivation of the existing profile
+         carries its code too */
+      g_containerFailStage = 2;
+      g_containerFailCode = derived;
       return false;
     }
   }
@@ -184,9 +201,24 @@ std::wstring ContainerDir() {
   PWSTR dir = nullptr;
   /* The first argument of GetAppContainerFolderPath is the moniker
      string ( PCWSTR ), not the SID ( lot 204 fix ). */
-  if (FAILED(GetAppContainerFolderPath(kContainerName, &dir)) ||
-      dir == nullptr) {
+  const HRESULT path = GetAppContainerFolderPath(kContainerName, &dir);
+  if (FAILED(path) || dir == nullptr) {
+    /* lot 206quinzecier: the refusal of the path carries its stage
+       and its code */
+    g_containerFailStage = 3;
+    g_containerFailCode = path;
     return std::wstring();
+  }
+  /* lot 206quinzecier: the folder can stay absent ( a profile
+     folder cleaned by hand ), the path recreates it before the
+     workers write inside */
+  if (GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES) {
+    if (!CreateDirectoryW(dir, nullptr)) {
+      g_containerFailStage = 4;
+      g_containerFailCode = HRESULT_FROM_WIN32(GetLastError());
+      CoTaskMemFree(dir);
+      return std::wstring();
+    }
   }
   g_containerDir = dir;
   CoTaskMemFree(dir);
@@ -651,8 +683,16 @@ void HandleCall(
        directories of the workers must live inside it */
     const std::wstring dir = ContainerDir();
     if (dir.empty()) {
-      result->Error("no_container",
-                    "The AppContainer profile is not available on this machine");
+      /* lot 206quinzecier: the refusal carries its stage and its
+         code, the log of the run names the exact broken call */
+      result->Error(
+          "no_container",
+          "The AppContainer profile is not available on this machine "
+          "(stage " +
+              std::to_string(g_containerFailStage) + ", code " +
+              std::to_string(static_cast<unsigned long>(
+                  g_containerFailCode)) +
+              ")");
     } else {
       result->Success(flutter::EncodableValue(ToUtf8(dir)));
     }
