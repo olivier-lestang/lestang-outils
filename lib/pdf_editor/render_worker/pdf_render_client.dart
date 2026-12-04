@@ -119,12 +119,17 @@ class PdfRenderClient {
     }
   }
 
-  /// The watchdog of the lot 191: the child must stay inside its job
-  /// and keep an integrity level at or below low ( 0x1000 ); since
-  /// the lot 204 its token must also carry the AppContainer ( the
-  /// flag is missing on the builds before the lot 204 and never
-  /// reads as a violation ). A violation kills it, fails the
-  /// pending calls and wakes onViolation.
+  /// The watchdog of the lot 191: the child must stay inside its
+  /// job. The wall itself comes in two shapes: since the lot 204
+  /// the child runs inside the AppContainer ( the token carries the
+  /// container and the integrity stays medium, the container is the
+  /// wall ), the children of the older builds wore the low
+  /// integrity level ( 0x1000 ). A child inside the container
+  /// passes whatever its integrity reads, a child without a
+  /// container must stay low ( the flag is missing on the builds
+  /// before the lot 204 and never reads as a violation ). A
+  /// violation kills it, fails the pending calls and wakes
+  /// onViolation.
   Future<void> _checkConfined() async {
     final pid = process.pid;
     if (pid == null) return; /* spawned through Process.start */
@@ -133,8 +138,11 @@ class PdfRenderClient {
     final inJob = r['inJob'] == true;
     final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
     final appContainer = r['appContainer'];
-    if (inJob && integrity <= 0x1000 && (appContainer == null ||
-        appContainer == true)) {
+    /* lot 205: the AppContainer child keeps the medium integrity of
+       its parent since the lot 204 dropped the low integrity token,
+       the old integrity rule only guards the builds without a
+       container */
+    if (inJob && (appContainer == true || integrity <= 0x1000)) {
       return;
     }
     final msg = 'worker pid $pid out of confinement '
