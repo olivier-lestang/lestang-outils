@@ -172,9 +172,12 @@ static bool HasContainerAce(PACL dacl) {
   for (DWORD i = 0; i < info.AceCount; i++) {
     void *ace = nullptr;
     if (!GetAce(dacl, i, &ace) || ace == nullptr) continue;
-    const auto *allowed = reinterpret_cast<const ACCESS_ALLOWED_ACE *>(ace);
+    /* GetAce hands a plain pointer, the SID of an allow ACE rides
+       at SidStart ( lot 204quater fix: the const_cast could not
+       cross DWORD* to PSID, the reinterpret_cast does ) */
+    auto *allowed = static_cast<ACCESS_ALLOWED_ACE *>(ace);
     if (allowed->Header.AceType != ACCESS_ALLOWED_ACE_TYPE) continue;
-    if (EqualSid(const_cast<PSID>(&allowed->SidStart), g_containerSid)) {
+    if (EqualSid(reinterpret_cast<PSID>(&allowed->SidStart), g_containerSid)) {
       return true;
     }
   }
