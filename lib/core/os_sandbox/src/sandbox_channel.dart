@@ -19,6 +19,12 @@ import 'package:flutter/services.dart';
 
 const MethodChannel osSandboxChannel = MethodChannel('os_sandbox');
 
+/// lot 206vingtier: the last refusal of the native spawn: the legs
+/// of the confinement name their broken call and its system code,
+/// the log of the run reads them instead of a bare null ( the
+/// exception of the channel carries the reason of the C++ ).
+String? spawnFailure;
+
 /// Spawns exe inside the Windows Job Object and AppContainer ( lot
 /// 204 ), with [netAccess] true only for the network worker: the
 /// child then carries the internetClient capability ( outbound
@@ -27,6 +33,7 @@ const MethodChannel osSandboxChannel = MethodChannel('os_sandbox');
 Future<int?> spawnInJob(
     String exe, List<String> args, String workDir,
     {bool netAccess = false}) async {
+  spawnFailure = null;
   try {
     final r = await osSandboxChannel.invokeMethod<Map>('spawn', {
       'exe': exe,
@@ -35,8 +42,14 @@ Future<int?> spawnInJob(
       'net': netAccess,
     });
     final pid = r?['pid'];
+    if (pid is! int) {
+      spawnFailure = 'the channel answered no pid';
+    }
     return pid is int ? pid : null;
-  } catch (_) {
+  } catch (e) {
+    /* lot 206vingtier: the refusal rides the story of the channel,
+       the message carries the leg and the code of the native call */
+    spawnFailure = '$e';
     return null;
   }
 }
