@@ -38,7 +38,12 @@ class SandboxedProcess {
          keeps its in-process path ) */
       final bundled = await containerBundleExe();
       if (bundled == null) {
-        throw StateError('no container bundle for the sandboxed child');
+        /* lot 206quinzecier: the refusal of the bundle carries its
+           reason, the catch of the caller logs the exact leg that
+           broke */
+        throw StateError('no container bundle for the sandboxed child '
+            '( ${containerBundleFailure
+                ?? 'the preparation answered null without a reason'} )');
       }
       final pid = await spawnInJob(bundled, args, profile.workDir,
           netAccess: profile.netAccess);
