@@ -7,6 +7,8 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "app_identity.cpp"
+  "editor_icon_data.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "os_sandbox.cpp"
@@ -42,6 +44,9 @@ target_link_libraries(${BINARY_NAME} PRIVATE "wintrust.lib" "bcrypt.lib" "advapi
 # derivation ( onecoreuap, the import library the sample of
 # Microsoft uses )
 target_link_libraries(${BINARY_NAME} PRIVATE "userenv.lib" "onecoreuap.lib")
+# lot 212: the identity of the standalone editor window, its
+# property store and its relaunch ride the propsys of the shell
+target_link_libraries(${BINARY_NAME} PRIVATE "propsys.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
