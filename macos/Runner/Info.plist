@@ -14,6 +14,11 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
+	<!-- lot 214: the name the Dock and the menu bar show, the FR
+	     translation of "Lestang - PDF Editor" ( the window title
+	     follows the language of the app at runtime ) -->
+	<key>CFBundleDisplayName</key>
+	<string>Lestang - Éditeur de PDF</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
