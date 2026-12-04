@@ -17,6 +17,9 @@
    name "sandbox" was confusing ( the confinement itself is the
    shared module core/os_sandbox, it also serves the network
    worker of the internet tools ).
+   Lot 206ter: the poll of the answers walks with the work ( fast
+   while calls wait, slow once idle ), the machine sleeps with the
+   app.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -44,6 +47,10 @@ class PdfRenderClient {
   int _copyId = 0;
   Timer? _timer;
   Timer? _watchdog;
+  /* lot 206ter: the poll walks with the work, a dead client never
+     wakes again */
+  bool _fast = false;
+  bool _dead = false;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
 
   /// The copies of the opened PDFs ( lot 204 ): the key is the
@@ -86,14 +93,31 @@ class PdfRenderClient {
     final proc = await SandboxedProcess.start(
         profile, exe, ['--pdf-worker', workDir.path, token]);
     final client = PdfRenderClient._(proc, workDir.path, token);
-    client._timer = Timer.periodic(
-        const Duration(milliseconds: 20), (_) => client._poll());
+    /* lot 206ter: the poll of the answers walks with the work: fast
+       while calls wait, slow once idle, a laptop sleeps with the
+       app */
+    client._schedule();
     /* lot 191: the watchdog walks the confinement of the child;
        lot 206 shortens the walk to three seconds: a worker that
        dies mid tile comes back before the tiles give up */
     client._watchdog = Timer.periodic(
         const Duration(seconds: 3), (_) => client._checkConfined());
     return client;
+  }
+
+  /* lot 206ter: the poll of the answers runs at 20 ms only while
+     calls wait, it slows to half a second once the last answer
+     landed: the empty scan of an idle worker wakes the machine
+     twenty five times less often, the energy of the laptop stays
+     with the work */
+  void _schedule() {
+    if (_dead) return;
+    final wantFast = _pending.isNotEmpty;
+    if (_timer != null && wantFast == _fast) return;
+    _timer?.cancel();
+    _fast = wantFast;
+    _timer = Timer.periodic(
+        Duration(milliseconds: wantFast ? 20 : 500), (_) => _poll());
   }
 
   void _poll() {
@@ -126,6 +150,8 @@ class PdfRenderClient {
         /* a half written response waits the next pass */
       }
     }
+    /* lot 206ter: the poll walks with the work after every pass */
+    _schedule();
   }
 
   /// The watchdog of the lot 191: the child must stay inside its
@@ -170,6 +196,8 @@ class PdfRenderClient {
   }
 
   Future<void> _die() async {
+    /* lot 206ter: a dead client never wakes its poll again */
+    _dead = true;
     _timer?.cancel();
     _watchdog?.cancel();
     _timer = null;
@@ -193,6 +221,8 @@ class PdfRenderClient {
     _pending[id] = c;
     File('$workDir/in/${requestFileName(token, id)}')
         .writeAsStringSync(encodeRequest(r));
+    /* lot 206ter: a call that waits wakes the fast poll at once */
+    _schedule();
     return c.future.timeout(const Duration(seconds: 60));
   }
 
