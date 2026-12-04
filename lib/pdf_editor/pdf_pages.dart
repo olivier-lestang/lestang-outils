@@ -798,6 +798,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                       style: const TextStyle(
                           fontSize: kFsLabel, color: Colors.grey))),
             if (_busy)
+              Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: LinearProgressIndicator(value: _progress)),
           ],
@@ -1598,6 +1599,7 @@ const VerticalDivider(width: 6),
   Widget _recentList(Translator t) => ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 460),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(t('pdf-recents-titre'),
             style: const TextStyle(
                 fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
@@ -2398,6 +2400,7 @@ const VerticalDivider(width: 6),
     /* the lot 186: the detailed history records the action */
     _record('pdf-hist-ajouter');
     _touch();
+  }
 
   /* The session file ( lot 184 ): every open tab with its paths,
      its pages and its marks, written atomically */
@@ -3198,6 +3201,7 @@ const VerticalDivider(width: 6),
                                   child: DecoratedBox(
                                       decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: Colors.grey)),
                                       child: GestureDetector(
                                           behavior: HitTestBehavior.opaque,
                                           onPanStart: (d) => redraw(() {
@@ -3998,6 +4002,7 @@ const VerticalDivider(width: 6),
                   encoder: encoder)));
           continue;
         }
+        final engine = docs[m.docIndex].pages[m.number - 1];
         final fileTurns = engine.rotation.index;
         final mediaW = (fileTurns & 1) == 1 ? engine.height : engine.width;
         final mediaH = (fileTurns & 1) == 1 ? engine.width : engine.height;
