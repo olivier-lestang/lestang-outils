@@ -364,7 +364,7 @@ class PdfRenderClient {
     final b = StringBuffer('send id=$id cmd=${r['cmd']}');
     if (r['cmd'] == 'render') {
       b.write(' page=${r['page']} scale=${r['scale']}'
-          ' crop=${r['crop']} raw=${r['raw']}');
+          ' crop=${r['crop']} raw=${r['raw']} pri=${r['pri']}');
     }
     renderDebugLog(b.toString());
     final c = Completer<Map<String, dynamic>>();
@@ -469,12 +469,15 @@ class PdfRenderClient {
   /// of the viewport whatever the zoom says.
   Future<Uint8List?> renderJpeg(
       String path, int page, double scale,
-      {int rotation = 0, bool invert = false, List<double>? crop}) async {
+      {int rotation = 0,
+      bool invert = false,
+      List<double>? crop,
+      int pri = 0}) async {
     final workerPath = _copies[path];
     if (workerPath == null) return null;
     try {
       final r = await _send(renderCmd(workerPath, page, scale,
-          rot: rotation, invert: invert, crop: crop));
+          rot: rotation, invert: invert, crop: crop, pri: pri));
       if (r['ok'] != true) {
         /* lot 206trezecier: the refused render ( the worker answered
            its error ) lands in the debug log */
@@ -499,12 +502,12 @@ class PdfRenderClient {
   /// tiles keep the JPEG road of the lot 181: their small pages
   /// encode in seconds.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
-      {int rotation = 0, List<double>? crop}) async {
+      {int rotation = 0, List<double>? crop, int pri = 0}) async {
     final workerPath = _copies[path];
     if (workerPath == null) return null;
     try {
       final r = await _send(renderCmd(workerPath, page, scale,
-          rot: rotation, crop: crop, raw: true));
+          rot: rotation, crop: crop, raw: true, pri: pri));
       if (r['ok'] != true) {
         /* lot 206trezecier: the refused raw render lands in the
            debug log with the error of the worker */
