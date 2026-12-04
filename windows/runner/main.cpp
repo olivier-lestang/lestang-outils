@@ -44,7 +44,15 @@ void WorkerCppLog(const std::wstring& work_dir, const std::string& line) {
   const HANDLE h =
       ::CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr,
                     OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (h == INVALID_HANDLE_VALUE) return;
+  if (h == INVALID_HANDLE_VALUE) {
+    /* lot 206vingtetunier: the folder refused the write: the
+       milestone rides the inherited stderr pipe instead, the
+       parent reads the pipe whatever the ACLs of the folder say,
+       and the refusal carries its system code */
+    fprintf(stderr, "cpp %s [file refused code %lu]\n", line.c_str(),
+            static_cast<unsigned long>(::GetLastError()));
+    return;
+  }
   ::SetFilePointer(h, 0, nullptr, FILE_END);
   const std::string stamped = line + "\r\n";
   DWORD written = 0;
