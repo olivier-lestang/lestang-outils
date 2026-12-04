@@ -41,6 +41,25 @@ String? containerBundleFailure;
 
 String _nameOf(String path) => path.split(RegExp(r'[\\/]')).last;
 
+/// lot 206dixhuitier: the stamp of the Dart image of the build: the
+/// kernel blob of the debug run, the AOT snapshot of the release.
+/// A change of the Dart code alone never touched the exe, the key
+/// of the bundle never changed and the stale bundle kept answering:
+/// the child ran the Dart of the PREVIOUS build while the parent
+/// showed the new one ( the run of the 206dixseptier traced a worker
+/// that never carried its own logging ).
+String _dartImageKey(Directory exeDir) {
+  for (final name in const ['kernel_blob.bin', 'app.so']) {
+    try {
+      final st = File('${exeDir.path}/data/$name').statSync();
+      return '$name-${st.size}-${st.modified.millisecondsSinceEpoch}';
+    } catch (_) {
+      /* the next image answers */
+    }
+  }
+  return 'no-image';
+}
+
 /// True when [path] lives inside [base] ( Windows separators and
 /// case on both sides ).
 bool _inside(String path, String base) {
@@ -150,7 +169,8 @@ Future<String?> containerBundleExe() async {
     containerBundleFailure = 'stat of $exe failed: $e';
     return null;
   }
-  final key = 'bundle-${st.size}-${st.modified.millisecondsSinceEpoch}';
+  final key = 'bundle-${st.size}-${st.modified.millisecondsSinceEpoch}'
+      '-${_dartImageKey(File(exe).parent)}';
   if (_memoKey == key && _memoExe != null) return _memoExe;
   final task = _chain.then((_) => _prepare(base, exe, key));
   _chain = task.then((_) => null, onError: (_) => null);
