@@ -93,6 +93,10 @@ class NetWorkerClient implements NetTransport {
     }
   }
 
+  /* lot 205: the AppContainer child keeps the medium integrity of
+     its parent ( the lot 204 dropped the low integrity token ),
+     the container is the wall, the old integrity rule only guards
+     the builds without a container */
   Future<void> _checkConfined() async {
     final pid = process.pid;
     if (pid == null) return; /* spawned through Process.start */
@@ -101,10 +105,7 @@ class NetWorkerClient implements NetTransport {
     final inJob = r['inJob'] == true;
     final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
     final appContainer = r['appContainer'];
-    /* the lot 204 adds the AppContainer flag, missing on the builds
-       before it, a missing key never reads as a violation */
-    if (inJob && integrity <= 0x1000 &&
-        (appContainer == null || appContainer == true)) {
+    if (inJob && (appContainer == true || integrity <= 0x1000)) {
       return;
     }
     onViolation?.call('net worker pid $pid out of confinement '
