@@ -80,12 +80,21 @@ void EnsureJob() {
   ext.BasicLimitInformation.ActiveProcessLimit = 1;
   /* the memory cap lives on the extended struct itself, not on
      its BasicLimitInformation member */
-  /* lot 206: the zoom tiles of the lot 205 render at eight
-     megapixels ( a 32 MB bitmap walks to the encoder on top of the
-     engine, the open documents and the copies of the heap ): the
-     old 512 MB cap killed the worker on its first boosted tile,
-     the cap now leaves room for the peaks of the zoom */
-  ext.JobMemoryLimit = 1536ull * 1024 * 1024;
+  /* lot 206bis: the cap walks with the machine instead of a fixed
+     number: an eighth of its physical ram, 256 MB on the floor,
+     1024 MB on the ceiling. The cap is a ceiling the peaks never
+     touch, the worker allocates only what its tiles ask ( and the
+     tiles walk their own budget with the ram, the Dart side asks
+     machineRam ), a small machine never pays the headroom of a
+     big one */
+  ULONGLONG capMb = 512ull;
+  MEMORYSTATUSEX mem = {};
+  mem.dwLength = sizeof(mem);
+  if (GlobalMemoryStatusEx(&mem)) {
+    const ULONGLONG eighth = mem.ullTotalPhys / (8ull * 1024 * 1024);
+    capMb = eighth < 256ull ? 256ull : (eighth > 1024ull ? 1024ull : eighth);
+  }
+  ext.JobMemoryLimit = capMb * 1024 * 1024;
   SetInformationJobObject(g_job, JobObjectExtendedLimitInformation, &ext,
                           sizeof(ext));
 }
@@ -520,6 +529,17 @@ void LogSecurity(const std::string &message) {
   DeregisterEventSource(h);
 }
 
+// The physical ram of the machine in MB ( lot 206bis ): the
+// budgets of the app walk with it, the tiles of the zoom render
+// inside it, a small machine never pays the sharpness of a big
+// one. Zero when the system refuses to answer.
+int MachineRam() {
+  MEMORYSTATUSEX mem = {};
+  mem.dwLength = sizeof(mem);
+  if (!GlobalMemoryStatusEx(&mem)) return 0;
+  return static_cast<int>(mem.ullTotalPhys / (1024ull * 1024ull));
+}
+
 void HandleCall(
     const flutter::MethodCall<flutter::EncodableValue> &call,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
@@ -615,6 +635,10 @@ void HandleCall(
         pid > 0 ? CheckChild(static_cast<DWORD>(pid)) : flutter::EncodableMap()));
   } else if (call.method_name() == "selfCheck") {
     result->Success(flutter::EncodableValue(SelfCheck()));
+  } else if (call.method_name() == "machineRam") {
+    /* lot 206bis: the ram of the machine in MB, the callers walk
+       their budgets with it */
+    result->Success(flutter::EncodableValue(MachineRam()));
   } else if (call.method_name() == "logSecurity") {
     const auto *args = std::get_if<flutter::EncodableMap>(call.arguments());
     std::string message;
