@@ -121,12 +121,35 @@ Future<void> runPdfWorker(List<String> args) async {
     stderr.writeln('usage: --pdf-worker <workDir> [token]');
     exit(64);
   }
+  /* lot 206dixseptier: the confined worker cannot write outside its
+     working folder, but its story lives INSIDE it: every step of
+     the boot and of the loop lands in worker-debug.log at the root
+     of the workDir, and the parent relays the lines to its own
+     debug log, a mute child tells its silence instead of costing a
+     guess */
+  File? _workerDebugLog;
+  void wlog(String line) {
+    try {
+      _workerDebugLog ??= File('$workDir/worker-debug.log');
+      _workerDebugLog!.writeAsStringSync(
+          '${DateTime.now().toIso8601String()} $line\n',
+          mode: FileMode.append);
+    } catch (_) {
+      /* the log never breaks the worker */
+    }
+  }
+
+  wlog('worker up token=$token');
+  /* lot 206dixseptier: the init of pdfium rides the log too, a hang
+     or a throw of the native loader reads here */
   await pdfrxFlutterInitialize();
+  wlog('pdfium ready');
   final docs = <String, PdfDocument>{};
   final inDir = Directory('$workDir/in');
   final outDir = Directory('$workDir/out');
   inDir.createSync(recursive: true);
   outDir.createSync(recursive: true);
+  wlog('folders ready');
 
   Future<Map<String, dynamic>> handle(Map<String, dynamic> r) async {
     final cmd = r['cmd'];
@@ -352,11 +375,23 @@ Future<void> runPdfWorker(List<String> args) async {
     return {'ok': false, 'error': 'unknown cmd'};
   }
 
+  /* lot 206dixseptier: the throttles of the error lines of the
+     scan, a broken folder or a half written request would spam the
+     log every twenty milliseconds */
+  int _scanErrors = 0;
+  int _reqErrors = 0;
+
   Future<void> scan() async {
     List<File> files;
     try {
       files = inDir.listSync().whereType<File>().toList();
-    } catch (_) {
+    } catch (e) {
+      /* lot 206dixseptier: a poll that cannot read its folder says
+         so, the silence of a mute child reads here */
+      if (_scanErrors < 10) {
+        _scanErrors++;
+        wlog('scan failed: $e');
+      }
       return;
     }
     final prefix = 'req-$token-';
@@ -372,16 +407,26 @@ Future<void> runPdfWorker(List<String> args) async {
           continue;
         }
         final id = r['id'];
+        /* lot 206dixseptier: a request rides the log before its
+           handler, a hang of the open or of the render reads here */
+        wlog('request id=$id cmd=${r['cmd']} seen');
         final res = await handle(r);
         if (id is int) {
           res['id'] = id;
           res['token'] = token;
           File('${outDir.path}/${responseFileName(token, id)}')
               .writeAsStringSync(jsonEncode(res));
+          wlog('answer id=$id written');
         }
         f.deleteSync();
-      } catch (_) {
+      } catch (e) {
         /* a half written request waits the next pass */
+        /* lot 206dixseptier: a handler that dies says its reason,
+           throttled like the scan */
+        if (_reqErrors < 10) {
+          _reqErrors++;
+          wlog('request failed: $e');
+        }
       }
     }
   }
