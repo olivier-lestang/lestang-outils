@@ -11,6 +11,9 @@
 /* the action GUID of the Authenticode check lives here, wintrust.h
    declares the calls only */
 #include <softpub.h>
+/* the AppContainer profile of the lot 204: the calls live in userenv */
+#include <userenv.h>
+#include <objbase.h>
 
 #include <cstdio>
 #include <filesystem>
@@ -20,6 +23,22 @@
 namespace {
 
 HANDLE g_job = nullptr;
+
+// The AppContainer profile of every confined child ( lot 204 ). The
+// profile is created once per user, its folder is the only place of
+// the user profile a child can reach. An AppContainer adds a second
+// principal to the token of the child: the OS itself refuses every
+// resource whose DACL carries no ACE for the container, the network
+// included, unless the spawn asks for the internetClient capability.
+constexpr wchar_t kContainerName[] = L"LestangOutils.Sandbox";
+constexpr wchar_t kContainerDescription[] =
+    L"Confinement of the Lestang Outils workers ( render and network )";
+
+PSID g_containerSid = nullptr;
+SID_AND_ATTRIBUTES g_netCapability = {};
+bool g_netCapabilityReady = false;
+bool g_exeDirGranted = false;
+std::wstring g_containerDir;
 
 std::wstring ToWide(const std::string &s) {
   if (s.empty()) return std::wstring();
@@ -66,67 +85,180 @@ void EnsureJob() {
                           sizeof(ext));
 }
 
-// A low integrity token: the child cannot write outside the low
-// integrity locations ( its temp folder ) nor touch other apps.
-HANDLE LowIntegrityToken() {
-  HANDLE token = nullptr;
-  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_DUPLICATE, &token)) {
-    return nullptr;
+// Creates the AppContainer profile once and caches its SID ( lot
+// 204 ). Without the profile no child starts: the spawn answers 0
+// and the Dart side falls back to its in-process path.
+bool EnsureContainer() {
+  if (g_containerSid != nullptr) return true;
+  PSID sid = nullptr;
+  const LONG created = CreateAppContainerProfile(
+      kContainerName, kContainerName, kContainerDescription, nullptr, 0,
+      &sid);
+  if (FAILED(created)) {
+    if (created != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)) return false;
+    sid = nullptr;
+    if (FAILED(DeriveAppContainerSidFromAppContainerName(kContainerName,
+                                                         &sid))) {
+      return false;
+    }
   }
-  HANDLE primary = nullptr;
-  if (!DuplicateTokenEx(token, 0, nullptr, SecurityIdentification,
-                        TokenPrimary, &primary)) {
-    CloseHandle(token);
-    return nullptr;
-  }
-  CloseHandle(token);
-  PSID lowSid = nullptr;
-  if (!ConvertStringSidToSidW(L"S-1-16-4096", &lowSid)) {
-    CloseHandle(primary);
-    return nullptr;
-  }
-  const DWORD sidLen = GetLengthSid(lowSid);
-  const DWORD bufSize = static_cast<DWORD>(sizeof(TOKEN_MANDATORY_LABEL)) + sidLen;
-  std::vector<BYTE> buf(bufSize);
-  auto *tml = reinterpret_cast<TOKEN_MANDATORY_LABEL *>(buf.data());
-  tml->Label.Attributes = SE_GROUP_INTEGRITY;
-  tml->Label.Sid = reinterpret_cast<PSID>(buf.data() + sizeof(TOKEN_MANDATORY_LABEL));
-  CopySid(sidLen, tml->Label.Sid, lowSid);
-  const BOOL set = SetTokenInformation(primary, TokenIntegrityLevel,
-                                       buf.data(), bufSize);
-  LocalFree(lowSid);
-  if (!set) {
-    CloseHandle(primary);
-    return nullptr;
-  }
-  return primary;
+  g_containerSid = sid;
+  return true;
 }
 
-// Spawns the child inside the Job Object with the low integrity
-// token ( lot 191, fail closed ): without the token or when the job
-// refuses the process, the child is killed at once and the spawn
-// answers 0, the caller falls back to the in-process render. No
+// The SID of the internetClient capability: the only network grant
+// of the net worker, outbound connections alone, no listening
+// socket, no inbound flow, no private network. The derived arrays
+// are freed, the capability SID stays cached for the process.
+bool EnsureNetCapability() {
+  if (g_netCapabilityReady) return true;
+  if (!EnsureContainer()) return false;
+  PSID *caps = nullptr;
+  DWORD capCount = 0;
+  PSID *groups = nullptr;
+  DWORD groupCount = 0;
+  if (!DeriveCapabilitySidsFromName(L"internetClient", &groups,
+                                    &groupCount, &caps, &capCount)) {
+    return false;
+  }
+  if (capCount < 1 || caps == nullptr || caps[0] == nullptr) {
+    if (caps != nullptr) {
+      for (DWORD i = 0; i < capCount; i++) LocalFree(caps[i]);
+      LocalFree(caps);
+    }
+    if (groups != nullptr) {
+      for (DWORD i = 0; i < groupCount; i++) LocalFree(groups[i]);
+      LocalFree(groups);
+    }
+    return false;
+  }
+  g_netCapability.Sid = caps[0];
+  g_netCapability.Attributes = SE_GROUP_ENABLED;
+  g_netCapabilityReady = true;
+  for (DWORD i = 1; i < capCount; i++) LocalFree(caps[i]);
+  LocalFree(caps);
+  for (DWORD i = 0; i < groupCount; i++) LocalFree(groups[i]);
+  LocalFree(groups);
+  return true;
+}
+
+// The profile folder of the container ( lot 204 ): the only folder
+// of the user profile a child reaches, the working directories of
+// the workers live inside. Asked once, cached for the process.
+std::wstring ContainerDir() {
+  if (!g_containerDir.empty()) return g_containerDir;
+  if (!EnsureContainer()) return std::wstring();
+  PWSTR dir = nullptr;
+  if (FAILED(GetAppContainerFolderPath(g_containerSid, &dir)) ||
+      dir == nullptr) {
+    return std::wstring();
+  }
+  g_containerDir = dir;
+  CoTaskMemFree(dir);
+  return g_containerDir;
+}
+
+// Appends one ACE for the container SID to the DACL of a path ( the
+// existing ACEs stay, the write is additive ): an AppContainer
+// reads a file only when its SID carries an allow ACE.
+bool GrantContainerAccess(const std::wstring &path, DWORD access,
+                          bool inherit) {
+  if (!EnsureContainer()) return false;
+  PACL dacl = nullptr;
+  const DWORD got = GetNamedSecurityInfoW(
+      path.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr,
+      nullptr, &dacl, nullptr, nullptr);
+  if (got != ERROR_SUCCESS) return false;
+  EXPLICIT_ACCESSW ea = {};
+  ea.grfAccessPermissions = access;
+  ea.grfAccessMode = GRANT_ACCESS;
+  ea.grfInheritance =
+      inherit ? SUB_CONTAINERS_AND_OBJECTS_INHERIT : NO_INHERITANCE;
+  BuildTrusteeWithSidW(&ea.Trustee, g_containerSid);
+  ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+  PACL merged = nullptr;
+  const DWORD set = SetEntriesInAclW(1, &ea, dacl, &merged);
+  LocalFree(dacl);
+  if (set != ERROR_SUCCESS || merged == nullptr) return false;
+  const DWORD done = SetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT,
+                                           DACL_SECURITY_INFORMATION, merged,
+                                           nullptr, nullptr, nullptr);
+  LocalFree(merged);
+  return done == ERROR_SUCCESS;
+}
+
+// Grants read and execute on the whole folder of the executable to
+// the container ( lot 204 ): the child loads the exe, the engine
+// and the plugin libraries from there. Walked once per process run,
+// the ACEs persist on the installed tree.
+bool GrantExeDirTree(const std::wstring &exe) {
+  if (g_exeDirGranted) return true;
+  std::error_code ec;
+  const std::filesystem::path root = std::filesystem::path(exe).parent_path();
+  if (!std::filesystem::is_directory(root, ec) || ec) return false;
+  if (!GrantContainerAccess(root.wstring(), GENERIC_READ | GENERIC_EXECUTE,
+                            true)) {
+    return false;
+  }
+  for (auto &entry : std::filesystem::recursive_directory_iterator(
+           root, std::filesystem::directory_options::skip_permission_denied,
+           ec)) {
+    const bool isDir = entry.is_directory(ec);
+    if (ec) return false;
+    if (!GrantContainerAccess(entry.path().wstring(),
+                              GENERIC_READ | GENERIC_EXECUTE, isDir)) {
+      return false;
+    }
+  }
+  if (ec) return false;
+  g_exeDirGranted = true;
+  return true;
+}
+
+// Spawns the child inside the Job Object and the AppContainer ( lot
+// 191 + 204, fail closed ): without the container, without the
+// capability the net profile asks for, when the working tree cannot
+// be granted or when the job refuses the process, the spawn answers
+// 0 and the caller falls back to its in-process path. No
 // unconfined child ever runs.
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
-            const std::string &workDir, bool *usedLowIntegrity) {
+            const std::string &workDir, bool net) {
   EnsureJob();
-  if (!g_job) return 0;
+  if (g_job == nullptr) return 0;
+  if (!EnsureContainer()) return 0;
+  if (net && !EnsureNetCapability()) return 0;
+  if (!GrantExeDirTree(ToWide(exe))) return 0;
   std::wstring cmd = L"\"" + ToWide(exe) + L"\"";
   for (const auto &a : args) {
     cmd += L" \"" + ToWide(a) + L"\"";
   }
   const std::wstring dir = workDir.empty() ? std::wstring() : ToWide(workDir);
-  STARTUPINFOW si = {};
-  si.cb = sizeof(si);
+  STARTUPINFOEXW si = {};
+  si.StartupInfo.cb = sizeof(si);
   PROCESS_INFORMATION pi = {};
-  HANDLE primary = LowIntegrityToken();
-  if (!primary) return 0; /* fail closed: no low integrity, no child */
-  const BOOL ok = CreateProcessWithTokenW(
-      primary, 0, ToWide(exe).c_str(), cmd.data(), 0, nullptr,
-      dir.empty() ? nullptr : dir.c_str(), &si, &pi);
-  CloseHandle(primary);
+  SIZE_T attrSize = 0;
+  InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+  std::vector<BYTE> attrBuf(attrSize);
+  auto *attrs =
+      reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
+  if (!InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize)) return 0;
+  SECURITY_CAPABILITIES caps = {};
+  caps.AppContainerSid = g_containerSid;
+  caps.Capabilities = net ? &g_netCapability : nullptr;
+  caps.CapabilityCount = net ? 1u : 0u;
+  caps.Reserved = 0;
+  if (!UpdateProcThreadAttribute(
+          attrs, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &caps,
+          sizeof(caps), nullptr, nullptr)) {
+    DeleteProcThreadAttributeList(attrs);
+    return 0;
+  }
+  const BOOL ok = CreateProcessW(
+      ToWide(exe).c_str(), cmd.data(), nullptr, nullptr, FALSE,
+      EXTENDED_STARTUPINFO_PRESENT, nullptr,
+      dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
+  DeleteProcThreadAttributeList(attrs);
   if (!ok) return 0;
-  if (usedLowIntegrity) *usedLowIntegrity = true;
   if (!AssignProcessToJobObject(g_job, pi.hProcess)) {
     /* fail closed: a process the job refuses is terminated at once */
     TerminateProcess(pi.hProcess, 1);
@@ -161,9 +293,16 @@ bool HardenDir(const std::wstring &root) {
     LocalFree(systemSid);
     return false;
   }
-  EXPLICIT_ACCESSW ea[3] = {};
-  PSID sids[3] = {userSid, systemSid, adminsSid};
-  for (int i = 0; i < 3; i++) {
+  EXPLICIT_ACCESSW ea[4] = {};
+  PSID sids[4] = {userSid, systemSid, adminsSid, nullptr};
+  int count = 3;
+  /* lot 204: the container SID rides along, the confined child is
+     the only other principal allowed in the working folder */
+  if (EnsureContainer()) {
+    sids[3] = g_containerSid;
+    count = 4;
+  }
+  for (int i = 0; i < count; i++) {
     BuildTrusteeWithSidW(&ea[i].Trustee, sids[i]);
     ea[i].Trustee.TrusteeForm = TRUSTEE_IS_SID;
     ea[i].Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
@@ -172,7 +311,7 @@ bool HardenDir(const std::wstring &root) {
     ea[i].grfAccessMode = SET_ACCESS;
   }
   PACL dacl = nullptr;
-  DWORD res = SetEntriesInAclW(3, ea, nullptr, &dacl);
+  DWORD res = SetEntriesInAclW(count, ea, nullptr, &dacl);
   LocalFree(systemSid);
   LocalFree(adminsSid);
   if (res != ERROR_SUCCESS || !dacl) return false;
@@ -223,6 +362,14 @@ flutter::EncodableMap CheckChild(DWORD pid) {
         r[flutter::EncodableValue("integrity")] =
             flutter::EncodableValue(static_cast<int>(level));
       }
+    }
+    /* lot 204: the token of the child must carry its AppContainer */
+    BOOL isContainer = FALSE;
+    DWORD acLen = 0;
+    if (GetTokenInformation(tok, TokenIsAppContainer, &isContainer,
+                           sizeof(isContainer), &acLen)) {
+      r[flutter::EncodableValue("appContainer")] =
+          flutter::EncodableValue(isContainer != FALSE);
     }
     CloseHandle(tok);
   }
@@ -316,6 +463,7 @@ void HandleCall(
     const auto *args = std::get_if<flutter::EncodableMap>(call.arguments());
     std::string exe, workDir;
     std::vector<std::string> argv;
+    bool net = false;
     if (args) {
       for (const auto &kv : *args) {
         const auto *k = std::get_if<std::string>(&kv.first);
@@ -324,6 +472,8 @@ void HandleCall(
           if (const auto *v = std::get_if<std::string>(&kv.second)) exe = *v;
         } else if (*k == "workDir") {
           if (const auto *v = std::get_if<std::string>(&kv.second)) workDir = *v;
+        } else if (*k == "net") {
+          if (const auto *v = std::get_if<bool>(&kv.second)) net = *v;
         } else if (*k == "args") {
           if (const auto *v = std::get_if<flutter::EncodableList>(&kv.second)) {
             for (const auto &e : *v) {
@@ -333,8 +483,7 @@ void HandleCall(
         }
       }
     }
-    bool low = false;
-    const DWORD pid = Spawn(exe, argv, workDir, &low);
+    const DWORD pid = Spawn(exe, argv, workDir, net);
     if (pid == 0) {
       result->Error("spawn_failed",
                     "CreateProcess failed or confinement refused (fail closed)");
@@ -342,8 +491,18 @@ void HandleCall(
     }
     flutter::EncodableMap r;
     r[flutter::EncodableValue("pid")] = flutter::EncodableValue(static_cast<int>(pid));
-    r[flutter::EncodableValue("lowIntegrity")] = flutter::EncodableValue(low);
+    r[flutter::EncodableValue("appContainer")] = flutter::EncodableValue(true);
     result->Success(flutter::EncodableValue(r));
+  } else if (call.method_name() == "containerTemp") {
+    /* lot 204: the profile folder of the container, the working
+       directories of the workers must live inside it */
+    const std::wstring dir = ContainerDir();
+    if (dir.empty()) {
+      result->Error("no_container",
+                    "The AppContainer profile is not available on this machine");
+    } else {
+      result->Success(flutter::EncodableValue(ToUtf8(dir)));
+    }
   } else if (call.method_name() == "kill") {
     const auto *args = std::get_if<flutter::EncodableMap>(call.arguments());
     int pid = 0;
