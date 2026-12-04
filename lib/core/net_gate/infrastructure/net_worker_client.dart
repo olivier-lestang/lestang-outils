@@ -47,8 +47,8 @@ class NetWorkerClient implements NetTransport {
        the child reaches ( the system temp is not one ); without the
        container the spawn fails closed and the gate falls back to
        the direct transport */
-    final base = await containerWorkDir() ?? Directory.systemTemp;
-    final workDir = await base.createTemp('lestang-net-');
+    final basePath = await containerWorkDir() ?? Directory.systemTemp.path;
+    final workDir = await Directory(basePath).createTemp('lestang-net-');
     final token = newSessionToken();
     await hardenSandboxDir(workDir.path);
     final profile = SandboxProfile.forCurrent(
