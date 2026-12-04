@@ -599,9 +599,14 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   @override
   Widget build(BuildContext context) {
     final t = widget.translator;
-    return GlassCard(
-        full: true,
-        padding: 20,
+    /* lot 206septier: the glass shell of the tool was a panel the
+       size of the window ( blur, rounded corners, shadow, accent
+       bar ) and it read as a dead block behind the document: the
+       build paints the content straight on the tool zone now, the
+       20 px margin of the old card stays so the layout keeps its
+       breath */
+    return Padding(
+        padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(t('pdf-pages-titre'),
               style: const TextStyle(
