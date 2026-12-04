@@ -1,12 +1,17 @@
-# CI of Lestang Outils ( lot 147 ): on every push and pull request on
-# main, the analyzer and the test suite run on a fresh runner, like
-# the big teams do. The desktop targets are built by the releases,
-# the web target by the pages.
+# CI of Lestang Outils ( lot 147, the trigger of the lot 206nonier ):
+# on every push and pull request on main, plus every push of the
+# working branch pdf-162, the analyzer and the test suite run on a
+# fresh Linux runner, like the big teams do. The lot 206nonier
+# opens the runner to the lots before the run of Windows: the app
+# stays compatible with Windows, Linux, macOS and Android, the
+# analyzer and the tests of Linux answer first ( a PdfImage, a
+# null crop never reach the machine of the user ). The desktop
+# targets are built by the releases, the web target by the pages.
 name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, pdf-162]
   pull_request:
     branches: [main]
 
