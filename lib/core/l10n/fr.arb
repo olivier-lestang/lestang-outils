@@ -423,6 +423,8 @@
   "lune-dernier-quartier": "Dernier quartier",
   "lune-dernier-croissant": "Dernier croissant",
   "ordre-categories": "Ordre des catégories",
+  "categories-installables": "Catégories installables",
+  "categorie-installable-aide": "Non installée : ses données ne sont pas chargées ( l'installeur pourra les retirer du paquet ).",
   "afficher": "Afficher",
   "masquer": "Masquer",
   "qr": "QR",

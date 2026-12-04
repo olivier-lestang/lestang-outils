@@ -423,6 +423,8 @@
   "lune-dernier-quartier": "下弦月",
   "lune-dernier-croissant": "残月",
   "ordre-categories": "分类顺序",
+  "categories-installables": "可安装的类别",
+  "categorie-installable-aide": "未安装：不加载其数据（未来的安装程序可以将其从包中移除）。",
   "afficher": "显示",
   "masquer": "隐藏",
   "qr": "二维码",

@@ -289,6 +289,8 @@
   "dlg-filtrer": "Filtra le città",
   "editer": "Modificare",
   "ordre-categories": "Ordine delle categorie",
+  "categories-installables": "Categorie installabili",
+  "categorie-installable-aide": "Non installata: i suoi dati non vengono caricati ( un futuro installer potrà rimuoverla dal pacchetto ).",
   "afficher": "Mostrare",
   "masquer": "Nascondere",
   "qr": "QR",

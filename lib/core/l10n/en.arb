@@ -423,6 +423,8 @@
   "lune-dernier-quartier": "Last quarter",
   "lune-dernier-croissant": "Waning crescent",
   "ordre-categories": "Category order",
+  "categories-installables": "Installable categories",
+  "categorie-installable-aide": "Not installed: its data is not loaded ( a future installer can drop it from the package ).",
   "afficher": "Show",
   "masquer": "Hide",
   "qr": "QR",

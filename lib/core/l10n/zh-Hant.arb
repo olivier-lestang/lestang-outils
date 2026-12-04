@@ -423,6 +423,8 @@
   "lune-dernier-quartier": "下弦月",
   "lune-dernier-croissant": "殘月",
   "ordre-categories": "分類順序",
+  "categories-installables": "可安裝的類別",
+  "categorie-installable-aide": "未安裝：不載入其資料（未來的安裝程式可以將其從套件中移除）。",
   "afficher": "顯示",
   "masquer": "隱藏",
   "qr": "二維碼",

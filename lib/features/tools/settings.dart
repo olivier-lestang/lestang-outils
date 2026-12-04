@@ -11,7 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/core/backup.dart';
-import 'package:lestang_outils/core/card_registry.dart' show categoryKeys;
+import 'package:lestang_outils/core/card_registry.dart'
+    show categoryKeys, categorySpecs;
 import 'package:lestang_outils/core/frame_time.dart' show BlurMode, frameTimes;
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart' show registerPdfReader;
@@ -40,13 +41,17 @@ class SettingsScreen extends StatefulWidget {
   final AppThemeMode theme;
   final List<String> categoryOrder;
   final Set<String> hiddenCategories;
+  /* the installed categories ( lot 194 ) */
+  final Set<String> installedCategories;
   final void Function(String language) onLanguage;
   final void Function(AppThemeMode theme) onTheme;
   final void Function(List<String> order) onCategoryOrder;
   final void Function(Set<String> hidden) onHiddenCategories;
+  final void Function(Set<String> installed) onInstalledCategories;
   const SettingsScreen(this.language, this.theme, this.categoryOrder,
       this.hiddenCategories, this.onLanguage, this.onTheme,
-      this.onCategoryOrder, this.onHiddenCategories,
+      this.onCategoryOrder, this.onHiddenCategories, this.installedCategories,
+      this.onInstalledCategories,
       {super.key});
 
   @override
@@ -380,6 +385,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
             '${categoryKeys.length}',
             style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       ),
+      const SizedBox(height: 16),
+      /* lot 194: the installable categories ( conjugation, HSK,
+         internet ): the user chooses to install them or not; a
+         category that is not installed hides from the panel and its
+         data is not loaded, a future installer can drop it from the
+         package */
+      Text(t('categories-installables'),
+          style: const TextStyle(fontWeight: FontWeight.w600)),
+      Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 6),
+        child: Text(t('categorie-installable-aide'),
+            style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
+      ),
+      for (final spec in categorySpecs.values)
+        if (spec.installable)
+          SwitchListTile(
+            dense: true,
+            value: widget.installedCategories.contains(spec.key),
+            onChanged: (v) {
+              final set = {...widget.installedCategories};
+              if (v) {
+                set.add(spec.key);
+              } else {
+                set.remove(spec.key);
+              }
+              widget.onInstalledCategories(set);
+            },
+            title: Text(t(spec.key)),
+          ),
       const SizedBox(height: 16),
       /* the default PDF viewer of Windows ( lot 185 ): define the
          app, check the association now, or let the mini module of
