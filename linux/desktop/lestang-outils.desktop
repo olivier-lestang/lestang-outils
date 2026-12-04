@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+# lot 213: the toolbox is the secondary app, this entry runs the same
+# binary with --toolbox, under the plain application id and the blue
+# icon, so the taskbar shows it apart from the editor.
+Name=Lestang - Boîte à outils
+Comment=Boîte à outils de Lestang Outils ( conjugaisons, cartes, météo )
+Exec=lestang_outils --toolbox
+Icon=lestang-outils
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+StartupWMClass=com.example.lestangOutils
