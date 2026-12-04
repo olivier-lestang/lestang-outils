@@ -13,7 +13,10 @@ void main() {
   group('foldForSearch', () {
     test('case, accents and whitespace runs collapse', () {
       final f = foldForSearch('  Héritage   DE\tl\nÉlu ');
-      expect(f.text, ' heritage de elu');
+      /* the whitespace runs collapse, the leading and the trailing
+         one keep one space each, the map stays code unit per code
+         unit */
+      expect(f.text, ' heritage de l elu ');
       /* every folded code unit walks back to its original index */
       expect(f.map.length, f.text.length);
       expect(f.map[1], 2); /* h of heritage was at index 2 */
@@ -73,10 +76,12 @@ void main() {
 
   group('coordinate frames', () {
     test('baseToDisplay turns the quarter turns', () {
+      /* the odd turns swap the sides of the display: a base page of
+         100 by 200 shows 200 wide once turned a quarter or three */
       expect(baseToDisplay(10, 20, 0, 100, 200), [10, 20]);
-      expect(baseToDisplay(10, 20, 1, 100, 200), [80, 10]);
+      expect(baseToDisplay(10, 20, 1, 200, 100), [180, 10]);
       expect(baseToDisplay(10, 20, 2, 100, 200), [90, 180]);
-      expect(baseToDisplay(10, 20, 3, 100, 200), [20, 90]);
+      expect(baseToDisplay(10, 20, 3, 200, 100), [20, 90]);
     });
 
     test('pdfRectToDisplay flips the y axis at rest', () {
