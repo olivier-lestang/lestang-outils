@@ -47,8 +47,11 @@ Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
    full page, and pdfrx answers the pixels of the crop alone (
    its fullWidth keeps the scale ). The clamp of the lot 205 stays:
    a giant zoom never crosses the sane buffer. No dart:math here,
-   two ifs keep the min and the floor of every edge. */
-Future<PdfPageImage?> _renderCrop(
+   two ifs keep the min and the floor of every edge.
+   Lot 206nonier: pdfrx 3.2.0 names its rendered image PdfImage (
+   the PdfPageImage of the old docs does not exist ), the answer
+   of render is a Future<PdfImage?>. */
+Future<PdfImage?> _renderCrop(
     PdfPage p, List<double> pts, double scale, bool swap) async {
   final dispW = swap ? p.height : p.width;
   final dispH = swap ? p.width : p.height;
@@ -204,6 +207,13 @@ Future<void> runPdfWorker(List<String> args) async {
            reads sharp and the encode of the worker drops a notch */
         final jpeg = bgraToJpeg(
             (pixels, rendered.width, rendered.height, 80));
+        /* lot 206nonier: the PdfImage of pdfrx carries the raw
+           buffer, its contract asks a dispose after use: the
+           native memory of every tile leaves with the encode done,
+           the peak of the worker stays flat ( the encode reads the
+           pixels before, the copy of the invert path owns its
+           bytes ) */
+        rendered.dispose();
         if (jpeg == null) return {'ok': false, 'error': 'render failed'};
         return {'ok': true, 'jpeg': base64Encode(jpeg)};
       } catch (e) {
