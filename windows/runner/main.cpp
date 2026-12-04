@@ -183,14 +183,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
   }
 
-  /* lot 212: the standalone editor window ( --pdf-editor ) tells
-     its own identity to the shell: the taskbar and the Task Manager
-     of Windows group the windows by AppUserModel ID, the editor
-     gets its own group apart from the main app. The main window
-     keeps the default ID of the process, its pinned shortcut and
-     its taskbar button never move. The call sits before any window
-     exists, the window of the editor is born inside its own
-     group. */
+  /* lot 212, lot 213: the editor window tells its own identity to
+     the shell: the taskbar and the Task Manager of Windows group
+     the windows by AppUserModel ID, the editor ( the main app since
+     the lot 213, the default launch ) gets its own group apart
+     from the toolbox ( --toolbox ). The toolbox window keeps the
+     default ID of the process, its pinned shortcut and its taskbar
+     button never move. The call sits before any window exists, the
+     window of the editor is born inside its own group. */
   const bool editor_launch =
       app_identity::IsEditorLaunch(command_line_arguments);
   if (editor_launch) {
@@ -228,9 +228,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   window.SetQuitOnClose(true);
 
-  /* lot 212: the editor window dresses itself with the red icon of
-     the editor and its relaunch identity ( a pin or a jump list
-     relaunches --pdf-editor, never the main app ) */
+  /* lot 212, lot 213: the editor window dresses itself with the
+     red icon of the editor and its relaunch identity ( a pin or a
+     jump list relaunches the editor, the default launch, never
+     the toolbox ) */
   if (editor_launch) {
     app_identity::DressEditorWindow(window.GetHandle());
   }
