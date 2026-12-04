@@ -115,6 +115,8 @@
   "pdf-defaut-inconnu": "No se pudo leer la asociación en el registro.",
   "pdf-defaut-fermer": "Cerrar",
   "pdf-editeur-ouverture-echec": "No se pudo abrir la ventana del editor de PDF.",
+  "pdf-editeur-bouton": "Editor de PDF",
+  "pdf-editeur-bouton-aide": "Abre la ventana del editor de PDF",
   "pdf-infos": "Infos",
   "pdf-infos-titre": "Información del documento",
   "pdf-doc-fichier": "Archivo",
