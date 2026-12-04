@@ -193,6 +193,22 @@ Future<void> runPdfWorker(List<String> args) async {
         if (rendered == null) {
           return {'ok': false, 'error': 'render failed'};
         }
+        /* lot 206douzecier: a raw render answers the BGRA buffer
+           alone, no encoder rides the tile: pdfium renders the clip
+           natively in a blink, while the pure Dart JPEG of the
+           crop of a zoomed page ( around 1.7 megapixels ) asked
+           half a minute to minutes of the debug VM, the tile
+           never landed inside the window of the client. The parent
+           uploads the bytes to the gpu, the zoom reads sharp
+           behind the debounce, the small base tiles keep the JPEG
+           road of the lot 181 */
+        if (r['raw'] == true) {
+          final w = rendered.width;
+          final h = rendered.height;
+          final b64 = base64Encode(rendered.pixels);
+          rendered.dispose();
+          return {'ok': true, 'raw': b64, 'w': w, 'h': h};
+        }
         /* lot 206: the inversion died with the night mode, the
            plain pixels walk to the encoder without a copy: the
            peak of one boosted tile halves, the worker stays under
