@@ -1,17 +1,20 @@
-/* The Windows identity of the PDF editor ( lot 212, lot 213 ):
-   the taskbar of Windows groups the windows by AppUserModel ID and
-   the Task Manager by process. The editor rides the same
-   executable as the toolbox ( one binary, the lots 197 and 198
-   proved it ), so its separation rides an explicit AppUserModel ID
-   set on the editor process alone: since the lot 213 the editor is
-   the main app ( the default launch ), the toolbox ( --toolbox )
-   keeps the default ID, its pinned shortcut and its taskbar button
-   never move. The red icon of the editor never rides a .ico
+/* The Windows identity of the two roles ( lot 212, lot 213, lot
+   214 ): the taskbar of Windows groups the windows by AppUserModel
+   ID and the Task Manager by process. The editor and the tools
+   ride the same executable ( one binary, the lots 197 and 198
+   proved it, and since the lot 214 the file is LestangPdfEditor.exe
+   ), so their separation rides an explicit AppUserModel ID set on
+   each role process: the editor ( the main app, the default launch
+   ) under com.example.lestangOutils.PdfEditor, the tools (
+   --toolbox ) under com.example.lestangOutils.Tools, so the taskbar
+   shows the two applications apart and a pin of one never moves
+   the other. The red icon of the editor never rides a .ico
    compiled into the resources: the bytes of the icon pipeline live
    in editor_icon_data.cpp, they land once in the roaming folder of
    the user, and the caption, the taskbar, the alt tab, a pin and a
-   jump list all read the same file.
-   SPDX-License-Identifier: MIT. */
+   jump list all read the same file. The tools keep the blue icon
+   compiled into the exe resources ( the window class already wears
+   it ). SPDX-License-Identifier: MIT. */
 #include "app_identity.h"
 
 #include <propidl.h>      // PropVariantInit, PropVariantClear
@@ -24,11 +27,10 @@
 
 namespace app_identity {
 
-/* The arguments that keep the default ( blue ) identity of the
-   process: the toolbox since the lot 213 and the workers, which
-   never show a window of the app. Kept in sync with the Dart
-   layer: kToolboxArg and kNetWorkerArg of
-   lib/core/launch_modes.dart, kBootCheckArg of
+/* The argument of the tools role since the lot 213 ( --toolbox ),
+   and the arguments of the workers, which never show a window of
+   the app. Kept in sync with the Dart layer: kToolboxArg and
+   kNetWorkerArg of lib/core/launch_modes.dart, kBootCheckArg of
    lib/features/pdf_default ( the pdf worker never reaches this
    call, wWinMain returns before ). */
 const char kToolboxArg[] = "--toolbox";
@@ -44,9 +46,21 @@ namespace {
    ): one identity of the editor, three platforms. */
 const wchar_t kEditorAumid[] = L"com.example.lestangOutils.PdfEditor";
 
-/* The display name of the editor group of the taskbar, the name
-   the desktop shortcut of the editor already carries. */
-const wchar_t kEditorDisplayName[] = L"Lestang - \u00C9diteur PDF";
+/* The display name of the editor group of the taskbar ( lot 214:
+   "Éditeur de PDF" ), the name the desktop shortcut of the editor
+   already carries. */
+const wchar_t kEditorDisplayName[] = L"Lestang - \u00C9diteur de PDF";
+
+/* The AppUserModel ID of the tools role ( lot 214 ): unique on the
+   machine, the same string as the bundle id of the macOS tools
+   launcher ( kToolsLauncherBundleId of editor_launcher.dart ) and
+   the application id of the tools launch on Linux
+   ( my_application.cc ). */
+const wchar_t kToolsAumid[] = L"com.example.lestangOutils.Tools";
+
+/* The display name of the tools group of the taskbar ( lot 214 ),
+   the name the desktop shortcut of the tools carries. */
+const wchar_t kToolsDisplayName[] = L"Lestang - Outils";
 
 /* The folder of the app inside the roaming data of the user and
    the icon file the editor windows share. The roaming folder rides
@@ -117,7 +131,7 @@ void SetProperty(IPropertyStore* store, REFPROPERTYKEY key,
 
 bool IsEditorLaunch(const std::vector<std::string>& args) {
   /* lot 213: the editor is the main app, every launch is an editor
-     launch unless it asks for the toolbox or for a worker */
+     launch unless it asks for the tools or for a worker */
   for (const auto& arg : args) {
     if (arg == kToolboxArg || arg == kNetWorkerArg || arg == kBootCheckArg) {
       return false;
@@ -126,12 +140,28 @@ bool IsEditorLaunch(const std::vector<std::string>& args) {
   return true;
 }
 
+bool IsToolsLaunch(const std::vector<std::string>& args) {
+  /* lot 214: the tools role asks for --toolbox explicitly */
+  for (const auto& arg : args) {
+    if (arg == kToolboxArg) return true;
+  }
+  return false;
+}
+
 void ApplyEditorProcessIdentity() {
   /* the explicit AppUserModel ID of the editor process: the
      taskbar and the Task Manager group its windows apart from the
-     toolbox, the call sits before any window exists so the window
+     tools, the call sits before any window exists so the window
      of the editor is born inside its own group */
   ::SetCurrentProcessExplicitAppUserModelID(kEditorAumid);
+}
+
+void ApplyToolsProcessIdentity() {
+  /* lot 214: the tools process gets its own explicit AppUserModel
+     ID too: the exe is LestangPdfEditor.exe, the default ID of the
+     process would name the editor. The call sits before any window
+     exists, the tools window is born inside its own group */
+  ::SetCurrentProcessExplicitAppUserModelID(kToolsAumid);
 }
 
 void DressEditorWindow(HWND window) {
@@ -183,6 +213,36 @@ void DressEditorWindow(HWND window) {
     if (!icon_path.empty()) {
       SetProperty(store, PKEY_AppUserModel_RelaunchIcon, icon_path.c_str());
     }
+  }
+  store->Commit();
+  store->Release();
+}
+
+void DressToolsWindow(HWND window) {
+  /* lot 214: the tools window keeps the blue icon of the window
+     class ( the exe resources ), it only claims the relaunch
+     identity of its own taskbar group: a pin or a jump list
+     relaunches the tools ( the exe with --toolbox ), under the
+     tools name and the blue icon of the exe */
+  IPropertyStore* store = nullptr;
+  if (FAILED(::SHGetPropertyStoreForWindow(
+          window, __uuidof(IPropertyStore),
+          reinterpret_cast<void**>(&store))) ||
+      store == nullptr) {
+    return;
+  }
+  wchar_t exe[1024];
+  const DWORD exe_len = ::GetModuleFileNameW(nullptr, exe, 1024);
+  if (exe_len > 0 && exe_len < 1024) {
+    const std::wstring quoted =
+        L"\"" + std::wstring(exe, exe_len) + L"\" --toolbox";
+    SetProperty(store, PKEY_AppUserModel_RelaunchCommand, quoted.c_str());
+    SetProperty(store, PKEY_AppUserModel_RelaunchDisplayName,
+                kToolsDisplayName);
+    /* the icon of a pin: the resource of the exe itself, the blue
+       app icon compiled into the Runner.rc */
+    const std::wstring icon = std::wstring(exe, exe_len) + L",0";
+    SetProperty(store, PKEY_AppUserModel_RelaunchIcon, icon.c_str());
   }
   store->Commit();
   store->Release();
