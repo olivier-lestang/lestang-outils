@@ -673,6 +673,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                 categoryOrder:
                     visibleCategoryOrder(_catOrder, _catHidden, _catInstalled),
                 hiddenCategories: _catHidden,
+                /* lot 206octier: the bordeaux button of the panel
+                   raises the standalone editor window ( the
+                   hand-over of the lot 198 ) */
+                onOpenEditor: () => unawaited(_openEditorWindow(null)),
                 wide: _navKey() == 'accueil',
               ),
               const VerticalDivider(width: 0),
@@ -834,6 +838,7 @@ class SidePanel extends StatelessWidget {
       required this.translator,
       required this.categoryOrder,
       required this.hiddenCategories,
+      required this.onOpenEditor,
       this.wide = false});
 
   final int selected;
@@ -841,6 +846,11 @@ class SidePanel extends StatelessWidget {
   final Translator translator;
   final List<String> categoryOrder;
   final Set<String> hiddenCategories;
+  /* lot 206octier: the bordeaux button of the head of the panel
+     raises the standalone editor window, a second click hands
+     the window that already runs over the shoulder of the one
+     that asks ( the hand-over of the lot 198 ) */
+  final VoidCallback onOpenEditor;
   /* the panel widens while the home screen shows ( lot 142 ) */
   final bool wide;
 
@@ -870,6 +880,42 @@ class SidePanel extends StatelessWidget {
       );
 
   Widget _sep() => const Divider(height: 1, indent: 16, endIndent: 12);
+
+  /* lot 206octier: the dedicated button of the PDF editor, the
+     bordeaux of the house ( the palette of the app keeps its
+     blues, the editor stands out of the crowd of the tools ):
+     the icon centred over its short name, the same 52 px touch
+     target and the same margins as the buttons under it, the
+     tooltip tells the window it raises. The button lives outside
+     the categories: the editor is a window of its own, not a tool
+     of the page; the organiser card keeps its own shortcut under
+     its category ( the habits of the lot 198 stay ) */
+  Widget _editorButton() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Tooltip(
+          message: translator('pdf-editeur-bouton-aide'),
+          child: Material(
+            color: const Color(0xff800020),
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+                onTap: onOpenEditor,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    alignment: Alignment.center,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.picture_as_pdf,
+                          color: Colors.white),
+                      const SizedBox(height: 4),
+                      Text(translator('pdf-editeur-bouton'),
+                          style: const TextStyle(
+                              fontSize: kFsMicro,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white)),
+                    ]))),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -971,6 +1017,12 @@ class SidePanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            /* lot 206octier: the bordeaux button of the editor sits
+               at the head of the panel, above every category: the
+               editor window owns its own door, a click raises the
+               single window of the hand-over */
+            _editorButton(),
+            _sep(),
             /* one category per group of the panel: the header, then
                the rows of its cards; a separator between the groups */
             for (var g = 0; g < visible.length; g++) ...[
