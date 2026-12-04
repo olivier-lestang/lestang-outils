@@ -513,7 +513,18 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       _zoomBoostTimers[uid] = Timer(const Duration(milliseconds: 350), () {
         _zoomBoostTimers.remove(uid);
         if (!mounted || _zoomed == null) return;
-        setState(() => _zoomCrops[uid] = _zoomCropOf(uid));
+        /* lot 206nonier: the crop walks back to null when the zoom
+           sits under 1.05 again, the map never keeps a null value:
+           the key leaves instead, the item builder reads an absent
+           key like an empty crop */
+        setState(() {
+          final crop = _zoomCropOf(uid);
+          if (crop == null) {
+            _zoomCrops.remove(uid);
+          } else {
+            _zoomCrops[uid] = crop;
+          }
+        });
       });
     });
     return c;
