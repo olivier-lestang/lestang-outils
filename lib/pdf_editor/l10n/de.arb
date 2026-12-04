@@ -54,5 +54,6 @@
   "pdf-nav-zoom-moins": "Herauszoomen",
   "pdf-nav-zoom-plus": "Hineinzoomen",
   "pdf-nav-zoom-taux": "Zoomfaktor",
-  "pdf-nav-zoom-valeur": "Wert in %"
+  "pdf-nav-zoom-valeur": "Wert in %",
+  "pdf-rail-fermer": "Seitenleiste schließen"
 }
