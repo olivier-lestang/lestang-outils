@@ -54,5 +54,6 @@
   "pdf-nav-zoom-moins": "Reduzir zoom",
   "pdf-nav-zoom-plus": "Ampliar zoom",
   "pdf-nav-zoom-taux": "Nível de zoom",
-  "pdf-nav-zoom-valeur": "Valor em %"
+  "pdf-nav-zoom-valeur": "Valor em %",
+  "pdf-rail-fermer": "Fechar o painel de páginas"
 }
