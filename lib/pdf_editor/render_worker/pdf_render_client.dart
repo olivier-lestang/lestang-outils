@@ -262,15 +262,19 @@ class PdfRenderClient {
 
   /// Renders one page to JPEG inside the sandbox, [rotation] is
   /// the number of quarter turns baked into the pixels ( lot 182 ),
-  /// [invert] turns the pixels for the night mode ( lot 186 ).
+  /// [invert] turns the pixels for the night mode ( lot 186 ),
+  /// [crop] renders the visible area alone ( lot 206octier ): its
+  /// rect in display points ( left, top, width, height, the axes
+  /// already swapped by the rotation ), the tile stays the size
+  /// of the viewport whatever the zoom says.
   Future<Uint8List?> renderJpeg(
       String path, int page, double scale,
-      {int rotation = 0, bool invert = false}) async {
+      {int rotation = 0, bool invert = false, List<double>? crop}) async {
     final workerPath = _copies[path];
     if (workerPath == null) return null;
     try {
       final r = await _send(renderCmd(workerPath, page, scale,
-          rot: rotation, invert: invert));
+          rot: rotation, invert: invert, crop: crop));
       if (r['ok'] != true) return null;
       final j = r['jpeg'];
       return j is String ? base64Decode(j) : null;
