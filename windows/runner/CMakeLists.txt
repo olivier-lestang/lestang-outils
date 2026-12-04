@@ -35,6 +35,9 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+# lot 191/192: the hardened spawn, the DACL of the working folder,
+# the Authenticode check, the SHA-256 and the event log
+target_link_libraries(${BINARY_NAME} PRIVATE "wintrust.lib" "bcrypt.lib" "advapi32.lib" "crypt32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

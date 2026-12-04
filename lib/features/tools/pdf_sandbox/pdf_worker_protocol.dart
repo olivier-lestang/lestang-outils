@@ -7,7 +7,10 @@
    page with its hit rects in PDF page coordinates ), outline ( the
    bookmarks as nested maps ) and links ( the link annotations with
    their rects ), and the invert flag of the render for the night
-   mode. SPDX-License-Identifier: MIT. */
+   mode. The lot 187 adds the docinfo request ( the trust panel ),
+   the lot 191 adds the session token: the file names carry it and
+   every response repeats it, a file planted in the working folder
+   by another process cannot spoof an answer. SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 
 /// One document opened inside the worker.
@@ -43,11 +46,13 @@ class WorkerDoc {
   }
 }
 
-/// The name of the request file of one id.
-String requestFileName(int id) => 'req-$id.json';
+/// The name of the request file of one id inside one session
+/// ( lot 191 ): the token of the session rides in the name, the
+/// worker of another session never reads it.
+String requestFileName(String token, int id) => 'req-$token-$id.json';
 
-/// The name of the response file of one id.
-String responseFileName(int id) => 'res-$id.json';
+/// The name of the response file of one id inside one session.
+String responseFileName(String token, int id) => 'res-$token-$id.json';
 
 /// Encodes one request as a JSON line.
 String encodeRequest(Map<String, dynamic> r) => jsonEncode(r);
@@ -80,3 +85,9 @@ Map<String, dynamic> outlineCmd(String path) =>
 /// The links request ( lot 186 ): one map per link with page, rects
 /// in PDF page coordinates, url and dest.
 Map<String, dynamic> linksCmd(String path) => {'cmd': 'links', 'path': path};
+
+/// The docinfo request ( lot 187 ): the worker scans the raw bytes of
+/// the file ( Info dictionary, encryption, JavaScript, open action,
+/// signature ) and answers the map of a DocInfo.
+Map<String, dynamic> docInfoCmd(String path) =>
+    {'cmd': 'docinfo', 'path': path};

@@ -8,6 +8,12 @@
    text search ( the hits with their character rects ), the outline
    and the links, all read by pdfium inside the sandbox, plus the
    invert flag of the render for the night mode.
+   The lot 187 adds the docinfo request: the raw bytes of the file
+   are scanned ( latin1 plus the inflated streams ) by the pure
+   domain of pdf_docinfo. The lot 191 adds the session token: the
+   worker reads only the request files that carry its own token and
+   repeats the token in every response, a file planted in the
+   working folder by another process is ignored.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -18,6 +24,8 @@ import 'package:pdfrx/pdfrx.dart';
 
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show findHits, invertBgra, mergeRects;
+import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
+    show scanDocInfo;
 import 'package:lestang_outils/features/tools/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'pdf_worker_protocol.dart';
@@ -29,13 +37,41 @@ Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
       'children': [for (final c in n.children) outlineNodeToMap(c)],
     };
 
+/// Inflates the FlateDecode streams of a raw PDF text: the markers
+/// of the dangerous entries hide inside the compressed streams too.
+/// Only the chunks under 4 Mo are tried, a broken stream is skipped.
+String inflateStreams(String raw, List<int> bytes) {
+  final out = StringBuffer();
+  var pos = 0;
+  while (true) {
+    final k = raw.indexOf('stream', pos);
+    if (k < 0) break;
+    var a = k + 6;
+    if (a < raw.length && raw.codeUnitAt(a) == 13) a++;
+    if (a < raw.length && raw.codeUnitAt(a) == 10) a++;
+    final e = raw.indexOf('endstream', a);
+    if (e < 0) break;
+    pos = e + 9;
+    if (e - a > 4 * 1024 * 1024 || e <= a) continue;
+    try {
+      final dec = ZLibDecoder().decode(bytes.sublist(a, e));
+      out.write(latin1.decode(dec));
+    } catch (_) {
+      /* not a zlib stream: the next marker is looked for */
+    }
+  }
+  return out.toString();
+}
+
 /// Reads the requests of the in/ folder, answers in out/, forever.
 Future<void> runPdfWorker(List<String> args) async {
   final workDir = args.length > 1 && args.first == '--pdf-worker'
       ? args[1]
       : '';
+  /* lot 191: the session token comes with the working directory */
+  final token = args.length > 2 ? args[2] : '';
   if (workDir.isEmpty) {
-    stderr.writeln('usage: --pdf-worker <workDir>');
+    stderr.writeln('usage: --pdf-worker <workDir> [token]');
     exit(64);
   }
   await pdfrxFlutterInitialize();
@@ -187,6 +223,21 @@ Future<void> runPdfWorker(List<String> args) async {
         return {'ok': false, 'error': '$e'};
       }
     }
+    if (cmd == 'docinfo') {
+      /* lot 187: the trust panel, the raw bytes of the file scanned
+         by the pure domain, the page count from pdfium */
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      try {
+        final bytes = File(path).readAsBytesSync();
+        final raw = latin1.decode(bytes) + inflateStreams(latin1.decode(bytes), bytes);
+        final doc = docs[path];
+        final info = scanDocInfo(raw, pageCount: doc?.pages.length ?? 0);
+        return {'ok': true, 'info': info.toMap()};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
     if (cmd == 'close') {
       final path = r['path'];
       final doc = path is String ? docs.remove(path) : null;
@@ -203,10 +254,15 @@ Future<void> runPdfWorker(List<String> args) async {
     } catch (_) {
       return;
     }
+    final prefix = 'req-$token-';
     for (final f in files) {
+      /* lot 191: only the requests of this session are read, a
+         foreign file stays for its own worker */
+      final name = f.path.split(RegExp(r'[\\/]')).last;
+      if (!name.startsWith(prefix)) continue;
       try {
         final r = parseResponse(f.readAsStringSync());
-        if (r == null) {
+        if (r == null || r['token'] != token) {
           f.deleteSync();
           continue;
         }
@@ -214,7 +270,8 @@ Future<void> runPdfWorker(List<String> args) async {
         final res = await handle(r);
         if (id is int) {
           res['id'] = id;
-          File('${outDir.path}/${responseFileName(id)}')
+          res['token'] = token;
+          File('${outDir.path}/${responseFileName(token, id)}')
               .writeAsStringSync(jsonEncode(res));
         }
         f.deleteSync();

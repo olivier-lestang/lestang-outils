@@ -4,10 +4,19 @@
    directory. The lot 186 adds the reading calls: the text search,
    the outline and the links, parsed by the pure domain of
    pdf_reading, and the invert flag of the render ( night mode ).
+   The lot 187 adds the docinfo call ( the trust panel ).
+   The lot 191 hardens the channel: a random 128 bit session token
+   rides in every file name and every response, the working folder
+   is locked to the current user before the child starts, a
+   watchdog checks the confinement of the child every five seconds
+   and kills it on a violation ( onViolation ), the spawn itself is
+   fail closed ( SandboxedProcess refuses to start a child without
+   confinement ).
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
@@ -16,29 +25,55 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'pdf_worker_protocol.dart';
 
 class PdfRenderClient {
-  PdfRenderClient._(this.process, this.workDir) {
+  PdfRenderClient._(this.process, this.workDir, this.token) {
     Directory('$workDir/in').createSync(recursive: true);
     Directory('$workDir/out').createSync(recursive: true);
   }
 
   final SandboxedProcess process;
   final String workDir;
+
+  /// The session token of the lot 191: 16 random bytes as hex, it
+  /// rides in every file name and is validated in every response.
+  final String token;
   int _id = 0;
   Timer? _timer;
+  Timer? _watchdog;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
 
-  /// Spawns the worker inside the OS sandbox of the platform.
+  /// Called when the watchdog sees the child leave its confinement
+  /// ( lot 191 ): the client is already dead, the caller respawns.
+  void Function(String message)? onViolation;
+
+  /// Spawns the worker inside the OS sandbox of the platform. Throws
+  /// when no confinement is available ( lot 191, fail closed ): the
+  /// caller falls back to the in-process render.
   static Future<PdfRenderClient> start() async {
     final workDir = await Directory.systemTemp.createTemp('lestang-sandbox-');
+    final token = _newToken();
+    /* lot 191: the working folder is locked to the current user,
+       SYSTEM and Administrators before the child starts, a low
+       integrity process of another app cannot plant files in it */
+    await hardenSandboxDir(workDir.path);
     final profile = SandboxProfile.forCurrent(
         workDir: workDir.path, readDirs: [Directory.current.path]);
     final exe = Platform.resolvedExecutable;
     final proc = await SandboxedProcess.start(
-        profile, exe, ['--pdf-worker', workDir.path]);
-    final client = PdfRenderClient._(proc, workDir.path);
-    client._timer =
-        Timer.periodic(const Duration(milliseconds: 20), (_) => client._poll());
+        profile, exe, ['--pdf-worker', workDir.path, token]);
+    final client = PdfRenderClient._(proc, workDir.path, token);
+    client._timer = Timer.periodic(
+        const Duration(milliseconds: 20), (_) => client._poll());
+    /* lot 191: the watchdog walks the confinement of the child */
+    client._watchdog = Timer.periodic(
+        const Duration(seconds: 5), (_) => client._checkConfined());
     return client;
+  }
+
+  /// 16 random bytes as 32 hex characters.
+  static String _newToken() {
+    final r = Random.secure();
+    final b = List<int>.generate(16, (_) => r.nextInt(256));
+    return b.map((e) => e.toRadixString(16).padLeft(2, '0')).join();
   }
 
   void _poll() {
@@ -49,11 +84,19 @@ class PdfRenderClient {
     } catch (_) {
       return;
     }
+    final prefix = 'res-$token-';
     for (final f in files) {
       try {
+        /* lot 191: only the responses of this session are read, a
+           planted file is dropped without a look */
+        final name = f.path.split(RegExp(r'[\\/]')).last;
+        if (!name.startsWith(prefix)) {
+          f.deleteSync();
+          continue;
+        }
         final r = parseResponse(f.readAsStringSync());
         f.deleteSync();
-        if (r == null) continue;
+        if (r == null || r['token'] != token) continue;
         final id = r['id'];
         if (id is int) {
           final c = _pending.remove(id);
@@ -65,12 +108,46 @@ class PdfRenderClient {
     }
   }
 
+  /// The watchdog of the lot 191: the child must stay inside its job
+  /// and keep an integrity level at or below low ( 0x1000 ), a
+  /// violation kills it, fails the pending calls and wakes
+  /// onViolation.
+  Future<void> _checkConfined() async {
+    final pid = process.pid;
+    if (pid == null) return; /* spawned through Process.start */
+    final r = await checkSpawnedConfined(pid);
+    if (r == null) return;
+    final inJob = r['inJob'] == true;
+    final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
+    if (inJob && integrity <= 0x1000) return;
+    final msg =
+        'worker pid $pid out of confinement (inJob=$inJob integrity=$integrity)';
+    onViolation?.call(msg);
+    await _die();
+  }
+
+  Future<void> _die() async {
+    _timer?.cancel();
+    _watchdog?.cancel();
+    _timer = null;
+    _watchdog = null;
+    for (final c in _pending.values) {
+      c.complete({'ok': false, 'error': 'sandbox violation'});
+    }
+    _pending.clear();
+    await process.kill();
+    try {
+      Directory(workDir).deleteSync(recursive: true);
+    } catch (_) {}
+  }
+
   Future<Map<String, dynamic>> _send(Map<String, dynamic> r) {
     final id = ++_id;
     r['id'] = id;
+    r['token'] = token;
     final c = Completer<Map<String, dynamic>>();
     _pending[id] = c;
-    File('$workDir/in/${requestFileName(id)}')
+    File('$workDir/in/${requestFileName(token, id)}')
         .writeAsStringSync(encodeRequest(r));
     return c.future.timeout(const Duration(seconds: 60));
   }
@@ -149,6 +226,19 @@ class PdfRenderClient {
     }
   }
 
+  /// The raw trust information of the document ( lot 187 ), the
+  /// domain of pdf_docinfo parses the map.
+  Future<Map<String, dynamic>?> docInfoRaw(String path) async {
+    try {
+      final r = await _send(docInfoCmd(path));
+      if (r['ok'] != true) return null;
+      final m = r['info'];
+      return m is Map<String, dynamic> ? m : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> closeDoc(String path) async {
     try {
       await _send({'cmd': 'close', 'path': path});
@@ -156,14 +246,7 @@ class PdfRenderClient {
   }
 
   Future<void> dispose() async {
-    _timer?.cancel();
-    for (final c in _pending.values) {
-      c.complete({'ok': false, 'error': 'disposed'});
-    }
-    _pending.clear();
-    await process.kill();
-    try {
-      Directory(workDir).deleteSync(recursive: true);
-    } catch (_) {}
+    if (_timer == null && _watchdog == null) return;
+    await _die();
   }
 }

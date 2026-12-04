@@ -22,6 +22,9 @@ class SandboxedProcess {
   /// The pid when the native side spawned the child.
   final int? pid;
 
+  /* lot 191, fail closed: a child without confinement never starts,
+     the caller catches the StateError and falls back to the
+     in-process path */
   static Future<SandboxedProcess> start(
       SandboxProfile profile, String exe, List<String> args) async {
     if (profile.needsNativeSpawn) {
@@ -30,10 +33,18 @@ class SandboxedProcess {
         return SandboxedProcess._(
             profile: profile, process: null, pid: pid);
       }
-      /* the native side is absent ( old build ): plain spawn, the
-         caller reads the kind of the profile to warn the user */
+      /* the native side is absent ( old build ): no Job Object, no
+         child at all */
+      throw StateError('no native sandbox on this machine');
     }
     final cmd = SandboxCommand.wrap(profile, exe, args);
+    if (cmd == null &&
+        profile.kind != SandboxKind.appSandbox &&
+        profile.kind != SandboxKind.none) {
+      /* a profile that asks for a wrapper but gets none ( an old
+         build without the native channel ) spawns nothing */
+      throw StateError('no confinement wrapper for ${profile.kind}');
+    }
     final p = await Process.start(
       cmd != null ? cmd.first : exe,
       cmd != null ? cmd.sublist(1) : args,
