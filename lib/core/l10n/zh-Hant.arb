@@ -115,6 +115,8 @@
   "pdf-defaut-inconnu": "無法從登錄檔讀取關聯。",
   "pdf-defaut-fermer": "關閉",
   "pdf-editeur-ouverture-echec": "無法開啟 PDF 編輯器視窗。",
+  "pdf-editeur-bouton": "PDF 編輯器",
+  "pdf-editeur-bouton-aide": "開啟 PDF 編輯器視窗",
   "pdf-infos": "資訊",
   "pdf-infos-titre": "文件資訊",
   "pdf-doc-fichier": "檔案",
