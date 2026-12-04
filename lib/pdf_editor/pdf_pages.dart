@@ -346,6 +346,19 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      with a scale at one tells that the matrix never moves */
   int _wheelSeen = 0;
 
+  /* lot 206undecier: the diagnostics of the crop of the zoom view,
+     the same road as the wheel of the lot 206sextier: the pill of
+     the zoom counts the crops the debounce computes, the sharp
+     tiles that land and the answers that fail, with the size in K
+     of the last tile. Crops at zero point at the geometry or the
+     matrix, tiles that never land with no failure point at the
+     encode of the debug VM ( the tile walks in behind a wait ),
+     failures that climb point at the worker or the render */
+  int _cropSeen = 0;
+  int _cropGot = 0;
+  int _cropErr = 0;
+  int _cropKb = 0;
+
   /* the session file of the lot 184: a short delay after every
      change, a heartbeat every 15 seconds while a tab is dirty, the
      JSON survives a crash and comes back at the next start */
@@ -467,6 +480,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       _zoomed = index;
       _pageController = PageController(initialPage: index);
       _wheelSeen = 0;
+      /* lot 206undecier: the counters of the crop walk back to
+         zero with the wheel, every page of the zoom starts its own
+         read */
+      _cropSeen = 0;
+      _cropGot = 0;
+      _cropErr = 0;
+      _cropKb = 0;
     });
   }
 
@@ -490,6 +510,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     _zoomBoostTimers.clear();
     _zoomCrops.clear();
     _zoomGeom.clear();
+    /* lot 206undecier: the counters of the crop leave with the
+       zoom view, the next session starts its own read */
+    _cropSeen = 0;
+    _cropGot = 0;
+    _cropErr = 0;
+    _cropKb = 0;
     final ctrls = List.of(_zoomCtrls.values);
     _zoomCtrls.clear();
     if (ctrls.isNotEmpty) {
@@ -523,6 +549,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
             _zoomCrops.remove(uid);
           } else {
             _zoomCrops[uid] = crop;
+            /* lot 206undecier: the debounce asks a sharp tile, the
+               pill of the zoom counts the demand */
+            _cropSeen++;
           }
         });
       });
@@ -675,6 +704,33 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final i = _zoomed;
     if (i == null || i < 0 || i >= _pages.length) return 1.0;
     return _zoomCtrls[_pages[i].uid]?.value.getMaxScaleOnAxis() ?? 1.0;
+  }
+
+  /* lot 206undecier: the answers of the crop tile walk to the pill:
+     a tile that lands counts one and keeps its size in K ( a tile
+     out of the cache lands like a render ), an answer that walks
+     back empty counts its failure before the retry of the tile.
+     The answer of the tile can land inside the build of the parent
+     ( a tile out of the cache walks in from didUpdateWidget ), the
+     pill never writes its counters inside that build: every count
+     waits for the end of the frame */
+  void _cropTile(int kb) {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _cropGot++;
+        _cropKb = kb;
+      });
+    });
+  }
+
+  void _cropTileError() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _cropErr++);
+    });
   }
 
   @override
@@ -1428,7 +1484,17 @@ Positioned(
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 6),
                                 child: Text(
-                                    '${_zoomed! + 1} / ${_pages.length} · x${_zoomScaleNow().toStringAsFixed(1)} · molette $_wheelSeen',
+                                    /* lot 206undecier: the pill reads the
+                                       crop of the tile too: the crops the
+                                       debounce computed, the tiles that
+                                       landed, the answers that failed and
+                                       the size in K of the last tile. A
+                                       read of the run tells the road that
+                                       dies: the crop ( zero computed ),
+                                       the worker ( failures that climb ),
+                                       the encode of the debug VM ( tiles
+                                       that land behind a wait ) */
+                                    '${_zoomed! + 1} / ${_pages.length} · x${_zoomScaleNow().toStringAsFixed(1)} · molette $_wheelSeen · crop $_cropSeen/$_cropGot/$_cropErr ${_cropKb}K',
                                     style: const TextStyle(
                                         fontSize: kFsLabel,
                                         color: Colors.grey))),
@@ -2900,6 +2966,11 @@ const VerticalDivider(width: 6),
             cacheLimit: _cacheFloor,
             crop: crop.pts,
             cropPx: crop.px,
+            /* lot 206undecier: the answers of the crop tile walk to
+               the pill of the zoom, the read of the run tells the
+               road that dies */
+            onTile: _cropTile,
+            onTileError: _cropTileError,
           )),
     ]);
   }
@@ -4387,6 +4458,14 @@ class _SandboxPage extends StatefulWidget {
      stays the size of the viewport whatever the zoom says */
   final Rect? crop;
   final double cropPx;
+  /* lot 206undecier: the answers of the tile report to the pill of
+     the zoom ( onTile hands the size in K of the tile that lands,
+     onTileError counts the answer that walks back empty ), the
+     base tiles answer nobody, the tile of the crop alone tells
+     the pill the road that dies: the crop, the worker or the
+     encode */
+  final void Function(int kb)? onTile;
+  final VoidCallback? onTileError;
 
   const _SandboxPage({
     required this.client,
@@ -4401,6 +4480,8 @@ class _SandboxPage extends StatefulWidget {
     required this.cacheLimit,
     this.crop,
     this.cropPx = 0,
+    this.onTile,
+    this.onTileError,
   });
 
   @override
@@ -4490,6 +4571,9 @@ class _SandboxPageState extends State<_SandboxPage> {
         _loading = false;
         _attempts = 0;
       });
+      /* lot 206undecier: a tile out of the cache lands like a
+         render, the pill of the zoom sees it too */
+      widget.onTile?.call(cached.lengthInBytes ~/ 1024);
       return;
     }
     setState(() {
@@ -4514,7 +4598,13 @@ class _SandboxPageState extends State<_SandboxPage> {
           widget.cache.clear();
         }
         widget.cache[key] = j;
+        /* lot 206undecier: the tile lands, its size in K walks to
+           the pill of the zoom */
+        widget.onTile?.call(j.lengthInBytes ~/ 1024);
       }
+      /* lot 206undecier: the empty answer counts its failure in
+         the pill before the retry */
+      if (j == null) widget.onTileError?.call();
       setState(() {
         _loading = false;
         if (j != null) {
