@@ -147,8 +147,22 @@ Future<void> runPdfWorker(List<String> args) async {
   final docs = <String, PdfDocument>{};
   final inDir = Directory('$workDir/in');
   final outDir = Directory('$workDir/out');
-  inDir.createSync(recursive: true);
-  outDir.createSync(recursive: true);
+  /* lot 206vingttroisier: a worker that cannot create its folders
+     dies LOUD and FAST. The unhandled exception of the run of the
+     206vingtdeuxier killed the root isolate alone, the engine
+     kept pumping a zombie and the parent waited the whole minute
+     for an answer that no isolate could write. The refusal rides
+     the stderr ( the inherited pipe of the spawn carries it to
+     the debug log of the parent ) and the process exits at once,
+     the watchdog reads the death on its next pass. */
+  try {
+    inDir.createSync(recursive: true);
+    outDir.createSync(recursive: true);
+  } catch (e) {
+    // ignore: avoid_print
+    print('worker folders refused: $e');
+    exit(1);
+  }
   wlog('folders ready');
 
   Future<Map<String, dynamic>> handle(Map<String, dynamic> r) async {
