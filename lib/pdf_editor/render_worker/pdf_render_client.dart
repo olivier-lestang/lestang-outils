@@ -66,8 +66,8 @@ class PdfRenderClient {
        profile the child reaches ( the system temp is not one );
        without the container the spawn fails closed and the caller
        falls back to the in-process render */
-    final base = await containerWorkDir() ?? Directory.systemTemp;
-    final workDir = await base.createTemp('lestang-render-');
+    final basePath = await containerWorkDir() ?? Directory.systemTemp.path;
+    final workDir = await Directory(basePath).createTemp('lestang-render-');
     final token = newSessionToken();
     /* lot 191: the working folder is locked to the current user,
        SYSTEM and Administrators before the child starts, a low
