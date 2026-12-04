@@ -44,4 +44,11 @@ void main() {
     final line = encodeRequest({'cmd': 'ping', 'id': 3});
     expect(jsonDecode(line), {'cmd': 'ping', 'id': 3});
   });
+
+  // lot 206vingthuitier: the priority of a render rides its
+  // request, the queue of the worker reads it.
+  test('the priority of a render rides its request', () {
+    expect(renderCmd('/a.pdf', 1, 2.0)['pri'], 0);
+    expect(renderCmd('/a.pdf', 1, 2.0, pri: 2)['pri'], 2);
+  });
 }
