@@ -47,12 +47,13 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui show Image, PathEffect;
+import 'dart:ui' as ui show Image;
 import 'dart:ui' show Offset, Rect;
-import 'package:flutter/rendering.dart' show RenderBox;
+import 'package:flutter/rendering.dart'
+    show RenderBox, RenderRepaintBoundary;
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
@@ -803,7 +804,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      slot the tab left to the release point, then the entry goes away */
   void _showDetachGhost(Rect from, Offset to, String label) {
     final overlay = Overlay.of(context);
-    final entry = OverlayEntry(
+    /* the ghost removes its own entry: the closure reads the
+       variable after its late final assignment */
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
         builder: (context) => TabDetachGhost(
             from: from, to: to, label: label, onDone: () => entry.remove()));
     overlay.insert(entry);
@@ -1871,10 +1875,13 @@ const VerticalDivider(width: 6),
           }
         }
         if (jpeg == null) continue;
+        /* the promoted type walks into the closure through a final:
+           a nullable captured variable loses its promotion */
+        final bytes = jpeg;
         doc.addPage(pw.Page(
             pageFormat: pdfx.PdfPageFormat.a4,
             build: (c) => pw.Center(
-                child: pw.Image(pw.MemoryImage(jpeg),
+                child: pw.Image(pw.MemoryImage(bytes),
                     fit: pw.BoxFit.contain))));
       }
       if (annPath != null && client != null) {
@@ -2486,7 +2493,9 @@ const VerticalDivider(width: 6),
         (i >= 0 && i < wdoc.sizes.length) ? wdoc.sizes[i] : const [595.0, 842.0];
     return _SandboxPage(
       client: _client!,
-      path: path,
+      /* the worker answers only for a page with a path: the view
+         of the sandbox never runs without one */
+      path: path!,
       page: m.number,
       rotation: _rotationOf(m).index,
       pageW: size[0],
@@ -2510,10 +2519,10 @@ const VerticalDivider(width: 6),
     /* the points of the display: the page counts its points at 72
        dpi, the widget counts its pixels, the scale walks between
        them */
-    final size = _pageSizeOf(m);
+    final psize = _pageSizeOf(m);
     final displayW = ((m.rotation ~/ 90) % 2) == 1
-        ? (size?[1] ?? 842.0)
-        : (size?[0] ?? 595.0);
+        ? (psize?[1] ?? 842.0)
+        : (psize?[0] ?? 595.0);
     final scale = displayW > 0 ? size.width / displayW : 1.0;
     final marks = [
       for (final k in _marks)
@@ -3367,6 +3376,7 @@ const VerticalDivider(width: 6),
      a tab wakes its tab, a new file opens a new tab, the strip shows
      the tabs even when a single one lives */
   Future<void> _openPath(String path) async {
+    final t = widget.translator;
     setState(() {
       _busy = true;
       _result = '';
@@ -3682,8 +3692,8 @@ const VerticalDivider(width: 6),
                       pw.Positioned(
                           left: k.x,
                           top: k.y,
-                          width: k.w,
-                          height: k.h,
+                          right: page.width - k.x - k.w,
+                          bottom: page.height - k.y - k.h,
                           child: pw.Container(color: pdfx.PdfColors.black)),
                   ])));
         }
@@ -4078,31 +4088,31 @@ class _MarksPainter extends CustomPainter {
       final color = Color(m.color);
       final rect = Rect.fromLTWH(m.x * scale, m.y * scale, m.w * scale,
           m.h * scale);
-      /* the lot 186: a dashed mark writes its dash array on the
-         stroke of every shape */
-      stroke.pathEffect = m.dashed
-          ? PathEffect.dash([4 * scale, 3 * scale], 0)
-          : null;
+      /* the lot 186: a dashed mark wears the [4 3] dash array of
+         the export, a Paint carries no dash effect in Flutter: the
+         dashes are cut out of the measured path */
+      final dash = m.dashed;
       switch (m.type) {
         case PdfMarkType.rect:
           stroke.color = color;
-          canvas.drawRect(rect, stroke);
+          _stroke(canvas, stroke, Path()..addRect(rect), dash);
           break;
         case PdfMarkType.ellipse:
           stroke.color = color;
-          canvas.drawOval(rect, stroke);
+          _stroke(canvas, stroke, Path()..addOval(rect), dash);
           break;
         case PdfMarkType.line:
-        stroke.color = color;
-                if (m.points.length >= 4) {
-            canvas.drawLine(
-                Offset(m.points[0] * scale, m.points[1] * scale),
-                Offset(m.points[2] * scale, m.points[3] * scale),
-                stroke);
+          stroke.color = color;
+          final line = Path();
+          if (m.points.length >= 4) {
+            line.moveTo(m.points[0] * scale, m.points[1] * scale);
+            line.lineTo(m.points[2] * scale, m.points[3] * scale);
           } else {
-            canvas.drawLine(rect.topLeft, rect.bottomRight, stroke);
+            line.moveTo(rect.topLeft.dx, rect.topLeft.dy);
+            line.lineTo(rect.bottomRight.dx, rect.bottomRight.dy);
           }
-        break;
+          _stroke(canvas, stroke, line, dash);
+          break;
         case PdfMarkType.arrow:
         /* the arrow runs its points tail to head, the filled
         triangle of the head closes the run: the painter
@@ -4112,7 +4122,13 @@ class _MarksPainter extends CustomPainter {
         wash.color = color;
         final tail = Offset(m.points[0] * scale, m.points[1] * scale);
         final tip = Offset(m.points[2] * scale, m.points[3] * scale);
-        canvas.drawLine(tail, tip, stroke);
+        _stroke(
+            canvas,
+            stroke,
+            Path()
+              ..moveTo(tail.dx, tail.dy)
+              ..lineTo(tip.dx, tip.dy),
+            dash);
         final v = tip - tail;
         if (v.distance < 1) break;
         final u = v / v.distance;
@@ -4146,7 +4162,7 @@ class _MarksPainter extends CustomPainter {
           for (var i = 2; i + 1 < m.points.length; i += 2) {
             path.lineTo(m.points[i] * scale, m.points[i + 1] * scale);
           }
-          canvas.drawPath(path, stroke);
+          _stroke(canvas, stroke, path, dash);
           break;
         /* the lot 186: the polygon closes its run of points */
         case PdfMarkType.polygon:
@@ -4158,7 +4174,7 @@ class _MarksPainter extends CustomPainter {
             poly.lineTo(m.points[i] * scale, m.points[i + 1] * scale);
           }
           poly.close();
-          canvas.drawPath(poly, stroke);
+          _stroke(canvas, stroke, poly, dash);
           break;
         /* the lot 186: the cloud scallops around its box, the
            points carry the bumps */
@@ -4171,17 +4187,20 @@ class _MarksPainter extends CustomPainter {
             scallop.lineTo(m.points[i] * scale, m.points[i + 1] * scale);
           }
           scallop.close();
-          canvas.drawPath(scallop, stroke);
+          _stroke(canvas, stroke, scallop, dash);
           break;
         /* the lot 186: the double arrow heads both ends */
         case PdfMarkType.arrow2:
           if (m.points.length < 4) break;
           stroke.color = color;
           wash.color = color;
-          canvas.drawLine(
-              Offset(m.points[0] * scale, m.points[1] * scale),
-              Offset(m.points[2] * scale, m.points[3] * scale),
-              stroke);
+          _stroke(
+              canvas,
+              stroke,
+              Path()
+                ..moveTo(m.points[0] * scale, m.points[1] * scale)
+                ..lineTo(m.points[2] * scale, m.points[3] * scale),
+              dash);
           _arrowHead(canvas, wash,
               Offset(m.points[0] * scale, m.points[1] * scale),
               Offset(m.points[2] * scale, m.points[3] * scale), scale);
@@ -4192,7 +4211,7 @@ class _MarksPainter extends CustomPainter {
         /* the lot 186: the stamp frames its text */
         case PdfMarkType.stamp:
           stroke.color = color;
-          canvas.drawRect(rect, stroke);
+          _stroke(canvas, stroke, Path()..addRect(rect), dash);
           if (m.text.isNotEmpty) {
             final stp = TextPainter(
                 text: TextSpan(
@@ -4226,6 +4245,33 @@ class _MarksPainter extends CustomPainter {
         canvas.drawRect(rect.inflate(3 * scale.clamp(0.5, 4.0)), frame);
       }
     }
+  }
+
+  /* the screen twin of the [4 3] dash array of the export ( the
+     lot 186 ): a Paint carries no dash effect in Flutter, the
+     dashes are cut out of the measured path */
+  Path _dashed(Path source) {
+    final out = Path();
+    for (final metric in source.computeMetrics()) {
+      var distance = 0.0;
+      var draw = true;
+      while (distance < metric.length) {
+        final len = draw ? 4 * scale : 3 * scale;
+        if (draw) {
+          out.addPath(
+              metric.extractPath(distance, distance + len), Offset.zero);
+        }
+        distance += len;
+        draw = !draw;
+      }
+    }
+    return out;
+  }
+
+  /* one stroked shape: the dashed marks walk through the dash
+     cutter, the plain ones draw their path as it is */
+  void _stroke(Canvas canvas, Paint stroke, Path source, bool dashed) {
+    canvas.drawPath(dashed ? _dashed(source) : source, stroke);
   }
 
   @override
