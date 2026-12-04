@@ -15,6 +15,9 @@ import 'package:window_manager/legacy.dart';
 
 import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/card_registry.dart';
+import 'package:lestang_outils/core/desktop_shortcuts.dart';
+import 'package:lestang_outils/core/launch_modes.dart';
+import 'package:lestang_outils/core/net_gate/net_gate.dart' show runNetWorker;
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/core/frame_time.dart' show frameTimes;
 import 'package:lestang_outils/core/memory.dart';
@@ -90,6 +93,14 @@ Future<void> main(List<String> args) async {
     return;
   }
 
+  /* lot 195: the confined network worker answers the HTTP calls of
+     the app ( weather, favicons ) from inside the OS sandbox with
+     network access */
+  if (netWorkerModeOf(args)) {
+    await runNetWorker(args);
+    return;
+  }
+
   if (args.contains('--pdf-worker')) {
     await runPdfWorker(args);
     return;
@@ -101,8 +112,11 @@ Future<void> main(List<String> args) async {
      the path of a double clicked PDF on the command line, the
      second run leaves its file to the first one and exits, the
      first run holds the lock and watches the requests */
+  /* lot 193: --pdf-editor opens the standalone PDF editor window, a
+     separate process that never joins the single instance hand over */
+  final editorMode = pdfEditorModeOf(args);
   final handOver = PdfHandOver();
-  if (!kIsWeb && Platform.isWindows) {
+  if (!kIsWeb && Platform.isWindows && !editorMode) {
     final arg = pdfFromArguments(args);
     if (handOver.claim()) {
       handOver.watch((path) async {
@@ -118,10 +132,19 @@ Future<void> main(List<String> args) async {
         }
       });
       if (arg != null) pdfHandOver.value = arg;
+      /* lot 193: the first run writes the two desktop shortcuts ( the
+         app and the standalone PDF editor ) */
+      unawaited(ensureDesktopShortcuts(Platform.resolvedExecutable));
     } else {
       handOver.handOver(arg ?? '');
       exit(0);
     }
+  }
+  if (!kIsWeb && Platform.isWindows && editorMode) {
+    /* the editor window is its own process: no hand over, the file
+       of the command line opens directly in the organiser */
+    final arg = pdfFromArguments(args);
+    if (arg != null) pdfHandOver.value = arg;
   }
   /* The hand over of macOS and Android ( lot 179 ): the Apple
      events of the Finder and the ACTION_VIEW intent walk
@@ -156,11 +179,17 @@ Future<void> main(List<String> args) async {
     } catch (_) {
       /* the screen stays silent: the template size answers */
     }
+    String bootLang = 'fr';
+    try {
+      bootLang =
+          (await SharedPreferences.getInstance()).getString('langue') ?? 'fr';
+    } catch (_) {}
     final options = WindowOptions(
       /* the native title of the window: without it the runner shows
          the name of the generated project, the MaterialApp title
-         alone only answers the task bar of the platform */
-      title: 'Lestang - Boîte à outils',
+         alone only answers the task bar of the platform; the
+         standalone editor window ( lot 193 ) wears its own title */
+      title: editorMode ? pdfEditorTitle(bootLang) : 'Lestang - Boîte à outils',
       size: size,
       minimumSize: const Size(720, 560),
       center: true,
@@ -177,7 +206,7 @@ Future<void> main(List<String> args) async {
   } catch (_) {
     /* the asset stays cold, the home screen loads it on its own */
   }
-  runApp(const LestangOutilsApp());
+  runApp(LestangOutilsApp(pdfEditor: editorMode));
 
   /* lot 192: the integrity of the binary is checked at the start,
      an alert is logged and shown when the signature or the hash no
@@ -274,7 +303,11 @@ PreferredSizeWidget gradientAppBar(String title, Translator translator,
     );
 
 class LestangOutilsApp extends StatefulWidget {
-  const LestangOutilsApp({super.key});
+  const LestangOutilsApp({super.key, this.pdfEditor = false});
+
+  /// True for the standalone PDF editor window ( lot 193 ): no side
+  /// panel, the organiser fills the whole window.
+  final bool pdfEditor;
 
   @override
   State<LestangOutilsApp> createState() => _LestangOutilsAppState();
@@ -287,6 +320,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   int _page = 0;
   List<String> _catOrder = categoryKeys;
   Set<String> _catHidden = {};
+  /* the categories the user installed ( lot 194 ) */
+  Set<String> _catInstalled = {};
 
   /* the panel shows the cards in the fixed order of the registry: the
      order of the categories moves the groups of the panel, the
@@ -383,6 +418,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   /* lot 184: leaving the organiser with unsaved changes asks first */
   void _selectPage(int i) async {
     if (i == _page) return;
+    /* lot 193: the standalone editor window stays on the editor */
+    if (widget.pdfEditor) return;
     if (_navKey() == 'pdf-pages' && pdfPagesDirty.value) {
       final ok = await _confirmLeavePdf();
       if (!ok || !mounted) return;
@@ -465,6 +502,11 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     _scheduleTrim();
     _watch();
     _restore();
+    /* lot 193: the standalone editor window opens on the organiser */
+    if (widget.pdfEditor) {
+      final i = cardKeys.indexOf('pdf-pages');
+      if (i >= 0) _page = i;
+    }
     /* the system may hand a PDF over ( lot 178 ): the root walks
            to the card of the organiser, the screen takes the path */
         pdfHandOver.addListener(_takePdfHandOver);
@@ -514,12 +556,14 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     final t = await readTheme();
     final catOrder = await readCategoryOrder();
     final catHidden = await readHiddenCategories();
+    final catInstalled = await readInstalledCategories();
     if (mounted) {
       setState(() {
         _language = l;
         _theme = t;
         _catOrder = catOrder;
         _catHidden = catHidden;
+        _catInstalled = catInstalled;
       });
     }
   }
@@ -558,24 +602,30 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         body: DecoratedBox(
           decoration: BoxDecoration(gradient: light ? _bgLight : _bgDark),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            /* the side panel fills the height of the window and starts
+            /* lot 193: the standalone editor window has no side panel;
+               the side panel fills the height of the window and starts
                at the top left corner; the bar with the name of the
                selected tool starts on its right */
-            SidePanel(
-              selected: _page,
-              onSelect: _selectPage,
-              translator: translator,
-              categoryOrder: _catOrder,
-              hiddenCategories: _catHidden,
-              wide: _navKey() == 'accueil',
-            ),
-            const VerticalDivider(width: 0),
+            if (!widget.pdfEditor) ...[
+              SidePanel(
+                selected: _page,
+                onSelect: _selectPage,
+                translator: translator,
+                categoryOrder:
+                    visibleCategoryOrder(_catOrder, _catHidden, _catInstalled),
+                hiddenCategories: _catHidden,
+                wide: _navKey() == 'accueil',
+              ),
+              const VerticalDivider(width: 0),
+            ],
             Expanded(
               child: Scaffold(
                 backgroundColor: Colors.transparent,
                 appBar: gradientAppBar(_toolTitle(translator, _navKey()),
                     translator,
-                    onHome: _page == 0 ? null : () => _selectPage(0)),
+                    onHome: (!widget.pdfEditor && _page != 0)
+                        ? () => _selectPage(0)
+                        : null),
                 body: Padding(
                   padding: const EdgeInsets.all(14),
                   child: _currentPage(translator),
@@ -591,7 +641,17 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
 
   Widget _currentPage(Translator translator) {
     if (_page >= cardKeys.length) _page = 0;
+    /* lot 193: the standalone editor window shows the organiser only */
+    if (widget.pdfEditor) return PdfPagesScreen(translator);
     final key = cardKeys[_page];
+    /* lot 194: a card of a category that is not installed shows
+       nothing ( the panel hides it too ) */
+    final cat = categoryOfCard(key);
+    if (cat != null &&
+        categorySpecs[cat]?.installable == true &&
+        !_catInstalled.contains(cat)) {
+      return const SizedBox.shrink();
+    }
     switch (key) {
       case 'accueil':
         return const HomeScreen();
@@ -686,6 +746,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         }, (catHidden) async {
           await writeHiddenCategories(catHidden);
           setState(() => _catHidden = catHidden);
+        }, (installed) async {
+          /* lot 194: the installable categories are persisted here */
+          await writeInstalledCategories(installed);
+          setState(() => _catInstalled = installed);
         });
       case 'infos':
         return InfoScreen(translator);

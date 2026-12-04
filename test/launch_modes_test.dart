@@ -1,0 +1,57 @@
+/* The pure parts of the launch modes ( lot 193 ): the arguments of
+   the standalone PDF editor window and of the net worker, the title
+   of the editor window, the paths and the PowerShell script of the
+   two desktop shortcuts. No process is spawned here.
+   SPDX-License-Identifier: MIT. */
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/launch_modes.dart';
+
+void main() {
+  test('the arguments select the modes', () {
+    expect(pdfEditorModeOf(['--pdf-editor']), isTrue);
+    expect(pdfEditorModeOf(['--pdf-editor', 'C:/a.pdf']), isTrue);
+    expect(pdfEditorModeOf(['C:/a.pdf']), isFalse);
+    expect(pdfEditorModeOf(const []), isFalse);
+    expect(netWorkerModeOf(['--net-worker', '/tmp/w', 'tok']), isTrue);
+    expect(netWorkerModeOf(['--pdf-editor']), isFalse);
+  });
+
+  test('the editor window has its own title', () {
+    expect(pdfEditorTitle('fr'), kPdfEditorTitleFr);
+    expect(pdfEditorTitle('en'), kPdfEditorTitleEn);
+    expect(pdfEditorTitle('de'), kPdfEditorTitleFr);
+  });
+
+  test('the shortcut paths and arguments', () {
+    expect(lnkPath('C:\\Users\\O\\Desktop', kAppShortcutName),
+        'C:\\Users\\O\\Desktop\\Lestang Outils.lnk');
+    expect(lnkPath('C:\\Users\\O\\Desktop', kPdfEditorShortcutName),
+        'C:\\Users\\O\\Desktop\\Lestang - Éditeur PDF.lnk');
+    expect(shortcutArgumentsOf(kAppShortcutName), '');
+    expect(shortcutArgumentsOf(kPdfEditorShortcutName), kPdfEditorArg);
+    expect(desktopDirOf({'USERPROFILE': 'C:\\Users\\O'}),
+        'C:\\Users\\O\\Desktop');
+    expect(desktopDirOf(const {}), isNull);
+  });
+
+  test('the PowerShell script points the shortcut at the exe', () {
+    final s = createShortcutScript(
+        exe: 'C:\\Apps\\lestang_outils.exe',
+        lnk: 'C:\\Users\\O\\Desktop\\Lestang - Éditeur PDF.lnk',
+        name: kPdfEditorShortcutName,
+        arguments: kPdfEditorArg);
+    expect(s, contains('WScript.Shell'));
+    expect(s, contains(r"'C:\Apps\lestang_outils.exe'"));
+    expect(s, contains(r"'--pdf-editor'"));
+    expect(s, contains(r"'C:\Users\O\Desktop\Lestang - Éditeur PDF.lnk'"));
+    expect(s, contains(r"'C:\Apps'"));
+    expect(s, contains('.Save()'));
+    expect(s, contains('TargetPath'));
+    /* idempotent: an unchanged shortcut exits at once */
+    expect(s, contains('exit 0'));
+    /* a single quote in a path doubles, PowerShell style */
+    final q = createShortcutScript(
+        exe: "C:\\l'est\\app.exe", lnk: 'L.lnk', name: 'n');
+    expect(q, contains(r"'C:\l''est\app.exe'"));
+  });
+}
