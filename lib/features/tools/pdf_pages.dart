@@ -43,6 +43,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui show Image, PathEffect;
+import 'dart:ui' show Offset, Rect;
+import 'package:flutter/rendering.dart' show RenderBox;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute;
@@ -61,6 +63,7 @@ import 'package:lestang_outils/core/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
+import 'package:lestang_outils/core/window_spawn/window_spawn.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/features/tools/pdf_fonts.dart';
 import 'package:lestang_outils/features/tools/pdf_marks.dart';
@@ -154,6 +157,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      the bar of the tools answers the active one */
   final List<PdfTab> _tabs = [];
   int _tab = 0;
+  /* lot 197: the drag out of a tab spawns its own editor window, the
+     strip and the chips carry keys to measure them in global
+     coordinates, the flag remembers the tab whose drag started */
+  final _stripKey = GlobalKey();
+  final Map<String, GlobalKey> _chipKeys = {};
+  int? _draggingTab;
   PdfTab? get _cur =>
       _tabs.isEmpty ? null : _tabs[_tab.clamp(0, _tabs.length - 1)];
 
@@ -643,10 +652,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      the tab, the plus opens a file in a new tab */
   Widget _tabStrip(Translator t) => Padding(
       padding: const EdgeInsets.only(top: 10),
+      /* lot 197: the strip carries a key, the drag of a tab reads its
+         global rect to tell a release inside from one outside */
       child: SizedBox(
+          key: _stripKey,
           height: 38,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (var i = 0; i < _tabs.length; i++) _tabChip(t, i),
+            for (var i = 0; i < _tabs.length; i++) _draggableTab(t, i),
             const SizedBox(width: 4),
             SizedBox(
                 height: 38,
@@ -707,6 +719,110 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                       ? scheme.onPrimaryContainer
                                       : Colors.grey))),
                     ])))));
+  }
+
+  /* lot 197: a tab chip wrapped in a Draggable, a drag that ends
+     outside the strip detaches the tab into its own editor window,
+     like a browser tab dragged out of its window */
+  Widget _draggableTab(Translator t, int i) {
+    final tab = _tabs[i];
+    final key = _chipKeys.putIfAbsent(tab.path, () => GlobalKey());
+    return Draggable<int>(
+        key: key,
+        data: i,
+        feedback: _tabFeedback(t, i),
+        childWhenDragging: Opacity(opacity: 0.3, child: _tabChip(t, i)),
+        onDragStarted: () => _draggingTab = i,
+        onDragEnd: (details) => _onTabDragEnd(i, details),
+        child: _tabChip(t, i));
+  }
+
+  /* the chip that follows the pointer while the tab is dragged */
+  Widget _tabFeedback(Translator t, int i) {
+    final tab = _tabs[i];
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+        elevation: 8,
+        borderRadius: BorderRadius.circular(8),
+        color: scheme.primaryContainer,
+        child: Container(
+            constraints: const BoxConstraints(maxWidth: 190),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.picture_as_pdf,
+                  size: 16, color: scheme.onPrimaryContainer),
+              const SizedBox(width: 6),
+              ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 118),
+                  child: Text('${tab.base}.pdf',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 13, color: scheme.onPrimaryContainer))),
+            ])));
+  }
+
+  /* lot 197: the release of the drag outside the strip ( with its
+     margin of forgiveness ) detaches the tab into a new window; a
+     drag that never started ( the strip scrolled instead ) stays */
+  void _onTabDragEnd(int i, DraggableDetails details) {
+    final wasDragging = _draggingTab == i;
+    _draggingTab = null;
+    if (!wasDragging) return;
+    if (i < 0 || i >= _tabs.length) return;
+    if (!shouldDetachFromStrip(details.offset, _stripRect())) return;
+    unawaited(_detachTabToWindow(i, details.offset));
+  }
+
+  /* the global rect of the strip, null before the first layout */
+  Rect? _stripRect() {
+    final box = _stripKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return null;
+    final origin = box.localToGlobal(Offset.zero);
+    return origin & box.size;
+  }
+
+  /* the global rect of one chip, the strip as a fallback */
+  Rect _tabChipRect(int i) {
+    final path = _tabs[i].path;
+    final box =
+        _chipKeys[path]?.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null && box.attached) {
+      final origin = box.localToGlobal(Offset.zero);
+      return origin & box.size;
+    }
+    return _stripRect() ?? Rect.zero;
+  }
+
+  /* lot 197: while the new window spawns, a ghost chip flies from the
+     slot the tab left to the release point, then the entry goes away */
+  void _showDetachGhost(Rect from, Offset to, String label) {
+    final overlay = Overlay.of(context);
+    final entry = OverlayEntry(
+        builder: (context) => TabDetachGhost(
+            from: from, to: to, label: label, onDone: () => entry.remove()));
+    overlay.insert(entry);
+  }
+
+  /* lot 197: detaches the tab into its own editor window: a dirty tab
+     asks first ( the save lands on the file the new window opens ),
+     the ghost flies, the same exe relaunches detached on the file,
+     the tab leaves this window */
+  Future<void> _detachTabToWindow(int i, Offset release) async {
+    if (i < 0 || i >= _tabs.length) return;
+    final tab = _tabs[i];
+    if (tab.dirty) {
+      final ok = await _confirmCloseTab(tab);
+      if (!ok || !mounted || i >= _tabs.length) return;
+    }
+    _showDetachGhost(_tabChipRect(i), release, '${tab.base}.pdf');
+    final spawned =
+        await spawnDetachedEditorWindow(Platform.resolvedExecutable, tab.path);
+    if (!spawned && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(widget.translator('pdf-pages-detachement-echec'))));
+    }
+    await _removeTab(i);
   }
 
   /* the raw pointers of the pinch: a Listener keeps out of the
@@ -2143,6 +2259,9 @@ const VerticalDivider(width: 6),
      their pages drop out */
   Future<void> _restoreSession() async {
     if (kIsWeb) return;
+    /* lot 197: a window detached from a tab drag opens on its file
+       alone, the session belongs to the window it came from */
+    if (!pdfSessionRestoreEnabled.value) return;
     try {
       final f = await pdfSessionFile();
       if (!await f.exists()) return;
@@ -3181,6 +3300,15 @@ const VerticalDivider(width: 6),
       final ok = await _confirmCloseTab(tab);
       if (!ok || !mounted) return;
     }
+    await _removeTab(i);
+  }
+
+  /* lot 197: the removal of a tab without the confirmation, shared by
+     the close and the detach into a new window */
+  Future<void> _removeTab(int i) async {
+    if (i < 0 || i >= _tabs.length) return;
+    final tab = _tabs[i];
+    _chipKeys.remove(tab.path);
     final old = List.of(tab.docs);
     /* the worker closes the documents of this tab, the cache drops
        their rendered tiles */
