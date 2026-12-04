@@ -44,5 +44,14 @@
   "pdf-pages-refaire": "Refazer a última anotação",
   "pdf-pages-ecrire": "Escrever",
   "pdf-pages-texte-placeholder": "Texto a escrever",
-  "pdf-pages-marque-hors": "As páginas anotadas não estão na seleção."
+  "pdf-pages-marque-hors": "As páginas anotadas não estão na seleção.",
+  "pdf-nav-premiere": "Primeira página",
+  "pdf-nav-precedente": "Página anterior",
+  "pdf-nav-suivante": "Página seguinte",
+  "pdf-nav-derniere": "Última página",
+  "pdf-nav-une-page": "Vista de uma página",
+  "pdf-nav-multi-pages": "Vista de várias páginas",
+  "pdf-nav-zoom-moins": "Reduzir zoom",
+  "pdf-nav-zoom-plus": "Ampliar zoom",
+  "pdf-nav-zoom-taux": "Nível de zoom"
 }
