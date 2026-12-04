@@ -1,10 +1,10 @@
 /* The pure parts of the launch modes ( lot 193, lot 197, lot 198,
-   lot 213 ): the arguments of the editor window, of the detached
-   window of a dragged out tab, of the net worker and of the toolbox
-   window of the lot 213, the main mode of the executable per
-   platform, the titles, the paths and the PowerShell script of the
-   two desktop shortcuts. No process is spawned here.
-   SPDX-License-Identifier: MIT. */
+   lot 213, lot 214 ): the arguments of the editor window, of the
+   detached window of a dragged out tab, of the net worker and of
+   the tools window of the lot 213, the main mode of the executable
+   per platform, the renamed titles, the paths and the PowerShell
+   script of the two desktop shortcuts of the lot 214. No process
+   is spawned here. SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/launch_modes.dart';
 
@@ -69,7 +69,7 @@ void main() {
     expect(newWindowModeOf(editorLaunchArgs('C:/a.pdf')), isFalse);
   });
 
-  test('the args of the toolbox window opened from the editor ( lot 213 )', () {
+  test('the args of the tools window opened from the editor ( lot 213 )', () {
     expect(toolboxLaunchArgs(), [kToolboxArg]);
     expect(toolboxModeOf(toolboxLaunchArgs()), isTrue);
     expect(editorModeOf(toolboxLaunchArgs(), isWeb: false, isIOS: false),
@@ -90,10 +90,14 @@ void main() {
   test('the shortcut paths and arguments', () {
     expect(lnkPath('C:\\Users\\O\\Desktop', kAppShortcutName),
         'C:\\Users\\O\\Desktop\\Lestang Outils.lnk');
+    /* lot 214: the renamed shortcut names */
     expect(lnkPath('C:\\Users\\O\\Desktop', kPdfEditorShortcutName),
-        'C:\\Users\\O\\Desktop\\Lestang - Éditeur PDF.lnk');
+        'C:\\Users\\O\\Desktop\\Lestang - Éditeur de PDF.lnk');
     expect(lnkPath('C:\\Users\\O\\Desktop', kToolboxShortcutName),
-        'C:\\Users\\O\\Desktop\\Lestang - Boîte à outils.lnk');
+        'C:\\Users\\O\\Desktop\\Lestang - Outils.lnk');
+    /* lot 214: the .lnk of the older names are deleted once */
+    expect(kLegacyShortcutNames,
+        ['Lestang Outils', 'Lestang - Éditeur PDF', 'Lestang - Boîte à outils']);
     /* lot 213: the editor shortcut carries no argument ( the editor
        is the default launch ), the toolbox shortcut carries --toolbox */
     expect(shortcutArgumentsOf(kAppShortcutName), '');
@@ -109,7 +113,7 @@ void main() {
     expect(editorIconRoamingPathOf(const {}), isNull);
     expect(
         shortcutsMarkerPathOf({'APPDATA': 'C:\\Users\\O\\AppData\\Roaming'}),
-        'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\shortcuts-213.txt');
+        'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\shortcuts-214.txt');
     expect(shortcutsMarkerPathOf(const {}), isNull);
   });
 
@@ -137,8 +141,8 @@ void main() {
 
   test('the PowerShell script wears the icon it is given ( lot 213 )', () {
     final s = createShortcutScript(
-        exe: 'C:\\Apps\\lestang_outils.exe',
-        lnk: 'C:\\Users\\O\\Desktop\\Lestang - Éditeur PDF.lnk',
+        exe: 'C:\\Apps\\LestangPdfEditor.exe',
+        lnk: 'C:\\Users\\O\\Desktop\\Lestang - Éditeur de PDF.lnk',
         name: kPdfEditorShortcutName,
         icon: 'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\editor_icon.ico');
     expect(s, contains(r"'C:\Users\O\AppData\Roaming\Lestang Outils\editor_icon.ico'"));
