@@ -281,7 +281,8 @@ void main() {
       expect(back, isNotNull);
       expect(back!['d'], isTrue);
       final plain = markFromMap(markToMap(
-          type: 0, page: 1, x: 0, y: 0, w: 1, h: 1, points: const []));
+          type: 0, page: 1, x: 0, y: 0, w: 1, h: 1, points: const [],
+          text: '', color: 0xffdc2626, fontSize: 14));
       expect(plain!['d'], isFalse);
     });
   });
