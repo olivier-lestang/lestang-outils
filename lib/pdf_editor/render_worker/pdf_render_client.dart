@@ -130,7 +130,12 @@ class PdfRenderClient {
     /* lot 191: the working folder is locked to the current user,
        SYSTEM and Administrators before the child starts, a low
        integrity process of another app cannot plant files in it */
-    await hardenSandboxDir(workDir.path);
+    final hardened = await hardenSandboxDir(workDir.path);
+    /* lot 206vingtetunier: the hardening tells the run whether the
+       DACL of the working folder answered: a false means the child
+       may not write a single log inside it and the inherited pipe
+       alone carries its words */
+    renderDebugLog('client start: hardened=$hardened');
     final profile = SandboxProfile.forCurrent(
         workDir: workDir.path, readDirs: [Directory.current.path]);
     final exe = Platform.resolvedExecutable;
