@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+# lot 214: the PDF editor is the main app, this entry opens it ( the
+# default launch of the LestangPdfEditor binary ) with its own red
+# icon and its own StartupWMClass, so the taskbar shows it apart
+# from the tools.
+Name=Lestang - Éditeur de PDF
+Comment=Éditeur et organisateur de PDF de Lestang
+Exec=LestangPdfEditor
+Icon=com.example.lestangOutils.PdfEditor
+Terminal=false
+Categories=Office;Utility;
+StartupNotify=true
+StartupWMClass=com.example.lestangOutils.PdfEditor
