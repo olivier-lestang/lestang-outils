@@ -16,10 +16,17 @@ void main() {
 }
 
 void _keysExist() {
-  final glossary = jsonDecode(
-    File('lib/core/l10n/fr.arb').readAsStringSync(),
-  ) as Map<String, dynamic>;
-  final known = glossary.keys.where((k) => !k.startsWith('@')).toSet();
+  /* lot 199: the keys live in two sources, the app ( lib/core/l10n/ )
+     and the PDF editor ( lib/pdf_editor/l10n/ ), the scan checks the
+     union of the two */
+  final glossaries = [
+    'lib/core/l10n/fr.arb',
+    'lib/pdf_editor/l10n/fr.arb',
+  ].map((p) => jsonDecode(File(p).readAsStringSync()) as Map<String, dynamic>);
+  final known = <String>{};
+  for (final g in glossaries) {
+    known.addAll(g.keys.where((k) => !k.startsWith('@')));
+  }
 
   final used = <String>{};
   final single = RegExp(r"\bt\(\s*'([^'\\\n\$]+)'(?!\s*\+)");

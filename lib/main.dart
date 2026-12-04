@@ -4,12 +4,12 @@
 import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io' show exit, File, Platform;
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:screen_retriever/legacy.dart';
+import 'package:lestang_outils/core/window_setup/window_setup.dart'
+    show prepareAppWindow;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
 
@@ -27,7 +27,7 @@ import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, spawnEditorWindow;
-import 'package:lestang_outils/pdf_editor/sandbox/pdf_worker_main.dart';
+import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_main.dart';
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
@@ -190,42 +190,19 @@ Future<void> main(List<String> args) async {
        holds unsaved changes */
     await windowManager.setPreventClose(true);
     windowManager.addListener(_WindowCloseGuard(_navigatorKey));
-    var size = const Size(1280, 720);
-    try {
-      final display =
-          await ScreenRetriever.instance.getPrimaryDisplay();
-      final usable = display.visibleSize;
-      if (usable != null) {
-        if (usable.height <= 1080) {
-          size = Size(math.min(1280.0, usable.width), usable.height);
-        } else {
-          /* three quarters of the usable size: the content of the
-             window grows with the generous screens, the center of
-             the screen keeps a margin all around */
-          size = Size(usable.width * 0.75, usable.height * 0.75);
-        }
-      }
-    } catch (_) {
-      /* the screen stays silent: the template size answers */
-    }
     String bootLang = 'fr';
     try {
       bootLang =
           (await SharedPreferences.getInstance()).getString('langue') ?? 'fr';
     } catch (_) {}
-    final options = WindowOptions(
-      /* the native title of the window: without it the runner shows
-         the name of the generated project, the MaterialApp title
-         alone only answers the task bar of the platform; the
-         standalone editor window ( lot 193 ) wears its own title */
-      title: editorMode ? pdfEditorTitle(bootLang) : 'Lestang - Boîte à outils',
-      size: size,
-      minimumSize: const Size(720, 560),
-      center: true,
-    );
-    await windowManager.waitUntilReadyToShow(options, () async {
-      await windowManager.show();
-    });
+    /* lot 199: the shape of the window ( the size rule, the minimum,
+       the centered place ) lives in the shared window setup module,
+       the main window and the standalone editor windows read the
+       same rule */
+    await prepareAppWindow(
+        title: editorMode
+            ? pdfEditorTitle(bootLang)
+            : 'Lestang - Boîte à outils');
   }
   /* the logo of the home screen is preloaded into the asset cache
      before the first frame ( lot 147 ): the home screen shows it at

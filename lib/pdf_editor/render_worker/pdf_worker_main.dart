@@ -1,0 +1,291 @@
+/* The main of the confined render worker ( lot 181 ): the same executable
+   relaunched with --pdf-worker <workDir> parses and renders the PDF
+   files inside the OS sandbox. The main process never runs pdfium on
+   an untrusted file itself: a memory corruption in pdfium stays in
+   the confined child, it cannot reach the memory, the files or the
+   UI of the app.
+   The lot 186 extends the protocol with the reading requests: the
+   text search ( the hits with their character rects ), the outline
+   and the links, all read by pdfium inside the sandbox, plus the
+   invert flag of the render for the night mode.
+   The lot 187 adds the docinfo request: the raw bytes of the file
+   are scanned ( latin1 plus the inflated streams ) by the pure
+   domain of pdf_docinfo. The lot 191 adds the session token: the
+   worker reads only the request files that carry its own token and
+   repeats the token in every response, a file planted in the
+   working folder by another process is ignored.
+   Lot 199: the folder is the render worker of the PDF editor, the
+   name "sandbox" was confusing ( the confinement itself is the
+   shared module core/os_sandbox, it also serves the network
+   worker of the internet tools ).
+   SPDX-License-Identifier: MIT. */
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:pdfrx/pdfrx.dart';
+
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
+    show findHits, invertBgra, mergeRects;
+import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
+    show scanDocInfo;
+import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart'
+    show bgraToJpeg;
+import 'pdf_worker_protocol.dart';
+
+/// One outline node as the JSON map the parent parses.
+Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
+      'title': n.title,
+      'page': n.dest?.pageNumber ?? 1,
+      'children': [for (final c in n.children) outlineNodeToMap(c)],
+    };
+
+/// Inflates the FlateDecode streams of a raw PDF text: the markers
+/// of the dangerous entries hide inside the compressed streams too.
+/// Only the chunks under 4 Mo are tried, a broken stream is skipped.
+String inflateStreams(String raw, List<int> bytes) {
+  final out = StringBuffer();
+  var pos = 0;
+  while (true) {
+    final k = raw.indexOf('stream', pos);
+    if (k < 0) break;
+    var a = k + 6;
+    if (a < raw.length && raw.codeUnitAt(a) == 13) a++;
+    if (a < raw.length && raw.codeUnitAt(a) == 10) a++;
+    final e = raw.indexOf('endstream', a);
+    if (e < 0) break;
+    pos = e + 9;
+    if (e - a > 4 * 1024 * 1024 || e <= a) continue;
+    try {
+      final dec = ZLibDecoder().decode(bytes.sublist(a, e));
+      out.write(latin1.decode(dec));
+    } catch (_) {
+      /* not a zlib stream: the next marker is looked for */
+    }
+  }
+  return out.toString();
+}
+
+/// Reads the requests of the in/ folder, answers in out/, forever.
+Future<void> runPdfWorker(List<String> args) async {
+  final workDir = args.length > 1 && args.first == '--pdf-worker'
+      ? args[1]
+      : '';
+  /* lot 191: the session token comes with the working directory */
+  final token = args.length > 2 ? args[2] : '';
+  if (workDir.isEmpty) {
+    stderr.writeln('usage: --pdf-worker <workDir> [token]');
+    exit(64);
+  }
+  await pdfrxFlutterInitialize();
+  final docs = <String, PdfDocument>{};
+  final inDir = Directory('$workDir/in');
+  final outDir = Directory('$workDir/out');
+  inDir.createSync(recursive: true);
+  outDir.createSync(recursive: true);
+
+  Future<Map<String, dynamic>> handle(Map<String, dynamic> r) async {
+    final cmd = r['cmd'];
+    if (cmd == 'ping') return {'ok': true, 'pong': true};
+    if (cmd == 'open') {
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'no path'};
+      try {
+        final doc = await PdfDocument.openFile(path);
+        docs[path] = doc;
+        return {
+          'ok': true,
+          'doc': WorkerDoc(path, doc.pages.length, [
+              for (final p in doc.pages) [p.width, p.height],
+            ]).toMap(),
+        };
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'render') {
+      final path = r['path'];
+      final page = r['page'];
+      final scale = r['scale'];
+      final rot = r['rot'];
+      final invert = r['invert'] == true;
+      if (path is! String || page is! int || scale is! num) {
+        return {'ok': false, 'error': 'bad args'};
+      }
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final p = doc.pages[page - 1];
+        /* the rotation of the tile bakes into the pixels ( lot
+           182 ): an odd number of quarter turns swaps the axes */
+        final swap = rot is int && (rot & 1) == 1;
+        final w = ((swap ? p.height : p.width) * scale).round();
+        final h = ((swap ? p.width : p.height) * scale).round();
+        final rendered = await p.render(width: w, height: h);
+        final pixels = Uint8List.fromList(rendered.pixels);
+        /* the night mode of the lot 186 inverts the pixels before
+           the encode */
+        if (invert) invertBgra(pixels);
+        final jpeg = bgraToJpeg(
+            (pixels, rendered.width, rendered.height, 90));
+        if (jpeg == null) return {'ok': false, 'error': 'render failed'};
+        return {'ok': true, 'jpeg': base64Encode(jpeg)};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'search') {
+      final path = r['path'];
+      final query = r['query'];
+      if (path is! String || query is! String) {
+        return {'ok': false, 'error': 'bad args'};
+      }
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final hits = <Map<String, dynamic>>[];
+        for (var pi = 0; pi < doc.pages.length; pi++) {
+          final p = doc.pages[pi];
+          String? text;
+          try {
+            text = await p.loadSearchText();
+          } catch (_) {
+            /* a page without a search text falls back to the raw */
+          }
+          text ??= (await p.loadText())?.fullText;
+          if (text == null || text.isEmpty) continue;
+          final found = findHits(text, query);
+          if (found.isEmpty) continue;
+          final raw = await p.loadText();
+          final charRects = raw?.charRects ?? const [];
+          for (final h in found) {
+            final rects = <List<double>>[];
+            final end = h.start + h.length;
+            for (var ci = h.start; ci < end && ci < charRects.length; ci++) {
+              final cr = charRects[ci];
+              /* the rects leave in PDF page coordinates ( y up ),
+                 the parent converts them to its display frame */
+              rects.add([cr.left, cr.top, cr.right, cr.bottom]);
+            }
+            hits.add({
+              'page': pi + 1,
+              'start': h.start,
+              'len': h.length,
+              'rects': mergeRects(rects),
+            });
+          }
+        }
+        return {'ok': true, 'hits': hits};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'outline') {
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final nodes = await doc.loadOutline();
+        return {
+          'ok': true,
+          'outline': [for (final n in nodes) outlineNodeToMap(n)],
+        };
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'links') {
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        final links = <Map<String, dynamic>>[];
+        for (var pi = 0; pi < doc.pages.length; pi++) {
+          final p = doc.pages[pi];
+          try {
+            final ls = await p.loadLinks(compact: true);
+            for (final l in ls) {
+              links.add({
+                'page': pi + 1,
+                'rects': [
+                  for (final rc in l.rects)
+                    [rc.left, rc.top, rc.right, rc.bottom],
+                ],
+                'url': l.url?.toString(),
+                'dest': l.dest?.pageNumber,
+              });
+            }
+          } catch (_) {
+            /* a page without readable annotations answers nothing */
+          }
+        }
+        return {'ok': true, 'links': links};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'docinfo') {
+      /* lot 187: the trust panel, the raw bytes of the file scanned
+         by the pure domain, the page count from pdfium */
+      final path = r['path'];
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      try {
+        final bytes = File(path).readAsBytesSync();
+        final raw = latin1.decode(bytes) + inflateStreams(latin1.decode(bytes), bytes);
+        final doc = docs[path];
+        final info = scanDocInfo(raw, pageCount: doc?.pages.length ?? 0);
+        return {'ok': true, 'info': info.toMap()};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'close') {
+      final path = r['path'];
+      final doc = path is String ? docs.remove(path) : null;
+      doc?.dispose();
+      return {'ok': true};
+    }
+    return {'ok': false, 'error': 'unknown cmd'};
+  }
+
+  Future<void> scan() async {
+    List<FileSystemEntity> files;
+    try {
+      files = inDir.listSync().whereType<File>().toList();
+    } catch (_) {
+      return;
+    }
+    final prefix = 'req-$token-';
+    for (final f in files) {
+      /* lot 191: only the requests of this session are read, a
+         foreign file stays for its own worker */
+      final name = f.path.split(RegExp(r'[\\/]')).last;
+      if (!name.startsWith(prefix)) continue;
+      try {
+        final r = parseResponse(f.readAsStringSync());
+        if (r == null || r['token'] != token) {
+          f.deleteSync();
+          continue;
+        }
+        final id = r['id'];
+        final res = await handle(r);
+        if (id is int) {
+          res['id'] = id;
+          res['token'] = token;
+          File('${outDir.path}/${responseFileName(token, id)}')
+              .writeAsStringSync(jsonEncode(res));
+        }
+        f.deleteSync();
+      } catch (_) {
+        /* a half written request waits the next pass */
+      }
+    }
+  }
+
+  Timer.periodic(const Duration(milliseconds: 20), (_) => scan());
+  /* the worker lives until the parent kills it */
+  await Completer<void>().future;
+}
