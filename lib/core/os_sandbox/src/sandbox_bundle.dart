@@ -48,8 +48,15 @@ String _nameOf(String path) => path.split(RegExp(r'[\\/]')).last;
 /// the child ran the Dart of the PREVIOUS build while the parent
 /// showed the new one ( the run of the 206dixseptier traced a worker
 /// that never carried its own logging ).
+/// lot 206dixneufier: the kernel blob of the debug build lives
+/// under data/flutter_assets, the first stamp looked for
+/// data/kernel_blob.bin, never found it and answered the constant
+/// no-image: a change of the Dart code alone left the key flat
+/// again and the next runs would have replayed the stale kernel
+/// ( the run of the 206dixhuitier traced a fresh copy only
+/// because the key string itself changed with the suffix ).
 String _dartImageKey(Directory exeDir) {
-  for (final name in const ['kernel_blob.bin', 'app.so']) {
+  for (final name in const ['flutter_assets/kernel_blob.bin', 'app.so']) {
     try {
       final st = File('${exeDir.path}/data/$name').statSync();
       return '$name-${st.size}-${st.modified.millisecondsSinceEpoch}';
