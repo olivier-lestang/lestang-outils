@@ -68,6 +68,16 @@ void main() {
       expect(scanDocInfo('/AA << /E << /JS (y) >> >>').javascript, isTrue);
     });
 
+    // lot 206vingtseptier: a bare open action reads low, the panel
+    // keeps its note but the status bar stays silent.
+    test('a bare open action reads low, the panel keeps its note', () {
+      final i = scanDocInfo('/OpenAction [0 /FitH 842]');
+      expect(i.openAction, isTrue);
+      expect(i.javascript, isFalse);
+      expect(riskOf(i), DocRisk.low);
+      expect(docWarningKeys(i), contains('pdf-doc-avert-action'));
+    });
+
     test('a signature needs its byte range', () {
       final withSig = scanDocInfo('/Type /Sig /ByteRange [0 10 20 30]');
       expect(withSig.signature, isTrue);
