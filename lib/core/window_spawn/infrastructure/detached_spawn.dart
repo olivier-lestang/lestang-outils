@@ -1,17 +1,18 @@
 /* The spawn of a detached window of the app ( lot 197, lot 198,
-   lot 213 ): the same executable relaunched with its launch args,
-   a process of its own. Lot 197 drags a tab out of the PDF
+   lot 213, lot 214 ): the same executable relaunched with its launch
+   args, a process of its own. Lot 197 drags a tab out of the PDF
    organiser strip with --pdf-editor --new-window <file>, a window
    that never joins the editor hand over lock. Lot 198 clicks the
    editor icon of the toolbox with --pdf-editor, a window that
    joins it, so a second click focuses the window already open.
    Lot 213 flips the roles: the editor is the main app ( the
-   default launch ), the editor of the toolbox opens the toolbox
-   window with --toolbox on the bare executable, the blue identity
-   of the main binary. Detached mode in both cases, the child
-   survives the window it came from. Lot 212 gives the editor its
-   own identity in the shell: on macOS the editor spawn walks the
-   launcher bundle of ~/Applications ( the Dock groups by bundle ),
+   default launch ), the editor opens the tools window with
+   --toolbox. Lot 214 renames the roles ( LestangPdfEditor and the
+   tools ). Detached mode in both cases, the child survives the
+   window it came from. Lot 212 gives the editor its own identity
+   in the shell, lot 214 gives the tools one too: on macOS each
+   role spawn walks its launcher bundle of ~/Applications ( the
+   Dock groups by bundle, the editor red, the tools blue ),
    elsewhere the bare executable answers ( the runner of Windows
    dresses the window itself, the runner of Linux maps the launch
    mode to its .desktop entry ). A provisioning that refuses falls
@@ -23,7 +24,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../launch_modes.dart'
     show editorLaunchArgs, editorWindowArgs, toolboxLaunchArgs;
-import 'editor_launcher.dart' show ensureEditorLauncherBundle;
+import 'editor_launcher.dart'
+    show ensureEditorLauncherBundle, ensureToolsLauncherBundle;
 
 /// True when this platform can spawn a child process of the app:
 /// the desktop only, the web and the mobile have none.
@@ -58,17 +60,23 @@ Future<bool> spawnDetachedEditorWindow(String exe, String path) async =>
 Future<bool> spawnEditorWindow(String exe, String? path) async =>
     _spawnEditorProcess(exe, editorLaunchArgs(path));
 
-/// Opens the toolbox window ( lot 213 ): the bare executable with
-/// --toolbox, never the editor launcher, so the toolbox keeps the
-/// blue identity of the main binary on every desktop. Returns true
-/// when the process started.
-Future<bool> spawnToolboxWindow(String exe) async =>
-    spawnDetachedProcess(exe, toolboxLaunchArgs());
+/// Opens the tools window ( lot 213, lot 214 ): the executable with
+/// --toolbox. On macOS the spawn walks the tools launcher bundle the
+/// Dart provisions in ~/Applications, so the tools windows group
+/// under their own blue icon in the Dock; the other platforms keep
+/// the bare executable ( the runner of Windows dresses the tools
+/// window with its own AppUserModel ID, the runner of Linux maps
+/// the launch mode to its .desktop entry ). Returns true when the
+/// process started.
+Future<bool> spawnToolboxWindow(String exe) async {
+  final String? target = await ensureToolsLauncherBundle(exe);
+  return spawnDetachedProcess(target ?? exe, toolboxLaunchArgs());
+}
 
-/* lot 212: the editor process rides its own identity in the shell.
-   On macOS the Dock groups the windows by bundle, so the editor
-   spawn walks the launcher bundle the Dart provisions in
-   ~/Applications ( the editor icon of its own ); the other
+/* lot 212, lot 214: the editor process rides its own identity in
+   the shell. On macOS the Dock groups the windows by bundle, so
+   the editor spawn walks the launcher bundle the Dart provisions
+   in ~/Applications ( the red editor icon of its own ); the other
    platforms keep the bare executable, the identity of the editor
    lives in the runner of Windows and of Linux. A launcher that
    never provisions answers null: the bare executable opens the
