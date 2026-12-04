@@ -14,8 +14,10 @@ G_DECLARE_FINAL_TYPE(MyApplication,
  *
  * Creates a new Flutter-based application. Since the lot 213 the
  * PDF editor is the main app ( [toolbox] FALSE, its own application
- * id and its red desktop entry ), the toolbox runs with --toolbox
- * ( [toolbox] TRUE, the plain application id and its blue entry ).
+ * id com.example.lestangOutils.PdfEditor and its red desktop entry ),
+ * the tools run with --toolbox ( [toolbox] TRUE, their own id
+ * com.example.lestangOutils.Tools since the lot 214 and their blue
+ * entry ).
  *
  * Returns: a new #MyApplication.
  */
