@@ -484,13 +484,17 @@ flutter::EncodableMap CheckChild(DWORD pid) {
     std::vector<BYTE> b(len ? len : 256);
     if (GetTokenInformation(tok, TokenIntegrityLevel, b.data(), len, &len)) {
       /* lot 206quinquier: the buffer holds a TOKEN_MANDATORY_LABEL,
-         its Label field POINTS at the SID inside the same buffer.
-         The old code read the pointer bytes themselves as the SID:
-         the sub authority walk landed in the heap, the answers
-         were garbage ( nine digits where 0x1000 and 0x2000 were
-         expected ) and the garbage above 0x1000 rang the alarm of
-         a violation that never was */
-      PSID sid = reinterpret_cast<TOKEN_MANDATORY_LABEL *>(b.data())->Label;
+         its Label member is a SID_AND_ATTRIBUTES whose Sid field
+         POINTS at the SID inside the same buffer ( the struct of
+         the SDK keeps an Attributes dword beside the pointer, the
+         first build of this fix typed Label as a bare PSID and the
+         compiler refused it ). The old code read the pointer bytes
+         themselves as the SID: the sub authority walk landed in
+         the heap, the answers were garbage ( nine digits where
+         0x1000 and 0x2000 were expected ) and the garbage above
+         0x1000 rang the alarm of a violation that never was */
+      PSID sid =
+          reinterpret_cast<TOKEN_MANDATORY_LABEL *>(b.data())->Label.Sid;
       if (sid != nullptr && IsValidSid(sid)) {
         UCHAR subCount = *GetSidSubAuthorityCount(sid);
         if (subCount > 0) {
