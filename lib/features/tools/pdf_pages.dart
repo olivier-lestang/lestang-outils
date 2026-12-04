@@ -42,7 +42,7 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui show Image;
+import 'dart:ui' as ui show Image, PathEffect;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute;
@@ -70,6 +70,10 @@ import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_render_client.dart
 import 'package:lestang_outils/features/tools/pdf_sandbox/pdf_worker_protocol.dart'
     show WorkerDoc;
 import 'package:lestang_outils/features/tools/pdf_stamper.dart';
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
+import 'package:image/image.dart' as img;
+import 'package:printing/printing.dart' show Printing;
+import 'package:url_launcher/url_launcher.dart' show launchUrl;
 
 /* the floor and the ceiling of the thumbnail zoom: the wheel and
    the pinch clamp the tile extent inside, a page stays readable
@@ -255,6 +259,27 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   final Map<String, WorkerDoc> _workerDocs = {};
   final Map<String, Uint8List> _jpegCache = {};
 
+  /* the reading and navigation of the lot 186: the view mode of the
+     page area, the night mode that inverts the rendered pixels, the
+     rail of thumbnails, the search bar, the outline panel, the links,
+     the recently opened files, the detailed history and the dashed
+     stroke of the new shapes */
+  PdfViewMode _viewMode = PdfViewMode.grid;
+  bool _night = false;
+  bool _railOpen = false;
+  bool _searchOpen = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  List<SearchHit> _searchHits = const [];
+  int _hitIndex = -1;
+  List<OutlineNode> _outline = const [];
+  bool _outlineLoaded = false;
+  bool _outlineOpen = false;
+  final Map<String, List<PageLink>> _linksCache = {};
+  List<String> _recent = const [];
+  final HistoryLog _history = HistoryLog();
+  bool _dashed = false;
+
   /* the session file of the lot 184: a short delay after every
      change, a heartbeat every 15 seconds while a tab is dirty, the
      JSON survives a crash and comes back at the next start */
@@ -262,7 +287,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   Timer? _sessionTimer;
 
   bool get _drawing =>
-      _tool != PdfMarkTool.select && _tool != PdfMarkTool.text;
+      _tool != PdfMarkTool.select &&
+      _tool != PdfMarkTool.text &&
+      _tool != PdfMarkTool.pipette &&
+      _tool != PdfMarkTool.stamp;
 
 
   @override
@@ -278,6 +306,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       if (_tabs.any((t) => t.dirty)) _writeSession();
     });
     unawaited(_restoreSession());
+    unawaited(_loadPrefs());
   }
 
   /* a confirmation of the app asked the organiser to save ( lot
@@ -319,6 +348,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     _client = null;
     if (client != null) unawaited(client.dispose());
     pdfPagesSaveRequest.removeListener(_onSaveRequest);
+    _searchController.dispose();
     _autosaveTimer?.cancel();
     _sessionTimer?.cancel();
     /* the last snapshot of the session leaves with the screen */
@@ -420,8 +450,64 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 icon: const Icon(Icons.post_add),
                 label: Text(t('pdf-pages-inserer-pdf')),
               ),
+              /* the reading and the navigation of the lot 186:
+                 the search, the outline, the view modes, the night
+                 mode, the rail of thumbnails, the print and the
+                 detailed history */
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _toggleSearch,
+                icon: Icon(_searchOpen ? Icons.search_off : Icons.search),
+                label: Text(t('pdf-recherche')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _toggleOutline,
+                icon: Icon(
+                    _outlineOpen ? Icons.list_alt : Icons.list),
+                label: Text(t('pdf-sommaire')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _cycleViewMode,
+                icon: Icon(_viewMode == PdfViewMode.grid
+                    ? Icons.grid_view
+                    : _viewMode == PdfViewMode.continuous
+                        ? Icons.view_agenda
+                        : Icons.chrome_reader_mode),
+                label: Text(_viewMode == PdfViewMode.grid
+                    ? t('pdf-mode-grille')
+                    : _viewMode == PdfViewMode.continuous
+                        ? t('pdf-mode-continu')
+                        : t('pdf-mode-double')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => _toggleNight(!_night),
+                icon: Icon(_night ? Icons.dark_mode : Icons.light_mode),
+                label: Text(t('pdf-mode-nuit')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() => _railOpen = !_railOpen),
+                icon: Icon(_railOpen
+                    ? Icons.view_sidebar
+                    : Icons.view_sidebar_outlined),
+                label: Text(t('pdf-rail')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy || _pages.isEmpty ? null : _print,
+                icon: const Icon(Icons.print),
+                label: Text(t('pdf-imprimer')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _showHistory,
+                icon: const Icon(Icons.history),
+                label: Text(t('pdf-historique')),
+              ),
             ],
           ]),
+          if (_searchOpen && _docs.isNotEmpty) _searchBar(t),
+          if (_outlineOpen && _outline.isNotEmpty) _outlinePanel(t),
           if (_tabs.isNotEmpty) _tabStrip(t),
           if (_docs.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -516,15 +602,17 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                     /* the grid of the thumbnails answers the zoom of
                        the wheel ( Ctrl held ) and of the pinch, the
                        whole page answers the double click */
-                    child: _zoomed == null ? _grid(t) : _zoomView(t)))
+                    child: _area(t)))
           else
             Expanded(
                 child: Center(
                     child: _busy
                         ? const SizedBox.shrink()
-                        : Text(t('pdf-pages-ouvrir'),
-                            style: const TextStyle(
-                                fontSize: kFsBody, color: Colors.grey)))),
+                        : _recent.isEmpty
+                            ? Text(t('pdf-pages-ouvrir'),
+                                style: const TextStyle(
+                                    fontSize: kFsBody, color: Colors.grey))
+                            : _recentList(t))),
         ]));
   }
 
@@ -791,6 +879,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               _copyMark,
           SingleActivator(LogicalKeyboardKey.keyV, control: true):
               _pasteMark,
+          /* the lot 186: the search opens from the keyboard and
+             the print walks the pages of the run */
+          SingleActivator(LogicalKeyboardKey.keyF, control: true):
+              _toggleSearch,
+          SingleActivator(LogicalKeyboardKey.keyP, control: true): _print,
         },
         child: Focus(
             autofocus: true,
@@ -826,6 +919,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                         Positioned.fill(
                                             child: _pageView(
                                                 m, box.maxWidth)),
+                                        /* the lot 186: the hits of the
+                                           search wash over the page */
+                                        Positioned.fill(
+                                            child: _hitsLayer(m, box.biggest)),
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
                                                 box.biggest, box)),
@@ -933,6 +1030,24 @@ Positioned(
                                       (PdfMarkTool.redact,
                                           Icons.visibility_off,
                                           'pdf-pages-outil-caviardage'),
+                                      /* the lot 186: the polygon, the
+                                         cloud, the stamp, the double
+                                         arrow and the pipette */
+                                      (PdfMarkTool.polygon,
+                                          Icons.change_history,
+                                          'pdf-outil-poly'),
+                                      (PdfMarkTool.cloud,
+                                          Icons.cloud_outlined,
+                                          'pdf-outil-nuage'),
+                                      (PdfMarkTool.stamp,
+                                          Icons.label_outline,
+                                          'pdf-outil-tampon'),
+                                      (PdfMarkTool.arrow2,
+                                          Icons.compare_arrows,
+                                          'pdf-outil-fleche2'),
+                                      (PdfMarkTool.pipette,
+                                          Icons.colorize,
+                                          'pdf-outil-pipette'),
                                     ])
                                       SizedBox(
                                           width: 40,
@@ -992,6 +1107,23 @@ const VerticalDivider(width: 6),
                                                             BoxShape.circle,
                                                         color: Color(c),
                                                       )))))),
+                                    /* the lot 186: the dashed stroke of
+                                       the drawn shapes */
+                                    if (_drawing) ...[
+                                      const VerticalDivider(width: 6),
+                                      SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: IconButton(
+                                              tooltip: t('pdf-pointille'),
+                                              padding: EdgeInsets.zero,
+                                              iconSize: 18,
+                                              isSelected: _dashed,
+                                              onPressed: () => setState(
+                                                  () => _dashed = !_dashed),
+                                              icon: const Icon(
+                                                  Icons.horizontal_rule))),
+                                    ],
                                     if (_tool == PdfMarkTool.text ||
                                         _tool == PdfMarkTool.freehand) ...[
                                       const VerticalDivider(width: 6),
@@ -1064,6 +1196,620 @@ const VerticalDivider(width: 6),
             ])));
   }
 
+  /* The preferences of the reading ( lot 186 ): the recently
+     opened files, the view mode and the night mode come back at
+     the next start */
+  Future<void> _loadPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final recents =
+          recentDecode(prefs.getString(kRecentPrefKey) ?? '');
+      final mode = viewModeOf(prefs.getString(kViewModePrefKey));
+      final night = prefs.getBool(kNightPrefKey) ?? false;
+      if (!mounted) return;
+      setState(() {
+        _recent = recents;
+        _viewMode = mode;
+        _night = night;
+      });
+    } catch (_) {
+      /* broken preferences read as the defaults */
+    }
+  }
+
+  /* One opened file lands at the head of the recently opened
+     files, the list stays capped and in the preferences */
+  void _remember(String path) {
+    if (kIsWeb) return;
+    final next = recentAdd(_recent, path);
+    setState(() => _recent = next);
+    unawaited(SharedPreferences.getInstance().then((prefs) =>
+        prefs.setString(kRecentPrefKey, recentEncode(next))));
+  }
+
+  /* The recently opened files on the empty stage ( lot 186 ): a
+     tap reopens the file, the cross forgets it */
+  Widget _recentList(Translator t) => ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(t('pdf-recents-titre'),
+            style: const TextStyle(
+                fontSize: kFsHeading, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Flexible(
+            child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _recent.length,
+                itemBuilder: (context, i) {
+                  final p = _recent[i];
+                  return ListTile(
+                    leading: const Icon(Icons.picture_as_pdf),
+                    title: Text(recentLabel(p)),
+                    subtitle: Text(p,
+                        style: const TextStyle(
+                            fontSize: kFsMicro, color: Colors.grey)),
+                    trailing: IconButton(
+                        tooltip: t('supprimer'),
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          final next = recentRemove(_recent, p);
+                          setState(() => _recent = next);
+                          unawaited(SharedPreferences.getInstance().then(
+                              (prefs) => prefs.setString(kRecentPrefKey,
+                                  recentEncode(next))));
+                        }),
+                    onTap: _busy ? null : () => _openPath(p),
+                  );
+                })),
+      ]));
+
+  /* The detailed history ( lot 186 ): one line per action of the
+     run, a tap on a line walks the marks back to it */
+  void _record(String label) {
+    _history.record(label, _marks.length);
+  }
+
+  Future<void> _showHistory() async {
+    final t = widget.translator;
+    final entry = await showDialog<HistoryEntry>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(t('pdf-historique')),
+              content: SizedBox(
+                  width: 340,
+                  child: _history.isEmpty
+                      ? Text(t('pdf-historique-vide'))
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: _history.reversed.length,
+                          itemBuilder: (context, i) {
+                            final e = _history.reversed[i];
+                            return ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.history, size: 18),
+                              title: Text(t(e.label)),
+                              trailing: Text('${e.markCount}',
+                                  style: const TextStyle(
+                                      fontSize: kFsLabel,
+                                      color: Colors.grey)),
+                              onTap: () => Navigator.of(dialog).pop(e),
+                            );
+                          })),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(t('pdf-fermer'))),
+              ],
+            ));
+    if (entry == null || !mounted) return;
+    _undoTo(entry);
+  }
+
+  /* Walks the marks back to the chosen action of the history:
+     the marks added after it leave the stage */
+  void _undoTo(HistoryEntry entry) {
+    setState(() {
+      while (_marks.length > entry.markCount) {
+        _redoMarks.add(_marks.removeLast());
+      }
+      _history.truncateFrom(entry);
+      _selected = null;
+      _touch();
+    });
+  }
+
+  /* The page area of the lot 186: the zoom view on top, the mode
+     of the run below, the rail of thumbnails on the side when it
+     is open */
+  Widget _area(Translator t) {
+    final body = _zoomed == null ? _bodyForMode(t) : _zoomView(t);
+    if (!_railOpen || _zoomed != null || _pages.isEmpty) return body;
+    return Row(children: [
+      SizedBox(width: 96, child: _rail(t)),
+      const SizedBox(width: 8),
+      Expanded(child: body),
+    ]);
+  }
+
+  Widget _bodyForMode(Translator t) {
+    switch (_viewMode) {
+      case PdfViewMode.continuous:
+        return _continuousView(t);
+      case PdfViewMode.doublePage:
+        return _doubleView(t);
+      case PdfViewMode.grid:
+        return _grid(t);
+    }
+  }
+
+  /* One page of the reading modes: a tap opens it over the whole
+     block like the double click of the grid */
+  Widget _readerPage(PdfPageModel m, int i, double width) => Container(
+      decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey.withValues(alpha: .4)),
+          borderRadius: BorderRadius.circular(6)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+          onTap: _busy ? null : () => _zoomTo(i),
+          child: AspectRatio(
+              aspectRatio: _aspectRatioOf(m),
+              child: _pageView(m, width))));
+
+  /* The continuous mode ( lot 186 ): the pages scroll one under
+     the other at a fixed width */
+  Widget _continuousView(Translator t) => ListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        itemCount: _pages.length,
+        itemBuilder: (context, i) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Center(
+                child: SizedBox(
+                    width: 520, child: _readerPage(_pages[i], i, 520)))),
+      );
+
+  /* The double page mode ( lot 186 ): the pages scroll two by
+     two like an open book */
+  Widget _doubleView(Translator t) {
+    final pairs = <List<int>>[];
+    for (var i = 0; i < _pages.length; i += 2) {
+      pairs.add(i + 1 < _pages.length ? [i, i + 1] : [i]);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: pairs.length,
+      itemBuilder: (context, k) {
+        final pair = pairs[k];
+        return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Center(
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var j = 0; j < pair.length; j++) ...[
+                SizedBox(
+                    width: 300,
+                    child: _readerPage(_pages[pair[j]], pair[j], 300)),
+                if (j != pair.length - 1) const SizedBox(width: 8),
+              ],
+            ])));
+      },
+    );
+  }
+
+  /* The rail of thumbnails ( lot 186 ): one mini page per row,
+     a tap opens the page, the handle drags it to a new place in
+     the run */
+  Widget _rail(Translator t) => ReorderableListView.builder(
+        buildDefaultDragHandles: false,
+        itemCount: _pages.length,
+        onReorder: (oldIndex, newIndex) {
+          if (newIndex > oldIndex) newIndex--;
+          setState(() {
+            reorderPages(_pages, oldIndex, newIndex);
+            _touch();
+          });
+        },
+        itemBuilder: (context, i) {
+          final m = _pages[i];
+          return Container(
+            key: ValueKey('rail-${m.uid}'),
+            margin: const EdgeInsets.only(bottom: 6),
+            decoration: BoxDecoration(
+                border: Border.all(
+                    color: i == _zoomed
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.grey.withValues(alpha: .4)),
+                borderRadius: BorderRadius.circular(6)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _busy ? null : () => _zoomTo(i),
+              child: Stack(children: [
+                AspectRatio(
+                    aspectRatio: _aspectRatioOf(m),
+                    child: _pageView(m, 88)),
+                Positioned(
+                    left: 2,
+                    top: 2,
+                    child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 1),
+                        color: Colors.black54,
+                        child: Text('${m.number}',
+                            style: const TextStyle(
+                                fontSize: 10, color: Colors.white)))),
+                Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: ReorderableDragStartListener(
+                        index: i,
+                        child: const Center(
+                            child: Icon(Icons.drag_handle,
+                                size: 18, color: Colors.grey)))),
+              ]),
+            ),
+          );
+        },
+      );
+
+  /* The search bar ( lot 186 ): the field runs the query on every
+     keystroke through the sandbox worker, the arrows walk the
+     hits and the page jumps to the current one */
+  void _toggleSearch() {
+    setState(() {
+      _searchOpen = !_searchOpen;
+      if (_searchOpen) {
+        _runSearch(_searchController.text);
+      } else {
+        _searchHits = const [];
+        _hitIndex = -1;
+      }
+    });
+  }
+
+  Widget _searchBar(Translator t) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(children: [
+        Expanded(
+            child: TextField(
+          controller: _searchController,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: t('pdf-recherche-placeholder'),
+            isDense: true,
+            prefixIcon: const Icon(Icons.search),
+          ),
+          onChanged: (v) => _runSearch(v),
+          onSubmitted: (v) => _goHit(1),
+        )),
+        const SizedBox(width: 8),
+        Text(_searchHits.isEmpty
+            ? (_searchQuery.trim().isEmpty ? '' : t('pdf-recherche-aucun'))
+            : '${_hitIndex + 1}/${_searchHits.length}',
+            style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
+        IconButton(
+            tooltip: t('pdf-recherche-precedent'),
+            onPressed: _searchHits.isEmpty ? null : () => _goHit(-1),
+            icon: const Icon(Icons.keyboard_arrow_up)),
+        IconButton(
+            tooltip: t('pdf-recherche-suivant'),
+            onPressed: _searchHits.isEmpty ? null : () => _goHit(1),
+            icon: const Icon(Icons.keyboard_arrow_down)),
+      ]));
+
+  Future<void> _runSearch(String query) async {
+    final q = query.trim();
+    setState(() => _searchQuery = q);
+    final client = _client;
+    final path = _docPaths.isEmpty ? null : _docPaths.first;
+    if (client == null || path == null || q.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _searchHits = const [];
+          _hitIndex = -1;
+        });
+      }
+      return;
+    }
+    final hits = await client.search(path, q);
+    if (!mounted || _searchQuery != q) return;
+    setState(() {
+      _searchHits = hits;
+      _hitIndex = hits.isEmpty ? -1 : 0;
+    });
+    if (hits.isNotEmpty) _goToHit(hits.first);
+  }
+
+  void _goHit(int dir) {
+    if (_searchHits.isEmpty) return;
+    var i = _hitIndex + dir;
+    if (i >= _searchHits.length) i = 0;
+    if (i < 0) i = _searchHits.length - 1;
+    setState(() => _hitIndex = i);
+    _goToHit(_searchHits[i]);
+  }
+
+  void _goToHit(SearchHit h) {
+    final idx = _pages
+        .indexWhere((p) => p.docIndex == 0 && p.number == h.page);
+    if (idx >= 0) _zoomTo(idx);
+  }
+
+  /* The wash of the occurrences over one page ( lot 186 ): the
+     worker answered the rects in PDF coordinates ( y up ), the
+     display frame turns them with the rotation of the tile */
+  Widget _hitsLayer(PdfPageModel m, Size size) {
+    final hits = [
+      for (final h in _searchHits)
+        if (h.page == m.number && m.docIndex == 0) h,
+    ];
+    if (hits.isEmpty || size.width <= 0) return const SizedBox.shrink();
+    final psize = _pageSizeOf(m);
+    final baseW = psize?[0] ?? 595.0;
+    final baseH = psize?[1] ?? 842.0;
+    final q = (m.rotation ~/ 90) % 4;
+    final dispW = q % 2 == 1 ? baseH : baseW;
+    final dispH = q % 2 == 1 ? baseW : baseH;
+    final scale = dispW > 0 ? size.width / dispW : 1.0;
+    final current = _hitIndex >= 0 && _hitIndex < _searchHits.length
+        ? _searchHits[_hitIndex]
+        : null;
+    final rects = <List<double>>[];
+    for (final h in hits) {
+      final cur = identical(h, current);
+      for (final r in h.rects) {
+        final d = pdfRectToDisplay(
+            r[0], r[1], r[2], r[3], q, baseW, baseH, dispW, dispH);
+        rects.add(
+            [d[0] * scale, d[1] * scale, d[2] * scale, d[3] * scale, cur ? 1 : 0]);
+      }
+    }
+    return IgnorePointer(
+        child: CustomPaint(
+            painter: _HitsPainter(rects), size: Size.infinite));
+  }
+
+  /* The outline panel ( lot 186 ): the worker reads the outline
+     once, the panel flattens it and a tap walks to the page */
+  Future<void> _toggleOutline() async {
+    final open = !_outlineOpen;
+    setState(() => _outlineOpen = open);
+    if (!open || _outlineLoaded) return;
+    final client = _client;
+    final path = _docPaths.isEmpty ? null : _docPaths.first;
+    if (client == null || path == null) return;
+    final nodes = await client.outline(path);
+    if (!mounted) return;
+    setState(() {
+      _outline = nodes;
+      _outlineLoaded = true;
+      if (nodes.isEmpty) _outlineOpen = false;
+    });
+  }
+
+  Widget _outlinePanel(Translator t) {
+    final rows = flattenOutline(_outline);
+    return Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.all(8),
+        constraints: const BoxConstraints(maxHeight: 240),
+        decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey.withValues(alpha: .4)),
+            borderRadius: BorderRadius.circular(8)),
+        child: rows.isEmpty
+            ? Text(t('pdf-sommaire-vide'),
+                style: const TextStyle(fontSize: kFsBody, color: Colors.grey))
+            : ListView.builder(
+                shrinkWrap: true,
+                itemCount: rows.length,
+                itemBuilder: (context, i) {
+                  final row = rows[i];
+                  final depth = row[0] as int;
+                  return ListTile(
+                    dense: true,
+                    contentPadding:
+                        EdgeInsets.only(left: 8.0 + depth * 16.0, right: 8),
+                    leading: const Icon(Icons.bookmark_outline, size: 18),
+                    title: Text('${row[1]}',
+                        style: const TextStyle(fontSize: kFsBody)),
+                    trailing: Text('p. ${row[2]}',
+                        style: const TextStyle(
+                            fontSize: kFsLabel, color: Colors.grey)),
+                    onTap: () => _goOutline(row[2] as int),
+                  );
+                }));
+  }
+
+  void _goOutline(int page) {
+    final idx = _pages
+        .indexWhere((p) => p.docIndex == 0 && p.number == page);
+    if (idx >= 0) _zoomTo(idx);
+  }
+
+  /* The view mode cycles grid, continuous, double page and stays
+     in the preferences */
+  Future<void> _cycleViewMode() async {
+    final next = PdfViewMode
+        .values[(_viewMode.index + 1) % PdfViewMode.values.length];
+    setState(() => _viewMode = next);
+    unawaited(SharedPreferences.getInstance().then((prefs) =>
+        prefs.setString(kViewModePrefKey, viewModeName(next))));
+  }
+
+  /* The night mode inverts the rendered pixels ( lot 186 ): the
+     cache keys carry the flag, the stale tiles drop out */
+  Future<void> _toggleNight(bool on) async {
+    setState(() {
+      _night = on;
+      _jpegCache.clear();
+    });
+    unawaited(SharedPreferences.getInstance().then(
+        (prefs) => prefs.setBool(kNightPrefKey, on)));
+  }
+
+  /* The print ( lot 186 ): every kept page renders at 150 dpi in
+     the sandbox worker and lands in a fresh PDF handed to the
+     system print dialog */
+  Future<void> _print() async {
+    final t = widget.translator;
+    if (_busy || _pages.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _result = '';
+      _progress = null;
+    });
+    try {
+      final doc = pw.Document();
+      for (final m in _kept()) {
+        final path = _docPathOf(m);
+        final client = _client;
+        Uint8List? jpeg;
+        if (client != null && path != null) {
+          jpeg = await client.renderJpeg(path, m.number, 150 / 72,
+              rotation: (m.rotation ~/ 90) % 4);
+        }
+        if (jpeg == null && m.docIndex < _docs.length) {
+          final pages = _docs[m.docIndex].pages;
+          if (m.number >= 1 && m.number <= pages.length) {
+            jpeg = await _renderJpeg(pages[m.number - 1]);
+          }
+        }
+        if (jpeg == null) continue;
+        doc.addPage(pw.Page(
+            pageFormat: pdfx.PdfPageFormat.a4,
+            build: (c) => pw.Center(
+                child: pw.Image(pw.MemoryImage(jpeg),
+                    fit: pw.BoxFit.contain))));
+      }
+      await Printing.layoutPdf(
+          onLayout: (_) async => doc.save(), name: '$_base.pdf');
+    } catch (e) {
+      if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /* The link under a tap ( lot 186 ): the links of the document
+     load once per file through the worker, the rects turn from
+     PDF coordinates to the display frame */
+  PageLink? _linkAt(PdfPageModel m, double px, double py) {
+    final path = _docPathOf(m);
+    if (path == null || _client == null) return null;
+    final links = _linksCache[path];
+    if (links == null) {
+      final client = _client!;
+      unawaited(client.links(path).then((l) {
+        if (mounted) setState(() => _linksCache[path] = l);
+      }));
+      return null;
+    }
+    final psize = _pageSizeOf(m);
+    final baseW = psize?[0] ?? 595.0;
+    final baseH = psize?[1] ?? 842.0;
+    final q = (m.rotation ~/ 90) % 4;
+    final dispW = q % 2 == 1 ? baseH : baseW;
+    final dispH = q % 2 == 1 ? baseW : baseH;
+    return linkAt(links, m.number, px, py, (l) => [
+          for (final r in l.rects)
+            pdfRectToDisplay(
+                r[0], r[1], r[2], r[3], q, baseW, baseH, dispW, dispH)
+        ]);
+  }
+
+  /* The pipette ( lot 186 ): one fresh render of the page, the
+     pixel under the tap hands its colour to the palette */
+  Future<void> _pickColorAt(PdfPageModel m, Offset pos,
+      {required Size box, required BoxConstraints constraints}) async {
+    final client = _client;
+    final path = _docPathOf(m);
+    if (client == null || path == null || box.width <= 0) return;
+    final psize = _pageSizeOf(m);
+    final baseW = psize?[0] ?? 595.0;
+    final baseH = psize?[1] ?? 842.0;
+    final q = (m.rotation ~/ 90) % 4;
+    final dispW = q % 2 == 1 ? baseH : baseW;
+    final scale = box.width / dispW;
+    final jpeg = await client.renderJpeg(path, m.number, scale,
+        rotation: q, invert: false);
+    if (jpeg == null || !mounted) return;
+    final decoded = img.decodeJpg(jpeg);
+    if (decoded == null) return;
+    /* the tap is already in display pixels of the render */
+    var x = pos.dx.round();
+    var y = pos.dy.round();
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x >= decoded.width) x = decoded.width - 1;
+    if (y >= decoded.height) y = decoded.height - 1;
+    final px = decoded.getPixel(x, y);
+    final color = 0xff000000 |
+        (px.r.toInt() << 16) |
+        (px.g.toInt() << 8) |
+        px.b.toInt();
+    setState(() => _markColor = color);
+  }
+
+  /* The stamp ( lot 186 ): the dialogue asks the words of the
+     stamp or the date of the day, the mark frames them at the
+     point of the tap */
+  Future<void> _askStamp(Translator t, PdfPageModel m, double x,
+          double y) =>
+      showDialog<String>(
+          context: context,
+          builder: (context) {
+            final controller = TextEditingController();
+            return AlertDialog(
+              title: Text(t('pdf-outil-tampon')),
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration:
+                      InputDecoration(hintText: t('pdf-tampon-texte')),
+                  onSubmitted: (v) => Navigator.of(context).pop(v),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pop('__date__'),
+                    icon: const Icon(Icons.today),
+                    label: Text(t('pdf-tampon-date'))),
+              ]),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(t('annuler'))),
+                FilledButton(
+                    onPressed: () =>
+                        Navigator.of(context).pop(controller.text),
+                    child: Text(t('pdf-pages-ecrire'))),
+              ],
+            );
+          }).then((words) {
+        if (words is! String || words.trim().isEmpty) return;
+        var text = words.trim();
+        if (text == '__date__') {
+          final now = DateTime.now();
+          text =
+              '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+        }
+        final fs = _markFont;
+        final w = (text.length * fs * 0.62 + 12).clamp(60.0, 400.0);
+        final h = fs * 1.8;
+        setState(() {
+          _redoMarks.clear();
+          _addMark(PdfMarkModel(
+              type: PdfMarkType.stamp,
+              page: m.uid,
+              x: x,
+              y: y,
+              w: w,
+              h: h,
+              text: text,
+              color: _markColor,
+              fontSize: fs,
+              dashed: _dashed));
+        });
+      });
+
   /* One mutation of the run ( lot 184 ): the tab wears its dot, the
      global flag wakes the guards of the navigation and of the
      window, the session file follows on a short delay. No setState
@@ -1088,6 +1834,8 @@ const VerticalDivider(width: 6),
   void _addMark(PdfMarkModel m) {
     _redoMarks.clear();
     _marks.add(m);
+    /* the lot 186: the detailed history records the action */
+    _record('pdf-hist-ajouter');
     _touch();
   }
 
@@ -1117,7 +1865,8 @@ const VerticalDivider(width: 6),
                 points: m.points,
                 text: m.text,
                 color: m.color,
-                fontSize: m.fontSize)
+                fontSize: m.fontSize,
+                dashed: m.dashed)
         ],
         'redoMarks': [
           for (final m in tab.redoMarks)
@@ -1131,7 +1880,8 @@ const VerticalDivider(width: 6),
                 points: m.points,
                 text: m.text,
                 color: m.color,
-                fontSize: m.fontSize)
+                fontSize: m.fontSize,
+                dashed: m.dashed)
         ],
       });
     }
@@ -1154,6 +1904,7 @@ const VerticalDivider(width: 6),
       text: m['txt'] as String,
       color: m['c'] as int,
       fontSize: m['fs'] as double,
+      dashed: m['d'] == 1,
     );
   }
 
@@ -1353,6 +2104,8 @@ const VerticalDivider(width: 6),
       pageH: size[1],
       targetWidth: targetWidth,
       cache: _jpegCache,
+      /* the lot 186: the night mode inverts the rendered pixels */
+      night: _night,
     );
   }
 
@@ -1387,7 +2140,23 @@ const VerticalDivider(width: 6),
             theme: Theme.of(context)),
         size: Size.infinite);
 
-    if (_tool == PdfMarkTool.text) {
+    if (_tool == PdfMarkTool.pipette) {
+      /* the lot 186: the pipette reads the colour of the page at
+         the point of the tap and hands it to the palette */
+      layer = GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTapUp: (d) => _pickColorAt(
+              m, d.localPosition, box: size, constraints: constraints),
+          child: layer);
+    } else if (_tool == PdfMarkTool.stamp) {
+      /* the lot 186: the stamp asks its words ( or the date ) and
+         frames them at the point of the tap */
+      layer = GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTapUp: (d) => _askStamp(t, m,
+              d.localPosition.dx / scale, d.localPosition.dy / scale),
+          child: layer);
+    } else if (_tool == PdfMarkTool.text) {
       /* the tap of the text tool asks its words: the dialogue
          writes at the point of the tap, the mark lands under the
          finger */
@@ -1411,13 +2180,18 @@ const VerticalDivider(width: 6),
                         d.localPosition.dx / scale,
                         d.localPosition.dy / scale
                       ],
-                      color: _markColor);
-                } else if (_tool == PdfMarkTool.arrow) {
+                      color: _markColor,
+                      dashed: _dashed);
+                } else if (_tool == PdfMarkTool.arrow ||
+                    _tool == PdfMarkTool.arrow2) {
                 /* the arrow keeps its two ends: the head lands
-                at the end of the drag */
+                at the end of the drag, the double arrow heads both */
                 _draft = PdfMarkModel(
-                type: PdfMarkType.arrow,
+                type: _tool == PdfMarkTool.arrow2
+                    ? PdfMarkType.arrow2
+                    : PdfMarkType.arrow,
                 page: m.uid,
+                dashed: _dashed,
                 points: [
                 d.localPosition.dx / scale,
                 d.localPosition.dy / scale,
@@ -1425,17 +2199,31 @@ const VerticalDivider(width: 6),
                 d.localPosition.dy / scale
                 ],
                 color: _markColor);
+                } else if (_tool == PdfMarkTool.polygon) {
+                /* the lot 186: the polygon grows its run of points
+                   under the finger */
+                _draft = PdfMarkModel(
+                    type: PdfMarkType.polygon,
+                    page: m.uid,
+                    points: [
+                      d.localPosition.dx / scale,
+                      d.localPosition.dy / scale
+                    ],
+                    color: _markColor,
+                    dashed: _dashed);
                 } else {
                 _draft = PdfMarkModel(
                 type: _markTypeOf(_tool),
                 page: m.uid,
-                color: _markColor);
+                color: _markColor,
+                dashed: _dashed);
                 }
               }),
           onPanUpdate: (d) {
             if (_draft == null) return;
             setState(() {
-              if (_tool == PdfMarkTool.freehand) {
+              if (_tool == PdfMarkTool.freehand ||
+                  _tool == PdfMarkTool.polygon) {
                 final pts = _draft!.points;
                 final x = d.localPosition.dx / scale,
                     y = d.localPosition.dy / scale;
@@ -1446,7 +2234,8 @@ const VerticalDivider(width: 6),
                     (pts[pts.length - 1] - y).abs() >= kMarkFreehandStep) {
                   pts..add(x)..add(y);
                 }
-              } else if (_tool == PdfMarkTool.arrow &&
+              } else if ((_tool == PdfMarkTool.arrow ||
+                      _tool == PdfMarkTool.arrow2) &&
                   _drawStart != null) {
               final x1 = _drawStart!.dx / scale,
                   y1 = _drawStart!.dy / scale;
@@ -1515,21 +2304,37 @@ const VerticalDivider(width: 6),
             if (draft == null) return;
             /* the trembles of the hand never leave a dot: the box
                keeps a floor, the freehand keeps its first stretch */
-            if (draft.type == PdfMarkType.freehand) {
-              if (draft.points.length >= 4) {
+            if (draft.type == PdfMarkType.freehand ||
+                draft.type == PdfMarkType.polygon) {
+              /* the lot 186: the polygon keeps at least three
+                 points, the freehand its first stretch */
+              if (draft.points.length >=
+                  (draft.type == PdfMarkType.polygon ? 6 : 4)) {
                 setState(() {
                   _redoMarks.clear();
                   _addMark(draft);
                 });
               }
             } else if (draft.type == PdfMarkType.line ||
-                draft.type == PdfMarkType.arrow) {
+                draft.type == PdfMarkType.arrow ||
+                draft.type == PdfMarkType.arrow2) {
             /* the flat runs keep their length: an arrow along
             one axis never dies at the floor of the box */
             if (draft.w >= kMarkMinSize || draft.h >= kMarkMinSize) {
             setState(() {
               _redoMarks.clear();
               _addMark(draft);
+            });
+            }
+            } else if (draft.type == PdfMarkType.cloud) {
+            /* the lot 186: the cloud keeps its scallops in its
+               points at the end of the drag */
+            if (draft.w >= kMarkMinSize && draft.h >= kMarkMinSize) {
+            setState(() {
+              _redoMarks.clear();
+              _addMark(draft.withBox(
+                  points: cloudPoints(
+                      draft.x, draft.y, draft.w, draft.h)));
             });
             }
             } else if (draft.w >= kMarkMinSize && draft.h >= kMarkMinSize) {
@@ -1552,6 +2357,19 @@ const VerticalDivider(width: 6),
           onTapUp: (d) {
             final px = d.localPosition.dx / scale,
                 py = d.localPosition.dy / scale;
+            /* the lot 186: a tap on a link of the document walks to
+               its destination or opens its url before any mark */
+            final link = _linkAt(m, px, py);
+            if (link != null) {
+              if (link.destPage != null) {
+                final idx = _pages.indexWhere((p) =>
+                    p.docIndex == m.docIndex && p.number == link.destPage);
+                if (idx >= 0) _zoomTo(idx);
+              } else if (link.url != null) {
+                unawaited(launchUrl(Uri.parse(link.url!)));
+              }
+              return;
+            }
             setState(() {
               PdfMarkModel? hit;
               for (final k in marks) {
@@ -1863,6 +2681,8 @@ const VerticalDivider(width: 6),
         _redoMarks.clear();
         _marks.remove(_selected);
         _selected = null;
+        /* the lot 186: the detailed history records the removal */
+        _record('pdf-hist-supprimer');
         _touch();
       });
 
@@ -1889,7 +2709,8 @@ const VerticalDivider(width: 6),
               clip.points.isEmpty ? clip.points : List.of(clip.points),
           text: clip.text,
           color: clip.color,
-          fontSize: clip.fontSize);
+          fontSize: clip.fontSize,
+          dashed: clip.dashed);
       _addMark(dropped);
       _selected = dropped;
     });
@@ -2007,6 +2828,16 @@ const VerticalDivider(width: 6),
         return PdfMarkType.highlight;
       case PdfMarkTool.redact:
         return PdfMarkType.redact;
+      /* the lot 186 */
+      case PdfMarkTool.polygon:
+        return PdfMarkType.polygon;
+      case PdfMarkTool.cloud:
+        return PdfMarkType.cloud;
+      case PdfMarkTool.stamp:
+        return PdfMarkType.stamp;
+      case PdfMarkTool.arrow2:
+        return PdfMarkType.arrow2;
+      case PdfMarkTool.pipette:
       default:
         return PdfMarkType.freehand;
     }
@@ -2200,6 +3031,7 @@ const VerticalDivider(width: 6),
       for (final d in old) {
         d.dispose();
       }
+      _remember(path);
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
     } finally {
@@ -2664,6 +3496,10 @@ class _SandboxPage extends StatefulWidget {
   final double targetWidth;
   final Map<String, Uint8List> cache;
 
+  /* the lot 186: the night mode asks the worker to invert the
+     pixels of the render */
+  final bool night;
+
   const _SandboxPage({
     required this.client,
     required this.path,
@@ -2673,6 +3509,7 @@ class _SandboxPage extends StatefulWidget {
     required this.pageH,
     required this.targetWidth,
     required this.cache,
+    this.night = false,
   });
 
   @override
@@ -2702,7 +3539,7 @@ class _SandboxPageState extends State<_SandboxPage> {
     if (dispW <= 0) return;
     final scale = widget.targetWidth / dispW;
     final key =
-        '${widget.path}|${widget.page}|${widget.rotation}|${(scale * 1000).round()}';
+        '${widget.path}|${widget.page}|${widget.rotation}|${(scale * 1000).round()}|${widget.night ? 'n' : ''}';
     if (key == _key) return;
     _key = key;
     final cached = widget.cache[key];
@@ -2719,7 +3556,7 @@ class _SandboxPageState extends State<_SandboxPage> {
     });
     widget.client
         .renderJpeg(widget.path, widget.page, scale,
-            rotation: widget.rotation)
+            rotation: widget.rotation, invert: widget.night)
         .then((j) {
       if (!mounted || key != _key) return;
       if (j != null) widget.cache[key] = j;
@@ -2746,6 +3583,51 @@ class _SandboxPageState extends State<_SandboxPage> {
               fit: BoxFit.contain, gaplessPlayback: true),
     );
   }
+}
+
+/* The filled head of one arrow end ( lot 186 ): the double arrow
+   reuses it for both ends, the painter mirrors the stream */
+void _arrowHead(Canvas canvas, Paint wash, Offset from, Offset to,
+    double scale) {
+  final v = to - from;
+  if (v.distance < 1) return;
+  final u = v / v.distance;
+  final n = Offset(-u.dy, u.dx);
+  const head = 10.0;
+  final hs = head * scale;
+  final tip = to;
+  final base = tip - u * hs;
+  final path = Path()
+    ..moveTo(tip.dx, tip.dy)
+    ..lineTo(base.dx + n.dx * hs * 0.4, base.dy + n.dy * hs * 0.4)
+    ..lineTo(base.dx - n.dx * hs * 0.4, base.dy - n.dy * hs * 0.4)
+    ..close();
+  canvas.drawPath(path, wash);
+}
+
+/* The painter of the hits of the search ( lot 186 ): a wash over
+   every rect of every occurrence, the current one in a deeper
+   orange */
+class _HitsPainter extends CustomPainter {
+  /* every rect is [ left, top, right, bottom ] in display pixels,
+     plus a flag: 1 for the current hit */
+  final List<List<double>> rects;
+
+  const _HitsPainter(this.rects);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final r in rects) {
+      final cur = r.length > 4 && r[4] > 0;
+      final p = Paint()
+        ..style = PaintingStyle.fill
+        ..color = cur ? const Color(0x66ff9800) : const Color(0x44ffeb3b);
+      canvas.drawRect(Rect.fromLTRB(r[0], r[1], r[2], r[3]), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HitsPainter old) => !identical(old.rects, rects);
 }
 
 /* The painter of the layer of ink: every mark draws in the frame
@@ -2779,6 +3661,11 @@ class _MarksPainter extends CustomPainter {
       final color = Color(m.color);
       final rect = Rect.fromLTWH(m.x * scale, m.y * scale, m.w * scale,
           m.h * scale);
+      /* the lot 186: a dashed mark writes its dash array on the
+         stroke of every shape */
+      stroke.pathEffect = m.dashed
+          ? PathEffect.dash([4 * scale, 3 * scale], 0)
+          : null;
       switch (m.type) {
         case PdfMarkType.rect:
           stroke.color = color;
@@ -2843,6 +3730,63 @@ class _MarksPainter extends CustomPainter {
             path.lineTo(m.points[i] * scale, m.points[i + 1] * scale);
           }
           canvas.drawPath(path, stroke);
+          break;
+        /* the lot 186: the polygon closes its run of points */
+        case PdfMarkType.polygon:
+          if (m.points.length < 6) break;
+          stroke.color = color;
+          final poly = Path()
+            ..moveTo(m.points[0] * scale, m.points[1] * scale);
+          for (var i = 2; i + 1 < m.points.length; i += 2) {
+            poly.lineTo(m.points[i] * scale, m.points[i + 1] * scale);
+          }
+          poly.close();
+          canvas.drawPath(poly, stroke);
+          break;
+        /* the lot 186: the cloud scallops around its box, the
+           points carry the bumps */
+        case PdfMarkType.cloud:
+          if (m.points.length < 6) break;
+          stroke.color = color;
+          final scallop = Path()
+            ..moveTo(m.points[0] * scale, m.points[1] * scale);
+          for (var i = 2; i + 1 < m.points.length; i += 2) {
+            scallop.lineTo(m.points[i] * scale, m.points[i + 1] * scale);
+          }
+          scallop.close();
+          canvas.drawPath(scallop, stroke);
+          break;
+        /* the lot 186: the double arrow heads both ends */
+        case PdfMarkType.arrow2:
+          if (m.points.length < 4) break;
+          stroke.color = color;
+          wash.color = color;
+          canvas.drawLine(
+              Offset(m.points[0] * scale, m.points[1] * scale),
+              Offset(m.points[2] * scale, m.points[3] * scale),
+              stroke);
+          _arrowHead(canvas, wash,
+              Offset(m.points[0] * scale, m.points[1] * scale),
+              Offset(m.points[2] * scale, m.points[3] * scale), scale);
+          _arrowHead(canvas, wash,
+              Offset(m.points[2] * scale, m.points[3] * scale),
+              Offset(m.points[0] * scale, m.points[1] * scale), scale);
+          break;
+        /* the lot 186: the stamp frames its text */
+        case PdfMarkType.stamp:
+          stroke.color = color;
+          canvas.drawRect(rect, stroke);
+          if (m.text.isNotEmpty) {
+            final stp = TextPainter(
+                text: TextSpan(
+                    text: m.text,
+                    style: TextStyle(
+                        color: color, fontSize: m.fontSize * scale)),
+                textDirection: TextDirection.ltr)
+              ..layout();
+            stp.paint(canvas,
+                Offset((m.x + 4) * scale, (m.y + 3) * scale));
+          }
           break;
         case PdfMarkType.text:
           if (m.text.isEmpty) break;
