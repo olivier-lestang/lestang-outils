@@ -107,7 +107,11 @@ class PdfRenderClient {
        in the parent, the run reads it here instead of guessing */
     final container = await containerWorkDir();
     if (container == null) {
-      renderDebugLog('client start: no container folder, '
+      /* lot 206quinzecier: the refusal of the channel rides the log
+         with its message, the stage and the code of the native call
+         tell the leg that broke */
+      renderDebugLog('client start: no container folder '
+          '( ${containerWorkDirFailure ?? 'unknown refusal'} ), '
           'the spawn fails closed');
     }
     final basePath = container ?? Directory.systemTemp.path;
