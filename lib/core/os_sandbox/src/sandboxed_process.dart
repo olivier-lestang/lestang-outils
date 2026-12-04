@@ -1,8 +1,9 @@
 /* The launcher of a sandboxed child process ( lot 181 ): Windows goes
-   through the native channel ( Job Object + low integrity token ),
-   macOS and Linux wrap the command with sandbox-exec / bwrap,
-   Android and iOS rely on the sandbox of the app itself. The child
-   always gets the working directory as its only writable place.
+   through the native channel ( Job Object + AppContainer since the
+   lot 204 ), macOS and Linux wrap the command with sandbox-exec /
+   bwrap, Android and iOS rely on the sandbox of the app itself. The
+   child always gets the working directory as its only writable
+   place.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -28,7 +29,8 @@ class SandboxedProcess {
   static Future<SandboxedProcess> start(
       SandboxProfile profile, String exe, List<String> args) async {
     if (profile.needsNativeSpawn) {
-      final pid = await spawnInJob(exe, args, profile.workDir);
+      final pid = await spawnInJob(exe, args, profile.workDir,
+          netAccess: profile.netAccess);
       if (pid != null) {
         return SandboxedProcess._(
             profile: profile, process: null, pid: pid);
