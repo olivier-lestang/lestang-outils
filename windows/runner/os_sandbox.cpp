@@ -8,6 +8,9 @@
 #include <bcrypt.h>
 #include <sddl.h>
 #include <wintrust.h>
+/* the action GUID of the Authenticode check lives here, wintrust.h
+   declares the calls only */
+#include <softpub.h>
 
 #include <cstdio>
 #include <filesystem>
@@ -56,7 +59,9 @@ void EnsureJob() {
       JOB_OBJECT_UILIMIT_READCLIPBOARD |
       JOB_OBJECT_UILIMIT_WRITECLIPBOARD;
   ext.BasicLimitInformation.ActiveProcessLimit = 1;
-  ext.BasicLimitInformation.JobMemoryLimit = 512ull * 1024 * 1024;
+  /* the memory cap lives on the extended struct itself, not on
+     its BasicLimitInformation member */
+  ext.JobMemoryLimit = 512ull * 1024 * 1024;
   SetInformationJobObject(g_job, JobObjectExtendedLimitInformation, &ext,
                           sizeof(ext));
 }
@@ -80,7 +85,7 @@ HANDLE LowIntegrityToken() {
     CloseHandle(primary);
     return nullptr;
   }
-  const DWORD sidLen = GetSidLengthSid(lowSid);
+  const DWORD sidLen = GetLengthSid(lowSid);
   const DWORD bufSize = static_cast<DWORD>(sizeof(TOKEN_MANDATORY_LABEL)) + sidLen;
   std::vector<BYTE> buf(bufSize);
   auto *tml = reinterpret_cast<TOKEN_MANDATORY_LABEL *>(buf.data());
