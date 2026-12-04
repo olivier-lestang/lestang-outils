@@ -321,11 +321,21 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
 
   /* the zoom of the lot 205: one transformation controller per page
      of the zoom view ( keyed by the uid of the page, a deletion
-     never shifts the keys ), the boost re-renders the tile at the
-     scale of the zoom so the pixels stay sharp, the hand of the
-     select tool glides the page */
+     never shifts the keys ), the tile of the visible area keeps the
+     pixels sharp, the hand of the select tool glides the page */
   final Map<int, TransformationController> _zoomCtrls = {};
-  final Map<int, int> _zoomBoosts = {};
+  /* lot 206octier: the zoom asks the tile of the VISIBLE area of
+     the page, not the whole page at the scale of the matrix ( the
+     architecture of the mature readers ): the crop stays the size of
+     the viewport whatever the zoom says, the render, the encode and
+     the answer walk down with it, the boosted tile of 8 Mpx that
+     never survived the encode of a debug VM dies with it */
+  final Map<int, _ZoomCrop> _zoomCrops = {};
+  /* the geometry of every page on stage ( the viewport of the zoom
+     area, the frame of the page, the page in display points ): the
+     debounce of the matrix reads it to compute the crop of the
+     tile */
+  final Map<int, _ZoomGeom> _zoomGeom = {};
   final Map<int, Timer> _zoomBoostTimers = {};
   bool _pageGrab = false;
 
@@ -478,7 +488,8 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
       t.cancel();
     }
     _zoomBoostTimers.clear();
-    _zoomBoosts.clear();
+    _zoomCrops.clear();
+    _zoomGeom.clear();
     final ctrls = List.of(_zoomCtrls.values);
     _zoomCtrls.clear();
     if (ctrls.isNotEmpty) {
@@ -491,24 +502,73 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   }
 
   /* lot 205: the controller of one page of the zoom view, the
-     listener walks the matrix and re-renders the tile in steps */
+     listener walks the matrix and re-renders the tile. Lot 206octier:
+     the tile is the crop of the visible area, computed when the
+     matrix settles ( the debounce of 350 ms of the lot 205 ), the
+     pan of the hand and the wheel ride the same road */
   TransformationController _newZoomCtrl(int uid) {
     final c = TransformationController();
     c.addListener(() {
-      final s = c.value.getMaxScaleOnAxis();
-      /* the boost walks in steps: one render by step, the quantized
-         scale keeps the cache keys few */
-      final next =
-          s <= 1.02 ? 1 : (s <= 2 ? 2 : (s <= 3 ? 3 : (s <= 4 ? 4 : 6)));
-      if (next == (_zoomBoosts[uid] ?? 1)) return;
       _zoomBoostTimers[uid]?.cancel();
       _zoomBoostTimers[uid] = Timer(const Duration(milliseconds: 350), () {
         _zoomBoostTimers.remove(uid);
         if (!mounted || _zoomed == null) return;
-        setState(() => _zoomBoosts[uid] = next);
+        setState(() => _zoomCrops[uid] = _zoomCropOf(uid));
       });
     });
     return c;
+  }
+
+  /* lot 206octier: the crop of the tile of the page [uid]: the frame
+     of the page the wheel shows, in display points, with the width
+     of the tile in pixels. The matrix of the zoom maps the page box
+     into the viewport, the visible rect rides back through its
+     inverse ( the matrix stays a plain scale and translation on this
+     screen ), clamped to the page, and a margin of 20 % covers the
+     small pans of the hand under the same tile. A null answer keeps
+     the base tile alone ( the zoom under 1.05 shows the page with
+     the tile of the width of its box ) */
+  _ZoomCrop? _zoomCropOf(int uid) {
+    final g = _zoomGeom[uid];
+    final c = _zoomCtrls[uid];
+    if (g == null || c == null) return null;
+    if (g.area.width <= 0 || g.area.height <= 0) return null;
+    if (g.boxW <= 0 || g.boxH <= 0 || g.dispW <= 0 || g.dispH <= 0) {
+      return null;
+    }
+    final m = c.value;
+    final s = m.getMaxScaleOnAxis();
+    if (s <= 1.05) return null;
+    /* the point p of the page box sits on the screen at s * p + t:
+       the visible frame walks between -t / s and ( viewport - t )
+       / s */
+    final x0 = (-m[12]) / s;
+    final y0 = (-m[13]) / s;
+    final x1 = (g.area.width - m[12]) / s;
+    final y1 = (g.area.height - m[13]) / s;
+    final bx0 = x0.clamp(0.0, g.boxW).toDouble();
+    final bx1 = x1.clamp(0.0, g.boxW).toDouble();
+    final by0 = y0.clamp(0.0, g.boxH).toDouble();
+    final by1 = y1.clamp(0.0, g.boxH).toDouble();
+    if (bx1 - bx0 < 8 || by1 - by0 < 8) return null;
+    /* the margin of 20 % rides the pans of the hand under the same
+       tile */
+    final mx = (bx1 - bx0) * 0.2;
+    final my = (by1 - by0) * 0.2;
+    final cx0 = (bx0 - mx).clamp(0.0, g.boxW).toDouble();
+    final cx1 = (bx1 + mx).clamp(0.0, g.boxW).toDouble();
+    final cy0 = (by0 - my).clamp(0.0, g.boxH).toDouble();
+    final cy1 = (by1 + my).clamp(0.0, g.boxH).toDouble();
+    /* the page box walks to the display points of the page: the
+       frame the tiles of the worker render, the axes swap on an odd
+       rotation */
+    final kx = g.dispW / g.boxW;
+    final ky = g.dispH / g.boxH;
+    final pts = Rect.fromLTRB(cx0 * kx, cy0 * ky, cx1 * kx, cy1 * ky);
+    if (pts.width < 1 || pts.height < 1) return null;
+    /* the tile renders at the scale of the matrix: the width on
+       stage times the scale, in pixels */
+    return _ZoomCrop(pts, (cx1 - cx0) * s);
   }
 
   /* the cursor of the zoom view ( lot 205 ): the select tool glides
@@ -1256,7 +1316,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                      the page */
                   final ctrl = _zoomCtrls.putIfAbsent(
                       m.uid, () => _newZoomCtrl(m.uid));
-                  final boost = (_zoomBoosts[m.uid] ?? 1).toDouble();
+                  final crop = _zoomCrops[m.uid];
                   /* lot 206sextier: the wheel of the mouse writes the
                      matrix of the zoom from the listener of the whole
                      zoom area: the internal zoom of the InteractiveViewer
@@ -1281,21 +1341,38 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                           child: AspectRatio(
                               aspectRatio: _aspectRatioOf(m),
                               child: LayoutBuilder(
-                                  builder: (context, box) => RepaintBoundary(
-                   key: _lensBoundary,
-                   child: Stack(children: [
+                                  /* lot 206octier: the builder of the
+                                     page frame stores the geometry of
+                                     the page on stage ( the viewport of
+                                     the zoom area, the frame of the
+                                     page, the page in display points ),
+                                     the debounce of the matrix reads it
+                                     to compute the crop of the tile */
+                                  builder: (context, frame) {
+                            final (dispW, dispH) = _displaySizeOf(m);
+                            _zoomGeom[m.uid] = _ZoomGeom(
+                                area: box.biggest,
+                                boxW: frame.maxWidth,
+                                boxH: frame.maxHeight,
+                                dispW: dispW,
+                                dispH: dispH);
+                            return RepaintBoundary(
+                                key: _lensBoundary,
+                                child: Stack(children: [
                                         Positioned.fill(
                                             child: _pageView(
-                                                m, box.maxWidth,
-                                                boost: boost)),
+                                                m, frame.maxWidth,
+                                                crop: crop)),
                                         /* the lot 186: the hits of the
                                            search wash over the page */
                                         Positioned.fill(
-                                            child: _hitsLayer(m, box.biggest)),
+                                            child: _hitsLayer(
+                                                m, frame.biggest)),
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
-                                                box.biggest, box)),
-                                      ]))))))));
+                                                frame.biggest, frame)),
+                                      ]));
+                          }))))));
                 },
               )))),
                             if (_lensShot != null && _lensAt != null)
@@ -2739,7 +2816,7 @@ const VerticalDivider(width: 6),
   /* the boost of the lot 205: the zoom view asks its tile at the
      scale of the zoom, every other view keeps the width it shows */
   Widget _pageView(PdfPageModel m, double targetWidth,
-      {double boost = 1.0}) {
+      {_ZoomCrop? crop}) {
     final path = _docPathOf(m);
     final wdoc = path == null ? null : _workerDocs[path];
     if (_client == null || wdoc == null) {
@@ -2757,7 +2834,7 @@ const VerticalDivider(width: 6),
     final i = m.number - 1;
     final size =
         (i >= 0 && i < wdoc.sizes.length) ? wdoc.sizes[i] : const [595.0, 842.0];
-    return _SandboxPage(
+    final base = _SandboxPage(
       client: _client!,
       /* the worker answers only for a page with a path: the view
          of the sandbox never runs without one */
@@ -2766,11 +2843,58 @@ const VerticalDivider(width: 6),
       rotation: _rotationOf(m).index,
       pageW: size[0],
       pageH: size[1],
-      targetWidth: targetWidth * boost,
+      /* lot 206octier: the base tile stays the page at the width of
+         its box, the crop of the visible area rides over it */
+      targetWidth: targetWidth,
       budget: _tilePixels,
       cache: _jpegCache,
       cacheLimit: _cacheFloor,
     );
+    if (crop == null) return base;
+    /* lot 206octier: the crop covers the visible frame of the page
+       with its sharp tile, the base tile stays under it: the rect of
+       the crop walks from the display points of the page to the
+       pixels of the page box ( the box keeps the aspect of the page,
+       one scale walks both axes ) */
+    final odd = (_rotationOf(m).index & 1) == 1;
+    final dispW = odd ? size[1] : size[0];
+    final scaleBase = dispW > 0 ? targetWidth / dispW : 1.0;
+    return Stack(children: [
+      base,
+      Positioned(
+          left: crop.pts.left * scaleBase,
+          top: crop.pts.top * scaleBase,
+          width: crop.pts.width * scaleBase,
+          height: crop.pts.height * scaleBase,
+          child: _SandboxPage(
+            client: _client!,
+            path: path!,
+            page: m.number,
+            rotation: _rotationOf(m).index,
+            pageW: size[0],
+            pageH: size[1],
+            targetWidth: targetWidth,
+            budget: _tilePixels,
+            cache: _jpegCache,
+            cacheLimit: _cacheFloor,
+            crop: crop.pts,
+            cropPx: crop.px,
+          )),
+    ]);
+  }
+
+  /* lot 206octier: the size of the page [m] in display points: the
+     axes swap on an odd rotation, the same frame the tiles of the
+     worker render */
+  (double, double) _displaySizeOf(PdfPageModel m) {
+    final path = _docPathOf(m);
+    final wdoc = path == null ? null : _workerDocs[path];
+    final i = m.number - 1;
+    final size = (wdoc != null && i >= 0 && i < wdoc.sizes.length)
+        ? wdoc.sizes[i]
+        : const [595.0, 842.0];
+    final odd = (_rotationOf(m).index & 1) == 1;
+    return odd ? (size[1], size[0]) : (size[0], size[1]);
   }
 
   /* The layer of ink over one page: the painter draws the marks
@@ -4197,6 +4321,34 @@ const VerticalDivider(width: 6),
    the budget allows */
 const int kMaxTilePixels = 8 * 1024 * 1024;
 
+/* lot 206octier: the crop of the tile of the zoom: the rect of the
+   visible area in the display points of the page, with the width of
+   the tile in pixels. Pure value, the debounce of the matrix builds
+   it, the page view lays its tile over the base tile */
+class _ZoomCrop {
+  final Rect pts;
+  final double px;
+  const _ZoomCrop(this.pts, this.px);
+}
+
+/* lot 206octier: the geometry of one page on stage of the zoom: the
+   viewport of the zoom area, the frame of the page box in pixels,
+   the page in display points. The debounce of the matrix reads it to
+   compute the crop of the tile */
+class _ZoomGeom {
+  final Size area;
+  final double boxW;
+  final double boxH;
+  final double dispW;
+  final double dispH;
+  const _ZoomGeom(
+      {required this.area,
+      required this.boxW,
+      required this.boxH,
+      required this.dispW,
+      required this.dispH});
+}
+
 class _SandboxPage extends StatefulWidget {
   final PdfRenderClient client;
   final String path;
@@ -4208,6 +4360,12 @@ class _SandboxPage extends StatefulWidget {
   final int budget;
   final Map<String, Uint8List> cache;
   final int cacheLimit;
+  /* lot 206octier: the crop of the visible area ( the rect of the
+     page in display points, null renders the whole page ) and its
+     width in pixels: the tile renders the frame alone, the bitmap
+     stays the size of the viewport whatever the zoom says */
+  final Rect? crop;
+  final double cropPx;
 
   const _SandboxPage({
     required this.client,
@@ -4220,6 +4378,8 @@ class _SandboxPage extends StatefulWidget {
     required this.budget,
     required this.cache,
     required this.cacheLimit,
+    this.crop,
+    this.cropPx = 0,
   });
 
   @override
@@ -4264,17 +4424,40 @@ class _SandboxPageState extends State<_SandboxPage> {
     final dispW = swap ? widget.pageH : widget.pageW;
     final dispH = swap ? widget.pageW : widget.pageH;
     if (dispW <= 0 || dispH <= 0) return;
-    var scale = widget.targetWidth / dispW;
-    /* the boost never crosses the pixel budget ( lot 205, the
-       budget walks with the ram of the machine since the lot
-       206bis ): the decoded bitmap of the parent and the render
-       buffer of the worker stay inside a sane heap, the zoom keeps
-       its steps */
-    final maxScale = math.sqrt(widget.budget / (dispW * dispH));
-    if (scale > maxScale) scale = maxScale;
     final content =
         '${widget.path}|${widget.page}|${widget.rotation}';
-    final key = '$content|${(scale * 1000).round()}';
+    /* lot 206octier: a crop renders the visible area of the page
+       alone: the scale walks from the wanted pixels of the tile,
+       the budget keeps its cap on the pixels of the crop, and the
+       key carries the rect ( quantized to a tenth of a point ) so
+       the pans of the hand reuse the tile while they stay inside
+       its margin */
+    final crop = (widget.crop != null &&
+            widget.crop!.width > 0 &&
+            widget.crop!.height > 0 &&
+            widget.cropPx > 0)
+        ? widget.crop!
+        : null;
+    double scale;
+    String key;
+    if (crop != null) {
+      scale = widget.cropPx / crop.width;
+      final maxScale =
+          math.sqrt(widget.budget / (crop.width * crop.height));
+      if (scale > maxScale) scale = maxScale;
+      key = '$content|${(scale * 1000).round()}'
+          '|${(crop.left * 10).round()}|${(crop.top * 10).round()}'
+          '|${(crop.width * 10).round()}|${(crop.height * 10).round()}';
+    } else {
+      /* the tile never crosses the pixel budget ( lot 205, the
+         budget walks with the ram of the machine since the lot
+         206bis ): the decoded bitmap of the parent and the render
+         buffer of the worker stay inside a sane heap */
+      scale = widget.targetWidth / dispW;
+      final maxScale = math.sqrt(widget.budget / (dispW * dispH));
+      if (scale > maxScale) scale = maxScale;
+      key = '$content|${(scale * 1000).round()}';
+    }
     if (key == _key) return;
     _key = key;
     final sameContent = _content == content;
@@ -4297,7 +4480,10 @@ class _SandboxPageState extends State<_SandboxPage> {
     });
     widget.client
         .renderJpeg(widget.path, widget.page, scale,
-            rotation: widget.rotation)
+            rotation: widget.rotation,
+            crop: crop == null
+                ? null
+                : [crop.left, crop.top, crop.width, crop.height])
         .then((j) {
       if (!mounted || key != _key) return;
       if (j != null) {
@@ -4334,16 +4520,23 @@ class _SandboxPageState extends State<_SandboxPage> {
 
   @override
   Widget build(BuildContext context) {
+    /* lot 206octier: the tile of a crop rides over the base tile:
+       its waiting shows nothing ( the base tile stays visible under
+       it ), a white stage or a broken icon would flash over the
+       page */
+    final crop = widget.crop != null;
     return Container(
-      color: Colors.white,
+      color: crop ? null : Colors.white,
       alignment: Alignment.center,
       child: _jpeg == null
-          ? (_loading
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.broken_image, color: Colors.grey))
+          ? (crop
+              ? const SizedBox.shrink()
+              : (_loading
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.broken_image, color: Colors.grey)))
           : Image.memory(_jpeg!,
               fit: BoxFit.contain, gaplessPlayback: true),
     );
