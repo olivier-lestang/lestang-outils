@@ -550,13 +550,23 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final m = c.value;
     final s = m.getMaxScaleOnAxis();
     if (s <= 1.05) return null;
-    /* the point p of the page box sits on the screen at s * p + t:
-       the visible frame walks between -t / s and ( viewport - t )
-       / s */
-    final x0 = (-m[12]) / s;
-    final y0 = (-m[13]) / s;
-    final x1 = (g.area.width - m[12]) / s;
-    final y1 = (g.area.height - m[13]) / s;
+    /* the point p of the viewer child sits on the screen at
+       s * p + t: the visible frame walks between -t / s and
+       ( viewport - t ) / s, in the coordinates of the CHILD of the
+       viewer. Lot 206denier: the page box does not fill that child,
+       the Center > AspectRatio of the item centers it, its origin
+       walks away from the origin of the child by the margin of the
+       Center ( the run showed a page with margins: the rect read in
+       the frame of the viewer fell outside the page, the clamp
+       emptied it and no tile ever rendered, the zoom stayed on the
+       stretched base tile ): the rect walks down to the frame of
+       the page before the clamp */
+    final ox = (g.area.width - g.boxW) / 2;
+    final oy = (g.area.height - g.boxH) / 2;
+    final x0 = (-m[12]) / s - ox;
+    final y0 = (-m[13]) / s - oy;
+    final x1 = (g.area.width - m[12]) / s - ox;
+    final y1 = (g.area.height - m[13]) / s - oy;
     final bx0 = x0.clamp(0.0, g.boxW).toDouble();
     final bx1 = x1.clamp(0.0, g.boxW).toDouble();
     final by0 = y0.clamp(0.0, g.boxH).toDouble();
