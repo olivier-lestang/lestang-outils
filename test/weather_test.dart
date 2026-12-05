@@ -85,4 +85,22 @@ void main() {
       expect(moonLit(at), inInclusiveRange(0.0, 1.0));
     }
   });
+
+  /* the gusts of the day ( lot 235 ): the sources store km/h, the
+     display reads in the unit of the temperature row, °C keeps
+     km/h and °F walks to mph; the amber starts at the threshold
+     and a threshold of zero keeps every reading amber */
+  test('the gusts read in the unit of the row, the amber follows', () {
+    expect(formatGust(45, 'C'), '45 km/h');
+    expect(formatGust(96.5, 'C'), '97 km/h');
+    expect(formatGust(45, 'F'), '28 mph');
+    expect(gustMph(100), closeTo(62.14, 0.01));
+    expect(gustAmber(60, 60), isTrue);
+    expect(gustAmber(59.9, 60), isFalse);
+    expect(gustAmber(0, 0), isTrue);
+    const day = WeatherDay(3, null, 10, 18, 45);
+    expect(day.gust, 45);
+    const quiet = WeatherDay(3, null, 10, 18);
+    expect(quiet.gust, isNull);
+  });
 }
