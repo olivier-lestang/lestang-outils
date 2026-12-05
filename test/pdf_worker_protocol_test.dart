@@ -66,4 +66,24 @@ void main() {
   test('the protocol version of the binary channel is 2', () {
     expect(channelProtocolVersion, 2);
   });
+
+  // lot 232: the clamp of a giant page walks the scale down to
+  // the budget, the pure math answers without an engine.
+  test('the pixel budget clamps the scale of a giant page', () {
+    final s = clampScaleToPixelBudget(
+        20000, 20000, 1.0, kGiantTilePixels);
+    expect(s < 1.0, isTrue);
+    expect(s, closeTo(0.2048, 0.0005));
+    expect(
+        20000 * 20000 * s * s <= kGiantTilePixels + 1, isTrue);
+  });
+
+  test('a small page keeps its scale untouched', () {
+    expect(clampScaleToPixelBudget(595, 842, 2.0, kGiantTilePixels),
+        2.0);
+    expect(clampScaleToPixelBudget(0, 842, 2.0, kGiantTilePixels),
+        2.0);
+    expect(clampScaleToPixelBudget(595, 842, 0.0, kGiantTilePixels),
+        0.0);
+  });
 }

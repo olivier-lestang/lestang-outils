@@ -34,6 +34,11 @@
    platform ), the twenty milliseconds scan of the lots before
    stays the safety net alone: an idle worker wakes nothing, a
    laptop sleeps with the app.
+   Lot 232, the pixel budget of a giant page: a render of a page
+   of dozens of megapixels ( a poster, a cad drawing ) asked a
+   buffer no small machine holds, the clamp of the protocol walks
+   the scale of the render down until the answer fits, the worker
+   never dies inside its memory cap on a giant page again.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -228,12 +233,21 @@ Future<void> runPdfWorker(List<String> args) async {
            182 ): an odd number of quarter turns swaps the axes */
         final swap = rot is int && (rot & 1) == 1;
         /* lot 205: the zoom asks its tiles at the scale of the zoom,
-           the clamp keeps a giant zoom inside a sane buffer */
-        final w = ((swap ? p.height : p.width) * scale)
+           the clamp keeps a giant zoom inside a sane buffer. Lot
+           232: the budget of pixels walks BEFORE the buffer, a
+           giant page ( a poster of dozens of megapixels ) renders
+           at the scale the budget allows and never dies inside
+           the wall of the 8192 */
+        final eff = clampScaleToPixelBudget(
+            swap ? p.height : p.width,
+            swap ? p.width : p.height,
+            scale.toDouble(),
+            kGiantTilePixels);
+        final w = ((swap ? p.height : p.width) * eff)
             .round()
             .clamp(1, 8192)
             .toInt();
-        final h = ((swap ? p.width : p.height) * scale)
+        final h = ((swap ? p.width : p.height) * eff)
             .round()
             .clamp(1, 8192)
             .toInt();
@@ -248,7 +262,7 @@ Future<void> runPdfWorker(List<String> args) async {
            lot 205 */
         final rendered = cropPts.length == 4
             ? await _renderCrop(
-                p, cropPts, scale.toDouble(), swap)
+                p, cropPts, eff, swap)
             : await p.render(
                 fullWidth: w.toDouble(), fullHeight: h.toDouble());
         /* pdfrx stays silent on a failed render: the page answers

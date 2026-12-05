@@ -1079,6 +1079,15 @@ class PdfRenderClient {
     final s = _shards[_shardFor(path, pri)];
     final t = await s.renderRaw(path, page, scale,
         rotation: rotation, crop: crop, pri: pri);
+    /* lot 232: a giant answer never crosses the channel: the
+       budget of the protocol caps the pixels, a tile over
+       kMaxAnswerPixels answers null and the tile road walks its
+       fallback */
+    if (t != null && t.width * t.height > kMaxAnswerPixels) {
+      renderDebugLog('raw refused: ${t.width}x${t.height} '
+          'walks over the pixel budget');
+      return null;
+    }
     return t;
   }
 

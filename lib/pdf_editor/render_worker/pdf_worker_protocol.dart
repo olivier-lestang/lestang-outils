@@ -24,7 +24,10 @@
    answer of the same id names it and stays small, no base64 walks
    the channel anymore. The version of the protocol rides every
    request, the pair ( client, worker ) ships inside one binary.
+   Lot 232: the pixel budget of a giant page, the clamp walks the
+   scale of the render down until the answer fits the budget.
    SPDX-License-Identifier: MIT. */
+import 'dart:math' show sqrt;
 import 'dart:typed_data';
 
 export 'package:lestang_outils/core/file_channel/file_channel.dart';
@@ -120,3 +123,31 @@ Map<String, dynamic> linksCmd(String path) => {'cmd': 'links', 'path': path};
 /// signature ) and answers the map of a DocInfo.
 Map<String, dynamic> docInfoCmd(String path) =>
     {'cmd': 'docinfo', 'path': path};
+
+/* lot 232: the pixel budget of a giant page. A page of dozens of
+   megapixels ( a poster, a cad drawing ) asks a buffer no small
+   machine holds: the clamp walks the scale of the render down
+   until the answer fits the budget, the worker answers a sane
+   tile instead of dying inside its memory cap. Pure math, the
+   test suite walks the clamp without an engine. */
+const int kGiantTilePixels = 16 * 1024 * 1024;
+
+/// The ceiling of ONE raw answer that crosses the channel ( lot
+/// 232 ): the worker clamps at [kGiantTilePixels], the parent
+/// checks the answer again, a defense in depth against a worker
+/// of an older build.
+const int kMaxAnswerPixels = 20 * 1024 * 1024;
+
+/// The scale that keeps [dispW] x [dispH] display points inside
+/// [budget] pixels ( lot 232 ): the scale untouched when the
+/// page already fits, min( scale, sqrt( budget / pixels ) )
+/// when it does not. The guards keep the degenerate sizes of a
+/// broken document on the road of the clamps of the worker.
+double clampScaleToPixelBudget(
+    num dispW, num dispH, double scale, int budget) {
+  final pixels = (dispW * dispH).toDouble();
+  if (pixels <= 0 || budget <= 0 || scale <= 0) return scale;
+  if (pixels * scale * scale <= budget) return scale;
+  final f = sqrt(budget / pixels);
+  return f < scale ? f : scale;
+}
