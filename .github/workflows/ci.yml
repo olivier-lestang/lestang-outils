@@ -45,4 +45,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
-      - run: flutter test
+      # the github reporter turns every failed test into an annotation of
+      # the run: the file, the line and the expected/actual sit in the
+      # checks page, nobody downloads the logs ( same rule as Analyze )
+      - run: flutter test -r expanded -r github
