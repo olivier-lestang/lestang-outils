@@ -72,6 +72,8 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_names.dart' show pdfFileBaseName;
 import 'package:lestang_outils/core/pdf_session.dart';
+import 'package:lestang_outils/core/security_log.dart'
+    show securityLog;
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/pdf_fonts.dart';
@@ -81,6 +83,7 @@ import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart'
     show PdfRawTile, WorkerDoc;
+import 'package:lestang_outils/pdf_editor/render_worker/respawn_policy.dart';
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
@@ -330,8 +333,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      click at a time, the run stacked the same dialog over itself */
   bool _docInfoOpen = false;
   List<String> _urlAllow = const [];
-  int _respawns = 0;
-  DateTime? _lastSpawn;
+  /* lot 218: the respawn policy owns the clock of the sandbox
+     worker, every incident walks its sliding window ( the old
+     counter watched the failed spawns alone and reset on the
+     first success, a worker that flapped respawned at once
+     forever ) */
+  final RespawnPolicy _respawns = RespawnPolicy();
   bool _lastMissingFonts = false;
   List<int> _searchTab = const [];
 
@@ -2704,9 +2711,14 @@ const VerticalDivider(width: 6),
                       for (final w in warnings)
                         Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text(t(w),
-                                style:
-                                    const TextStyle(color: Colors.orange))),
+                            /* lot 219: the warning copies like the
+                               values, the technical line travels
+                               with the fallback families too */
+                            child: SelectableText(t(w),
+                                style: const TextStyle(
+                                    color: Colors.orange,
+                                    fontFamilyFallback:
+                                        kUserTextFallbackFamilies))),
                   ])),
               actions: [
                 TextButton(
@@ -2727,9 +2739,18 @@ const VerticalDivider(width: 6),
               child: Text(label,
                   style: const TextStyle(
                       fontSize: kFsLabel, color: Colors.grey))),
+          /* lot 219: the value answers a selectable text, the
+             title, the author or the keywords copy to the
+             clipboard without a retyping. The fallback families
+             walk the hanzi and the other scripts of the metadata:
+             the title of a manual of Shanghai reads its glyphs
+             instead of one tofu box per character */
           Expanded(
-              child: Text(value.isEmpty ? t('pdf-doc-vide') : value,
-                  style: const TextStyle(fontSize: kFsBody))),
+              child: SelectableText(
+                  value.isEmpty ? t('pdf-doc-vide') : value,
+                  style: const TextStyle(
+                      fontSize: kFsBody,
+                      fontFamilyFallback: kUserTextFallbackFamilies))),
         ]));
   }
 
@@ -3069,34 +3090,38 @@ const VerticalDivider(width: 6),
      start ( no sandbox on this machine, the spawn is fail closed
      since the lot 191 ) disables itself for the session and the
      engine answers in the parent like before. The lot 191 adds the
-     watch: a confined child that leaves its job is killed, the
-     client respawns with a backoff ( 1, 2, 4, 8 then 30 s, five
-     tries ) and the app falls back to the in-process render when
-     the respawns run out */
+     watch: a confined child that leaves its job is killed. The lot
+     218 hands the clock to the respawn policy: every incident (
+     a death, a violation, a failed spawn ) walks the schedule (
+     1, 2, 4, 8 then 30 s over a window of ten minutes ), more
+     incidents than the cap close the sandbox road for the session
+     and the app falls back to the in-process render */
   Future<PdfRenderClient?> _ensureClient() async {
     if (_client != null) return _client;
     if (_clientFailed) return null;
-    final now = DateTime.now();
-    final since =
-        _lastSpawn == null ? null : now.difference(_lastSpawn!);
-    final backoff =
-        Duration(seconds: _respawns >= 4 ? 30 : (1 << _respawns));
-    if (since != null && since < backoff) {
+    if (_respawns.gaveUp) {
+      /* lot 218: the give up may land inside a death or a
+         violation, the next attempt closes the road once */
+      _giveUpSandbox('too many incidents in the window');
+      return null;
+    }
+    final wait = _respawns.waitBeforeNextSpawn(DateTime.now());
+    if (wait > Duration.zero) {
       /* lot 206quatorzecier: a spawn that waits its backoff says
          so, the run sees a road that comes back */
       renderDebugLog('client spawn skipped ( backoff of '
-          '${backoff.inSeconds} s )');
+          '${wait.inSeconds} s )');
       return null;
     }
-    _lastSpawn = now;
     try {
       final c = await PdfRenderClient.start();
       c.onViolation = _onSandboxViolation;
       c.onDied = _onWorkerDied;
       _client = c;
-      _respawns = 0;
       /* lot 206quatorzecier: the spawn that lands says so, the
-         sandbox road is open */
+         sandbox road is open. The lot 218 never clears the clock
+         on a success: the decay of the window alone forgives an
+         old incident, a worker that flaps keeps its backoff */
       renderDebugLog('client spawn ok');
       return _client;
     } catch (e) {
@@ -3105,26 +3130,41 @@ const VerticalDivider(width: 6),
          sandbox, the wrapper of the platform, the run reads the
          exact leg that broke */
       renderDebugLog('client spawn failed: $e');
-      _respawns++;
-      if (_respawns >= 5) {
-        _clientFailed = true;
-        renderDebugLog('client spawn gave up after five tries, '
-            'the pages render in the parent');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(widget.translator('pdf-sandbox-echec'))));
-        }
+      _respawns.recordIncident(DateTime.now());
+      if (_respawns.gaveUp) {
+        _giveUpSandbox('the spawn failed too often');
       }
       return null;
+    }
+  }
+
+  /* lot 218: the policy gave up, the sandbox road closes for the
+     session ( the pages render in the parent ), the security log
+     keeps the reason next to the event log and the user reads the
+     snackbar of the fallback */
+  void _giveUpSandbox(String reason) {
+    if (_clientFailed) return;
+    _clientFailed = true;
+    renderDebugLog('client spawn gave up: $reason');
+    securityLog('pdf render worker gave up ($reason)');
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(widget.translator('pdf-sandbox-echec'))));
     }
   }
 
   /* lot 206: the worker died on its own ( the memory cap of its
      job killed it mid tile, a crash ): a death is no escape, no
      alarm, the client goes and a fresh worker re-opens the
-     documents of the tabs */
+     documents of the tabs. The lot 218 counts the death in the
+     respawn policy, a worker that flaps waits its backoff and
+     the flood of the instant respawns dies out */
   void _onWorkerDied() {
     logSecurityEvent('pdf render worker died, respawn');
+    /* lot 218: the security log keeps the readable twin of the
+       event log, the release writes it too */
+    securityLog('pdf render worker died, respawn');
+    _respawns.recordIncident(DateTime.now());
     /* lot 206quatorzecier: the death lands in the debug log too, a
        spawn that lands and dies right after tells its own story */
     renderDebugLog('worker died on its own, the client respawns');
@@ -3136,9 +3176,14 @@ const VerticalDivider(width: 6),
 
   /* lot 191: the watchdog saw the worker leave its confinement, the
      child is killed, the event lands in the Windows event log and
-     the snackbar tells the user, the next open respawns */
+     the snackbar tells the user, the next open respawns. The lot
+     218 counts the violation in the respawn policy ( the snackbar
+     stays bounded: too many incidents close the road ) and the
+     security log keeps the readable twin of the event log */
   void _onSandboxViolation(String msg) {
     logSecurityEvent('pdf worker sandbox: $msg');
+    securityLog('pdf worker sandbox: $msg');
+    _respawns.recordIncident(DateTime.now());
     /* lot 206quatorzecier: the violation lands in the debug log
        with its technical line, the run pairs it with the spawn */
     renderDebugLog('worker sandbox violation: $msg');

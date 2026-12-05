@@ -144,7 +144,10 @@ DocInfo scanDocInfo(String raw, {int pageCount = 0}) {
 
 /// One field of the Info dictionary: a literal string ( balanced
 /// parentheses, backslash escapes, octal codes, line continuations )
-/// or a hexadecimal string ( UTF-16BE when it starts with FEFF ).
+/// or a hexadecimal string. Lot 219: both paths land their raw
+/// bytes in [decodePdfTextBytes], the encodings mix ( UTF-16BE with
+/// or without its mark, UTF-16LE, naive UTF-8, PDFDocEncoding )
+/// and the answer walks sanitized.
 String _infoField(String raw, String name) {
   final m = RegExp('/' + name + r'\s*').firstMatch(raw);
   if (m == null) return '';
@@ -153,7 +156,7 @@ String _infoField(String raw, String name) {
     /* '(' opens a literal string */
     i++;
     var depth = 1;
-    final buf = StringBuffer();
+    final bytes = <int>[];
     while (i < raw.length && depth > 0) {
       final c = raw.codeUnitAt(i);
       if (c == 92) {
@@ -172,25 +175,25 @@ String _infoField(String raw, String name) {
             k++;
             digits++;
           }
-          buf.writeCharCode(code & 0xFF);
+          bytes.add(code & 0xFF);
           i = k;
           continue;
         }
         switch (n) {
           case 110:
-            buf.writeCharCode(10);
+            bytes.add(10);
             break;
           case 114:
-            buf.writeCharCode(13);
+            bytes.add(13);
             break;
           case 116:
-            buf.writeCharCode(9);
+            bytes.add(9);
             break;
           case 98:
-            buf.writeCharCode(8);
+            bytes.add(8);
             break;
           case 102:
-            buf.writeCharCode(12);
+            bytes.add(12);
             break;
           default:
             /* \( \) \\ and the line continuation \<EOL> */
@@ -203,7 +206,7 @@ String _infoField(String raw, String name) {
               }
               continue;
             }
-            buf.writeCharCode(n);
+            bytes.add(n);
         }
         i += 2;
         continue;
@@ -217,10 +220,10 @@ String _infoField(String raw, String name) {
           break;
         }
       }
-      buf.writeCharCode(c);
+      bytes.add(c);
       i++;
     }
-    return buf.toString();
+    return decodePdfTextBytes(bytes);
   }
   if (i < raw.length && raw.codeUnitAt(i) == 60) {
     /* '<' opens a hexadecimal string */
@@ -237,15 +240,173 @@ String _infoField(String raw, String name) {
       if (b == null) return '';
       bytes.add(b);
     }
-    if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
-      /* UTF-16BE with its byte order mark */
-      final units = <int>[];
-      for (var k = 2; k + 1 < bytes.length; k += 2) {
-        units.add(bytes[k] * 256 + bytes[k + 1]);
-      }
-      return String.fromCharCodes(units);
-    }
-    return latin1.decode(bytes);
+    /* lot 219: the bytes walk the shared decoder, the mark alone
+       no longer decides between one read and a mojibake */
+    return decodePdfTextBytes(bytes);
   }
   return '';
+}
+
+/* lot 219: the WinAnsi glyphs of the C1 slot ( 0x80-0x9F ):
+   the producers of the Windows world write their bullet, their
+   quotes and their em dash there, the latin1 read of the bytes
+   answers the raw control codes and the panel shows one tofu box
+   per character. The table maps the slot to its glyph, the
+   unmapped codes stay controls and the sanitizer drops them. */
+const Map<int, int> _kC1ToGlyph = {
+  0x80: 0x20AC, 0x82: 0x201A, 0x83: 0x0192, 0x84: 0x201E,
+  0x85: 0x2026, 0x86: 0x2020, 0x87: 0x2021, 0x88: 0x02C6,
+  0x89: 0x2030, 0x8A: 0x0160, 0x8B: 0x2039, 0x8C: 0x0152,
+  0x8E: 0x017D, 0x91: 0x2018, 0x92: 0x2019, 0x93: 0x201C,
+  0x94: 0x201D, 0x95: 0x2022, 0x96: 0x2013, 0x97: 0x2014,
+  0x98: 0x02DC, 0x99: 0x2122, 0x9A: 0x0161, 0x9B: 0x203A,
+  0x9C: 0x0153, 0x9E: 0x017E, 0x9F: 0x0178,
+};
+
+/// Decodes the raw bytes of one PDF text string ( lot 219 ): the
+/// producers mix encodings and the naive ones answer UTF-16BE
+/// without its byte order mark ( every latin unit begins with a
+/// zero byte, the latin1 read of the panel shows one tofu box per
+/// letter ), UTF-16LE, naive UTF-8 bytes escaped octal by octal (
+/// the latin1 read shows mojibake ) or the plain PDFDocEncoding of
+/// always. The strict UTF-8 pass refuses a true latin1 string ( an
+/// isolated 0xE9 walks to the latin1 floor, its WinAnsi glyphs ride
+/// along ), the plausibility pass of the unmarked UTF-16 asks the
+/// zero bytes of the latin units, and the sanitizer drops the
+/// unprintable code points ( the C0 and C1 controls, the lone
+/// surrogates ): the panel never shows a tofu box again.
+String decodePdfTextBytes(List<int> bytes) {
+  if (bytes.isEmpty) return '';
+  if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+    return _sanitize(_utf16String(bytes, 2, bigEndian: true));
+  }
+  if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
+    return _sanitize(_utf16String(bytes, 2, bigEndian: false));
+  }
+  if (_utf16Plausible(bytes, bigEndian: true)) {
+    return _sanitize(_utf16String(bytes, 0, bigEndian: true));
+  }
+  if (_utf16Plausible(bytes, bigEndian: false)) {
+    return _sanitize(_utf16String(bytes, 0, bigEndian: false));
+  }
+  try {
+    return _sanitize(utf8.decode(bytes));
+  } catch (_) {
+    return _sanitize(latin1.decode(bytes));
+  }
+}
+
+/// Reads the UTF-16 code units of [bytes] from [start]: the pairs
+/// of the big endian walk or the little one, the surrogate pairs
+/// ride as they come.
+String _utf16String(List<int> bytes, int start,
+    {required bool bigEndian}) {
+  final units = <int>[];
+  for (var k = start; k + 1 < bytes.length; k += 2) {
+    units.add(bigEndian
+        ? bytes[k] * 256 + bytes[k + 1]
+        : bytes[k + 1] * 256 + bytes[k]);
+  }
+  return String.fromCharCodes(units);
+}
+
+/// Tells whether [bytes] reads as an unmarked UTF-16 text of the
+/// [bigEndian] walk: the high byte of most latin units answers
+/// zero and every unit stays printable ( the odd length, the
+/// control units and the lone surrogates of a binary chunk refuse
+/// the read ).
+bool _utf16Plausible(List<int> bytes, {required bool bigEndian}) {
+  if (bytes.length < 4 || bytes.length.isOdd) return false;
+  final pairs = bytes.length ~/ 2;
+  var zerosHigh = 0;
+  for (var k = 0; k + 1 < bytes.length; k += 2) {
+    final hi = bigEndian ? bytes[k] : bytes[k + 1];
+    if (hi == 0) zerosHigh++;
+  }
+  /* latin text: at least two of three units read under 0x0100 */
+  if (zerosHigh * 3 < pairs * 2) return false;
+  for (var k = 0; k + 1 < bytes.length; k += 2) {
+    final u = bigEndian
+        ? bytes[k] * 256 + bytes[k + 1]
+        : bytes[k + 1] * 256 + bytes[k];
+    if (u == 0) return false;
+    if (u < 0x20 && u != 9 && u != 10 && u != 13) return false;
+    if (u >= 0x7F && u <= 0x9F) return false;
+    if (u == 0xFFFE || u == 0xFFFF) return false;
+    if (u >= 0xD800 && u <= 0xDFFF) {
+      /* a surrogate pair walks, a lone one refuses */
+      if (u >= 0xDC00) return false;
+      if (k + 3 >= bytes.length) return false;
+      final lo = bigEndian
+          ? bytes[k + 2] * 256 + bytes[k + 3]
+          : bytes[k + 3] * 256 + bytes[k + 2];
+      if (lo < 0xDC00 || lo > 0xDFFF) return false;
+      k += 2;
+    }
+  }
+  return true;
+}
+
+/// Drops the unprintable code points of [s] ( the C0 and C1
+/// controls but the tab, the line feed and the carriage return ),
+/// maps the WinAnsi glyphs of the C1 slot and keeps the surrogate
+/// pairs whole ( a lone one tofu boxes the panel ): the fast path
+/// answers the string itself, the rebuild walks once.
+String _sanitize(String s) {
+  var clean = true;
+  var i = 0;
+  while (i < s.length) {
+    final c = s.codeUnitAt(i);
+    if (_unitOkAt(s, i)) {
+      i += _isHighSurrogate(c) ? 2 : 1;
+      continue;
+    }
+    clean = false;
+    break;
+  }
+  if (clean) return s;
+  final out = StringBuffer();
+  i = 0;
+  while (i < s.length) {
+    final c = s.codeUnitAt(i);
+    if (_unitOkAt(s, i)) {
+      out.writeCharCode(c);
+      if (_isHighSurrogate(c)) {
+        out.writeCharCode(s.codeUnitAt(i + 1));
+        i += 2;
+      } else {
+        i++;
+      }
+      continue;
+    }
+    final g = _kC1ToGlyph[c];
+    if (g != null) out.writeCharCode(g);
+    i++;
+  }
+  return out.toString();
+}
+
+/// One code unit of [s] at [i] reads printable: the C1 slot rides
+/// through its WinAnsi glyphs, a high surrogate asks its low
+/// partner, a lone surrogate and the controls refuse.
+bool _unitOkAt(String s, int i) {
+  final c = s.codeUnitAt(i);
+  if (_isHighSurrogate(c)) {
+    return i + 1 < s.length && _isLowSurrogate(s.codeUnitAt(i + 1));
+  }
+  if (_isLowSurrogate(c)) return false;
+  return _printableUnit(c);
+}
+
+bool _isHighSurrogate(int c) => c >= 0xD800 && c <= 0xDBFF;
+
+bool _isLowSurrogate(int c) => c >= 0xDC00 && c <= 0xDFFF;
+
+bool _printableUnit(int c) {
+  if (c == 9 || c == 10 || c == 13) return true;
+  if (c >= 0x20 && c < 0x7F) return true;
+  /* the C1 slot ( 0x7F-0x9F ) answers the WinAnsi glyphs of the
+     sanitizer, the plane above the A0 stays */
+  if (c >= 0xA0 && c <= 0xFFFD) return true;
+  return false;
 }

@@ -27,6 +27,7 @@ import 'package:lestang_outils/views/cards_icons.dart';
 import 'package:lestang_outils/views/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
+import 'package:lestang_outils/core/security_log.dart' show securityLog;
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
         spawnEditorWindow, spawnToolboxWindow;
@@ -258,6 +259,10 @@ Future<void> _checkIntegrityAtStartup() async {
     final verdict = await CheckAppIntegrityUseCase(ports.selfCheck).call();
     if (verdict.trusted) return;
     await ports.logEvent('integrity alert: signature=${verdict.signatureOk} '
+        'hash=${verdict.hashOk} ${verdict.detail}');
+    /* lot 218: the security log keeps the readable twin of the
+       event log, the release writes it too */
+    securityLog('integrity alert: signature=${verdict.signatureOk} '
         'hash=${verdict.hashOk} ${verdict.detail}');
     final ctx = _navigatorKey.currentContext;
     if (ctx == null) return;

@@ -120,4 +120,101 @@ void main() {
       expect(await uc('/b.pdf'), isNull);
     });
   });
+
+  /* lot 219: the encodings of the text strings mix and the naive
+     producers answer tofu boxes and mojibake, the shared decoder
+     walks them all */
+  group('decodePdfTextBytes', () {
+    test('the unmarked UTF-16BE reads its latin units', () {
+      /* "Déclaration" without its byte order mark: every latin
+         unit begins with a zero byte, the latin1 read shows one
+         tofu box per letter */
+      final bytes = <int>[
+        0x00, 0x44, 0x00, 0xE9, 0x00, 0x63, //
+        0x00, 0x6C, 0x00, 0x61, 0x00, 0x72,
+      ];
+      expect(decodePdfTextBytes(bytes), 'D\u00e9clar');
+    });
+
+    test('the unmarked UTF-16LE reads its latin units', () {
+      final bytes = <int>[
+        0x44, 0x00, 0xE9, 0x00, 0x63, 0x00, //
+      ];
+      expect(decodePdfTextBytes(bytes), 'D\u00e9c');
+    });
+
+    test('the marked UTF-16 of both walks reads the same', () {
+      expect(decodePdfTextBytes([0xFE, 0xFF, 0x00, 0x41]), 'A');
+      expect(decodePdfTextBytes([0xFF, 0xFE, 0x41, 0x00]), 'A');
+    });
+
+    test('a surrogate pair survives, a lone one dies', () {
+      /* U+1F600 in the marked UTF-16BE: the pair walks whole */
+      expect(
+          decodePdfTextBytes([
+            0xFE, 0xFF, 0x00, 0x41, //
+            0xD8, 0x3D, 0xDE, 0x00, 0x00, 0x42,
+          ]),
+          'A\u{1F600}B');
+      /* a lone high surrogate never reaches the panel */
+      expect(
+          decodePdfTextBytes([0xFE, 0xFF, 0x00, 0x41, 0xD8, 0x3D]),
+          'A');
+    });
+
+    test('naive UTF-8 bytes read as UTF-8, not as mojibake', () {
+      /* "Déclaration" as UTF-8, the producers escape it octal by
+         octal in the literal strings */
+      final bytes = [0x44, 0xC3, 0xA9, 0x63, 0x6C];
+      expect(decodePdfTextBytes(bytes), 'D\u00e9cl');
+    });
+
+    test('a true latin1 string keeps its floor', () {
+      /* the isolated 0xE9 refuses the strict UTF-8 pass and walks
+         to the latin1 floor */
+      expect(decodePdfTextBytes([0x44, 0xE9, 0x63]), 'D\u00e9c');
+    });
+
+    test('the C1 slot maps its WinAnsi glyphs, the controls die',
+        () {
+      /* the em dash ( 0x97 ) and the bullet ( 0x95 ) of the
+         Windows producers, the raw 0x81 stays a control */
+      expect(decodePdfTextBytes([0x61, 0x97, 0x62]),
+          'a\u2014b');
+      expect(decodePdfTextBytes([0x61, 0x95, 0x62]),
+          'a\u2022b');
+      expect(decodePdfTextBytes([0x61, 0x81, 0x62]), 'ab');
+    });
+
+    test('the NUL and the C0 controls never reach the panel', () {
+      expect(decodePdfTextBytes([0x00, 0x61, 0x01, 0x62]), 'ab');
+      expect(decodePdfTextBytes([]), '');
+    });
+
+    test('an odd binary chunk never reads as UTF-16', () {
+      expect(decodePdfTextBytes([0x00, 0x41, 0x00]), 'A');
+    });
+  });
+
+  group('scanDocInfo encodings ( lot 219 )', () {
+    test('a hexadecimal title without BOM reads its latin units',
+        () {
+      /* "Dé" as UTF-16BE without its mark: the panel of the
+         informations showed tofu boxes */
+      final raw = '/Title <004400E9>';
+      expect(scanDocInfo(raw).title, 'D\u00e9');
+    });
+
+    test('a literal title of naive UTF-8 octals reads clean', () {
+      /* "Dé" as octal escaped UTF-8 */
+      final raw = '/Title (D\\303\\251)';
+      expect(scanDocInfo(raw).title, 'D\u00e9');
+    });
+
+    test('a latin1 field with the em dash of WinAnsi reads it',
+        () {
+      final raw = '/Title (a\\97b)';
+      expect(scanDocInfo(raw).title, 'a\u2014b');
+    });
+  });
 }

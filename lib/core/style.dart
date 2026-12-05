@@ -21,6 +21,38 @@ const double kFsTitle = 20.0; // card titles
 const double kFsScreenTitle = 22.0; // screen title
 const double kFsDisplay = 26.0; // big display ( logo text, glyphs )
 
+/// The fallback families of the text that carries the content of
+/// the user ( lot 219 ): the metadata of a PDF walks in every
+/// script of the world ( a manual of Shanghai answers its title
+/// in hanzi, the default family of the platform owns no glyph for
+/// them and the panel showed one tofu box per character ). The
+/// engine walks the list and picks the first family that owns the
+/// glyph, an absent family answers nothing and the walk goes on:
+/// the hanzi of Windows ( Microsoft YaHei ), of macOS ( PingFang
+/// SC ), of Linux ( Noto Sans CJK ), the korean, the japanese, the
+/// thai, the devanagari, the bengali and the arabic follow the same
+/// road.
+const List<String> kUserTextFallbackFamilies = [
+  'Microsoft YaHei', // windows, hanzi
+  'PingFang SC', // macos, hanzi
+  'Hiragino Sans', // macos, kana
+  'Apple SD Gothic Neo', // macos, hangul
+  'Noto Sans CJK SC', // linux, hanzi
+  'Noto Sans CJK', // linux, hanzi, kana, hangul
+  'Malgun Gothic', // windows, hangul
+  'Yu Gothic', // windows, kana
+  'Leelawadee UI', // windows, thai
+  'Thonburi', // macos, thai
+  'Noto Sans Thai', // linux, thai
+  'Nirmala UI', // windows, devanagari, bengali
+  'Devanagari Sangam MN', // macos, devanagari
+  'Bangla Sangam MN', // macos, bengali
+  'Noto Sans Devanagari', // linux, devanagari
+  'Noto Sans Bengali', // linux, bengali
+  'Geeza Pro', // macos, arabic
+  'Noto Sans Arabic', // linux, arabic
+];
+
 /* one style in one call: ts(kFsBody, weight: FontWeight.w600) */
 /// One text style in one call: `ts(kFsBody, weight: FontWeight.w600)`.
 TextStyle ts(double size,

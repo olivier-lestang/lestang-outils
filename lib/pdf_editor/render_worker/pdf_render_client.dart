@@ -279,16 +279,17 @@ class PdfRenderClient {
   }
 
   /// The watchdog of the lot 191: the child must stay inside its
-  /// job. The wall itself comes in two shapes: since the lot 204
-  /// the child runs inside the AppContainer ( the token carries the
-  /// container and the integrity stays medium, the container is the
-  /// wall ), the children of the older builds wore the low
-  /// integrity level ( 0x1000 ). A child inside the container
+  /// job. The wall itself comes in two shapes: since the lot
+  /// 206quinquier the attribute list travels with the startup
+  /// info and the child truly wears the AppContainer, and a
+  /// container token walks at LOW integrity by design ( the runs
+  /// read 0x1000, the banner of the debug log answers
+  /// integrity=4096 appContainer=true ): the container is the
+  /// wall, the low integrity level stays the spare wall of the
+  /// builds without a container. A child inside the container
   /// passes whatever its integrity reads, a child without a
-  /// container must stay low ( the flag is missing on the builds
-  /// before the lot 204 and never reads as a violation ). A
-  /// violation kills it, fails the pending calls and wakes
-  /// onViolation.
+  /// container must stay low. A violation kills it, fails the
+  /// pending calls and wakes onViolation.
   Future<void> _checkConfined() async {
     final pid = process.pid;
     if (pid == null) return; /* spawned through Process.start */
@@ -306,10 +307,11 @@ class PdfRenderClient {
     final inJob = r['inJob'] == true;
     final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
     final appContainer = r['appContainer'];
-    /* lot 205: the AppContainer child keeps the medium integrity of
-       its parent since the lot 204 dropped the low integrity token,
-       the old integrity rule only guards the builds without a
-       container */
+    /* lot 218: the AppContainer token of the child walks at LOW
+       integrity by design ( the runs read 0x1000, the banner of
+       the debug log says integrity=4096 appContainer=true ), the
+       container is the wall and the low integrity level stays
+       the spare wall of the builds without a container */
     if (inJob && (appContainer == true || integrity <= 0x1000)) {
       /* lot 206vingtdeuxier: the first pass of the watchdog logs
          the full confinement once, the SID of the AppContainer
