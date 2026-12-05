@@ -3203,11 +3203,34 @@ const VerticalDivider(width: 6),
       final saved = sessionDecode(await f.readAsString());
       if (saved.isEmpty) return;
       var dirtyTabs = 0;
+      /* lot 233: the lazy restore. The old road opened every
+         document of the session before the first pixel, the
+         docinfo scan of three files of 39 mo read a minute of
+         clock at every launch. The last valid path opens alone (
+         it owns the active tab of the saved session ), the
+         others land as closed tabs and their documents open
+         behind _openTabDocs on the first walk of the user */
+      var active = '';
       for (final st in saved) {
         final path = st['path'];
         if (path is! String || path.isEmpty) continue;
         if (!File(path).existsSync()) continue;
-        await _openPath(path);
+        active = path;
+      }
+      for (final st in saved) {
+        final path = st['path'];
+        if (path is! String || path.isEmpty) continue;
+        if (!File(path).existsSync()) continue;
+        if (path == active) {
+          await _openPath(path);
+        } else if (!_tabs.any((t) => t.path == path)) {
+          /* a closed tab: the strip shows it, its documents open
+             on the first walk of the user */
+          setState(() {
+            _tabs.add(PdfTab(path, pdfFileBaseName(path)));
+          });
+          _remember(path);
+        }
         final matches = _tabs.where((t) => t.path == path).toList();
         if (matches.isEmpty) continue;
         final tab = matches.first;
@@ -4552,6 +4575,39 @@ const VerticalDivider(width: 6),
     if (i < 0 || i >= _tabs.length || i == _tab) return;
     _closeZoom();
     setState(() => _tab = i);
+    /* lot 233: the tab of the lazy restore opens its documents
+       behind the walk, the user reads the strip at once */
+    unawaited(_openTabDocs(_tabs[i]));
+  }
+
+  /* lot 233: the documents of a tab of the lazy restore open on
+     the first walk of the user. The road stays the proven one of
+     _ensureClient ( the engine init, the respawn clock, the
+     password of the lot 225 the memory still holds ), it walks
+     WITHOUT the ui of the open: the tab already shows, no busy
+     pill, no result line. The attempts give the client the time
+     of its backoffs, a road that never lands gives up quietly
+     and the next walk retries */
+  Future<void> _openTabDocs(PdfTab tab) async {
+    for (final p in tab.docPaths) {
+      if (_workerDocs.containsKey(p)) continue;
+      var opened = false;
+      for (var attempt = 0; attempt < 6 && !opened; attempt++) {
+        if (attempt > 0) {
+          await Future<void>.delayed(
+              const Duration(seconds: 5));
+        }
+        if (!mounted) return;
+        final client = await _ensureClient();
+        if (client == null) continue;
+        final w =
+            await client.open(p, password: _docPasswords[p]);
+        if (w == null) continue;
+        opened = true;
+        if (!mounted) return;
+        setState(() => _workerDocs[p] = w);
+      }
+    }
   }
 
   Future<void> _open() async {
