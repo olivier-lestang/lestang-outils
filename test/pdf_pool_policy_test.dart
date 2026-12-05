@@ -74,4 +74,11 @@ void main() {
         pending: [0, 0]);
     expect(pick, -1);
   });
+
+  test('the prefetch walks the neighbours of the stage', () {
+    expect(prefetchNeighbours(0, 1), isEmpty);
+    expect(prefetchNeighbours(0, 5), [1]);
+    expect(prefetchNeighbours(4, 5), [3]);
+    expect(prefetchNeighbours(2, 5), [3, 1]);
+  });
 }

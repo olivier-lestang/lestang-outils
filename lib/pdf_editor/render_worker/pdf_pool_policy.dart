@@ -4,6 +4,7 @@
    of the pool without a process and without a worker. The facade
    of pdf_render_client.dart feeds the live state of its shards,
    the functions never touch a field of the client.
+   Lot 231 adds the pages worth prefetching behind the stage.
    SPDX-License-Identifier: MIT. */
 
 /// The number of the shards of the pool ( lot 230 ). The front
@@ -49,4 +50,18 @@ int pickShard({
     }
   }
   return best;
+}
+
+/// The pages worth prefetching behind the page on stage ( lot
+/// 231 ): the two neighbours of the continuous view, the next
+/// page first ( the scroll walks down most of the time ). The
+/// prefetch rides at pri 1, behind the stage and never in front
+/// of it, the tile cache keeps the answers of the pages the
+/// user walks to.
+List<int> prefetchNeighbours(int page, int pageCount) {
+  if (pageCount <= 1) return const [];
+  final out = <int>[];
+  if (page + 1 < pageCount) out.add(page + 1);
+  if (page - 1 >= 0) out.add(page - 1);
+  return out;
 }

@@ -54,6 +54,7 @@ import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 
 import 'pdf_pool_policy.dart';
+import 'pdf_tile_cache.dart';
 import 'pdf_worker_protocol.dart';
 import 'respawn_policy.dart';
 
@@ -833,6 +834,22 @@ class PdfRenderClient {
   final Set<String> _openPaths = {};
   final Map<String, String> _passwords = {};
 
+  /// The tile cache of the pool ( lot 231 ): the tiles of the
+  /// pages the user just saw stay in memory, the scroll back
+  /// lands without a worker round trip. The budget walks the
+  /// ram of the machine, the LRU keeps the newest tiles.
+  TileLru? _tiles;
+
+  /* lot 231: the single flight of the tiles: the scroll asks the
+     same page many times inside its debounce, the first flight
+     owns the road and the callers behind it share its answer */
+  final Map<String, Future<Uint8List?>> _jpegFlights = {};
+  final Map<String, Future<PdfRawTile?>> _rawFlights = {};
+
+  /// The page counts of the open documents ( lot 231 ): the
+  /// prefetch of the neighbours reads them.
+  final Map<String, int> _pageCounts = {};
+
   /* lot 230: the internal respawn. A shard that dies comes back
      alone behind the policy of the lot 218 ( the backoff walks
      1, 2, 4, 8 then 30 s ), the facade re-opens its documents,
@@ -847,6 +864,33 @@ class PdfRenderClient {
   Timer? _respawnWalk;
   bool _disposed = false;
   bool _frontGaveUp = false;
+
+  /* lot 231: the budget of the tile cache answers the ram of the
+     machine in megabytes ( the same helper of the lot 206bis ):
+     the machines of twelve gigabytes and more hold the whole
+     scroll of a session ( 256 mo ), the machines of six hold
+     half of it, the small ones keep their air ( 64 mo ), a
+     machine without an answer keeps the middle road ( 96 mo ) */
+  static int _tileBudget(int? ramMb) {
+    if (ramMb == null) return 96 * 1024 * 1024;
+    if (ramMb >= 12 * 1024) return 256 * 1024 * 1024;
+    if (ramMb >= 6 * 1024) return 128 * 1024 * 1024;
+    return 64 * 1024 * 1024;
+  }
+
+  /* lot 231: the key of a tile walks its full signature, the
+     rotation, the invert, the scale at a thousandth and the
+     crop: two asks of the same page share their tile */
+  static String _tileKey(String path, int page, double scale,
+      {int rotation = 0,
+      bool invert = false,
+      List<double>? crop}) {
+    final c = crop == null
+        ? 'full'
+        : [for (final v in crop) v.toStringAsFixed(2)].join(',');
+    return '$path|$page|$rotation|$invert|'
+        '${(scale * 1000).round()}|$c';
+  }
 
   static Future<_PdfWorkerShard?> _tryStart(int i) async {
     try {
@@ -873,6 +917,11 @@ class PdfRenderClient {
           (await Future.wait(rest)).whereType<_PdfWorkerShard>());
     }
     final client = PdfRenderClient._(shards);
+    /* lot 231: the budget of the tile cache walks the ram of the
+       machine, a machine without an answer keeps the middle
+       budget */
+    final ram = await machineRamMb();
+    client._tiles = TileLru(budgetBytes: _tileBudget(ram));
     for (var i = 0; i < shards.length; i++) {
       client._wire(shards[i], i);
     }
@@ -899,6 +948,7 @@ class PdfRenderClient {
     final w = await _shards[_front].open(path, password: password);
     if (w == null) return null;
     _openPaths.add(path);
+    _pageCounts[path] = w.pageCount;
     if (password != null && password.isNotEmpty) {
       _passwords[path] = password;
     }
@@ -946,18 +996,90 @@ class PdfRenderClient {
       bool invert = false,
       List<double>? crop,
       int pri = 0}) async {
+    /* lot 231: the cache answers the tile of a page the user
+       just saw without a worker round trip, the single flight
+       folds the asks of the same tile inside one request */
+    final key = _tileKey(path, page, scale,
+        rotation: rotation, invert: invert, crop: crop);
+    final cached = _tiles?.get(key);
+    if (cached != null) return Future.value(cached);
+    final flight = _jpegFlights[key];
+    if (flight != null) return flight;
+    final f = _renderJpegSlow(path, page, scale,
+        rotation: rotation, invert: invert, crop: crop,
+        pri: pri, key: key);
+    _jpegFlights[key] = f;
+    unawaited(f.whenComplete(() => _jpegFlights.remove(key)));
+    return f;
+  }
+
+  /* lot 231: the road behind the cache: the shard renders, the
+     tile lands in the cache and the neighbours of the stage
+     walk their prefetch behind it */
+  Future<Uint8List?> _renderJpegSlow(String path, int page,
+      double scale,
+      {int rotation = 0,
+      bool invert = false,
+      List<double>? crop,
+      int pri = 0,
+      required String key}) async {
     final s = _shards[_shardFor(path, pri)];
-    return s.renderJpeg(path, page, scale,
+    final t = await s.renderJpeg(path, page, scale,
         rotation: rotation, invert: invert, crop: crop, pri: pri);
+    if (t != null) _tiles?.put(key, t);
+    /* lot 231: the prefetch walks ONLY behind the page on stage
+       ( pri 0, the whole page ): the neighbours ride at pri 1
+       and never steal the road of the user */
+    if (t != null && pri == 0 && crop == null) {
+      final count = _pageCounts[path];
+      if (count != null) {
+        for (final n in prefetchNeighbours(page, count)) {
+          final k = _tileKey(path, n, scale,
+              rotation: rotation, invert: invert);
+          if (_tiles?.get(k) != null) continue;
+          if (_jpegFlights.containsKey(k)) continue;
+          final f = _renderJpegSlow(path, n, scale,
+              rotation: rotation, invert: invert, pri: 1, key: k);
+          _jpegFlights[k] = f;
+          unawaited(
+              f.whenComplete(() => _jpegFlights.remove(k)));
+        }
+      }
+    }
+    return t;
   }
 
   /// Renders one page to RAW BGRA pixels, the routing of the pool
   /// answers the shard.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
       {int rotation = 0, List<double>? crop, int pri = 0}) async {
-    final s = _shards[_shardFor(path, pri)];
-    return s.renderRaw(path, page, scale,
+    /* lot 231: the single flight folds the raw asks of the same
+       tile inside one request, the zoom asks its crop many
+       times inside its debounce */
+    final key =
+        'raw|${_tileKey(path, page, scale, rotation: rotation)}';
+    final flight = _rawFlights[key];
+    if (flight != null) return flight;
+    final f = _renderRawSlow(path, page, scale,
         rotation: rotation, crop: crop, pri: pri);
+    _rawFlights[key] = f;
+    unawaited(f.whenComplete(() => _rawFlights.remove(key)));
+    return f;
+  }
+
+  /* lot 231: the road behind the single flight. The raw tiles of
+     the zoom never enter the jpeg cache: their life walks with
+     the zoom alone, the budget of the gpu stays the business of
+     the screen */
+  Future<PdfRawTile?> _renderRawSlow(String path, int page,
+      double scale,
+      {int rotation = 0,
+      List<double>? crop,
+      int pri = 0}) async {
+    final s = _shards[_shardFor(path, pri)];
+    final t = await s.renderRaw(path, page, scale,
+        rotation: rotation, crop: crop, pri: pri);
+    return t;
   }
 
   /// Searches [query] in every page of the document, the front
@@ -988,6 +1110,10 @@ class PdfRenderClient {
   Future<void> closeDoc(String path) async {
     _openPaths.remove(path);
     _passwords.remove(path);
+    _pageCounts.remove(path);
+    /* lot 231: the tiles of the document leave with the handle,
+       the bytes of the cache stay with the living documents */
+    _tiles?.removeWhere((k) => k.startsWith('$path|'));
     await Future.wait([for (final s in _shards) s.closeDoc(path)]);
   }
 
@@ -996,6 +1122,11 @@ class PdfRenderClient {
     _disposed = true;
     _respawnWalk?.cancel();
     _respawnWalk = null;
+    /* lot 231: the tiles and the flights of the pool leave with
+       the client */
+    _tiles?.clear();
+    _jpegFlights.clear();
+    _rawFlights.clear();
     await Future.wait([for (final s in _shards) s.dispose()]);
   }
 
