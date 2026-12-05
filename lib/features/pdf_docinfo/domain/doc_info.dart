@@ -1,11 +1,13 @@
 /* The domain of the trust panel of a PDF ( lot 187 ): the pure
-   parsing of the raw text of a file ( its bytes read as latin1 plus
-   its inflated streams ) and the verdict the screen shows. The
+   parsing of the raw text of a file ( its bytes read as latin1,
+   the skeleton of the lot 217 since R2: the structural text
+   alone, the content streams die at their boundary, the object
+   streams ride inflated ) and the verdict the screen shows. The
    markers of the dangerous entries are searched as text: the
    encryption dictionary, the embedded JavaScript ( reported, never
    executed ), the open action, the signature. No engine, no IO:
-   the sandbox worker reads the file and hands the raw text over, the
-   test suite feeds strings.
+   the sandbox worker reads the file and hands the skeleton over,
+   the test suite feeds strings.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 
@@ -27,6 +29,7 @@ class DocInfo {
     this.encrypted = false,
     this.javascript = false,
     this.openAction = false,
+    this.openActionNavigation = false,
     this.signature = false,
     this.pageCount = 0,
   });
@@ -51,6 +54,12 @@ class DocInfo {
   /// ( /OpenAction, /AA ): it would run on open in a full reader.
   final bool openAction;
 
+  /// The open action of the file is a plain page navigation
+  /// ( lot 221 ): a bare destination array or a /GoTo, never a
+  /// script or a launch. The panel answers a neutral note in grey,
+  /// the warning keeps the honest cases alone.
+  final bool openActionNavigation;
+
   /// A digital signature with its byte range is present.
   final bool signature;
 
@@ -69,6 +78,7 @@ class DocInfo {
         'encrypted': encrypted,
         'javascript': javascript,
         'openAction': openAction,
+        'openActionNavigation': openActionNavigation,
         'signature': signature,
         'pageCount': pageCount,
       };
@@ -88,6 +98,7 @@ class DocInfo {
       encrypted: m['encrypted'] == true,
       javascript: m['javascript'] == true,
       openAction: m['openAction'] == true,
+      openActionNavigation: m['openActionNavigation'] == true,
       signature: m['signature'] == true,
       pageCount: pages is int ? pages : 0,
     );
@@ -101,6 +112,13 @@ List<String> docWarningKeys(DocInfo i) => [
       if (i.javascript) 'pdf-doc-avert-js',
       if (i.openAction) 'pdf-doc-avert-action',
       if (i.signature) 'pdf-doc-signature',
+    ];
+
+/// The l10n keys of the neutral notes of one document ( lot 221 ):
+/// an open action that only moves the view changes no behaviour,
+/// the panel says it in grey instead of one more warning.
+List<String> docNoteKeys(DocInfo i) => [
+      if (i.openActionNavigation) 'pdf-doc-ouverture-page',
     ];
 
 /// The risk of one document: the encryption, the JavaScript and the
@@ -118,11 +136,21 @@ DocRisk riskOf(DocInfo i) {
   return DocRisk.none;
 }
 
-/// Scans the raw text of a PDF ( bytes as latin1 plus the inflated
-/// streams ): the Info dictionary fields and the markers of the
-/// dangerous entries. [pageCount] comes from pdfium in the worker.
+/// Scans the raw text of a PDF ( lot 217, R2: the SKELETON of the
+/// file, the structural text without the content of the streams,
+/// the object streams ride inflated ): the Info dictionary fields
+/// and the markers of the dangerous entries. The markers are read
+/// in the true dictionaries alone, the binary noise of a content
+/// stream never answers. [pageCount] comes from pdfium in the
+/// worker.
 DocInfo scanDocInfo(String raw, {int pageCount = 0}) {
   String field(String name) => _infoField(raw, name);
+  /* lot 221: an open action that resolves to a plain destination
+     ( a bare array, a /GoTo ) moves the view, it never runs a
+     script: the warning walks away and a neutral note takes its
+     place. A value that stays unreadable keeps the warning, the
+     scan stays honest and conservative */
+  final navigation = _openActionsAreDestinations(raw);
   return DocInfo(
     title: field('Title'),
     author: field('Author'),
@@ -135,12 +163,88 @@ DocInfo scanDocInfo(String raw, {int pageCount = 0}) {
     encrypted: raw.contains('/Encrypt'),
     javascript:
         raw.contains('/JS') || raw.contains('/JavaScript'),
-    openAction: raw.contains('/OpenAction') || raw.contains('/AA'),
+    openAction: (raw.contains('/OpenAction') && !navigation) ||
+        raw.contains('/AA'),
+    openActionNavigation: navigation,
     signature:
         raw.contains('/ByteRange') && raw.contains('/Sig'),
     pageCount: pageCount,
   );
 }
+
+/* lot 221: the helpers below read the value that follows one
+   /OpenAction marker. The catalogue of the common guides of the
+   brands writes a reference ( `N G R` ), the object behind it
+   lives in the plain text of the skeleton ( the object streams
+   ride inflated, lot 217 ), its header is searched with a digit
+   guard: the 12 of 112 never answers. */
+
+/// Every /OpenAction of the skeleton resolves to a plain
+/// destination. The answer is false the moment one value stays
+/// unresolved or points at something else ( a /Launch, a /URI,
+/// a script ): the conservative side keeps the warning.
+bool _openActionsAreDestinations(String raw) {
+  const marker = '/OpenAction';
+  var seen = false;
+  var i = raw.indexOf(marker);
+  while (i >= 0) {
+    seen = true;
+    if (!_isDestinationValue(raw, i + marker.length)) return false;
+    i = raw.indexOf(marker, i + 1);
+  }
+  return seen;
+}
+
+/// The value that follows one /OpenAction ( [start] points at the
+/// first byte after the marker ) is a plain destination.
+bool _isDestinationValue(String raw, int start) {
+  var i = start;
+  while (i < raw.length && _isPdfSpace(raw.codeUnitAt(i))) {
+    i++;
+  }
+  if (i >= raw.length) return false;
+  final c = raw.codeUnitAt(i);
+  if (c == 91) return true; /* '[' a bare destination array */
+  if (c == 60) {
+    /* '<<' a dictionary, a bounded window reads its type */
+    var end = raw.indexOf('>>', i);
+    end = end >= 0 && end <= i + 512
+        ? end + 2
+        : (raw.length < i + 512 ? raw.length : i + 512);
+    return raw.substring(i, end).contains('/GoTo');
+  }
+  final m = RegExp(r'(\d+)\s+(\d+)\s+R').matchAsPrefix(raw, i);
+  if (m == null) return false;
+  return _refIsDestination(raw, m.group(1)!, m.group(2)!);
+}
+
+/// The object behind `N G R`: the window that follows its header,
+/// bounded at the endobj or 512 bytes, holds a /GoTo or a bare
+/// array = a plain destination. A reference without a header (
+/// a stream the skeleton never inflated ) answers false, the
+/// scan stays conservative.
+bool _refIsDestination(String raw, String n, String g) {
+  final header = '$n $g obj';
+  var i = raw.indexOf(header);
+  while (i >= 0) {
+    if (i == 0 || !_isDigit(raw.codeUnitAt(i - 1))) {
+      final after = i + header.length;
+      var end = raw.indexOf('endobj', after);
+      end = end >= 0 && end <= after + 512
+          ? end
+          : (raw.length < after + 512 ? raw.length : after + 512);
+      final win = raw.substring(after, end);
+      return win.contains('/GoTo') || win.contains('[');
+    }
+    i = raw.indexOf(header, i + 1);
+  }
+  return false;
+}
+
+bool _isDigit(int c) => c >= 48 && c <= 57;
+
+bool _isPdfSpace(int c) =>
+    c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
 
 /// One field of the Info dictionary: a literal string ( balanced
 /// parentheses, backslash escapes, octal codes, line continuations )
@@ -149,7 +253,7 @@ DocInfo scanDocInfo(String raw, {int pageCount = 0}) {
 /// or without its mark, UTF-16LE, naive UTF-8, PDFDocEncoding )
 /// and the answer walks sanitized.
 String _infoField(String raw, String name) {
-  final m = RegExp('/' + name + r'\s*').firstMatch(raw);
+  final m = RegExp('/$name' r'\s*').firstMatch(raw);
   if (m == null) return '';
   var i = m.end;
   if (i < raw.length && raw.codeUnitAt(i) == 40) {

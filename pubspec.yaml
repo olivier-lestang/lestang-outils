@@ -1,7 +1,7 @@
 name: lestang_outils
 description: Lestang Outils, multiplateformes, conjugaisons et cartes au quotidien. MIT.
 publish_to: 'none'
-version: 1.7.26+219
+version: 1.7.26+228
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -18,7 +18,11 @@ dependencies:
   window_manager: ^0.7.0
   url_launcher: ^6.2.0
   pdf: ^3.10.0
-  pdfrx: ^3.2.0
+  # lot 228 ( the JavaScript stance ): pdfium never runs the JS of
+  # a document and this app never calls the form or the script
+  # APIs. The version stays pinned, an exact lock: a silent minor
+  # bump must never carry a pdfium build with a live JS engine.
+  pdfrx: 3.2.0
   reorderable_grid: ^1.0.13
   printing: ^5.13.0
   image: ^4.2.0

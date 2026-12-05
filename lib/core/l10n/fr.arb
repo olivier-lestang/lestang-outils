@@ -430,5 +430,6 @@
   "frame-time": "Frame time",
   "historique": "Historique",
   "historique-note": "Les 20 derniers mots de passe, effacés au bout de 7 jours.",
-  "effacer-historique": "Effacer l'historique"
+  "effacer-historique": "Effacer l'historique",
+  "pdf-doc-ouverture-page": "S'ouvre sur la page choisie par l'auteur"
 }

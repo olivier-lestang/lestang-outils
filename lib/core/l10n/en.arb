@@ -430,5 +430,6 @@
   "frame-time": "Frame time",
   "historique": "History",
   "historique-note": "The last 20 passwords, erased after 7 days.",
-  "effacer-historique": "Clear the history"
+  "effacer-historique": "Clear the history",
+  "pdf-doc-ouverture-page": "Opens on the page chosen by the author"
 }

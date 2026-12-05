@@ -401,8 +401,12 @@ class PdfRenderClient {
 
   /// Opens a PDF inside the sandbox, returns its document. The lot
   /// 204 hands the file over as a copy inside the working folder:
-  /// the confined worker reads no path outside it.
-  Future<WorkerDoc?> open(String path) async {
+  /// the confined worker reads no path outside it. The lot 225
+  /// rides the password of the encrypted files: the parent asked
+  /// the user once, the worker hands the answer to pdfium, the
+  /// password never lands in a log and the dialog stays in the
+  /// parent ( the confined worker owns no keyboard ).
+  Future<WorkerDoc?> open(String path, {String? password}) async {
     final workerPath = _ensureCopy(path);
     /* lot 206quatorzecier: a copy that never lands tells the run
        the working folder refused the document */
@@ -412,7 +416,13 @@ class PdfRenderClient {
       return null;
     }
     try {
-      final r = await _send({'cmd': 'open', 'path': workerPath});
+      final r = await _send({
+        'cmd': 'open',
+        'path': workerPath,
+        /* lot 225: null answers a file without a password, the
+           worker walks its empty first attempt alone */
+        'pass': password,
+      });
       if (r['ok'] != true) {
         /* lot 206quatorzecier: the open that the worker refuses
            tells its error */

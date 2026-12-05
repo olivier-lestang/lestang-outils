@@ -430,5 +430,6 @@
   "frame-time": "幀時間",
   "historique": "歷史",
   "historique-note": "最近 20 個密碼，7 天後清除。",
-  "effacer-historique": "清除歷史"
+  "effacer-historique": "清除歷史",
+  "pdf-doc-ouverture-page": "開啟時跳轉到作者選定的頁面"
 }

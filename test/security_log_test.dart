@@ -86,7 +86,7 @@ void main() {
     test('the cap rotates, the old generation keeps its place',
         () {
       final now = DateTime(2026, 12, 5, 10, 0, 0);
-      final big = kSecurityLogMaxBytes + 4096;
+      const big = kSecurityLogMaxBytes + 4096;
       File(path)
         ..createSync(recursive: true)
         ..writeAsBytesSync(List.filled(big, 0x61));

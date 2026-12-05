@@ -73,12 +73,14 @@ import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_names.dart' show pdfFileBaseName;
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/security_log.dart'
-    show securityLog;
+    show securityLog, securityLogPath;
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/pdf_fonts.dart';
 import 'package:lestang_outils/pdf_editor/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart';
+import 'package:lestang_outils/pdf_editor/pdf_pdfa.dart';
+import 'package:lestang_outils/pdf_editor/pdf_print.dart';
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart'
@@ -89,6 +91,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
     show logSecurityEvent, machineRamMb;
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart';
+import 'package:lestang_outils/features/diagnostics/diagnostics.dart';
 import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart' show Printing;
 import 'package:url_launcher/url_launcher.dart' show launchUrl;
@@ -287,6 +290,14 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   bool _clientFailed = false;
   final Map<String, WorkerDoc> _workerDocs = {};
   final Map<String, Uint8List> _jpegCache = {};
+
+  /* lot 225: the passwords of the encrypted documents, keyed by
+     their path. The map lives in memory alone: no log, no disk,
+     no diagnostics panel ever reads it, the tab dies with the
+     editor and the answer dies with it. The worker re-opens of a
+     respawn walk it, the user never types the same password
+     twice for one file. */
+  final Map<String, String> _docPasswords = {};
 
   /* lot 206bis: the pixel budget of one tile and the floor of the
      cache walk with the ram of the machine: a small machine ( 8 GB
@@ -1075,6 +1086,14 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 icon: const Icon(Icons.info_outline),
                 label: Text(t('pdf-infos')),
               ),
+              /* lot 224: the diagnostics of the app itself, the
+                 state of the worker and the tail of the security
+                 log travel with one click */
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _showDiagnostics,
+                icon: const Icon(Icons.analytics_outlined),
+                label: Text(t('pdf-diag-titre')),
+              ),
             ],
           ]),
           if (_searchOpen && _cur != null) _searchBar(t),
@@ -1092,6 +1111,13 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                 onPressed: _busy || _pages.isEmpty ? null : _exportCompressed,
                 icon: const Icon(Icons.compress),
                 label: Text(t('pdf-pages-compression')),
+              ),
+              /* lot 226: the archival export, a PDF/A-2b file the
+                 long term reads */
+              FilledButton.icon(
+                onPressed: _busy || _pages.isEmpty ? null : _exportPdfa,
+                icon: const Icon(Icons.archive_outlined),
+                label: Text(t('pdf-pdfa')),
               ),
               FilledButton.icon(
                 onPressed: _busy || _marks.isEmpty ? null : _exportAnnotated,
@@ -2489,15 +2515,15 @@ const VerticalDivider(width: 6),
         prefs.setString(kViewModePrefKey, viewModeName(next))));
   }
 
-  /* The print ( lot 186 ): every kept page renders at 150 dpi in
-     the sandbox worker and lands in a fresh PDF handed to the
-     system print dialog */
-  /* The print ( lot 186, the annotations of the lot 190 ): every
-     kept page renders at 150 dpi and lands in a fresh PDF handed to
-     the system print dialog; when the run carries marks, the
-     annotated document is baked once ( the same bytes the export
-     saves ) and every page renders from it, the marks ride with
-     the print */
+  /* The print ( lot 227 ): the dialog of the platform receives a
+     true vector PDF, the driver of the printer owns its raster
+     alone, its DPI of the hardware decides for every printer of
+     the world, the app never guesses a resolution. The run
+     carries marks, the annotated bytes are baked once ( the same
+     bytes the export saves ) and the chosen pages copy from it;
+     the selection walks the preview dialog of the lot 227, its
+     thumbnails render in the sandbox, its answer orders the
+     pages of the print. */
   Future<void> _print() async {
     final t = widget.translator;
     if (_busy || _pages.isEmpty) return;
@@ -2506,10 +2532,10 @@ const VerticalDivider(width: 6),
       _result = '';
       _progress = null;
     });
+    String? annPath;
     try {
-      final doc = pw.Document();
       final client = await _ensureClient();
-      String? annPath;
+      final kept = _kept();
       WorkerDoc? annDoc;
       if (_marks.isNotEmpty) {
         final annotated = await _annotatedBytes();
@@ -2517,6 +2543,7 @@ const VerticalDivider(width: 6),
           annPath =
               '${Directory.systemTemp.path}/lestang-print-$_nextUid.pdf';
           await File(annPath).writeAsBytes(annotated, flush: true);
+          /* lot 225: our own baked file asks no password */
           annDoc = await client.open(annPath);
           if (annDoc != null) {
             _workerDocs[annPath] = annDoc;
@@ -2525,47 +2552,197 @@ const VerticalDivider(width: 6),
           }
         }
       }
-      final kept = _kept();
-      for (var i = 0; i < kept.length; i++) {
-        final m = kept[i];
-        Uint8List? jpeg;
-        if (annDoc != null && annPath != null && client != null) {
-          jpeg = await client.renderJpeg(annPath, i + 1, 150 / 72);
-        } else {
-          final path = _docPathOf(m);
-          if (client != null && path != null) {
-            jpeg = await client.renderJpeg(path, m.number, 150 / 72,
-                rotation: (m.rotation ~/ 90) % 4);
-          }
-          if (jpeg == null && m.docIndex < _docs.length) {
-            final pages = _docs[m.docIndex].pages;
-            if (m.number >= 1 && m.number <= pages.length) {
-              jpeg = await _renderJpeg(pages[m.number - 1]);
-            }
-          }
-        }
-        if (jpeg == null) continue;
-        /* the promoted type walks into the closure through a final:
-           a nullable captured variable loses its promotion */
-        final bytes = jpeg;
-        doc.addPage(pw.Page(
-            pageFormat: pdfx.PdfPageFormat.a4,
-            build: (c) => pw.Center(
-                child: pw.Image(pw.MemoryImage(bytes),
-                    fit: pw.BoxFit.contain))));
+      if (!mounted) return;
+      final selection = await showDialog<Set<int>>(
+        context: context,
+        builder: (dialog) => PdfPrintSelectionDialog(
+          translator: t.call,
+          pageCount: kept.length,
+          thumbnail: (i) => _printThumbnail(annPath, kept, i, client),
+        ),
+      );
+      /* the cancel answers nothing, the run keeps its silence */
+      if (selection == null) return;
+      if (selection.isEmpty) {
+        if (mounted) setState(() => _result = t('pdf-print-vide'));
+        return;
       }
-      if (annPath != null && client != null) {
-        await client.closeDoc(annPath);
+      final order = [...selection]..sort();
+      final ann = annPath;
+      final bytes = ann != null
+          ? await _vectorPagesOf(File(ann), order)
+          : await _vectorKeptPages(kept, order);
+      await Printing.layoutPdf(
+          onLayout: (_) async => bytes, name: '$_base.pdf');
+    } catch (e) {
+      if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
+    } finally {
+      if (annPath != null && _client != null) {
+        await _client!.closeDoc(annPath);
         _workerDocs.remove(annPath);
         try {
           await File(annPath).delete();
         } catch (_) {}
       }
-      await Printing.layoutPdf(
-          onLayout: (_) async => doc.save(), name: '$_base.pdf');
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /* The pages of a baked file travel vector: the fresh document
+     references the pages of the annotated copy, the shapes of
+     the run reach the driver of the printer, never a raster of
+     ours. */
+  Future<Uint8List> _vectorPagesOf(File file, List<int> order) async {
+    final src = await PdfDocument.openFile(file.path);
+    try {
+      final out = await PdfDocument.createNew(sourceName: '$_base.pdf');
+      try {
+        out.pages = [for (final i in order) src.pages[i]];
+        return await out.encodePdf();
+      } finally {
+        await out.dispose();
+      }
+    } finally {
+      await src.dispose();
+    }
+  }
+
+  /* The pages of the run travel vector: every chosen page copies
+     from its document with its rotation, the sources keep their
+     work, the print owns its copy alone. */
+  Future<Uint8List> _vectorKeptPages(
+      List<PdfPageModel> kept, List<int> order) async {
+    final docs = await _materializeDocs();
+    final out = await PdfDocument.createNew(sourceName: '$_base.pdf');
+    try {
+      out.pages = [
+        for (final i in order)
+          docs[kept[i].docIndex].pages[kept[i].number - 1]
+              .rotatedTo(_rotationOf(kept[i]))
+      ];
+      return await out.encodePdf();
+    } finally {
+      await out.dispose();
+    }
+  }
+
+  /* The preview of the print dialog ( lot 227 ): the sandbox
+     renders the page at the weight of a thumbnail, the marks of
+     the annotated copy ride along, the dialog caches its
+     futures, the worker never renders one page twice. */
+  Future<Uint8List?> _printThumbnail(String? annPath,
+      List<PdfPageModel> kept, int i, PdfRenderClient? client) async {
+    if (client == null) return null;
+    final scale = _thumbScaleOf(kept[i]);
+    if (annPath != null) {
+      return client.renderJpeg(annPath, i + 1, scale);
+    }
+    final m = kept[i];
+    final path = _docPathOf(m);
+    if (path == null) return null;
+    return client.renderJpeg(path, m.number, scale,
+        rotation: (m.rotation ~/ 90) % 4);
+  }
+
+  /* one thumbnail answers its longest side of 300 pixels: the
+     grid reads it, the eye of the user reads it, the worker
+     keeps its budget */
+  double _thumbScaleOf(PdfPageModel m) {
+    final size = _pageSizeOf(m);
+    final w = size?[0] ?? 595.0;
+    final h = size?[1] ?? 842.0;
+    return 300 / math.max(w, h);
+  }
+
+  /* The archival export ( lot 226 ): the pages flatten into the
+     sandbox ( the marks of the stamper ride along ), the writer
+     of the app glues the rasters inside a PDF/A-2b archive: the
+     XMP, the OutputIntent, the ICC profile of sRGB built in pure
+     Dart. The honest trade answers the price the industry pays
+     too: the vectors die in the pixels, the file of tomorrow
+     keeps its guarantee, its colours declared, its reading free
+     of every script. */
+  Future<void> _exportPdfa() async {
+    final t = widget.translator;
+    if (_busy || _pages.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _result = '';
+      _progress = null;
+    });
+    String? annPath;
+    try {
+      final client = await _ensureClient();
+      final docs = await _materializeDocs();
+      final kept = _kept();
+      WorkerDoc? annDoc;
+      if (_marks.isNotEmpty) {
+        final annotated = await _annotatedBytes();
+        if (annotated != null && client != null) {
+          annPath =
+              '${Directory.systemTemp.path}/lestang-pdfa-$_nextUid.pdf';
+          await File(annPath).writeAsBytes(annotated, flush: true);
+          /* lot 225: our own baked file asks no password */
+          annDoc = await client.open(annPath);
+          if (annDoc != null) {
+            _workerDocs[annPath] = annDoc;
+          } else {
+            annPath = null;
+          }
+        }
+      }
+      final pages = <PdfaPage>[];
+      for (var i = 0; i < kept.length; i++) {
+        final m = kept[i];
+        final size = _pageSizeOf(m);
+        final w = size?[0] ?? 595.0;
+        final h = size?[1] ?? 842.0;
+        final scale = math.min(300 / 72, 4096 / math.max(w, h));
+        final odd = (m.rotation ~/ 90) % 2 == 1;
+        Uint8List? jpeg;
+        if (annPath != null && client != null) {
+          jpeg = await client.renderJpeg(annPath, i + 1, scale);
+        } else {
+          final path = _docPathOf(m);
+          if (client != null && path != null) {
+            jpeg = await client.renderJpeg(path, m.number, scale,
+                rotation: (m.rotation ~/ 90) % 4);
+          }
+          if (jpeg == null && m.docIndex < docs.length) {
+            final docPages = docs[m.docIndex].pages;
+            if (m.number >= 1 && m.number <= docPages.length) {
+              jpeg = await _renderJpeg(docPages[m.number - 1]);
+            }
+          }
+        }
+        if (jpeg == null) continue;
+        pages.add(PdfaPage(
+            jpeg: jpeg, width: odd ? h : w, height: odd ? w : h));
+      }
+      if (pages.isEmpty) {
+        if (mounted) {
+          setState(() => _result = t('pdf-pages-erreur'));
+        }
+        return;
+      }
+      final archive = buildPdfaArchive(pages,
+          title: _base, created: DateTime.now());
+      final saved = await saveBytes('$_base-PDFA.pdf', archive);
+      if (saved && mounted) {
+        setState(() => _result =
+            '${pages.length} ${t('pdf-pages')} '
+            '${t('pdf-pages-enregistré')}');
+      }
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
     } finally {
+      if (annPath != null && _client != null) {
+        await _client!.closeDoc(annPath);
+        _workerDocs.remove(annPath);
+        try {
+          await File(annPath).delete();
+        } catch (_) {}
+      }
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -2660,6 +2837,37 @@ const VerticalDivider(width: 6),
     unawaited(launchUrl(Uri.parse(url)));
   }
 
+  /* lot 224: the diagnostics of the app itself. The trust panel
+     speaks about one document, this snapshot speaks about the
+     run: the platform, the display language, the sandboxed
+     worker ( running confined, the in-process fallback of the
+     lot 218 when the respawns gave up, or stopped between two
+     spawns ), the incidents of the window, the open documents and
+     the tail of the security log */
+  Future<void> _showDiagnostics() async {
+    final client = _client;
+    final state = client != null
+        ? WorkerState.running
+        : (_clientFailed ? WorkerState.fallback : WorkerState.stopped);
+    final pid = client?.process.pid ?? client?.process.process?.pid;
+    final logPath = securityLogPath();
+    final snapshot = DiagnosticsSnapshot(
+      platform:
+          '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+      language: widget.translator.language,
+      workerState: state,
+      workerPid: pid,
+      incidentCount: _respawns.incidentCount(DateTime.now()),
+      documentCount: _docPaths.length,
+      logPath: logPath,
+      logLines: securityLogTail(logPath),
+    );
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => DiagnosticsDialog(
+            translator: widget.translator.call, snapshot: snapshot));
+  }
+
   /* lot 187: the trust panel of the document, the worker scans the
      raw file inside the sandbox ( the Info dictionary, the
      encryption, the embedded JavaScript that never runs, the open
@@ -2685,6 +2893,10 @@ const VerticalDivider(width: 6),
         await FetchDocInfoUseCase(workerDocInfo(client)).call(path);
     if (!mounted || info == null) return;
     final warnings = docWarningKeys(info);
+    /* lot 221: the plain navigation of the open action says itself
+       in grey ( a guide that opens on its page 3 changes the view,
+       never the behaviour ), the orange keeps the honest cases */
+    final notes = docNoteKeys(info);
     await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
@@ -2719,6 +2931,16 @@ const VerticalDivider(width: 6),
                                     color: Colors.orange,
                                     fontFamilyFallback:
                                         kUserTextFallbackFamilies))),
+                    for (final n in notes)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          /* lot 221: the neutral note answers the
+                             same selectable text, in grey */
+                          child: SelectableText(t(n),
+                              style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontFamilyFallback:
+                                      kUserTextFallbackFamilies))),
                   ])),
               actions: [
                 TextButton(
@@ -3215,7 +3437,9 @@ const VerticalDivider(width: 6),
       final client = await _ensureClient();
       if (client != null) {
         for (final p in paths) {
-          final w = await client.open(p);
+          /* lot 225: the re-open of a respawn rides the password
+             the user already typed, no dialog asks twice */
+          final w = await client.open(p, password: _docPasswords[p]);
           if (mounted) {
             setState(() {
               if (w != null) {
@@ -3256,6 +3480,95 @@ const VerticalDivider(width: 6),
     return w.sizes[i];
   }
 
+  /* The opens of the user files ( lot 225 ): pdfium asks its
+     password provider while the empty first attempt refuses, the
+     dialog of the app answers, a provider that returns null ends
+     the tries and the open dies its honest death. The answer of
+     the user walks to the map on success alone, the worker
+     re-opens and the second open of the same path never ask
+     twice. */
+  Future<PdfDocument> _openPdf(String path) async {
+    await pdfrxFlutterInitialize();
+    var remembered = false;
+    String? typed;
+    var asked = false;
+    final doc = await PdfDocument.openFile(
+        path,
+        passwordProvider: () async {
+          if (!remembered && _docPasswords.containsKey(path)) {
+            /* the path opened before, its password answers one
+               try alone, a stale memory never loops */
+            remembered = true;
+            return _docPasswords[path];
+          }
+          final answer = await _askDocPassword(path, retry: asked);
+          asked = true;
+          if (answer == null) return null;
+          typed = answer;
+          return answer;
+        });
+    /* the closure writes its captured variable, a null check can
+       never promote it: a fresh local carries the answer out */
+    final given = typed;
+    if (given != null) _docPasswords[path] = given;
+    return doc;
+  }
+
+  /* The password dialog ( lot 225 ): one field without echo, a
+     retry note when the previous answer refused. The answer walks
+     to pdfium alone, the result line, the logs and the
+     diagnostics never see it. */
+  Future<String?> _askDocPassword(String path,
+      {required bool retry}) async {
+    final t = widget.translator;
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(t('pdf-pass-titre')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(pdfFileBaseName(path),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                obscureText: true,
+                onSubmitted: (v) => Navigator.of(dialog).pop(v),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                retry ? t('pdf-pass-erreur') : t('pdf-pass-note'),
+                style: const TextStyle(
+                    fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(t('pdf-defaut-fermer')),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(dialog).pop(controller.text),
+              child: Text(t('pdf-pass-ok')),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
   /* The exports still walk the engine in the parent ( the lot 183
      moves them to the pure package ): the documents materialise here,
      only at the export, never during the navigation */
@@ -3264,7 +3577,7 @@ const VerticalDivider(width: 6),
     if (c == null) return const [];
     await pdfrxFlutterInitialize();
     while (c.docs.length < c.docPaths.length) {
-      c.docs.add(await PdfDocument.openFile(c.docPaths[c.docs.length]));
+      c.docs.add(await _openPdf(c.docPaths[c.docs.length]));
     }
     return c.docs;
   }
@@ -4054,11 +4367,22 @@ const VerticalDivider(width: 6),
       final client = await _ensureClient();
       WorkerDoc? w;
       if (client != null) {
-        w = await client.open(file.path);
+        w = await client.open(file.path,
+            password: _docPasswords[file.path]);
         if (w != null) _workerDocs[file.path] = w;
       }
       PdfDocument? doc;
-      if (w == null) doc = await PdfDocument.openFile(file.path);
+      if (w == null) doc = await _openPdf(file.path);
+      /* lot 225: the password of an inserted file walks to the
+         worker, the retry keeps the renders inside the sandbox */
+      if (w == null &&
+          doc != null &&
+          _docPasswords.containsKey(file.path) &&
+          client != null) {
+        w = await client.open(file.path,
+            password: _docPasswords[file.path]);
+        if (w != null) _workerDocs[file.path] = w;
+      }
       final n = w?.pageCount ?? doc!.pages.length;
       setState(() {
         if (doc != null) _docs.add(doc);
@@ -4260,7 +4584,8 @@ const VerticalDivider(width: 6),
       final client = await _ensureClient();
       WorkerDoc? wdoc;
       if (client != null) {
-        wdoc = await client.open(path);
+        wdoc = await client.open(path,
+            password: _docPasswords[path]);
         /* lot 206quatorzecier: the open of the tab tells its road:
            the worker answers or the parent renders alone, the log
            of the run pairs the two legs */
@@ -4270,7 +4595,19 @@ const VerticalDivider(width: 6),
         if (wdoc != null) _workerDocs[path] = wdoc;
       }
       PdfDocument? doc;
-      if (wdoc == null) doc = await PdfDocument.openFile(path);
+      if (wdoc == null) doc = await _openPdf(path);
+      /* lot 225: an encrypted file handed its password to the
+         parent, the worker retries its open with the answer: the
+         sandbox keeps the renders of its pages, the parent keeps
+         its fallback role alone */
+      if (wdoc == null &&
+          doc != null &&
+          _docPasswords.containsKey(path) &&
+          client != null) {
+        wdoc = await client.open(path,
+            password: _docPasswords[path]);
+        if (wdoc != null) _workerDocs[path] = wdoc;
+      }
       final pageCount = wdoc?.pageCount ?? doc!.pages.length;
       /* lot 215: the base name walks the shared helper, the local
          strip carried a doubled backslash inside its raw string (

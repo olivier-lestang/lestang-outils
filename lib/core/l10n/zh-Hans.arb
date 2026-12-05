@@ -430,5 +430,6 @@
   "frame-time": "帧时间",
   "historique": "历史",
   "historique-note": "最近 20 个密码，7 天后清除。",
-  "effacer-historique": "清除历史"
+  "effacer-historique": "清除历史",
+  "pdf-doc-ouverture-page": "打开时跳转到作者选定的页面"
 }

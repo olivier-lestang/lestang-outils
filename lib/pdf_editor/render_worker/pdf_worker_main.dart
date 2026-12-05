@@ -18,6 +18,15 @@
    name "sandbox" was confusing ( the confinement itself is the
    shared module core/os_sandbox, it also serves the network
    worker of the internet tools ).
+   Lot 225: the open request carries the password of the document,
+   pdfium asks its provider, the password never walks into a log
+   or a file, it dies with the try.
+   Lot 228, the JavaScript stance: pdfium never runs the scripts
+   of a document and this worker never calls a form or a script
+   API of the library. If a version of pdfrx ever ships a pdfium
+   with a live JS engine, the exact pin of the pubspec stops the
+   silent bump, the sandbox still holds the blast radius, and the
+   trust panel keeps its warning.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -32,6 +41,8 @@ import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
     show scanDocInfo;
 import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart'
     show bgraToJpeg;
+import 'package:lestang_outils/pdf_editor/render_worker/pdf_skeleton.dart'
+    show pdfSkeleton;
 import 'pdf_worker_protocol.dart';
 
 /// One outline node as the JSON map the parent parses.
@@ -83,32 +94,11 @@ Future<PdfImage?> _renderCrop(
       fullHeight: fh.toDouble());
 }
 
-/// Inflates the FlateDecode streams of a raw PDF text: the markers
-/// of the dangerous entries hide inside the compressed streams too.
-/// Only the chunks under 4 Mo are tried, a broken stream is skipped.
-String inflateStreams(String raw, List<int> bytes) {
-  final out = StringBuffer();
-  var pos = 0;
-  while (true) {
-    final k = raw.indexOf('stream', pos);
-    if (k < 0) break;
-    var a = k + 6;
-    if (a < raw.length && raw.codeUnitAt(a) == 13) a++;
-    if (a < raw.length && raw.codeUnitAt(a) == 10) a++;
-    final e = raw.indexOf('endstream', a);
-    if (e < 0) break;
-    pos = e + 9;
-    if (e - a > 4 * 1024 * 1024 || e <= a) continue;
-    try {
-      /* ZLibDecoder comes from dart:io: its method is convert */
-      final dec = ZLibDecoder().convert(bytes.sublist(a, e));
-      out.write(latin1.decode(dec));
-    } catch (_) {
-      /* not a zlib stream: the next marker is looked for */
-    }
-  }
-  return out.toString();
-}
+/* lot 217 ( R2 ): inflateStreams left with the inflated scan. The
+   skeleton of the file now walks in pdf_skeleton.dart, the worker
+   scans the structural text alone and the content streams never
+   reach the inflating ( a false /JS inside a base64 payload died
+   with them ). */
 
 /// Reads the requests of the in/ folder, answers in out/, forever.
 Future<void> runPdfWorker(List<String> args) async {
@@ -127,11 +117,11 @@ Future<void> runPdfWorker(List<String> args) async {
      of the workDir, and the parent relays the lines to its own
      debug log, a mute child tells its silence instead of costing a
      guess */
-  File? _workerDebugLog;
+  File? workerDebugLog;
   void wlog(String line) {
     try {
-      _workerDebugLog ??= File('$workDir/worker-debug.log');
-      _workerDebugLog!.writeAsStringSync(
+      workerDebugLog ??= File('$workDir/worker-debug.log');
+      workerDebugLog!.writeAsStringSync(
           '${DateTime.now().toIso8601String()} $line\n',
           mode: FileMode.append);
     } catch (_) {
@@ -171,8 +161,15 @@ Future<void> runPdfWorker(List<String> args) async {
     if (cmd == 'open') {
       final path = r['path'];
       if (path is! String) return {'ok': false, 'error': 'no path'};
+      /* lot 225: the password of an encrypted file rides the open
+         request, the worker never asks the user, the parent owns
+         the dialog and the retries */
+      final pass = r['pass'];
       try {
-        final doc = await PdfDocument.openFile(path);
+        final doc = await PdfDocument.openFile(path,
+            passwordProvider: pass is String && pass.isNotEmpty
+                ? createSimplePasswordProvider(pass)
+                : null);
         docs[path] = doc;
         return {
           'ok': true,
@@ -376,15 +373,25 @@ Future<void> runPdfWorker(List<String> args) async {
       }
     }
     if (cmd == 'docinfo') {
-      /* lot 187: the trust panel, the raw bytes of the file scanned
-         by the pure domain, the page count from pdfium */
+      /* lot 187: the trust panel, the file scanned by the pure
+         domain, the page count from pdfium */
       final path = r['path'];
       if (path is! String) return {'ok': false, 'error': 'bad args'};
       try {
         final bytes = File(path).readAsBytesSync();
-        final raw = latin1.decode(bytes) + inflateStreams(latin1.decode(bytes), bytes);
+        /* lot 217 ( R2 ): the scan walks the SKELETON of the file
+           ( the structural text without the content of the
+           streams, the object streams ride inflated, the
+           dictionaries of the modern files live inside them ).
+           The inflated content streams of the lots before carried
+           the markers of the binary noise ( the trigramtes base64
+           of an embedded payload read as /JS ), one file in four
+           of the real corpus answered a false alert, the skeleton
+           keeps the true dictionary keys alone */
         final doc = docs[path];
-        final info = scanDocInfo(raw, pageCount: doc?.pages.length ?? 0);
+        final info = scanDocInfo(
+            pdfSkeleton(latin1.decode(bytes), bytes),
+            pageCount: doc?.pages.length ?? 0);
         return {'ok': true, 'info': info.toMap()};
       } catch (e) {
         return {'ok': false, 'error': '$e'};
@@ -402,8 +409,8 @@ Future<void> runPdfWorker(List<String> args) async {
   /* lot 206dixseptier: the throttles of the error lines of the
      scan, a broken folder or a half written request would spam the
      log every twenty milliseconds */
-  int _scanErrors = 0;
-  int _reqErrors = 0;
+  int scanErrors = 0;
+  int reqErrors = 0;
 
   /* lot 206vingtsixier: one scan at a time. The periodic timer
      fires every twenty milliseconds into an async scan, the open
@@ -417,17 +424,17 @@ Future<void> runPdfWorker(List<String> args) async {
      same storm ). The guard below keeps one pass at a time, the
      request file dies inside its own pass before the next pass
      can read it again */
-  bool _scanning = false;
+  bool scanning = false;
 
-  Future<void> _scanPass() async {
+  Future<void> scanPass() async {
     List<File> files;
     try {
       files = inDir.listSync().whereType<File>().toList();
     } catch (e) {
       /* lot 206dixseptier: a poll that cannot read its folder says
          so, the silence of a mute child reads here */
-      if (_scanErrors < 10) {
-        _scanErrors++;
+      if (scanErrors < 10) {
+        scanErrors++;
         wlog('scan failed: $e');
       }
       return;
@@ -492,8 +499,8 @@ Future<void> runPdfWorker(List<String> args) async {
         /* a half written request waits the next pass */
         /* lot 206dixseptier: a handler that dies says its reason,
            throttled like the scan */
-        if (_reqErrors < 10) {
-          _reqErrors++;
+        if (reqErrors < 10) {
+          reqErrors++;
           wlog('request failed: $e');
         }
       }
@@ -504,12 +511,12 @@ Future<void> runPdfWorker(List<String> args) async {
      the Dart reads only the locals declared BEFORE it ( the
      lesson of the failed build of the lot 206vingtsixier ) */
   Future<void> scan() async {
-    if (_scanning) return;
-    _scanning = true;
+    if (scanning) return;
+    scanning = true;
     try {
-      await _scanPass();
+      await scanPass();
     } finally {
-      _scanning = false;
+      scanning = false;
     }
   }
 

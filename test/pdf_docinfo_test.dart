@@ -8,7 +8,7 @@ import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart';
 void main() {
   group('scanDocInfo Info dictionary', () {
     test('literal fields with escapes and balanced parens', () {
-      final raw = '/Title (Rapport \\(final\\) 2026) /Author (Olivier) '
+      const raw = '/Title (Rapport \\(final\\) 2026) /Author (Olivier) '
           '/Subject (Re\\351sum\\351) /Keywords (a, b) /Creator (App) '
           '/Producer (PdfLib 1.0) /CreationDate (D:20260101) '
           '/ModDate (D:20260202)';
@@ -25,20 +25,20 @@ void main() {
     });
 
     test('octal escapes and line continuation', () {
-      final raw = '/Title (caf\\351 \\\nfin)';
+      const raw = '/Title (caf\\351 \\\nfin)';
       final i = scanDocInfo(raw);
       expect(i.title, 'caf\u00e9 fin');
     });
 
     test('hexadecimal field, UTF-16BE with BOM', () {
       /* "OK" in UTF-16BE is FEFF 004F 004B */
-      final raw = '/Title <FEFF004F004B>';
+      const raw = '/Title <FEFF004F004B>';
       expect(scanDocInfo(raw).title, 'OK');
     });
 
     test('hexadecimal field without BOM reads as latin1', () {
       /* "Olivier" in latin1: 4F 6C 69 76 69 65 72 */
-      final raw = '/Author <4F6C6976696572>';
+      const raw = '/Author <4F6C6976696572>';
       expect(scanDocInfo(raw).author, 'Olivier');
     });
 
@@ -70,12 +70,58 @@ void main() {
 
     // lot 206vingtseptier: a bare open action reads low, the panel
     // keeps its note but the status bar stays silent.
-    test('a bare open action reads low, the panel keeps its note', () {
+    test('a bare open action reads as a navigation ( lot 221 )', () {
       final i = scanDocInfo('/OpenAction [0 /FitH 842]');
-      expect(i.openAction, isTrue);
+      expect(i.openAction, isFalse);
+      expect(i.openActionNavigation, isTrue);
       expect(i.javascript, isFalse);
+      expect(riskOf(i), DocRisk.none);
+      expect(docWarningKeys(i), isEmpty);
+      expect(docNoteKeys(i), contains('pdf-doc-ouverture-page'));
+    });
+
+    test('a GoTo dictionary reads as a navigation', () {
+      final i = scanDocInfo(
+          '/OpenAction << /S /GoTo /D [5 0 R /XYZ null null null] >>');
+      expect(i.openAction, isFalse);
+      expect(i.openActionNavigation, isTrue);
+      expect(docWarningKeys(i), isEmpty);
+      expect(docNoteKeys(i), contains('pdf-doc-ouverture-page'));
+    });
+
+    test('an indirect GoTo resolves through its object header', () {
+      /* the 112 answers first in the text, the digit guard walks
+         past it and the true 12 0 obj reads its /GoTo */
+      const raw = '112 0 obj << /S /Launch /F (x) >> endobj\r'
+          '12 0 obj << /S /GoTo /D [3 0 R /Fit] >> endobj\r'
+          '/OpenAction 12 0 R';
+      final i = scanDocInfo(raw);
+      expect(i.openAction, isFalse);
+      expect(i.openActionNavigation, isTrue);
+    });
+
+    test('a Launch action keeps its warning', () {
+      final i = scanDocInfo('/OpenAction << /S /Launch /F (x) >>');
+      expect(i.openAction, isTrue);
+      expect(i.openActionNavigation, isFalse);
       expect(riskOf(i), DocRisk.low);
       expect(docWarningKeys(i), contains('pdf-doc-avert-action'));
+      expect(docNoteKeys(i), isEmpty);
+    });
+
+    test('an indirect open action without a header stays honest', () {
+      /* the reference points at an object the skeleton never
+         kept: the conservative side keeps the warning */
+      final i = scanDocInfo('/OpenAction 99 0 R');
+      expect(i.openAction, isTrue);
+      expect(i.openActionNavigation, isFalse);
+      expect(docWarningKeys(i), contains('pdf-doc-avert-action'));
+    });
+
+    test('a null open action value stays honest', () {
+      final i = scanDocInfo('/OpenAction null');
+      expect(i.openAction, isTrue);
+      expect(i.openActionNavigation, isFalse);
     });
 
     test('a signature needs its byte range', () {
@@ -108,6 +154,7 @@ void main() {
       expect(back.encrypted, isTrue);
       expect(back.signature, isTrue);
       expect(back.javascript, isFalse);
+      expect(back.openActionNavigation, isFalse);
       expect(back.pageCount, 7);
     });
   });
@@ -201,19 +248,23 @@ void main() {
         () {
       /* "Dé" as UTF-16BE without its mark: the panel of the
          informations showed tofu boxes */
-      final raw = '/Title <004400E9>';
+      const raw = '/Title <004400E9>';
       expect(scanDocInfo(raw).title, 'D\u00e9');
     });
 
     test('a literal title of naive UTF-8 octals reads clean', () {
       /* "Dé" as octal escaped UTF-8 */
-      final raw = '/Title (D\\303\\251)';
+      const raw = '/Title (D\\303\\251)';
       expect(scanDocInfo(raw).title, 'D\u00e9');
     });
 
     test('a latin1 field with the em dash of WinAnsi reads it',
         () {
-      final raw = '/Title (a\\97b)';
+      /* 0x97 rides as the octal code \\227 ( a nine is no octal
+         digit, \\97 reads as the bare character nine, the octal
+         grammar of the PDF spec walks the digits zero to seven
+         alone ) */
+      const raw = '/Title (a\\227b)';
       expect(scanDocInfo(raw).title, 'a\u2014b');
     });
   });

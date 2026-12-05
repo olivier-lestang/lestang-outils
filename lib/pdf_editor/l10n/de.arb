@@ -55,5 +55,43 @@
   "pdf-nav-zoom-plus": "Hineinzoomen",
   "pdf-nav-zoom-taux": "Zoomfaktor",
   "pdf-nav-zoom-valeur": "Wert in %",
-  "pdf-rail-fermer": "Seitenleiste schließen"
+  "pdf-rail-fermer": "Seitenleiste schließen",
+  "pdf-pages-fermer-titre": "Diesen Tab schließen?",
+  "pdf-pages-fermer-corps": "„{name}“ hat ungespeicherte Änderungen.",
+  "@pdf-pages-fermer-corps": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-pages-inserer-pdf": "PDF einfügen",
+  "pdf-pages-outil-fleche": "Pfeil",
+  "pdf-pages-page-blanche": "Leere Seite",
+  "pdf-pages-police-manquante": "Gespeichert, doch einigen Schriften fehlt die Schriftart: siehe assets/fonts/LISEZMOI.txt.",
+  "pdf-pages-quitter-corps": "Geöffnete Dokumente haben ungespeicherte Änderungen.",
+  "pdf-pages-quitter-titre": "Den Organiser verlassen?",
+  "pdf-pages-sans-enregistrer": "Ohne Speichern schließen",
+  "pdf-pages-session-restauree": "Sitzung nach einem Absturz wiederhergestellt.",
+  "pdf-diag-titre": "Diagnose",
+  "pdf-diag-plateforme": "Plattform",
+  "pdf-diag-langue": "Anzeigesprache",
+  "pdf-diag-worker": "PDF-Worker",
+  "pdf-diag-etat-actif": "Läuft (abgeschottet)",
+  "pdf-diag-etat-ecroule": "Rückfall in die App",
+  "pdf-diag-etat-arrete": "Angehalten",
+  "pdf-diag-incidents": "Jüngste Zwischenfälle",
+  "pdf-diag-documents": "Geöffnete Dokumente",
+  "pdf-diag-journal": "Sicherheitsprotokoll",
+  "pdf-diag-journal-vide": "Kein Sicherheitsereignis aufgezeichnet.",
+  "pdf-pass-titre": "Dokumentkennwort",
+  "pdf-pass-erreur": "Falsches Kennwort, bitte erneut versuchen",
+  "pdf-pass-note": "Das Kennwort bleibt im Speicher, es wird nie auf die Festplatte geschrieben.",
+  "pdf-pass-ok": "Entsperren",
+  "pdf-print-selection": "Zu druckende Seiten",
+  "pdf-print-tout": "Alle",
+  "pdf-print-aucun": "Keine",
+  "pdf-print-plage": "Bereich, z. B. 1-3, 5",
+  "pdf-print-vide": "Keine Seite ausgewählt",
+  "pdf-pdfa": "PDF/A (Archivierung)"
 }

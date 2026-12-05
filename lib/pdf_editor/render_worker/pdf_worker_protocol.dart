@@ -15,7 +15,10 @@
    the render worker of the PDF editor, the name "sandbox" was
    confusing ( the confinement itself is the shared module
    core/os_sandbox, it also serves the network worker of the
-   internet tools ).
+   internet tools ). Lot 225: the open request carries the
+   optional pass field, the password of an encrypted PDF the
+   parent already asked the user for, the worker hands it to
+   pdfium and never echoes it back.
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 

@@ -1,0 +1,6 @@
+/* Lot 223: the name the Finder, the Dock and the window menu
+   show, the localized CFBundleDisplayName of the editor ( the
+   French alone reads the French name, lot 215: every other
+   language falls back to the English one, the same default as
+   the native resources of Windows ). */
+"CFBundleDisplayName" = "Lestang - PDF Editor";

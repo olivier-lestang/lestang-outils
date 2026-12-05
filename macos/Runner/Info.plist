@@ -14,11 +14,14 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
-	<!-- lot 214: the name the Dock and the menu bar show, the FR
-	     translation of "Lestang - PDF Editor" ( the window title
-	     follows the language of the app at runtime ) -->
+	<!-- lot 223: the name the Dock and the menu bar show. The default
+	     walks English ( lot 215: the systematic fallback of the whole
+	     app walks English first, the same default as the native
+	     resources of Windows ), the InfoPlist.strings of the Runner
+	     carry the localized names ( French alone reads the French
+	     name, every other language falls back to this one ) -->
 	<key>CFBundleDisplayName</key>
-	<string>Lestang - Éditeur de PDF</string>
+	<string>Lestang - PDF Editor</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -55,5 +55,43 @@
   "pdf-nav-zoom-plus": "Aumenta zoom",
   "pdf-nav-zoom-taux": "Livello di zoom",
   "pdf-nav-zoom-valeur": "Valore in %",
-  "pdf-rail-fermer": "Chiudere il pannello delle pagine"
+  "pdf-rail-fermer": "Chiudere il pannello delle pagine",
+  "pdf-pages-fermer-titre": "Chiudere questa scheda?",
+  "pdf-pages-fermer-corps": "«{name}» ha modifiche non salvate.",
+  "@pdf-pages-fermer-corps": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-pages-inserer-pdf": "Inserisci PDF",
+  "pdf-pages-outil-fleche": "Freccia",
+  "pdf-pages-page-blanche": "Pagina vuota",
+  "pdf-pages-police-manquante": "Salvato, ma ad alcune scritture manca il carattere: vedere assets/fonts/LISEZMOI.txt.",
+  "pdf-pages-quitter-corps": "I documenti aperti hanno modifiche non salvate.",
+  "pdf-pages-quitter-titre": "Uscire dall'organizzatore?",
+  "pdf-pages-sans-enregistrer": "Chiudi senza salvare",
+  "pdf-pages-session-restauree": "Sessione ripristinata dopo un arresto anomalo.",
+  "pdf-diag-titre": "Diagnostica",
+  "pdf-diag-plateforme": "Piattaforma",
+  "pdf-diag-langue": "Lingua di visualizzazione",
+  "pdf-diag-worker": "Worker PDF",
+  "pdf-diag-etat-actif": "In esecuzione (confinato)",
+  "pdf-diag-etat-ecroule": "Ripiego nell'app",
+  "pdf-diag-etat-arrete": "Fermo",
+  "pdf-diag-incidents": "Incidenti recenti",
+  "pdf-diag-documents": "Documenti aperti",
+  "pdf-diag-journal": "Registro di sicurezza",
+  "pdf-diag-journal-vide": "Nessun evento di sicurezza registrato.",
+  "pdf-pass-titre": "Password del documento",
+  "pdf-pass-erreur": "Password errata, riprova",
+  "pdf-pass-note": "La password resta in memoria, non viene mai scritta sul disco.",
+  "pdf-pass-ok": "Sblocca",
+  "pdf-print-selection": "Pagine da stampare",
+  "pdf-print-tout": "Tutte",
+  "pdf-print-aucun": "Nessuna",
+  "pdf-print-plage": "Intervallo, es. 1-3, 5",
+  "pdf-print-vide": "Nessuna pagina selezionata",
+  "pdf-pdfa": "PDF/A (archiviazione)"
 }
