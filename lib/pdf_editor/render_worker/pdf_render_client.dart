@@ -53,7 +53,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 
+import 'package:lestang_outils/core/machine_profile.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/core/power.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
@@ -898,6 +900,11 @@ class PdfRenderClient {
   /// prefetch of the neighbours reads them.
   final Map<String, int> _pageCounts = {};
 
+  /* lot 242: the power budgets of the session ( the profile of
+     the machine and the energy saver mode ): the prefetch and
+     the dpi scale of the renders read them */
+  PowerBudgets _budgets = budgetsFor(MachineTier.standard, null, 2);
+
   /* lot 230: the internal respawn. A shard that dies comes back
      alone behind the policy of the lot 218 ( the backoff walks
      1, 2, 4, 8 then 30 s ), the facade re-opens its documents,
@@ -913,18 +920,9 @@ class PdfRenderClient {
   bool _disposed = false;
   bool _frontGaveUp = false;
 
-  /* lot 231: the budget of the tile cache answers the ram of the
-     machine in megabytes ( the same helper of the lot 206bis ):
-     the machines of twelve gigabytes and more hold the whole
-     scroll of a session ( 256 mo ), the machines of six hold
-     half of it, the small ones keep their air ( 64 mo ), a
-     machine without an answer keeps the middle road ( 96 mo ) */
-  static int _tileBudget(int? ramMb) {
-    if (ramMb == null) return 96 * 1024 * 1024;
-    if (ramMb >= 12 * 1024) return 256 * 1024 * 1024;
-    if (ramMb >= 6 * 1024) return 128 * 1024 * 1024;
-    return 64 * 1024 * 1024;
-  }
+  /* lot 242: the budget of the tile cache moved to the pure
+     machine_profile.dart ( tileBudgetFor ), the session reads
+     its PowerBudgets in _budgets */
 
   /* lot 231: the key of a tile walks its full signature, the
      rotation, the invert, the scale at a thousandth and the
@@ -957,7 +955,21 @@ class PdfRenderClient {
   /// nothing it cannot hold and the front carries the tiles alone.
   static Future<PdfRenderClient> start() async {
     final front = await _PdfWorkerShard.start();
-    final size = poolSizeFor(Platform.numberOfProcessors);
+    /* lot 242: the profile of the machine decides the pool, the
+       cache and the prefetch, the energy saver mode of the
+       settings caps them further and a laptop on battery skips
+       the prefetch whatever the profile says */
+    final ram = await machineRamMb();
+    final tier = machineTierOf(ram, Platform.numberOfProcessors);
+    final onBattery = await powerSource() == PowerSource.battery;
+    final eco = await energySaverOn();
+    var budgets = budgetsFor(tier, ram,
+        poolSizeFor(Platform.numberOfProcessors),
+        energySaver: eco);
+    if (onBattery && budgets.prefetch) {
+      budgets = budgets.copyWith(prefetch: false);
+    }
+    final size = budgets.poolSize;
     final shards = <_PdfWorkerShard>[front];
     if (size > 1) {
       final rest = [for (var i = 1; i < size; i++) _tryStart(i)];
@@ -965,16 +977,19 @@ class PdfRenderClient {
           (await Future.wait(rest)).whereType<_PdfWorkerShard>());
     }
     final client = PdfRenderClient._(shards);
-    /* lot 231: the budget of the tile cache walks the ram of the
-       machine, a machine without an answer keeps the middle
-       budget */
-    final ram = await machineRamMb();
-    client._tiles = TileLru(budgetBytes: _tileBudget(ram));
+    /* lot 231 + 242: the budget of the tile cache walks the
+       profile of the machine */
+    client._budgets = budgets;
+    client._tiles = TileLru(budgetBytes: budgets.tileBudgetBytes);
     for (var i = 0; i < shards.length; i++) {
       client._wire(shards[i], i);
     }
     renderDebugLog('pool start: ${shards.length} shard(s) for '
         '${Platform.numberOfProcessors} cores');
+    renderDebugLog('machine profile: tier=$tier '
+        'ram=${ram ?? 'null'}MB battery=$onBattery eco=$eco '
+        'pool=$size tile=${budgets.tileBudgetBytes} '
+        'prefetch=${budgets.prefetch}');
     return client;
   }
 
@@ -1072,13 +1087,13 @@ class PdfRenderClient {
       int pri = 0,
       required String key}) async {
     final s = _shards[_shardFor(path, pri)];
-    final t = await s.renderJpeg(path, page, scale,
+    final t = await s.renderJpeg(path, page, scale * _budgets.dpiScale,
         rotation: rotation, invert: invert, crop: crop, pri: pri);
     if (t != null) _tiles?.put(key, t);
     /* lot 231: the prefetch walks ONLY behind the page on stage
        ( pri 0, the whole page ): the neighbours ride at pri 1
        and never steal the road of the user */
-    if (t != null && pri == 0 && crop == null) {
+    if (t != null && pri == 0 && crop == null && _budgets.prefetch) {
       final count = _pageCounts[path];
       if (count != null) {
         for (final n in prefetchNeighbours(page, count)) {
