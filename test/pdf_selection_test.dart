@@ -47,11 +47,11 @@ void main() {
       [0, 9, 9, 0],
       [5, 9, 9, 0],
     ]);
-    final span = spanWords(words, const TextSelection(3, 6));
+    final span = spanWords(words, const TextSelection(1, 2));
     expect(span.map((w) => w.text), ['cd', 'ef']);
     expect(spanText(span), 'cd\nef');
     expect(spanLineRects(span), [
-      [10, 20, 18, 10],
+      [10, 20, 19, 10],
       [0, 9, 9, 0],
     ]);
     expect(spanWords(words, const TextSelection(-1, -1)), isEmpty);

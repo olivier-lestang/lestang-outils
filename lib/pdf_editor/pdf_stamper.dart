@@ -1279,3 +1279,16 @@ String _writeValue(dynamic v) {
 Uint8List stampPdfTask(
     (Uint8List, List<PdfStamp>, List<PdfFontEmbed>) args) =>
     stampPdf(args.$1, args.$2, embeds: args.$3);
+
+/* The annotations in a background isolate ( lot 239 ): the same
+   shape as stampPdfTask, the annotations travel as maps, the
+   objects rebuild inside the isolate. */
+Uint8List stampAnnotsTask(
+    (Uint8List, List<Map<String, dynamic>>, List<int>) args) {
+  final adds = <PdfAnnot>[];
+  for (final m in args.$2) {
+    final a = PdfAnnot.fromMap(m);
+    if (a != null) adds.add(a);
+  }
+  return stampAnnots(args.$1, adds, removeNums: args.$3);
+}

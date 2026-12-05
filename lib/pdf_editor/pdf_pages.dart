@@ -88,6 +88,8 @@ import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart
 import 'package:lestang_outils/pdf_editor/render_worker/respawn_policy.dart';
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
 import 'package:lestang_outils/pdf_editor/pdf_selection_overlay.dart';
+import 'package:lestang_outils/pdf_editor/pdf_annots.dart';
+import 'package:lestang_outils/pdf_editor/pdf_annot_builder.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
     show logSecurityEvent, machineRamMb;
@@ -304,6 +306,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      the copy ): the controller lives with the screen, the overlay
      of the page on stage reads it */
   final PdfSelectionController _sel = PdfSelectionController();
+
+  /* lot 239: the native annotations of the session ( the highlight
+     of the selection, the notes ): they join the export through
+     stampAnnots and the panel lists them beside the ones the
+     file already carries */
+  final List<PdfAnnot> _annots = [];
 
   /* lot 206bis: the pixel budget of one tile and the floor of the
      cache walk with the ram of the machine: a small machine ( 8 GB
@@ -1785,7 +1793,8 @@ Positioned(
                                           _touch();
                                         }),
                                     icon: const Icon(
-                                        Icons.rotate_90_degrees_cw))),                            SizedBox(
+                                        Icons.rotate_90_degrees_cw))),
+                            SizedBox(
                                 width: 40,
                                 height: 40,
                                 child: IconButton(
@@ -1797,6 +1806,17 @@ Positioned(
                                     icon: Icon(_sel.active
                                         ? Icons.text_fields
                                         : Icons.text_fields_outlined))),
+                            SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: IconButton(
+                                    tooltip: t('pdf-annots-titre'),
+                                    padding: EdgeInsets.zero,
+                                    iconSize: 18,
+                                    onPressed: () => _showAnnots(t),
+                                    icon: const Icon(
+                                        Icons.comment_outlined))),
+
 
                             SizedBox(
                                 width: 40,
@@ -2461,6 +2481,7 @@ const VerticalDivider(width: 6),
       dark: Theme.of(context).brightness == Brightness.dark,
       translator: t,
       onCopy: () => _copySelection(t),
+      onHighlight: () => _highlightSelection(t, m),
     );
   }
 
@@ -2472,6 +2493,85 @@ const VerticalDivider(width: 6),
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t('pdf-sel-copie'))));
+  }
+
+  /* lot 239: the highlight of the selection: one native /Highlight
+     annotation per line of the span, the export bakes them through
+     stampAnnots, every reader lists them in its comment panel */
+  void _highlightSelection(Translator t, PdfPageModel m) {
+    final span = _sel.span;
+    if (span.isEmpty) return;
+    setState(() {
+      _annots.addAll(selectionToHighlightAnnots(span, page: m.number));
+      _sel.clear();
+    });
+  }
+
+  /* lot 239: the panel of the annotations: the ones the file
+     already carries and the pending ones of this session, the
+     pending ones can leave */
+  Future<void> _showAnnots(Translator t) async {
+    final path = _docPaths.isEmpty ? null : _docPaths.first;
+    var existing = const <PdfAnnot>[];
+    if (path != null) {
+      try {
+        existing = readAnnots(await File(path).readAsBytes());
+      } catch (_) {
+        /* a broken file lists nothing, the panel stays honest */
+      }
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(t('pdf-annots-titre')),
+              content: SizedBox(
+                  width: 400,
+                  child: ListView(shrinkWrap: true, children: [
+                    if (existing.isEmpty && _annots.isEmpty)
+                      Text(t('pdf-annots-vide')),
+                    for (final a in existing)
+                      ListTile(
+                          dense: true,
+                          leading: Icon(_annotIcon(a.subtype)),
+                          title: Text(a.contents.isEmpty
+                              ? pdfAnnotSubtypeName(a.subtype)
+                              : a.contents),
+                          subtitle: Text('p. ${a.page}')),
+                    for (var i = 0; i < _annots.length; i++)
+                      ListTile(
+                          dense: true,
+                          leading: Icon(_annotIcon(_annots[i].subtype)),
+                          title: Text(_annots[i].contents.isEmpty
+                              ? pdfAnnotSubtypeName(_annots[i].subtype)
+                              : _annots[i].contents),
+                          subtitle: Text('p. ${_annots[i].page}'),
+                          trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () {
+                                setState(() => _annots.removeAt(i));
+                                Navigator.of(dialog).pop();
+                                _showAnnots(t);
+                              })),
+                  ])),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(t('pdf-defaut-fermer'))),
+              ]));
+  }
+
+  IconData _annotIcon(PdfAnnotSubtype s) {
+    switch (s) {
+      case PdfAnnotSubtype.highlight:
+        return Icons.format_color_fill;
+      case PdfAnnotSubtype.text:
+        return Icons.note;
+      case PdfAnnotSubtype.freeText:
+        return Icons.text_fields;
+      default:
+        return Icons.comment_outlined;
+    }
   }
 
   Widget _hitsLayer(PdfPageModel m, Size size) {
@@ -5007,9 +5107,22 @@ const VerticalDivider(width: 6),
   Future<Uint8List?> _annotatedBytes() async {
     final t = widget.translator;
     final docs = await _materializeDocs();
-    if (docs.isEmpty || _marks.isEmpty) return null;
+    if (docs.isEmpty || (_marks.isEmpty && _annots.isEmpty)) return null;
     final pages = _kept();
-    if (!pages.any((m) => _marks.any((k) => k.page == m.uid))) {
+    /* lot 239: the annotations of the session join the run only
+       when the run is the first document straight ( the page p of
+       an annot lands on the kept page p of doc 0 ) */
+    final runAnnots = <PdfAnnot>[
+      for (final a in _annots)
+        if (a.page >= 1 &&
+            a.page <= pages.length &&
+            pages[a.page - 1].docIndex == 0 &&
+            pages[a.page - 1].number == a.page)
+          a,
+    ];
+    if (!pages.any((m) =>
+        _marks.any((k) => k.page == m.uid) ||
+        runAnnots.any((a) => a.page == m.number && m.docIndex == 0))) {
       /* every marked page left the run: nothing to bake, the run
          keeps its honesty */
       if (mounted) {
@@ -5144,9 +5257,18 @@ const VerticalDivider(width: 6),
          never freeze the run */
       final stamped =
           await compute(stampPdfTask, (bytes, stamps, embeds));
+      /* lot 239: the native annotations ride the same incremental
+         update, one more isolate call for the two */
+      final withAnnots = runAnnots.isEmpty
+          ? stamped
+          : await compute(stampAnnotsTask, (
+              stamped,
+              [for (final a in runAnnots) a.toMap()],
+              const <int>[],
+            ));
       _lastMissingFonts = encoder.missingChars.isNotEmpty ||
           encoder.missingFonts.isNotEmpty;
-      return stamped;
+      return withAnnots;
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
       return null;
