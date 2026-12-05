@@ -3286,7 +3286,7 @@ const VerticalDivider(width: 6),
       Positioned.fill(
           child: _SandboxPage(
         client: _client!,
-        path: path!,
+        path: path,
         page: m.number,
         rotation: _rotationOf(m).index,
         pageW: size[0],
@@ -4794,12 +4794,6 @@ class _SandboxPage extends StatefulWidget {
   final int budget;
   final Map<String, Uint8List> cache;
   final int cacheLimit;
-  /* lot 206octier: the crop of the visible area ( the rect of the
-     page in display points, null renders the whole page ) and its
-     width in pixels: the tile renders the frame alone, the bitmap
-     stays the size of the viewport whatever the zoom says */
-  final Rect? crop;
-  final double cropPx;
   /* lot 206vingtseptier: the sharp whole page of the zoom: the raw
      road of the worker ( the bgra of pdfium lands as a gpu texture )
      at the scale of the matrix, the whole page in one tile, the
@@ -4831,8 +4825,6 @@ class _SandboxPage extends StatefulWidget {
     required this.budget,
     required this.cache,
     required this.cacheLimit,
-    this.crop,
-    this.cropPx = 0,
     this.sharpFull = false,
     this.pri = 0,
     this.onTile,
@@ -4897,38 +4889,14 @@ class _SandboxPageState extends State<_SandboxPage> {
     if (dispW <= 0 || dispH <= 0) return;
     final content =
         '${widget.path}|${widget.page}|${widget.rotation}';
-    /* lot 206octier: a crop renders the visible area of the page
-       alone: the scale walks from the wanted pixels of the tile,
-       the budget keeps its cap on the pixels of the crop, and the
-       key carries the rect ( quantized to a tenth of a point ) so
-       the pans of the hand reuse the tile while they stay inside
-       its margin */
-    final crop = (widget.crop != null &&
-            widget.crop!.width > 0 &&
-            widget.crop!.height > 0 &&
-            widget.cropPx > 0)
-        ? widget.crop!
-        : null;
-    double scale;
-    String key;
-    if (crop != null) {
-      scale = widget.cropPx / crop.width;
-      final maxScale =
-          math.sqrt(widget.budget / (crop.width * crop.height));
-      if (scale > maxScale) scale = maxScale;
-      key = '$content|${(scale * 1000).round()}'
-          '|${(crop.left * 10).round()}|${(crop.top * 10).round()}'
-          '|${(crop.width * 10).round()}|${(crop.height * 10).round()}';
-    } else {
-      /* the tile never crosses the pixel budget ( lot 205, the
-         budget walks with the ram of the machine since the lot
-         206bis ): the decoded bitmap of the parent and the render
-         buffer of the worker stay inside a sane heap */
-      scale = widget.targetWidth / dispW;
-      final maxScale = math.sqrt(widget.budget / (dispW * dispH));
-      if (scale > maxScale) scale = maxScale;
-      key = '$content|${(scale * 1000).round()}';
-    }
+    /* the tile never crosses the pixel budget ( lot 205, the
+       budget walks with the ram of the machine since the lot
+       206bis ): the decoded bitmap of the parent and the render
+       buffer of the worker stay inside a sane heap */
+    double scale = widget.targetWidth / dispW;
+    final maxScale = math.sqrt(widget.budget / (dispW * dispH));
+    if (scale > maxScale) scale = maxScale;
+    final String key = '$content|${(scale * 1000).round()}';
     if (key == _key) return;
     _key = key;
     final sameContent = _content == content;
@@ -5082,7 +5050,7 @@ class _SandboxPageState extends State<_SandboxPage> {
        the rule of the crop ( its waiting shows nothing, the base
        tile stays visible under it ) and it keeps the aspect of the
        page: contain, never fill */
-    final overlay = widget.crop != null || widget.sharpFull;
+    final overlay = widget.sharpFull;
     return Container(
       color: overlay ? null : Colors.white,
       alignment: Alignment.center,
@@ -5092,7 +5060,7 @@ class _SandboxPageState extends State<_SandboxPage> {
       child: _raw != null
           ? RawImage(
               image: _raw,
-              fit: widget.crop != null ? BoxFit.fill : BoxFit.contain)
+              fit: BoxFit.contain)
           : (_jpeg == null
               ? (overlay
                   ? const SizedBox.shrink()
