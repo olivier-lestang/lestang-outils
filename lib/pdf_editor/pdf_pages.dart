@@ -4928,14 +4928,12 @@ class _SandboxPageState extends State<_SandboxPage> {
     /* lot 206vingtseptier: the sharp whole page rides the raw road
        too ( no crop, the full page at the scale of the zoom ), the
        crops keep their rect */
-    if (crop != null || widget.sharpFull) {
+    if (widget.sharpFull) {
       widget.client
           .renderRaw(widget.path, widget.page, scale,
               rotation: widget.rotation,
               pri: widget.pri,
-              crop: crop == null
-                  ? null
-                  : [crop.left, crop.top, crop.width, crop.height])
+              crop: null)
           .then((t) {
         if (!mounted || key != _key) return;
         if (t == null) {
