@@ -2482,6 +2482,7 @@ const VerticalDivider(width: 6),
       translator: t,
       onCopy: () => _copySelection(t),
       onHighlight: () => _highlightSelection(t, m),
+      onNote: (x, y) => _addNoteAt(t, m, x, y),
     );
   }
 
@@ -2572,6 +2573,42 @@ const VerticalDivider(width: 6),
       default:
         return Icons.comment_outlined;
     }
+  }
+
+  /* lot 240: the sticky note of the tap: the point comes back in
+     PDF coordinates ( y up ) from the overlay, the note lands
+     there as a native /Text annotation, the panel lists it and
+     the export bakes it like the highlights */
+  Future<void> _addNoteAt(
+      Translator t, PdfPageModel m, double x, double y) async {
+    final controller = TextEditingController();
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(t('pdf-sel-note')),
+              content: TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 4,
+                decoration:
+                    InputDecoration(hintText: t('pdf-sel-texte')),
+              ),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(t('pdf-defaut-fermer'))),
+                TextButton(
+                    onPressed: () {
+                      final text = controller.text.trim();
+                      Navigator.of(dialog).pop();
+                      setState(() {
+                        _annots.add(
+                            noteAnnotAt(m.number, x, y, contents: text));
+                      });
+                    },
+                    child: Text(t('pdf-sel-note'))),
+              ]));
+    controller.dispose();
   }
 
   Widget _hitsLayer(PdfPageModel m, Size size) {

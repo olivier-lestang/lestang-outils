@@ -35,3 +35,21 @@ List<PdfAnnot> selectionToHighlightAnnots(List<TextWord> span,
       ),
   ];
 }
+
+/// One sticky note ( /Text ) anchored at [x], [y] ( PDF page
+/// coordinates, y up, the lot 240 ): the readers draw its icon in
+/// the square of [size] points, the contents open on the click.
+PdfAnnot noteAnnotAt(int page, double x, double y,
+    {String contents = '', String? author, DateTime? now,
+    double size = 18}) {
+  final modified = pdfAnnotDate(now ?? DateTime.now());
+  return PdfAnnot(
+    subtype: PdfAnnotSubtype.text,
+    page: page,
+    rect: [x, y, x + size, y + size],
+    contents: contents,
+    author: author,
+    modified: modified,
+    color: const [1, 1, 0],
+  );
+}

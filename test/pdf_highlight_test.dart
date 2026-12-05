@@ -30,4 +30,14 @@ void main() {
     expect(annots[0].modified, 'D:20261206103005');
     expect(selectionToHighlightAnnots(const [], page: 1), isEmpty);
   });
+
+  test('the sticky note anchored at the tapped point', () {
+    final a = noteAnnotAt(3, 100, 200,
+        contents: 'hello', now: DateTime.utc(2026, 12, 6, 8, 0, 0));
+    expect(a.subtype, PdfAnnotSubtype.text);
+    expect(a.page, 3);
+    expect(a.rect, [100, 200, 118, 218]);
+    expect(a.contents, 'hello');
+    expect(a.modified, 'D:20261206080000');
+  });
 }
