@@ -24,9 +24,24 @@ void main() {
           pdfFromArguments(
               [pdf.path.replaceFirst('teste', 'inconnu')]),
           null);
-      expect(
-          pdfFromArguments([pdf.path.toUpperCase()]),
-          pdf.path.toUpperCase());
+      /* the case of the extension never blocks the pass: an upper
+         case .PDF is a real PDF when the file exists under this name */
+      final upper =
+          File(base + Platform.pathSeparator + 'lot178-teste2.PDF');
+      upper.writeAsStringSync('pdf');
+      try {
+        expect(pdfFromArguments([upper.path]), upper.path);
+      } finally {
+        upper.deleteSync();
+      }
+      /* a path mangled in every case exists on Windows alone ( its file
+         system keeps no case ); Linux keeps the case and answers null */
+      if (Platform.isWindows) {
+        expect(pdfFromArguments([pdf.path.toUpperCase()]),
+            pdf.path.toUpperCase());
+      } else {
+        expect(pdfFromArguments([pdf.path.toUpperCase()]), null);
+      }
     } finally {
       pdf.deleteSync();
     }
