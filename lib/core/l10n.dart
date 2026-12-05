@@ -576,6 +576,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-invalide': 'Signature non valide',
     'pdf-sig-auteur': 'Signataire',
     'pdf-sig-approuver': 'Approuver ce certificat',
+    'perf': 'Performance',
+    'perf-eco': 'Mode économie d’énergie',
+    'perf-eco-aide': 'Un seul worker, un cache réduit, sans préchargement des pages et des rendus allégés : pour les petites machines et les portables sur batterie.',
   },
   'en': {
     'titre': 'Lestang - Boîte à outils',
@@ -1077,6 +1080,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-invalide': 'Invalid signature',
     'pdf-sig-auteur': 'Signer',
     'pdf-sig-approuver': 'Trust this certificate',
+    'perf': 'Performance',
+    'perf-eco': 'Energy saver mode',
+    'perf-eco-aide': 'One worker, a smaller cache, no page prefetch and lighter renders: for small machines and laptops on battery.',
   },
   'es': {
     'titre': 'Lestang - Boîte à outils',
@@ -1578,6 +1584,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-invalide': 'Firma no válida',
     'pdf-sig-auteur': 'Firmante',
     'pdf-sig-approuver': 'Confiar en este certificado',
+    'perf': 'Rendimiento',
+    'perf-eco': 'Modo de ahorro de energía',
+    'perf-eco-aide': 'Un solo worker, una caché más pequeña, sin precarga de páginas y renders más ligeros: para máquinas pequeñas y portátiles con batería.',
   },
   'pt': {
     'titre': 'Lestang - Boîte à outils',
@@ -2079,6 +2088,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-invalide': 'Assinatura inválida',
     'pdf-sig-auteur': 'Signatário',
     'pdf-sig-approuver': 'Confiar neste certificado',
+    'perf': 'Desempenho',
+    'perf-eco': 'Modo de economia de energia',
+    'perf-eco-aide': 'Um único worker, um cache menor, sem pré-carregamento de páginas e renders mais leves: para máquinas pequenas e laptops na bateria.',
   },
   'it': {
     'titre': 'Lestang - Boîte à outils',
@@ -2580,6 +2592,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-invalide': 'Firma non valida',
     'pdf-sig-auteur': 'Firmatario',
     'pdf-sig-approuver': 'Considera attendibile questo certificato',
+    'perf': 'Prestazioni',
+    'perf-eco': 'Modalità risparmio energetico',
+    'perf-eco-aide': 'Un solo worker, una cache più piccola, niente precaricamento delle pagine e render più ligeri: per macchine piccole e portatili a batteria.',
   },
   'de': {
     'titre': 'Lestang - Boîte à outils',
@@ -3081,6 +3096,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-invalide': 'Ungültige Signatur',
     'pdf-sig-auteur': 'Unterzeichner',
     'pdf-sig-approuver': 'Diesem Zertifikat vertrauen',
+    'perf': 'Leistung',
+    'perf-eco': 'Energiesparmodus',
+    'perf-eco-aide': 'Ein Worker, ein kleinerer Cache, kein Vorladen der Seiten und schlankere Renders: für kleine Rechner und Laptops im Akkubetrieb.',
   },
   'zh-Hans': {
     'titre': 'Lestang - Boîte à outils',
@@ -3582,6 +3600,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-invalide': '签名无效',
     'pdf-sig-auteur': '签名者',
     'pdf-sig-approuver': '信任此证书',
+    'perf': '性能',
+    'perf-eco': '节能模式',
+    'perf-eco-aide': '单个工作进程、更小的缓存、不预加载页面、渲染更轻量：适合小型设备和使用电池的笔记本电脑。',
   },
   'zh-Hant': {
     'titre': 'Lestang - Boîte à outils',
@@ -4083,6 +4104,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-invalide': '簽名無效',
     'pdf-sig-auteur': '簽署者',
     'pdf-sig-approuver': '信任此憑證',
+    'perf': '效能',
+    'perf-eco': '節能模式',
+    'perf-eco-aide': '單一工作進程、較小的快取、不預載頁面、渲染更輕量：適合小型裝置與使用電池的筆電。',
   },
 };
 

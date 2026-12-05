@@ -108,4 +108,7 @@
   "pdf-sig-invalide": "签名无效",
   "pdf-sig-auteur": "签名者",
   "pdf-sig-approuver": "信任此证书",
+  "perf": "性能",
+  "perf-eco": "节能模式",
+  "perf-eco-aide": "单个工作进程、更小的缓存、不预加载页面、渲染更轻量：适合小型设备和使用电池的笔记本电脑。",
 }

@@ -108,4 +108,7 @@
   "pdf-sig-invalide": "簽名無效",
   "pdf-sig-auteur": "簽署者",
   "pdf-sig-approuver": "信任此憑證",
+  "perf": "效能",
+  "perf-eco": "節能模式",
+  "perf-eco-aide": "單一工作進程、較小的快取、不預載頁面、渲染更輕量：適合小型裝置與使用電池的筆電。",
 }
