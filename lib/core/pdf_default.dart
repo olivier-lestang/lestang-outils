@@ -15,6 +15,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 
+import 'app_language.dart';
+
 /* the notifier the screens share: a path lands here when the
    system opens a PDF through the app, the root of the app walks
    to the card of the organiser, the organiser takes the path */
@@ -164,15 +166,34 @@ class PdfHandOver {
    capabilities make the app appear in the list of the default
    apps of the settings. The registration never signs the choice
    of the user: Windows keeps the last word, the settings open
-   on the page of the defaults for the final click. */
+   on the page of the defaults for the final click. Lot 215: the
+   texts the shell shows ( the display name of the ProgId in the
+   "Open with" flyout, the description of the capabilities )
+   follow the language of the interface ( appLanguage ), the
+   ApplicationName stays the stable brand the registry key of
+   the registered applications reads, so a switch of the language
+   never orphans an entry. */
+/// The display name of the ProgId in [lang]: the "Open with"
+/// flyout of the explorer shows it.
+String pdfProgIdName(String lang) => lang == 'fr'
+    ? 'Document PDF Lestang Outils'
+    : 'Lestang Outils PDF document';
+
+/// The description of the capabilities in [lang]: the page of the
+/// default apps of the settings shows it.
+String pdfCapabilityDescription(String lang) => lang == 'fr'
+    ? 'Organiseur et editeur de PDF de Lestang Outils'
+    : 'PDF organiser and editor of Lestang Outils';
+
 Future<bool> registerPdfReader() async {
   if (!Platform.isWindows) return false;
   final exe = Platform.resolvedExecutable;
+  final lang = await appLanguage();
   const progId = 'LestangOutils.pdf';
   const appName = 'Lestang Outils';
   final runs = <List<String>>[
     ['add', 'HKCU\\Software\\Classes\\' + progId, '/ve', '/t',
-        'REG_SZ', '/d', 'Document PDF Lestang Outils', '/f'],
+        'REG_SZ', '/d', pdfProgIdName(lang), '/f'],
     ['add',
         'HKCU\\Software\\Classes\\' + progId + '\\DefaultIcon',
         '/ve', '/t', 'REG_SZ', '/d', exe + ',0', '/f'],
@@ -183,7 +204,7 @@ Future<bool> registerPdfReader() async {
         'ApplicationName', '/t', 'REG_SZ', '/d', appName, '/f'],
     ['add', 'HKCU\\Software\\Clestang\\Capabilities', '/v',
         'ApplicationDescription', '/t', 'REG_SZ', '/d',
-        'Organiseur et editeur de PDF de Lestang Outils', '/f'],
+        pdfCapabilityDescription(lang), '/f'],
     ['add', 'HKCU\\Software\\Clestang\\Capabilities\\FileAssociations',
         '/v', '.pdf', '/t', 'REG_SZ', '/d', progId, '/f'],
     ['add', 'HKCU\\Software\\RegisteredApplications', '/v', appName,

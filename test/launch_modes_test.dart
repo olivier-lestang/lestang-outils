@@ -80,29 +80,45 @@ void main() {
   test('the editor and the toolbox have their own titles', () {
     expect(pdfEditorTitle('fr'), kPdfEditorTitleFr);
     expect(pdfEditorTitle('en'), kPdfEditorTitleEn);
-    expect(pdfEditorTitle('de'), kPdfEditorTitleFr);
+    expect(pdfEditorTitle('de'), kPdfEditorTitleEn);
     expect(toolboxTitle('fr'), kToolboxTitleFr);
     expect(toolboxTitle('en'), kToolboxTitleEn);
+    /* lot 215: any language beside French falls back to English */
+    expect(toolboxTitle('de'), kToolboxTitleEn);
     expect(openToolboxLabel('fr'), kOpenToolboxFr);
     expect(openToolboxLabel('en'), kOpenToolboxEn);
+    expect(openToolboxLabel('de'), kOpenToolboxEn);
   });
 
   test('the shortcut paths and arguments', () {
     expect(lnkPath('C:\\Users\\O\\Desktop', kAppShortcutName),
         'C:\\Users\\O\\Desktop\\Lestang Outils.lnk');
-    /* lot 214: the renamed shortcut names */
-    expect(lnkPath('C:\\Users\\O\\Desktop', kPdfEditorShortcutName),
+    /* lot 214: the renamed shortcut names, lot 215: the names
+       follow the language of the interface */
+    expect(lnkPath('C:\\Users\\O\\Desktop', pdfEditorShortcutName('fr')),
         'C:\\Users\\O\\Desktop\\Lestang - Éditeur de PDF.lnk');
-    expect(lnkPath('C:\\Users\\O\\Desktop', kToolboxShortcutName),
+    expect(lnkPath('C:\\Users\\O\\Desktop', pdfEditorShortcutName('en')),
+        'C:\\Users\\O\\Desktop\\Lestang - PDF Editor.lnk');
+    expect(lnkPath('C:\\Users\\O\\Desktop', toolboxShortcutName('fr')),
         'C:\\Users\\O\\Desktop\\Lestang - Outils.lnk');
+    expect(lnkPath('C:\\Users\\O\\Desktop', toolboxShortcutName('en')),
+        'C:\\Users\\O\\Desktop\\Lestang - Tools.lnk');
+    /* lot 215: the refresh deletes the .lnk of the other language */
+    expect(otherLanguageShortcutNames('fr'),
+        ['Lestang - PDF Editor', 'Lestang - Tools']);
+    expect(otherLanguageShortcutNames('en'),
+        ['Lestang - Éditeur de PDF', 'Lestang - Outils']);
     /* lot 214: the .lnk of the older names are deleted once */
     expect(kLegacyShortcutNames,
         ['Lestang Outils', 'Lestang - Éditeur PDF', 'Lestang - Boîte à outils']);
     /* lot 213: the editor shortcut carries no argument ( the editor
-       is the default launch ), the toolbox shortcut carries --toolbox */
+       is the default launch ), the toolbox shortcut carries --toolbox
+       in its two languages ( lot 215 ) */
     expect(shortcutArgumentsOf(kAppShortcutName), '');
-    expect(shortcutArgumentsOf(kPdfEditorShortcutName), '');
-    expect(shortcutArgumentsOf(kToolboxShortcutName), kToolboxArg);
+    expect(shortcutArgumentsOf(pdfEditorShortcutName('fr')), '');
+    expect(shortcutArgumentsOf(pdfEditorShortcutName('en')), '');
+    expect(shortcutArgumentsOf(toolboxShortcutName('fr')), kToolboxArg);
+    expect(shortcutArgumentsOf(toolboxShortcutName('en')), kToolboxArg);
     expect(desktopDirOf({'USERPROFILE': 'C:\\Users\\O'}),
         'C:\\Users\\O\\Desktop');
     expect(desktopDirOf(const {}), isNull);
@@ -111,17 +127,24 @@ void main() {
     expect(editorIconRoamingPathOf({'APPDATA': 'C:\\Users\\O\\AppData\\Roaming'}),
         'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\editor_icon.ico');
     expect(editorIconRoamingPathOf(const {}), isNull);
+    /* lot 215: the marker walks the language, a switch of the
+       interface language runs the refresh again */
     expect(
-        shortcutsMarkerPathOf({'APPDATA': 'C:\\Users\\O\\AppData\\Roaming'}),
-        'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\shortcuts-214.txt');
-    expect(shortcutsMarkerPathOf(const {}), isNull);
+        shortcutsMarkerPathOf(
+            {'APPDATA': 'C:\\Users\\O\\AppData\\Roaming'}, 'fr'),
+        'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\shortcuts-215-fr.txt');
+    expect(
+        shortcutsMarkerPathOf(
+            {'APPDATA': 'C:\\Users\\O\\AppData\\Roaming'}, 'en'),
+        'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\shortcuts-215-en.txt');
+    expect(shortcutsMarkerPathOf(const {}, 'fr'), isNull);
   });
 
   test('the PowerShell script points the shortcut at the exe', () {
     final s = createShortcutScript(
         exe: 'C:\\Apps\\lestang_outils.exe',
         lnk: 'C:\\Users\\O\\Desktop\\Lestang - Éditeur PDF.lnk',
-        name: kPdfEditorShortcutName);
+        name: pdfEditorShortcutName('fr'));
     expect(s, contains('WScript.Shell'));
     expect(s, contains(r"'C:\Apps\lestang_outils.exe'"));
     expect(s, contains(r"''")); /* the empty arguments, quoted */
@@ -143,7 +166,7 @@ void main() {
     final s = createShortcutScript(
         exe: 'C:\\Apps\\LestangPdfEditor.exe',
         lnk: 'C:\\Users\\O\\Desktop\\Lestang - Éditeur de PDF.lnk',
-        name: kPdfEditorShortcutName,
+        name: pdfEditorShortcutName('fr'),
         icon: 'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\editor_icon.ico');
     expect(s, contains(r"'C:\Users\O\AppData\Roaming\Lestang Outils\editor_icon.ico'"));
     /* the icon file wins when it exists, the exe icon otherwise */

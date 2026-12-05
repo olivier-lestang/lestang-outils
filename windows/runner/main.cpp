@@ -1,7 +1,10 @@
 // The entry of the runner: the main window walks the stock path (
-// a FlutterWindow with its view controller ), the confined render
-// worker ( --pdf-worker ) walks a HEADLESS engine since the lot
-// 206dixneufier. The worker never draws a frame, the stock path
+// a FlutterWindow with its view controller ), the children that
+// never show a window walk a HEADLESS engine since the lot
+// 206dixneufier ( the confined render worker, --pdf-worker ) and
+// the lot 215 ( the confined network worker --net-worker and the
+// boot check --pdf-default-check of the default reader ). The
+// worker never draws a frame, the stock path
 // still built it a ghost window with a full view controller, a
 // D3D surface born inside the AppContainer of the confinement: the
 // run of the 206dixhuitier traced a child that stayed alive and
@@ -106,7 +109,10 @@ int RunHeadlessWorker(const std::vector<std::string>& args) {
      the session follows it, the Dart reads both */
   std::string work_dir;
   for (size_t i = 0; i + 1 < args.size(); ++i) {
-    if (args[i] == "--pdf-worker") {
+    /* lot 215: the two workers carry their working folder right
+       after their flag ( the boot check of the default reader
+       rides alone, its empty folder skips the log ) */
+    if (args[i] == "--pdf-worker" || args[i] == "--net-worker") {
       work_dir = args[i + 1];
       break;
     }
@@ -174,9 +180,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   /* lot 206dixneufier: the confined render worker never shows a
      frame, the headless branch answers before any window, any view
-     and any console attach */
+     and any console attach.
+     lot 215: the confined network worker and the boot check of the
+     default reader walk the same branch. The stock window path
+     built EVERY child without a window of its own: a hidden
+     FlutterWindow, its view controller and a D3D surface born
+     inside the sandbox for the net worker, a hidden window held
+     alive for the whole sleep of the boot check at every start of
+     Windows. The Task Manager counted the ghosts, the laptop paid
+     them. The headless branch owns none of it: the engine runs,
+     the pump of ProcessMessages feeds it */
   for (const auto& arg : command_line_arguments) {
-    if (arg == "--pdf-worker") {
+    if (arg == "--pdf-worker" || arg == "--net-worker" ||
+        arg == "--pdf-default-check") {
       const int code = RunHeadlessWorker(command_line_arguments);
       ::CoUninitialize();
       return code;

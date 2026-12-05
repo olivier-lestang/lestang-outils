@@ -70,6 +70,7 @@ import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
+import 'package:lestang_outils/core/pdf_names.dart' show pdfFileBaseName;
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart';
 import 'package:lestang_outils/core/style.dart';
@@ -4226,10 +4227,11 @@ const VerticalDivider(width: 6),
       PdfDocument? doc;
       if (wdoc == null) doc = await PdfDocument.openFile(path);
       final pageCount = wdoc?.pageCount ?? doc!.pages.length;
-      final base = path
-          .split(RegExp(r'[\\/]'))
-          .last
-          .replaceFirst(RegExp(r'\\.pdf$', caseSensitive: false), '');
+      /* lot 215: the base name walks the shared helper, the local
+         strip carried a doubled backslash inside its raw string (
+         a literal backslash before the dot, never a match ), the
+         tab and the save names showed the extension twice */
+      final base = pdfFileBaseName(path);
       var i = tabOfPath(_tabs.map((e) => e.path).toList(), path);
       List<PdfDocument> old = const [];
       setState(() {
@@ -4339,7 +4341,17 @@ const VerticalDivider(width: 6),
   /* The original export keeps the pages intact: a new pdfium
      document takes the pages of the run one by one, each one
      wrapped in its rotation, the encoder writes a true PDF, the
-     vectors and the text of the source never rasterise */
+     vectors and the text of the source never rasterise.
+     lot 215: the save keeps the work of the user. The marks on
+     the kept pages ride along through the stamper of the annotated
+     export ( the rectangles, the texts, the redactions with their
+     raster ), a save that dropped them silently lost the work:
+     the run of the lot 215 saw a file heavier than its source (
+     the re-encode of the pages alone ) without one of the drawn
+     rectangles. The dedicated annotated export keeps its own
+     button, the main save never writes a degraded file: when the
+     stamp refuses, the annotated leg tells the reason and the save
+     stops. */
   Future<void> _exportOriginal() async {
     final t = widget.translator;
     final docs = await _materializeDocs();
@@ -4351,21 +4363,36 @@ const VerticalDivider(width: 6),
       _progress = null;
     });
     try {
-      final out = await PdfDocument.createNew(sourceName: '$_base.pdf');
-      try {
-        out.pages = [
-          for (final m in pages)
-            docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m))
-        ];
-        final bytes = await out.encodePdf();
-        final saved =
-            await saveBytes('$_base-${t('pdf-pages-organisé')}.pdf', bytes);
-        if (saved && mounted) {
-          setState(() => _result =
-              '${pages.length} ${t('pdf-pages')} ${t('pdf-pages-enregistré')}');
+      Uint8List bytes;
+      final marked =
+          _marks.any((k) => pages.any((m) => m.uid == k.page));
+      if (marked) {
+        /* _annotatedBytes re-encodes the kept pages and stamps the
+           marks on top, its own materialisation of the documents
+           answers at once ( the tab holds them already ) */
+        final stamped = await _annotatedBytes();
+        /* null tells its reason in the result line ( every marked
+           page left the run, a refused leg ), the save never
+           writes the file without the marks the user drew */
+        if (stamped == null) return;
+        bytes = stamped;
+      } else {
+        final out = await PdfDocument.createNew(sourceName: '$_base.pdf');
+        try {
+          out.pages = [
+            for (final m in pages)
+              docs[m.docIndex].pages[m.number - 1].rotatedTo(_rotationOf(m))
+          ];
+          bytes = await out.encodePdf();
+        } finally {
+          await out.dispose();
         }
-      } finally {
-        await out.dispose();
+      }
+      final saved =
+          await saveBytes('$_base-${t('pdf-pages-organisé')}.pdf', bytes);
+      if (saved && mounted) {
+        setState(() => _result =
+            '${pages.length} ${t('pdf-pages')} ${t('pdf-pages-enregistré')}');
       }
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');

@@ -1,0 +1,6 @@
+<!-- The label of the app ( lot 215 ): the default answers English,
+     the fr folder overrides it in French, Android reads the locale
+     of the system alone. -->
+<resources>
+    <string name="app_name">Lestang - PDF Editor</string>
+</resources>

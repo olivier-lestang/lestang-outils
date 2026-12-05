@@ -11,7 +11,9 @@ const uiLanguages = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant'];
 
 /// The language of the system: the written Chinese follows the script
 /// of the system, traditional for Taiwan, Hong Kong and Macau,
-/// simplified elsewhere; an unknown language falls back to French.
+/// simplified elsewhere; an unknown language falls back to English
+/// ( lot 215: the systematic fallback of the whole app walks English
+/// first, the native resources of Windows carry the same default ).
 String systemLanguage() {
   final l = ui.PlatformDispatcher.instance.locale;
   if (l.languageCode == 'zh') {
@@ -22,16 +24,16 @@ String systemLanguage() {
         ? 'zh-Hant'
         : 'zh-Hans';
   }
-  return uiLanguages.contains(l.languageCode) ? l.languageCode : 'fr';
+  return uiLanguages.contains(l.languageCode) ? l.languageCode : 'en';
 }
 
 /// The translation of one key in one language: the screens carry a
 /// [Translator] ( injected by the root [AppScope], never a global ),
 /// the pure function answers the places without a widget tree.
-/// Any key missing from a glossary falls back to French, then to the
-/// key itself.
+/// Any key missing from a glossary falls back to English, then to
+/// the key itself ( lot 215 ).
 String translateIn(String language, String key) =>
-    _glossaries[language]?[key] ?? _glossaries['fr']![key] ?? key;
+    _glossaries[language]?[key] ?? _glossaries['en']![key] ?? key;
 
 /// The thousands separator of a display language, the convention of
 /// the reader: a comma for English and Chinese, a point for German,
@@ -72,7 +74,7 @@ String populationLabel(int n, String language) =>
     translateIn(language, 'habitants')
         .replaceFirst('{n}', groupedNumber((n / 1000).round() * 1000, language));
 
-/* Any key missing from a glossary falls back to French. */
+/* Any key missing from a glossary falls back to English ( lot 215 ). */
 final Map<String, Map<String, String>> _glossaries = {
   'fr': {
     'titre': 'Lestang - Boîte à outils',
@@ -3304,8 +3306,8 @@ class Translator {
   final String language;
   /// Builds the translator of [language].
   Translator(this.language);
-  /// The label of [key] in this language, French then the key itself
-  /// as fallbacks.
+  /// The label of [key] in this language, English then the key itself
+  /// as fallbacks ( lot 215 ).
   String t(String key) => translateIn(language, key);
 
   /* the translator is used like a function : translator ( 'key' ) */

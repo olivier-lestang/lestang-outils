@@ -19,6 +19,7 @@ import 'package:printing/printing.dart';
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pdf_names.dart' show pdfFileBaseName;
 import 'package:lestang_outils/core/style.dart';
 
 /* The JPEG encode of one page: a top level function, the message of
@@ -251,11 +252,9 @@ class _PdfScreenState extends State<PdfScreen> {
       final outputBytes = await doc.save();
       /* the suggested name keeps the name of the original file, the
          suffix of the compression follows the language of the
-         interface, the extension stays */
-      final base = file.path
-          .split(RegExp(r'[\\/]'))
-          .last
-          .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
+         interface, the extension stays ( the shared helper of the
+         lot 215 strips it once for every feature ) */
+      final base = pdfFileBaseName(file.path);
       final saved =
           await saveBytes('$base-${t('pdf-compressé')}.pdf', outputBytes);
       if (saved && mounted) {

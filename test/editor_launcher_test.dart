@@ -54,14 +54,23 @@ void main() {
 
   test('the launchers live in ~/Applications of their own', () {
     /* lot 214: the editor launcher renamed, the tools launcher
-       added, both carry the ASCII stem of the binary */
+       added, both carry the ASCII stem of the binary; lot 215: the
+       bundle names follow the language of the interface */
     expect(
-        editorLauncherExecutableOf('/Users/oliv'),
+        editorLauncherExecutableOf('/Users/oliv', 'fr'),
         '/Users/oliv/Applications/Lestang - Éditeur de PDF.app/Contents/'
         'MacOS/LestangPdfEditor');
     expect(
-        toolsLauncherExecutableOf('/Users/oliv'),
+        editorLauncherExecutableOf('/Users/oliv', 'en'),
+        '/Users/oliv/Applications/Lestang - PDF Editor.app/Contents/'
+        'MacOS/LestangPdfEditor');
+    expect(
+        toolsLauncherExecutableOf('/Users/oliv', 'fr'),
         '/Users/oliv/Applications/Lestang - Outils.app/Contents/'
+        'MacOS/LestangPdfEditor');
+    expect(
+        toolsLauncherExecutableOf('/Users/oliv', 'en'),
+        '/Users/oliv/Applications/Lestang - Tools.app/Contents/'
         'MacOS/LestangPdfEditor');
     /* the generic helper walks both */
     expect(
@@ -70,15 +79,17 @@ void main() {
   });
 
   test('the plist of the editor carries its own identity', () {
-    final String plist = editorLauncherInfoPlist();
+    final String plist = editorLauncherInfoPlist('fr');
     /* the bundle id, the same string as the AppUserModel ID of the
        Windows runner of the editor */
     expect(plist, contains('<string>$kEditorLauncherBundleId</string>'));
     expect(plist, contains('<string>$kEditorLauncherExecutable</string>'));
     expect(plist, contains('<string>$kEditorLauncherIconFile</string>'));
-    /* lot 214: the renamed display name */
-    expect(plist, contains('<string>$kEditorLauncherName</string>'));
-    expect(kEditorLauncherName, 'Lestang - Éditeur de PDF');
+    /* lot 214: the renamed display name, lot 215: the name of the
+       language, English anywhere else */
+    expect(plist, contains('<string>${editorLauncherName('fr')}</string>'));
+    expect(editorLauncherName('fr'), 'Lestang - Éditeur de PDF');
+    expect(editorLauncherName('en'), 'Lestang - PDF Editor');
     expect(plist, contains('<key>CFBundlePackageType</key>'));
     expect(plist, contains('<string>APPL</string>'));
     /* the Dock never draws the editor at half resolution */
@@ -86,15 +97,16 @@ void main() {
   });
 
   test('the plist of the tools carries its own identity ( lot 214 )', () {
-    final String plist = toolsLauncherInfoPlist();
+    final String plist = toolsLauncherInfoPlist('fr');
     /* the bundle id of the tools role: the same string as the
        AppUserModel ID of the Windows runner of the tools and the
        application id of the tools launch on Linux */
     expect(plist, contains('<string>$kToolsLauncherBundleId</string>'));
     expect(plist, contains('<string>$kToolsLauncherExecutable</string>'));
     expect(plist, contains('<string>$kToolsLauncherIconFile</string>'));
-    expect(plist, contains('<string>$kToolsLauncherName</string>'));
-    expect(kToolsLauncherName, 'Lestang - Outils');
+    expect(plist, contains('<string>${toolsLauncherName('fr')}</string>'));
+    expect(toolsLauncherName('fr'), 'Lestang - Outils');
+    expect(toolsLauncherName('en'), 'Lestang - Tools');
     expect(kToolsLauncherBundleId, 'com.example.lestangOutils.Tools');
     /* the two roles never share a bundle id */
     expect(kToolsLauncherBundleId, isNot(kEditorLauncherBundleId));

@@ -212,10 +212,16 @@ Future<void> main(List<String> args) async {
        holds unsaved changes */
     await windowManager.setPreventClose(true);
     windowManager.addListener(_WindowCloseGuard(_navigatorKey));
-    String bootLang = 'fr';
+    /* lot 215: the title of the window follows the language of the
+       interface: the explicit choice of the settings wins, a system
+       without a choice reads its own locale ( systemLanguage, the
+       same rule the screens read, the title never disagrees with
+       the interface ) */
+    String bootLang = systemLanguage();
     try {
       bootLang =
-          (await SharedPreferences.getInstance()).getString('langue') ?? 'fr';
+          (await SharedPreferences.getInstance()).getString('langue') ??
+              systemLanguage();
     } catch (_) {}
     /* lot 199: the shape of the window ( the size rule, the minimum,
        the centered place ) lives in the shared window setup module,
@@ -255,10 +261,13 @@ Future<void> _checkIntegrityAtStartup() async {
         'hash=${verdict.hashOk} ${verdict.detail}');
     final ctx = _navigatorKey.currentContext;
     if (ctx == null) return;
-    String lang = 'fr';
+    /* lot 215: the dialog reads the language rule of the boot, the
+       explicit choice of the settings, else the system language,
+       whose unknown locales answer English */
+    String lang = systemLanguage();
     try {
       final prefs = await SharedPreferences.getInstance();
-      lang = prefs.getString('langue') ?? 'fr';
+      lang = prefs.getString('langue') ?? systemLanguage();
     } catch (_) {}
     final translator = Translator(lang);
     await showDialog<void>(
@@ -1247,10 +1256,13 @@ class _WindowCloseGuard extends WindowListener {
     if (pdfPagesDirty.value) {
       final ctx = _navigatorKey.currentContext;
       if (ctx != null) {
-        String lang = 'fr';
+        /* lot 215: the guard reads the language rule of the boot,
+           the explicit choice of the settings, else the system
+           language, whose unknown locales answer English */
+        String lang = systemLanguage();
         try {
           final prefs = await SharedPreferences.getInstance();
-          lang = prefs.getString('langue') ?? 'fr';
+          lang = prefs.getString('langue') ?? systemLanguage();
         } catch (_) {}
         final translator = Translator(lang);
         final choice = await showDialog<String>(

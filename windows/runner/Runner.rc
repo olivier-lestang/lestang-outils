@@ -57,6 +57,39 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 
 /////////////////////////////////////////////////////////////////////////////
 //
+// String Table
+//
+
+// lot 214 fix: the display names a taskbar pin shows. The code page
+// pragma of the head of this file carries the accent of the French
+// name ( the C++ literals of the runner escape their accents, a
+// resource script reads them as UTF-8 bytes ).
+// lot 215: the names follow the language of the system. This table
+// sits inside the English section of the file, it answers the
+// English Windows and the fallback of every language without its
+// own table; the French table below answers the French ones.
+STRINGTABLE
+BEGIN
+    IDS_APP_DISPLAY_NAME_EDITOR   "Lestang - PDF Editor"
+    IDS_APP_DISPLAY_NAME_TOOLS    "Lestang - Tools"
+END
+
+// lot 215: the French names of the same ids. The LANGUAGE statement
+// switches the table, the taskbar group and the pin of a French
+// system read them ( the English table above answers the rest ).
+LANGUAGE LANG_FRENCH, SUBLANG_FRENCH
+STRINGTABLE
+BEGIN
+    IDS_APP_DISPLAY_NAME_EDITOR   "Lestang - Éditeur de PDF"
+    IDS_APP_DISPLAY_NAME_TOOLS    "Lestang - Outils"
+END
+
+// the English statement returns for the resources that follow.
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
 // Version
 //
 
@@ -98,10 +131,27 @@ BEGIN
             VALUE "ProductName", "LestangPdfEditor" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
+        /* lot 215: the French block of the same file info. The
+           Task Manager shows the FileDescription of the processes
+           without a window ( the confined workers of the app ),
+           the description follows the language of the system, the
+           French Windows reads its own, the others fall back to
+           the English block above */
+        BLOCK "040c04e4"
+        BEGIN
+            VALUE "CompanyName", "com.example" "\0"
+            VALUE "FileDescription", "Lestang - Éditeur de PDF" "\0"
+            VALUE "FileVersion", VERSION_AS_STRING "\0"
+            VALUE "InternalName", "LestangPdfEditor" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "OriginalFilename", "LestangPdfEditor.exe" "\0"
+            VALUE "ProductName", "LestangPdfEditor" "\0"
+            VALUE "ProductVersion", VERSION_AS_STRING "\0"
+        END
     END
     BLOCK "VarFileInfo"
     BEGIN
-        VALUE "Translation", 0x409, 1252
+        VALUE "Translation", 0x409, 1252, 0x40c, 1252
     END
 END
 

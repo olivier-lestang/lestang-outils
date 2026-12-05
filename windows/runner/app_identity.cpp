@@ -11,10 +11,19 @@
    the other. The red icon of the editor never rides a .ico
    compiled into the resources: the bytes of the icon pipeline live
    in editor_icon_data.cpp, they land once in the roaming folder of
-   the user, and the caption, the taskbar, the alt tab, a pin and a
-   jump list all read the same file. The tools keep the blue icon
-   compiled into the exe resources ( the window class already wears
-   it ). SPDX-License-Identifier: MIT. */
+   the user, and the caption, the taskbar button and the alt tab
+   read the same file. A taskbar pin or a jump list rides the
+   RELAUNCH properties instead, and their icon key
+   ( PKEY_AppUserModel_RelaunchIconResource ) reads a PATH
+   ( a resource of the exe or a direct .ico file with its index ),
+   never the '@' of the indirect strings: the lot 214 wrote the
+   key with the '@' of the display names, the shell never resolved
+   the icon and the taskbar buttons of the two windows stayed
+   EMPTY. The lot 215 points the editor at its red .ico of the
+   roaming folder in the direct file format: the group icon and
+   the pin of the editor turn red, the tools keep the blue icon
+   compiled into the exe resources ( the window class already
+   wears it ). SPDX-License-Identifier: MIT. */
 #include "app_identity.h"
 
 #include <propidl.h>      // PropVariantInit, PropVariantClear
@@ -24,6 +33,7 @@
 #include <shobjidl.h>     // SHGetPropertyStoreForWindow
 
 #include "editor_icon_data.h"
+#include "resource.h"
 
 namespace app_identity {
 
@@ -46,10 +56,14 @@ namespace {
    ): one identity of the editor, three platforms. */
 const wchar_t kEditorAumid[] = L"com.example.lestangOutils.PdfEditor";
 
-/* The display name of the editor group of the taskbar ( lot 214:
-   "Éditeur de PDF" ), the name the desktop shortcut of the editor
-   already carries. */
-const wchar_t kEditorDisplayName[] = L"Lestang - \u00C9diteur de PDF";
+/* lot 214 fix: the display names of the two taskbar groups live in
+   the STRINGTABLE of Runner.rc ( IDS_APP_DISPLAY_NAME_* ), read
+   through the indirect string of PKEY_AppUserModel_Relaunch-
+   DisplayNameResource: the plain PKEY_AppUserModel_Relaunch-
+   DisplayName of the lot 212 exists in no SDK header and never
+   compiled. The accent of the French name rides the resource
+   script ( code page 65001 ), a C++ literal never carries an
+   accent ( MSVC without /utf-8 ). */
 
 /* The AppUserModel ID of the tools role ( lot 214 ): unique on the
    machine, the same string as the bundle id of the macOS tools
@@ -57,10 +71,6 @@ const wchar_t kEditorDisplayName[] = L"Lestang - \u00C9diteur de PDF";
    the application id of the tools launch on Linux
    ( my_application.cc ). */
 const wchar_t kToolsAumid[] = L"com.example.lestangOutils.Tools";
-
-/* The display name of the tools group of the taskbar ( lot 214 ),
-   the name the desktop shortcut of the tools carries. */
-const wchar_t kToolsDisplayName[] = L"Lestang - Outils";
 
 /* The folder of the app inside the roaming data of the user and
    the icon file the editor windows share. The roaming folder rides
@@ -167,24 +177,27 @@ void ApplyToolsProcessIdentity() {
 void DressEditorWindow(HWND window) {
   /* the red icon of the editor: the caption, the taskbar and the
      alt tab read the icon of the window, the shell sizes it for
-     the small slot and the big slot */
+     the small slot and the big slot. The variables never ride the
+     word small alone: rpcndr.h ( pulled by the property headers
+     through objbase ) defines small as char, a variable of that
+     name would not compile */
   const std::wstring icon_path = EnsureEditorIconFile();
   if (!icon_path.empty()) {
-    const HICON small = static_cast<HICON>(::LoadImageW(
+    const HICON icon_small = static_cast<HICON>(::LoadImageW(
         nullptr, icon_path.c_str(), IMAGE_ICON,
         ::GetSystemMetrics(SM_CXSMICON),
         ::GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE));
-    const HICON big = static_cast<HICON>(::LoadImageW(
+    const HICON icon_big = static_cast<HICON>(::LoadImageW(
         nullptr, icon_path.c_str(), IMAGE_ICON,
         ::GetSystemMetrics(SM_CXICON), ::GetSystemMetrics(SM_CYICON),
         LR_LOADFROMFILE));
-    if (small != nullptr) {
+    if (icon_small != nullptr) {
       ::SendMessageW(window, WM_SETICON, ICON_SMALL,
-                     static_cast<LPARAM>(reinterpret_cast<ULONG_PTR>(small)));
+                     static_cast<LPARAM>(reinterpret_cast<ULONG_PTR>(icon_small)));
     }
-    if (big != nullptr) {
+    if (icon_big != nullptr) {
       ::SendMessageW(window, WM_SETICON, ICON_BIG,
-                     static_cast<LPARAM>(reinterpret_cast<ULONG_PTR>(big)));
+                     static_cast<LPARAM>(reinterpret_cast<ULONG_PTR>(icon_big)));
     }
   }
   /* the relaunch identity of the group: a pin or a jump list
@@ -204,15 +217,27 @@ void DressEditorWindow(HWND window) {
     const std::wstring quoted =
         L"\"" + std::wstring(exe, exe_len) + L"\"";
     SetProperty(store, PKEY_AppUserModel_RelaunchCommand, quoted.c_str());
-    SetProperty(store, PKEY_AppUserModel_RelaunchDisplayName,
-                kEditorDisplayName);
-    /* the icon of a pin: the stable file of the roaming folder, the
-       same bytes the window shows ( a resource id of the exe would
-       need the icon compiled into the resources, the bytes of the
-       pipeline never pass through ) */
-    if (!icon_path.empty()) {
-      SetProperty(store, PKEY_AppUserModel_RelaunchIcon, icon_path.c_str());
-    }
+    /* the name of the pin: an indirect string of the STRINGTABLE
+       of the exe, the documented key ( the plain RelaunchDisplayName
+       of the lot 212 exists in no SDK header ) */
+    const std::wstring name = L"@" + std::wstring(exe, exe_len) + L",-" +
+                              std::to_wstring(IDS_APP_DISPLAY_NAME_EDITOR);
+    SetProperty(store, PKEY_AppUserModel_RelaunchDisplayNameResource,
+                name.c_str());
+    /* lot 215: the icon of the group and of the pin. The key reads
+       a path, never the '@' of the indirect strings ( the lot 214
+       wrote it with the '@' of the display names, the shell never
+       resolved the icon and the taskbar buttons stayed empty ):
+       the editor points at its red .ico of the roaming folder in
+       the direct file format ( the dress above just wrote the
+       file ), the icon resource of the exe answers only when the
+       folder refused the write, the group icon never stays empty */
+    const std::wstring group_icon = !icon_path.empty()
+                                        ? icon_path + L",0"
+                                        : std::wstring(exe, exe_len) + L",-" +
+                                              std::to_wstring(IDI_APP_ICON);
+    SetProperty(store, PKEY_AppUserModel_RelaunchIconResource,
+                group_icon.c_str());
   }
   store->Commit();
   store->Release();
@@ -237,12 +262,19 @@ void DressToolsWindow(HWND window) {
     const std::wstring quoted =
         L"\"" + std::wstring(exe, exe_len) + L"\" --toolbox";
     SetProperty(store, PKEY_AppUserModel_RelaunchCommand, quoted.c_str());
-    SetProperty(store, PKEY_AppUserModel_RelaunchDisplayName,
-                kToolsDisplayName);
+    /* the name and the icon of the pin: the indirect resources of
+       the exe, the documented relaunch keys ( lot 214 fix: the
+       plain keys of the lot 212 exist in no SDK header ) */
+    const std::wstring name = L"@" + std::wstring(exe, exe_len) + L",-" +
+                              std::to_wstring(IDS_APP_DISPLAY_NAME_TOOLS);
+    SetProperty(store, PKEY_AppUserModel_RelaunchDisplayNameResource,
+                name.c_str());
     /* the icon of a pin: the resource of the exe itself, the blue
-       app icon compiled into the Runner.rc */
-    const std::wstring icon = std::wstring(exe, exe_len) + L",0";
-    SetProperty(store, PKEY_AppUserModel_RelaunchIcon, icon.c_str());
+       app icon compiled into the Runner.rc ( lot 215: the key
+       reads a path, the '@' of the lot 214 never resolved ) */
+    const std::wstring icon = std::wstring(exe, exe_len) + L",-" +
+                              std::to_wstring(IDI_APP_ICON);
+    SetProperty(store, PKEY_AppUserModel_RelaunchIconResource, icon.c_str());
   }
   store->Commit();
   store->Release();

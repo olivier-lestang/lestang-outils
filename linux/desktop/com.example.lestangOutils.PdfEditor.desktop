@@ -4,8 +4,10 @@ Type=Application
 # default launch of the LestangPdfEditor binary ) with its own red
 # icon and its own StartupWMClass, so the taskbar shows it apart
 # from the tools.
-Name=Lestang - Éditeur de PDF
-Comment=Éditeur et organisateur de PDF de Lestang
+Name=Lestang - PDF Editor
+Name[fr]=Lestang - Éditeur de PDF
+Comment=PDF organiser and editor of Lestang
+Comment[fr]=Éditeur et organisateur de PDF de Lestang
 Exec=LestangPdfEditor
 Icon=com.example.lestangOutils.PdfEditor
 Terminal=false

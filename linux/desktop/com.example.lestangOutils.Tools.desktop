@@ -4,8 +4,10 @@ Type=Application
 # LestangPdfEditor binary with --toolbox, under their own application
 # id and the blue icon, so the taskbar shows them apart from the
 # editor.
-Name=Lestang - Outils
-Comment=Outils de Lestang ( conjugaisons, cartes, météo )
+Name=Lestang - Tools
+Name[fr]=Lestang - Outils
+Comment=Tools of Lestang ( conjugations, maps, weather )
+Comment[fr]=Outils de Lestang ( conjugaisons, cartes, météo )
 Exec=LestangPdfEditor --toolbox
 Icon=com.example.lestangOutils.Tools
 Terminal=false

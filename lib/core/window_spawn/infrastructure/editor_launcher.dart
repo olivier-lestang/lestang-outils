@@ -1,24 +1,28 @@
-/* The macOS launcher bundles of the two roles ( lot 212, lot 214 ):
-   the Dock of macOS groups the windows by bundle, a window born from
-   the executable of the main app would sit under the icon of the main
-   app. Each role then rides a small launcher bundle of its own,
-   written in ~/Applications at its first spawn: the editor bundle
-   "Lestang - Éditeur de PDF.app" ( the red icon, the bundle id
+/* The macOS launcher bundles of the two roles ( lot 212, lot 214,
+   lot 215 ): the Dock of macOS groups the windows by bundle, a
+   window born from the executable of the main app would sit under
+   the icon of the main app. Each role then rides a small launcher
+   bundle of its own, written in ~/Applications at its first spawn:
+   the editor bundle ( the red icon, the bundle id
    com.example.lestangOutils.PdfEditor, lot 212 ) and, since the lot
-   214, the tools bundle "Lestang - Outils.app" ( the blue icon, the
-   bundle id com.example.lestangOutils.Tools, so the windows of the
-   tools role group under their own blue icon in the Dock ). Both
-   bundles borrow the main bundle: the executable is a symlink to the
-   binary of the main app ( argv 0 points at the launcher, AppKit
-   reads the bundle around it ), the frameworks and the flutter
-   assets are symlinks to the main bundle, and the icon is decoded
-   from its base64 asset ( the repository transports text only ).
-   The Dart layer is pure on purpose: the paths, the plist and the
-   link targets are functions the test suite walks, only the
-   provisioning touches the disk. When anything refuses ( a read
-   only home, a locked folder ), the spawn falls back to the bare
-   executable of today: a window that still opens, grouped like
-   before.
+   214, the tools bundle ( the blue icon, the bundle id
+   com.example.lestangOutils.Tools, so the windows of the tools role
+   group under their own blue icon in the Dock ). Since the lot 215
+   the display names follow the language of the interface (
+   appLanguage ): "Lestang - Éditeur de PDF" / "Lestang - Outils"
+   in French, "Lestang - PDF Editor" / "Lestang - Tools" anywhere
+   else, the bundle of the other language leaves when its plist
+   proves it belongs to this app. Both bundles borrow the main
+   bundle: the executable is a symlink to the binary of the main
+   app ( argv 0 points at the launcher, AppKit reads the bundle
+   around it ), the frameworks and the flutter assets are symlinks
+   to the main bundle, and the icon is decoded from its base64
+   asset ( the repository transports text only ). The Dart layer is
+   pure on purpose: the paths, the plist and the link targets are
+   functions the test suite walks, only the provisioning touches
+   the disk. When anything refuses ( a read only home, a locked
+   folder ), the spawn falls back to the bare executable of today:
+   a window that still opens, grouped like before.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert' show base64Decode;
 import 'dart:io';
@@ -26,14 +30,21 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 
-/// The display name of the editor launcher bundle ( the Dock shows
-/// it ), the same name the desktop shortcut of the editor and the
-/// taskbar group of Windows carry ( lot 214: "Éditeur de PDF" ).
-const String kEditorLauncherName = 'Lestang - Éditeur de PDF';
+import '../../app_language.dart';
+import '../../launch_modes.dart' show pdfEditorTitle, toolboxTitle;
 
-/// The display name of the tools launcher bundle ( lot 214: the
-/// toolbox becomes the tools, with the blue icon of its own ).
-const String kToolsLauncherName = 'Lestang - Outils';
+/// The display name of the editor launcher bundle in [lang] ( the
+/// Dock shows it ), the same name the desktop shortcut of the
+/// editor and the taskbar group of Windows carry ( lot 214: the
+/// rename, lot 215: the name follows the language of the interface,
+/// appLanguage, French alone reads the French name, every other
+/// language falls back to the English one ).
+String editorLauncherName(String lang) => pdfEditorTitle(lang);
+
+/// The display name of the tools launcher bundle in [lang] ( lot
+/// 214: the toolbox becomes the tools, lot 215: the name follows
+/// the language of the interface like the editor one ).
+String toolsLauncherName(String lang) => toolboxTitle(lang);
 
 /// The executable inside a launcher bundle, ASCII on purpose: the
 /// stem of the binary itself ( lot 214: LestangPdfEditor on every
@@ -99,14 +110,18 @@ String launcherExecutableOf(String home, String name, String executable) =>
     '$home/Applications/$name.app/Contents/MacOS/$executable';
 
 /// The path of the executable of the editor launcher when its bundle
-/// lives under [home] ( ~/Applications ).
-String editorLauncherExecutableOf(String home) =>
-    launcherExecutableOf(home, kEditorLauncherName, kEditorLauncherExecutable);
+/// lives under [home] ( ~/Applications ), under the name of [lang]
+/// ( lot 215 ).
+String editorLauncherExecutableOf(String home, String lang) =>
+    launcherExecutableOf(home, editorLauncherName(lang),
+        kEditorLauncherExecutable);
 
 /// The path of the executable of the tools launcher when its bundle
-/// lives under [home] ( ~/Applications, lot 214 ).
-String toolsLauncherExecutableOf(String home) =>
-    launcherExecutableOf(home, kToolsLauncherName, kToolsLauncherExecutable);
+/// lives under [home] ( ~/Applications, lot 214 ), under the name
+/// of [lang] ( lot 215 ).
+String toolsLauncherExecutableOf(String home, String lang) =>
+    launcherExecutableOf(home, toolsLauncherName(lang),
+        kToolsLauncherExecutable);
 
 /// The Info.plist of a launcher bundle: the identity the Dock reads,
 /// a bundle of its own with its own icon, its own name and its own
@@ -151,16 +166,18 @@ String launcherInfoPlist(
 </plist>
 ''';
 
-/// The Info.plist of the editor launcher bundle.
-String editorLauncherInfoPlist() => launcherInfoPlist(
-    name: kEditorLauncherName,
+/// The Info.plist of the editor launcher bundle under the name of
+/// [lang] ( lot 215 ).
+String editorLauncherInfoPlist(String lang) => launcherInfoPlist(
+    name: editorLauncherName(lang),
     bundleId: kEditorLauncherBundleId,
     executable: kEditorLauncherExecutable,
     iconFile: kEditorLauncherIconFile);
 
-/// The Info.plist of the tools launcher bundle ( lot 214 ).
-String toolsLauncherInfoPlist() => launcherInfoPlist(
-    name: kToolsLauncherName,
+/// The Info.plist of the tools launcher bundle under the name of
+/// [lang] ( lot 214, lot 215 ).
+String toolsLauncherInfoPlist(String lang) => launcherInfoPlist(
+    name: toolsLauncherName(lang),
     bundleId: kToolsLauncherBundleId,
     executable: kToolsLauncherExecutable,
     iconFile: kToolsLauncherIconFile);
@@ -177,14 +194,23 @@ String? _toolsLauncherExecutable;
 /// platform needs no bundle ( Windows dresses its window itself in
 /// the runner, the Linux runner and the mobile have no bundle )
 /// or when the provisioning refused: the spawn falls back to the
-/// bare executable, the editor window always opens.
+/// bare executable, the editor window always opens. Lot 215: the
+/// name of the bundle follows the language of the interface, the
+/// bundle of the other language leaves when the plist proves it
+/// belongs to this app; a switch of the language lands at the next
+/// start ( one provisioning per role per process ).
 Future<String?> ensureEditorLauncherBundle(String exe) async {
   if (!Platform.isMacOS) return null;
   if (_editorEnsured) return _editorLauncherExecutable;
   _editorEnsured = true;
-  await _removeLegacyEditorBundle();
+  final lang = await appLanguage();
+  await _removeBundleIfOurs(kLegacyEditorLauncherName,
+      kEditorLauncherBundleId);
+  await _removeBundleIfOurs(
+      lang == 'fr' ? editorLauncherName('en') : editorLauncherName('fr'),
+      kEditorLauncherBundleId);
   _editorLauncherExecutable = await _provisionLauncherBundle(exe,
-      name: kEditorLauncherName,
+      name: editorLauncherName(lang),
       bundleId: kEditorLauncherBundleId,
       executable: kEditorLauncherExecutable,
       iconFile: kEditorLauncherIconFile,
@@ -196,13 +222,18 @@ Future<String?> ensureEditorLauncherBundle(String exe) async {
 /// ~/Applications ( lot 214 ), returns the executable to spawn. Null
 /// outside macOS or when the provisioning refused: the tools window
 /// then opens from the bare executable, grouped under the main
-/// bundle like before.
+/// bundle like before. Lot 215: the name follows the language of
+/// the interface like the editor one.
 Future<String?> ensureToolsLauncherBundle(String exe) async {
   if (!Platform.isMacOS) return null;
   if (_toolsEnsured) return _toolsLauncherExecutable;
   _toolsEnsured = true;
+  final lang = await appLanguage();
+  await _removeBundleIfOurs(
+      lang == 'fr' ? toolsLauncherName('en') : toolsLauncherName('fr'),
+      kToolsLauncherBundleId);
   _toolsLauncherExecutable = await _provisionLauncherBundle(exe,
-      name: kToolsLauncherName,
+      name: toolsLauncherName(lang),
       bundleId: kToolsLauncherBundleId,
       executable: kToolsLauncherExecutable,
       iconFile: kToolsLauncherIconFile,
@@ -210,23 +241,21 @@ Future<String?> ensureToolsLauncherBundle(String exe) async {
   return _toolsLauncherExecutable;
 }
 
-/* Removes the launcher bundle the lot 212 wrote under the old name
-   ( lot 214 renamed it ): only when its Info.plist carries the
-   editor bundle id, so a folder the app does not own is never
-   touched. A refusal changes nothing, the new bundle lands next to
-   the old one. */
-Future<void> _removeLegacyEditorBundle() async {
+/* Removes a launcher bundle this app wrote under another name or
+   another language: only when its Info.plist carries the bundle id
+   of the role ( never a folder the app does not own ). A refusal
+   changes nothing, the new bundle lands next to the old one. */
+Future<void> _removeBundleIfOurs(String name, String bundleId) async {
   try {
     final String? home = Platform.environment['HOME'];
     if (home == null || home.isEmpty) return;
-    final Directory legacy =
-        Directory('$home/Applications/$kLegacyEditorLauncherName.app');
-    final File plist = File('${legacy.path}/Contents/Info.plist');
+    final Directory gone = Directory('$home/Applications/$name.app');
+    final File plist = File('${gone.path}/Contents/Info.plist');
     if (!plist.existsSync()) return;
-    if (!plist.readAsStringSync().contains(kEditorLauncherBundleId)) return;
-    await legacy.delete(recursive: true);
+    if (!plist.readAsStringSync().contains(bundleId)) return;
+    await gone.delete(recursive: true);
   } catch (e) {
-    debugPrint('the legacy editor launcher refused to be removed: $e');
+    debugPrint('the launcher bundle refused to be removed: $e');
   }
 }
 

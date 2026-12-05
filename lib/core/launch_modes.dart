@@ -81,39 +81,59 @@ List<String> toolboxLaunchArgs() => [kToolboxArg];
 const String kPdfEditorTitleFr = 'Lestang - Éditeur de PDF';
 const String kPdfEditorTitleEn = 'Lestang - PDF Editor';
 
-/// The title of the editor window in [lang] ('fr' by default).
+/// The title of the editor window in [lang]: French alone reads the
+/// French title, every other language falls back to the English one
+/// ( lot 215: the systematic fallback of the app walks English
+/// first, the native resources of Windows carry the same default ).
 String pdfEditorTitle(String lang) =>
-    lang == 'en' ? kPdfEditorTitleEn : kPdfEditorTitleFr;
+    lang == 'fr' ? kPdfEditorTitleFr : kPdfEditorTitleEn;
 
 /// The title of the toolbox window, French then English ( lot 213,
 /// lot 214: the toolbox becomes the tools ).
 const String kToolboxTitleFr = 'Lestang - Outils';
 const String kToolboxTitleEn = 'Lestang - Tools';
 
-/// The title of the toolbox window in [lang] ('fr' by default).
+/// The title of the toolbox window in [lang]: French alone reads the
+/// French title, every other language falls back to the English one
+/// ( lot 215 ).
 String toolboxTitle(String lang) =>
-    lang == 'en' ? kToolboxTitleEn : kToolboxTitleFr;
+    lang == 'fr' ? kToolboxTitleFr : kToolboxTitleEn;
 
 /// The label of the shortcut of the editor that opens the toolbox,
 /// French then English ( lot 213, lot 214: the tools ).
 const String kOpenToolboxFr = 'Ouvrir les outils';
 const String kOpenToolboxEn = 'Open the tools';
 
-/// The label of the open-toolbox shortcut in [lang] ('fr' by default).
+/// The label of the open-toolbox shortcut in [lang]: French alone
+/// reads the French label, every other language falls back to the
+/// English one ( lot 215 ).
 String openToolboxLabel(String lang) =>
-    lang == 'en' ? kOpenToolboxEn : kOpenToolboxFr;
+    lang == 'fr' ? kOpenToolboxFr : kOpenToolboxEn;
 
-/// The name of the main desktop shortcut ( without the .lnk ).
+/// The name of the main desktop shortcut before the lot 213 ( the
+/// legacy layouts deleted by the refresh ).
 const String kAppShortcutName = 'Lestang Outils';
 
-/// The name of the PDF editor desktop shortcut ( without the .lnk ):
-/// the editor is the main app since the lot 213, the shortcut
-/// carries no argument ( lot 214: the renamed title ).
-const String kPdfEditorShortcutName = 'Lestang - Éditeur de PDF';
+/// The name of the main desktop shortcut in [lang] ( without the
+/// .lnk ): the editor is the main app since the lot 213, the
+/// shortcut carries no argument. Lot 215: the shortcut follows the
+/// language of the interface ( appLanguage ), French alone reads
+/// the French name, every other language falls back to the English
+/// one; the name walks the same string as the window title.
+String pdfEditorShortcutName(String lang) => pdfEditorTitle(lang);
 
-/// The name of the tools desktop shortcut ( without the .lnk,
-/// lot 213, lot 214: the toolbox becomes the tools ).
-const String kToolboxShortcutName = 'Lestang - Outils';
+/// The name of the tools desktop shortcut in [lang] ( without the
+/// .lnk, lot 213, lot 214, lot 215: the name follows the language
+/// of the interface like the editor one ).
+String toolboxShortcutName(String lang) => toolboxTitle(lang);
+
+/// The shortcut names of the language [lang] does not read ( lot
+/// 215 ): a refresh deletes the .lnk of the other language, so a
+/// switch of the interface language never leaves an orphan on the
+/// desktop.
+List<String> otherLanguageShortcutNames(String lang) => lang == 'fr'
+    ? [pdfEditorShortcutName('en'), toolboxShortcutName('en')]
+    : [pdfEditorShortcutName('fr'), toolboxShortcutName('fr')];
 
 /// The shortcut names of the layouts before the lot 214: the refresh
 /// of the lot 214 deletes their .lnk once, so the desktop keeps no
@@ -128,11 +148,14 @@ const List<String> kLegacyShortcutNames = [
 String lnkPath(String desktopDir, String name) => '$desktopDir\\$name.lnk';
 
 /// The arguments of the shortcut [name]: the toolbox shortcut
-/// carries the toolbox argument ( lot 213 ), the editor shortcut
+/// carries the toolbox argument ( lot 213, lot 215: the name of
+/// the toolbox answers its two languages ), the editor shortcut
 /// carries none ( the editor is the default launch since the
 /// lot 213 ).
 String shortcutArgumentsOf(String name) =>
-    name == kToolboxShortcutName ? kToolboxArg : '';
+    name == toolboxShortcutName('fr') || name == toolboxShortcutName('en')
+        ? kToolboxArg
+        : '';
 
 /// The desktop folder from the environment ( Windows ), null when the
 /// environment tells none.
@@ -153,12 +176,16 @@ String? editorIconRoamingPathOf(Map<String, String> env) {
 }
 
 /// The marker file that tells the shortcuts of the layout of the
-/// lot 214 are in place ( the refresh of an older layout runs once,
-/// the next starts keep the fast path ), null without roaming folder.
-String? shortcutsMarkerPathOf(Map<String, String> env) {
+/// lot 215 are in place for the language [lang] ( the refresh of an
+/// older layout or of another language runs once, the next starts
+/// keep the fast path; a switch of the interface language changes
+/// the marker, the refresh recreates the .lnk under the new names
+/// and deletes the ones of the other language ), null without
+/// roaming folder.
+String? shortcutsMarkerPathOf(Map<String, String> env, String lang) {
   final appdata = env['APPDATA'];
   if (appdata == null || appdata.isEmpty) return null;
-  return '$appdata\\Lestang Outils\\shortcuts-214.txt';
+  return '$appdata\\Lestang Outils\\shortcuts-215-$lang.txt';
 }
 
 /// The PowerShell script that creates one desktop shortcut pointing at

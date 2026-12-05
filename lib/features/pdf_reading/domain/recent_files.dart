@@ -5,6 +5,8 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 
+import 'package:lestang_outils/core/pdf_names.dart' show pdfFileBaseName;
+
 /// The cap of the list.
 const int kRecentCap = 12;
 
@@ -45,8 +47,6 @@ List<String> recentDecode(String text) {
   return const [];
 }
 
-/// The name without the extension, the label of one entry.
-String recentLabel(String path) => path
-    .split(RegExp(r'[\\/]'))
-    .last
-    .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
+/// The name without the extension, the label of one entry ( the
+/// shared helper of the lot 215, one strip for every feature ).
+String recentLabel(String path) => pdfFileBaseName(path);

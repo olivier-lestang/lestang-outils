@@ -47,6 +47,17 @@ std::map<DWORD, ChildProc> g_children;
 constexpr wchar_t kContainerName[] = L"LestangOutils.Sandbox";
 constexpr wchar_t kContainerDescription[] =
     L"Confinement of the Lestang Outils workers ( render and network )";
+/* lot 215: the display name the very first local builds gave the
+   profile, before the committed code carried the moniker in both
+   seats. The profile of a user is created once and for all, the
+   registry keeps the display name of the FIRST creation, the Task
+   Manager of Windows showed the legacy label on the group of the
+   confined children. The escape writes the accent ( a literal
+   never carries one, MSVC without /utf-8 ), the wide \u takes
+   exactly four hex digits and stops before the letters that
+   follow */
+constexpr wchar_t kLegacyContainerDisplayName[] =
+    L"\u00C9diteur PDF - Sandbox";
 
 PSID g_containerSid = nullptr;
 SID_AND_ATTRIBUTES g_netCapability = {};
@@ -130,9 +141,49 @@ HANDLE MakeJob() {
   return job;
 }
 
+// Reads the display name of the profile of the container as the
+// registry of the user holds it ( the Task Manager of Windows reads
+// the same seat to label the group of the confined children ),
+// true when it still carries the legacy name of the first builds.
+// Every refusal answers false: the healing is cosmetic, it never
+// blocks a spawn ( lot 215 ).
+bool LegacyContainerDisplayName() {
+  PSID sid = nullptr;
+  if (FAILED(DeriveAppContainerSidFromAppContainerName(kContainerName,
+                                                       &sid)) ||
+      sid == nullptr) {
+    return false;
+  }
+  LPWSTR sidText = nullptr;
+  bool legacy = false;
+  if (::ConvertSidToStringSidW(sid, &sidText) && sidText != nullptr) {
+    const std::wstring key =
+        L"Software\\Classes\\Local Settings\\Software\\Microsoft\\"
+        L"Windows\\CurrentVersion\\AppContainer\\Storage\\" +
+        std::wstring(sidText);
+    wchar_t name[128];
+    DWORD size = sizeof(name);
+    const LSTATUS read =
+        ::RegGetValueW(HKEY_CURRENT_USER, key.c_str(), L"DisplayName",
+                      RRF_RT_REG_SZ, nullptr, name, &size);
+    if (read == ERROR_SUCCESS) {
+      legacy = ::wcscmp(name, kLegacyContainerDisplayName) == 0;
+    }
+    ::LocalFree(sidText);
+  }
+  ::LocalFree(sid);
+  return legacy;
+}
+
 // Creates the AppContainer profile once and caches its SID ( lot
 // 204 ). Without the profile no child starts: the spawn answers 0
 // and the Dart side falls back to its in-process path.
+// lot 215: an existing profile that still carries the legacy
+// display name heals itself: the guard deletes it and the creation
+// rebuilds it under the current name. The SID derives from the
+// moniker alone, it never changes, the ACEs of the files of the
+// user and the children of another window that already run keep
+// their confinement through the repair.
 bool EnsureContainer() {
   if (g_containerSid != nullptr) return true;
   PSID sid = nullptr;
@@ -147,6 +198,22 @@ bool EnsureContainer() {
       g_containerFailStage = 1;
       g_containerFailCode = created;
       return false;
+    }
+    if (LegacyContainerDisplayName()) {
+      const LONG removed = DeleteAppContainerProfile(kContainerName);
+      if (SUCCEEDED(removed)) {
+        PSID fresh = nullptr;
+        const LONG recreated = CreateAppContainerProfile(
+            kContainerName, kContainerName, kContainerDescription, nullptr,
+            0, &fresh);
+        if (SUCCEEDED(recreated)) {
+          g_containerSid = fresh;
+          return true;
+        }
+        /* the rebuild refused: the derivation below still answers,
+           the confinement never breaks on a cosmetic repair, the
+           next start of the app tries the healing again */
+      }
     }
     sid = nullptr;
     const HRESULT derived = DeriveAppContainerSidFromAppContainerName(

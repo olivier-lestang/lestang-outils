@@ -65,4 +65,17 @@ void main() {
     first.dispose();
     second.dispose();
   }, timeout: const Timeout(Duration(seconds: 5)));
+
+  test('the association texts follow the interface language ( lot 215 )',
+      () {
+    /* the display name of the ProgId ( the "Open with" flyout )
+       and the description of the capabilities read the language of
+       the interface: French in French, English everywhere else */
+    expect(pdfProgIdName('fr'), 'Document PDF Lestang Outils');
+    expect(pdfProgIdName('en'), 'Lestang Outils PDF document');
+    expect(pdfCapabilityDescription('fr'),
+        'Organiseur et editeur de PDF de Lestang Outils');
+    expect(pdfCapabilityDescription('en'),
+        'PDF organiser and editor of Lestang Outils');
+  });
 }
