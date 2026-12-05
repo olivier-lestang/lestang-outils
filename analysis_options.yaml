@@ -6,6 +6,9 @@ analyzer:
   exclude:
     - build/**
     - windows/**
+    - android/**
+    - macos/**
+    - linux/**
 linter:
   rules:
     avoid_print: false
