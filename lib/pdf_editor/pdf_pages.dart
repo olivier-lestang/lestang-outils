@@ -90,6 +90,7 @@ import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
 import 'package:lestang_outils/pdf_editor/pdf_selection_overlay.dart';
 import 'package:lestang_outils/pdf_editor/pdf_annots.dart';
 import 'package:lestang_outils/pdf_editor/pdf_annot_builder.dart';
+import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
     show logSecurityEvent, machineRamMb;
@@ -3095,6 +3096,10 @@ const VerticalDivider(width: 6),
        in grey ( a guide that opens on its page 3 changes the view,
        never the behaviour ), the orange keeps the honest cases */
     final notes = docNoteKeys(info);
+    /* lot 241: the signatures of the file, verified inside the
+       sandbox by the worker ( digest of the ByteRange, RSA of the
+       CMS, chain and dates of the certificates ) */
+    final sigs = await _signaturesOf(client, path);
     await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
@@ -3139,6 +3144,7 @@ const VerticalDivider(width: 6),
                                   color: Colors.grey,
                                   fontFamilyFallback:
                                       kUserTextFallbackFamilies))),
+                    ..._sigRows(t, sigs),
                   ])),
               actions: [
                 TextButton(
@@ -3146,6 +3152,81 @@ const VerticalDivider(width: 6),
                     child: Text(t('pdf-defaut-fermer'))),
               ],
             ));
+  }
+
+  /* lot 241: the rows of the signatures in the info card: the
+     signer, valid or not ( the green shield or the red warning ),
+     and the button that trusts the certificate ( its sha256
+     fingerprint joins the store of the app ) */
+  List<Widget> _sigRows(Translator t, List<PdfSignatureInfo> sigs) {
+    if (sigs.isEmpty) {
+      return [
+        Text(t('pdf-sig-aucune'),
+            style: const TextStyle(color: Colors.grey)),
+      ];
+    }
+    return [
+      const Divider(),
+      Text(t('pdf-sig-titre'),
+          style: const TextStyle(fontWeight: FontWeight.bold)),
+      for (final s in sigs)
+        Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(children: [
+              Icon(s.valid ? Icons.verified_user : Icons.gpp_bad,
+                  color: s.valid ? Colors.green : Colors.red, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: Text(
+                      '${t(s.valid ? 'pdf-sig-valide' : 'pdf-sig-invalide')}'
+                      ' · ${t('pdf-sig-auteur')}: ${s.signer}',
+                      style: const TextStyle(fontSize: kFsLabel))),
+              if (!s.trusted)
+                TextButton(
+                    onPressed: () => _trustCert(s.certFingerprint),
+                    child: Text(t('pdf-sig-approuver'))),
+            ])),
+    ];
+  }
+
+  /* lot 241: the signatures of the open file, asked to the worker
+     with the fingerprints the user already trusts */
+  Future<List<PdfSignatureInfo>> _signaturesOf(
+      PdfRenderClient? client, String path) async {
+    if (client == null) return const [];
+    final trusted = await _trustedCerts();
+    try {
+      return await client.signatures(path, trusted: [...trusted]);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /* lot 241: the trust store of the app: the sha256 fingerprints
+     of the certificates the user approved, kept in the shared
+     preferences of the machine */
+  Future<Set<String>> _trustedCerts() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      return {...(sp.getStringList('pdf-trusted-certs') ?? const [])};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> _trustCert(String fingerprint) async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final list =
+          [...(sp.getStringList('pdf-trusted-certs') ?? const [])];
+      if (!list.contains(fingerprint)) {
+        list.add(fingerprint);
+        await sp.setStringList('pdf-trusted-certs', list);
+      }
+    } catch (_) {
+      /* a store that cannot be written changes nothing */
+    }
+    if (mounted) setState(() {});
   }
 
   Widget _infoRow(String label, String value) {
