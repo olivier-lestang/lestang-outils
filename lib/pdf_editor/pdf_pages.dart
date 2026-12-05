@@ -5393,7 +5393,13 @@ class _SandboxPageState extends State<_SandboxPage> {
     /* lot 206vingtseptier: the sharp whole page rides the raw road
        too ( no crop, the full page at the scale of the zoom ), the
        crops keep their rect */
-    if (widget.sharpFull) {
+    /* lot 234: the page on stage walks the raw road even without
+       the sharp flag: the pool of the lot 230 renders it on its
+       front shard, the raw answer crosses the channel without an
+       encode and the page the user looks at lands sooner than its
+       jpeg. The neighbours ( pri 1 ) and the rail ( pri 2 ) keep
+       the jpeg road of the tile cache of the lot 231 */
+    if (widget.sharpFull || widget.pri == 0) {
       widget.client
           .renderRaw(widget.path, widget.page, scale,
               rotation: widget.rotation,
