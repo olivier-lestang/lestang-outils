@@ -1,0 +1,77 @@
+/* The pure policy of the pool of the render workers ( lot 230 ),
+   the test suite walks every decision without a process: the size
+   of the pool answers the cores of the machine, the routing keeps
+   the page on stage on the front shard and spreads the rail on
+   the calmest shard that holds the document.
+   SPDX-License-Identifier: MIT. */
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/pdf_editor/render_worker/pdf_pool_policy.dart';
+
+void main() {
+  test('the size of the pool follows the cores of the machine', () {
+    expect(poolSizeFor(0), 2);
+    expect(poolSizeFor(1), 2);
+    expect(poolSizeFor(2), 2);
+    expect(poolSizeFor(3), 2);
+    expect(poolSizeFor(4), 3);
+    expect(poolSizeFor(16), 3);
+  });
+
+  test('the page on stage walks the front shard', () {
+    /* the stage never queues behind the rail: the front answers
+       the page the user looks at even when it carries work */
+    final pick = pickShard(
+        front: 0,
+        pri: 0,
+        hasDoc: [true, true, true],
+        dead: [false, false, false],
+        pending: [4, 0, 0]);
+    expect(pick, 0);
+  });
+
+  test('the neighbour of the implicit scrolling walks the front '
+      'shard too', () {
+    final pick = pickShard(
+        front: 0,
+        pri: 1,
+        hasDoc: [true, true, true],
+        dead: [false, false, false],
+        pending: [2, 0, 0]);
+    expect(pick, 0);
+  });
+
+  test('the rail walks the calmest shard that holds the document',
+      () {
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [true, true, true],
+        dead: [false, false, false],
+        pending: [5, 1, 3]);
+    expect(pick, 1);
+  });
+
+  test('a dead shard or a shard without the document never serves',
+      () {
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [true, false, true],
+        dead: [true, false, false],
+        pending: [0, 0, 2]);
+    expect(pick, 2);
+  });
+
+  test('a pool without an eligible shard answers the front', () {
+    /* the front shard of the stage may itself be dead: the caller
+       lets its render fail at once, the retries of the tile road
+       cover the gap of the respawn */
+    final pick = pickShard(
+        front: 0,
+        pri: 0,
+        hasDoc: [true, true],
+        dead: [true, true],
+        pending: [0, 0]);
+    expect(pick, -1);
+  });
+}

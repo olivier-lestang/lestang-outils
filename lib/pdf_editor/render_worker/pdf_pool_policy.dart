@@ -1,0 +1,52 @@
+/* The pure policy of the pool of the render workers ( lot 230 ).
+   The size of the pool and the routing of one render answer here,
+   free of any engine import: the test suite walks every decision
+   of the pool without a process and without a worker. The facade
+   of pdf_render_client.dart feeds the live state of its shards,
+   the functions never touch a field of the client.
+   SPDX-License-Identifier: MIT. */
+
+/// The number of the shards of the pool ( lot 230 ). The front
+/// shard owns the page on stage, two shards behind share the rail
+/// on the machines that hold them: pdfium keeps one thread per
+/// document, the pool of processes answers what one worker cannot
+/// ( the industry walks the same road: the bindings of pdfium
+/// spawn a pool of workers for the same reason ). The machines of
+/// two cores keep the pool at two ( the shard of the stage plus
+/// one ), the machines of four cores and more ask three.
+int poolSizeFor(int cores) {
+  if (cores <= 0) return 2;
+  return cores >= 4 ? 3 : 2;
+}
+
+/// The shard that serves one render ( lot 230 ). [front] owns the
+/// page on stage: the requests of the user ( [pri] 0, the page on
+/// stage, and 1, the neighbours of the implicit scrolling ) walk it
+/// even when it carries work, their latency reads the user before
+/// its count. The rail ( [pri] 2 ) walks the calmest shard that
+/// holds the document, the thumbnails render in parallel behind
+/// the stage. A dead shard and a shard without the document never
+/// serve. The answer is -1 when nothing is eligible: the caller
+/// keeps its front shard and lets its render fail, the retries of
+/// the tile road cover the gap of a respawn.
+int pickShard({
+  required int front,
+  required int pri,
+  required List<bool> hasDoc,
+  required List<bool> dead,
+  required List<int> pending,
+}) {
+  var best = -1;
+  var bestPending = 0;
+  for (var i = 0;
+      i < hasDoc.length && i < dead.length && i < pending.length;
+      i++) {
+    if (dead[i] || !hasDoc[i]) continue;
+    if (pri <= 1 && i == front) return front;
+    if (best < 0 || pending[i] < bestPending) {
+      best = i;
+      bestPending = pending[i];
+    }
+  }
+  return best;
+}

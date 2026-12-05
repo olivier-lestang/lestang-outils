@@ -29,6 +29,19 @@
    of the lot 206ter stays the safety net of a missed event alone:
    an idle client wakes nothing, a busy one reads its answers in
    twenty milliseconds like before.
+   Lot 230: the pool. The client becomes a facade over a pool of
+   two to three confined workers ( the pure size and routing
+   decisions live in pdf_pool_policy.dart ): the front shard owns
+   the page on stage and the reads of the user, the shards behind
+   hold their own copy of the document and serve the thumbnails
+   of the rail, so pdfium keeps its one thread per document
+   without the rail queueing behind the stage. Every shard keeps
+   its own sandbox, its own session, its own working folder. A
+   shard that dies comes back ALONE: the facade respawns it
+   behind the policy of the lot 218, re-opens its documents with
+   the passwords it remembers and the user never sees the seam,
+   the front shard that gives up its respawns still surfaces
+   onDied so the screen walks its proven heavy road.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -40,7 +53,9 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 
+import 'pdf_pool_policy.dart';
 import 'pdf_worker_protocol.dart';
+import 'respawn_policy.dart';
 
 /* lot 206trezecier: the debug log of the render channel, the
    suggestion of the run: the confined worker cannot write outside
@@ -61,8 +76,8 @@ void renderDebugLog(String line) {
   }
 }
 
-class PdfRenderClient {
-  PdfRenderClient._(this.process, this.workDir, this.token) {
+class _PdfWorkerShard {
+  _PdfWorkerShard._(this.process, this.workDir, this.token) {
     Directory('$workDir/in').createSync(recursive: true);
     Directory('$workDir/out').createSync(recursive: true);
   }
@@ -109,6 +124,15 @@ class PdfRenderClient {
   bool _confinedLogged = false;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
 
+  /// The requests in flight ( lot 230 ): the routing of the pool
+  /// reads it to pick its calmest shard for the rail.
+  int get pendingCount => _pending.length;
+
+  /// True when the shard holds its copy of the document ( lot
+  /// 230 ): the routing never sends a render to a shard that
+  /// never opened the file.
+  bool hasDoc(String path) => _copies.containsKey(path);
+
   /// The copies of the opened PDFs ( lot 204 ): the key is the
   /// original path the caller knows, the value the copy inside the
   /// working folder the worker reads. The confinement container of
@@ -130,7 +154,7 @@ class PdfRenderClient {
   /// Spawns the worker inside the OS sandbox of the platform. Throws
   /// when no confinement is available ( lot 191, fail closed ): the
   /// caller falls back to the in-process render.
-  static Future<PdfRenderClient> start() async {
+  static Future<_PdfWorkerShard> start() async {
     /* lot 204: the working folder lives inside the profile folder
        of the confinement container, the only place of the user
        profile the child reaches ( the system temp is not one );
@@ -180,7 +204,7 @@ class PdfRenderClient {
        with a pid and no answer says the child dies at startup */
     renderDebugLog('client start: worker spawned '
         'pid=${proc.pid ?? proc.process?.pid}');
-    final client = PdfRenderClient._(proc, workDir.path, token);
+    final client = _PdfWorkerShard._(proc, workDir.path, token);
     /* lot 206ter: the poll of the answers walks with the work: fast
        while calls wait, slow once idle, a laptop sleeps with the
        app. Lot 229: the watch on the out/ folder takes the lead, a
@@ -524,6 +548,9 @@ class PdfRenderClient {
   /// password never lands in a log and the dialog stays in the
   /// parent ( the confined worker owns no keyboard ).
   Future<WorkerDoc?> open(String path, {String? password}) async {
+    /* lot 230: a dead shard answers at once, the sixty seconds
+       timeout stays for the mute worker that still lives */
+    if (_dead) return null;
     final workerPath = _ensureCopy(path);
     /* lot 206quatorzecier: a copy that never lands tells the run
        the working folder refused the document */
@@ -602,6 +629,9 @@ class PdfRenderClient {
       bool invert = false,
       List<double>? crop,
       int pri = 0}) async {
+    /* lot 230: a dead shard answers at once, the retries of the
+       tile road cover the gap of the respawn */
+    if (_dead) return null;
     final workerPath = _copies[path];
     if (workerPath == null) return null;
     try {
@@ -634,6 +664,9 @@ class PdfRenderClient {
   /// encode in seconds.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
       {int rotation = 0, List<double>? crop, int pri = 0}) async {
+    /* lot 230: a dead shard answers at once, the retries of the
+       tile road cover the gap of the respawn */
+    if (_dead) return null;
     final workerPath = _copies[path];
     if (workerPath == null) return null;
     try {
@@ -671,6 +704,8 @@ class PdfRenderClient {
   /// the hits carry their merged character rects in PDF page
   /// coordinates ( y up ).
   Future<List<SearchHit>> search(String path, String query) async {
+    /* lot 230: a dead shard answers at once */
+    if (_dead) return const [];
     final workerPath = _copies[path];
     if (workerPath == null) return const [];
     try {
@@ -693,6 +728,8 @@ class PdfRenderClient {
 
   /// The outline of the document ( lot 186 ), empty when it has none.
   Future<List<OutlineNode>> outline(String path) async {
+    /* lot 230: a dead shard answers at once */
+    if (_dead) return const [];
     final workerPath = _copies[path];
     if (workerPath == null) return const [];
     try {
@@ -707,6 +744,8 @@ class PdfRenderClient {
   /// The links of the document ( lot 186 ): rects in PDF page
   /// coordinates ( y up ), either an url or a destination page.
   Future<List<PageLink>> links(String path) async {
+    /* lot 230: a dead shard answers at once */
+    if (_dead) return const [];
     final workerPath = _copies[path];
     if (workerPath == null) return const [];
     try {
@@ -721,6 +760,8 @@ class PdfRenderClient {
   /// The raw trust information of the document ( lot 187 ), the
   /// domain of pdf_docinfo parses the map.
   Future<Map<String, dynamic>?> docInfoRaw(String path) async {
+    /* lot 230: a dead shard answers at once */
+    if (_dead) return null;
     final workerPath = _copies[path];
     if (workerPath == null) return null;
     try {
@@ -754,5 +795,276 @@ class PdfRenderClient {
         _watch == null &&
         _safety == null) return;
     await _die();
+  }
+}
+
+/* lot 230: the facade of the pool. The screen talks to ONE client,
+   the pool stays its implementation detail: the api keeps the
+   shape of the client before ( the screen never learns the
+   shards exist ). The page on stage ( pri 0 and pri 1 ) and every
+   read of the user ( the search, the outline, the links, the
+   trust panel ) walk the FRONT shard, their renders never queue
+   behind a thumbnail; the rail ( pri 2 ) walks the calmest shard
+   that holds the document, so the pool of processes answers what
+   pdfium alone cannot: one thread per document, several
+   documents and several renders at once. */
+class PdfRenderClient {
+  PdfRenderClient._(this._shards);
+
+  final List<_PdfWorkerShard> _shards;
+
+  /// The shard of the page on stage and of the reads: index 0,
+  /// the first spawned and the only one the spawn fails closed on.
+  static const int _front = 0;
+
+  /// Called when a shard leaves its confinement ( lot 191 ): the
+  /// screen walks its proven road, it disposes the whole pool.
+  void Function(String message)? onViolation;
+
+  /// Called when the FRONT shard gave up its respawns ( lot 230 ):
+  /// the screen walks its proven heavy road ( dispose, fallback ).
+  /// The deaths the pool absorbs alone never wake it.
+  void Function()? onDied;
+
+  /// The registry of the open documents ( lot 230 ): every shard
+  /// holds its own copy, the facade hands the passwords back to a
+  /// respawned shard without asking the user twice ( the stance
+  /// of the lot 225: the memory alone, nothing on the disk ).
+  final Set<String> _openPaths = {};
+  final Map<String, String> _passwords = {};
+
+  /* lot 230: the internal respawn. A shard that dies comes back
+     alone behind the policy of the lot 218 ( the backoff walks
+     1, 2, 4, 8 then 30 s ), the facade re-opens its documents,
+     the user never sees the seam: the tiles of the page on stage
+     retry behind their own clock and land once the shard lives */
+  final Map<int, RespawnPolicy> _policies = {};
+  final Set<int> _deadShards = {};
+
+  /* lot 230: the shards that gave up their respawns stay out of
+     the routing forever, the pool walks short behind them */
+  final Set<int> _gaveUpShards = {};
+  Timer? _respawnWalk;
+  bool _disposed = false;
+  bool _frontGaveUp = false;
+
+  static Future<_PdfWorkerShard?> _tryStart(int i) async {
+    try {
+      return await _PdfWorkerShard.start();
+    } catch (e) {
+      renderDebugLog('pool: shard $i refused: $e');
+      return null;
+    }
+  }
+
+  /// Spawns the pool. The front shard spawns first and fails closed
+  /// like the client before it ( lot 191 ): without a confinement
+  /// the screen walks the in-process render and never learns the
+  /// pool exists. The shards behind spawn in parallel, a refused
+  /// one walks the pool short: the machine of two cores asks
+  /// nothing it cannot hold and the front carries the tiles alone.
+  static Future<PdfRenderClient> start() async {
+    final front = await _PdfWorkerShard.start();
+    final size = poolSizeFor(Platform.numberOfProcessors);
+    final shards = <_PdfWorkerShard>[front];
+    if (size > 1) {
+      final rest = [for (var i = 1; i < size; i++) _tryStart(i)];
+      shards.addAll(
+          (await Future.wait(rest)).whereType<_PdfWorkerShard>());
+    }
+    final client = PdfRenderClient._(shards);
+    for (var i = 0; i < shards.length; i++) {
+      client._wire(shards[i], i);
+    }
+    renderDebugLog('pool start: ${shards.length} shard(s) for '
+        '${Platform.numberOfProcessors} cores');
+    return client;
+  }
+
+  void _wire(_PdfWorkerShard s, int i) {
+    s.onViolation = (m) => onViolation?.call(m);
+    s.onDied = () => _shardDied(i);
+  }
+
+  /// The process of the front shard ( lot 230 ): the diagnostics
+  /// of the run read the worker that owns the page on stage.
+  SandboxedProcess get process => _shards[_front].process;
+
+  /// Opens a PDF on every shard of the pool: the front answers the
+  /// caller, the shards behind open their own copy in parallel
+  /// for the rail. A background shard that refuses answers
+  /// nothing: the routing reads its documents and the front
+  /// carries the tiles alone until it comes back.
+  Future<WorkerDoc?> open(String path, {String? password}) async {
+    final w = await _shards[_front].open(path, password: password);
+    if (w == null) return null;
+    _openPaths.add(path);
+    if (password != null && password.isNotEmpty) {
+      _passwords[path] = password;
+    }
+    for (var i = 1; i < _shards.length; i++) {
+      if (_deadShards.contains(i) ||
+          _gaveUpShards.contains(i)) {
+        continue;
+      }
+      final s = _shards[i];
+      unawaited(s.open(path, password: password).then((w2) {
+        if (w2 == null) {
+          renderDebugLog('pool: shard $i refused the open, the '
+              'front carries the document');
+        }
+      }));
+    }
+    return w;
+  }
+
+  /* lot 230: the routing. The pure decision walks
+     pdf_pool_policy.dart, the facade feeds it the live state of
+     the pool. Nothing eligible ( the respawn of the front walks )
+     answers the front: it fails its render at once, the retries
+     of the tile road cover the gap. */
+  int _shardFor(String path, int pri) {
+    final pick = pickShard(
+      front: _front,
+      pri: pri,
+      hasDoc: [for (final s in _shards) s.hasDoc(path)],
+      dead: [
+        for (var i = 0; i < _shards.length; i++)
+          _deadShards.contains(i) || _gaveUpShards.contains(i)
+      ],
+      pending: [for (final s in _shards) s.pendingCount],
+    );
+    return pick >= 0 ? pick : _front;
+  }
+
+  /// Renders one page to JPEG, the routing of the pool answers
+  /// the shard ( the signature keeps the one of the client
+  /// before, the screen never changes ).
+  Future<Uint8List?> renderJpeg(
+      String path, int page, double scale,
+      {int rotation = 0,
+      bool invert = false,
+      List<double>? crop,
+      int pri = 0}) async {
+    final s = _shards[_shardFor(path, pri)];
+    return s.renderJpeg(path, page, scale,
+        rotation: rotation, invert: invert, crop: crop, pri: pri);
+  }
+
+  /// Renders one page to RAW BGRA pixels, the routing of the pool
+  /// answers the shard.
+  Future<PdfRawTile?> renderRaw(String path, int page, double scale,
+      {int rotation = 0, List<double>? crop, int pri = 0}) async {
+    final s = _shards[_shardFor(path, pri)];
+    return s.renderRaw(path, page, scale,
+        rotation: rotation, crop: crop, pri: pri);
+  }
+
+  /// Searches [query] in every page of the document, the front
+  /// shard answers ( the reads of the user never queue behind the
+  /// rail, the worker walks them first inside its queue ).
+  Future<List<SearchHit>> search(String path, String query) {
+    return _shards[_front].search(path, query);
+  }
+
+  /// The outline of the document, the front shard answers.
+  Future<List<OutlineNode>> outline(String path) {
+    return _shards[_front].outline(path);
+  }
+
+  /// The links of the document, the front shard answers.
+  Future<List<PageLink>> links(String path) {
+    return _shards[_front].links(path);
+  }
+
+  /// The raw trust information of the document, the front shard
+  /// answers.
+  Future<Map<String, dynamic>?> docInfoRaw(String path) {
+    return _shards[_front].docInfoRaw(path);
+  }
+
+  /// Closes the document on every shard: the copies of the pool
+  /// leave with the handle.
+  Future<void> closeDoc(String path) async {
+    _openPaths.remove(path);
+    _passwords.remove(path);
+    await Future.wait([for (final s in _shards) s.closeDoc(path)]);
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    _respawnWalk?.cancel();
+    _respawnWalk = null;
+    await Future.wait([for (final s in _shards) s.dispose()]);
+  }
+
+  /* lot 230: one shard died ( the memory cap of its job, a crash,
+     never an escape: the watchdog owns that road ). The shard
+     respawns alone behind its policy, its documents come back
+     with their passwords, the user never sees the seam. The
+     front shard that GIVES UP surfaces onDied: the screen walks
+     its proven heavy road ( dispose, fallback in-process ). */
+  void _shardDied(int i) {
+    if (_disposed) return;
+    _deadShards.add(i);
+    final policy = _policies.putIfAbsent(i, RespawnPolicy.new);
+    policy.recordIncident(DateTime.now());
+    renderDebugLog('pool: shard $i died, incidents of the window: '
+        '${policy.incidentCount(DateTime.now())}');
+    if (policy.gaveUp) {
+      _deadShards.remove(i);
+      _gaveUpShards.add(i);
+      if (i == _front && !_frontGaveUp) {
+        _frontGaveUp = true;
+        onDied?.call();
+      }
+      return;
+    }
+    _respawnWalk ??= Timer.periodic(
+        const Duration(seconds: 1), (_) => _respawnPass());
+  }
+
+  /* lot 230: the walk of the respawns, one tick per second while
+     a dead shard waits its backoff: an idle pool owns no timer at
+     all, the machine sleeps with the app */
+  Future<void> _respawnPass() async {
+    if (_disposed) return;
+    for (final i in List<int>.of(_deadShards)) {
+      final policy = _policies.putIfAbsent(i, RespawnPolicy.new);
+      if (policy.waitBeforeNextSpawn(DateTime.now()) >
+          Duration.zero) {
+        continue;
+      }
+      try {
+        final s = await _PdfWorkerShard.start();
+        _wire(s, i);
+        _shards[i] = s;
+        _deadShards.remove(i);
+        renderDebugLog('pool: shard $i respawned');
+        for (final p in _openPaths) {
+          final w = await s.open(p, password: _passwords[p]);
+          if (w == null) {
+            renderDebugLog('pool: shard $i refused the re-open '
+                'of its document');
+          }
+        }
+      } catch (e) {
+        renderDebugLog('pool: respawn of shard $i failed: $e');
+        policy.recordIncident(DateTime.now());
+        if (policy.gaveUp) {
+          _deadShards.remove(i);
+          _gaveUpShards.add(i);
+          if (i == _front && !_frontGaveUp) {
+            _frontGaveUp = true;
+            onDied?.call();
+          }
+        }
+      }
+    }
+    if (_deadShards.isEmpty) {
+      _respawnWalk?.cancel();
+      _respawnWalk = null;
+    }
   }
 }
