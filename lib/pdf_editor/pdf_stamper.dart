@@ -1292,3 +1292,25 @@ Uint8List stampAnnotsTask(
   }
   return stampAnnots(args.$1, adds, removeNums: args.$3);
 }
+
+/* lot 241: the raw signature dictionaries of the file: every
+   object that carries a /ByteRange and a /Contents, the Contents
+   re-encoded as hex ( the parser of the stamper reads the <...>
+   as the decoded string, one char per byte ). */
+List<Map<String, dynamic>> readSignaturesRaw(Uint8List src) {
+  final pdf = _Pdf.parse(src);
+  final out = <Map<String, dynamic>>[];
+  for (final num in pdf.xref.keys) {
+    final o = pdf.object(num);
+    if (o is! Map<String, dynamic>) continue;
+    final br = o['ByteRange'];
+    final ct = o['Contents'];
+    if (br is! List || br.length != 4 || ct is! String) continue;
+    out.add({
+      'num': num,
+      'byteRange': [for (final x in br) x is num ? x.toInt() : 0],
+      'contents': hex.encode(ct.codeUnits),
+    });
+  }
+  return out;
+}

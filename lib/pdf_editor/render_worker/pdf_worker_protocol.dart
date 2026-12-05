@@ -129,6 +129,14 @@ Map<String, dynamic> docInfoCmd(String path) =>
 Map<String, dynamic> textCmd(String path, int page) =>
     {'cmd': 'text', 'path': path, 'page': page};
 
+/// The signatures request ( lot 241 ): the worker reads the raw
+/// file in the sandbox, walks the /Sig objects and verifies them
+/// ( digest of the ByteRange, RSA of the CMS, chain, dates ). The
+/// trusted fingerprints of the user ride along.
+Map<String, dynamic> signaturesCmd(
+        String workerPath, List<String> trusted) =>
+    {'cmd': 'signatures', 'path': workerPath, 'trusted': trusted};
+
 
 /* lot 232: the pixel budget of a giant page. A page of dozens of
    megapixels ( a poster, a cad drawing ) asks a buffer no small
