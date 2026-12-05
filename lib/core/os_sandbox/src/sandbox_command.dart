@@ -56,13 +56,19 @@ class SandboxCommand {
   /// The bubblewrap command of Linux: no network namespace ( lot
   /// 195: a profile with netAccess keeps the network ), a fresh pid
   /// namespace, the system read only, the working directory as the
-  /// only writable tmpfs.
+  /// only writable tmpfs. Lot 243 hardens further: the ipc and uts
+  /// namespaces unshare too, every capability drops and the child
+  /// dies with its parent.
   static List<String> bwrap(
       SandboxProfile p, String exe, List<String> args) {
     final cmd = <String>[
       'bwrap',
       if (!p.netAccess) '--unshare-net',
       '--unshare-pid',
+      '--unshare-ipc',
+      '--unshare-uts',
+      '--cap-drop', 'ALL',
+      '--die-with-parent',
       '--ro-bind', '/usr', '/usr',
       '--ro-bind', '/lib', '/lib',
       '--proc', '/proc',

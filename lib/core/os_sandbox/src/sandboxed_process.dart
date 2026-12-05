@@ -67,6 +67,10 @@ class SandboxedProcess {
       throw StateError('no native sandbox on this machine '
           '( ${spawnFailure ?? 'the channel answered without a reason'} )');
     }
+    /* lot 243: the working directory goes private ( 0700 ) before
+       the child starts, a same user process of the host cannot
+       list the tiles of the render */
+    await hardenWorkDir(profile.workDir);
     final cmd = SandboxCommand.wrap(profile, exe, args);
     if (cmd == null &&
         profile.kind != SandboxKind.appSandbox &&
@@ -90,5 +94,18 @@ class SandboxedProcess {
     } else if (pid != null) {
       await killSpawned(pid!);
     }
+  }
+}
+
+/// Locks the working directory of the child to its owner ( 0700 )
+/// on the posix machines ( lot 243 ). A failure never blocks the
+/// spawn: the sandbox of the profile still owns the writes of the
+/// child.
+Future<void> hardenWorkDir(String path) async {
+  if (!Platform.isLinux && !Platform.isMacOS) return;
+  try {
+    await Process.run('chmod', ['700', path]);
+  } catch (_) {
+    /* no chmod on the machine: the default rights stay */
   }
 }
