@@ -50,3 +50,11 @@ flutter run --profile -d <device>
   do not fail ), `flutter test`, and the GitHub Actions workflow
   `.github/workflows/ci.yml` runs both on every push and pull request
   on `main` ( lot 147 ).
+
+## The PDF scanner campaign on real files
+
+- The server campaign ( Xeon, 213 000 files x 3 passes ) measured the
+  DocInfo scanner at p50 18 us and a peak RAM of 10-12x the file size;
+  the follow-up campaign on ~100 000 real PDFs across two machines
+  ( desktop + fanless laptop ) is planned in
+  `docs/PROTOCOLE-PERF-SCANNER.md`.
