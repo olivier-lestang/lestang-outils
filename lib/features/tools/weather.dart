@@ -2,7 +2,7 @@
    codes. Port of js/meteo/meteo.js: every city reads in its own block,
    as the web page; the settings box adds and removes the persisted
    cities, search by Open-Meteo geocoding, national source per
-   country, sunrise and sunset computed on the spot. Lot 235: the
+   country, sunrise and sunset computed on the spot. Lot 237: the
    gusts of the day read under the clock of the city when the source
    answers them, amber over the threshold of the settings.
    SPDX-License-Identifier: MIT. */
@@ -263,7 +263,7 @@ class WeatherDay {
   final int? rain;
   final double? min, max;
   /* the strongest gust of the day in km/h, null when the source
-     answers none ( lot 235 ): Open-Meteo, MET Norway, NWS and
+     answers none ( lot 237 ): Open-Meteo, MET Norway, NWS and
      wttr.in carry it, the other sources stay silent and the line
      of the block stays away */
   final double? gust;
@@ -339,7 +339,7 @@ List<double> weekBounds(List<WeatherDay> days) {
   return [lo ?? 0, hi ?? 1];
 }
 
-/* the gusts of the day ( lot 235 ): every source that answers them
+/* the gusts of the day ( lot 237 ): every source that answers them
    store km/h, the display reads in the unit of the temperature row
    ( °C keeps km/h, °F walks to mph ); the line of the block wears
    the amber over the threshold, and a threshold of zero keeps every
@@ -415,7 +415,7 @@ Future<WeatherReading> _loadOpenMeteo(WeatherCity v, String target) async {
   final c = _get(d, 'current') as Map<String, dynamic>;
   final q = _get(d, 'daily') as Map<String, dynamic>;
   final n = ((q['time'] as List?) ?? const []).length;
-  /* lot 235: the daily gusts travel with the rest, the endpoints
+  /* lot 237: the daily gusts travel with the rest, the endpoints
      without them answer null and the line of the block stays away */
   final days = <WeatherDay>[
     for (var i = 0; i < n; i++)
@@ -587,7 +587,7 @@ Future<WeatherReading> _loadMetno(WeatherCity v) async {
     if (pop != null && (g['rain'] == null || pop > g['rain'])) {
       g['rain'] = pop.toInt();
     }
-    /* lot 235: the gust of met.no answers in metres per second and
+    /* lot 237: the gust of met.no answers in metres per second and
        only when the model dares one, the day keeps the strongest */
     final gust = _get(m, 'data.instant.details.wind_speed_of_gust') as num?;
     if (gust != null) {
@@ -926,7 +926,7 @@ Future<WeatherReading> _loadNws(WeatherCity v) async {
     if (g['sky'] == null || m['isDaytime'] == true) {
       g['sky'] = m['shortForecast'];
     }
-    /* lot 235: the metric periods of the NWS answer the gust in
+    /* lot 237: the metric periods of the NWS answer the gust in
        km/h, the day keeps the strongest of its twelve-hour halves */
     final gust = double.tryParse('${m['windGust']}');
     if (gust != null && (g['gust'] == null || gust > g['gust'])) {
@@ -1184,7 +1184,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
   String _unit = 'C'; /* the display reads in °C or in °F */
   bool _moon = false; /* the lunar block shows on demand */
   /* the amber threshold of the gust line, in km/h whatever the row
-     says ( lot 235 ): zero keeps every reading amber */
+     says ( lot 237 ): zero keeps every reading amber */
   double _gustLimit = kGustLimitDefault;
 
   @override
@@ -1225,7 +1225,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
   }
 
   /* the amber threshold of the gust line persists in km/h, whatever
-     the unit of the row says ( lot 235 ) */
+     the unit of the row says ( lot 237 ) */
   Future<void> _setGustLimit(double limit) async {
     setState(() => _gustLimit = limit);
     final p = await SharedPreferences.getInstance();
@@ -1625,7 +1625,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                   style: TextStyle(
                       fontSize: kFsLabel, color: Theme.of(context).hintColor)),
               /* the gusts of the day read under the clock of the city
-                 ( lot 235 ): the line stays away when the source
+                 ( lot 237 ): the line stays away when the source
                  answers none, the amber shows over the threshold */
               if (gust != null)
                 Text(
@@ -2036,7 +2036,7 @@ class _CitiesBox extends StatefulWidget {
   final List<WeatherCity> cities;
   final void Function(List<WeatherCity>) onChanged;
   final Translator translator;
-  /* lot 235: the amber threshold of the gust line travels both
+  /* lot 237: the amber threshold of the gust line travels both
      ways, the box edits it in the unit of the row, the screen keeps
      the canonical value in km/h */
   final double gustLimit;
@@ -2057,7 +2057,7 @@ class _CitiesBoxState extends State<_CitiesBox> {
   List<WeatherCity>? _suggestions;
   String? _source; /* the source of the cities that join, null by default */
   /* the threshold of the gust line reads in the unit of the row
-     ( lot 235 ) */
+     ( lot 237 ) */
   late final TextEditingController _gust = TextEditingController(
       text: widget.unit == 'F'
           ? '${gustMph(widget.gustLimit).round()}'
@@ -2178,7 +2178,7 @@ class _CitiesBoxState extends State<_CitiesBox> {
                 source: _source,
                 onChanged: (s) => setState(() => _source = s)),
             const SizedBox(height: 12),
-            /* the amber threshold of the gust line ( lot 235 ): the
+            /* the amber threshold of the gust line ( lot 237 ): the
                field reads in the unit of the temperature row, zero
                keeps the line amber at every reading */
             TextField(

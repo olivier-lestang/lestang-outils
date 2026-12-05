@@ -86,7 +86,7 @@ void main() {
     }
   });
 
-  /* the gusts of the day ( lot 235 ): the sources store km/h, the
+  /* the gusts of the day ( lot 237 ): the sources store km/h, the
      display reads in the unit of the temperature row, °C keeps
      km/h and °F walks to mph; the amber starts at the threshold
      and a threshold of zero keeps every reading amber */
