@@ -42,6 +42,9 @@
    the passwords it remembers and the user never sees the seam,
    the front shard that gives up its respawns still surfaces
    onDied so the screen walks its proven heavy road.
+   SPDX-License-Identifier: MIT. */   Lot 235: the text call. The full text of one page with the
+   rect of every character rides the channel, the selection
+   layer of the reader reads it.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -728,6 +731,24 @@ class _PdfWorkerShard {
   }
 
   /// The outline of the document ( lot 186 ), empty when it has none.
+  /// The text of one page with the rect of every character ( lot
+  /// 235 ): the selection layer of the reader reads it, the rects
+  /// stay in PDF page coordinates ( y up ).
+  Future<PageTextRaw?> text(String path, int page) async {
+    /* lot 230: a dead shard answers at once */
+    if (_dead) return null;
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
+    try {
+      final r = await _send(textCmd(workerPath, page));
+      if (r['ok'] != true) return null;
+      return PageTextRaw.fromMap(r);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The outline of the document ( lot 186 ), empty when it has none.
   Future<List<OutlineNode>> outline(String path) async {
     /* lot 230: a dead shard answers at once */
     if (_dead) return const [];
@@ -1097,6 +1118,12 @@ class PdfRenderClient {
   Future<List<SearchHit>> search(String path, String query) {
     return _shards[_front].search(path, query);
   }
+  /// The text of one page with its character rects ( lot 235 ),
+  /// the front shard answers.
+  Future<PageTextRaw?> text(String path, int page) {
+    return _shards[_front].text(path, page);
+  }
+
 
   /// The outline of the document, the front shard answers.
   Future<List<OutlineNode>> outline(String path) {

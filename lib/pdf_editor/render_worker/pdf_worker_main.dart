@@ -39,6 +39,10 @@
    buffer no small machine holds, the clamp of the protocol walks
    the scale of the render down until the answer fits, the worker
    never dies inside its memory cap on a giant page again.
+   SPDX-License-Identifier: MIT. */   Lot 235: the text request. The worker answers the full text of
+   one page with the rect of every character ( PDF page
+   coordinates, y up ), the selection layer of the reader reads
+   it.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -364,6 +368,31 @@ Future<void> runPdfWorker(List<String> args) async {
           }
         }
         return {'ok': true, 'hits': hits};
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'outline') {    if (cmd == 'text') {
+      final path = r['path'];
+      final page = r['page'];
+      if (path is! String || page is! int) {
+        return {'ok': false, 'error': 'bad args'};
+      }
+      final doc = docs[path];
+      if (doc == null) return {'ok': false, 'error': 'not open'};
+      try {
+        if (page < 1 || page > doc.pages.length) {
+          return {'ok': false, 'error': 'page out of range'};
+        }
+        final raw = await doc.pages[page - 1].loadText();
+        if (raw == null) return {'ok': false, 'error': 'no text'};
+        final rects = <List<double>>[];
+        for (final cr in raw.charRects) {
+          /* the rects leave in PDF page coordinates ( y up ), the
+             parent converts them to its display frame */
+          rects.add([cr.left, cr.top, cr.right, cr.bottom]);
+        }
+        return {'ok': true, 'text': raw.fullText, 'rects': rects};
       } catch (e) {
         return {'ok': false, 'error': '$e'};
       }
