@@ -147,7 +147,7 @@ void main() {
         icon: 'C:\\Users\\O\\AppData\\Roaming\\Lestang Outils\\editor_icon.ico');
     expect(s, contains(r"'C:\Users\O\AppData\Roaming\Lestang Outils\editor_icon.ico'"));
     /* the icon file wins when it exists, the exe icon otherwise */
-    expect(s, contains('Test-Path $icon'));
+    expect(s, contains(r'Test-Path $icon'));
     expect(s, contains(r"\$sc.IconLocation = \$icon"));
     /* the idempotent check compares the icon too */
     expect(s, contains(r'$sc0.IconLocation -eq $icon'));
