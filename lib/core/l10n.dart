@@ -2594,7 +2594,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-sig-approuver': 'Considera attendibile questo certificato',
     'perf': 'Prestazioni',
     'perf-eco': 'Modalità risparmio energetico',
-    'perf-eco-aide': 'Un solo worker, una cache più piccola, niente precaricamento delle pagine e render più ligeri: per macchine piccole e portatili a batteria.',
+    'perf-eco-aide': 'Un solo worker, una cache più piccola, niente precaricamento delle pagine e render più leggeri: per macchine piccole e portatili a batteria.',
   },
   'de': {
     'titre': 'Lestang - Boîte à outils',
