@@ -87,6 +87,7 @@ import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart
     show PdfRawTile, WorkerDoc;
 import 'package:lestang_outils/pdf_editor/render_worker/respawn_policy.dart';
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
+import 'package:lestang_outils/pdf_editor/pdf_selection_overlay.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
     show logSecurityEvent, machineRamMb;
@@ -298,6 +299,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      respawn walk it, the user never types the same password
      twice for one file. */
   final Map<String, String> _docPasswords = {};
+
+  /* lot 238: the text selection of the zoom ( the selectable text,
+     the copy ): the controller lives with the screen, the overlay
+     of the page on stage reads it */
+  final PdfSelectionController _sel = PdfSelectionController();
 
   /* lot 206bis: the pixel budget of one tile and the floor of the
      cache walk with the ram of the machine: a small machine ( 8 GB
@@ -1663,7 +1669,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                       transformationController: ctrl,
                       scaleEnabled: false,
                       panEnabled: _tool == PdfMarkTool.select &&
-                          _selected == null,
+                          _selected == null && !_sel.active,
                       child: MouseRegion(
                           cursor: _zoomCursor(),
                           child: Listener(
@@ -1709,6 +1715,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
                                                 frame.biggest, frame)),
+                                        /* lot 238: the text
+                                           selection rides over
+                                           the marks */
+                                        Positioned.fill(
+                                            child: _selectionLayer(
+                                                t, m, frame.biggest)),
                                       ]));
                           }))))));
                 },
@@ -1773,7 +1785,19 @@ Positioned(
                                           _touch();
                                         }),
                                     icon: const Icon(
-                                        Icons.rotate_90_degrees_cw))),
+                                        Icons.rotate_90_degrees_cw))),                            SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: IconButton(
+                                    tooltip: t('pdf-sel-activer'),
+                                    padding: EdgeInsets.zero,
+                                    iconSize: 18,
+                                    onPressed: () => setState(
+                                        () => _sel.active = !_sel.active),
+                                    icon: Icon(_sel.active
+                                        ? Icons.text_fields
+                                        : Icons.text_fields_outlined))),
+
                             SizedBox(
                                 width: 40,
                                 height: 40,
@@ -2413,6 +2437,43 @@ const VerticalDivider(width: 6),
   /* The wash of the occurrences over one page ( lot 186 ): the
      worker answered the rects in PDF coordinates ( y up ), the
      display frame turns them with the rotation of the tile */
+  /* lot 238: the overlay of the text selection over the page of the
+     zoom: the words come from the worker on the first long press,
+     the lines of the span paint like the hits of the search */
+  Widget _selectionLayer(Translator t, PdfPageModel m, Size size) {
+    final path = _docPathOf(m);
+    final psize = _pageSizeOf(m);
+    if (path == null || _client == null || psize == null) {
+      return const SizedBox.shrink();
+    }
+    final baseW = psize[0], baseH = psize[1];
+    final q = (m.rotation ~/ 90) % 4;
+    return PdfSelectionOverlay(
+      controller: _sel,
+      client: _client,
+      path: path,
+      page: m.number,
+      quarterTurns: q,
+      baseW: baseW,
+      baseH: baseH,
+      dispW: q % 2 == 1 ? baseH : baseW,
+      dispH: q % 2 == 1 ? baseW : baseH,
+      dark: Theme.of(context).brightness == Brightness.dark,
+      translator: t,
+      onCopy: () => _copySelection(t),
+    );
+  }
+
+  /* lot 238: the copy walks the clipboard of the system, a snack
+     tells the user the text left for the other apps */
+  void _copySelection(Translator t) {
+    final text = _sel.text;
+    if (text.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('pdf-sel-copie'))));
+  }
+
   Widget _hitsLayer(PdfPageModel m, Size size) {
     final hits = [
       for (var i = 0; i < _searchHits.length; i++)
