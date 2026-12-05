@@ -10,6 +10,22 @@ import 'dart:io' show File;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart';
 
+/* The tags of every icon entry of an icns payload, in file order
+   ( the 8 byte header comes first: the magic, the announced size ). */
+List<String> icnsTagsOf(List<int> bytes) {
+  final List<String> tags = [];
+  int off = 8;
+  while (off + 8 <= bytes.length) {
+    tags.add(String.fromCharCodes(bytes.sublist(off, off + 4)));
+    final int size = (bytes[off + 4] << 24) |
+        (bytes[off + 5] << 16) |
+        (bytes[off + 6] << 8) |
+        bytes[off + 7];
+    off += size;
+  }
+  return tags;
+}
+
 void main() {
   test('the bundle root of a macOS executable walks three levels up', () {
     /* lot 214: the main bundle is LestangPdfEditor.app, its
@@ -99,10 +115,11 @@ void main() {
     final int announced =
         (bytes[4] << 24) | (bytes[5] << 16) | (bytes[6] << 8) | bytes[7];
     expect(announced, bytes.length);
-    /* at least one icon entry rides inside ( a tag, its size, a
-       png: the 1024 of the editor draws the Dock of a retina ) */
+    /* the six entries ride inside ( a tag, its size, a png each:
+       the 1024 of the editor draws the Dock of a retina ) */
     expect(bytes.length, greaterThan(1024));
-    expect(String.fromCharCodes(bytes.sublist(8, 12)), 'ic10');
+    expect(icnsTagsOf(bytes),
+        containsAll(['ic11', 'ic12', 'ic07', 'ic08', 'ic09', 'ic10']));
   });
 
   test('the blue icns asset of the tools decodes too ( lot 214 )', () {
@@ -115,14 +132,8 @@ void main() {
         (bytes[4] << 24) | (bytes[5] << 16) | (bytes[6] << 8) | bytes[7];
     expect(announced, bytes.length);
     expect(bytes.length, greaterThan(1024));
-    /* the same six entries as the editor icon: ic11, ic12, ic07,
-       ic08, ic09, ic10 */
-    expect(String.fromCharCodes(bytes.sublist(8, 12)), 'ic11');
-    final int firstSize =
-        (bytes[12] << 24) | (bytes[13] << 16) | (bytes[14] << 8) | bytes[15];
-    expect(
-        String.fromCharCodes(
-            bytes.sublist(8 + firstSize, 8 + firstSize + 4)),
-        'ic12');
+    /* the same six entries as the editor icon */
+    expect(icnsTagsOf(bytes),
+        containsAll(['ic11', 'ic12', 'ic07', 'ic08', 'ic09', 'ic10']));
   });
 }
