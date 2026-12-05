@@ -232,7 +232,7 @@ Future<void> runPdfWorker(List<String> args) async {
            lot 205 */
         final rendered = cropPts.length == 4
             ? await _renderCrop(
-                p, cropPts, (scale as num).toDouble(), swap)
+                p, cropPts, scale.toDouble(), swap)
             : await p.render(
                 fullWidth: w.toDouble(), fullHeight: h.toDouble());
         /* pdfrx stays silent on a failed render: the page answers
