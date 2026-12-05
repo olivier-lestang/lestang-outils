@@ -20,6 +20,15 @@
    Lot 206ter: the poll of the answers walks with the work ( fast
    while calls wait, slow once idle ), the machine sleeps with the
    app.
+   Lot 229: the binary channel. The tiles stop riding the answers
+   as base64: the bytes land raw in a sidecar file the JSON
+   answer names, the parent reads them with no encode and no
+   decode, a quarter of the bytes of every answer dies with the
+   base64. The reader wakes on the events of the out/ folder (
+   the native change notifications of the platform ), the poll
+   of the lot 206ter stays the safety net of a missed event alone:
+   an idle client wakes nothing, a busy one reads its answers in
+   twenty milliseconds like before.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -68,6 +77,17 @@ class PdfRenderClient {
   int _copyId = 0;
   Timer? _timer;
   Timer? _watchdog;
+
+  /* lot 229: the reader of the answers wakes on the events of the
+     out/ folder, the poll of the lot 206ter stays the safety net
+     of a missed event ( it walks only while calls wait ). A
+     refused watch walks the old poll alone, the channel never
+     depends on the notifications of one platform. */
+  StreamSubscription<FileSystemEvent>? _watch;
+  Timer? _safety;
+  Timer? _debugRelay;
+  bool _watchOk = false;
+  bool _passQueued = false;
 
   /* lot 206dixseptier: how far the relay read the log of the
      worker, the next pass picks up the new lines */
@@ -163,8 +183,15 @@ class PdfRenderClient {
     final client = PdfRenderClient._(proc, workDir.path, token);
     /* lot 206ter: the poll of the answers walks with the work: fast
        while calls wait, slow once idle, a laptop sleeps with the
-       app */
-    client._schedule();
+       app. Lot 229: the watch on the out/ folder takes the lead, a
+       refused watch falls back on the poll alone */
+    client._startWatch();
+    /* lot 229: the relay of the worker log walks its own slow
+       debug-only timer, an idle client never scans a folder again */
+    if (kDebugMode) {
+      client._debugRelay = Timer.periodic(
+          const Duration(seconds: 2), (_) => client._relayWorkerLog());
+    }
     /* lot 191: the watchdog walks the confinement of the child;
        lot 206 shortens the walk to three seconds: a worker that
        dies mid tile comes back before the tiles give up */
@@ -180,12 +207,74 @@ class PdfRenderClient {
      with the work */
   void _schedule() {
     if (_dead) return;
+    if (_watchOk) {
+      /* lot 229: the watch carries the answers, the poll stays the
+         safety net of a missed event: it walks ONLY while calls
+         wait, an idle client wakes nothing but the watchdog */
+      final want = _pending.isNotEmpty;
+      if (want == (_safety?.isActive ?? false)) return;
+      _safety?.cancel();
+      _safety = null;
+      if (want) {
+        _safety = Timer.periodic(
+            const Duration(milliseconds: 500), (_) => _poll());
+      }
+      return;
+    }
+    /* lot 206ter: the poll of the answers runs at 20 ms only while
+       calls wait, it slows to half a second once the last answer
+       landed: the empty scan of an idle worker wakes the machine
+       twenty five times less often, the energy of the laptop stays
+       with the work */
     final wantFast = _pending.isNotEmpty;
     if (_timer != null && wantFast == _fast) return;
     _timer?.cancel();
     _fast = wantFast;
     _timer = Timer.periodic(
         Duration(milliseconds: wantFast ? 20 : 500), (_) => _poll());
+  }
+
+  /* lot 229: the watch on the out/ folder. The events ride the
+     native change notifications of every platform (
+     ReadDirectoryChangesW, inotify, FSEvents ), the pass lands
+     twenty milliseconds after the first event of a burst: a
+     response file is created before its bytes, the debounce gives
+     the writer the time to flush and one pass reads the whole
+     burst */
+  void _startWatch() {
+    try {
+      _watch = Directory('$workDir/out').watch().listen(
+          (_) => _wake(),
+          onError: (Object e) => _watchDown(e));
+      _watchOk = true;
+      renderDebugLog('client start: out watch ok');
+    } catch (e) {
+      _watchDown(e);
+    }
+  }
+
+  /* lot 229: a watch that dies never breaks the channel: the
+     legacy poll of the lot 206ter walks alone again */
+  void _watchDown(Object e) {
+    _watchOk = false;
+    _watch?.cancel();
+    _watch = null;
+    renderDebugLog('out watch down: $e, the poll alone carries '
+        'the answers');
+    _schedule();
+  }
+
+  /* lot 229: one pass per burst of events, the twenty milliseconds
+     debounce keeps the latency of the old poll without its wake */
+  void _wake() {
+    if (_dead || !_watchOk) return;
+    if (_passQueued) return;
+    _passQueued = true;
+    Timer(const Duration(milliseconds: 20), () {
+      _passQueued = false;
+      if (_dead) return;
+      _poll();
+    });
   }
 
   void _poll() {
@@ -206,20 +295,37 @@ class PdfRenderClient {
           f.deleteSync();
           continue;
         }
+        /* lot 229: the sidecar payloads of this session wait for
+           their JSON answer, the answer reads and deletes them
+           both; a payload whose answer never lands leaves with the
+           working folder */
+        if (!name.endsWith('.json')) continue;
         final r = parseResponse(f.readAsStringSync());
         f.deleteSync();
         if (r == null || r['token'] != token) continue;
         final id = r['id'];
         if (id is int) {
+          /* lot 229: a binary answer names its sidecar file, the
+             parent reads the raw bytes with no decode, both files
+             leave together */
+          if (r['bin'] is String) {
+            final p = File('${out.path}/${payloadFileName(token, id)}');
+            try {
+              r['payload'] =
+                  p.existsSync() ? p.readAsBytesSync() : null;
+              p.deleteSync();
+            } catch (_) {
+              /* a payload that never landed answers its error */
+              r['payload'] = null;
+            }
+          }
           /* lot 206trezecier: the answer lands in the debug log
-             with its payload ( the jpeg or the raw buffer and its
-             size ), a run without its answer tells the worker
+             with the size of its payload ( the jpeg or the raw
+             buffer ), a run without its answer tells the worker
              died or never saw the request */
-          final j = r['jpeg'];
-          final raw = r['raw'];
+          final p = r['payload'];
           renderDebugLog('answer id=$id ok=${r['ok']}'
-              '${j is String ? ' jpeg=${j.length}' : ''}'
-              '${raw is String ? ' raw=${raw.length} w=${r['w']} h=${r['h']}' : ''}');
+              '${p is Uint8List ? ' bytes=${p.length}' : ''}');
           final c = _pending.remove(id);
           c?.complete(r);
         }
@@ -339,8 +445,15 @@ class PdfRenderClient {
     _dead = true;
     _timer?.cancel();
     _watchdog?.cancel();
+    /* lot 229: the watch and its safety net die with the client */
+    _safety?.cancel();
+    _debugRelay?.cancel();
+    _watch?.cancel();
     _timer = null;
     _watchdog = null;
+    _safety = null;
+    _debugRelay = null;
+    _watch = null;
     _copies.clear();
     for (final c in _pending.values) {
       c.complete({'ok': false, 'error': 'sandbox violation'});
@@ -356,6 +469,10 @@ class PdfRenderClient {
     final id = ++_id;
     r['id'] = id;
     r['token'] = token;
+    /* lot 229: the version of the channel rides every request, a
+       worker from a mismatched build answers its error instead of
+       a guess */
+    r['v'] = channelProtocolVersion;
     /* lot 206trezecier: every render request lands in the debug
        log with its scale and its crop, the send and the answer
        pair by their id */
@@ -496,8 +613,10 @@ class PdfRenderClient {
         renderDebugLog('jpeg refused: ${r['error']}');
         return null;
       }
-      final j = r['jpeg'];
-      return j is String ? base64Decode(j) : null;
+      /* lot 229: the bytes of the tile come raw from the sidecar
+         file, no base64 walks the channel anymore */
+      final j = r['payload'];
+      return j is Uint8List ? j : null;
     } catch (_) {
       /* lot 206trezecier: a request that dies ( the timeout of a
          slow or dead worker ) lands in the debug log */
@@ -526,11 +645,20 @@ class PdfRenderClient {
         renderDebugLog('raw refused: ${r['error']}');
         return null;
       }
-      final b64 = r['raw'];
+      /* lot 229: the buffer comes raw from the sidecar file, no
+         base64 walks the channel anymore */
+      final p = r['payload'];
       final w = r['w'];
       final h = r['h'];
-      if (b64 is! String || w is! int || h is! int) return null;
-      return PdfRawTile(base64Decode(b64), w, h);
+      if (p is! Uint8List || w is! int || h is! int) return null;
+      /* lot 229: the integrity of the buffer: a truncated payload
+         ( a worker that died mid write ) never reaches the gpu */
+      if (p.length != w * h * 4) {
+        renderDebugLog('raw refused: ${p.length} bytes for '
+            '${w}x${h}');
+        return null;
+      }
+      return PdfRawTile(p, w, h);
     } catch (_) {
       /* lot 206trezecier: a raw request that dies ( the timeout of
          a dead worker ) lands in the debug log */
@@ -619,7 +747,12 @@ class PdfRenderClient {
   }
 
   Future<void> dispose() async {
-    if (_timer == null && _watchdog == null) return;
+    /* lot 229: a client that watches its folder owns no poll timer,
+       the watch alone tells a live client */
+    if (_timer == null &&
+        _watchdog == null &&
+        _watch == null &&
+        _safety == null) return;
     await _die();
   }
 }

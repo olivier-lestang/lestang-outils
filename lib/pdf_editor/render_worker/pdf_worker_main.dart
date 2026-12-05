@@ -27,6 +27,13 @@
    with a live JS engine, the exact pin of the pubspec stops the
    silent bump, the sandbox still holds the blast radius, and the
    trust panel keeps its warning.
+   Lot 229, the binary channel: the tiles stop riding the answers
+   as base64, the bytes land raw in a sidecar file the JSON answer
+   names and the JSON stays small. The loop wakes on the events of
+   the in/ folder ( the native change notifications of the
+   platform ), the twenty milliseconds scan of the lots before
+   stays the safety net alone: an idle worker wakes nothing, a
+   laptop sleeps with the app.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -156,6 +163,14 @@ Future<void> runPdfWorker(List<String> args) async {
   wlog('folders ready');
 
   Future<Map<String, dynamic>> handle(Map<String, dynamic> r) async {
+    /* lot 229: the version of the channel rides every request, a
+       parent from a newer build reads its error instead of a
+       silent mismatch ( the pair ships inside one binary, the
+       number tells a mixed run in the log ) */
+    final v = r['v'];
+    if (v is int && v > channelProtocolVersion) {
+      return {'ok': false, 'error': 'protocol version'};
+    }
     final cmd = r['cmd'];
     if (cmd == 'ping') return {'ok': true, 'pong': true};
     if (cmd == 'open') {
@@ -187,7 +202,11 @@ Future<void> runPdfWorker(List<String> args) async {
       final scale = r['scale'];
       final rot = r['rot'];
       final invert = r['invert'] == true;
-      if (path is! String || page is! int || scale is! num) {
+      /* lot 229: the id names the sidecar file of the payload, it
+         rides every render request of the client */
+      final id = r['id'];
+      if (path is! String || page is! int || scale is! num ||
+          id is! int) {
         return {'ok': false, 'error': 'bad args'};
       }
       /* lot 206octier: the crop walks the rect of the visible area
@@ -247,11 +266,16 @@ Future<void> runPdfWorker(List<String> args) async {
            behind the debounce, the small base tiles keep the JPEG
            road of the lot 181 */
         if (r['raw'] == true) {
+          /* lot 229: the buffer lands raw in its sidecar file, no
+             base64 encode rides the answer; the JSON that names it
+             lands after the bytes, the parent never reads a
+             payload half written */
+          File('${outDir.path}/${payloadFileName(token, id)}')
+              .writeAsBytesSync(rendered.pixels);
           final w = rendered.width;
           final h = rendered.height;
-          final b64 = base64Encode(rendered.pixels);
           rendered.dispose();
-          return {'ok': true, 'raw': b64, 'w': w, 'h': h};
+          return {'ok': true, 'bin': 'raw', 'w': w, 'h': h};
         }
         /* lot 206: the inversion died with the night mode, the
            plain pixels walk to the encoder without a copy: the
@@ -275,7 +299,11 @@ Future<void> runPdfWorker(List<String> args) async {
            bytes ) */
         rendered.dispose();
         if (jpeg == null) return {'ok': false, 'error': 'render failed'};
-        return {'ok': true, 'jpeg': base64Encode(jpeg)};
+        /* lot 229: the jpeg lands raw in its sidecar file, the
+           JSON answer names it and carries no byte */
+        File('${outDir.path}/${payloadFileName(token, id)}')
+            .writeAsBytesSync(jpeg);
+        return {'ok': true, 'bin': 'jpeg'};
       } catch (e) {
         return {'ok': false, 'error': '$e'};
       }
@@ -520,7 +548,55 @@ Future<void> runPdfWorker(List<String> args) async {
     }
   }
 
-  Timer.periodic(const Duration(milliseconds: 20), (_) => scan());
+  /* lot 229: the loop wakes on the events of the in/ folder ( the
+     native change notifications of the platform ), the pass lands
+     twenty milliseconds after the first event of a burst: a
+     request file is created before its bytes, the debounce gives
+     the parent the time to flush and one pass reads the whole
+     burst. The half second scan stays the safety net of a missed
+     event. A worker that watches its folder wakes nothing while
+     it idles ( the twenty milliseconds scan of the lots before
+     woke it fifty times a second, a laptop paid it in sleep ), a
+     refused watch walks the old scan alone. */
+  bool watchOk = false;
+  bool scanQueued = false;
+  Timer? fallbackScan;
+  void queueScan() {
+    if (scanQueued || !watchOk) return;
+    scanQueued = true;
+    Timer(const Duration(milliseconds: 20), () {
+      scanQueued = false;
+      scan();
+    });
+  }
+
+  void startFallbackScan() {
+    fallbackScan ??= Timer.periodic(
+        const Duration(milliseconds: 20), (_) => scan());
+  }
+
+  try {
+    /* the stream of the watch stays alive on its own: the native
+       watcher of dart:io owns its source, the worker dies with
+       its parent and the folder leaves with it */
+    inDir.watch().listen((_) => queueScan(),
+        onError: (Object e) {
+      wlog('in watch down: $e, the scan alone carries the '
+          'requests');
+      watchOk = false;
+      startFallbackScan();
+    });
+    watchOk = true;
+    wlog('in watch ok');
+  } catch (e) {
+    wlog('in watch refused: $e, the scan alone carries the '
+        'requests');
+  }
+  if (watchOk) {
+    Timer.periodic(const Duration(milliseconds: 500), (_) => scan());
+  } else {
+    startFallbackScan();
+  }
   /* the worker lives until the parent kills it */
   await Completer<void>().future;
 }

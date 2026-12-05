@@ -51,4 +51,19 @@ void main() {
     expect(renderCmd('/a.pdf', 1, 2.0)['pri'], 0);
     expect(renderCmd('/a.pdf', 1, 2.0, pri: 2)['pri'], 2);
   });
+
+  // lot 229: the binary payload rides a sidecar file beside the
+  // JSON answer of the same id, no base64 walks the channel
+  // anymore.
+  test('the payload file name carries the token and the id', () {
+    expect(payloadFileName('tok', 9), 'res-tok-9.bin');
+    expect(payloadFileName('ab12cd34', 3), 'res-ab12cd34-3.bin');
+  });
+
+  // lot 229: the version of the channel rides every request, the
+  // pair ( client, worker ) ships inside one binary, a mixed run
+  // of two builds reads its error in the log.
+  test('the protocol version of the binary channel is 2', () {
+    expect(channelProtocolVersion, 2);
+  });
 }

@@ -19,6 +19,11 @@
    optional pass field, the password of an encrypted PDF the
    parent already asked the user for, the worker hands it to
    pdfium and never echoes it back.
+   Lot 229: the binary channel. The payload of a render answer
+   lands raw in a sidecar file ( res-<token>-<id>.bin ), the JSON
+   answer of the same id names it and stays small, no base64 walks
+   the channel anymore. The version of the protocol rides every
+   request, the pair ( client, worker ) ships inside one binary.
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 
