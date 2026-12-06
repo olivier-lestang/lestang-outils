@@ -24,7 +24,7 @@ void main() {
    of the tiles stay stable. */
 class _FakeFavicons extends Favicons {
   @override
-  Future<String?> pathOf(String url) async =>
+  Future<String?> pathOf(String url, {bool fetchAnyway = false}) async =>
       '${Uri.tryParse(url)?.host ?? ''}.png';
 
   /* the title the site answers to a nameless shortcut ( lot 157 ) */
