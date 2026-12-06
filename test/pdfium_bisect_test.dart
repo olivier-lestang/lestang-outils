@@ -50,6 +50,14 @@ const tails = <(String, String)>[
 
 void main() {
   test('bisect the page body pdfium refuses', () async {
+    /* lot 257: the pdfium modules answer from the folder of the
+       last build of windows, the bisect walks the machine of the
+       author alone: the runner of linux keeps its silence */
+    if (!Platform.isWindows) {
+      // ignore: avoid_print
+      print('bisect skipped: the pdfium modules speak windows');
+      return;
+    }
     final root = Directory.current.path;
     /* lot 254: the init of pdfrx asks path_provider its temp folder,
        the plugin channel of flutter test answers nothing without a
