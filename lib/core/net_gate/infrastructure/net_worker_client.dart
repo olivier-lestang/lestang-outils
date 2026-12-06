@@ -204,7 +204,7 @@ class NetWorkerClient implements NetTransport {
       'headers': ?headers,
       /* lot 257: the per-call cap and the window ride along, the
          worker tightens its stream and may answer a windowed body */
-      if (maxBytes != null) 'maxBytes': maxBytes,
+      'maxBytes': ?maxBytes,
       'truncated': truncated,
     });
     if (r['ok'] != true) {

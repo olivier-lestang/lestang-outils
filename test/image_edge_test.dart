@@ -167,7 +167,7 @@ void main() {
         n,
         (i) => '<rect x="1" y="1" width="2" height="2" '
             'fill="#000"/>').join();
-    final head =
+    const head =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">';
     final dense = '$head${rects(300)}</svg>';
     expect(rasterizeSvgToPng(dense, maxShapes: 100), isNull);

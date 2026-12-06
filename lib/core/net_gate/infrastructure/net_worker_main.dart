@@ -61,8 +61,8 @@ Map<String, dynamic> _responseToMap(HttpClientResponse res, Uint8List body,
 Future<Map<String, dynamic>> _httpGet(
   String url, {
   Map<String, String>? headers,
-  NetPolicy policy,
-  HttpClient client,
+  required NetPolicy policy,
+  required HttpClient client,
   int? maxBytes,
   bool truncated = false,
 }) async {
