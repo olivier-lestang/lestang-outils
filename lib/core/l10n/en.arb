@@ -7,6 +7,18 @@
   "météo": "Weather",
   "raccourcis": "Shortcuts",
   "motdepasse": "Password",
+  "tache-recent": "Recent",
+  "@tache-recent": {
+    "description": "the recent files section of the right click menu of the app icon"
+  },
+  "tache-outil": "Tool",
+  "@tache-outil": {
+    "description": "the daily tools section of the right click menu of the app icon"
+  },
+  "tache-pdf": "PDF",
+  "@tache-pdf": {
+    "description": "the pdf features section of the right click menu of the app icon"
+  },
   "conjugaison": "Conjugation",
   "conj-fr": "French conjugation",
   "conj-pl": "Polish conjugation",

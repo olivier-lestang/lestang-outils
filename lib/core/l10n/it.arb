@@ -7,6 +7,18 @@
   "météo": "Meteo",
   "raccourcis": "Scorciatoie",
   "motdepasse": "Password",
+  "tache-recent": "Recenti",
+  "@tache-recent": {
+    "description": "the recent files section of the right click menu of the app icon"
+  },
+  "tache-outil": "Strumento",
+  "@tache-outil": {
+    "description": "the daily tools section of the right click menu of the app icon"
+  },
+  "tache-pdf": "PDF",
+  "@tache-pdf": {
+    "description": "the pdf features section of the right click menu of the app icon"
+  },
   "conjugaison": "Coniugazione",
   "conj-fr": "Coniugazione francese",
   "conj-pl": "Coniugazione polacca",

@@ -7,6 +7,18 @@
   "météo": "Meteorologia",
   "raccourcis": "Atalhos",
   "motdepasse": "Palavra-passe",
+  "tache-recent": "Recentes",
+  "@tache-recent": {
+    "description": "the recent files section of the right click menu of the app icon"
+  },
+  "tache-outil": "Ferramenta",
+  "@tache-outil": {
+    "description": "the daily tools section of the right click menu of the app icon"
+  },
+  "tache-pdf": "PDF",
+  "@tache-pdf": {
+    "description": "the pdf features section of the right click menu of the app icon"
+  },
   "conjugaison": "Conjugação",
   "conj-fr": "Conjugação francesa",
   "conj-pl": "Conjugação polaca",

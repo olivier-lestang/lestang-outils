@@ -7,6 +7,18 @@
   "météo": "天気",
   "raccourcis": "ショートカット",
   "motdepasse": "パスワード",
+  "tache-recent": "最近",
+  "@tache-recent": {
+    "description": "the recent files section of the right click menu of the app icon"
+  },
+  "tache-outil": "ツール",
+  "@tache-outil": {
+    "description": "the daily tools section of the right click menu of the app icon"
+  },
+  "tache-pdf": "PDF",
+  "@tache-pdf": {
+    "description": "the pdf features section of the right click menu of the app icon"
+  },
   "conjugaison": "動詞活用",
   "conj-fr": "フランス語動詞活用",
   "conj-pl": "ポーランド語動詞活用",

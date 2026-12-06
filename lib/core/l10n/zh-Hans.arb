@@ -7,6 +7,18 @@
   "météo": "天气",
   "raccourcis": "快捷方式",
   "motdepasse": "密码",
+  "tache-recent": "最近",
+  "@tache-recent": {
+    "description": "the recent files section of the right click menu of the app icon"
+  },
+  "tache-outil": "工具",
+  "@tache-outil": {
+    "description": "the daily tools section of the right click menu of the app icon"
+  },
+  "tache-pdf": "PDF",
+  "@tache-pdf": {
+    "description": "the pdf features section of the right click menu of the app icon"
+  },
   "conjugaison": "动词变位",
   "conj-fr": "法语动词变位",
   "conj-pl": "波兰语动词变位",

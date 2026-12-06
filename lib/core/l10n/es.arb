@@ -7,6 +7,18 @@
   "météo": "Tiempo",
   "raccourcis": "Atajos",
   "motdepasse": "Contraseña",
+  "tache-recent": "Recientes",
+  "@tache-recent": {
+    "description": "the recent files section of the right click menu of the app icon"
+  },
+  "tache-outil": "Herramienta",
+  "@tache-outil": {
+    "description": "the daily tools section of the right click menu of the app icon"
+  },
+  "tache-pdf": "PDF",
+  "@tache-pdf": {
+    "description": "the pdf features section of the right click menu of the app icon"
+  },
   "conjugaison": "Conjugación",
   "conj-fr": "Conjugación francesa",
   "conj-pl": "Conjugación polaca",

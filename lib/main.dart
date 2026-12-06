@@ -39,6 +39,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/numerals.dart' show kLatinFont, kFontFallback;
 import 'package:lestang_outils/features/maps/geo_maps.dart' show MapScreen, mapsUnloadLabels;
 import 'package:lestang_outils/features/maps/tile_store.dart' show tileStore;
+import 'package:lestang_outils/features/taskbar/taskbar_install.dart';
 import 'package:lestang_outils/features/tools/info.dart';
 import 'package:lestang_outils/features/tools/password.dart';
 import 'package:lestang_outils/features/tools/qr.dart';
@@ -162,6 +163,11 @@ Future<void> main(List<String> args) async {
         /* lot 193: the first run writes the two desktop shortcuts
            ( the editor and the toolbox, lot 213 ) */
         unawaited(ensureDesktopShortcuts(Platform.resolvedExecutable));
+        /* lot 262: the menu of the taskbar hangs on the icon of
+           the editor ( the runner answers the channel, lot 263 ),
+           the recent files of the reader and the labels of the
+           display language build it, the call never blocks */
+        unawaited(installTaskbarMenuFromPrefs());
       } else {
         handOver.handOver(arg ?? '');
         exit(0);
@@ -182,6 +188,10 @@ Future<void> main(List<String> args) async {
           }
         });
         if (arg != null) pdfHandOver.value = arg;
+        /* lot 262: the toolbox window hangs the same menu under
+           its own AppUserModel ID, the entries that carry the
+           --toolbox line already sit inside this role */
+        unawaited(installTaskbarMenuFromPrefs());
       } else {
         toolboxHandOver.handOver(arg ?? '');
         exit(0);
