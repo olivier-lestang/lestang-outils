@@ -995,8 +995,13 @@ class PdfRenderClient {
        the prefetch whatever the profile says */
     final ram = await machineRamMb();
     final tier = machineTierOf(ram, Platform.numberOfProcessors);
-    final onBattery = await powerSource() == PowerSource.battery;
-    final eco = await energySaverOn();
+    final batt = await batteryInfo();
+    final onBattery = batt != null
+        ? !batt.charging
+        : await powerSource() == PowerSource.battery;
+    /* lot 246: a machine on battery under the floor walks the
+       energy saver budgets whatever the switch says */
+    final eco = await energySaverOn() || await lowBatteryEco();
     var budgets = budgetsFor(tier, ram,
         poolSizeFor(Platform.numberOfProcessors),
         energySaver: eco);
@@ -1021,7 +1026,8 @@ class PdfRenderClient {
     renderDebugLog('pool start: ${shards.length} shard(s) for '
         '${Platform.numberOfProcessors} cores');
     renderDebugLog('machine profile: tier=$tier '
-        'ram=${ram ?? 'null'}MB battery=$onBattery eco=$eco '
+        'ram=${ram ?? 'null'}MB batt=${batt?.level} '
+        'battery=$onBattery eco=$eco '
         'pool=$size tile=${budgets.tileBudgetBytes} '
         'prefetch=${budgets.prefetch}');
     client._startMemoryWatch();

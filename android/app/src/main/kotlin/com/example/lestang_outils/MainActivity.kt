@@ -1,6 +1,8 @@
 package com.example.lestang_outils
 
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private val pending = ArrayList<String>()
+    private var sandboxChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
@@ -24,6 +27,37 @@ class MainActivity : FlutterActivity() {
                 val files = ArrayList(pending)
                 pending.clear()
                 result.success(files)
+            } else {
+                result.notImplemented()
+            }
+        }
+        /* lot 246: the os_sandbox channel answers the battery of
+           the machine on Android ( level and charging ), the Dart
+           side reads them for the auto energy saver under the floor;
+           the other methods stay unimplemented here ( the sandbox
+           of the worker lives on the desktops ) */
+        sandboxChannel = MethodChannel(
+            engine.dartExecutor.binaryMessenger, "os_sandbox")
+        sandboxChannel?.setMethodCallHandler { call, result ->
+            if (call.method == "battery") {
+                try {
+                    val bm = getSystemService(BATTERY_SERVICE)
+                        as BatteryManager
+                    val level = bm.getIntProperty(
+                        BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    val sticky = registerReceiver(
+                        null,
+                        IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val status = sticky?.getIntExtra(
+                        BatteryManager.EXTRA_STATUS, -1)
+                    val charging = status ==
+                        BatteryManager.BATTERY_STATUS_CHARGING ||
+                        status == BatteryManager.BATTERY_STATUS_FULL
+                    result.success(mapOf("level" to level,
+                        "charging" to charging))
+                } catch (e: Exception) {
+                    result.success(null)
+                }
             } else {
                 result.notImplemented()
             }
