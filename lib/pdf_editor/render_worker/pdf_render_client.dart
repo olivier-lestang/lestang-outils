@@ -54,11 +54,14 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'package:lestang_outils/core/design_log.dart';
+import 'package:lestang_outils/core/disk.dart';
 import 'package:lestang_outils/core/machine_profile.dart';
 import 'package:lestang_outils/core/memory.dart'
     show systemMemory, memoryLabel;
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/core/power.dart';
+import 'package:lestang_outils/core/security_log.dart'
+    show securityLog;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
@@ -1073,7 +1076,37 @@ class PdfRenderClient {
     _idleWalk = Timer.periodic(const Duration(seconds: 30), (_) {
       if (_disposed) return;
       _checkIdle();
+      /* lot 247: the idle pool walks its disk too: the sandbox
+         folders that crossed the cap prune their stale answers */
+      if (_idleSleeping) unawaited(_diskWalk());
     });
+  }
+
+  /* lot 247: the disk walk of the idle pool: the sandbox folders
+     grow with the tiles, above the cap the stale answers prune
+     and the security log keeps the event ( the prune walks the
+     idle pool alone, a pending answer never dies ) */
+  Future<void> _diskWalk() async {
+    var total = 0;
+    for (final s in _shards) {
+      total += await dirSizeBytes(s.workDir);
+    }
+    renderStats.update(sandboxBytes: total);
+    if (total <= kSandboxWarnBytes) return;
+    var freed = 0;
+    for (final s in _shards) {
+      freed += await pruneStaleFiles(
+          '${s.workDir}/out', const Duration(minutes: 10));
+      freed += await pruneStaleFiles(
+          '${s.workDir}/in', const Duration(minutes: 10));
+    }
+    final after = total - freed;
+    securityLog('sandbox folders ${memoryLabel(total)} -> '
+        '${memoryLabel(after < 0 ? 0 : after)}, pruned '
+        '${memoryLabel(freed)} of stale answers');
+    designDebugLog('disk walk: sandbox ${memoryLabel(total)}, '
+        'pruned ${memoryLabel(freed)}');
+    renderStats.update(sandboxBytes: after < 0 ? 0 : after);
   }
 
   void _checkIdle() {
