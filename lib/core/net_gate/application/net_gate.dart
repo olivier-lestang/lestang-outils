@@ -58,6 +58,7 @@ abstract class NetTransport {
     bool truncated = false,
     bool anyStatus = false,
   });
+}
 
 /// A refused url, a refused answer, a timeout, an oversized body.
 class NetException implements Exception {
@@ -106,7 +107,8 @@ class NetGate {
     final r = await transport.get(url,
         headers: headers,
         maxBytes: cap < policy.maxBytes ? cap : null,
-        truncated: truncated);
+        truncated: truncated,
+        anyStatus: anyStatus);
     /* a transport that stops without a window asked is a bug, an
        answer that stops inside its window is the answer */
     if (r.truncated && !truncated) {
