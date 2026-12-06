@@ -377,8 +377,6 @@ class Favicons {
       if (faviconInfraFailure(e)) rethrow;
       return null;
     }
-      return null;
-    }
   }
 
   Future<Uint8List?> _download(Uri u, List<Uri> queue) async {

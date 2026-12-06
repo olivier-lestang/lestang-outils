@@ -20,7 +20,7 @@ void main() {
   test('a dead worker or a timeout is infra, a verdict is not',
       () {
     expect(
-        faviconInfraFailure(NetException('net worker: worker died',
+        faviconInfraFailure(const NetException('net worker: worker died',
             infra: true)),
         isTrue);
     expect(faviconInfraFailure(TimeoutException('x')), isTrue);

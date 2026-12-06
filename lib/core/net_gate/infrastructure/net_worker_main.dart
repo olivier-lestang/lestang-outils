@@ -193,11 +193,12 @@ Future<void> _answerOne(File f, String workDir, String prefix, String token,
    error says its name in the design log then leaves ( the gate
    respawns the child ), a death without a line names the job and
    its memory ceiling */
-Future<void> runNetWorker(List<String> args) =>
-    runZonedGuarded(() => _netWorkerLoop(args), (e, s) {
-      designDebugLog('net worker: unhandled ($e)');
-      exit(70);
-    });
+Future<void> runNetWorker(List<String> args) async {
+  await runZonedGuarded(() => _netWorkerLoop(args), (e, s) {
+    designDebugLog('net worker: unhandled ($e)');
+    exit(70);
+  });
+}
 
 /// Reads the requests of the in/ folder, answers in out/, forever.
 /// The loop wakes every 20 ms, exits on a stop file, and answers a
