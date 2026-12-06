@@ -12,7 +12,7 @@ void main() {
   test('the argument filter keeps the real PDF alone', () {
     final base = Directory.systemTemp.path;
     final pdf =
-        File(base + Platform.pathSeparator + 'lot178-teste.pdf');
+        File('$base${Platform.pathSeparator}lot178-teste.pdf');
     pdf.writeAsStringSync('pdf');
     try {
       /* the flags of the engine stay out, a missing file never
@@ -27,7 +27,7 @@ void main() {
       /* the case of the extension never blocks the pass: an upper
          case .PDF is a real PDF when the file exists under this name */
       final upper =
-          File(base + Platform.pathSeparator + 'lot178-teste2.PDF');
+          File('$base${Platform.pathSeparator}lot178-teste2.PDF');
       upper.writeAsStringSync('pdf');
       try {
         expect(pdfFromArguments([upper.path]), upper.path);

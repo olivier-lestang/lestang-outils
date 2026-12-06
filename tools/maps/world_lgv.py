@@ -9,6 +9,9 @@ geles dans world-lgv.b64 ( gzip + base64, comme world-rivers.b64 ) :
     ( les Etats-Unis taguent en miles, le seuil monte a 240 km/h,
     l Acela reste la seule ligne du pays ), hors chantiers, depots
     et voies de service, simplifie a 0,01 degre ( Douglas-Peucker ) ;
+    les tuiles de la Chine couvrent aussi la cote du Sud-Est ( lot
+    215 ), le premier decoupage laissait Shanghai et Canton dans
+    le trou entre ses tuiles ;
   - le maglev de Shanghai, railway=monorail a 300 et 430 km/h, le
     SEUL maglev du monde en service commercial : le Chuo Shinkansen
     japonais vit comme chantier dans OSM, il ne grave rien ;
@@ -121,13 +124,17 @@ _cache = [None]
 # un pays : le seuil en km/h ( le mini est local, la requete sert
 # d un regex large puis le tri se fait ici ), puis ses boites (
 # sud, ouest, nord, est ) ; les gros pays passent en tuiles, les
-# troncons recoupes se dedupliquent par identifiant
+# troncons recoupes se dedupliquent par identifiant ; la Chine du
+# Sud-Est vivait dans le trou du premier decoupage ( Shanghai,
+# Canton ), deux tuiles de plus le ferment ( lot 215 )
 PAYS = {
     'Chine': (250, [(17.0, 73.0, 33.0, 112.0),
                     (25.0, 95.0, 39.0, 118.0),
                     (32.0, 105.0, 45.0, 127.0),
                     (35.0, 79.0, 47.0, 105.0),
-                    (38.0, 118.0, 52.0, 136.0)]),
+                    (38.0, 118.0, 52.0, 136.0),
+                    (20.0, 110.0, 28.0, 122.6),
+                    (27.0, 117.5, 33.0, 122.6)]),
     'Japon': (250, [(30.0, 129.0, 37.0, 137.0),
                     (35.0, 135.0, 42.0, 142.0),
                     (41.0, 140.0, 46.0, 146.0)]),

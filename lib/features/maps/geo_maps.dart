@@ -147,7 +147,8 @@ MapSettings franceSettings(bool light) => MapSettings(
         'sous-prefectures': 8,
         'villes': 7,
       },
-      Rect.fromLTRB((2.30 - 6.0) * 0.6918, 51.85, (2.30 + 6.0) * 0.6918, 41.35),
+      const Rect.fromLTRB(
+          (2.30 - 6.0) * 0.6918, 51.85, (2.30 + 6.0) * 0.6918, 41.35),
     );
 
 /* frames of the overseas territories: west longitude, north latitude,
@@ -270,7 +271,8 @@ MapSettings unionSettings(bool light) => MapSettings(
         'capitales': -1,
         'villes': 6,
       },
-      Rect.fromLTRB((15.0 - 23.0) * 0.6918, 67.0, (15.0 + 23.0) * 0.6918, 35.0),
+      const Rect.fromLTRB(
+          (15.0 - 23.0) * 0.6918, 67.0, (15.0 + 23.0) * 0.6918, 35.0),
     );
 
 /* the rulers of the world live outside the rectangle of the globe
@@ -396,8 +398,8 @@ class MapRulerPainter extends CustomPainter {
     canvas.drawRect(
         Rect.fromLTWH(0, _rulerH, _rulerW, size.height - _rulerH), bg);
     canvas.drawLine(
-        Offset(0, _rulerH), Offset(size.width, _rulerH), stroke);
-    canvas.drawLine(Offset(_rulerW, _rulerH),
+        const Offset(0, _rulerH), Offset(size.width, _rulerH), stroke);
+    canvas.drawLine(const Offset(_rulerW, _rulerH),
         Offset(_rulerW, size.height), stroke);
     /* the numbers of the strips live in small texts, the colour of
        the labels of the painter, in plain screen pixels */
@@ -416,7 +418,7 @@ class MapRulerPainter extends CustomPainter {
        the screen x where the true meridian crosses the strip ( lot
        153 ): the tick of the Equal Earth map used to sit at the
        equator and read one longitude for another at high latitudes */
-    final tickY = _rulerH * 0.65;
+    const tickY = _rulerH * 0.65;
     for (var r = -180.0; r < 180.0; r += 15) {
       final x = rulerLonTickX(r, tickY, fit, m,
           equalEarth: equalEarth, aspect: aspect);
@@ -1186,7 +1188,7 @@ class MapPainter extends CustomPainter {
       final st = e.value;
       if (map == 'union' &&
           (e.key.startsWith('membres-') || e.key.startsWith('autres-')) &&
-          !e.key.endsWith('-' + unionScale)) {
+          !e.key.endsWith('-$unionScale')) {
         continue;
       }
       if (map == 'union' && e.key.startsWith('membres-')) {
@@ -1227,7 +1229,7 @@ class MapPainter extends CustomPainter {
       final st = e.value;
       if (map == 'union' &&
           (e.key.startsWith('membres-') || e.key.startsWith('autres-')) &&
-          !e.key.endsWith('-' + unionScale)) {
+          !e.key.endsWith('-$unionScale')) {
         continue;
       }
       if (st.color.alpha == 0 && st.width == 0) continue;

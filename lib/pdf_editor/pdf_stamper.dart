@@ -773,14 +773,14 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
   /* the objects of every embedded font: the parent font of the
      Type0, its descendant, the descriptor, the stream of the
      outlines */
-  final _fontRefs = <String, PdfStampRef>{};
+  final fontRefs = <String, PdfStampRef>{};
   final fontObjs = <_FontObjects>[];
   for (final embed in embeds) {
     final type0Num = next++;
     final cidNum = next++;
     final descNum = next++;
     final fileNum = next++;
-    _fontRefs[embed.key] = PdfStampRef(type0Num, 0);
+    fontRefs[embed.key] = PdfStampRef(type0Num, 0);
     fontObjs.add(_FontObjects(embed, type0Num, cidNum, descNum,
         fileNum));
   }
@@ -849,7 +849,7 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
     fontsDict['LsF'] = fontRef;
     for (final embed in embeds) {
       fontsDict[pdfFontResourceName(embed.key)] =
-          _fontRefs[embed.key];
+          fontRefs[embed.key];
     }
     resDict['Font'] = fontsDict;
     var extg = resDict['ExtGState'];

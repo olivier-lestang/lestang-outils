@@ -49,7 +49,7 @@ const _perRow = <String, List<int>>{
 class ConjugationScreen extends StatefulWidget {
   final String language; // fr, en, es, de, it, pt
   final Translator translator;
-  ConjugationScreen(this.language, this.translator, {super.key});
+  const ConjugationScreen(this.language, this.translator, {super.key});
 
   @override
   State<ConjugationScreen> createState() => _ConjugationScreenState();
@@ -246,7 +246,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
               ),
             ),
           const SizedBox(height: 8),
-          if (!_verb.isEmpty && !j.knows(_withoutSe(_verb)))
+          if (_verb.isNotEmpty && !j.knows(_withoutSe(_verb)))
             Text(t('aucun-verbe'),
                 style:
                     const TextStyle(fontStyle: FontStyle.italic, fontSize: kFsBody)),

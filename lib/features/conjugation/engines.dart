@@ -142,7 +142,7 @@ typedef Tpl = Map<String, dynamic>;
 
 /* ---------------------------------------------------------------FRANCE */
 
-const _ETRE_B = [
+const _etreB = [
   'aller',
   'advenir',
   'apparaître',
@@ -163,7 +163,7 @@ const _ETRE_B = [
   'tomber',
   'venir'
 ];
-const _DUAL_B = [
+const _dualB = [
   'demeurer',
   'descendre',
   'monter',
@@ -172,7 +172,7 @@ const _DUAL_B = [
   'retourner',
   'sortir'
 ];
-const _PREF = [
+const _pref = [
   'con',
   'contre',
   'de',
@@ -191,8 +191,8 @@ const _PREF = [
   'sub',
   'sur'
 ];
-const _PERS_FR = ['je', 'tu', 'il·elle', 'nous', 'vous', 'ils·elles'];
-const _PERS_SUB_FR = [
+const _persFr = ['je', 'tu', 'il·elle', 'nous', 'vous', 'ils·elles'];
+const _persSubFr = [
   'que je',
   'que tu',
   "qu’il·qu’elle",
@@ -200,14 +200,14 @@ const _PERS_SUB_FR = [
   'que vous',
   "qu’ils·qu’elles"
 ];
-const _CLIT_FR = ['me', 'te', 'se', 'nous', 'vous', 'se'];
-final _VOWEL = RegExp(r'^[aeiouyéèêàâîôûh]');
+const _clitFr = ['me', 'te', 'se', 'nous', 'vous', 'se'];
+final _vowel = RegExp(r'^[aeiouyéèêàâîôûh]');
 
 bool _stripPrefix(String v, List<String> bases) {
   var w = v;
   while (w.isNotEmpty) {
     var cut = false;
-    for (final p in _PREF) {
+    for (final p in _pref) {
       if (w.length > p.length && w.startsWith(p)) {
         w = w.substring(p.length);
         cut = true;
@@ -221,13 +221,13 @@ bool _stripPrefix(String v, List<String> bases) {
 }
 
 bool etreFamily(String v) =>
-    _stripPrefix(v, _ETRE_B) || _stripPrefix(v, _DUAL_B);
-bool dualFamily(String v) => _stripPrefix(v, _DUAL_B);
+    _stripPrefix(v, _etreB) || _stripPrefix(v, _dualB);
+bool dualFamily(String v) => _stripPrefix(v, _dualB);
 
-String pronominalize(String v) => (_VOWEL.hasMatch(v) ? 's’' : 'se ') + v;
+String pronominalize(String v) => (_vowel.hasMatch(v) ? 's’' : 'se ') + v;
 
 String _elide(String person, String word) {
-  if (word.isEmpty || !_VOWEL.hasMatch(word)) return person;
+  if (word.isEmpty || !_vowel.hasMatch(word)) return person;
   if (person == 'je') return 'j’';
   if (person == 'que je') return 'que j’';
   return person;
@@ -236,7 +236,7 @@ String _elide(String person, String word) {
 String _elideClitic(String clitic, String word) {
   if ((clitic == 'me' || clitic == 'te' || clitic == 'se') &&
       word.isNotEmpty &&
-      _VOWEL.hasMatch(word)) {
+      _vowel.hasMatch(word)) {
     return '${clitic.substring(0, 1)}’';
   }
   return clitic;
@@ -334,8 +334,8 @@ class Fr {
       }
       String f2;
       if (clitic) {
-        final c = _elideClitic(_CLIT_FR[i], fx);
-        f2 = c == _CLIT_FR[i] ? '$c $fx' : c + fx;
+        final c = _elideClitic(_clitFr[i], fx);
+        f2 = c == _clitFr[i] ? '$c $fx' : c + fx;
       } else {
         f2 = fx;
       }
@@ -428,9 +428,9 @@ class Fr {
     final f = _forms(v);
     final usesEtre = clitic || etreFamily(v);
     final A = _auxiliary(usesEtre ? ':être' : ':avoir');
-    final per1 = _PERS_FR, per2 = _PERS_SUB_FR;
-    final impPer = ['(tu)', '(nous)', '(vous)'];
-    const P4 = [
+    final per1 = _persFr, per2 = _persSubFr;
+    const impPer = ['(tu)', '(nous)', '(vous)'];
+    const p4 = [
       'masculin singulier',
       'masculin pluriel',
       'féminin singulier',
@@ -510,7 +510,7 @@ class Fr {
          cells instead of the three empties of the data */
       Tense(
           'passé',
-          P4,
+          p4,
           f['pp']!.isNotEmpty && f['pp']![0] == 'été'
               ? List.filled(4, 'été')
               : f['pp']!,
@@ -571,8 +571,8 @@ class En {
 
 /* ---------------------------------------------------------------SPAIN */
 
-const _PERS_ES = ['yo', 'tú', 'él·ella', 'nosotros', 'vosotros', 'ellos·ellas'];
-const _PERS_SUB_ES = [
+const _persEs = ['yo', 'tú', 'él·ella', 'nosotros', 'vosotros', 'ellos·ellas'];
+const _persSubEs = [
   'que yo',
   'que tú',
   'que él·ella',
@@ -580,15 +580,15 @@ const _PERS_SUB_ES = [
   'que vosotros',
   'que ellos·ellas'
 ];
-const _IMP_PER_ES = [
+const _impPerEs = [
   '(tú)',
   '(nosotros)',
   '(vosotros)',
   '(usted)',
   '(ustedes)'
 ];
-const _CLIT_ES = ['me', 'te', 'se', 'nos', 'os', 'se'];
-const _ORD_IMP_ES = [0, 1, 3, 4, 2, 5];
+const _clitEs = ['me', 'te', 'se', 'nos', 'os', 'se'];
+const _ordImpEs = [0, 1, 3, 4, 2, 5];
 
 /* the conjugation group of a Spanish, Italian or Portuguese verb,
    from the ending of its infinitive: the plain ending counts three
@@ -762,7 +762,7 @@ class Es {
     final out = <String>[];
     for (var i = 0; i < 6; i++) {
       final fx = i < forms6.length ? forms6[i] : '';
-      out.add(fx.isEmpty ? '' : (clitic ? '${_CLIT_ES[i]} ' : '') + fx);
+      out.add(fx.isEmpty ? '' : (clitic ? '${_clitEs[i]} ' : '') + fx);
     }
     return out;
   }
@@ -786,9 +786,9 @@ class Es {
       }
       String rest;
       if (clitic) {
-        rest = '${_CLIT_ES[i]} $h $pp';
+        rest = '${_clitEs[i]} $h $pp';
       } else if (obj != null && ppClean.isNotEmpty) {
-        final person = clit!.startsWith('se') ? '${_CLIT_ES[i]} ' : '';
+        final person = clit!.startsWith('se') ? '${_clitEs[i]} ' : '';
         rest = '$person$obj $h $ppClean';
       } else {
         rest = pp.isEmpty ? '' : '$h $pp';
@@ -802,8 +802,8 @@ class Es {
     final out = <String>[];
     for (var i = 0; i < 5; i++) {
       final fx = i < imp.length ? imp[i] : '';
-      final c = _ORD_IMP_ES[i];
-      out.add(fx.isEmpty ? '' : (clitic && c > 0 ? '$fx-${_CLIT_ES[c]}' : fx));
+      final c = _ordImpEs[i];
+      out.add(fx.isEmpty ? '' : (clitic && c > 0 ? '$fx-${_clitEs[c]}' : fx));
     }
     return out;
   }
@@ -925,25 +925,25 @@ class Es {
           [pp.isEmpty ? '' : f['finPp4']![0]]),
     ]));
     moods.add(Mood('Indicativo', [
-      Tense('presente', _PERS_ES, _rows(f['pri']!, clitic), f['finPri']),
-      Tense('pretérito imperfecto', _PERS_ES, _rows(f['pii']!, clitic), f['finPii']),
-      Tense('pretérito perfecto simple', _PERS_ES, _rows(f['ifi']!, clitic), f['finIfi']),
-      Tense('futuro simple', _PERS_ES, _rows(f['fti']!, clitic), f['finFti']),
-      Tense('pretérito perfecto compuesto', _PERS_ES, _compound(H['pri']!, pp, clitic, clit), H['finPri']),
-      Tense('pretérito pluscuamperfecto', _PERS_ES, _compound(H['pii']!, pp, clitic, clit), H['finPii']),
-      Tense('pretérito anterior', _PERS_ES, _compound(H['ifi']!, pp, clitic, clit), H['finIfi']),
-      Tense('futuro compuesto', _PERS_ES, _compound(H['fti']!, pp, clitic, clit), H['finFti']),
+      Tense('presente', _persEs, _rows(f['pri']!, clitic), f['finPri']),
+      Tense('pretérito imperfecto', _persEs, _rows(f['pii']!, clitic), f['finPii']),
+      Tense('pretérito perfecto simple', _persEs, _rows(f['ifi']!, clitic), f['finIfi']),
+      Tense('futuro simple', _persEs, _rows(f['fti']!, clitic), f['finFti']),
+      Tense('pretérito perfecto compuesto', _persEs, _compound(H['pri']!, pp, clitic, clit), H['finPri']),
+      Tense('pretérito pluscuamperfecto', _persEs, _compound(H['pii']!, pp, clitic, clit), H['finPii']),
+      Tense('pretérito anterior', _persEs, _compound(H['ifi']!, pp, clitic, clit), H['finIfi']),
+      Tense('futuro compuesto', _persEs, _compound(H['fti']!, pp, clitic, clit), H['finFti']),
     ]));
     moods.add(Mood('Condicional', [
-      Tense('simple', _PERS_ES, _rows(f['cni']!, clitic), f['finCni']),
-      Tense('compuesto', _PERS_ES, _compound(H['cni']!, pp, clitic, clit), H['finCni']),
+      Tense('simple', _persEs, _rows(f['cni']!, clitic), f['finCni']),
+      Tense('compuesto', _persEs, _compound(H['cni']!, pp, clitic, clit), H['finCni']),
     ]));
     moods.add(Mood('Subjuntivo', [
-      Tense('presente', _PERS_SUB_ES, _rows(f['prs']!, clitic), f['finPrs']),
-      Tense('pretérito imperfecto', _PERS_SUB_ES, _rows(f['pis']!, clitic), f['finPis']),
-      Tense('futuro (arcaico)', _PERS_SUB_ES, _rows(f['fts']!, clitic), f['finFts']),
-      Tense('pretérito perfecto', _PERS_SUB_ES, _compound(H['prs']!, pp, clitic, clit), H['finPrs']),
-      Tense('pretérito pluscuamperfecto', _PERS_SUB_ES, _compound(H['pis']!, pp, clitic, clit), H['finPis']),
+      Tense('presente', _persSubEs, _rows(f['prs']!, clitic), f['finPrs']),
+      Tense('pretérito imperfecto', _persSubEs, _rows(f['pis']!, clitic), f['finPis']),
+      Tense('futuro (arcaico)', _persSubEs, _rows(f['fts']!, clitic), f['finFts']),
+      Tense('pretérito perfecto', _persSubEs, _compound(H['prs']!, pp, clitic, clit), H['finPrs']),
+      Tense('pretérito pluscuamperfecto', _persSubEs, _compound(H['pis']!, pp, clitic, clit), H['finPis']),
     ]));
     /* the pronominal verbs whose template leaves the imperative empty
        take the derived imperative of the plain base */
@@ -953,7 +953,7 @@ class Es {
         : _imperative(impVal, clitic);
     final impEnd = identical(imp, impVal) ? f['finImp']!.take(5).toList() : imp;
     moods.add(Mood('Imperativo', [
-      Tense('presente', _IMP_PER_ES, imp, impEnd),
+      Tense('presente', _impPerEs, imp, impEnd),
     ]));
     moods.add(Mood('Participio', [
       Tense('pasado',
@@ -1460,8 +1460,8 @@ class Pt {
 
 /* --------------------------------------------------------------GERMANY */
 
-const _PERS_DE = ['ich', 'du', 'er·sie·es', 'wir', 'ihr', 'sie·Sie'];
-const _IMP_PER_DE = ['(du)', '(ihr)', 'Sie'];
+const _persDe = ['ich', 'du', 'er·sie·es', 'wir', 'ihr', 'sie·Sie'];
+const _impPerDe = ['(du)', '(ihr)', 'Sie'];
 
 class De {
   final ConjSet set;
@@ -1507,22 +1507,22 @@ class De {
         p.length > 2 ? p[2] : '', p.length > 3 ? p[3] : 'h',
         p.length > 4 ? p[4] : '');
     final P = full(stem, c[0], sheet.sep);
-    final Rraw = full(stem, c[1], sheet.sep);
+    final rraw = full(stem, c[1], sheet.sep);
     /* the old second persons "lasest" and "aßest" give way to the
        modern "last" and "aßt" */
-    final R = Rraw.length > 1 && (Rraw[1] == 'lasest' || Rraw[1] == 'aßest')
+    final R = rraw.length > 1 && (rraw[1] == 'lasest' || rraw[1] == 'aßest')
         ? [
-            ...Rraw.take(1),
-            Rraw[1] == 'lasest' ? 'last' : 'aßt',
-            ...Rraw.skip(2)
+            ...rraw.take(1),
+            rraw[1] == 'lasest' ? 'last' : 'aßt',
+            ...rraw.skip(2)
           ]
-        : Rraw;
+        : rraw;
     final ptEndings = c.length > 1 &&
             (c[1].length > 1 ? c[1][1] == 'est' : false) &&
             (R.length > 1 && (R[1] == 'last' || R[1] == 'aßt'))
         ? [...c[1].take(1), 'st', ...c[1].skip(2)]
         : (c.length > 1 ? c[1] : const <String>[]);
-    final IMP = full(stem, c.length > 2 ? c[2] : const [], sheet.sep);
+    final imp = full(stem, c.length > 2 ? c[2] : const [], sheet.sep);
     final k2 = c.length > 3 ? c[3].join(',') : 'w';
     /* the Konjunktiv II of the verbs without a model of their own is
        the common "wuerde" periphrasis, never a copy of the Futur I */
@@ -1548,28 +1548,28 @@ class De {
           [sheet.pp.endsWith('t') ? 't' : '']),
     ]));
     moods.add(Mood('Indikativ', [
-      Tense('Präsens', _PERS_DE, P, c[0]),
-      Tense('Präteritum', _PERS_DE, R, ptEndings),
-      Tense('Perfekt', _PERS_DE, compound(_aux(auxName, 0), sheet.pp), _auxEnd(auxName, 0)),
-      Tense('Plusquamperfekt', _PERS_DE, compound(_aux(auxName, 1), sheet.pp), _auxEnd(auxName, 1)),
-      Tense('Futur I', _PERS_DE, compound(_aux('werden', 0), v), _auxEnd('werden', 0)),
+      Tense('Präsens', _persDe, P, c[0]),
+      Tense('Präteritum', _persDe, R, ptEndings),
+      Tense('Perfekt', _persDe, compound(_aux(auxName, 0), sheet.pp), _auxEnd(auxName, 0)),
+      Tense('Plusquamperfekt', _persDe, compound(_aux(auxName, 1), sheet.pp), _auxEnd(auxName, 1)),
+      Tense('Futur I', _persDe, compound(_aux('werden', 0), v), _auxEnd('werden', 0)),
       Tense(
           'Futur II',
-          _PERS_DE,
+          _persDe,
           compound(_aux('werden', 0),
               '${sheet.pp} ${sheet.aux == 's' ? 'sein' : 'haben'}'),
           _auxEnd('werden', 0)),
     ]));
     moods.add(Mood('Konjunktiv II', [
-      Tense('Präsens', _PERS_DE, W,
+      Tense('Präsens', _persDe, W,
           k2 == 'w' ? _auxEnd('werden', 0) : k2.split(',')),
-      Tense('Vergangenheit', _PERS_DE, compound(auxK2, sheet.pp),
+      Tense('Vergangenheit', _persDe, compound(auxK2, sheet.pp),
           sheet.aux == 's'
               ? const ['e', 'est', 'e', 'en', 't', 'en']
               : const ['e', 'est', 'e', 'en', 'et', 'en']),
     ]));
     moods.add(Mood('Imperativ', [
-      Tense('Präsens', _IMP_PER_DE, IMP, c.length > 2 ? c[2] : const []),
+      Tense('Präsens', _impPerDe, imp, c.length > 2 ? c[2] : const []),
     ]));
     moods.add(Mood('Partizip', [
       Tense('Partizip II', ['Partizip II'], [sheet.pp],
@@ -2701,11 +2701,11 @@ class ConjugTables {
    subjunctive(6):imperative(2):participle:gerund, ';' fields.
    SPDX-License-Identifier: MIT. */
 
-const _PERS_RO = ['eu', 'tu', 'el·ea', 'noi', 'voi', 'ei·ele'];
-const _PERS_IMP_RO = ['(tu)', '(voi)'];
-const _VIITOR_RO = ['voi', 'vei', 'va', 'vom', 'veți', 'vor'];
-const _COND_RO = ['aș', 'ai', 'ar', 'am', 'ați', 'ar'];
-const _PC_RO = ['am', 'ai', 'a', 'am', 'ați', 'au'];
+const _persRo = ['eu', 'tu', 'el·ea', 'noi', 'voi', 'ei·ele'];
+const _persImpRo = ['(tu)', '(voi)'];
+const _viitorRo = ['voi', 'vei', 'va', 'vom', 'veți', 'vor'];
+const _condRo = ['aș', 'ai', 'ar', 'am', 'ați', 'ar'];
+const _pcRo = ['am', 'ai', 'a', 'am', 'ați', 'au'];
 
 class Ro {
   final ConjSet set;
@@ -2746,8 +2746,8 @@ class Ro {
   List<Mood> render(String v) {
     final t = toks[v];
     if (t == null) return const [];
-    final P = _g(t, 1), I = _g(t, 2), R = _g(t, 3), PQ = _g(t, 4);
-    final S = _g(t, 5), IMP = _g(t, 6);
+    final P = _g(t, 1), I = _g(t, 2), R = _g(t, 3), pq = _g(t, 4);
+    final S = _g(t, 5), imp = _g(t, 6);
     final pp = t.c[7], ger = t.c[8];
     List<String> compound(List<String> aux) =>
         aux.map((a) => '$a $pp').toList();
@@ -2759,21 +2759,21 @@ class Ro {
       Tense('perfect', ['—'], ['a fi $pp'], [conjDerivedEnd(pp, v)]),
     ]));
     moods.add(Mood('Indicativ', [
-      Tense('prezent', _PERS_RO, P, conjCommonPrefixEnds(P)),
-      Tense('imperfect', _PERS_RO, I, conjCommonPrefixEnds(I)),
-      Tense('perfect simplu', _PERS_RO, R, conjCommonPrefixEnds(R)),
-      Tense('mai mult ca perfect', _PERS_RO, PQ, conjCommonPrefixEnds(PQ)),
-      Tense('perfect compus', _PERS_RO, compound(_PC_RO), _finPC),
-      Tense('viitor simplu', _PERS_RO, infinite(_VIITOR_RO), _finViitor),
+      Tense('prezent', _persRo, P, conjCommonPrefixEnds(P)),
+      Tense('imperfect', _persRo, I, conjCommonPrefixEnds(I)),
+      Tense('perfect simplu', _persRo, R, conjCommonPrefixEnds(R)),
+      Tense('mai mult ca perfect', _persRo, pq, conjCommonPrefixEnds(pq)),
+      Tense('perfect compus', _persRo, compound(_pcRo), _finPC),
+      Tense('viitor simplu', _persRo, infinite(_viitorRo), _finViitor),
     ]));
     moods.add(Mood('Condițional prezent', [
-      Tense('—', _PERS_RO, infinite(_COND_RO), _finCond),
+      Tense('—', _persRo, infinite(_condRo), _finCond),
     ]));
     moods.add(Mood('Conjunctiv', [
-      Tense('prezent', _PERS_RO, S, conjCommonPrefixEnds(S)),
+      Tense('prezent', _persRo, S, conjCommonPrefixEnds(S)),
     ]));
     moods.add(Mood('Imperativ', [
-      Tense('prezent', _PERS_IMP_RO, IMP, conjCommonPrefixEnds(IMP, max: 3)),
+      Tense('prezent', _persImpRo, imp, conjCommonPrefixEnds(imp, max: 3)),
     ]));
     moods.add(Mood('Participiu', [
       Tense('trecut', ['—'], [pp], [conjDerivedEnd(pp, v)]),
@@ -2837,10 +2837,10 @@ class Pl {
         ? p3.substring(stem.length)
         : '';
     if (vowel) {
-      s2 = stem + 'sz';
+      s2 = '${stem}sz';
       s3 = stem;
-      p1 = stem + 'my';
-      p2 = stem + 'cie';
+      p1 = '${stem}my';
+      p2 = '${stem}cie';
       ends = [end1, 'sz', '', 'my', 'cie', endP3];
     } else {
       final der = stem[stem.length - 1];
@@ -2850,16 +2850,16 @@ class Pl {
               const ['sz', 'ż', 'cz', 'rz']
                   .contains(stem.substring(stem.length - 2)));
       if (eseries) {
-        s2 = _spell(stem + 'esz');
-        s3 = _spell(stem + 'e');
-        p1 = _spell(stem + 'emy');
-        p2 = _spell(stem + 'ecie');
+        s2 = _spell('${stem}esz');
+        s3 = _spell('${stem}e');
+        p1 = _spell('${stem}emy');
+        p2 = _spell('${stem}ecie');
         ends = [end1, 'esz', 'e', 'emy', 'ecie', endP3];
       } else {
-        s2 = stem + 'isz';
-        s3 = stem + 'i';
-        p1 = stem + 'imy';
-        p2 = stem + 'icie';
+        s2 = '${stem}isz';
+        s3 = '${stem}i';
+        p1 = '${stem}imy';
+        p2 = '${stem}icie';
         ends = [end1, 'isz', 'i', 'imy', 'icie', endP3];
       }
     }
@@ -2884,20 +2884,20 @@ class Pl {
   static List<String> _past(SlTok t) {
     final w = t.c[3], v = t.c[4];
     final base = w.substring(0, w.length - 1); // without the final ł
-    final nv = base + 'ły';
+    final nv = '${base}ły';
     return [
-      base + 'łem', base + 'łam', base + 'łeś', base + 'łaś',
-      w, w + 'a', w + 'o',
-      v + 'śmy', nv + 'śmy', v + 'ście', nv + 'ście', v, nv
+      '${base}łem', '${base}łam', '${base}łeś', '${base}łaś',
+      w, '${w}a', '${w}o',
+      '${v}śmy', '${nv}śmy', '${v}ście', '${nv}ście', v, nv
     ];
   }
 
   static List<String> _cond(SlTok t) {
     final w = t.c[3], v = t.c[4];
-    final nv = w.substring(0, w.length - 1) + 'ły';
+    final nv = '${w.substring(0, w.length - 1)}ły';
     return [
-      w + 'bym', w + 'abym', w + 'byś', w + 'abyś', w + 'by', w + 'aby', w + 'oby',
-      v + 'byśmy', nv + 'byśmy', v + 'byście', nv + 'byście', v + 'by', nv + 'by'
+      '${w}bym', '${w}abym', '${w}byś', '${w}abyś', '${w}by', '${w}aby', '${w}oby',
+      '${v}byśmy', '${nv}byśmy', '${v}byście', '${nv}byście', '${v}by', '${nv}by'
     ];
   }
 
@@ -2963,7 +2963,7 @@ class Pl {
     final imp2 = t.c[5];
     mood.add(Mood('Tryb rozkazujący', [
       Tense('czas teraźniejszy', _perImp,
-          [imp2, imp2 + 'my', imp2 + 'cie'], const ['', 'my', 'cie'])
+          [imp2, '${imp2}my', '${imp2}cie'], const ['', 'my', 'cie'])
     ]));
     return mood;
   }
@@ -3030,7 +3030,7 @@ class Cs {
 
   static List<String> _present(SlTok t) {
     final s1 = t.c[1], s3 = t.c[2], p3 = t.c[3];
-    return [s1, s3 + 'š', s3, s3 + 'me', s3 + 'te', p3];
+    return [s1, '${s3}š', s3, '${s3}me', '${s3}te', p3];
   }
 
   /// Czech present endings: by longest common prefix of the six forms,
@@ -3048,7 +3048,7 @@ class Cs {
   static List<String> _past(SlTok t) {
     final w = t.c[4], v = t.c[5];
     final base = w.substring(0, w.length - 1); // without the final l
-    final nv = v.substring(0, v.length - 1) + 'y';
+    final nv = '${v.substring(0, v.length - 1)}y';
     return [
       '$w jsem', '$base${'la'} jsem', '$w jsi', '$base${'la'} jsi',
       w, '$base${'la'}', '$base${'lo'}',
@@ -3088,7 +3088,7 @@ class Cs {
   static List<String> _cond(SlTok t) {
     final w = t.c[4], v = t.c[5];
     final base = w.substring(0, w.length - 1);
-    final nv = v.substring(0, v.length - 1) + 'y';
+    final nv = '${v.substring(0, v.length - 1)}y';
     return [
       '$w bych', '$base${'la'} bych', '$w bys', '$base${'la'} bys',
       '$w by', '$base${'la'} by', '$base${'lo'} by',
@@ -3120,11 +3120,11 @@ class Cs {
     final imp2 = t.c[6];
     String i1, i2;
     if (imp2.endsWith('i')) {
-      i1 = imp2.substring(0, imp2.length - 1) + 'ěme';
-      i2 = imp2.substring(0, imp2.length - 1) + 'ěte';
+      i1 = '${imp2.substring(0, imp2.length - 1)}ěme';
+      i2 = '${imp2.substring(0, imp2.length - 1)}ěte';
     } else {
-      i1 = imp2 + 'me';
-      i2 = imp2 + 'te';
+      i1 = '${imp2}me';
+      i2 = '${imp2}te';
     }
     mood.add(Mood('Rozkazovací způsob',
         [Tense('přítomný', _perImp, [imp2, i1, i2],

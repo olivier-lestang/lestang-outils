@@ -39,17 +39,17 @@ class SandboxCommand {
   /// in its working directory, no network at all ( lot 195: a profile
   /// with netAccess allows network* instead ).
   static String seatbelt(SandboxProfile p, String exe) {
-    String sub(String dir) => '(subpath ' + quote(dir) + ')';
+    String sub(String dir) => '(subpath ${quote(dir)})';
     final reads = <String>[
       for (final d in p.readDirs) sub(d),
       sub('/usr/lib'),
       sub('/System/Library'),
-      '(literal ' + quote(exe) + ')',
+      '(literal ${quote(exe)})',
     ];
     return '(version 1)(deny default)(allow process-fork)'
-        '(allow process-exec (literal ' + quote(exe) + '))'
-        '(allow file-read* ' + reads.join(' ') + ')'
-        '(allow file-write* ' + sub(p.workDir) + ')'
+        '(allow process-exec (literal ${quote(exe)}))'
+        '(allow file-read* ${reads.join(' ')})'
+        '(allow file-write* ${sub(p.workDir)})'
         + (p.netAccess ? '(allow network*)' : '(deny network*)');
   }
 
@@ -79,5 +79,5 @@ class SandboxCommand {
   /// Quotes a path for the seatbelt profile, the odd characters
   /// become spaces ( the paths of the app hold none ).
   static String quote(String s) =>
-      '"' + s.replaceAll(RegExp(r'[\\"]'), ' ') + '"';
+      '"${s.replaceAll(RegExp(r'[\\"]'), ' ')}"';
 }

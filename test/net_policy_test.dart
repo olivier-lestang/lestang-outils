@@ -22,7 +22,7 @@ class _Fake implements NetTransport {
 class _Failing implements NetTransport {
   @override
   Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
-    throw NetException('no network in the test');
+    throw const NetException('no network in the test');
   }
 }
 

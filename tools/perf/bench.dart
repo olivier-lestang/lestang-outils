@@ -7,10 +7,11 @@
    with the RAM sampled by ProcessInfo.currentRss, and one JSON per
    ( machine, pass ) in the shape of annexe A.
    The raw text handed to scanDocInfo is the text of the app
-   worker: the file bytes read as latin1 plus the inflated
-   streams. P2b scans the structural skeleton ( the file text minus
-   the stream contents, the text R2 would scan ): the measurable
-   proxy of R2 today, through the same scanDocInfo.
+   worker of the lots before 217: the file bytes read as latin1
+   plus the inflated streams. P2b scans the REAL skeleton of the
+   repo ( lib/pdf_editor/render_worker/pdf_skeleton.dart, lot 217
+   R2 ): the exact structural text the worker of the app scans
+   today, through the same scanDocInfo.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
@@ -18,7 +19,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import '../../lib/features/pdf_docinfo/domain/doc_info.dart';
+import 'package:lestang_outils/features/pdf_docinfo/domain/doc_info.dart';
+import 'package:lestang_outils/pdf_editor/render_worker/pdf_skeleton.dart'
+    show pdfSkeleton;
 import 'perf_common.dart';
 
 double _r2(num x) => (x * 100).round() / 100;
@@ -123,23 +126,10 @@ String _fullRaw(String raw, List<int> bytes, List<_Seg> segs) {
   return buf.toString();
 }
 
-/// The structural skeleton of a file: the latin1 text with the
-/// stream contents excised. A marker that lives here is
-/// structural; a marker that lives only in the raw text is noise
-/// of the compressed streams ( the logic of the pdf.js v2
-/// classifier of the previous campaign ).
-String _skeleton(String raw, List<_Seg> segs) {
-  if (segs.isEmpty) return raw;
-  final buf = StringBuffer();
-  var pos = 0;
-  for (final seg in segs) {
-    if (seg.start < pos) continue;
-    buf.write(raw.substring(pos, seg.start));
-    pos = seg.end > seg.start ? seg.end : seg.start;
-  }
-  if (pos < raw.length) buf.write(raw.substring(pos));
-  return buf.toString();
-}
+/* lot 217 ( R2 ): _skeleton, the measurable proxy of the
+   skeleton, left with the real implementation. P2b and the noise
+   classification call pdfSkeleton of the repo now, the numbers
+   measure the exact text the worker of the app scans. */
 
 /// Lists the PDF files below a root, deterministic order, with
 /// their sizes. [skipStressPrefix] excludes the stress subtree of
@@ -284,7 +274,7 @@ Future<void> _runWorker(Map<String, Object?> cfg, SendPort port) async {
 Future<void> _warmup(
     SendPort port, String passe, String corpusDir, List<String> paths) async {
   port.send({'type': 'log', 'text': 'warmup: $kWarmupS s, rejected'});
-  final budget = const Duration(seconds: kWarmupS);
+  const budget = Duration(seconds: kWarmupS);
   final sw = Stopwatch()..start();
   if (passe == 'P0') {
     while (sw.elapsed < budget) {
@@ -302,11 +292,11 @@ Future<void> _warmup(
       final b = File(p).readAsBytesSync();
       if (passe == 'P1') continue;
       final raw = latin1.decode(b);
-      final segs = _streamSegments(raw);
       if (passe == 'P2b') {
-        scanDocInfo(_skeleton(raw, segs));
+        /* lot 217 ( R2 ): the REAL skeleton of the repo */
+        scanDocInfo(pdfSkeleton(raw, b));
       } else {
-        scanDocInfo(_fullRaw(raw, b, segs));
+        scanDocInfo(_fullRaw(raw, b, _streamSegments(raw)));
       }
     } on Object {
       /* warmup tolerates everything */
@@ -338,7 +328,8 @@ _OpResult _opP2b(String path) {
   final p = Stopwatch()..start();
   final b = File(path).readAsBytesSync();
   final raw = latin1.decode(b);
-  final skel = _skeleton(raw, _streamSegments(raw));
+  /* lot 217 ( R2 ): the exact text the worker of the app scans */
+  final skel = pdfSkeleton(raw, b);
   p.stop();
   final s = Stopwatch()..start();
   final info = scanDocInfo(skel);
@@ -412,7 +403,9 @@ Future<Map<String, Object?>> _lotRun(
       if (classifyNoise && res.risk != DocRisk.none) {
         final b = File(paths[i]).readAsBytesSync();
         final raw = latin1.decode(b);
-        final skel = _skeleton(raw, _streamSegments(raw));
+        /* lot 217 ( R2 ): the exact skeleton of the repo tells
+           which alert the R2 scan would have killed */
+        final skel = pdfSkeleton(raw, b);
         var anyStream = false;
         void mark(List<String> markers) {
           var structural = false;
@@ -956,7 +949,8 @@ void _writeJson({
 
   File(out).parent.createSync(recursive: true);
   File(out)
-      .writeAsStringSync('${JsonEncoder.withIndent('  ').convert(json)}\n');
+      .writeAsStringSync(
+          '${const JsonEncoder.withIndent('  ').convert(json)}\n');
   stdout.writeln('');
   stdout.writeln('pass $passe done: ${json['files']} files, '
       '${json['duration_s']} s, ${json['throughput_fs']} files/s');

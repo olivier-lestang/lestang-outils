@@ -85,7 +85,7 @@ const kBadgeLineHeight = 18.0;
 class DictionaryBadge extends StatelessWidget {
   final DictionaryRef ref;
   final Translator t;
-  const DictionaryBadge(this.ref, this.t);
+  const DictionaryBadge(this.ref, this.t, {super.key});
 
   @override
   Widget build(BuildContext context) {

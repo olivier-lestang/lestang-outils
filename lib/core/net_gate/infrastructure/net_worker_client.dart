@@ -196,7 +196,7 @@ class NetWorkerClient implements NetTransport {
     final r = await _send({
       'cmd': 'httpget',
       'url': url,
-      if (headers != null) 'headers': headers,
+      'headers': ?headers,
     });
     if (r['ok'] != true) {
       throw NetException('net worker: ${r['error'] ?? 'failed'}');

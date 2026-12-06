@@ -5,7 +5,7 @@
    SPDX-License-Identifier: MIT. */
 
 /// The dart define that pins the SHA-256 of the release binary at
-/// build time: --dart-define=APP_BUILD_SHA256=<hex>.
+/// build time: --dart-define=APP_BUILD_SHA256=`<hex>`.
 const String kBuildHashDefine = 'APP_BUILD_SHA256';
 
 /// The hash pinned at build time, empty in a dev build.

@@ -200,7 +200,7 @@ String createShortcutScript(
     String arguments = '',
     String icon = ''}) {
   /* single quotes double inside a PowerShell single quoted string */
-  String q(String s) => "'" + s.replaceAll("'", "''") + "'";
+  String q(String s) => "'${s.replaceAll("'", "''")}'";
   final dir = exe.replaceAll(RegExp(r'\\[^\\]+$'), '');
   return """
 \$lnk = ${q(lnk)}

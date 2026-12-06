@@ -584,7 +584,8 @@ void _addBox(List<List<double>> boxes, List<List<double>> overlay) {
 DisputedState disputedState(Map<String, String> conflicts) {
   final boxes = <List<double>>[];
   final dotted = <List<List<double>>>[];
-  final c = (String k) => conflicts[k] ?? '';
+
+  String c(String k) => conflicts[k] ?? '';
   /* Crimea: Ukrainian view, the peninsula is connected to the
      mainland, no border; Russian view, the isthmus border is drawn;
      neutral, the isthmus is dotted ( WM_DISPUTED of the web ) */

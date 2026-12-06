@@ -22,7 +22,7 @@ class IntegrityPorts {
 /// The real ports: the os_sandbox native channel where it exists.
 IntegrityPorts integrityPorts() {
   if (Platform.isWindows) {
-    return IntegrityPorts(
+    return const IntegrityPorts(
         selfCheck: selfCheckNative, logEvent: logSecurityEventNative);
   }
   /* no native channel: a dev or non Windows build, the check

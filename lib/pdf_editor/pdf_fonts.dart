@@ -457,7 +457,7 @@ class PdfTtfFont {
     if (entries.isEmpty) {
       /* the empty map still writes one valid segment: the reader
          wants the shape of the table */
-      entries.add(MapEntry(0xffff, 0));
+      entries.add(const MapEntry(0xffff, 0));
     }
     /* the segments: the neighbours pack, the runs where the glyph
        rises with the character read as a delta, the others read

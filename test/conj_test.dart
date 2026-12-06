@@ -529,11 +529,9 @@ void _verify() {
       cell('cs', 'psát', 'Oznamovací způsob', 'minulý', 1) == 'psala jsem' &&
           cell('cs', 'psát', 'Podmiňovací způsob', 'přítomný', 1) ==
               'psala bych',
-      'cs feminine past psát (got: ' +
-          cell('cs', 'psát', 'Oznamovací způsob', 'minulý', 1).toString() +
-          ' / ' +
-          cell('cs', 'psát', 'Podmiňovací způsob', 'přítomný', 1).toString() +
-          ')');
+      'cs feminine past psát (got: '
+          '${cell('cs', 'psát', 'Oznamovací způsob', 'minulý', 1)} / '
+          '${cell('cs', 'psát', 'Podmiňovací způsob', 'přítomný', 1)}');
   // exceptional verbs (verbatim forms from the Wiktionary)
   expect_(cell('pl', 'zobaczyć', 'Tryb oznajmujący', 'czas przyszły', 0) == 'zobaczę' &&
       cell('pl', 'zobaczyć', 'Tryb oznajmujący', 'czas przeszły', 5) == 'zobaczyła',

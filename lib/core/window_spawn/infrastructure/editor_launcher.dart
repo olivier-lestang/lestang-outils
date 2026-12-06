@@ -90,7 +90,7 @@ const String kToolsLauncherIconAsset = 'assets/icon/app-icon.icns.b64';
 const String kLegacyEditorLauncherName = 'Lestang - Éditeur PDF';
 
 /// The root of the .app bundle that carries the executable [exe]
-/// on macOS ( <bundle>/Contents/MacOS/<binary> ), null when the
+/// on macOS ( `<bundle>/Contents/MacOS/<binary>` ), null when the
 /// path does not walk the bundle layout.
 String? macAppBundleRootOf(String exe) {
   final List<String> parts = exe.split('/');

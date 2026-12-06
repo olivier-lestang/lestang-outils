@@ -491,7 +491,7 @@ int _tableOf(PdfTtfFont f, String tag) {
 
 int _locaOf(PdfTtfFont f, int gid) {
   final d = f.data;
-  final dir = 12;
+  const dir = 12;
   final count = (d[4] << 8) | d[5];
   var locaAt = -1;
   for (var i = 0; i < count; i++) {

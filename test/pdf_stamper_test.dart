@@ -32,7 +32,7 @@ Uint8List _classic({bool encrypted = false}) {
     7: '<< /Length 2 >>\nstream\nET\nendstream',
   };
   if (encrypted) bodies[8] = '<< /Filter /Standard /V 1 >>';
-  final out0 = '%PDF-1.4\n';
+  const out0 = '%PDF-1.4\n';
   var out = out0;
   final offsets = <int, int>{};
   for (final e in bodies.entries) {
@@ -55,7 +55,7 @@ Uint8List _classic({bool encrypted = false}) {
    layout, the entries cut from the /W widths, no compression ):
    the stamper reads it and stamps it the same. */
 Uint8List _xrefStream() {
-  final header = '%PDF-1.5\n';
+  const header = '%PDF-1.5\n';
   final bodies = <int, String>{
     2: '<< /Type /Catalog /Pages 3 0 R >>',
     3: '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
@@ -67,10 +67,10 @@ Uint8List _xrefStream() {
      generation, six objects of four bytes ( the free seat and the
      five live ones ) */
   const w = 4, count = 6;
-  final obj1Head =
+  const obj1Head =
       '1 0 obj\n<< /Type /XRef /Size 6 /W [1 2 1] /Root 2 0 R '
       '/Length ${w * count} >>\nstream\n';
-  final obj1Tail = '\nendstream\nendobj\n';
+  const obj1Tail = '\nendstream\nendobj\n';
   final obj1Len = obj1Head.length + w * count + obj1Tail.length;
   final at1 = header.length;
   final offsets = <int, int>{};

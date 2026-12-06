@@ -159,7 +159,7 @@ Future<void> runNetWorker(List<String> args) async {
     stderr.writeln('usage: $kNetWorkerArg <workDir> [token]');
     exit(64);
   }
-  final policy = const NetPolicy();
+  const policy = NetPolicy();
   final inDir = Directory('$workDir/in');
   final outDir = Directory('$workDir/out');
   inDir.createSync(recursive: true);

@@ -122,7 +122,7 @@ void main() {
 
   test('the runner stays silent when the app is the default', () async {
     final notifier = FakeNotifier();
-    final exe = 'C:\\lestang_outils.exe';
+    const exe = 'C:\\lestang_outils.exe';
     final runner = BootCheckRunner(
       check: CheckPdfDefaultUseCase(FakeRegistry({
         kPdfExtensionKey: kPdfProgId,

@@ -87,8 +87,8 @@ class PdfHandOver {
   PdfHandOver([this.channel = '']) {
     final base = Directory.systemTemp.path;
     final sep = Platform.pathSeparator;
-    _lockFile = File(base + sep + 'lestang-outils$channel.lock');
-    _requestFile = File(base + sep + 'lestang-outils$channel-open.txt');
+    _lockFile = File('$base${sep}lestang-outils$channel.lock');
+    _requestFile = File('$base${sep}lestang-outils$channel-open.txt');
   }
 
   /// The suffix of the lock and request files, '' for the main app.
@@ -192,14 +192,14 @@ Future<bool> registerPdfReader() async {
   const progId = 'LestangOutils.pdf';
   const appName = 'Lestang Outils';
   final runs = <List<String>>[
-    ['add', 'HKCU\\Software\\Classes\\' + progId, '/ve', '/t',
+    ['add', 'HKCU\\Software\\Classes\\$progId', '/ve', '/t',
         'REG_SZ', '/d', pdfProgIdName(lang), '/f'],
     ['add',
-        'HKCU\\Software\\Classes\\' + progId + '\\DefaultIcon',
-        '/ve', '/t', 'REG_SZ', '/d', exe + ',0', '/f'],
+        'HKCU\\Software\\Classes\\$progId\\DefaultIcon',
+        '/ve', '/t', 'REG_SZ', '/d', '${exe},0', '/f'],
     ['add',
-        'HKCU\\Software\\Classes\\' + progId + '\\shell\\open\\command',
-        '/ve', '/t', 'REG_SZ', '/d', '"' + exe + '" "%1"', '/f'],
+        'HKCU\\Software\\Classes\\$progId\\shell\\open\\command',
+        '/ve', '/t', 'REG_SZ', '/d', '"$exe" "%1"', '/f'],
     ['add', 'HKCU\\Software\\Clestang\\Capabilities', '/v',
         'ApplicationName', '/t', 'REG_SZ', '/d', appName, '/f'],
     ['add', 'HKCU\\Software\\Clestang\\Capabilities', '/v',

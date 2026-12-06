@@ -82,25 +82,37 @@ int conjTenseTint(String name) {
   }
   if (n.contains('compose') || n.contains('compuesto') ||
       n.contains('composto') || n.contains('compus') ||
-      n.contains('prossimo')) return 4;
+      n.contains('prossimo')) {
+    return 4;
+  }
   if (n.contains('plus') || n.contains('trapassato') ||
-      n.contains('mais-que') || n.contains('mult ca')) return 5;
+      n.contains('mais-que') || n.contains('mult ca')) {
+    return 5;
+  }
   if (n.contains('futur') || n.contains('futuro') || n.contains('viitor') ||
-      n.contains('przyszły') || n.contains('budoucí')) return 3;
+      n.contains('przyszły') || n.contains('budoucí')) {
+    return 3;
+  }
   if (n.contains('simple') || n.contains('simplu') || n.contains('remoto')) {
     return 2;
   }
   if (n.contains('imparfait') || n.contains('imperfecto') ||
-      n.contains('imperfetto') || n.contains('imperfect')) return 1;
+      n.contains('imperfetto') || n.contains('imperfect')) {
+    return 1;
+  }
   if (n.contains('present') || n.contains('présent') ||
       n.contains('präsens') || n.contains('prezent') ||
-      n.contains('přítomný') || n.contains('teraźniejszy')) return 0;
+      n.contains('přítomný') || n.contains('teraźniejszy')) {
+    return 0;
+  }
   if (n.contains('passe') || n.contains('passé') ||
       n.contains('parfait') || n.contains('perfekt') ||
       n.contains('perfecto') || n.contains('passato') ||
       n.contains('pasado') || n.contains('präteritum') ||
       n.contains('przeszły') || n.contains('minulý') ||
-      n.contains('perfect') || n.contains('trecut')) return 8;
+      n.contains('perfect') || n.contains('trecut')) {
+    return 8;
+  }
   return 9;
 }
 
@@ -150,7 +162,7 @@ List<Highlight> conjTokenPieces(String tok, String end) {
     for (var m = 0; m < tv.length; m++) {
       final p2 = conjSplitEnd(tv[m], fv[m]);
       if (p2.end == null) return [Highlight(tok, null)];
-      out.add(m == 0 ? p2 : Highlight('/' + p2.plain, p2.end));
+      out.add(m == 0 ? p2 : Highlight('/${p2.plain}', p2.end));
     }
     return out;
   }
@@ -186,11 +198,11 @@ List<Highlight> conjFormPieces(String v, String end) {
           for (var q = 0; q < attempt.length; q++) {
             final p = attempt[q];
             out.add(q == 0 && j > 0
-                ? Highlight(' ' + p.plain, p.end)
+                ? Highlight(' ${p.plain}', p.end)
                 : p);
           }
         } else {
-          out.add(Highlight(m > 0 ? ' ' + toks[m] : toks[m], null));
+          out.add(Highlight(m > 0 ? ' ${toks[m]}' : toks[m], null));
         }
       }
       return out;

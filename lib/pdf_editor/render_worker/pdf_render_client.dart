@@ -655,7 +655,7 @@ class PdfRenderClient {
          ( a worker that died mid write ) never reaches the gpu */
       if (p.length != w * h * 4) {
         renderDebugLog('raw refused: ${p.length} bytes for '
-            '${w}x${h}');
+            '${w}x$h');
         return null;
       }
       return PdfRawTile(p, w, h);
@@ -752,7 +752,9 @@ class PdfRenderClient {
     if (_timer == null &&
         _watchdog == null &&
         _watch == null &&
-        _safety == null) return;
+        _safety == null) {
+      return;
+    }
     await _die();
   }
 }

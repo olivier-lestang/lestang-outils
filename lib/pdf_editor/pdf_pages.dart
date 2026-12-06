@@ -49,7 +49,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui show Image, PixelFormat, decodeImageFromPixels;
-import 'dart:ui' show Offset, Rect;
 import 'package:flutter/rendering.dart'
     show RenderBox, RenderRepaintBoundary;
 
@@ -1554,47 +1553,48 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return CallbackShortcuts(
         bindings: {
-          SingleActivator(LogicalKeyboardKey.escape): _closeZoom,
+          const SingleActivator(LogicalKeyboardKey.escape): _closeZoom,
           /* the lot 174 walks the bar from the keyboard: the
              digits pick their tool, Ctrl + Z undoes, Delete
              removes the selected mark, Ctrl + C and Ctrl + V
              copy and paste it across the pages */
-          SingleActivator(LogicalKeyboardKey.digit1): () =>
+          const SingleActivator(LogicalKeyboardKey.digit1): () =>
               _pickTool(PdfMarkTool.select),
-          SingleActivator(LogicalKeyboardKey.digit2): () =>
+          const SingleActivator(LogicalKeyboardKey.digit2): () =>
               _pickTool(PdfMarkTool.text),
-          SingleActivator(LogicalKeyboardKey.digit3): () =>
+          const SingleActivator(LogicalKeyboardKey.digit3): () =>
               _pickTool(PdfMarkTool.rect),
-          SingleActivator(LogicalKeyboardKey.digit4): () =>
+          const SingleActivator(LogicalKeyboardKey.digit4): () =>
               _pickTool(PdfMarkTool.ellipse),
-          SingleActivator(LogicalKeyboardKey.digit5): () =>
+          const SingleActivator(LogicalKeyboardKey.digit5): () =>
               _pickTool(PdfMarkTool.line),
-          SingleActivator(LogicalKeyboardKey.digit6): () =>
+          const SingleActivator(LogicalKeyboardKey.digit6): () =>
               _pickTool(PdfMarkTool.arrow),
-          SingleActivator(LogicalKeyboardKey.digit7): () =>
+          const SingleActivator(LogicalKeyboardKey.digit7): () =>
               _pickTool(PdfMarkTool.highlight),
-          SingleActivator(LogicalKeyboardKey.digit8): () =>
+          const SingleActivator(LogicalKeyboardKey.digit8): () =>
               _pickTool(PdfMarkTool.freehand),
-          SingleActivator(LogicalKeyboardKey.digit9): () =>
+          const SingleActivator(LogicalKeyboardKey.digit9): () =>
               _pickTool(PdfMarkTool.redact),
-          SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+          const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
               _undoMark,
-          SingleActivator(LogicalKeyboardKey.keyY, control: true):
+          const SingleActivator(LogicalKeyboardKey.keyY, control: true):
               _redoMark,
-          SingleActivator(LogicalKeyboardKey.delete): _deleteSelected,
-          SingleActivator(LogicalKeyboardKey.keyC, control: true):
+          const SingleActivator(LogicalKeyboardKey.delete): _deleteSelected,
+          const SingleActivator(LogicalKeyboardKey.keyC, control: true):
               _copyMark,
-          SingleActivator(LogicalKeyboardKey.keyV, control: true):
+          const SingleActivator(LogicalKeyboardKey.keyV, control: true):
               _pasteMark,
           /* the lot 186: the search opens from the keyboard and
              the print walks the pages of the run */
-          SingleActivator(LogicalKeyboardKey.keyF, control: true):
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
               _toggleSearch,
-          SingleActivator(LogicalKeyboardKey.keyP, control: true): _print,
+          const SingleActivator(LogicalKeyboardKey.keyP, control: true):
+              _print,
           /* lot 205: the arrows walk the pages of the zoom */
-          SingleActivator(LogicalKeyboardKey.arrowLeft):
+          const SingleActivator(LogicalKeyboardKey.arrowLeft):
               () => _walkZoomPage(-1),
-          SingleActivator(LogicalKeyboardKey.arrowRight):
+          const SingleActivator(LogicalKeyboardKey.arrowRight):
               () => _walkZoomPage(1),
         },
         child: Focus(
@@ -3699,7 +3699,7 @@ const VerticalDivider(width: 6),
     final marks = [
       for (final k in _marks)
         if (k.page == m.uid) k,
-      if (_draft != null) _draft!,
+      ?_draft,
     ];
 
       Widget layer = CustomPaint(
@@ -4620,7 +4620,7 @@ const VerticalDivider(width: 6),
         if (i >= 0) {
           final tab = _tabs[i];
           old = List.of(tab.docs);
-          tab.docs..clear();
+          tab.docs.clear();
           if (doc != null) tab.docs.add(doc);
           tab.docPaths..clear()..add(path);
           tab.pages = [
@@ -4870,7 +4870,7 @@ const VerticalDivider(width: 6),
             !name.toLowerCase().endsWith('.ttf')) {
           continue;
         }
-        final stop = name.indexOf(RegExp('[-\[]'));
+        final stop = name.indexOf(RegExp(r'[-\[]'));
         final fontKey = stop > 0
             ? name.substring(0, stop)
             : name.substring(0, name.length - 4);

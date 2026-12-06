@@ -98,7 +98,7 @@ List<ManifestEntry> loadManifest(String corpusDir) {
 String sha256HexOf(List<int> bytes) => sha256.convert(bytes).toString();
 
 /// The deterministic score of one file for a fixed draw: the first
-/// 8 bytes of sha256( "<seed>:<relpath>" ) folded into one
+/// 8 bytes of sha256( `<seed>:<relpath>` ) folded into one
 /// integer ( the fold wraps around 2^63, it only serves the
 /// ordering ). Same manifest + same seed = same draw on every
 /// machine, whatever the enumeration order of the walker.

@@ -91,7 +91,7 @@ void _make(String corpus, String root, String pdfDir) {
   File('$corpus/manifest.json')
       .writeAsStringSync('[\n${lines.join(',\n')}\n]\n');
   File('$corpus/manifest-summary.json').writeAsStringSync(
-      '${JsonEncoder.withIndent('  ').convert(<String, Object?>{
+      '${const JsonEncoder.withIndent('  ').convert(<String, Object?>{
         'files': files.length,
         'bytes': total,
         'pdf_dir': pdfDir,
@@ -124,16 +124,15 @@ void _verify(String corpus, int seed, int sample) {
     final f = File('$corpus/${e.relpath}');
     if (!f.existsSync()) {
       missing++;
-      if (firstProblem == null) firstProblem = '${e.relpath} ( missing )';
+      firstProblem ??= '${e.relpath} ( missing )';
       continue;
     }
     final size = f.statSync().size;
     actualBytes += size;
     if (size != e.bytes) {
       sizeMismatch++;
-      if (firstProblem == null) {
-        firstProblem = '${e.relpath} ( manifest ${e.bytes} B, disk $size B )';
-      }
+      firstProblem ??=
+          '${e.relpath} ( manifest ${e.bytes} B, disk $size B )';
     }
   }
   stdout.writeln('  missing: $missing, size mismatches: $sizeMismatch');
@@ -147,7 +146,7 @@ void _verify(String corpus, int seed, int sample) {
     final hex = sha256HexOf(f.readAsBytesSync());
     if (hex != e.sha256) {
       hashMismatch++;
-      if (firstProblem == null) firstProblem = '${e.relpath} ( sha256 )';
+      firstProblem ??= '${e.relpath} ( sha256 )';
     }
   }
   stdout.writeln('  sha256 mismatches: $hashMismatch');

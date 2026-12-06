@@ -216,7 +216,7 @@ void main() {
   group('the new marks of the lot 186', () {
     test('the polygon closes its run, the dashed stroke writes d', () {
       final plain = pdfMarkContent([
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.polygon,
             page: 1,
             points: [0, 0, 10, 0, 10, 10, 0, 10])
@@ -224,7 +224,7 @@ void main() {
       expect(plain, contains('h S'));
       expect(plain, isNot(contains('[4 3] 0 d')));
       final dashed = pdfMarkContent([
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.polygon,
             page: 1,
             dashed: true,
@@ -236,14 +236,14 @@ void main() {
 
     test('the cloud draws its scallops closed', () {
       final c = pdfMarkContent([
-        PdfMarkModel(type: PdfMarkType.cloud, page: 1, x: 10, y: 20, w: 100, h: 50)
+        const PdfMarkModel(type: PdfMarkType.cloud, page: 1, x: 10, y: 20, w: 100, h: 50)
       ], pageW: 595, pageH: 842);
       expect(c, contains('h S'));
     });
 
     test('the double arrow heads both ends', () {
       final a = pdfMarkContent([
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.arrow2,
             page: 1,
             points: [0, 0, 100, 0])
@@ -254,7 +254,7 @@ void main() {
 
     test('the stamp frames its text', () {
       final st = pdfMarkContent([
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.stamp,
             page: 1,
             x: 5,

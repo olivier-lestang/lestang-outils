@@ -301,7 +301,7 @@ const _tempStops = <List<num>>[
 ];
 
 Color tempColor(double c) {
-  final stops = _tempStops;
+  const stops = _tempStops;
   if (c <= stops.first[0]) return Color(stops.first[1].toInt());
   if (c >= stops.last[0]) return Color(stops.last[1].toInt());
   for (var i = 0; i < stops.length - 1; i++) {
@@ -401,16 +401,14 @@ Future<dynamic> _json(Uri u, {Map<String, String>? headers}) async {
    and their probability of rain; the hourly codes keep the worst
    sky of the hours left in the day for the row of today */
 Future<WeatherReading> _loadOpenMeteo(WeatherCity v, String target) async {
-  final d = await _json(Uri.parse('https://api.open-meteo.com/v1/' +
-      target +
-      '?latitude=' +
-      v.lat.toString() +
-      '&longitude=' +
-      v.lon.toString() +
-      '&current=temperature_2m,weather_code' +
-      '&hourly=weather_code' +
-      '&daily=weather_code,temperature_2m_max,temperature_2m_min,' +
-      'precipitation_probability_max,wind_gusts_10m_max' +
+  final d = await _json(Uri.parse(
+      'https://api.open-meteo.com/v1/$target'
+      '?latitude=${v.lat}'
+      '&longitude=${v.lon}'
+      '&current=temperature_2m,weather_code'
+      '&hourly=weather_code'
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,'
+      'precipitation_probability_max,wind_gusts_10m_max'
       '&forecast_days=7&timezone=auto'));
   final c = _get(d, 'current') as Map<String, dynamic>;
   final q = _get(d, 'daily') as Map<String, dynamic>;
@@ -766,7 +764,9 @@ int _jmaCode(int c) {
       c == 411 ||
       c == 413 ||
       c == 414 ||
-      c == 416) return 73;
+      c == 416) {
+    return 73;
+  }
   if (c >= 500 && c <= 503) return 77;
   if (c == 600 ||
       c == 601 ||
@@ -774,7 +774,9 @@ int _jmaCode(int c) {
       c == 604 ||
       c == 607 ||
       c == 608 ||
-      c == 609) return 95;
+      c == 609) {
+    return 95;
+  }
   return 3;
 }
 
@@ -1327,11 +1329,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
   Future<void> _loadOffset(WeatherCity v) async {
     if (_offsets.containsKey(v.key())) return;
     try {
-      final d = await _json(Uri.parse('https://api.open-meteo.com/v1/' +
-          'forecast?latitude=' +
-          v.lat.toString() +
-          '&longitude=' +
-          v.lon.toString() +
+      final d = await _json(Uri.parse(
+          'https://api.open-meteo.com/v1/'
+          'forecast?latitude=${v.lat}'
+          '&longitude=${v.lon}'
           '&current=temperature_2m&timezone=auto'));
       final o = _get(d, 'utc_offset_seconds');
       if (o is num && mounted) {
