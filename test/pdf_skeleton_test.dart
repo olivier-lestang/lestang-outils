@@ -122,5 +122,30 @@ void main() {
       final skel = pdfSkeleton(raw, raw.codeUnits);
       expect(scanDocInfo(skel).title, 'Dora');
     });
+
+    test('the scan window keeps the small files whole', () {
+      final b = List<int>.generate(100, (i) => i);
+      expect(scanWindow(b, head: 8, tail: 4), b);
+    });
+
+    test('the scan window caps the head and the tail', () {
+      final b = List<int>.generate(100, (i) => i);
+      final w = scanWindow(b, head: 8, tail: 4);
+      expect(w.length, 12);
+      expect(w.sublist(0, 8), b.sublist(0, 8));
+      expect(w.sublist(8), b.sublist(96));
+    });
+
+    test('the capped window keeps the trailer, drops the middle', () {
+      final head = '1 0 obj\n<< >> endobj\n'.codeUnits;
+      final tail = 'trailer\n<< /Encrypt 5 0 R >>'.codeUnits;
+      final mid = '/JS'.codeUnits;
+      final b = [...head, ...List.filled(64, 65), ...mid, ...tail];
+      final w = scanWindow(b, head: head.length, tail: tail.length);
+      final skel = pdfSkeleton(String.fromCharCodes(w), w);
+      final i = scanDocInfo(skel);
+      expect(i.encrypted, isTrue);
+      expect(i.javascript, isFalse);
+    });
   });
 }
