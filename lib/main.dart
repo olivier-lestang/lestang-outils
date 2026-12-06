@@ -18,6 +18,7 @@ import 'package:window_manager/legacy.dart';
 import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/card_registry.dart';
 import 'package:lestang_outils/core/desktop_shortcuts.dart';
+import 'package:lestang_outils/core/favicon_smoke.dart';
 import 'package:lestang_outils/core/launch_modes.dart';
 import 'package:lestang_outils/core/net_gate/net_gate.dart' show runNetWorker;
 import 'package:lestang_outils/core/database.dart' as db;
@@ -116,6 +117,13 @@ Future<void> main(List<String> args) async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
+
+  /* lot 269: the favicon smoke of the debug runs, the exe walks
+     the hundred most visited sites and design-debug.log says
+     which icons answered, the release ignores the argument */
+  if (kDebugMode && args.contains(kFaviconSmokeArg)) {
+    exit(await runFaviconSmoke());
+  }
 
   /* lot 264: the lot 214 dressed the exe with its own name, the
      folder of the preferences moved with the identity and the
