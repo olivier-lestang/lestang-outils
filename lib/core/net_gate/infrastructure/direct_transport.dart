@@ -21,7 +21,15 @@ class DirectTransport implements NetTransport {
   final http.Client _client = http.Client();
 
   @override
-  Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
+  Future<NetResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    int? maxBytes,
+    bool truncated = false,
+  }) async {
+    /* lot 257: the per-call cap tightens the policy, the window
+       stops the stream at the cap instead of refusing the answer */
+    final cap = maxBytes ?? policy.maxBytes;
     var current = url;
     var redirects = 0;
     while (true) {
@@ -48,12 +56,19 @@ class DirectTransport implements NetTransport {
       }
       final chunks = <int>[];
       var total = 0;
+      var over = false;
       try {
         await for (final c in res.stream.timeout(policy.timeout)) {
           total += c.length;
-          if (total > policy.maxBytes) {
-            throw NetException(
-                'body over ${policy.maxBytes} bytes: $current');
+          if (total > cap) {
+            /* lot 257: a windowed call keeps its cap and closes the
+               stream, the download stops there */
+            if (!truncated) {
+              throw NetException('body over $cap bytes: $current');
+            }
+            over = true;
+            chunks.addAll(c.sublist(0, c.length - (total - cap)));
+            break;
           }
           chunks.addAll(c);
         }
@@ -66,6 +81,7 @@ class DirectTransport implements NetTransport {
         body: Uint8List.fromList(chunks),
         contentType: res.headers['content-type'],
         finalUrl: current,
+        truncated: over,
       );
     }
   }

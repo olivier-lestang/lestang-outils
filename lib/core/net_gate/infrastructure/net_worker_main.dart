@@ -41,13 +41,15 @@ List<List<File>> netPassWaves(List<File> files) {
 
 /// One HTTP answer as a JSON map for the parent process.
 Map<String, dynamic> _responseToMap(HttpClientResponse res, Uint8List body,
-    String finalUrl) {
+    String finalUrl, bool truncated) {
   return {
     'ok': true,
     'status': res.statusCode,
     'body': base64Encode(body),
     'contentType': res.headers.value(HttpHeaders.contentTypeHeader),
     'finalUrl': finalUrl,
+    /* lot 257: a windowed answer says so, the client tells the gate */
+    if (truncated) 'truncated': true,
   };
 }
 
@@ -56,8 +58,17 @@ Map<String, dynamic> _responseToMap(HttpClientResponse res, Uint8List body,
 /// loop of the worker ( lot 210 ): its keep-alive pool carries the
 /// dns lookup and the tls handshake of a whole refresh, the client
 /// per call of the lot 195 paid them again for every city.
-Future<Map<String, dynamic>> _httpGet(String url,
-    Map<String, String>? headers, NetPolicy policy, HttpClient client) async {
+Future<Map<String, dynamic>> _httpGet(
+  String url, {
+  Map<String, String>? headers,
+  NetPolicy policy,
+  HttpClient client,
+  int? maxBytes,
+  bool truncated = false,
+}) async {
+  /* lot 257: the per-call cap tightens the policy, the window stops
+     the stream at the cap instead of refusing the answer */
+  final cap = maxBytes ?? policy.maxBytes;
   var current = url;
   var redirects = 0;
   try {
@@ -81,14 +92,31 @@ Future<Map<String, dynamic>> _httpGet(String url,
       }
       final chunks = <int>[];
       var total = 0;
+      var over = false;
       await for (final c in res.timeout(policy.timeout)) {
         total += c.length;
-        if (total > policy.maxBytes) {
-          return {'ok': false, 'error': 'body over ${policy.maxBytes} bytes'};
+        if (total > cap) {
+          /* lot 257: a windowed call keeps its cap and closes the
+             stream, the download stops there */
+          if (!truncated) {
+            return {'ok': false, 'error': 'body over $cap bytes'};
+          }
+          over = true;
+          chunks.addAll(c.sublist(0, c.length - (total - cap)));
+          break;
         }
         chunks.addAll(c);
       }
-      final map = _responseToMap(res, Uint8List.fromList(chunks), current);
+      if (over) {
+        /* a windowed answer stops inside its window: the head is
+           the answer, the status stays honest */
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          return {'ok': false, 'error': 'answer refused (${res.statusCode})'};
+        }
+        return _responseToMap(res, Uint8List.fromList(chunks), current, true);
+      }
+      final map =
+          _responseToMap(res, Uint8List.fromList(chunks), current, false);
       if (!policy.responseAllowed(res.statusCode, total)) {
         return {'ok': false, 'error': 'answer refused (${res.statusCode}, $total bytes)'};
       }
@@ -126,13 +154,17 @@ Future<void> _answerOne(File f, String workDir, String prefix, String token,
         res = {'ok': false, 'error': 'no url'};
       } else {
         final h = r['headers'];
+        final mb = r['maxBytes'];
         res = await _httpGet(
-            url,
-            h is Map
-                ? h.map((k, v) => MapEntry('$k', '$v'))
-                : null,
-            policy,
-            client);
+          url,
+          headers: h is Map
+              ? h.map((k, v) => MapEntry('$k', '$v'))
+              : null,
+          policy: policy,
+          client: client,
+          maxBytes: mb is int ? mb : null,
+          truncated: r['truncated'] == true,
+        );
       }
     } else {
       res = {'ok': false, 'error': 'unknown cmd'};

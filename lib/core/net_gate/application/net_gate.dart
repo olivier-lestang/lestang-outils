@@ -16,6 +16,7 @@ class NetResponse {
     required this.body,
     required this.finalUrl,
     this.contentType,
+    this.truncated = false,
   });
 
   /// The HTTP status of the answer.
@@ -29,14 +30,29 @@ class NetResponse {
 
   /// The content type of the answer, when the server told one.
   final String? contentType;
+
+  /// The body stopped at the cap of a windowed call ( lot 257 ):
+  /// the caller asked for the head of a voluminous answer, the
+  /// transport closed the stream at the cap and answers the bytes
+  /// it read.
+  final bool truncated;
 }
 
 /// The transport behind the gate: the confined worker on the desktop,
 /// a direct client elsewhere or as a fallback.
 abstract class NetTransport {
   /// Fetches [url], the policy of the gate already accepted it ( the
-  /// transport re-checks anyway, defense in depth ).
-  Future<NetResponse> get(String url, {Map<String, String>? headers});
+  /// transport re-checks anyway, defense in depth ). A call may
+  /// tighten the cap of its answer ([maxBytes]) and ask for a window
+  /// ([truncated], lot 257 ): a windowed transport stops the stream
+  /// at the cap and answers the bytes it read instead of refusing
+  /// the whole answer.
+  Future<NetResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    int? maxBytes,
+    bool truncated = false,
+  });
 }
 
 /// A refused url, a refused answer, a timeout, an oversized body.
@@ -58,14 +74,43 @@ class NetGate {
   final NetPolicy policy;
 
   /// Fetches [url] when the policy allows it and the answer answers
-  /// 2xx under the cap, throws a NetException otherwise.
-  Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
+  /// 2xx under the cap, throws a NetException otherwise. A call may
+  /// tighten the cap of its answer ([maxBytes], never above the
+  /// policy) and ask for a window ([truncated]): a voluminous page
+  /// then answers its first bytes instead of nothing ( lot 257 ).
+  Future<NetResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    int? maxBytes,
+    bool truncated = false,
+  }) async {
+    /* the per-call cap only tightens, the policy stays the ceiling
+       of every call */
+    var cap = policy.maxBytes;
+    final mb = maxBytes;
+    if (mb != null && mb < cap) cap = mb;
     final v = policy.checkUrl(url);
     if (v != NetVerdict.allowed) {
       throw NetException('url refused ($v): $url');
     }
-    final r = await transport.get(url, headers: headers);
-    if (!policy.responseAllowed(r.status, r.body.length)) {
+    final r = await transport.get(url,
+        headers: headers,
+        maxBytes: cap < policy.maxBytes ? cap : null,
+        truncated: truncated);
+    /* a transport that stops without a window asked is a bug, an
+       answer that stops inside its window is the answer */
+    if (r.truncated && !truncated) {
+      throw NetException('answer truncated without a window: $url');
+    }
+    if (r.truncated) {
+      if (r.status < 200 || r.status >= 300 || r.body.length > cap) {
+        throw NetException(
+            'answer refused (${r.status}, ${r.body.length} bytes): $url');
+      }
+      return r;
+    }
+    if (!policy.responseAllowed(r.status, r.body.length) ||
+        r.body.length > cap) {
       throw NetException(
           'answer refused (${r.status}, ${r.body.length} bytes): $url');
     }

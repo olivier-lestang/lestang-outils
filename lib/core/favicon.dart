@@ -30,9 +30,26 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
 import 'package:lestang_outils/core/ico.dart';
+import 'package:lestang_outils/core/image_edge.dart' show imageEdgeOf;
 import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
 import 'package:lestang_outils/core/raster.dart';
+
+/* lot 257: the page of a shortcut reads through a window: the icon
+   links and the title live in the <head> of the document, a
+   voluminous site still serves them inside the window and the
+   download stops there ( the transport closes the stream ). One
+   icon candidate walks under its own cap: a real icon never weighs
+   megabytes, a hostile answer never lands whole. */
+const int kFaviconPageWindow = 256 * 1024;
+const int kFaviconMaxBytes = 2 * 1024 * 1024;
+
+/* the canvas an icon may declare: a favicon renders inside the
+   badge of 46 pixels of its tile, a thousand is already generous,
+   and a small file that declares a giant one asks a decoder for
+   gigabytes ( the decompression bomb ) */
+const int kIconMaxEdge = 1024;
 
 /* the icon links of a page, best first: the svg vector, then the
    apple-touch icons, then the sizes; every address resolved
@@ -210,7 +227,15 @@ class Favicons {
        gate and every one was re-checked, the base of the page is the
        final url, the icon links resolve against the final host */
     try {
-      final r = await netGate().get(url, headers: _headers);
+      final r = await netGate().get(url,
+          headers: _headers,
+          maxBytes: kFaviconPageWindow,
+          truncated: true);
+      /* lot 257: the icon links and the title live in the head, a
+         voluminous site still serves them inside the window */
+      if (r.truncated) {
+        designDebugLog('favicon: the page of $url stops at its window');
+      }
       final base = Uri.tryParse(r.finalUrl) ?? start;
       if (looksLikeHtml(r.body)) {
         return (
@@ -220,7 +245,10 @@ class Favicons {
         );
       }
       return (html: null, base: base, status: r.status);
-    } catch (_) {
+    } catch (e) {
+      /* lot 257: the refusal says why in the design log, the
+         ladder of the last resort keeps its silence */
+      designDebugLog('favicon: the page of $url refused ($e)');
       return (html: null, base: start, status: 0);
     }
   }
@@ -295,7 +323,8 @@ class Favicons {
         return b == null ? null : convertIcon(b);
       }
       /* lot 195: the download walks through the network gate too */
-      final r = await netGate().get(u.toString(), headers: _headers);
+      final r = await netGate().get(u.toString(),
+          headers: _headers, maxBytes: kFaviconMaxBytes);
       final png = convertIcon(r.body);
       if (png != null) return png;
       /* the failed candidate answers an error page: its icon links
@@ -308,7 +337,10 @@ class Favicons {
         }
       }
       return null;
-    } catch (_) {
+    } catch (e) {
+      /* lot 257: a candidate that the policy or the cap refuses is
+         the everyday life of the ladder, the design log says which */
+      designDebugLog('favicon: candidate $u refused ($e)');
       return null;
     }
   }
@@ -337,22 +369,40 @@ const _headers = {
 };
 
 /* the sniffed bytes of a candidate: the png, jpeg, gif and webp
-   pass through, the ico decodes, the svg rasterizes */
-/// Converts a downloaded icon ( ico, png, svg ) to PNG bytes, null when impossible.
+   pass through once their header declares a sane canvas, the ico
+   decodes under its edge, the svg rasterizes under its shapes */
+/// Converts a downloaded icon ( ico, png, svg ) to PNG bytes, null
+/// when impossible or oversized ( lot 257 ).
 Uint8List? convertIcon(Uint8List b) {
   bool at(int i, int v) => b.length > i && b[i] == v;
-  if (at(0, 0x89) && at(1, 0x50) && at(2, 0x4e) && at(3, 0x47)) return b;
-  if (at(0, 0xff) && at(1, 0xd8) && at(2, 0xff)) return b;
-  if (at(0, 0x47) && at(1, 0x49) && at(2, 0x46)) return b;
+  /* lot 257: the raster formats that pass through declare their
+     canvas first: a header that hides its size or announces a giant
+     one never reaches the decoder of the display ( the
+     decompression bomb pays its memory nowhere ) */
+  bool edgeOk() {
+    final e = imageEdgeOf(b);
+    return e != null && e <= kIconMaxEdge;
+  }
+  if (at(0, 0x89) && at(1, 0x50) && at(2, 0x4e) && at(3, 0x47)) {
+    return edgeOk() ? b : null;
+  }
+  if (at(0, 0xff) && at(1, 0xd8) && at(2, 0xff)) {
+    return edgeOk() ? b : null;
+  }
+  if (at(0, 0x47) && at(1, 0x49) && at(2, 0x46)) {
+    return edgeOk() ? b : null;
+  }
   if (at(0, 0x52) &&
       at(1, 0x49) &&
       at(2, 0x46) &&
       at(3, 0x46) &&
       at(8, 0x57) &&
       at(9, 0x45)) {
-    return b;
+    return edgeOk() ? b : null;
   }
-  if (at(0, 0) && at(1, 0) && at(2, 1) && at(3, 0)) return icoToPng(b);
+  if (at(0, 0) && at(1, 0) && at(2, 1) && at(3, 0)) {
+    return icoToPng(b, maxEdge: kIconMaxEdge);
+  }
   final s = utf8.decode(b, allowMalformed: true).trimLeft();
   if (s.startsWith('<')) return rasterizeSvgToPng(s);
   return null;

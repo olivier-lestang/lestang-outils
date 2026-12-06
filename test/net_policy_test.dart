@@ -13,7 +13,12 @@ class _Fake implements NetTransport {
   final NetResponse answer;
   int calls = 0;
   @override
-  Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
+  Future<NetResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    int? maxBytes,
+    bool truncated = false,
+  }) async {
     calls++;
     return answer;
   }
@@ -21,8 +26,39 @@ class _Fake implements NetTransport {
 
 class _Failing implements NetTransport {
   @override
-  Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
+  Future<NetResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    int? maxBytes,
+    bool truncated = false,
+  }) async {
     throw const NetException('no network in the test');
+  }
+}
+
+/* lot 257: a fake that answers a windowed body: it records what the
+   gate passed ( the cap, the window ) and answers a fixed body */
+class _Window implements NetTransport {
+  _Window(this.bodyBytes, {this.answerTruncated = true});
+  final int bodyBytes;
+  final bool answerTruncated;
+  int? seenMaxBytes;
+  bool sawWindow = false;
+  @override
+  Future<NetResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    int? maxBytes,
+    bool truncated = false,
+  }) async {
+    seenMaxBytes = maxBytes;
+    sawWindow = truncated;
+    return NetResponse(
+      status: 200,
+      body: Uint8List(bodyBytes),
+      finalUrl: url,
+      truncated: answerTruncated,
+    );
   }
 }
 
@@ -137,5 +173,40 @@ void main() {
     expect(schemeAllowed('mailto:a@b.c'), isFalse);
     expect(domainOf('https://www.Example.COM/a'), 'example.com');
     expect(urlAllows(urlAllowAdd([], 'Example.com'), 'example.COM'), isTrue);
+  });
+
+  test('a windowed call accepts a truncated answer', () async {
+    final w = _Window(256 * 1024);
+    final g = NetGate(w);
+    final r = await g.get('https://example.com/big',
+        maxBytes: 256 * 1024, truncated: true);
+    expect(r.truncated, isTrue);
+    expect(w.sawWindow, isTrue);
+    expect(w.seenMaxBytes, 256 * 1024);
+  });
+
+  test('a plain call never accepts a truncated answer', () async {
+    final g = NetGate(_Window(1024));
+    await expectLater(g.get('https://example.com/big'),
+        throwsA(isA<NetException>()));
+  });
+
+  test('a per-call cap tightens the policy, never raises it', () async {
+    final tight = _Window(64);
+    await NetGate(tight).get('https://example.com/x',
+        maxBytes: 64, truncated: true);
+    expect(tight.seenMaxBytes, 64);
+    final raised = _Window(64);
+    await NetGate(raised).get('https://example.com/y',
+        maxBytes: 64 * 1024 * 1024, truncated: true);
+    /* a cap above the policy arrives as the policy itself: null */
+    expect(raised.seenMaxBytes, isNull);
+  });
+
+  test('a tightened cap refuses the body that walks over it', () async {
+    final g = NetGate(_Window(4096, answerTruncated: false));
+    await expectLater(
+        g.get('https://example.com/x', maxBytes: 1024),
+        throwsA(isA<NetException>()));
   });
 }

@@ -146,9 +146,15 @@ void main() {
     expect(links[2], Uri.parse('https://example.com/favicon.ico'));
   });
 
-  test('the sniffing keeps the png bytes and asks the ico', () {
-    const png = [0x89, 0x50, 0x4e, 0x47, 1, 2, 3];
-    expect(convertIcon(Uint8List.fromList(png)), png);
+  test('the sniffing keeps a sane png and refuses the hidden canvas', () {
+    /* lot 257: the pass-through asks its header first, a png that
+       hides its canvas never reaches a decoder */
+    final png = pngBytes(8, 8, Uint8List(8 * 8 * 4));
+    expect(convertIcon(png), png);
+    expect(
+        convertIcon(
+            Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])),
+        isNull);
     expect(convertIcon(Uint8List.fromList([1, 2, 3, 4])), isNull);
   });
 

@@ -192,11 +192,20 @@ class NetWorkerClient implements NetTransport {
   }
 
   @override
-  Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
+  Future<NetResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    int? maxBytes,
+    bool truncated = false,
+  }) async {
     final r = await _send({
       'cmd': 'httpget',
       'url': url,
       'headers': ?headers,
+      /* lot 257: the per-call cap and the window ride along, the
+         worker tightens its stream and may answer a windowed body */
+      if (maxBytes != null) 'maxBytes': maxBytes,
+      'truncated': truncated,
     });
     if (r['ok'] != true) {
       throw NetException('net worker: ${r['error'] ?? 'failed'}');
@@ -207,6 +216,7 @@ class NetWorkerClient implements NetTransport {
       body: body is String ? base64Decode(body) : Uint8List(0),
       contentType: r['contentType'] is String ? r['contentType'] as String : null,
       finalUrl: r['finalUrl'] is String ? r['finalUrl'] as String : url,
+      truncated: r['truncated'] == true,
     );
   }
 
