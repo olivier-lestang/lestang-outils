@@ -81,8 +81,9 @@ Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
    Lot 206nonier: pdfrx 3.2.0 names its rendered image PdfImage (
    the PdfPageImage of the old docs does not exist ), the answer
    of render is a Future<PdfImage?>. */
-Future<PdfImage?> _renderCrop(
-    PdfPage p, List<double> pts, double scale, bool swap) async {
+Future<PdfImage?> _renderCrop(PdfPage p, List<double> pts, double scale,
+    bool swap,
+    {PdfAnnotationRenderingMode? annotationRenderingMode}) async {
   final dispW = swap ? p.height : p.width;
   final dispH = swap ? p.width : p.height;
   var vs = scale;
@@ -110,7 +111,8 @@ Future<PdfImage?> _renderCrop(
       width: w,
       height: h,
       fullWidth: fw.toDouble(),
-      fullHeight: fh.toDouble());
+      fullHeight: fh.toDouble(),
+      annotationRenderingMode: annotationRenderingMode);
 }
 
 /* lot 217 ( R2 ): inflateStreams left with the inflated scan. The
@@ -267,11 +269,27 @@ Future<void> runPdfWorker(List<String> args) async {
            fullWidth/fullHeight names the virtual size the whole
            page scales into, the same road the crop rides since the
            lot 205 */
-        final rendered = cropPts.length == 4
+        var rendered = cropPts.length == 4
             ? await _renderCrop(
                 p, cropPts, eff, swap)
             : await p.render(
                 fullWidth: w.toDouble(), fullHeight: h.toDouble());
+        /* lot 254: a page pdfium refuses whole ( the annotation of
+           a foreign producer can break the walk, the file reads in
+           the other readers ) answers its pixels WITHOUT them: the
+           page without its annotations beats a blank one, the
+           trust panel keeps its list of the annotations anyway */
+        if (rendered == null) {
+          rendered = cropPts.length == 4
+              ? await _renderCrop(p, cropPts, eff, swap,
+                  annotationRenderingMode:
+                      PdfAnnotationRenderingMode.none)
+              : await p.render(
+                  fullWidth: w.toDouble(),
+                  fullHeight: h.toDouble(),
+                  annotationRenderingMode:
+                      PdfAnnotationRenderingMode.none);
+        }
         /* pdfrx stays silent on a failed render: the page answers
            its error */
         if (rendered == null) {
