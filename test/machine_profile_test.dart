@@ -81,4 +81,26 @@ void main() {
       expect(parseWinPowerLine('255'), PowerSource.unknown);
     });
   });
+
+  group('tileBudgetUnderPressure ( lot 244 )', () {
+    test('under one free gigabyte the cache keeps 32 mo at most', () {
+      const gib = 1024 * 1024 * 1024;
+      expect(tileBudgetUnderPressure(256 * 1024 * 1024, gib ~/ 2, 8 * gib),
+          32 * 1024 * 1024);
+      expect(tileBudgetUnderPressure(16 * 1024 * 1024, gib ~/ 2, 8 * gib),
+          16 * 1024 * 1024);
+    });
+    test('above ninety percent of use the budget halves', () {
+      const gib = 1024 * 1024 * 1024;
+      expect(tileBudgetUnderPressure(200 * 1024 * 1024, gib, 16 * gib),
+          100 * 1024 * 1024);
+    });
+    test('a calm machine or a silent one keeps its budget', () {
+      const gib = 1024 * 1024 * 1024;
+      expect(tileBudgetUnderPressure(200 * 1024 * 1024, 8 * gib, 16 * gib),
+          200 * 1024 * 1024);
+      expect(tileBudgetUnderPressure(200 * 1024 * 1024, null, null),
+          200 * 1024 * 1024);
+    });
+  });
 }

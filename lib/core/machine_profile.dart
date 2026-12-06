@@ -101,3 +101,21 @@ PowerBudgets budgetsFor(MachineTier tier, int? ramMb, int poolSize,
       );
   }
 }
+
+/// The tile budget under memory pressure ( lot 244 ): under one
+/// free gigabyte the cache keeps 32 mo at most, a machine above
+/// ninety percent of use halves its budget, the rest keeps it.
+int tileBudgetUnderPressure(
+    int budget, int? availableBytes, int? totalBytes) {
+  if (availableBytes == null || totalBytes == null ||
+      totalBytes <= 0) {
+    return budget;
+  }
+  if (availableBytes < 1024 * 1024 * 1024) {
+    const floor = 32 * 1024 * 1024;
+    return budget < floor ? budget : floor;
+  }
+  final load = 1 - availableBytes / totalBytes;
+  if (load > 0.9) return budget ~/ 2;
+  return budget;
+}

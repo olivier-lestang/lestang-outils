@@ -53,7 +53,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 
+import 'package:lestang_outils/core/design_log.dart';
 import 'package:lestang_outils/core/machine_profile.dart';
+import 'package:lestang_outils/core/memory.dart'
+    show systemMemory, memoryLabel;
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/core/power.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
@@ -62,6 +65,7 @@ import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 import 'pdf_pool_policy.dart';
 import 'pdf_tile_cache.dart';
 import 'pdf_worker_protocol.dart';
+import 'render_stats.dart';
 import 'respawn_policy.dart';
 
 /* lot 206trezecier: the debug log of the render channel, the
@@ -905,6 +909,11 @@ class PdfRenderClient {
      the dpi scale of the renders read them */
   PowerBudgets _budgets = budgetsFor(MachineTier.standard, null, 2);
 
+  /* lot 244: the memory watch of the pool: a timer reads the free
+     ram of the machine every five seconds, a machine under
+     pressure trims the tile cache at once */
+  Timer? _memoryWatch;
+
   /* lot 230: the internal respawn. A shard that dies comes back
      alone behind the policy of the lot 218 ( the backoff walks
      1, 2, 4, 8 then 30 s ), the facade re-opens its documents,
@@ -990,7 +999,37 @@ class PdfRenderClient {
         'ram=${ram ?? 'null'}MB battery=$onBattery eco=$eco '
         'pool=$size tile=${budgets.tileBudgetBytes} '
         'prefetch=${budgets.prefetch}');
+    client._startMemoryWatch();
+    renderStats.update(
+        poolSize: shards.length,
+        tileBudgetBytes: budgets.tileBudgetBytes);
     return client;
+  }
+
+  /* lot 244: the memory watch of the pool: every five seconds the
+     free ram of the machine reads, a machine under pressure trims
+     the tile cache at once, the design log tells every trim */
+  void _startMemoryWatch() {
+    _memoryWatch?.cancel();
+    _memoryWatch = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_disposed) return;
+      _checkMemory();
+    });
+  }
+
+  void _checkMemory() {
+    final m = systemMemory();
+    renderStats.update(tilesBytes: _tiles?.totalBytes ?? 0);
+    if (m == null) return;
+    final want = tileBudgetUnderPressure(
+        _budgets.tileBudgetBytes, m.availableBytes, m.totalBytes);
+    final held = _tiles?.totalBytes ?? 0;
+    if (want >= held) return;
+    _tiles?.trimTo(want);
+    designDebugLog('memory watch: '
+        '${memoryLabel(m.availableBytes)} free, tile cache '
+        '$held -> ${_tiles?.totalBytes ?? 0} bytes');
+    renderStats.update(tilesBytes: _tiles?.totalBytes ?? 0);
   }
 
   void _wire(_PdfWorkerShard s, int i) {
@@ -1207,6 +1246,7 @@ class PdfRenderClient {
     _disposed = true;
     _respawnWalk?.cancel();
     _respawnWalk = null;
+    _memoryWatch?.cancel();
     /* lot 231: the tiles and the flights of the pool leave with
        the client */
     _tiles?.clear();
