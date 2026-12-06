@@ -58,7 +58,7 @@ import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
 import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_skeleton.dart'
-    show pdfSkeleton;
+    show pdfSkeleton, scanWindow;
 import 'pdf_worker_protocol.dart';
 import '../pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
@@ -473,7 +473,12 @@ Future<void> runPdfWorker(List<String> args) async {
       final path = r['path'];
       if (path is! String) return {'ok': false, 'error': 'bad args'};
       try {
-        final bytes = File(path).readAsBytesSync();
+        final all = File(path).readAsBytesSync();
+        /* lot 250 ( R7 ): the scan walks a bounded window ( the
+           head plus the tail of the file ), the trailer keeps the
+           /Encrypt detection, a giant file stops flooding the
+           memory of the worker */
+        final bytes = scanWindow(all);
         /* lot 217 ( R2 ): the scan walks the SKELETON of the file
            ( the structural text without the content of the
            streams, the object streams ride inflated, the
