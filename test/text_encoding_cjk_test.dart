@@ -40,4 +40,27 @@ void main() {
   test('a latin1 string still keeps its floor ( lot 219)', () {
     expect(decodePdfTextBytes([0x44, 0xE9, 0x63]), 'D\u00e9c');
   });
+
+  test('a Bengali title in UTF-16BE with its BOM decodes clean', () {
+    /* the Bengali word of the lot 249, UTF-16BE with the mark */
+    const raw = '/Title <FEFF09AC09BE09B209BE>';
+    expect(scanDocInfo(raw).title, '\u09AC\u09BE\u09B2\u09BE');
+  });
+
+  test('a Myanmar title in UTF-16BE with its BOM decodes clean', () {
+    const raw = '/Title <FEFF100010011002>';
+    expect(scanDocInfo(raw).title, '\u1000\u1001\u1002');
+  });
+
+  test('the unmarked UTF-16BE of a Bengali producer decodes clean', () {
+    /* lot 249: the Bengali range answers */
+    final bytes = <int>[0x09, 0xAC, 0x09, 0xBE, 0x09, 0xB2, 0x09, 0xBE];
+    expect(decodePdfTextBytes(bytes), '\u09AC\u09BE\u09B2\u09BE');
+  });
+
+  test('the unmarked UTF-16BE of a Myanmar producer decodes clean', () {
+    /* lot 249: the Myanmar range answers */
+    final bytes = <int>[0x10, 0x00, 0x10, 0x01];
+    expect(decodePdfTextBytes(bytes), '\u1000\u1001');
+  });
 }
