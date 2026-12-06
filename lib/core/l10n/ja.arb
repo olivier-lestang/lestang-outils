@@ -104,6 +104,7 @@
   "src-utilite": "用途",
   "nom": "名前",
   "adresse": "住所",
+  "liens-web": "http と https のリンクのみに対応しています。",
   "supprimer": "削除",
   "theme": "テーマ",
   "theme-clair": "空色",

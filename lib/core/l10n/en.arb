@@ -104,6 +104,7 @@
   "src-utilite": "Use",
   "nom": "Name",
   "adresse": "Address",
+  "liens-web": "Only http and https links are supported.",
   "supprimer": "Delete",
   "theme": "Theme",
   "theme-clair": "Sky blue",

@@ -104,6 +104,7 @@
   "src-utilite": "用途",
   "nom": "名称",
   "adresse": "地址",
+  "liens-web": "仅支持 http 和 https 链接。",
   "supprimer": "删除",
   "theme": "主题",
   "theme-clair": "浅蓝",

@@ -30,6 +30,29 @@ bool schemeAllowed(String url) {
   return u != null && (u.scheme == 'http' || u.scheme == 'https');
 }
 
+/// The scheme of a raw address when it carries one the web refuses
+/// ( lot 261 ): "ftp" for ftp://..., "file" for file://..., "mailto"
+/// for mailto:..., null when the address walks in bare or with http
+/// or https. The entry door of the shortcuts asks it before its
+/// silent repair ( a https glued in front of ftp:// would bend the
+/// record into a dead link ). A port is not a scheme: the host
+/// with its port keeps its repair.
+String? nonWebSchemeOf(String raw) {
+  final t = raw.trim();
+  if (t.isEmpty) return null;
+  final m = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.\-]*):').firstMatch(t);
+  if (m == null) return null;
+  final scheme = m.group(1)!.toLowerCase();
+  if (scheme == 'http' || scheme == 'https') return null;
+  final rest = t.substring(m.end);
+  /* the // of ftp:// file:// reads the scheme out loud */
+  if (rest.startsWith('//')) return scheme;
+  /* a host with its port is not a scheme: the repair stays */
+  if (RegExp(r'^[0-9]{2,5}(/|$)').hasMatch(rest)) return null;
+  /* mailto: tel: javascript: data: refuse the record too */
+  return scheme;
+}
+
 /// Adds a domain to the allowed list, deduplicated, capped.
 List<String> urlAllowAdd(List<String> cur, String domain,
     {int cap = kUrlAllowCap}) {

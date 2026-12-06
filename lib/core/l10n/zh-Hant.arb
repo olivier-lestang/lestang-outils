@@ -104,6 +104,7 @@
   "src-utilite": "用途",
   "nom": "名稱",
   "adresse": "地址",
+  "liens-web": "僅支援 http 與 https 連結。",
   "supprimer": "刪除",
   "theme": "主題",
   "theme-clair": "淺蓝",
