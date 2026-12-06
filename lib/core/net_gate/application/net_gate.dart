@@ -61,8 +61,14 @@ abstract class NetTransport {
 
 /// A refused url, a refused answer, a timeout, an oversized body.
 class NetException implements Exception {
-  const NetException(this.message);
+  const NetException(this.message, {this.infra = false});
   final String message;
+
+  /// True when the failure is the transport itself ( a dead
+  /// worker, a timeout, a socket that never answered, lot 272 ):
+  /// not the verdict of a chain, the caller may retry its host
+  /// later.
+  final bool infra;
   @override
   String toString() => 'NetException: $message';
 }
