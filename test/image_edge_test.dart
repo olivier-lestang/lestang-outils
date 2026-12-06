@@ -61,8 +61,9 @@ Uint8List webpVp8x(int w, int h) {
   b.add('VP8X'.codeUnits);
   b.add([10, 0, 0, 0]); /* the size of the chunk */
   b.add([0, 0, 0, 0]); /* the flags and the reserved bytes */
-  b.add([w - 1, 0, 0]); /* the canvas counts twenty four bits */
-  b.add([h - 1, 0, 0]);
+  /* the canvas counts twenty four bits: the pack spells the bytes */
+  b.add([(w - 1) & 0xff, ((w - 1) >> 8) & 0xff, ((w - 1) >> 16) & 0xff]);
+  b.add([(h - 1) & 0xff, ((h - 1) >> 8) & 0xff, ((h - 1) >> 16) & 0xff]);
   return b.toBytes();
 }
 

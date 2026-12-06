@@ -105,6 +105,18 @@ Future<void> _listView(WidgetTester tester) async {
   expect(find.text('www.lemonde.fr'), findsOneWidget);
 }
 
+/* The favicon of a tile decodes under cacheWidth ( lot 257 ): the
+   Image.file wraps its FileImage inside a ResizeImage, the finder
+   of the assertions unwraps both. */
+bool _iconPath(Widget w, String path) {
+  if (w is! Image) return false;
+  final p = w.image;
+  if (p is FileImage) return p.file.path == path;
+  return p is ResizeImage &&
+      p.image is FileImage &&
+      (p.image as FileImage).file.path == path;
+}
+
 /* A deletion shifts the grid without the keys of the tiles: the
    state of a badge used to keep the favicon of the site that just
    left, the tile that inherits its place now reloads the icon of
@@ -126,16 +138,12 @@ Future<void> _faviconFollows(WidgetTester tester) async {
   /* the remaining badge wears the favicon of its own site, not the
      one of the deleted neighbour */
   expect(
-      find.byWidgetPredicate((w) =>
-          w is Image &&
-          w.image is FileImage &&
-          (w.image as FileImage).file.path == 'bravo.example.com.png'),
+      find.byWidgetPredicate(
+          (w) => _iconPath(w, 'bravo.example.com.png')),
       findsOneWidget);
   expect(
-      find.byWidgetPredicate((w) =>
-          w is Image &&
-          w.image is FileImage &&
-          (w.image as FileImage).file.path == 'alpha.example.com.png'),
+      find.byWidgetPredicate(
+          (w) => _iconPath(w, 'alpha.example.com.png')),
       findsNothing);
 }
 
@@ -175,16 +183,12 @@ Future<void> _noIcon(WidgetTester tester) async {
   /* the neighbour wears the favicon of its host, the walled tile
      keeps its badge */
   expect(
-      find.byWidgetPredicate((w) =>
-          w is Image &&
-          w.image is FileImage &&
-          (w.image as FileImage).file.path == 'www.darty.com.png'),
+      find.byWidgetPredicate(
+          (w) => _iconPath(w, 'www.darty.com.png')),
       findsNothing);
   expect(
-      find.byWidgetPredicate((w) =>
-          w is Image &&
-          w.image is FileImage &&
-          (w.image as FileImage).file.path == 'bravo.example.com.png'),
+      find.byWidgetPredicate(
+          (w) => _iconPath(w, 'bravo.example.com.png')),
       findsOneWidget);
 }
 

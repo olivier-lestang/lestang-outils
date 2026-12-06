@@ -39,7 +39,7 @@ int? imageEdgeOf(List<int> bytes) {
   /* the jpeg walks its segments: the first SOF carries the canvas */
   if (at(0) == 0xff && at(1) == 0xd8) {
     var i = 2;
-    while (i + 9 < b.length) {
+    while (i + 9 <= b.length) {
       if (b[i] != 0xff) return null;
       final m = b[i + 1];
       /* the markers without a length walk two bytes */
