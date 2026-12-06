@@ -114,6 +114,8 @@ class _PdfWorkerShard {
   Timer? _debugRelay;
   bool _watchOk = false;
   bool _passQueued = false;
+  /* lot 245: the idle sleep of the shard, the facade walks it */
+  bool _idleSleep = false;
 
   /* lot 206dixseptier: how far the relay read the log of the
      worker, the next pass picks up the new lines */
@@ -241,7 +243,7 @@ class _PdfWorkerShard {
      twenty five times less often, the energy of the laptop stays
      with the work */
   void _schedule() {
-    if (_dead) return;
+    if (_dead || _idleSleep) return;
     if (_watchOk) {
       /* lot 229: the watch carries the answers, the poll stays the
          safety net of a missed event: it walks ONLY while calls
@@ -297,6 +299,23 @@ class _PdfWorkerShard {
     renderDebugLog('out watch down: $e, the poll alone carries '
         'the answers');
     _schedule();
+  }
+
+  /* lot 245: the idle sleep of the shard: the poll of the answers
+     stops and the watchdog slows to thirty seconds, the watch of
+     the folder keeps walking ( a late answer still lands, the
+     security never sleeps entirely ) */
+  void setIdleSleep(bool v) {
+    if (_dead || _idleSleep == v) return;
+    _idleSleep = v;
+    _timer?.cancel();
+    _timer = null;
+    _safety?.cancel();
+    _safety = null;
+    _watchdog?.cancel();
+    _watchdog = Timer.periodic(
+        Duration(seconds: v ? 30 : 3), (_) => _checkConfined());
+    if (!v) _schedule();
   }
 
   /* lot 229: one pass per burst of events, the twenty milliseconds
@@ -929,6 +948,12 @@ class PdfRenderClient {
   bool _disposed = false;
   bool _frontGaveUp = false;
 
+  /* lot 245: the idle walk of the pool: no document open since
+     five minutes and the poll of the answers sleeps */
+  Timer? _idleWalk;
+  bool _idleSleeping = false;
+  DateTime _lastActivity = DateTime.now();
+
   /* lot 242: the budget of the tile cache moved to the pure
      machine_profile.dart ( tileBudgetFor ), the session reads
      its PowerBudgets in _budgets */
@@ -1000,6 +1025,7 @@ class PdfRenderClient {
         'pool=$size tile=${budgets.tileBudgetBytes} '
         'prefetch=${budgets.prefetch}');
     client._startMemoryWatch();
+    client._startIdleWalk();
     renderStats.update(
         poolSize: shards.length,
         tileBudgetBytes: budgets.tileBudgetBytes);
@@ -1032,6 +1058,38 @@ class PdfRenderClient {
     renderStats.update(tilesBytes: _tiles?.totalBytes ?? 0);
   }
 
+  /* lot 245: the idle walk: every thirty seconds the pool checks
+     whether every document closed long ago; then the poll of the
+     answers sleeps on every shard and the memory watch pauses,
+     the machine rests with the app */
+  void _startIdleWalk() {
+    _idleWalk?.cancel();
+    _idleWalk = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_disposed) return;
+      _checkIdle();
+    });
+  }
+
+  void _checkIdle() {
+    final due = idleSleepDue(
+        anyOpen: _openPaths.isNotEmpty,
+        lastActivity: _lastActivity,
+        now: DateTime.now());
+    if (due == _idleSleeping) return;
+    _idleSleeping = due;
+    for (final s in _shards) {
+      s.setIdleSleep(due);
+    }
+    if (due) {
+      _memoryWatch?.cancel();
+      _memoryWatch = null;
+    } else {
+      _startMemoryWatch();
+    }
+    designDebugLog('idle walk: sleeping=$due '
+        'open=${_openPaths.length}');
+  }
+
   void _wire(_PdfWorkerShard s, int i) {
     s.onViolation = (m) => onViolation?.call(m);
     s.onDied = () => _shardDied(i);
@@ -1047,6 +1105,15 @@ class PdfRenderClient {
   /// nothing: the routing reads its documents and the front
   /// carries the tiles alone until it comes back.
   Future<WorkerDoc?> open(String path, {String? password}) async {
+    /* lot 245: an open wakes the sleeping pool at once */
+    _lastActivity = DateTime.now();
+    if (_idleSleeping) {
+      _idleSleeping = false;
+      for (final s in _shards) {
+        s.setIdleSleep(false);
+      }
+      _startMemoryWatch();
+    }
     final w = await _shards[_front].open(path, password: password);
     if (w == null) return null;
     _openPaths.add(path);
@@ -1232,6 +1299,7 @@ class PdfRenderClient {
   /// Closes the document on every shard: the copies of the pool
   /// leave with the handle.
   Future<void> closeDoc(String path) async {
+    _lastActivity = DateTime.now();
     _openPaths.remove(path);
     _passwords.remove(path);
     _pageCounts.remove(path);
@@ -1247,6 +1315,7 @@ class PdfRenderClient {
     _respawnWalk?.cancel();
     _respawnWalk = null;
     _memoryWatch?.cancel();
+    _idleWalk?.cancel();
     /* lot 231: the tiles and the flights of the pool leave with
        the client */
     _tiles?.clear();

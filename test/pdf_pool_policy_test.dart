@@ -81,4 +81,25 @@ void main() {
     expect(prefetchNeighbours(4, 5), [3]);
     expect(prefetchNeighbours(2, 5), [3, 1]);
   });
+
+  test('the idle sleep walks after the timeout alone ( lot 245 )', () {
+    final now = DateTime(2026, 12, 7, 12, 0, 0);
+    expect(idleSleepDue(anyOpen: true, lastActivity: now, now: now),
+        isFalse);
+    expect(idleSleepDue(anyOpen: false, lastActivity: now, now: now),
+        isFalse);
+    expect(
+        idleSleepDue(
+            anyOpen: false,
+            lastActivity: now.subtract(const Duration(minutes: 6)),
+            now: now),
+        isTrue);
+    expect(
+        idleSleepDue(
+            anyOpen: false,
+            lastActivity: now.subtract(const Duration(minutes: 6)),
+            now: now,
+            timeout: const Duration(minutes: 10)),
+        isFalse);
+  });
 }
