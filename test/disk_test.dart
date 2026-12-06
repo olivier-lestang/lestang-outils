@@ -40,7 +40,7 @@ void main() {
             .writeAsBytes(List.filled(50, 1));
         final old = File('${sub.path}/old.bin');
         await old.writeAsBytes(List.filled(70, 1));
-        await old.setLastModifiedSync(
+        old.setLastModifiedSync(
             DateTime.now().subtract(const Duration(days: 2)));
         expect(await dirSizeBytes(dir.path), 220);
         /* only the stale file leaves */

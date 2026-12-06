@@ -93,7 +93,7 @@
   "pdf-print-aucun": "Keine",
   "pdf-print-plage": "Bereich, z. B. 1-3, 5",
   "pdf-print-vide": "Keine Seite ausgewählt",
-  "pdf-pdfa": "PDF/A (Archivierung)"
+  "pdf-pdfa": "PDF/A (Archivierung)",
   "pdf-sel-activer": "Text auswählen",
   "pdf-sel-copie": "Kopiert",
   "pdf-sel-tout": "Alles auswählen",
@@ -130,5 +130,5 @@
   "machine-disque": "Freier Speicherplatz",
   "machine-journal": "Sicherheitsprotokoll",
   "machine-journal-voir": "Anzeigen",
-  "machine-journal-vide": "Das Protokoll ist leer.",
+  "machine-journal-vide": "Das Protokoll ist leer."
 }

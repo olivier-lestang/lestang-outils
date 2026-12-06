@@ -20,7 +20,7 @@ void main() {
     expect(raw.rects.length, 2);
     expect(PageTextRaw.fromMap({'ok': true}), isNull);
     expect(PageTextRaw.fromMap({'text': 3, 'rects': []}), isNull);
-    expect(PageTextRaw.fromMap({'text': 'a', 'rects': 'x'}).rects,
+    expect(PageTextRaw.fromMap({'text': 'a', 'rects': 'x'})!.rects,
         isEmpty);
   });
 

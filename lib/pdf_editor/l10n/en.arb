@@ -93,7 +93,7 @@
   "pdf-print-aucun": "None",
   "pdf-print-plage": "Range, e.g. 1-3, 5",
   "pdf-print-vide": "No page selected",
-  "pdf-pdfa": "PDF/A (archival)"
+  "pdf-pdfa": "PDF/A (archival)",
   "pdf-sel-activer": "Select text",
   "pdf-sel-copie": "Copied",
   "pdf-sel-tout": "Select all",
@@ -130,5 +130,5 @@
   "machine-disque": "Free disk space",
   "machine-journal": "Security log",
   "machine-journal-voir": "View",
-  "machine-journal-vide": "The log is empty.",
+  "machine-journal-vide": "The log is empty."
 }

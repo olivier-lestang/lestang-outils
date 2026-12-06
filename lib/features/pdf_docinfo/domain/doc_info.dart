@@ -465,21 +465,30 @@ bool _utf16Plausible(List<int> bytes, {required bool bigEndian}) {
 }
 
 /// True when [bytes] reads as an unmarked UTF-16 text of a non
-/// latin script ( lot 248 ): at least two of three units fall in
-/// a known script range and every unit stays printable.
+/// latin script ( lot 248 ): every unit falls in a known script
+/// range and stays printable. The CJK ideograph range collides
+/// with the pairs of the printable ASCII ( "Erin" read little
+/// endian answers two ideographs ): a stream of ideographs
+/// without one high byte stays a latin text.
 bool _utf16ScriptPlausible(List<int> bytes, {required bool bigEndian}) {
   if (bytes.length < 4 || bytes.length.isOdd) return false;
-  final pairs = bytes.length ~/ 2;
-  var inScript = 0;
+  var ideographs = false;
   for (var k = 0; k + 1 < bytes.length; k += 2) {
     final u = bigEndian
         ? bytes[k] * 256 + bytes[k + 1]
         : bytes[k + 1] * 256 + bytes[k];
     if (u == 0) return false;
     if (u < 0x20 && u != 9 && u != 10 && u != 13) return false;
-    if (_inScriptRange(u)) inScript++;
+    if (!_inScriptRange(u)) return false;
+    if (u >= 0x4E00 && u <= 0x9FFF) ideographs = true;
   }
-  return inScript * 3 >= pairs * 2;
+  /* the ideographs of a real CJK stream ride high bytes, a pure
+     ASCII stream never does */
+  if (!ideographs) return true;
+  for (final b in bytes) {
+    if (b >= 0x80) return true;
+  }
+  return false;
 }
 
 /// The known script ranges of the non latin texts ( lot 248,

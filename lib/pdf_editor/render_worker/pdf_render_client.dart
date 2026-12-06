@@ -42,7 +42,8 @@
    the passwords it remembers and the user never sees the seam,
    the front shard that gives up its respawns still surfaces
    onDied so the screen walks its proven heavy road.
-   SPDX-License-Identifier: MIT. */   Lot 235: the text call. The full text of one page with the
+   SPDX-License-Identifier: MIT. */
+/* Lot 235: the text call. The full text of one page with the
    rect of every character rides the channel, the selection
    layer of the reader reads it.
    SPDX-License-Identifier: MIT. */

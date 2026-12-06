@@ -144,7 +144,7 @@ class _MachinePanelState extends State<MachinePanel> {
           ]),
           _row(_t('machine-profil'), _t('machine-tier-${tier.name}')),
           _row(_t('machine-ram'),
-              _ramMb == null ? '?' : '${_ramMb} Mo'),
+              _ramMb == null ? '?' : '$_ramMb Mo'),
           _row(_t('machine-coeurs'), '$cores'),
           _row(_t('machine-alim'), alim),
           _row(_t('perf-eco'),

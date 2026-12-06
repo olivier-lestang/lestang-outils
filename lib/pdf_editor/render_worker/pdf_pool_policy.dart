@@ -64,6 +64,7 @@ List<int> prefetchNeighbours(int page, int pageCount) {
   if (page + 1 < pageCount) out.add(page + 1);
   if (page - 1 >= 0) out.add(page - 1);
   return out;
+}
 
 /// True when the pool should sleep ( lot 245 ): no document open
 /// and the last activity older than [timeout]. The watch of the
@@ -77,5 +78,4 @@ bool idleSleepDue({
 }) {
   if (anyOpen) return false;
   return now.difference(lastActivity) >= timeout;
-}
 }

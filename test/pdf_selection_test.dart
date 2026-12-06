@@ -44,7 +44,8 @@ void main() {
       [0, 20, 0, 10],
       [10, 20, 19, 10],
       [14, 20, 18, 10],
-      [0, 9, 9, 0],
+      [0, 9, 0, 0],
+      [0, 9, 4, 0],
       [5, 9, 9, 0],
     ]);
     final span = spanWords(words, const TextSelection(1, 2));

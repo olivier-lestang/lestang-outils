@@ -61,7 +61,7 @@ void main() {
   test('a highlight lands as an object with its appearance', () {
     final src = _onePage();
     final out = stampAnnots(src, [
-      PdfAnnot(
+      const PdfAnnot(
         subtype: PdfAnnotSubtype.highlight,
         page: 1,
         rect: [20, 40, 90, 50],
@@ -92,13 +92,13 @@ void main() {
   test('stamping twice chains the cross references', () {
     final src = _onePage();
     final once = stampAnnots(src, [
-      PdfAnnot(
+      const PdfAnnot(
           subtype: PdfAnnotSubtype.square,
           page: 1,
           rect: [0, 0, 30, 30]),
     ]);
     final twice = stampAnnots(once, [
-      PdfAnnot(
+      const PdfAnnot(
           subtype: PdfAnnotSubtype.circle,
           page: 1,
           rect: [40, 40, 80, 80]),
@@ -126,7 +126,7 @@ void main() {
     final src = _onePage();
     expect(
       () => stampAnnots(src, [
-        PdfAnnot(
+        const PdfAnnot(
             subtype: PdfAnnotSubtype.text,
             page: 2,
             rect: [0, 0, 1, 1]),
@@ -137,7 +137,7 @@ void main() {
 
   test('the object body keeps the names and the literals apart', () {
     final body = annotObjectToPdf(
-      PdfAnnot(
+      const PdfAnnot(
         subtype: PdfAnnotSubtype.highlight,
         page: 1,
         rect: [20, 40, 90, 50],
@@ -151,7 +151,7 @@ void main() {
     expect(body.contains('/Rect [ 20 40 90 50 ]'), true);
     expect(body.contains('/AP << /N 7 0 R >>'), true);
     expect(body.contains('/P 3 0 R'), true);
-    expect(body.contains('/Contents (worth \(reading\))'), true);
+    expect(body.contains(r'/Contents (worth \(reading\))'), true);
   });
 
   test('the literal strings escape and travel as UTF-8', () {
@@ -161,7 +161,7 @@ void main() {
   });
 
   test('the appearance stream carries its length and its bbox', () {
-    final ap = buildAppearanceObject(PdfAnnot(
+    final ap = buildAppearanceObject(const PdfAnnot(
       subtype: PdfAnnotSubtype.highlight,
       page: 1,
       rect: [10, 20, 110, 30],
@@ -177,7 +177,7 @@ void main() {
   });
 
   test('the map round trips', () {
-    final a = PdfAnnot(
+    const a = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,
       page: 3,
       rect: [1, 2, 3, 4],

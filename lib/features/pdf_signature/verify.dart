@@ -8,13 +8,12 @@
    its sha256 fingerprint instead. Pure and tested ( the test
    builds its own RSA key and its own CMS ).
    SPDX-License-Identifier: MIT. */
-import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 
 import 'cms.dart';
-import 'der.dart';
 import 'x509.dart';
 
 /// One signature of the document, verified.

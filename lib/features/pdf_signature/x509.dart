@@ -3,9 +3,9 @@
    issuer, the validity, the RSA public key and the signature of
    the certificate itself. Pure and tested.
    SPDX-License-Identifier: MIT. */
-import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 
 import 'der.dart';

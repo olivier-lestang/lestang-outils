@@ -10,7 +10,7 @@ import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart';
 void main() {
   test('a Chinese title in UTF-16BE with its BOM decodes clean', () {
     /* "你好世界" in UTF-16BE with the mark */
-    const raw = '/Title <FEFF4F605DFFE4E16754>';
+    const raw = '/Title <FEFF4F60597D4E16754C>';
     expect(scanDocInfo(raw).title, '你好世界');
   });
 
@@ -27,7 +27,9 @@ void main() {
   });
 
   test('a CJK literal of naive UTF-8 never reads as UTF-16', () {
-    const raw = '/Title (标题)';
+    /* the six UTF-8 bytes of a two character CJK title travel as
+       a literal string, one byte per code unit */
+    const raw = '/Title (\u00e6\u00a0\u0087\u00e9\u00a2\u0098)';
     expect(scanDocInfo(raw).title, '标题');
   });
 

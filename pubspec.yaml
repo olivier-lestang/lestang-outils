@@ -1,7 +1,7 @@
 name: lestang_outils
 description: Lestang Outils, multiplateformes, conjugaisons et cartes au quotidien. MIT.
 publish_to: 'none'
-version: 1.7.26+252
+version: 1.7.26+253
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -20,6 +20,9 @@ dependencies:
   pdf: ^3.10.0
   # lot 241: the digests of the signature verifier ( sha256/384/512 )
   crypto: ^3.0.3
+  # lot 253: the hex codec of the signature verifier, the hex of
+  # package:convert and not the one of package:crypto
+  convert: ^3.1.0
   # lot 228 ( the JavaScript stance ): pdfium never runs the JS of
   # a document and this app never calls the form or the script
   # APIs. The version stays pinned, an exact lock: a silent minor
@@ -39,9 +42,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # the perf tools of tools/perf hash their sample: crypto stays a
-  # declared development dependency, not a silent transitive one
-  crypto: ^3.0.8
 
 flutter:
   uses-material-design: true

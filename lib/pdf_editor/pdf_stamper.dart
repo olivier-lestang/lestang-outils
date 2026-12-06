@@ -31,6 +31,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:convert/convert.dart';
+
 import 'pdf_annots.dart';
 import 'pdf_fonts.dart';
 
@@ -1300,14 +1302,14 @@ Uint8List stampAnnotsTask(
 List<Map<String, dynamic>> readSignaturesRaw(Uint8List src) {
   final pdf = _Pdf.parse(src);
   final out = <Map<String, dynamic>>[];
-  for (final num in pdf.xref.keys) {
-    final o = pdf.object(num);
+  for (final objNum in pdf.xref.keys) {
+    final o = pdf.object(objNum);
     if (o is! Map<String, dynamic>) continue;
     final br = o['ByteRange'];
     final ct = o['Contents'];
     if (br is! List || br.length != 4 || ct is! String) continue;
     out.add({
-      'num': num,
+      'num': objNum,
       'byteRange': [for (final x in br) x is num ? x.toInt() : 0],
       'contents': hex.encode(ct.codeUnits),
     });

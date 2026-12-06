@@ -17,7 +17,7 @@ void main() {
 
   group('the bwrap hardening ( lot 243 )', () {
     test('the namespaces unshare and every capability drops', () {
-      final p = SandboxProfile(SandboxKind.linuxBwrap, work, reads);
+      const p = SandboxProfile(SandboxKind.linuxBwrap, work, reads);
       final c = SandboxCommand.bwrap(p, exe, ['--pdf-worker', work]);
       expect(c, contains('--unshare-net'));
       expect(c, contains('--unshare-pid'));
@@ -33,7 +33,7 @@ void main() {
     });
 
     test('a net profile keeps the network but drops the rest', () {
-      final p = SandboxProfile(SandboxKind.linuxBwrapNet, work, reads,
+      const p = SandboxProfile(SandboxKind.linuxBwrapNet, work, reads,
           netAccess: true);
       final c = SandboxCommand.bwrap(p, exe, []);
       expect(c, isNot(contains('--unshare-net')));
@@ -45,7 +45,7 @@ void main() {
 
   group('the seatbelt stays deny by default', () {
     test('no network, the write stays in the work dir alone', () {
-      final p = SandboxProfile(SandboxKind.macosSeatbelt, work, reads);
+      const p = SandboxProfile(SandboxKind.macosSeatbelt, work, reads);
       final s = SandboxCommand.seatbelt(p, exe);
       expect(s, contains('(deny default)'));
       expect(s, contains('(deny network*)'));
@@ -58,18 +58,21 @@ void main() {
     test('windows needs the native spawn, the app sandbox wraps null', () {
       expect(
           SandboxCommand.wrap(
-              SandboxProfile(SandboxKind.windowsJob, work, reads), exe, []),
+              const SandboxProfile(SandboxKind.windowsJob, work, reads),
+              exe, []),
           isNull);
       expect(
-          SandboxProfile(SandboxKind.windowsJob, work, reads)
+          const SandboxProfile(SandboxKind.windowsJob, work, reads)
               .needsNativeSpawn,
           isTrue);
       expect(
           SandboxCommand.wrap(
-              SandboxProfile(SandboxKind.appSandbox, work, reads), exe, []),
+              const SandboxProfile(SandboxKind.appSandbox, work, reads),
+              exe, []),
           isNull);
       final w = SandboxCommand.wrap(
-          SandboxProfile(SandboxKind.linuxBwrap, work, reads), exe, ['a']);
+          const SandboxProfile(SandboxKind.linuxBwrap, work, reads),
+          exe, ['a']);
       expect(w, isNotNull);
       expect(w!.first, 'bwrap');
     });

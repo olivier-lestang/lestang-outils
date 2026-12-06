@@ -124,7 +124,7 @@ void main() {
     });
 
     test('the scan window keeps the small files whole', () {
-      final b = List<int>.generate(100, (i) => i);
+      final b = List<int>.generate(10, (i) => i);
       expect(scanWindow(b, head: 8, tail: 4), b);
     });
 

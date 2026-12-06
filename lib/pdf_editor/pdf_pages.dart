@@ -58,7 +58,8 @@ import 'package:flutter/gestures.dart'
     show PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, LogicalKeyboardKey, rootBundle;
+    show Clipboard, ClipboardData, HardwareKeyboard, LogicalKeyboardKey,
+        rootBundle;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;

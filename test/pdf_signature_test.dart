@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
@@ -52,7 +53,9 @@ Uint8List wOid(String dotted) {
       stack.add(0x80 | (v & 0x7f));
       v >>= 7;
     }
-    for (var j = stack.length - 1; j >= 0; j--) out.add(stack[j]);
+    for (var j = stack.length - 1; j >= 0; j--) {
+      out.add(stack[j]);
+    }
   }
   return wTlv(0x06, out);
 }
@@ -166,7 +169,7 @@ void main() {
     ]);
     final prefix = utf8.encode('%PDF-1.7 fake signed');
     final suffix = utf8.encode('trailer end %%EOF');
-    final gap = 16384;
+    const gap = 16384;
     final pdf = Uint8List.fromList(
         [...prefix, ...List<int>.filled(gap, 0), ...suffix]);
     final br = [0, prefix.length, prefix.length + gap, suffix.length];

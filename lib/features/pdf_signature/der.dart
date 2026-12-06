@@ -37,7 +37,6 @@ class DerNode {
         l = (l << 8) | b[o++];
       }
     }
-    final header = o - at;
     return DerNode(tag, b.sublist(o, o + l), b.sublist(at, o + l));
   }
 
@@ -80,7 +79,7 @@ class DerNode {
   }
 
   String get asUtf8 => utf8.decode(content, allowMalformed: true);
-  String get asPrintable => latin1.decode(content, allowMalformed: true);
+  String get asPrintable => latin1.decode(content);
 
   /// The BIT STRING content without its first byte ( the unused
   /// bits count, always 0 here ).

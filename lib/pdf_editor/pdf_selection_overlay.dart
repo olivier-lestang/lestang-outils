@@ -6,7 +6,7 @@
    The floating bar carries the copy and, from the lot 239, the
    highlight and the note.
    SPDX-License-Identifier: MIT. */
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide TextSelection;
 
 import 'package:lestang_outils/core/l10n.dart' show Translator;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';

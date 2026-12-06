@@ -232,11 +232,11 @@ String pdfTextString(String s) {
     if (c == 0x28 || c == 0x29 || c == 0x5c) {
       out.write(bs + String.fromCharCode(c));
     } else if (c == 0x0a) {
-      out.write(bs + 'n');
+      out.write('${bs}n');
     } else if (c == 0x0d) {
-      out.write(bs + 'r');
+      out.write('${bs}r');
     } else if (c == 0x09) {
-      out.write(bs + 't');
+      out.write('${bs}t');
     } else if (c < 0x20) {
       out.write(bs + c.toRadixString(8).padLeft(3, '0'));
     } else if (c <= 0x7e) {
@@ -390,7 +390,7 @@ String buildAppearanceObject(PdfAnnot a) {
   }
   final data = utf8.encode(body);
   final head = '<< /Type /XObject /Subtype /Form '
-      '/BBox [${pdfNum(l)} ${pdfNum(b)} ${pdfNum(rr)} ${pdfNum(t)}] '
+      '/BBox [ ${pdfNum(l)} ${pdfNum(b)} ${pdfNum(rr)} ${pdfNum(t)} ] '
       '/Resources $resources /Length ${data.length} >>'
       '\nstream\n';
   return '$head$body\nendstream';

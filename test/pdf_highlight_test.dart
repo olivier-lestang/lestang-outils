@@ -5,6 +5,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/pdf_editor/pdf_annot_builder.dart';
+import 'package:lestang_outils/pdf_editor/pdf_annots.dart';
 
 void main() {
   test('one highlight per line, the rect reordered and the date', () {
@@ -14,7 +15,8 @@ void main() {
       [0, 20, 0, 10],
       [10, 20, 19, 10],
       [14, 20, 18, 10],
-      [0, 9, 9, 0],
+      [0, 9, 0, 0],
+      [0, 9, 4, 0],
       [5, 9, 9, 0],
     ]);
     final span = spanWords(words, const TextSelection(1, 2));

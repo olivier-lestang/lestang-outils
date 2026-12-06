@@ -124,8 +124,7 @@ class CmsBundle {
       }
       if (signerInfos == null) return null;
       final signers = <CmsSigner>[
-        for (final si in signerInfos.children)
-          if (CmsSigner.of(si) case final s?) s,
+        for (final si in signerInfos.children) ?CmsSigner.of(si),
       ];
       if (signers.isEmpty) return null;
       return CmsBundle(certs, signers);
