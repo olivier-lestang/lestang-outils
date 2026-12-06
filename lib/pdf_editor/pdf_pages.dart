@@ -88,6 +88,7 @@ import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart
 import 'package:lestang_outils/pdf_editor/render_worker/respawn_policy.dart';
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
 import 'package:lestang_outils/pdf_editor/pdf_selection_overlay.dart';
+import 'package:lestang_outils/pdf_editor_view/pdf_editor_view.dart';
 import 'package:lestang_outils/pdf_editor/pdf_annots.dart';
 import 'package:lestang_outils/pdf_editor/pdf_annot_builder.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
@@ -163,13 +164,20 @@ class PdfTab {
 
 class PdfPagesScreen extends StatefulWidget {
   final Translator translator;
-  const PdfPagesScreen(this.translator, {super.key});
+
+  /* lot 256: the shell hands the backstage a road to the toolbox
+     ( a second window on the desktop, the home page of the app on
+     Android ), null keeps the settings dialog honest */
+  final void Function()? onOpenToolbox;
+  const PdfPagesScreen(this.translator,
+      {super.key, this.onOpenToolbox});
 
   @override
   State<PdfPagesScreen> createState() => _PdfPagesScreenState();
 }
 
-class _PdfPagesScreenState extends State<PdfPagesScreen> {
+class _PdfPagesScreenState extends State<PdfPagesScreen>
+    implements PdfEditorActions {
   /* The tabs of the organiser ( lot 180 ): one tab per opened
      file, the strip shows even a single tab like the web
      browsers do, the editor state of a file lives in its tab,
@@ -236,6 +244,11 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
   int _dpi = 150;
   int _quality = 90;
   bool _busy = false;
+
+  /* lot 256: the ribbon tab the user picked, the backstage flag
+     that covers the stage while the File menu sits on top */
+  PdfRibbonTab _ribbonTab = PdfRibbonTab.home;
+  bool _fileOpen = false;
   String _result = '';
 
   /* the rate of progress of the export, 0 to 1: null keeps the bar on
@@ -976,6 +989,150 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
     });
   }
 
+  /* lot 256: the view package ( the ribbon, the backstage ) talks
+     to this screen through PdfEditorActions: the adapters below
+     route the calls to the methods that already own the workers
+     and the files, the snapshot feeds the ribbon and the
+     backstage. The save and the share wear one semantics: the
+     annotated copy when marks exist, the original bytes
+     otherwise, the destination always asked, the share sheet of
+     Android sits at the end of the same road. */
+  PdfEditorViewState _viewState() => PdfEditorViewState(
+        busy: _busy,
+        hasDocument: _cur != null,
+        documentPath: _cur?.path,
+        pageCount: _pages.length,
+        selectedCount: _anySelected ? exportPages(_pages).length : 0,
+        marksCount: _marks.length,
+        recentPaths: _recent,
+        canMakeDefault: !kIsWeb && Platform.isWindows,
+        searchOpen: _searchOpen,
+        outlineOpen: _outlineOpen,
+        railOpen: _railOpen,
+        viewMode: _viewMode == PdfViewMode.grid
+            ? 0
+            : _viewMode == PdfViewMode.continuous
+                ? 1
+                : 2,
+        formatVisible: _zoomed != null &&
+            (_tool != PdfMarkTool.select || _selected != null),
+        dpi: _dpi,
+        quality: _quality,
+      );
+
+  @override
+  Future<void> open() => _open();
+
+  @override
+  Future<void> openPath(String path) => _openPath(path);
+
+  @override
+  Future<void> save() async {
+    if (_marks.isNotEmpty) {
+      await _exportAnnotated();
+    } else {
+      await _exportOriginal();
+    }
+  }
+
+  @override
+  Future<void> saveAs() => save();
+
+  @override
+  Future<void> share() => save();
+
+  @override
+  Future<void> printDocument() => _print();
+
+  @override
+  Future<void> optimize() => _exportCompressed();
+
+  @override
+  Future<void> makeDefault() => _makeDefault();
+
+  @override
+  Future<void> openToolbox() async {
+    widget.onOpenToolbox?.call();
+  }
+
+  @override
+  Future<void> closeDocument() async {
+    _close();
+  }
+
+  @override
+  void toggleSelectAll() {
+    if (_cur == null || _pages.isEmpty) return;
+    final on = !_anySelected;
+    setState(() {
+      for (final p in _pages) {
+        p.selected = on;
+      }
+    });
+  }
+
+  @override
+  Future<void> insertBlank() => _insertBlank();
+
+  @override
+  Future<void> insertPdf() => _insertPdf();
+
+  @override
+  void toggleSearch() => _toggleSearch();
+
+  @override
+  void toggleOutline() => unawaited(_toggleOutline());
+
+  @override
+  void cycleViewMode() => unawaited(_cycleViewMode());
+
+  @override
+  void toggleRail() {
+    setState(() => _railOpen = !_railOpen);
+  }
+
+  @override
+  void showHistory() => unawaited(_showHistory());
+
+  @override
+  void showDocInfo() => unawaited(_showDocInfo());
+
+  @override
+  void showDiagnostics() => unawaited(_showDiagnostics());
+
+  @override
+  Future<void> exportOriginal() => _exportOriginal();
+
+  @override
+  Future<void> exportAnnotated() => _exportAnnotated();
+
+  @override
+  Future<void> exportCompressed() => _exportCompressed();
+
+  @override
+  Future<void> exportPdfa() => _exportPdfa();
+
+  @override
+  Future<void> exportJpeg() => _exportJpeg();
+
+  @override
+  void undoMark() => _undoMark();
+
+  @override
+  void redoMark() => _redoMark();
+
+  @override
+  void setDpi(int v) {
+    if (v == _dpi || _busy) return;
+    setState(() => _dpi = v);
+  }
+
+  @override
+  void setQuality(int v) {
+    if (v < 30 || v > 95 || _busy) return;
+    setState(() => _quality = v);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = widget.translator;
@@ -985,7 +1142,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
        build paints the content straight on the tool zone now, the
        20 px margin of the old card stays so the layout keeps its
        breath */
-    return Padding(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final view = _viewState();
+    return Stack(children: [
+      Padding(
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(t('pdf-pages-titre'),
@@ -996,200 +1156,20 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
               style:
                   const TextStyle(fontSize: kFsBody, color: Colors.grey)),
           const SizedBox(height: 10),
-          Wrap(spacing: 10, runSpacing: 8, children: [
-            FilledButton.icon(
-              onPressed: _busy ? null : _open,
-              icon: const Icon(Icons.folder_open),
-              label: Text(t('pdf-pages-ouvrir')),
-            ),
-            if (Platform.isWindows)
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _makeDefault,
-                icon: const Icon(Icons.app_registration),
-                label: Text(t('pdf-pages-defaut')),
-              ),
-            /* lot 206quater: the ribbon walks with the tab, not
-               with the documents of the parent: since the lot 182
-               the pages of a living worker hold no parent document
-               and the ribbon disappeared although the tab read
-               fine, the two lone buttons of the empty stage were
-               all a worker read left on screen */
-            if (_cur != null) ...[
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _close,
-                icon: const Icon(Icons.close),
-                label: Text(t('pdf-pages-fermer')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy || _pages.isEmpty
-                    ? null
-                    : () {
-                        final on = !_anySelected;
-                        setState(() {
-                          for (final p in _pages) {
-                            p.selected = on;
-                          }
-                        });
-                      },
-                icon: Icon(_anySelected ? Icons.deselect : Icons.select_all),
-                label: Text(
-                    _anySelected ? t('pdf-pages-aucun') : t('pdf-pages-tout')),
-              ),
-              /* the lot 174 inserts pages: a blank one, the
-                 pages of another PDF, after the last selected
-                 tile, at the end when nothing is selected */
-              OutlinedButton.icon(
-                onPressed: _busy || _cur == null ? null : _insertBlank,
-                icon: const Icon(Icons.note_add),
-                label: Text(t('pdf-pages-page-blanche')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy || _cur == null ? null : _insertPdf,
-                icon: const Icon(Icons.post_add),
-                label: Text(t('pdf-pages-inserer-pdf')),
-              ),
-              /* the reading and the navigation of the lot 186:
-                 the search, the outline, the view modes, the rail of
-                 thumbnails, the print and the detailed history */
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _toggleSearch,
-                icon: Icon(_searchOpen ? Icons.search_off : Icons.search),
-                label: Text(t('pdf-recherche')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _toggleOutline,
-                icon: Icon(
-                    _outlineOpen ? Icons.list_alt : Icons.list),
-                label: Text(t('pdf-sommaire')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _cycleViewMode,
-                icon: Icon(_viewMode == PdfViewMode.grid
-                    ? Icons.grid_view
-                    : _viewMode == PdfViewMode.continuous
-                        ? Icons.view_agenda
-                        : Icons.chrome_reader_mode),
-                label: Text(_viewMode == PdfViewMode.grid
-                    ? t('pdf-mode-grille')
-                    : _viewMode == PdfViewMode.continuous
-                        ? t('pdf-mode-continu')
-                        : t('pdf-mode-double')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () => setState(() => _railOpen = !_railOpen),
-                icon: Icon(_railOpen
-                    ? Icons.view_sidebar
-                    : Icons.view_sidebar_outlined),
-                label: Text(t('pdf-rail')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy || _pages.isEmpty ? null : _print,
-                icon: const Icon(Icons.print),
-                label: Text(t('pdf-imprimer')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _showHistory,
-                icon: const Icon(Icons.history),
-                label: Text(t('pdf-historique')),
-              ),
-              /* the lot 187: the trust panel of the document, the
-                 worker scans the raw file inside the sandbox */
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _showDocInfo,
-                icon: const Icon(Icons.info_outline),
-                label: Text(t('pdf-infos')),
-              ),
-              /* lot 224: the diagnostics of the app itself, the
-                 state of the worker and the tail of the security
-                 log travel with one click */
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _showDiagnostics,
-                icon: const Icon(Icons.analytics_outlined),
-                label: Text(t('pdf-diag-titre')),
-              ),
-            ],
-          ]),
+          PdfRibbon(
+              translator: t,
+              dark: dark,
+              state: view,
+              actions: this,
+              tab: _ribbonTab,
+              onSelectTab: (v) => setState(() => _ribbonTab = v),
+              onOpenFile: () => setState(() => _fileOpen = true),
+              fileOpen: _fileOpen),
           if (_searchOpen && _cur != null) _searchBar(t),
           if (_outlineOpen && _outline.isNotEmpty) _outlinePanel(t),
           if (_tabs.isNotEmpty) _tabStrip(t),
           if (_cur != null) ...[
             const SizedBox(height: 8),
-            Wrap(spacing: 10, runSpacing: 8, children: [
-              FilledButton.icon(
-                onPressed: _busy || _pages.isEmpty ? null : _exportOriginal,
-                icon: const Icon(Icons.picture_as_pdf),
-                label: Text(t('pdf-pages-origine')),
-              ),
-              FilledButton.icon(
-                onPressed: _busy || _pages.isEmpty ? null : _exportCompressed,
-                icon: const Icon(Icons.compress),
-                label: Text(t('pdf-pages-compression')),
-              ),
-              /* lot 226: the archival export, a PDF/A-2b file the
-                 long term reads */
-              FilledButton.icon(
-                onPressed: _busy || _pages.isEmpty ? null : _exportPdfa,
-                icon: const Icon(Icons.archive_outlined),
-                label: Text(t('pdf-pdfa')),
-              ),
-              FilledButton.icon(
-                onPressed: _busy || _marks.isEmpty ? null : _exportAnnotated,
-                icon: const Icon(Icons.draw),
-                label: Text(t('pdf-pages-annoter')),
-              ),
-              FilledButton.icon(
-                onPressed: _busy || _pages.isEmpty ? null : _exportJpeg,
-                icon: const Icon(Icons.image),
-                label: Text(t('pdf-pages-export-jpeg')),
-              ),
-              if (_busy)
-                const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2)),
-            ]),
-            const SizedBox(height: 8),
-            Row(children: [
-              Text('${t('pdf-dpi')} : '),
-              DropdownButton<int>(
-                value: _dpi,
-                items: const [
-                  DropdownMenuItem(value: 72, child: Text('72')),
-                  DropdownMenuItem(value: 96, child: Text('96')),
-                  DropdownMenuItem(value: 150, child: Text('150')),
-                  DropdownMenuItem(value: 220, child: Text('220')),
-                ],
-                onChanged:
-                    _busy ? null : (v) => setState(() => _dpi = v ?? _dpi),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Row(children: [
-                  Text('${t('pdf-qualite')} : '),
-                  Expanded(
-                    child: Semantics(
-                      label: t('pdf-qualite'),
-                      child: Slider(
-                        value: _quality.toDouble(),
-                        min: 30,
-                        max: 95,
-                        divisions: 13,
-                        label: '$_quality',
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(() => _quality = v.round()),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 30, child: Text('$_quality')),
-                ]),
-              ),
-            ]),
-            Text(t('pdf-pages-reglages-note'),
-                style:
-                    const TextStyle(fontSize: kFsMicro, color: Colors.grey)),
             if (_pages.isNotEmpty)
               Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -1225,7 +1205,16 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                 style: const TextStyle(
                                     fontSize: kFsBody, color: Colors.grey))
                             : _recentList(t))),
-        ]));
+        ])),
+      if (_fileOpen)
+        Positioned.fill(
+            child: ButtonFile(
+                translator: t,
+                dark: dark,
+                state: view,
+                actions: this,
+                onClose: () => setState(() => _fileOpen = false))),
+    ]);
   }
 
   /* The strip of the tabs ( lot 180 ): one chip per opened file,

@@ -789,7 +789,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   Widget _currentPage(Translator translator) {
     if (_page >= cardKeys.length) _page = 0;
     /* lot 193: the editor window shows the organiser only */
-    if (_editor) return PdfPagesScreen(translator);
+    if (_editor) return PdfPagesScreen(translator, onOpenToolbox: _openToolbox);
     final key = cardKeys[_page];
     /* lot 194: a card of a category that is not installed shows
        nothing ( the panel hides it too ) */
@@ -862,7 +862,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'pdf':
         return PdfScreen(translator);
       case 'pdf-pages':
-        return PdfPagesScreen(translator);
+        return PdfPagesScreen(translator, onOpenToolbox: _openToolbox);
       case 'recherche':
         return SearchScreen(translator);
       case 'raccourcis':
