@@ -55,6 +55,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
+import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
 import 'pdf_pool_policy.dart';
 import 'pdf_tile_cache.dart';
@@ -748,6 +749,32 @@ class _PdfWorkerShard {
     }
   }
 
+  /// The signatures of the document ( lot 241 ): the worker reads
+  /// the raw file in the sandbox and verifies the /Sig objects
+  /// ( digest of the ByteRange, RSA of the CMS, chain, dates ).
+  Future<List<PdfSignatureInfo>> signatures(String path,
+      {List<String> trusted = const []}) async {
+    if (_dead) return const [];
+    final workerPath = _copies[path];
+    if (workerPath == null) return const [];
+    try {
+      final r = await _send(signaturesCmd(workerPath, trusted));
+      if (r['ok'] != true) return const [];
+      final list = r['signatures'];
+      if (list is! List) return const [];
+      final out = <PdfSignatureInfo>[];
+      for (final e in list) {
+        if (e is Map<String, dynamic>) {
+          final s = PdfSignatureInfo.fromMap(e);
+          if (s != null) out.add(s);
+        }
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// The outline of the document ( lot 186 ), empty when it has none.
   Future<List<OutlineNode>> outline(String path) async {
     /* lot 230: a dead shard answers at once */
@@ -1124,6 +1151,13 @@ class PdfRenderClient {
   /// the front shard answers.
   Future<PageTextRaw?> text(String path, int page) {
     return _shards[_front].text(path, page);
+  }
+
+  /// The signatures of the document ( lot 241 ), verified by the
+  /// front shard in its sandbox.
+  Future<List<PdfSignatureInfo>> signatures(String path,
+      {List<String> trusted = const []}) {
+    return _shards[_front].signatures(path, trusted: trusted);
   }
 
 

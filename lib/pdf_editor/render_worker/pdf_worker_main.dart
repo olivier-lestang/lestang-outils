@@ -60,6 +60,8 @@ import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart'
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_skeleton.dart'
     show pdfSkeleton;
 import 'pdf_worker_protocol.dart';
+import '../pdf_stamper.dart';
+import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
 /// One outline node as the JSON map the parent parses.
 Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
@@ -372,7 +374,7 @@ Future<void> runPdfWorker(List<String> args) async {
         return {'ok': false, 'error': '$e'};
       }
     }
-    if (cmd == 'outline') {    if (cmd == 'text') {
+    if (cmd == 'text') {
       final path = r['path'];
       final page = r['page'];
       if (path is! String || page is! int) {
@@ -407,6 +409,28 @@ Future<void> runPdfWorker(List<String> args) async {
         return {
           'ok': true,
           'outline': [for (final n in nodes) outlineNodeToMap(n)],
+        };
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
+    if (cmd == 'signatures') {
+      final path = r['path'];
+      final rawTrusted = r['trusted'];
+      final trusted = rawTrusted is List
+          ? {for (final e in rawTrusted) if (e is String) e}
+          : const <String>{};
+      if (path is! String) return {'ok': false, 'error': 'bad args'};
+      try {
+        /* the raw bytes stay in the sandbox: the verifier walks
+           the /Sig objects and checks them ( digest of the
+           ByteRange, RSA of the CMS, chain, dates ) */
+        final bytes = await File(path).readAsBytes();
+        final raw = readSignaturesRaw(bytes);
+        final infos = verifyPdfSignatures(bytes, raw, trusted: trusted);
+        return {
+          'ok': true,
+          'signatures': [for (final s in infos) s.toMap()],
         };
       } catch (e) {
         return {'ok': false, 'error': '$e'};

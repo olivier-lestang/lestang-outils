@@ -86,6 +86,10 @@ import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart
     show PdfRawTile, WorkerDoc;
 import 'package:lestang_outils/pdf_editor/render_worker/respawn_policy.dart';
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
+import 'package:lestang_outils/pdf_editor/pdf_selection_overlay.dart';
+import 'package:lestang_outils/pdf_editor/pdf_annots.dart';
+import 'package:lestang_outils/pdf_editor/pdf_annot_builder.dart';
+import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
     show logSecurityEvent, machineRamMb;
@@ -297,6 +301,17 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
      respawn walk it, the user never types the same password
      twice for one file. */
   final Map<String, String> _docPasswords = {};
+
+  /* lot 238: the text selection of the zoom ( the selectable text,
+     the copy ): the controller lives with the screen, the overlay
+     of the page on stage reads it */
+  final PdfSelectionController _sel = PdfSelectionController();
+
+  /* lot 239: the native annotations of the session ( the highlight
+     of the selection, the notes ): they join the export through
+     stampAnnots and the panel lists them beside the ones the
+     file already carries */
+  final List<PdfAnnot> _annots = [];
 
   /* lot 206bis: the pixel budget of one tile and the floor of the
      cache walk with the ram of the machine: a small machine ( 8 GB
@@ -1663,7 +1678,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                       transformationController: ctrl,
                       scaleEnabled: false,
                       panEnabled: _tool == PdfMarkTool.select &&
-                          _selected == null,
+                          _selected == null && !_sel.active,
                       child: MouseRegion(
                           cursor: _zoomCursor(),
                           child: Listener(
@@ -1709,6 +1724,12 @@ class _PdfPagesScreenState extends State<PdfPagesScreen> {
                                         Positioned.fill(
                                             child: _marksLayer(t, m,
                                                 frame.biggest, frame)),
+                                        /* lot 238: the text
+                                           selection rides over
+                                           the marks */
+                                        Positioned.fill(
+                                            child: _selectionLayer(
+                                                t, m, frame.biggest)),
                                       ]));
                           }))))));
                 },
@@ -1774,6 +1795,30 @@ Positioned(
                                         }),
                                     icon: const Icon(
                                         Icons.rotate_90_degrees_cw))),
+                            SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: IconButton(
+                                    tooltip: t('pdf-sel-activer'),
+                                    padding: EdgeInsets.zero,
+                                    iconSize: 18,
+                                    onPressed: () => setState(
+                                        () => _sel.active = !_sel.active),
+                                    icon: Icon(_sel.active
+                                        ? Icons.text_fields
+                                        : Icons.text_fields_outlined))),
+                            SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: IconButton(
+                                    tooltip: t('pdf-annots-titre'),
+                                    padding: EdgeInsets.zero,
+                                    iconSize: 18,
+                                    onPressed: () => _showAnnots(t),
+                                    icon: const Icon(
+                                        Icons.comment_outlined))),
+
+
                             SizedBox(
                                 width: 40,
                                 height: 40,
@@ -2413,6 +2458,160 @@ const VerticalDivider(width: 6),
   /* The wash of the occurrences over one page ( lot 186 ): the
      worker answered the rects in PDF coordinates ( y up ), the
      display frame turns them with the rotation of the tile */
+  /* lot 238: the overlay of the text selection over the page of the
+     zoom: the words come from the worker on the first long press,
+     the lines of the span paint like the hits of the search */
+  Widget _selectionLayer(Translator t, PdfPageModel m, Size size) {
+    final path = _docPathOf(m);
+    final psize = _pageSizeOf(m);
+    if (path == null || _client == null || psize == null) {
+      return const SizedBox.shrink();
+    }
+    final baseW = psize[0], baseH = psize[1];
+    final q = (m.rotation ~/ 90) % 4;
+    return PdfSelectionOverlay(
+      controller: _sel,
+      client: _client,
+      path: path,
+      page: m.number,
+      quarterTurns: q,
+      baseW: baseW,
+      baseH: baseH,
+      dispW: q % 2 == 1 ? baseH : baseW,
+      dispH: q % 2 == 1 ? baseW : baseH,
+      dark: Theme.of(context).brightness == Brightness.dark,
+      translator: t,
+      onCopy: () => _copySelection(t),
+      onHighlight: () => _highlightSelection(t, m),
+      onNote: (x, y) => _addNoteAt(t, m, x, y),
+    );
+  }
+
+  /* lot 238: the copy walks the clipboard of the system, a snack
+     tells the user the text left for the other apps */
+  void _copySelection(Translator t) {
+    final text = _sel.text;
+    if (text.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('pdf-sel-copie'))));
+  }
+
+  /* lot 239: the highlight of the selection: one native /Highlight
+     annotation per line of the span, the export bakes them through
+     stampAnnots, every reader lists them in its comment panel */
+  void _highlightSelection(Translator t, PdfPageModel m) {
+    final span = _sel.span;
+    if (span.isEmpty) return;
+    setState(() {
+      _annots.addAll(selectionToHighlightAnnots(span, page: m.number));
+      _sel.clear();
+    });
+  }
+
+  /* lot 239: the panel of the annotations: the ones the file
+     already carries and the pending ones of this session, the
+     pending ones can leave */
+  Future<void> _showAnnots(Translator t) async {
+    final path = _docPaths.isEmpty ? null : _docPaths.first;
+    var existing = const <PdfAnnot>[];
+    if (path != null) {
+      try {
+        existing = readAnnots(await File(path).readAsBytes());
+      } catch (_) {
+        /* a broken file lists nothing, the panel stays honest */
+      }
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(t('pdf-annots-titre')),
+              content: SizedBox(
+                  width: 400,
+                  child: ListView(shrinkWrap: true, children: [
+                    if (existing.isEmpty && _annots.isEmpty)
+                      Text(t('pdf-annots-vide')),
+                    for (final a in existing)
+                      ListTile(
+                          dense: true,
+                          leading: Icon(_annotIcon(a.subtype)),
+                          title: Text(a.contents.isEmpty
+                              ? pdfAnnotSubtypeName(a.subtype)
+                              : a.contents),
+                          subtitle: Text('p. ${a.page}')),
+                    for (var i = 0; i < _annots.length; i++)
+                      ListTile(
+                          dense: true,
+                          leading: Icon(_annotIcon(_annots[i].subtype)),
+                          title: Text(_annots[i].contents.isEmpty
+                              ? pdfAnnotSubtypeName(_annots[i].subtype)
+                              : _annots[i].contents),
+                          subtitle: Text('p. ${_annots[i].page}'),
+                          trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () {
+                                setState(() => _annots.removeAt(i));
+                                Navigator.of(dialog).pop();
+                                _showAnnots(t);
+                              })),
+                  ])),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(t('pdf-defaut-fermer'))),
+              ]));
+  }
+
+  IconData _annotIcon(PdfAnnotSubtype s) {
+    switch (s) {
+      case PdfAnnotSubtype.highlight:
+        return Icons.format_color_fill;
+      case PdfAnnotSubtype.text:
+        return Icons.note;
+      case PdfAnnotSubtype.freeText:
+        return Icons.text_fields;
+      default:
+        return Icons.comment_outlined;
+    }
+  }
+
+  /* lot 240: the sticky note of the tap: the point comes back in
+     PDF coordinates ( y up ) from the overlay, the note lands
+     there as a native /Text annotation, the panel lists it and
+     the export bakes it like the highlights */
+  Future<void> _addNoteAt(
+      Translator t, PdfPageModel m, double x, double y) async {
+    final controller = TextEditingController();
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(t('pdf-sel-note')),
+              content: TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 4,
+                decoration:
+                    InputDecoration(hintText: t('pdf-sel-texte')),
+              ),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(t('pdf-defaut-fermer'))),
+                TextButton(
+                    onPressed: () {
+                      final text = controller.text.trim();
+                      Navigator.of(dialog).pop();
+                      setState(() {
+                        _annots.add(
+                            noteAnnotAt(m.number, x, y, contents: text));
+                      });
+                    },
+                    child: Text(t('pdf-sel-note'))),
+              ]));
+    controller.dispose();
+  }
+
   Widget _hitsLayer(PdfPageModel m, Size size) {
     final hits = [
       for (var i = 0; i < _searchHits.length; i++)
@@ -2897,6 +3096,10 @@ const VerticalDivider(width: 6),
        in grey ( a guide that opens on its page 3 changes the view,
        never the behaviour ), the orange keeps the honest cases */
     final notes = docNoteKeys(info);
+    /* lot 241: the signatures of the file, verified inside the
+       sandbox by the worker ( digest of the ByteRange, RSA of the
+       CMS, chain and dates of the certificates ) */
+    final sigs = await _signaturesOf(client, path);
     await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
@@ -2941,6 +3144,7 @@ const VerticalDivider(width: 6),
                                   color: Colors.grey,
                                   fontFamilyFallback:
                                       kUserTextFallbackFamilies))),
+                    ..._sigRows(t, sigs),
                   ])),
               actions: [
                 TextButton(
@@ -2948,6 +3152,81 @@ const VerticalDivider(width: 6),
                     child: Text(t('pdf-defaut-fermer'))),
               ],
             ));
+  }
+
+  /* lot 241: the rows of the signatures in the info card: the
+     signer, valid or not ( the green shield or the red warning ),
+     and the button that trusts the certificate ( its sha256
+     fingerprint joins the store of the app ) */
+  List<Widget> _sigRows(Translator t, List<PdfSignatureInfo> sigs) {
+    if (sigs.isEmpty) {
+      return [
+        Text(t('pdf-sig-aucune'),
+            style: const TextStyle(color: Colors.grey)),
+      ];
+    }
+    return [
+      const Divider(),
+      Text(t('pdf-sig-titre'),
+          style: const TextStyle(fontWeight: FontWeight.bold)),
+      for (final s in sigs)
+        Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(children: [
+              Icon(s.valid ? Icons.verified_user : Icons.gpp_bad,
+                  color: s.valid ? Colors.green : Colors.red, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: Text(
+                      '${t(s.valid ? 'pdf-sig-valide' : 'pdf-sig-invalide')}'
+                      ' · ${t('pdf-sig-auteur')}: ${s.signer}',
+                      style: const TextStyle(fontSize: kFsLabel))),
+              if (!s.trusted)
+                TextButton(
+                    onPressed: () => _trustCert(s.certFingerprint),
+                    child: Text(t('pdf-sig-approuver'))),
+            ])),
+    ];
+  }
+
+  /* lot 241: the signatures of the open file, asked to the worker
+     with the fingerprints the user already trusts */
+  Future<List<PdfSignatureInfo>> _signaturesOf(
+      PdfRenderClient? client, String path) async {
+    if (client == null) return const [];
+    final trusted = await _trustedCerts();
+    try {
+      return await client.signatures(path, trusted: [...trusted]);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /* lot 241: the trust store of the app: the sha256 fingerprints
+     of the certificates the user approved, kept in the shared
+     preferences of the machine */
+  Future<Set<String>> _trustedCerts() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      return {...(sp.getStringList('pdf-trusted-certs') ?? const [])};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> _trustCert(String fingerprint) async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final list =
+          [...(sp.getStringList('pdf-trusted-certs') ?? const [])];
+      if (!list.contains(fingerprint)) {
+        list.add(fingerprint);
+        await sp.setStringList('pdf-trusted-certs', list);
+      }
+    } catch (_) {
+      /* a store that cannot be written changes nothing */
+    }
+    if (mounted) setState(() {});
   }
 
   Widget _infoRow(String label, String value) {
@@ -4946,9 +5225,22 @@ const VerticalDivider(width: 6),
   Future<Uint8List?> _annotatedBytes() async {
     final t = widget.translator;
     final docs = await _materializeDocs();
-    if (docs.isEmpty || _marks.isEmpty) return null;
+    if (docs.isEmpty || (_marks.isEmpty && _annots.isEmpty)) return null;
     final pages = _kept();
-    if (!pages.any((m) => _marks.any((k) => k.page == m.uid))) {
+    /* lot 239: the annotations of the session join the run only
+       when the run is the first document straight ( the page p of
+       an annot lands on the kept page p of doc 0 ) */
+    final runAnnots = <PdfAnnot>[
+      for (final a in _annots)
+        if (a.page >= 1 &&
+            a.page <= pages.length &&
+            pages[a.page - 1].docIndex == 0 &&
+            pages[a.page - 1].number == a.page)
+          a,
+    ];
+    if (!pages.any((m) =>
+        _marks.any((k) => k.page == m.uid) ||
+        runAnnots.any((a) => a.page == m.number && m.docIndex == 0))) {
       /* every marked page left the run: nothing to bake, the run
          keeps its honesty */
       if (mounted) {
@@ -5083,9 +5375,18 @@ const VerticalDivider(width: 6),
          never freeze the run */
       final stamped =
           await compute(stampPdfTask, (bytes, stamps, embeds));
+      /* lot 239: the native annotations ride the same incremental
+         update, one more isolate call for the two */
+      final withAnnots = runAnnots.isEmpty
+          ? stamped
+          : await compute(stampAnnotsTask, (
+              stamped,
+              [for (final a in runAnnots) a.toMap()],
+              const <int>[],
+            ));
       _lastMissingFonts = encoder.missingChars.isNotEmpty ||
           encoder.missingFonts.isNotEmpty;
-      return stamped;
+      return withAnnots;
     } catch (e) {
       if (mounted) setState(() => _result = '${t('pdf-pages-erreur')} ($e)');
       return null;

@@ -18,6 +18,8 @@ dependencies:
   window_manager: ^0.7.0
   url_launcher: ^6.2.0
   pdf: ^3.10.0
+  # lot 241: the digests of the signature verifier ( sha256/384/512 )
+  crypto: ^3.0.3
   # lot 228 ( the JavaScript stance ): pdfium never runs the JS of
   # a document and this app never calls the form or the script
   # APIs. The version stays pinned, an exact lock: a silent minor
