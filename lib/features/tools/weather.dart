@@ -1659,6 +1659,14 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 visible: amber,
                 maintainSize: true,
                 maintainState: true,
+                /* lot 265: a kept size asks its kept animation ( the
+                   assert of the sdk fires without it, the weather
+                   screen died at its first render since the lot
+                   260, the debug build painted the broken
+                   IndexedStack instead of the cities ), the plain
+                   text of the line never animates, the flag only
+                   honors the contract */
+                maintainAnimation: true,
                 child: gust != null
                     ? Text(
                         '${t('meteo-rafales')} : ${formatGust(gust, _unit)}',
