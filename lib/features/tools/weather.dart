@@ -1576,13 +1576,13 @@ class _WeatherScreenState extends State<WeatherScreen> {
         '${t('source')} : ${sourceLabel(t, code)}',
         style: const TextStyle(fontSize: kFsCaption, color: Colors.grey));
     final sansGust = reading != null &&
-        reading!.days.isNotEmpty &&
+        reading.days.isNotEmpty &&
         gustlessSources.contains(code);
     /* lot 260: Météo France answers over a short horizon, the
        bubble adds the number of its days under the first line */
     final String? horizon = code == 'meteofrance' && reading != null
         ? t('meteo-rafales-jours')
-            .replaceAll('{x}', '${reading!.days.length}')
+            .replaceAll('{x}', '${reading.days.length}')
         : null;
     return SizedBox(
       width: 312,
