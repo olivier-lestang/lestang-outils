@@ -140,12 +140,33 @@ HANDLE MakeJob() {
      tiles walk their own budget with the ram, the Dart side asks
      machineRam ), a small machine never pays the headroom of a
      big one */
+  /* lot 268: the cap of the lot 206bis walked with the machine
+     but its floor dressed the worker of a RELEASE build: the
+     debug worker IS the whole exe ( the jit vm and the engine
+     ride along ), its commit crossed the ceiling a few seconds
+     after its boot and the armed job of the lot 259 killed it in
+     silence ( the worker answered a call or two, died, the gate
+     respawned, the favicons and the weather starved between the
+     deaths, the run log of the 6/12 shows three sessions of it ).
+     The cap counts the COMMIT of the job, not its working set.
+     The release keeps the lean walls ( the eighth of the ram,
+     256-1024 ), the debug asks the headroom its vm needs */
   ULONGLONG capMb = 512ull;
   MEMORYSTATUSEX mem = {};
   mem.dwLength = sizeof(mem);
   if (GlobalMemoryStatusEx(&mem)) {
     const ULONGLONG eighth = mem.ullTotalPhys / (8ull * 1024 * 1024);
-    capMb = eighth < 256ull ? 256ull : (eighth > 1024ull ? 1024ull : eighth);
+#ifdef NDEBUG
+    capMb = eighth < 256ull ? 256ull
+        : (eighth > 1024ull ? 1024ull : eighth);
+#else
+    capMb = eighth < 1024ull ? 1024ull
+        : (eighth > 2048ull ? 2048ull : eighth);
+#endif
+  } else {
+#ifndef NDEBUG
+    capMb = 1024ull;
+#endif
   }
   ext.JobMemoryLimit = capMb * 1024 * 1024;
   /* lot 259: the return of the limits is READ. The lot 191 never
