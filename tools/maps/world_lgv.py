@@ -128,6 +128,12 @@ _cache = [None]
 # Sud-Est vivait dans le trou du premier decoupage ( Shanghai,
 # Canton ), deux tuiles de plus le ferment ( lot 215 )
 PAYS = {
+    # lot 258 : Taiwan passe AVANT la Chine, sa boite vit tout
+    # entiere dans la tuile 6 du lot 215 ( 20-28N, 110-122,6E )
+    # et la dedup par identifiant rendait la passe Taiwan vide :
+    # la THSR se gravait au nom de la Chine. Le premier panier
+    # pays reclame ses troncons, la tuile chinoise les saute.
+    'Taiwan': (250, [(21.8, 118.0, 26.0, 122.5)]),
     'Chine': (250, [(17.0, 73.0, 33.0, 112.0),
                     (25.0, 95.0, 39.0, 118.0),
                     (32.0, 105.0, 45.0, 127.0),
@@ -139,7 +145,6 @@ PAYS = {
                     (35.0, 135.0, 42.0, 142.0),
                     (41.0, 140.0, 46.0, 146.0)]),
     'Coree': (250, [(33.0, 124.5, 38.7, 129.6)]),
-    'Taiwan': (250, [(21.8, 118.0, 26.0, 122.5)]),
     'Turquie': (250, [(36.0, 26.0, 41.5, 45.0)]),
     'Arabie saoudite': (250, [(16.0, 34.0, 28.0, 48.0)]),
     'Maroc': (250, [(28.0, -13.0, 36.0, -1.0)]),
