@@ -60,6 +60,8 @@ import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_skeleton.dart'
     show pdfSkeleton, scanWindow;
+import 'package:lestang_outils/pdf_editor/render_worker/page_type_repair.dart'
+    show repairPageTypeStrings;
 import 'pdf_worker_protocol.dart';
 import '../pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
@@ -83,7 +85,8 @@ Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
    of render is a Future<PdfImage?>. */
 Future<PdfImage?> _renderCrop(PdfPage p, List<double> pts, double scale,
     bool swap,
-    {PdfAnnotationRenderingMode? annotationRenderingMode}) async {
+    {PdfAnnotationRenderingMode annotationRenderingMode =
+        PdfAnnotationRenderingMode.annotationAndForms}) async {
   final dispW = swap ? p.height : p.width;
   final dispH = swap ? p.width : p.height;
   var vs = scale;
@@ -194,6 +197,19 @@ Future<void> runPdfWorker(List<String> args) async {
          request, the worker never asks the user, the parent owns
          the dialog and the retries */
       final pass = r['pass'];
+      /* lot 255: a foreign producer can write the /Type of a page
+         as a literal string ( PDF-XChange 11 does on its annotated
+         pages ): pdfium rejects the whole dictionary, the page
+         answers the default size and never renders. The copy of
+         the sandbox rides the repair BEFORE the open, the file of
+         the user never changes, and a page that reads right the
+         first time asks no retry and no stale cache */
+      final repaired = repairPageTypeStrings(
+          File(path).readAsBytesSync());
+      if (repaired != null) {
+        File(path).writeAsBytesSync(repaired);
+        wlog('lot 255: the page types of $path read repaired');
+      }
       try {
         final doc = await PdfDocument.openFile(path,
             passwordProvider: pass is String && pass.isNotEmpty
@@ -279,17 +295,15 @@ Future<void> runPdfWorker(List<String> args) async {
            the other readers ) answers its pixels WITHOUT them: the
            page without its annotations beats a blank one, the
            trust panel keeps its list of the annotations anyway */
-        if (rendered == null) {
-          rendered = cropPts.length == 4
-              ? await _renderCrop(p, cropPts, eff, swap,
-                  annotationRenderingMode:
-                      PdfAnnotationRenderingMode.none)
-              : await p.render(
-                  fullWidth: w.toDouble(),
-                  fullHeight: h.toDouble(),
-                  annotationRenderingMode:
-                      PdfAnnotationRenderingMode.none);
-        }
+        rendered ??= cropPts.length == 4
+            ? await _renderCrop(p, cropPts, eff, swap,
+                annotationRenderingMode:
+                    PdfAnnotationRenderingMode.none)
+            : await p.render(
+                fullWidth: w.toDouble(),
+                fullHeight: h.toDouble(),
+                annotationRenderingMode:
+                    PdfAnnotationRenderingMode.none);
         /* pdfrx stays silent on a failed render: the page answers
            its error */
         if (rendered == null) {
