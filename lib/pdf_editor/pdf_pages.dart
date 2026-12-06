@@ -3218,8 +3218,9 @@ const VerticalDivider(width: 6),
   Future<void> _trustCert(String fingerprint) async {
     try {
       final sp = await SharedPreferences.getInstance();
-      final list =
-          [...(sp.getStringList('pdf-trusted-certs') ?? const [])];
+      final list = [
+        ...(sp.getStringList('pdf-trusted-certs') ?? const <String>[])
+      ];
       if (!list.contains(fingerprint)) {
         list.add(fingerprint);
         await sp.setStringList('pdf-trusted-certs', list);
