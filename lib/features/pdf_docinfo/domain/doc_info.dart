@@ -378,7 +378,9 @@ const Map<int, int> _kC1ToGlyph = {
 /// along ), the plausibility pass of the unmarked UTF-16 asks the
 /// zero bytes of the latin units, and the sanitizer drops the
 /// unprintable code points ( the C0 and C1 controls, the lone
-/// surrogates ): the panel never shows a tofu box again.
+/// surrogates ): the panel never shows a tofu box again. Lot 248
+/// adds the script ranges: the unmarked UTF-16 of the CJK, Hangul
+/// and Arabic producers decodes clean too.
 String decodePdfTextBytes(List<int> bytes) {
   if (bytes.isEmpty) return '';
   if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
@@ -391,6 +393,17 @@ String decodePdfTextBytes(List<int> bytes) {
     return _sanitize(_utf16String(bytes, 0, bigEndian: true));
   }
   if (_utf16Plausible(bytes, bigEndian: false)) {
+    return _sanitize(_utf16String(bytes, 0, bigEndian: false));
+  }
+  /* lot 248: the non latin scripts ( CJK, Hangul, Arabic, Hebrew,
+     Greek, Cyrillic, Thai ) carry no zero high byte, the latin
+     plausibility never answers for them: a unit in a known script
+     range counts as plausible too, the unmarked UTF-16BE of a
+     Chinese producer decodes clean */
+  if (_utf16ScriptPlausible(bytes, bigEndian: true)) {
+    return _sanitize(_utf16String(bytes, 0, bigEndian: true));
+  }
+  if (_utf16ScriptPlausible(bytes, bigEndian: false)) {
     return _sanitize(_utf16String(bytes, 0, bigEndian: false));
   }
   try {
@@ -449,6 +462,39 @@ bool _utf16Plausible(List<int> bytes, {required bool bigEndian}) {
     }
   }
   return true;
+}
+
+/// True when [bytes] reads as an unmarked UTF-16 text of a non
+/// latin script ( lot 248 ): at least two of three units fall in
+/// a known script range and every unit stays printable.
+bool _utf16ScriptPlausible(List<int> bytes, {required bool bigEndian}) {
+  if (bytes.length < 4 || bytes.length.isOdd) return false;
+  final pairs = bytes.length ~/ 2;
+  var inScript = 0;
+  for (var k = 0; k + 1 < bytes.length; k += 2) {
+    final u = bigEndian
+        ? bytes[k] * 256 + bytes[k + 1]
+        : bytes[k + 1] * 256 + bytes[k];
+    if (u == 0) return false;
+    if (u < 0x20 && u != 9 && u != 10 && u != 13) return false;
+    if (_inScriptRange(u)) inScript++;
+  }
+  return inScript * 3 >= pairs * 2;
+}
+
+/// The known script ranges of the non latin texts ( lot 248 ):
+/// Greek, Cyrillic, Hebrew, Arabic, Devanagari, Thai, Hiragana,
+/// Katakana, the CJK ideographs and the Hangul syllables.
+bool _inScriptRange(int u) {
+  return (u >= 0x0370 && u <= 0x03FF) || /* Greek */
+      (u >= 0x0400 && u <= 0x04FF) || /* Cyrillic */
+      (u >= 0x0590 && u <= 0x05FF) || /* Hebrew */
+      (u >= 0x0600 && u <= 0x06FF) || /* Arabic */
+      (u >= 0x0900 && u <= 0x097F) || /* Devanagari */
+      (u >= 0x0E00 && u <= 0x0E7F) || /* Thai */
+      (u >= 0x3040 && u <= 0x30FF) || /* kana */
+      (u >= 0x4E00 && u <= 0x9FFF) || /* CJK ideographs */
+      (u >= 0xAC00 && u <= 0xD7AF); /* Hangul syllables */
 }
 
 /// Drops the unprintable code points of [s] ( the C0 and C1
