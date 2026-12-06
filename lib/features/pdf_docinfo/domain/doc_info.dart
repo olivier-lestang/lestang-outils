@@ -482,16 +482,21 @@ bool _utf16ScriptPlausible(List<int> bytes, {required bool bigEndian}) {
   return inScript * 3 >= pairs * 2;
 }
 
-/// The known script ranges of the non latin texts ( lot 248 ):
-/// Greek, Cyrillic, Hebrew, Arabic, Devanagari, Thai, Hiragana,
-/// Katakana, the CJK ideographs and the Hangul syllables.
+/// The known script ranges of the non latin texts ( lot 248,
+/// lot 249 ): Greek, Cyrillic, Hebrew, Arabic, Devanagari,
+/// Bengali, Thai, Myanmar, Hiragana, Katakana, the CJK
+/// ideographs and the Hangul syllables. The 63 languages of the
+/// web site read covered: the 41 latin ones walk the latin
+/// heuristic of the lot 219, the 22 others these ranges.
 bool _inScriptRange(int u) {
   return (u >= 0x0370 && u <= 0x03FF) || /* Greek */
       (u >= 0x0400 && u <= 0x04FF) || /* Cyrillic */
       (u >= 0x0590 && u <= 0x05FF) || /* Hebrew */
       (u >= 0x0600 && u <= 0x06FF) || /* Arabic */
       (u >= 0x0900 && u <= 0x097F) || /* Devanagari */
+      (u >= 0x0980 && u <= 0x09FF) || /* Bengali ( lot 249 ) */
       (u >= 0x0E00 && u <= 0x0E7F) || /* Thai */
+      (u >= 0x1000 && u <= 0x109F) || /* Myanmar ( lot 249 ) */
       (u >= 0x3040 && u <= 0x30FF) || /* kana */
       (u >= 0x4E00 && u <= 0x9FFF) || /* CJK ideographs */
       (u >= 0xAC00 && u <= 0xD7AF); /* Hangul syllables */
