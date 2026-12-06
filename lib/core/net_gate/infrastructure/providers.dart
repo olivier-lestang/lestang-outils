@@ -58,7 +58,12 @@ class DesktopTransport implements NetTransport {
   }
 
   @override
-  Future<NetResponse> get(String url, {Map<String, String>? headers}) async {
+  Future<NetResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    int? maxBytes,
+    bool truncated = false,
+  }) async {
     var t = _inner ?? await _start();
     /* lot 207: a worker that died before its first call never gets
        wired, the call restarts the transport */
@@ -67,7 +72,8 @@ class DesktopTransport implements NetTransport {
       t = _inner ?? await _start();
     }
     _inner ??= t;
-    return t.get(url, headers: headers);
+    return t.get(url,
+        headers: headers, maxBytes: maxBytes, truncated: truncated);
   }
 }
 

@@ -9,6 +9,7 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 
+import 'package:lestang_outils/core/image_edge.dart' show imageEdgeOf;
 import 'package:lestang_outils/core/raster.dart' show pngBytes;
 
 class _Entry {
@@ -18,8 +19,9 @@ class _Entry {
 }
 
 /* the png bytes of the largest readable image of the container */
-/// Reads the largest PNG entry of an .ico file, null when none.
-Uint8List? icoToPng(Uint8List b) {
+/// Reads the largest PNG entry of an .ico file, null when none or
+/// when an image walks over [maxEdge] pixels of edge ( lot 257 ).
+Uint8List? icoToPng(Uint8List b, {int maxEdge = 1024}) {
   if (b.length < 6) return null;
   final head = ByteData.sublistView(b, 0, 6);
   if (head.getUint16(0, Endian.little) != 0 ||
@@ -46,6 +48,9 @@ Uint8List? icoToPng(Uint8List b) {
       h = v.getInt32(8, Endian.little).abs() ~/ 2;
     }
     if (w == 0 || h == 0) continue;
+    /* lot 257: a giant canvas asks the decoder for gigabytes, the
+       icon of a tile never needs more than its badge */
+    if (w > maxEdge || h > maxEdge) continue;
     entries.add(_Entry(w, h, bits, off, size));
   }
   /* the largest image wins, the deepest bits departage */
@@ -60,7 +65,11 @@ Uint8List? icoToPng(Uint8List b) {
         d[1] == 0x50 &&
         d[2] == 0x4e &&
         d[3] == 0x47) {
-      return d;
+      /* lot 257: a png that hides a giant canvas never reaches the
+         decoder of the display */
+      final e = imageEdgeOf(d);
+      if (e != null && e <= maxEdge) return d;
+      continue;
     }
     final png = _dibToPng(d);
     if (png != null) return png;

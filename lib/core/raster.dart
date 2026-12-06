@@ -780,10 +780,17 @@ Uint8List _coverage(List<List<Offset>> subpaths, int n, bool evenOdd) {
 
 /* the answer of the renderer: the png of the document at size ×
    size, null when nothing paints */
-/// Rasterizes an SVG document to PNG bytes at [size], null when it fails ( used for the favicons ).
-Uint8List? rasterizeSvgToPng(String doc, {int size = 64}) {
+/// Rasterizes an SVG document to PNG bytes at [size], null when it
+/// fails, when nothing paints or when the document carries more
+/// than [maxShapes] shapes ( lot 257 ).
+Uint8List? rasterizeSvgToPng(String doc,
+    {int size = 64, int maxShapes = 4096}) {
   final d = _parseDoc(doc);
   if (d.shapes.isEmpty) return null;
+  /* lot 257: a favicon of a thousand shapes is already a drawing, a
+     document that piles more only wants the render to burn the
+     machine: it pays its parse, never the render */
+  if (d.shapes.length > maxShapes) return null;
   const ss = 4;
   final n = size * ss;
   final scale = n / math.max(d.vw, d.vh);

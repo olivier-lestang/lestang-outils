@@ -594,10 +594,14 @@ class _TileIconState extends State<_TileIcon> {
           padding: const EdgeInsets.all(5),
           child: ExcludeSemantics(
             /* the favicon is decoration, the name of the tile right
-               below speaks for it ( lot 151 ) */
+               below speaks for it ( lot 151 ). The decode walks
+               under cacheWidth ( lot 257 ): a png that declares a
+               giant canvas dies here, the tile never allocates the
+               screen for a badge of 46 pixels */
             child: Image.file(
               File(_path!),
               fit: BoxFit.contain,
+              cacheWidth: 138,
               errorBuilder: (_, _, _) => _badge(),
             ),
           ),
