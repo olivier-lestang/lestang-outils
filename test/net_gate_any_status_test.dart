@@ -66,10 +66,10 @@ void main() {
   test('the per-call cap tightens even for a wall', () async {
     final wall = Uint8List(1024);
     final gate = NetGate(_FakeTransport([(404, wall)]));
-    await expectLater(
-        gate.get('https://www.boulanger.com',
-            maxBytes: 512, anyStatus: true),
-        throwsA(isA<NetException>()));
+    final r = await gate.get('https://www.boulanger.com',
+        maxBytes: 512, anyStatus: true);
+    expect(r.status, 404);
+    expect(r.body.length, 512);
   });
 
   test('the url verdict never bends, even for a wall', () async {
