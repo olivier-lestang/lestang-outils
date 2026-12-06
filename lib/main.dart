@@ -28,6 +28,7 @@ import 'package:lestang_outils/views/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/prefs_migration.dart';
+import 'package:lestang_outils/core/prefs_union.dart';
 import 'package:lestang_outils/core/security_log.dart' show securityLog;
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
@@ -116,6 +117,15 @@ Future<void> main(List<String> args) async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
+
+  /* lot 267: the two windows of the app share one file, each
+     process kept its own snapshot and every write rewrote the
+     WHOLE file from it ( the lot 213 ): a shortcut posed by the
+     toolbox died at the next flush of the editor. The union store
+     replaces the windows file store before the first read: every
+     write reads the disk again and carries the keys of the other
+     process, the file is the single truth */
+  installUnionPrefsStore();
 
   /* lot 264: the lot 214 dressed the exe with its own name, the
      folder of the preferences moved with the identity and the
