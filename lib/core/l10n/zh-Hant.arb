@@ -332,6 +332,16 @@
   "meteo-rafales": "陣風",
   "meteo-rafales-seuil": "陣風閾值",
   "meteo-rafales-aide": "0：陣風行始終保持琥珀色",
+  "meteo-rafales-source": "此資料來源不提供陣風。",
+  "@meteo-rafales-jours": {
+    "description": "second line of the bubble of a source without gusts, runtime replacement of {x} by the number of its forecast days",
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "meteo-rafales-jours": "此資料來源僅提供{x}天的預報。",
   "wmo-0": "晴",
   "wmo-1": "大部晴朗",
   "wmo-2": "局部多雲",

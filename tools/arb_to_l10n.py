@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Regenerates the eight glossary blocks of lib/core/l10n.dart from the ARB
+"""Regenerates the nine glossary blocks of lib/core/l10n.dart from the ARB
    sources ( one per interface language: fr, en, es, pt, it, de, zh-Hans,
-   zh-Hant ). The ARB files are the source of truth of the interface
+   zh-Hant, ja ). The ARB files are the source of truth of the interface
    translations, this script writes the runtime glossary the application
    reads; the rest of lib/core/l10n.dart ( the scaffold around the blocks )
    stays untouched.
@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 L10N = os.path.join(HERE, '..', 'lib', 'core', 'l10n.dart')
 ARBS = [os.path.join(HERE, '..', 'lib', 'core', 'l10n'),
         os.path.join(HERE, '..', 'lib', 'pdf_editor', 'l10n')]
-LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant']
+LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant', 'ja']
 
 
 def dart_string(text):

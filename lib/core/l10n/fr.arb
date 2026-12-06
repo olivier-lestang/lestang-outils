@@ -332,6 +332,16 @@
   "meteo-rafales": "Rafales",
   "meteo-rafales-seuil": "Seuil des rafales",
   "meteo-rafales-aide": "0 : la ligne des rafales reste toujours ambrée",
+  "meteo-rafales-source": "Cette source ne communique pas les rafales.",
+  "@meteo-rafales-jours": {
+    "description": "second line of the bubble of a source without gusts, runtime replacement of {x} by the number of its forecast days",
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "meteo-rafales-jours": "La source ne communique que sur {x} jours.",
   "wmo-0": "Ciel dégagé",
   "wmo-1": "Peu nuageux",
   "wmo-2": "Partiellement nuageux",

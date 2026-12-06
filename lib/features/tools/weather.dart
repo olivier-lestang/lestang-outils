@@ -220,6 +220,13 @@ String sourceLabel(Translator t, String s) =>
         ? '${t('meteo-src-meteofrance')} (via Open-Meteo)'
         : t('meteo-src-$s');
 
+/* lot 260: the sources that never answer a gust, whatever the day:
+   their name carries the explanatory bubble; a source that does
+   answer gusts keeps its plain line, even when the day reads zero */
+const gustlessSources = <String>{
+  'meteofrance', 'ipma', 'jma', 'bom', 'hko',
+};
+
 /* the two families of the site: the public organisms above, the
    private aggregators under */
 const publicSources = <String>[
@@ -1560,6 +1567,23 @@ class _WeatherScreenState extends State<WeatherScreen> {
         ? reading!.days.first.gust
         : null;
     final amber = gust != null && gustAmber(gust, _gustLimit);
+    /* lot 260: the name of a source that never answers gusts (
+       whatever the day ) explains itself at its name, the note of
+       the map bubble follows the mouse; a source that does answer
+       gusts keeps its plain line, even when the day reads zero */
+    final code = _actual[v.key()] ?? sourceOf(v);
+    final source = Text(
+        '${t('source')} : ${sourceLabel(t, code)}',
+        style: const TextStyle(fontSize: kFsCaption, color: Colors.grey));
+    final sansGust = reading != null &&
+        reading!.days.isNotEmpty &&
+        gustlessSources.contains(code);
+    /* lot 260: Météo France answers over a short horizon, the
+       bubble adds the number of its days under the first line */
+    final String? horizon = code == 'meteofrance' && reading != null
+        ? t('meteo-rafales-jours')
+            .replaceAll('{x}', '${reading!.days.length}')
+        : null;
     return SizedBox(
       width: 312,
       child: Container(
@@ -1626,25 +1650,40 @@ class _WeatherScreenState extends State<WeatherScreen> {
                   style: TextStyle(
                       fontSize: kFsLabel, color: Theme.of(context).hintColor)),
               /* the gusts of the day read under the clock of the city
-                 ( lot 237 ): the line stays away when the source
-                 answers none, the amber shows over the threshold */
-              if (gust != null)
-                Text(
-                    '${t('meteo-rafales')} : ${formatGust(gust, _unit)}',
-                    style: TextStyle(
-                        fontSize: kFsLabel,
-                        fontWeight: amber ? FontWeight.w600 : null,
-                        color: amber
-                            ? const Color(0xFFF59E0B)
-                            : Theme.of(context).hintColor)),
+                 ( lot 237 ); lot 260: below the chosen threshold the
+                 line hides but its room stays ( Visibility keeps the
+                 size ), every city block keeps the same height, even
+                 when a source answers no gust at all ( the empty line
+                 of the same style reserves the same room ) */
+              Visibility(
+                visible: amber,
+                maintainSize: true,
+                maintainState: true,
+                child: gust != null
+                    ? Text(
+                        '${t('meteo-rafales')} : ${formatGust(gust, _unit)}',
+                        style: TextStyle(
+                            fontSize: kFsLabel,
+                            fontWeight: amber ? FontWeight.w600 : null,
+                            color: amber
+                                ? const Color(0xFFF59E0B)
+                                : Theme.of(context).hintColor))
+                    : const Text('',
+                        style: TextStyle(fontSize: kFsLabel)),
+              ),
               const Divider(height: 16, thickness: .5),
               for (var i = 0; i < reading.days.length; i++)
                 _dayRow(v, i, bounds),
               const SizedBox(height: 8),
-              Text(
-                  '${t('source')} : ${sourceLabel(t, _actual[v.key()] ?? sourceOf(v))}',
-                  style:
-                      const TextStyle(fontSize: kFsCaption, color: Colors.grey)),
+              /* lot 260: only the names of the sources that never
+                 answer gusts carry the bubble, a source that
+                 answers them keeps its plain line even at zero */
+              sansGust
+                  ? _HoverBubble(
+                      message: t('meteo-rafales-source'),
+                      second: horizon,
+                      child: source)
+                  : source,
             ],
           ],
         ),
@@ -2194,5 +2233,113 @@ class _CitiesBoxState extends State<_CitiesBox> {
             ),
           ]),
     ));
+  }
+}
+
+/* lot 260: the infobulle of the app, the pattern of the map bubble
+   ( geo_maps ) walks here for the sources without gusts: the note
+   follows the mouse above the pointer, rebuilds at every move
+   instead of blinking and closes when the pointer leaves the child.
+   The colours, the radius and the shadow stay those of the maps,
+   one infobulle for the whole application; the Material wraps the
+   text, without it the overlay falls back on its default style and
+   underlines the note twice in yellow. */
+/* lot 260: the text of the bubble, both lines answer the same style */
+TextStyle _bubbleStyle(BuildContext ctx) => TextStyle(
+    fontSize: 13,
+    color: Theme.of(ctx).brightness == Brightness.dark
+        ? const Color(0xff212529)
+        : const Color(0xfff1f3f5));
+
+class _HoverBubble extends StatefulWidget {
+  final String message;
+  /* lot 260: the sources with a short horizon add their number of
+     days under the first line */
+  final String? second;
+  final Widget child;
+  const _HoverBubble(
+      {required this.message, required this.child, this.second});
+
+  @override
+  State<_HoverBubble> createState() => _HoverBubbleState();
+}
+
+class _HoverBubbleState extends State<_HoverBubble> {
+  OverlayEntry? _note;
+  Offset _at = Offset.zero;
+
+  @override
+  void dispose() {
+    _hide();
+    super.dispose();
+  }
+
+  void _hide() {
+    /* the field empties before the removal: the exit of the mouse
+       and the dispose can both pass here, an entry removed twice
+       crashed the overlay ( the lesson of the maps ) */
+    final n = _note;
+    _note = null;
+    n?.remove();
+  }
+
+  /* the entry rebuilds at every move of the mouse, the bubble slides
+     instead of blinking */
+  void _show(Offset global) {
+    if (!mounted) return;
+    final overlay = Overlay.of(context);
+    final box = overlay.context.findRenderObject() as RenderBox;
+    _at = box.globalToLocal(global);
+    if (_note == null) {
+      _note = OverlayEntry(
+          builder: (ctx) => Positioned(
+                left: _at.dx,
+                top: _at.dy,
+                child: FractionalTranslation(
+                  translation: const Offset(-0.5, -1.2),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Theme.of(ctx).brightness == Brightness.dark
+                            ? const Color(0xfff1f3f5)
+                            : const Color(0xff212529),
+                        borderRadius: BorderRadius.circular(6),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: Color(0x33000000),
+                              blurRadius: 6,
+                              offset: Offset(0, 2)),
+                        ],
+                      ),
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(widget.message,
+                                style: _bubbleStyle(ctx)),
+                            if (widget.second != null)
+                              Text(widget.second!,
+                                  style: _bubbleStyle(ctx)),
+                          ]),
+                    ),
+                  ),
+                ),
+              ));
+      overlay.insert(_note!);
+    } else {
+      _note!.markNeedsBuild();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onHover: (e) => _show(e.position),
+      onExit: (_) => _hide(),
+      child: widget.child,
+    );
   }
 }

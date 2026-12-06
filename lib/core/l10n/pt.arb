@@ -383,6 +383,16 @@
   "meteo-rafales": "Rajadas",
   "meteo-rafales-seuil": "Limiar de rajadas",
   "meteo-rafales-aide": "0: a linha das rajadas fica sempre âmbar",
+  "meteo-rafales-source": "Esta fonte não comunica as rajadas.",
+  "@meteo-rafales-jours": {
+    "description": "second line of the bubble of a source without gusts, runtime replacement of {x} by the number of its forecast days",
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "meteo-rafales-jours": "A fonte só comunica em {x} dias.",
   "metropole": "França metropolitana",
   "neutre": "Neutro",
   "neutre-chypre": "Dividida (status quo)",

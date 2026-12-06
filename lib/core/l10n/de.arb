@@ -383,6 +383,16 @@
   "meteo-rafales": "Böen",
   "meteo-rafales-seuil": "Böen-Schwelle",
   "meteo-rafales-aide": "0: die Böenzeile bleibt immer bernsteinfarben",
+  "meteo-rafales-source": "Diese Quelle meldet keine Böen.",
+  "@meteo-rafales-jours": {
+    "description": "second line of the bubble of a source without gusts, runtime replacement of {x} by the number of its forecast days",
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "meteo-rafales-jours": "Die Quelle übermittelt nur für {x} Tage.",
   "metropole": "Frankreich (Mutterland)",
   "neutre": "Neutral",
   "neutre-chypre": "Geteilt (Status quo)",

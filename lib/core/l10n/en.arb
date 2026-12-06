@@ -332,6 +332,16 @@
   "meteo-rafales": "Gusts",
   "meteo-rafales-seuil": "Gust threshold",
   "meteo-rafales-aide": "0: the gust line always stays amber",
+  "meteo-rafales-source": "This source does not report gusts.",
+  "@meteo-rafales-jours": {
+    "description": "second line of the bubble of a source without gusts, runtime replacement of {x} by the number of its forecast days",
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "meteo-rafales-jours": "The source only communicates over {x} days.",
   "wmo-0": "Clear sky",
   "wmo-1": "Mainly clear",
   "wmo-2": "Partly cloudy",

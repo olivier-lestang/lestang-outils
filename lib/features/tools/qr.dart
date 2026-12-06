@@ -5,6 +5,16 @@
    H while it sits there ), the byte counter of the payload and the
    exports JPEG, PNG and SVG. The engine lives in qr_engine.dart, the
    payloads and the drawing rules travel from the mockup unchanged.
+   Lot 260 walks the ORDER of the HTML mockup ( the qr-grid of its
+   stylesheet: the settings over two thirds at the left, the preview
+   over one third at the right, the format and the download under the
+   canvas, the Colors fold of the whole-width button ) while the
+   COLOURS stay the ones of the site ( styles.css of the Drive ): the
+   fields and the selects wear the glass of the theme ( the fill,
+   the border, the radius of 12 of the mockup's .fld-group ), the
+   labels sit muted above them, the placeholders keep the grey
+   #9ca3af of the site, and the six pairs of the palette follow the
+   blue family of PATCH213, the violet pairs of the mockup leave.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io' show File;
@@ -74,13 +84,16 @@ const _samples = <String, List<String>>{
   'jp': ['4-2-8 Shibakoen', '2F', '105-0011', 'Tokyo'],
 };
 
-/* the six colour pairs of the palette of the web page */
+/* the six colour pairs of the palette: lot 260 walks them over to
+   the blue family of the site ( PATCH213, the deep blues and the
+   cyans of styles.css ), the violet pairs of the standalone mockup
+   leave, every pair keeps the 3:1 contrast of the engine */
 const _palette = [
   ('#000000', '#ffffff'),
-  ('#4f46e5', '#ffffff'),
-  ('#be185d', '#ffffff'),
+  ('#2563eb', '#ffffff'),
+  ('#1d4ed8', '#ffffff'),
   ('#0e7490', '#ffffff'),
-  ('#7c3aed', '#ffffff'),
+  ('#155e75', '#ffffff'),
   ('#ffffff', '#0b1026'),
 ];
 
@@ -395,12 +408,17 @@ class _QrScreenState extends State<QrScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    /* lot 260: the qr-grid of the mockup, the settings stretch over
+       two thirds at the left, the preview column sits at the right */
     return GlassCard(
-        maxWidth: 640,
-        child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        maxWidth: 760,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -422,8 +440,10 @@ class _QrScreenState extends State<QrScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              _fields(context),
+              _fields(context, dark),
               const SizedBox(height: 12),
+              /* the shape of the modules, the two segments of the
+                 mockup */
               Wrap(spacing: 8, children: [
                 ChoiceChip(
                     label: const Text('Carrés'),
@@ -433,9 +453,6 @@ class _QrScreenState extends State<QrScreen> {
                     label: const Text('Ronds'),
                     selected: _round,
                     onSelected: (_) => setState(() => _round = true)),
-                ActionChip(
-                    label: Text(_fold ? 'Fermer les couleurs' : 'Couleurs'),
-                    onPressed: () => setState(() => _fold = !_fold)),
               ]),
               if (_round)
                 const Padding(
@@ -444,8 +461,28 @@ class _QrScreenState extends State<QrScreen> {
                         'Les points ronds sont purement décoratifs : ils '
                         'peuvent empêcher la lecture du QR code. Privilégiez '
                         'les carrés pour un scan fiable.',
-                        style: TextStyle(fontSize: kFsLabel, color: Colors.grey))),
-              if (_fold) _colors(context),
+                        style: TextStyle(
+                            fontSize: kFsLabel,
+                            color: Color(0xFFF59E0B)))),
+              const SizedBox(height: 8),
+              /* lot 260: the Colors fold of the mockup (
+                 button.qr-col ), the whole-width button, the chevron
+                 at the right */
+              InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => setState(() => _fold = !_fold),
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(children: [
+                      const Text('Couleurs',
+                          style: TextStyle(fontSize: kFsBody)),
+                      const Spacer(),
+                      Icon(
+                          _fold ? Icons.expand_less : Icons.expand_more,
+                          size: 18),
+                    ])),
+              ),
+              if (_fold) _colors(context, dark),
               const SizedBox(height: 10),
               Wrap(spacing: 8, children: [
                 OutlinedButton.icon(
@@ -469,44 +506,130 @@ class _QrScreenState extends State<QrScreen> {
                     child: Text("Le fichier de l'image n'est jamais conservé.",
                         style:
                             TextStyle(fontSize: kFsLabel, color: Colors.grey))),
-              if (_logoGif)
-                const Padding(
-                    padding: EdgeInsets.only(top: 4),
-                    child: Text(
-                        'Pour un QR code animé, veuillez télécharger en SVG',
-                        style: TextStyle(fontSize: kFsLabel, color: Colors.grey))),
-              const SizedBox(height: 14),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _preview(),
-                const SizedBox(width: 16),
-                Expanded(child: _exports()),
-              ]),
-            ]));
+                  ])),
+          const SizedBox(width: 16),
+          /* lot 260: the preview column of the mockup ( .qr-view ):
+             the canvas, the byte counter, the format and the
+             download under it, the gif note at the bottom */
+          SizedBox(
+              width: 260,
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _preview(),
+                    const SizedBox(height: 8),
+                    _formatRow(context, dark),
+                    if (_logoGif)
+                      const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text(
+                              'Pour un QR code animé, veuillez '
+                              'télécharger en SVG',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: kFsLabel,
+                                  color: Colors.grey))),
+                  ])),
+        ]));
   }
 
-  Widget _field(String key, String label, {int lines = 1, String? hint}) {
+  /* lot 260: the field of the mockup ( .fld-group ): the muted label
+     sits above the input, the input wears the glass of the site ( the
+     fill and the border of the theme, the radius of 12 ), the
+     placeholder keeps the grey #9ca3af of the site; width caps the
+     hex fields of the fold, mono gives them the monospace of the
+     mockup ( .qr-hex ) */
+  Widget _field(BuildContext context, bool dark, String key, String label,
+      {int lines = 1,
+      String? hint,
+      double? width,
+      bool mono = false,
+      ValueChanged<String>? onChanged}) {
+    final column = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 4),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: kFsLabel,
+                    color: Theme.of(context).hintColor)),
+          ),
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: glassFill(dark),
+              border: Border.all(color: glassBorder(dark)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: TextField(
+              controller: _c[key],
+              maxLines: lines,
+              minLines: lines,
+              decoration: InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                hintText: hint,
+                hintStyle: const TextStyle(color: Color(0xff9ca3af)),
+              ),
+              style: mono
+                  ? const TextStyle(
+                      fontSize: kFsBody,
+                      fontFamily: 'Consolas',
+                      fontFamilyFallback: ['Cascadia Mono', 'monospace'])
+                  : const TextStyle(fontSize: kFsBody),
+              onChanged: onChanged,
+            ),
+          ),
+        ]);
+    return width == null
+        ? column
+        : SizedBox(width: width, child: column);
+  }
+
+  /* lot 260: the select of the mockup ( select.fld-cc ): the same
+     label above, the same glass box, the drawn arrow of the theme */
+  Widget _select(BuildContext context, bool dark,
+      {required String label, required Widget dropdown}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: TextField(
-        controller: _c[key],
-        maxLines: lines,
-        minLines: lines,
-        decoration: InputDecoration(
-            labelText: label, hintText: hint, isDense: true),
-      ),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 4),
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: kFsLabel,
+                      color: Theme.of(context).hintColor)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: glassFill(dark),
+                border: Border.all(color: glassBorder(dark)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: dropdown,
+            ),
+          ]),
     );
   }
 
-  Widget _fields(BuildContext context) {
+  Widget _fields(BuildContext context, bool dark) {
     switch (_type) {
       case 'url':
-        return _field('url', 'URL');
+        return _field(context, dark, 'url', 'URL');
       case 'text':
-        return _field('text', 'Texte à afficher', lines: 4);
+        return _field(context, dark, 'text', 'Texte à afficher', lines: 4);
       case 'tel':
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          _callingCodes(),
-          _field('tel', 'Numéro de téléphone'),
+          _callingCodes(context, dark),
+          _field(context, dark, 'tel', 'Numéro de téléphone'),
           if (_telApercu.isNotEmpty)
             Align(
                 alignment: Alignment.centerLeft,
@@ -518,73 +641,90 @@ class _QrScreenState extends State<QrScreen> {
         ]);
       case 'mail':
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          _field('mail', 'Email'),
+          _field(context, dark, 'mail', 'Email'),
           if (_mailInvalide)
             const Align(
                 alignment: Alignment.centerLeft,
                 child: Text('Adresse email invalide.',
                     style: TextStyle(fontSize: kFsLabel, color: Colors.red))),
-          _field('objet', 'Objet'),
-          _field('body', 'Message', lines: 3),
+          _field(context, dark, 'objet', 'Objet'),
+          _field(context, dark, 'body', 'Message', lines: 3),
         ]);
       case 'sms':
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          _callingCodes(),
-          _field('sms', 'Numéro de téléphone'),
+          _callingCodes(context, dark),
+          _field(context, dark, 'sms', 'Numéro de téléphone'),
           if (_telApercu.isNotEmpty)
             Align(
                 alignment: Alignment.centerLeft,
                 child: Text(_telApercu,
                     style: const TextStyle(
                         fontSize: kFsLabel, color: Colors.grey))),
-          _field('smsTxt', 'Message pré-rempli (optionnel)'),
+          _field(context, dark, 'smsTxt', 'Message pré-rempli'),
         ]);
       case 'wa':
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          _callingCodes(),
-          _field('wa', 'Numéro de téléphone'),
+          _callingCodes(context, dark),
+          _field(context, dark, 'wa', 'Numéro de téléphone'),
           if (_telApercu.isNotEmpty)
             Align(
                 alignment: Alignment.centerLeft,
                 child: Text(_telApercu,
                     style: const TextStyle(
                         fontSize: kFsLabel, color: Colors.grey))),
-          _field('waTxt', 'Message pré-rempli (optionnel)'),
+          _field(context, dark, 'waTxt', 'Message pré-rempli'),
         ]);
       default:
         final ex = _samples[_pays] ?? const ['', '', '', ''];
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          DropdownButtonFormField<String>(
-              value: _pays,
-              decoration: const InputDecoration(labelText: 'Pays', isDense: true),
-              items: [
-                for (final (iso, _) in _ccList)
-                  DropdownMenuItem(
-                      value: iso,
-                      child: Text(countryName(iso.toUpperCase(), iso.toUpperCase(), widget.translator.language))),
-              ],
-              onChanged: (v) => setState(() => _pays = v ?? _pays)),
-          _field('street', 'Numéro et rue', hint: ex[0]),
-          _field('extra', 'Complément (bâtiment, étage…)', hint: ex[1]),
-          Row(children: [
-            Expanded(child: _field('postal', 'Code postal', hint: ex[2])),
+          _select(context, dark,
+              label: 'Pays',
+              dropdown: DropdownButton<String>(
+                value: _pays,
+                isExpanded: true,
+                underline: const SizedBox(),
+                style: TextStyle(
+                    fontSize: kFsBody,
+                    color: Theme.of(context).colorScheme.onSurface),
+                items: [
+                  for (final (iso, _) in _ccList)
+                    DropdownMenuItem(
+                        value: iso,
+                        child: Text(countryName(iso.toUpperCase(),
+                            iso.toUpperCase(),
+                            widget.translator.language))),
+                ],
+                onChanged: (v) => setState(() => _pays = v ?? _pays))),
+          _field(context, dark, 'street', 'Numéro et rue', hint: ex[0]),
+          _field(context, dark, 'extra', 'Complément (bâtiment, étage…)',
+              hint: ex[1]),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+                child: _field(context, dark, 'postal', 'Code postal',
+                    hint: ex[2])),
             const SizedBox(width: 10),
-            Expanded(child: _field('city', 'Ville', hint: ex[3])),
+            Expanded(
+                child:
+                    _field(context, dark, 'city', 'Ville', hint: ex[3])),
           ]),
           if (_adresseLignes.isNotEmpty)
+            /* lot 260: the transcription box of the mockup (
+               .apercu-box ) wears the glass of the site, radius 12 */
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(.06),
-                borderRadius: BorderRadius.circular(8),
+                color: glassFill(dark),
+                border: Border.all(color: glassBorder(dark)),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Adresse à transcrire dans le QR code',
-                        style: TextStyle(fontSize: kFsCaption, color: Colors.grey)),
+                        style:
+                            TextStyle(fontSize: kFsCaption, color: Colors.grey)),
                     const SizedBox(height: 2),
                     Text(_adresseLignes.join('\n'),
                         style: const TextStyle(fontSize: kFsBody)),
@@ -596,19 +736,25 @@ class _QrScreenState extends State<QrScreen> {
 
   /* the calling code select, shared by the three phone types: the
      three read the same dial */
-  Widget _callingCodes() {
-    return DropdownButtonFormField<String>(
-        value: _cc,
-        decoration:
-            const InputDecoration(labelText: 'Indicatif pays', isDense: true),
-        items: [
-          for (final (iso, dial) in _ccList)
-            DropdownMenuItem(
-                value: dial,
-                child: Text(
-                    '${countryName(iso.toUpperCase(), iso.toUpperCase(), widget.translator.language)} (+$dial)')),
-        ],
-        onChanged: (v) => setState(() => _cc = v ?? _cc));
+  Widget _callingCodes(BuildContext context, bool dark) {
+    return _select(context, dark,
+        label: 'Indicatif pays',
+        dropdown: DropdownButton<String>(
+          value: _cc,
+          isExpanded: true,
+          underline: const SizedBox(),
+          style: TextStyle(
+              fontSize: kFsBody,
+              color: Theme.of(context).colorScheme.onSurface),
+          items: [
+            for (final (iso, dial) in _ccList)
+              DropdownMenuItem(
+                  value: dial,
+                  child: Text(
+                      '${countryName(iso.toUpperCase(), iso.toUpperCase(), widget.translator.language)} (+$dial)')),
+          ],
+          onChanged: (v) => setState(() => _cc = v ?? _cc),
+        ));
   }
 
   /* the transcription of the address, the lines the QR will carry */
@@ -642,32 +788,28 @@ class _QrScreenState extends State<QrScreen> {
   }
 
   /* the colour fold: two hex fields, the six pairs of the palette and
-     the contrast warning */
-  Widget _colors(BuildContext context) {
+     the contrast warning; lot 260 walks the fields over to the glass
+     box of the site with the monospace of the mockup ( .qr-hex ),
+     the warning takes the amber of the site */
+  Widget _colors(BuildContext context, bool dark) {
     final ok = _legible(_fg, _bg);
     return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            SizedBox(
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _field(context, dark, 'hexFg', 'Points (HEX)',
                 width: 120,
-                child: TextField(
-                    controller: _c['hexFg'],
-                    decoration: const InputDecoration(
-                        labelText: 'Points (HEX)', isDense: true),
-                    onChanged: (v) {
-                      if (_hexOk.hasMatch(v)) setState(() => _fg = v);
-                    })),
+                mono: true,
+                onChanged: (v) {
+                  if (_hexOk.hasMatch(v)) setState(() => _fg = v);
+                }),
             const SizedBox(width: 12),
-            SizedBox(
+            _field(context, dark, 'hexBg', 'Fond (HEX)',
                 width: 120,
-                child: TextField(
-                    controller: _c['hexBg'],
-                    decoration: const InputDecoration(
-                        labelText: 'Fond (HEX)', isDense: true),
-                    onChanged: (v) {
-                      if (_hexOk.hasMatch(v)) setState(() => _bg = v);
-                    })),
+                mono: true,
+                onChanged: (v) {
+                  if (_hexOk.hasMatch(v)) setState(() => _bg = v);
+                }),
           ]),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -706,7 +848,8 @@ class _QrScreenState extends State<QrScreen> {
                 child: Text(
                     'Contraste insuffisant : cette combinaison rend le QR '
                     'code difficile à lire — aperçu revenu au noir et blanc.',
-                    style: TextStyle(fontSize: kFsLabel, color: Colors.red))),
+                    style: TextStyle(
+                        fontSize: kFsLabel, color: Color(0xFFF59E0B)))),
         ]));
   }
 
@@ -730,12 +873,12 @@ class _QrScreenState extends State<QrScreen> {
       bg = '#ffffff';
     }
     return Column(children: [
+      /* lot 260: the canvas of the mockup ( #qr-canvas ), the radius
+         of the site, no frame */
       Container(
         width: 220,
         height: 220,
-        decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey)),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
         child: Semantics(
             label: 'Aperçu du QR code',
             image: true,
@@ -757,18 +900,35 @@ class _QrScreenState extends State<QrScreen> {
     ]);
   }
 
-  Widget _exports() {
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      DropdownButtonFormField<String>(
-          value: _format,
-          decoration: const InputDecoration(labelText: 'Format', isDense: true),
-          items: const [
-            DropdownMenuItem(value: 'jpeg', child: Text('JPEG')),
-            DropdownMenuItem(value: 'png', child: Text('PNG')),
-            DropdownMenuItem(value: 'svg', child: Text('SVG')),
-          ],
-          onChanged: (v) => setState(() => _format = v ?? _format)),
-      const SizedBox(height: 10),
+  /* lot 260: the format select and the download of the mockup sit
+     under the canvas, the box wears the glass of the site, the
+     button keeps the blue of the theme */
+  Widget _formatRow(BuildContext context, bool dark) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(
+          width: 110,
+          child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: glassFill(dark),
+                border: Border.all(color: glassBorder(dark)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: DropdownButton<String>(
+                  value: _format,
+                  isExpanded: true,
+                  underline: const SizedBox(),
+                  style: TextStyle(
+                      fontSize: kFsBody,
+                      color: Theme.of(context).colorScheme.onSurface),
+                  items: const [
+                    DropdownMenuItem(value: 'jpeg', child: Text('JPEG')),
+                    DropdownMenuItem(value: 'png', child: Text('PNG')),
+                    DropdownMenuItem(value: 'svg', child: Text('SVG')),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _format = v ?? _format)))),
+      const SizedBox(width: 10),
       FilledButton.icon(
           onPressed: _download,
           icon: const Icon(Icons.download),

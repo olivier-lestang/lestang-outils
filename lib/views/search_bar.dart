@@ -16,6 +16,13 @@
        prefix icon of the magnifier unless the caller replaces it.
    The submit button of the old web search never comes back: the
    Enter key carries it, the bar alone stays on the screen.
+   Lot 260 grows the display zone of the password generator: a
+   readOnly bar never opens the keyboard nor the selection toolbar
+   ( the field ignores the pointer, the tap of the whole bar goes
+   to onTap ), mono swaps the font for the monospace of the site's
+   code snippets ( the .pw-out of the generator ), the four old
+   callers keep their behaviour untouched ( both flags default to
+   false ).
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 
@@ -33,6 +40,12 @@ class SearchBarTemplate extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final FocusNode? focusNode;
 
+  /* lot 260: the display-zone flags of the password bar, false at
+     the default keeps the four old callers byte-identical */
+  final bool readOnly;
+  final VoidCallback? onTap;
+  final bool mono;
+
   const SearchBarTemplate(
       {super.key,
       required this.controller,
@@ -42,7 +55,10 @@ class SearchBarTemplate extends StatefulWidget {
       this.prefixIcon,
       this.onSubmitted,
       this.onChanged,
-      this.focusNode});
+      this.focusNode,
+      this.readOnly = false,
+      this.onTap,
+      this.mono = false});
 
   @override
   State<SearchBarTemplate> createState() => _SearchBarTemplateState();
@@ -74,47 +90,69 @@ class _SearchBarTemplateState extends State<SearchBarTemplate> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    /* lot 260: a readOnly field ignores the pointer, the tap of the
+       whole bar walks to onTap ( the copy of the password ); the
+       monospace of the site's code snippets (.pw-out of styles.css :
+       ui-monospace, Cascadia Mono, Consolas ) follows the mono flag */
+    final field = TextField(
+      controller: widget.controller,
+      focusNode: _focus,
+      readOnly: widget.readOnly,
+      decoration: InputDecoration(
+        isCollapsed: true,
+        border: InputBorder.none,
+        hintStyle: const TextStyle(color: Color(0xff9ca3af)),
+        hintText: widget.hint,
+      ),
+      style: widget.mono
+          ? const TextStyle(
+              fontSize: kFsSubhead,
+              fontFamily: 'Consolas',
+              fontFamilyFallback: ['Cascadia Mono', 'monospace'],
+              letterSpacing: .5)
+          : const TextStyle(fontSize: kFsSubhead),
+      onSubmitted: widget.onSubmitted,
+      onChanged: widget.onChanged,
+    );
+    /* lot 260: the tap target covers the whole bar only when a
+       caller asks for it, the four old bars keep their field */
+    final bar = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: (widget.glow && _focused)
+            ? glassFillStrong(dark)
+            : glassFill(dark),
+        border: Border.all(color: glassBorder(dark)),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: (widget.glow && _focused)
+            ? const [
+                BoxShadow(
+                    color: Color(0x4038bdf8),
+                    offset: Offset(0, 8),
+                    blurRadius: 40)
+              ]
+            : const <BoxShadow>[],
+      ),
+      child: Row(children: [
+        widget.prefixIcon ?? const Icon(Icons.search, size: 22),
+        const SizedBox(width: 12),
+        Expanded(
+          child: widget.readOnly
+              ? IgnorePointer(child: field)
+              : field,
+        ),
+      ]),
+    );
     return Row(children: [
       Expanded(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(
-            color: (widget.glow && _focused)
-                ? glassFillStrong(dark)
-                : glassFill(dark),
-            border: Border.all(color: glassBorder(dark)),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: (widget.glow && _focused)
-                ? const [
-                    BoxShadow(
-                        color: Color(0x4038bdf8),
-                        offset: Offset(0, 8),
-                        blurRadius: 40)
-                  ]
-                : const <BoxShadow>[],
-          ),
-          child: Row(children: [
-            widget.prefixIcon ?? const Icon(Icons.search, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: widget.controller,
-                focusNode: _focus,
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  hintStyle: const TextStyle(color: Color(0xff9ca3af)),
-                  hintText: widget.hint,
-                ),
-                style: const TextStyle(fontSize: kFsSubhead),
-                onSubmitted: widget.onSubmitted,
-                onChanged: widget.onChanged,
-              ),
-            ),
-          ]),
-        ),
+        child: widget.onTap == null
+            ? bar
+            : GestureDetector(
+                onTap: widget.onTap,
+                behavior: HitTestBehavior.opaque,
+                child: bar),
       ),
       for (final a in widget.actions) ...[const SizedBox(width: 10), a],
     ]);

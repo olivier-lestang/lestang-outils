@@ -16,6 +16,16 @@
    the whole area the tool zone gives it, the side panel and the
    title bar excluded, and the size changes of the content run as a
    short animation unless the system asks for reduced motion.
+   Lot 260 reread styles.css beside the question of the default
+   background: the block of the site carries no colour of its own,
+   only the --glass opacity, and the numbers below are the exact
+   ones; the default backdrop the site paints behind its cards (
+   the gradient of body::after ) now lives in main.dart and walks
+   the same values. Lot 260 also gives the horizontal sizes their
+   flight: a window that jumps ( the maximize, the restore, the
+   Snap of Windows ) eases the card toward the width its zone
+   allows, the continuous drag keeps tracking the mouse the way
+   the SDK itself tracks a child that changes every frame.
    SPDX-License-Identifier: MIT. */
 import 'dart:ui' as ui;
 
@@ -142,10 +152,114 @@ class GlassCard extends StatelessWidget {
     if (full) {
       return SizedBox.expand(child: block);
     }
-    return Center(
-        child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: block));
+    /* lot 260: the horizontal flight of the card. The vertical
+       sizes of the content animate since lot 162 ( the AnimatedSize
+       below ); the horizontal ones never did: the width walks with
+       the window ( the zone lays its constraints on the card ) and
+       a parent constraint is the law, no render object resists it,
+       the card snapped at every jump of the window. The
+       LayoutBuilder reads the zone, the OverflowBox frees the
+       card of the constraints ( the card may lay out wider than
+       its zone while the flight runs ), the ClipRect keeps the
+       transient spill inside the zone and the little _ZoneWidth
+       below eases the cap the way the SDK renders the vertical
+       flights: a discrete jump of the window flies, a continuous
+       drag tracks the mouse instantly */
+    return LayoutBuilder(builder: (context, zone) {
+      if (!zone.maxWidth.isFinite || !zone.maxHeight.isFinite) {
+        /* the scrolled hosts and the tests without bounds keep the
+           plain path: the overflow box sizes itself on its zone,
+           it never meets an unbounded one */
+        return Center(
+            child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: block));
+      }
+      return ClipRect(
+          child: OverflowBox(
+              alignment: Alignment.center,
+              maxWidth: double.infinity,
+              child: _ZoneWidth(
+                  cap: zone.maxWidth < maxWidth ? zone.maxWidth : maxWidth,
+                  animate: animated,
+                  child: block)));
+    });
+  }
+}
+
+/* lot 260: the cap the card lays out under, eased toward the
+   target: 250 ms below the vestibular threshold, the same ease in
+   and out as the vertical flights; a target that lands while a
+   flight still runs tracks instantly ( the unstable state of the
+   SDK, the drag of a window edge ), a target that lands on a
+   quiet card flies. The card keeps its loose constraints, a
+   content narrower than the cap keeps its own width */
+class _ZoneWidth extends StatefulWidget {
+  final double cap;
+  final bool animate;
+  final Widget child;
+  const _ZoneWidth(
+      {required this.cap, required this.animate, required this.child});
+
+  @override
+  State<_ZoneWidth> createState() => _ZoneWidthState();
+}
+
+class _ZoneWidthState extends State<_ZoneWidth>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _flight =
+      AnimationController(vsync: this, duration: kCardAnim);
+  late final CurvedAnimation _ease =
+      CurvedAnimation(parent: _flight, curve: Curves.easeInOutCubic);
+  late double _shown = widget.cap;
+  double _from = 0, _to = 0;
+  bool _flying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = _to = widget.cap;
+    _flight.addListener(_settle);
+  }
+
+  @override
+  void dispose() {
+    _flight.dispose();
+    _ease.dispose();
+    super.dispose();
+  }
+
+  void _settle() {
+    if (_flying) {
+      setState(() => _shown = _from + (_to - _from) * _ease.value);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ZoneWidth old) {
+    super.didUpdateWidget(old);
+    if (widget.cap == _to) return;
+    _to = widget.cap;
+    if (!widget.animate || _flight.isAnimating) {
+      /* the reduced motion, or the window edge drags on: the card
+         tracks the zone the way the SDK tracks a child that
+         changes every frame */
+      _flight.stop();
+      _flying = false;
+      _from = widget.cap;
+      setState(() => _shown = widget.cap);
+      return;
+    }
+    _from = _shown;
+    _flying = true;
+    _flight.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: _shown),
+        child: widget.child);
   }
 }
 

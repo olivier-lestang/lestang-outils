@@ -308,18 +308,21 @@ const appGradient = LinearGradient(
     colors: [Color(0xff2563eb), Color(0xff3b82f6), Color(0xff60a5fa)],
     stops: [0.0, 0.4, 1.0]);
 
-/* the light blue background of the body, like the site: the surface of
-   the two windows fades on the diagonal through the blue family of
-   PATCH213 ( blue-50 to blue-200 in the light theme, three navy blues
-   in the dark one ) */
+/* the default background the site paints behind the cards ( lot 260,
+   the body::after layer of styles.css ): the site keeps one
+   background only, the deep gradient #0b1026 -> #1a1442 -> #07222b
+   the dark theme takes back verbatim; the light theme keeps its pale
+   register, the neutral blue the light glass of the site renders
+   over a light wallpaper ( white at 62 % over ≈ #cdddec gives the
+   #ecf2f8 eyedropped on the site's generator ) */
 const _bgLight = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xffeff6ff), Color(0xffdbeafe), Color(0xffbfdbfe)]);
+    colors: [Color(0xffdde7f3), Color(0xffcdddec), Color(0xffb9cbe2)]);
 const _bgDark = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xff101c33), Color(0xff16233f), Color(0xff1b2a4a)]);
+    colors: [Color(0xff0b1026), Color(0xff1a1442), Color(0xff07222b)]);
 
 /* the app bar of the two windows wears the gradient of the web; every
    screen shares this template, the home button it carries returns to

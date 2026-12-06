@@ -383,6 +383,16 @@
   "meteo-rafales": "Raffiche",
   "meteo-rafales-seuil": "Soglia delle raffiche",
   "meteo-rafales-aide": "0: la linea delle raffiche resta sempre ambra",
+  "meteo-rafales-source": "Questa fonte non comunica le raffiche.",
+  "@meteo-rafales-jours": {
+    "description": "second line of the bubble of a source without gusts, runtime replacement of {x} by the number of its forecast days",
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "meteo-rafales-jours": "La fonte comunica solo per {x} giorni.",
   "metropole": "Francia metropolitana",
   "neutre": "Neutrale",
   "neutre-chypre": "Divisa (status quo)",

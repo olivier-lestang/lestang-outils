@@ -3,6 +3,13 @@
    length 4 to 64, character sets of choice, ambiguous ones excluded
    at will. The history of lot 152 keeps the twenty last draws of the
    last seven days behind the secure storage of the platform.
+   Lot 260 walks the layout of the site's card ( the .pw-* rules of
+   styles.css ): the output reads in the search bar gabarit ( the
+   .pw-out of the site, monospace, one tap copies ), the Type and
+   Length rows put their label at the left of their control, the
+   select wears the skin of the site's dropdown, the four options
+   sit in the two columns of .pw-opts with the wide ambiguous row
+   spanning both, and the actions stay centered.
    SPDX-License-Identifier: MIT. */
 import 'dart:math';
 
@@ -10,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:lestang_outils/views/glass_card.dart';
+import 'package:lestang_outils/views/search_bar.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/password_history.dart';
 import 'package:lestang_outils/core/style.dart';
@@ -44,6 +52,11 @@ class _PasswordScreenState extends State<PasswordScreen> {
   final _opts = {'upper': true, 'lower': true, 'digits': true, 'symbols': true};
   bool _noAmbiguous = false;
   String _output = '';
+
+  /* lot 260: the output zone borrows the search bar gabarit, the
+     controller feeds its TextField */
+  final _pwCtrl = TextEditingController();
+
   /* the twenty last draws of the last seven days, the newest last,
      the display reads the list backwards, the storage prunes it at
      every write */
@@ -58,6 +71,12 @@ class _PasswordScreenState extends State<PasswordScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    _pwCtrl.dispose();
+    super.dispose();
+  }
+
   /* the button of a deliberate draw records its password: the
      automatic draw of the opening stays out, the slider and the
      options only prepare the next one */
@@ -65,6 +84,15 @@ class _PasswordScreenState extends State<PasswordScreen> {
     _generate();
     final fresh = await passwordHistory.add(_output);
     if (mounted) setState(() => _history = fresh);
+  }
+
+  /* lot 260: one tap on the bar ( and the Copier button ) writes
+     the draw to the clipboard, the snackbar confirms */
+  void _copyOutput() {
+    Clipboard.setData(ClipboardData(text: _output));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(widget.translator('copie-ok')),
+        duration: const Duration(seconds: 1)));
   }
 
   /* the stamp of a record reads like a clock: the hour alone today,
@@ -97,126 +125,183 @@ class _PasswordScreenState extends State<PasswordScreen> {
     } else {
       out = _draw(_b64, _length);
     }
-    setState(() => _output = out);
+    setState(() {
+      _output = out;
+      _pwCtrl.text = out;
+    });
+  }
+
+  /* lot 260: the select of the type keeps the skin of the site's
+     dropdown ( .pw-row .dd-btn of styles.css ): the border of the
+     theme, the translucent white of the theme ( rgba(255,255,255,.07)
+     dark, rgba(255,255,255,.8) light ), the radius of 11 */
+  Widget _typeSelect(bool dark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0x12ffffff) : const Color(0xccffffff),
+        border: Border.all(color: glassBorder(dark)),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: DropdownButton<String>(
+        value: _type,
+        isExpanded: true,
+        underline: const SizedBox(),
+        style: TextStyle(
+            fontSize: kFsBody,
+            color: Theme.of(context).colorScheme.onSurface),
+        items: const [
+          DropdownMenuItem(
+              value: 'password', child: Text('Mot de passe classique')),
+          DropdownMenuItem(value: 'pin', child: Text('Code PIN')),
+          DropdownMenuItem(value: 'hex', child: Text('Clé hexadécimale')),
+          DropdownMenuItem(value: 'base64', child: Text('Clé Base64')),
+        ],
+        onChanged: (v) {
+          if (v != null) {
+            _type = v;
+            _generate();
+          }
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = widget.translator;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    /* the card of the site caps its content at 760 ( #pw-section ) */
     return GlassCard(
+        maxWidth: 760,
         child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-      SelectableText(_output.isEmpty ? '—' : _output,
-          style: const TextStyle(
-              fontSize: kFsScreenTitle, fontWeight: FontWeight.w600, letterSpacing: 1)),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 10,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          DropdownButton<String>(
-            value: _type,
-            items: const [
-              DropdownMenuItem(
-                  value: 'password', child: Text('Mot de passe classique')),
-              DropdownMenuItem(value: 'pin', child: Text('Code PIN')),
-              DropdownMenuItem(value: 'hex', child: Text('Clé hexadécimale')),
-              DropdownMenuItem(value: 'base64', child: Text('Clé Base64')),
-            ],
-            onChanged: (v) {
-              if (v != null) {
-                _type = v;
-                _generate();
-              }
-            },
-          ),
-          SizedBox(
-            width: 260,
-            child: Row(children: [
-              const Text('4'),
-              Expanded(
-                child: Semantics(
-                    label: 'Longueur du mot de passe',
-                    child: Slider(
-                  value: _length.toDouble(),
-                  min: 4,
-                  max: 64,
-                  divisions: 60,
-                  label: '$_length',
-                  onChanged: (v) {
-                    _length = v.round();
-                    _generate();
-                  },
-                ),
-                ),
-              ),
-              const Text('64'),
-              SizedBox(
-                  width: 32,
-                  child: Text('$_length',
-                      textAlign: TextAlign.right, style: const TextStyle())),
-            ]),
-          ),
-        ],
+      /* lot 260: the output zone of the site ( .pw-bar reading its
+         .pw-out ) becomes the search bar gabarit: the draw reads in
+         the monospace of the site, one tap anywhere on the bar
+         copies it, the snackbar answers */
+      SearchBarTemplate(
+        controller: _pwCtrl,
+        hint: '',
+        readOnly: true,
+        onTap: _copyOutput,
+        glow: false,
+        mono: true,
+        prefixIcon: const Icon(Icons.password, size: 22),
       ),
-      /* the four options of the web card, the checkboxes of the
-         glass template: upper, lower, digits, symbols, then the wide
-         ambiguous-character row of the site */
+      const SizedBox(height: 12),
+      /* the type row of the site ( .pw-type-row ): the label sits at
+         the left of the select, vertically centered */
+      Row(children: [
+        const Text('Type', style: TextStyle(fontSize: kFsBody)),
+        const SizedBox(width: 10),
+        Expanded(child: _typeSelect(dark)),
+      ]),
+      const SizedBox(height: 8),
+      /* the length row of the site ( .pw-len-row ): the label at the
+         left, the slider stretches, the value answers at the right */
+      Row(children: [
+        const Text('Longueur', style: TextStyle(fontSize: kFsBody)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Semantics(
+              label: 'Longueur du mot de passe',
+              child: Slider(
+                value: _length.toDouble(),
+                min: 4,
+                max: 64,
+                divisions: 60,
+                label: '$_length',
+                onChanged: (v) {
+                  _length = v.round();
+                  _generate();
+                },
+              )),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+            width: 40,
+            child: Text('$_length', textAlign: TextAlign.center)),
+      ]),
+      /* the four options of the web card in the two columns of the
+         site ( .pw-opts ), the checkboxes of the glass template,
+         then the wide ambiguous row spanning both columns */
       if (_type == 'password')
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 2,
-            children: [
-              for (final e in _opts.entries)
-                OptionCheckbox(
-                  label: e.key == 'upper'
-                      ? 'Majuscules (A-Z)'
-                      : e.key == 'lower'
-                          ? 'Minuscules (a-z)'
-                          : e.key == 'digits'
-                              ? 'Chiffres (0-9)'
-                              : 'Symboles (!@#…)',
-                  value: e.value,
-                  onChanged: (b) {
-                    _opts[e.key] = b;
-                    _generate();
-                  },
-                ),
-              OptionCheckbox(
-                label: 'Exclure les caractères ambigus (0 O 1 l I |)',
-                value: _noAmbiguous,
-                onChanged: (b) {
-                  _noAmbiguous = b;
-                  _generate();
-                },
-              ),
-            ],
-          ),
+          child: Column(children: [
+            Row(children: [
+              Expanded(
+                  child: OptionCheckbox(
+                      label: 'Majuscules (A-Z)',
+                      value: _opts['upper']!,
+                      onChanged: (b) {
+                        _opts['upper'] = b;
+                        _generate();
+                      })),
+              const SizedBox(width: 4),
+              Expanded(
+                  child: OptionCheckbox(
+                      label: 'Minuscules (a-z)',
+                      value: _opts['lower']!,
+                      onChanged: (b) {
+                        _opts['lower'] = b;
+                        _generate();
+                      })),
+            ]),
+            const SizedBox(height: 2),
+            Row(children: [
+              Expanded(
+                  child: OptionCheckbox(
+                      label: 'Chiffres (0-9)',
+                      value: _opts['digits']!,
+                      onChanged: (b) {
+                        _opts['digits'] = b;
+                        _generate();
+                      })),
+              const SizedBox(width: 4),
+              Expanded(
+                  child: OptionCheckbox(
+                      label: 'Symboles (!@#…)',
+                      value: _opts['symbols']!,
+                      onChanged: (b) {
+                        _opts['symbols'] = b;
+                        _generate();
+                      })),
+            ]),
+            OptionCheckbox(
+              label: 'Exclure les caractères ambigus (0 O 1 l I |)',
+              value: _noAmbiguous,
+              onChanged: (b) {
+                _noAmbiguous = b;
+                _generate();
+              },
+            ),
+          ]),
         ),
       const SizedBox(height: 12),
-      Wrap(spacing: 8, children: [
-        FilledButton.icon(
-          onPressed: _generateAndRecord,
-          icon: const Icon(Icons.refresh),
-          label:
-              Text(t('aleatoire').contains('hasard') ? 'Générer' : 'Generate'),
+      /* the centered actions of the site ( .pw-actions ): the Center
+         carries the row, the Wrap only watches the width */
+      Center(
+        child: Wrap(
+          spacing: 10,
+          children: [
+          FilledButton.icon(
+            onPressed: _generateAndRecord,
+            icon: const Icon(Icons.refresh),
+            label:
+                Text(t('aleatoire').contains('hasard') ? 'Générer' : 'Generate'),
+          ),
+          OutlinedButton.icon(
+            onPressed: _copyOutput,
+            icon: const Icon(Icons.copy),
+            label: Text(t('copier')),
+          ),
+          ],
         ),
-        OutlinedButton.icon(
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: _output));
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(t('copie-ok')),
-                duration: const Duration(seconds: 1)));
-          },
-          icon: const Icon(Icons.copy),
-          label: Text(t('copier')),
-        ),
-      ]),
+      ),
       /* the history of lot 152: the twenty last draws of the last
          seven days, the newest first, one copy button each; the
          section stays hidden until the first deliberate draw */

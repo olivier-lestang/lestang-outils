@@ -245,6 +245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'de': 'Deutsch',
               'zh-Hans': '简体中文',
               'zh-Hant': '繁體中文',
+              'ja': '日本語',
             }[l]!),
             selected: l == widget.language,
             onSelected: (_) => widget.onLanguage(l),
