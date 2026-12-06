@@ -175,6 +175,29 @@ void main() {
     expect(urlAllows(urlAllowAdd([], 'Example.com'), 'example.COM'), isTrue);
   });
 
+  /* lot 261: the entry door of the shortcuts asks the scheme of the
+     raw address before its repair, the message of the dialog names
+     the scheme it refuses */
+  test('the entry door refuses the schemes the web refuses', () {
+    expect(nonWebSchemeOf('ftp://example.fr'), 'ftp');
+    expect(nonWebSchemeOf('FILE:///C:/x.pdf'), 'file');
+    expect(nonWebSchemeOf('mailto:toto@example.fr'), 'mailto');
+    expect(nonWebSchemeOf('javascript:alert(1)'), 'javascript');
+    expect(nonWebSchemeOf('smb://serveur/part'), 'smb');
+    expect(nonWebSchemeOf('  ftp://example.fr  '), 'ftp');
+    expect(nonWebSchemeOf('C:\\Users\\olivl\\x.pdf'), 'c');
+  });
+
+  test('the entry door lets the repair keep its addresses', () {
+    expect(nonWebSchemeOf(''), isNull);
+    expect(nonWebSchemeOf('example.fr'), isNull);
+    expect(nonWebSchemeOf('www.example.fr'), isNull);
+    expect(nonWebSchemeOf('https://example.fr'), isNull);
+    expect(nonWebSchemeOf('HTTP://example.fr'), isNull);
+    expect(nonWebSchemeOf('localhost:8080'), isNull);
+    expect(nonWebSchemeOf('example.fr:8080/page'), isNull);
+  });
+
   test('a windowed call accepts a truncated answer', () async {
     final w = _Window(256 * 1024);
     final g = NetGate(w);

@@ -92,6 +92,7 @@
   "src-utilite": "Nutzen",
   "nom": "Name",
   "adresse": "Adresse",
+  "liens-web": "Es werden nur http- und https-Links unterstützt.",
   "supprimer": "Löschen",
   "theme": "Thema",
   "theme-clair": "Himmelblau",

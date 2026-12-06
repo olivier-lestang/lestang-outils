@@ -5,7 +5,9 @@
    The tile menu of the site travels too: open, edit, move,
    duplicate, delete, behind the three dots of the corner. The
    addresses repair themselves at the door: https:// walks in front,
-   www. joins the hosts of two labels.
+   www. joins the hosts of two labels, and ( lot 261 ) a scheme the
+   web refuses ( ftp://, file:// ) meets the message of the entry
+   door instead of the silent repair.
    The header sorts the list ( the order of the additions or the
    alphabet, the choice persists ) and picks its view: the grid of
    the web or the list with the addresses spelled out. The area of
@@ -24,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/core/browser_import.dart';
 import 'package:lestang_outils/core/favicon.dart';
+import 'package:lestang_outils/core/url_policy.dart';
 import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/views/floating_box.dart';
@@ -238,6 +241,10 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       url.text = _list![index].url;
       noIcon = _list![index].noIcon;
     }
+    /* a scheme the web refuses shows its message from the first
+       paint: the old records bent by the silent repair tell their
+       story at the opening of the box */
+    var bad = nonWebSchemeOf(url.text) != null;
     /* the Enter key walks the fields of the site: the first one hands
        the focus to the second, the second one closes the box and
        saves, the same way as the save button */
@@ -257,8 +264,15 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
           TextField(
             controller: url,
             focusNode: urlFocus,
-            decoration: InputDecoration(labelText: t('adresse')),
-            onSubmitted: (_) => Navigator.pop(context, true),
+            decoration: InputDecoration(
+                labelText: t('adresse'),
+                errorText: bad ? t('liens-web') : null),
+            onChanged: (v) =>
+                setDialog(() => bad = nonWebSchemeOf(v) != null),
+            onSubmitted: (v) {
+              if (nonWebSchemeOf(v) != null) return;
+              Navigator.pop(context, true);
+            },
           ),
           /* the wall of darty answers a placeholder icon: the visitor
              that prefers the initial of its gradient unticks the
@@ -274,7 +288,9 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
               onPressed: () => Navigator.pop(context, false),
               child: Text(t('annuler'))),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: bad
+                  ? null
+                  : () => Navigator.pop(context, true),
               child: Text(t('enregistrer'))),
         ],
       ),
@@ -282,6 +298,9 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     );
     if (ok != true) return;
     {
+      /* the belt under the message: a scheme the web refuses never
+         reaches the record, even when the box closed around it */
+      if (nonWebSchemeOf(url.text) != null) return;
       /* the address repairs itself here: the scheme and the www. join
          before the record meets the disk */
       final u = normalizeUrl(url.text);

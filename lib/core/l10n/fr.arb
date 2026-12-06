@@ -92,6 +92,7 @@
   "src-utilite": "Utilité",
   "nom": "Nom",
   "adresse": "Adresse",
+  "liens-web": "Seuls les liens http et https sont supportés.",
   "supprimer": "Supprimer",
   "theme": "Thème",
   "theme-clair": "Bleu ciel",
