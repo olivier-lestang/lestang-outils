@@ -26,7 +26,11 @@ class DirectTransport implements NetTransport {
     Map<String, String>? headers,
     int? maxBytes,
     bool truncated = false,
+    bool anyStatus = false,
   }) async {
+    /* lot 271: the direct transport always answered any status,
+       the gate decides the verdict; the flag rides for the
+       transports that refuse by themselves */
     /* lot 257: the per-call cap tightens the policy, the window
        stops the stream at the cap instead of refusing the answer */
     final cap = maxBytes ?? policy.maxBytes;

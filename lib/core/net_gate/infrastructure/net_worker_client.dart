@@ -197,6 +197,7 @@ class NetWorkerClient implements NetTransport {
     Map<String, String>? headers,
     int? maxBytes,
     bool truncated = false,
+    bool anyStatus = false,
   }) async {
     final r = await _send({
       'cmd': 'httpget',
@@ -206,6 +207,9 @@ class NetWorkerClient implements NetTransport {
          worker tightens its stream and may answer a windowed body */
       'maxBytes': ?maxBytes,
       'truncated': truncated,
+      /* lot 271: the walls ride along, the worker hands the body of
+         an error page when the caller asks for it */
+      'anyStatus': anyStatus,
     });
     if (r['ok'] != true) {
       throw NetException('net worker: ${r['error'] ?? 'failed'}');

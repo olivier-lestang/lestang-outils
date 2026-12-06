@@ -74,7 +74,10 @@ Future<bool> _traceOne(String url) async {
     final page = await netGate().get(url,
         headers: _headers,
         maxBytes: kFaviconPageWindow,
-        truncated: true);
+        truncated: true,
+        /* lot 271: the trace walks like the chain, the walls answer
+           their error pages too */
+        anyStatus: true);
     _log('page ${page.status}, ${page.body.length} bytes, base '
         '${page.finalUrl}');
     final base = Uri.tryParse(page.finalUrl) ?? Uri.parse(url);
@@ -107,7 +110,9 @@ Future<bool> _traceOne(String url) async {
     final u = candidates[i];
     try {
       final r = await netGate().get(u.toString(),
-          headers: _headers, maxBytes: kFaviconMaxBytes);
+          headers: _headers,
+          maxBytes: kFaviconMaxBytes,
+          anyStatus: true);
       if (convertIcon(r.body) != null) {
         _log('candidate ${i + 1} converts ($u, ${r.status}, '
             '${r.body.length} bytes)');
