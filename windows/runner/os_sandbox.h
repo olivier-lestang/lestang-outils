@@ -19,6 +19,16 @@
 // container, the only user path the children reach ). Copy
 // os_sandbox.cpp/.h together with this header into another Flutter
 // Windows runner to reuse the sandbox.
+// The lot 259 adds KillSpawnedChildren: the exit of the runner
+// ( the window that closes, the quit of a headless worker )
+// terminates every child it still holds. The Dart side never
+// hears the close of the window, its dispose never runs, the
+// sweep owns the kill before the process dies.
 void RegisterOsSandboxChannel(flutter::FlutterEngine *engine);
+
+// The sweep of the exit ( lot 259 ): terminates every spawned
+// child of the runner and closes its handles. Call it on every
+// exit path of the process.
+void KillSpawnedChildren();
 
 #endif  // RUNNER_OS_SANDBOX_H_

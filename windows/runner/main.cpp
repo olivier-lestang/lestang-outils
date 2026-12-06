@@ -160,6 +160,10 @@ int RunHeadlessWorker(const std::vector<std::string>& args) {
       if (msg.message == WM_QUIT) {
         WorkerCppLog(wide_work, "cpp quit");
         engine.ShutDown();
+        /* lot 259: a headless worker that spawned children of its
+           own takes them along, the sweep covers its exit the
+           same way the window path does */
+        KillSpawnedChildren();
         return EXIT_SUCCESS;
       }
       ::TranslateMessage(&msg);
@@ -268,6 +272,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
   }
+
+  /* lot 259: the loop ends, the window left. The children of the
+     runner ( the render and net workers ) die with it, whatever
+     the job of their spawn says: the Dart of the app never hears
+     the close of the window, its dispose never runs, the sweep
+     owns the kill */
+  KillSpawnedChildren();
 
   ::CoUninitialize();
   return EXIT_SUCCESS;

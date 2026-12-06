@@ -108,17 +108,29 @@ HANDLE MakeJob() {
   HANDLE job = CreateJobObjectW(nullptr, nullptr);
   if (!job) return nullptr;
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION ext = {};
+  /* lot 259: the extended limits alone. The lot 191 or'ed the
+     JOB_OBJECT_UILIMIT_* flags into these LimitFlags, but the UI
+     constants mean OTHER limits in this bitfield ( 0x20 the
+     priority class, 0x40 the scheduling class, 0x8 the active
+     process count, 0x2 the process time ): the system read
+     limits whose members stayed at zero and refused the WHOLE
+     call with error 87, every spawn since the lot 191, on every
+     machine, the job ran NUDE ( no kill on close, no memory
+     cap ) and every worker outlived its dead parent ( the runs
+     of the day left seventeen processes and 1,4 Go in the Task
+     Manager ). The UI limits leave for the honest reason: their
+     true class is JobObjectBasicUIRestrictions, and the nesting
+     rules of the jobs forbid them on the nested road ( the
+     worker of a dev run lives in the job of its terminal chain,
+     the nesting asks that NEITHER job sets UI limits ): set
+     again, they would refuse every spawn under VS Code, the
+     worker and its repair of the foreign files ( lot 255 )
+     would never come back. The walls that stay: the AppContainer
+     of the lot 204 with its low integrity, the DACL of the
+     working folder, the memory cap and the kill at the close */
   ext.BasicLimitInformation.LimitFlags =
       JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |
-      JOB_OBJECT_LIMIT_JOB_MEMORY |
-      JOB_OBJECT_UILIMIT_HANDLES |
-      JOB_OBJECT_UILIMIT_DESKTOP |
-      JOB_OBJECT_UILIMIT_EXITWINDOWS |
-      JOB_OBJECT_UILIMIT_DISPLAYSETTINGS |
-      JOB_OBJECT_UILIMIT_GLOBALATOMS |
-      JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS |
-      JOB_OBJECT_UILIMIT_READCLIPBOARD |
-      JOB_OBJECT_UILIMIT_WRITECLIPBOARD;
+      JOB_OBJECT_LIMIT_JOB_MEMORY;
   /* the memory cap lives on the extended struct itself, not on
      its BasicLimitInformation member */
   /* lot 206bis: the cap walks with the machine instead of a fixed
@@ -136,8 +148,27 @@ HANDLE MakeJob() {
     capMb = eighth < 256ull ? 256ull : (eighth > 1024ull ? 1024ull : eighth);
   }
   ext.JobMemoryLimit = capMb * 1024 * 1024;
-  SetInformationJobObject(job, JobObjectExtendedLimitInformation, &ext,
-                          sizeof(ext));
+  /* lot 259: the return of the limits is READ. The lot 191 never
+     looked at it: a job whose SetInformationJobObject fails in
+     silence stays NUDE ( no kill on close, no memory cap )
+     while everything else keeps its green banner ( inJob reads
+     the membership alone, the container and the integrity live
+     in the token of the child ), and the close of a window then
+     destroyed the job WITHOUT its kill: the workers outlived
+     their dead parent, each with its pdfium and its open
+     documents, and the runs of the day left seventeen processes
+     and 1,4 Go in the Task Manager. A job the system refuses to
+     arm answers nullptr, the spawn fails closed, the Dart side
+     walks its proven fallback ( the in-process render of the
+     lot 218 ) and the code of the refusal names the broken leg
+     in the run log */
+  if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &ext,
+                               sizeof(ext))) {
+    g_spawnFailure = "the job refused its limits (code " +
+                     std::to_string(GetLastError()) + ")";
+    CloseHandle(job);
+    return nullptr;
+  }
   return job;
 }
 
@@ -513,8 +544,13 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   g_spawnFailure.clear();
   HANDLE job = MakeJob();
   if (job == nullptr) {
-    g_spawnFailure =
-        "MakeJob refused (code " + std::to_string(GetLastError()) + ")";
+    /* lot 259: a MakeJob that names its own refusal ( the limits
+       that never landed ) keeps its message, the create failure
+       alone keeps the stock text of the lot 206vingtier */
+    if (g_spawnFailure.empty()) {
+      g_spawnFailure =
+          "MakeJob refused (code " + std::to_string(GetLastError()) + ")";
+    }
     return 0;
   }
   if (!EnsureContainer()) {
@@ -1121,6 +1157,27 @@ void HandleCall(
 }
 
 }  // namespace
+
+/* lot 259: the sweep of the exit. The window that closes ends
+   the process without asking its Dart: the dispose of the pool
+   never runs, the kill of the channel never leaves. The job of
+   the lot 191 was the only wall, and the lesson of MakeJob
+   says its arming can fail in silence: the sweep terminates
+   every child the runner still holds, whatever the job says,
+   before the process dies. A dead child answers its handle
+   alone, its grave closes quietly, and the check of a pid the
+   table no longer knows answers alive=false ( the watcher of
+   the Dart side reads a death, never an escape ) */
+void KillSpawnedChildren() {
+  for (auto &entry : g_children) {
+    if (WaitForSingleObject(entry.second.proc, 0) == WAIT_TIMEOUT) {
+      TerminateProcess(entry.second.proc, 1);
+    }
+    CloseHandle(entry.second.proc);
+    CloseHandle(entry.second.job);
+  }
+  g_children.clear();
+}
 
 void RegisterOsSandboxChannel(flutter::FlutterEngine *engine) {
   if (!engine) return;
