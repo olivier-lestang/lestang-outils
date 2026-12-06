@@ -113,8 +113,8 @@ bool _iconPath(Widget w, String path) {
   final p = w.image;
   if (p is FileImage) return p.file.path == path;
   return p is ResizeImage &&
-      p.image is FileImage &&
-      (p.image as FileImage).file.path == path;
+      p.imageProvider is FileImage &&
+      (p.imageProvider as FileImage).file.path == path;
 }
 
 /* A deletion shifts the grid without the keys of the tiles: the
