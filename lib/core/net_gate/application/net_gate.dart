@@ -57,7 +57,7 @@ abstract class NetTransport {
     int? maxBytes,
     bool truncated = false,
     bool anyStatus = false,
-}
+  });
 
 /// A refused url, a refused answer, a timeout, an oversized body.
 class NetException implements Exception {
@@ -93,6 +93,7 @@ class NetGate {
     int? maxBytes,
     bool truncated = false,
     bool anyStatus = false,
+  }) async {
     /* the per-call cap only tightens, the policy stays the ceiling
        of every call */
     var cap = policy.maxBytes;
