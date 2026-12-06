@@ -71,8 +71,8 @@ Uint8List _xrefStream() {
       '1 0 obj\n<< /Type /XRef /Size 6 /W [1 2 1] /Root 2 0 R '
       '/Length ${w * count} >>\nstream\n';
   const obj1Tail = '\nendstream\nendobj\n';
-  final obj1Len = obj1Head.length + w * count + obj1Tail.length;
-  final at1 = header.length;
+  const obj1Len = obj1Head.length + w * count + obj1Tail.length;
+  const at1 = header.length;
   final offsets = <int, int>{};
   var at = at1 + obj1Len;
   for (final e in bodies.entries) {

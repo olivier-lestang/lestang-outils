@@ -11,7 +11,7 @@ void main() {
   const exe = '/app/build/lestang_outils.exe';
 
   test('the seatbelt profile denies by default and locks the network', () {
-    final p = const SandboxProfile(SandboxKind.macosSeatbelt, work, reads);
+    const p = SandboxProfile(SandboxKind.macosSeatbelt, work, reads);
     final s = SandboxCommand.seatbelt(p, exe);
     expect(s, contains('(deny default)'));
     expect(s, contains('(deny network*)'));
@@ -22,7 +22,7 @@ void main() {
   });
 
   test('the bwrap command unshares the network and tmpfs the work dir', () {
-    final p = const SandboxProfile(SandboxKind.linuxBwrap, work, reads);
+    const p = SandboxProfile(SandboxKind.linuxBwrap, work, reads);
     final c = SandboxCommand.bwrap(p, exe, ['--pdf-worker', work]);
     expect(c.first, 'bwrap');
     expect(c, contains('--unshare-net'));
@@ -34,7 +34,7 @@ void main() {
   });
 
   test('macOS wraps with sandbox-exec, Windows and the app sandbox do not', () {
-    final mac = const SandboxProfile(SandboxKind.macosSeatbelt, work, reads);
+    const mac = SandboxProfile(SandboxKind.macosSeatbelt, work, reads);
     final w = SandboxCommand.wrap(mac, exe, ['a']);
     expect(w, isNotNull);
     expect(w!.first, '/usr/bin/sandbox-exec');

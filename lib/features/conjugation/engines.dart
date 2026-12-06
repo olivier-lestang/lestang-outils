@@ -428,7 +428,7 @@ class Fr {
     final f = _forms(v);
     final usesEtre = clitic || etreFamily(v);
     final A = _auxiliary(usesEtre ? ':être' : ':avoir');
-    final per1 = _persFr, per2 = _persSubFr;
+    const per1 = _persFr, per2 = _persSubFr;
     const impPer = ['(tu)', '(nous)', '(vous)'];
     const p4 = [
       'masculin singulier',
@@ -2884,11 +2884,11 @@ class Pl {
   static List<String> _past(SlTok t) {
     final w = t.c[3], v = t.c[4];
     final base = w.substring(0, w.length - 1); // without the final ł
-    final nv = '${base}ły';
+    final nv = '$baseły';
     return [
-      '${base}łem', '${base}łam', '${base}łeś', '${base}łaś',
+      '$basełem', '$basełam', '$basełeś', '$basełaś',
       w, '${w}a', '${w}o',
-      '${v}śmy', '${nv}śmy', '${v}ście', '${nv}ście', v, nv
+      '$vśmy', '$nvśmy', '$vście', '$nvście', v, nv
     ];
   }
 
@@ -3030,7 +3030,7 @@ class Cs {
 
   static List<String> _present(SlTok t) {
     final s1 = t.c[1], s3 = t.c[2], p3 = t.c[3];
-    return [s1, '${s3}š', s3, '${s3}me', '${s3}te', p3];
+    return [s1, '$s3š', s3, '${s3}me', '${s3}te', p3];
   }
 
   /// Czech present endings: by longest common prefix of the six forms,

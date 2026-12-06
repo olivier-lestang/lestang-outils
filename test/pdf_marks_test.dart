@@ -15,7 +15,7 @@ void main() {
   const baseW = 200.0, baseH = 100.0;
 
   test('a quarter turn walks the box back to the base frame', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
     final u = unrotateMark(m, 1, baseW, baseH);
     expect(u.x, 20);
@@ -25,7 +25,7 @@ void main() {
   });
 
   test('a half turn mirrors the box on both axes', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
     final u = unrotateMark(m, 2, baseW, baseH);
     expect(u.x, 160);
@@ -35,7 +35,7 @@ void main() {
   });
 
   test('three quarter turns walk the box the other way', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
     final u = unrotateMark(m, 3, baseW, baseH);
     expect(u.x, 140);
@@ -45,7 +45,7 @@ void main() {
   });
 
   test('no turn and four turns keep the box where it is', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
     expect(unrotateMark(m, 0, baseW, baseH).x, 10);
     expect(unrotateMark(m, 4, baseW, baseH).x, 10);
@@ -53,7 +53,7 @@ void main() {
   });
 
   test('two half turns bring the box home', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.freehand,
         page: 1,
         x: 10,
@@ -70,7 +70,7 @@ void main() {
   });
 
   test('the freehand points walk with the box', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.freehand,
         page: 1,
         x: 10,
@@ -83,7 +83,7 @@ void main() {
   });
 
   test('the moved mark keeps its shape', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.line, page: 1, x: 10, y: 20, w: 30, h: 40);
     final d = m.moved(5, -7);
     expect(d.x, 15);
@@ -94,18 +94,18 @@ void main() {
   });
 
   test('the hit test lands fat around the shapes', () {
-    final rect = const PdfMarkModel(
+    const rect = PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
     expect(rect.hits(12, 22), true);
     expect(rect.hits(6, 16), true);
     expect(rect.hits(2, 12), false);
-    final line = const PdfMarkModel(
+    const line = PdfMarkModel(
         type: PdfMarkType.line, page: 1, x: 10, y: 20, w: 30, h: 40);
     expect(line.hits(40, 60), true);
     expect(line.hits(10, 20), true);
     expect(line.hits(25, 30), true);
     expect(line.hits(25, 5), false);
-    final free = const PdfMarkModel(
+    const free = PdfMarkModel(
         type: PdfMarkType.freehand,
         page: 1,
         x: 10,
@@ -246,7 +246,7 @@ void main() {
   });
 
   test('a pure Latin text reads the same with and without the encoder', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.text,
         page: 1,
         x: 10,
@@ -265,7 +265,7 @@ void main() {
 
   test('the text of another script reads its glyphs in the hex strings',
       () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.text,
         page: 1,
         x: 10,
@@ -286,7 +286,7 @@ void main() {
   });
 
   test('the redaction paints an opaque black box', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.redact,
         page: 1,
         x: 10,
@@ -301,7 +301,7 @@ void main() {
   });
 
   test('the arrow moves its two ends', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.arrow,
         page: 1,
         x: 10,
@@ -317,7 +317,7 @@ void main() {
   });
 
   test('the arrow writes its line and its filled head', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.arrow,
         page: 1,
         x: 10,
@@ -336,7 +336,7 @@ void main() {
   });
 
   test('the moved freehand walks its ink with its box', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.freehand,
         page: 1,
         x: 10,
@@ -369,7 +369,7 @@ void main() {
   });
 
   test('the ends stick to the frames of the neighbour marks', () {
-    final rect = const PdfMarkModel(
+    const rect = PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40);
     final near = snappedPointToMarks(15.5, 25, [rect]);
     expect(near[0], 10);
@@ -385,7 +385,7 @@ void main() {
   });
 
   test('the line keeps its two ends when the drag kept them', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.line,
         page: 1,
         x: 0,

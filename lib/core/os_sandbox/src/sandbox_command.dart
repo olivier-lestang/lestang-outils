@@ -50,7 +50,7 @@ class SandboxCommand {
         '(allow process-exec (literal ${quote(exe)}))'
         '(allow file-read* ${reads.join(' ')})'
         '(allow file-write* ${sub(p.workDir)})'
-        + (p.netAccess ? '(allow network*)' : '(deny network*)');
+        '${p.netAccess ? '(allow network*)' : '(deny network*)'}';
   }
 
   /// The bubblewrap command of Linux: no network namespace ( lot

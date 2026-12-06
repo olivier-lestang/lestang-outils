@@ -196,7 +196,7 @@ Future<bool> registerPdfReader() async {
         'REG_SZ', '/d', pdfProgIdName(lang), '/f'],
     ['add',
         'HKCU\\Software\\Classes\\$progId\\DefaultIcon',
-        '/ve', '/t', 'REG_SZ', '/d', '${exe},0', '/f'],
+        '/ve', '/t', 'REG_SZ', '/d', '$exe,0', '/f'],
     ['add',
         'HKCU\\Software\\Classes\\$progId\\shell\\open\\command',
         '/ve', '/t', 'REG_SZ', '/d', '"$exe" "%1"', '/f'],
