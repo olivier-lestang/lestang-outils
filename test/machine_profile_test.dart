@@ -1,0 +1,84 @@
+/* The tests of the machine profile and the power probes ( lot
+   242 ): the tiers, the budgets and the pure parsers. No process,
+   no preference, everything runs on the VM.
+   SPDX-License-Identifier: MIT. */
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/machine_profile.dart';
+import 'package:lestang_outils/core/power.dart';
+
+void main() {
+  group('machineTierOf', () {
+    test('a small ram or two cores walk low', () {
+      expect(machineTierOf(2048, 8), MachineTier.low);
+      expect(machineTierOf(8192, 2), MachineTier.low);
+      expect(machineTierOf(1024, 1), MachineTier.low);
+    });
+    test('a big ram or eight cores walk high', () {
+      expect(machineTierOf(32768, 4), MachineTier.high);
+      expect(machineTierOf(8192, 16), MachineTier.high);
+    });
+    test('the middle walks standard, a null ram never decides low', () {
+      expect(machineTierOf(8192, 4), MachineTier.standard);
+      expect(machineTierOf(null, 4), MachineTier.standard);
+      expect(machineTierOf(null, 2), MachineTier.low);
+    });
+  });
+
+  group('tileBudgetFor keeps the lot 231 road', () {
+    test('the thresholds walk the ram', () {
+      expect(tileBudgetFor(null), 96 * 1024 * 1024);
+      expect(tileBudgetFor(16 * 1024), 256 * 1024 * 1024);
+      expect(tileBudgetFor(8 * 1024), 128 * 1024 * 1024);
+      expect(tileBudgetFor(4 * 1024), 64 * 1024 * 1024);
+    });
+  });
+
+  group('budgetsFor', () {
+    test('the energy saver caps everything', () {
+      final b = budgetsFor(MachineTier.high, 32 * 1024, 3,
+          energySaver: true);
+      expect(b.poolSize, 1);
+      expect(b.tileBudgetBytes, 32 * 1024 * 1024);
+      expect(b.prefetch, isFalse);
+      expect(b.dpiScale, lessThan(1));
+    });
+    test('the low tier keeps two shards and skips the prefetch', () {
+      final b = budgetsFor(MachineTier.low, 2 * 1024, 3);
+      expect(b.poolSize, 2);
+      expect(b.prefetch, isFalse);
+      expect(b.tileBudgetBytes, 64 * 1024 * 1024);
+    });
+    test('the standard and high tiers walk the lot 230 road', () {
+      expect(budgetsFor(MachineTier.standard, 8 * 1024, 3).poolSize, 3);
+      expect(budgetsFor(MachineTier.high, 32 * 1024, 4).prefetch, isTrue);
+      expect(budgetsFor(MachineTier.standard, null, 2).poolSize, 2);
+    });
+    test('copyWith changes one field alone', () {
+      final b = budgetsFor(MachineTier.high, null, 3);
+      final c = b.copyWith(prefetch: false);
+      expect(c.prefetch, isFalse);
+      expect(c.poolSize, b.poolSize);
+      expect(c.tileBudgetBytes, b.tileBudgetBytes);
+    });
+  });
+
+  group('the power parsers', () {
+    test('the sysfs status', () {
+      expect(parseSysStatus('Discharging\n'), PowerSource.battery);
+      expect(parseSysStatus('Charging\n'), PowerSource.mains);
+      expect(parseSysStatus('Full\n'), PowerSource.mains);
+    });
+    test('the pmset line', () {
+      expect(parsePmsetBatt('Now drawing from AC Power'),
+          PowerSource.mains);
+      expect(parsePmsetBatt('Now drawing from Battery Power'),
+          PowerSource.battery);
+      expect(parsePmsetBatt(''), PowerSource.unknown);
+    });
+    test('the windows power line', () {
+      expect(parseWinPowerLine('Online\n'), PowerSource.mains);
+      expect(parseWinPowerLine('Offline\r\n'), PowerSource.battery);
+      expect(parseWinPowerLine('255'), PowerSource.unknown);
+    });
+  });
+}

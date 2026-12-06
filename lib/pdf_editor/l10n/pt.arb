@@ -108,4 +108,7 @@
   "pdf-sig-invalide": "Assinatura inválida",
   "pdf-sig-auteur": "Signatário",
   "pdf-sig-approuver": "Confiar neste certificado",
+  "perf": "Desempenho",
+  "perf-eco": "Modo de economia de energia",
+  "perf-eco-aide": "Um único worker, um cache menor, sem pré-carregamento de páginas e renders mais leves: para máquinas pequenas e laptops na bateria.",
 }

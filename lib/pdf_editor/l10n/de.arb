@@ -108,4 +108,7 @@
   "pdf-sig-invalide": "Ungültige Signatur",
   "pdf-sig-auteur": "Unterzeichner",
   "pdf-sig-approuver": "Diesem Zertifikat vertrauen",
+  "perf": "Leistung",
+  "perf-eco": "Energiesparmodus",
+  "perf-eco-aide": "Ein Worker, ein kleinerer Cache, kein Vorladen der Seiten und schlankere Renders: für kleine Rechner und Laptops im Akkubetrieb.",
 }

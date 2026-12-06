@@ -108,4 +108,7 @@
   "pdf-sig-invalide": "Signature non valide",
   "pdf-sig-auteur": "Signataire",
   "pdf-sig-approuver": "Approuver ce certificat",
+  "perf": "Performance",
+  "perf-eco": "Mode économie d’énergie",
+  "perf-eco-aide": "Un seul worker, un cache réduit, sans préchargement des pages et des rendus allégés : pour les petites machines et les portables sur batterie.",
 }
