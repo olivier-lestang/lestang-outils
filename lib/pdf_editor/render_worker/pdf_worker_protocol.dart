@@ -123,6 +123,12 @@ Map<String, dynamic> linksCmd(String path) => {'cmd': 'links', 'path': path};
 /// signature ) and answers the map of a DocInfo.
 Map<String, dynamic> docInfoCmd(String path) =>
     {'cmd': 'docinfo', 'path': path};
+/// The text request ( lot 235 ): the full text of one page with the
+/// rect of every character ( PDF page coordinates, y up ), the
+/// selection layer of the reader reads it.
+Map<String, dynamic> textCmd(String path, int page) =>
+    {'cmd': 'text', 'path': path, 'page': page};
+
 
 /* lot 232: the pixel budget of a giant page. A page of dozens of
    megapixels ( a poster, a cad drawing ) asks a buffer no small

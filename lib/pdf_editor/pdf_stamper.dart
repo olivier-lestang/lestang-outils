@@ -20,11 +20,18 @@
    widths in the /W array, the file of the outlines in the
    FontFile2 stream ), the resources of the pages reference them
    beside the Helvetica. All under an MIT or related Apache
-   license. SPDX-License-Identifier: MIT. */
+   license.
+   The lot 236 adds the native annotations: readAnnots walks the
+   /Annots arrays of the pages back into the model of pdf_annots,
+   stampAnnots appends the new annotations as objects of the arrays
+   ( each with its appearance stream, /AP /N ) through the same
+   incremental update, and the removals rewrite the arrays without
+   the dropped seats. SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'pdf_annots.dart';
 import 'pdf_fonts.dart';
 
 /* one stamp: the page of the document ( 1-based, in the order of
@@ -979,6 +986,180 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
   }
   buf.write('trailer\n<< /Size $next /Root ${_writeValue(pdf.trailer['Root'])}'
       ' /Prev ${pdf.lastXrefOffset} >>\n');
+  buf.write('startxref\n$xrefAt\n%%EOF\n');
+  out.add(utf8.encode(buf.toString()));
+  return out.toBytes();
+}
+
+
+/* The native annotations of one file ( lot 236 ): every object of
+   the /Annots arrays of the pages, parsed back into the model of
+   pdf_annots. */
+List<PdfAnnot> readAnnots(Uint8List src) {
+  final pdf = _Pdf.parse(src);
+  final pages = pdf._pageNumbers();
+  final out = <PdfAnnot>[];
+  for (var i = 0; i < pages.length; i++) {
+    final dict = pdf.pageDict(i + 1);
+    final raw = dict['Annots'];
+    final List<dynamic> seats;
+    if (raw is PdfStampRef) {
+      final o = pdf.object(raw.num);
+      seats = o is List ? o : const [];
+    } else if (raw is List) {
+      seats = raw;
+    } else {
+      continue;
+    }
+    for (final e in seats) {
+      if (e is! PdfStampRef) continue;
+      final o = pdf.object(e.num);
+      if (o is Map<String, dynamic>) {
+        final a = annotFromParsedDict(o, page: i + 1);
+        if (a != null) out.add(a);
+      }
+    }
+  }
+  return out;
+}
+
+/* The native annotations write themselves into the file ( lot 236 ),
+   the same incremental update as the marks: every annotation lands
+   as an object of the /Annots array of its page with its own
+   appearance stream ( /AP /N ), so every reader renders it the
+   same. [removeNums] drops the seats of the arrays ( the objects
+   stay in the file, the arrays forget them ). */
+Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
+    {List<int> removeNums = const []}) {
+  if (adds.isEmpty && removeNums.isEmpty) return src;
+  final pdf = _Pdf.parse(src);
+  if (pdf.encrypted) {
+    throw const PdfStampException('encrypted pdf');
+  }
+  final pages = pdf._pageNumbers();
+  final remove = removeNums.toSet();
+
+  /* the pages the update touches: the pages of the additions and
+     every page whose array holds a removal */
+  final byPage = <int, List<PdfAnnot>>{};
+  final touched = <int>{};
+  for (final a in adds) {
+    if (a.page < 1 || a.page > pages.length) {
+      throw const PdfStampException('page out of range');
+    }
+    (byPage[a.page] ??= []).add(a);
+    touched.add(a.page);
+  }
+  if (remove.isNotEmpty) {
+    for (var i = 1; i <= pages.length; i++) {
+      final dict = pdf.pageDict(i);
+      final raw = dict['Annots'];
+      final List<dynamic> seats;
+      if (raw is PdfStampRef) {
+        final o = pdf.object(raw.num);
+        seats = o is List ? o : const [];
+      } else if (raw is List) {
+        seats = raw;
+      } else {
+        continue;
+      }
+      for (final e in seats) {
+        if (e is PdfStampRef && remove.contains(e.num)) {
+          touched.add(i);
+          break;
+        }
+      }
+    }
+  }
+
+  /* the numbers of the new objects: the file grows after its
+     highest number */
+  var next = pdf.size;
+  for (final e in pdf.xref.keys) {
+    if (e >= next) next = e + 1;
+  }
+
+  final redefs = <int, Map<String, dynamic>>{};
+  final annotObjs = <int, String>{};
+  final apObjs = <int, String>{};
+  for (final page in touched) {
+    final pageNum = pages[page - 1];
+    final dict = Map<String, dynamic>.from(pdf.pageDict(page));
+    final raw = dict['Annots'];
+    List<dynamic> seats;
+    if (raw is PdfStampRef) {
+      final o = pdf.object(raw.num);
+      seats = o is List ? List<dynamic>.from(o) : <dynamic>[];
+    } else if (raw is List) {
+      seats = List<dynamic>.from(raw);
+    } else {
+      seats = <dynamic>[];
+    }
+    seats = [
+      for (final e in seats)
+        if (e is PdfStampRef && !remove.contains(e.num)) e,
+    ];
+    for (final a in byPage[page] ?? const <PdfAnnot>[]) {
+      final annotNum = next++;
+      final apNum =
+          a.subtype == PdfAnnotSubtype.link ? null : next++;
+      if (apNum != null) apObjs[apNum] = buildAppearanceObject(a);
+      annotObjs[annotNum] =
+          annotObjectToPdf(a, pageNum: pageNum, apNum: apNum);
+      seats.add(PdfStampRef(annotNum, 0));
+    }
+    dict['Annots'] = seats;
+    redefs[pageNum] = dict;
+  }
+
+  /* the update writes itself: the appearance streams, the
+     annotations, the redefined pages, then the cross reference
+     chained to the previous one through /Prev */
+  final out = BytesBuilder(copy: false);
+  out.add(src);
+  final offsets = <int, int>{};
+  void objectOut(int num, String body) {
+    offsets[num] = out.length;
+    out.add(utf8.encode('$num 0 obj\n$body\nendobj\n'));
+  }
+
+  for (final e in apObjs.entries) {
+    objectOut(e.key, e.value);
+  }
+  for (final e in annotObjs.entries) {
+    objectOut(e.key, e.value);
+  }
+  for (final e in redefs.entries) {
+    objectOut(e.key, _writeDict(e.value));
+  }
+
+  /* the cross reference subsections of the update */
+  final xrefAt = out.length;
+  final nums = [...redefs.keys, ...annotObjs.keys, ...apObjs.keys]
+    ..sort();
+  final sections = <List<int>>[];
+  var start = -2;
+  var count = 0;
+  for (final n in nums) {
+    if (n != start + count) {
+      if (count > 0) sections.add([start, count]);
+      start = n;
+      count = 0;
+    }
+    count++;
+  }
+  sections.add([start, count]);
+  final buf = StringBuffer('xref\n');
+  for (final s in sections) {
+    buf.write('${s[0]} ${s[1]}\n');
+    for (var n = s[0]; n < s[0] + s[1]; n++) {
+      buf.write(
+          '${offsets[n]!.toString().padLeft(10, '0')} 00000 n \n');
+    }
+  }
+  buf.write('trailer\n<< /Size $next /Root '
+      '${_writeValue(pdf.trailer['Root'])} /Prev '
+      '${pdf.lastXrefOffset} >>\n');
   buf.write('startxref\n$xrefAt\n%%EOF\n');
   out.add(utf8.encode(buf.toString()));
   return out.toBytes();
