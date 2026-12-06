@@ -27,6 +27,7 @@ import 'package:lestang_outils/views/cards_icons.dart';
 import 'package:lestang_outils/views/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
+import 'package:lestang_outils/core/prefs_migration.dart';
 import 'package:lestang_outils/core/security_log.dart' show securityLog;
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
@@ -114,6 +115,14 @@ Future<void> main(List<String> args) async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
+
+  /* lot 264: the lot 214 dressed the exe with its own name, the
+     folder of the preferences moved with the identity and the
+     data of the old folder stayed behind. The keys the new
+     folder misses walk over here, before the first card reads
+     the store ( the toolbox process finds nothing left to
+     move, the walk only carries what the new store lacks ) */
+  await migrateLegacyPrefs(await SharedPreferences.getInstance());
 
   /* The files the system hands over ( lot 178 ): Windows passes
      the path of a double clicked PDF on the command line, the
