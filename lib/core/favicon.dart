@@ -198,14 +198,18 @@ class Favicons {
   final _paths = <String, String>{};
   final _failed = <String>{};
   final _busy = <String, Future<String?>>{};
-  /* the path of the cached png of a shortcut, null while unknown */
-  Future<String?> pathOf(String url) async {
+  /* the path of the cached png of a shortcut, null while
+     unknown; lot 269: the smoke of the debug runs asks the
+     network anyway ( fetchAnyway ), its walk refreshes the png
+     whatever the disk already holds */
+  Future<String?> pathOf(String url,
+      {bool fetchAnyway = false}) async {
     final host = Uri.tryParse(url)?.host ?? '';
     if (host.isEmpty) return null;
     if (_paths.containsKey(host)) return _paths[host];
     if (_failed.contains(host)) return null;
     return _busy.putIfAbsent(host, () async {
-      final path = await _fetch(host, url);
+      final path = await _fetch(host, url, fetchAnyway: fetchAnyway);
       _busy.remove(host);
       if (path == null) _failed.add(host);
       return path;
@@ -265,13 +269,14 @@ class Favicons {
     return extractPageTitle(page.html!);
   }
 
-  Future<String?> _fetch(String host, String url) async {
+  Future<String?> _fetch(String host, String url,
+      {bool fetchAnyway = false}) async {
     try {
       final dir = await _cacheDir();
       /* p.join keeps the separator of the platform: the host of an
          Uri never carries a path separator, the name stays flat */
       final file = File(p.join(dir.path, '$host.png'));
-      if (await file.exists()) {
+      if (!fetchAnyway && await file.exists()) {
         _paths[host] = file.path;
         return file.path;
       }
