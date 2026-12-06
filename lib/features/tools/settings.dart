@@ -20,6 +20,8 @@ import 'package:lestang_outils/core/power.dart' show kEnergySaverPref;
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 
+import 'machine_panel.dart';
+
 enum AppThemeMode { system, light, dark }
 
 Future<String> readLanguage() async {
@@ -347,6 +349,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         subtitle: Text(t('perf-eco-aide'),
             style: const TextStyle(fontSize: kFsLabel)),
       ),
+      const SizedBox(height: 16),
+      /* lot 248: the machine panel ( profile, power, render
+         counters, security log ) */
+      MachinePanel(language: widget.language),
       const SizedBox(height: 16),
       Text(t('defs-wikt'),
           style: const TextStyle(fontWeight: FontWeight.w600)),

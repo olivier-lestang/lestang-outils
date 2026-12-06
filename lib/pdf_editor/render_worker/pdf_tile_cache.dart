@@ -70,6 +70,17 @@ class TileLru {
     }
   }
 
+  /// Evicts the oldest tiles until the cache holds [maxBytes] at
+  /// most ( lot 244: the memory watch trims under pressure, the
+  /// page the user left last leaves first ).
+  void trimTo(int maxBytes) {
+    while (_bytes > maxBytes && _tiles.isNotEmpty) {
+      final oldestKey = _tiles.keys.first;
+      final oldest = _tiles.remove(oldestKey);
+      if (oldest != null) _bytes -= oldest.lengthInBytes;
+    }
+  }
+
   /// Empties the cache.
   void clear() {
     _tiles.clear();

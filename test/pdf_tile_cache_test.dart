@@ -64,4 +64,15 @@ void main() {
     expect(c.length, 0);
     expect(c.totalBytes, 0);
   });
+
+  test('trimTo evicts the oldest tiles down to the cap ( lot 244 )', () {
+    final c = TileLru(budgetBytes: 1000);
+    c.put('a', _tile(100));
+    c.put('b', _tile(100));
+    c.put('c', _tile(100));
+    c.trimTo(150);
+    expect(c.totalBytes, 100);
+    expect(c.get('a'), isNull);
+    expect(c.get('c'), isNotNull);
+  });
 }

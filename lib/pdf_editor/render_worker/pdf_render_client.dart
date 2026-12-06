@@ -53,15 +53,22 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 
+import 'package:lestang_outils/core/design_log.dart';
+import 'package:lestang_outils/core/disk.dart';
 import 'package:lestang_outils/core/machine_profile.dart';
+import 'package:lestang_outils/core/memory.dart'
+    show systemMemory, memoryLabel;
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/core/power.dart';
+import 'package:lestang_outils/core/security_log.dart'
+    show securityLog;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
 import 'pdf_pool_policy.dart';
 import 'pdf_tile_cache.dart';
 import 'pdf_worker_protocol.dart';
+import 'render_stats.dart';
 import 'respawn_policy.dart';
 
 /* lot 206trezecier: the debug log of the render channel, the
@@ -110,6 +117,8 @@ class _PdfWorkerShard {
   Timer? _debugRelay;
   bool _watchOk = false;
   bool _passQueued = false;
+  /* lot 245: the idle sleep of the shard, the facade walks it */
+  bool _idleSleep = false;
 
   /* lot 206dixseptier: how far the relay read the log of the
      worker, the next pass picks up the new lines */
@@ -237,7 +246,7 @@ class _PdfWorkerShard {
      twenty five times less often, the energy of the laptop stays
      with the work */
   void _schedule() {
-    if (_dead) return;
+    if (_dead || _idleSleep) return;
     if (_watchOk) {
       /* lot 229: the watch carries the answers, the poll stays the
          safety net of a missed event: it walks ONLY while calls
@@ -293,6 +302,23 @@ class _PdfWorkerShard {
     renderDebugLog('out watch down: $e, the poll alone carries '
         'the answers');
     _schedule();
+  }
+
+  /* lot 245: the idle sleep of the shard: the poll of the answers
+     stops and the watchdog slows to thirty seconds, the watch of
+     the folder keeps walking ( a late answer still lands, the
+     security never sleeps entirely ) */
+  void setIdleSleep(bool v) {
+    if (_dead || _idleSleep == v) return;
+    _idleSleep = v;
+    _timer?.cancel();
+    _timer = null;
+    _safety?.cancel();
+    _safety = null;
+    _watchdog?.cancel();
+    _watchdog = Timer.periodic(
+        Duration(seconds: v ? 30 : 3), (_) => _checkConfined());
+    if (!v) _schedule();
   }
 
   /* lot 229: one pass per burst of events, the twenty milliseconds
@@ -907,6 +933,11 @@ class PdfRenderClient {
      the dpi scale of the renders read them */
   PowerBudgets _budgets = budgetsFor(MachineTier.standard, null, 2);
 
+  /* lot 244: the memory watch of the pool: a timer reads the free
+     ram of the machine every five seconds, a machine under
+     pressure trims the tile cache at once */
+  Timer? _memoryWatch;
+
   /* lot 230: the internal respawn. A shard that dies comes back
      alone behind the policy of the lot 218 ( the backoff walks
      1, 2, 4, 8 then 30 s ), the facade re-opens its documents,
@@ -921,6 +952,12 @@ class PdfRenderClient {
   Timer? _respawnWalk;
   bool _disposed = false;
   bool _frontGaveUp = false;
+
+  /* lot 245: the idle walk of the pool: no document open since
+     five minutes and the poll of the answers sleeps */
+  Timer? _idleWalk;
+  bool _idleSleeping = false;
+  DateTime _lastActivity = DateTime.now();
 
   /* lot 242: the budget of the tile cache moved to the pure
      machine_profile.dart ( tileBudgetFor ), the session reads
@@ -963,8 +1000,13 @@ class PdfRenderClient {
        the prefetch whatever the profile says */
     final ram = await machineRamMb();
     final tier = machineTierOf(ram, Platform.numberOfProcessors);
-    final onBattery = await powerSource() == PowerSource.battery;
-    final eco = await energySaverOn();
+    final batt = await batteryInfo();
+    final onBattery = batt != null
+        ? !batt.charging
+        : await powerSource() == PowerSource.battery;
+    /* lot 246: a machine on battery under the floor walks the
+       energy saver budgets whatever the switch says */
+    final eco = await energySaverOn() || await lowBatteryEco();
     var budgets = budgetsFor(tier, ram,
         poolSizeFor(Platform.numberOfProcessors),
         energySaver: eco);
@@ -989,10 +1031,104 @@ class PdfRenderClient {
     renderDebugLog('pool start: ${shards.length} shard(s) for '
         '${Platform.numberOfProcessors} cores');
     renderDebugLog('machine profile: tier=$tier '
-        'ram=${ram ?? 'null'}MB battery=$onBattery eco=$eco '
+        'ram=${ram ?? 'null'}MB batt=${batt?.level} '
+        'battery=$onBattery eco=$eco '
         'pool=$size tile=${budgets.tileBudgetBytes} '
         'prefetch=${budgets.prefetch}');
+    client._startMemoryWatch();
+    client._startIdleWalk();
+    renderStats.update(
+        poolSize: shards.length,
+        tileBudgetBytes: budgets.tileBudgetBytes);
     return client;
+  }
+
+  /* lot 244: the memory watch of the pool: every five seconds the
+     free ram of the machine reads, a machine under pressure trims
+     the tile cache at once, the design log tells every trim */
+  void _startMemoryWatch() {
+    _memoryWatch?.cancel();
+    _memoryWatch = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_disposed) return;
+      _checkMemory();
+    });
+  }
+
+  void _checkMemory() {
+    final m = systemMemory();
+    renderStats.update(tilesBytes: _tiles?.totalBytes ?? 0);
+    if (m == null) return;
+    final want = tileBudgetUnderPressure(
+        _budgets.tileBudgetBytes, m.availableBytes, m.totalBytes);
+    final held = _tiles?.totalBytes ?? 0;
+    if (want >= held) return;
+    _tiles?.trimTo(want);
+    designDebugLog('memory watch: '
+        '${memoryLabel(m.availableBytes)} free, tile cache '
+        '$held -> ${_tiles?.totalBytes ?? 0} bytes');
+    renderStats.update(tilesBytes: _tiles?.totalBytes ?? 0);
+  }
+
+  /* lot 245: the idle walk: every thirty seconds the pool checks
+     whether every document closed long ago; then the poll of the
+     answers sleeps on every shard and the memory watch pauses,
+     the machine rests with the app */
+  void _startIdleWalk() {
+    _idleWalk?.cancel();
+    _idleWalk = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_disposed) return;
+      _checkIdle();
+      /* lot 247: the idle pool walks its disk too: the sandbox
+         folders that crossed the cap prune their stale answers */
+      if (_idleSleeping) unawaited(_diskWalk());
+    });
+  }
+
+  /* lot 247: the disk walk of the idle pool: the sandbox folders
+     grow with the tiles, above the cap the stale answers prune
+     and the security log keeps the event ( the prune walks the
+     idle pool alone, a pending answer never dies ) */
+  Future<void> _diskWalk() async {
+    var total = 0;
+    for (final s in _shards) {
+      total += await dirSizeBytes(s.workDir);
+    }
+    renderStats.update(sandboxBytes: total);
+    if (total <= kSandboxWarnBytes) return;
+    var freed = 0;
+    for (final s in _shards) {
+      freed += await pruneStaleFiles(
+          '${s.workDir}/out', const Duration(minutes: 10));
+      freed += await pruneStaleFiles(
+          '${s.workDir}/in', const Duration(minutes: 10));
+    }
+    final after = total - freed;
+    securityLog('sandbox folders ${memoryLabel(total)} -> '
+        '${memoryLabel(after < 0 ? 0 : after)}, pruned '
+        '${memoryLabel(freed)} of stale answers');
+    designDebugLog('disk walk: sandbox ${memoryLabel(total)}, '
+        'pruned ${memoryLabel(freed)}');
+    renderStats.update(sandboxBytes: after < 0 ? 0 : after);
+  }
+
+  void _checkIdle() {
+    final due = idleSleepDue(
+        anyOpen: _openPaths.isNotEmpty,
+        lastActivity: _lastActivity,
+        now: DateTime.now());
+    if (due == _idleSleeping) return;
+    _idleSleeping = due;
+    for (final s in _shards) {
+      s.setIdleSleep(due);
+    }
+    if (due) {
+      _memoryWatch?.cancel();
+      _memoryWatch = null;
+    } else {
+      _startMemoryWatch();
+    }
+    designDebugLog('idle walk: sleeping=$due '
+        'open=${_openPaths.length}');
   }
 
   void _wire(_PdfWorkerShard s, int i) {
@@ -1010,6 +1146,15 @@ class PdfRenderClient {
   /// nothing: the routing reads its documents and the front
   /// carries the tiles alone until it comes back.
   Future<WorkerDoc?> open(String path, {String? password}) async {
+    /* lot 245: an open wakes the sleeping pool at once */
+    _lastActivity = DateTime.now();
+    if (_idleSleeping) {
+      _idleSleeping = false;
+      for (final s in _shards) {
+        s.setIdleSleep(false);
+      }
+      _startMemoryWatch();
+    }
     final w = await _shards[_front].open(path, password: password);
     if (w == null) return null;
     _openPaths.add(path);
@@ -1195,6 +1340,7 @@ class PdfRenderClient {
   /// Closes the document on every shard: the copies of the pool
   /// leave with the handle.
   Future<void> closeDoc(String path) async {
+    _lastActivity = DateTime.now();
     _openPaths.remove(path);
     _passwords.remove(path);
     _pageCounts.remove(path);
@@ -1209,6 +1355,8 @@ class PdfRenderClient {
     _disposed = true;
     _respawnWalk?.cancel();
     _respawnWalk = null;
+    _memoryWatch?.cancel();
+    _idleWalk?.cancel();
     /* lot 231: the tiles and the flights of the pool leave with
        the client */
     _tiles?.clear();
