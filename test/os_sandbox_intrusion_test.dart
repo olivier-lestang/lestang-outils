@@ -84,8 +84,13 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('sb-harden');
       try {
         await hardenWorkDir(dir.path);
-        final mode = FileStat.statSync(dir.path).mode & 0777;
-        expect(mode, 0700);
+        /* Dart has no octal literal: 0777 and 0700 would read as
+           the decimals 777 and 700 ( the CI caught the pair ), the
+           chmod of hardenWorkDir keeps its own octal parsing, the
+           mask below reads 511 ( 0777 ) and the right answer 448
+           ( 0700 ) */
+        final mode = FileStat.statSync(dir.path).mode & 511;
+        expect(mode, 448);
       } finally {
         await dir.delete(recursive: true);
       }
