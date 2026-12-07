@@ -158,6 +158,10 @@ void main() {
     expect(convertIcon(Uint8List.fromList([1, 2, 3, 4])), isNull);
   });
 
+  test('a truncated svg answers null, the ladder walks on', () {
+    expect(convertIcon(utf8.encode('<svg>')), isNull);
+  });
+
   test('the ladder of the last resort walks to the bare domain', () {
     /* www.cdiscount.com answers 403 to the app, cdiscount.com
        answers the icon: the host first, the bare domain next */

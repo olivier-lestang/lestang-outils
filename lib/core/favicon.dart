@@ -475,7 +475,17 @@ Uint8List? convertIcon(Uint8List b) {
     return icoToPng(b, maxEdge: kIconMaxEdge);
   }
   final s = utf8.decode(b, allowMalformed: true).trimLeft();
-  if (s.startsWith('<')) return rasterizeSvgToPng(s);
+  if (s.startsWith('<')) {
+    /* lot 275: a truncated svg ( the five bytes of a wall )
+       walks the parser out of its bounds, a document that
+       crashes the rasterizer is not an icon, the ladder
+       keeps walking */
+    try {
+      return rasterizeSvgToPng(s);
+    } catch (_) {
+      return null;
+    }
+  }
   return null;
 }
 
