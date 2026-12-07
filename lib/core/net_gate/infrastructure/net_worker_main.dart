@@ -8,6 +8,10 @@
    The worker re-checks every url with the pure policy itself
    ( defense in depth ), follows the redirects by hand re-checking
    each one, and caps the body while it streams in.
+   The lot 273 gives the child its voice: the design log stays
+   out of reach inside the sandbox, the milestones of the child
+   travel through its working folder and the client relays them
+   at its death.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -196,6 +200,19 @@ Future<void> _answerOne(File f, String workDir, String prefix, String token,
 Future<void> runNetWorker(List<String> args) async {
   await runZonedGuarded(() => _netWorkerLoop(args), (e, s) {
     designDebugLog('net worker: unhandled ($e)');
+    /* lot 273: the crash names itself in the working folder too (
+       the design log stays unreachable inside the sandbox ), the
+       client relays this line at the death of the child */
+    try {
+      final dir = args.length > 1 ? args[1] : '';
+      if (dir.isNotEmpty) {
+        File('$dir/worker-dart.log').writeAsStringSync(
+            'unhandled ($e)\n',
+            mode: FileMode.append);
+      }
+    } catch (_) {
+      /* the milestone never blocks the exit */
+    }
     exit(70);
   });
 }
@@ -224,6 +241,18 @@ Future<void> _netWorkerLoop(List<String> args) async {
      the job and its ceiling ), an unhandled error says its name
      before it leaves */
   designDebugLog('net worker: boot ( pid $pid )');
+  /* lot 273: the design log stays out of reach inside the sandbox
+     ( the child never writes it, the lot 272 lines of the child
+     never landed ): the milestone travels by the working folder,
+     the client relays it at the death of the child, before the
+     folder leaves */
+  try {
+    File('$workDir/worker-dart.log').writeAsStringSync(
+        'boot ( pid $pid )\n',
+        mode: FileMode.append);
+  } catch (_) {
+    /* the milestone never blocks the worker */
+  }
   /* lot 210: one client for the life of the worker: its keep-alive
      pool carries the connections of the whole session, the dns
      lookup and the tls handshake of a host are paid once per
