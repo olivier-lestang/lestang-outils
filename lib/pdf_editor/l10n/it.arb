@@ -301,5 +301,17 @@
   "pdf-bs-compte-titre": "Account",
   "pdf-bs-stockage": "Archiviazione",
   "pdf-bs-stockage-valeur": "4,2 GB su 10 GB utilisés",
-  "pdf-nav-sur-total": "di {t}"
+  "pdf-nav-sur-total": "di {t}",
+  "pdf-v2-badge-modifie": "Modificato",
+  "pdf-v2-dtab-fermer": "Chiudi questa scheda",
+  "pdf-v2-dtab-nouveau": "Nuovo documento",
+  "pdf-v2-rail-masquer": "Nascondi pannello",
+  "pdf-v2-rail-afficher": "Mostra pannello",
+  "pdf-v2-panneau-miniatures": "Miniature",
+  "pdf-v2-panneau-signets": "Segnalibri",
+  "pdf-v2-panneau-commentaires": "Commenti",
+  "pdf-v2-panneau-caviardage": "Caviardatura",
+  "pdf-v2-vide-titre": "Nessun documento aperto",
+  "pdf-v2-vide-texte": "Apri un PDF per iniziare o crea un documento vuoto.",
+  "pdf-v2-vide-bouton": "Apri un PDF"
 }

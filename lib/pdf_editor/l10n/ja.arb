@@ -301,5 +301,17 @@
   "pdf-bs-compte-titre": "帳戶",
   "pdf-bs-stockage": "儲存空間",
   "pdf-bs-stockage-valeur": "已使用 10 GB 中的 4.2 GB",
-  "pdf-nav-sur-total": "計 {t} ページ"
+  "pdf-nav-sur-total": "計 {t} ページ",
+  "pdf-v2-badge-modifie": "å¤æ´ãã",
+  "pdf-v2-dtab-fermer": "ãã®ã¿ããéãã",
+  "pdf-v2-dtab-nouveau": "æ°è¦ãã­ã¥ã¡ã³ã",
+  "pdf-v2-rail-masquer": "ããã«ãé ã",
+  "pdf-v2-rail-afficher": "ããã«ãè¡¨ç¤º",
+  "pdf-v2-panneau-miniatures": "ãµã ãã¤ã«",
+  "pdf-v2-panneau-signets": "ããã¯ãã¼ã¯",
+  "pdf-v2-panneau-commentaires": "ã³ã¡ã³ã",
+  "pdf-v2-panneau-caviardage": "å¢¨æ¶ã",
+  "pdf-v2-vide-titre": "æªéåæä»¶",
+  "pdf-v2-vide-texte": "éå PDF éå§ï¼ææ°å¢ç©ºç½æä»¶ã",
+  "pdf-v2-vide-bouton": "PDFを開く"
 }

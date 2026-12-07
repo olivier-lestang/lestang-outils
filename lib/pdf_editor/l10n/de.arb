@@ -301,5 +301,17 @@
   "pdf-bs-compte-titre": "Konto",
   "pdf-bs-stockage": "Speicher",
   "pdf-bs-stockage-valeur": "4,2 GB von 10 GB verwendet",
-  "pdf-nav-sur-total": "von {t}"
+  "pdf-nav-sur-total": "von {t}",
+  "pdf-v2-badge-modifie": "GeÃ¤ndert",
+  "pdf-v2-dtab-fermer": "Diesen Tab schlieÃen",
+  "pdf-v2-dtab-nouveau": "Neues Dokument",
+  "pdf-v2-rail-masquer": "Bereich ausblenden",
+  "pdf-v2-rail-afficher": "Bereich einblenden",
+  "pdf-v2-panneau-miniatures": "Miniaturansichten",
+  "pdf-v2-panneau-signets": "Lesezeichen",
+  "pdf-v2-panneau-commentaires": "Kommentare",
+  "pdf-v2-panneau-caviardage": "SchwÃ¤rzung",
+  "pdf-v2-vide-titre": "Kein Dokument geÃ¶ffnet",
+  "pdf-v2-vide-texte": "Ãffnen Sie ein PDF oder erstellen Sie ein leeres Dokument.",
+  "pdf-v2-vide-bouton": "PDF öffnen"
 }

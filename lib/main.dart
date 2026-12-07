@@ -48,7 +48,8 @@ import 'package:lestang_outils/features/tools/info.dart';
 import 'package:lestang_outils/features/tools/password.dart';
 import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
-import 'package:lestang_outils/pdf_editor/pdf_editor.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
+    show PdfEditorV2Screen;
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -903,7 +904,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     if (_page >= cardKeys.length) _page = 0;
     /* lot 193: the editor window shows the organiser only */
     if (_editor) {
-      return PdfPagesScreen(translator,
+      return PdfEditorV2Screen(translator,
           onOpenToolbox: _openToolbox,
           onLanguageChanged: _changeLanguage,
           onThemeModeChanged: _changeThemeMode);
@@ -980,7 +981,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'pdf':
         return PdfScreen(translator);
       case 'pdf-pages':
-        return PdfPagesScreen(translator,
+        return PdfEditorV2Screen(translator,
             onOpenToolbox: _openToolbox,
             onLanguageChanged: _changeLanguage,
             onThemeModeChanged: _changeThemeMode);
