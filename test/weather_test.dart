@@ -90,6 +90,20 @@ void main() {
     expect(openMeteoForecastDays('forecast'), 7);
   });
 
+  /* lot 280: the open data of IPMA travels its numbers as strings
+     ("38.7660"), the district list and the daily forecast both;
+     the tolerant reader takes a number or its text, null when the
+     field is absent or says nothing numeric */
+  test('the numbers of IPMA read from their text', () {
+    expect(numOrText('38.7660'), closeTo(38.766, 0.001));
+    expect(numOrText(1), 1);
+    expect(numOrText(-9.0), -9.0);
+    expect(numOrText('-9.0'), -9.0);
+    expect(numOrText(''), isNull);
+    expect(numOrText(null), isNull);
+    expect(numOrText('nuit'), isNull);
+  });
+
   /* the phase of the moon: the cycle starts on the new moon of
      January 2000, eight icons cut it, the lit face follows the
      cosine; the phase answers the whole Earth at once */
