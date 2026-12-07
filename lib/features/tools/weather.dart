@@ -18,6 +18,8 @@ import 'package:lestang_outils/views/floating_box.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
 import 'package:lestang_outils/features/maps/world_projection.dart' show sunriseSunset;
+import 'package:lestang_outils/features/maps/world_data.dart'
+    show WorldCity, worldCities;
 import 'package:lestang_outils/core/numerals.dart';
 import 'package:lestang_outils/core/style.dart';
 
@@ -403,6 +405,19 @@ Future<dynamic> _json(Uri u, {Map<String, String>? headers}) async {
   }
 }
 
+/* lot 279: the public horizon of Meteo France, its forecasts stand
+   behind four days; the endpoint of Open-Meteo fills whatever
+   number of days the caller asks, the reading of meteofrance never
+   asks past the horizon of the organism ( the rows beyond it are
+   model output, not the forecast it publishes ) */
+const int kMeteofranceHorizon = 4;
+
+/* lot 279: the number of days one Open-Meteo target asks, the
+   horizon of the organism for meteofrance, the week for the
+   general forecast. Pure and tested */
+int openMeteoForecastDays(String target) =>
+    target == 'meteofrance' ? kMeteofranceHorizon : 7;
+
 /* reading via the Open-Meteo APIs ( meteofrance source included ):
    the current sky, then seven days with their code, their extremes
    and their probability of rain; the hourly codes keep the worst
@@ -416,7 +431,7 @@ Future<WeatherReading> _loadOpenMeteo(WeatherCity v, String target) async {
       '&hourly=weather_code'
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,'
       'precipitation_probability_max,wind_gusts_10m_max'
-      '&forecast_days=7&timezone=auto'));
+      '&forecast_days=${openMeteoForecastDays(target)}&timezone=auto'));
   final c = _get(d, 'current') as Map<String, dynamic>;
   final q = _get(d, 'daily') as Map<String, dynamic>;
   final n = ((q['time'] as List?) ?? const []).length;
@@ -1114,10 +1129,70 @@ Future<WeatherAnswer> loadWeather(WeatherCity v, String source) async {
   }
 }
 
-/* the geocoding search of Open-Meteo: the cities of the world with
-   their country and their place, the empty list when the service
-   stays silent */
+/* lot 279: the accents of the city names fold to their plain
+   letters, "Córdoba" answers a search typed without its accent */
+const _cityFold = <String, String>{
+  'À': 'a', 'Á': 'a', 'Â': 'a', 'Ã': 'a', 'Ä': 'a', 'Å': 'a',
+  'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a',
+  'Ă': 'a', 'ă': 'a',
+  'Ç': 'c', 'ç': 'c',
+  'È': 'e', 'É': 'e', 'Ê': 'e', 'Ë': 'e',
+  'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
+  'Ì': 'i', 'Í': 'i', 'Î': 'i', 'Ï': 'i', 'İ': 'i',
+  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
+  'Ñ': 'n', 'ñ': 'n',
+  'Ò': 'o', 'Ó': 'o', 'Ô': 'o', 'Õ': 'o', 'Ö': 'o', 'Ø': 'o',
+  'Ō': 'o',
+  'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ø': 'o',
+  'ō': 'o',
+  'Ù': 'u', 'Ú': 'u', 'Û': 'u', 'Ü': 'u',
+  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
+  'Ý': 'y', 'ý': 'y', 'ÿ': 'y',
+  'Ș': 's', 'ș': 's',
+};
+
+/* lot 279: the accents fold and the case flattens, the plain
+   keyboard of a search answers the names of the list. Pure and
+   tested */
+String foldCityName(String s) {
+  var out = '';
+  for (final r in s.runes) {
+    final c = String.fromCharCode(r);
+    out += _cityFold[c] ?? c;
+  }
+  return out.toLowerCase();
+}
+
+/* lot 279: the search of a city answers from the embedded list of
+   the world cities first ( the list of the world map, 496 cities
+   with their country code, no network ), the prefix ranks before
+   the name that carries the query inside. Pure and tested */
+List<WeatherCity> localCitySearch(String q, {int limit = 8}) {
+  final needle = foldCityName(q.trim());
+  if (needle.isEmpty) return const [];
+  final prefix = <WorldCity>[];
+  final inside = <WorldCity>[];
+  for (final c in worldCities) {
+    final name = foldCityName(c.name);
+    if (name.startsWith(needle)) {
+      prefix.add(c);
+    } else if (name.contains(needle)) {
+      inside.add(c);
+    }
+  }
+  return [
+    for (final c in [...prefix, ...inside].take(limit))
+      WeatherCity(c.name, c.cc, c.lat, c.lon)
+  ];
+}
+
+/* the search of a city: the embedded list answers first ( no
+   network, lot 279 ), the geocoding of Open-Meteo completes the
+   small towns the list never held, the empty list when both stay
+   silent */
 Future<List<WeatherCity>> searchCity(String q) async {
+  final local = localCitySearch(q);
+  if (local.isNotEmpty) return local;
   try {
     final r = await netGate().get(
         'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(q)}&count=8&language=fr&format=json');
