@@ -1071,16 +1071,20 @@ Future<WeatherReading> _loadHko(WeatherCity v) async {
 }
 
 /* what the loading returns: the reading and the name of the source
-   that actually answered, which is not always the requested one */
+   that answered ( lot 278: always the requested one, the app never
+   substitutes the organism of a city ) */
 class WeatherAnswer {
   final WeatherReading reading;
   final String source;
   const WeatherAnswer(this.reading, this.source);
 }
 
-/* orchestrator: the requested source, then Open-Meteo twice ( a
-   transient failure deserves a second chance, wttr.in only knows
-   three days ), then wttr.in as the last resort */
+/* orchestrator ( lot 278 ): the organism of the city answers or
+   the block says its silence, the app never substitutes one
+   organism for another ( the ladder used to fall back on
+   Open-Meteo then wttr.in when the requested source stayed
+   silent ); the requested source keeps the second chance of the
+   old days, the silence of a network is often transient */
 Future<WeatherAnswer> loadWeather(WeatherCity v, String source) async {
   final loaders = <String, Future<WeatherReading> Function(WeatherCity)>{
     'meteofrance': (v2) => _loadOpenMeteo(v2, 'meteofrance'),
@@ -1092,49 +1096,22 @@ Future<WeatherAnswer> loadWeather(WeatherCity v, String source) async {
     'hko': _loadHko,
     'wttr': _loadWttr,
   };
-  Object? last;
-  var attempts = 0;
-  /* the requested national source keeps one second chance: a
-     transient silence of the network used to send the block straight
-     to the general forecast, the honest label then said Open-Meteo
-     for the whole session while the national model answered again */
-  var retried = false;
-  for (final s in [source, 'open-meteo', 'wttr']) {
-    try {
-      if (s == 'open-meteo') {
-        return WeatherAnswer(
-            await _loadOpenMeteo(v, 'forecast'), 'open-meteo');
-      }
-      final f = loaders[s];
-      if (f != null) return WeatherAnswer(await f(v), s);
-    } catch (e) {
-      last = e;
-      if (s == source && s != 'wttr' && !retried) {
-        retried = true;
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-        try {
-          final f = loaders[s];
-          if (f != null) return WeatherAnswer(await f(v), s);
-        } catch (e2) {
-          last = e2;
-        }
-      }
-    }
-    /* the second Open-Meteo attempt waits a little: the failure of
-       the first try is often a transient silence of the network,
-       and wttr.in only knows three days */
-    if (s == 'open-meteo' && attempts == 0) {
-      attempts = 1;
-      await Future<void>.delayed(const Duration(milliseconds: 800));
-      try {
-        return WeatherAnswer(
-            await _loadOpenMeteo(v, 'forecast'), 'open-meteo');
-      } catch (e) {
-        last = e;
-      }
-    }
+  /* meteofrance reads the model of Meteo France through the API of
+     Open-Meteo, its channel and not a substitution; open-meteo
+     answers its own general model */
+  Future<WeatherReading> read() {
+    if (source == 'open-meteo') return _loadOpenMeteo(v, 'forecast');
+    final f = loaders[source];
+    if (f == null) throw HttpException('meteo: $source');
+    return f(v);
   }
-  throw last ?? const HttpException('meteo');
+  try {
+    return WeatherAnswer(await read(), source);
+  } catch (_) {
+    /* one second chance, the same organism reads again */
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    return WeatherAnswer(await read(), source);
+  }
 }
 
 /* the geocoding search of Open-Meteo: the cities of the world with
