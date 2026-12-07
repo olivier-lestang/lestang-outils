@@ -1,0 +1,306 @@
+/* Lot 283: the tool button of the ribbon, the mockup's rbtn: the
+   big icon-over-label button with its full-height hover block,
+   the slim stacked row of undo/redo, the split button with its
+   chevron half, and the icon-only squares of the compact modes.
+   SPDX-License-Identifier: MIT. */
+
+import 'package:flutter/material.dart';
+import 'package:lestang_outils/core/style.dart';
+import 'ribbon_model.dart';
+import 'ribbon_style.dart';
+
+/// The IconData of a mockup icon name, a plain circle when the
+/// name is unknown ( the model is data, the widget owns the icon
+/// font ).
+IconData ribbonIcon(String name) {
+  switch (name) {
+    case 'undo':
+      return Icons.undo;
+    case 'redo':
+      return Icons.redo;
+    case 'scissors':
+      return Icons.content_cut;
+    case 'copy':
+      return Icons.content_copy;
+    case 'paste':
+      return Icons.content_paste;
+    case 'hand':
+      return Icons.pan_tool_outlined;
+    case 'cursor':
+      return Icons.near_me_outlined;
+    case 'comment':
+      return Icons.mode_comment_outlined;
+    case 'highlight':
+      return Icons.highlight;
+    case 'note':
+      return Icons.sticky_note_2_outlined;
+    case 'textbox':
+      return Icons.text_fields;
+    case 'rotateL':
+      return Icons.rotate_left;
+    case 'rotateR':
+      return Icons.rotate_right;
+    case 'deletePage':
+      return Icons.delete_outline;
+    case 'extractPage':
+      return Icons.open_in_new;
+    case 'insertPage':
+      return Icons.note_add_outlined;
+    case 'blankPage':
+      return Icons.insert_drive_file_outlined;
+    case 'image':
+      return Icons.image_outlined;
+    case 'stamp':
+      return Icons.approval_outlined;
+    case 'pageLabels':
+      return Icons.format_list_numbered;
+    case 'headerFooter':
+      return Icons.article_outlined;
+    case 'textField':
+      return Icons.input;
+    case 'checkboxField':
+      return Icons.check_box_outline_blank;
+    case 'dropdownField':
+      return Icons.arrow_drop_down_circle_outlined;
+    case 'signatureField':
+      return Icons.draw_outlined;
+    case 'watermark':
+      return Icons.water_drop_outlined;
+    case 'redact':
+      return Icons.visibility_off_outlined;
+    case 'guideLines':
+      return Icons.straighten;
+    case 'underline':
+      return Icons.format_underlined;
+    case 'strike':
+      return Icons.format_strikethrough;
+    case 'replaceText':
+      return Icons.find_replace;
+    case 'rectShape':
+      return Icons.rectangle_outlined;
+    case 'ellipse':
+      return Icons.circle_outlined;
+    case 'line':
+      return Icons.timeline;
+    case 'arrow':
+      return Icons.north_east;
+    case 'pencil':
+      return Icons.edit;
+    case 'eraser':
+      return Icons.backspace_outlined;
+    case 'download':
+      return Icons.download;
+    case 'lock':
+      return Icons.lock_outline;
+    case 'movePage':
+      return Icons.open_with;
+    case 'duplicatePage':
+      return Icons.filter_none;
+    case 'cropPage':
+      return Icons.crop;
+    case 'split':
+      return Icons.call_split;
+    case 'merge':
+      return Icons.merge;
+    case 'bookmark':
+      return Icons.bookmark_outline;
+    case 'list':
+      return Icons.list;
+    case 'compress':
+      return Icons.compress;
+    case 'ocr':
+      return Icons.document_scanner_outlined;
+    case 'defFmt':
+      return Icons.push_pin_outlined;
+    case 'search':
+      return Icons.search;
+    case 'replace':
+      return Icons.find_replace_outlined;
+    case 'ruler':
+      return Icons.rule;
+    case 'focus':
+      return Icons.center_focus_strong_outlined;
+    case 'page1':
+      return Icons.looks_one;
+    case 'page2':
+      return Icons.looks_two;
+    case 'pageC':
+      return Icons.reorder;
+    case 'railV':
+      return Icons.view_sidebar_outlined;
+    case 'zoomIn':
+      return Icons.zoom_in;
+    case 'zoomOut':
+      return Icons.zoom_out;
+    case 'fitWidth':
+      return Icons.swap_horiz;
+    case 'fitPage':
+      return Icons.fit_screen;
+    case 'sun':
+      return Icons.light_mode_outlined;
+    case 'moon':
+      return Icons.dark_mode_outlined;
+    case 'gear':
+      return Icons.settings_outlined;
+    default:
+      return Icons.circle_outlined;
+  }
+}
+
+/// One ribbon button. [selected] marks the active tool of the
+/// stage ( the mockup's railon ), [enabled] sleeps the tap.
+class RibbonToolButton extends StatefulWidget {
+  const RibbonToolButton({
+    super.key,
+    required this.spec,
+    required this.mode,
+    required this.label,
+    required this.palette,
+    required this.enabled,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final RibbonButtonSpec spec;
+  final RibbonCategoryMode mode;
+  final String label;
+  final RibbonPalette palette;
+  final bool enabled;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  State<RibbonToolButton> createState() => _RibbonToolButtonState();
+}
+
+class _RibbonToolButtonState extends State<RibbonToolButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final mode = widget.mode;
+    final compact = mode == RibbonCategoryMode.compact ||
+        mode == RibbonCategoryMode.compact2;
+    if (!compact && widget.spec.kind == RibbonButtonKind.stack) {
+      return _stackButton(p);
+    }
+    final iconSize = mode == RibbonCategoryMode.compact2
+        ? kRibbonIconSizeCompact2
+        : compact
+            ? kRibbonIconSizeCompact
+            : kRibbonIconSize;
+    final side = mode == RibbonCategoryMode.compact2
+        ? 22.0
+        : compact
+            ? 34.0
+            : kRibbonBigButtonWidth;
+    final block = _hover || widget.selected;
+    final child = SizedBox(
+      width: side,
+      height: compact ? side : kRibbonButtonHoverHeight,
+      child: InkWell(
+        onTap: widget.enabled ? widget.onTap : null,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          decoration: block && widget.enabled
+              ? BoxDecoration(
+                  color: p.accentSoft,
+                  border: Border.all(color: p.accentBorder),
+                  borderRadius: BorderRadius.circular(6),
+                )
+              : null,
+          child: compact
+              ? Icon(ribbonIcon(widget.spec.icon),
+                  size: iconSize,
+                  color: widget.enabled
+                      ? (widget.selected ? p.accent : p.text2)
+                      : p.muted)
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(ribbonIcon(widget.spec.icon),
+                        size: iconSize,
+                        color: widget.enabled
+                            ? (widget.selected ? p.accent : p.text2)
+                            : p.muted),
+                    const SizedBox(height: 3),
+                    SizedBox(
+                      width: kRibbonBigButtonWidth - 10,
+                      child: Text(
+                        widget.label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: ts(kFsCaption,
+                            color: widget.enabled
+                                ? (widget.selected ? p.accent : p.text2)
+                                : p.muted),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+    final button = MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: widget.spec.kind == RibbonButtonKind.split && !compact
+          ? Row(mainAxisSize: MainAxisSize.min, children: [
+              child,
+              SizedBox(
+                width: kRibbonChevronWidth,
+                height: kRibbonButtonHoverHeight,
+                child: InkWell(
+                  onTap: widget.enabled ? widget.onTap : null,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Icon(
+                      Icons.arrow_drop_down,
+                      size: 16,
+                      color: widget.enabled
+                          ? p.muted
+                          : p.muted.withValues(alpha: .5))
+                ),
+              ),
+            ])
+          : child,
+    );
+    return Tooltip(message: widget.label, child: button);
+  }
+
+  /// The slim horizontal row of the undo/redo stack.
+  Widget _stackButton(RibbonPalette p) {
+    return SizedBox(
+      width: 92,
+      height: 38,
+      child: InkWell(
+        onTap: widget.enabled ? widget.onTap : null,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          decoration: _hover && widget.enabled
+              ? BoxDecoration(
+                  color: p.accentSoft,
+                  border: Border.all(color: p.accentBorder),
+                  borderRadius: BorderRadius.circular(6),
+                )
+              : null,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(children: [
+            Icon(ribbonIcon(widget.spec.icon),
+                size: 16,
+                color: widget.enabled ? p.text2 : p.muted),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(kFsCaption,
+                      color: widget.enabled ? p.text2 : p.muted)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,86 @@
+pdf-onglet-vue|Vue|View|Vista|Exibir|Visualizza|Ansicht|视图|視圖|ビュー
+pdf-groupe-presse-papiers|Presse-papiers|Clipboard|Portapapeles|Área de transferência|Appunti|Zwischenablage|剪贴板|剪貼簿|クリップボード
+pdf-groupe-outils|Outils|Tools|Herramientas|Ferramentas|Strumenti|Werkzeuge|工具|工具|ツール
+pdf-groupe-annoter|Annoter|Annotate|Anotar|Anotar|Annota|Kommentieren|注释|註解|注釈
+pdf-groupe-pages|Pages|Pages|Páginas|Páginas|Pagine|Seiten|页面|頁面|ページ
+pdf-groupe-images|Images|Images|Imágenes|Imagens|Immagini|Bilder|图像|影像|画像
+pdf-groupe-annotations|Annotations|Annotations|Anotaciones|Anotações|Annotazioni|Anmerkungen|批注|批註|注釈
+pdf-groupe-entete-pied|En-tête et pied de page|Header & Footer|Encabezado y pie de página|Cabeçalho e rodapé|Intestazione e piè di pagina|Kopf- und Fußzeile|页眉和页脚|頁眉和頁腳|ヘッダーとフッター
+pdf-groupe-formulaires|Formulaires|Forms|Formularios|Formulários|Moduli|Formulare|表单|表單|フォーム
+pdf-groupe-marquages|Marquages|Markups|Marcas|Marcações|Evidenziazioni|Markierungen|标记|標記|マークアップ
+pdf-groupe-dessin|Dessin|Draw|Dibujo|Desenhar|Disegno|Zeichnen|绘图|繪圖|描画
+pdf-groupe-commentaires|Commentaires|Comments|Comentarios|Comentários|Commenti|Kommentare|评论|評論|コメント
+pdf-groupe-proteger|Protection|Protection|Protección|Proteção|Protezione|Schutz|保护|保護|保護
+pdf-groupe-pivoter|Rotation|Rotation|Rotación|Rotação|Rotazione|Drehung|旋转|旋轉|回転
+pdf-groupe-scinder|Fractionner|Split|Dividir|Dividir|Dividi|Teilen|拆分|拆分|分割
+pdf-groupe-fusionner|Fusionner|Merge|Combinar|Mesclar|Unisci|Zusammenführen|合并|合併|結合
+pdf-groupe-signets|Signets|Bookmarks|Marcadores|Favoritos|Segnalibri|Lesezeichen|书签|書籤|ブックマーク
+pdf-groupe-vers-image|Vers une image|To Image|A imagen|Para imagem|In immagine|Zu Bild|转为图像|轉為影像|画像に変換
+pdf-groupe-optimiser|Optimiser|Optimize|Optimizar|Otimizar|Ottimizza|Optimieren|优化|最佳化|最適化
+pdf-groupe-objet|Objet|Object|Objeto|Objeto|Oggetto|Objekt|对象|物件|オブジェクト
+pdf-groupe-par-defaut|Par défaut|Defaults|Predeterminado|Padrão|Predefinito|Standard|默认|預設|デフォルト
+pdf-groupe-police|Police|Font|Fuente|Fonte|Carattere|Schriftart|字体|字型|フォント
+pdf-groupe-paragraphe|Paragraphe|Paragraph|Párrafo|Parágrafo|Paragrafo|Absatz|段落|段落|段落
+pdf-groupe-aligner|Alignement|Align|Alineación|Alinhamento|Allineamento|Ausrichtung|对齐|對齊|整列
+pdf-groupe-rechercher|Recherche|Search|Buscar|Pesquisar|Ricerca|Suche|搜索|搜尋|検索
+pdf-groupe-affichage|Affichage|Display|Pantalla|Exibição|Visualizzazione|Anzeige|显示|顯示|表示
+pdf-groupe-mise-en-page|Disposition|Layout|Diseño|Layout|Layout|Anordnung|布局|版面配置|レイアウト
+pdf-groupe-zoom|Zoom|Zoom|Zoom|Zoom|Zoom|Zoom|缩放|縮放|ズーム
+pdf-groupe-theme|Thème|Theme|Tema|Tema|Tema|Design|主题|佈景主題|テーマ
+pdf-ruban-couper|Couper|Cut|Cortar|Cortar|Taglia|Ausschneiden|剪切|剪下|切り取り
+pdf-ruban-copier|Copier|Copy|Copiar|Copiar|Copia|Kopieren|复制|複製|コピー
+pdf-ruban-coller|Coller|Paste|Pegar|Colar|Incolla|Einfügen|粘贴|貼上|貼り付け
+pdf-ruban-selectionner-commentaires|Sélectionner les commentaires|Select comments|Seleccionar comentarios|Selecionar comentários|Seleziona commenti|Kommentare auswählen|选择批注|選取批註|コメントを選択
+pdf-ruban-zone-texte|Zone de texte|Text Box|Cuadro de texto|Caixa de texto|Casella di testo|Textfeld|文本框|文字方塊|テキストボックス
+pdf-ruban-rotation-gauche|Rotation à gauche|Rotate Left|Rotar a la izquierda|Rodar à esquerda|Ruota a sinistra|Nach links drehen|向左旋转|向左旋轉|左に回転
+pdf-ruban-rotation-droite|Rotation à droite|Rotate Right|Rotar a la derecha|Rodar à direita|Ruota a destra|Nach rechts drehen|向右旋转|向右旋轉|右に回転
+pdf-ruban-supprimer-page|Supprimer la page|Delete Page|Eliminar página|Excluir página|Elimina pagina|Seite löschen|删除页面|刪除頁面|ページを削除
+pdf-ruban-extraire-pages|Extraire|Extract|Extraer|Extrair|Estrai|Extrahieren|提取|擷取|抽出
+pdf-ruban-inserer-depuis-fichier|Insérer depuis un fichier|Insert from File|Insertar desde archivo|Inserir de arquivo|Inserisci da file|Aus Datei einfügen|从文件插入|從檔案插入|ファイルから挿入
+pdf-ruban-presse-papiers-btn|Presse-papiers|Clipboard|Portapapeles|Área de transferência|Appunti|Zwischenablage|剪贴板|剪貼簿|クリップボード
+pdf-ruban-image-depuis-fichier|Depuis un fichier|From a File|Desde un archivo|De um arquivo|Da un file|Aus einer Datei|来自文件|來自檔案|ファイルから
+pdf-ruban-image-presse-papiers|Depuis le presse-papiers|From Clipboard|Desde el portapapeles|Da área de transferência|Dagli appunti|Aus der Zwischenablage|来自剪贴板|來自剪貼簿|クリップボードから
+pdf-ruban-tampon|Tampon|Stamp|Sello|Carimbo|Timbro|Stempel|图章|圖章|スタンプ
+pdf-ruban-numero-page|Ajouter le numéro de page|Add page number|Añadir número de página|Adicionar número de página|Aggiungi numero di pagina|Seitenzahl hinzufügen|添加页码|新增頁碼|ページ番号を追加
+pdf-ruban-ajouter-entete|Ajouter une en-tête|Add a header|Añadir un encabezado|Adicionar um cabeçalho|Aggiungi un'intestazione|Kopfzeile hinzufügen|添加页眉|新增頁眉|ヘッダーを追加
+pdf-ruban-ajouter-pied|Ajouter un pied de page|Add a footer|Añadir un pie de página|Adicionar um rodapé|Aggiungi un piè di pagina|Fußzeile hinzufügen|添加页脚|新增頁腳|フッターを追加
+pdf-ruban-champ-texte|Champ de texte|Text Field|Campo de texto|Campo de texto|Campo di testo|Textfeld|文本字段|文字欄位|テキストフィールド
+pdf-ruban-case-cocher|Case à cocher|Check Box|Casilla de verificación|Caixa de seleção|Casella di controllo|Kontrollkästchen|复选框|核取方塊|チェックボックス
+pdf-ruban-liste-deroulante|Liste déroulante|Dropdown|Lista desplegable|Lista suspensa|Elenco a discesa|Dropdownliste|下拉列表|下拉式清單|ドロップダウンリスト
+pdf-ruban-champ-signature|Champ de signature|Signature Field|Campo de firma|Campo de assinatura|Campo della firma|Signaturfeld|签名字段|簽名欄位|署名フィールド
+pdf-ruban-filigrane|Filigrane|Watermark|Marca de agua|Marca d'água|Filigrana|Wasserzeichen|水印|浮水印|透かし
+pdf-ruban-caviarder|Caviardage|Redaction|Redacción|Ocultação|Redazione|Schwärzung|密文|密文|黒塗り
+pdf-ruban-lignes-repere|Lignes de repère|Guide lines|Líneas de guía|Linhas de guia|Linee guida|Hilfslinien|参考线|參考線|ガイド線
+pdf-ruban-souligner|Souligné|Underline|Subrayado|Sublinhado|Sottolineato|Unterstrichen|下划线|底線|下線
+pdf-ruban-barrer|Barré|Strikethrough|Tachado|Riscado|Barrato|Durchgestrichen|删除线|刪除線|取り消し線
+pdf-ruban-remplacer-texte|Remplacer le texte|Replace Text|Reemplazar texto|Substituir texto|Sostituisci testo|Text ersetzen|替换文本|取代文字|テキストを置換
+pdf-ruban-crayon|Crayon|Pencil|Lápiz|Lápis|Penna|Bleistift|铅笔|鉛筆|鉛筆
+pdf-ruban-gomme|Gomme|Eraser|Borrador|Borracha|Gomma|Radiergummi|橡皮擦|橡皮擦|消しゴム
+pdf-ruban-liste-commentaires|Liste des commentaires|Comments List|Lista de comentarios|Lista de comentários|Elenco dei commenti|Kommentarliste|评论列表|評論清單|コメント一覧
+pdf-ruban-exporter-commentaires|Exporter|Export|Exportar|Exportar|Esporta|Exportieren|导出|匯出|エクスポート
+pdf-ruban-mot-de-passe|Mot de passe|Password Protect|Proteger con contraseña|Proteger com senha|Proteggi con password|Passwortschutz|密码保护|密碼保護|パスワードで保護
+pdf-ruban-inserer-page|Insérer|Insert|Insertar|Inserir|Inserisci|Einfügen|插入|插入|挿入
+pdf-ruban-deplacer-page|Déplacer|Move|Mover|Mover|Sposta|Verschieben|移动|移動|移動
+pdf-ruban-dupliquer-page|Dupliquer|Duplicate|Duplicar|Duplicar|Duplica|Duplizieren|复制|複製|複製
+pdf-ruban-rogner-page|Rogner|Crop|Recortar|Recortar|Ritaglia|Zuschneiden|裁剪|裁剪|トリミング
+pdf-ruban-fractionner|Fractionner|Split|Dividir|Dividir|Dividi|Teilen|拆分|拆分|分割
+pdf-ruban-fusionner|Fusionner des fichiers|Merge Files|Combinar archivos|Mesclar arquivos|Unisci file|Dateien zusammenführen|合并文件|合併檔案|ファイルを結合
+pdf-ruban-ajouter-signet|Ajouter un signet|Add Bookmark|Añadir marcador|Adicionar favorito|Aggiungi segnalibro|Lesezeichen hinzufügen|添加书签|新增書籤|ブックマークを追加
+pdf-ruban-panneau-signets|Panneau des signets|Bookmarks Panel|Panel de marcadores|Painel de favoritos|Pannello dei segnalibri|Lesezeichen-Panel|书签面板|書籤面板|ブックマークパネル
+pdf-ruban-convertir-jpeg|Convertir en JPEG|Convert to JPEG|Convertir a JPEG|Converter para JPEG|Converti in JPEG|In JPEG konvertieren|转换为 JPEG|轉換為 JPEG|JPEG に変換
+pdf-ruban-reduire-taille|Réduire la taille|Reduce Size|Reducir tamaño|Reduzir tamanho|Riduci dimensioni|Größe verkleinern|减小大小|縮小大小|サイズを縮小
+pdf-ruban-reconnaitre-texte|Reconnaître le texte|Recognize Text|Reconocer texto|Reconhecer texto|Riconosci il testo|Text erkennen|识别文本|辨識文字|テキストを認識
+pdf-ruban-definir-defaut|Définir par défaut|Set as Default|Establecer como predeterminado|Definir como padrão|Imposta come predefinito|Als Standard festlegen|设为默认|設為預設|デフォルトに設定
+pdf-ruban-rechercher|Rechercher|Find|Buscar|Pesquisar|Cerca|Suchen|查找|搜尋|検索
+pdf-ruban-remplacer|Remplacer|Replace|Reemplazar|Substituir|Sostituisci|Ersetzen|替换|取代|置換
+pdf-ruban-regles|Règles|Rulers|Reglas|Réguas|Righelli|Lineale|标尺|尺規|ルーラー
+pdf-ruban-focus|Focus|Focus|Enfoque|Foco|Focus|Fokus|聚焦|聚焦|フォーカス
+pdf-ruban-page-simple|Page simple|Single page|Página única|Página única|Pagina singola|Einzelne Seite|单页|單頁|単一ページ
+pdf-ruban-deux-pages|Deux pages|Two pages|Dos páginas|Duas páginas|Due pagine|Zwei Seiten|双页|雙頁|見開きページ
+pdf-ruban-continu|Défilement continu|Continuous|Continuo|Contínuo|Continuo|Kontinuierlich|连续滚动|連續捲動|連続スクロール
+pdf-ruban-rail-vignettes|Rail de vignettes|Thumbnail rail|Panel de miniaturas|Painel de miniaturas|Pannello delle miniature|Miniaturleiste|缩略图栏|縮圖面板|サムネイルレール
+pdf-ruban-pleine-largeur|Pleine largeur|Fit Width|Ajustar al ancho|Ajustar à largura|Adatta alla larghezza|An Fensterbreite anpassen|适合宽度|符合寬度|幅に合わせる
+pdf-ruban-ajuster-page|Ajuster à la page|Fit Page|Ajustar a la página|Ajustar à página|Adatta alla pagina|An Seite anpassen|适合页面|符合頁面|ページに合わせる
+pdf-ruban-theme-clair|Clair|Light|Claro|Claro|Chiaro|Hell|浅色|淺色|ライト
+pdf-ruban-theme-sombre|Sombre|Dark|Oscuro|Escuro|Scuro|Dunkel|深色|深色|ダーク
+pdf-ruban-theme-systeme|Système|System|Sistema|Sistema|Sistema|System|系统|系統|システム

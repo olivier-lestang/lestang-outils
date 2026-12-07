@@ -1,0 +1,152 @@
+/* Lot 285: the shell of the standalone editor window, the mockup's
+   app assembled: title bar, ribbon ( tab strip + categories ),
+   document tabs, the workspace ( side rail + page area ) and the
+   status bar, with the backstage covering everything when the File
+   tab is open. The shell is pure: it renders the state snapshot and
+   calls the actions, the stateful screen behind it owns the worker.
+   SPDX-License-Identifier: MIT. */
+
+import 'package:flutter/material.dart';
+import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
+import '../doctabs/doc_tabs.dart';
+import '../rail/side_rail.dart';
+import '../rail/thumbnails_panel.dart';
+import '../ribbon/pdf_ribbon.dart';
+import '../ribbon/ribbon_model.dart';
+import '../statusbar/pdf_statusbar.dart';
+import '../titlebar/pdf_titlebar.dart';
+import '../viewer/pdf_viewer.dart';
+
+/// The whole editor window, backstage included.
+class PdfEditorShell extends StatelessWidget {
+  const PdfEditorShell({
+    super.key,
+    required this.translator,
+    required this.dark,
+    required this.state,
+    required this.actions,
+    required this.ribbonTab,
+    required this.onSelectRibbonTab,
+    required this.onOpenFile,
+    required this.backstageOpen,
+    required this.docs,
+    required this.activeDoc,
+    required this.onSelectDoc,
+    required this.onCloseDoc,
+    required this.onAddDoc,
+    required this.railOn,
+    required this.railPanel,
+    required this.onSelectPanel,
+    required this.onToggleRail,
+    required this.viewer,
+    required this.onDragWindow,
+    this.onOpenToolbox,
+    this.thumbOf,
+    this.backstage,
+  });
+
+  final Translator translator;
+  final bool dark;
+  final PdfEditorViewState state;
+  final PdfEditorActions actions;
+  final PdfRibbonTab ribbonTab;
+  final ValueChanged<PdfRibbonTab> onSelectRibbonTab;
+  final VoidCallback onOpenFile;
+  final bool backstageOpen;
+  final List<DocTabData> docs;
+  final int activeDoc;
+  final ValueChanged<int> onSelectDoc;
+  final ValueChanged<int> onCloseDoc;
+  final VoidCallback onAddDoc;
+  final bool railOn;
+  final RailPanel railPanel;
+  final ValueChanged<RailPanel> onSelectPanel;
+  final VoidCallback onToggleRail;
+  final PdfViewer viewer;
+  final VoidCallback? onDragWindow;
+
+  /// Opens the tools window, null on the platforms without one.
+  final VoidCallback? onOpenToolbox;
+
+  /// Builds the thumbnail of a 1-based page for the rail, null when
+  /// no renderer is available.
+  final Widget Function(int page)? thumbOf;
+  final Widget? backstage;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = Column(children: [
+      PdfTitleBar(
+        translator: translator,
+        dark: dark,
+        state: state,
+        actions: actions,
+        onDragWindow: onDragWindow,
+        onOpenToolbox: onOpenToolbox,
+      ),
+      PdfRibbon(
+        translator: translator,
+        dark: dark,
+        state: state,
+        actions: actions,
+        tab: ribbonTab,
+        onSelectTab: onSelectRibbonTab,
+        onOpenFile: onOpenFile,
+        fileOpen: backstageOpen,
+      ),
+      DocTabs(
+        translator: translator,
+        dark: dark,
+        docs: docs,
+        active: activeDoc,
+        onSelect: onSelectDoc,
+        onClose: onCloseDoc,
+        onAdd: onAddDoc,
+      ),
+      Expanded(
+        child: Row(children: [
+          if (railOn)
+            SideRail(
+              translator: translator,
+              dark: dark,
+              panel: railPanel,
+              onPanel: onSelectPanel,
+              onHide: onToggleRail,
+              width: 200,
+              child: _railBody(),
+            )
+          else
+            RailShowButton(
+              translator: translator,
+              dark: dark,
+              onShow: onToggleRail,
+            ),
+          Expanded(child: viewer),
+        ]),
+      ),
+      PdfStatusBar(
+        translator: translator,
+        dark: dark,
+        state: state,
+        actions: actions,
+      ),
+    ]);
+    if (backstage == null || !backstageOpen) return body;
+    return Stack(children: [body, Positioned.fill(child: backstage!)]);
+  }
+
+  Widget _railBody() {
+    if (railPanel == RailPanel.thumbnails) {
+      return ThumbnailsPanel(
+        dark: dark,
+        pageCount: state.pageCount,
+        currentPage: state.currentPage,
+        onPage: actions.goToPage,
+        thumbOf: thumbOf,
+      );
+    }
+    return EmptyPanel(translator: translator, dark: dark, panel: railPanel);
+  }
+}
