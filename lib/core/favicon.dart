@@ -234,7 +234,10 @@ class Favicons {
       final r = await netGate().get(url,
           headers: _headers,
           maxBytes: kFaviconPageWindow,
-          truncated: true);
+          truncated: true,
+          /* lot 271: the walls answer their error pages, the icon
+             links of darty and boulanger live inside them */
+          anyStatus: true);
       /* lot 257: the icon links and the title live in the head, a
          voluminous site still serves them inside the window */
       if (r.truncated) {
@@ -329,7 +332,11 @@ class Favicons {
       }
       /* lot 195: the download walks through the network gate too */
       final r = await netGate().get(u.toString(),
-          headers: _headers, maxBytes: kFaviconMaxBytes);
+          headers: _headers,
+          maxBytes: kFaviconMaxBytes,
+          /* lot 271: a candidate that answers an error page gives
+             its icon links back to the queue */
+          anyStatus: true);
       final png = convertIcon(r.body);
       if (png != null) return png;
       /* the failed candidate answers an error page: its icon links

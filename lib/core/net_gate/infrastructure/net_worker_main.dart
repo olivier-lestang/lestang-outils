@@ -65,6 +65,7 @@ Future<Map<String, dynamic>> _httpGet(
   required HttpClient client,
   int? maxBytes,
   bool truncated = false,
+  bool anyStatus = false,
 }) async {
   /* lot 257: the per-call cap tightens the policy, the window stops
      the stream at the cap instead of refusing the answer */
@@ -110,14 +111,19 @@ Future<Map<String, dynamic>> _httpGet(
       if (over) {
         /* a windowed answer stops inside its window: the head is
            the answer, the status stays honest */
-        if (res.statusCode < 200 || res.statusCode >= 300) {
+        /* lot 271: a windowed wall answers its head when the caller
+           asks for it, the gate decides the verdict at its end */
+        if (!anyStatus &&
+            (res.statusCode < 200 || res.statusCode >= 300)) {
           return {'ok': false, 'error': 'answer refused (${res.statusCode})'};
         }
         return _responseToMap(res, Uint8List.fromList(chunks), current, true);
       }
       final map =
           _responseToMap(res, Uint8List.fromList(chunks), current, false);
-      if (!policy.responseAllowed(res.statusCode, total)) {
+      /* lot 271: the body of a wall travels when the caller asks
+         for it, the gate keeps its strict verdict elsewhere */
+      if (!anyStatus && !policy.responseAllowed(res.statusCode, total)) {
         return {'ok': false, 'error': 'answer refused (${res.statusCode}, $total bytes)'};
       }
       return map;
@@ -164,6 +170,7 @@ Future<void> _answerOne(File f, String workDir, String prefix, String token,
           client: client,
           maxBytes: mb is int ? mb : null,
           truncated: r['truncated'] == true,
+          anyStatus: r['anyStatus'] == true,
         );
       }
     } else {

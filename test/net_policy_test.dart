@@ -18,6 +18,7 @@ class _Fake implements NetTransport {
     Map<String, String>? headers,
     int? maxBytes,
     bool truncated = false,
+    bool anyStatus = false,
   }) async {
     calls++;
     return answer;
@@ -31,6 +32,7 @@ class _Failing implements NetTransport {
     Map<String, String>? headers,
     int? maxBytes,
     bool truncated = false,
+    bool anyStatus = false,
   }) async {
     throw const NetException('no network in the test');
   }
@@ -50,6 +52,7 @@ class _Window implements NetTransport {
     Map<String, String>? headers,
     int? maxBytes,
     bool truncated = false,
+    bool anyStatus = false,
   }) async {
     seenMaxBytes = maxBytes;
     sawWindow = truncated;

@@ -63,6 +63,7 @@ class DesktopTransport implements NetTransport {
     Map<String, String>? headers,
     int? maxBytes,
     bool truncated = false,
+    bool anyStatus = false,
   }) async {
     var t = _inner ?? await _start();
     /* lot 207: a worker that died before its first call never gets
@@ -73,7 +74,8 @@ class DesktopTransport implements NetTransport {
     }
     _inner ??= t;
     return t.get(url,
-        headers: headers, maxBytes: maxBytes, truncated: truncated);
+        headers: headers, maxBytes: maxBytes, truncated: truncated,
+        anyStatus: anyStatus);
   }
 }
 

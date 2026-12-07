@@ -47,11 +47,16 @@ abstract class NetTransport {
   /// ([truncated], lot 257 ): a windowed transport stops the stream
   /// at the cap and answers the bytes it read instead of refusing
   /// the whole answer.
+  /// A caller that asks for the walls ([anyStatus], lot 271 ) reads
+  /// the body of an error page: the transport hands the answer of a
+  /// 403 or a 404 over, the gate keeps its strict verdict for the
+  /// callers that do not ask.
   Future<NetResponse> get(
     String url, {
     Map<String, String>? headers,
     int? maxBytes,
     bool truncated = false,
+    bool anyStatus = false,
   });
 }
 
@@ -78,11 +83,17 @@ class NetGate {
   /// tighten the cap of its answer ([maxBytes], never above the
   /// policy) and ask for a window ([truncated]): a voluminous page
   /// then answers its first bytes instead of nothing ( lot 257 ).
+  /// A caller that asks for the walls ([anyStatus], lot 271 ) reads
+  /// the body of an error page ( the favicon harvest gathers the
+  /// icon links of the 403 of darty and the 404 of boulanger ): the
+  /// cap, the window and the verdict of the url stay armed, the
+  /// status stays honest in the answer.
   Future<NetResponse> get(
     String url, {
     Map<String, String>? headers,
     int? maxBytes,
     bool truncated = false,
+    bool anyStatus = false,
   }) async {
     /* the per-call cap only tightens, the policy stays the ceiling
        of every call */
@@ -96,21 +107,27 @@ class NetGate {
     final r = await transport.get(url,
         headers: headers,
         maxBytes: cap < policy.maxBytes ? cap : null,
-        truncated: truncated);
+        truncated: truncated,
+        anyStatus: anyStatus);
     /* a transport that stops without a window asked is a bug, an
        answer that stops inside its window is the answer */
     if (r.truncated && !truncated) {
       throw NetException('answer truncated without a window: $url');
     }
     if (r.truncated) {
-      if (r.status < 200 || r.status >= 300 || r.body.length > cap) {
+      /* lot 271: a caller that asks for the walls reads the body of
+         an error page, the cap and the window stay armed */
+      if (r.body.length > cap ||
+          (!anyStatus && (r.status < 200 || r.status >= 300))) {
         throw NetException(
             'answer refused (${r.status}, ${r.body.length} bytes): $url');
       }
       return r;
     }
-    if (!policy.responseAllowed(r.status, r.body.length) ||
-        r.body.length > cap) {
+    /* lot 271: the body of a wall travels when the caller asks for
+       it, the verdict of the policy keeps its silence elsewhere */
+    if (r.body.length > cap ||
+        (!anyStatus && !policy.responseAllowed(r.status, r.body.length))) {
       throw NetException(
           'answer refused (${r.status}, ${r.body.length} bytes): $url');
     }
