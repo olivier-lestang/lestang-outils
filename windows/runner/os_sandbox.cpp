@@ -858,6 +858,15 @@ flutter::EncodableMap CheckChild(DWORD pid) {
   /* the handle answers the first question alone: WAIT_OBJECT_0
      means the child left the stage, WAIT_TIMEOUT that it runs */
   if (WaitForSingleObject(h, 0) != WAIT_TIMEOUT) {
+    /* lot 274: the corpse answers before its handle leaves,
+       the exit code rides the map and the Dart side names the
+       killer in its death line ( a native crash wears
+       0xC0000005, the guard of the loop 70, the ceiling of the
+       job its own number ) */
+    DWORD code = 0;
+    GetExitCodeProcess(h, &code);
+    r[flutter::EncodableValue("exitCode")] =
+        flutter::EncodableValue(static_cast<int64_t>(code));
     CloseHandle(it->second.proc);
     CloseHandle(it->second.job);
     g_children.erase(it);
