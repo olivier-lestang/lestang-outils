@@ -87,11 +87,24 @@ Future<Map<String, dynamic>> _httpGet(
         return {'ok': false, 'error': 'url refused ($v): $current'};
       }
       final req = await client.getUrl(Uri.parse(current)).timeout(policy.timeout);
+      /* lot 277: the client of dart:io walks the redirects by
+         itself, the manual loop below never sees one and the
+         final url of the answer stays the first url of the call:
+         the hops walk here, the icon ladder of the harvest
+         reads the page the call really landed on */
+      req.followRedirects = false;
       if (headers != null) {
         headers.forEach((k, val) => req.headers.set(k, val));
       }
       final res = await req.close().timeout(policy.timeout);
-      if (res.isRedirect && redirects < policy.maxRedirects) {
+      if (res.isRedirect) {
+        /* lot 277: the hops walk in the worker ( the design of
+           lot 195, the direct transport already walks them ),
+           too many of them refuse like over there */
+        if (redirects >= policy.maxRedirects) {
+          await res.drain<void>();
+          return {'ok': false, 'error': 'too many redirects: $url'};
+        }
         final loc = res.headers.value(HttpHeaders.locationHeader);
         await res.drain<void>();
         if (loc == null) return {'ok': false, 'error': 'redirect without location'};
