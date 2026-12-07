@@ -146,6 +146,21 @@ void main() {
     expect(links[2], Uri.parse('https://example.com/favicon.ico'));
   });
 
+  test('the icon links read the base of the landing page', () {
+    /* lot 277: the worker renders the landing address of the
+       redirects, the icon links of the landing page resolve
+       against the landing host ( sncf.fr lands on
+       groupe-sncf.com, its apple icon lives there ) */
+    const base = 'https://www.groupe-sncf.com/fr';
+    const html = '<html><head>'
+        '<link rel="apple-touch-icon" href="/apple-icon.png?4206">'
+        '</head></html>';
+    final links = extractIconLinks(html, Uri.parse(base));
+    expect(links[0],
+        Uri.parse('https://www.groupe-sncf.com/apple-icon.png?4206'));
+    expect(links[1], Uri.parse('https://www.groupe-sncf.com/favicon.ico'));
+  });
+
   test('the sniffing keeps a sane png and refuses the hidden canvas', () {
     /* lot 257: the pass-through asks its header first, a png that
        hides its canvas never reaches a decoder */
