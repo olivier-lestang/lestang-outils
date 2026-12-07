@@ -14,6 +14,9 @@
 /* the AppContainer profile of the lot 204: the calls live in userenv */
 #include <userenv.h>
 #include <objbase.h>
+/* lot 273: the commit of the child rides the check,
+   GetProcessMemoryInfo lives in psapi */
+#include <psapi.h>
 
 #include <cstdio>
 #include <filesystem>
@@ -861,6 +864,18 @@ flutter::EncodableMap CheckChild(DWORD pid) {
     return r;
   }
   r[flutter::EncodableValue("alive")] = flutter::EncodableValue(true);
+  /* lot 273: the commit of the child rides every check, the curve of
+     the design log names the ceiling of the job the day its cap
+     kills ( the lot 268 doubled the cap, the deaths of the 7/12
+     ask their shape: the commit counts what the working set never
+     shows ) */
+  PROCESS_MEMORY_COUNTERS_EX pm = {};
+  if (GetProcessMemoryInfo(h,
+                           reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pm),
+                           sizeof(pm))) {
+    r[flutter::EncodableValue("commitMb")] = flutter::EncodableValue(
+        static_cast<int>(pm.PrivateUsage / (1024ull * 1024ull)));
+  }
   BOOL inJob = FALSE;
   if (IsProcessInJob(h, it->second.job, &inJob)) {
     r[flutter::EncodableValue("inJob")] =
