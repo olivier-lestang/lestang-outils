@@ -12,6 +12,9 @@ add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
   "os_sandbox.cpp"
+  # lot 281: the jump list of the taskbar, the Windows door of
+  # the lestang/taskbar channel
+  "taskbar_jump.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"

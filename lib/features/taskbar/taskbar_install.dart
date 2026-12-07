@@ -1,6 +1,6 @@
 /* The door of the menu toward the platforms ( lot 262 ): the
    sections travel through one method channel, lestang/taskbar, the
-   runner of Windows answers first ( the lot 263 writes the COM
+   runner of Windows answers first ( the lot 281 writes the COM
    side, ICustomDestinationList under the AppUserModel ID of the
    two roles ), macOS reads the same channel for its dock menu,
    Linux keeps its .desktop Actions ( static text, the launcher
@@ -26,7 +26,7 @@ import 'package:lestang_outils/features/taskbar/taskbar_menu.dart';
 const String kTaskbarChannel = 'lestang/taskbar';
 
 /// Sends [sections] to the platform: the runner of Windows ( the
-/// lot 263 ) and the delegate of macOS answer, a platform without
+/// lot 281 ) and the delegate of macOS answer, a platform without
 /// a native door logs the phase and returns.
 Future<void> installTaskbarMenu(List<TaskbarSection> sections) async {
   if (kIsWeb) return;

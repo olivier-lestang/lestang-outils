@@ -6,6 +6,10 @@
 
 #include "os_sandbox.h"
 
+/* lot 281: the jump list of the taskbar rides the same engine as
+   the sandbox channel */
+#include "taskbar_jump.h"
+
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
@@ -28,6 +32,9 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   RegisterOsSandboxChannel(flutter_controller_->engine());
+  /* lot 281: the menu of the taskbar ( the sections of the Dart
+     side hang on the icon of the running role ) */
+  RegisterTaskbarChannel(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
