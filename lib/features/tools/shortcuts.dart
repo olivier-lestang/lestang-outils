@@ -21,11 +21,13 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/core/browser_import.dart';
 import 'package:lestang_outils/core/favicon.dart';
+import 'package:lestang_outils/core/favicon_trace.dart';
 import 'package:lestang_outils/core/url_policy.dart';
 import 'package:lestang_outils/views/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
@@ -145,6 +147,12 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
      height of the card, the thumb wakes only then */
   final _scroll = ScrollController();
   bool _needScroll = false;
+
+  /* TEMPORAIRE ( lot 270, le temps des tests ) : la trace des
+     favicons, son drapeau de marche et le compte de la fin */
+  bool _tracing = false;
+  int? _traceOk;
+  int? _traceFails;
 
   @override
   void initState() {
@@ -483,6 +491,24 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     _save();
   }
 
+  /* TEMPORAIRE ( lot 270, le temps des tests ) : la marche de la
+     trace des favicons, le bouton dit son compte a la fin, les
+     lignes pas a pas vivent dans design-debug.log */
+  Future<void> _runTrace() async {
+    setState(() {
+      _tracing = true;
+      _traceOk = null;
+      _traceFails = null;
+    });
+    final fails = await runFaviconTrace();
+    if (!mounted) return;
+    setState(() {
+      _tracing = false;
+      _traceFails = fails;
+      _traceOk = kFaviconTraceSites.length - fails;
+    });
+  }
+
   /* the move mode lands its tile: the source slides to the target,
          the target keeps its own rank */
   void _handleMove(int target) {
@@ -609,6 +635,25 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
                     key: ValueKey(_deleting)),
               ),
             ),
+            /* TEMPORAIRE ( lot 270, le temps des tests ) : le bouton
+               debug de la trace des favicons, visible sous flutter
+               run seul, la marche ecrit design-debug.log */
+            if (kDebugMode)
+              TextButton.icon(
+                onPressed: _tracing ? null : _runTrace,
+                icon: _tracing
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2))
+                    : const Icon(Icons.bug_report, size: 16),
+                label: Text(_tracing
+                    ? 'trace en cours...'
+                    : _traceFails == null
+                        ? 'trace favicons'
+                        : 'trace: $_traceOk ok, $_traceFails fail'),
+              ),
           ]),
         ],
       ),

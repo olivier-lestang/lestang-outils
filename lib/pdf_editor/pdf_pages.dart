@@ -65,6 +65,7 @@ import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:reorderable_grid/reorderable_grid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/legacy.dart' show windowManager;
 
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/views/glass_card.dart';
@@ -170,8 +171,17 @@ class PdfPagesScreen extends StatefulWidget {
      ( a second window on the desktop, the home page of the app on
      Android ), null keeps the settings dialog honest */
   final void Function()? onOpenToolbox;
+
+  /* lot 284: the title bar steers the shell: the language segment
+     and the theme button call back up, the root persists the
+     choice and rebuilds the whole app in it */
+  final void Function(String lang)? onLanguageChanged;
+  final void Function(String mode)? onThemeModeChanged;
   const PdfPagesScreen(this.translator,
-      {super.key, this.onOpenToolbox});
+      {super.key,
+      this.onOpenToolbox,
+      this.onLanguageChanged,
+      this.onThemeModeChanged});
 
   @override
   State<PdfPagesScreen> createState() => _PdfPagesScreenState();
@@ -350,6 +360,16 @@ class _PdfPagesScreenState extends State<PdfPagesScreen>
      show ) */
   PdfViewMode _viewMode = PdfViewMode.continuous;
   bool _railOpen = true;
+
+  /* lot 284: the view toggles of the ribbon commands, the stage
+     wears them ( guide lines, rulers, focus mode ) */
+  bool _guideLines = false;
+  bool _rulers = false;
+  bool _focusMode = false;
+
+  /// The brightness the last build drew, the theme toggle of the
+  /// title bar reads it to pick the next mode.
+  bool _dark = false;
   bool _searchOpen = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -1019,7 +1039,30 @@ class _PdfPagesScreenState extends State<PdfPagesScreen>
             (_tool != PdfMarkTool.select || _selected != null),
         dpi: _dpi,
         quality: _quality,
+        activeTool: _tool.name,
+        docName: _cur == null ? null : pdfFileBaseName(_cur!.path),
+        modified: _marks.isNotEmpty,
+        zoomPercent: (_zoomScaleNow() * 100).clamp(25.0, 400.0),
+        currentPage:
+            _pages.isEmpty ? 0 : (_zoomed ?? 0).clamp(0, _pages.length - 1) + 1,
+        fileSizeLabel: _fileSizeLabel(),
+        isProtected: false,
+        interfaceLang: widget.translator.language,
       );
+
+  /// The human-readable size of the open file ( "1,2 Mo" ), empty
+  /// on the empty stage or when the read fails.
+  String _fileSizeLabel() {
+    final path = _cur?.path;
+    if (path == null || path.isEmpty) return '';
+    try {
+      final kb = File(path).lengthSync() / 1024;
+      if (kb < 1024) return '${kb.toStringAsFixed(1)} Ko';
+      return '${(kb / 1024).toStringAsFixed(1)} Mo';
+    } catch (_) {
+      return '';
+    }
+  }
 
   @override
   Future<void> open() => _open();
@@ -1135,6 +1178,241 @@ class _PdfPagesScreenState extends State<PdfPagesScreen>
   }
 
   @override
+  void runCommand(String command) {
+    /* lot 283: the mockup ribbon dispatches its buttons here. The
+       commands the editor owns answer their feature, the others
+       land in the design log ( debug runs alone ) so a maquette
+       button is never a silent dead tap. */
+    switch (command) {
+      case 'b_cut':
+        _copyMark();
+        _deleteSelected();
+        return;
+      case 'b_copy':
+        _copyMark();
+        return;
+      case 'b_paste':
+        _pasteMark();
+        return;
+      case 'b_commentList':
+        unawaited(_showAnnots(widget.translator));
+        return;
+      case 'b_select':
+        _pickTool(PdfMarkTool.select);
+        return;
+      case 'b_textbox':
+        _pickTool(PdfMarkTool.text);
+        return;
+      case 'b_rect':
+        _pickTool(PdfMarkTool.rect);
+        return;
+      case 'b_ellipse':
+        _pickTool(PdfMarkTool.ellipse);
+        return;
+      case 'b_line':
+        _pickTool(PdfMarkTool.line);
+        return;
+      case 'b_arrow':
+        _pickTool(PdfMarkTool.arrow);
+        return;
+      case 'b_highlight':
+        _pickTool(PdfMarkTool.highlight);
+        return;
+      case 'b_pencil':
+        _pickTool(PdfMarkTool.freehand);
+        return;
+      case 'b_markRedact':
+        _pickTool(PdfMarkTool.redact);
+        return;
+      case 'b_layoutSingle':
+        setState(() => _viewMode = PdfViewMode.grid);
+        return;
+      case 'b_layoutTwo':
+        setState(() => _viewMode = PdfViewMode.doublePage);
+        return;
+      case 'b_layoutContinuous':
+        setState(() => _viewMode = PdfViewMode.continuous);
+        return;
+      case 'b_zoomIn':
+        _zoomStep(1.25);
+        return;
+      case 'b_zoomOut':
+        _zoomStep(0.8);
+        return;
+      case 'b_hand':
+        _pickTool(PdfMarkTool.hand);
+        return;
+      case 'b_deletePage':
+        _deleteSelected();
+        return;
+      case 'b_bookmarkPanel':
+        unawaited(_toggleOutline());
+        return;
+      case 'b_guideLines':
+        setState(() => _guideLines = !_guideLines);
+        pdfViewLog('guide lines: $_guideLines');
+        return;
+      case 'b_rulers':
+        setState(() => _rulers = !_rulers);
+        pdfViewLog('rulers: $_rulers');
+        return;
+      case 'b_focus':
+        setState(() => _focusMode = !_focusMode);
+        pdfViewLog('focus mode: $_focusMode');
+        return;
+      case 'b_fitWidth':
+        _fitZoom(widthOnly: true);
+        return;
+      case 'b_fitPage':
+        _fitZoom(widthOnly: false);
+        return;
+      case 'b_themeLight':
+        _applyThemeMode('clair');
+        return;
+      case 'b_themeDark':
+        _applyThemeMode('sombre');
+        return;
+      case 'b_themeSystem':
+        _applyThemeMode('systeme');
+        return;
+    }
+    pdfViewLog('runCommand not wired yet: $command');
+  }
+
+  /// Fits the zoomed page to the stage: width only, or the whole
+  /// page when [widthOnly] is false.
+  void _fitZoom({required bool widthOnly}) {
+    final i = _zoomed;
+    if (i == null || i < 0 || i >= _pages.length) {
+      pdfViewLog('fit: no zoomed page');
+      return;
+    }
+    final g = _zoomGeom[_pages[i].uid];
+    if (g == null || g.boxW <= 0 || g.boxH <= 0 || g.area.width <= 0) {
+      pdfViewLog('fit: geometry missing');
+      return;
+    }
+    final sx = g.area.width / g.boxW;
+    final s =
+        widthOnly ? sx : math.min(sx, g.area.height / g.boxH);
+    _zoomWriteScale(s, g.area);
+    setState(() {});
+  }
+
+  /// Persists [mode] ( clair, sombre, systeme ) and hands it to the
+  /// root so the whole app rebuilds in it.
+  void _applyThemeMode(String mode) {
+    pdfViewLog('theme mode: $mode');
+    unawaited(SharedPreferences.getInstance()
+        .then((p) => p.setString('theme', mode)));
+    widget.onThemeModeChanged?.call(mode);
+  }
+
+  @override
+  void minimizeWindow() {
+    if (!_desktopWindow) return;
+    unawaited(windowManager.minimize());
+  }
+
+  @override
+  void maximizeOrRestoreWindow() {
+    if (!_desktopWindow) return;
+    unawaited(windowManager.isMaximized().then((max) {
+      if (max) {
+        return windowManager.unmaximize();
+      }
+      return windowManager.maximize();
+    }));
+  }
+
+  @override
+  void closeWindow() {
+    if (!_desktopWindow) return;
+    unawaited(windowManager.close());
+  }
+
+  /// Starts the window drag from the title bar ( desktop only ).
+  void dragWindow() {
+    if (!_desktopWindow) return;
+    unawaited(windowManager.startDragging());
+  }
+
+  /// True on the desktop platforms that draw a steerable window.
+  bool get _desktopWindow =>
+      !kIsWeb &&
+      (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  @override
+  void setZoomPercent(double percent) {
+    final p = percent.clamp(25.0, 400.0);
+    if (_zoomed == null) {
+      pdfViewLog('zoom $p%: no zoomed page');
+      return;
+    }
+    _zoomSlider(p / 100);
+  }
+
+  @override
+  void zoomDelta(double deltaPercent) {
+    setZoomPercent(_zoomScaleNow() * 100 + deltaPercent);
+  }
+
+  @override
+  void goToPage(int page) {
+    if (_pages.isEmpty) return;
+    final target = page.clamp(1, _pages.length);
+    if (_zoomed != null) {
+      _goZoomPage(target - 1);
+    } else {
+      _zoomTo(target - 1);
+    }
+    pdfViewLog('goToPage: $target');
+  }
+
+  @override
+  void stepPage(int delta) {
+    goToPage((_zoomed ?? 0) + 1 + delta);
+  }
+
+  @override
+  void setLayoutMode(int mode) {
+    final target = mode == 0
+        ? PdfViewMode.grid
+        : mode == 1
+            ? PdfViewMode.doublePage
+            : PdfViewMode.continuous;
+    if (_viewMode == target) return;
+    setState(() => _viewMode = target);
+    pdfViewLog('layout mode: $mode');
+  }
+
+  @override
+  void fitWidth() => _fitZoom(widthOnly: true);
+
+  @override
+  void fitHeight() => _fitZoom(widthOnly: false);
+
+  @override
+  void toggleTheme() {
+    /* the root owns the theme mode: the button cycles light, dark,
+       system from the mode the shell reports */
+    final cb = widget.onThemeModeChanged;
+    if (cb == null) {
+      pdfViewLog('toggleTheme: no shell callback');
+      return;
+    }
+    cb(_dark ? 'clair' : 'sombre');
+  }
+
+  @override
+  void setInterfaceLang(String lang) {
+    pdfViewLog('interface lang: $lang');
+    unawaited(SharedPreferences.getInstance()
+        .then((p) => p.setString('langue', lang)));
+    widget.onLanguageChanged?.call(lang);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = widget.translator;
     /* lot 206septier: the glass shell of the tool was a panel the
@@ -1144,11 +1422,25 @@ class _PdfPagesScreenState extends State<PdfPagesScreen>
        20 px margin of the old card stays so the layout keeps its
        breath */
     final dark = Theme.of(context).brightness == Brightness.dark;
+    _dark = dark == Brightness.dark;
     final view = _viewState();
+    /* lot 284: the window wears the mockup's frame: the title bar on
+       top ( it steers the frameless window on the desktop ), the
+       status bar at the bottom, the stage between them */
     return Stack(children: [
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Column(children: [
+        PdfTitleBar(
+            translator: t,
+            dark: _dark,
+            state: view,
+            actions: this,
+            onDragWindow: dragWindow),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
           Text(t('pdf-pages-titre'),
               style: const TextStyle(
                   fontSize: kFsHeading, fontWeight: FontWeight.w600)),
@@ -1206,7 +1498,10 @@ class _PdfPagesScreenState extends State<PdfPagesScreen>
                                 style: const TextStyle(
                                     fontSize: kFsBody, color: Colors.grey))
                             : _recentList(t))),
-        ])),
+            ])),
+        PdfStatusBar(
+            translator: t, dark: _dark, state: view, actions: this),
+      ]),
       if (_fileOpen)
         Positioned.fill(
             child: ButtonFile(

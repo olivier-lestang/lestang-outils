@@ -98,6 +98,45 @@ class _FakeActions implements PdfEditorActions {
 
   @override
   void setQuality(int quality) {}
+
+  @override
+  void runCommand(String command) {}
+
+  @override
+  void minimizeWindow() {}
+
+  @override
+  void maximizeOrRestoreWindow() {}
+
+  @override
+  void closeWindow() {}
+
+  @override
+  void setZoomPercent(double percent) {}
+
+  @override
+  void zoomDelta(double deltaPercent) {}
+
+  @override
+  void goToPage(int page) {}
+
+  @override
+  void stepPage(int delta) {}
+
+  @override
+  void setLayoutMode(int mode) {}
+
+  @override
+  void fitWidth() {}
+
+  @override
+  void fitHeight() {}
+
+  @override
+  void toggleTheme() {}
+
+  @override
+  void setInterfaceLang(String lang) {}
 }
 
 PdfEditorViewState _state() => const PdfEditorViewState(
@@ -116,6 +155,14 @@ PdfEditorViewState _state() => const PdfEditorViewState(
       formatVisible: false,
       dpi: 150,
       quality: 90,
+      activeTool: 'select',
+      docName: null,
+      modified: false,
+      zoomPercent: 100,
+      currentPage: 0,
+      fileSizeLabel: '',
+      isProtected: false,
+      interfaceLang: 'fr',
     );
 
 void main() {
@@ -137,16 +184,20 @@ void main() {
       actions: a,
       onClose: () => closed = true,
     ))));
-    expect(find.text(tr.t('pdf-file-nouveau')), findsOneWidget);
-    expect(find.text(tr.t('ouvrir')), findsOneWidget);
-    expect(find.text(tr.t('enregistrer')), findsOneWidget);
-    expect(find.text(tr.t('pdf-file-enregistrer-sous')), findsOneWidget);
-    expect(find.text(tr.t('pdf-imprimer')), findsOneWidget);
-    expect(find.text(tr.t('pdf-file-partager')), findsOneWidget);
-    expect(find.text(tr.t('pdf-file-optimiser')), findsOneWidget);
-    expect(find.text(tr.t('parametres')), findsOneWidget);
-    /* the close walks the user back */
-    await tester.tap(find.byIcon(Icons.close));
+    expect(find.text(tr.t('pdf-bs-nouveau')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-ouvrir')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-enregistrer')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-enregistrer-sous')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-imprimer')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-partager')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-optimiser')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-parametres')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-general')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-infos')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-licence')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-compte')), findsOneWidget);
+    /* the back arrow walks the user back */
+    await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pump();
     expect(closed, isTrue);
   });

@@ -1,57 +1,25 @@
-/* Lot 256: the ribbon of the editor. The tabs sit above ( File,
-   Home, Insert, Comment, Protect, Organize, Convert, Format ),
-   the strip below wears the temporary glass of the block template
-   ( the same Material the zoom bar wears ). File opens the
-   backstage: the tab highlights while the backstage covers the
-   stage. Format lives only while a zoomed page holds an active
-   tool or a selected mark. */
-// SPDX-License-Identifier: MIT.
+/* Lot 283: the ribbon of the editor, the HTML mockup converted:
+   the underline tab strip above ( File opens the backstage ), the
+   strip below with its labeled categories. The strip compacts
+   itself with the window width, the pure model decides the level
+   of every category, and the level changes are logged in
+   design-debug.log ( debug runs alone ). The strip is a
+   StatefulWidget only to remember the last levels for the log.
+   SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/views/glass_card.dart';
 import '../pdf_editor_actions.dart';
 import '../pdf_editor_state.dart';
 import '../pdf_view_log.dart';
-import 'ribbon_comment.dart';
-import 'ribbon_convert.dart';
-import 'ribbon_format.dart';
-import 'ribbon_home.dart';
-import 'ribbon_insert.dart';
-import 'ribbon_organize.dart';
-import 'ribbon_protect.dart';
+import 'ribbon_category_widget.dart';
+import 'ribbon_layout.dart';
+import 'ribbon_model.dart';
+import 'ribbon_style.dart';
+import 'ribbon_tab_strip.dart';
 
-/// The tabs that own a strip ( File opens the backstage instead ).
-enum PdfRibbonTab { home, insert, comment, protect, organize, convert, format }
-
-/// A ribbon button: the label of [labelKey], the icon of [icon],
-/// asleep while [enabled] is false. [filled] draws the main action
-/// of the tab.
-Widget ribbonButton(
-  Translator t, {
-  required IconData icon,
-  required String labelKey,
-  required VoidCallback onTap,
-  bool filled = false,
-  bool enabled = true,
-}) {
-  final label = Text(t(labelKey));
-  return filled
-      ? FilledButton.icon(
-          onPressed: enabled ? onTap : null,
-          icon: Icon(icon),
-          label: label,
-        )
-      : OutlinedButton.icon(
-          onPressed: enabled ? onTap : null,
-          icon: Icon(icon),
-          label: label,
-        );
-}
-
-/// The tab row and the strip of the selected tab.
-class PdfRibbon extends StatelessWidget {
+/// The tab row and the compacting strip of the selected tab.
+class PdfRibbon extends StatefulWidget {
   const PdfRibbon({
     super.key,
     required this.translator,
@@ -76,114 +44,84 @@ class PdfRibbon extends StatelessWidget {
   /// File pressed: the backstage opens.
   final VoidCallback onOpenFile;
 
-  /// True while the backstage covers the stage ( the File tab
-  /// highlights then ).
+  /// True while the backstage covers the stage.
   final bool fileOpen;
 
   @override
+  State<PdfRibbon> createState() => _PdfRibbonState();
+}
+
+class _PdfRibbonState extends State<PdfRibbon> {
+  List<RibbonCategoryMode>? _lastModes;
+
+  @override
   Widget build(BuildContext context) {
-    final t = translator;
+    final p = ribbonPalette(widget.dark);
+    final spec = tabSpecOf(widget.tab);
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            _tabLabel(t('pdf-onglet-fichier'), fileOpen, () {
-              pdfViewLog('file tab: backstage');
-              onOpenFile();
-            }),
-            for (final entry in PdfRibbonTab.values)
-              if (entry != PdfRibbonTab.format || state.formatVisible)
-                _tabLabel(t(entry.labelKey), entry == tab, () {
-                  pdfViewLog('tab ${entry.name}');
-                  onSelectTab(entry);
-                }),
-          ]),
+        RibbonTabStrip(
+          translator: widget.translator,
+          palette: p,
+          tab: widget.tab,
+          formatVisible: widget.state.formatVisible,
+          fileOpen: widget.fileOpen,
+          onSelectTab: widget.onSelectTab,
+          onOpenFile: widget.onOpenFile,
         ),
-        const SizedBox(height: 6),
-        Material(
-          color: glassFillStrong(dark),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: glassBorder(dark)),
+        Container(
+          height: kRibbonHeight,
+          decoration: BoxDecoration(
+            color: p.chrome,
+            border: Border(bottom: BorderSide(color: p.borderStrong)),
           ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: _strip(),
+          padding: const EdgeInsets.fromLTRB(6, 3, 6, 0),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final modes =
+                  computeCategoryModes(constraints.maxWidth, spec.categories);
+              _logModes(modes);
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < spec.categories.length; i++)
+                      RibbonCategoryWidget(
+                        category: spec.categories[i],
+                        mode: modes[i],
+                        last: i == spec.categories.length - 1,
+                        translator: widget.translator,
+                        palette: p,
+                        state: widget.state,
+                        actions: widget.actions,
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ],
     );
   }
 
-  Widget _tabLabel(String label, bool selected, VoidCallback onTap) {
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        foregroundColor: selected ? null : Colors.grey,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        minimumSize: const Size(0, 34),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: const TextStyle(fontSize: kFsLabel)),
-          const SizedBox(height: 2),
-          Container(
-            height: 3,
-            width: 26,
-            decoration: BoxDecoration(
-              color: selected ? null : Colors.transparent,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _strip() {
-    final t = translator;
-    final s = state;
-    final a = actions;
-    switch (tab) {
-      case PdfRibbonTab.home:
-        return ribbonHome(t, s, a);
-      case PdfRibbonTab.insert:
-        return ribbonInsert(t, s, a);
-      case PdfRibbonTab.comment:
-        return ribbonComment(t, s, a);
-      case PdfRibbonTab.protect:
-        return ribbonProtect(t, s, a);
-      case PdfRibbonTab.organize:
-        return ribbonOrganize(t, s, a);
-      case PdfRibbonTab.convert:
-        return ribbonConvert(t, s, a);
-      case PdfRibbonTab.format:
-        return ribbonFormat(t, s, a);
+  /// One design line per compaction change, debug runs alone.
+  void _logModes(List<RibbonCategoryMode> modes) {
+    final last = _lastModes;
+    _lastModes = modes;
+    if (last == null || last.length != modes.length) {
+      pdfViewLog('${widget.tab.name} modes: ${modes.map((m) => m.name)}');
+      return;
     }
-  }
-}
-
-extension on PdfRibbonTab {
-  String get labelKey {
-    switch (this) {
-      case PdfRibbonTab.home:
-        return 'accueil';
-      case PdfRibbonTab.insert:
-        return 'pdf-onglet-insertion';
-      case PdfRibbonTab.comment:
-        return 'pdf-onglet-commentaire';
-      case PdfRibbonTab.protect:
-        return 'pdf-onglet-proteger';
-      case PdfRibbonTab.organize:
-        return 'pdf-onglet-organiser';
-      case PdfRibbonTab.convert:
-        return 'pdf-onglet-convertir';
-      case PdfRibbonTab.format:
-        return 'pdf-onglet-format';
+    for (var i = 0; i < modes.length; i++) {
+      if (last[i] != modes[i]) {
+        pdfViewLog(
+            '${widget.tab.name} modes: ${modes.map((m) => m.name)}');
+        return;
+      }
     }
   }
 }

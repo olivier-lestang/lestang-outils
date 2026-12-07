@@ -27,6 +27,14 @@ class PdfEditorViewState {
     required this.formatVisible,
     required this.dpi,
     required this.quality,
+    required this.activeTool,
+    required this.docName,
+    required this.modified,
+    required this.zoomPercent,
+    required this.currentPage,
+    required this.fileSizeLabel,
+    required this.isProtected,
+    required this.interfaceLang,
   });
 
   /// True while a worker runs ( every action button sleeps ).
@@ -74,4 +82,36 @@ class PdfEditorViewState {
 
   /// The JPEG quality of the raster exports.
   final int quality;
+
+  /// The name of the active mark tool ( PdfMarkTool.select.name
+  /// ... ): the ribbon highlights the matching tool button.
+  final String activeTool;
+
+  /// The file name of the open document, null on the empty stage:
+  /// the title bar wears it next to the app name.
+  final String? docName;
+
+  /// True while the document holds unsaved changes: the title bar
+  /// and the document tabs wear the modified badge.
+  final bool modified;
+
+  /// The zoom of the stage in percent ( 25..400 ): the slider and
+  /// the value box of the status bar read it.
+  final double zoomPercent;
+
+  /// The page on stage, 1-based: the page navigation of the status
+  /// bar reads it.
+  final int currentPage;
+
+  /// The human-readable size of the open file ( "1,2 Mo" ): the
+  /// status bar wears it, empty on the empty stage.
+  final String fileSizeLabel;
+
+  /// True while the document is protected: the status bar wears
+  /// the lock badge.
+  final bool isProtected;
+
+  /// The code of the interface language ( fr, en, zh-Hans ... ):
+  /// the language segment of the title bar marks it.
+  final String interfaceLang;
 }

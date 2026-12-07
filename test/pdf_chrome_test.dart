@@ -1,0 +1,247 @@
+/* Lot 284: the chrome of the editor window ( the title bar and the
+   status bar of the mockup ): the app name, the quick access row,
+   the document name with its badge, the language segment, the theme
+   toggle, and on the status bar the page navigation, the layout
+   switch, the zoom control and the fit buttons.
+   SPDX-License-Identifier: MIT. */
+import 'package:flutter/material.dart';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:lestang_outils/core/l10n.dart';
+
+import 'package:lestang_outils/pdf_editor_view/pdf_editor_view.dart';
+
+class _FakeActions implements PdfEditorActions {
+  final calls = <String>[];
+
+  @override
+  Future<void> open() async => calls.add('open');
+
+  @override
+  Future<void> openPath(String path) async => calls.add('openPath:$path');
+
+  @override
+  Future<void> save() async => calls.add('save');
+
+  @override
+  Future<void> saveAs() async => calls.add('saveAs');
+
+  @override
+  Future<void> share() async => calls.add('share');
+
+  @override
+  Future<void> printDocument() async => calls.add('print');
+
+  @override
+  Future<void> optimize() async => calls.add('optimize');
+
+  @override
+  Future<void> makeDefault() async => calls.add('makeDefault');
+
+  @override
+  Future<void> openToolbox() async => calls.add('openToolbox');
+
+  @override
+  Future<void> closeDocument() async => calls.add('close');
+
+  @override
+  void toggleSelectAll() => calls.add('selectAll');
+
+  @override
+  Future<void> insertBlank() async => calls.add('insertBlank');
+
+  @override
+  Future<void> insertPdf() async => calls.add('insertPdf');
+
+  @override
+  void toggleSearch() => calls.add('search');
+
+  @override
+  void toggleOutline() => calls.add('outline');
+
+  @override
+  void cycleViewMode() => calls.add('viewMode');
+
+  @override
+  void toggleRail() => calls.add('rail');
+
+  @override
+  void showHistory() => calls.add('history');
+
+  @override
+  void showDocInfo() => calls.add('docInfo');
+
+  @override
+  void showDiagnostics() => calls.add('diagnostics');
+
+  @override
+  Future<void> exportOriginal() async => calls.add('original');
+
+  @override
+  Future<void> exportAnnotated() async => calls.add('annotated');
+
+  @override
+  Future<void> exportCompressed() async => calls.add('compressed');
+
+  @override
+  Future<void> exportPdfa() async => calls.add('pdfa');
+
+  @override
+  Future<void> exportJpeg() async => calls.add('jpeg');
+
+  @override
+  void undoMark() => calls.add('undo');
+
+  @override
+  void redoMark() => calls.add('redo');
+
+  @override
+  void setDpi(int dpi) => calls.add('dpi:$dpi');
+
+  @override
+  void setQuality(int quality) => calls.add('quality:$quality');
+
+  @override
+  void runCommand(String command) => calls.add('runCommand:$command');
+
+  @override
+  void minimizeWindow() => calls.add('minimize');
+
+  @override
+  void maximizeOrRestoreWindow() => calls.add('maximize');
+
+  @override
+  void closeWindow() => calls.add('closeWindow');
+
+  @override
+  void setZoomPercent(double percent) => calls.add('zoom:$percent');
+
+  @override
+  void zoomDelta(double deltaPercent) => calls.add('zoomDelta:$deltaPercent');
+
+  @override
+  void goToPage(int page) => calls.add('page:$page');
+
+  @override
+  void stepPage(int delta) => calls.add('step:$delta');
+
+  @override
+  void setLayoutMode(int mode) => calls.add('layout:$mode');
+
+  @override
+  void fitWidth() => calls.add('fitWidth');
+
+  @override
+  void fitHeight() => calls.add('fitHeight');
+
+  @override
+  void toggleTheme() => calls.add('theme');
+
+  @override
+  void setInterfaceLang(String lang) => calls.add('lang:$lang');
+}
+
+PdfEditorViewState _state({bool modified = false}) => PdfEditorViewState(
+      busy: false,
+      hasDocument: true,
+      documentPath: '/tmp/rapport-284.pdf',
+      pageCount: 3,
+      selectedCount: 0,
+      marksCount: 2,
+      recentPaths: const ['/tmp/rapport-284.pdf'],
+      canMakeDefault: false,
+      searchOpen: false,
+      outlineOpen: false,
+      railOpen: false,
+      viewMode: 0,
+      formatVisible: false,
+      dpi: 150,
+      quality: 90,
+      activeTool: 'select',
+      docName: 'rapport-284.pdf',
+      modified: modified,
+      zoomPercent: 100,
+      currentPage: 1,
+      fileSizeLabel: '1.0 Mo',
+      isProtected: false,
+      interfaceLang: 'fr',
+    );
+
+Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
+
+void main() {
+  testWidgets('the title bar wears the app, the doc name and the QAT',
+      (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+
+    await tester.pumpWidget(_host(PdfTitleBar(
+      translator: tr,
+      dark: false,
+      state: _state(modified: true),
+      actions: a,
+    )));
+
+    expect(find.text(tr.t('pdf-tb-app')), findsOneWidget);
+    expect(find.text('rapport-284.pdf'), findsOneWidget);
+    /* the modified badge shows while the document holds changes */
+    expect(find.text(tr.t('pdf-tb-modifie')), findsOneWidget);
+
+    /* the quick access row answers */
+    await tester.tap(find.byIcon(Icons.undo));
+    await tester.pump();
+    expect(a.calls, contains('undo'));
+
+    await tester.tap(find.byIcon(Icons.print_outlined));
+    await tester.pump();
+    expect(a.calls, contains('print'));
+
+    /* the language segment switches */
+    await tester.tap(find.text('EN'));
+    await tester.pump();
+    expect(a.calls, contains('lang:en'));
+
+    /* the theme toggle cycles */
+    await tester.tap(find.byIcon(Icons.dark_mode_outlined));
+    await tester.pump();
+    expect(a.calls, contains('theme'));
+  });
+
+  testWidgets('the status bar walks the pages, the layout and the zoom',
+      (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+
+    await tester.pumpWidget(_host(PdfStatusBar(
+      translator: tr,
+      dark: false,
+      state: _state(),
+      actions: a,
+    )));
+
+    expect(find.text(tr.t('pdf-sb-page')), findsOneWidget);
+    expect(find.text('${tr.t('sur')} 3'), findsOneWidget);
+    expect(find.text('1.0 Mo'), findsOneWidget);
+
+    /* page navigation */
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pump();
+    expect(a.calls, contains('step:1'));
+
+    /* layout switch */
+    await tester.tap(find.byIcon(Icons.reorder));
+    await tester.pump();
+    expect(a.calls, contains('layout:2'));
+
+    /* zoom plus */
+    await tester.tap(find.byIcon(Icons.zoom_in));
+    await tester.pump();
+    expect(a.calls, contains('zoomDelta:25.0'));
+
+    /* fit width */
+    await tester.tap(find.byIcon(Icons.swap_horiz));
+    await tester.pump();
+    expect(a.calls, contains('fitWidth'));
+  });
+}

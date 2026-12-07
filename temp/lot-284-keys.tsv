@@ -1,0 +1,61 @@
+pdf-tb-app|Lestang Outils|Lestang Outils|Lestang Outils|Lestang Outils|Lestang Outils|Lestang Outils|Lestang Outils|Lestang Outils|Lestang Outils
+pdf-tb-ouvrir|Ouvrir un fichier|Open a file|Abrir un archivo|Abrir um arquivo|Apri un file|Datei öffnen|ファイルを開く|打开文件|開啟檔案
+pdf-tb-sauvegarder|Enregistrer|Save|Guardar|Guardar|Salva|Speichern|保存|保存|儲存
+pdf-tb-imprimer|Imprimer|Print|Imprimir|Imprimir|Stampa|Drucken|印刷|打印|列印
+pdf-tb-recherche|Rechercher dans le document…|Search in document…|Buscar en el documento…|Pesquisar no documento…|Cerca nel documento…|Im Dokument suchen…|ドキュメントを検索…|在文档中搜索…|在文件中搜尋…
+pdf-tb-langue|Langue de l'interface|Interface language|Idioma de la interfaz|Idioma da interface|Lingua dell'interfaccia|Sprache der Oberfläche|インターフェースの言語|界面语言|介面語言
+pdf-tb-theme-clair|Passer au thème clair|Switch to light theme|Cambiar al tema claro|Mudar para o tema claro|Passa al tema chiaro|Zum hellen Design wechseln|ライトテーマに切り替え|切换到浅色主题|切換到淺色主題
+pdf-tb-theme-sombre|Passer au thème sombre|Switch to dark theme|Cambiar al tema oscuro|Mudar para o tema escuro|Passa al tema scuro|Zum dunklen Design wechseln|ダークテーマに切り替え|切换到深色主题|切換到深色主題
+pdf-tb-min|Réduire|Minimize|Minimizar|Minimizar|Riduci a icona|Minimieren|最小化|最小化|最小化
+pdf-tb-max|Agrandir|Maximize|Maximizar|Maximizar|Ingrandisci|Maximieren|最大化|最大化|最大化
+pdf-tb-fermer|Fermer|Close|Cerrar|Fechar|Chiudi|Schließen|閉じる|关闭|關閉
+pdf-tb-modifie|Modifié|Modified|Modificado|Modificado|Modificato|Geändert|変更あり|已修改|已修改
+pdf-tb-modifie-tip|Document modifié non enregistré|Unsaved changes|Cambios sin guardar|Alterações não salvas|Modifiche non salvate|Nicht gespeicherte Änderungen|未保存の変更があります|未保存的更改|未儲存的變更
+pdf-sb-page|Page|Page|Página|Página|Pagina|Seite|ページ|页面|頁面
+pdf-sb-mode-simple|Page simple|Single page|Página única|Página única|Pagina singola|Einzelseite|シングルページ|单页|單頁
+pdf-sb-mode-double|Deux pages|Two pages|Dos páginas|Duas páginas|Due pagine|Zwei Seiten|見開きページ|双页|雙頁
+pdf-sb-mode-continu|Défilement continu|Continuous scroll|Desplazamiento continuo|Rolagem contínua|Scorrimento continuo|Kontinuierliches Scrollen|連続スクロール|连续滚动|連續捲動
+pdf-sb-protege|Protégé|Protected|Protegido|Protegido|Protetto|Geschützt|保護あり|受保护|受保護
+pdf-sb-non-protege|Non protégé|Not protected|Sin proteger|Sem proteção|Non protetto|Ungeschützt|保護なし|未受保护|未受保護
+pdf-sb-prot-mdp|Définir un mot de passe|Set a password|Establecer contraseña|Definir palavra-passe|Imposta una password|Passwort festlegen|パスワードを設定|设置密码|設定密碼
+pdf-sb-prot-restreindre|Restreindre les modifications|Restrict editing|Restringir edición|Restringir edição|Limita le modifiche|Bearbeiten einschränken|編集を制限する|限制编辑|限制編輯
+pdf-sb-prot-signer|Signer ou certifier|Sign or certify|Firmar o certificar|Assinar ou certificar|Firma o certifica|Signieren oder zertifizieren|署名または認証する|签名或认证|簽署或認證
+pdf-sb-prot-plus|En savoir plus|Learn more|Saber más|Saber mais|Scopri di più|Mehr erfahren|詳しく見る|了解更多|瞭解更多
+pdf-sb-fit-largeur|Ajuster à la largeur|Fit width|Ajustar al ancho|Ajustar à largura|Adatta alla larghezza|Seitenbreite anpassen|幅に合わせる|适应宽度|配合寬度
+pdf-sb-fit-hauteur|Ajuster à la page|Fit page|Ajustar a la página|Ajustar à página|Adatta alla pagina|Seite anpassen|ページに合わせる|适应页面|配合頁面
+pdf-pages-outil-crayon|Crayon|Pencil|Lápiz|Lápis|Matita|Stift|鉛筆|铅笔|鉛筆
+pdf-bs-retour|Retour|Back|Volver|Voltar|Indietro|Zurück|戻る|返回|返回
+pdf-bs-nouveau|Nouveau|New|Nuevo|Novo|Nuovo|Neu|新規|新建|新增
+pdf-bs-ouvrir|Ouvrir|Open|Abrir|Abrir|Apri|Öffnen|開く|打开|開啟
+pdf-bs-enregistrer|Enregistrer|Save|Guardar|Guardar|Salva|Speichern|保存|保存|儲存
+pdf-bs-enregistrer-sous|Enregistrer sous…|Save as…|Guardar como…|Guardar como…|Salva con nome…|Speichern unter…|名前を付けて保存…|另存为…|另存為…
+pdf-bs-imprimer|Imprimer|Print|Imprimir|Imprimir|Stampa|Drucken|印刷|打印|列印
+pdf-bs-partager|Partager|Share|Compartir|Compartilhar|Condividi|Teilen|共有|共享|分享
+pdf-bs-optimiser|Optimiser le PDF|Optimize PDF|Optimizar PDF|Otimizar PDF|Ottimizza PDF|PDF optimieren|PDFを最適化する|优化PDF|最佳化PDF
+pdf-bs-parametres|Paramètres|Settings|Parámetros|Definições|Impostazioni|Einstellungen|設定|设置|設定
+pdf-bs-general|Général|General|General|Geral|Generale|Allgemein|一般|常规|一般
+pdf-bs-infos|Informations|Information|Información|Informações|Informazioni|Informationen|情報|信息|資訊
+pdf-bs-licence|Licence|License|Licencia|Licença|Licenza|Lizenz|ライセンス|许可证|授權
+pdf-bs-compte|Compte|Account|Cuenta|Conta|Account|Konto|アカウント|账户|帳戶
+pdf-bs-general-titre|Paramètres généraux|General settings|Configuración general|Configurações gerais|Impostazioni generali|Allgemeine Einstellungen|一般設定|常规设置|一般設定
+pdf-bs-unites|Unités|Units|Unidades|Unidades|Unità|Einheiten|単位|单位|單位
+pdf-bs-unites-valeur|Millimètres (mm)|Millimeters (mm)|Milímetros (mm)|Milímetros (mm)|Millimetri (mm)|Millimeter (mm)|ミリメートル (mm)|毫米 (mm)|毫米 (mm)
+pdf-bs-maj|Mises à jour automatiques|Automatic updates|Actualizaciones automáticas|Atualizações automáticas|Aggiornamenti automatici|Automatische Updates|自動更新|自动更新|自動更新
+pdf-bs-maj-valeur|Activées|Enabled|Activadas|Ativadas|Attivati|Aktiviert|有効|已启用|已啟用
+pdf-bs-redemarrer|Certains changements demandent un redémarrage.|Some changes need a restart.|Algunos cambios requieren reiniciar.|Algumas alterações precisam de reiniciar.|Alcune modifiche richiedono un riavvio.|Einige Änderungen erfordern einen Neustart.|一部の変更には再起動が必要です。|某些更改需要重启。|某些變更需要重新啟動。
+pdf-bs-infos-titre|À propos de l'application|About the application|Acerca de la aplicación|Sobre o aplicativo|Informazioni sull'applicazione|Über die Anwendung|アプリについて|关于应用程序|關於應用程式
+pdf-bs-produit|Produit|Product|Producto|Produto|Prodotto|Produkt|製品|产品|產品
+pdf-bs-version|Version|Version|Versión|Versão|Versione|Version|バージョン|版本|版本
+pdf-bs-developpeur|Développeur|Developer|Desarrollador|Programador|Sviluppatore|Entwickler|開発者|开发者|開發者
+pdf-bs-contact|Contact|Contact|Contacto|Contato|Contatto|Kontakt|お問い合わせ|联系|聯繫
+pdf-bs-licence-titre|Licence|License|Licencia|Licença|Licenza|Lizenz|ライセンス|许可证|授權
+pdf-bs-licence-app|Application|Application|Aplicación|Aplicativo|Applicazione|Anwendung|アプリ|应用|應用
+pdf-bs-licence-app-valeur|MIT|MIT|MIT|MIT|MIT|MIT|MIT|MIT|MIT
+pdf-bs-licence-pdf|Moteur PDF|PDF engine|Motor PDF|Motor de PDF|Motore PDF|PDF-Engine|PDFエンジン|PDF引擎|PDF引擎
+pdf-bs-licence-pdf-valeur|AGPL-3.0|AGPL-3.0|AGPL-3.0|AGPL-3.0|AGPL-3.0|AGPL-3.0|AGPL-3.0|AGPL-3.0|AGPL-3.0
+pdf-bs-licence-fontes|Polices|Fonts|Fuentes|Fontes|Font|Schriftarten|フォント|字体|字型
+pdf-bs-licence-fontes-valeur|OFL-1.1|OFL-1.1|OFL-1.1|OFL-1.1|OFL-1.1|OFL-1.1|OFL-1.1|OFL-1.1|OFL-1.1
+pdf-bs-licence-note|Composants open source : voir les licences tierces.|Open-source components: see the third-party licenses.|Componentes de código abierto: ver las licencias de terceros.|Componentes de código aberto: ver as licenças de terceiros.|Componenti open source: vedi le licenze di terze parti.|Open-Source-Komponenten: siehe Drittanbieter-Lizenzen.|オープンソースコンポーネント: サードパーティのライセンスを参照。|开源组件：请参阅第三方许可证。|開源元件：請參閱第三方授權。
+pdf-bs-compte-titre|Compte|Account|Cuenta|Conta|Account|Konto|アカウント|账户|帳戶
+pdf-bs-stockage|Stockage|Storage|Almacenamiento|Armazenamento|Archiviazione|Speicher|ストレージ|存储|儲存空間
+pdf-bs-stockage-valeur|4,2 Go sur 10 Go utilisés|4.2 GB of 10 GB used|4,2 GB de 10 GB usados|4,2 GB de 10 GB usados|4,2 GB su 10 GB utilisés|4,2 GB von 10 GB verwendet|10 GB 中 4.2 GB を使用中|已使用 10 GB 中的 4.2 GB|已使用 10 GB 中的 4.2 GB

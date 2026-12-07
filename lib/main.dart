@@ -273,6 +273,13 @@ Future<void> main(List<String> args) async {
        holds unsaved changes */
     await windowManager.setPreventClose(true);
     windowManager.addListener(_WindowCloseGuard(_navigatorKey));
+    /* lot 284: the editor window is frameless, the title bar of the
+       editor ( logo, quick access row, window controls ) draws the
+       frame itself and steers the window; the toolbox keeps the
+       native frame */
+    if (editorMode) {
+      await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
+    }
     /* lot 215: the title of the window follows the language of the
        interface: the explicit choice of the settings wins, a system
        without a choice reads its own locale ( systemLanguage, the
@@ -423,6 +430,28 @@ class LestangOutilsApp extends StatefulWidget {
 
 class _LestangOutilsAppState extends State<LestangOutilsApp>
     with WidgetsBindingObserver {
+  /* lot 284: the title bar of the editor steers the language and
+     the theme from the window itself: the choice is persisted here
+     and the whole app rebuilds in it ( same road as the settings ) */
+  Future<void> _changeLanguage(String l) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('langue', l);
+    if (mounted) setState(() => _language = l);
+  }
+
+  Future<void> _changeThemeMode(String mode) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('theme', mode);
+    if (!mounted) return;
+    setState(() {
+      _theme = mode == 'clair'
+          ? AppThemeMode.light
+          : mode == 'sombre'
+              ? AppThemeMode.dark
+              : AppThemeMode.system;
+    });
+  }
+
   String _language = 'fr';
   AppThemeMode _theme = AppThemeMode.system;
   int _page = 0;
@@ -873,7 +902,12 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   Widget _currentPage(Translator translator) {
     if (_page >= cardKeys.length) _page = 0;
     /* lot 193: the editor window shows the organiser only */
-    if (_editor) return PdfPagesScreen(translator, onOpenToolbox: _openToolbox);
+    if (_editor) {
+      return PdfPagesScreen(translator,
+          onOpenToolbox: _openToolbox,
+          onLanguageChanged: _changeLanguage,
+          onThemeModeChanged: _changeThemeMode);
+    }
     final key = cardKeys[_page];
     /* lot 194: a card of a category that is not installed shows
        nothing ( the panel hides it too ) */
@@ -946,7 +980,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'pdf':
         return PdfScreen(translator);
       case 'pdf-pages':
-        return PdfPagesScreen(translator, onOpenToolbox: _openToolbox);
+        return PdfPagesScreen(translator,
+            onOpenToolbox: _openToolbox,
+            onLanguageChanged: _changeLanguage,
+            onThemeModeChanged: _changeThemeMode);
       case 'recherche':
         return SearchScreen(translator);
       case 'raccourcis':

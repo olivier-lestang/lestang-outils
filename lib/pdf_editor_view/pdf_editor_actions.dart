@@ -102,4 +102,52 @@ abstract interface class PdfEditorActions {
 
   /// Sets the JPEG quality of the raster exports.
   void setQuality(int quality);
+
+  /// Runs a ribbon command by its stable mockup id ( 'b_rotateL',
+  /// 'tool:rect' ... ): the commands the editor owns answer their
+  /// feature, the others are logged in design-debug.log ( debug
+  /// runs alone ) so a maquette button is never a silent dead tap.
+  void runCommand(String command);
+
+  /// Minimizes the window ( desktop only, no-op on Android ).
+  void minimizeWindow();
+
+  /// Maximizes or restores the window ( desktop only ).
+  void maximizeOrRestoreWindow();
+
+  /// Closes the window ( desktop only, the close guard of the
+  /// shell answers first on unsaved changes ).
+  void closeWindow();
+
+  /// Sets the zoom of the stage in percent ( 25..400 ), the slider
+  /// of the status bar walks this road.
+  void setZoomPercent(double percent);
+
+  /// Walks the zoom by [deltaPercent] points ( the zoom buttons of
+  /// the status bar walk this road ).
+  void zoomDelta(double deltaPercent);
+
+  /// Jumps to [page] ( 1-based ) of the current document.
+  void goToPage(int page);
+
+  /// Walks [delta] pages ( the arrows of the status bar ).
+  void stepPage(int delta);
+
+  /// Sets the layout mode: 0 single page, 1 two pages, 2
+  /// continuous ( the layout switch of the status bar ).
+  void setLayoutMode(int mode);
+
+  /// Fits the page width to the stage ( status bar ).
+  void fitWidth();
+
+  /// Fits the whole page to the stage ( status bar ).
+  void fitHeight();
+
+  /// Cycles the theme of the app ( light, dark, system ): the
+  /// theme button of the title bar.
+  void toggleTheme();
+
+  /// Sets the interface language ( fr, en, zh-Hans ... ): the
+  /// language segment of the title bar.
+  void setInterfaceLang(String lang);
 }
