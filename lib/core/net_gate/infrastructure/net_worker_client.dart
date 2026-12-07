@@ -6,7 +6,14 @@
    child starts, a watchdog checks the confinement every three
    seconds and kills the child on a violation, a child that simply
    died ( lot 206 ) respawns without an alarm. When the worker cannot
-   start the gate falls back to the direct transport.
+   start the gate falls back to the direct transport. The lot
+   273 relays the last words of the child ( the runner writes its
+   legs in worker-cpp.log, the Dart of the worker its own in
+   worker-dart.log, the sandbox keeps the design log out of reach
+   of the child ): the client reads them before the working
+   folder leaves, the check carries the commit of the child and
+   the curve of the log names the ceiling of the job the day its
+   cap kills.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -166,6 +173,14 @@ class NetWorkerClient implements NetTransport {
       await _die('worker died');
       return;
     }
+    /* lot 273: the commit of the child rides every check, the
+       curve of the design log tells the shape of its memory, a
+       death right under the ceiling of the job names the cap of
+       the lot 268 as the killer */
+    final commit = r['commitMb'];
+    if (commit is int) {
+      designDebugLog('net worker: the child commits $commit MB');
+    }
     final inJob = r['inJob'] == true;
     final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
     final appContainer = r['appContainer'];
@@ -181,6 +196,34 @@ class NetWorkerClient implements NetTransport {
     /* lot 272: a death says itself in the design log, the boot
        line and this line frame the life of the child */
     designDebugLog('net worker: the client dies ($error)');
+    /* lot 273: the last words of the child live in its working
+       folder ( the sandbox keeps the design log out of its
+       reach, the runner writes its legs in worker-cpp.log, the
+       Dart of the worker its own in worker-dart.log ): the
+       client reads them before the folder leaves, a death with
+       no milestone names a child that never reached its branch */
+    var relayed = false;
+    const milestones = {
+      'worker-cpp.log': 'cpp',
+      'worker-dart.log': 'dart',
+    };
+    milestones.forEach((name, label) {
+      try {
+        final f = File('$workDir/$name');
+        if (!f.existsSync()) return;
+        for (final line in f.readAsLinesSync()) {
+          if (line.trim().isEmpty) continue;
+          relayed = true;
+          designDebugLog('net worker ($label): $line');
+        }
+      } catch (_) {
+        /* the relay never blocks the death */
+      }
+    });
+    if (!relayed) {
+      designDebugLog('net worker: the child left no milestone, '
+          'it died before its branch');
+    }
     /* lot 206ter: a dead client never wakes its poll again */
     _dead = true;
     _timer?.cancel();
