@@ -682,6 +682,13 @@ const _ipmaToWmo = <int, int>{
 
 double _sq(double x) => x * x;
 
+/* lot 280: the open data of IPMA travels its numbers as strings
+   ("38.7660"), the district list and the daily forecast both; the
+   tolerant reader takes a number or its text, null when the field
+   is absent or says nothing numeric. Pure and tested */
+double? numOrText(dynamic v) =>
+    v is num ? v.toDouble() : v is String ? double.tryParse(v) : null;
+
 Future<WeatherReading> _loadIpma(WeatherCity v) async {
   final dj = await _json(
       Uri.parse('https://api.ipma.pt/open-data/distrits-islands.json'));
@@ -690,8 +697,10 @@ Future<WeatherReading> _loadIpma(WeatherCity v) async {
   var bestScore = 1e9;
   for (final e in places) {
     final m = e as Map<String, dynamic>;
-    final dd = _sq((m['latitude'] as num).toDouble() - v.lat) +
-        _sq((m['longitude'] as num).toDouble() - v.lon);
+    final la = numOrText(m['latitude']);
+    final lo = numOrText(m['longitude']);
+    if (la == null || lo == null) continue;
+    final dd = _sq(la - v.lat) + _sq(lo - v.lon);
     if (dd < bestScore) {
       bestScore = dd;
       best = m;
@@ -705,17 +714,19 @@ Future<WeatherReading> _loadIpma(WeatherCity v) async {
   for (final e in list) {
     if (days.length >= 7) break;
     final m = e as Map<String, dynamic>;
+    /* IPMA answers -9.0 when its probability stays silent: the
+       negative answer keeps the bar of the day away */
+    final prob = numOrText(m['precipitaProb']);
     days.add(WeatherDay(
-        _ipmaToWmo[int.tryParse(m['idWeatherType'] as String? ?? '') ?? -1],
-        (double.tryParse(m['precipitaProb'] as String? ?? ''))?.round(),
-        (m['tMin'] as num?)?.toDouble(),
-        (m['tMax'] as num?)?.toDouble()));
+        _ipmaToWmo[(numOrText(m['idWeatherType']) ?? -1).round()],
+        (prob != null && prob >= 0) ? prob.round() : null,
+        numOrText(m['tMin']),
+        numOrText(m['tMax'])));
   }
   final d0 = list[0] as Map<String, dynamic>;
   return WeatherReading(
-      _ipmaToWmo[int.tryParse(d0['idWeatherType'] as String? ?? '') ?? -1] ??
-          3,
-      ((d0['tMin'] as num) + (d0['tMax'] as num)) / 2,
+      _ipmaToWmo[(numOrText(d0['idWeatherType']) ?? -1).round()] ?? 3,
+      ((numOrText(d0['tMin']) ?? 0) + (numOrText(d0['tMax']) ?? 0)) / 2,
       days);
 }
 
