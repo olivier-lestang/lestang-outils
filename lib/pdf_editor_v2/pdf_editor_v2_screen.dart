@@ -434,6 +434,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         onDragWindow: kDesktopWindow
             ? () => unawaited(windowManager.startDragging())
             : null,
+        onOpenToolbox: widget.onOpenToolbox,
         thumbOf: _doc == null ? null : _thumbOf,
         backstage: ButtonFile(
           translator: widget.translator,

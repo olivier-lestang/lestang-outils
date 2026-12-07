@@ -12,6 +12,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/launch_modes.dart'
+    show openToolboxLabel;
 import 'package:lestang_outils/pdf_editor_view/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_view/pdf_view_log.dart';
@@ -41,6 +43,7 @@ class PdfTitleBar extends StatelessWidget {
     required this.state,
     required this.actions,
     this.onDragWindow,
+    this.onOpenToolbox,
   });
 
   final Translator translator;
@@ -51,6 +54,9 @@ class PdfTitleBar extends StatelessWidget {
   /// Starts the window drag ( desktop only, the shell owns the
   /// window manager call ).
   final VoidCallback? onDragWindow;
+
+  /// Opens the tools window, null on the platforms without one.
+  final VoidCallback? onOpenToolbox;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +90,14 @@ class PdfTitleBar extends StatelessWidget {
         const SizedBox(width: 8),
         ThemeToggleButton(
             translator: t, palette: p, actions: a, dark: dark),
+        if (onOpenToolbox != null) ...[
+          const SizedBox(width: 4),
+          QatButton(
+              icon: Icons.widgets_outlined,
+              tooltip: openToolboxLabel(t.language),
+              palette: p,
+              onTap: onOpenToolbox!),
+        ],
         if (kDesktopWindow) ...[
           const SizedBox(width: 4),
           WindowControls(translator: t, palette: p, actions: a),

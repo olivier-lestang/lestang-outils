@@ -42,6 +42,7 @@ class PdfEditorShell extends StatelessWidget {
     required this.onToggleRail,
     required this.viewer,
     required this.onDragWindow,
+    this.onOpenToolbox,
     this.thumbOf,
     this.backstage,
   });
@@ -66,6 +67,9 @@ class PdfEditorShell extends StatelessWidget {
   final PdfViewer viewer;
   final VoidCallback? onDragWindow;
 
+  /// Opens the tools window, null on the platforms without one.
+  final VoidCallback? onOpenToolbox;
+
   /// Builds the thumbnail of a 1-based page for the rail, null when
   /// no renderer is available.
   final Widget Function(int page)? thumbOf;
@@ -80,6 +84,7 @@ class PdfEditorShell extends StatelessWidget {
         state: state,
         actions: actions,
         onDragWindow: onDragWindow,
+        onOpenToolbox: onOpenToolbox,
       ),
       PdfRibbon(
         translator: translator,

@@ -590,7 +590,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
        opens inside this window ( the web keeps its in-app card ) */
     if (!kIsWeb && !canSpawnDetachedProcess()) {
       if (path != null) pdfHandOver.value = path;
-      setState(() => _editor = true);
+      _setEditor(true);
       return;
     }
     final ok = await spawnEditorWindow(Platform.resolvedExecutable, path);
@@ -619,8 +619,22 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     if (!kIsWeb && canSpawnDetachedProcess()) {
       unawaited(spawnToolboxWindow(Platform.resolvedExecutable));
     } else if (!kIsWeb) {
-      setState(() => _editor = false);
+      _setEditor(false);
     }
+  }
+
+  /* lot 285: the editor draws its own frame ( lot 284 ), also when
+     it opens inside this window ( the mobile, a spawn that failed ):
+     the native title bar follows the role of the window, the
+     toolbox keeps it */
+  void _setEditor(bool editor) {
+    setState(() => _editor = editor);
+    if (kIsWeb ||
+        !(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      return;
+    }
+    unawaited(windowManager.setTitleBarStyle(
+        editor ? TitleBarStyle.hidden : TitleBarStyle.normal));
   }
 
   /* the registry key of the page [i] */
@@ -643,7 +657,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     /* lot 213: on the mobile no child process exists, the editor
        card of the toolbox switches this window to the editor */
     if (!kIsWeb && !canSpawnDetachedProcess() && _keyOf(i) == 'pdf-pages') {
-      setState(() => _editor = true);
+      _setEditor(true);
       return;
     }
     if (_navKey() == 'pdf-pages' && pdfPagesDirty.value) {
@@ -863,31 +877,22 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             Expanded(
               child: Scaffold(
                 backgroundColor: Colors.transparent,
-                /* lot 198: the editor window shows no side panel;
-                   since the lot 213 it carries its own bar:
-                   its title and the shortcut that opens the
-                   tools ( hidden on the web and on iOS, the two
-                   platforms without a tools window ); lot 214:
-                   the renamed titles */
+                /* lot 198: the editor window shows no side panel.
+                   lot 285: the v2 editor draws its own title bar
+                   ( lot 284 ), the root app bar stays to the
+                   toolbox, no double frame in the editor window;
+                   the shortcut that opens the tools moved to the
+                   title bar of the v2 editor ( hidden on the web
+                   and on iOS, the two platforms without a tools
+                   window ) */
                 appBar: _editor
-                    ? AppBar(
-                        backgroundColor: Colors.transparent,
-                        elevation: 0,
-                        title: Text(pdfEditorTitle(_language)),
-                        actions: [
-                          if (!kIsWeb && !Platform.isIOS)
-                            IconButton(
-                              tooltip: openToolboxLabel(_language),
-                              icon: const Icon(Icons.widgets_outlined),
-                              onPressed: _openToolbox,
-                            ),
-                        ],
-                      )
+                    ? null
                     : gradientAppBar(_toolTitle(translator, _navKey()),
                         translator,
                         onHome: _page != 0 ? () => _selectPage(0) : null),
                 body: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding:
+                      _editor ? EdgeInsets.zero : const EdgeInsets.all(14),
                   child: _currentPage(translator),
                 ),
               ),
@@ -905,7 +910,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     /* lot 193: the editor window shows the organiser only */
     if (_editor) {
       return PdfEditorV2Screen(translator,
-          onOpenToolbox: _openToolbox,
+          onOpenToolbox:
+              (!kIsWeb && !Platform.isIOS) ? _openToolbox : null,
           onLanguageChanged: _changeLanguage,
           onThemeModeChanged: _changeThemeMode);
     }
