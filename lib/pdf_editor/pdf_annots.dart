@@ -386,8 +386,8 @@ String newAnnotNm() {
      in two 24 bit chunks, the 32 bits of the first in two 16 */
   final a = hex(16) + hex(16), b = hex(16), c = hex(16), d = hex(16);
   final e = hex(24) + hex(24);
-  return '${a.substring(0, 8)}-${b}-4${c.substring(1)}'
-      '-${'89ab'[r.nextInt(4)]}${d.substring(1)}-${e';
+  return '${a.substring(0, 8)}-$b-4${c.substring(1)}'
+      '-${'89ab'[r.nextInt(4)]}${d.substring(1)}-${e}';
 }
 
 /// One literal string of the file: the parentheses and the backslash

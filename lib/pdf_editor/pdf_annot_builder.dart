@@ -24,8 +24,9 @@ String pdfAnnotDate(DateTime d) {
 String pdfAnnotDateUtc(DateTime d) {
   final u = d.toUtc();
   String two(int v) => v.toString().padLeft(2, '0');
-  return 'D:' + u.year.toString().padLeft(4, '0') + two(u.month) +
-      two(u.day) + two(u.hour) + two(u.minute) + two(u.second) + 'Z';
+  final y = u.year.toString().padLeft(4, '0');
+  return 'D:$y${two(u.month)}${two(u.day)}${two(u.hour)}'
+      '${two(u.minute)}${two(u.second)}Z';
 }
 
 /// One /Highlight annotation per line of the selection, the classic
