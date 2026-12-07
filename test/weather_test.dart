@@ -66,6 +66,30 @@ void main() {
     expect(privateSources, contains('wttr'));
   });
 
+  /* lot 279: the search of a city answers from the embedded list
+     of the world cities before any network: the accents fold, the
+     prefix ranks before the name that carries the query inside */
+  test('the search of a city answers from the embedded list', () {
+    final found = localCitySearch('par');
+    expect(found, isNotEmpty);
+    expect(found.first.name, 'Paris');
+    expect(found.first.country, 'FR');
+    /* the accent folds: Córdoba answers the plain keyboard */
+    final cordoba = localCitySearch('cordoba');
+    expect(cordoba, isNotEmpty);
+    expect(cordoba.first.name, 'Córdoba');
+    /* the empty query answers nothing */
+    expect(localCitySearch('  '), isEmpty);
+  });
+
+  /* lot 279: the horizon of Meteo France: the organism stands
+     behind four days, the reading never asks the endpoint past it */
+  test('the horizon of Meteo France reads four days', () {
+    expect(kMeteofranceHorizon, 4);
+    expect(openMeteoForecastDays('meteofrance'), 4);
+    expect(openMeteoForecastDays('forecast'), 7);
+  });
+
   /* the phase of the moon: the cycle starts on the new moon of
      January 2000, eight icons cut it, the lit face follows the
      cosine; the phase answers the whole Earth at once */
