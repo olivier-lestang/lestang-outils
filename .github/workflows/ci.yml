@@ -46,9 +46,10 @@ jobs:
           # every error and warning of the analyzer becomes a public
           # annotation of the run ( file, line, message ): nobody has
           # to download the logs to read a failure
-          # the first lines of the analyzer output become public error
-          # annotations of the run: nobody downloads the logs anymore
-          head -10 analyze.txt | while IFS= read -r l; do echo "::error ::$l"; done || true
+          # the diagnostics of the analyzer become public error
+          # annotations of the run ( 10 max per step ): nobody
+          # downloads the logs, the pub noise is skipped
+          grep -E '\.dart:|issues? found|^[[:space:]]*(error|warning|info)[[:space:]]' analyze.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           {
             echo "## flutter analyze"
             echo '```'
