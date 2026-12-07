@@ -1,3 +1,4 @@
+/* The builder of the annotations from the selection of the text
    ( lot 239 ): one /Highlight per line of the span. The line rects
    of selection.dart live in PDF page coordinates ( y up ) as
    [ left, top, right, bottom ], the /Rect of the annotation wants

@@ -1,3 +1,4 @@
+/* The native annotations of the PDF editor ( lot 236 ): the
    objects of the /Annots arrays of the pages, the true annotations
    of ISO 32000. Every reader lists them in its comment panel, they
    edit, they move, they carry an author and a date, they copy from
