@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../design_log.dart' show designDebugLog;
 import '../../file_channel/file_channel.dart';
 import '../../launch_modes.dart' show kNetWorkerArg;
 import '../domain/net_policy.dart';
@@ -129,7 +130,10 @@ Future<Map<String, dynamic>> _httpGet(
       return map;
     }
   } catch (e) {
-    return {'ok': false, 'error': '$e'};
+    /* lot 272: the transport itself failed ( a timeout, a
+       socket ), the error map wears its flag, the caller
+       keeps the chance of its host */
+    return {'ok': false, 'error': '$e', 'infra': true};
   }
 }
 
@@ -185,10 +189,21 @@ Future<void> _answerOne(File f, String workDir, String prefix, String token,
   }
 }
 
+/* lot 272: the loop of the worker wears its guard, an uncaught
+   error says its name in the design log then leaves ( the gate
+   respawns the child ), a death without a line names the job and
+   its memory ceiling */
+Future<void> runNetWorker(List<String> args) async {
+  await runZonedGuarded(() => _netWorkerLoop(args), (e, s) {
+    designDebugLog('net worker: unhandled ($e)');
+    exit(70);
+  });
+}
+
 /// Reads the requests of the in/ folder, answers in out/, forever.
 /// The loop wakes every 20 ms, exits on a stop file, and answers a
 /// pass in waves of eight parallel calls ( lot 210 ).
-Future<void> runNetWorker(List<String> args) async {
+Future<void> _netWorkerLoop(List<String> args) async {
   final workDir = args.isNotEmpty && args.first == kNetWorkerArg && args.length > 1
       ? args[1]
       : '';
@@ -204,6 +219,11 @@ Future<void> runNetWorker(List<String> args) async {
   inDir.createSync(recursive: true);
   outDir.createSync(recursive: true);
   final prefix = 'req-$token-';
+  /* lot 272: the boot says itself in the design log, a death
+     between the boot line and the next one names the killer (
+     the job and its ceiling ), an unhandled error says its name
+     before it leaves */
+  designDebugLog('net worker: boot ( pid $pid )');
   /* lot 210: one client for the life of the worker: its keep-alive
      pool carries the connections of the whole session, the dns
      lookup and the tls handshake of a host are paid once per

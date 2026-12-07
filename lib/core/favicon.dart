@@ -22,6 +22,7 @@
    would eat the icons — and one failure per session keeps the
    offline user away from the network.
    SPDX-License-Identifier: MIT. */
+import 'dart:async' show Completer, TimeoutException;
 import 'dart:convert' show base64, utf8;
 import 'dart:io';
 import 'dart:math' as math;
@@ -33,7 +34,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
 import 'package:lestang_outils/core/ico.dart';
 import 'package:lestang_outils/core/image_edge.dart' show imageEdgeOf;
-import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
+import 'package:lestang_outils/core/net_gate/net_gate.dart'
+    show NetException, netGate;
 import 'package:lestang_outils/core/raster.dart';
 
 /* lot 257: the page of a shortcut reads through a window: the icon
@@ -50,6 +52,12 @@ const int kFaviconMaxBytes = 2 * 1024 * 1024;
    and a small file that declares a giant one asks a decoder for
    gigabytes ( the decompression bomb ) */
 const int kIconMaxEdge = 1024;
+
+/* lot 272: the hosts walk behind a small gate: the tiles of a big
+   board ask their icons at once at the opening of the screen, the
+   wave of the lot 270 buried the worker under twenty five pages,
+   the walks queue like the waves of the smoke */
+const int kFaviconWalkLimit = 6;
 
 /* the icon links of a page, best first: the svg vector, then the
    apple-touch icons, then the sizes; every address resolved
@@ -192,12 +200,40 @@ bool looksLikeHtml(List<int> bytes) {
       .hasMatch(head);
 }
 
+/* lot 272: the failure of a transport ( a dead worker, a timeout,
+   a socket that never answered ) is not the verdict of a chain:
+   the host keeps its chance, the next screen walks it again */
+/// Whether [e] is the transport failing ( the host retries later ),
+/// not the chain refusing its site.
+bool faviconInfraFailure(Object e) =>
+    e is TimeoutException ||
+    e is SocketException ||
+    (e is NetException && e.infra);
+
 /* one favicon by domain on disk, the failures of the session are
    remembered to leave the network alone */
 class Favicons {
   final _paths = <String, String>{};
   final _failed = <String>{};
   final _busy = <String, Future<String?>>{};
+
+  /* lot 272: the walks queue behind the small gate of the wave */
+  int _walking = 0;
+  final _waiting = <Completer<void>>[];
+
+  Future<void> _enter() async {
+    if (_walking >= kFaviconWalkLimit) {
+      final c = Completer<void>();
+      _waiting.add(c);
+      await c.future;
+    }
+    _walking++;
+  }
+
+  void _leave() {
+    if (_walking > 0) _walking--;
+    if (_waiting.isNotEmpty) _waiting.removeAt(0).complete();
+  }
   /* the path of the cached png of a shortcut, null while
      unknown; lot 269: the smoke of the debug runs asks the
      network anyway ( fetchAnyway ), its walk refreshes the png
@@ -207,11 +243,26 @@ class Favicons {
     final host = Uri.tryParse(url)?.host ?? '';
     if (host.isEmpty) return null;
     if (_paths.containsKey(host)) return _paths[host];
-    if (_failed.contains(host)) return null;
+    /* lot 272: the memo answers the tiles, a refresh ( fetchAnyway )
+       retries the hosts that failed their walk */
+    if (!fetchAnyway && _failed.contains(host)) return null;
     return _busy.putIfAbsent(host, () async {
-      final path = await _fetch(host, url, fetchAnyway: fetchAnyway);
+      String? path;
+      var memo = true;
+      try {
+        /* lot 272: the walk waits its turn behind the small gate,
+           the wave of the tiles no longer buries the worker */
+        await _enter();
+        path = await _fetch(host, url, fetchAnyway: fetchAnyway);
+      } catch (e) {
+        /* the failure of a transport is not the verdict of a chain:
+           the host keeps its chance for the next screen */
+        memo = !faviconInfraFailure(e);
+      } finally {
+        _leave();
+      }
       _busy.remove(host);
-      if (path == null) _failed.add(host);
+      if (path == null && memo) _failed.add(host);
       return path;
     });
   }
@@ -256,6 +307,9 @@ class Favicons {
       /* lot 257: the refusal says why in the design log, the
          ladder of the last resort keeps its silence */
       designDebugLog('favicon: the page of $url refused ($e)');
+      /* lot 272: the failure of a transport rides up, the walk of
+         the host aborts without its verdict */
+      if (faviconInfraFailure(e)) rethrow;
       return (html: null, base: start, status: 0);
     }
   }
@@ -317,7 +371,10 @@ class Favicons {
         }
       }
       return null;
-    } catch (_) {
+    } catch (e) {
+      /* lot 272: the failure of a transport rides up, the host
+         keeps its chance for the next screen */
+      if (faviconInfraFailure(e)) rethrow;
       return null;
     }
   }
@@ -353,6 +410,8 @@ class Favicons {
       /* lot 257: a candidate that the policy or the cap refuses is
          the everyday life of the ladder, the design log says which */
       designDebugLog('favicon: candidate $u refused ($e)');
+      /* lot 272: the failure of a transport rides up */
+      if (faviconInfraFailure(e)) rethrow;
       return null;
     }
   }

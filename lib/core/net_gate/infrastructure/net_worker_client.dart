@@ -13,8 +13,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
+import '../../design_log.dart' show designDebugLog;
+
 import '../../file_channel/file_channel.dart';
 import '../../launch_modes.dart' show kNetWorkerArg;
+import '../../memory.dart';
 import '../../os_sandbox/os_sandbox.dart';
 import '../application/net_gate.dart';
 
@@ -69,6 +74,24 @@ class NetWorkerClient implements NetTransport {
         workDir: workDir.path, readDirs: const [], netAccess: true);
     final proc = await SandboxedProcess.start(
         profile, Platform.resolvedExecutable, [kNetWorkerArg, workDir.path, token]);
+    /* lot 272: the memory ceiling of the job mirrors the rule of
+       MakeJob ( the eighth of the ram, 1024-2048 in a debug
+       build, 256-1024 in a release ), the line frames the life
+       of the child when the log shows a death */
+    {
+      final total = systemMemory()?.totalBytes ?? 0;
+      final eighth = total ~/ (8 * 1024 * 1024);
+      final cap = kDebugMode
+          ? (eighth < 1024
+              ? 1024
+              : (eighth > 2048 ? 2048 : eighth))
+          : (eighth < 256
+              ? 256
+              : (eighth > 1024 ? 1024 : eighth));
+      designDebugLog('net worker: the job asks its ceiling at '
+          '$cap MB ( the machine answers '
+          '${total ~/ (1024 * 1024)} MB )');
+    }
     final client = NetWorkerClient._(proc, workDir.path, token);
     /* lot 206ter: the poll of the answers walks with the work: fast
        while calls wait, slow once idle */
@@ -155,6 +178,9 @@ class NetWorkerClient implements NetTransport {
   }
 
   Future<void> _die(String error) async {
+    /* lot 272: a death says itself in the design log, the boot
+       line and this line frame the life of the child */
+    designDebugLog('net worker: the client dies ($error)');
     /* lot 206ter: a dead client never wakes its poll again */
     _dead = true;
     _timer?.cancel();
@@ -212,7 +238,11 @@ class NetWorkerClient implements NetTransport {
       'anyStatus': anyStatus,
     });
     if (r['ok'] != true) {
-      throw NetException('net worker: ${r['error'] ?? 'failed'}');
+      /* lot 272: the failure of the transport ( a dead worker,
+         a timeout ) rides its flag, the verdicts keep their
+         silence */
+      throw NetException('net worker: ${r['error'] ?? 'failed'}',
+          infra: r['infra'] == true);
     }
     final body = r['body'];
     return NetResponse(
