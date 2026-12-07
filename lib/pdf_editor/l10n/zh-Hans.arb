@@ -300,5 +300,6 @@
   "pdf-bs-licence-note": "オープンソースコンポーネント: サードパーティのライセンスを参照。",
   "pdf-bs-compte-titre": "アカウント",
   "pdf-bs-stockage": "ストレージ",
-  "pdf-bs-stockage-valeur": "10 GB 中 4.2 GB を使用中"
+  "pdf-bs-stockage-valeur": "10 GB 中 4.2 GB を使用中",
+  "pdf-nav-sur-total": "共 {t} 页"
 }

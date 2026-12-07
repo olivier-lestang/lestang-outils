@@ -300,5 +300,6 @@
   "pdf-bs-licence-note": "Componentes de código abierto: ver las licencias de terceros.",
   "pdf-bs-compte-titre": "Cuenta",
   "pdf-bs-stockage": "Almacenamiento",
-  "pdf-bs-stockage-valeur": "4,2 GB de 10 GB usados"
+  "pdf-bs-stockage-valeur": "4,2 GB de 10 GB usados",
+  "pdf-nav-sur-total": "de {t}"
 }

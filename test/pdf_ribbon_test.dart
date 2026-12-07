@@ -175,9 +175,10 @@ Widget _host(Widget child) =>
     MaterialApp(home: Scaffold(body: child));
 
 Future<void> _wide(WidgetTester tester) async {
-  await tester.setSurfaceSize(const Size(1600, 600));
-  tester.addTearDown(
-      () => tester.setSurfaceSize(const Size(800, 600)));
+  tester.view.physicalSize = const Size(1600, 600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 }
 
 void main() {

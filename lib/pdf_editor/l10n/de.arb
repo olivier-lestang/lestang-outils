@@ -300,5 +300,6 @@
   "pdf-bs-licence-note": "Open-Source-Komponenten: siehe Drittanbieter-Lizenzen.",
   "pdf-bs-compte-titre": "Konto",
   "pdf-bs-stockage": "Speicher",
-  "pdf-bs-stockage-valeur": "4,2 GB von 10 GB verwendet"
+  "pdf-bs-stockage-valeur": "4,2 GB von 10 GB verwendet",
+  "pdf-nav-sur-total": "von {t}"
 }

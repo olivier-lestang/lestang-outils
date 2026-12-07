@@ -10,10 +10,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lestang_outils/pdf_editor_view/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
-import 'package:lestang_outils/pdf_editor_view/ribbon/ribbon_dispatch.dart';
-import 'package:lestang_outils/pdf_editor_view/ribbon/ribbon_layout.dart';
-import 'package:lestang_outils/pdf_editor_view/ribbon/ribbon_model.dart';
-import 'package:lestang_outils/pdf_editor_view/ribbon/ribbon_tab_strip.dart';
+import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_dispatch.dart';
+import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_layout.dart';
+import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_model.dart';
+import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_tab_strip.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];

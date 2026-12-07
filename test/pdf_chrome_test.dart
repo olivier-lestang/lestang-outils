@@ -170,11 +170,19 @@ PdfEditorViewState _state({bool modified = false}) => PdfEditorViewState(
 
 Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
+Future<void> _wide(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1400, 900);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   testWidgets('the title bar wears the app, the doc name and the QAT',
       (tester) async {
     final tr = Translator('fr');
     final a = _FakeActions();
+    await _wide(tester);
 
     await tester.pumpWidget(_host(PdfTitleBar(
       translator: tr,
@@ -212,6 +220,7 @@ void main() {
       (tester) async {
     final tr = Translator('fr');
     final a = _FakeActions();
+    await _wide(tester);
 
     await tester.pumpWidget(_host(PdfStatusBar(
       translator: tr,

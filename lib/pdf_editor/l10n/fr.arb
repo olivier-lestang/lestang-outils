@@ -300,5 +300,6 @@
   "pdf-bs-licence-note": "Composants open source : voir les licences tierces.",
   "pdf-bs-compte-titre": "Compte",
   "pdf-bs-stockage": "Stockage",
-  "pdf-bs-stockage-valeur": "4,2 Go sur 10 Go utilisés"
+  "pdf-bs-stockage-valeur": "4,2 Go sur 10 Go utilisés",
+  "pdf-nav-sur-total": "sur {t}"
 }

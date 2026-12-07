@@ -300,5 +300,6 @@
   "pdf-bs-licence-note": "開源元件：請參閱第三方授權。",
   "pdf-bs-compte-titre": "帳戶",
   "pdf-bs-stockage": "儲存空間",
-  "pdf-bs-stockage-valeur": "已使用 10 GB 中的 4.2 GB"
+  "pdf-bs-stockage-valeur": "已使用 10 GB 中的 4.2 GB",
+  "pdf-nav-sur-total": "計 {t} ページ"
 }

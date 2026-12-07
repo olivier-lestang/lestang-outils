@@ -1240,7 +1240,9 @@ class _PdfPagesScreenState extends State<PdfPagesScreen>
         _zoomStep(0.8);
         return;
       case 'b_hand':
-        _pickTool(PdfMarkTool.hand);
+        /* no dedicated pan tool: the hand is the default select mode */
+        _pickTool(PdfMarkTool.select);
+        pdfViewLog('hand: pan mode (select tool)');
         return;
       case 'b_deletePage':
         _deleteSelected();
@@ -1422,7 +1424,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen>
        20 px margin of the old card stays so the layout keeps its
        breath */
     final dark = Theme.of(context).brightness == Brightness.dark;
-    _dark = dark == Brightness.dark;
+    _dark = dark;
     final view = _viewState();
     /* lot 284: the window wears the mockup's frame: the title bar on
        top ( it steers the frameless window on the desktop ), the
@@ -1498,7 +1500,7 @@ class _PdfPagesScreenState extends State<PdfPagesScreen>
                                 style: const TextStyle(
                                     fontSize: kFsBody, color: Colors.grey))
                             : _recentList(t))),
-            ])),
+            ]))),
         PdfStatusBar(
             translator: t, dark: _dark, state: view, actions: this),
       ]),

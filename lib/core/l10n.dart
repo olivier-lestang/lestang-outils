@@ -780,6 +780,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': 'Compte',
     'pdf-bs-stockage': 'Stockage',
     'pdf-bs-stockage-valeur': '4,2 Go sur 10 Go utilisés',
+    'pdf-nav-sur-total': 'sur {t}',
   },
   'en': {
     'titre': 'Lestang - Boîte à outils',
@@ -1483,6 +1484,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': 'Account',
     'pdf-bs-stockage': 'Storage',
     'pdf-bs-stockage-valeur': '4.2 GB of 10 GB used',
+    'pdf-nav-sur-total': 'of {t}',
   },
   'es': {
     'titre': 'Lestang - Boîte à outils',
@@ -2186,6 +2188,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': 'Cuenta',
     'pdf-bs-stockage': 'Almacenamiento',
     'pdf-bs-stockage-valeur': '4,2 GB de 10 GB usados',
+    'pdf-nav-sur-total': 'de {t}',
   },
   'pt': {
     'titre': 'Lestang - Boîte à outils',
@@ -2889,6 +2892,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': 'Conta',
     'pdf-bs-stockage': 'Armazenamento',
     'pdf-bs-stockage-valeur': '4,2 GB de 10 GB usados',
+    'pdf-nav-sur-total': 'de {t}',
   },
   'it': {
     'titre': 'Lestang - Boîte à outils',
@@ -3592,6 +3596,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': 'Account',
     'pdf-bs-stockage': 'Archiviazione',
     'pdf-bs-stockage-valeur': '4,2 GB su 10 GB utilisés',
+    'pdf-nav-sur-total': 'di {t}',
   },
   'de': {
     'titre': 'Lestang - Boîte à outils',
@@ -4295,6 +4300,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': 'Konto',
     'pdf-bs-stockage': 'Speicher',
     'pdf-bs-stockage-valeur': '4,2 GB von 10 GB verwendet',
+    'pdf-nav-sur-total': 'von {t}',
   },
   'zh-Hans': {
     'titre': 'Lestang - Boîte à outils',
@@ -4998,6 +5004,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': 'アカウント',
     'pdf-bs-stockage': 'ストレージ',
     'pdf-bs-stockage-valeur': '10 GB 中 4.2 GB を使用中',
+    'pdf-nav-sur-total': '共 {t} 页',
   },
   'zh-Hant': {
     'titre': 'Lestang - Boîte à outils',
@@ -5701,6 +5708,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': '账户',
     'pdf-bs-stockage': '存储',
     'pdf-bs-stockage-valeur': '已使用 10 GB 中的 4.2 GB',
+    'pdf-nav-sur-total': '共 {t} 頁',
   },
   'ja': {
     'titre': 'Lestang - ツールボックス',
@@ -6404,6 +6412,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-bs-compte-titre': '帳戶',
     'pdf-bs-stockage': '儲存空間',
     'pdf-bs-stockage-valeur': '已使用 10 GB 中的 4.2 GB',
+    'pdf-nav-sur-total': '計 {t} ページ',
   },
 };
 

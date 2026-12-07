@@ -300,5 +300,6 @@
   "pdf-bs-licence-note": "开源组件：请参阅第三方许可证。",
   "pdf-bs-compte-titre": "账户",
   "pdf-bs-stockage": "存储",
-  "pdf-bs-stockage-valeur": "已使用 10 GB 中的 4.2 GB"
+  "pdf-bs-stockage-valeur": "已使用 10 GB 中的 4.2 GB",
+  "pdf-nav-sur-total": "共 {t} 頁"
 }
