@@ -13,7 +13,11 @@ import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart' show Printing;
+import 'package:lestang_outils/core/backup.dart' show saveBytes;
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pdf_default.dart'
+    show registerPdfReader;
 import 'package:lestang_outils/core/pdf_names.dart';
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
@@ -274,27 +278,110 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     }
   }
 
-  /* The business actions of the old editor ( save, print, exports,
-     marks ... ) walk the log door until their lot wires them. */
+  /* The business actions of the old editor ( exports, marks ... )
+     walk the log door until their lot wires them. */
   void _notWired(String what) => pdfViewLog('v2: $what not wired yet');
 
-  @override
-  Future<void> save() async => _notWired('save');
+  /* lot 286: the save leg of the File menu. The v2 editor holds no
+     marks yet, the save writes the original bytes of the active
+     document; the destination is always asked ( the shared helper
+     of lot 215 ), the app never writes over the file it reads.
+     A successful save clears the modified dot of the tab. */
+  Future<void> _saveCopy(String suggestedName) async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await File(d.path).readAsBytes();
+      final ok = await saveBytes(suggestedName, bytes);
+      if (ok) {
+        pdfViewLog('v2 save: ${d.path} -> $suggestedName');
+        if (mounted) setState(() => d.modified = false);
+      }
+    } catch (e) {
+      pdfViewLog('v2 save failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
-  Future<void> saveAs() async => _notWired('saveAs');
+  Future<void> save() async {
+    final d = _doc;
+    if (d == null) return;
+    await _saveCopy('${pdfFileBaseName(d.path)}.pdf');
+  }
 
   @override
-  Future<void> share() async => _notWired('share');
+  Future<void> saveAs() => save();
+
+  /* the save and the share wear one semantics ( lot 256 ): on the
+     mobile the shared helper routes the bytes through the system
+     share sheet, on the desktop the destination dialog answers */
+  @override
+  Future<void> share() => save();
 
   @override
-  Future<void> printDocument() async => _notWired('print');
+  Future<void> printDocument() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await File(d.path).readAsBytes();
+      await Printing.layoutPdf(
+          onLayout: (_) async => bytes,
+          name: '${pdfFileBaseName(d.path)}.pdf');
+    } catch (e) {
+      pdfViewLog('v2 print failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Future<void> exportOriginal() async {
+    final d = _doc;
+    if (d == null) return;
+    final t = widget.translator;
+    await _saveCopy(
+        '${pdfFileBaseName(d.path)}-${t('pdf-pages-organisé')}.pdf');
+  }
 
   @override
   Future<void> optimize() async => _notWired('optimize');
 
   @override
-  Future<void> makeDefault() async => _notWired('makeDefault');
+  Future<void> makeDefault() async {
+    final t = widget.translator;
+    final go = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: Text(t('pdf-pages-defaut')),
+                content: Text(t('pdf-pages-defaut-aide')),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.of(dialog).pop(false),
+                      child: Text(t('annuler'))),
+                  FilledButton(
+                      onPressed: () => Navigator.of(dialog).pop(true),
+                      child: Text(t('pdf-pages-defaut'))),
+                ]));
+    if (go != true || !mounted) return;
+    final done = await registerPdfReader();
+    if (!mounted) return;
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: Text(t('pdf-pages-defaut')),
+                content: Text(done
+                    ? t('pdf-pages-defaut-ok')
+                    : t('pdf-pages-defaut-echec')),
+                actions: [
+                  FilledButton(
+                      onPressed: () => Navigator.of(dialog).pop(),
+                      child: Text(t('oui'))),
+                ]));
+  }
 
   @override
   Future<void> openToolbox() async => widget.onOpenToolbox?.call();
@@ -322,9 +409,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   @override
   void showDiagnostics() => _notWired('showDiagnostics');
-
-  @override
-  Future<void> exportOriginal() async => _notWired('exportOriginal');
 
   @override
   Future<void> exportAnnotated() async => _notWired('exportAnnotated');
