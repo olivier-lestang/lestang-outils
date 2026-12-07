@@ -12,6 +12,9 @@
    out of reach inside the sandbox, the milestones of the child
    travel through its working folder and the client relays them
    at its death.
+   The lot 274 widens the voice: every request and every
+   answer of the loop travel the same road, the last line
+   names the work in flight when a silent death strikes.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -141,6 +144,28 @@ Future<Map<String, dynamic>> _httpGet(
   }
 }
 
+/* lot 274: the voice of the loop itself: every request and its
+   answer travel to the working folder with their hour, the
+   client relays them at the death and the last line names the
+   work in flight ( the milestones of the lot 273 never named
+   one ) */
+void _say(String workDir, String line) {
+  try {
+    File('$workDir/worker-dart.log').writeAsStringSync(
+        '${DateTime.now().toString().substring(11, 23)} $line\n',
+        mode: FileMode.append);
+  } catch (_) {
+    /* the voice never blocks the work */
+  }
+}
+
+/* lot 274: the first line of an error, short enough for a
+   log */
+String _firstLine(Object? e) {
+  final s = '$e'.split('\n').first.trim();
+  return s.length > 60 ? '${s.substring(0, 57)}...' : s;
+}
+
 /* lot 210: one request of a wave: the file dies in its own handler,
    the answer lands in out/ with its id, a half written request
    waits the next pass; the handler never throws, a wave of
@@ -167,6 +192,10 @@ Future<void> _answerOne(File f, String workDir, String prefix, String token,
       if (url is! String) {
         res = {'ok': false, 'error': 'no url'};
       } else {
+        /* lot 274: the request says itself before it walks,
+           the last line of the log names the call in flight
+           when the silent killer strikes */
+        _say(workDir, 'req $id $url');
         final h = r['headers'];
         final mb = r['maxBytes'];
         res = await _httpGet(
@@ -188,6 +217,13 @@ Future<void> _answerOne(File f, String workDir, String prefix, String token,
     res['token'] = token;
     File('$workDir/out/${responseFileName(token, id)}')
         .writeAsStringSync(encodeRequest(res));
+    /* lot 274: the answer says itself too, a req without
+       its res names the call that never came back */
+    if (res['ok'] == true) {
+      _say(workDir, 'res $id ok ${res['status']}');
+    } else {
+      _say(workDir, 'res $id err ${_firstLine(res['error'])}');
+    }
   } catch (_) {
     /* a half written request waits the next pass */
   }
