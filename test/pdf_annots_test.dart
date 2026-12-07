@@ -1,4 +1,3 @@
-/* The tests of the native annotations ( lot 236 ): the fixture is a
    one page file with a classic cross reference and one sticky note
    already in the /Annots array, the tests check the read back, the
    incremental write ( the original bytes never move, the update
@@ -44,7 +43,7 @@ void main() {
     for (final s in PdfAnnotSubtype.values) {
       expect(pdfAnnotSubtypeOf(pdfAnnotSubtypeName(s)), s);
     }
-    expect(pdfAnnotSubtypeOf('Ink'), isNull);
+    expect(pdfAnnotSubtypeOf('TrapNet'), isNull);
   });
 
   test('the sticky note of the fixture reads back', () {
@@ -194,7 +193,7 @@ void main() {
     expect(back.url, 'https://example.com');
     expect(
       PdfAnnot.fromMap(
-          {'subtype': 'Ink', 'page': 1, 'rect': [0, 0, 1, 1]}),
+          {'subtype': 'TrapNet', 'page': 1, 'rect': [0, 0, 1, 1]}),
       isNull,
     );
   });

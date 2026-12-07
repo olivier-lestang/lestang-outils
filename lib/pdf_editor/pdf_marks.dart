@@ -1,4 +1,3 @@
-/* The annotations of the PDF editor ( lot 172 ): the model of one
    mark lives in pure Dart, no widget and no plugin, the tests read
    it like the page model. A mark carries its kind ( text, rect,
    ellipse, line, highlight, freehand ), the number of the original
@@ -179,6 +178,13 @@ class PdfMarkModel {
      language instead of the plain line */
   final bool dashed;
 
+  /* lot 287: the metadata the export writes on the native
+     annotation ( ISO 32000-1 ): the author /T, the creation and
+     modification dates /CreationDate and /M ( UTC, the Z form ) */
+  final String? author;
+  final String? created;
+  final String? modified;
+
   const PdfMarkModel({
     required this.type,
     required this.page,
@@ -191,6 +197,9 @@ class PdfMarkModel {
     this.color = 0xffdc2626,
     this.fontSize = 14,
     this.dashed = false,
+    this.author,
+    this.created,
+    this.modified,
   });
 
   PdfMarkModel withBox({
@@ -213,6 +222,9 @@ class PdfMarkModel {
         color: color,
         fontSize: fontSize,
         dashed: dashed ?? this.dashed,
+        author: author,
+        created: created,
+        modified: modified,
       );
 
   PdfMarkModel moved(double dx, double dy) => withBox(
@@ -309,6 +321,9 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     color: m.color,
     fontSize: m.fontSize,
     dashed: m.dashed,
+    author: m.author,
+    created: m.created,
+    modified: m.modified,
   );
 }
 

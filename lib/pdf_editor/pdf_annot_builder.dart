@@ -1,4 +1,3 @@
-/* The builder of the annotations from the selection of the text
    ( lot 239 ): one /Highlight per line of the span. The line rects
    of selection.dart live in PDF page coordinates ( y up ) as
    [ left, top, right, bottom ], the /Rect of the annotation wants
@@ -16,6 +15,16 @@ String pdfAnnotDate(DateTime d) {
   String two(int v) => v.toString().padLeft(2, '0');
   return 'D:${u.year.toString().padLeft(4, '0')}${two(u.month)}'
       '${two(u.day)}${two(u.hour)}${two(u.minute)}${two(u.second)}';
+}
+
+/// The PDF date of [d] in UTC, the Z form of ISO 32000
+/// ( D:YYYYMMDDHHmmSSZ ): the annotations of the app carry UTC,
+/// every reader converts to the local zone of its machine.
+String pdfAnnotDateUtc(DateTime d) {
+  final u = d.toUtc();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return 'D:' + u.year.toString().padLeft(4, '0') + two(u.month) +
+      two(u.day) + two(u.hour) + two(u.minute) + two(u.second) + 'Z';
 }
 
 /// One /Highlight annotation per line of the selection, the classic
