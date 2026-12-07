@@ -14,6 +14,10 @@
    folder leaves, the check carries the commit of the child and
    the curve of the log names the ceiling of the job the day its
    cap kills.
+   The lot 274 adds the exit code of the corpse to the death
+   line: a native crash wears 0xC0000005, the guard of the
+   loop wears 70, and the requests of the child say themselves
+   in the same log.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -170,7 +174,13 @@ class NetWorkerClient implements NetTransport {
        respawns */
     if (r['alive'] != true) {
       onDied?.call();
-      await _die('worker died');
+      /* lot 274: the corpse answers before the handle leaves,
+         its exit code rides the check: a native crash wears
+         0xC0000005, the guard of the loop 70, the ceiling of
+         the job its own number */
+      final exit = r['exitCode'];
+      await _die(
+          exit is int ? 'worker died, exit $exit' : 'worker died');
       return;
     }
     /* lot 273: the commit of the child rides every check, the
