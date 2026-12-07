@@ -19,6 +19,7 @@ import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/card_registry.dart';
 import 'package:lestang_outils/core/desktop_shortcuts.dart';
 import 'package:lestang_outils/core/favicon_smoke.dart';
+import 'package:lestang_outils/core/favicon_trace.dart';
 import 'package:lestang_outils/core/launch_modes.dart';
 import 'package:lestang_outils/core/net_gate/net_gate.dart' show runNetWorker;
 import 'package:lestang_outils/core/database.dart' as db;
@@ -118,6 +119,13 @@ Future<void> main(List<String> args) async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
+
+  /* lot 270: the favicon trace of the debug runs, the smoke of
+     the lot 269 says which icons fail, the trace says where the
+     walk dies, the release ignores the argument */
+  if (kDebugMode && args.contains(kFaviconTraceArg)) {
+    exit(await runFaviconTrace());
+  }
 
   /* lot 269: the favicon smoke of the debug runs, the exe walks
      the hundred most visited sites and design-debug.log says
