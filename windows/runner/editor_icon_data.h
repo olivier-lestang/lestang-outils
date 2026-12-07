@@ -1,4 +1,4 @@
-/* The ico bytes of the editor icon ( lot 212 ): generated from
+/* The ico bytes of the editor icon ( lots 212 and 282 ): generated from
    assets/icon/app-icon-editor.svg by the icon pipeline of the
    repository ( rasterize, ico ), never edited by hand. The runner
    writes them once into the roaming folder of the user, the
