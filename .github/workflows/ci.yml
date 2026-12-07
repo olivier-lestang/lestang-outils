@@ -41,7 +41,7 @@ jobs:
       # the lines sit in the page, nobody downloads the logs
       - name: Analyze
         run: |
-          flutter analyze --no-fatal-infos > analyze.txt 2>&1 && rc=0 || rc=$?
+          flutter analyze --no-fatal-infos -r github > analyze.txt 2>&1 && rc=0 || rc=$?
           {
             echo "## flutter analyze"
             echo '```'
