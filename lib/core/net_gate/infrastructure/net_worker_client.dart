@@ -18,6 +18,9 @@
    line: a native crash wears 0xC0000005, the guard of the
    loop wears 70, and the requests of the child say themselves
    in the same log.
+   The lot 275 mends a flag: the death of a transport wears
+   its infra mark on every path, a dead worker never poisons
+   the memo of a host again.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -240,9 +243,11 @@ class NetWorkerClient implements NetTransport {
     _watchdog?.cancel();
     _timer = null;
     _watchdog = null;
-    /* lot 207: the pending calls read the true cause of death */
+    /* lot 207: the pending calls read the true cause of death;
+       lot 275: the death of a transport wears its infra flag,
+       a dead worker never poisons the memo of a host */
     for (final c in _pending.values) {
-      c.complete({'ok': false, 'error': error});
+      c.complete({'ok': false, 'error': error, 'infra': true});
     }
     _pending.clear();
     await process.kill();
@@ -255,8 +260,12 @@ class NetWorkerClient implements NetTransport {
     /* lot 207: a dead client completes at once, the caller never
        writes into the deleted working folder */
     if (_dead) {
+      /* lot 275: the death of the worker wears its infra flag
+         too, the chains never read a dead transport as their
+         own verdict, the memo of a host keeps its chance */
       return Future<Map<String, dynamic>>.value(
-          const <String, dynamic>{'ok': false, 'error': 'worker died'});
+          const <String, dynamic>{'ok': false, 'error': 'worker died',
+            'infra': true});
     }
     final id = ++_id;
     r['id'] = id;
