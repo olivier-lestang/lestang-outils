@@ -8,8 +8,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_dispatch.dart';
 import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_layout.dart';
 import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_model.dart';

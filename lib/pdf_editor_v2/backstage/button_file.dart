@@ -11,18 +11,18 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_view_log.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 import 'account/account_section.dart';
 import 'general/general_section.dart';
 import 'info/info_section.dart';
 import 'license/license_section.dart';
-import '../../pdf_editor_view/backstage/new/new_document.dart'
+import 'new/new_document.dart'
     show createBlankDocument;
-import '../../pdf_editor_view/backstage/open/recent_details.dart';
-import '../../pdf_editor_view/backstage/open/recent_documents.dart';
-import '../../pdf_editor_view/backstage/settings/settings_button.dart';
+import 'open/recent_details.dart';
+import 'open/recent_documents.dart';
+import 'settings/settings_button.dart';
 
 /// The red of the navigation rail ( the accent of the mockup ).
 const kBackstageNavColor = Color(0xFFD21339);

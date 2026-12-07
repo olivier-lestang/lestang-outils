@@ -8,8 +8,8 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'ribbon_dispatch.dart';
 import 'ribbon_model.dart';
 import 'ribbon_style.dart';

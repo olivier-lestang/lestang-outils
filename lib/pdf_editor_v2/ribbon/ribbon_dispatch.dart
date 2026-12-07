@@ -6,8 +6,8 @@
    ( debug runs alone ), so a maquette button is never a dead
    silent tap. SPDX-License-Identifier: MIT. */
 
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 
 /// The mockup button id of the active [toolName] of the editor
 /// state ( PdfMarkTool.select.name ... ), null when the tool has

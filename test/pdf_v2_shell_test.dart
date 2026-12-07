@@ -8,7 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_view.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2.dart';
 import 'package:lestang_outils/pdf_editor_v2/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/pdf_editor_v2/rail/side_rail.dart';
 import 'package:lestang_outils/pdf_editor_v2/shell/pdf_editor_shell.dart';

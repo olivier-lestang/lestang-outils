@@ -14,5 +14,5 @@ import 'package:lestang_outils/core/design_log.dart';
 /// alone, no full path inside [event].
 void pdfViewLog(String event) {
   if (!kDebugMode) return;
-  designDebugLog('pdf_editor_view: $event');
+  designDebugLog('pdf-editor-v2: $event');
 }

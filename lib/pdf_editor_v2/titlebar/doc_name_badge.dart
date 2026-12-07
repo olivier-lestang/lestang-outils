@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import '../ribbon/ribbon_style.dart';
 
 /// The document name plus the modified badge of the title bar.

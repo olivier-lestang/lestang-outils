@@ -21,9 +21,9 @@ import 'package:lestang_outils/core/pdf_default.dart'
 import 'package:lestang_outils/core/pdf_names.dart';
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_view_log.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 import 'package:window_manager/legacy.dart' show windowManager;
 
 import 'backstage/button_file.dart';

@@ -9,9 +9,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_state.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_view_log.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 import 'ribbon_category_widget.dart';
 import 'ribbon_layout.dart';
 import 'ribbon_model.dart';

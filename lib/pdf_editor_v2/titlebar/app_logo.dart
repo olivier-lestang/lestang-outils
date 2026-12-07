@@ -1,7 +1,8 @@
 /* Lot 284: the logo and the app name of the title bar, the first
    cluster of the mockup's header ( the red rounded square with the
-   white swoosh, then the name ). The SVG asset is the same one the
-   home screen preloads ( lot 147 ).
+   white swoosh, then the name ). Lot 286: the asset is the red
+   editor icon ( #D21339, the mockup's own logo ), not the blue app
+   icon of the home screen.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -26,7 +27,8 @@ class AppLogo extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(left: 10, right: 8),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        SvgPicture.asset('assets/icon/app-icon.svg', width: 22, height: 22),
+        SvgPicture.asset('assets/icon/app-icon-editor.svg',
+            width: 22, height: 22),
         const SizedBox(width: 8),
         Text(translator('pdf-tb-app'),
             style: ts(kFsBody,
