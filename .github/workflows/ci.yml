@@ -46,7 +46,7 @@ jobs:
           # every error and warning of the analyzer becomes a public
           # annotation of the run ( file, line, message ): nobody has
           # to download the logs to read a failure
-          sed -nE 's/^[[:space:]]*([A-Za-z]+)[[:space:]]+\u2022[[:space:]]+(.*)[[:space:]]+\u2022[[:space:]]+([^[:space:]]+\.dart):([0-9]+):([0-9]+)[[:space:]]+\u2022[[:space:]]+([A-Za-z0-9_]+)[[:space:]]*$/::\L\1\E file=\3,line=\4,col=\5::\2 [\6]/p' analyze.txt | grep -E '^::(error|warning)' || true
+          sed -nE '/\.dart:[0-9]+:[0-9]+/s/^[[:space:]]*([A-Za-z]+)[[:space:]]+(.*)[[:space:]]+([^[:space:]]+\.dart):([0-9]+):([0-9]+)[[:space:]]+([^[:space:]]+)[[:space:]]*$/::\L\1\E file=\3,line=\4,col=\5::\2 [\6]/p' analyze.txt | grep -E '^::(error|warning) ' || true
           {
             echo "## flutter analyze"
             echo '```'
