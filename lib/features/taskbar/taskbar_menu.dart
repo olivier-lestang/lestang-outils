@@ -8,7 +8,7 @@
    the glossary labels and the recent files, the test suite walks
    every line of it, the screens never wait on it.
    The platform doors, each with its own reach:
-     - Windows ( the lot 263 answers ): the runner owns the COM
+     - Windows ( the lot 281 answers ): the runner owns the COM
        jump list ( ICustomDestinationList ), one list per
        AppUserModel ID, the identity of the two roles already
        exists ( app_identity ); a file entry opens through the
@@ -24,7 +24,8 @@
      - iOS: the quick actions of the home screen ( four shown ),
        static and dynamic, the decision of the product waits.
    SPDX-License-Identifier: MIT. */
-import 'package:lestang_outils/core/launch_modes.dart' show kToolboxArg;
+import 'package:lestang_outils/core/launch_modes.dart'
+    show kCardArg, kToolboxArg;
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/domain/recent_files.dart'
     show recentLabel;
@@ -33,13 +34,10 @@ import 'package:lestang_outils/features/pdf_reading/domain/recent_files.dart'
 /// the ten last opened or converted files.
 const int kTaskbarRecentCap = 10;
 
-/// The argument that opens the toolbox on one card ( the lot 263
-/// wires the parsing ): the ids answer the card keys of the
-/// registry ( 'motdepasse', 'météo', 'raccourcis', 'pdf' ).
-const String kCardArg = '--card';
-
 /// The command line that opens the toolbox on [card]: a jump list
-/// entry relaunches the exe with this line.
+/// entry relaunches the exe with this line ( the lot 281 parses
+/// --card on the Dart side and on the runner side the COM door
+/// answers the channel ).
 String toolboxCardCommand(String card) => '$kToolboxArg $kCardArg $card';
 
 /// One line of the menu: a FILE entry opens its path through the

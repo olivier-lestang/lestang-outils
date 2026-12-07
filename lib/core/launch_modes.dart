@@ -31,6 +31,12 @@ const String kNewWindowArg = '--new-window';
 /// the toolbox is the secondary one.
 const String kToolboxArg = '--toolbox';
 
+/// The argument that names one card of the toolbox after it
+/// ( --card <id>, lot 281 ): the entries of the taskbar menu
+/// launch the exe with the toolbox argument plus this one, the
+/// ids answer the keys of the card registry.
+const String kCardArg = '--card';
+
 /// True when the args ask for the standalone PDF editor window.
 bool pdfEditorModeOf(List<String> args) => args.contains(kPdfEditorArg);
 
@@ -42,6 +48,31 @@ bool newWindowModeOf(List<String> args) => args.contains(kNewWindowArg);
 
 /// True when the args ask for the toolbox window ( lot 213 ).
 bool toolboxModeOf(List<String> args) => args.contains(kToolboxArg);
+
+/// The card the args ask for ( --card <id>, lot 281 ): the value
+/// right after the argument, null when the line ends with it or
+/// when the value stays empty.
+String? toolboxCardOf(List<String> args) {
+  final i = args.indexOf(kCardArg);
+  if (i < 0 || i + 1 >= args.length) return null;
+  final card = args[i + 1];
+  return card.isEmpty ? null : card;
+}
+
+/// The payload of the single instance channel of the tools when
+/// the second run asks for a card ( lot 281 ): the card argument
+/// line alone, the running toolbox reads it back.
+String cardHandOverPayload(String card) => '$kCardArg $card';
+
+/// The card a hand over payload carries ( lot 281 ), null when
+/// the payload is a file path or a plain focus request. The parser
+/// walks hand in hand with [cardHandOverPayload].
+String? cardOfHandOverPayload(String payload) {
+  const prefix = '$kCardArg ';
+  return payload.length > prefix.length && payload.startsWith(prefix)
+      ? payload.substring(prefix.length)
+      : null;
+}
 
 /// The main mode of the executable ( lot 213 ): the PDF editor is
 /// the main app on Windows, macOS, Linux and Android, so the

@@ -213,7 +213,14 @@ Future<void> main(List<String> args) async {
       final toolboxHandOver = PdfHandOver('-toolbox');
       if (toolboxHandOver.claim()) {
         toolboxHandOver.watch((path) async {
-          if (path.isNotEmpty) pdfHandOver.value = path;
+          /* lot 281: the payload of the tools channel carries the
+             card request of a taskbar entry or nothing at all */
+          final card = cardOfHandOverPayload(path);
+          if (card != null) {
+            cardRequest.value = card;
+          } else if (path.isNotEmpty) {
+            pdfHandOver.value = path;
+          }
           try {
             await windowManager.show();
             await windowManager.focus();
@@ -227,8 +234,16 @@ Future<void> main(List<String> args) async {
            its own AppUserModel ID, the entries that carry the
            --toolbox line already sit inside this role */
         unawaited(installTaskbarMenuFromPrefs());
+        /* lot 281: the taskbar menu asks for a card at the launch
+           ( --card <id> ), the shell walks to it once up */
+        final card = toolboxCardOf(args);
+        if (card != null) cardRequest.value = card;
       } else {
-        toolboxHandOver.handOver(arg ?? '');
+        /* lot 281: a taskbar entry while the toolbox runs hands
+           its card over, the running window walks to it */
+        final card = toolboxCardOf(args);
+        toolboxHandOver.handOver(
+            arg ?? (card != null ? cardHandOverPayload(card) : ''));
         exit(0);
       }
     }
@@ -390,6 +405,11 @@ PreferredSizeWidget gradientAppBar(String title, Translator translator,
       ],
     );
 
+/* lot 281: the card a taskbar entry or a second run asks for: the
+   toolbox shell listens and walks the panel to the card, the
+   request carries the key of the card registry */
+final ValueNotifier<String?> cardRequest = ValueNotifier<String?>(null);
+
 class LestangOutilsApp extends StatefulWidget {
   const LestangOutilsApp({super.key, this.pdfEditor = false});
 
@@ -518,6 +538,17 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     }
     final i = cardKeys.indexOf('pdf-pages');
     if (i >= 0 && _page != i) _selectPage(i);
+  }
+
+  /* lot 281: a taskbar entry or a second run asks for a card: the
+     request carries the key of the registry, the panel walks to
+     it. The editor window ignores it: its menu entries launch the
+     editor alone. */
+  void _takeCardRequest() {
+    final card = cardRequest.value;
+    if (card == null || _editor) return;
+    final i = cardKeys.indexOf(card);
+    if (i >= 0) _selectPage(i);
   }
 
   /* lot 198: opens the standalone editor window ( --pdf-editor ), on
@@ -676,6 +707,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     /* the system may hand a PDF over ( lot 178 ): the root walks
            to the card of the organiser, the screen takes the path */
         pdfHandOver.addListener(_takePdfHandOver);
+    /* lot 281: the taskbar menu ( or the hand over of a second
+       run ) asks for a card, the panel walks to it */
+    cardRequest.addListener(_takeCardRequest);
+    _takeCardRequest();
   }
 
   /* the hidden window works on nothing: the idle timer stops and
@@ -713,6 +748,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     _trimTimer?.cancel();
     _watchTimer?.cancel();
     pdfHandOver.removeListener(_takePdfHandOver);
+    cardRequest.removeListener(_takeCardRequest);
     _memoryCtl.dispose();
     super.dispose();
   }

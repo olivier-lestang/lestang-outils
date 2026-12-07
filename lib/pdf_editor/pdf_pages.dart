@@ -93,6 +93,7 @@ import 'package:lestang_outils/pdf_editor/pdf_annots.dart';
 import 'package:lestang_outils/pdf_editor/pdf_annot_builder.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
+import 'package:lestang_outils/features/taskbar/taskbar_install.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
     show logSecurityEvent, machineRamMb;
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart';
@@ -2065,8 +2066,16 @@ const VerticalDivider(width: 6),
     if (kIsWeb) return;
     final next = recentAdd(_recent, path);
     setState(() => _recent = next);
-    unawaited(SharedPreferences.getInstance().then((prefs) =>
-        prefs.setString(kRecentPrefKey, recentEncode(next))));
+    _persistRecents(next);
+  }
+
+  /* One list change stays in the preferences and refreshes the
+     taskbar menu at once ( lot 281 ): the jump list shows the
+     new recent file without a restart */
+  void _persistRecents(List<String> next) {
+    unawaited(SharedPreferences.getInstance()
+        .then((prefs) => prefs.setString(kRecentPrefKey, recentEncode(next)))
+        .then((_) => installTaskbarMenuFromPrefs()));
   }
 
   /* The recently opened files on the empty stage ( lot 186 ): a
@@ -2096,9 +2105,7 @@ const VerticalDivider(width: 6),
                         onPressed: () {
                           final next = recentRemove(_recent, p);
                           setState(() => _recent = next);
-                          unawaited(SharedPreferences.getInstance().then(
-                              (prefs) => prefs.setString(kRecentPrefKey,
-                                  recentEncode(next))));
+                          _persistRecents(next);
                         }),
                     onTap: _busy ? null : () => _openPath(p),
                   );
