@@ -46,7 +46,9 @@ jobs:
           # every error and warning of the analyzer becomes a public
           # annotation of the run ( file, line, message ): nobody has
           # to download the logs to read a failure
-          sed -nE '/\.dart:[0-9]+:[0-9]+/s/^[[:space:]]*([A-Za-z]+)[[:space:]]+(.*)[[:space:]]+([^[:space:]]+\.dart):([0-9]+):([0-9]+)[[:space:]]+([^[:space:]]+)[[:space:]]*$/::\L\1\E file=\3,line=\4,col=\5::\2 [\6]/p' analyze.txt | grep -E '^::(error|warning) ' || true
+          # the first lines of the analyzer output become public error
+          # annotations of the run: nobody downloads the logs anymore
+          head -10 analyze.txt | while IFS= read -r l; do echo "::error ::$l"; done || true
           {
             echo "## flutter analyze"
             echo '```'
