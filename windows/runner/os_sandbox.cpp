@@ -511,12 +511,10 @@ std::string StampNow() {
   return b;
 }
 
-/* One line from the stderr of a child ( lot 206vingtetunier ): the
-   confined child owns no console and its working folder may refuse
-   every write, the inherited pipe alone crosses the wall. The
-   prefix pipe| tells the words of a child from the lines the Dart
-   side relays. */
-void AppendChildLog(const std::string &line) {
+/* One line into the debug log of the run ( lot 276 ): the C++
+   side owns more than the words of the children, its own
+   observations land on the same road without the pipe prefix. */
+void AppendDebugLog(const std::string &line) {
   const std::wstring path = DebugLogPath();
   if (path.empty() || line.empty()) return;
   const HANDLE h =
@@ -525,11 +523,20 @@ void AppendChildLog(const std::string &line) {
                   FILE_ATTRIBUTE_NORMAL, nullptr);
   if (h == INVALID_HANDLE_VALUE) return;
   ::SetFilePointer(h, 0, nullptr, FILE_END);
-  const std::string stamped = StampNow() + "pipe| " + line + "\r\n";
+  const std::string stamped = StampNow() + line + "\r\n";
   DWORD written = 0;
   ::WriteFile(h, stamped.data(), static_cast<DWORD>(stamped.size()),
               &written, nullptr);
   ::CloseHandle(h);
+}
+
+/* One line from the stderr of a child ( lot 206vingtetunier ): the
+   confined child owns no console and its working folder may refuse
+   every write, the inherited pipe alone crosses the wall. The
+   prefix pipe| tells the words of a child from the lines the Dart
+   side relays. */
+void AppendChildLog(const std::string &line) {
+  AppendDebugLog("pipe| " + line);
 }
 
 /* The reader of the stderr pipe of one child ( lot 206vingtetunier
@@ -599,11 +606,11 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   si.StartupInfo.cb = sizeof(si);
   PROCESS_INFORMATION pi = {};
   SIZE_T attrSize = 0;
-  InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+  InitializeProcThreadAttributeList(nullptr, 2, 0, &attrSize);
   std::vector<BYTE> attrBuf(attrSize);
   auto *attrs =
       reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
-  if (!InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize)) {
+  if (!InitializeProcThreadAttributeList(attrs, 2, 0, &attrSize)) {
     g_spawnFailure = "the attribute list refused (code " +
                      std::to_string(GetLastError()) + ")";
     return 0;
@@ -621,6 +628,31 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     DeleteProcThreadAttributeList(attrs);
     return 0;
   }
+  /* lot 276: the strict hands of the container open. The witness of
+     the lot 274 read the exit code of the silent death of the net
+     worker: 3221225480, 0xC0000008, STATUS_INVALID_HANDLE. A
+     process born inside an AppContainer wears the strict handle
+     checks of Windows by default: every stale handle of the native
+     layers ( the overlapped sockets of the vm, the waits of the
+     engine ) raises a fatal exception where the same code outside
+     the container answers a silent failed call ( the bug
+     dart-lang/sdk#65125 reads the same code, the vm of dart dies
+     the same death inside the execution container of Microsoft ).
+     The policy was never a wall of this sandbox: the container,
+     the low integrity and the job stay, the child answers the
+     lenient semantics its runtime was built for. */
+  DWORD64 mitigation =
+      PROCESS_CREATION_MITIGATION_POLICY_STRICT_HANDLE_CHECKS_ALWAYS_OFF;
+  if (!UpdateProcThreadAttribute(
+          attrs, 0, PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, &mitigation,
+          sizeof(mitigation), nullptr, nullptr)) {
+    /* best effort: a Windows that refuses the relaxed policy keeps
+       the child of today, the refusal says itself in the log and
+       the witness below tells the truth of every spawn */
+    AppendDebugLog("sandbox: the mitigation policy refused (code " +
+                   std::to_string(GetLastError()) + ")");
+  }
+
   /* lot 206quinquier: the attribute list travels WITH the startup
      info. The list was built and filled since the lot 204 but
      never attached: si.lpAttributeList stayed null, the
@@ -682,6 +714,23 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     return 0;
   }
   CloseHandle(pi.hThread);
+  /* lot 276: the parent reads the strict handle policy of the child
+     right after its birth, one line lands in the debug log of the
+     run at every spawn: a child that still wears the strict hands
+     answers "on" and the next death keeps its old meaning, a
+     relaxed child answers "off" and a death after it breaks the
+     theory of the lot */
+  PROCESS_MITIGATION_STRICT_HANDLE_CHECK_POLICY strict = {};
+  if (GetProcessMitigationPolicy(pi.hProcess, ProcessStrictHandleCheckPolicy,
+                                 &strict, sizeof(strict))) {
+    AppendDebugLog(
+        std::string("sandbox: the child wears strict handles: ") +
+        (strict.RaiseExceptionOnInvalidHandleReference ? "on" : "off"));
+  } else {
+    AppendDebugLog("sandbox: the strict handle state of the child refused (" +
+                   std::to_string(GetLastError()) + ")");
+  }
+
   /* lot 206quater: the handle of the child and of its job stay in
      the table, the checks and the kills name the process itself,
      the pid only finds the entry; the graves of the dead children

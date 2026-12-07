@@ -120,6 +120,23 @@ int RunHeadlessWorker(const std::vector<std::string>& args) {
   const std::wstring wide_work = WideOf(work_dir);
   WorkerCppLog(wide_work, "cpp up: worker mode, " +
                               std::to_string(args.size()) + " args");
+  /* lot 276: the child says the state of its own strict hands at
+     its boot, the parent relays the words at its death ( the
+     design log of the run never reaches a confined child ): the
+     witness of the lot 274 read the exit code of the silent
+     death, 3221225480, 0xC0000008, and the lot 276 relaxes the
+     strict handle checks at the spawn. A death after an "off"
+     breaks the theory of the lot, a death after an "on" tells
+     that the spawn never relaxed them */
+  PROCESS_MITIGATION_STRICT_HANDLE_CHECK_POLICY strict = {};
+  if (GetProcessMitigationPolicy(GetCurrentProcess(),
+                                 ProcessStrictHandleCheckPolicy, &strict,
+                                 sizeof(strict))) {
+    WorkerCppLog(
+        wide_work,
+        std::string("cpp strict handles: ") +
+            (strict.RaiseExceptionOnInvalidHandleReference ? "on" : "off"));
+  }
   /* lot 206vingtdeuxier: the stderr of the confined child rides
      the inherited pipe of the spawn alone, the CRT of the child
      adopted its handles at its birth and the engine, the Dart VM
