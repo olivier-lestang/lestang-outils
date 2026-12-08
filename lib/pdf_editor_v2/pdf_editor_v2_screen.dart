@@ -29,6 +29,8 @@ import 'package:lestang_outils/pdf_editor/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_editor/pdf_stamper.dart'
     show stampAnnotsTask;
+import 'package:lestang_outils/pdf_editor/pdf_print.dart'
+    show PdfPrintSelectionDialog;
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
@@ -56,7 +58,8 @@ import 'viewer/pdf_viewer.dart';
 
 /// One open document of the tab strip.
 class _V2Doc {
-  _V2Doc(this.path, this.name, this.pageCount, this.sizeLabel, this.sizes)
+  _V2Doc(this.path, this.name, this.pageCount, this.sizeLabel, this.sizes,
+      {this.isProtected = false})
       : currentPage = 1,
         sel = List.filled(pageCount, false);
 
@@ -71,6 +74,9 @@ class _V2Doc {
   bool modified = false;
   final MarksStore marks = MarksStore();
   int savedMarks = 0;
+
+  /// Opened through a password ( lot 291 ).
+  bool isProtected;
 
   /// The selection flag of every page tile ( lot 288 ).
   List<bool> sel;
@@ -178,7 +184,18 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     setState(() => _busy = true);
     try {
       final client = await _ensureClient();
-      final wdoc = client == null ? null : await client.open(path);
+      var wdoc = client == null ? null : await client.open(path);
+      /* lot 291: a refused open may be a protected document, the
+         password dialog answers, three tries at most */
+      var isProtected = false;
+      var tries = 0;
+      while (wdoc == null && client != null && mounted && tries < 3) {
+        final pwd = await _askPassword(again: tries > 0);
+        if (pwd == null || pwd.isEmpty) break;
+        tries++;
+        wdoc = await client.open(path, password: pwd);
+        isProtected = wdoc != null;
+      }
       if (wdoc == null) {
         pdfViewLog('open refused by the worker: $path');
         return;
@@ -193,7 +210,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       }
       final bytes = await File(path).length();
       final doc = _V2Doc(path, pdfFileBaseName(path), wdoc.pageCount,
-          _sizeLabel(bytes), wdoc.sizes);
+          _sizeLabel(bytes), wdoc.sizes,
+          isProtected: isProtected);
       setState(() {
         _docs.add(doc);
         _active = _docs.length - 1;
@@ -205,6 +223,49 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// The password dialog of a protected document ( lot 291 ): the
+  /// password stays in memory, it never lands on disk.
+  Future<String?> _askPassword({bool again = false}) async {
+    final t = widget.translator;
+    final ctrl = TextEditingController();
+    final r = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: Text(t('pdf-pass-titre')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              autofocus: true,
+              onSubmitted: (_) => Navigator.of(c).pop(ctrl.text),
+            ),
+            if (again)
+              Text(t('pdf-pass-erreur'),
+                  style: const TextStyle(
+                      color: Colors.red, fontSize: 11)),
+            Text(t('pdf-pass-note'),
+                style: const TextStyle(fontSize: 10)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(null),
+            child: Text(t('annuler')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(ctrl.text),
+            child: Text(t('oui')),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    return r;
   }
 
   @override
@@ -335,6 +396,28 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           _panel = RailPanel.bookmarks;
           _railOn = true;
         });
+        unawaited(_loadOutline());
+        break;
+      case 'b_commentList':
+        setState(() {
+          _panel = RailPanel.comments;
+          _railOn = true;
+        });
+        break;
+      case 'b_layoutSingle':
+        setLayoutMode(0);
+        break;
+      case 'b_layoutTwo':
+        setLayoutMode(1);
+        break;
+      case 'b_layoutContinuous':
+        setLayoutMode(2);
+        break;
+      case 'b_zoomIn':
+        zoomDelta(10);
+        break;
+      case 'b_zoomOut':
+        zoomDelta(-10);
         break;
       case 'b_fitWidth':
         fitWidth();
@@ -537,16 +620,50 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   @override
   Future<void> share() => save();
 
+  /* lot 291: the print dialog of lot 227 owns the page choice, the
+     picked pages assemble through the lot 288 assembler, the
+     annotated copy prints when the document carries marks. */
   @override
   Future<void> printDocument() async {
     final d = _doc;
     if (d == null || _busy) return;
+    final client = await _ensureClient();
+    if (client == null) return;
     setState(() => _busy = true);
     try {
-      final bytes = await File(d.path).readAsBytes();
-      await Printing.layoutPdf(
-          onLayout: (_) async => bytes,
-          name: '${d.name}.pdf');
+      var path = d.path;
+      var opened = false;
+      if (d.marks.count > 0) {
+        final annotated = await _annotatedBytes(d);
+        if (annotated != null) {
+          path = '${Directory.systemTemp.path}/lestang-v2-print-'
+              '${DateTime.now().millisecondsSinceEpoch}.pdf';
+          await File(path).writeAsBytes(annotated, flush: true);
+          opened = await client.open(path) != null;
+          if (!opened) path = d.path;
+        }
+      }
+      try {
+        final t = widget.translator;
+        final selection = await showDialog<Set<int>>(
+          context: context,
+          builder: (c) => PdfPrintSelectionDialog(
+            translator: t.call,
+            pageCount: d.pageCount,
+            thumbnail: (i) => client.renderJpeg(path, i + 1, 0.25),
+          ),
+        );
+        if (selection == null || selection.isEmpty) return;
+        final order = [...selection]..sort();
+        final bytes = await compute(assemblePagesTask, (
+          [await File(path).readAsBytes()],
+          [for (final i in order) [0, i + 1, 0]],
+        ));
+        await Printing.layoutPdf(
+            onLayout: (_) async => bytes, name: '${d.name}.pdf');
+      } finally {
+        if (opened) unawaited(client.closeDoc(path));
+      }
     } catch (e) {
       pdfViewLog('v2 print failed: $e');
     } finally {
@@ -945,7 +1062,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       zoomPercent: _zoom,
       currentPage: d?.currentPage ?? 1,
       fileSizeLabel: d?.sizeLabel ?? '',
-      isProtected: false,
+      isProtected: d?.isProtected ?? false,
       interfaceLang: widget.translator.language,
     );
   }
