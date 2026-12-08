@@ -10,11 +10,20 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
+import 'package:lestang_outils/core/style.dart';
 
 /// The accent red of the PDF editor ( lot 294 ): the seed of the
 /// editor window theme AND the accent of its light palette,
 /// one constant for both.
 const int kEditorAccentSeed = 0xFFD21339;
+
+/// The one size of the icons of the status bar ( lot 295 ): the
+/// whole row wears the same glyph size.
+const double kStatusIcon = 14.0;
+
+/// The one text style of the status bar ( lot 295 ): same font,
+/// same size, same colour on the whole row, the clusters read it.
+TextStyle statusText(EditorPalette p) => ts(kFsMicro, color: p.text2);
 
 /// The colors of the editor window in one brightness.
 class EditorPalette {
@@ -77,7 +86,10 @@ EditorPalette editorPalette(bool dark) => dark
         border: Color(0xFFE3E6EB),
         borderStrong: Color(0xFFD4D8DE),
         chrome: Color(0xFFFFFFFF),
-        strip: Color(0xFFF5F6F8),
-        hover: Color(0xFFE9EDF2),
+        /* lot 295: the strip bands ( ribbon tab strip, document
+           tabs, status bar ) walk a step down from the near-white
+           #F5F6F8, the hover follows to stay readable on them */
+        strip: Color(0xFFECEEF2),
+        hover: Color(0xFFE2E6EC),
         canvas: Color(0xFF525659),
       );

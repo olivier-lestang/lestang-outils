@@ -10,16 +10,25 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 
+import 'author_field.dart';
+
 /// The General section of the backstage.
 class GeneralSection extends StatelessWidget {
   const GeneralSection({
     super.key,
     required this.translator,
     required this.state,
+    required this.author,
+    required this.onAuthor,
   });
 
   final Translator translator;
   final PdfEditorViewState state;
+
+  /// Lot 295: the author the annotations carry, the field of this
+  /// section edits it.
+  final String author;
+  final ValueChanged<String> onAuthor;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +41,11 @@ class GeneralSection extends StatelessWidget {
                 fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const SizedBox(height: 18),
         _row(t('pdf-tb-langue'), state.interfaceLang),
+        AuthorField(
+          translator: t,
+          author: author,
+          onAuthor: onAuthor,
+        ),
         _row(t('pdf-bs-unites'), t('pdf-bs-unites-valeur')),
         _row(t('pdf-bs-maj'), t('pdf-bs-maj-valeur')),
         const SizedBox(height: 10),

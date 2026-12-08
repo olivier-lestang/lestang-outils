@@ -4,14 +4,32 @@
    the tap hits, the select tool picks and moves the marks. The pan
    handlers stay null in the plain select mode so the page keeps
    scrolling under the finger.
+   Lot 295: the stage factor runs from PDF points to pixels ( it
+   was inverted, a drawn box landed small and near the top left
+   corner and the hit test missed it ), the drawing tools wear
+   the precise cross of the mouse, the text tool drags a
+   transparent box and asks its words inside, the hover of a mark
+   shows its author, and the selection counts inside the page.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
 
+import '../editor_style.dart';
 import 'marks_store.dart';
+
+/// The default box of a text mark the plain tap drops, in PDF
+/// points ( a drag draws its own box ).
+const double kTextMarkDefaultW = 220.0;
+
+/// The default height of the box of the plain tap.
+const double kTextMarkDefaultH = 28.0;
+
+/// The width the author tip asks for, stage pixels.
+const double kAuthorTipW = 150.0;
 
 /// The interactive marks layer of one page.
 class MarksOverlay extends StatefulWidget {
@@ -36,12 +54,18 @@ class MarksOverlay extends StatefulWidget {
   final double pdfH;
   final String tool;
   final List<PdfMarkModel> marks;
+
+  /// The index of the selected mark INSIDE [marks] ( the list of
+  /// the page ), -1 when none: the store owns the global index.
   final int selected;
   final void Function(PdfMarkModel) onAdd;
   final void Function(double, double) onEraseAt;
   final void Function(int) onSelect;
   final void Function(double, double) onMoveSelected;
-  final void Function(double, double) onTextAt;
+
+  /// Asks the words of a text mark inside a box ( PDF points, the
+  /// drag passes its box, the plain tap the default box ).
+  final void Function(double x, double y, double w, double h) onTextAt;
   final void Function() onEditText;
 
   @override
@@ -54,56 +78,149 @@ class _MarksOverlayState extends State<MarksOverlay> {
   double _x1 = 0, _y1 = 0, _mx = 0, _my = 0;
   final List<double> _points = [];
   PdfMarkModel? _draft;
-  double _fx = 1, _fy = 1;
+
+  /* lot 295: stage pixels per PDF point, both axes: the pointer
+     divides, the painter multiplies, one factor each way */
+  double _sx = 1, _sy = 1;
+  double _w = 0;
+
+  /* lot 295: the author tip follows the hover, anchored where the
+     hover of the mark begins */
+  String? _hoverAuthor;
+  bool _hoverHit = false;
+  double _hoverX = 0, _hoverY = 0;
 
   bool get _draws => widget.tool != 'select' && widget.tool != 'hand';
 
   bool get _canMove => widget.tool == 'select' && widget.selected >= 0;
 
-  double _px(Offset o) => o.dx * _fx;
+  double _px(Offset o) => o.dx / _sx;
 
-  double _py(Offset o) => o.dy * _fy;
+  double _py(Offset o) => o.dy / _sy;
 
   @override
   Widget build(BuildContext context) {
+    final p = editorPalette(
+        Theme.of(context).brightness == Brightness.dark);
     return LayoutBuilder(builder: (context, constraints) {
-      _fx = constraints.maxWidth > 0
-          ? widget.pdfW / constraints.maxWidth
+      _sx = constraints.maxWidth > 0
+          ? constraints.maxWidth / widget.pdfW
           : 1;
-      _fy = constraints.maxHeight > 0
-          ? widget.pdfH / constraints.maxHeight
+      _sy = constraints.maxHeight > 0
+          ? constraints.maxHeight / widget.pdfH
           : 1;
-      return GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onPanStart: _draws
-            ? _onPanStart
-            : _canMove
-                ? _onMoveStart
-                : null,
-        onPanUpdate: _draws
-            ? _onPanUpdate
-            : _canMove
-                ? _onMoveUpdate
-                : null,
-        onPanEnd: _draws
-            ? _onPanEnd
-            : _canMove
-                ? _onMoveEnd
-                : null,
-        onTapUp: _onTapUp,
-        onDoubleTap: widget.tool == 'select' ? _onDoubleTap : null,
-        child: CustomPaint(
-          painter: _MarksPainter(
-            marks: widget.marks,
-            selected: widget.selected,
-            draft: _draft,
-            fx: _fx,
-            fy: _fy,
-          ),
-          child: const SizedBox.expand(),
+      _w = constraints.maxWidth;
+      return MouseRegion(
+        cursor: _cursor,
+        onHover: _onHover,
+        onExit: (_) => _clearHover(),
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onPanStart: _draws
+              ? _onPanStart
+              : _canMove
+                  ? _onMoveStart
+                  : null,
+          onPanUpdate: _draws
+              ? _onPanUpdate
+              : _canMove
+                  ? _onMoveUpdate
+                  : null,
+          onPanEnd: _draws
+              ? _onPanEnd
+              : _canMove
+                  ? _onMoveEnd
+                  : null,
+          onTapUp: _onTapUp,
+          onDoubleTap: widget.tool == 'select' ? _onDoubleTap : null,
+          child: Stack(children: [
+            CustomPaint(
+              painter: _MarksPainter(
+                marks: widget.marks,
+                selected: widget.selected,
+                draft: _draft,
+                sx: _sx,
+                sy: _sy,
+              ),
+              child: const SizedBox.expand(),
+            ),
+            if (_hoverAuthor != null) _authorTip(p),
+          ]),
         ),
       );
     });
+  }
+
+  /* lot 295: the drawing tools wear the thin cross, the select
+     tool moves the mark under the pointer, the plain stage keeps
+     the arrow of the platform */
+  MouseCursor get _cursor {
+    if (_draws) return SystemMouseCursors.precise;
+    if (widget.tool == 'select' && _hoverHit) {
+      return SystemMouseCursors.move;
+    }
+    return SystemMouseCursors.basic;
+  }
+
+  void _onHover(PointerHoverEvent e) {
+    final x = _px(e.localPosition), y = _py(e.localPosition);
+    var hit = false;
+    String? author;
+    for (var i = widget.marks.length - 1; i >= 0; i--) {
+      if (widget.marks[i].hits(x, y)) {
+        hit = true;
+        final a = widget.marks[i].author;
+        author = a == null || a.isEmpty ? null : a;
+        break;
+      }
+    }
+    if (hit == _hoverHit && author == _hoverAuthor) return;
+    setState(() {
+      _hoverHit = hit;
+      _hoverAuthor = author;
+      _hoverX = e.localPosition.dx;
+      _hoverY = e.localPosition.dy;
+    });
+  }
+
+  void _clearHover() {
+    if (_hoverAuthor == null && !_hoverHit) return;
+    setState(() {
+      _hoverAuthor = null;
+      _hoverHit = false;
+    });
+  }
+
+  /* the name of the author rides near the pointer while it stays
+     on the mark: the standard /T the save writes, shown the way
+     the readers do */
+  Widget _authorTip(EditorPalette p) {
+    final top = _hoverY >= 34 ? _hoverY - 30 : _hoverY + 14;
+    final maxLeft = _w > kAuthorTipW ? _w - kAuthorTipW : 0.0;
+    var left = _hoverX + 12;
+    if (left > maxLeft) left = maxLeft;
+    if (left < 0) left = 0;
+    return Positioned(
+      left: left,
+      top: top,
+      child: IgnorePointer(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: p.chrome,
+            border: Border.all(color: p.borderStrong),
+            borderRadius: BorderRadius.circular(4),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 4),
+            ],
+          ),
+          child: Text(_hoverAuthor!,
+              style: TextStyle(fontSize: kAuthorTipFs, color: p.text)),
+        ),
+      ),
+    );
   }
 
   void _onPanStart(DragStartDetails d) {
@@ -158,8 +275,15 @@ class _MarksOverlayState extends State<MarksOverlay> {
     _drawing = false;
     final m = _draft;
     _draft = null;
-    if (m != null) widget.onAdd(m);
     setState(() {});
+    if (m == null) return;
+    if (widget.tool == 'text') {
+      /* lot 295: the text tool draws its transparent box, the
+         words ask inside it */
+      widget.onTextAt(m.x, m.y, m.w, m.h);
+    } else {
+      widget.onAdd(m);
+    }
   }
 
   void _onMoveStart(DragStartDetails d) {
@@ -182,7 +306,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
     final x = _px(d.localPosition), y = _py(d.localPosition);
     switch (widget.tool) {
       case 'text':
-        widget.onTextAt(x, y);
+        widget.onTextAt(x, y, kTextMarkDefaultW, kTextMarkDefaultH);
         break;
       case 'eraser':
         widget.onEraseAt(x, y);
@@ -209,6 +333,9 @@ class _MarksOverlayState extends State<MarksOverlay> {
   }
 }
 
+/// The size of the words of the author tip.
+const double kAuthorTipFs = 11.0;
+
 /// Paints the marks of the page and the live draft of the drag,
 /// scaled from the PDF points to the stage pixels.
 class _MarksPainter extends CustomPainter {
@@ -216,15 +343,15 @@ class _MarksPainter extends CustomPainter {
     required this.marks,
     required this.selected,
     required this.draft,
-    required this.fx,
-    required this.fy,
+    required this.sx,
+    required this.sy,
   });
 
   final List<PdfMarkModel> marks;
   final int selected;
   final PdfMarkModel? draft;
-  final double fx;
-  final double fy;
+  final double sx;
+  final double sy;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -238,21 +365,27 @@ class _MarksPainter extends CustomPainter {
       {bool live = false}) {
     final paint = Paint()
       ..color = Color(m.color).withValues(alpha: live ? 0.6 : 1.0)
-      ..strokeWidth = kMarkStroke * fx
+      ..strokeWidth = kMarkStroke * sx
       ..style = PaintingStyle.stroke;
-    final rect = Rect.fromLTWH(m.x * fx, m.y * fy, m.w * fx, m.h * fy);
+    final rect = Rect.fromLTWH(m.x * sx, m.y * sy, m.w * sx, m.h * sy);
     switch (m.type) {
       case PdfMarkType.text:
       case PdfMarkType.stamp:
+        if (live && m.type == PdfMarkType.text && m.text.isEmpty) {
+          /* lot 295: the draft of the text tool shows the
+             transparent box the drag draws */
+          canvas.drawRect(rect, paint);
+          break;
+        }
         final tp = TextPainter(
           text: TextSpan(
             text: m.text,
             style:
-                TextStyle(color: Color(m.color), fontSize: m.fontSize * fy),
+                TextStyle(color: Color(m.color), fontSize: m.fontSize * sy),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
-        tp.paint(canvas, Offset(m.x * fx, m.y * fy));
+        tp.paint(canvas, Offset(m.x * sx, m.y * sy));
         if (m.type == PdfMarkType.stamp) canvas.drawRect(rect, paint);
         break;
       case PdfMarkType.rect:
@@ -267,8 +400,8 @@ class _MarksPainter extends CustomPainter {
         final pts = m.points.length >= 4
             ? m.points
             : [m.x, m.y, m.x + m.w, m.y + m.h];
-        final p1 = Offset(pts[0] * fx, pts[1] * fy);
-        final p2 = Offset(pts[2] * fx, pts[3] * fy);
+        final p1 = Offset(pts[0] * sx, pts[1] * sy);
+        final p2 = Offset(pts[2] * sx, pts[3] * sy);
         canvas.drawLine(p1, p2, paint);
         if (m.type != PdfMarkType.line) {
           _arrowHead(canvas, p1, p2, paint, m.type == PdfMarkType.arrow2);
@@ -320,7 +453,8 @@ class _MarksPainter extends CustomPainter {
       for (final a in [angle - 0.45, angle + 0.45]) {
         canvas.drawLine(
             from,
-            Offset(from.dx + math.cos(a) * len, from.dy + math.sin(a) * len),
+            Offset(from.dx + math.cos(a) * len,
+                from.dy + math.sin(a) * len),
             paint);
       }
     }
@@ -329,9 +463,9 @@ class _MarksPainter extends CustomPainter {
   void _strokePoints(Canvas canvas, List<double> pts, Paint paint,
       {required bool close}) {
     if (pts.length < 4) return;
-    final path = Path()..moveTo(pts[0] * fx, pts[1] * fy);
+    final path = Path()..moveTo(pts[0] * sx, pts[1] * sy);
     for (var i = 2; i + 1 < pts.length; i += 2) {
-      path.lineTo(pts[i] * fx, pts[i + 1] * fy);
+      path.lineTo(pts[i] * sx, pts[i + 1] * sy);
     }
     if (close) path.close();
     canvas.drawPath(path, paint);

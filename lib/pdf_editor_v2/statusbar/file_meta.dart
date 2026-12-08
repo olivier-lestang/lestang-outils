@@ -6,7 +6,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import '../editor_style.dart';
 
@@ -31,7 +30,7 @@ class FileMeta extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (fileSizeLabel.isNotEmpty)
-        Text(fileSizeLabel, style: ts(kFsMicro, color: palette.muted)),
+        Text(fileSizeLabel, style: statusText(palette)),
       if (fileSizeLabel.isNotEmpty) const SizedBox(width: 10),
       PopupMenuButton<String>(
         tooltip: translator(isProtected
@@ -61,13 +60,13 @@ class FileMeta extends StatelessWidget {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(isProtected ? Icons.lock : Icons.lock_open_outlined,
-                size: 13, color: palette.muted),
+                size: kStatusIcon, color: palette.text2),
             const SizedBox(width: 4),
             Text(
                 translator(isProtected
                     ? 'pdf-sb-protege'
                     : 'pdf-sb-non-protege'),
-                style: ts(kFsMicro, color: palette.muted)),
+                style: statusText(palette)),
           ]),
         ),
       ),

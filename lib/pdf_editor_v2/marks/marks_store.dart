@@ -36,6 +36,36 @@ class MarksStore {
     _selected = i >= 0 && i < _marks.length ? i : -1;
   }
 
+  /// Lot 295: the index of the selected mark inside its page list
+  /// ( the list [ofPage] hands the overlay ), -1 when the
+  /// selection is empty or lives on another page.
+  int selectedOnPage(int page) {
+    if (_selected < 0 || _selected >= _marks.length) return -1;
+    var local = -1;
+    for (var i = 0; i <= _selected; i++) {
+      if (_marks[i].page == page) local++;
+    }
+    return _marks[_selected].page == page ? local : -1;
+  }
+
+  /// Lot 295: selects the [localIndex]-th mark of [page] ( the
+  /// overlay counts inside the page ), -1 clears the selection.
+  void selectOnPage(int page, int localIndex) {
+    if (localIndex < 0) {
+      _selected = -1;
+      return;
+    }
+    var seen = -1;
+    for (var i = 0; i < _marks.length; i++) {
+      if (_marks[i].page == page) seen++;
+      if (seen == localIndex) {
+        _selected = i;
+        return;
+      }
+    }
+    _selected = -1;
+  }
+
   /// How many marks live on the document.
   int get count => _marks.length;
 

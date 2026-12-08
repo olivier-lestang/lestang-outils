@@ -30,7 +30,7 @@ class FitButtons extends StatelessWidget {
         actions.fitWidth();
       }),
       _fitBtn(Icons.fit_screen, translator('pdf-sb-fit-hauteur'), () {
-        pdfViewLog('fit page');
+        pdfViewLog('fit height');
         actions.fitHeight();
       }),
     ]);
@@ -45,7 +45,7 @@ class FitButtons extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(4),
           onTap: onTap,
-          child: Icon(icon, size: 15, color: palette.text2),
+          child: Icon(icon, size: kStatusIcon, color: palette.text2),
         ),
       ),
     );

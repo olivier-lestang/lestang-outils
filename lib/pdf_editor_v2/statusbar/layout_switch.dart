@@ -61,7 +61,7 @@ class LayoutSwitch extends StatelessWidget {
                 actions.setLayoutMode(m.mode);
               },
               child: Icon(m.icon,
-                  size: 15,
+                  size: kStatusIcon,
                   color: viewMode == m.mode ? palette.accent : palette.muted),
             ),
           ),

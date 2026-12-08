@@ -109,6 +109,12 @@ class _FakeActions implements PdfEditorActions {
   void setQuality(int quality) => calls.add('quality:$quality');
 
   @override
+  String get authorName => 'Test';
+
+  @override
+  void setAuthor(String name) => calls.add('author:$name');
+
+  @override
   void runCommand(String command) => calls.add('runCommand:$command');
 
   @override

@@ -107,6 +107,14 @@ abstract interface class PdfEditorActions {
   /// Sets the JPEG quality of the raster exports.
   void setQuality(int quality);
 
+  /// Lot 295: the author the new annotations carry ( the /T of
+  /// ISO 32000-1 ): the field of the General section reads it.
+  String get authorName;
+
+  /// Lot 295: the field of the General section sets the author,
+  /// the marks of every open document wear it.
+  void setAuthor(String name);
+
   /// Runs a ribbon command by its stable mockup id ( 'b_rotateL',
   /// 'tool:rect' ... ): the commands the editor owns answer their
   /// feature, the others are logged in design-debug.log ( debug

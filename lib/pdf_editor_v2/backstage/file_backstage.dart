@@ -180,7 +180,11 @@ class _FileBackstageState extends State<FileBackstage> {
       void Function() close) {
     switch (_section) {
       case BsSection.general:
-        return GeneralSection(translator: t, state: s);
+        return GeneralSection(
+            translator: t,
+            state: s,
+            author: a.authorName,
+            onAuthor: a.setAuthor);
       case BsSection.info:
         return InfoSection(translator: t, version: '1.7.26+284');
       case BsSection.license:

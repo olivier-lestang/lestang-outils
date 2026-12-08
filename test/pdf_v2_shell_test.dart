@@ -11,6 +11,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2.dart';
 import 'package:lestang_outils/pdf_editor_v2/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/pdf_editor_v2/rail/side_rail.dart';
+import 'package:lestang_outils/pdf_editor_v2/rail/thumbnails_panel.dart';
 import 'package:lestang_outils/pdf_editor_v2/shell/pdf_editor_shell.dart';
 import 'package:lestang_outils/pdf_editor_v2/viewer/pdf_viewer.dart';
 
@@ -77,6 +78,12 @@ class _FakeActions implements PdfEditorActions {
   void setDpi(int dpi) => calls.add('dpi');
   @override
   void setQuality(int quality) => calls.add('quality');
+
+  @override
+  String get authorName => 'Test';
+
+  @override
+  void setAuthor(String name) => calls.add('author');
   @override
   void runCommand(String command) => calls.add('cmd:$command');
   @override
@@ -242,8 +249,19 @@ void main() {
     expect(find.byKey(const ValueKey('p1')), findsOneWidget);
     expect(find.byKey(const ValueKey('p3')), findsOneWidget);
     /* the rail lists three thumbnails ( the page field of the
-       status bar shows the current page, so 2 and 3 are unique ) */
+       status bar shows the current page, so 2 and 3 are unique );
+       the full width tiles of lot 295 stand far taller than the
+       old fixed ones, the third row starts below the cache zone
+       of the lazy list, the rail travels to it */
     expect(find.text('2'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('3'),
+      150,
+      scrollable: find.descendant(
+          of: find.byType(ThumbnailsPanel),
+          matching: find.byType(Scrollable)),
+    );
+    await tester.pump();
     expect(find.text('3'), findsOneWidget);
   });
 

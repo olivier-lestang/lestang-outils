@@ -91,6 +91,29 @@ void main() {
     expect(s.selected, -1);
   });
 
+  test('the selection counts inside the page ( lot 295 )', () {
+    final s = MarksStore(author: 'Olivier');
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 0, y: 0, w: 10, h: 10));
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 2, x: 0, y: 0, w: 10, h: 10));
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 5, y: 5, w: 10, h: 10));
+    /* the last add selected the second mark of page 1 */
+    expect(s.selected, 2);
+    expect(s.selectedOnPage(1), 1);
+    expect(s.selectedOnPage(2), -1);
+    /* the overlay picks the first mark of page 2 by its local
+       index, the store maps it to the global one */
+    s.selectOnPage(2, 0);
+    expect(s.selected, 1);
+    expect(s.selectedOnPage(2), 0);
+    s.selectOnPage(1, -1);
+    expect(s.selected, -1);
+    s.selectOnPage(9, 0);
+    expect(s.selected, -1);
+  });
+
   test('markFromDrag normalizes the box, a tremble leaves no mark', () {
     final m = markFromDrag(
         tool: 'rect', page: 1, x1: 50, y1: 60, x2: 10, y2: 20);

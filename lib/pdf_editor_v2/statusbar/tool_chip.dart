@@ -5,7 +5,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/style.dart';
 import '../ribbon/ribbon_tool_button.dart';
 import '../editor_style.dart';
 
@@ -82,10 +81,10 @@ class ToolChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(ribbonIcon(toolIconOf(activeTool)),
-          size: 14, color: palette.accent),
+          size: kStatusIcon, color: palette.accent),
       const SizedBox(width: 5),
       Text(translator(toolLabelKeyOf(activeTool)),
-          style: ts(kFsMicro, color: palette.text2)),
+          style: statusText(palette)),
     ]);
   }
 }

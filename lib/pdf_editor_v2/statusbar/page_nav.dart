@@ -2,12 +2,15 @@
    pnav cluster: previous arrow, "Page n sur t" with the editable
    page number, next arrow. The arrows and the field walk goToPage
    and stepPage.
+   Lot 295: the field centers its words in its box, keeps its
+   controller between the builds ( the value never resets under
+   the fingers ), and the typed number applies on Enter AND on the
+   blur, the way the zoom field does.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 import '../editor_style.dart';
@@ -40,42 +43,16 @@ class PageNav extends StatelessWidget {
         actions.stepPage(-1);
       }),
       const SizedBox(width: 2),
-      Text(t('pdf-sb-page'),
-          style: ts(kFsMicro, color: palette.text2)),
+      Text(t('pdf-sb-page'), style: statusText(palette)),
       const SizedBox(width: 3),
-      SizedBox(
-        width: 34,
-        height: 22,
-        child: TextField(
-          controller: TextEditingController(text: '$currentPage'),
-          textAlign: TextAlign.center,
-          style: ts(kFsMicro, color: palette.text),
-          decoration: InputDecoration(
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: 4),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
-              borderSide: BorderSide(color: palette.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
-              borderSide: BorderSide(color: palette.border),
-            ),
-          ),
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          onSubmitted: (v) {
-            final p = int.tryParse(v);
-            if (p != null) {
-              pdfViewLog('page field: $p');
-              actions.goToPage(p);
-            }
-          },
-        ),
-      ),
+      _PageField(
+          palette: palette,
+          actions: actions,
+          currentPage: currentPage,
+          pageCount: pageCount),
       const SizedBox(width: 3),
       Text(t('pdf-nav-sur-total').replaceFirst('{t}', '$pageCount'),
-          style: ts(kFsMicro, color: palette.text2)),
+          style: statusText(palette)),
       const SizedBox(width: 2),
       _navBtn(Icons.chevron_right, t('pdf-nav-suivante'),
           currentPage < pageCount, () {
@@ -91,13 +68,116 @@ class PageNav extends StatelessWidget {
       message: tip,
       child: SizedBox(
         width: 24,
-        height: 24,
+        height: 38,
         child: InkWell(
           borderRadius: BorderRadius.circular(4),
           onTap: enabled ? onTap : null,
           child: Icon(icon,
-              size: 15, color: enabled ? palette.text2 : palette.muted),
+              size: kStatusIcon,
+              color: enabled ? palette.text2 : palette.muted),
         ),
+      ),
+    );
+  }
+}
+
+/// The editable page number, centered and applied on Enter and on
+/// the blur.
+class _PageField extends StatefulWidget {
+  const _PageField({
+    required this.palette,
+    required this.actions,
+    required this.currentPage,
+    required this.pageCount,
+  });
+
+  final EditorPalette palette;
+  final PdfEditorActions actions;
+  final int currentPage;
+  final int pageCount;
+
+  @override
+  State<_PageField> createState() => _PageFieldState();
+}
+
+class _PageFieldState extends State<_PageField> {
+  final FocusNode _focus = FocusNode();
+  late final TextEditingController _controller =
+      TextEditingController(text: '${widget.currentPage}');
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+  }
+
+  @override
+  void didUpdateWidget(covariant _PageField old) {
+    super.didUpdateWidget(old);
+    /* the stage walked under the field ( an arrow, a thumbnail ):
+       the words follow when the user does not type */
+    if (!_focus.hasFocus && old.currentPage != widget.currentPage) {
+      _controller.text = '${widget.currentPage}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /* the blur applies the typed number the way Enter does: the
+     field never swallows a value the user believed in */
+  void _onFocus() {
+    if (_focus.hasFocus) return;
+    _apply();
+  }
+
+  void _apply() {
+    final p = int.tryParse(_controller.text);
+    if (p == null) {
+      _controller.text = '${widget.currentPage}';
+      return;
+    }
+    pdfViewLog('page field: $p');
+    widget.actions.goToPage(p);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    return SizedBox(
+      width: 34,
+      height: 38,
+      child: TextField(
+        controller: _controller,
+        focusNode: _focus,
+        textAlign: TextAlign.center,
+        textAlignVertical: TextAlignVertical.center,
+        style: statusText(p),
+        decoration: InputDecoration(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 12,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(4),
+            borderSide: BorderSide(color: p.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(4),
+            borderSide: BorderSide(color: p.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(4),
+            borderSide: BorderSide(color: p.accent),
+          ),
+        ),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onSubmitted: (_) => _focus.unfocus(),
       ),
     );
   }

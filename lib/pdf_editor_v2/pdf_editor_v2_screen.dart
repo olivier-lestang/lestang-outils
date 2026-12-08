@@ -60,9 +60,10 @@ import 'viewer/pdf_viewer.dart';
 /// One open document of the tab strip.
 class _V2Doc {
   _V2Doc(this.path, this.name, this.pageCount, this.sizeLabel, this.sizes,
-      {this.isProtected = false})
+      {this.isProtected = false, String author = ''})
       : currentPage = 1,
-        sel = List.filled(pageCount, false);
+        sel = List.filled(pageCount, false),
+        marks = MarksStore(author: author);
 
   /* lot 288: the path moves when a page operation rebuilds the
      document into a temp file, the name keeps the original file */
@@ -73,7 +74,7 @@ class _V2Doc {
   List<List<double>> sizes;
   int currentPage;
   bool modified = false;
-  final MarksStore marks = MarksStore();
+  final MarksStore marks;
   int savedMarks = 0;
 
   /// Opened through a password ( lot 291 ).
@@ -128,6 +129,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /// pdf-annot-author when set, the machine account otherwise.
   String _author = '';
 
+  /// The debounced write of the author preference ( the field of
+  /// the General section types, the disk writes once the typing
+  /// rests ).
+  Timer? _authorTimer;
+
   double _viewW = 1200;
   double _viewH = 800;
 
@@ -153,6 +159,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   @override
   void dispose() {
+    _authorTimer?.cancel();
     unawaited(_client?.dispose());
     super.dispose();
   }
@@ -212,7 +219,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       final bytes = await File(path).length();
       final doc = _V2Doc(path, pdfFileBaseName(path), wdoc.pageCount,
           _sizeLabel(bytes), wdoc.sizes,
-          isProtected: isProtected);
+          isProtected: isProtected, author: _author);
       setState(() {
         _docs.add(doc);
         _active = _docs.length - 1;
@@ -1035,6 +1042,36 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (quality >= 10 && quality <= 100) _quality = quality;
   }
 
+  /// Lot 295: the author the new annotations carry, the field of
+  /// the General section reads it.
+  @override
+  String get authorName => _author;
+
+  /// Lot 295: the field of the General section sets the author:
+  /// every open document wears it on its next mark, the hover
+  /// shows it, the save writes it as the /T of the annotations (
+  /// ISO 32000-1 ). An empty name walks back to the account of
+  /// the machine, the default the boot reads when the user never
+  /// set one. The preference writes once the typing rests.
+  @override
+  void setAuthor(String name) {
+    var n = name.trim();
+    if (n.isEmpty) n = annotAuthor();
+    if (n == _author) return;
+    setState(() {
+      _author = n;
+      for (final d in _docs) {
+        d.marks.author = n;
+      }
+    });
+    _authorTimer?.cancel();
+    _authorTimer = Timer(const Duration(milliseconds: 600), () {
+      unawaited(SharedPreferences.getInstance()
+          .then((sp) => sp.setString('pdf-annot-author', n)));
+    });
+    pdfViewLog('v2 annot author set');
+  }
+
   // ------------------------------------------------------ snapshot
 
   PdfEditorViewState _snapshot(bool dark) {
@@ -1167,7 +1204,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     return [595.0, 842.0];
   }
 
-  /// The thumbnail of a page for the rail, rendered small.
+  /// The thumbnail of a page for the rail, rendered small. Lot
+  /// 295: the tiles fill the rail now, the render walks to 0.5 of
+  /// the page so the wide tiles stay crisp on the hi-dpi screens (
+  /// the rows stay lazy, only the visible tiles ask the worker ).
   Widget _thumbOf(int page) {
     final d = _doc;
     final client = _client;
@@ -1176,7 +1216,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         client: client,
         path: d.path,
         page: page,
-        scale: 0.3,
+        scale: 0.5,
         cache: _pageCache);
   }
 
@@ -1208,7 +1248,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         pdfH: size[1],
         tool: _tool,
         marks: d.marks.ofPage(page),
-        selected: d.marks.selected,
+        selected: d.marks.selectedOnPage(page),
         onAdd: (m) {
           setState(() => d.marks.add(m));
           pdfViewLog('v2 mark ${m.type.name} on page $page');
@@ -1219,19 +1259,24 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             pdfViewLog('v2 mark erased on page $page');
           }
         },
-        onSelect: (i) => setState(() => d.marks.selected = i),
+        onSelect: (i) =>
+            setState(() => d.marks.selectOnPage(page, i)),
         onMoveSelected: (dx, dy) =>
             setState(() => d.marks.moveSelected(dx, dy)),
-        onTextAt: (x, y) => _askTextMark(d, page, x, y),
+        onTextAt: (x, y, w, h) => _askTextMark(d, page, x, y, w, h),
         onEditText: () => _editSelectedText(d),
       )),
     ]);
   }
 
-  /* lot 287: the text tool drops a text mark where the user taps,
-     a small dialog asks the words first; the same dialog reopens
-     on a double tap to edit the selected text mark. */
+  /* Lot 287, lot 295: the text tool drops a text mark inside the
+     box the drag drew ( a transparent box, the words ask after ),
+     the plain tap keeps the default box of the tool; the same
+     dialog reopens on a double tap to edit the selected text mark.
+     The mark keeps its box: the export writes it as the /Rect of
+     the /FreeText annotation ( ISO 32000-1 ). */
   Future<void> _askTextMark(_V2Doc d, int page, double x, double y,
+      double w, double h,
       [String initial = '']) async {
     final t = widget.translator;
     final controller = TextEditingController(text: initial);
@@ -1261,7 +1306,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (initial.isEmpty) {
       setState(() {
         d.marks.add(PdfMarkModel(
-            type: PdfMarkType.text, page: page, x: x, y: y, text: text));
+            type: PdfMarkType.text,
+            page: page,
+            x: x,
+            y: y,
+            w: w,
+            h: h,
+            text: text));
       });
       pdfViewLog('v2 text mark on page $page');
     } else {
@@ -1276,7 +1327,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (i < 0 || i >= d.marks.marks.length) return;
     final m = d.marks.marks[i];
     if (m.type != PdfMarkType.text) return;
-    await _askTextMark(d, m.page, m.x, m.y, m.text);
+    await _askTextMark(d, m.page, m.x, m.y, m.w, m.h, m.text);
   }}
 
 /// One rendered page: the cache answers first, the worker renders

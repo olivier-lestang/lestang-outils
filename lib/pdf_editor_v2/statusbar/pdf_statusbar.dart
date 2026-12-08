@@ -65,30 +65,35 @@ class PdfStatusBar extends StatelessWidget {
           Flexible(
               child: MemWorkersChip(translator: translator, palette: p)),
         ] else
-          Text('—', style: TextStyle(color: p.muted, fontSize: 11)),
+          Text('—', style: statusText(p)),
+        /* lot 295: the whole right side, from the previous-page
+           button to the fit buttons, reads as ONE cluster glued
+           to the right edge of the window */
         const Expanded(child: SizedBox.shrink()),
-        PageNav(
-          translator: translator,
-          palette: p,
-          actions: actions,
-          currentPage: s.currentPage,
-          pageCount: s.pageCount,
-        ),
-        if (s.pageCount > 0) _sep(p),
-        LayoutSwitch(
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          PageNav(
             translator: translator,
             palette: p,
             actions: actions,
-            viewMode: s.viewMode),
-        _sep(p),
-        ZoomControl(
-          translator: translator,
-          palette: p,
-          actions: actions,
-          zoomPercent: s.zoomPercent,
-        ),
-        _sep(p),
-        FitButtons(translator: translator, palette: p, actions: actions),
+            currentPage: s.currentPage,
+            pageCount: s.pageCount,
+          ),
+          if (s.pageCount > 0) _sep(p),
+          LayoutSwitch(
+              translator: translator,
+              palette: p,
+              actions: actions,
+              viewMode: s.viewMode),
+          _sep(p),
+          ZoomControl(
+            translator: translator,
+            palette: p,
+            actions: actions,
+            zoomPercent: s.zoomPercent,
+          ),
+          _sep(p),
+          FitButtons(translator: translator, palette: p, actions: actions),
+        ]),
       ]),
     );
   }
