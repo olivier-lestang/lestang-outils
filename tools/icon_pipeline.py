@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Icon pipeline of Lestang Outils ( lot 287 ).
+"""Icon pipeline of Lestang Outils ( lot 292 ).
 
 Regenerates every launcher icon of the application from the two vector
 sources assets/icon/app-icon.svg ( toolbox, flat blue ) and
@@ -473,7 +473,7 @@ def generate(root, jobs):
     written["windows/runner/resources/app_icon.ico"] = blue_ico
     LOG.info("app_icon.ico %d bytes, probe=%s", len(blue_ico), probe_ico(blue_ico))
 
-    cpp = ("/* The ico bytes of the editor icon ( lots 212, 282 and 287 ),\r\n"
+    cpp = ("/* The ico bytes of the editor icon ( lots 212, 282 and 292 ),\r\n"
            "   the definition of the pair of editor_icon_data.h.\r\n"
            "   Generated from\r\n"
            "   assets/icon/app-icon-editor.svg by the icon pipeline of the\r\n"
@@ -487,7 +487,7 @@ def generate(root, jobs):
             "}  // namespace app_identity\r\n")
     written["windows/runner/editor_icon_data.cpp"] = cpp.encode("ascii")
 
-    hdr = ("/* The ico bytes of the editor icon ( lots 212, 282 and 287 ): generated from\r\n"
+    hdr = ("/* The ico bytes of the editor icon ( lots 212, 282 and 292 ): generated from\r\n"
            "   assets/icon/app-icon-editor.svg by the icon pipeline of the\r\n"
            "   repository ( rasterize, ico ), never edited by hand. The runner\r\n"
            "   writes them once into the roaming folder of the user, the\r\n"
@@ -545,7 +545,7 @@ def check(root, written):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="icon pipeline ( lot 287 )")
+    ap = argparse.ArgumentParser(description="icon pipeline ( lot 292 )")
     ap.add_argument("--root", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     ap.add_argument("--jobs", type=int, default=min(8, multiprocessing.cpu_count()))
     ap.add_argument("--verbose", action="store_true", help="DEBUG logs ( design time only )")
