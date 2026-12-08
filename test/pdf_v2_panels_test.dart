@@ -20,9 +20,9 @@ void main() {
         body: OutlinePanel(
           dark: false,
           translator: Translator('fr'),
-          rows: [
-            const [0, 'Chapitre 1', 1],
-            const [1, 'Section A', 3],
+          rows: const [
+            [0, 'Chapitre 1', 1],
+            [1, 'Section A', 3],
           ],
           onGo: (p) => went = p,
         ),

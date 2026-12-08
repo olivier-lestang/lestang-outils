@@ -174,7 +174,7 @@ void main() {
   });
 
   test('a mark that wears its own metadata keeps it', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
       type: PdfMarkType.rect,
       page: 1,
       x: 1,
