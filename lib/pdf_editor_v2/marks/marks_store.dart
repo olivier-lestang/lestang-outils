@@ -11,6 +11,8 @@ import 'dart:math' as math;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
     show pdfAnnotDateTz;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor_v2/pages/pages_store.dart'
+    show PageRef;
 
 /// The color the highlight tool wears.
 const int kHighlightColor = 0xffffff00;
@@ -496,18 +498,12 @@ class MarksStore {
     _snapModels = const [];
   }
 
-  /// Lot 288: the pages walk through a page plan ( a reorder, a
-  /// deletion ): every mark lands on the new index of its page, a
-  /// mark whose page left the plan drops out, the metadata of the
-  /// mark ( author, dates ) rides along.
-  void remapPages(Map<int, int> oldToNew) {
-    final kept = <PdfMarkModel>[];
-    for (final mk in _marks) {
-      final np = oldToNew[mk.page];
-      if (np == null) continue;
-      kept.add(PdfMarkModel(
+  /* The one copy the remaps share: every field of the mark rides
+     along, the mark lands on [page]. One helper, no field ever
+     left behind when a field joins the model. */
+  static PdfMarkModel _copyOnPage(PdfMarkModel mk, int page) => PdfMarkModel(
         type: mk.type,
-        page: np,
+        page: page,
         x: mk.x,
         y: mk.y,
         w: mk.w,
@@ -520,7 +516,53 @@ class MarksStore {
         author: mk.author,
         created: mk.created,
         modified: mk.modified,
-      ));
+      );
+
+  /// Lot 288: the pages walk through a page plan ( a reorder, a
+  /// deletion ): every mark lands on the new index of its page, a
+  /// mark whose page left the plan drops out, the metadata of the
+  /// mark ( author, dates ) rides along.
+  void remapPages(Map<int, int> oldToNew) {
+    final kept = <PdfMarkModel>[];
+    for (final mk in _marks) {
+      final np = oldToNew[mk.page];
+      if (np == null) continue;
+      kept.add(_copyOnPage(mk, np));
+    }
+    _marks
+      ..clear()
+      ..addAll(kept);
+    _ops.clear();
+    _redo.clear();
+    _multi.clear();
+    _snapIdxs = const [];
+    _snapModels = const [];
+    if (_selected >= _marks.length) _selected = -1;
+  }
+
+  /* Lot 311: the faithful paste. The legacy remap kept the first
+     occurrence of every page only, so a duplicated or pasted page
+     answered an empty copy: its marks never traveled. This walk
+     maps EVERY seat a page of the plan owns: the first occurrence
+     moves the mark, each further occurrence lands a fresh copy
+     ( its own /NM at the save ), the marks of a page absent from
+     the plan drop out. The undo stacks empty with the walk, the
+     indices of their ops point into a list that no longer
+     exists. */
+  void remapPagesOfPlan(List<PageRef> plan) {
+    final seats = <int, List<int>>{};
+    for (var i = 0; i < plan.length; i++) {
+      final e = plan[i];
+      if (e.doc != 0) continue;
+      seats.putIfAbsent(e.page, () => []).add(i + 1);
+    }
+    final kept = <PdfMarkModel>[];
+    for (final mk in _marks) {
+      final targets = seats[mk.page];
+      if (targets == null) continue;
+      for (final np in targets) {
+        kept.add(_copyOnPage(mk, np));
+      }
     }
     _marks
       ..clear()

@@ -202,10 +202,19 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       }
       return false;
     }
-    if (e.logicalKey == LogicalKeyboardKey.delete && !_editingText &&
-        d.marks.selected >= 0) {
-      setState(() => d.marks.removeSelected());
-      return true;
+    /* lot 311: the Delete key answers the rail first ( the
+       doctrine of the lot 299 clipboard: the tiles win over the
+       mark of the stage ), the selected pages walk out, the
+       selected mark drops alone when no tile is selected */
+    if (e.logicalKey == LogicalKeyboardKey.delete && !_editingText) {
+      if (_tilesSelected(d)) {
+        _deleteSelectedPages();
+        return true;
+      }
+      if (d.marks.selected >= 0) {
+        setState(() => d.marks.removeSelected());
+        return true;
+      }
     }
     /* lot 299: Ctrl+C, Ctrl+X and Ctrl+V. The tiles the rail
        selected win over the mark of the stage, the paste answers
@@ -736,7 +745,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           d.marks.rotatePageDisplay(
               e.page, r, d.sizes[i][0], d.sizes[i][1]);
         }
-        d.marks.remapPages(remapOf(plan));
+        /* lot 311: the faithful remap, every occurrence of a page
+           of the plan owns its marks ( the first moves, a paste
+           or a duplicate lands fresh copies on the others ), the
+           legacy first-wins map left the pasted pages empty */
+        d.marks.remapPagesOfPlan(plan);
         d.path = tmp.path;
         d.pageCount = w.pageCount;
         d.sizes = w.sizes;

@@ -13,6 +13,8 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart';
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 import 'package:lestang_outils/pdf_editor_v2/marks/marks_store.dart';
+import 'package:lestang_outils/pdf_editor_v2/pages/pages_store.dart'
+    show PageRef;
 
 /* A one page file with one sticky note in its /Annots array ( the
    same builder as test/pdf_annots_test.dart ). */
@@ -427,5 +429,39 @@ void main() {
     seats = readAnnotSeats(again);
     expect(seats.length, 1);
     expect(seats[0].value.contents, 'Bonjour');
+  });
+
+  /* lot 311: the faithful paste. The legacy first-wins remap left
+     a duplicated or pasted page empty, its marks never traveled:
+     the plan walk maps EVERY seat a page owns. */
+  test('remapPagesOfPlan carries the marks to every occurrence', () {
+    final s = MarksStore(author: 'Olivier');
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 5, y: 5, w: 10, h: 10));
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.typewriter, page: 2, x: 1, y: 2, text: 'Bonjour'));
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.ellipse, page: 9, x: 0, y: 0, w: 4, h: 4));
+    /* the plan duplicates page 1 and keeps page 2, page 9 walks
+       out of the document with the ellipse on it */
+    s.remapPagesOfPlan(const [
+      PageRef(0, 1, 0),
+      PageRef(0, 1, 0),
+      PageRef(0, 2, 0),
+    ]);
+    /* the rect landed on BOTH copies of page 1, the typewriter
+       walked to its new seat, the ellipse dropped with its page */
+    expect(s.count, 3);
+    expect(s.marks[0].page, 1);
+    expect(s.marks[1].page, 2);
+    expect(s.marks[1].type, PdfMarkType.rect);
+    expect(s.marks[2].page, 3);
+    expect(s.marks[2].text, 'Bonjour');
+    /* the metadata rides along on every copy */
+    expect(s.marks[1].created, s.marks[0].created);
+    expect(s.marks[2].author, 'Olivier');
+    /* the indices of the undo stack point into a list that no
+       longer exists: the walk empties the stacks */
+    expect(s.undo(), isFalse);
   });
 }
