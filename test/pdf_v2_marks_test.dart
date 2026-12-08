@@ -49,7 +49,7 @@ void main() {
     final d = DateTime(2026, 12, 8, 1, 56, 0);
     final s = pdfAnnotDateTz(d);
     expect(
-        RegExp("^D:[0-9]{14}[+-][0-9]{2}'[0-9]{2}'$").hasMatch(s), isTrue);
+        RegExp(r"^D:[0-9]{14}[+-][0-9]{2}'[0-9]{2}'$").hasMatch(s), isTrue);
     final off = d.timeZoneOffset.abs();
     final sign = d.timeZoneOffset.isNegative ? '-' : '+';
     expect(
@@ -66,8 +66,8 @@ void main() {
     expect(m.author, 'Olivier');
     expect(m.created, startsWith('D:20261208'));
     expect(m.modified, m.created);
-    final uuid = RegExp('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}'
-        '-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+    final uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}'
+        r'-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
     expect(uuid.hasMatch(m.nm), isTrue);
   });
 
