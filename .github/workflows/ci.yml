@@ -60,4 +60,10 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: flutter test -r expanded -r github
+      - run: |
+          flutter test -r expanded > test.txt 2>&1 && rc=0 || rc=$?
+          tail -40 test.txt
+          # the failing test and its expected/actual become public
+          # annotations of the run ( 10 max ), no log download
+          grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          exit $rc
