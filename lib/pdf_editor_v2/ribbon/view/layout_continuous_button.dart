@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewLayoutContinuous = RibbonButtonSpec(
   id: 'b_layoutContinuous',
   icon: 'pageC',
-  labelKey: 'pdf-ruban-continu',
+  labelKey: 'pdf-ribbon-continuous',
 );

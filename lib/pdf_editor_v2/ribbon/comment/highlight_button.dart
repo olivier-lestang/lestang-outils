@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentHighlight = RibbonButtonSpec(
   id: 'b_highlight',
   icon: 'highlight',
-  labelKey: 'pdf-pages-outil-surlignage',
+  labelKey: 'pdf-pages-tool-highlight',
 );

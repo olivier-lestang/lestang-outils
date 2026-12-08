@@ -39,19 +39,19 @@ const cardGroups = <String, Map<String, CardGroup>>{
        green tint of France follow the contour alone, a key outside
        every group stays lit, the map keeps its country even when
        every switch sleeps */
-    'departements': CardGroup('grp-departements',
+    'departements': CardGroup('grp-departments',
         layers: ['departements']),
-    'villes': CardGroup('grp-villes',
+    'villes': CardGroup('grp-cities',
         layers: ['communes'],
         points: ['grandes-villes', 'chefs-lieux', 'villes',
             'sous-prefectures']),
-    'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
-    'zee': CardGroup('grp-zee', layers: ['zee']),
-    'autoroutes': CardGroup('grp-autoroutes', layers: ['autoroutes']),
-    'nationales': CardGroup('grp-nationales', layers: ['nationales']),
-    'departementales': CardGroup('grp-departementales',
+    'fleuves': CardGroup('grp-rivers', layers: ['fleuves']),
+    'zee': CardGroup('grp-eez', layers: ['zee']),
+    'autoroutes': CardGroup('grp-motorways', layers: ['autoroutes']),
+    'nationales': CardGroup('grp-national-roads', layers: ['nationales']),
+    'departementales': CardGroup('grp-departmental-roads',
         layers: ['departementales']),
-    'lgv': CardGroup('grp-lgv',
+    'lgv': CardGroup('grp-high-speed-lines',
         layers: ['lgv'], points: ['lgv-stations']),
     'transilien': CardGroup('grp-transilien',
         layers: ['paris', 'villes-transports'],
@@ -62,7 +62,7 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'tramway': CardGroup('grp-tramway',
         layers: ['paris', 'villes-transports'],
         points: ['stations', 'paris-stations']),
-    'autres': CardGroup('grp-autres',
+    'autres': CardGroup('grp-others',
         layers: ['paris', 'villes-transports'],
         points: ['stations', 'paris-stations']),
   },
@@ -70,32 +70,32 @@ const cardGroups = <String, Map<String, CardGroup>>{
     /* the states at the three Natural Earth scales ( lot 176 ):
        one button per family, the painter of the card answers the
        bar of the map and draws the scale of the moment */
-    'membres': CardGroup('grp-membres',
+    'membres': CardGroup('grp-members',
         layers: ['membres-110m', 'membres-50m', 'membres-10m']),
-    'autres': CardGroup('grp-etats',
+    'autres': CardGroup('grp-states',
         layers: ['autres-110m', 'autres-50m', 'autres-10m']),
     /* the geometry of metropolitan France borrowed from the France
        card of the embedded base ( lot 169 ): the outlines of the
        regions and of the departments draw over the coarse member
        polygon, the towns wait for the zoom like on the France card */
     'regions': CardGroup('grp-regions', layers: ['regions']),
-    'departements': CardGroup('grp-departements',
+    'departements': CardGroup('grp-departments',
         layers: ['departements']),
-    'communes': CardGroup('grp-villes', layers: ['communes']),
-    'zee': CardGroup('grp-zee', layers: ['zee']),
-    'lacs': CardGroup('grp-lacs', layers: ['lacs']),
-    'lacs-fins': CardGroup('grp-lacs-fins', layers: ['lacs-fins']),
-    'fleuves': CardGroup('grp-fleuves',
+    'communes': CardGroup('grp-cities', layers: ['communes']),
+    'zee': CardGroup('grp-eez', layers: ['zee']),
+    'lacs': CardGroup('grp-lakes', layers: ['lacs']),
+    'lacs-fins': CardGroup('grp-lakes-detailed', layers: ['lacs-fins']),
+    'fleuves': CardGroup('grp-rivers',
         layers: ['fleuves', 'grands-fleuves', 'fr-fleuves']),
     /* the French networks join their neighbours ( lot 169 ): the
        autoroutes, the nationales and the departementales of France
        borrow the France card, the borrowed roads wait for the
        approach of the scale like the outlines of the towns */
-    'departementales': CardGroup('grp-departementales',
+    'departementales': CardGroup('grp-departmental-roads',
         layers: ['routes-voisins-brutes', 'fr-departementales']),
-    'autoroutes': CardGroup('grp-autoroutes', layers: ['fr-autoroutes']),
-    'nationales': CardGroup('grp-nationales', layers: ['fr-nationales']),
-    'lgv': CardGroup('grp-lgv',
+    'autoroutes': CardGroup('grp-motorways', layers: ['fr-autoroutes']),
+    'nationales': CardGroup('grp-national-roads', layers: ['fr-nationales']),
+    'lgv': CardGroup('grp-high-speed-lines',
         layers: ['lgv'], points: ['lgv-stations']),
     /* the metro of Paris on the Union card: the lines and the
        stations travel from the France card of the embedded base,
@@ -104,35 +104,35 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'metro': CardGroup('grp-metro',
         layers: ['paris', 'villes-transports'],
         points: ['stations', 'paris-stations']),
-    'capitales': CardGroup('grp-capitales', points: ['capitales']),
-    'villes': CardGroup('grp-villes', points: ['villes']),
-    'panonceaux': CardGroup('grp-panonceaux',
+    'capitales': CardGroup('grp-capitals', points: ['capitales']),
+    'villes': CardGroup('grp-cities', points: ['villes']),
+    'panonceaux': CardGroup('grp-road-signs',
         points: ['refs-aut', 'refs-rn', 'refs-rd']),
   },
   'monde': {
-    'nuit': CardGroup('grp-nuit'),
-    'soleil': CardGroup('grp-soleil'),
+    'nuit': CardGroup('grp-night'),
+    'soleil': CardGroup('grp-sun'),
     /* the position of the moon ( lot 160 ): its pale dot answers
        the yellow dot of the sun, the slider of the sun drives both
        bodies, it travels about thirteen degrees a day and the
        minute tick keeps up with the planet */
-    'lune': CardGroup('grp-lune'),
-    'grille': CardGroup('grp-grille'),
-    'fuseaux': CardGroup('grp-fuseaux'),
+    'lune': CardGroup('grp-moon'),
+    'grille': CardGroup('grp-grid'),
+    'fuseaux': CardGroup('grp-timezones'),
     'equal-earth': CardGroup('grp-equal-earth'),
-    'frontieres': CardGroup('grp-frontieres', layers: ['frontieres']),
-    'villes': CardGroup('grp-villes', points: ['villes']),
-    'horloges': CardGroup('grp-horloges'),
+    'frontieres': CardGroup('grp-borders', layers: ['frontieres']),
+    'villes': CardGroup('grp-cities', points: ['villes']),
+    'horloges': CardGroup('grp-clocks'),
     /* the rivers and the high-speed lines of the world live in the
        base itself ( lot 153, monde/fleuves and monde/lgv ): the whole
        planet answers their buttons, the layers of the Union kept
        the rivers and the lines inside Europe alone */
-    'fleuves': CardGroup('grp-fleuves', layers: ['fleuves']),
+    'fleuves': CardGroup('grp-rivers', layers: ['fleuves']),
     /* the lines and the station buildings travel together ( lot
        158 ) : one button, the buildings follow their lines */
-    'lgv': CardGroup('grp-lgv',
+    'lgv': CardGroup('grp-high-speed-lines',
         layers: ['lgv', 'lgv-gares']),
-    'regles': CardGroup('grp-regles'),
+    'regles': CardGroup('grp-rulers'),
   },
 };
 
@@ -140,9 +140,9 @@ const cardGroups = <String, Map<String, CardGroup>>{
    labels are keys of the glossary */
 const styleLabels = <String, String>{
   'ocean': 'style-ocean',
-  'nuit': 'style-nuit',
-  'encre': 'style-encre',
-  'croquis': 'style-croquis',
+  'nuit': 'style-night',
+  'encre': 'style-ink',
+  'croquis': 'style-sketch',
 };
 
 /* the centers of the world map, those of the web dialog; a small class
@@ -156,8 +156,8 @@ class WorldCenter {
 
 const worldCenters = <WorldCenter>[
   WorldCenter(0.0, 'centre-greenwich'),
-  WorldCenter(-90.0, 'centre-ameriques'),
-  WorldCenter(150.0, 'centre-oceanie'),
+  WorldCenter(-90.0, 'center-americas'),
+  WorldCenter(150.0, 'center-oceania'),
 ];
 
 /* the lines after which the chips of the legend go down a line: the
@@ -339,7 +339,7 @@ Future<void> mapSettingsDialog(
                 child: ListView(shrinkWrap: true, children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                    child: Text(t('reglages-carte'),
+                    child: Text(t('settings-map'),
                         style: Theme.of(context).textTheme.titleMedium),
                   ),
                   for (final e
@@ -357,12 +357,12 @@ Future<void> mapSettingsDialog(
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                      child: Text(t('dlg-contestees')),
+                      child: Text(t('dlg-disputed')),
                     ),
                     ListTile(
                       leading: const Icon(Icons.public),
-                      title: Text(t('dlg-contestees')),
-                      subtitle: Text(t('dlg-choisir-vues')),
+                      title: Text(t('dlg-disputed')),
+                      subtitle: Text(t('dlg-choose-views')),
                       trailing: disputed.values.any((v) => v.isNotEmpty)
                           ? Badge(
                               label:
@@ -380,7 +380,7 @@ Future<void> mapSettingsDialog(
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                      child: Text(t('dlg-apparence')),
+                      child: Text(t('dlg-appearance')),
                     ),
                     for (final s in styleLabels.keys)
                       RadioListTile<String>(
@@ -396,7 +396,7 @@ Future<void> mapSettingsDialog(
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                      child: Text(t('dlg-centrage')),
+                      child: Text(t('dlg-centering')),
                     ),
                     for (final c in worldCenters)
                       RadioListTile<double>(
@@ -411,8 +411,8 @@ Future<void> mapSettingsDialog(
                       ),
                     ListTile(
                       leading: const Icon(Icons.location_city),
-                      title: Text(t('dlg-villes-marquees')),
-                      subtitle: Text(t('dlg-choisir-villes')),
+                      title: Text(t('dlg-marked-cities')),
+                      subtitle: Text(t('dlg-choose-cities')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: onPickCities,
                     ),
@@ -435,35 +435,35 @@ Future<void> disputedBordersDialog(
      situations read as such, the others as neutral; the labels are
      keys of the glossary */
   const neutralLabels = <String, String>{
-    'chypre': 'neutre-chypre',
-    'golan': 'neutre-golan',
+    'chypre': 'neutral-cyprus',
+    'golan': 'neutral-golan',
   };
   const views = <String, List<List<String>>>{
     'crimee': [
-      ['ua', 'vue-ukrainienne'],
-      ['ru', 'vue-russe'],
+      ['ua', 'view-ukrainian'],
+      ['ru', 'view-russian'],
     ],
     'kashmir': [
-      ['in', 'vue-indienne'],
-      ['pk', 'vue-pakistanaise'],
+      ['in', 'view-indian'],
+      ['pk', 'view-pakistani'],
     ],
     'taiwan': [
-      ['cn', 'vue-chinoise'],
+      ['cn', 'view-chinese'],
     ],
     'wsahara': [
-      ['ma', 'vue-marocaine'],
+      ['ma', 'view-moroccan'],
     ],
     'kosovo': [
-      ['rs', 'vue-serbe'],
+      ['rs', 'view-serbian'],
     ],
     'chypre': [
-      ['unie', 'ile-unie'],
+      ['unie', 'united-island'],
     ],
     'golan': [
-      ['syrien', 'rattache-syrie'],
+      ['syrien', 'attached-syria'],
     ],
     'essequibo': [
-      ['ve', 'vue-venezuelienne'],
+      ['ve', 'view-venezuelan'],
     ],
   };
   var current = conflicts;
@@ -474,7 +474,7 @@ Future<void> disputedBordersDialog(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                    child: Text(t('dlg-contestees'),
+                    child: Text(t('dlg-disputed'),
                         style: Theme.of(context).textTheme.titleMedium),
                   ),
                   Flexible(
@@ -482,13 +482,13 @@ Future<void> disputedBordersDialog(
                     for (final e in disputedGroups.entries) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                        child: Text(t('conflit-${e.key}'),
+                        child: Text(t('conflict-${e.key}'),
                             style:
                                 Theme.of(context).textTheme.titleSmall),
                       ),
                       RadioListTile<String>(
                         dense: true,
-                        title: Text(t(neutralLabels[e.key] ?? 'neutre')),
+                        title: Text(t(neutralLabels[e.key] ?? 'neutral')),
                         value: '',
                         groupValue: current[e.key] ?? '',
                         onChanged: (value) {
@@ -554,13 +554,13 @@ Future<void> worldCitiesDialog(BuildContext context,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                    child: Text(t('dlg-villes-marquees'),
+                    child: Text(t('dlg-marked-cities'),
                         style: Theme.of(context).textTheme.titleMedium),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
-                        '${cities.length - hiddenNow.length} ${t('dlg-sur')} ${cities.length}'),
+                        '${cities.length - hiddenNow.length} ${t('dlg-on')} ${cities.length}'),
                   ),
                   /* the filter reads the names of the cities and the
                      names of their countries, the shared glass bar
@@ -571,7 +571,7 @@ Future<void> worldCitiesDialog(BuildContext context,
                     child: SearchBarTemplate(
                       controller: q,
                       glow: false,
-                      hint: t('dlg-filtrer'),
+                      hint: t('dlg-filter'),
                       onChanged: (_) => setSheet(() {}),
                     ),
                   ),
@@ -584,7 +584,7 @@ Future<void> worldCitiesDialog(BuildContext context,
                             onChange(<String>{});
                             setSheet(() {});
                           },
-                          child: Text(t('dlg-tout-afficher'))),
+                          child: Text(t('dlg-show-all'))),
                       TextButton(
                           onPressed: () {
                             hiddenNow = cities
@@ -593,7 +593,7 @@ Future<void> worldCitiesDialog(BuildContext context,
                             onChange({...hiddenNow});
                             setSheet(() {});
                           },
-                          child: Text(t('dlg-aucune'))),
+                          child: Text(t('dlg-none'))),
                     ]),
                   ),
                   /* the rows of the list: a country header then its

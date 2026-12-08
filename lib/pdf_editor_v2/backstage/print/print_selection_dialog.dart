@@ -109,7 +109,7 @@ class _PdfPrintSelectionDialogState extends State<PdfPrintSelectionDialog> {
   Widget build(BuildContext context) {
     final t = widget.translator;
     return AlertDialog(
-      title: Text(t('pdf-imprimer')),
+      title: Text(t('pdf-print')),
       content: SizedBox(
         width: 560,
         child: Column(
@@ -145,7 +145,7 @@ class _PdfPrintSelectionDialogState extends State<PdfPrintSelectionDialog> {
                   onSubmitted: (_) => _applyRange(),
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: t('pdf-print-plage'),
+                    hintText: t('pdf-print-range'),
                   ),
                 ),
               ),
@@ -157,11 +157,11 @@ class _PdfPrintSelectionDialogState extends State<PdfPrintSelectionDialog> {
                       for (var i = 0; i < widget.pageCount; i++) i,
                     });
                 }),
-                child: Text(t('pdf-print-tout')),
+                child: Text(t('pdf-print-all')),
               ),
               TextButton(
                 onPressed: () => setState(() => _picked.clear()),
-                child: Text(t('pdf-print-aucun')),
+                child: Text(t('pdf-print-none')),
               ),
             ]),
           ],
@@ -170,13 +170,13 @@ class _PdfPrintSelectionDialogState extends State<PdfPrintSelectionDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(t('pdf-defaut-fermer')),
+          child: Text(t('pdf-default-close')),
         ),
         FilledButton(
           onPressed: _picked.isEmpty
               ? null
               : () => Navigator.of(context).pop(Set<int>.of(_picked)),
-          child: Text(t('pdf-imprimer')),
+          child: Text(t('pdf-print')),
         ),
       ],
     );

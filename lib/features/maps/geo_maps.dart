@@ -2014,11 +2014,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     };
     _statusNames = {
       for (final v in pts['sous-prefectures'] ?? const <db.NamedPoint>[])
-        v.name: 'statut-sous-prefecture',
+        v.name: 'status-sub-prefecture',
       for (final v in pts['chefs-lieux'] ?? const <db.NamedPoint>[])
-        v.name: 'statut-prefecture',
+        v.name: 'status-prefecture',
       for (final v in pts['capitales'] ?? const <db.NamedPoint>[])
-        v.name: 'statut-capitale',
+        v.name: 'status-capital',
     };
     /* one town, one dot: the same prefecture sits in two point layers
        at two near positions ( the chef-lieu of Paris and the big city
@@ -2248,7 +2248,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         if (screen.dy >= 0 && screen.dy < _rulerH) {
           return _bubbleText(
               lonAt == null
-                  ? widget.translator('regle-longitude')
+                  ? widget.translator('ruler-longitude')
                   : '${lonAt.toStringAsFixed(1)}°',
               light);
         }
@@ -2257,7 +2257,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             screen.dy >= _rulerH) {
           return _bubbleText(
               latAt == null
-                  ? widget.translator('regle-latitude')
+                  ? widget.translator('ruler-latitude')
                   : '${latAt.toStringAsFixed(1)}°',
               light);
         }
@@ -2540,13 +2540,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         : '${formatInt(c.area!.round(), widget.translator.language)} km\u00b2';
     String callingCodes(db.Country c) => c.callingCodes.join(' ');
     final fields = <String, String Function(db.Country)>{
-      'pays-nom': text,
+      'country-name': text,
       'pays-population': (c) =>
           c.population == null ? '-' : formatInt(c.population!, widget.translator.language),
-      'pays-langues': langs,
-      'pays-monnaies': currencies,
-      'pays-superficie': area,
-      'pays-indicatifs': callingCodes,
+      'country-languages': langs,
+      'country-currencies': currencies,
+      'country-area': area,
+      'country-calling-codes': callingCodes,
     };
     final known = [
       for (final cc in _selectedCountries)
@@ -2625,10 +2625,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      capitals, the prefectures, the sub-prefectures ), the name of the
      town answers for the layers without a status */
   String? _statusOf(String layer, String name) {
-    if (layer == 'capitales') return widget.translator('statut-capitale');
-    if (layer == 'chefs-lieux') return widget.translator('statut-prefecture');
+    if (layer == 'capitales') return widget.translator('status-capital');
+    if (layer == 'chefs-lieux') return widget.translator('status-prefecture');
     if (layer == 'sous-prefectures') {
-      return widget.translator('statut-sous-prefecture');
+      return widget.translator('status-sub-prefecture');
     }
     final byName = _statusNames[name];
     return byName == null ? null : widget.translator(byName);
@@ -2794,7 +2794,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   Widget _settingsButton() => IconButton(
-        tooltip: widget.translator('reglages-carte'),
+        tooltip: widget.translator('settings-map'),
         icon: const Icon(Icons.tune),
         onPressed: _openSettings,
       );
@@ -2969,7 +2969,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           );
         }(),
       if (rest > 0)
-        Text(widget.translator('horloges-plus').replaceFirst('{n}', '$rest'),
+        Text(widget.translator('clocks-plus').replaceFirst('{n}', '$rest'),
             style: TextStyle(fontSize: 11, color: nameColor)),
     ];
   }
@@ -2987,7 +2987,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           Expanded(
               child: Wrap(spacing: 6, runSpacing: 4, children: [
             ChoiceChip(
-              label: Text(widget.translator('metropole')),
+              label: Text(widget.translator('metropolitan')),
               selected: _frame == null,
               onSelected: (_) => setState(() {
                 _frame = null;
@@ -3013,7 +3013,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             /* the sun slider says its name ( lot 151 ), the value
                already reads the hour */
             child: Semantics(
-              label: widget.translator('heure'),
+              label: widget.translator('time'),
               child: Slider(
               value:
                   (_time.hour * 2 + (_time.minute >= 30 ? 1 : 0)).toDouble(),
@@ -3038,7 +3038,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
              forward, the reset to now, the settings */
           Text(_time.toString().substring(11, 16)),
           IconButton(
-            tooltip: widget.translator('jour-avant'),
+            tooltip: widget.translator('day-prev'),
             icon: const Icon(Icons.chevron_left),
             onPressed: () => setState(() {
               _pinnedTime = true;
@@ -3049,7 +3049,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           ),
           Text('${_time.day}/${_time.month}'),
           IconButton(
-            tooltip: widget.translator('jour-apres'),
+            tooltip: widget.translator('day-next'),
             icon: const Icon(Icons.chevron_right),
             onPressed: () => setState(() {
               _pinnedTime = true;
@@ -3059,7 +3059,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             }),
           ),
           IconButton(
-            tooltip: widget.translator('maintenant'),
+            tooltip: widget.translator('now'),
             icon: const Icon(Icons.restore),
             onPressed: () => setState(() {
               _pinnedTime = false;
@@ -3099,17 +3099,17 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
            screen is one navigation away */
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           IconButton(
-            tooltip: widget.translator('zoomer'),
+            tooltip: widget.translator('zoom-in'),
             icon: const Icon(Icons.zoom_in),
             onPressed: () => _zoomBy(1.6),
           ),
           IconButton(
-            tooltip: widget.translator('dezoomer'),
+            tooltip: widget.translator('zoom-out'),
             icon: const Icon(Icons.zoom_out),
             onPressed: () => _zoomBy(1 / 1.6),
           ),
           IconButton(
-            tooltip: widget.translator('cadre-reinit'),
+            tooltip: widget.translator('frame-reset'),
             icon: const Icon(Icons.filter_center_focus),
             onPressed: () =>
                 setState(() => _transformation.value = Matrix4.identity()),

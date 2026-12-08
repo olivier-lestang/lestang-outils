@@ -108,21 +108,21 @@ void main() {
       expect(i.openAction, isTrue);
       expect(riskOf(i), DocRisk.high);
       final w = docWarningKeys(i);
-      expect(w, contains('pdf-doc-avert-js'));
-      expect(w, contains('pdf-doc-avert-action'));
+      expect(w, contains('pdf-doc-warn-js'));
+      expect(w, contains('pdf-doc-warn-action'));
     });
 
     test('a launch action keeps its warning', () {
       final i = scanDocInfo('/OpenAction << /S /Launch /F (cmd.exe) >>');
       expect(i.openAction, isTrue);
       expect(riskOf(i), DocRisk.low);
-      expect(docWarningKeys(i), contains('pdf-doc-avert-action'));
+      expect(docWarningKeys(i), contains('pdf-doc-warn-action'));
     });
 
     test('an additional action is an open action too', () {
       final i = scanDocInfo('/AA << /O << /S /Launch >> >>');
       expect(i.openAction, isTrue);
-      expect(docWarningKeys(i), contains('pdf-doc-avert-action'));
+      expect(docWarningKeys(i), contains('pdf-doc-warn-action'));
     });
   });
 }

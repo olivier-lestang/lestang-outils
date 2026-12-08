@@ -13,7 +13,7 @@ import '../../pdf_view_log.dart';
 /// The Optimize PDF entry of the backstage.
 Widget buildOptimizeButton(Translator t, PdfEditorViewState s,
     PdfEditorActions a, VoidCallback onClose) {
-  return backstageEntry(Icons.compress, t('pdf-file-optimiser'),
+  return backstageEntry(Icons.compress, t('pdf-file-optimize'),
       !s.busy && s.hasDocument, () {
     pdfViewLog('optimize');
     onClose();

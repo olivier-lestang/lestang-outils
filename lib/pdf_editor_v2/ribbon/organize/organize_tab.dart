@@ -22,7 +22,7 @@ RibbonTabSpec organizeTabSpec() => const RibbonTabSpec(
       tab: PdfRibbonTab.organize,
       categories: [
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-proteger',
+            labelKey: 'pdf-group-protect',
             priority: 6,
             buttons: [organizePassword]),
         RibbonCategorySpec(
@@ -37,19 +37,19 @@ RibbonTabSpec organizeTabSpec() => const RibbonTabSpec(
               organizeCropPage
             ]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-pivoter',
+            labelKey: 'pdf-group-rotate',
             priority: 4,
             buttons: [organizeRotateRight]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-scinder',
+            labelKey: 'pdf-group-split',
             priority: 2,
             buttons: [organizeSplit]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-fusionner',
+            labelKey: 'pdf-group-merge',
             priority: 3,
             buttons: [organizeMerge]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-signets',
+            labelKey: 'pdf-group-bookmarks',
             priority: 1,
             buttons: [organizeAddBookmark, organizeBookmarkPanel]),
       ],

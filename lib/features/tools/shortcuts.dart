@@ -261,20 +261,20 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
         title:
-            Text(index == null ? t('ajouter') : t('editer')),
+            Text(index == null ? t('add') : t('edit')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
             controller: name,
             autofocus: true,
-            decoration: InputDecoration(labelText: t('nom')),
+            decoration: InputDecoration(labelText: t('name')),
             onSubmitted: (_) => urlFocus.requestFocus(),
           ),
           TextField(
             controller: url,
             focusNode: urlFocus,
             decoration: InputDecoration(
-                labelText: t('adresse'),
-                errorText: bad ? t('liens-web') : null),
+                labelText: t('address'),
+                errorText: bad ? t('web-links') : null),
             onChanged: (v) =>
                 setDialog(() => bad = nonWebSchemeOf(v) != null),
             onSubmitted: (v) {
@@ -286,7 +286,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
              that prefers the initial of its gradient unticks the
              favicon here */
           OptionCheckbox(
-            label: t('sans-favicon'),
+            label: t('without-favicon'),
             value: noIcon,
             onChanged: (v) => setDialog(() => noIcon = v),
           ),
@@ -294,12 +294,12 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text(t('annuler'))),
+              child: Text(t('cancel'))),
           FilledButton(
               onPressed: bad
                   ? null
                   : () => Navigator.pop(context, true),
-              child: Text(t('enregistrer'))),
+              child: Text(t('save'))),
         ],
       ),
       ),
@@ -352,13 +352,13 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
   Future<void> _menu(int i) async {
     final t = widget.translator;
     final entries = <(String, IconData)>[
-      ('ouvrir', Icons.open_in_new),
-      ('editer', Icons.edit),
-      ('navigateur', Icons.public),
+      ('open', Icons.open_in_new),
+      ('edit', Icons.edit),
+      ('browser', Icons.public),
       ('prive', Icons.shield_outlined),
-      if (_sort != 'alpha') ('deplacer', Icons.swap_vert),
-      ('dupliquer', Icons.copy),
-      ('supprimer', Icons.delete),
+      if (_sort != 'alpha') ('move', Icons.swap_vert),
+      ('duplicate', Icons.copy),
+      ('delete', Icons.delete),
     ];
     final choice = await showFloatingBox<String>(
       context: context,
@@ -367,36 +367,36 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
           for (final e in entries)
             ListTile(
               leading: Icon(e.$2),
-              title: Text(e.$1 == 'navigateur'
-                  ? t('tuile-navigateur')
+              title: Text(e.$1 == 'browser'
+                  ? t('tile-browser')
                   : e.$1 == 'prive'
-                      ? t('tuile-prive')
+                      ? t('tile-private')
                       : t(e.$1)),
               onTap: () => Navigator.pop(context, e.$1),
             ),
         ]),
       ),
     );
-    if (choice == 'ouvrir') {
+    if (choice == 'open') {
       await _open(i);
-    } else if (choice == 'navigateur') {
+    } else if (choice == 'browser') {
       await _pickBrowser(i);
     } else if (choice == 'prive') {
       await _pickPrivate(i);
-    } else if (choice == 'editer') {
+    } else if (choice == 'edit') {
       await _edit(i);
-    } else if (choice == 'deplacer') {
+    } else if (choice == 'move') {
       /* the dashed outline wakes on the picked tile, the next tap of
          the grid carries it to its place, the site moves the same way */
       setState(() => _moveSource = i);
-    } else if (choice == 'dupliquer') {
+    } else if (choice == 'duplicate') {
       final s = _list![i];
       setState(() => _list!.insert(
           i + 1,
           Shortcut(s.name, s.url,
               browser: s.browser, priv: s.priv, noIcon: s.noIcon)));
       await _save();
-    } else if (choice == 'supprimer') {
+    } else if (choice == 'delete') {
       setState(() => _list!.removeAt(i));
       await _save();
     }
@@ -410,8 +410,8 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
     final cur = _list![i].browser;
     final ids = ['global', for (final b in avail) b.id];
     final labels = {
-      'global': t('heriter'),
-      for (final b in avail) b.id: b.id == 'default' ? t('navigateur-defaut') : b.label,
+      'global': t('inherit'),
+      for (final b in avail) b.id: b.id == 'default' ? t('browser-default') : b.label,
     };
     final choice = await showFloatingBox<String>(
       context: context,
@@ -419,7 +419,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(t('tuile-navigateur'),
+            child: Text(t('tile-browser'),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
           for (final id in ids)
@@ -448,13 +448,13 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(t('tuile-prive'),
+            child: Text(t('tile-private'),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
           for (final e in [
-            (null, t('heriter')),
-            (true, t('oui')),
-            (false, t('non')),
+            (null, t('inherit')),
+            (true, t('yes')),
+            (false, t('no')),
           ])
             ListTile(
               leading: Icon(e.$1 == cur
@@ -599,14 +599,14 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _dropdown(
-                  'trier',
+                  'sort',
                   _sort,
-                  {'date': t('trier-date'), 'alpha': t('trier-alpha')},
+                  {'date': t('sort-date'), 'alpha': t('trier-alpha')},
                   _setSort),
               _dropdown(
-                  'affichage',
+                  'display',
                   _view,
-                  {'grille': t('affichage-grille'), 'liste': t('affichage-liste')},
+                  {'grille': t('display-grid'), 'liste': t('display-list')},
                   _setView),
             ],
           ),
@@ -614,7 +614,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
             TextButton.icon(
               onPressed: _deleting ? null : _importBookmarks,
               icon: const Icon(Icons.bookmark_border, size: 16),
-              label: Text(widget.translator('importer')),
+              label: Text(widget.translator('import')),
             ),
             /* the delete mode: the label slides to Suppression terminée
                while the mode burns, the button leaves its red colour
@@ -630,8 +630,8 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
                 duration: const Duration(milliseconds: 200),
                 child: Text(
                     widget.translator(_deleting
-                        ? 'suppression-terminee'
-                        : 'supprimer'),
+                        ? 'deletion-done'
+                        : 'delete'),
                     key: ValueKey(_deleting)),
               ),
             ),
@@ -735,7 +735,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
           .showSnackBar(SnackBar(content: Text(msg)));
     }
     if (avail.isEmpty) {
-      snack(t('aucun-favori'));
+      snack(t('no-favorite'));
       return;
     }
     final labels = {
@@ -749,7 +749,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(t('importer'),
+            child: Text(t('import'),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
           for (final b in avail)
@@ -780,12 +780,12 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       fresh.add(Shortcut(name, u));
     }
     if (fresh.isEmpty) {
-      snack(t('deja-present'));
+      snack(t('already-present'));
       return;
     }
     setState(() => _list = [..._list ?? const [], ...fresh]);
     await _save();
-    snack('${fresh.length} ${t('importes')}');
+    snack('${fresh.length} ${t('imported')}');
   }
 
   /* one tile of the grid: the badge over the label, the three dots
@@ -802,7 +802,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       url: s.url,
       noIcon: s.noIcon,
       icons: widget.icons,
-      tooltip: widget.translator(_deleting ? 'supprimer' : 'options'),
+      tooltip: widget.translator(_deleting ? 'delete' : 'options'),
       onTap: () {
         if (_deleting) {
           _deleteAt(i);
@@ -829,7 +829,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
       url: s.url,
       noIcon: s.noIcon,
       icons: widget.icons,
-      tooltip: widget.translator(_deleting ? 'supprimer' : 'options'),
+      tooltip: widget.translator(_deleting ? 'delete' : 'options'),
       onTap: () {
         if (_deleting) {
           _deleteAt(i);
@@ -848,7 +848,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
   Widget _addTile(bool dark) {
     final t = widget.translator;
     return AddTile(
-      label: t('ajouter'),
+      label: t('add'),
       onTap: () {
         if (_moveSource >= 0) return;
         _edit();
@@ -861,7 +861,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
   Widget _addRow(bool dark) {
     final t = widget.translator;
     return AddListRow(
-      label: t('ajouter'),
+      label: t('add'),
       onTap: () {
         if (_moveSource >= 0) return;
         _edit();

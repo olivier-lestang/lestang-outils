@@ -168,9 +168,9 @@ void main() {
     test('records, reverses, pops and truncates', () {
       final h = HistoryLog();
       expect(h.isEmpty, isTrue);
-      h.record('pdf-hist-ajouter', 1);
-      h.record('pdf-hist-ajouter', 2);
-      h.record('pdf-hist-supprimer', 1);
+      h.record('pdf-hist-add', 1);
+      h.record('pdf-hist-add', 2);
+      h.record('pdf-hist-delete', 1);
       expect(h.isEmpty, isFalse);
       expect(h.reversed.first.markCount, 1);
       final first = h.entries.first;

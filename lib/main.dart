@@ -348,15 +348,15 @@ Future<void> _checkIntegrityAtStartup() async {
         context: ctx,
         barrierDismissible: false,
         builder: (dialog) => AlertDialog(
-              title: Text(translator('pdf-integ-titre')),
-              content: Text(translator('pdf-integ-alerte')),
+              title: Text(translator('pdf-integrity-title')),
+              content: Text(translator('pdf-integrity-alert')),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.of(dialog).pop(),
-                    child: Text(translator('pdf-integ-continuer'))),
+                    child: Text(translator('pdf-integrity-continue'))),
                 FilledButton(
                     onPressed: () => exit(0),
-                    child: Text(translator('pdf-integ-quitter'))),
+                    child: Text(translator('pdf-integrity-quit'))),
               ],
             ));
   } catch (_) {
@@ -408,7 +408,7 @@ PreferredSizeWidget gradientAppBar(String title, Translator translator,
            screen ( lot 142 ), it stays away on the home screen itself */
         if (onHome != null)
           IconButton(
-              tooltip: translator('accueil'),
+              tooltip: translator('home'),
               icon: const Icon(Icons.home_outlined),
               onPressed: onHome),
       ],
@@ -609,7 +609,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     final ctx = _navigatorKey.currentContext;
     final messenger = ctx == null ? null : ScaffoldMessenger.maybeOf(ctx);
     messenger?.showSnackBar(SnackBar(
-        content: Text(Translator(_language)('pdf-editeur-ouverture-echec'))));
+        content: Text(Translator(_language)('pdf-editor-open-failed'))));
   }
 
   /* lot 213, lot 214: the shortcut of the editor that opens the
@@ -679,18 +679,18 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     final choice = await showDialog<String>(
         context: ctx,
         builder: (dialog) => AlertDialog(
-              title: Text(translator('pdf-pages-quitter-titre')),
-              content: Text(translator('pdf-pages-quitter-corps')),
+              title: Text(translator('pdf-pages-quit-title')),
+              content: Text(translator('pdf-pages-quit-body')),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.of(dialog).pop('cancel'),
-                    child: Text(translator('annuler'))),
+                    child: Text(translator('cancel'))),
                 TextButton(
                     onPressed: () => Navigator.of(dialog).pop('discard'),
-                    child: Text(translator('pdf-pages-sans-enregistrer'))),
+                    child: Text(translator('pdf-pages-without-saving'))),
                 FilledButton(
                     onPressed: () => Navigator.of(dialog).pop('save'),
-                    child: Text(translator('enregistrer'))),
+                    child: Text(translator('save'))),
               ],
             ));
     if (choice == 'save') {
@@ -708,8 +708,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   /* the bar of the tool zone carries the full name of the tool */
   String _toolTitle(Translator translator, String key) {
     switch (key) {
-      case 'accueil':
-        return translator('app-accueil');
+      case 'home':
+        return translator('app-home');
       case 'hsk':
         return translator('app-hsk');
       case 'france':
@@ -717,17 +717,17 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'union':
         return translator('app-union');
       case 'monde':
-        return translator('app-monde');
+        return translator('app-world');
       case 'pdf':
         return translator('app-pdf');
       case 'pdf-pages':
         return translator('app-pdf-pages');
       case 'qr':
         return translator('app-qr');
-      case 'réglages':
-        return translator('parametres');
+      case 'settings':
+        return translator('parameters');
     }
-    return translator(key);
+    return translator(key == 'monde' ? 'world' : key);
   }
 
   @override
@@ -885,7 +885,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                    raises the standalone editor window ( the
                    hand-over of the lot 198 ) */
                 onOpenEditor: () => unawaited(_openEditorWindow(null)),
-                wide: _navKey() == 'accueil',
+                wide: _navKey() == 'home',
               ),
               const VerticalDivider(width: 0),
             ],
@@ -946,7 +946,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       return const SizedBox.shrink();
     }
     switch (key) {
-      case 'accueil':
+      case 'home':
         return const HomeScreen();
       case 'conj-fr':
       case 'conj-en':
@@ -978,7 +978,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
           Align(
             alignment: Alignment.centerRight,
             child: IconButton(
-              tooltip: translator('plein-ecran'),
+              tooltip: translator('fullscreen'),
               icon: const Icon(Icons.fullscreen),
               onPressed: () => Navigator.push(
                   context,
@@ -1003,7 +1003,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
           const SizedBox(height: 10),
           Expanded(child: MapScreen(key, translator, key: ValueKey(key))),
                 ]));
-      case 'météo':
+      case 'weather':
         return WeatherScreen(translator);
       case 'pdf':
         return PdfScreen(translator);
@@ -1012,15 +1012,15 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             onOpenToolbox: _openToolbox,
             onLanguageChanged: _changeLanguage,
             onThemeModeChanged: _changeThemeMode);
-      case 'recherche':
+      case 'search':
         return SearchScreen(translator);
-      case 'raccourcis':
+      case 'shortcuts':
         return ShortcutsScreen(translator);
       case 'qr':
         return QrScreen(translator);
-      case 'motdepasse':
+      case 'password':
         return PasswordScreen(translator);
-      case 'réglages':
+      case 'settings':
         return SettingsScreen(_language, _theme, _catOrder, _catHidden,
             (l) async {
           final p = await SharedPreferences.getInstance();
@@ -1047,9 +1047,9 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
           await writeInstalledCategories(installed);
           setState(() => _catInstalled = installed);
         });
-      case 'infos':
+      case 'info':
         return InfoScreen(translator);
-      case 'licences':
+      case 'licenses':
         return LicencesScreen(translator);
     }
     return const SizedBox.shrink();
@@ -1104,28 +1104,28 @@ class SidePanel extends StatelessWidget {
           onTap: () => onSelect(index),
         );
     Widget conj(String language, int index) =>
-        button(index, plainFlag(language), 'court-$language', 'conj-$language');
+        button(index, plainFlag(language), 'short-$language', 'conj-$language');
     /* the icon of one card of the registry */
     Widget iconOf(String key) => switch (key) {
           /* lot 171: the home button carries the logo of the
              application instead of the house of the first runs */
-          'accueil' => SvgPicture.asset('assets/icon/app-icon.svg',
+          'home' => SvgPicture.asset('assets/icon/app-icon.svg',
               height: 30, fit: BoxFit.contain),
           'hsk' => chinaFlag(),
           'france' => const CardIcon('france'),
           'union' => const CardIcon('europe'),
           'europe' => const CardIcon('europe'),
           'monde' => const CardIcon('monde'),
-          'météo' => const Icon(Icons.wb_sunny),
+          'weather' => const Icon(Icons.wb_sunny),
           'pdf' => pdfIcon(),
           'pdf-pages' => const Icon(Icons.pages),
           'qr' => const Icon(Icons.qr_code_2),
-          'recherche' => const Icon(Icons.search),
-          'raccourcis' => const Icon(Icons.bookmarks),
-          'motdepasse' => const Icon(Icons.key),
-          'réglages' => settingsIcon(),
-          'infos' => infoIcon(),
-          'licences' => const Icon(Icons.copyright_outlined),
+          'search' => const Icon(Icons.search),
+          'shortcuts' => const Icon(Icons.bookmarks),
+          'password' => const Icon(Icons.key),
+          'settings' => settingsIcon(),
+          'info' => infoIcon(),
+          'licenses' => const Icon(Icons.copyright_outlined),
           _ => const SizedBox.shrink(),
         };
     /* the short name and the tooltip of one card: the label of the
@@ -1134,17 +1134,17 @@ class SidePanel extends StatelessWidget {
           /* lot 171: the home button carries the logo alone, its
              label stays empty; the short names of the tools read on
              the court-* keys of the glossary */
-          'accueil' => ('', 'accueil'),
+          'home' => ('', 'home'),
           'france' => ('france', 'app-france'),
           'union' => ('europe', 'app-union'),
-          'monde' => ('monde', 'app-monde'),
-          'raccourcis' => ('signets', 'raccourcis'),
-          'pdf' => ('court-pdf', 'app-pdf'),
-          'pdf-pages' => ('court-organiseur', 'app-pdf-pages'),
-          'qr' => ('court-qr', 'app-qr'),
-          'réglages' => ('parametres', 'parametres'),
-          'infos' => ('court-infos', 'infos'),
-          'licences' => ('licences', 'app-licences'),
+          'monde' => ('world', 'app-world'),
+          'shortcuts' => ('bookmarks', 'shortcuts'),
+          'pdf' => ('short-pdf', 'app-pdf'),
+          'pdf-pages' => ('short-organizer', 'app-pdf-pages'),
+          'qr' => ('short-qr', 'app-qr'),
+          'settings' => ('parameters', 'parameters'),
+          'info' => ('short-info', 'info'),
+          'licenses' => ('licenses', 'app-licenses'),
           _ => (key, key),
         };
     /* lot 171: the layout of one category walks the template: the
@@ -1153,8 +1153,8 @@ class SidePanel extends StatelessWidget {
        tools read Compres. de PDF then Organiseur on their two
        columns, the cards and the internet walk three by three */
     SideLayout layoutOf(String cat) => switch (cat) {
-          'accueil' => SideLayout.one,
-          'cat-hsk' || 'conjugaison' || 'cat-outils' => SideLayout.two,
+          'home' => SideLayout.one,
+          'cat-hsk' || 'conjugation' || 'cat-tools' => SideLayout.two,
           _ => SideLayout.three,
         };
 
@@ -1204,7 +1204,7 @@ class SidePanel extends StatelessWidget {
               if (g > 0) _sep(),
               SideGroupTemplate(
                 title: translator(visible[g]),
-                showTitle: visible[g] != 'accueil',
+                showTitle: visible[g] != 'home',
                 layout: layoutOf(visible[g]),
                 children: [
                   for (final key in cardsOf(visible[g]))
@@ -1314,7 +1314,7 @@ class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
         systemMemory()?.totalBytes ??
         0;
     final text = _rss > 0
-        ? '${t('stat-ram')} : ${(_rss / 1048576).toStringAsFixed(0)} Mo${_free >= 0 ? ' · ${t('stat-ram-libre')} : ${memoryLabel(_free)} / ${memoryLabel(total)}' : ''} · ${t('stat-workers')} : $_workers'
+        ? '${t('stat-ram')} : ${(_rss / 1048576).toStringAsFixed(0)} Mo${_free >= 0 ? ' · ${t('stat-ram-free')} : ${memoryLabel(_free)} / ${memoryLabel(total)}' : ''} · ${t('stat-workers')} : $_workers'
         : '${t('stat-workers')} : $_workers';
     return Container(
       width: double.infinity,
@@ -1356,19 +1356,19 @@ class _WindowCloseGuard extends WindowListener {
         final choice = await showDialog<String>(
             context: ctx,
             builder: (dialog) => AlertDialog(
-                  title: Text(translator('pdf-pages-quitter-titre')),
-                  content: Text(translator('pdf-pages-quitter-corps')),
+                  title: Text(translator('pdf-pages-quit-title')),
+                  content: Text(translator('pdf-pages-quit-body')),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.of(dialog).pop('cancel'),
-                        child: Text(translator('annuler'))),
+                        child: Text(translator('cancel'))),
                     TextButton(
                         onPressed: () => Navigator.of(dialog).pop('discard'),
                         child:
-                            Text(translator('pdf-pages-sans-enregistrer'))),
+                            Text(translator('pdf-pages-without-saving'))),
                     FilledButton(
                         onPressed: () => Navigator.of(dialog).pop('save'),
-                        child: Text(translator('enregistrer'))),
+                        child: Text(translator('save'))),
                   ],
                 ));
         if (choice == 'save') {

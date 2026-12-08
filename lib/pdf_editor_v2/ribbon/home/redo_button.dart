@@ -7,6 +7,6 @@ import '../ribbon_model.dart';
 const homeRedo = RibbonButtonSpec(
   id: 'b_redo',
   icon: 'redo',
-  labelKey: 'pdf-retablir',
+  labelKey: 'pdf-redo',
   kind: RibbonButtonKind.stack,
 );

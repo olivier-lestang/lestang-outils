@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentPencil = RibbonButtonSpec(
   id: 'b_pencil',
   icon: 'pencil',
-  labelKey: 'pdf-ruban-crayon',
+  labelKey: 'pdf-ribbon-pencil',
 );

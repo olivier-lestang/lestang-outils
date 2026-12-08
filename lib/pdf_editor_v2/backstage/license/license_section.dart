@@ -19,15 +19,15 @@ class LicenseSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text(t('pdf-bs-licence-titre'),
+        Text(t('pdf-bs-license-title'),
             style: const TextStyle(
                 fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const SizedBox(height: 18),
-        _row(t('pdf-bs-licence-app'), t('pdf-bs-licence-app-valeur')),
-        _row(t('pdf-bs-licence-pdf'), t('pdf-bs-licence-pdf-valeur')),
-        _row(t('pdf-bs-licence-fontes'), t('pdf-bs-licence-fontes-valeur')),
+        _row(t('pdf-bs-license-app'), t('pdf-bs-license-app-value')),
+        _row(t('pdf-bs-license-pdf'), t('pdf-bs-license-pdf-value')),
+        _row(t('pdf-bs-license-fonts'), t('pdf-bs-license-fonts-value')),
         const SizedBox(height: 10),
-        Text(t('pdf-bs-licence-note'),
+        Text(t('pdf-bs-license-note'),
             style: ts(kFsCaption, color: Colors.grey)),
       ],
     );

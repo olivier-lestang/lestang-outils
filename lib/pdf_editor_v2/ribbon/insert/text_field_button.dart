@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertTextField = RibbonButtonSpec(
   id: 'b_textField',
   icon: 'textField',
-  labelKey: 'pdf-ruban-champ-texte',
+  labelKey: 'pdf-ribbon-text-field',
 );

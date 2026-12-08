@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentEraser = RibbonButtonSpec(
   id: 'b_eraser',
   icon: 'eraser',
-  labelKey: 'pdf-ruban-gomme',
+  labelKey: 'pdf-ribbon-eraser',
 );

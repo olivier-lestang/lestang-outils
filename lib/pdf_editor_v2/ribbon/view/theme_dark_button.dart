@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewThemeDark = RibbonButtonSpec(
   id: 'b_themeDark',
   icon: 'moon',
-  labelKey: 'pdf-ruban-theme-sombre',
+  labelKey: 'pdf-ribbon-theme-dark',
 );

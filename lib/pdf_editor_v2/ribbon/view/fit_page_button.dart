@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewFitPage = RibbonButtonSpec(
   id: 'b_fitPage',
   icon: 'fitPage',
-  labelKey: 'pdf-ruban-ajuster-page',
+  labelKey: 'pdf-ribbon-fit-page',
 );

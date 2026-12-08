@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const formatReplace = RibbonButtonSpec(
   id: 'b_replace',
   icon: 'replace',
-  labelKey: 'pdf-ruban-remplacer',
+  labelKey: 'pdf-ribbon-replace',
 );

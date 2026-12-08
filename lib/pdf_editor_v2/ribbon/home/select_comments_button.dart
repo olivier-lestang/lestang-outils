@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homeSelectComments = RibbonButtonSpec(
   id: 'b_selectComments',
   icon: 'comment',
-  labelKey: 'pdf-ruban-selectionner-commentaires',
+  labelKey: 'pdf-ribbon-select-comments',
 );

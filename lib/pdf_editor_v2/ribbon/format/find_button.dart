@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const formatFind = RibbonButtonSpec(
   id: 'b_find',
   icon: 'search',
-  labelKey: 'pdf-ruban-rechercher',
+  labelKey: 'pdf-ribbon-search',
 );

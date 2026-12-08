@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeAddBookmark = RibbonButtonSpec(
   id: 'b_addBookmark',
   icon: 'bookmark',
-  labelKey: 'pdf-ruban-ajouter-signet',
+  labelKey: 'pdf-ribbon-add-bookmark',
 );

@@ -118,57 +118,57 @@ class _FileBackstageState extends State<FileBackstage> {
       color: kBackstageNavColor,
       child: ListView(children: [
         const SizedBox(height: 10),
-        item(Icons.arrow_back, t('pdf-bs-retour'), close),
+        item(Icons.arrow_back, t('pdf-bs-back'), close),
         const SizedBox(height: 30),
-        item(Icons.note_add_outlined, t('pdf-bs-nouveau'), () {
+        item(Icons.note_add_outlined, t('pdf-bs-new'), () {
           pdfViewLog('backstage: new document');
           close();
           createBlankDocument(t, a);
         }),
-        item(Icons.folder_open_outlined, t('pdf-bs-ouvrir'), () {
+        item(Icons.folder_open_outlined, t('pdf-bs-open'), () {
           pdfViewLog('backstage: open');
           setState(() => _section = null);
           a.open();
           close();
         }, active: _section == null),
-        item(Icons.save_outlined, t('pdf-bs-enregistrer'), () {
+        item(Icons.save_outlined, t('pdf-bs-save'), () {
           pdfViewLog('backstage: save: marks=${s.marksCount}');
           close();
           a.save();
         }, enabled: !s.busy && s.hasDocument),
-        item(Icons.save_as_outlined, t('pdf-bs-enregistrer-sous'), () {
+        item(Icons.save_as_outlined, t('pdf-bs-save-as'), () {
           pdfViewLog('backstage: save as');
           close();
           a.saveAs();
         }, enabled: !s.busy && s.hasDocument),
-        item(Icons.print_outlined, t('pdf-bs-imprimer'), () {
+        item(Icons.print_outlined, t('pdf-bs-print'), () {
           pdfViewLog('backstage: print');
           close();
           a.printDocument();
         }, enabled: !s.busy && s.hasDocument),
-        item(Icons.share_outlined, t('pdf-bs-partager'), () {
+        item(Icons.share_outlined, t('pdf-bs-share'), () {
           pdfViewLog('backstage: share');
           close();
           a.share();
         }, enabled: !s.busy && s.hasDocument),
-        item(Icons.compress_outlined, t('pdf-bs-optimiser'), () {
+        item(Icons.compress_outlined, t('pdf-bs-optimize'), () {
           pdfViewLog('backstage: optimize');
           close();
           a.optimize();
         }, enabled: !s.busy && s.hasDocument),
         const SizedBox(height: 24),
-        item(Icons.settings_outlined, t('pdf-bs-parametres'), () {
+        item(Icons.settings_outlined, t('pdf-bs-settings'), () {
           pdfViewLog('backstage: settings');
           buildSettingsButton(context, t, s, a);
         }),
         item(Icons.tune, t('pdf-bs-general'), () => pick(BsSection.general),
             active: _section == BsSection.general),
-        item(Icons.info_outline, t('pdf-bs-infos'), () => pick(BsSection.info),
+        item(Icons.info_outline, t('pdf-bs-info'), () => pick(BsSection.info),
             active: _section == BsSection.info),
-        item(Icons.shield_outlined, t('pdf-bs-licence'),
+        item(Icons.shield_outlined, t('pdf-bs-license'),
             () => pick(BsSection.license),
             active: _section == BsSection.license),
-        item(Icons.account_circle_outlined, t('pdf-bs-compte'),
+        item(Icons.account_circle_outlined, t('pdf-bs-account'),
             () => pick(BsSection.account),
             active: _section == BsSection.account),
       ]),

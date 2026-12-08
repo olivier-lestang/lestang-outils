@@ -14,7 +14,7 @@ import '../../pdf_view_log.dart';
 Widget buildSaveAsButton(Translator t, PdfEditorViewState s,
     PdfEditorActions a, VoidCallback onClose) {
   return backstageEntry(Icons.save_as_outlined,
-      t('pdf-file-enregistrer-sous'), !s.busy && s.hasDocument, () {
+      t('pdf-file-save-as'), !s.busy && s.hasDocument, () {
     pdfViewLog('save as: marks=${s.marksCount}');
     onClose();
     a.saveAs();

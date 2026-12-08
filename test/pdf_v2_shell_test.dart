@@ -192,11 +192,11 @@ void main() {
     await tester.pump();
 
     /* the empty state of the viewer, the four rail panels, the tabs */
-    expect(find.text(tr.t('pdf-v2-vide-titre')), findsOneWidget);
-    expect(find.text(tr.t('pdf-v2-panneau-miniatures')), findsOneWidget);
-    expect(find.text(tr.t('pdf-v2-panneau-signets')), findsOneWidget);
-    expect(find.text(tr.t('pdf-v2-panneau-commentaires')), findsOneWidget);
-    expect(find.text(tr.t('pdf-v2-panneau-caviardage')), findsOneWidget);
+    expect(find.text(tr.t('pdf-v2-empty-title')), findsOneWidget);
+    expect(find.text(tr.t('pdf-v2-panel-thumbnails')), findsOneWidget);
+    expect(find.text(tr.t('pdf-v2-panel-bookmarks')), findsOneWidget);
+    expect(find.text(tr.t('pdf-v2-panel-comments')), findsOneWidget);
+    expect(find.text(tr.t('pdf-v2-panel-redaction')), findsOneWidget);
   });
 
   testWidgets('a document opens: tab, badge, page nav, thumbnails',
@@ -241,7 +241,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byType(DocTabs),
-            matching: find.text(tr.t('pdf-v2-badge-modifie'))),
+            matching: find.text(tr.t('pdf-v2-badge-modified'))),
         findsOneWidget);
     /* the status bar reads Page 1 sur 3 through the glossary */
     expect(find.textContaining('sur 3'), findsOneWidget);

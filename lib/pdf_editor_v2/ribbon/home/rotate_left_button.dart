@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homeRotateLeft = RibbonButtonSpec(
   id: 'b_rotateL',
   icon: 'rotateL',
-  labelKey: 'pdf-ruban-rotation-gauche',
+  labelKey: 'pdf-ribbon-rotate-left',
 );

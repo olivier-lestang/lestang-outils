@@ -37,7 +37,7 @@ class PageNav extends StatelessWidget {
     if (pageCount <= 0) return const SizedBox.shrink();
     final t = translator;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      _navBtn(Icons.chevron_left, t('pdf-nav-precedente'), currentPage > 1,
+      _navBtn(Icons.chevron_left, t('pdf-nav-prev'), currentPage > 1,
           () {
         pdfViewLog('page prev');
         actions.stepPage(-1);
@@ -51,10 +51,10 @@ class PageNav extends StatelessWidget {
           currentPage: currentPage,
           pageCount: pageCount),
       const SizedBox(width: 3),
-      Text(t('pdf-nav-sur-total').replaceFirst('{t}', '$pageCount'),
+      Text(t('pdf-nav-of-total').replaceFirst('{t}', '$pageCount'),
           style: statusText(palette)),
       const SizedBox(width: 2),
-      _navBtn(Icons.chevron_right, t('pdf-nav-suivante'),
+      _navBtn(Icons.chevron_right, t('pdf-nav-next'),
           currentPage < pageCount, () {
         pdfViewLog('page next');
         actions.stepPage(1);

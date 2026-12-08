@@ -25,13 +25,13 @@ class InfoSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text(t('pdf-bs-infos-titre'),
+        Text(t('pdf-bs-info-title'),
             style: const TextStyle(
                 fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const SizedBox(height: 18),
-        _row(t('pdf-bs-produit'), t('pdf-tb-app')),
+        _row(t('pdf-bs-product'), t('pdf-tb-app')),
         _row(t('pdf-bs-version'), version),
-        _row(t('pdf-bs-developpeur'), 'Olivier Lestang'),
+        _row(t('pdf-bs-developer'), 'Olivier Lestang'),
         _row(t('pdf-bs-contact'), 'contact@lestang-outils.fr'),
       ],
     );

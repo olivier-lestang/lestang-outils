@@ -7,6 +7,6 @@ import '../ribbon_model.dart';
 const homeUndo = RibbonButtonSpec(
   id: 'b_undo',
   icon: 'undo',
-  labelKey: 'annuler',
+  labelKey: 'cancel',
   kind: RibbonButtonKind.stack,
 );

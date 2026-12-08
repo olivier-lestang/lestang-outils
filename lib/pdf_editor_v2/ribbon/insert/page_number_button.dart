@@ -7,6 +7,6 @@ import '../ribbon_model.dart';
 const insertPageNumber = RibbonButtonSpec(
   id: 'b_pageNumber',
   icon: 'pageLabels',
-  labelKey: 'pdf-ruban-numero-page',
+  labelKey: 'pdf-ribbon-page-number',
   kind: RibbonButtonKind.split,
 );

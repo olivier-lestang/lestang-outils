@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homeCopy = RibbonButtonSpec(
   id: 'b_copy',
   icon: 'copy',
-  labelKey: 'pdf-ruban-copier',
+  labelKey: 'pdf-ribbon-copy',
 );

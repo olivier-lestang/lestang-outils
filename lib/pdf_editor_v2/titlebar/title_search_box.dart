@@ -36,7 +36,7 @@ class TitleSearchBox extends StatelessWidget {
         style: ts(kFsCaption, color: palette.text),
         decoration: InputDecoration(
           isDense: true,
-          hintText: translator('pdf-tb-recherche'),
+          hintText: translator('pdf-tb-search'),
           hintStyle: ts(kFsCaption, color: palette.muted),
           prefixIcon: Icon(Icons.search, size: 15, color: palette.muted),
           contentPadding:

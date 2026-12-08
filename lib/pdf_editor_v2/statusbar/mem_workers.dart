@@ -72,7 +72,7 @@ class _MemWorkersChipState extends State<MemWorkersChip> {
     final t = widget.translator;
     final p = widget.palette;
     final free = _free >= 0
-        ? ' · ${t('stat-ram-libre')} : ${memoryLabel(_free)}'
+        ? ' · ${t('stat-ram-free')} : ${memoryLabel(_free)}'
             ' / ${memoryLabel(_total)}'
         : '';
     return Text(

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentLine = RibbonButtonSpec(
   id: 'b_line',
   icon: 'line',
-  labelKey: 'pdf-pages-outil-ligne',
+  labelKey: 'pdf-pages-tool-line',
 );

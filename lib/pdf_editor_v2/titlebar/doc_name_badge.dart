@@ -40,14 +40,14 @@ class DocNameBadge extends StatelessWidget {
         if (state.modified) ...[
           const SizedBox(width: 6),
           Tooltip(
-            message: translator('pdf-tb-modifie-tip'),
+            message: translator('pdf-tb-modified-tip'),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
                 color: palette.accentSoft,
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Text(translator('pdf-tb-modifie'),
+              child: Text(translator('pdf-tb-modified'),
                   style: ts(kFsMicro,
                       weight: FontWeight.w600, color: palette.accent)),
             ),

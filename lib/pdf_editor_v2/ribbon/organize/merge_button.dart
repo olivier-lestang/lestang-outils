@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeMerge = RibbonButtonSpec(
   id: 'b_merge',
   icon: 'merge',
-  labelKey: 'pdf-ruban-fusionner',
+  labelKey: 'pdf-ribbon-merge',
 );

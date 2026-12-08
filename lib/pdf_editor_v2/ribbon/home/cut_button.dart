@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homeCut = RibbonButtonSpec(
   id: 'b_cut',
   icon: 'scissors',
-  labelKey: 'pdf-ruban-couper',
+  labelKey: 'pdf-ribbon-cut',
 );

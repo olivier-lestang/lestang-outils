@@ -193,18 +193,18 @@ void main() {
       actions: a,
       onClose: () => closed = true,
     ))));
-    expect(find.text(tr.t('pdf-bs-nouveau')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-ouvrir')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-enregistrer')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-enregistrer-sous')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-imprimer')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-partager')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-optimiser')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-parametres')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-new')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-open')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-save')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-save-as')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-print')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-share')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-optimize')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-settings')), findsOneWidget);
     expect(find.text(tr.t('pdf-bs-general')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-infos')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-licence')), findsOneWidget);
-    expect(find.text(tr.t('pdf-bs-compte')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-info')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-license')), findsOneWidget);
+    expect(find.text(tr.t('pdf-bs-account')), findsOneWidget);
     /* the back arrow walks the user back */
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pump();
@@ -233,8 +233,8 @@ void main() {
     await tester.tap(find.text('rapport-256'));
     await tester.pump();
     /* the details column shows the folder, the open button fires */
-    expect(find.text(tr.t('pdf-file-dossier')), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, tr.t('ouvrir')));
+    expect(find.text(tr.t('pdf-file-folder')), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, tr.t('open')));
     await tester.pump();
     expect(a.calls, contains('openPath:/tmp/rapport-256.pdf'));
   });

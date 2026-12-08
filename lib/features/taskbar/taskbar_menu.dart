@@ -77,22 +77,22 @@ class TaskbarSection {
 /// Pure: the same inputs build the same menu on every platform.
 List<TaskbarSection> taskbarMenuOf(Translator t, List<String> recents) {
   return [
-    TaskbarSection(t('tache-recent'), [
+    TaskbarSection(t('task-recent'), [
       for (final path in recents.take(kTaskbarRecentCap))
         TaskbarEntry.file(recentLabel(path), path),
     ]),
-    TaskbarSection(t('tache-outil'), [
+    TaskbarSection(t('task-tool'), [
       TaskbarEntry.command(
-          t('motdepasse'), toolboxCardCommand('motdepasse')),
-      TaskbarEntry.command(t('meteo'), toolboxCardCommand('météo')),
+          t('password'), toolboxCardCommand('password')),
+      TaskbarEntry.command(t('weather'), toolboxCardCommand('weather')),
       TaskbarEntry.command(
-          t('raccourcis'), toolboxCardCommand('raccourcis')),
+          t('shortcuts'), toolboxCardCommand('shortcuts')),
     ]),
-    TaskbarSection(t('tache-pdf'), [
+    TaskbarSection(t('task-pdf'), [
       /* the compressor is the pdf card of the registry, the editor
          is the default window, an empty command line */
-      TaskbarEntry.command(t('compresseur'), toolboxCardCommand('pdf')),
-      TaskbarEntry.command(t('pdf-editeur-bouton'), ''),
+      TaskbarEntry.command(t('compressor'), toolboxCardCommand('pdf')),
+      TaskbarEntry.command(t('pdf-editor-button'), ''),
     ]),
   ];
 }

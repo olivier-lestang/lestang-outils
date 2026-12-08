@@ -59,7 +59,7 @@ void main() {
     test('embedded JavaScript is reported, never run', () {
       final i = scanDocInfo('/Names << /JavaScript << /JS (app.launchURL) >> >>');
       expect(i.javascript, isTrue);
-      expect(docWarningKeys(i), contains('pdf-doc-avert-js'));
+      expect(docWarningKeys(i), contains('pdf-doc-warn-js'));
     });
 
     test('/JS alone marks JavaScript too', () {
@@ -77,7 +77,7 @@ void main() {
       expect(i.javascript, isFalse);
       expect(riskOf(i), DocRisk.none);
       expect(docWarningKeys(i), isEmpty);
-      expect(docNoteKeys(i), contains('pdf-doc-ouverture-page'));
+      expect(docNoteKeys(i), contains('pdf-doc-open-page'));
     });
 
     test('a GoTo dictionary reads as a navigation', () {
@@ -86,7 +86,7 @@ void main() {
       expect(i.openAction, isFalse);
       expect(i.openActionNavigation, isTrue);
       expect(docWarningKeys(i), isEmpty);
-      expect(docNoteKeys(i), contains('pdf-doc-ouverture-page'));
+      expect(docNoteKeys(i), contains('pdf-doc-open-page'));
     });
 
     test('an indirect GoTo resolves through its object header', () {
@@ -105,7 +105,7 @@ void main() {
       expect(i.openAction, isTrue);
       expect(i.openActionNavigation, isFalse);
       expect(riskOf(i), DocRisk.low);
-      expect(docWarningKeys(i), contains('pdf-doc-avert-action'));
+      expect(docWarningKeys(i), contains('pdf-doc-warn-action'));
       expect(docNoteKeys(i), isEmpty);
     });
 
@@ -115,7 +115,7 @@ void main() {
       final i = scanDocInfo('/OpenAction 99 0 R');
       expect(i.openAction, isTrue);
       expect(i.openActionNavigation, isFalse);
-      expect(docWarningKeys(i), contains('pdf-doc-avert-action'));
+      expect(docWarningKeys(i), contains('pdf-doc-warn-action'));
     });
 
     test('a null open action value stays honest', () {

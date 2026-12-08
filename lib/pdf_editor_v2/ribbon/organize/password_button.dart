@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizePassword = RibbonButtonSpec(
   id: 'b_password',
   icon: 'lock',
-  labelKey: 'pdf-ruban-mot-de-passe',
+  labelKey: 'pdf-ribbon-password',
 );

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewThemeLight = RibbonButtonSpec(
   id: 'b_themeLight',
   icon: 'sun',
-  labelKey: 'pdf-ruban-theme-clair',
+  labelKey: 'pdf-ribbon-theme-light',
 );

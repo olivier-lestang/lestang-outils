@@ -57,7 +57,7 @@ Future<void> createBlankDocument(
   try {
     final dir = await getTemporaryDirectory();
     final path =
-        '${dir.path}${Platform.pathSeparator}${t('pdf-file-nouveau-nom')}';
+        '${dir.path}${Platform.pathSeparator}${t('pdf-file-new-name')}';
     await File(path).writeAsBytes(blankPdfBytes(), flush: true);
     pdfViewLog('new blank document written');
     await a.openPath(path);
@@ -69,7 +69,7 @@ Future<void> createBlankDocument(
 /// The New entry of the backstage.
 Widget buildNewButton(Translator t, PdfEditorViewState s,
     PdfEditorActions a, VoidCallback onClose) {
-  return backstageEntry(Icons.note_add_outlined, t('pdf-file-nouveau'),
+  return backstageEntry(Icons.note_add_outlined, t('pdf-file-new'),
       !s.busy, () {
     pdfViewLog('backstage: new document');
     onClose();

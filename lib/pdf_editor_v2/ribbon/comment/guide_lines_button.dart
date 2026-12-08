@@ -7,6 +7,6 @@ import '../ribbon_model.dart';
 const commentGuideLines = RibbonButtonSpec(
   id: 'b_guideLines',
   icon: 'guideLines',
-  labelKey: 'pdf-ruban-lignes-repere',
+  labelKey: 'pdf-ribbon-guide-lines',
   kind: RibbonButtonKind.split,
 );

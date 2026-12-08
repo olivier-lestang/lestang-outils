@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const convertToJpeg = RibbonButtonSpec(
   id: 'b_toJpg',
   icon: 'image',
-  labelKey: 'pdf-ruban-convertir-jpeg',
+  labelKey: 'pdf-ribbon-convert-jpeg',
 );

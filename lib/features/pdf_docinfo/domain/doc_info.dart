@@ -108,9 +108,9 @@ class DocInfo {
 /// The l10n keys of the warnings of one document, in the order the
 /// panel shows them.
 List<String> docWarningKeys(DocInfo i) => [
-      if (i.encrypted) 'pdf-doc-avert-chiffre',
-      if (i.javascript) 'pdf-doc-avert-js',
-      if (i.openAction) 'pdf-doc-avert-action',
+      if (i.encrypted) 'pdf-doc-warn-encrypted',
+      if (i.javascript) 'pdf-doc-warn-js',
+      if (i.openAction) 'pdf-doc-warn-action',
       if (i.signature) 'pdf-doc-signature',
     ];
 
@@ -118,7 +118,7 @@ List<String> docWarningKeys(DocInfo i) => [
 /// an open action that only moves the view changes no behaviour,
 /// the panel says it in grey instead of one more warning.
 List<String> docNoteKeys(DocInfo i) => [
-      if (i.openActionNavigation) 'pdf-doc-ouverture-page',
+      if (i.openActionNavigation) 'pdf-doc-open-page',
     ];
 
 /// The risk of one document: the encryption, the JavaScript and the

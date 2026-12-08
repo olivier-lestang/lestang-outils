@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homeHand = RibbonButtonSpec(
   id: 'b_hand',
   icon: 'hand',
-  labelKey: 'pdf-pages-outil-main',
+  labelKey: 'pdf-pages-tool-freehand',
 );

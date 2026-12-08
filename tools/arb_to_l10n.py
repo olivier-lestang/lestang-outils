@@ -10,8 +10,8 @@
    the blocks of the runtime glossary merge them, the app keys first
    then the editor keys, a duplicate key across the two folders stops
    the run.
-   The keys keep their historical form, hyphens and accents ( for
-   example 'hsk-mots' ): the glossary is read at runtime through the
+   The keys are English words joined by hyphens ( for example
+   'hsk-words' ): the glossary is read at runtime through the
    translate() function, they are not Dart identifiers, so the official
    gen_l10n code generator would ask for camelCase keys the day the app
    adopts it.

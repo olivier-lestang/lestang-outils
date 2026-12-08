@@ -105,7 +105,7 @@ class _HskScreenState extends State<HskScreen>
                     children: [
                   Padding(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                      child: Text(t('hsk-radicaux'),
+                      child: Text(t('hsk-radicals'),
                           style: Theme.of(context).textTheme.titleMedium)),
                   Flexible(
                       child: ListView(
@@ -132,7 +132,7 @@ class _HskScreenState extends State<HskScreen>
     final ok = await hskSpeech.speak(hanzi);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(widget.translator('hsk-sans-voix'))));
+          SnackBar(content: Text(widget.translator('hsk-without-voice'))));
     }
   }
 
@@ -145,7 +145,7 @@ class _HskScreenState extends State<HskScreen>
       return const Center(child: CircularProgressIndicator());
     }
     if (!_ready) {
-      return Center(child: Text(t('hsk-sans-base')));
+      return Center(child: Text(t('hsk-without-base')));
     }
     /* a query in the box searches the whole standard at once: the
        seven levels merge into one flat list, each word wearing its
@@ -167,7 +167,7 @@ class _HskScreenState extends State<HskScreen>
               onDeleted: () => setState(() => _radical = null)),
         const SizedBox(width: 6),
         IconButton(
-            tooltip: t('hsk-radicaux'),
+            tooltip: t('hsk-radicals'),
             icon: const Icon(Icons.manage_search),
             onPressed: _pickRadical),
       ]),
@@ -178,7 +178,7 @@ class _HskScreenState extends State<HskScreen>
       SearchBarTemplate(
         controller: _q,
         glow: false,
-        hint: t('hsk-chercher'),
+        hint: t('hsk-search'),
         onChanged: (_) => setState(() {}),
       ),
       const SizedBox(height: 10),
@@ -188,7 +188,7 @@ class _HskScreenState extends State<HskScreen>
       Text(
           /* the counts read through the shared module: the separator
              of the thousands follows the display language */
-          t('hsk-mots').replaceFirst(
+          t('hsk-words').replaceFirst(
               '{n}',
               shown.length == all.length
                   ? formatInt(all.length, t.language)
@@ -301,7 +301,7 @@ class _WordListState extends State<_WordList> {
   Widget build(BuildContext context) {
     final shown = widget.words;
     if (shown.isEmpty) {
-      return Center(child: Text(widget.translator('aucun-mot')));
+      return Center(child: Text(widget.translator('no-word')));
     }
     /* the sections follow the filtered list: the words come sorted
        by plain pinyin, so one pass collects the letter changes */
@@ -392,7 +392,7 @@ class _WordListState extends State<_WordList> {
                         height: _rowExtent,
                         child: IconButton(
                             padding: EdgeInsets.zero,
-                            tooltip: widget.translator('hsk-ecouter'),
+                            tooltip: widget.translator('hsk-listen'),
                             icon: const Icon(Icons.volume_up, size: 20),
                             onPressed: () =>
                                 widget.onSpeak(context, w.hanzi))),

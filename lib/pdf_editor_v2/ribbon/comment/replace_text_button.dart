@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentReplaceText = RibbonButtonSpec(
   id: 'b_replaceText',
   icon: 'replaceText',
-  labelKey: 'pdf-ruban-remplacer-texte',
+  labelKey: 'pdf-ribbon-replace-text',
 );

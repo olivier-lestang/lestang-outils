@@ -49,7 +49,7 @@ class ZoomControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = translator;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      _zoomBtn(Icons.zoom_out, t('pdf-nav-zoom-moins'), () {
+      _zoomBtn(Icons.zoom_out, t('pdf-nav-zoom-out'), () {
         pdfViewLog('zoom out');
         actions.zoomDelta(-25);
       }),
@@ -67,7 +67,7 @@ class ZoomControl extends StatelessWidget {
           },
         ),
       ),
-      _zoomBtn(Icons.zoom_in, t('pdf-nav-zoom-plus'), () {
+      _zoomBtn(Icons.zoom_in, t('pdf-nav-zoom-in'), () {
         pdfViewLog('zoom in');
         actions.zoomDelta(25);
       }),

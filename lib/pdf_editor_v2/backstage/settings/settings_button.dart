@@ -17,13 +17,13 @@ import '../../pdf_view_log.dart';
 /// dialog, keeps the backstage open ).
 Widget buildSettingsButton(BuildContext context, Translator t,
     PdfEditorViewState s, PdfEditorActions a) {
-  return backstageEntry(Icons.settings_outlined, t('parametres'), true,
+  return backstageEntry(Icons.settings_outlined, t('parameters'), true,
       () {
     pdfViewLog('settings dialog');
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(t('parametres')),
+        title: Text(t('parameters')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,7 +34,7 @@ Widget buildSettingsButton(BuildContext context, Translator t,
                   a.makeDefault();
                 },
                 icon: const Icon(Icons.app_registration),
-                label: Text(t('pdf-pages-defaut')),
+                label: Text(t('pdf-pages-default')),
               ),
             if (s.canMakeDefault) const SizedBox(height: 8),
             OutlinedButton.icon(
@@ -42,10 +42,10 @@ Widget buildSettingsButton(BuildContext context, Translator t,
                 a.openToolbox();
               },
               icon: const Icon(Icons.construction_outlined),
-              label: Text(t('pdf-file-boite')),
+              label: Text(t('pdf-file-toolbox')),
             ),
             const SizedBox(height: 12),
-            Text(t('pdf-file-parametres-note'),
+            Text(t('pdf-file-settings-note'),
                 style: const TextStyle(
                     fontSize: kFsMicro, color: Colors.grey)),
           ],
@@ -53,7 +53,7 @@ Widget buildSettingsButton(BuildContext context, Translator t,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(t('pdf-file-retour')),
+            child: Text(t('pdf-file-back')),
           ),
         ],
       ),

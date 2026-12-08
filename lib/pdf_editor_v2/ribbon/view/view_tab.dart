@@ -23,11 +23,11 @@ RibbonTabSpec viewTabSpec() => const RibbonTabSpec(
       tab: PdfRibbonTab.view,
       categories: [
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-affichage',
+            labelKey: 'pdf-group-display',
             priority: 4,
             buttons: [viewRulers, viewFocus]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-mise-en-page',
+            labelKey: 'pdf-group-layout',
             priority: 3,
             buttons: [
               viewLayoutSingle,

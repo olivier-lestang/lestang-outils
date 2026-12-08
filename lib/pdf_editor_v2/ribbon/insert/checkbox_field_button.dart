@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertCheckboxField = RibbonButtonSpec(
   id: 'b_checkboxField',
   icon: 'checkboxField',
-  labelKey: 'pdf-ruban-case-cocher',
+  labelKey: 'pdf-ribbon-checkbox',
 );

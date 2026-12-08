@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeSplit = RibbonButtonSpec(
   id: 'b_split',
   icon: 'split',
-  labelKey: 'pdf-ruban-fractionner',
+  labelKey: 'pdf-ribbon-split',
 );

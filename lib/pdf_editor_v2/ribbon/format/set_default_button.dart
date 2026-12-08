@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const formatSetDefault = RibbonButtonSpec(
   id: 'b_setDefault',
   icon: 'defFmt',
-  labelKey: 'pdf-ruban-definir-defaut',
+  labelKey: 'pdf-ribbon-set-default',
 );

@@ -89,18 +89,18 @@ List<String> securityLogTail(String? path, {int maxLines = 50}) {
 String formatDiagnostics(
     DiagnosticsSnapshot s, String Function(String key) t) {
   final state = s.workerState == WorkerState.running
-      ? t('pdf-diag-etat-actif')
+      ? t('pdf-diag-state-active')
       : s.workerState == WorkerState.fallback
-          ? t('pdf-diag-etat-ecroule')
-          : t('pdf-diag-etat-arrete');
+          ? t('pdf-diag-state-crashed')
+          : t('pdf-diag-state-stopped');
   final pid = s.workerPid == null ? '' : ', pid ${s.workerPid}';
   final b = StringBuffer()
-    ..writeln('${t('pdf-diag-plateforme')}: ${s.platform}')
-    ..writeln('${t('pdf-diag-langue')}: ${s.language}')
+    ..writeln('${t('pdf-diag-platform')}: ${s.platform}')
+    ..writeln('${t('pdf-diag-language')}: ${s.language}')
     ..writeln('${t('pdf-diag-worker')}: $state$pid')
     ..writeln('${t('pdf-diag-incidents')}: ${s.incidentCount}')
     ..writeln('${t('pdf-diag-documents')}: ${s.documentCount}')
-    ..writeln('${t('pdf-diag-journal')}: ${s.logPath ?? '-'}');
+    ..writeln('${t('pdf-diag-log')}: ${s.logPath ?? '-'}');
   for (final line in s.logLines) {
     b.writeln(line);
   }

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertFromFile = RibbonButtonSpec(
   id: 'b_insertFromFile',
   icon: 'insertPage',
-  labelKey: 'pdf-ruban-inserer-depuis-fichier',
+  labelKey: 'pdf-ribbon-insert-from-file',
 );

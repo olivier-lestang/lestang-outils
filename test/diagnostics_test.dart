@@ -57,13 +57,13 @@ void main() {
 
     test('the block walks every row in order', () {
       final text = formatDiagnostics(s, t);
-      expect(text, contains('[pdf-diag-plateforme]: windows 11'));
-      expect(text, contains('[pdf-diag-langue]: fr'));
+      expect(text, contains('[pdf-diag-platform]: windows 11'));
+      expect(text, contains('[pdf-diag-language]: fr'));
       expect(text, contains('[pdf-diag-worker]: '
-          '[pdf-diag-etat-actif], pid 4242'));
+          '[pdf-diag-state-active], pid 4242'));
       expect(text, contains('[pdf-diag-incidents]: 2'));
       expect(text, contains('[pdf-diag-documents]: 3'));
-      expect(text, contains('[pdf-diag-journal]: C:\\Logs\\security.log'));
+      expect(text, contains('[pdf-diag-log]: C:\\Logs\\security.log'));
       expect(text, contains('one'));
       expect(text, contains('two'));
     });
@@ -72,11 +72,11 @@ void main() {
       const fb = DiagnosticsSnapshot(
           platform: 'p', language: 'en', workerState: WorkerState.fallback);
       expect(formatDiagnostics(fb, t),
-          contains('[pdf-diag-worker]: [pdf-diag-etat-ecroule]'));
+          contains('[pdf-diag-worker]: [pdf-diag-state-crashed]'));
       const stopped = DiagnosticsSnapshot(
           platform: 'p', language: 'en', workerState: WorkerState.stopped);
       final text = formatDiagnostics(stopped, t);
-      expect(text, contains('[pdf-diag-etat-arrete]'));
+      expect(text, contains('[pdf-diag-state-stopped]'));
       /* no pid, no comma */
       expect(text, isNot(contains('pid')));
     });
@@ -84,7 +84,7 @@ void main() {
     test('a null log path reads the dash', () {
       const s = DiagnosticsSnapshot(
           platform: 'p', language: 'en', workerState: WorkerState.stopped);
-      expect(formatDiagnostics(s, t), contains('[pdf-diag-journal]: -'));
+      expect(formatDiagnostics(s, t), contains('[pdf-diag-log]: -'));
     });
   });
 }

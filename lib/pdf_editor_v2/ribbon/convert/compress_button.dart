@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const convertCompress = RibbonButtonSpec(
   id: 'b_compress',
   icon: 'compress',
-  labelKey: 'pdf-ruban-reduire-taille',
+  labelKey: 'pdf-ribbon-reduce-size',
 );

@@ -37,7 +37,7 @@ RibbonTabSpec commentTabSpec() => const RibbonTabSpec(
               commentGuideLines
             ]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-marquages',
+            labelKey: 'pdf-group-marks',
             priority: 4,
             buttons: [
               commentHighlight,
@@ -46,7 +46,7 @@ RibbonTabSpec commentTabSpec() => const RibbonTabSpec(
               commentReplaceText
             ]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-dessin',
+            labelKey: 'pdf-group-draw',
             priority: 3,
             buttons: [
               commentRect,
@@ -57,7 +57,7 @@ RibbonTabSpec commentTabSpec() => const RibbonTabSpec(
               commentEraser
             ]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-commentaires',
+            labelKey: 'pdf-group-comments',
             priority: 2,
             buttons: [commentList, commentExport]),
       ],

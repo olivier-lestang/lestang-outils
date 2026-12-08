@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentList = RibbonButtonSpec(
   id: 'b_commentList',
   icon: 'comment',
-  labelKey: 'pdf-ruban-liste-commentaires',
+  labelKey: 'pdf-ribbon-comment-list',
 );

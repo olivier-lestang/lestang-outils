@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertImageClipboard = RibbonButtonSpec(
   id: 'b_imageClipboard',
   icon: 'image',
-  labelKey: 'pdf-ruban-image-presse-papiers',
+  labelKey: 'pdf-ribbon-image-clipboard',
 );

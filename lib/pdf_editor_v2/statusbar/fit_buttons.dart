@@ -25,11 +25,11 @@ class FitButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      _fitBtn(Icons.swap_horiz, translator('pdf-sb-fit-largeur'), () {
+      _fitBtn(Icons.swap_horiz, translator('pdf-sb-fit-width'), () {
         pdfViewLog('fit width');
         actions.fitWidth();
       }),
-      _fitBtn(Icons.fit_screen, translator('pdf-sb-fit-hauteur'), () {
+      _fitBtn(Icons.fit_screen, translator('pdf-sb-fit-height'), () {
         pdfViewLog('fit height');
         actions.fitHeight();
       }),

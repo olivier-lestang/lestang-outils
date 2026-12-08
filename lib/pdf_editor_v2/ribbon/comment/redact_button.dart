@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentRedact = RibbonButtonSpec(
   id: 'b_markRedact',
   icon: 'redact',
-  labelKey: 'pdf-ruban-caviarder',
+  labelKey: 'pdf-ribbon-redact',
 );

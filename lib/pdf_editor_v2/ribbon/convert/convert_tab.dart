@@ -12,11 +12,11 @@ RibbonTabSpec convertTabSpec() => const RibbonTabSpec(
       tab: PdfRibbonTab.convert,
       categories: [
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-vers-image',
+            labelKey: 'pdf-group-to-image',
             priority: 3,
             buttons: [convertToJpeg]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-optimiser',
+            labelKey: 'pdf-group-optimize',
             priority: 1,
             buttons: [convertCompress, convertOcr]),
       ],

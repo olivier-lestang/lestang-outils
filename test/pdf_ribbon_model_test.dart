@@ -187,7 +187,7 @@ PdfEditorViewState _state({
     );
 
 RibbonButtonSpec _big(String id) =>
-    RibbonButtonSpec(id: id, icon: 'cursor', labelKey: 'annuler');
+    RibbonButtonSpec(id: id, icon: 'cursor', labelKey: 'cancel');
 
 Set<String> _frGlossary() {
   final known = <String>{};

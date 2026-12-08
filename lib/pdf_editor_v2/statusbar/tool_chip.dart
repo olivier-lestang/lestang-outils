@@ -42,23 +42,23 @@ String toolLabelKeyOf(String toolName) {
     case 'select':
       return 'pdf-pages-outil-selection';
     case 'hand':
-      return 'pdf-pages-outil-main';
+      return 'pdf-pages-tool-freehand';
     case 'text':
-      return 'pdf-pages-outil-texte';
+      return 'pdf-pages-tool-text';
     case 'rect':
       return 'pdf-pages-outil-rectangle';
     case 'ellipse':
       return 'pdf-pages-outil-ellipse';
     case 'line':
-      return 'pdf-pages-outil-ligne';
+      return 'pdf-pages-tool-line';
     case 'arrow':
-      return 'pdf-pages-outil-fleche';
+      return 'pdf-pages-tool-arrow';
     case 'highlight':
-      return 'pdf-pages-outil-surlignage';
+      return 'pdf-pages-tool-highlight';
     case 'freehand':
-      return 'pdf-pages-outil-crayon';
+      return 'pdf-pages-tool-pencil';
     case 'redact':
-      return 'pdf-pages-outil-caviardage';
+      return 'pdf-pages-tool-redaction';
     default:
       return 'pdf-pages-outil-selection';
   }

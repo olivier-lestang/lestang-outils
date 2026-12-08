@@ -208,17 +208,17 @@ void main() {
       fileOpen: false,
     )));
 
-    expect(find.text(tr.t('pdf-onglet-fichier')), findsOneWidget);
-    expect(find.text(tr.t('accueil')), findsOneWidget);
-    expect(find.text(tr.t('pdf-onglet-insertion')), findsOneWidget);
-    expect(find.text(tr.t('pdf-onglet-commentaire')), findsOneWidget);
-    expect(find.text(tr.t('pdf-onglet-vue')), findsOneWidget);
-    expect(find.text(tr.t('pdf-onglet-organiser')), findsOneWidget);
-    expect(find.text(tr.t('pdf-onglet-convertir')), findsOneWidget);
+    expect(find.text(tr.t('pdf-tab-file')), findsOneWidget);
+    expect(find.text(tr.t('home')), findsOneWidget);
+    expect(find.text(tr.t('pdf-tab-insert')), findsOneWidget);
+    expect(find.text(tr.t('pdf-tab-comment')), findsOneWidget);
+    expect(find.text(tr.t('pdf-tab-view')), findsOneWidget);
+    expect(find.text(tr.t('pdf-tab-organize')), findsOneWidget);
+    expect(find.text(tr.t('pdf-tab-convert')), findsOneWidget);
     /* Format sleeps while the state hides it */
     expect(find.text(tr.t('pdf-onglet-format')), findsNothing);
 
-    await tester.tap(find.text(tr.t('pdf-onglet-fichier')));
+    await tester.tap(find.text(tr.t('pdf-tab-file')));
     await tester.pump();
 
     expect(opened, isTrue);
@@ -245,7 +245,7 @@ void main() {
     await tester.pumpWidget(host(PdfRibbonTab.home));
     expect(find.text(tr.t('pdf-onglet-format')), findsOneWidget);
 
-    await tester.tap(find.text(tr.t('pdf-onglet-organiser')));
+    await tester.tap(find.text(tr.t('pdf-tab-organize')));
     await tester.pump();
 
     expect(picked, PdfRibbonTab.organize);
@@ -269,12 +269,12 @@ void main() {
     )));
 
     /* the undo button of the stack answers undoMark */
-    await tester.tap(find.text(tr.t('annuler')));
+    await tester.tap(find.text(tr.t('cancel')));
     await tester.pump();
     expect(a.calls, contains('undo'));
 
     /* rotate left is not owned yet: the single runCommand door */
-    await tester.tap(find.text(tr.t('pdf-ruban-rotation-gauche')));
+    await tester.tap(find.text(tr.t('pdf-ribbon-rotate-left')));
     await tester.pump();
     expect(a.calls, contains('runCommand:b_rotateL'));
   });
@@ -296,7 +296,7 @@ void main() {
       fileOpen: false,
     )));
 
-    await tester.tap(find.text(tr.t('annuler')));
+    await tester.tap(find.text(tr.t('cancel')));
     await tester.pump();
     expect(a.calls, isNot(contains('undo')));
   });
@@ -317,14 +317,14 @@ void main() {
       fileOpen: false,
     )));
 
-    expect(find.text(tr.t('pdf-ruban-convertir-jpeg')), findsOneWidget);
-    expect(find.text(tr.t('pdf-ruban-reduire-taille')), findsOneWidget);
+    expect(find.text(tr.t('pdf-ribbon-convert-jpeg')), findsOneWidget);
+    expect(find.text(tr.t('pdf-ribbon-reduce-size')), findsOneWidget);
 
-    await tester.tap(find.text(tr.t('pdf-ruban-convertir-jpeg')));
+    await tester.tap(find.text(tr.t('pdf-ribbon-convert-jpeg')));
     await tester.pump();
     expect(a.calls, contains('jpeg'));
 
-    await tester.tap(find.text(tr.t('pdf-ruban-reduire-taille')));
+    await tester.tap(find.text(tr.t('pdf-ribbon-reduce-size')));
     await tester.pump();
     expect(a.calls, contains('compressed'));
   });

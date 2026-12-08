@@ -168,7 +168,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
                   child: SearchBarTemplate(
                     controller: _q,
                     glow: false,
-                    hint: t('chercher-verbe'),
+                    hint: t('search-verb'),
                     onSubmitted: (v) {
                       final s = j.set.suggest(v.trim());
                       if (s.isNotEmpty) _take(s.first);
@@ -178,7 +178,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
                          bar: the glass pill of the app answers with a
                          tooltip, the template adds its spacing */
                       Tooltip(
-                        message: t('aleatoire'),
+                        message: t('random'),
                         child: InkWell(
                           onTap: () => _take(j.set.randomVerb()),
                           borderRadius: BorderRadius.circular(9),
@@ -212,7 +212,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
                         value: _clitic && j.knows(_withoutSe(_verb)),
                         onChanged: (b) => setState(() => _clitic = b),
                       ),
-                      Text(t('forme-pronominale'),
+                      Text(t('pronominal-form'),
                           style: const TextStyle(fontSize: kFsBody)),
                     ],
                   ),
@@ -247,7 +247,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
             ),
           const SizedBox(height: 8),
           if (_verb.isNotEmpty && !j.knows(_withoutSe(_verb)))
-            Text(t('aucun-verbe'),
+            Text(t('no-verb'),
                 style:
                     const TextStyle(fontStyle: FontStyle.italic, fontSize: kFsBody)),
           if (_verb.isNotEmpty && j.knows(_withoutSe(_verb)))
@@ -338,7 +338,7 @@ class _VerbCardState extends State<_VerbCard> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('${t('pdf-erreur')} ($e)')));
+            .showSnackBar(SnackBar(content: Text('${t('pdf-error')} ($e)')));
       }
     }
   }
@@ -421,7 +421,7 @@ class _VerbCardState extends State<_VerbCard> {
         /* the star keeps the verb one tap away: the chips of the
            screen header recall the starred verbs of the language */
         IconButton(
-          tooltip: isFavorite ? t('favori-retirer') : t('favori-ajouter'),
+          tooltip: isFavorite ? t('favorite-remove') : t('favorite-add'),
           icon: Icon(isFavorite ? Icons.star : Icons.star_border),
           iconSize: 20,
           visualDensity: VisualDensity.compact,
@@ -430,7 +430,7 @@ class _VerbCardState extends State<_VerbCard> {
         /* the conjugation of the verb leaves for a file: the save
            dialog of the platform names it, the PDF opens everywhere */
         IconButton(
-          tooltip: t('verbe-pdf'),
+          tooltip: t('verb-pdf'),
           icon: const Icon(Icons.picture_as_pdf),
           iconSize: 20,
           visualDensity: VisualDensity.compact,
@@ -440,8 +440,8 @@ class _VerbCardState extends State<_VerbCard> {
       const SizedBox(height: 2),
       if (cap.containsKey('auxiliaire'))
         Text(
-            '${t('dé-aux')} : ${cap['auxiliaire']}'
-            '${cap.containsKey('groupe') ? ' • ${t('dé-groupe')} ${cap['groupe']}' : ''}',
+            '${t('verb-auxiliary')} : ${cap['auxiliaire']}'
+            '${cap.containsKey('groupe') ? ' • ${t('verb-group')} ${cap['groupe']}' : ''}',
             style: TextStyle(fontSize: kFsBody, color: Theme.of(context).hintColor)),
       /* the line of the conjugation source and the badges of the
          dictionaries that hold the verb: one badge per dictionary,
@@ -454,7 +454,7 @@ class _VerbCardState extends State<_VerbCard> {
         SizedBox(
             height: kBadgeLineHeight,
             child: Center(
-                child: Text(j.verbSource(v) == 'w' ? t('src-wikt') : t('src-gene'),
+                child: Text(j.verbSource(v) == 'w' ? t('src-wikt') : t('src-generator'),
                     style: TextStyle(
                         fontSize: kFsLabel,
                         color: Theme.of(context)
@@ -491,7 +491,7 @@ class _VerbCardState extends State<_VerbCard> {
         ),
       ));
     } else {
-      body.add(Text(t('indisponible'),
+      body.add(Text(t('unavailable'),
           style: const TextStyle(
               fontStyle: FontStyle.italic, fontSize: kFsBody, color: Colors.grey)));
     }

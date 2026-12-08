@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeDuplicatePage = RibbonButtonSpec(
   id: 'b_duplicatePage',
   icon: 'duplicatePage',
-  labelKey: 'pdf-ruban-dupliquer-page',
+  labelKey: 'pdf-ribbon-duplicate-page',
 );

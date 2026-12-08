@@ -22,7 +22,7 @@ Widget recentDocuments(
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(t('pdf-recents-titre'),
+        child: Text(t('pdf-recent-title'),
             style: const TextStyle(
                 fontSize: kFsHeading, fontWeight: FontWeight.w600)),
       ),

@@ -300,7 +300,7 @@ class _SearchScreenState extends State<SearchScreen> {
           controller: _field,
           focusNode: _focus,
           hint:
-              '${t('rechercher-sur')} ${first.name} ${t('ou-saisir-url')}',
+              '${t('search-on')} ${first.name} ${t('or-enter-url')}',
           onSubmitted: (_) => _doSearch(_slots![0]),
         ),
         const SizedBox(height: 14),
@@ -318,7 +318,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 _engineButton(_find(id)!),
             /* the gear of the settings, the glass skin of the web */
             Tooltip(
-              message: t('reglages'),
+              message: t('settings'),
               child: InkWell(
                 onTap: _openSettings,
                 borderRadius: BorderRadius.circular(9),
@@ -350,7 +350,7 @@ class _SearchScreenState extends State<SearchScreen> {
       border: Border.all(color: const Color(0x47ffffff)),
       label: Text.rich(TextSpan(children: [
         TextSpan(
-            text: '${t('rechercher-sur')} ',
+            text: '${t('search-on')} ',
             style: const TextStyle(fontWeight: FontWeight.w400)),
         TextSpan(
             text: m.name,
@@ -465,7 +465,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
         enabled: false,
         value: '__group__perso',
         child: Text(
-          t('moteur-personnalise'),
+          t('engine-custom'),
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: kFsLabel),
         ),
       ));
@@ -482,7 +482,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
   Widget build(BuildContext context) {
     final t = widget.translator;
     return AlertDialog(
-      title: Text(t('reglages-recherche')),
+      title: Text(t('settings-search')),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -496,7 +496,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Row(children: [
-                    Text('${t('moteur')} ${i + 1}',
+                    Text('${t('engine')} ${i + 1}',
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(width: 8),
                     Expanded(
@@ -513,7 +513,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
                     if (i > 0) ...[
                       const SizedBox(width: 4),
                       Tooltip(
-                        message: t('supprimer-ligne'),
+                        message: t('delete-row'),
                         child: IconButton(
                           icon: const Icon(Icons.close, size: 16),
                           onPressed: () =>
@@ -529,19 +529,19 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
                 child: TextButton.icon(
                   onPressed: () => setState(() => _slots.add(null)),
                   icon: const Icon(Icons.add, size: 18),
-                  label: Text(t('ajouter-moteur')),
+                  label: Text(t('add-engine')),
                 ),
               ),
               const Divider(height: 32),
               /* the section of the custom engines: the name and the
                  URL carrying {q}, the errors of the site */
-              Text(t('moteur-personnalise'),
+              Text(t('engine-custom'),
                   style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               TextField(
                 controller: _name,
                 decoration: InputDecoration(
-                    labelText: t('nom-souhaite'), isDense: true),
+                    labelText: t('name-desired'), isDense: true),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -561,7 +561,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
                 child: TextButton.icon(
                   onPressed: _addCustom,
                   icon: const Icon(Icons.add, size: 18),
-                  label: Text(t('ajouter-ce-moteur')),
+                  label: Text(t('add-this-engine')),
                 ),
               ),
               for (final c in _custom)
@@ -578,7 +578,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete, size: 16),
-                      tooltip: t('supprimer'),
+                      tooltip: t('delete'),
                       onPressed: () => setState(() {
                         _custom.remove(c);
                         _slots = [
@@ -596,7 +596,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(t('annuler'))),
+            child: Text(t('cancel'))),
         FilledButton(
             onPressed: () {
               /* the rows never stay empty: the first engine answers
@@ -605,7 +605,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
               if (slots.isEmpty) slots = [_defaultEngine().id];
               Navigator.pop(context, (slots, List.of(_custom)));
             },
-            child: Text(t('enregistrer'))),
+            child: Text(t('save'))),
       ],
     );
   }
@@ -617,7 +617,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
     final name = _name.text.trim();
     final url = _url.text.trim();
     if (name.isEmpty || url.isEmpty) {
-      setState(() => _err = t('err-nom-url'));
+      setState(() => _err = t('err-name-url'));
       return;
     }
     if (!url.contains('{q}')) {

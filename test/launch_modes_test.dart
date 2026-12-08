@@ -177,9 +177,9 @@ void main() {
   });
 
   test('the card argument names one card ( lot 281 )', () {
-    expect(toolboxCardOf(['--toolbox', '--card', 'motdepasse']),
-        'motdepasse');
-    expect(toolboxCardOf(['--toolbox', '--card', 'météo']), 'météo');
+    expect(toolboxCardOf(['--toolbox', '--card', 'password']),
+        'password');
+    expect(toolboxCardOf(['--toolbox', '--card', 'weather']), 'weather');
     /* the line may end with the argument alone */
     expect(toolboxCardOf(['--toolbox', '--card']), isNull);
     expect(toolboxCardOf(['--card', '']), isNull);
@@ -188,12 +188,12 @@ void main() {
   });
 
   test('the hand over payload carries a card ( lot 281 )', () {
-    expect(cardHandOverPayload('motdepasse'), '--card motdepasse');
+    expect(cardHandOverPayload('password'), '--card password');
     /* the parser reads the payload of the single instance channel
        of the tools back: a card request answers the card, a file
        path and a plain focus request answer nothing */
-    expect(cardOfHandOverPayload('--card motdepasse'), 'motdepasse');
-    expect(cardOfHandOverPayload('--card météo'), 'météo');
+    expect(cardOfHandOverPayload('--card password'), 'password');
+    expect(cardOfHandOverPayload('--card weather'), 'weather');
     expect(cardOfHandOverPayload('C:\\docs\\a.pdf'), isNull);
     expect(cardOfHandOverPayload(''), isNull);
     expect(cardOfHandOverPayload('--card'), isNull);

@@ -28,7 +28,7 @@ class ThemeToggleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: translator(dark ? 'pdf-tb-theme-clair' : 'pdf-tb-theme-sombre'),
+      message: translator(dark ? 'pdf-tb-theme-light' : 'pdf-tb-theme-dark'),
       child: SizedBox(
         width: 30,
         height: 30,

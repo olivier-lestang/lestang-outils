@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertDropdownField = RibbonButtonSpec(
   id: 'b_dropdownField',
   icon: 'dropdownField',
-  labelKey: 'pdf-ruban-liste-deroulante',
+  labelKey: 'pdf-ribbon-dropdown',
 );

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertClipboard = RibbonButtonSpec(
   id: 'b_insertClipboard',
   icon: 'paste',
-  labelKey: 'pdf-ruban-presse-papiers-btn',
+  labelKey: 'pdf-ribbon-clipboard-btn',
 );

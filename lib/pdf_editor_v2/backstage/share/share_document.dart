@@ -14,7 +14,7 @@ import '../../pdf_view_log.dart';
 /// The Share entry of the backstage.
 Widget buildShareButton(Translator t, PdfEditorViewState s,
     PdfEditorActions a, VoidCallback onClose) {
-  return backstageEntry(Icons.share_outlined, t('pdf-file-partager'),
+  return backstageEntry(Icons.share_outlined, t('pdf-file-share'),
       !s.busy && s.hasDocument, () {
     pdfViewLog('share: marks=${s.marksCount}');
     onClose();

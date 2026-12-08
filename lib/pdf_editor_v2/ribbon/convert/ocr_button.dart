@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const convertOcr = RibbonButtonSpec(
   id: 'b_ocr',
   icon: 'ocr',
-  labelKey: 'pdf-ruban-reconnaitre-texte',
+  labelKey: 'pdf-ribbon-recognize-text',
 );

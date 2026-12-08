@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentWatermark = RibbonButtonSpec(
   id: 'b_watermark',
   icon: 'watermark',
-  labelKey: 'pdf-ruban-filigrane',
+  labelKey: 'pdf-ribbon-watermark',
 );

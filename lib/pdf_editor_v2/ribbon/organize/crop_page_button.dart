@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeCropPage = RibbonButtonSpec(
   id: 'b_cropPage',
   icon: 'cropPage',
-  labelKey: 'pdf-ruban-rogner-page',
+  labelKey: 'pdf-ribbon-crop-page',
 );

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentUnderline = RibbonButtonSpec(
   id: 'b_underline',
   icon: 'underline',
-  labelKey: 'pdf-ruban-souligner',
+  labelKey: 'pdf-ribbon-underline',
 );

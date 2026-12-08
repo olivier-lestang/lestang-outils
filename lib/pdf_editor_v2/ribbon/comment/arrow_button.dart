@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentArrow = RibbonButtonSpec(
   id: 'b_arrow',
   icon: 'arrow',
-  labelKey: 'pdf-pages-outil-fleche',
+  labelKey: 'pdf-pages-tool-arrow',
 );

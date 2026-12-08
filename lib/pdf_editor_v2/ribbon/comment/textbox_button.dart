@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentTextbox = RibbonButtonSpec(
   id: 'b_textbox',
   icon: 'textbox',
-  labelKey: 'pdf-ruban-zone-texte',
+  labelKey: 'pdf-ribbon-text-box',
 );

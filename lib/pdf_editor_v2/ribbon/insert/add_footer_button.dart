@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertAddFooter = RibbonButtonSpec(
   id: 'b_addFooter',
   icon: 'headerFooter',
-  labelKey: 'pdf-ruban-ajouter-pied',
+  labelKey: 'pdf-ribbon-add-footer',
 );

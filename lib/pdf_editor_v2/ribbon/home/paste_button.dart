@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homePaste = RibbonButtonSpec(
   id: 'b_paste',
   icon: 'paste',
-  labelKey: 'pdf-ruban-coller',
+  labelKey: 'pdf-ribbon-paste',
 );

@@ -75,7 +75,7 @@ class _StrokeDialogState extends State<_StrokeDialog>
     final ok = await hskSpeech.speak(widget.word.hanzi);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(widget.translator('hsk-sans-voix'))));
+          SnackBar(content: Text(widget.translator('hsk-without-voice'))));
     }
   }
 
@@ -103,7 +103,7 @@ class _StrokeDialogState extends State<_StrokeDialog>
                           color: Theme.of(context).hintColor)),
                   if (widget.word.radical.isNotEmpty) ...[
                     const SizedBox(width: 12),
-                    Text('${t('hsk-radicaux')} : ${widget.word.radical}',
+                    Text('${t('hsk-radicals')} : ${widget.word.radical}',
                         style: TextStyle(
                             fontSize: 13,
                             color: Theme.of(context).hintColor)),
@@ -146,11 +146,11 @@ class _StrokeDialogState extends State<_StrokeDialog>
                     ? null
                     : () => _controller.forward(from: 0),
                 icon: const Icon(Icons.replay),
-                label: Text(t('hsk-rejouer'))),
+                label: Text(t('hsk-replay'))),
             TextButton.icon(
                 onPressed: _speak,
                 icon: const Icon(Icons.volume_up),
-                label: Text(t('hsk-ecouter'))),
+                label: Text(t('hsk-listen'))),
           ])),
     ]));
   }

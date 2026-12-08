@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentStrike = RibbonButtonSpec(
   id: 'b_strike',
   icon: 'strike',
-  labelKey: 'pdf-ruban-barrer',
+  labelKey: 'pdf-ribbon-strikethrough',
 );

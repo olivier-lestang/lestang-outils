@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeInsertPage = RibbonButtonSpec(
   id: 'b_insertPage',
   icon: 'insertPage',
-  labelKey: 'pdf-ruban-inserer-page',
+  labelKey: 'pdf-ribbon-insert-page',
 );

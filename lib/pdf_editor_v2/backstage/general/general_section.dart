@@ -36,20 +36,20 @@ class GeneralSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text(t('pdf-bs-general-titre'),
+        Text(t('pdf-bs-general-title'),
             style: const TextStyle(
                 fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const SizedBox(height: 18),
-        _row(t('pdf-tb-langue'), state.interfaceLang),
+        _row(t('pdf-tb-language'), state.interfaceLang),
         AuthorField(
           translator: t,
           author: author,
           onAuthor: onAuthor,
         ),
-        _row(t('pdf-bs-unites'), t('pdf-bs-unites-valeur')),
-        _row(t('pdf-bs-maj'), t('pdf-bs-maj-valeur')),
+        _row(t('pdf-bs-units'), t('pdf-bs-units-value')),
+        _row(t('pdf-bs-update'), t('pdf-bs-update-value')),
         const SizedBox(height: 10),
-        Text(t('pdf-bs-redemarrer'),
+        Text(t('pdf-bs-restart'),
             style: ts(kFsCaption, color: Colors.grey)),
       ],
     );

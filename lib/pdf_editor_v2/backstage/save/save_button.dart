@@ -14,7 +14,7 @@ import '../../pdf_view_log.dart';
 /// The Save entry of the backstage.
 Widget buildSaveButton(Translator t, PdfEditorViewState s,
     PdfEditorActions a, VoidCallback onClose) {
-  return backstageEntry(Icons.save_outlined, t('enregistrer'),
+  return backstageEntry(Icons.save_outlined, t('save'),
       !s.busy && s.hasDocument, () {
     pdfViewLog('save: marks=${s.marksCount}');
     onClose();

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewLayoutTwo = RibbonButtonSpec(
   id: 'b_layoutTwo',
   icon: 'page2',
-  labelKey: 'pdf-ruban-deux-pages',
+  labelKey: 'pdf-ribbon-two-pages',
 );

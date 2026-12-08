@@ -31,7 +31,7 @@ class AccountSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text(t('pdf-bs-compte-titre'),
+        Text(t('pdf-bs-account-title'),
             style: const TextStyle(
                 fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const SizedBox(height: 18),
@@ -55,7 +55,7 @@ class AccountSection extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 16),
-        _row(t('pdf-bs-stockage'), t('pdf-bs-stockage-valeur')),
+        _row(t('pdf-bs-storage'), t('pdf-bs-storage-value')),
         const SizedBox(height: 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(4),

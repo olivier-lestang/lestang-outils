@@ -39,7 +39,7 @@ RibbonTabSpec insertTabSpec() => const RibbonTabSpec(
             priority: 2,
             buttons: [insertStamp]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-entete-pied',
+            labelKey: 'pdf-group-header-footer',
             priority: 1,
             buttons: [
               insertPageNumber,
@@ -47,7 +47,7 @@ RibbonTabSpec insertTabSpec() => const RibbonTabSpec(
               insertAddFooter
             ]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-formulaires',
+            labelKey: 'pdf-group-forms',
             priority: 3,
             buttons: [
               insertTextField,

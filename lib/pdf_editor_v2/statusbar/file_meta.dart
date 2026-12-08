@@ -34,23 +34,23 @@ class FileMeta extends StatelessWidget {
       if (fileSizeLabel.isNotEmpty) const SizedBox(width: 10),
       PopupMenuButton<String>(
         tooltip: translator(isProtected
-            ? 'pdf-sb-protege'
-            : 'pdf-sb-non-protege'),
+            ? 'pdf-sb-protected'
+            : 'pdf-sb-unprotected'),
         onSelected: (id) => actions.runCommand(id),
         itemBuilder: (context) => [
           PopupMenuItem(
               value: 'b_password',
-              child: Text(translator('pdf-sb-prot-mdp'))),
+              child: Text(translator('pdf-sb-prot-password'))),
           PopupMenuItem(
               value: 'b_protRestrict',
-              child: Text(translator('pdf-sb-prot-restreindre'))),
+              child: Text(translator('pdf-sb-prot-restrict'))),
           PopupMenuItem(
               value: 'b_protSigs',
-              child: Text(translator('pdf-sb-prot-signer'))),
+              child: Text(translator('pdf-sb-prot-sign'))),
           const PopupMenuDivider(),
           PopupMenuItem(
               value: 'b_protMore',
-              child: Text(translator('pdf-sb-prot-plus'))),
+              child: Text(translator('pdf-sb-prot-more'))),
         ],
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -64,8 +64,8 @@ class FileMeta extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
                 translator(isProtected
-                    ? 'pdf-sb-protege'
-                    : 'pdf-sb-non-protege'),
+                    ? 'pdf-sb-protected'
+                    : 'pdf-sb-unprotected'),
                 style: statusText(palette)),
           ]),
         ),

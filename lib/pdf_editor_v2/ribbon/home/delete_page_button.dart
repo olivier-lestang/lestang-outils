@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homeDeletePage = RibbonButtonSpec(
   id: 'b_deletePage',
   icon: 'deletePage',
-  labelKey: 'pdf-ruban-supprimer-page',
+  labelKey: 'pdf-ribbon-delete-page',
 );

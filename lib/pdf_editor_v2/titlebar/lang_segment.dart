@@ -48,7 +48,7 @@ class LangSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: translator('pdf-tb-langue'),
+      message: translator('pdf-tb-language'),
       child: Container(
         height: 28,
         decoration: BoxDecoration(

@@ -25,9 +25,9 @@ class LayoutMode {
 
 /// The three layout modes of the mockup.
 const kLayoutModes = [
-  LayoutMode(0, Icons.looks_one, 'pdf-sb-mode-simple'),
+  LayoutMode(0, Icons.looks_one, 'pdf-sb-mode-single'),
   LayoutMode(1, Icons.looks_two, 'pdf-sb-mode-double'),
-  LayoutMode(2, Icons.reorder, 'pdf-sb-mode-continu'),
+  LayoutMode(2, Icons.reorder, 'pdf-sb-mode-continuous'),
 ];
 
 /// The layout switch of the status bar.

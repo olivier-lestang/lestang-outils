@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homeExtractPage = RibbonButtonSpec(
   id: 'b_extractPage',
   icon: 'extractPage',
-  labelKey: 'pdf-ruban-extraire-pages',
+  labelKey: 'pdf-ribbon-extract-pages',
 );

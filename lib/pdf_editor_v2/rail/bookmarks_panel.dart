@@ -29,7 +29,7 @@ class BookmarksPanel extends StatelessWidget {
     final t = translator;
     if (rows.isEmpty) {
       return Center(
-        child: Text(t('pdf-v2-panneau-signets'),
+        child: Text(t('pdf-v2-panel-bookmarks'),
             style: TextStyle(fontSize: 12, color: p.muted)),
       );
     }

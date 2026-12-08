@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewZoomIn = RibbonButtonSpec(
   id: 'b_zoomIn',
   icon: 'zoomIn',
-  labelKey: 'pdf-nav-zoom-plus',
+  labelKey: 'pdf-nav-zoom-in',
 );

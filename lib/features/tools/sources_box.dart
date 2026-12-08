@@ -206,11 +206,11 @@ class LicencesScreen extends StatelessWidget {
                   const BoxDecoration(color: Color.fromARGB(20, 128, 128, 128)),
               children: [
                 for (final h in [
-                  t('nom'),
-                  t('src-licence'),
+                  t('name'),
+                  t('src-license'),
                   t('src-site'),
                   t('src-date'),
-                  t('src-utilite'),
+                  t('src-utility'),
                 ])
                   Padding(
                       padding: const EdgeInsets.all(6),

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewZoomOut = RibbonButtonSpec(
   id: 'b_zoomOut',
   icon: 'zoomOut',
-  labelKey: 'pdf-nav-zoom-moins',
+  labelKey: 'pdf-nav-zoom-out',
 );

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const homeSelect = RibbonButtonSpec(
   id: 'b_select',
   icon: 'cursor',
-  labelKey: 'pdf-sel-activer',
+  labelKey: 'pdf-sel-activate',
 );

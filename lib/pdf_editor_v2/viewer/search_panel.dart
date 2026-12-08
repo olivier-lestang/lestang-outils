@@ -74,7 +74,7 @@ class _SearchPanelState extends State<SearchPanel> {
                   controller: _ctrl,
                   autofocus: true,
                   decoration: InputDecoration(
-                    hintText: t('pdf-tb-recherche'),
+                    hintText: t('pdf-tb-search'),
                     isDense: true,
                     prefixIcon:
                         Icon(Icons.search, size: 15, color: p.muted),

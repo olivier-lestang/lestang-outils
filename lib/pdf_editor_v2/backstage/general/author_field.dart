@@ -61,7 +61,7 @@ class _AuthorFieldState extends State<AuthorField> {
       child: Row(children: [
         SizedBox(
           width: 220,
-          child: Text(t('pdf-bs-auteur'),
+          child: Text(t('pdf-bs-author'),
               style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
         Expanded(

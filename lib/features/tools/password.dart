@@ -91,7 +91,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
   void _copyOutput() {
     Clipboard.setData(ClipboardData(text: _output));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(widget.translator('copie-ok')),
+        content: Text(widget.translator('copy-ok')),
         duration: const Duration(seconds: 1)));
   }
 
@@ -292,12 +292,12 @@ class _PasswordScreenState extends State<PasswordScreen> {
             onPressed: _generateAndRecord,
             icon: const Icon(Icons.refresh),
             label:
-                Text(t('aleatoire').contains('hasard') ? 'Générer' : 'Generate'),
+                Text(t('random').contains('hasard') ? 'Générer' : 'Generate'),
           ),
           OutlinedButton.icon(
             onPressed: _copyOutput,
             icon: const Icon(Icons.copy),
-            label: Text(t('copier')),
+            label: Text(t('copy')),
           ),
           ],
         ),
@@ -308,7 +308,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
       if (_history.isNotEmpty) ...[
         const SizedBox(height: 14),
         Row(children: [
-          Text(t('historique'),
+          Text(t('history'),
               style: const TextStyle(
                   fontSize: kFsSubhead, fontWeight: FontWeight.w600)),
           const Spacer(),
@@ -320,10 +320,10 @@ class _PasswordScreenState extends State<PasswordScreen> {
               }
             },
             icon: const Icon(Icons.delete_outline, size: 16),
-            label: Text(t('effacer-historique')),
+            label: Text(t('clear-history')),
           ),
         ]),
-        Text(t('historique-note'),
+        Text(t('history-note'),
             style: TextStyle(
                 fontSize: kFsCaption,
                 color: Theme.of(context).hintColor)),
@@ -342,7 +342,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
                       fontSize: kFsCaption,
                       color: Theme.of(context).hintColor)),
               IconButton(
-                tooltip: t('copier'),
+                tooltip: t('copy'),
                 icon: const Icon(Icons.copy, size: 14),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(
@@ -351,7 +351,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
                   Clipboard.setData(
                       ClipboardData(text: _history[i].password));
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(t('copie-ok')),
+                      content: Text(t('copy-ok')),
                       duration: const Duration(seconds: 1)));
                 },
               ),

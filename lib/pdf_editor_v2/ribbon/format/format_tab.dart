@@ -16,11 +16,11 @@ RibbonTabSpec formatTabSpec() => const RibbonTabSpec(
       tab: PdfRibbonTab.format,
       categories: [
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-par-defaut',
+            labelKey: 'pdf-group-defaults',
             priority: 2,
             buttons: [formatSetDefault]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-rechercher',
+            labelKey: 'pdf-group-search',
             priority: 3,
             buttons: [formatFind, formatReplace]),
       ],

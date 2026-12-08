@@ -242,7 +242,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       context: context,
       barrierDismissible: false,
       builder: (c) => AlertDialog(
-        title: Text(t('pdf-pass-titre')),
+        title: Text(t('pdf-pass-title')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -253,7 +253,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
               onSubmitted: (_) => Navigator.of(c).pop(ctrl.text),
             ),
             if (again)
-              Text(t('pdf-pass-erreur'),
+              Text(t('pdf-pass-error'),
                   style: const TextStyle(
                       color: Colors.red, fontSize: 11)),
             Text(t('pdf-pass-note'),
@@ -263,11 +263,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(c).pop(null),
-            child: Text(t('annuler')),
+            child: Text(t('cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(c).pop(ctrl.text),
-            child: Text(t('oui')),
+            child: Text(t('yes')),
           ),
         ],
       ),
@@ -685,7 +685,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (d == null) return;
     final t = widget.translator;
     await _saveBytes(
-        '${d.name}-${t('pdf-pages-organisé')}.pdf',
+        '${d.name}-${t('pdf-pages-organized')}.pdf',
         await File(d.path).readAsBytes());
   }
 
@@ -705,15 +705,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final go = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-                title: Text(t('pdf-pages-defaut')),
-                content: Text(t('pdf-pages-defaut-aide')),
+                title: Text(t('pdf-pages-default')),
+                content: Text(t('pdf-pages-default-help')),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.of(dialog).pop(false),
-                      child: Text(t('annuler'))),
+                      child: Text(t('cancel'))),
                   FilledButton(
                       onPressed: () => Navigator.of(dialog).pop(true),
-                      child: Text(t('pdf-pages-defaut'))),
+                      child: Text(t('pdf-pages-default'))),
                 ]));
     if (go != true || !mounted) return;
     final done = await registerPdfReader();
@@ -721,14 +721,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
-                title: Text(t('pdf-pages-defaut')),
+                title: Text(t('pdf-pages-default')),
                 content: Text(done
                     ? t('pdf-pages-defaut-ok')
-                    : t('pdf-pages-defaut-echec')),
+                    : t('pdf-pages-default-failed')),
                 actions: [
                   FilledButton(
                       onPressed: () => Navigator.of(dialog).pop(),
-                      child: Text(t('oui'))),
+                      child: Text(t('yes'))),
                 ]));
   }
 
@@ -839,7 +839,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(t('infos')),
+        title: Text(t('info')),
         content: FutureBuilder<(Map<String, dynamic>, int)>(
           future: _docFacts(client, d.path),
           builder: (c, snap) {
@@ -848,8 +848,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             final rows = <String>[
               for (final e in info.entries) '${e.key}: ${e.value}',
               sigs == 0
-                  ? t('pdf-sig-aucune')
-                  : '${t('pdf-sig-titre')}: $sigs',
+                  ? t('pdf-sig-none')
+                  : '${t('pdf-sig-title')}: $sigs',
             ];
             return ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -861,7 +861,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(c).pop(),
-            child: Text(t('annuler')),
+            child: Text(t('cancel')),
           ),
         ],
       ),
@@ -884,7 +884,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(t('pdf-diag-titre')),
+        title: Text(t('pdf-diag-title')),
         content: Text(
           '${d?.name ?? ''}\n'
           '${d?.pageCount ?? 0} p.\n'
@@ -894,7 +894,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(c).pop(),
-            child: Text(t('annuler')),
+            child: Text(t('cancel')),
           ),
         ],
       ),
@@ -911,7 +911,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final annotated = await _annotatedBytes(d);
     final bytes = annotated ?? await File(d.path).readAsBytes();
     final name =
-        '${d.name}-${t('pdf-pages-annoté')}.pdf';
+        '${d.name}-${t('pdf-pages-annotated')}.pdf';
     await _saveBytes(name, bytes);
   }
 
@@ -926,7 +926,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       if (jpegs == null || jpegs.isEmpty) return;
       final bytes = await compute(compressTask, (jpegs, d.sizes));
       await _saveBytes(
-          '${d.name}-${t('pdf-pages-compressé')}.pdf', bytes);
+          '${d.name}-${t('pdf-pages-compressed')}.pdf', bytes);
     } catch (e) {
       pdfViewLog('v2 exportCompressed failed: $e');
     } finally {
@@ -1283,22 +1283,22 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final text = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(t('pdf-ruban-zone-texte')),
+        title: Text(t('pdf-ribbon-text-box')),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLines: 3,
           decoration:
-              InputDecoration(hintText: t('pdf-pages-texte-placeholder')),
+              InputDecoration(hintText: t('pdf-pages-text-placeholder')),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(dialog).pop(),
-              child: Text(t('annuler'))),
+              child: Text(t('cancel'))),
           FilledButton(
               onPressed: () =>
                   Navigator.of(dialog).pop(controller.text.trim()),
-              child: Text(t('oui'))),
+              child: Text(t('yes'))),
         ],
       ),
     );

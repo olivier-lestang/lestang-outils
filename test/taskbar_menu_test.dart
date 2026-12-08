@@ -20,11 +20,11 @@ void main() {
     final tools = menu[1].entries;
     expect(tools, hasLength(3));
     expect(tools[0].label, 'Mot de passe');
-    expect(tools[0].argument, '--toolbox --card motdepasse');
+    expect(tools[0].argument, '--toolbox --card password');
     expect(tools[1].label, 'Météo');
-    expect(tools[1].argument, '--toolbox --card météo');
+    expect(tools[1].argument, '--toolbox --card weather');
     expect(tools[2].label, 'Raccourcis');
-    expect(tools[2].argument, '--toolbox --card raccourcis');
+    expect(tools[2].argument, '--toolbox --card shortcuts');
     expect(tools[0].path, isNull);
   });
 

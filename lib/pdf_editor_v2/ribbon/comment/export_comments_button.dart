@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const commentExport = RibbonButtonSpec(
   id: 'b_exportComments',
   icon: 'download',
-  labelKey: 'pdf-ruban-exporter-commentaires',
+  labelKey: 'pdf-ribbon-export-comments',
 );

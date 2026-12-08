@@ -83,10 +83,10 @@ class _PdfScreenState extends State<PdfScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-      Text(t('pdf-titre'),
+      Text(t('pdf-title'),
           style: const TextStyle(fontSize: kFsHeading, fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
-      Text(t('pdf-aide'),
+      Text(t('pdf-help'),
           style: const TextStyle(fontSize: kFsBody, color: Colors.grey)),
       const SizedBox(height: 6),
       /* the engine of the compression and the cores of the run: the
@@ -114,10 +114,10 @@ class _PdfScreenState extends State<PdfScreen> {
         const SizedBox(width: 24),
         Expanded(
           child: Row(children: [
-            Text('${t('pdf-qualite')} : '),
+            Text('${t('pdf-quality')} : '),
             Expanded(
               child: Semantics(
-                label: t('pdf-qualite'),
+                label: t('pdf-quality'),
                 child: Slider(
                 value: _quality.toDouble(),
                 min: 30,
@@ -137,7 +137,7 @@ class _PdfScreenState extends State<PdfScreen> {
         FilledButton.icon(
           onPressed: _busy ? null : _compress,
           icon: const Icon(Icons.compress),
-          label: Text(t('pdf-choisir')),
+          label: Text(t('pdf-choose')),
         ),
         if (_busy)
           const SizedBox(
@@ -256,17 +256,17 @@ class _PdfScreenState extends State<PdfScreen> {
          lot 215 strips it once for every feature ) */
       final base = pdfFileBaseName(file.path);
       final saved =
-          await saveBytes('$base-${t('pdf-compressé')}.pdf', outputBytes);
+          await saveBytes('$base-${t('pdf-compressed')}.pdf', outputBytes);
       if (saved && mounted) {
         setState(() {
           _result = '$pages ${t('pdf-pages')}\n'
-              '${t('pdf-avant')} : ${_humanSize(inputBytes.length)} → '
-              '${t('pdf-après')} : ${_humanSize(outputBytes.length)} '
-              '(${(100 - outputBytes.length * 100 / inputBytes.length).toStringAsFixed(0)} % ${t('pdf-gagne')})';
+              '${t('pdf-before')} : ${_humanSize(inputBytes.length)} → '
+              '${t('pdf-after')} : ${_humanSize(outputBytes.length)} '
+              '(${(100 - outputBytes.length * 100 / inputBytes.length).toStringAsFixed(0)} % ${t('pdf-smaller')})';
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _result = '${t('pdf-erreur')} ($e)');
+      if (mounted) setState(() => _result = '${t('pdf-error')} ($e)');
     } finally {
       if (mounted) {
         setState(() {

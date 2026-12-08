@@ -17,13 +17,13 @@ extension RailPanelSpec on RailPanel {
   String labelKey(Translator t) {
     switch (this) {
       case RailPanel.thumbnails:
-        return 'pdf-v2-panneau-miniatures';
+        return 'pdf-v2-panel-thumbnails';
       case RailPanel.bookmarks:
-        return 'pdf-v2-panneau-signets';
+        return 'pdf-v2-panel-bookmarks';
       case RailPanel.comments:
-        return 'pdf-v2-panneau-commentaires';
+        return 'pdf-v2-panel-comments';
       case RailPanel.redact:
-        return 'pdf-v2-panneau-caviardage';
+        return 'pdf-v2-panel-redaction';
     }
   }
 
@@ -75,7 +75,7 @@ class SideRail extends StatelessWidget {
           child: Row(children: [
             const Spacer(),
             Tooltip(
-              message: t('pdf-v2-rail-masquer'),
+              message: t('pdf-v2-rail-hide'),
               child: InkWell(
                 onTap: onHide,
                 borderRadius: BorderRadius.circular(4),
@@ -137,7 +137,7 @@ class RailShowButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = editorPalette(dark);
     return Tooltip(
-      message: translator('pdf-v2-rail-afficher'),
+      message: translator('pdf-v2-rail-show'),
       child: InkWell(
         onTap: onShow,
         child: Container(

@@ -75,29 +75,29 @@ class QatButtons extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       QatButton(
           icon: Icons.folder_open_outlined,
-          tooltip: t('pdf-tb-ouvrir'),
+          tooltip: t('pdf-tb-open'),
           palette: palette,
           onTap: a.open),
       QatButton(
           icon: Icons.undo,
-          tooltip: t('annuler'),
+          tooltip: t('cancel'),
           palette: palette,
           enabled: canUndo,
           onTap: a.undoMark),
       QatButton(
           icon: Icons.redo,
-          tooltip: t('pdf-retablir'),
+          tooltip: t('pdf-redo'),
           palette: palette,
           enabled: canRedo,
           onTap: a.redoMark),
       QatButton(
           icon: Icons.save_outlined,
-          tooltip: t('pdf-tb-sauvegarder'),
+          tooltip: t('pdf-tb-save'),
           palette: palette,
           onTap: a.save),
       QatButton(
           icon: Icons.print_outlined,
-          tooltip: t('pdf-tb-imprimer'),
+          tooltip: t('pdf-tb-print'),
           palette: palette,
           onTap: a.printDocument),
     ]);

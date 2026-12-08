@@ -36,7 +36,7 @@ class WindowControls extends StatelessWidget {
         pdfViewLog('window maximize/restore');
         actions.maximizeOrRestoreWindow();
       }),
-      _winBtn(Icons.close, translator('pdf-tb-fermer'), palette, () {
+      _winBtn(Icons.close, translator('pdf-tb-close'), palette, () {
         pdfViewLog('window close');
         actions.closeWindow();
       }, close: true),

@@ -113,8 +113,8 @@ Future<Uint8List> verbPdf(ConjugTables j, Translator t, String v,
             fontSize: 20, fontWeight: pw.FontWeight.bold, color: _ink)),
   ];
   if (cap.containsKey('auxiliaire')) {
-    final line = '${t('dé-aux')} : ${cap['auxiliaire']}'
-        '${cap.containsKey('groupe') ? ' • ${t('dé-groupe')} ${cap['groupe']}' : ''}';
+    final line = '${t('verb-auxiliary')} : ${cap['auxiliaire']}'
+        '${cap.containsKey('groupe') ? ' • ${t('verb-group')} ${cap['groupe']}' : ''}';
     content.add(pw.Padding(
         padding: const pw.EdgeInsets.only(top: 3),
         child: pw.Text(line, style: const pw.TextStyle(fontSize: 11, color: _grey))));

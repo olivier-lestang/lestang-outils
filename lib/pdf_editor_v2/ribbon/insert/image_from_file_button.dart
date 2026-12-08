@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertImageFromFile = RibbonButtonSpec(
   id: 'b_imageFromFile',
   icon: 'image',
-  labelKey: 'pdf-ruban-image-depuis-fichier',
+  labelKey: 'pdf-ribbon-image-from-file',
 );

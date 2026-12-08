@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewLayoutSingle = RibbonButtonSpec(
   id: 'b_layoutSingle',
   icon: 'page1',
-  labelKey: 'pdf-ruban-page-simple',
+  labelKey: 'pdf-ribbon-single-page',
 );

@@ -117,7 +117,7 @@ void main() {
         ['lgv', 'lgv-gares']);
     expect(cardGroups['monde']!['lgv']!.points, isEmpty);
     expect(cardGroupBreaks['monde'], {'frontieres'});
-    expect(cardGroups['union']!['autres']!.title, 'grp-etats');
+    expect(cardGroups['union']!['autres']!.title, 'grp-states');
     /* the borrowed departmental roads joined the neighbouring ones
        under the same button ( lot 169 ) */
     expect(cardGroups['union']!['departementales']!.layers,

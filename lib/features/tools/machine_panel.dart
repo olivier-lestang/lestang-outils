@@ -65,11 +65,11 @@ class _MachinePanelState extends State<MachinePanel> {
   String _t(String key) => Translator(widget.language)(key);
 
   String _sourceKey() {
-    if (_source == PowerSource.mains) return 'machine-alim-secteur';
+    if (_source == PowerSource.mains) return 'machine-power-ac';
     if (_source == PowerSource.battery) {
-      return 'machine-alim-batterie';
+      return 'machine-power-battery';
     }
-    return 'machine-alim-inconnu';
+    return 'machine-power-unknown';
   }
 
   Future<void> _showJournal() async {
@@ -92,21 +92,21 @@ class _MachinePanelState extends State<MachinePanel> {
     await showDialog(
         context: context,
         builder: (_) => AlertDialog(
-                title: Text(_t('machine-journal')),
+                title: Text(_t('machine-log')),
                 content: ConstrainedBox(
                     constraints: const BoxConstraints(
                         maxHeight: 320, minWidth: 280),
                     child: SingleChildScrollView(
                         child: SelectableText(
                             text.isEmpty
-                                ? _t('machine-journal-vide')
+                                ? _t('machine-log-empty')
                                 : text,
                             style: const TextStyle(
                                 fontSize: kFsLabel)))),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text(_t('pdf-defaut-fermer'))),
+                      child: Text(_t('pdf-default-close'))),
                 ]));
   }
 
@@ -142,11 +142,11 @@ class _MachinePanelState extends State<MachinePanel> {
                 icon: const Icon(Icons.refresh),
                 onPressed: _load),
           ]),
-          _row(_t('machine-profil'), _t('machine-tier-${tier.name}')),
+          _row(_t('machine-profile'), _t('machine-tier-${tier.name}')),
           _row(_t('machine-ram'),
               _ramMb == null ? '?' : '$_ramMb Mo'),
-          _row(_t('machine-coeurs'), '$cores'),
-          _row(_t('machine-alim'), alim),
+          _row(_t('machine-cores'), '$cores'),
+          _row(_t('machine-power'), alim),
           _row(_t('perf-eco'),
               _t(_eco ? 'machine-eco-on' : 'machine-eco-off')),
           ListenableBuilder(
@@ -160,13 +160,13 @@ class _MachinePanelState extends State<MachinePanel> {
                     _row(_t('machine-sandbox'),
                         memoryLabel(renderStats.sandboxBytes)),
                   ])),
-          _row(_t('machine-disque'),
+          _row(_t('machine-disk'),
               _freeBytes == null ? '?' : memoryLabel(_freeBytes!)),
           const SizedBox(height: 6),
           OutlinedButton.icon(
               onPressed: _showJournal,
               icon: const Icon(Icons.receipt_long),
-              label: Text(_t('machine-journal-voir'))),
+              label: Text(_t('machine-log-view'))),
         ]);
   }
 }

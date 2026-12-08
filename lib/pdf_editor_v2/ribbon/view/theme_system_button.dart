@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewThemeSystem = RibbonButtonSpec(
   id: 'b_themeSystem',
   icon: 'gear',
-  labelKey: 'pdf-ruban-theme-systeme',
+  labelKey: 'pdf-ribbon-theme-system',
 );

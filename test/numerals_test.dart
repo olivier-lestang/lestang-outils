@@ -13,10 +13,10 @@ void main() {
     expect(formatInt(57795, 'fr'), '57\u00a0795');
     expect(formatInt(57795, 'en'), '57,795');
     expect(formatInt(57795, 'de'), '57.795');
-    expect(translateIn('en', 'habitants'), isNot('habitants'));
+    expect(translateIn('en', 'inhabitants'), isNot('inhabitants'));
     /* lot 215: an unknown language or a missing key falls back to
        English, never to French */
-    expect(translateIn('xx', 'habitants'), translateIn('en', 'habitants'));
+    expect(translateIn('xx', 'inhabitants'), translateIn('en', 'inhabitants'));
   });
 
   test('the years read without the separator', () {

@@ -31,7 +31,7 @@ Widget recentDetails(
       Expanded(
         child: shown == null
             ? Center(
-                child: Text(t('pdf-pages-ouvrir'),
+                child: Text(t('pdf-pages-open'),
                     style: const TextStyle(
                         fontSize: kFsBody, color: Colors.grey)))
             : _DetailBody(t: t, path: shown, onOpen: onOpen),
@@ -98,17 +98,17 @@ class _DetailBody extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           children: [
             _row(t('pdf-file-document'), recentLabel(path)),
-            if (stat != null) _row(t('pdf-file-taille'), _sizeLabel(stat.size)),
+            if (stat != null) _row(t('pdf-file-size'), _sizeLabel(stat.size)),
             if (stat != null)
-              _row(t('pdf-file-modifie'), _dateLabel(stat.modified)),
-            _row(t('pdf-file-dossier'), File(path).parent.path),
+              _row(t('pdf-file-modified'), _dateLabel(stat.modified)),
+            _row(t('pdf-file-folder'), File(path).parent.path),
             if (onOpen != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: FilledButton.icon(
                   onPressed: onOpen,
                   icon: const Icon(Icons.picture_as_pdf),
-                  label: Text(t('ouvrir')),
+                  label: Text(t('open')),
                 ),
               ),
           ],

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertSignatureField = RibbonButtonSpec(
   id: 'b_signatureField',
   icon: 'signatureField',
-  labelKey: 'pdf-ruban-champ-signature',
+  labelKey: 'pdf-ribbon-signature-field',
 );

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeBookmarkPanel = RibbonButtonSpec(
   id: 'b_bookmarkPanel',
   icon: 'list',
-  labelKey: 'pdf-ruban-panneau-signets',
+  labelKey: 'pdf-ribbon-bookmarks-panel',
 );

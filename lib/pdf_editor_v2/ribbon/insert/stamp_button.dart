@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertStamp = RibbonButtonSpec(
   id: 'b_stamp',
   icon: 'stamp',
-  labelKey: 'pdf-ruban-tampon',
+  labelKey: 'pdf-ribbon-stamp',
 );

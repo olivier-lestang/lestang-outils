@@ -28,15 +28,15 @@ RibbonTabSpec homeTabSpec() => const RibbonTabSpec(
         RibbonCategorySpec(
             priority: 5, buttons: [homeUndo, homeRedo]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-presse-papiers',
+            labelKey: 'pdf-group-clipboard',
             priority: 3,
             buttons: [homeCut, homeCopy, homePaste]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-outils',
+            labelKey: 'pdf-group-tools',
             priority: 4,
             buttons: [homeHand, homeSelect, homeSelectComments]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-annoter',
+            labelKey: 'pdf-group-annotate',
             priority: 1,
             buttons: [homeHighlight, homeNote, homeTextbox]),
         RibbonCategorySpec(

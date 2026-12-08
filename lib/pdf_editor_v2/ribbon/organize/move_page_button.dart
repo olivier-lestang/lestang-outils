@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeMovePage = RibbonButtonSpec(
   id: 'b_movePage',
   icon: 'movePage',
-  labelKey: 'pdf-ruban-deplacer-page',
+  labelKey: 'pdf-ribbon-move-page',
 );

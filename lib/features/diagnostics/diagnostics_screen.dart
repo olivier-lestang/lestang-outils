@@ -39,24 +39,24 @@ class DiagnosticsDialog extends StatelessWidget {
       debugPrint('lot 224 diagnostics\n${formatDiagnostics(snapshot, t)}');
     }
     return AlertDialog(
-      title: Text(t('pdf-diag-titre')),
+      title: Text(t('pdf-diag-title')),
       content: SizedBox(
         width: 480,
         child: ListView(
           shrinkWrap: true,
           children: [
-            _row(t('pdf-diag-plateforme'), snapshot.platform),
-            _row(t('pdf-diag-langue'), snapshot.language),
+            _row(t('pdf-diag-platform'), snapshot.platform),
+            _row(t('pdf-diag-language'), snapshot.language),
             _row(t('pdf-diag-worker'), _workerLabel(t)),
             _row(t('pdf-diag-incidents'), '${snapshot.incidentCount}'),
             _row(t('pdf-diag-documents'), '${snapshot.documentCount}'),
             const Divider(),
-            _row(t('pdf-diag-journal'), snapshot.logPath ?? '-'),
+            _row(t('pdf-diag-log'), snapshot.logPath ?? '-'),
             if (snapshot.logLines.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  t('pdf-diag-journal-vide'),
+                  t('pdf-diag-log-empty'),
                   style: const TextStyle(
                     fontSize: kFsBody,
                     color: Colors.grey,
@@ -84,11 +84,11 @@ class DiagnosticsDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => _copy(context),
-          child: Text(t('copier')),
+          child: Text(t('copy')),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(t('pdf-defaut-fermer')),
+          child: Text(t('pdf-default-close')),
         ),
       ],
     );
@@ -96,10 +96,10 @@ class DiagnosticsDialog extends StatelessWidget {
 
   String _workerLabel(String Function(String) t) {
     final state = snapshot.workerState == WorkerState.running
-        ? t('pdf-diag-etat-actif')
+        ? t('pdf-diag-state-active')
         : snapshot.workerState == WorkerState.fallback
-            ? t('pdf-diag-etat-ecroule')
-            : t('pdf-diag-etat-arrete');
+            ? t('pdf-diag-state-crashed')
+            : t('pdf-diag-state-stopped');
     final pid =
         snapshot.workerPid == null ? '' : ', pid ${snapshot.workerPid}';
     return '$state$pid';
@@ -112,7 +112,7 @@ class DiagnosticsDialog extends StatelessWidget {
     Clipboard.setData(
         ClipboardData(text: formatDiagnostics(snapshot, t)));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(t('copie-ok'))),
+      SnackBar(content: Text(t('copy-ok'))),
     );
   }
 

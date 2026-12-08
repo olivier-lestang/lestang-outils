@@ -13,7 +13,7 @@ import '../../pdf_view_log.dart';
 /// The Print entry of the backstage.
 Widget buildPrintButton(Translator t, PdfEditorViewState s,
     PdfEditorActions a, VoidCallback onClose) {
-  return backstageEntry(Icons.print_outlined, t('pdf-imprimer'),
+  return backstageEntry(Icons.print_outlined, t('pdf-print'),
       !s.busy && s.pageCount > 0, () {
     pdfViewLog('print: ${s.pageCount} pages');
     onClose();

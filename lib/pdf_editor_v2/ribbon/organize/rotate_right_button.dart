@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const organizeRotateRight = RibbonButtonSpec(
   id: 'b_rotateR',
   icon: 'rotateR',
-  labelKey: 'pdf-ruban-rotation-droite',
+  labelKey: 'pdf-ribbon-rotate-right',
 );

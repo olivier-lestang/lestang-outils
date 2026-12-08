@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewRulers = RibbonButtonSpec(
   id: 'b_rulers',
   icon: 'ruler',
-  labelKey: 'pdf-ruban-regles',
+  labelKey: 'pdf-ribbon-rulers',
 );

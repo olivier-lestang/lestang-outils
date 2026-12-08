@@ -203,7 +203,7 @@ void main() {
     expect(find.text(tr.t('pdf-tb-app')), findsOneWidget);
     expect(find.text('rapport-284.pdf'), findsOneWidget);
     /* the modified badge shows while the document holds changes */
-    expect(find.text(tr.t('pdf-tb-modifie')), findsOneWidget);
+    expect(find.text(tr.t('pdf-tb-modified')), findsOneWidget);
 
     /* the quick access row answers */
     await tester.tap(find.byIcon(Icons.undo));

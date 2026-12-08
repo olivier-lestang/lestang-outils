@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewFitWidth = RibbonButtonSpec(
   id: 'b_fitWidth',
   icon: 'fitWidth',
-  labelKey: 'pdf-ruban-pleine-largeur',
+  labelKey: 'pdf-ribbon-full-width',
 );

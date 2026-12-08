@@ -46,7 +46,7 @@ class RibbonTabStrip extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _tab(translator('pdf-onglet-fichier'), fileOpen, () {
+            _tab(translator('pdf-tab-file'), fileOpen, () {
               pdfViewLog('file tab: backstage');
               onOpenFile();
             }, p),
@@ -134,17 +134,17 @@ extension RibbonTabLabel on PdfRibbonTab {
   String get labelKey {
     switch (this) {
       case PdfRibbonTab.home:
-        return 'accueil';
+        return 'home';
       case PdfRibbonTab.insert:
-        return 'pdf-onglet-insertion';
+        return 'pdf-tab-insert';
       case PdfRibbonTab.comment:
-        return 'pdf-onglet-commentaire';
+        return 'pdf-tab-comment';
       case PdfRibbonTab.view:
-        return 'pdf-onglet-vue';
+        return 'pdf-tab-view';
       case PdfRibbonTab.organize:
-        return 'pdf-onglet-organiser';
+        return 'pdf-tab-organize';
       case PdfRibbonTab.convert:
-        return 'pdf-onglet-convertir';
+        return 'pdf-tab-convert';
       case PdfRibbonTab.format:
         return 'pdf-onglet-format';
     }

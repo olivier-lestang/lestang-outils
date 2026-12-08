@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertBlankPage = RibbonButtonSpec(
   id: 'b_blankPage',
   icon: 'blankPage',
-  labelKey: 'pdf-pages-page-blanche',
+  labelKey: 'pdf-pages-blank-page',
 );

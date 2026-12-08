@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const insertAddHeader = RibbonButtonSpec(
   id: 'b_addHeader',
   icon: 'headerFooter',
-  labelKey: 'pdf-ruban-ajouter-entete',
+  labelKey: 'pdf-ribbon-add-header',
 );

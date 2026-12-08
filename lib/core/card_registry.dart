@@ -3,10 +3,11 @@
    SPDX-License-Identifier: MIT. */
 import 'package:shared_preferences/shared_preferences.dart';
 
-/* the keys also serve as labels in the glossary */
+/* the keys also serve as labels in the glossary, save the world card
+   whose label key goes through the indirection of main */
 /// The keys of every card of the application, in the fixed order of the registry.
 const cardKeys = <String>[
-  'accueil',
+  'home',
   'conj-fr',
   'conj-en',
   'conj-es',
@@ -20,16 +21,16 @@ const cardKeys = <String>[
   'france',
   'union',
   'monde',
-  'météo',
+  'weather',
   'pdf',
   'pdf-pages',
   'qr',
-  'recherche',
-  'raccourcis',
-  'motdepasse',
-  'réglages',
-  'infos',
-  'licences',
+  'search',
+  'shortcuts',
+  'password',
+  'settings',
+  'info',
+  'licenses',
 ];
 
 /* the six categories of the side panel, in their registry order: the
@@ -37,13 +38,13 @@ const cardKeys = <String>[
    will ( the settings always stay reachable ) */
 /// The keys of the categories of the side panel.
 const categoryKeys = <String>[
-  'accueil',
-  'conjugaison',
+  'home',
+  'conjugation',
   'cat-hsk',
-  'cartes',
+  'cards',
   'cat-internet',
-  'cat-outils',
-  'réglages',
+  'cat-tools',
+  'settings',
 ];
 
 /* the cards of one category, the membership of the side panel: the
@@ -52,16 +53,16 @@ const categoryKeys = <String>[
    the settings, the information and the licences on one line */
 /// The cards of each category, the groups the panel walks through.
 const categoryCards = <String, List<String>>{
-  'accueil': ['accueil'],
-  'conjugaison': [
+  'home': ['home'],
+  'conjugation': [
     'conj-fr', 'conj-en', 'conj-es', 'conj-de', 'conj-it', 'conj-pt',
     'conj-pl', 'conj-cs', 'conj-ro',
   ],
   'cat-hsk': ['hsk'],
-  'cartes': ['france', 'union', 'monde'],
-  'cat-internet': ['météo', 'recherche', 'raccourcis'],
-  'cat-outils': ['pdf', 'pdf-pages', 'qr', 'motdepasse'],
-  'réglages': ['réglages', 'infos', 'licences'],
+  'cards': ['france', 'union', 'monde'],
+  'cat-internet': ['weather', 'search', 'shortcuts'],
+  'cat-tools': ['pdf', 'pdf-pages', 'qr', 'password'],
+  'settings': ['settings', 'info', 'licenses'],
 };
 
 /* the nine languages of the conjugation: the settings switch every
@@ -76,7 +77,7 @@ const conjLanguages = <String>[
 /// The category order chosen in the settings, the registry order by default.
 Future<List<String>> readCategoryOrder() async {
   final p = await SharedPreferences.getInstance();
-  final raw = p.getStringList('ordre-categories') ?? const [];
+  final raw = p.getStringList('order-categories') ?? const [];
   final filtered = raw.where(categoryKeys.contains).toList();
   for (final c in categoryKeys) {
     if (filtered.contains(c)) continue;
@@ -96,7 +97,7 @@ Future<List<String>> readCategoryOrder() async {
 /// Persists the category order of the settings.
 Future<void> writeCategoryOrder(List<String> order) async {
   final p = await SharedPreferences.getInstance();
-  await p.setStringList('ordre-categories', order);
+  await p.setStringList('order-categories', order);
 }
 
 /* the categories the user hides: the home group and the settings
@@ -106,7 +107,7 @@ Future<Set<String>> readHiddenCategories() async {
   final p = await SharedPreferences.getInstance();
   final raw = p.getStringList('categories-cachees') ?? const [];
   return raw
-      .where((c) => c != 'réglages' && c != 'accueil')
+      .where((c) => c != 'settings' && c != 'home')
       .toSet();
 }
 
@@ -131,7 +132,7 @@ Future<void> writeHiddenLanguages(Set<String> hidden) async {
 
 Future<List<String>> readOrder() async {
   final p = await SharedPreferences.getInstance();
-  final raw = p.getStringList('ordre-cartes') ?? const [];
+  final raw = p.getStringList('cards-order') ?? const [];
   /* unknown keys drop out, a new card lines up at its registry place:
      right after the last known card that precedes it, instead of the
      end of the row */
@@ -154,7 +155,7 @@ Future<List<String>> readOrder() async {
 
 Future<void> writeOrder(List<String> order) async {
   final p = await SharedPreferences.getInstance();
-  await p.setStringList('ordre-cartes', order);
+  await p.setStringList('cards-order', order);
 }
 
 /* the installable categories ( lot 194 ): the heavy or network ones
@@ -179,13 +180,13 @@ class CategorySpec {
 
 /// The specs of every category of the panel.
 const categorySpecs = <String, CategorySpec>{
-  'accueil': CategorySpec('accueil'),
-  'conjugaison': CategorySpec('conjugaison', installable: true),
+  'home': CategorySpec('home'),
+  'conjugation': CategorySpec('conjugation', installable: true),
   'cat-hsk': CategorySpec('cat-hsk', installable: true),
-  'cartes': CategorySpec('cartes'),
+  'cards': CategorySpec('cards'),
   'cat-internet': CategorySpec('cat-internet', installable: true),
-  'cat-outils': CategorySpec('cat-outils'),
-  'réglages': CategorySpec('réglages'),
+  'cat-tools': CategorySpec('cat-tools'),
+  'settings': CategorySpec('settings'),
 };
 
 /// The preferences key of the installed categories.

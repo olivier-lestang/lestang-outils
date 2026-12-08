@@ -71,7 +71,7 @@ class DocTabs extends StatelessWidget {
 
   Widget _add(EditorPalette p, Translator t) {
     return Tooltip(
-      message: t('pdf-v2-dtab-nouveau'),
+      message: t('pdf-v2-dtab-new'),
       child: InkWell(
         onTap: onAdd,
         borderRadius: BorderRadius.circular(4),
@@ -152,7 +152,7 @@ class _DocTabState extends State<_DocTab> {
                   color: p.accentSoft,
                   borderRadius: BorderRadius.circular(3),
                 ),
-                child: Text(t('pdf-v2-badge-modifie'),
+                child: Text(t('pdf-v2-badge-modified'),
                     style: TextStyle(fontSize: 9, color: p.accent)),
               ),
             ],
@@ -163,7 +163,7 @@ class _DocTabState extends State<_DocTab> {
               child: Padding(
                 padding: const EdgeInsets.all(2),
                 child: Tooltip(
-                  message: t('pdf-v2-dtab-fermer'),
+                  message: t('pdf-v2-dtab-close'),
                   child: Icon(Icons.close, size: 12, color: p.muted),
                 ),
               ),

@@ -7,5 +7,5 @@ import '../ribbon_model.dart';
 const viewRail = RibbonButtonSpec(
   id: 'b_railV',
   icon: 'railV',
-  labelKey: 'pdf-ruban-rail-vignettes',
+  labelKey: 'pdf-ribbon-rail-thumbnails',
 );

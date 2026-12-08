@@ -125,7 +125,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = Translator(widget.language);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
-            ok ? t('pdf-pages-defaut-ok') : t('pdf-pages-defaut-echec'))));
+            ok ? t('pdf-pages-defaut-ok') : t('pdf-pages-default-failed'))));
   }
 
   /* lot 185: reads the two registry keys and tells the verdict */
@@ -139,16 +139,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ? t('pdf-defaut-ok')
         : state == PdfDefaultState.notDefault
             ? t('pdf-defaut-ko')
-            : t('pdf-defaut-inconnu');
+            : t('pdf-default-unknown');
     await showDialog(
         context: context,
         builder: (_) => AlertDialog(
-                title: Text(t('pdf-defaut-section')),
+                title: Text(t('pdf-default-section')),
                 content: Text(msg),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text(t('pdf-defaut-fermer'))),
+                      child: Text(t('pdf-default-close'))),
                 ]));
   }
 
@@ -232,7 +232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
          of the settings: the thumb rides over the margin */
       padding: const EdgeInsets.only(right: 12),
       children: [
-      Text(t('langue'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      Text(t('language'), style: const TextStyle(fontWeight: FontWeight.w600)),
       Wrap(spacing: 8, children: [
         for (final l in uiLanguages)
           ChoiceChip(
@@ -255,15 +255,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       Text(t('theme'), style: const TextStyle(fontWeight: FontWeight.w600)),
       Wrap(spacing: 8, children: [
         ChoiceChip(
-            label: Text(t('theme-systeme')),
+            label: Text(t('theme-system')),
             selected: widget.theme == AppThemeMode.system,
             onSelected: (_) => widget.onTheme(AppThemeMode.system)),
         ChoiceChip(
-            label: Text(t('theme-clair')),
+            label: Text(t('theme-light')),
             selected: widget.theme == AppThemeMode.light,
             onSelected: (_) => widget.onTheme(AppThemeMode.light)),
         ChoiceChip(
-            label: Text(t('theme-sombre')),
+            label: Text(t('theme-dark')),
             selected: widget.theme == AppThemeMode.dark,
             onSelected: (_) => widget.onTheme(AppThemeMode.dark)),
       ]),
@@ -271,16 +271,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       /* the global browser of the shortcuts: the named browsers are
          the ones installed on the machine, the private mode and the
          per-tile switch live here too ( lot 142 ) */
-      Text(t('navigateur'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      Text(t('browser'), style: const TextStyle(fontWeight: FontWeight.w600)),
       Padding(
         padding: const EdgeInsets.only(top: 2, bottom: 6),
-        child: Text(t('navigateur-aide'),
+        child: Text(t('browser-help'),
             style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       ),
       Wrap(spacing: 8, children: [
         for (final b in _browsers)
           ChoiceChip(
-            label: Text(b.id == 'default' ? t('navigateur-defaut') : b.label),
+            label: Text(b.id == 'default' ? t('browser-default') : b.label),
             selected: b.id == _browser,
             onSelected: (_) => _setBrowser(b.id),
           ),
@@ -289,15 +289,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         dense: true,
         value: _priv,
         onChanged: _setPriv,
-        title: Text(t('navigateur-prive')),
-        subtitle: Text(t('navigateur-prive-aide'), style: const TextStyle(fontSize: kFsLabel)),
+        title: Text(t('browser-private')),
+        subtitle: Text(t('browser-private-help'), style: const TextStyle(fontSize: kFsLabel)),
       ),
       SwitchListTile(
         dense: true,
         value: _perTile,
         onChanged: _setPerTile,
-        title: Text(t('navigateur-par-tuile')),
-        subtitle: Text(t('navigateur-par-tuile-aide'),
+        title: Text(t('browser-by-tile')),
+        subtitle: Text(t('browser-by-tile-help'),
             style: const TextStyle(fontSize: kFsLabel)),
       ),
       const SizedBox(height: 16),
@@ -305,10 +305,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
          verdict of the frame times, the blur steps away on the
          machine that rams it ), always on, always off; the live
          frame time of the app reads under it */
-      Text(t('flou'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      Text(t('blur'), style: const TextStyle(fontWeight: FontWeight.w600)),
       Padding(
         padding: const EdgeInsets.only(top: 2, bottom: 6),
-        child: Text(t('flou-aide'),
+        child: Text(t('blur-help'),
             style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       ),
       ListenableBuilder(
@@ -320,10 +320,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       for (final m in BlurMode.values)
                         ChoiceChip(
                           label: Text(t(m == BlurMode.auto
-                              ? 'flou-auto'
+                              ? 'blur-auto'
                               : m == BlurMode.on
-                                  ? 'flou-actif'
-                                  : 'flou-desactive')),
+                                  ? 'blur-active'
+                                  : 'blur-disabled')),
                           selected: frameTimes.mode == m,
                           onSelected: (_) => frameTimes.setMode(m),
                         ),
@@ -347,7 +347,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         value: _eco,
         onChanged: _setEco,
         title: Text(t('perf-eco')),
-        subtitle: Text(t('perf-eco-aide'),
+        subtitle: Text(t('perf-eco-help'),
             style: const TextStyle(fontSize: kFsLabel)),
       ),
       const SizedBox(height: 16),
@@ -361,14 +361,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         dense: true,
         value: _wiktOnly,
         onChanged: _toggleWikt,
-        title: Text(t('defs-wikt-titre')),
-        subtitle: Text(t('defs-wikt-aide'), style: const TextStyle(fontSize: kFsLabel)),
+        title: Text(t('defs-wikt-title')),
+        subtitle: Text(t('defs-wikt-help'), style: const TextStyle(fontSize: kFsLabel)),
       ),
       const SizedBox(height: 16),
       /* the six categories replace the twenty cards of the old
          order: they line up, the eye hides or shows every one of
          them, the settings always stay visible */
-      Text(t('ordre-categories'),
+      Text(t('order-categories'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
       ConstrainedBox(
@@ -393,10 +393,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(color: hidden ? Colors.grey : null)),
               /* the push button of the visible categories: the
                  settings one carries none, it never leaves */
-              trailing: cat == 'réglages'
+              trailing: cat == 'settings'
                   ? null
                   : IconButton(
-                      tooltip: hidden ? t('afficher') : t('masquer'),
+                      tooltip: hidden ? t('show') : t('hide'),
                       icon: Icon(hidden
                           ? Icons.visibility_off
                           : Icons.visibility),
@@ -423,11 +423,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
          category that is not installed hides from the panel and its
          data is not loaded, a future installer can drop it from the
          package */
-      Text(t('categories-installables'),
+      Text(t('categories-installable'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       Padding(
         padding: const EdgeInsets.only(top: 2, bottom: 6),
-        child: Text(t('categorie-installable-aide'),
+        child: Text(t('category-installable-help'),
             style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
       ),
       for (final spec in categorySpecs.values)
@@ -451,45 +451,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
          app, check the association now, or let the mini module of
          the boot watch it and toast when it is lost */
       if (Platform.isWindows) ...[
-        Text(t('pdf-defaut-section'),
+        Text(t('pdf-default-section'),
             style: const TextStyle(fontWeight: FontWeight.w600)),
         Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 6),
-          child: Text(t('pdf-defaut-section-aide'),
+          child: Text(t('pdf-default-section-help'),
               style: const TextStyle(fontSize: kFsLabel, color: Colors.grey)),
         ),
         Wrap(spacing: 10, children: [
           OutlinedButton.icon(
               onPressed: _makeDefault,
               icon: const Icon(Icons.app_registration),
-              label: Text(t('pdf-pages-defaut'))),
+              label: Text(t('pdf-pages-default'))),
           OutlinedButton.icon(
               onPressed: _checkNow,
               icon: const Icon(Icons.fact_check),
-              label: Text(t('pdf-defaut-verifier'))),
+              label: Text(t('pdf-default-check'))),
         ]),
         SwitchListTile(
           dense: true,
           value: _bootCheck,
           onChanged: _setBootCheck,
-          title: Text(t('pdf-defaut-boot')),
-          subtitle: Text(t('pdf-defaut-boot-aide'),
+          title: Text(t('pdf-default-boot')),
+          subtitle: Text(t('pdf-default-boot-help'),
               style: const TextStyle(fontSize: kFsLabel)),
         ),
         const SizedBox(height: 16),
       ],
-      Text(t('sauvegarde'),
+      Text(t('backup'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
       Wrap(spacing: 10, children: [
         OutlinedButton.icon(
             onPressed: _export,
             icon: const Icon(Icons.file_upload),
-            label: Text(t('sauvegarde-exporter'))),
+            label: Text(t('backup-export'))),
         OutlinedButton.icon(
             onPressed: _import,
             icon: const Icon(Icons.file_download),
-            label: Text(t('sauvegarde-importer'))),
+            label: Text(t('backup-import'))),
       ]),
       if (_message != null)
         Padding(

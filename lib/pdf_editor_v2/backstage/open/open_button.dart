@@ -14,7 +14,7 @@ import '../../pdf_view_log.dart';
 Widget buildOpenButton(Translator t, PdfEditorViewState s,
     PdfEditorActions a, VoidCallback onClose) {
   return backstageEntry(
-      Icons.folder_open, t('ouvrir'), !s.busy, () {
+      Icons.folder_open, t('open'), !s.busy, () {
     pdfViewLog('backstage: open picker');
     onClose();
     a.open();

@@ -132,14 +132,14 @@ const _moonIcons = <String>[
 ];
 
 const _moonLabels = <String>[
-  'lune-nouvelle',
-  'lune-premier-croissant',
-  'lune-premier-quartier',
-  'lune-gibbeuse-croissante',
-  'lune-pleine',
-  'lune-gibbeuse-decroissante',
-  'lune-dernier-quartier',
-  'lune-dernier-croissant',
+  'moon-new',
+  'moon-first-crescent',
+  'moon-first-quarter',
+  'moon-waxing-gibbous',
+  'moon-full',
+  'moon-waning-gibbous',
+  'moon-last-quarter',
+  'moon-last-crescent',
 ];
 
 /* the age of the cycle: 0 at the new moon, 0.5 at the full moon */
@@ -219,8 +219,8 @@ String sourceOf(WeatherCity v) => v.source ?? nationalSource(v.country);
    API of Open-Meteo, the name says so */
 String sourceLabel(Translator t, String s) =>
     s == 'meteofrance'
-        ? '${t('meteo-src-meteofrance')} (via Open-Meteo)'
-        : t('meteo-src-$s');
+        ? '${t('weather-src-meteofrance')} (via Open-Meteo)'
+        : t('weather-src-$s');
 
 /* lot 260: the sources that never answer a gust, whatever the day:
    their name carries the explanatory bubble; a source that does
@@ -246,7 +246,7 @@ const defaultCities = <WeatherCity>[
 
 Future<List<WeatherCity>> readCities() async {
   final p = await SharedPreferences.getInstance();
-  final raw = p.getStringList('meteo-villes');
+  final raw = p.getStringList('weather-cities');
   if (raw == null || raw.isEmpty) return defaultCities;
   final cities = <WeatherCity>[];
   for (final c in raw) {
@@ -1528,7 +1528,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
     final date = DateTime(now.year, now.month, now.day)
         .add(Duration(days: i));
     final label = i == 0
-        ? t('meteo-auj')
+        ? t('weather-today')
         : '${_dayNames()[date.weekday - 1]} ${date.day}';
     /* the sky of the today row keeps the worst of the hours left in
        the day, the days that follow keep their own */
@@ -1592,7 +1592,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
          the coordinates of the screen and drew its card in the
          coordinates of the page, the tip floated far from the
          row it explained */
-      row = Tooltip(message: t('meteo-indispo'), child: row);
+      row = Tooltip(message: t('weather-unavailable'), child: row);
     }
     return row;
   }
@@ -1644,7 +1644,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
     /* lot 260: Météo France answers over a short horizon, the
        bubble adds the number of its days under the first line */
     final String? horizon = code == 'meteofrance' && reading != null
-        ? t('meteo-rafales-jours')
+        ? t('weather-gusts-days')
             .replaceAll('{x}', '${reading.days.length}')
         : null;
     return SizedBox(
@@ -1665,7 +1665,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       fontSize: kFsSubhead, fontWeight: FontWeight.w600)),
               const Spacer(),
               IconButton(
-                tooltip: t('meteo-parametres'),
+                tooltip: t('weather-parameters'),
                 icon: const Icon(Icons.settings, size: 16),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(
@@ -1732,7 +1732,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 maintainAnimation: true,
                 child: gust != null
                     ? Text(
-                        '${t('meteo-rafales')} : ${formatGust(gust, _unit)}',
+                        '${t('weather-gusts')} : ${formatGust(gust, _unit)}',
                         style: TextStyle(
                             fontSize: kFsLabel,
                             fontWeight: amber ? FontWeight.w600 : null,
@@ -1751,7 +1751,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                  answers them keeps its plain line even at zero */
               sansGust
                   ? _HoverBubble(
-                      message: t('meteo-rafales-source'),
+                      message: t('weather-gusts-source'),
                       second: horizon,
                       child: source)
                   : source,
@@ -1782,7 +1782,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(t('phase-lunaire'),
+            Text(t('moon-phase'),
                 style: const TextStyle(
                     fontSize: kFsSubhead, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
@@ -1807,7 +1807,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       fontSize: kFsBody, fontWeight: FontWeight.w600)),
             ]),
             const SizedBox(height: 2),
-            Text('${t('lune-eclairee')} : $pct %',
+            Text('${t('moon-lit')} : $pct %',
                 style: TextStyle(
                     fontSize: kFsLabel,
                     color: Theme.of(context).hintColor)),
@@ -1872,11 +1872,11 @@ class _WeatherScreenState extends State<WeatherScreen> {
     }
     final screen = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Text(t('meteo'),
+        Text(t('weather'),
             style:
                 const TextStyle(fontSize: kFsHeading, fontWeight: FontWeight.w600)),
         const Spacer(),
-        Text(t('unite'), style: const TextStyle(fontSize: kFsBody)),
+        Text(t('unit'), style: const TextStyle(fontSize: kFsBody)),
         const SizedBox(width: 8),
         ChoiceChip(
           label: const Text('°C'),
@@ -1893,7 +1893,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         /* the moon button adds or removes the lunar block: full when
            the block sits, new without it */
         IconButton(
-            tooltip: t('phase-lunaire'),
+            tooltip: t('moon-phase'),
             icon: SvgPicture.asset(
                 'assets/icon/meteo/${_moon ? 'moon-full' : 'moon-new'}.svg',
                 width: 18,
@@ -1902,7 +1902,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         /* the settings button opens the box of the cities: the list
            with its delete buttons, the search of the geocoding */
         IconButton(
-            tooltip: t('meteo-reglages'),
+            tooltip: t('weather-settings'),
             icon: const Icon(Icons.settings),
             onPressed: _manageCities),
       ]),
@@ -1916,7 +1916,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
               ? Padding(
                   padding: const EdgeInsets.only(top: 30),
                   child: Center(
-                      child: Text(t('meteo-chercher'),
+                      child: Text(t('weather-search'),
                           style: const TextStyle(
                               fontStyle: FontStyle.italic,
                               fontSize: kFsBody,
@@ -1971,7 +1971,7 @@ class _SourcePickerState extends State<_SourcePicker> {
         contentPadding: EdgeInsets.zero,
         dense: true,
         controlAffinity: ListTileControlAffinity.leading,
-        title: Text(t('meteo-defaut'), style: const TextStyle(fontSize: kFsBody)),
+        title: Text(t('weather-default'), style: const TextStyle(fontSize: kFsBody)),
         value: _default,
         onChanged: (b) {
           setState(() => _default = b ?? true);
@@ -1995,7 +1995,7 @@ class _SourcePickerState extends State<_SourcePicker> {
             items: [
               DropdownMenuItem(
                   enabled: false,
-                  child: Text(t('meteo-public'),
+                  child: Text(t('weather-public'),
                       style: const TextStyle(
                           fontSize: kFsLabel,
                           fontWeight: FontWeight.w600,
@@ -2003,7 +2003,7 @@ class _SourcePickerState extends State<_SourcePicker> {
               for (final s in publicSources) item(s),
               DropdownMenuItem(
                   enabled: false,
-                  child: Text(t('meteo-prive'),
+                  child: Text(t('weather-private'),
                       style: const TextStyle(
                           fontSize: kFsLabel,
                           fontWeight: FontWeight.w600,
@@ -2090,19 +2090,19 @@ class _EditBoxState extends State<_EditBox> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(t('meteo-parametres'),
+            Text(t('weather-parameters'),
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text('${t('meteo-ville')} : ${_city.name}',
+            Text('${t('weather-city')} : ${_city.name}',
                 style: const TextStyle(fontSize: kFsBody)),
             const SizedBox(height: 8),
             TextField(
               controller: _search,
               decoration: InputDecoration(
-                labelText: t('meteo-chercher'),
+                labelText: t('weather-search'),
                 isDense: true,
                 suffixIcon: IconButton(
-                    tooltip: t('meteo-chercher'),
+                    tooltip: t('weather-search'),
                     icon: const Icon(Icons.search),
                     onPressed: () => _searchCity(_search.text)),
               ),
@@ -2131,8 +2131,8 @@ class _EditBoxState extends State<_EditBox> {
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
               TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text(t('annuler'))),
-              FilledButton(onPressed: _save, child: Text(t('enregistrer'))),
+                  child: Text(t('cancel'))),
+              FilledButton(onPressed: _save, child: Text(t('save'))),
             ]),
           ]),
     ));
@@ -2234,7 +2234,7 @@ class _CitiesBoxState extends State<_CitiesBox> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(t('meteo-villes'),
+            Text(t('weather-cities'),
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Flexible(
@@ -2251,7 +2251,7 @@ class _CitiesBoxState extends State<_CitiesBox> {
                           '${sourceLabel(t, sourceOf(_cities[i]))}',
                           style: const TextStyle(fontSize: kFsCaption)),
                       trailing: IconButton(
-                          tooltip: t('supprimer'),
+                          tooltip: t('delete'),
                           icon: const Icon(Icons.delete_outline, size: 20),
                           onPressed: () => _remove(i)),
                     ),
@@ -2260,10 +2260,10 @@ class _CitiesBoxState extends State<_CitiesBox> {
             TextField(
               controller: _search,
               decoration: InputDecoration(
-                labelText: t('meteo-chercher'),
+                labelText: t('weather-search'),
                 isDense: true,
                 suffixIcon: IconButton(
-                    tooltip: t('meteo-chercher'),
+                    tooltip: t('weather-search'),
                     icon: const Icon(Icons.search),
                     onPressed: () => _searchCity(_search.text)),
               ),
@@ -2296,9 +2296,9 @@ class _CitiesBoxState extends State<_CitiesBox> {
               controller: _gust,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                  labelText: t('meteo-rafales-seuil'),
+                  labelText: t('weather-gusts-threshold'),
                   suffixText: widget.unit == 'F' ? 'mph' : 'km/h',
-                  helperText: t('meteo-rafales-aide'),
+                  helperText: t('weather-gusts-help'),
                   isDense: true),
               onSubmitted: _saveGustLimit,
             ),
