@@ -251,6 +251,7 @@ class MarksStore {
         color: c.color,
         fontSize: c.fontSize,
         dashed: c.dashed,
+        runs: List.of(c.runs),
       ));
       kids.add(_MarkOp.add(_marks.length - 1, _marks.last));
     }
@@ -290,6 +291,7 @@ class MarksStore {
       color: m.color,
       fontSize: m.fontSize,
       dashed: m.dashed,
+      runs: m.runs,
       author: author.isEmpty ? m.author : author,
       created: m.created ?? now,
       modified: m.modified ?? now,
@@ -435,6 +437,7 @@ class MarksStore {
       color: m.color,
       fontSize: m.fontSize,
       dashed: m.dashed,
+      runs: m.runs,
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
@@ -479,6 +482,9 @@ class MarksStore {
       color: m.color,
       fontSize: m.fontSize,
       dashed: m.dashed,
+      /* lot 312: the inline editor writes plain words, a change
+         folds the runs back; unchanged words keep their styles */
+      runs: text == m.text ? m.runs : const [],
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
@@ -534,6 +540,7 @@ class MarksStore {
         color: mk.color,
         fontSize: mk.fontSize,
         dashed: mk.dashed,
+        runs: List.of(mk.runs),
         author: mk.author,
         created: mk.created,
         modified: mk.modified,

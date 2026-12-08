@@ -32,6 +32,8 @@
 import 'dart:math' as math;
 
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
+import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
+    show PdfMarkRun;
 
 /* The lot 173 adds the fonts of the languages of the site: the
    text of a mark splits into runs when the caller gives an
@@ -188,6 +190,15 @@ class PdfMarkModel {
   final String? created;
   final String? modified;
 
+  /* lot 312: the styled fragments of the words of the typewriter.
+     The plain [text] stays the single truth of the words, the runs
+     carry their styles only; an empty list answers the plain
+     words of every mark. The inline editor writes plain words: a
+     text edit folds the runs back into one plain mark, the runs
+     of an imported reader annotation ride along until the words
+     change. */
+  final List<PdfMarkRun> runs;
+
   const PdfMarkModel({
     required this.type,
     required this.page,
@@ -203,6 +214,7 @@ class PdfMarkModel {
     this.author,
     this.created,
     this.modified,
+    this.runs = const [],
   });
 
   PdfMarkModel withBox({
@@ -228,6 +240,7 @@ class PdfMarkModel {
         author: author,
         created: created,
         modified: modified,
+        runs: runs,
       );
 
   PdfMarkModel moved(double dx, double dy) => withBox(
@@ -291,6 +304,7 @@ class PdfMarkModel {
         author: author,
         created: created,
         modified: modified,
+        runs: List.of(runs),
       );
 }
 
@@ -347,6 +361,7 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     author: m.author,
     created: m.created,
     modified: m.modified,
+    runs: m.runs,
   );
 }
 
@@ -722,6 +737,7 @@ PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
     author: m.author,
     created: m.created,
     modified: m.modified,
+    runs: m.runs,
   );
 }
 

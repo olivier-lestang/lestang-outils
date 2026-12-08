@@ -703,11 +703,39 @@ class _MarksPainter extends CustomPainter {
           canvas.drawRect(rect, paint);
           break;
         }
+        /* lot 312: the styled fragments paint as their own spans,
+           the runs of an imported annotation wear their bold,
+           their oblique, their rules and their superscript; the
+           plain words keep the single span of before */
+        final runSpans = m.runs.isEmpty
+            ? null
+            : [
+                for (final r in m.runs)
+                  TextSpan(
+                    text: r.text,
+                    style: TextStyle(
+                      color: Color(r.color ?? m.color),
+                      fontSize: (r.fontSize ?? m.fontSize) *
+                          sy *
+                          (r.sup ? 0.662 : 1.0),
+                      fontWeight:
+                          r.bold ? FontWeight.bold : FontWeight.normal,
+                      fontStyle:
+                          r.italic ? FontStyle.italic : FontStyle.normal,
+                      decoration: (r.underline || r.strike)
+                          ? TextDecoration.combine([
+                              if (r.underline) TextDecoration.underline,
+                              if (r.strike) TextDecoration.lineThrough,
+                            ])
+                          : TextDecoration.none,
+                    ),
+                  ),
+              ];
         final tp = TextPainter(
           text: TextSpan(
-            text: m.text,
             style:
                 TextStyle(color: Color(m.color), fontSize: m.fontSize * sy),
+            children: runSpans ?? [TextSpan(text: m.text)],
           ),
           textDirection: TextDirection.ltr,
         )..layout(

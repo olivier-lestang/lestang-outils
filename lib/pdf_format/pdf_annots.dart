@@ -156,6 +156,13 @@ class PdfAnnot {
   final List<String>? lineEnds;
   final String? intent;
 
+  /* lot 312: the styled fragments of the free text, plain maps
+     ( the pdf_format layer never imports the mark model, the
+     keys walk the shape of PdfMarkRun.toMap ). The runs own the
+     styles of the words, the appearance draws them run by run,
+     /Contents and /RC tell the same words to the readers. */
+  final List<Map<String, dynamic>>? runs;
+
   const PdfAnnot({
     required this.subtype,
     required this.page,
@@ -180,6 +187,7 @@ class PdfAnnot {
     this.line,
     this.lineEnds,
     this.intent,
+    this.runs,
   });
 
   /// The JSON map of the annotation ( the session of the editor,
@@ -208,6 +216,7 @@ class PdfAnnot {
         'line': line,
         'lineEnds': lineEnds,
         'intent': intent,
+        'runs': runs,
       };
 
   /// The annotation back from its map, null when the subtype or the
@@ -269,6 +278,21 @@ class PdfAnnot {
       }
       return out;
     }
+    /* lot 312: the styled fragments of the free text, plain maps
+       ( the bridge of the editor and the isolates keep them JSON
+       shaped ), null when the list is empty or broken */
+    List<Map<String, dynamic>>? runMaps(dynamic raw) {
+      if (raw is! List) return null;
+      final out = <Map<String, dynamic>>[];
+      for (final e in raw) {
+        if (e is Map<String, dynamic>) {
+          out.add(e);
+        } else if (e is Map) {
+          out.add(Map<String, dynamic>.from(e));
+        }
+      }
+      return out.isEmpty ? null : out;
+    }
     return PdfAnnot(
       subtype: st,
       page: page,
@@ -294,6 +318,7 @@ class PdfAnnot {
       line: nums(m['line']),
       lineEnds: strs(m['lineEnds']),
       intent: m['intent'] is String ? m['intent'] as String : null,
+      runs: runMaps(m['runs']),
     );
   }
 }
@@ -708,21 +733,20 @@ String buildAppearanceObject(PdfAnnot a) {
           '0 0 0 RG 0.5 w $l $b $side $side re S Q';
       break;
     case PdfAnnotSubtype.freeText:
-      resources = '<< /Font << /Helv << /Type /Font '
-          '/Subtype /Type1 /BaseFont /Helvetica >> >> >>';
-      final fs = h * 0.7 < 6 ? 6 : h * 0.7;
-      var line = a.contents.split('\n').first;
-      if (line.length > 200) line = line.substring(0, 200);
-      /* lot 309: the free text paints its words and nothing else,
-         the yellow zone is a screen affordance, the saved file
-         hands the bare typewriter text to every reader.
-         lot 310: the words wear the colour of the mark, the /DS
-         and /RC tell the same tone to the readers */
-      body = 'q $cr $cg $cb rg BT /Helv ${pdfNum(fs)} Tf '
-          '2 ${pdfNum(h * 0.2)} Td '
-          /* lot 304: the operand reads the Windows ANSI bytes of
-             the base font, never the UTF-8 of the metadata */
-          '${pdfWinAnsiString(line)} Tj ET Q';
+      /* lot 312: the four faces of the base font answer the runs
+         ( bold, oblique, both ), every reader owns them without
+         an embed */
+      resources = '<< /Font << '
+          '/Helv << /Type /Font /Subtype /Type1 '
+          '/BaseFont /Helvetica >> '
+          '/Helv-Bold << /Type /Font /Subtype /Type1 '
+          '/BaseFont /Helvetica-Bold >> '
+          '/Helv-Oblique << /Type /Font /Subtype /Type1 '
+          '/BaseFont /Helvetica-Oblique >> '
+          '/Helv-BoldOblique << /Type /Font /Subtype /Type1 '
+          '/BaseFont /Helvetica-BoldOblique >> '
+          '>> >>';
+      body = _freeTextBody(a, l, t, h, c);
       break;
     case PdfAnnotSubtype.ink:
       final sb = StringBuffer('q $cr $cg $cb RG 1.5 w 1 J 1 j ');
@@ -795,4 +819,163 @@ String buildAppearanceObject(PdfAnnot a) {
       '/Resources $resources /Length ${data.length} >>'
       '\nstream\n';
   return '$head$body\nendstream';
+}
+
+/* lot 312: the widths of the glyphs of the base font ( the AFM
+   of Helvetica, units per 1000 ): the cursor of the runs and the
+   rules of the underline and the strike walk them. The table
+   holds the exact units of the printable ASCII ( 32..126 ), the
+   accented bytes read the width of their base letter, the rest
+   answers the middle of the road: the error stays under a glyph,
+   only the decorations and the cursor feel it. */
+const List<int> _kHelvWidths = <int>[
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, //  ..)
+  389, 584, 278, 333, 278, 278, // * ./
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, // 0 9
+  333, 278, 584, 584, 584, 556, 1015, // : ?
+  667, 667, 722, 722, 667, 611, 778, 722, 278, 500, // @ I
+  667, 556, 833, 722, 778, 667, 778, 722, 667, 611, // J S
+  722, 667, 944, 667, 667, 611, 333, 278, 333, 469, // T ]
+  556, 333, // ^ `
+  556, 556, 500, 556, 556, 278, 556, 556, 222, 222, // a j
+  500, 222, 833, 556, 556, 556, // k p
+  556, 333, 500, 278, 556, 500, 722, 500, 500, 500, // q z
+  334, 260, 334, 584, // { ~
+];
+
+/* The base letter of the accented bytes of the Windows ANSI
+   ( 192..255 ): the accent adds no width to a glyph of the base
+   font, the ligatures and the signs answer their nearest
+   letter. */
+const String _kHelvHighBases = 'AAAAAAACEEEEIIIIDNOOOOO-OUUUUYPs'
+    'aaaaaaaceeeeiiiidnooooo-ouuuuypy';
+double _helvCharWidth(int byte) {
+  if (byte >= 32 && byte <= 126) return _kHelvWidths[byte - 32].toDouble();
+  if (byte >= 192 && byte <= 255) {
+    return _helvCharWidth(_kHelvHighBases.codeUnitAt(byte - 192));
+  }
+  return 556;
+}
+
+/* The advance of one painted run: the glyphs pdfWinAnsiString
+   writes walk their widths, the words outside the Windows ANSI
+   ( the CJK of the world ) answer the default, their truth stays
+   in /Contents and /RC. */
+double _helvAdvance(String s, double fs) {
+  var units = 0.0;
+  for (final code in s.runes) {
+    if (code >= 0x20 && code <= 0x7e) {
+      units += _helvCharWidth(code);
+      continue;
+    }
+    final byte = pdfCp1252(code);
+    units += byte >= 0 ? _helvCharWidth(byte) : 556;
+  }
+  return units / 1000 * fs;
+}
+
+/* The face of the base font of one run: the flags pick one of
+   the four standard variants, no embed, every reader owns
+   them. */
+String _helvFace(bool bold, bool italic) {
+  if (bold && italic) return 'Helv-BoldOblique';
+  if (bold) return 'Helv-Bold';
+  if (italic) return 'Helv-Oblique';
+  return 'Helv';
+}
+
+/* The rgb of a mark colour ( 0xffRRGGBB ), the runs paint their
+   own ink, the annotation answers the rest. */
+List<double> _rgbOfMarkColor(int color) => [
+      ((color >> 16) & 0xff) / 255,
+      ((color >> 8) & 0xff) / 255,
+      (color & 0xff) / 255,
+    ];
+
+/* lot 312: the words of the free text draw line by line, run by
+   run. The runs own their flags ( bold, oblique, the underline,
+   the strike, the superscript ), their size and their colour;
+   the plain words of /Contents walk the same path when the
+   annotation carries no runs ( the legacy files ). Every line
+   paints, the words never drop behind the first line again, the
+   readers scroll what the rect holds. */
+String _freeTextBody(
+    PdfAnnot a, double l, double t, double h, List<double> c) {
+  final fsBase = h * 0.7 < 6 ? 6 : h * 0.7;
+  final lines = <List<Map<String, dynamic>>>[
+    <Map<String, dynamic>>[]
+  ];
+  void addSeg(Map<String, dynamic> r, String words) {
+    if (words.isEmpty) return;
+    final seg = Map<String, dynamic>.of(r);
+    seg['tx'] = words;
+    lines.last.add(seg);
+  }
+
+  if (a.runs != null && a.runs!.isNotEmpty) {
+    for (final r in a.runs!) {
+      final tx = r['tx'];
+      if (tx is! String) continue;
+      final parts = tx.split('\n');
+      for (var i = 0; i < parts.length; i++) {
+        if (i > 0) lines.add(<Map<String, dynamic>>[]);
+        /* the words of a line longer than the guard never bloat
+           the appearance, the readers own the wrap */
+        final words =
+            parts[i].length > 200 ? parts[i].substring(0, 200) : parts[i];
+        addSeg(r, words);
+      }
+    }
+  } else {
+    var first = true;
+    for (final line in a.contents.split('\n')) {
+      if (!first) lines.add(<Map<String, dynamic>>[]);
+      first = false;
+      addSeg(const <String, dynamic>{},
+          line.length > 200 ? line.substring(0, 200) : line);
+    }
+  }
+
+  final sb = StringBuffer('q ');
+  var y = t - fsBase * 0.85;
+  final leading = fsBase * 1.25;
+  for (final line in lines) {
+    var x = l + 2;
+    for (final r in line) {
+      final painted = r['tx'] as String;
+      final fsRun = r['fs'] is num ? (r['fs'] as num).toDouble() : fsBase;
+      final sup = r['p'] == 1;
+      final size = sup ? fsRun * 0.662 : fsRun;
+      final baseline = sup ? y + fsRun * 0.33 : y;
+      final ink = r['c'] is int ? _rgbOfMarkColor(r['c'] as int) : c;
+      final advance = _helvAdvance(painted, size);
+      if (painted.isNotEmpty) {
+        sb.write('${pdfNum(ink[0])} ${pdfNum(ink[1])} '
+            '${pdfNum(ink[2])} rg '
+            'BT /${_helvFace(r['b'] == 1, r['i'] == 1)} '
+            '${pdfNum(size)} Tf ${pdfNum(x)} ${pdfNum(baseline)} '
+            'Td ${pdfWinAnsiString(painted)} Tj ET ');
+      }
+      /* the underline and the strike draw their rule as a filled
+         rect under and over the baseline, the width of the run
+         walks the glyph table */
+      final rule = size * 0.08 < 0.4 ? 0.4 : size * 0.08;
+      if (r['u'] == 1) {
+        sb.write('${pdfNum(ink[0])} ${pdfNum(ink[1])} '
+            '${pdfNum(ink[2])} rg ${pdfNum(x)} '
+            '${pdfNum(baseline - size * 0.14)} ${pdfNum(advance)} '
+            '${pdfNum(rule)} re f ');
+      }
+      if (r['s'] == 1) {
+        sb.write('${pdfNum(ink[0])} ${pdfNum(ink[1])} '
+            '${pdfNum(ink[2])} rg ${pdfNum(x)} '
+            '${pdfNum(baseline + size * 0.28)} ${pdfNum(advance)} '
+            '${pdfNum(rule)} re f ');
+      }
+      x += advance;
+    }
+    y -= leading;
+  }
+  sb.write('Q');
+  return sb.toString();
 }

@@ -10,6 +10,7 @@
 import 'dart:typed_data';
 
 import 'pdf_annot_meta.dart';
+import 'mark_runs.dart';
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show readAnnotSeats;
@@ -64,11 +65,10 @@ List<double> rectOfPoints(List<double> pts, double pageH) {
 /* Lot 300: the /RC rich contents of a text mark, the XHTML body
    the readers of Foxit and PDF-XChange parse back ( the same
    words as /Contents, wrapped the way they expect ), and the
-   /DS default style that travels with it. */
-String xmlEscape(String s) => s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+   /DS default style that travels with it. Lot 312: the escape
+   and the walks of the styled runs live in mark_runs.dart, the
+   export keeps the same surface for the callers of old. */
+export 'mark_runs.dart' show xmlEscape;
 
 /* The point size of the styles writes like Foxit: no trailing
    .0 on a whole number ( 12pt, never 12.0pt ). */
@@ -87,6 +87,18 @@ String defaultStyleOf(double fontSize, int color) =>
     "font-family:'Segoe UI',sans-serif; "
     'font-size:${_pt(fontSize)}pt; '
     'color:#${(color & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+
+/* lot 312: the point size of the /DS default style of a reader
+   ( Foxit and PDF-XChange stamp it, our own save writes it ):
+   the mark reads the size its author chose, a missing or broken
+   declaration answers null and the caller keeps its default. */
+double? _fsOfDefaultStyle(String? ds) {
+  if (ds == null) return null;
+  final m = RegExp(r'font-size:\s*([0-9]+(?:\.[0-9]+)?)pt?')
+      .firstMatch(ds.toLowerCase());
+  final v = m == null ? null : double.tryParse(m[1]!);
+  return v == null || v <= 0 ? null : v;
+}
 
 /// One native annotation from one mark of the overlay. [pageW] and
 /// [pageH] are the size of the page in points ( the worker's open
@@ -181,11 +193,21 @@ PdfAnnot _annotFromMark(
       created: m.created ?? mt.created,
       nm: newAnnotNm(),
       subj: subject,
-      richContents: m.text.isNotEmpty && m.type == PdfMarkType.typewriter
-          ? richContentsOf(m.text, m.fontSize, m.color)
+      richContents: m.type == PdfMarkType.typewriter &&
+              (m.text.isNotEmpty || m.runs.isNotEmpty)
+          ? (m.runs.isNotEmpty
+              /* lot 312: the styled runs answer, one span per
+                 fragment; the plain words keep the walk of the
+                 lot 300 */
+              ? richContentsOfRuns(m.runs, m.fontSize, m.color)
+              : richContentsOf(m.text, m.fontSize, m.color))
           : null,
       defaultStyle:
           m.type == PdfMarkType.typewriter ? defaultStyleOf(m.fontSize, m.color) : null,
+      /* lot 312: the styled fragments ride along as plain maps
+         ( the shape of PdfMarkRun.toMap ), the appearance of the
+         stamper draws them run by run */
+      runs: m.type == PdfMarkType.typewriter ? runsToMaps(m.runs) : null,
       /* lot 310: the typewriter wears the intent of the readers,
          Foxit and PDF-XChange stamp the same /IT on their own */
       intent: m.type == PdfMarkType.typewriter
@@ -214,7 +236,10 @@ PdfAnnot _annotFromMark(
             m.x + tw,
             flipY(m.y, pageH),
           ]),
-          contents: m.text);
+          /* lot 312: the plain words stay the /Contents, the runs
+             answer the styles only, an empty text with runs never
+             writes a silent annotation */
+          contents: m.text.isNotEmpty ? m.text : plainTextOfRuns(m.runs));
     case PdfMarkType.rect:
       return base(PdfAnnotSubtype.square);
     case PdfMarkType.ellipse:
@@ -312,7 +337,8 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
   PdfMarkModel base(PdfMarkType type,
       {String text = '',
       List<double> points = const [],
-      double fontSize = 14}) =>
+      double fontSize = 14,
+      List<PdfMarkRun> runs = const []}) =>
       PdfMarkModel(
         type: type,
         page: a.page,
@@ -327,10 +353,19 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
         author: a.author,
         created: a.created,
         modified: a.modified,
+        runs: runs,
       );
   switch (a.subtype) {
     case PdfAnnotSubtype.freeText:
-      return base(PdfMarkType.typewriter, text: a.contents);
+      /* lot 312: the rich contents of the readers walk back into
+         the runs ( a broken body answers null, the plain words
+         of /Contents keep the text ), the /DS default style
+         answers the size of the mark, the words keep the size
+         their author chose */
+      return base(PdfMarkType.typewriter,
+          text: a.contents,
+          fontSize: _fsOfDefaultStyle(a.defaultStyle) ?? 14,
+          runs: runsFromRichContents(a.richContents) ?? const []);
     case PdfAnnotSubtype.square:
       return base(PdfMarkType.rect);
     case PdfAnnotSubtype.circle:
@@ -455,6 +490,10 @@ List<Map<String, dynamic>> importAnnotsTask(
         'a': m.author,
         'cr': m.created,
         'mo': m.modified,
+        /* lot 312: the styled fragments of the typewriter ride as
+           plain maps, the isolate of the import hands them to the
+           screen */
+        'runs': runsToMaps(m.runs),
       },
     });
   }

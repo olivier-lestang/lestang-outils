@@ -29,6 +29,8 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
     show annotAuthor;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart'
     show annotsFromMarks, importAnnotsTask;
+import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
+    show runsFromMaps;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
@@ -461,6 +463,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             color: (m['c'] as num?)?.toInt() ?? 0xffdc2626,
             fontSize: (m['fs'] as num?)?.toDouble() ?? 14,
             dashed: m['d'] == 1,
+            /* lot 312: the styled fragments of the imported
+               typewriter ride along, a broken list answers the
+               plain words */
+            runs: runsFromMaps(
+                (m['runs'] as List?)
+                    ?.whereType<Map>()
+                    .map((e) => Map<String, dynamic>.from(e))
+                    .toList()) ??
+                const [],
             author: (m['a'] as String?),
             created: (m['cr'] as String?),
             modified: (m['mo'] as String?),
