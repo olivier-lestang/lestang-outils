@@ -18,6 +18,7 @@
    day after, its colours declared, its reading free of every
    script.
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:typed_data';
 
 /// One flattened page of the archive: [jpeg] carries the raster
@@ -262,6 +263,9 @@ Uint8List buildPdfaArchive(List<PdfaPage> pages,
   }
 
   final xmp = _xmpOf(title, producer, created);
+  /* the XMP packet is UTF-8 ( ISO 16684-1 ): the wide titles
+     travel as their bytes, the /Length counts the bytes */
+  final xmpBytes = Uint8List.fromList(utf8.encode(xmp));
   final icc = buildIccSRgbProfile();
   /* 1 the catalog, 2 the page tree, 3 the XMP, 4 the output
      intent, 5 the ICC profile, then three objects per page */
@@ -281,8 +285,8 @@ Uint8List buildPdfaArchive(List<PdfaPage> pages,
   obj(
       3,
       '<< /Type /Metadata /Subtype /XML /Length '
-      '${xmp.length} >>',
-      Uint8List.fromList(xmp.codeUnits));
+      '${xmpBytes.length} >>',
+      xmpBytes);
   obj(
       4,
       '<< /Type /OutputIntent /S /GTS_PDFA '

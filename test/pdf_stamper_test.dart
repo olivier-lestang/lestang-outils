@@ -18,7 +18,7 @@ import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
    live on the parent node ( the pages keep none ), the contents
    answer one stream each. The builder computes the offsets of the
    classic table itself. */
-Uint8List _classic({bool encrypted = false}) {
+Uint8List _classic({bool encrypted = false, bool withId = false}) {
   final bodies = <int, String>{
     1: '<< /Type /Catalog /Pages 2 0 R >>',
     2: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources '
@@ -46,7 +46,9 @@ Uint8List _classic({bool encrypted = false}) {
     out += '${offsets[n]!.toString().padLeft(10, '0')} 00000 n \n';
   }
   out += 'trailer\n<< /Size $size /Root 1 0 R'
-      '${encrypted ? ' /Encrypt 8 0 R' : ''} >>\n';
+      '${encrypted ? ' /Encrypt 8 0 R' : ''}'
+      '${withId ? ' /ID [ <00112233445566778899aabbccddeeff> '
+          '<cafebabecafebabecafebabecafebabe> ]' : ''} >>\n';
   out += 'startxref\n$xrefAt\n%%EOF\n';
   return Uint8List.fromList(latin1.encode(out));
 }
@@ -239,5 +241,21 @@ void main() {
     /* the trailer of the second update points at the first one */
     final tail = latin1.decode(twice.sublist(once.length));
     expect(tail.contains('/Prev'), true);
+  });
+
+  test('the update trailer carries the /ID ( ISO 32000-1 7.5.5 )', () {
+    final plain = _classic();
+    final out = stampPdf(plain, const [PdfStamp(1, 'q Q')]);
+    final tail = latin1.decode(out.sublist(plain.length));
+    /* a file without an /ID gets a fresh pair in its update */
+    expect(tail.contains('/ID [ <'), true);
+    /* the identity of the original file rides the update along */
+    final withId = _classic(withId: true);
+    final out2 = stampPdf(withId, const [PdfStamp(1, 'q Q')]);
+    final tail2 = latin1.decode(out2.sublist(withId.length));
+    expect(
+        tail2.contains('/ID [ <00112233445566778899aabbccddeeff> '
+            '<cafebabecafebabecafebabecafebabe> ]'),
+        true);
   });
 }

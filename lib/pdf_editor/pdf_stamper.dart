@@ -987,6 +987,7 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
     }
   }
   buf.write('trailer\n<< /Size $next /Root ${_writeValue(pdf.trailer['Root'])}'
+      ' /ID ${_trailerId(pdf.trailer, src)}'
       ' /Prev ${pdf.lastXrefOffset} >>\n');
   buf.write('startxref\n$xrefAt\n%%EOF\n');
   out.add(utf8.encode(buf.toString()));
@@ -1160,7 +1161,8 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
     }
   }
   buf.write('trailer\n<< /Size $next /Root '
-      '${_writeValue(pdf.trailer['Root'])} /Prev '
+      '${_writeValue(pdf.trailer['Root'])}'
+      ' /ID ${_trailerId(pdf.trailer, src)} /Prev '
       '${pdf.lastXrefOffset} >>\n');
   buf.write('startxref\n$xrefAt\n%%EOF\n');
   out.add(utf8.encode(buf.toString()));
@@ -1201,6 +1203,44 @@ PdfStampInfo readPdfStampInfo(Uint8List bytes) {
   return PdfStampInfo(pdf.encrypted, pdf.size, pages, contents);
 }
 
+/* FNV-1a 64 bit over the bytes, the hex of sixteen digits */
+String _fnvHex(List<int> bytes, int seed) {
+  var h = 0xcbf29ce484222325 ^ seed;
+  for (final b in bytes) {
+    h ^= b;
+    h = (h * 0x100000001b3) & 0xffffffffffffffff;
+  }
+  var s = h.toRadixString(16);
+  while (s.length < 16) {
+    s = '0$s';
+  }
+  return s;
+}
+
+/* One string of the /ID as the hex form of the file: the parser
+   reads <...> into one char per byte, the writer answers <...> */
+String _hexStr(String s) {
+  final b = StringBuffer('<');
+  for (final c in s.codeUnits) {
+    b.write(c.toRadixString(16).padLeft(2, '0'));
+  }
+  b.write('>');
+  return b.toString();
+}
+
+/* The /ID of the update trailer ( ISO 32000-1, 7.5.5: the file
+   trailer carries the identifier, 7.5.6: the update keeps it ):
+   the identity of the original file rides along, a file without
+   one gets a fresh deterministic pair hashed from its bytes */
+String _trailerId(Map<String, dynamic> trailer, Uint8List src) {
+  final id = trailer['ID'];
+  if (id is List && id.length >= 2 &&
+      id[0] is String && id[1] is String) {
+    return '[ ${_hexStr(id[0] as String)} ${_hexStr(id[1] as String)} ]';
+  }
+  return '[ <${_fnvHex(src, 0)}> <${_fnvHex(src, 0x5a17)}> ]';
+}
+
 /* the dictionary of one object back to the syntax of the file: the
    parser only reads what the writer writes back, the streams stay
    behind their references */
@@ -1220,8 +1260,14 @@ String _writeName(String name) {
   for (final c in name.runes) {
     if (c >= 0x21 && c <= 0x7e && c != 0x23 && c != 0x25) {
       out.writeCharCode(c);
-    } else {
+    } else if (c <= 0xff) {
       out.write('#${c.toRadixString(16).padLeft(2, '0')}');
+    } else {
+      /* the wide characters travel as their UTF-8 bytes, one
+         #XX escape per byte ( ISO 32000-1, 7.3.5 ) */
+      for (final byte in utf8.encode(String.fromCharCode(c))) {
+        out.write('#${byte.toRadixString(16).padLeft(2, '0')}');
+      }
     }
   }
   return out.toString();
@@ -1255,7 +1301,7 @@ String _writeValue(dynamic v) {
       } else {
         /* the wide characters travel as their UTF-8 bytes in the
            literal escape: the parser reads them back the same */
-        for (final byte in String.fromCharCode(c).codeUnits) {
+        for (final byte in utf8.encode(String.fromCharCode(c))) {
           out.write('\\${byte.toRadixString(8).padLeft(3, '0')}');
         }
       }
