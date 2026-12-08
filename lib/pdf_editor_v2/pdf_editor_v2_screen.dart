@@ -1,3 +1,4 @@
+/* Lot 285: the standalone editor window, the mockup as its own
    software: the shell ( title bar, ribbon, document tabs, rail,
    page area, status bar, backstage ) hosts here, and this screen
    owns what the view never touches: the render worker, the open

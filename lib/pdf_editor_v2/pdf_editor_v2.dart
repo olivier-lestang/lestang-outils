@@ -1,3 +1,4 @@
+/* The barrel of the PDF editor v2: the immutable state, the
    actions interface, the logs, the backstage entries ( the File
    menu ), then the chrome of the lots 283-286 ( the ribbon, the
    title bar, the status bar, the File rail ). The screen and the
