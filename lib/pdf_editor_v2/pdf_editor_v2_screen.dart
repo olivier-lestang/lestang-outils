@@ -45,7 +45,6 @@ import 'pages/pages_assemble.dart' show assemblePagesTask;
 import 'pages/pages_store.dart';
 import 'export/export_tasks.dart';
 import 'viewer/search_panel.dart';
-import 'rail/outline_panel.dart';
 import '../pdf_editor/pdf_pages_model.dart'
     show firstFreeNumber, jpegName;
 import 'doctabs/doc_tabs.dart';
@@ -378,7 +377,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   /* The business actions of the old editor ( exports, marks ... )
      walk the log door until their lot wires them. */
-  void _notWired(String what) => pdfViewLog('v2: $what not wired yet');
 
   /* lot 288: a page plan is applied by rebuilding the document:
      the assembler turns the plan into new bytes in an isolate, the
