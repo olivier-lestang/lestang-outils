@@ -145,6 +145,8 @@ class PdfEditorShell extends StatelessWidget {
         currentPage: state.currentPage,
         onPage: actions.goToPage,
         thumbOf: thumbOf,
+        pageSelected: state.pageSelected,
+        onToggleSelect: actions.togglePageSelect,
       );
     }
     return EmptyPanel(translator: translator, dark: dark, panel: railPanel);

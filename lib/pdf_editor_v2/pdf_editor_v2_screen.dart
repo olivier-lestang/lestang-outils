@@ -38,6 +38,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'backstage/button_file.dart';
 import 'marks/marks_overlay.dart';
 import 'marks/marks_store.dart';
+import 'pages/pages_assemble.dart' show assemblePagesTask;
+import 'pages/pages_store.dart';
 import 'doctabs/doc_tabs.dart';
 import 'rail/side_rail.dart';
 import 'ribbon/ribbon_model.dart';
@@ -48,17 +50,23 @@ import 'viewer/pdf_viewer.dart';
 /// One open document of the tab strip.
 class _V2Doc {
   _V2Doc(this.path, this.name, this.pageCount, this.sizeLabel, this.sizes)
-      : currentPage = 1;
+      : currentPage = 1,
+        sel = List.filled(pageCount, false);
 
-  final String path;
+  /* lot 288: the path moves when a page operation rebuilds the
+     document into a temp file, the name keeps the original file */
+  String path;
   final String name;
-  final int pageCount;
-  final String sizeLabel;
-  final List<List<double>> sizes;
+  int pageCount;
+  String sizeLabel;
+  List<List<double>> sizes;
   int currentPage;
   bool modified = false;
   final MarksStore marks = MarksStore();
   int savedMarks = 0;
+
+  /// The selection flag of every page tile ( lot 288 ).
+  List<bool> sel;
 }
 
 /// The standalone editor screen, the mockup's whole window.
@@ -330,6 +338,22 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _themeMode = 'system';
         widget.onThemeModeChanged?.call('system');
         break;
+      /* lot 288: the page operations of the organize tab */
+      case 'b_rotateL':
+        _rotatePages(-90);
+        break;
+      case 'b_rotateR':
+        _rotatePages(90);
+        break;
+      case 'b_deletePage':
+        _deleteSelectedPages();
+        break;
+      case 'b_duplicatePage':
+        _duplicateSelectedPages();
+        break;
+      case 'b_extractPage':
+        unawaited(_extractSelectedPages());
+        break;
       default:
         pdfViewLog('v2: command $command not wired yet');
     }
@@ -338,6 +362,101 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /* The business actions of the old editor ( exports, marks ... )
      walk the log door until their lot wires them. */
   void _notWired(String what) => pdfViewLog('v2: $what not wired yet');
+
+  /* lot 288: a page plan is applied by rebuilding the document:
+     the assembler turns the plan into new bytes in an isolate, the
+     result lands in a temp file the worker reopens, the marks
+     follow their pages through the remap of the plan. */
+  Future<void> _applyPlan(List<PageRef> plan,
+      {List<Uint8List>? extraSrcs}) async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    if (plan.isEmpty) {
+      pdfViewLog('v2 page op refused: the plan is empty');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final srcs = [
+        await File(d.path).readAsBytes(),
+        if (extraSrcs != null) ...extraSrcs,
+      ];
+      final bytes = await compute(assemblePagesTask, (
+        srcs,
+        [for (final e in plan) [e.doc, e.page, e.rotation]],
+      ));
+      final tmp = File('${Directory.systemTemp.path}/lestang-v2-edit-'
+          '${DateTime.now().millisecondsSinceEpoch}.pdf');
+      await tmp.writeAsBytes(bytes, flush: true);
+      final client = await _ensureClient();
+      final w = client == null ? null : await client.open(tmp.path);
+      if (w == null) {
+        pdfViewLog('v2 page op refused by the worker: ${tmp.path}');
+        return;
+      }
+      unawaited(client?.closeDoc(d.path));
+      if (!mounted) return;
+      setState(() {
+        _pageCache.removeWhere((k, _) => k.startsWith('${d.path}|'));
+        d.marks.remapPages(remapOf(plan));
+        d.path = tmp.path;
+        d.pageCount = w.pageCount;
+        d.sizes = w.sizes;
+        d.sizeLabel = _sizeLabel(bytes.length);
+        d.sel = List.filled(w.pageCount, false);
+        d.currentPage = d.currentPage.clamp(1, w.pageCount);
+        d.modified = true;
+      });
+      pdfViewLog('v2 page op applied: ${w.pageCount} pages');
+    } catch (e) {
+      pdfViewLog('v2 page op failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /* The rotation walks the selected tiles, the tile on stage when
+     nothing is selected. */
+  void _rotatePages(int delta) {
+    final d = _doc;
+    if (d == null || _busy) return;
+    unawaited(_applyPlan(
+        rotatePlan(identityPlan(d.pageCount), d.sel, d.currentPage, delta)));
+  }
+
+  void _deleteSelectedPages() {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final plan = deletePlan(identityPlan(d.pageCount), d.sel);
+    if (plan.length == d.pageCount) return;
+    unawaited(_applyPlan(plan));
+  }
+
+  void _duplicateSelectedPages() {
+    final d = _doc;
+    if (d == null || _busy) return;
+    unawaited(_applyPlan(duplicatePlan(identityPlan(d.pageCount), d.sel)));
+  }
+
+  /* The extraction writes the kept tiles as their own PDF, the
+     destination dialog answers ( the shared helper of lot 215 ). */
+  Future<void> _extractSelectedPages() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final t = widget.translator;
+    final plan = extractPlan(identityPlan(d.pageCount), d.sel);
+    try {
+      final src = await File(d.path).readAsBytes();
+      final bytes = await compute(assemblePagesTask, (
+        [src],
+        [for (final e in plan) [e.doc, e.page, e.rotation]],
+      ));
+      await _saveBytes(
+          d.name + '-' + t('pdf-pages-selection') + '.pdf', bytes);
+    } catch (e) {
+      pdfViewLog('v2 extract failed: $e');
+    }
+  }
 
   /* lot 287: the annotated bytes of the active document: every
      mark lands in the /Annots of its page as a native annotation
@@ -388,7 +507,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   Future<void> save() async {
     final d = _doc;
     if (d == null || _busy) return;
-    final base = pdfFileBaseName(d.path);
+    final base = d.name;
     final annotated = await _annotatedBytes(d);
     final bytes = annotated ?? await File(d.path).readAsBytes();
     await _saveBytes(base + '.pdf', bytes);
@@ -412,7 +531,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       final bytes = await File(d.path).readAsBytes();
       await Printing.layoutPdf(
           onLayout: (_) async => bytes,
-          name: '${pdfFileBaseName(d.path)}.pdf');
+          name: '${d.name}.pdf');
     } catch (e) {
       pdfViewLog('v2 print failed: $e');
     } finally {
@@ -426,7 +545,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (d == null) return;
     final t = widget.translator;
     await _saveBytes(
-        pdfFileBaseName(d.path) + '-' + t('pdf-pages-organisé') + '.pdf',
+        d.name + '-' + t('pdf-pages-organisé') + '.pdf',
         await File(d.path).readAsBytes());
   }
 
@@ -469,14 +588,42 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   @override
   Future<void> openToolbox() async => widget.onOpenToolbox?.call();
 
+  /* lot 288: the page selection of the thumbnails, one tile per
+     long press, the ribbon walks every tile at once. */
   @override
-  void toggleSelectAll() => _notWired('toggleSelectAll');
+  void toggleSelectAll() {
+    final d = _doc;
+    if (d == null) return;
+    setState(() => d.sel = toggleAllOf(d.sel));
+  }
 
   @override
-  Future<void> insertBlank() async => _notWired('insertBlank');
+  void togglePageSelect(int page) {
+    final d = _doc;
+    if (d == null || page < 1 || page > d.sel.length) return;
+    setState(() => d.sel = toggleAtOf(d.sel, page - 1));
+  }
 
   @override
-  Future<void> insertPdf() async => _notWired('insertPdf');
+  Future<void> insertBlank() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    await _applyPlan(insertBlankPlan(identityPlan(d.pageCount), d.sel));
+  }
+
+  @override
+  Future<void> insertPdf() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final f = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'PDF', extensions: ['pdf'])
+    ]);
+    if (f == null) return;
+    final bytes = await File(f.path).readAsBytes();
+    await _applyPlan(
+        insertDocPlan(identityPlan(d.pageCount), d.sel, 1),
+        extraSrcs: [bytes]);
+  }
 
   @override
   void toggleSearch() => _notWired('toggleSearch');
@@ -503,7 +650,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final annotated = await _annotatedBytes(d);
     final bytes = annotated ?? await File(d.path).readAsBytes();
     final name =
-        pdfFileBaseName(d.path) + '-' + t('pdf-pages-annoté') + '.pdf';
+        d.name + '-' + t('pdf-pages-annoté') + '.pdf';
     await _saveBytes(name, bytes);
   }
 
@@ -547,7 +694,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       hasDocument: d != null,
       documentPath: d?.path,
       pageCount: d?.pageCount ?? 0,
-      selectedCount: 0,
+      selectedCount: d == null ? 0 : selectedCountOf(d.sel),
+      pageSelected: d?.sel ?? const [],
       marksCount: d?.marks.count ?? 0,
       recentPaths: const [],
       canMakeDefault: !kIsWeb && Platform.isWindows,

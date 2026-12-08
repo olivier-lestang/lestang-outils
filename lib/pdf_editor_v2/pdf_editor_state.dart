@@ -35,6 +35,7 @@ class PdfEditorViewState {
     required this.fileSizeLabel,
     required this.isProtected,
     required this.interfaceLang,
+    this.pageSelected = const [],
   });
 
   /// True while a worker runs ( every action button sleeps ).
@@ -51,6 +52,10 @@ class PdfEditorViewState {
 
   /// How many tiles the selection holds.
   final int selectedCount;
+
+  /// Lot 288: the selection flag of every page tile ( the long
+  /// press of a thumbnail toggles it ), empty when no document.
+  final List<bool> pageSelected;
 
   /// The annotation count of the current tab.
   final int marksCount;

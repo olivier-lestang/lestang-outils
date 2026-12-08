@@ -138,6 +138,39 @@ class MarksStore {
     _redo.clear();
     _selected = -1;
   }
+
+  /// Lot 288: the pages walk through a page plan ( a reorder, a
+  /// deletion ): every mark lands on the new index of its page, a
+  /// mark whose page left the plan drops out, the metadata of the
+  /// mark ( author, dates ) rides along.
+  void remapPages(Map<int, int> oldToNew) {
+    final kept = <PdfMarkModel>[];
+    for (final mk in _marks) {
+      final np = oldToNew[mk.page];
+      if (np == null) continue;
+      kept.add(PdfMarkModel(
+        type: mk.type,
+        page: np,
+        x: mk.x,
+        y: mk.y,
+        w: mk.w,
+        h: mk.h,
+        points: List.of(mk.points),
+        text: mk.text,
+        color: mk.color,
+        fontSize: mk.fontSize,
+        dashed: mk.dashed,
+        author: mk.author,
+        created: mk.created,
+        modified: mk.modified,
+      ));
+    }
+    _marks
+      ..clear()
+      ..addAll(kept);
+    _redo.clear();
+    if (_selected >= _marks.length) _selected = -1;
+  }
 }
 
 /// The mark type of one tool of the ribbon.

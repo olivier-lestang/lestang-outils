@@ -15,3 +15,4 @@ export 'ribbon/ribbon_model.dart';
 export 'titlebar/pdf_titlebar.dart';
 export 'statusbar/pdf_statusbar.dart';
 export 'marks/marks_store.dart';
+export 'pages/pages_store.dart';
