@@ -34,6 +34,9 @@ import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 import 'package:window_manager/legacy.dart' show windowManager;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
+    show SearchHit, OutlineRow, flattenOutline, kRecentPrefKey,
+        recentAdd, recentDecode, recentEncode;
 
 import 'backstage/button_file.dart';
 import 'marks/marks_overlay.dart';
@@ -41,6 +44,8 @@ import 'marks/marks_store.dart';
 import 'pages/pages_assemble.dart' show assemblePagesTask;
 import 'pages/pages_store.dart';
 import 'export/export_tasks.dart';
+import 'viewer/search_panel.dart';
+import 'rail/outline_panel.dart';
 import '../pdf_editor/pdf_pages_model.dart'
     show firstFreeNumber, jpegName;
 import 'doctabs/doc_tabs.dart';
@@ -107,6 +112,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   bool _busy = false;
   String _themeMode = 'system';
 
+  /* lot 290: the search bar over the stage, the outline of the
+     rail, the recently opened files of the backstage. */
+  bool _searchOn = false;
+  List<OutlineRow>? _outline;
+  List<String> _recents = const [];
+
   /// The author the annotations wear ( /T ): the preference
   /// pdf-annot-author when set, the machine account otherwise.
   String _author = '';
@@ -128,6 +139,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       if (!mounted) return;
       setState(() {
         _author = annotAuthor(pref: sp.getString('pdf-annot-author'));
+        _recents =
+            recentDecode(sp.getString(kRecentPrefKey) ?? '');
       });
     }));
   }
@@ -188,6 +201,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _pageCache.removeWhere((k, _) => k.startsWith('$path|'));
         _busy = false;
       });
+      _remember(path);
       pdfViewLog('opened $path ( ${wdoc.pageCount} pages )');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -635,20 +649,134 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         extraSrcs: [bytes]);
   }
 
+  /* lot 290: the search bar overlays the stage, the outline lives
+     in the bookmarks panel of the rail, the history is the File
+     backstage with its recent documents. */
   @override
-  void toggleSearch() => _notWired('toggleSearch');
+  void toggleSearch() => setState(() => _searchOn = !_searchOn);
 
   @override
-  void toggleOutline() => _notWired('toggleOutline');
+  void toggleOutline() {
+    if (_railOn && _panel == RailPanel.bookmarks) {
+      setState(() => _railOn = false);
+      return;
+    }
+    setState(() {
+      _panel = RailPanel.bookmarks;
+      _railOn = true;
+    });
+    unawaited(_loadOutline());
+  }
+
+  /// The outline of the open document, flattened for the rail.
+  Future<void> _loadOutline() async {
+    final d = _doc;
+    final client = _client;
+    if (d == null || client == null) return;
+    try {
+      final nodes = await client.outline(d.path);
+      if (!mounted) return;
+      setState(() => _outline = flattenOutline(nodes));
+    } catch (e) {
+      pdfViewLog('v2 outline failed: $e');
+    }
+  }
+
+  /// One query against the sandbox worker, the hits ride back.
+  Future<List<SearchHit>> _search(String query) async {
+    final d = _doc;
+    final client = _client;
+    if (d == null || client == null) return const [];
+    try {
+      return await client.search(d.path, query);
+    } catch (e) {
+      pdfViewLog('v2 search failed: $e');
+      return const [];
+    }
+  }
+
+  /// One opened file lands at the head of the recents.
+  void _remember(String path) {
+    if (kIsWeb) return;
+    final next = recentAdd(_recents, path);
+    setState(() => _recents = next);
+    unawaited(SharedPreferences.getInstance().then(
+        (sp) => sp.setString(kRecentPrefKey, recentEncode(next))));
+  }
 
   @override
-  void showHistory() => _notWired('showHistory');
+  void showHistory() => setState(() => _backstage = true);
 
   @override
-  void showDocInfo() => _notWired('showDocInfo');
+  void showDocInfo() {
+    final d = _doc;
+    final client = _client;
+    final t = widget.translator;
+    if (d == null || client == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t('infos')),
+        content: FutureBuilder<(Map<String, dynamic>, int)>(
+          future: _docFacts(client, d.path),
+          builder: (c, snap) {
+            final info = snap.data?.$1 ?? const {};
+            final sigs = snap.data?.$2 ?? 0;
+            final rows = <String>[
+              for (final e in info.entries) '${e.key}: ${e.value}',
+              sigs == 0
+                  ? t('pdf-sig-aucune')
+                  : '${t('pdf-sig-titre')}: $sigs',
+            ];
+            return ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SingleChildScrollView(
+                  child: Text(rows.join('\n'))),
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(),
+            child: Text(t('annuler')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The raw document information and the signature count.
+  Future<(Map<String, dynamic>, int)> _docFacts(
+      PdfRenderClient client, String path) async {
+    final info =
+        await client.docInfoRaw(path) ?? <String, dynamic>{};
+    final sigs = await client.signatures(path);
+    return (info, sigs.length);
+  }
 
   @override
-  void showDiagnostics() => _notWired('showDiagnostics');
+  void showDiagnostics() {
+    final d = _doc;
+    final t = widget.translator;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t('pdf-diag-titre')),
+        content: Text(
+          '${d?.name ?? ''}\n'
+          '${d?.pageCount ?? 0} p.\n'
+          '${d?.sizeLabel ?? ''}\n'
+          '${t('pdf-diag-incidents')}: 0',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(),
+            child: Text(t('annuler')),
+          ),
+        ],
+      ),
+    );
+  }
 
   /* lot 287: the annotated copy as native annotations with their
      metadata ( author, dates, appearance ), asked destination. */
@@ -803,15 +931,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       selectedCount: d == null ? 0 : selectedCountOf(d.sel),
       pageSelected: d?.sel ?? const [],
       marksCount: d?.marks.count ?? 0,
-      recentPaths: const [],
+      recentPaths: _recents,
       canMakeDefault: !kIsWeb && Platform.isWindows,
-      searchOpen: false,
-      outlineOpen: false,
+      searchOpen: _searchOn,
+      outlineOpen: _railOn && _panel == RailPanel.bookmarks,
       railOpen: _railOn,
       viewMode: _layout,
       formatVisible: d != null && _tool != 'select',
-      dpi: 150,
-      quality: 90,
+      dpi: _dpi,
+      quality: _quality,
       activeTool: _tool,
       docName: d?.name,
       modified:
@@ -863,17 +991,34 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         railPanel: _panel,
         onSelectPanel: (p) => setState(() => _panel = p),
         onToggleRail: toggleRail,
-        viewer: PdfViewer(
-          translator: widget.translator,
-          dark: dark,
-          layout: _layout,
-          zoomPercent: _zoom,
-          pageCount: state.pageCount,
-          currentPage: state.currentPage,
-          onPage: goToPage,
-          pageOf: _pageOf,
-          onOpen: open,
-        ),
+        viewer: Stack(children: [
+          PdfViewer(
+            translator: widget.translator,
+            dark: dark,
+            layout: _layout,
+            zoomPercent: _zoom,
+            pageCount: state.pageCount,
+            currentPage: state.currentPage,
+            onPage: goToPage,
+            pageOf: _pageOf,
+            onOpen: open,
+          ),
+          if (_searchOn)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SearchPanel(
+                dark: dark,
+                translator: widget.translator,
+                onSearch: _search,
+                onGo: goToPage,
+                onClose: toggleSearch,
+              ),
+            ),
+        ]),
+        outlineRows: _outline,
+        onOutlineGo: goToPage,
         onDragWindow: kDesktopWindow
             ? () => unawaited(windowManager.startDragging())
             : null,

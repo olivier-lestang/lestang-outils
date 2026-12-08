@@ -8,16 +8,18 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
+    show OutlineRow;
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import '../doctabs/doc_tabs.dart';
 import '../rail/side_rail.dart';
+import '../rail/outline_panel.dart';
 import '../rail/thumbnails_panel.dart';
 import '../ribbon/pdf_ribbon.dart';
 import '../ribbon/ribbon_model.dart';
 import '../statusbar/pdf_statusbar.dart';
 import '../titlebar/pdf_titlebar.dart';
-import '../viewer/pdf_viewer.dart';
 
 /// The whole editor window, backstage included.
 class PdfEditorShell extends StatelessWidget {
@@ -44,6 +46,8 @@ class PdfEditorShell extends StatelessWidget {
     required this.onDragWindow,
     this.onOpenToolbox,
     this.thumbOf,
+    this.outlineRows,
+    this.onOutlineGo,
     this.backstage,
   });
 
@@ -64,7 +68,14 @@ class PdfEditorShell extends StatelessWidget {
   final RailPanel railPanel;
   final ValueChanged<RailPanel> onSelectPanel;
   final VoidCallback onToggleRail;
-  final PdfViewer viewer;
+  final Widget viewer;
+
+  /// The flattened outline of the active document ( lot 290 ),
+  /// null when the screen has none.
+  final List<OutlineRow>? outlineRows;
+
+  /// Walks the stage to the page of an outline row.
+  final ValueChanged<int>? onOutlineGo;
   final VoidCallback? onDragWindow;
 
   /// Opens the tools window, null on the platforms without one.
@@ -147,6 +158,14 @@ class PdfEditorShell extends StatelessWidget {
         thumbOf: thumbOf,
         pageSelected: state.pageSelected,
         onToggleSelect: actions.togglePageSelect,
+      );
+    }
+    if (railPanel == RailPanel.bookmarks) {
+      return OutlinePanel(
+        dark: dark,
+        translator: translator,
+        rows: outlineRows ?? const [],
+        onGo: onOutlineGo ?? (_) {},
       );
     }
     return EmptyPanel(translator: translator, dark: dark, panel: railPanel);
