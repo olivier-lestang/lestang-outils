@@ -1,3 +1,4 @@
+/* Lot 287: the annotations of the v2 editor: the metadata module,
    the mark to annotation converter, the store of the overlay and
    the incremental write of the stamper.
    SPDX-License-Identifier: MIT. */

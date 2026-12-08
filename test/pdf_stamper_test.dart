@@ -1,3 +1,4 @@
+/* The tests of the stamper of the PDF editor ( lot 172, the
    fonts of the lot 173 ): the
    fixtures write themselves by hand ( a two page file with a
    classic cross reference, a one page file with a cross

@@ -1,3 +1,4 @@
+/* Lot 285: the standalone editor window, the mockup as its own
    software: the shell ( title bar, ribbon, document tabs, rail,
    page area, status bar, backstage ) hosts here, and this screen
    owns what the view never touches: the render worker, the open
@@ -1909,3 +1910,73 @@ class _RenderedPage extends StatefulWidget {
   const _RenderedPage({
     required this.client,
     required this.path,
+    required this.page,
+    required this.scale,
+    required this.cache,
+  });
+
+  final PdfRenderClient client;
+  final String path;
+  final int page;
+  final double scale;
+  final Map<String, Uint8List> cache;
+
+  @override
+  State<_RenderedPage> createState() => _RenderedPageState();
+}
+
+class _RenderedPageState extends State<_RenderedPage> {
+  Future<Uint8List?>? _future;
+
+  String get _key => '${widget.path}|${widget.page}|${widget.scale}';
+
+  @override
+  void didUpdateWidget(covariant _RenderedPage old) {
+    super.didUpdateWidget(old);
+    if (old.path != widget.path ||
+        old.page != widget.page ||
+        old.scale != widget.scale) {
+      _future = null;
+    }
+  }
+
+  Future<Uint8List?> _load() {
+    final hit = widget.cache[_key];
+    if (hit != null) return Future.value(hit);
+    return widget.client
+        .renderJpeg(widget.path, widget.page, widget.scale)
+        .then((j) {
+      if (j != null) widget.cache[_key] = j;
+      return j;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _future ??= _load();
+    return FutureBuilder<Uint8List?>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(
+              child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2)));
+        }
+        final j = snap.data;
+        if (j == null) {
+          return const Center(child: Icon(Icons.broken_image));
+        }
+        return Image.memory(j, fit: BoxFit.fill, gaplessPlayback: true);
+      },
+    );
+  }
+}
+
+/// "1,2 Mo" and friends, locale-free ( the status bar shows it raw ).
+String _sizeLabel(int bytes) {
+  if (bytes < 1024) return '$bytes o';
+  if (bytes < 1048576) return '${(bytes / 1024).toStringAsFixed(1)} Ko';
+  return '${(bytes / 1048576).toStringAsFixed(1)} Mo';
+}

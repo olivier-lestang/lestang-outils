@@ -1,3 +1,4 @@
+# CI of Lestang Outils ( lot 147, the trigger of the lot 206nonier ):
 # on every push and pull request on main, plus every push of the
 # working branch pdf-162, the analyzer and the test suite run on a
 # fresh Linux runner, like the big teams do. The lot 206nonier

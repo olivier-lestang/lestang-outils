@@ -1,3 +1,4 @@
+/* The stamper of PDF files ( lot 172 ), shared by the render worker
    and the editor: the annotations of
    the organiser write INSIDE the file, as a true PDF, visible in
    every reader ( Acrobat, the browsers, the printers ). The
@@ -1855,3 +1856,140 @@ Uint8List compressPdfTask(Uint8List src) {
           final s = find('endstream', parsed.srcStart);
           if (s < 0) continue;
           end = s + 9;
+        }
+        final eo = find('endobj', end);
+        if (eo < 0) continue;
+        ends[num] = eo + 6;
+      } else {
+        /* a plain object ends at its OWN endobj: the search must
+           stop there, the next endobj belongs to the neighbor
+           and would copy it twice */
+        final s = find('endobj', e.offset);
+        if (s < 0) continue;
+        ends[num] = s + 6;
+      }
+      gens[num] = e.gen;
+    }
+
+    /* pass 2: the bodies. The plain objects copy first, their
+       numbers keep their order, the offsets land as they write */
+    final out = BytesBuilder(copy: false);
+    out.add(Uint8List.fromList(
+        '%PDF-1.7\n%\xc7\xec\x8f\xa2\n'.codeUnits));
+    final offsets = <int, int>{};
+    final nums = ends.keys.toList()..sort();
+    for (final num in nums) {
+      offsets[num] = out.length;
+      out.add(Uint8List.sublistView(
+          b, pdf.xref[num]!.offset, ends[num]!));
+    }
+
+    /* pass 3: the new object streams, one per old parent that
+       still holds live children. The decoded content rides as it
+       was ( the header pairs name the original numbers, the
+       bodies never moved ), the flate of Dart squeezes it again */
+    final stmNew = <int, int>{};
+    var next = top;
+    for (final s in stmKids.keys) {
+      final obj = pdf.object(s);
+      if (obj is! _StreamObject) continue;
+      final z = Uint8List.fromList(ZLibCodec().encode(obj.data));
+      final n = obj.dict['N'] is int ? obj.dict['N'] as int : 0;
+      final first = obj.dict['First'] is int ? obj.dict['First'] as int : 0;
+      stmNew[s] = next;
+      /* the new object stream owns its row of the table too: a
+         type 1 at the offset it lands at, or its children ( the
+         type 2 rows that name it ) would point at a free seat */
+      offsets[next] = out.length;
+      out.add(Uint8List.fromList('$next 0 obj\n'
+          '<< /Type /ObjStm /N $n /First $first '
+          '/Length ${z.length} /Filter /FlateDecode >> stream\n'
+          .codeUnits));
+      out.add(z);
+      out.add(Uint8List.fromList('\nendstream\nendobj\n'.codeUnits));
+      next++;
+    }
+
+    /* pass 4: the xref stream. Every number up to the highest
+       owns one row of seven bytes ( the type, the offset, the
+       generation ), the rows travel as their Up differences, the
+       predictor the readers undo since lot 298 */
+    final total = next + 1;
+    final xrefNum = next;
+    next++;
+    final raw = Uint8List(total * 7);
+    Uint8List flated() {
+      final pred = Uint8List(total * 8);
+      final prev = Uint8List(7);
+      var pp = 0;
+      var rp = 0;
+      for (var r = 0; r < total; r++) {
+        pred[pp++] = 2;
+        for (var i = 0; i < 7; i++) {
+          pred[pp++] = (raw[rp + i] - prev[i]) & 0xff;
+          prev[i] = raw[rp + i];
+        }
+        rp += 7;
+      }
+      return Uint8List.fromList(ZLibCodec().encode(pred));
+    }
+    void cut(int pos, int width, int v) {
+      var n = v;
+      for (var i = width - 1; i >= 0; i--) {
+        raw[pos + i] = n & 0xff;
+        n >>= 8;
+      }
+    }
+
+    var pos = 0;
+    void row(int type, int f2, int f3) {
+      raw[pos] = type;
+      cut(pos + 1, 4, f2);
+      cut(pos + 5, 2, f3);
+      pos += 7;
+    }
+
+    row(0, 0, 0);
+    for (var num = 1; num < total; num++) {
+      if (num == xrefNum) {
+        /* the xref stream owns its own row: the offset lands once
+           the fixed point below settles ( the row lives inside the
+           stream, the stream starts at the offset the row names ) */
+        row(1, 0, 0);
+        continue;
+      }
+      final e = num < pdf.size ? pdf.xref[num] : null;
+      if (e != null && e.objstmNum > 0 && stmNew.containsKey(e.objstmNum)) {
+        row(2, stmNew[e.objstmNum]!, e.index);
+      } else if (offsets.containsKey(num)) {
+        row(1, offsets[num]!, gens[num] ?? 0);
+      } else {
+        row(0, 0, 0);
+      }
+    }
+    final root = pdf.trailer['Root'];
+    final info = pdf.trailer['Info'];
+    /* the rows filter and flate. The offset of the xref object
+       never moves: it is the position its header lands at, the
+       table writes that constant inside its own rows ( the
+       digits of /Length change the size of the head, never the
+       place it starts ) */
+    final xrefAt = out.length;
+    pos = xrefNum * 7;
+    row(1, xrefAt, 0);
+    final z = flated();
+    final dict = StringBuffer('<< /Type /XRef /Size $total /W [ 1 4 2 ] ');
+    if (root is PdfStampRef) dict.write('/Root ${root.num} 0 R ');
+    if (info is PdfStampRef) dict.write('/Info ${info.num} 0 R ');
+    dict.write('/Filter /FlateDecode /DecodeParms << /Columns 7 '
+        '/Predictor 12 >> /Length ${z.length} >> stream\n');
+    final head = '$xrefNum 0 obj\n${dict.toString()}';
+    out.add(Uint8List.fromList(head.codeUnits));
+    out.add(z);
+    out.add(Uint8List.fromList('\nendstream\nendobj\n'.codeUnits));
+    out.add(Uint8List.fromList('startxref\n$xrefAt\n%%EOF\n'.codeUnits));
+    return out.toBytes();
+  } catch (_) {
+    return src;
+  }
+}
