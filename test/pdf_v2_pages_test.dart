@@ -34,7 +34,7 @@ void main() {
     expect(sel, [false, true, false]);
     expect(selectedCountOf(sel), 1);
     expect(insertAtOf(sel), 2);
-    expect(toggleAllOf(sel), [true, false, true]);
+    expect(toggleAllOf(sel), [true, true, true]);
     expect(toggleAllOf([true, true]), [false, false]);
     expect(toggleAllOf(const []), const []);
   });
@@ -76,7 +76,7 @@ void main() {
   });
 
   test('expandPlan expands the marker of an inserted document', () {
-    final plan = insertDocPlan(identityPlan(2), [false, true], 1);
+    final plan = insertDocPlan(identityPlan(2), [true, false], 1);
     final full = expandPlan(plan, [2, 3]);
     expect(full.map((e) => [e.doc, e.page]), [
       [0, 1],

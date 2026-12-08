@@ -19,6 +19,19 @@ class PageRef {
 
   PageRef rotated(int delta) =>
       PageRef(doc, page, normRotation(rotation + delta));
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageRef &&
+      other.doc == doc &&
+      other.page == page &&
+      other.rotation == rotation;
+
+  @override
+  int get hashCode => Object.hash(doc, page, rotation);
+
+  @override
+  String toString() => 'PageRef($doc, $page, $rotation)';
 }
 
 /// Keeps a rotation inside 0..359.
