@@ -1,199 +1,179 @@
-/* Lot 287: the bridge between the marks of the editor ( the
-   display frame, y down ) and the native annotations of the file
-   ( the page frame, y up ). Every mark leaves as a real /Annot
-   object with its appearance stream, so the other readers list it
-   in their comment panel, select it, move it and edit it like
-   their own objects, and it carries the metadata of ISO 32000-1
-   table 169: the author /T, the dates /CreationDate and /M in UTC
-   ( the Z form ), the unique name /NM, the subject /Subj, the
-   colour /C, the print flag /F 4. Pure Dart, the tests walk it.
+/* Lot 287: from the editing model of the v2 overlay ( PdfMarkModel,
+   the display points of the page, y down ) to the native annotation
+   of the file ( ISO 32000-1, PDF page coordinates, y up, the /Rect
+   order [ left bottom right top ] ) with its standard metadata and
+   its appearance stream: the stamper writes the result, every reader
+   then lists, selects, moves and edits the object, and the author
+   and the dates travel with it. Pure, the tests walk it.
    SPDX-License-Identifier: MIT. */
 
-import 'pdf_annot_builder.dart';
+import 'pdf_annot_meta.dart';
 import 'pdf_annots.dart';
 import 'pdf_marks.dart';
 
-/// The /C array of one mark colour ( 0xRRGGBB ).
-List<double> markColorRgb(int color) => [
+/// 0xRRGGBB to the /C array [ r g b ] of the file ( 0..1 ).
+List<double> annotRgb(int color) => [
       ((color >> 16) & 0xff) / 255.0,
       ((color >> 8) & 0xff) / 255.0,
       (color & 0xff) / 255.0,
     ];
 
-/// The /Subj of the annotation of one mark type.
-String markSubject(PdfMarkType t) {
-  switch (t) {
-    case PdfMarkType.text:
-      return 'FreeText';
-    case PdfMarkType.rect:
-      return 'Rectangle';
-    case PdfMarkType.ellipse:
-      return 'Ellipse';
-    case PdfMarkType.line:
-      return 'Line';
-    case PdfMarkType.arrow:
-      return 'Arrow';
-    case PdfMarkType.arrow2:
-      return 'Double arrow';
-    case PdfMarkType.highlight:
-      return 'Highlight';
-    case PdfMarkType.freehand:
-      return 'Ink';
-    case PdfMarkType.redact:
-      return 'Redaction';
-    case PdfMarkType.polygon:
-      return 'Polygon';
-    case PdfMarkType.cloud:
-      return 'Cloud';
-    case PdfMarkType.stamp:
-      return 'Stamp';
+/// Flips one y from the display frame ( y down ) to the PDF frame
+/// ( y up ).
+double flipY(double y, double pageH) => pageH - y;
+
+/// The /QuadPoints of one box: four corners in PDF page
+/// coordinates ( the text markup annotations ).
+List<double> quadOf(double x, double y, double w, double h, double pageH) => [
+      x, flipY(y, pageH),
+      x + w, flipY(y, pageH),
+      x, flipY(y + h, pageH),
+      x + w, flipY(y + h, pageH),
+    ];
+
+/// The flat run of points flipped to the PDF frame.
+List<double> flipPoints(List<double> pts, double pageH) => [
+      for (var i = 0; i + 1 < pts.length; i += 2)
+        pts[i],
+        flipY(pts[i + 1], pageH),
+    ];
+
+/// The /Rect of a run of points, grown by the stroke so a flat
+/// line still owns a box.
+List<double> rectOfPoints(List<double> pts, double pageH) {
+  var x0 = pts[0], y0 = pts[1], x1 = pts[0], y1 = pts[1];
+  for (var i = 2; i + 1 < pts.length; i += 2) {
+    if (pts[i] < x0) x0 = pts[i];
+    if (pts[i] > x1) x1 = pts[i];
+    if (pts[i + 1] < y0) y0 = pts[i + 1];
+    if (pts[i + 1] > y1) y1 = pts[i + 1];
   }
+  const pad = 2.0;
+  return [
+    x0 - pad,
+    flipY(y1 + pad, pageH),
+    x1 + pad,
+    flipY(y0 - pad, pageH),
+  ];
 }
 
-/// One y of the display frame ( y down ) to the page frame ( y up ).
-double _up(double y, double pageH) => pageH - y;
-
-/// The common dictionary of one mark annotation: the metadata of
-/// the standard rides on every object.
-PdfAnnot _base(
-  PdfMarkModel m,
-  PdfAnnotSubtype subtype,
-  List<double> rect, {
-  required String author,
-  required String created,
-  required String modified,
-  String contents = '',
-  List<double>? quadPoints,
-  List<double>? vertices,
-  List<List<double>>? inkList,
-  List<double>? line,
-  List<String>? lineEnds,
-  List<double>? interior,
-  double opacity = 1,
-}) =>
-    PdfAnnot(
-      subtype: subtype,
+/// One native annotation from one mark of the overlay. [pageW] and
+/// [pageH] are the size of the page in points ( the worker's open
+/// answer ), [meta] the fallback metadata bundle: a mark that
+/// already wears its own author and dates keeps them.
+PdfAnnot annotFromMark(
+  PdfMarkModel m, {
+  required double pageW,
+  required double pageH,
+  AnnotMeta? meta,
+}) {
+  final mt = meta ?? annotMeta();
+  final color = annotRgb(m.color);
+  final rect = [
+    m.x,
+    flipY(m.y + m.h, pageH),
+    m.x + m.w,
+    flipY(m.y, pageH),
+  ];
+  PdfAnnot base(
+    PdfAnnotSubtype st, {
+    List<double>? rectOverride,
+    String contents = '',
+    List<double>? quadPoints,
+    List<double>? vertices,
+    List<List<double>>? inkList,
+    List<double>? line,
+    List<String>? lineEnds,
+  }) {
+    return PdfAnnot(
+      subtype: st,
       page: m.page,
-      rect: rect,
+      rect: rectOverride ?? rect,
       contents: contents,
-      author: author,
-      modified: modified,
-      created: created,
+      author: m.author != null && m.author!.isNotEmpty
+          ? m.author
+          : (mt.author.isEmpty ? null : mt.author),
+      modified: m.modified ?? mt.modified,
+      created: m.created ?? mt.created,
       nm: newAnnotNm(),
-      subj: markSubject(m.type),
-      color: markColorRgb(m.color),
+      color: color,
       flags: 4,
       quadPoints: quadPoints,
       vertices: vertices,
       inkList: inkList,
       line: line,
       lineEnds: lineEnds,
-      interior: interior,
-      opacity: opacity,
     );
+  }
 
-/// One mark as a native annotation of a page [pageH] points high.
-/// The box of the mark ( display frame, y down ) flips into the
-/// /Rect ( page frame, y up, [ left bottom right top ] ).
-PdfAnnot markToAnnot(
-  PdfMarkModel m, {
-  required double pageH,
-  String? author,
-  DateTime? now,
-}) {
-  final created = m.created ?? pdfAnnotDateUtc(now ?? DateTime.now());
-  final modified = m.modified ?? created;
-  final who = author ?? m.author ?? '';
-  final rect = [
-    m.x,
-    _up(m.y + m.h, pageH),
-    m.x + m.w,
-    _up(m.y, pageH),
-  ];
   switch (m.type) {
     case PdfMarkType.text:
-      return _base(m, PdfAnnotSubtype.freeText, rect,
-          author: who, created: created, modified: modified,
+      final tw = m.w < 40 ? 40 : m.w;
+      final th = m.h < m.fontSize * 1.35 ? m.fontSize * 1.35 : m.h;
+      return base(PdfAnnotSubtype.freeText,
+          rectOverride: [
+            m.x,
+            flipY(m.y + th, pageH),
+            m.x + tw,
+            flipY(m.y, pageH),
+          ],
           contents: m.text);
     case PdfMarkType.rect:
-      return _base(m, PdfAnnotSubtype.square, rect,
-          author: who, created: created, modified: modified);
+      return base(PdfAnnotSubtype.square);
     case PdfMarkType.ellipse:
-      return _base(m, PdfAnnotSubtype.circle, rect,
-          author: who, created: created, modified: modified);
+      return base(PdfAnnotSubtype.circle);
     case PdfMarkType.line:
     case PdfMarkType.arrow:
     case PdfMarkType.arrow2:
-      final p = m.points.length >= 4
+      final pts = m.points.length >= 4
           ? m.points
           : [m.x, m.y, m.x + m.w, m.y + m.h];
-      final line = [p[0], _up(p[1], pageH), p[2], _up(p[3], pageH)];
-      List<String>? ends;
-      if (m.type == PdfMarkType.arrow) ends = ['None', 'OpenArrow'];
-      if (m.type == PdfMarkType.arrow2) {
-        ends = ['OpenArrow', 'OpenArrow'];
-      }
-      return _base(m, PdfAnnotSubtype.line, rect,
-          author: who, created: created, modified: modified,
-          line: line, lineEnds: ends);
+      return base(
+        PdfAnnotSubtype.line,
+        rectOverride: rectOfPoints(pts, pageH),
+        line: flipPoints(pts, pageH),
+        lineEnds: m.type == PdfMarkType.arrow
+            ? ['None', 'OpenArrow']
+            : m.type == PdfMarkType.arrow2
+                ? ['OpenArrow', 'OpenArrow']
+                : null,
+      );
     case PdfMarkType.highlight:
-      final qp = [
-        m.x, _up(m.y, pageH),
-        m.x + m.w, _up(m.y, pageH),
-        m.x, _up(m.y + m.h, pageH),
-        m.x + m.w, _up(m.y + m.h, pageH),
-      ];
-      return _base(m, PdfAnnotSubtype.highlight, rect,
-          author: who, created: created, modified: modified,
-          quadPoints: qp, opacity: 0.45);
-    case PdfMarkType.freehand:
-    case PdfMarkType.polygon:
-      final up = <double>[];
-      for (var i = 0; i + 1 < m.points.length; i += 2) {
-        up..add(m.points[i])..add(_up(m.points[i + 1], pageH));
-      }
-      if (m.type == PdfMarkType.freehand) {
-        return _base(m, PdfAnnotSubtype.ink, rect,
-            author: who, created: created, modified: modified,
-            inkList: [up]);
-      }
-      return _base(m, PdfAnnotSubtype.polygon, rect,
-          author: who, created: created, modified: modified,
-          vertices: up);
-    case PdfMarkType.cloud:
-      final pts = cloudPoints(m.x, m.y, m.w, m.h);
-      final up = <double>[];
-      for (var i = 0; i + 1 < pts.length; i += 2) {
-        up..add(pts[i])..add(_up(pts[i + 1], pageH));
-      }
-      return _base(m, PdfAnnotSubtype.polygon, rect,
-          author: who, created: created, modified: modified,
-          vertices: up);
-    case PdfMarkType.stamp:
-      return _base(m, PdfAnnotSubtype.stamp, rect,
-          author: who, created: created, modified: modified,
-          contents: m.text);
+      return base(PdfAnnotSubtype.highlight,
+          quadPoints: quadOf(m.x, m.y, m.w, m.h, pageH));
     case PdfMarkType.redact:
-      return _base(m, PdfAnnotSubtype.redact, rect,
-          author: who, created: created, modified: modified,
-          interior: [0, 0, 0]);
+      return base(PdfAnnotSubtype.redact);
+    case PdfMarkType.freehand:
+      return base(PdfAnnotSubtype.ink,
+          inkList: [flipPoints(m.points, pageH)]);
+    case PdfMarkType.polygon:
+      return base(PdfAnnotSubtype.polygon,
+          vertices: flipPoints(m.points, pageH));
+    case PdfMarkType.cloud:
+      return base(PdfAnnotSubtype.polygon,
+          vertices: flipPoints(cloudPoints(m.x, m.y, m.w, m.h), pageH));
+    case PdfMarkType.stamp:
+      return base(PdfAnnotSubtype.stamp, contents: m.text);
   }
 }
 
-/// Every mark as native annotations: [sizes] holds the width and
-/// height of every page in points ( the answer of the worker's
-/// open ), a mark whose page has no size is skipped.
-List<PdfAnnot> marksToAnnots(
+/// The annotations of a whole mark list: [sizes] holds the width and
+/// height of every page in points ( the worker's open answer ), a
+/// mark whose page has no size is skipped. [author] and [now] are
+/// the fallback metadata of the marks that wear none.
+List<PdfAnnot> annotsFromMarks(
   List<PdfMarkModel> marks,
   List<List<double>> sizes, {
   String? author,
   DateTime? now,
 }) {
+  final meta = annotMeta(author: author, now: now);
   final out = <PdfAnnot>[];
   for (final m in marks) {
     final i = m.page - 1;
     if (i < 0 || i >= sizes.length || sizes[i].length < 2) continue;
-    out.add(markToAnnot(m, pageH: sizes[i][1], author: author, now: now));
+    out.add(annotFromMark(m,
+        pageW: sizes[i][0], pageH: sizes[i][1], meta: meta));
   }
   return out;
 }
