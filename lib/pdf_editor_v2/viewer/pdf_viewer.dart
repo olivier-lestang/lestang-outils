@@ -34,6 +34,7 @@ class PdfViewer extends StatelessWidget {
     required this.onPage,
     required this.pageOf,
     required this.onOpen,
+    this.pageSizeOf,
   });
 
   final Translator translator;
@@ -45,6 +46,10 @@ class PdfViewer extends StatelessWidget {
   final ValueChanged<int> onPage;
   final Widget Function(int page) pageOf;
   final VoidCallback onOpen;
+
+  /// The size of a 1-based page in PDF points [ width, height ],
+  /// null when the screen has none ( the A4 box answers there ).
+  final List<double> Function(int page)? pageSizeOf;
 
   @override
   Widget build(BuildContext context) {
@@ -78,8 +83,16 @@ class PdfViewer extends StatelessWidget {
       );
     }
     final scale = zoomPercent / 100.0;
-    final w = kPageBaseWidth * scale;
-    final h = kPageBaseHeight * scale;
+    /* lot 293: the box of a page follows its real size in points,
+       the A4 box only answers when the document has none */
+    List<double> boxOf(int page) {
+      final size = pageSizeOf?.call(page);
+      if (size != null && size.length >= 2 && size[0] > 0 && size[1] > 0) {
+        return size;
+      }
+      return [595.0, 842.0];
+    }
+
     if (layout == 2) {
       return ColoredBox(
         color: p.canvas,
@@ -88,12 +101,13 @@ class PdfViewer extends StatelessWidget {
           itemCount: pageCount,
           itemBuilder: (context, i) {
             final page = i + 1;
+            final box = boxOf(page);
             return Center(
               child: GestureDetector(
                 onTap: () => onPage(page),
                 child: Container(
-                  width: w,
-                  height: h,
+                  width: box[0] * 1.2 * scale,
+                  height: box[1] * 1.2 * scale,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -129,21 +143,25 @@ class PdfViewer extends StatelessWidget {
                   if (page <= pageCount)
                     GestureDetector(
                       onTap: () => onPage(page),
-                      child: Container(
-                        width: w,
-                        height: h,
-                        margin: const EdgeInsets.only(right: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.35),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2)),
-                          ],
-                        ),
-                        child: ClipRect(child: pageOf(page)),
-                      ),
+                      child: () {
+                        final box = boxOf(page);
+                        return Container(
+                          width: box[0] * 1.2 * scale,
+                          height: box[1] * 1.2 * scale,
+                          margin: const EdgeInsets.only(right: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Colors.black
+                                      .withValues(alpha: 0.35),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2)),
+                            ],
+                          ),
+                          child: ClipRect(child: pageOf(page)),
+                        );
+                      }(),
                     ),
               ],
             ),

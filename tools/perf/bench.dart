@@ -9,7 +9,7 @@
    The raw text handed to scanDocInfo is the text of the app
    worker of the lots before 217: the file bytes read as latin1
    plus the inflated streams. P2b scans the REAL skeleton of the
-   repo ( lib/pdf_editor/render_worker/pdf_skeleton.dart, lot 217
+   repo ( lib/render_worker/pdf_skeleton.dart, lot 217
    R2 ): the exact structural text the worker of the app scans
    today, through the same scanDocInfo.
    SPDX-License-Identifier: MIT. */
@@ -20,7 +20,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:lestang_outils/features/pdf_docinfo/domain/doc_info.dart';
-import 'package:lestang_outils/pdf_editor/render_worker/pdf_skeleton.dart'
+import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
     show pdfSkeleton;
 import 'perf_common.dart';
 

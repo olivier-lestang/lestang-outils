@@ -8,7 +8,7 @@
 import 'package:lestang_outils/features/pdf_reading/domain/page_text.dart';
 import 'package:lestang_outils/features/pdf_reading/domain/selection.dart';
 
-import 'pdf_annots.dart';
+import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 
 /// The PDF date ( D:YYYYMMDDHHmmSS, UTC ) of [d], for /M.
 String pdfAnnotDate(DateTime d) {

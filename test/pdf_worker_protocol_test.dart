@@ -6,7 +6,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_protocol.dart';
+import 'package:lestang_outils/render_worker/pdf_worker_protocol.dart';
 
 void main() {
   test('the request and response file names carry the token and the id', () {

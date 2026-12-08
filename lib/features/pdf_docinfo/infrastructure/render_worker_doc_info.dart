@@ -2,7 +2,7 @@
    through the confined render worker ( lot 199 ), the raw file
    never leaves the child.
    SPDX-License-Identifier: MIT. */
-import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart';
+import 'package:lestang_outils/render_worker/pdf_render_client.dart';
 
 import '../application/fetch_doc_info.dart';
 import '../domain/doc_info.dart';

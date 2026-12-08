@@ -8,8 +8,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/pdf_annots.dart';
-import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
+import 'package:lestang_outils/pdf_format/pdf_annots.dart';
+import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 
 /* A one page file with one sticky note ( object 5 ) in the /Annots
    array of the page. */

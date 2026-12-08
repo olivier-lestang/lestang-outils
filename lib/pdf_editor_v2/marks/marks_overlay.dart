@@ -9,7 +9,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lestang_outils/pdf_editor/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
 
 import 'marks_store.dart';
 

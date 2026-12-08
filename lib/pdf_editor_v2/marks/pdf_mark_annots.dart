@@ -8,7 +8,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'pdf_annot_meta.dart';
-import 'pdf_annots.dart';
+import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 import 'pdf_marks.dart';
 
 /// 0xAARRGGBB ( the alpha is dropped, the marks wear ARGB ) to

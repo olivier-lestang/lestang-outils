@@ -184,3 +184,73 @@ String memoryLabel(int bytes) {
   if (bytes < 1024 * mib) return '${(bytes / mib).round()} Mo';
   return '${(bytes / (1024 * mib)).toStringAsFixed(1)} Go';
 }
+
+/* PROCESS_MEMORY_COUNTERS of the Win32 API: cb, page faults, then sizes. */
+final class _ProcessMemoryCounters extends ffi.Struct {
+  @ffi.Uint32()
+  external int cb;
+  @ffi.Uint32()
+  external int pageFaultCount;
+  @ffi.IntPtr()
+  external int peakWorkingSetSize;
+  @ffi.IntPtr()
+  external int workingSetSize;
+  @ffi.IntPtr()
+  external int quotaPeakPagedPoolUsage;
+  @ffi.IntPtr()
+  external int quotaPagedPoolUsage;
+  @ffi.IntPtr()
+  external int quotaPeakNonPagedPoolUsage;
+  @ffi.IntPtr()
+  external int quotaNonPagedPoolUsage;
+  @ffi.IntPtr()
+  external int pagefileUsage;
+  @ffi.IntPtr()
+  external int peakPagefileUsage;
+}
+
+/* Working set of this process on Windows: the Windows front end of Flutter
+   does not expose dart:developer's ProcessInfo, so psapi is called. */
+int _windowsRss() {
+  final p = ffi.DynamicLibrary.open('msvcrt.dll')
+      .lookupFunction<
+          ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
+          ffi.Pointer<ffi.Void> Function(int)>('malloc')(
+          ffi.sizeOf<_ProcessMemoryCounters>())
+      .cast<_ProcessMemoryCounters>();
+  final free = ffi.DynamicLibrary.open('msvcrt.dll').lookupFunction<
+      ffi.Void Function(ffi.Pointer<ffi.Void>),
+      void Function(ffi.Pointer<ffi.Void>)>('free');
+  final getCurrentProcess = ffi.DynamicLibrary.open('Kernel32.dll')
+      .lookupFunction<ffi.Pointer<ffi.Void> Function(),
+          ffi.Pointer<ffi.Void> Function()>('GetCurrentProcess');
+  final getInfo = ffi.DynamicLibrary.open('Psapi.dll').lookupFunction<
+      ffi.Int32 Function(ffi.Pointer<ffi.Void>,
+          ffi.Pointer<_ProcessMemoryCounters>, ffi.Uint32),
+      int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<_ProcessMemoryCounters>,
+          int)>('GetProcessMemoryInfo');
+  p.ref.cb = ffi.sizeOf<_ProcessMemoryCounters>();
+  var rss = 0;
+  if (getInfo(getCurrentProcess(), p, p.ref.cb) != 0) {
+    rss = p.ref.workingSetSize;
+  }
+  free(p.cast());
+  return rss;
+}
+
+/// The resident memory of this process, in bytes, 0 when the
+/// platform does not tell; never throws.
+int processRssBytes() {
+  try {
+    if (Platform.isWindows) {
+      return _windowsRss();
+    }
+    if (Platform.isLinux || Platform.isAndroid) {
+      final statm = File('/proc/self/statm').readAsStringSync().split(' ');
+      if (statm.length > 1) return int.parse(statm[1]) * 4096;
+    }
+  } catch (_) {
+    /* this platform does not expose its memory */
+  }
+  return 0;
+}

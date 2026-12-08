@@ -11,7 +11,7 @@ import 'dart:convert';
 import 'dart:io' show ZLibEncoder;
 import 'dart:typed_data' show Uint8List;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/render_worker/page_type_repair.dart'
+import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeStrings;
 
 void main() {

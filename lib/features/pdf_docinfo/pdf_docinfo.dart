@@ -7,4 +7,4 @@
    SPDX-License-Identifier: MIT. */
 export 'application/fetch_doc_info.dart';
 export 'domain/doc_info.dart';
-export 'infrastructure/worker_doc_info.dart';
+export 'infrastructure/render_worker_doc_info.dart';

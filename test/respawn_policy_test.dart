@@ -4,7 +4,7 @@
    Dart, no engine, the VM walks it.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/render_worker/respawn_policy.dart';
+import 'package:lestang_outils/render_worker/respawn_policy.dart';
 
 void main() {
   final t0 = DateTime(2026, 12, 5, 10, 0, 0);

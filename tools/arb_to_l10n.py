@@ -6,7 +6,7 @@
    reads; the rest of lib/core/l10n.dart ( the scaffold around the blocks )
    stays untouched.
    Lot 199: the sources live in two folders, the app keys in
-   lib/core/l10n/ and the keys of the PDF editor in lib/pdf_editor/l10n/;
+   lib/core/l10n/ and the keys of the PDF editor in lib/pdf_editor_v2/l10n/;
    the blocks of the runtime glossary merge them, the app keys first
    then the editor keys, a duplicate key across the two folders stops
    the run.

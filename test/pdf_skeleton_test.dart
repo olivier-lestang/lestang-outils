@@ -8,7 +8,7 @@ import 'dart:io' show ZLibEncoder;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
     show scanDocInfo;
-import 'package:lestang_outils/pdf_editor/render_worker/pdf_skeleton.dart';
+import 'package:lestang_outils/render_worker/pdf_skeleton.dart';
 
 void main() {
   group('pdfSkeleton', () {

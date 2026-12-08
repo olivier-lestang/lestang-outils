@@ -1,4 +1,5 @@
-/* The native annotations of the PDF editor ( lot 236 ): the
+/* The native annotations of PDF files ( lot 236 ), shared by the
+   render worker and the editor: the
    objects of the /Annots arrays of the pages, the true annotations
    of ISO 32000. Every reader lists them in its comment panel, they
    edit, they move, they carry an author and a date, they copy from
@@ -8,6 +9,7 @@
    with the same incremental update as its marks: the original bytes
    never move. The rects are in PDF page coordinates ( y up ), the
    /Rect order [ left bottom right top ].
+   Standard(s): ISO 32000 (PDF), the /Annots arrays of pages.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:math' show Random;

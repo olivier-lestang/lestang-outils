@@ -11,8 +11,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/pdf_fonts.dart';
-import 'package:lestang_outils/pdf_editor/pdf_stamper.dart';
+import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
+import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 
 /* A two page file with a classic cross reference: the resources
    live on the parent node ( the pages keep none ), the contents

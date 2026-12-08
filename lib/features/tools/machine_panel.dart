@@ -20,7 +20,7 @@ import 'package:lestang_outils/core/power.dart';
 import 'package:lestang_outils/core/security_log.dart'
     show securityLogPath;
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/pdf_editor/render_worker/render_stats.dart';
+import 'package:lestang_outils/render_worker/render_stats.dart';
 
 /// The machine panel of the settings screen.
 class MachinePanel extends StatefulWidget {

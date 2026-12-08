@@ -12,7 +12,7 @@ import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;
 
-import '../../pdf_editor/pdf_pdfa.dart';
+import 'pdf_pdfa.dart';
 
 /// Re-encodes the JPEGs of the worker at [quality]: the worker
 /// encodes its renders at 80, a quality of 80 keeps the bytes as
@@ -48,7 +48,7 @@ Future<Uint8List> compressTask(
 }
 
 /// Assembles the PDF/A archive of the flattened pages through the
-/// writer of lib/pdf_editor/pdf_pdfa.dart: [args] = ( the JPEG of
+/// writer of lib/pdf_editor_v2/export/pdf_pdfa.dart: [args] = ( the JPEG of
 /// every page, the point sizes, the title of the archive ).
 Future<Uint8List> pdfaTask(
     (List<Uint8List>, List<List<double>>, String) args) async {

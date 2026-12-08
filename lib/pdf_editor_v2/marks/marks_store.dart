@@ -8,9 +8,9 @@
 
 import 'dart:math' as math;
 
-import 'package:lestang_outils/pdf_editor/pdf_annot_meta.dart'
+import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
     show pdfAnnotDateTz;
-import 'package:lestang_outils/pdf_editor/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
 
 /// The color the highlight tool wears.
 const int kHighlightColor = 0xffffff00;

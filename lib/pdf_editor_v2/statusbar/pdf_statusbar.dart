@@ -13,6 +13,7 @@ import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import '../ribbon/ribbon_style.dart';
 import 'file_meta.dart';
 import 'fit_buttons.dart';
+import 'mem_workers.dart';
 import 'layout_switch.dart';
 import 'page_nav.dart';
 import 'tool_chip.dart';
@@ -58,6 +59,11 @@ class PdfStatusBar extends StatelessWidget {
             fileSizeLabel: s.fileSizeLabel,
             isProtected: s.isProtected,
           ),
+          _sep(p),
+          /* the chip shrinks first when the window is narrow, its
+             text ellipsizes instead of pushing the bar off-screen */
+          Flexible(
+              child: MemWorkersChip(translator: translator, palette: p)),
         ] else
           Text('—', style: TextStyle(color: p.muted, fontSize: 11)),
         const Expanded(child: SizedBox.shrink()),

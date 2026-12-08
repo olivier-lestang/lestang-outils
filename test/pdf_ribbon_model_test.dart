@@ -187,7 +187,7 @@ Set<String> _frGlossary() {
   final known = <String>{};
   for (final p in [
     'lib/core/l10n/fr.arb',
-    'lib/pdf_editor/l10n/fr.arb',
+    'lib/pdf_editor_v2/l10n/fr.arb',
   ]) {
     final g = jsonDecode(File(p).readAsStringSync()) as Map<String, dynamic>;
     known.addAll(g.keys.where((k) => !k.startsWith('@')));

@@ -9,7 +9,7 @@
 
 import 'dart:io' show Platform;
 
-import 'pdf_annots.dart' show newAnnotNm;
+import 'package:lestang_outils/pdf_format/pdf_annots.dart' show newAnnotNm;
 
 /// One PDF date with the UTC offset of [d] ( ISO 32000-1, 7.9.4 ):
 /// D:YYYYMMDDHHmmSS+HH'mm' ( the sign is - when the offset is

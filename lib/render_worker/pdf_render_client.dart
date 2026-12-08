@@ -63,6 +63,7 @@ import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/core/power.dart';
 import 'package:lestang_outils/core/security_log.dart'
     show securityLog;
+import 'package:lestang_outils/core/workers.dart' show AppWorkers;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
@@ -1022,6 +1023,9 @@ class PdfRenderClient {
           (await Future.wait(rest)).whereType<_PdfWorkerShard>());
     }
     final client = PdfRenderClient._(shards);
+    /* lot 293: the status bar counts the worker processes too, a
+       pool of shards is as many workers as it holds */
+    AppWorkers.processes += shards.length;
     /* lot 231 + 242: the budget of the tile cache walks the
        profile of the machine */
     client._budgets = budgets;
@@ -1364,6 +1368,8 @@ class PdfRenderClient {
     _jpegFlights.clear();
     _rawFlights.clear();
     await Future.wait([for (final s in _shards) s.dispose()]);
+    AppWorkers.processes -= _shards.length;
+    if (AppWorkers.processes < 0) AppWorkers.processes = 0;
   }
 
   /* lot 230: one shard died ( the memory cap of its job, a crash,

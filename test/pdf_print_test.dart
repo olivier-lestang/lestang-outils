@@ -4,7 +4,7 @@
    No engine, no worker, everything runs on the VM.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/pdf_print.dart';
+import 'package:lestang_outils/pdf_editor_v2/backstage/print/pdf_print.dart';
 
 void main() {
   group('parsePrintPageRanges', () {

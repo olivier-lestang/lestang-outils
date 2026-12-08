@@ -2,8 +2,7 @@
    dark theme, language of choice, card order of choice.
    Flutter + embedded SQLite. SPDX-License-Identifier: MIT. */
 import 'dart:async';
-import 'dart:ffi' as ffi;
-import 'dart:io' show exit, File, Platform;
+import 'dart:io' show exit, Platform;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
@@ -35,7 +34,7 @@ import 'package:lestang_outils/core/security_log.dart' show securityLog;
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
         spawnEditorWindow, spawnToolboxWindow;
-import 'package:lestang_outils/pdf_editor/render_worker/pdf_worker_main.dart';
+import 'package:lestang_outils/render_worker/pdf_worker_main.dart';
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
@@ -850,7 +849,10 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         child: WindowFadeIn(
         enabled: _editor,
         child: Scaffold(
-        bottomNavigationBar: StatusBar(translator),
+        /* the editor window carries its own status bar with the RAM
+           and the workers ( lot 293 ), the common one stays on the
+           toolbox window */
+        bottomNavigationBar: _editor ? null : StatusBar(translator),
         body: DecoratedBox(
           decoration: BoxDecoration(gradient: light ? _bgLight : _bgDark),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1216,74 +1218,8 @@ class StatusBar extends StatefulWidget {
   State<StatusBar> createState() => _StatusBarState();
 }
 
-/* PROCESS_MEMORY_COUNTERS of the Win32 API: cb, page faults, then sizes. */
-final class _ProcessMemoryCounters extends ffi.Struct {
-  @ffi.Uint32()
-  external int cb;
-  @ffi.Uint32()
-  external int pageFaultCount;
-  @ffi.IntPtr()
-  external int peakWorkingSetSize;
-  @ffi.IntPtr()
-  external int workingSetSize;
-  @ffi.IntPtr()
-  external int quotaPeakPagedPoolUsage;
-  @ffi.IntPtr()
-  external int quotaPagedPoolUsage;
-  @ffi.IntPtr()
-  external int quotaPeakNonPagedPoolUsage;
-  @ffi.IntPtr()
-  external int quotaNonPagedPoolUsage;
-  @ffi.IntPtr()
-  external int pagefileUsage;
-  @ffi.IntPtr()
-  external int peakPagefileUsage;
-}
-
-/* Working set of this process on Windows: the Windows front end of Flutter
-   does not expose dart:developer's ProcessInfo, so psapi is called. */
-int _windowsRss() {
-  final p = ffi.DynamicLibrary.open('msvcrt.dll')
-      .lookupFunction<
-          ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
-          ffi.Pointer<ffi.Void> Function(int)>('malloc')(
-          ffi.sizeOf<_ProcessMemoryCounters>())
-      .cast<_ProcessMemoryCounters>();
-  final free = ffi.DynamicLibrary.open('msvcrt.dll').lookupFunction<
-      ffi.Void Function(ffi.Pointer<ffi.Void>),
-      void Function(ffi.Pointer<ffi.Void>)>('free');
-  final getCurrentProcess = ffi.DynamicLibrary.open('Kernel32.dll')
-      .lookupFunction<ffi.Pointer<ffi.Void> Function(),
-          ffi.Pointer<ffi.Void> Function()>('GetCurrentProcess');
-  var getInfo = ffi.DynamicLibrary.open('Psapi.dll').lookupFunction<
-      ffi.Int32 Function(ffi.Pointer<ffi.Void>,
-          ffi.Pointer<_ProcessMemoryCounters>, ffi.Uint32),
-      int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<_ProcessMemoryCounters>,
-          int)>('GetProcessMemoryInfo');
-  p.ref.cb = ffi.sizeOf<_ProcessMemoryCounters>();
-  var rss = 0;
-  if (getInfo(getCurrentProcess(), p, p.ref.cb) != 0) {
-    rss = p.ref.workingSetSize;
-  }
-  free(p.cast());
-  return rss;
-}
-
-/* Resident memory of this process, in bytes, 0 when unknown. */
-int _processRss() {
-  try {
-    if (Platform.isWindows) {
-      return _windowsRss();
-    }
-    if (Platform.isLinux || Platform.isAndroid) {
-      final statm = File('/proc/self/statm').readAsStringSync().split(' ');
-      if (statm.length > 1) return int.parse(statm[1]) * 4096;
-    }
-  } catch (_) {
-    /* this platform does not expose its memory */
-  }
-  return 0;
-}
+/* The resident memory of this process moved to core/memory.dart
+   ( processRssBytes ), the editor status bar reads it too. */
 
 class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
   Timer? _timer;
@@ -1332,8 +1268,8 @@ class _StatusBarState extends State<StatusBar> with WidgetsBindingObserver {
 
   void _refresh() {
     var rss = 0;
-    var workers = 1 + AppWorkers.spawned;
-    rss = _processRss();
+    var workers = 1 + AppWorkers.spawned + AppWorkers.processes;
+    rss = processRssBytes();
     final memory = systemMemory();
     final free = memory == null ? -1 : memory.availableBytes;
     if (!mounted) return;

@@ -1,4 +1,5 @@
-/* The stamper of the PDF editor ( lot 172 ): the annotations of
+/* The stamper of PDF files ( lot 172 ), shared by the render worker
+   and the editor: the annotations of
    the organiser write INSIDE the file, as a true PDF, visible in
    every reader ( Acrobat, the browsers, the printers ). The
    engine of pdfium reads the pages but never writes them, so the
@@ -26,15 +27,17 @@
    stampAnnots appends the new annotations as objects of the arrays
    ( each with its appearance stream, /AP /N ) through the same
    incremental update, and the removals rewrite the arrays without
-   the dropped seats. SPDX-License-Identifier: MIT. */
+   the dropped seats.
+   Standard(s): ISO 32000 (incremental update, xref table).
+   SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
 
-import 'pdf_annots.dart';
-import 'pdf_fonts.dart';
+import 'package:lestang_outils/pdf_format/pdf_annots.dart';
+import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
 
 /* one stamp: the page of the document ( 1-based, in the order of
    the pages of the file ) and the content stream to add under the

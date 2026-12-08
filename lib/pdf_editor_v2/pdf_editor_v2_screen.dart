@@ -19,17 +19,17 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart'
     show registerPdfReader;
 import 'package:lestang_outils/core/pdf_names.dart';
-import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
+import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
-import 'package:lestang_outils/pdf_editor/pdf_annot_meta.dart'
+import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
     show annotAuthor;
-import 'package:lestang_outils/pdf_editor/pdf_mark_annots.dart'
+import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart'
     show annotsFromMarks;
-import 'package:lestang_outils/pdf_editor/pdf_marks.dart'
+import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
-import 'package:lestang_outils/pdf_editor/pdf_stamper.dart'
+import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show stampAnnotsTask;
-import 'package:lestang_outils/pdf_editor/pdf_print.dart'
+import 'package:lestang_outils/pdf_editor_v2/backstage/print/pdf_print.dart'
     show PdfPrintSelectionDialog;
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
@@ -47,7 +47,7 @@ import 'pages/pages_assemble.dart' show assemblePagesTask;
 import 'pages/pages_store.dart';
 import 'export/export_tasks.dart';
 import 'viewer/search_panel.dart';
-import '../pdf_editor/pdf_pages_model.dart'
+import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show firstFreeNumber, jpegName;
 import 'doctabs/doc_tabs.dart';
 import 'rail/side_rail.dart';
@@ -1117,6 +1117,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             onPage: goToPage,
             pageOf: _pageOf,
             onOpen: open,
+            pageSizeOf: _doc == null ? null : _pageSizeOf,
           ),
           if (_searchOn)
             Positioned(
@@ -1139,6 +1140,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             : null,
         onOpenToolbox: widget.onOpenToolbox,
         thumbOf: _doc == null ? null : _thumbOf,
+        pageSizeOf: _doc == null ? null : _pageSizeOf,
         backstage: ButtonFile(
           translator: widget.translator,
           dark: dark,
@@ -1148,6 +1150,20 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         ),
       );
     });
+  }
+
+  /// The real size of a 1-based page in PDF points, the A4 box
+  /// when the document does not tell ( lot 293: the page boxes of
+  /// the viewer and the thumbnails follow it ).
+  List<double> _pageSizeOf(int page) {
+    final d = _doc;
+    if (d != null &&
+        page >= 1 &&
+        page <= d.sizes.length &&
+        d.sizes[page - 1].length >= 2) {
+      return d.sizes[page - 1];
+    }
+    return [595.0, 842.0];
   }
 
   /// The thumbnail of a page for the rail, rendered small.

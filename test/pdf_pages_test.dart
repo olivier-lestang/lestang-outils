@@ -10,7 +10,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart';
+import 'package:lestang_outils/pdf_format/pdf_pages_model.dart';
 
 void main() {
   test('a page moved up lands before its target', () {

@@ -23,11 +23,11 @@ void main() {
 
 void _keysExist() {
   /* lot 199: the keys live in two sources, the app ( lib/core/l10n/ )
-     and the PDF editor ( lib/pdf_editor/l10n/ ), the scan checks the
+     and the PDF editor ( lib/pdf_editor_v2/l10n/ ), the scan checks the
      union of the two */
   final glossaries = [
     'lib/core/l10n/fr.arb',
-    'lib/pdf_editor/l10n/fr.arb',
+    'lib/pdf_editor_v2/l10n/fr.arb',
   ].map((p) => jsonDecode(File(p).readAsStringSync()) as Map<String, dynamic>);
   final known = <String>{};
   for (final g in glossaries) {
@@ -81,7 +81,7 @@ Map<String, String> _arb(String path) {
    along */
 Map<String, String> _fusion(String lang) => {}
   ..addAll(_arb('lib/core/l10n/$lang.arb'))
-  ..addAll(_arb('lib/pdf_editor/l10n/$lang.arb'));
+  ..addAll(_arb('lib/pdf_editor_v2/l10n/$lang.arb'));
 
 void _parity() {
   final fr = _fusion('fr').keys.toSet();

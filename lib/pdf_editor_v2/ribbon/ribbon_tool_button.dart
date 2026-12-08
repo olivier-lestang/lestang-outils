@@ -196,53 +196,21 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
             ? 34.0
             : kRibbonBigButtonWidth;
     final block = _hover || widget.selected;
-    final child = SizedBox(
-      width: side,
-      height: compact ? side : kRibbonButtonHoverHeight,
-      child: InkWell(
-        onTap: widget.enabled ? widget.onTap : null,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          decoration: block && widget.enabled
-              ? BoxDecoration(
-                  color: p.accentSoft,
-                  border: Border.all(color: p.accentBorder),
-                  borderRadius: BorderRadius.circular(6),
-                )
-              : null,
-          child: compact
-              ? Icon(ribbonIcon(widget.spec.icon),
-                  size: iconSize,
-                  color: widget.enabled
-                      ? (widget.selected ? p.accent : p.text2)
-                      : p.muted)
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(ribbonIcon(widget.spec.icon),
-                        size: iconSize,
-                        color: widget.enabled
-                            ? (widget.selected ? p.accent : p.text2)
-                            : p.muted),
-                    const SizedBox(height: 3),
-                    SizedBox(
-                      width: kRibbonBigButtonWidth - 10,
-                      child: Text(
-                        widget.label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: ts(kFsCaption,
-                            color: widget.enabled
-                                ? (widget.selected ? p.accent : p.text2)
-                                : p.muted),
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ),
-    );
+    /* lot 293: the big button wraps like the mockup: its width
+       follows the label between the A4-ish minimum and a cap,
+       instead of the fixed square */
+    final child = compact
+        ? SizedBox(
+            width: side,
+            height: side,
+            child: _face(p, compact, iconSize, block))
+        : ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: kRibbonBigButtonWidth,
+              maxWidth: kRibbonBigButtonWidth + 40,
+              minHeight: kRibbonButtonHoverHeight,
+            ),
+            child: _face(p, compact, iconSize, block));
     final button = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -267,6 +235,53 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
           : child,
     );
     return Tooltip(message: widget.label, child: button);
+  }
+
+  /// The face of the button: the tap, the hover block and the icon
+  /// ( over the label in big mode ).
+  Widget _face(RibbonPalette p, bool compact,
+      double iconSize, bool block) {
+    final color = widget.enabled
+        ? (widget.selected ? p.accent : p.text2)
+        : p.muted;
+    return InkWell(
+      onTap: widget.enabled ? widget.onTap : null,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: compact
+            ? null
+            : const EdgeInsets.symmetric(horizontal: 4),
+        decoration: block && widget.enabled
+            ? BoxDecoration(
+                color: p.accentSoft,
+                border: Border.all(color: p.accentBorder),
+                borderRadius: BorderRadius.circular(6),
+              )
+            : null,
+        child: compact
+            ? Icon(ribbonIcon(widget.spec.icon),
+                size: iconSize, color: color)
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(ribbonIcon(widget.spec.icon),
+                      size: iconSize, color: color),
+                  const SizedBox(height: 3),
+                  ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(maxWidth: kRibbonBigButtonWidth),
+                    child: Text(
+                      widget.label,
+                      maxLines: 2,
+                      softWrap: true,
+                      textAlign: TextAlign.center,
+                      style: ts(kFsCaption, color: color),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
   }
 
   /// The slim horizontal row of the undo/redo stack.

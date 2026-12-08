@@ -1,4 +1,5 @@
-/* The Unicode fonts of the PDF editor ( lot 173 ): the annotations
+/* The Unicode fonts of PDF files ( lot 173 ), shared by the render
+   worker and the editor: the annotations
    of the languages of the site leave the single byte page of the
    Windows ANSI. A text holds one script or several: the pure
    Latin marks keep their Helvetica of the lot 172 ( a base font
@@ -22,6 +23,7 @@
    scripts: the right to left lines read their runs in the visual
    order, the numbers and the Latin inside them keep their own
    order. All under an MIT or related Apache license.
+   Standard(s): ISO 32000, section 9 (embedded TrueType fonts).
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 

@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/pdf_pdfa.dart';
+import 'package:lestang_outils/pdf_editor_v2/export/pdf_pdfa.dart';
 
 /* a tiny honest JPEG: SOI, one SOF0, one SOS, a bite of a scan,
    EOI. The reader of the writer walks the SOF alone, the rasters

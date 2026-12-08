@@ -46,6 +46,7 @@ class PdfEditorShell extends StatelessWidget {
     required this.onDragWindow,
     this.onOpenToolbox,
     this.thumbOf,
+    this.pageSizeOf,
     this.outlineRows,
     this.onOutlineGo,
     this.backstage,
@@ -84,6 +85,10 @@ class PdfEditorShell extends StatelessWidget {
   /// Builds the thumbnail of a 1-based page for the rail, null when
   /// no renderer is available.
   final Widget Function(int page)? thumbOf;
+
+  /// The size of a 1-based page in PDF points, null when the screen
+  /// has none; the thumbnail tiles keep the aspect of the page.
+  final List<double> Function(int page)? pageSizeOf;
   final Widget? backstage;
 
   @override
@@ -156,6 +161,7 @@ class PdfEditorShell extends StatelessWidget {
         currentPage: state.currentPage,
         onPage: actions.goToPage,
         thumbOf: thumbOf,
+        pageSizeOf: pageSizeOf,
         pageSelected: state.pageSelected,
         onToggleSelect: actions.togglePageSelect,
       );

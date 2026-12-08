@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/pdf_pages_model.dart'
+import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
-import 'package:lestang_outils/pdf_editor/render_worker/page_type_repair.dart'
+import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeStrings;
 import 'package:pdfrx/pdfrx.dart';
 

@@ -5,7 +5,7 @@
    the calmest shard that holds the document.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/render_worker/pdf_pool_policy.dart';
+import 'package:lestang_outils/render_worker/pdf_pool_policy.dart';
 
 void main() {
   test('the size of the pool follows the cores of the machine', () {

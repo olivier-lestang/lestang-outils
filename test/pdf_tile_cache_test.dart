@@ -6,7 +6,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/render_worker/pdf_tile_cache.dart';
+import 'package:lestang_outils/render_worker/pdf_tile_cache.dart';
 
 Uint8List _tile(int size) => Uint8List.fromList(List.filled(size, 7));
 

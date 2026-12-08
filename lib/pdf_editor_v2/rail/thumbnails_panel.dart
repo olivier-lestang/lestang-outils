@@ -16,6 +16,7 @@ class ThumbnailsPanel extends StatelessWidget {
     required this.currentPage,
     required this.onPage,
     this.thumbOf,
+    this.pageSizeOf,
     this.pageSelected,
     this.onToggleSelect,
   });
@@ -28,6 +29,10 @@ class ThumbnailsPanel extends StatelessWidget {
   /// Builds the thumbnail of a 1-based page, null when the screen
   /// has no renderer ( tests, empty stage ).
   final Widget Function(int page)? thumbOf;
+
+  /// The size of a 1-based page in PDF points, null when the screen
+  /// has none; the tile keeps the aspect of the page ( lot 293 ).
+  final List<double> Function(int page)? pageSizeOf;
 
   /// Lot 288: the selection flag of every tile, one flag per page
   /// ( index 0 = page 1 ), empty when the caller has none.
@@ -69,6 +74,7 @@ class ThumbnailsPanel extends StatelessWidget {
             child: Column(children: [
               SizedBox(
                 height: 72,
+                width: 72 * _aspect(page),
                 child: Stack(children: [
                   Positioned.fill(
                     child: thumbOf?.call(page) ??
@@ -95,5 +101,15 @@ class ThumbnailsPanel extends StatelessWidget {
         );
       },
     );
+  }
+
+  /* The width over height of a page, the A4 ratio when the screen
+     has no size for it. */
+  double _aspect(int page) {
+    final size = pageSizeOf?.call(page);
+    if (size != null && size.length >= 2 && size[1] > 0) {
+      return size[0] / size[1];
+    }
+    return 595.0 / 842.0;
   }
 }

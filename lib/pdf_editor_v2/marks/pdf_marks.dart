@@ -31,7 +31,7 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:math' as math;
 
-import 'pdf_fonts.dart';
+import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
 
 /* The lot 173 adds the fonts of the languages of the site: the
    text of a mark splits into runs when the caller gives an
