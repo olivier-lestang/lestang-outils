@@ -32,3 +32,13 @@ Le pipeline accepte les polices variables de google/fonts ( le
 premier axe suffit ) : elles restent en TrueType ( table glyf ),
 condition requise par le sous-ensembleur. Une police CFF/OTF est
 ignorée avec un avertisseissement.
+
+L'application ne met jamais dans un PDF une police dont la licence
+l'interdit ( lot 314 ) : le champ fsType de la table OS/2 du fichier
+TrueType décide. La valeur 0 ( installable ) ou 8 ( embarquement
+modifiable ) passe ; toute autre valeur, ou l'interdiction de
+sous-ensemblement ( bit 0x0100 ) ou d'embarquement des contours
+( bit 0x0200 ), refuse la police. Les caractères concernés laissent
+alors le même écart muet que si la police manquait, et le journal de
+conception le dit. Les polices OFL de cette liste ( Noto, Amiri )
+autorisent l'embarquement et le sous-ensemblement.
