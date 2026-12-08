@@ -1,4 +1,3 @@
-/* Lot 285: the standalone editor window, the mockup as its own
    software: the shell ( title bar, ribbon, document tabs, rail,
    page area, status bar, backstage ) hosts here, and this screen
    owns what the view never touches: the render worker, the open
@@ -11,7 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytes;
@@ -21,12 +20,23 @@ import 'package:lestang_outils/core/pdf_default.dart'
 import 'package:lestang_outils/core/pdf_names.dart';
 import 'package:lestang_outils/pdf_editor/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
+import 'package:lestang_outils/pdf_editor/pdf_annot_meta.dart'
+    show annotAuthor;
+import 'package:lestang_outils/pdf_editor/pdf_mark_annots.dart'
+    show annotsFromMarks;
+import 'package:lestang_outils/pdf_editor/pdf_marks.dart'
+    show PdfMarkModel, PdfMarkType;
+import 'package:lestang_outils/pdf_editor/pdf_stamper.dart'
+    show stampAnnotsTask;
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 import 'package:window_manager/legacy.dart' show windowManager;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'backstage/button_file.dart';
+import 'marks/marks_overlay.dart';
+import 'marks/marks_store.dart';
 import 'doctabs/doc_tabs.dart';
 import 'rail/side_rail.dart';
 import 'ribbon/ribbon_model.dart';
@@ -46,6 +56,8 @@ class _V2Doc {
   final List<List<double>> sizes;
   int currentPage;
   bool modified = false;
+  final MarksStore marks = MarksStore();
+  int savedMarks = 0;
 }
 
 /// The standalone editor screen, the mockup's whole window.
@@ -83,6 +95,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   bool _busy = false;
   String _themeMode = 'system';
 
+  /// The author the annotations wear ( /T ): the preference
+  /// pdf-annot-author when set, the machine account otherwise.
+  String _author = '';
+
   double _viewW = 1200;
   double _viewH = 800;
 
@@ -92,6 +108,17 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   _V2Doc? get _doc => _active >= 0 && _active < _docs.length
       ? _docs[_active]
       : null;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(SharedPreferences.getInstance().then((sp) {
+      if (!mounted) return;
+      setState(() {
+        _author = annotAuthor(pref: sp.getString('pdf-annot-author'));
+      });
+    }));
+  }
 
   @override
   void dispose() {
@@ -247,7 +274,36 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     pdfViewLog('runCommand $command');
     switch (command) {
       case 'b_hand':
+      case 'b_select':
         setState(() => _tool = 'select');
+        break;
+      case 'b_textbox':
+      case 'b_note':
+        setState(() => _tool = 'text');
+        break;
+      case 'b_rect':
+        setState(() => _tool = 'rect');
+        break;
+      case 'b_ellipse':
+        setState(() => _tool = 'ellipse');
+        break;
+      case 'b_line':
+        setState(() => _tool = 'line');
+        break;
+      case 'b_arrow':
+        setState(() => _tool = 'arrow');
+        break;
+      case 'b_highlight':
+        setState(() => _tool = 'highlight');
+        break;
+      case 'b_pencil':
+        setState(() => _tool = 'freehand');
+        break;
+      case 'b_markRedact':
+        setState(() => _tool = 'redact');
+        break;
+      case 'b_eraser':
+        setState(() => _tool = 'eraser');
         break;
       case 'b_bookmarkPanel':
         setState(() {
@@ -282,38 +338,62 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      walk the log door until their lot wires them. */
   void _notWired(String what) => pdfViewLog('v2: $what not wired yet');
 
-  /* lot 286: the save leg of the File menu. The v2 editor holds no
-     marks yet, the save writes the original bytes of the active
-     document; the destination is always asked ( the shared helper
-     of lot 215 ), the app never writes over the file it reads.
-     A successful save clears the modified dot of the tab. */
-  Future<void> _saveCopy(String suggestedName) async {
+  /* lot 287: the annotated bytes of the active document: every
+     mark lands in the /Annots of its page as a native annotation
+     ( ISO 32000-1 ) with its appearance stream and its metadata,
+     the stamper runs in a background isolate. Null without marks. */
+  Future<Uint8List?> _annotatedBytes(_V2Doc d) async {
+    if (d.marks.count == 0) return null;
+    final src = await File(d.path).readAsBytes();
+    final annots =
+        annotsFromMarks(d.marks.marks, d.sizes, author: _author);
+    if (annots.isEmpty) return null;
+    return compute(stampAnnotsTask, (
+      src,
+      [for (final a in annots) a.toMap()],
+      const <int>[],
+    ));
+  }
+
+  /* The destination is always asked ( the shared helper of lot
+     215 ), the app never writes over the file it reads. A
+     successful save clears the modified dot of the tab. */
+  Future<void> _saveBytes(String suggestedName, Uint8List bytes) async {
     final d = _doc;
     if (d == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final bytes = await File(d.path).readAsBytes();
       final ok = await saveBytes(suggestedName, bytes);
       if (ok) {
-        pdfViewLog('v2 save: ${d.path} -> $suggestedName');
-        if (mounted) setState(() => d.modified = false);
+        pdfViewLog('v2 save: ' + d.path + ' -> ' + suggestedName);
+        if (mounted) {
+          setState(() {
+            d.modified = false;
+            d.savedMarks = d.marks.count;
+          });
+        }
       }
     } catch (e) {
-      pdfViewLog('v2 save failed: $e');
+      pdfViewLog('v2 save failed: ' + e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  /* lot 287: the save writes the annotated copy when the document
+     holds marks, the original bytes otherwise ( the contract of
+     the interface ). */
   @override
   Future<void> save() async {
     final d = _doc;
-    if (d == null) return;
-    await _saveCopy('${pdfFileBaseName(d.path)}.pdf');
+    if (d == null || _busy) return;
+    final base = pdfFileBaseName(d.path);
+    final annotated = await _annotatedBytes(d);
+    final bytes = annotated ?? await File(d.path).readAsBytes();
+    await _saveBytes(base + '.pdf', bytes);
   }
 
-  @override
-  Future<void> saveAs() => save();
+ => save();
 
   /* the save and the share wear one semantics ( lot 256 ): on the
      mobile the shared helper routes the bytes through the system
@@ -343,10 +423,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final d = _doc;
     if (d == null) return;
     final t = widget.translator;
-    await _saveCopy(
-        '${pdfFileBaseName(d.path)}-${t('pdf-pages-organisé')}.pdf');
+    await _saveBytes(
+        pdfFileBaseName(d.path) + '-' + t('pdf-pages-organisé') + '.pdf',
+        await File(d.path).readAsBytes());
   }
-
   @override
   Future<void> optimize() async => _notWired('optimize');
 
@@ -411,7 +491,19 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   void showDiagnostics() => _notWired('showDiagnostics');
 
   @override
-  Future<void> exportAnnotated() async => _notWired('exportAnnotated');
+  /* lot 287: the annotated copy as native annotations with their
+     metadata ( author, dates, appearance ), asked destination. */
+  @override
+  Future<void> exportAnnotated() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final t = widget.translator;
+    final annotated = await _annotatedBytes(d);
+    final bytes = annotated ?? await File(d.path).readAsBytes();
+    final name =
+        pdfFileBaseName(d.path) + '-' + t('pdf-pages-annoté') + '.pdf';
+    await _saveBytes(name, bytes);
+  }
 
   @override
   Future<void> exportCompressed() async => _notWired('exportCompressed');
@@ -423,10 +515,22 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   Future<void> exportJpeg() async => _notWired('exportJpeg');
 
   @override
-  void undoMark() => _notWired('undoMark');
+  @override
+  void undoMark() {
+    final d = _doc;
+    if (d == null || !d.marks.canUndo) return;
+    setState(() => d.marks.undo());
+    pdfViewLog('v2 undoMark: ' + d.marks.count.toString() + ' marks left');
+  }
 
   @override
-  void redoMark() => _notWired('redoMark');
+  @override
+  void redoMark() {
+    final d = _doc;
+    if (d == null || !d.marks.canRedo) return;
+    setState(() => d.marks.redo());
+    pdfViewLog('v2 redoMark: ' + d.marks.count.toString() + ' marks');
+  }
 
   @override
   void setDpi(int dpi) => _notWired('setDpi');
@@ -444,19 +548,20 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       documentPath: d?.path,
       pageCount: d?.pageCount ?? 0,
       selectedCount: 0,
-      marksCount: 0,
+      marksCount: d?.marks.count ?? 0,
       recentPaths: const [],
       canMakeDefault: !kIsWeb && Platform.isWindows,
       searchOpen: false,
       outlineOpen: false,
       railOpen: _railOn,
       viewMode: _layout,
-      formatVisible: false,
+      formatVisible: d != null && _tool != 'select',
       dpi: 150,
       quality: 90,
       activeTool: _tool,
       docName: d?.name,
-      modified: d?.modified ?? false,
+      modified:
+          d == null ? false : d.modified || d.marks.count != d.savedMarks,
       zoomPercent: _zoom,
       currentPage: d?.currentPage ?? 1,
       fileSizeLabel: d?.sizeLabel ?? '',
@@ -546,6 +651,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   /// The rendered page widget, the bytes come from the cache or the
   /// worker.
+  /// The rendered page widget, the bytes come from the cache or the
+  /// worker; the marks layer rides above it ( lot 287 ).
   Widget _pageOf(int page) {
     final d = _doc;
     final client = _client;
@@ -553,14 +660,95 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       return const Center(child: CircularProgressIndicator());
     }
     final scale = 1.2 * _zoom / 100.0;
-    return _RenderedPage(
+    final rendered = _RenderedPage(
         client: client,
         path: d.path,
         page: page,
         scale: scale,
         cache: _pageCache);
+    final size = page >= 1 &&
+            page <= d.sizes.length &&
+            d.sizes[page - 1].length >= 2
+        ? d.sizes[page - 1]
+        : [595.0, 842.0];
+    return Stack(children: [
+      rendered,
+      Positioned.fill(child: MarksOverlay(
+        page: page,
+        pdfW: size[0],
+        pdfH: size[1],
+        tool: _tool,
+        marks: d.marks.ofPage(page),
+        selected: d.marks.selected,
+        onAdd: (m) {
+          setState(() => d.marks.add(m));
+          pdfViewLog('v2 mark ' + m.type.name + ' on page ' + page.toString());
+        },
+        onEraseAt: (x, y) {
+          if (d.marks.eraseAt(x, y)) {
+            setState(() {});
+            pdfViewLog('v2 mark erased on page ' + page.toString());
+          }
+        },
+        onSelect: (i) => setState(() => d.marks.selected = i),
+        onMoveSelected: (dx, dy) =>
+            setState(() => d.marks.moveSelected(dx, dy)),
+        onTextAt: (x, y) => _askTextMark(d, page, x, y),
+        onEditText: () => _editSelectedText(d),
+      )),
+    ]);
   }
-}
+
+  /* lot 287: the text tool drops a text mark where the user taps,
+     a small dialog asks the words first; the same dialog reopens
+     on a double tap to edit the selected text mark. */
+  Future<void> _askTextMark(_V2Doc d, int page, double x, double y,
+      [String initial = '']) async {
+    final t = widget.translator;
+    final controller = TextEditingController(text: initial);
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(t('pdf-ruban-zone-texte')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 3,
+          decoration:
+              InputDecoration(hintText: t('pdf-pages-texte-placeholder')),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(t('annuler'))),
+          FilledButton(
+              onPressed: () =>
+                  Navigator.of(dialog).pop(controller.text.trim()),
+              child: Text(t('oui'))),
+        ],
+      ),
+    );
+    if (text == null || text.isEmpty || !mounted) return;
+    if (initial.isEmpty) {
+      setState(() {
+        d.marks.add(PdfMarkModel(
+            type: PdfMarkType.text, page: page, x: x, y: y, text: text));
+      });
+      pdfViewLog('v2 text mark on page ' + page.toString());
+    } else {
+      setState(() => d.marks.updateSelectedText(text));
+      pdfViewLog('v2 text mark edited on page ' + page.toString());
+    }
+  }
+
+  /// Reopens the words of the selected text mark.
+  Future<void> _editSelectedText(_V2Doc d) async {
+    final i = d.marks.selected;
+    if (i < 0 || i >= d.marks.marks.length) return;
+    final m = d.marks.marks[i];
+    if (m.type != PdfMarkType.text) return;
+    await _askTextMark(d, m.page, m.x, m.y, m.text);
+  }}
 
 /// One rendered page: the cache answers first, the worker renders
 /// once per path|page|scale.
