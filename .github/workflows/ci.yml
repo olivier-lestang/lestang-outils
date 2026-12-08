@@ -49,7 +49,7 @@ jobs:
           # the diagnostics of the analyzer become public error
           # annotations of the run ( 10 max per step ): nobody
           # downloads the logs, the pub noise is skipped
-          grep -E '\.dart:|issues? found|^[[:space:]]*(error|warning|info)[[:space:]]' analyze.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          grep -E '^[[:space:]]*(error|warning)[[:space:]]|issues? found' analyze.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           {
             echo "## flutter analyze"
             echo '```'
