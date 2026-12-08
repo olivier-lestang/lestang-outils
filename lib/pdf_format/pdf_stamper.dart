@@ -1,4 +1,3 @@
-/* The stamper of PDF files ( lot 172 ), shared by the render worker
    and the editor: the annotations of
    the organiser write INSIDE the file, as a true PDF, visible in
    every reader ( Acrobat, the browsers, the printers ). The
@@ -946,7 +945,7 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
 
   /* the objects of every embedded font: the parent font of the
      Type0, its descendant, the descriptor, the stream of the
-     outlines */
+     outlines, the map of the text ( lot 313 ) */
   final fontRefs = <String, PdfStampRef>{};
   final fontObjs = <_FontObjects>[];
   for (final embed in embeds) {
@@ -954,9 +953,10 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
     final cidNum = next++;
     final descNum = next++;
     final fileNum = next++;
+    final touniNum = embed.chars.isEmpty ? null : next++;
     fontRefs[embed.key] = PdfStampRef(type0Num, 0);
     fontObjs.add(_FontObjects(embed, type0Num, cidNum, descNum,
-        fileNum));
+        fileNum, touniNum));
   }
 
   /* the work of every page: the redefined dictionary and the new
@@ -1067,46 +1067,9 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
 
   /* the embedded fonts: the Type0 reads the glyphs by their ids,
      the descendant carries the widths, the descriptor shows the
-     metrics, the FontFile2 holds the subset of the outlines */
-  for (final f in fontObjs) {
-    final baseName = 'LsUB-${pdfFontResourceName(f.embed.key)}';
-    final widths = StringBuffer('[');
-    final gids = [...f.embed.gids]..sort();
-    for (final gid in gids) {
-      final w = f.embed.width1000[gid] ?? 0;
-      widths.write('$gid $w ');
-    }
-    widths.write(']');
-    final fileData =
-        Uint8List.fromList(ZLibCodec(level: 9).encode(f.embed.ttf));
-    final head =
-        '<< /Length ${fileData.length} /Filter /FlateDecode '
-        '/Length1 ${f.embed.ttf.length} >>\nstream\n';
-    offsets[f.fileNum] = out.length;
-    out.add(utf8.encode('${f.fileNum} 0 obj\n'));
-    out.add(utf8.encode(head));
-    out.add(fileData);
-    out.add(utf8.encode('\nendstream\nendobj\n'));
-    objectOut(
-        f.descNum,
-        '<< /Type /FontDescriptor /FontName /$baseName '
-        '/Flags 4 /FontBBox [${f.embed.bbox1000.join(' ')}] '
-        '/ItalicAngle 0 /Ascent ${f.embed.ascent1000} '
-        '/Descent ${f.embed.descent1000} /CapHeight '
-        '${f.embed.ascent1000} /StemV 80 /FontFile2 '
-        '${f.fileNum} 0 R >>');
-    objectOut(
-        f.cidNum,
-        '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$baseName '
-        '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) '
-        '/Supplement 0 >> /FontDescriptor ${f.descNum} 0 R '
-        '/CIDToGIDMap /Identity /DW 1000 /W $widths >>');
-    objectOut(
-        f.type0Num,
-        '<< /Type /Font /Subtype /Type0 /BaseFont /$baseName '
-        '/Encoding /Identity-H '
-        '/DescendantFonts [${f.cidNum} 0 R] >>');
-  }
+     metrics, the FontFile2 holds the subset of the outlines ( the
+     shared writer of the pages and the annotations, lot 313 ) */
+  _writeEmbedFonts(out, offsets, fontObjs, objectOut);
 
   for (final e in newStreams.entries) {
     final data = utf8.encode(e.value);
@@ -1240,7 +1203,8 @@ List<List<double>> readPageOrigins(Uint8List src) {
    same. [removeNums] drops the seats of the arrays ( the objects
    stay in the file, the arrays forget them ). */
 Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
-    {List<int> removeNums = const []}) {
+    {List<int> removeNums = const [],
+    List<PdfFontEmbed> embeds = const []}) {
   if (adds.isEmpty && removeNums.isEmpty) return src;
   /* lot 303: a source a producer left broken ( the string
      /Type of XChange, the save of the lot 302 ) reads repaired,
@@ -1294,6 +1258,22 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
     if (e >= next) next = e + 1;
   }
 
+  /* lot 313: the seats of the embedded fonts the wide runs paint:
+     one family of objects per font, every appearance of the
+     update shares them */
+  final fontNums = <String, int>{};
+  final fontObjs = <_FontObjects>[];
+  for (final embed in embeds) {
+    final type0Num = next++;
+    final cidNum = next++;
+    final descNum = next++;
+    final fileNum = next++;
+    final touniNum = embed.chars.isEmpty ? null : next++;
+    fontNums[embed.key] = type0Num;
+    fontObjs.add(_FontObjects(embed, type0Num, cidNum, descNum,
+        fileNum, touniNum));
+  }
+
   final redefs = <int, Map<String, dynamic>>{};
   final annotObjs = <int, String>{};
   final apObjs = <int, String>{};
@@ -1318,7 +1298,12 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
       final annotNum = next++;
       final apNum =
           a.subtype == PdfAnnotSubtype.link ? null : next++;
-      if (apNum != null) apObjs[apNum] = buildAppearanceObject(a);
+      if (apNum != null) {
+        /* lot 313: the wide runs reference the embedded fonts,
+           the resources of the appearance point at the shared
+           objects of the save */
+        apObjs[apNum] = buildAppearanceObject(a, fontNums: fontNums);
+      }
       annotObjs[annotNum] =
           annotObjectToPdf(a, pageNum: pageNum, apNum: apNum);
       seats.add(PdfStampRef(annotNum, 0));
@@ -1328,8 +1313,9 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
   }
 
   /* the update writes itself: the appearance streams, the
-     annotations, the redefined pages, then the cross reference
-     chained to the previous one through /Prev */
+     annotations, the redefined pages, the fonts of the wide
+     runs, then the cross reference chained to the previous one
+     through /Prev */
   final out = BytesBuilder(copy: false);
   out.add(src);
   final offsets = <int, int>{};
@@ -1347,11 +1333,24 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
   for (final e in redefs.entries) {
     objectOut(e.key, _writeDict(e.value));
   }
+  /* lot 313: the fonts of the wide runs, the shared writer of
+     the embedded families */
+  _writeEmbedFonts(out, offsets, fontObjs, objectOut);
 
   /* the cross reference subsections of the update */
   final xrefAt = out.length;
-  final nums = [...redefs.keys, ...annotObjs.keys, ...apObjs.keys]
-    ..sort();
+  final nums = <int>[
+    ...redefs.keys,
+    ...annotObjs.keys,
+    ...apObjs.keys,
+    for (final f in fontObjs) ...[
+      f.type0Num,
+      f.cidNum,
+      f.descNum,
+      f.fileNum,
+      if (f.touniNum != null) f.touniNum!,
+    ],
+  ]..sort();
   final sections = <List<int>>[];
   var start = -2;
   var count = 0;
@@ -1382,12 +1381,110 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
 }
 
 /* the seats of one embedded font: the numbers the update gave
-   to the font of the glyphs and its companions */
+   to the font of the glyphs and its companions. Lot 313: the
+   /ToUnicode ( the map the readers walk to search and copy the
+   text ) sits beside the others, null when the embed carries no
+   character map */
 class _FontObjects {
   final PdfFontEmbed embed;
   final int type0Num, cidNum, descNum, fileNum;
+  final int? touniNum;
   const _FontObjects(this.embed, this.type0Num, this.cidNum,
-      this.descNum, this.fileNum);
+      this.descNum, this.fileNum, this.touniNum);
+}
+
+/* lot 313: the objects of every embedded font, shared by the
+   updates of the pages ( lot 173 ) and the ones of the
+   annotations: the stream of the outlines ( the only binary body
+   of the update ), the descriptor of the metrics, the
+   CIDFontType2 with the widths, the Type0 the resources name,
+   and the /ToUnicode that maps the ids back to the text ( the
+   searches and the copies of the readers walk it, the way
+   XChange writes it ). Every font lands once per update, the
+   pages and the appearances share the objects */
+void _writeEmbedFonts(BytesBuilder out, Map<int, int> offsets,
+    List<_FontObjects> fontObjs,
+    void Function(int num, String body) objectOut) {
+  for (final f in fontObjs) {
+    final baseName = 'LsUB-${pdfFontResourceName(f.embed.key)}';
+    final widths = StringBuffer('[');
+    final gids = [...f.embed.gids]..sort();
+    for (final gid in gids) {
+      final w = f.embed.width1000[gid] ?? 0;
+      widths.write('$gid $w ');
+    }
+    widths.write(']');
+    final fileData =
+        Uint8List.fromList(ZLibCodec(level: 9).encode(f.embed.ttf));
+    final head =
+        '<< /Length ${fileData.length} /Filter /FlateDecode '
+        '/Length1 ${f.embed.ttf.length} >>\nstream\n';
+    offsets[f.fileNum] = out.length;
+    out.add(utf8.encode('${f.fileNum} 0 obj\n'));
+    out.add(utf8.encode(head));
+    out.add(fileData);
+    out.add(utf8.encode('\nendstream\nendobj\n'));
+    objectOut(
+        f.descNum,
+        '<< /Type /FontDescriptor /FontName /$baseName '
+        '/Flags 4 /FontBBox [${f.embed.bbox1000.join(' ')}] '
+        '/ItalicAngle 0 /Ascent ${f.embed.ascent1000} '
+        '/Descent ${f.embed.descent1000} /CapHeight '
+        '${f.embed.ascent1000} /StemV 80 /FontFile2 '
+        '${f.fileNum} 0 R >>');
+    objectOut(
+        f.cidNum,
+        '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$baseName '
+        '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) '
+        '/Supplement 0 >> /FontDescriptor ${f.descNum} 0 R '
+        '/CIDToGIDMap /Identity /DW 1000 /W $widths >>');
+    final touni =
+        f.touniNum == null ? '' : ' /ToUnicode ${f.touniNum} 0 R';
+    objectOut(
+        f.type0Num,
+        '<< /Type /Font /Subtype /Type0 /BaseFont /$baseName '
+        '/Encoding /Identity-H '
+        '/DescendantFonts [${f.cidNum} 0 R]$touni >>');
+    if (f.touniNum != null) {
+      final cmap = _toUnicodeCMap(f.embed.chars);
+      objectOut(f.touniNum,
+          '<< /Length ${utf8.encode(cmap).length} >>\nstream\n'
+          '$cmap\nendstream');
+    }
+  }
+}
+
+/* lot 313: the CMap of /ToUnicode ( ISO 32000-1, 9.10.3 ): the
+   ids of the file map back to the Unicode of their characters,
+   the blocks of bfchar walk a hundred entries at most */
+String _toUnicodeCMap(Map<int, int> chars) {
+  final sorted = chars.entries.toList()
+    ..sort((a, b) => a.key.compareTo(b.key));
+  final out = StringBuffer(
+      '/CIDInit /ProcSet findresource begin\n'
+      '12 dict begin\n'
+      'begincmap\n'
+      '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) '
+      '/Supplement 0 >> def\n'
+      '/CMapName /Adobe-Identity-UCS def\n'
+      '/CMapType 2 def\n'
+      '1 begincodespacerange\n'
+      '<0000> <ffff>\n'
+      'endcodespacerange\n');
+  for (var i = 0; i < sorted.length; i += 100) {
+    final block = sorted.skip(i).take(100).toList();
+    out.write('${block.length} beginbfchar\n');
+    for (final e in block) {
+      out.write('<${e.key.toRadixString(16).padLeft(4, '0')}> '
+          '<${e.value.toRadixString(16).padLeft(4, '0')}>\n');
+    }
+    out.write('endbfchar\n');
+  }
+  out.write('endcmap\n'
+      'CMapName currentdict /CMap defineresource pop\n'
+      'end\n'
+      'end');
+  return out.toString();
 }
 
 /* Reads the structure of one file for the tests: the pages of the
@@ -1565,16 +1662,79 @@ Uint8List stampAnnotsTask(
    annotations, never grows a duplicate. The callers stop
    tracking imported numbers: the bytes of the source own the
    truth, every seat of the file walks out. Top level, it walks
-   inside a compute isolate: pure bytes in, pure bytes out. */
+   inside a compute isolate: pure bytes in, pure bytes out.
+   Lot 313: the third seat carries the TrueType bytes of the
+   assets the wide runs asked ( the screen scans the runs, the
+   root bundle loads on the root isolate ), the runs read their
+   pieces here, the subsets of the fonts ride the update. */
 Uint8List stampAnnotsSaveTask(
-    (Uint8List, List<Map<String, dynamic>>) args) {
+    (Uint8List, List<Map<String, dynamic>>,
+        Map<String, Uint8List>) args) {
   final adds = <PdfAnnot>[];
   for (final m in args.$2) {
     final a = PdfAnnot.fromMap(m);
     if (a != null) adds.add(a);
   }
+  final embeds = <PdfFontEmbed>[];
+  if (args.$3.isNotEmpty) {
+    final enc = PdfTextEncoder(assets: args.$3);
+    for (final a in adds) {
+      _encodeWideRuns(enc, a);
+    }
+    embeds.addAll(enc.embeds());
+  }
   return stampAnnots(args.$1, adds,
-      removeNums: [for (final s in readAnnotSeats(args.$1)) s.key]);
+      removeNums: [for (final s in readAnnotSeats(args.$1)) s.key],
+      embeds: embeds);
+}
+
+/* lot 313: the pieces of the wide runs. The text of a run that
+   holds a character outside the single byte page reads entirely
+   in the fonts of the assets ( the law of the lot 173: no change
+   of font in the middle of a word, the Latin travels with the
+   CJK ), the pieces ride the run map ( 'pc', one list per line
+   of the run, one map per piece: the Latin keeps its face, the
+   glyphs keep their ids and their width ), the guard of two
+   hundred glyphs a line keeps the appearances lean. A run the
+   assets never dressed keeps the gap of always: the truth of
+   the words stays in /Contents and /RC, nothing drops silently
+   ( the encoder reports the missing families ). */
+void _encodeWideRuns(PdfTextEncoder enc, PdfAnnot a) {
+  if (a.runs == null) return;
+  for (final r in a.runs!) {
+    if (r['pc'] != null) continue;
+    final tx = r['tx'];
+    if (tx is! String) continue;
+    var wide = false;
+    for (final cp in tx.runes) {
+      if (cp != 0x0a && pdfCp1252(cp) < 0) {
+        wide = true;
+        break;
+      }
+    }
+    if (!wide) continue;
+    final lines = enc.encode(tx);
+    final pieces = <List<Map<String, dynamic>>>[];
+    var guard = 0;
+    for (final line in lines) {
+      final row = <Map<String, dynamic>>[];
+      for (final p in line.pieces) {
+        if (p.fontKey == null) {
+          row.add(<String, dynamic>{'t': p.latin});
+          continue;
+        }
+        if (guard + p.gids.length > 200) break;
+        guard += p.gids.length;
+        row.add(<String, dynamic>{
+          'k': p.fontKey,
+          'g': p.gids,
+          'w': p.widthEm,
+        });
+      }
+      pieces.add(row);
+    }
+    r['pc'] = pieces;
+  }
 }
 
 /* lot 241: the raw signature dictionaries of the file: every
@@ -1695,140 +1855,3 @@ Uint8List compressPdfTask(Uint8List src) {
           final s = find('endstream', parsed.srcStart);
           if (s < 0) continue;
           end = s + 9;
-        }
-        final eo = find('endobj', end);
-        if (eo < 0) continue;
-        ends[num] = eo + 6;
-      } else {
-        /* a plain object ends at its OWN endobj: the search must
-           stop there, the next endobj belongs to the neighbor
-           and would copy it twice */
-        final s = find('endobj', e.offset);
-        if (s < 0) continue;
-        ends[num] = s + 6;
-      }
-      gens[num] = e.gen;
-    }
-
-    /* pass 2: the bodies. The plain objects copy first, their
-       numbers keep their order, the offsets land as they write */
-    final out = BytesBuilder(copy: false);
-    out.add(Uint8List.fromList(
-        '%PDF-1.7\n%\xc7\xec\x8f\xa2\n'.codeUnits));
-    final offsets = <int, int>{};
-    final nums = ends.keys.toList()..sort();
-    for (final num in nums) {
-      offsets[num] = out.length;
-      out.add(Uint8List.sublistView(
-          b, pdf.xref[num]!.offset, ends[num]!));
-    }
-
-    /* pass 3: the new object streams, one per old parent that
-       still holds live children. The decoded content rides as it
-       was ( the header pairs name the original numbers, the
-       bodies never moved ), the flate of Dart squeezes it again */
-    final stmNew = <int, int>{};
-    var next = top;
-    for (final s in stmKids.keys) {
-      final obj = pdf.object(s);
-      if (obj is! _StreamObject) continue;
-      final z = Uint8List.fromList(ZLibCodec().encode(obj.data));
-      final n = obj.dict['N'] is int ? obj.dict['N'] as int : 0;
-      final first = obj.dict['First'] is int ? obj.dict['First'] as int : 0;
-      stmNew[s] = next;
-      /* the new object stream owns its row of the table too: a
-         type 1 at the offset it lands at, or its children ( the
-         type 2 rows that name it ) would point at a free seat */
-      offsets[next] = out.length;
-      out.add(Uint8List.fromList('$next 0 obj\n'
-          '<< /Type /ObjStm /N $n /First $first '
-          '/Length ${z.length} /Filter /FlateDecode >> stream\n'
-          .codeUnits));
-      out.add(z);
-      out.add(Uint8List.fromList('\nendstream\nendobj\n'.codeUnits));
-      next++;
-    }
-
-    /* pass 4: the xref stream. Every number up to the highest
-       owns one row of seven bytes ( the type, the offset, the
-       generation ), the rows travel as their Up differences, the
-       predictor the readers undo since lot 298 */
-    final total = next + 1;
-    final xrefNum = next;
-    next++;
-    final raw = Uint8List(total * 7);
-    Uint8List flated() {
-      final pred = Uint8List(total * 8);
-      final prev = Uint8List(7);
-      var pp = 0;
-      var rp = 0;
-      for (var r = 0; r < total; r++) {
-        pred[pp++] = 2;
-        for (var i = 0; i < 7; i++) {
-          pred[pp++] = (raw[rp + i] - prev[i]) & 0xff;
-          prev[i] = raw[rp + i];
-        }
-        rp += 7;
-      }
-      return Uint8List.fromList(ZLibCodec().encode(pred));
-    }
-    void cut(int pos, int width, int v) {
-      var n = v;
-      for (var i = width - 1; i >= 0; i--) {
-        raw[pos + i] = n & 0xff;
-        n >>= 8;
-      }
-    }
-
-    var pos = 0;
-    void row(int type, int f2, int f3) {
-      raw[pos] = type;
-      cut(pos + 1, 4, f2);
-      cut(pos + 5, 2, f3);
-      pos += 7;
-    }
-
-    row(0, 0, 0);
-    for (var num = 1; num < total; num++) {
-      if (num == xrefNum) {
-        /* the xref stream owns its own row: the offset lands once
-           the fixed point below settles ( the row lives inside the
-           stream, the stream starts at the offset the row names ) */
-        row(1, 0, 0);
-        continue;
-      }
-      final e = num < pdf.size ? pdf.xref[num] : null;
-      if (e != null && e.objstmNum > 0 && stmNew.containsKey(e.objstmNum)) {
-        row(2, stmNew[e.objstmNum]!, e.index);
-      } else if (offsets.containsKey(num)) {
-        row(1, offsets[num]!, gens[num] ?? 0);
-      } else {
-        row(0, 0, 0);
-      }
-    }
-    final root = pdf.trailer['Root'];
-    final info = pdf.trailer['Info'];
-    /* the rows filter and flate. The offset of the xref object
-       never moves: it is the position its header lands at, the
-       table writes that constant inside its own rows ( the
-       digits of /Length change the size of the head, never the
-       place it starts ) */
-    final xrefAt = out.length;
-    pos = xrefNum * 7;
-    row(1, xrefAt, 0);
-    final z = flated();
-    final dict = StringBuffer('<< /Type /XRef /Size $total /W [ 1 4 2 ] ');
-    if (root is PdfStampRef) dict.write('/Root ${root.num} 0 R ');
-    if (info is PdfStampRef) dict.write('/Info ${info.num} 0 R ');
-    dict.write('/Filter /FlateDecode /DecodeParms << /Columns 7 '
-        '/Predictor 12 >> /Length ${z.length} >> stream\n');
-    final head = '$xrefNum 0 obj\n${dict.toString()}';
-    out.add(Uint8List.fromList(head.codeUnits));
-    out.add(z);
-    out.add(Uint8List.fromList('\nendstream\nendobj\n'.codeUnits));
-    out.add(Uint8List.fromList('startxref\n$xrefAt\n%%EOF\n'.codeUnits));
-    return out.toBytes();
-  } catch (_) {
-    return src;
-  }
-}

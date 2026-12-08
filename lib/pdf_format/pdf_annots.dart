@@ -1,4 +1,3 @@
-/* The native annotations of PDF files ( lot 236 ), shared by the
    render worker and the editor: the
    objects of the /Annots arrays of the pages, the true annotations
    of ISO 32000. Every reader lists them in its comment panel, they
@@ -15,7 +14,7 @@ import 'dart:convert';
 import 'dart:math' show Random;
 
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
-    show pdfCp1252;
+    show pdfCp1252, pdfFontResourceName;
 import 'package:lestang_outils/pdf_format/pdf_names.dart';
 
 /// The subtypes the editor writes ( ISO 32000-1, table 170 ).
@@ -670,7 +669,13 @@ List<double> _defaultColor(PdfAnnotSubtype s) {
 /// generates appearances itself ( PDF/A asks for it ). The stream
 /// draws inside the /Rect frame, PDF page coordinates ( y up ).
 /// The link annotations carry none ( an invisible hot zone ).
-String buildAppearanceObject(PdfAnnot a) {
+/// Lot 313: the wide runs ( the words outside the single byte
+/// page ) paint their glyphs in the embedded fonts, [fontNums]
+/// carries the object number of every family of the save, the
+/// resources of the appearance reference them beside the faces
+/// of the base font.
+String buildAppearanceObject(PdfAnnot a,
+    {Map<String, int> fontNums = const {}}) {
   final r = a.rect;
   final l = r[0] < r[2] ? r[0] : r[2];
   final b = r[1] < r[3] ? r[1] : r[3];
@@ -735,7 +740,13 @@ String buildAppearanceObject(PdfAnnot a) {
     case PdfAnnotSubtype.freeText:
       /* lot 312: the four faces of the base font answer the runs
          ( bold, oblique, both ), every reader owns them without
-         an embed */
+         an embed. Lot 313: the fonts of the wide runs join them,
+         every appearance of the save shares the same objects */
+      final embedsRes = StringBuffer();
+      for (final e in fontNums.entries) {
+        embedsRes
+            .write('/${pdfFontResourceName(e.key)} ${e.value} 0 R ');
+      }
       resources = '<< /Font << '
           '/Helv << /Type /Font /Subtype /Type1 '
           '/BaseFont /Helvetica >> '
@@ -745,7 +756,7 @@ String buildAppearanceObject(PdfAnnot a) {
           '/BaseFont /Helvetica-Oblique >> '
           '/Helv-BoldOblique << /Type /Font /Subtype /Type1 '
           '/BaseFont /Helvetica-BoldOblique >> '
-          '>> >>';
+          '$embedsRes>> >>';
       body = _freeTextBody(a, l, t, h, c);
       break;
     case PdfAnnotSubtype.ink:
@@ -905,11 +916,29 @@ String _freeTextBody(
   final lines = <List<Map<String, dynamic>>>[
     <Map<String, dynamic>>[]
   ];
-  void addSeg(Map<String, dynamic> r, String words) {
-    if (words.isEmpty) return;
+  void addSeg(Map<String, dynamic> r, String words,
+      List<Map<String, dynamic>>? pieces) {
+    if (words.isEmpty && (pieces == null || pieces.isEmpty)) return;
     final seg = Map<String, dynamic>.of(r);
     seg['tx'] = words;
+    seg['pc'] = pieces;
     lines.last.add(seg);
+  }
+
+  /* lot 313: the pieces of one line of a run ( the 'pc' the save
+     shaped, one list per line of the run, one map per piece ):
+     the latin keeps its face, the glyphs carry their ids */
+  List<Map<String, dynamic>>? piecesOf(dynamic raw) {
+    if (raw is! List) return null;
+    final out = <Map<String, dynamic>>[];
+    for (final p in raw) {
+      if (p is Map<String, dynamic>) {
+        out.add(p);
+      } else if (p is Map) {
+        out.add(Map<String, dynamic>.from(p));
+      }
+    }
+    return out.isEmpty ? null : out;
   }
 
   if (a.runs != null && a.runs!.isNotEmpty) {
@@ -917,13 +946,20 @@ String _freeTextBody(
       final tx = r['tx'];
       if (tx is! String) continue;
       final parts = tx.split('\n');
+      final runPieces = r['pc'] is List ? r['pc'] as List : null;
       for (var i = 0; i < parts.length; i++) {
         if (i > 0) lines.add(<Map<String, dynamic>>[]);
         /* the words of a line longer than the guard never bloat
            the appearance, the readers own the wrap */
         final words =
             parts[i].length > 200 ? parts[i].substring(0, 200) : parts[i];
-        addSeg(r, words);
+        addSeg(
+            r,
+            words,
+            runPieces == null
+                ? null
+                : piecesOf(
+                    i < runPieces.length ? runPieces[i] : null));
       }
     }
   } else {
@@ -932,7 +968,7 @@ String _freeTextBody(
       if (!first) lines.add(<Map<String, dynamic>>[]);
       first = false;
       addSeg(const <String, dynamic>{},
-          line.length > 200 ? line.substring(0, 200) : line);
+          line.length > 200 ? line.substring(0, 200) : line, null);
     }
   }
 
@@ -948,13 +984,57 @@ String _freeTextBody(
       final size = sup ? fsRun * 0.662 : fsRun;
       final baseline = sup ? y + fsRun * 0.33 : y;
       final ink = r['c'] is int ? _rgbOfMarkColor(r['c'] as int) : c;
-      final advance = _helvAdvance(painted, size);
-      if (painted.isNotEmpty) {
-        sb.write('${pdfNum(ink[0])} ${pdfNum(ink[1])} '
-            '${pdfNum(ink[2])} rg '
-            'BT /${_helvFace(r['b'] == 1, r['i'] == 1)} '
-            '${pdfNum(size)} Tf ${pdfNum(x)} ${pdfNum(baseline)} '
-            'Td ${pdfWinAnsiString(painted)} Tj ET ');
+      /* lot 313: the wide runs read their pieces, the glyphs paint
+         in the embedded font of the save ( regular only, the
+         bold and the oblique stay the truth of /RC the way the
+         other editors leave it ), the latin pieces keep their
+         face of the base font, the advance of every piece walks
+         the cursor and the rules */
+      final pieces = r['pc'] as List?;
+      final double advance;
+      if (pieces != null && pieces.isNotEmpty) {
+        var px = x;
+        for (final raw in pieces) {
+          if (raw is! Map) continue;
+          final pk = raw['k'];
+          final pg = raw['g'];
+          if (pk is String && pg is List) {
+            final gids = <int>[
+              for (final g in pg)
+                if (g is int) g
+            ];
+            if (gids.isEmpty) continue;
+            final gw =
+                raw['w'] is num ? (raw['w'] as num).toDouble() : 1.0;
+            sb.write('${pdfNum(ink[0])} ${pdfNum(ink[1])} '
+                '${pdfNum(ink[2])} rg '
+                'BT /${pdfFontResourceName(pk)} '
+                '${pdfNum(size)} Tf ${pdfNum(px)} ${pdfNum(baseline)} '
+                'Td ${_gidsHex(gids)} Tj ET ');
+            px += gw * size;
+          } else if (raw['t'] is String) {
+            final words = raw['t'] as String;
+            if (words.isNotEmpty) {
+              sb.write('${pdfNum(ink[0])} ${pdfNum(ink[1])} '
+                  '${pdfNum(ink[2])} rg '
+                  'BT /${_helvFace(r['b'] == 1, r['i'] == 1)} '
+                  '${pdfNum(size)} Tf ${pdfNum(px)} '
+                  '${pdfNum(baseline)} Td '
+                  '${pdfWinAnsiString(words)} Tj ET ');
+            }
+            px += _helvAdvance(words, size);
+          }
+        }
+        advance = px - x;
+      } else {
+        advance = _helvAdvance(painted, size);
+        if (painted.isNotEmpty) {
+          sb.write('${pdfNum(ink[0])} ${pdfNum(ink[1])} '
+              '${pdfNum(ink[2])} rg '
+              'BT /${_helvFace(r['b'] == 1, r['i'] == 1)} '
+              '${pdfNum(size)} Tf ${pdfNum(x)} ${pdfNum(baseline)} '
+              'Td ${pdfWinAnsiString(painted)} Tj ET ');
+        }
       }
       /* the underline and the strike draw their rule as a filled
          rect under and over the baseline, the width of the run
@@ -978,4 +1058,16 @@ String _freeTextBody(
   }
   sb.write('Q');
   return sb.toString();
+}
+
+/* lot 313: the ids of the glyphs as the hex string of the
+   appearance, the Identity-H encoding of the embedded fonts
+   reads every id as its four hex digits */
+String _gidsHex(List<int> gids) {
+  final out = StringBuffer('<');
+  for (final gid in gids) {
+    out.write(gid.toRadixString(16).padLeft(4, '0'));
+  }
+  out.write('>');
+  return out.toString();
 }

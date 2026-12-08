@@ -1,4 +1,3 @@
-/* Lot 287: the annotations of the v2 editor: the metadata module,
    the mark to annotation converter, the store of the overlay and
    the incremental write of the stamper.
    SPDX-License-Identifier: MIT. */
@@ -418,14 +417,14 @@ void main() {
     /* the idempotent save reads the seats itself, drops them all
        ( the sticky seat too, the store owns every mark ) and
        writes the typewriter back exactly once */
-    final saved = stampAnnotsSaveTask((legacy, [annot.toMap()]));
+    final saved = stampAnnotsSaveTask((legacy, [annot.toMap()], const {}));
     var seats = readAnnotSeats(saved);
     expect(seats.length, 1, reason: 'the old seats dropped, one mark back');
     expect(seats[0].value.subtype, PdfAnnotSubtype.freeText);
     expect(seats[0].value.contents, 'Bonjour');
     /* the save of the saved file answers the same shape: the
        walk is a fixpoint, no doubling ever grows again */
-    final again = stampAnnotsSaveTask((saved, [annot.toMap()]));
+    final again = stampAnnotsSaveTask((saved, [annot.toMap()], const {}));
     seats = readAnnotSeats(again);
     expect(seats.length, 1);
     expect(seats[0].value.contents, 'Bonjour');

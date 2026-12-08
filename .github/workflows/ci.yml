@@ -1,4 +1,3 @@
-# CI of Lestang Outils ( lot 147, the trigger of the lot 206nonier ):
 # on every push and pull request on main, plus every push of the
 # working branch pdf-162, the analyzer and the test suite run on a
 # fresh Linux runner, like the big teams do. The lot 206nonier
@@ -11,9 +10,9 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291 and 311-312 answer
-    # on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312]
+    # the working branches of the lots 287-291, 311-312 and 313
+    # answer on every push too, the PC of Olivier may be off
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313]
   pull_request:
     branches: [main]
 
