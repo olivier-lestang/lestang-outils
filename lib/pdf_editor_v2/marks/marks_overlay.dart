@@ -60,9 +60,9 @@ class _MarksOverlayState extends State<MarksOverlay> {
 
   bool get _canMove => widget.tool == 'select' && widget.selected >= 0;
 
-  double _px(Offset o) => o.localPosition.dx * _fx;
+  double _px(Offset o) => o.dx * _fx;
 
-  double _py(Offset o) => o.localPosition.dy * _fy;
+  double _py(Offset o) => o.dy * _fy;
 
   @override
   Widget build(BuildContext context) {

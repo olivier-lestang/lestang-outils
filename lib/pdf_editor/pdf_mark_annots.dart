@@ -34,8 +34,7 @@ List<double> quadOf(double x, double y, double w, double h, double pageH) => [
 /// The flat run of points flipped to the PDF frame.
 List<double> flipPoints(List<double> pts, double pageH) => [
       for (var i = 0; i + 1 < pts.length; i += 2)
-        pts[i],
-        flipY(pts[i + 1], pageH),
+        ...[pts[i], flipY(pts[i + 1], pageH)],
     ];
 
 /// The /Rect of a run of points, grown by the stroke so a flat
