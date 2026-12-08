@@ -66,17 +66,17 @@ void main() {
     expect(m.author, 'Olivier');
     expect(m.created, startsWith('D:20261208'));
     expect(m.modified, m.created);
-    expect(
-        RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-            .hasMatch(m.nm),
-        isTrue);
+    final uuid = RegExp('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}'
+        '-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+    expect(uuid.hasMatch(m.nm), isTrue);
   });
 
   test('the store walks add, undo, redo, erase, move and text', () {
     final s = MarksStore(author: 'Olivier');
     s.add(PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 0, y: 0, w: 30, h: 40));
-    s.add(PdfMarkModel(type: PdfMarkType.text, page: 1, x: 50, y: 50, text: 'hi'));
+    s.add(PdfMarkModel(
+        type: PdfMarkType.text, page: 1, x: 50, y: 50, text: 'hi'));
     expect(s.count, 2);
     expect(s.selected, 1);
     expect(s.marks[0].author, 'Olivier');
@@ -144,7 +144,8 @@ void main() {
     expect(r.flags, 4);
 
     final a = annotFromMark(
-        PdfMarkModel(type: PdfMarkType.arrow, page: 1, points: const [0, 0, 50, 0]),
+        PdfMarkModel(
+            type: PdfMarkType.arrow, page: 1, points: const [0, 0, 50, 0]),
         pageW: 200, pageH: 100, meta: meta);
     expect(a.subtype, PdfAnnotSubtype.line);
     expect(a.line, [0, 100, 50, 100]);
@@ -160,13 +161,15 @@ void main() {
     ]);
 
     final h = annotFromMark(
-        PdfMarkModel(type: PdfMarkType.highlight, page: 1, x: 5, y: 6, w: 20, h: 8),
+        PdfMarkModel(
+            type: PdfMarkType.highlight, page: 1, x: 5, y: 6, w: 20, h: 8),
         pageW: 200, pageH: 100, meta: meta);
     expect(h.subtype, PdfAnnotSubtype.highlight);
     expect(h.quadPoints, [5, 94, 25, 94, 5, 86, 25, 86]);
 
     final t = annotFromMark(
-        PdfMarkModel(type: PdfMarkType.text, page: 1, x: 7, y: 8, text: 'Bonjour'),
+        PdfMarkModel(
+            type: PdfMarkType.text, page: 1, x: 7, y: 8, text: 'Bonjour'),
         pageW: 200, pageH: 100, meta: meta);
     expect(t.subtype, PdfAnnotSubtype.freeText);
     expect(t.contents, 'Bonjour');
