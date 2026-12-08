@@ -11,9 +11,9 @@ import 'package:lestang_outils/pdf_editor/pdf_marks.dart';
 void main() {
   test('annotRgb splits 0xRRGGBB into the /C array', () {
     expect(annotRgb(0xffdc2626), [0xdc / 255.0, 0x26 / 255.0, 0x26 / 255.0]);
-    expect(annotRgb(0xff000000), [1.0, 0.0, 0.0]);
-    expect(annotRgb(0xff00ff00), [0.0, 1.0, 0.0]);
-    expect(annotRgb(0xff0000ff), [0.0, 0.0, 1.0]);
+    expect(annotRgb(0xff0000), [1.0, 0.0, 0.0]);
+    expect(annotRgb(0x00ff00), [0.0, 1.0, 0.0]);
+    expect(annotRgb(0x0000ff), [0.0, 0.0, 1.0]);
   });
 
   test('flipY walks the frame from y down to y up', () {

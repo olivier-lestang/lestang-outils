@@ -11,7 +11,8 @@ import 'pdf_annot_meta.dart';
 import 'pdf_annots.dart';
 import 'pdf_marks.dart';
 
-/// 0xRRGGBB to the /C array [ r g b ] of the file ( 0..1 ).
+/// 0xAARRGGBB ( the alpha is dropped, the marks wear ARGB ) to
+/// the /C array [ r g b ] of the file ( 0..1 ).
 List<double> annotRgb(int color) => [
       ((color >> 16) & 0xff) / 255.0,
       ((color >> 8) & 0xff) / 255.0,
