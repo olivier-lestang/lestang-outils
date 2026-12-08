@@ -19,8 +19,8 @@ import 'page_nav.dart';
 import 'tool_chip.dart';
 import 'zoom_control.dart';
 
-/// The height of the status bar.
-const kStatusBarHeight = 28.0;
+/// The height of the status bar ( the mockup: 45 px, lot 294 ).
+const kStatusBarHeight = 45.0;
 
 /// The status bar of the editor window.
 class PdfStatusBar extends StatelessWidget {
@@ -95,7 +95,7 @@ class PdfStatusBar extends StatelessWidget {
 
   Widget _sep(RibbonPalette p) => Container(
       width: 1,
-      height: 16,
+      height: 24,
       margin: const EdgeInsets.symmetric(horizontal: 7),
       color: p.border);
 }

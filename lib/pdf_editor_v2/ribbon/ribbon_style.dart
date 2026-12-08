@@ -86,6 +86,11 @@ const double kRibbonButtonHoverHeight = 74.0;
 /// The width of a big button.
 const double kRibbonBigButtonWidth = 72.0;
 
+/// The square icon zone of a big button ( lot 294 ): fixed on both
+/// axes, aligned at the top of the button, the icon centered in it,
+/// so the first label line of every button sits on the same row.
+const double kRibbonIconZone = 30.0;
+
 /// The width of the chevron half of a split button.
 const double kRibbonChevronWidth = 22.0;
 

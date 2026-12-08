@@ -62,3 +62,21 @@ TextStyle ts(double size,
         fontWeight: weight,
         color: color,
         letterSpacing: letterSpacing);
+
+/// The largest text scale the chrome accepts ( lot 294 ): the system
+/// zoom enlarges the text, a runaway zoom never breaks the layout.
+const double kMaxTextScale = 1.4;
+
+/* Flutter paints text as vectors at the physical resolution of the
+   screen ( devicePixelRatio ), so a logical pixel is always crisp,
+   whatever the DPI; this helper only makes the SIZE follow the
+   accessibility zoom of the system, clamped to [ kMaxTextScale ]. */
+/// One text style in one call, scaled by the system text scale:
+/// `tsScaled(context, kFsBody, weight: FontWeight.w600)`.
+TextStyle tsScaled(BuildContext context, double size,
+        {FontWeight? weight, Color? color, double? letterSpacing}) {
+  final scale =
+      MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, kMaxTextScale);
+  return ts(size * scale,
+      weight: weight, color: color, letterSpacing: letterSpacing);
+}

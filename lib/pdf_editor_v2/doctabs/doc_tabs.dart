@@ -59,23 +59,80 @@ class DocTabs extends StatelessWidget {
   }
 
   Widget _dtab(RibbonPalette p, Translator t, DocTabData d, bool on, int i) {
-    return InkWell(
-      onTap: () => onSelect(i),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 220),
-        margin: const EdgeInsets.only(right: 2, top: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: on ? p.chrome : null,
-          border: Border.all(color: p.border),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+    return _DocTab(
+      data: d,
+      active: on,
+      translator: t,
+      palette: p,
+      onSelect: () => onSelect(i),
+      onClose: () => onClose(i),
+    );
+  }
+
+  Widget _add(RibbonPalette p, Translator t) {
+    return Tooltip(
+      message: t('pdf-v2-dtab-nouveau'),
+      child: InkWell(
+        onTap: onAdd,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: Icon(Icons.add, size: 15, color: p.text2),
         ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            height: 2,
-            color: on ? p.accent : Colors.transparent,
+      ),
+    );
+  }
+}
+
+/// One document tab ( lot 294 ): the hover tints the tab like the
+/// mockup, the active tab wears the accent bar at its BOTTOM.
+class _DocTab extends StatefulWidget {
+  const _DocTab({
+    required this.data,
+    required this.active,
+    required this.translator,
+    required this.palette,
+    required this.onSelect,
+    required this.onClose,
+  });
+
+  final DocTabData data;
+  final bool active;
+  final Translator translator;
+  final RibbonPalette palette;
+  final VoidCallback onSelect;
+  final VoidCallback onClose;
+
+  @override
+  State<_DocTab> createState() => _DocTabState();
+}
+
+class _DocTabState extends State<_DocTab> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final t = widget.translator;
+    final d = widget.data;
+    final on = widget.active;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: InkWell(
+        onTap: widget.onSelect,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 220),
+          margin: const EdgeInsets.only(right: 2, top: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: on ? p.chrome : _hover ? p.accentSoft : null,
+            border: Border.all(color: p.border),
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(6)),
           ),
-          Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.picture_as_pdf, size: 13, color: p.accent),
             const SizedBox(width: 6),
             Flexible(
@@ -101,7 +158,7 @@ class DocTabs extends StatelessWidget {
             ],
             const SizedBox(width: 4),
             InkWell(
-              onTap: () => onClose(i),
+              onTap: widget.onClose,
               borderRadius: BorderRadius.circular(3),
               child: Padding(
                 padding: const EdgeInsets.all(2),
@@ -112,22 +169,15 @@ class DocTabs extends StatelessWidget {
               ),
             ),
           ]),
+          /* lot 294: the accent bar of the active tab sits at the
+             BOTTOM of the tab, like the mockup */
+          Container(
+            height: 2,
+            color: on ? p.accent : Colors.transparent,
+          ),
         ]),
-      ),
-    );
-  }
-
-  Widget _add(RibbonPalette p, Translator t) {
-    return Tooltip(
-      message: t('pdf-v2-dtab-nouveau'),
-      child: InkWell(
-        onTap: onAdd,
-        borderRadius: BorderRadius.circular(4),
-        child: Padding(
-          padding: const EdgeInsets.all(5),
-          child: Icon(Icons.add, size: 15, color: p.text2),
+          ),
         ),
-      ),
-    );
+      );
   }
 }

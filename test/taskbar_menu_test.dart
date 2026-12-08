@@ -11,7 +11,7 @@ void main() {
     final menu = taskbarMenuOf(Translator('fr'), const []);
     expect(menu, hasLength(3));
     expect(menu[0].label, 'Récent');
-    expect(menu[1].label, 'Outil');
+    expect(menu[1].label, 'Outils');
     expect(menu[2].label, 'PDF');
   });
 

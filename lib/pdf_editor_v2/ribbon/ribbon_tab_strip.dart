@@ -62,27 +62,66 @@ class RibbonTabStrip extends StatelessWidget {
   }
 
   Widget _tab(String label, bool active, VoidCallback onTap, RibbonPalette p) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-      child: Container(
-        height: 31,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: active ? p.chrome : null,
-          border: Border(
-            bottom: BorderSide(
-              color: active ? p.accent : Colors.transparent,
-              width: 2.5,
+    return _StripTab(
+        label: label, active: active, onTap: onTap, palette: p);
+  }
+}
+
+/// One tab of the strip ( lot 294 ): the hover tints the tab like
+/// the mockup, the active tab keeps its accent underline.
+class _StripTab extends StatefulWidget {
+  const _StripTab({
+    required this.label,
+    required this.active,
+    required this.onTap,
+    required this.palette,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final RibbonPalette palette;
+
+  @override
+  State<_StripTab> createState() => _StripTabState();
+}
+
+class _StripTabState extends State<_StripTab> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final active = widget.active;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+        child: Container(
+          height: 31,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: active
+                ? p.chrome
+                : _hover
+                    ? p.accentSoft
+                    : null,
+            border: Border(
+              bottom: BorderSide(
+                color: active ? p.accent : Colors.transparent,
+                width: 2.5,
+              ),
             ),
           ),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: ts(kFsLabel,
-              weight: active ? FontWeight.w600 : FontWeight.normal,
-              color: active ? p.accent : p.text2),
+          alignment: Alignment.center,
+          child: Text(
+            widget.label,
+            style: tsScaled(context, kFsLabel,
+                weight: active ? FontWeight.w600 : FontWeight.normal,
+                color: active ? p.accent : p.text2),
+          ),
         ),
       ),
     );

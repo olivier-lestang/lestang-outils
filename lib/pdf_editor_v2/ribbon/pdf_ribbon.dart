@@ -72,7 +72,9 @@ class _PdfRibbonState extends State<PdfRibbon> {
           onOpenFile: widget.onOpenFile,
         ),
         Container(
-          height: kRibbonHeight,
+          /* lot 294: no fixed height, the categories wrap on the
+             next row when the window narrows, like the mockup */
+          constraints: const BoxConstraints(minHeight: kRibbonHeight),
           decoration: BoxDecoration(
             color: p.chrome,
             border: Border(bottom: BorderSide(color: p.borderStrong)),
@@ -83,23 +85,19 @@ class _PdfRibbonState extends State<PdfRibbon> {
               final modes =
                   computeCategoryModes(constraints.maxWidth, spec.categories);
               _logModes(modes);
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < spec.categories.length; i++)
-                      RibbonCategoryWidget(
-                        category: spec.categories[i],
-                        mode: modes[i],
-                        last: i == spec.categories.length - 1,
-                        translator: widget.translator,
-                        palette: p,
-                        state: widget.state,
-                        actions: widget.actions,
-                      ),
-                  ],
-                ),
+              return Wrap(
+                children: [
+                  for (var i = 0; i < spec.categories.length; i++)
+                    RibbonCategoryWidget(
+                      category: spec.categories[i],
+                      mode: modes[i],
+                      last: i == spec.categories.length - 1,
+                      translator: widget.translator,
+                      palette: p,
+                      state: widget.state,
+                      actions: widget.actions,
+                    ),
+                ],
               );
             },
           ),

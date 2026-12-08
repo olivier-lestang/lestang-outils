@@ -841,6 +841,16 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
          -apple-system of the site ( lot 136 ) */
       /* the theme is read from the two instances built once above */
       theme: light ? _lightTheme : _darkTheme,
+      /* lot 294: the system text zoom applies to every text of the
+         app by default ( Flutter scales all Text through the
+         MediaQuery ); the builder only clamps it so a runaway
+         accessibility zoom never breaks the chrome */
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+            textScaler: MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: kMaxTextScale)),
+        child: child!,
+      ),
       home: AppScope(
         translator: translator,
         memory: _memoryCtl,

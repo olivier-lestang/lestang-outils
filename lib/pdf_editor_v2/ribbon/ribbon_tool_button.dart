@@ -214,7 +214,21 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
     final button = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: widget.spec.kind == RibbonButtonKind.split && !compact
+      /* lot 294: the tooltip only when the label is not shown ( the
+         compact modes ); when label and tooltip are the same string
+         the tooltip stays hidden */
+      child: !compact && widget.spec.kind != RibbonButtonKind.stack
+          ? _splitOrFace(child, compact)
+          : Tooltip(
+              message: widget.label,
+              child: _splitOrFace(child, compact)),
+    );
+    return button;
+  }
+
+  Widget _splitOrFace(Widget child, bool compact) {
+    final p = widget.palette;
+    return widget.spec.kind == RibbonButtonKind.split && !compact
           ? Row(mainAxisSize: MainAxisSize.min, children: [
               child,
               SizedBox(
@@ -232,9 +246,7 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
                 ),
               ),
             ])
-          : child,
-    );
-    return Tooltip(message: widget.label, child: button);
+          : child;
   }
 
   /// The face of the button: the tap, the hover block and the icon
@@ -248,34 +260,49 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
       onTap: widget.enabled ? widget.onTap : null,
       borderRadius: BorderRadius.circular(6),
       child: Container(
+        /* lot 294: the border is always there, transparent at rest:
+           the hover block then changes color only, never size, the
+           buttons to the right never shift */
         padding: compact
             ? null
-            : const EdgeInsets.symmetric(horizontal: 4),
-        decoration: block && widget.enabled
-            ? BoxDecoration(
-                color: p.accentSoft,
-                border: Border.all(color: p.accentBorder),
-                borderRadius: BorderRadius.circular(6),
-              )
-            : null,
+            : const EdgeInsets.fromLTRB(4, 8, 4, 2),
+        decoration: BoxDecoration(
+          color:
+              block && widget.enabled ? p.accentSoft : Colors.transparent,
+          border: Border.all(
+              color: block && widget.enabled
+                  ? p.accentBorder
+                  : Colors.transparent),
+          borderRadius: BorderRadius.circular(6),
+        ),
         child: compact
             ? Icon(ribbonIcon(widget.spec.icon),
                 size: iconSize, color: color)
             : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                /* lot 294: the gabarit, the icon zone is a fixed
+                   square aligned at the top of the button, the icon
+                   centered in it, the first label line of every
+                   button on the same row */
+                mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  Icon(ribbonIcon(widget.spec.icon),
-                      size: iconSize, color: color),
+                  SizedBox(
+                    width: kRibbonIconZone,
+                    height: kRibbonIconZone,
+                    child: Center(
+                      child: Icon(ribbonIcon(widget.spec.icon),
+                          size: iconSize, color: color),
+                    ),
+                  ),
                   const SizedBox(height: 3),
                   ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(maxWidth: kRibbonBigButtonWidth),
+                    constraints: const BoxConstraints(
+                        maxWidth: kRibbonBigButtonWidth - 8),
                     child: Text(
                       widget.label,
                       maxLines: 2,
                       softWrap: true,
                       textAlign: TextAlign.center,
-                      style: ts(kFsCaption, color: color),
+                      style: tsScaled(context, kFsCaption, color: color),
                     ),
                   ),
                 ],
@@ -288,18 +315,23 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
   Widget _stackButton(RibbonPalette p) {
     return SizedBox(
       width: 92,
-      height: 38,
+      height: 34, /* lot 294: 2x34 + 6 = 74, the big button height */
       child: InkWell(
         onTap: widget.enabled ? widget.onTap : null,
         borderRadius: BorderRadius.circular(6),
         child: Container(
-          decoration: _hover && widget.enabled
-              ? BoxDecoration(
-                  color: p.accentSoft,
-                  border: Border.all(color: p.accentBorder),
-                  borderRadius: BorderRadius.circular(6),
-                )
-              : null,
+          /* the border is always there, transparent at rest ( lot
+             294 ): the hover never changes the size of the button */
+          decoration: BoxDecoration(
+            color: _hover && widget.enabled
+                ? p.accentSoft
+                : Colors.transparent,
+            border: Border.all(
+                color: _hover && widget.enabled
+                    ? p.accentBorder
+                    : Colors.transparent),
+            borderRadius: BorderRadius.circular(6),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(children: [
             Icon(ribbonIcon(widget.spec.icon),

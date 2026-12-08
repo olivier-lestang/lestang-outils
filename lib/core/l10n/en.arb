@@ -11,7 +11,7 @@
   "@tache-recent": {
     "description": "the recent files section of the right click menu of the app icon"
   },
-  "tache-outil": "Tool",
+  "tache-outil": "Tools",
   "@tache-outil": {
     "description": "the daily tools section of the right click menu of the app icon"
   },

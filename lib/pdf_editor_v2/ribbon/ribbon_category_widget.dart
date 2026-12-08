@@ -70,13 +70,10 @@ class RibbonCategoryWidget extends StatelessWidget {
           : BoxDecoration(
               border: Border(
                   right: BorderSide(color: p.border))),
-      child: ClipRect(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topCenter,
-          child: content,
-        ),
-      ),
+      /* lot 294: no FittedBox scaleDown, it squished and cut the
+         buttons on narrow windows; the buttons keep their gabarit,
+         the strip wraps instead */
+      child: content,
     );
   }
 
