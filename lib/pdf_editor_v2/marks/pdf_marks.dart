@@ -272,6 +272,26 @@ class PdfMarkModel {
         py >= y - pad &&
         py <= y + h + pad;
   }
+
+  /* lot 311: the deep copy of the undo snapshots of the page
+     operations: the points walk into a fresh list, a snapshot
+     never shares a mutable list with the stage */
+  PdfMarkModel cloneMark() => PdfMarkModel(
+        type: type,
+        page: page,
+        x: x,
+        y: y,
+        w: w,
+        h: h,
+        points: List.of(points),
+        text: text,
+        color: color,
+        fontSize: fontSize,
+        dashed: dashed,
+        author: author,
+        created: created,
+        modified: modified,
+      );
 }
 
 /* Un-rotates one mark of the display frame back into the base

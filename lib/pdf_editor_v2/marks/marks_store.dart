@@ -496,6 +496,27 @@ class MarksStore {
     _multi.clear();
     _snapIdxs = const [];
     _snapModels = const [];
+    importedNums.clear();
+  }
+
+  /* Lot 311: the undo of a page operation puts the whole mark
+     list back. The snapshot owns deep copies, the store takes
+     them as its own; the undo stacks empty ( their indices point
+     into a list that no longer exists ) and the seats the
+     import once read belong to the file the walk left behind:
+     the idempotent save reads the seats of the CURRENT file
+     itself, the numbers never matter again. */
+  void restore(List<PdfMarkModel> ms) {
+    _marks
+      ..clear()
+      ..addAll(ms);
+    _ops.clear();
+    _redo.clear();
+    _selected = -1;
+    _multi.clear();
+    _snapIdxs = const [];
+    _snapModels = const [];
+    importedNums.clear();
   }
 
   /* The one copy the remaps share: every field of the mark rides

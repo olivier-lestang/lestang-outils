@@ -464,4 +464,23 @@ void main() {
        longer exists: the walk empties the stacks */
     expect(s.undo(), isFalse);
   });
+
+  /* lot 311: the deep copy the undo snapshots of the page
+     operations own */
+  test('cloneMark copies every field, the points own a fresh list', () {
+    const m = PdfMarkModel(
+        type: PdfMarkType.freehand,
+        page: 2,
+        x: 1, y: 2, w: 3, h: 4,
+        points: [5, 6],
+        text: 'hello',
+        author: 'Ada');
+    final c = m.cloneMark();
+    expect(c.type, PdfMarkType.freehand);
+    expect(c.page, 2);
+    expect(c.points, [5, 6]);
+    expect(identical(c.points, m.points), isFalse);
+    expect(c.text, 'hello');
+    expect(c.author, 'Ada');
+  });
 }
