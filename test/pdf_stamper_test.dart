@@ -273,7 +273,10 @@ void main() {
     /* the appearance paints the glyphs and names the font */
     expect(tail.contains('0 0.1412 0.3725 rg BT /LsUNotoSansSC 14 '
         'Tf 12 36.2000 Td <004d004e> Tj ET '), true);
-    expect(tail.contains('/LsUNotoSansSC 9 0 R'), true);
+    /* the fixture keeps its objects under 8: the seats of the
+       fonts grow from 8 ( the code allocates them at pdf.size,
+       the xref holds no seat 8 ) */
+    expect(tail.contains('/LsUNotoSansSC 8 0 R'), true);
   });
 
   /* lot 313: the save task shapes the wide runs itself, the
