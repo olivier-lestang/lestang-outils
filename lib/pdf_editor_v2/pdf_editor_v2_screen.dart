@@ -394,7 +394,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     await _saveBytes(base + '.pdf', bytes);
   }
 
- => save();
+  @override
+  Future<void> saveAs() => save();
 
   /* the save and the share wear one semantics ( lot 256 ): on the
      mobile the shared helper routes the bytes through the system
