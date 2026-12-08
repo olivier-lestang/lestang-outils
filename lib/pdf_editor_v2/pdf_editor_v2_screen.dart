@@ -517,7 +517,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   Future<void> exportJpeg() async => _notWired('exportJpeg');
 
   @override
-  @override
+$1  @override
+$1
   void undoMark() {
     final d = _doc;
     if (d == null || !d.marks.canUndo) return;
@@ -526,7 +527,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   }
 
   @override
-  @override
+$1  @override
+$1
   void redoMark() {
     final d = _doc;
     if (d == null || !d.marks.canRedo) return;
