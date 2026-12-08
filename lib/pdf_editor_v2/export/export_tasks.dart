@@ -12,7 +12,7 @@ import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;
 
-import '../pdf_editor/pdf_pdfa.dart';
+import '../../pdf_editor/pdf_pdfa.dart';
 
 /// Re-encodes the JPEGs of the worker at [quality]: the worker
 /// encodes its renders at 80, a quality of 80 keeps the bytes as

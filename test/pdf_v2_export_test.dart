@@ -18,13 +18,13 @@ Uint8List tinyJpeg() {
 void main() {
   test('compressTask assembles a PDF from jpegs and point sizes',
       () async {
-    final bytes = await compressTask([
-      tinyJpeg(),
-      tinyJpeg(),
-    ], [
-      [595.0, 842.0],
-      [842.0, 595.0],
-    ]);
+    final bytes = await compressTask((
+      [tinyJpeg(), tinyJpeg()],
+      [
+        [595.0, 842.0],
+        [842.0, 595.0],
+      ],
+    ));
     expect(bytes.sublist(0, 5), [0x25, 0x50, 0x44, 0x46, 0x2d]); // %PDF-
     expect(bytes.length, greaterThan(500));
     final text = String.fromCharCodes(bytes);
@@ -32,15 +32,18 @@ void main() {
   });
 
   test('compressTask tolerates a missing size ( A4 fallback )', () async {
-    final bytes = await compressTask([tinyJpeg()], const []);
+    final bytes = await compressTask(([tinyJpeg()], const []));
     expect(bytes.sublist(0, 5), [0x25, 0x50, 0x44, 0x46, 0x2d]);
   });
 
   test('pdfaTask assembles a PDF/A archive with its title', () async {
-    final bytes = await pdfaTask(
-        [tinyJpeg()], [
-      [595.0, 842.0]
-    ], 'rapport');
+    final bytes = await pdfaTask((
+      [tinyJpeg()],
+      [
+        [595.0, 842.0]
+      ],
+      'rapport',
+    ));
     expect(bytes.sublist(0, 5), [0x25, 0x50, 0x44, 0x46, 0x2d]);
     final text = String.fromCharCodes(bytes, onUnmappable: (c) => 0x3f);
     expect(text.contains('rapport'), true);
