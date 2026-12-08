@@ -31,6 +31,7 @@
   "pdf-pages-session-restauree": "Session restored after a crash.",
   "pdf-pages-origine": "Save the original pages",
   "pdf-pages-compression": "Save with compression",
+  "pdf-pages-compressé": "compressed",
   "pdf-pages-retour": "Back to the thumbnails",
   "pdf-pages-zoom": "Thumbnail size: Ctrl + wheel or pinch",
   "pdf-pages-reglages-note": "DPI and quality apply to the compressed PDF and the JPEGs.",

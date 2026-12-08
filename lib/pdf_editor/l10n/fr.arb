@@ -31,6 +31,7 @@
   "pdf-pages-session-restauree": "Session restaurée après un arrêt brutal.",
   "pdf-pages-origine": "Enregistrer les pages d'origine",
   "pdf-pages-compression": "Enregistrer avec compression",
+  "pdf-pages-compressé": "compressé",
   "pdf-pages-retour": "Revenir aux vignettes",
   "pdf-pages-zoom": "Taille des vignettes : Ctrl + molette ou pincer",
   "pdf-pages-reglages-note": "DPI et qualité s'appliquent au PDF compressé et aux JPEG.",

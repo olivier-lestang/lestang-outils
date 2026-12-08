@@ -31,6 +31,7 @@
   "pdf-pages-session-restauree": "崩溃后已恢复会话。",
   "pdf-pages-origine": "保存原始页面",
   "pdf-pages-compression": "压缩保存",
+  "pdf-pages-compressé": "已压缩",
   "pdf-pages-retour": "返回缩略图",
   "pdf-pages-zoom": "缩略图大小：Ctrl + 滚轮或捏合",
   "pdf-pages-reglages-note": "DPI 和质量适用于压缩 PDF 和 JPEG。",

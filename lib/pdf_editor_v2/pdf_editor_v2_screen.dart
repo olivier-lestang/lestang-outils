@@ -40,6 +40,9 @@ import 'marks/marks_overlay.dart';
 import 'marks/marks_store.dart';
 import 'pages/pages_assemble.dart' show assemblePagesTask;
 import 'pages/pages_store.dart';
+import 'export/export_tasks.dart';
+import '../pdf_editor/pdf_pages_model.dart'
+    show firstFreeNumber, jpegName;
 import 'doctabs/doc_tabs.dart';
 import 'rail/side_rail.dart';
 import 'ribbon/ribbon_model.dart';
@@ -549,8 +552,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         await File(d.path).readAsBytes());
   }
 
+  /* lot 289: the raster exports share one walk of the pages
+     ( see _exportJpegs ): every page renders as a JPEG through
+     the sandbox worker at the chosen DPI, the assembly runs in
+     an isolate, the result goes through the save dialog. */
+  int _dpi = 150;
+  int _quality = 80;
+
   @override
-  Future<void> optimize() async => _notWired('optimize');
+  Future<void> optimize() => exportCompressed();
 
   @override
   Future<void> makeDefault() async {
@@ -655,13 +665,105 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   }
 
   @override
-  Future<void> exportCompressed() async => _notWired('exportCompressed');
+  Future<void> exportCompressed() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final t = widget.translator;
+    setState(() => _busy = true);
+    try {
+      final jpegs = await _exportJpegs(d);
+      if (jpegs == null || jpegs.isEmpty) return;
+      final bytes = await compute(compressTask, (jpegs, d.sizes));
+      await _saveBytes(
+          d.name + '-' + t('pdf-pages-compressé') + '.pdf', bytes);
+    } catch (e) {
+      pdfViewLog('v2 exportCompressed failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
-  Future<void> exportPdfa() async => _notWired('exportPdfa');
+  Future<void> exportPdfa() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final jpegs = await _exportJpegs(d);
+      if (jpegs == null || jpegs.isEmpty) return;
+      final bytes = await compute(pdfaTask, (jpegs, d.sizes, d.name));
+      await _saveBytes(d.name + '-PDFA.pdf', bytes);
+    } catch (e) {
+      pdfViewLog('v2 exportPdfa failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
-  Future<void> exportJpeg() async => _notWired('exportJpeg');
+  Future<void> exportJpeg() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final t = widget.translator;
+    final dir = await getDirectoryPath(
+        confirmButtonText: t('pdf-pages-export-jpeg'));
+    if (dir == null) return;
+    setState(() => _busy = true);
+    try {
+      final jpegs = await _exportJpegs(d);
+      if (jpegs == null || jpegs.isEmpty) return;
+      final taken = <String>{};
+      try {
+        for (final e in Directory(dir).listSync()) {
+          taken.add(e.uri.pathSegments.last);
+        }
+      } catch (_) {
+        /* an empty folder simply starts at 001 */
+      }
+      var n = firstFreeNumber(taken, d.name);
+      for (final jpeg in jpegs) {
+        await File('$dir/${jpegName(d.name, n)}')
+            .writeAsBytes(jpeg, flush: true);
+        n++;
+      }
+    } catch (e) {
+      pdfViewLog('v2 exportJpeg failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Renders every page of [d] as a JPEG at the chosen DPI and
+  /// re-encodes at the chosen quality in an isolate. When the
+  /// document carries marks, the annotated copy answers instead.
+  Future<List<Uint8List>?> _exportJpegs(_V2Doc d) async {
+    final client = await _ensureClient();
+    if (client == null) return null;
+    var path = d.path;
+    var opened = false;
+    if (d.marks.count > 0) {
+      final annotated = await _annotatedBytes(d);
+      if (annotated != null) {
+        path = '${Directory.systemTemp.path}/lestang-v2-exp-'
+            '${DateTime.now().millisecondsSinceEpoch}.pdf';
+        await File(path).writeAsBytes(annotated, flush: true);
+        opened = await client.open(path) != null;
+        if (!opened) path = d.path;
+      }
+    }
+    try {
+      final scale = _dpi / 72.0;
+      final raw = <Uint8List>[];
+      for (var p = 1; p <= d.pageCount; p++) {
+        final jpeg = await client.renderJpeg(path, p, scale);
+        if (jpeg == null) return null;
+        raw.add(jpeg);
+      }
+      return await compute(qualityTask, (raw, _quality));
+    } finally {
+      if (opened) unawaited(client.closeDoc(path));
+    }
+  }
 
   @override
   void undoMark() {
@@ -680,10 +782,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   }
 
   @override
-  void setDpi(int dpi) => _notWired('setDpi');
+  void setDpi(int dpi) {
+    if (dpi >= 36 && dpi <= 600) _dpi = dpi;
+  }
 
   @override
-  void setQuality(int quality) => _notWired('setQuality');
+  void setQuality(int quality) {
+    if (quality >= 10 && quality <= 100) _quality = quality;
+  }
 
   // ------------------------------------------------------ snapshot
 
