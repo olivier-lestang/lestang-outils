@@ -5,6 +5,7 @@
    objects, its xref and its declarations. No engine, no worker,
    everything runs on the VM.
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -171,6 +172,26 @@ void main() {
                     height: 10)
               ], title: 'x', created: DateTime(2026, 1, 1)),
           throwsArgumentError);
+    });
+
+    test('the XMP packet travels as UTF-8 ( ISO 16684-1 )', () {
+      final a = buildPdfaArchive(
+          [PdfaPage(jpeg: _jpeg(60, 40), width: 595, height: 842)],
+          title: 'Été à Paris',
+          created: DateTime(2026, 12, 5, 10, 30));
+      final needle = utf8.encode('Été à Paris');
+      var found = false;
+      for (var i = 0; i + needle.length <= a.length && !found; i++) {
+        var ok = true;
+        for (var j = 0; j < needle.length; j++) {
+          if (a[i + j] != needle[j]) {
+            ok = false;
+            break;
+          }
+        }
+        found = ok;
+      }
+      expect(found, isTrue);
     });
 
     test('the same pages answer the same bytes', () {

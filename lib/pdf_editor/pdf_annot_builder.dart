@@ -18,6 +18,17 @@ String pdfAnnotDate(DateTime d) {
       '${two(u.day)}${two(u.hour)}${two(u.minute)}${two(u.second)}';
 }
 
+/// The PDF date of [d] in UTC, the Z form of ISO 32000
+/// ( D:YYYYMMDDHHmmSSZ ): the annotations of the app carry UTC,
+/// every reader converts to the local zone of its machine.
+String pdfAnnotDateUtc(DateTime d) {
+  final u = d.toUtc();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final y = u.year.toString().padLeft(4, '0');
+  return 'D:$y${two(u.month)}${two(u.day)}${two(u.hour)}'
+      '${two(u.minute)}${two(u.second)}Z';
+}
+
 /// One /Highlight annotation per line of the selection, the classic
 /// yellow, the print flag set ( the readers print it ).
 List<PdfAnnot> selectionToHighlightAnnots(List<TextWord> span,

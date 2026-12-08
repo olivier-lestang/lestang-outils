@@ -49,6 +49,10 @@ abstract interface class PdfEditorActions {
   /// Selects every page, or none when every page is selected.
   void toggleSelectAll();
 
+  /// Toggles one tile of the page selection ( the long press of a
+  /// thumbnail of the rail ).
+  void togglePageSelect(int page);
+
   /// Inserts a blank page after the last selected tile.
   Future<void> insertBlank();
 

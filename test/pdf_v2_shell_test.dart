@@ -38,6 +38,9 @@ class _FakeActions implements PdfEditorActions {
   Future<void> closeDocument() async => calls.add('close');
   @override
   void toggleSelectAll() => calls.add('selectAll');
+
+  @override
+  void togglePageSelect(int page) => calls.add('pageSel:$page');
   @override
   Future<void> insertBlank() async => calls.add('insertBlank');
   @override

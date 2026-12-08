@@ -31,6 +31,7 @@
   "pdf-pages-session-restauree": "崩潰後已復原工作階段。",
   "pdf-pages-origine": "儲存原始頁面",
   "pdf-pages-compression": "壓縮儲存",
+  "pdf-pages-compressé": "已壓縮",
   "pdf-pages-retour": "返回縮圖",
   "pdf-pages-zoom": "縮圖大小：Ctrl + 滾輪或捏合",
   "pdf-pages-reglages-note": "DPI 和品質適用於壓縮 PDF 和 JPEG。",

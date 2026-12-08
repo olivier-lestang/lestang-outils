@@ -10,8 +10,11 @@
    /Rect order [ left bottom right top ].
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
+import 'dart:math' show Random;
 
 /// The subtypes the editor writes ( ISO 32000-1, table 170 ).
+/// Lot 287 adds the drawing subtypes: ink, polygon, polyLine,
+/// squiggly, caret, stamp and redact.
 enum PdfAnnotSubtype {
   text,
   freeText,
@@ -22,6 +25,13 @@ enum PdfAnnotSubtype {
   underline,
   strikeOut,
   link,
+  ink,
+  polygon,
+  polyLine,
+  squiggly,
+  caret,
+  stamp,
+  redact,
 }
 
 /// The /Subtype name of the file for one subtype.
@@ -45,6 +55,20 @@ String pdfAnnotSubtypeName(PdfAnnotSubtype s) {
       return 'StrikeOut';
     case PdfAnnotSubtype.link:
       return 'Link';
+    case PdfAnnotSubtype.ink:
+      return 'Ink';
+    case PdfAnnotSubtype.polygon:
+      return 'Polygon';
+    case PdfAnnotSubtype.polyLine:
+      return 'PolyLine';
+    case PdfAnnotSubtype.squiggly:
+      return 'Squiggly';
+    case PdfAnnotSubtype.caret:
+      return 'Caret';
+    case PdfAnnotSubtype.stamp:
+      return 'Stamp';
+    case PdfAnnotSubtype.redact:
+      return 'Redact';
   }
 }
 
@@ -70,6 +94,20 @@ PdfAnnotSubtype? pdfAnnotSubtypeOf(String name) {
       return PdfAnnotSubtype.strikeOut;
     case 'Link':
       return PdfAnnotSubtype.link;
+    case 'Ink':
+      return PdfAnnotSubtype.ink;
+    case 'Polygon':
+      return PdfAnnotSubtype.polygon;
+    case 'PolyLine':
+      return PdfAnnotSubtype.polyLine;
+    case 'Squiggly':
+      return PdfAnnotSubtype.squiggly;
+    case 'Caret':
+      return PdfAnnotSubtype.caret;
+    case 'Stamp':
+      return PdfAnnotSubtype.stamp;
+    case 'Redact':
+      return PdfAnnotSubtype.redact;
     default:
       return null;
   }
@@ -89,6 +127,24 @@ class PdfAnnot {
   final String? url;
   final int? destPage;
 
+  /* lot 287: the rest of the standard entries ( ISO 32000-1,
+     table 169 ): the creation date /CreationDate, the unique name
+     /NM, the subject /Subj, the opacity /CA, the interior colour
+     /IC, the quad points of the text markups /QuadPoints, the
+     vertices of the polygons /Vertices, the ink lists /InkList,
+     the line array and its ends /L and /LE, the intent /IT */
+  final String? created;
+  final String? nm;
+  final String? subj;
+  final double? opacity;
+  final List<double>? interior;
+  final List<double>? quadPoints;
+  final List<double>? vertices;
+  final List<List<double>>? inkList;
+  final List<double>? line;
+  final List<String>? lineEnds;
+  final String? intent;
+
   const PdfAnnot({
     required this.subtype,
     required this.page,
@@ -100,6 +156,17 @@ class PdfAnnot {
     this.flags = 4,
     this.url,
     this.destPage,
+    this.created,
+    this.nm,
+    this.subj,
+    this.opacity,
+    this.interior,
+    this.quadPoints,
+    this.vertices,
+    this.inkList,
+    this.line,
+    this.lineEnds,
+    this.intent,
   });
 
   /// The JSON map of the annotation ( the session of the editor,
@@ -115,6 +182,17 @@ class PdfAnnot {
         'flags': flags,
         'url': url,
         'destPage': destPage,
+        'created': created,
+        'nm': nm,
+        'subj': subj,
+        'opacity': opacity,
+        'interior': interior,
+        'quadPoints': quadPoints,
+        'vertices': vertices,
+        'inkList': inkList,
+        'line': line,
+        'lineEnds': lineEnds,
+        'intent': intent,
       };
 
   /// The annotation back from its map, null when the subtype or the
@@ -148,6 +226,34 @@ class PdfAnnot {
     final flags = m['flags'];
     final url = m['url'];
     final dest = m['destPage'];
+    List<double>? nums(dynamic raw) {
+      if (raw is! List) return null;
+      final out = <double>[];
+      for (final x in raw) {
+        if (x is! num) return null;
+        out.add(x.toDouble());
+      }
+      return out;
+    }
+    List<List<double>>? numLists(dynamic raw) {
+      if (raw is! List) return null;
+      final out = <List<double>>[];
+      for (final e in raw) {
+        final l = nums(e);
+        if (l == null) return null;
+        out.add(l);
+      }
+      return out;
+    }
+    List<String>? strs(dynamic raw) {
+      if (raw is! List) return null;
+      final out = <String>[];
+      for (final e in raw) {
+        if (e is! String) return null;
+        out.add(e);
+      }
+      return out;
+    }
     return PdfAnnot(
       subtype: st,
       page: page,
@@ -159,6 +265,18 @@ class PdfAnnot {
       flags: flags is int ? flags : 4,
       url: url is String ? url : null,
       destPage: dest is int ? dest : null,
+      created: m['created'] is String ? m['created'] as String : null,
+      nm: m['nm'] is String ? m['nm'] as String : null,
+      subj: m['subj'] is String ? m['subj'] as String : null,
+      opacity:
+          m['opacity'] is num ? (m['opacity'] as num).toDouble() : null,
+      interior: nums(m['interior']),
+      quadPoints: nums(m['quadPoints']),
+      vertices: nums(m['vertices']),
+      inkList: numLists(m['inkList']),
+      line: nums(m['line']),
+      lineEnds: strs(m['lineEnds']),
+      intent: m['intent'] is String ? m['intent'] as String : null,
     );
   }
 }
@@ -204,6 +322,28 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
       action['URI'] is String) {
     url = action['URI'] as String;
   }
+  List<double>? nums(dynamic raw) {
+    if (raw is! List) return null;
+    final out = <double>[];
+    for (final x in raw) {
+      if (x is! num) return null;
+      out.add(x.toDouble());
+    }
+    return out;
+  }
+  List<List<double>>? numLists(dynamic raw) {
+    if (raw is! List) return null;
+    final out = <List<double>>[];
+    for (final e in raw) {
+      final l = nums(e);
+      if (l == null) return null;
+      out.add(l);
+    }
+    return out;
+  }
+  final created = d['CreationDate'];
+  final nm = d['NM'];
+  final subj = d['Subj'];
   return PdfAnnot(
     subtype: st,
     page: page,
@@ -214,6 +354,20 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     color: color,
     flags: flags is num ? flags.toInt() : 4,
     url: url,
+    created: created is String ? created : null,
+    nm: nm is String ? nm : null,
+    subj: subj is String ? subj : null,
+    opacity: d['CA'] is num ? (d['CA'] as num).toDouble() : null,
+    interior: nums(d['IC']),
+    quadPoints: nums(d['QuadPoints']),
+    vertices: nums(d['Vertices']),
+    inkList: numLists(d['InkList']),
+    line: nums(d['L']),
+    lineEnds:
+        d['LE'] is List ? [for (final e in d['LE']) if (e is String) e] : null,
+    intent: d['IT'] is String
+        ? (d['IT'] as String).replaceFirst('/', '')
+        : null,
   );
 }
 
@@ -221,6 +375,20 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
 /// keep four decimals.
 String pdfNum(num v) =>
     v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(4);
+
+/// One unique annotation name ( /NM ): a random UUID v4, the
+/// 8-4-4-4-12 hex form the readers expect.
+String newAnnotNm() {
+  final r = Random.secure();
+  String hex(int bits) =>
+      r.nextInt(1 << bits).toRadixString(16).padLeft(bits ~/ 4, '0');
+  /* nextInt stops at 2^32: the 48 bits of the last group walk
+     in two 24 bit chunks, the 32 bits of the first in two 16 */
+  final a = hex(16) + hex(16), b = hex(16), c = hex(16), d = hex(16);
+  final e = hex(24) + hex(24);
+  return '${a.substring(0, 8)}-$b-4${c.substring(1)}'
+      '-${'89ab'[r.nextInt(4)]}${d.substring(1)}-${e}';
+}
 
 /// One literal string of the file: the parentheses and the backslash
 /// escape, the controls go octal, the wide characters travel as
@@ -278,6 +446,40 @@ String annotObjectToPdf(PdfAnnot a,
     buf.write(' /C [ ${pdfNum(a.color![0])} ${pdfNum(a.color![1])} '
         '${pdfNum(a.color![2])} ]');
   }
+  String arr(List<double> v) => '[ ${v.map(pdfNum).join(' ')} ]';
+  if (a.created != null && a.created!.isNotEmpty) {
+    buf.write(' /CreationDate ${pdfTextString(a.created!)}');
+  }
+  if (a.nm != null && a.nm!.isNotEmpty) {
+    buf.write(' /NM ${pdfTextString(a.nm!)}');
+  }
+  if (a.subj != null && a.subj!.isNotEmpty) {
+    buf.write(' /Subj ${pdfTextString(a.subj!)}');
+  }
+  if (a.opacity != null) buf.write(' /CA ${pdfNum(a.opacity!)}');
+  if (a.interior != null && a.interior!.length == 3) {
+    buf.write(' /IC ${arr(a.interior!)}');
+  }
+  if (a.quadPoints != null && a.quadPoints!.length >= 8) {
+    buf.write(' /QuadPoints ${arr(a.quadPoints!)}');
+  }
+  if (a.vertices != null && a.vertices!.isNotEmpty) {
+    buf.write(' /Vertices ${arr(a.vertices!)}');
+  }
+  if (a.inkList != null && a.inkList!.isNotEmpty) {
+    final lists = a.inkList!.map((e) => arr(e)).join(' ');
+    buf.write(' /InkList [ $lists ]');
+  }
+  if (a.line != null && a.line!.length == 4) {
+    buf.write(' /L ${arr(a.line!)}');
+  }
+  if (a.lineEnds != null && a.lineEnds!.isNotEmpty) {
+    final ends = a.lineEnds!.map((e) => '/$e').join(' ');
+    buf.write(' /LE [ $ends ]');
+  }
+  if (a.intent != null && a.intent!.isNotEmpty) {
+    buf.write(' /IT /${a.intent}');
+  }
   if (apNum != null) buf.write(' /AP << /N $apNum 0 R >>');
   if (a.subtype == PdfAnnotSubtype.link) {
     buf.write(' /Border [ 0 0 0 ]');
@@ -297,6 +499,12 @@ List<double> _defaultColor(PdfAnnotSubtype s) {
     case PdfAnnotSubtype.square:
     case PdfAnnotSubtype.circle:
     case PdfAnnotSubtype.line:
+    case PdfAnnotSubtype.ink:
+    case PdfAnnotSubtype.polygon:
+    case PdfAnnotSubtype.polyLine:
+    case PdfAnnotSubtype.squiggly:
+    case PdfAnnotSubtype.caret:
+    case PdfAnnotSubtype.stamp:
       return [0.85, 0.1, 0.1];
     case PdfAnnotSubtype.text:
       return [1, 0.83, 0.05];
@@ -383,6 +591,64 @@ String buildAppearanceObject(PdfAnnot a) {
           '0 0 0 RG 0.5 w $l $b $w $h re S '
           'BT /Helv ${pdfNum(fs)} Tf 2 ${pdfNum(h * 0.2)} Td '
           '${pdfTextString(line)} Tj ET Q';
+      break;
+    case PdfAnnotSubtype.ink:
+      final sb = StringBuffer('q $cr $cg $cb RG 1.5 w 1 J 1 j ');
+      for (final list in a.inkList ?? const []) {
+        if (list.length < 4) continue;
+        sb.write('${pdfNum(list[0])} ${pdfNum(list[1])} m ');
+        for (var i = 2; i + 1 < list.length; i += 2) {
+          sb.write('${pdfNum(list[i])} ${pdfNum(list[i + 1])} l ');
+        }
+        sb.write('S ');
+      }
+      sb.write('Q');
+      body = sb.toString();
+      break;
+    case PdfAnnotSubtype.polygon:
+    case PdfAnnotSubtype.polyLine:
+      final pts = a.vertices ?? [l, b, rr, t];
+      final sb = StringBuffer('q $cr $cg $cb RG 1.5 w 1 J 1 j ');
+      if (pts.length >= 2) {
+        sb.write('${pdfNum(pts[0])} ${pdfNum(pts[1])} m ');
+        for (var i = 2; i + 1 < pts.length; i += 2) {
+          sb.write('${pdfNum(pts[i])} ${pdfNum(pts[i + 1])} l ');
+        }
+      }
+      if (a.subtype == PdfAnnotSubtype.polygon) sb.write('h ');
+      sb.write('S Q');
+      body = sb.toString();
+      break;
+    case PdfAnnotSubtype.squiggly:
+      final mid = b + h / 2;
+      final amp = h * 0.06 < 1 ? 1 : h * 0.06;
+      final n = w / 6 < 8 ? 8 : (w / 6).round();
+      final sb = StringBuffer('q $cr $cg $cb RG 1 w ');
+      sb.write('${pdfNum(l)} ${pdfNum(mid)} m ');
+      for (var i = 1; i <= n; i++) {
+        final x = l + w * i / n;
+        final y = mid + amp * (i.isOdd ? 1 : -1);
+        sb.write('${pdfNum(x)} ${pdfNum(y)} l ');
+      }
+      sb.write('S Q');
+      body = sb.toString();
+      break;
+    case PdfAnnotSubtype.caret:
+      final cx = l + w / 2;
+      body = 'q $cr $cg $cb RG 1 w $l $t m $cx $b l $rr $t l S Q';
+      break;
+    case PdfAnnotSubtype.stamp:
+      resources = '<< /Font << /Helv << /Type /Font '
+          '/Subtype /Type1 /BaseFont /Helvetica >> >> >>';
+      final fs2 = h * 0.5 < 6 ? 6 : h * 0.5;
+      var line2 = a.contents.split('\n').first;
+      if (line2.length > 200) line2 = line2.substring(0, 200);
+      body = 'q $cr $cg $cb RG 1 w $l $b $w $h re S '
+          'BT /Helv ${pdfNum(fs2)} Tf 0 0 0 rg '
+          '2 ${pdfNum(h * 0.25)} Td ${pdfTextString(line2)} Tj ET Q';
+      break;
+    case PdfAnnotSubtype.redact:
+      body = 'q 0 0 0 rg $l $b $w $h re f Q';
       break;
     case PdfAnnotSubtype.link:
       body = '';

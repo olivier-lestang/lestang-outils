@@ -16,6 +16,7 @@
   "pdf-pages-detachement-echec": "Não foi possível abrir uma nova janela para este documento.",
   "pdf-pages-origine": "Guardar as páginas originais",
   "pdf-pages-compression": "Guardar com compressão",
+  "pdf-pages-compressé": "comprimido",
   "pdf-pages-retour": "Voltar às miniaturas",
   "pdf-pages-zoom": "Tamanho das miniaturas: Ctrl + roda ou beliscar",
   "pdf-pages-reglages-note": "Os DPI e a qualidade aplicam-se ao PDF comprimido e aos JPEG.",

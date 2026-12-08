@@ -16,6 +16,7 @@
   "pdf-pages-detachement-echec": "Es konnte kein neues Fenster für dieses Dokument geöffnet werden.",
   "pdf-pages-origine": "Originalseiten speichern",
   "pdf-pages-compression": "Mit Komprimierung speichern",
+  "pdf-pages-compressé": "komprimiert",
   "pdf-pages-retour": "Zurück zu den Miniaturansichten",
   "pdf-pages-zoom": "Größe der Miniaturansichten: Ctrl + Rad oder ziehen",
   "pdf-pages-reglages-note": "DPI und Qualität gelten für das komprimierte PDF und die JPEGs.",

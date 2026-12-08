@@ -16,6 +16,7 @@
   "pdf-pages-detachement-echec": "Impossibile aprire una nuova finestra per questo documento.",
   "pdf-pages-origine": "Salva le pagine originali",
   "pdf-pages-compression": "Salva con compressione",
+  "pdf-pages-compressé": "compresso",
   "pdf-pages-retour": "Torna alle miniature",
   "pdf-pages-zoom": "Dimensione delle miniature: Ctrl + rotella o pinch",
   "pdf-pages-reglages-note": "DPI e qualità si applicano al PDF compresso e ai JPEG.",
