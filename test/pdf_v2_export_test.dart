@@ -45,7 +45,7 @@ void main() {
       'rapport',
     ));
     expect(bytes.sublist(0, 5), [0x25, 0x50, 0x44, 0x46, 0x2d]);
-    final text = String.fromCharCodes(bytes, onUnmappable: (c) => 0x3f);
+    final text = String.fromCharCodes(bytes);
     expect(text.contains('rapport'), true);
     expect(text.contains('/DCTDecode'), true);
   });
