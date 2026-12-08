@@ -29,7 +29,8 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show stampAnnotsTask;
-import 'package:lestang_outils/pdf_editor_v2/backstage/print/pdf_print.dart'
+import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
+    'print_selection_dialog.dart'
     show PdfPrintSelectionDialog;
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
@@ -40,7 +41,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show SearchHit, OutlineRow, flattenOutline, kRecentPrefKey,
         recentAdd, recentDecode, recentEncode;
 
-import 'backstage/button_file.dart';
+import 'backstage/file_backstage.dart';
 import 'marks/marks_overlay.dart';
 import 'marks/marks_store.dart';
 import 'pages/pages_assemble.dart' show assemblePagesTask;
@@ -1141,7 +1142,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         onOpenToolbox: widget.onOpenToolbox,
         thumbOf: _doc == null ? null : _thumbOf,
         pageSizeOf: _doc == null ? null : _pageSizeOf,
-        backstage: ButtonFile(
+        backstage: FileBackstage(
           translator: widget.translator,
           dark: dark,
           state: state,

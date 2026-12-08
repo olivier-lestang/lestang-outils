@@ -8,7 +8,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// The height of a thumbnail tile.
 const double kThumbH = 72.0;
@@ -58,7 +58,7 @@ class ThumbnailsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     if (pageCount <= 0) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -87,7 +87,7 @@ class ThumbnailsPanel extends StatelessWidget {
     );
   }
 
-  Widget _tile(RibbonPalette p, int page, int i) {
+  Widget _tile(EditorPalette p, int page, int i) {
     final on = page == currentPage;
     final sel =
         i < (pageSelected?.length ?? 0) && (pageSelected?[i] ?? false);

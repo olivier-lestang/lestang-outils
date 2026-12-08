@@ -15,6 +15,7 @@ import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 import 'ribbon_category_widget.dart';
 import 'ribbon_layout.dart';
 import 'ribbon_model.dart';
+import '../editor_style.dart';
 import 'ribbon_style.dart';
 import 'ribbon_tab_strip.dart';
 
@@ -56,7 +57,7 @@ class _PdfRibbonState extends State<PdfRibbon> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(widget.dark);
+    final p = editorPalette(widget.dark);
     final spec = tabSpecOf(widget.tab);
     return Column(
       mainAxisSize: MainAxisSize.min,

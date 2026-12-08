@@ -8,16 +8,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
-import 'package:lestang_outils/pdf_editor_v2/rail/outline_panel.dart';
+import 'package:lestang_outils/pdf_editor_v2/rail/bookmarks_panel.dart';
 import 'package:lestang_outils/pdf_editor_v2/viewer/search_panel.dart';
 
 void main() {
-  testWidgets('OutlinePanel lists the rows, a tap answers the page',
+  testWidgets('BookmarksPanel lists the rows, a tap answers the page',
       (tester) async {
     var went = -1;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: OutlinePanel(
+        body: BookmarksPanel(
           dark: false,
           translator: Translator('fr'),
           rows: const [

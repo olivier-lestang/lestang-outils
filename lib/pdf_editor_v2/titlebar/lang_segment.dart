@@ -10,7 +10,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// One quick language of the segment.
 class LangChoice {
@@ -41,7 +41,7 @@ class LangSegment extends StatelessWidget {
   });
 
   final Translator translator;
-  final RibbonPalette palette;
+  final EditorPalette palette;
   final PdfEditorActions actions;
   final String currentLang;
 
@@ -64,7 +64,7 @@ class LangSegment extends StatelessWidget {
     );
   }
 
-  Widget _seg(LangChoice c, bool withSep, RibbonPalette p) {
+  Widget _seg(LangChoice c, bool withSep, EditorPalette p) {
     final on = currentLang == c.code;
     return InkWell(
       onTap: () {

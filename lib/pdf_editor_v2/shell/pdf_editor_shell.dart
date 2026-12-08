@@ -14,7 +14,7 @@ import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import '../doctabs/doc_tabs.dart';
 import '../rail/side_rail.dart';
-import '../rail/outline_panel.dart';
+import '../rail/bookmarks_panel.dart';
 import '../rail/thumbnails_panel.dart';
 import '../ribbon/pdf_ribbon.dart';
 import '../ribbon/ribbon_model.dart';
@@ -167,7 +167,7 @@ class PdfEditorShell extends StatelessWidget {
       );
     }
     if (railPanel == RailPanel.bookmarks) {
-      return OutlinePanel(
+      return BookmarksPanel(
         dark: dark,
         translator: translator,
         rows: outlineRows ?? const [],

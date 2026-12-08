@@ -17,7 +17,7 @@ import 'package:lestang_outils/core/launch_modes.dart'
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 import 'app_logo.dart';
 import 'doc_name_badge.dart';
 import 'lang_segment.dart';
@@ -60,7 +60,7 @@ class PdfTitleBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     final t = translator;
     final s = state;
     final a = actions;

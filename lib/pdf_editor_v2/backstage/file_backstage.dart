@@ -33,8 +33,8 @@ enum BsSection { general, info, license, account }
 
 /// The backstage: covers the stage, closes on the entry the user
 /// picks ( Settings keeps it open under its dialog ).
-class ButtonFile extends StatefulWidget {
-  const ButtonFile({
+class FileBackstage extends StatefulWidget {
+  const FileBackstage({
     super.key,
     required this.translator,
     required this.dark,
@@ -50,10 +50,10 @@ class ButtonFile extends StatefulWidget {
   final VoidCallback onClose;
 
   @override
-  State<ButtonFile> createState() => _ButtonFileState();
+  State<FileBackstage> createState() => _FileBackstageState();
 }
 
-class _ButtonFileState extends State<ButtonFile> {
+class _FileBackstageState extends State<FileBackstage> {
   /// The recent document the details column reads ( null: the
   /// current document answers instead ).
   String? _pickedRecent;

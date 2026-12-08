@@ -7,7 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// One open document of the strip.
 @immutable
@@ -42,7 +42,7 @@ class DocTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     final t = translator;
     return Container(
       height: 30,
@@ -58,7 +58,7 @@ class DocTabs extends StatelessWidget {
     );
   }
 
-  Widget _dtab(RibbonPalette p, Translator t, DocTabData d, bool on, int i) {
+  Widget _dtab(EditorPalette p, Translator t, DocTabData d, bool on, int i) {
     return _DocTab(
       data: d,
       active: on,
@@ -69,7 +69,7 @@ class DocTabs extends StatelessWidget {
     );
   }
 
-  Widget _add(RibbonPalette p, Translator t) {
+  Widget _add(EditorPalette p, Translator t) {
     return Tooltip(
       message: t('pdf-v2-dtab-nouveau'),
       child: InkWell(
@@ -99,7 +99,7 @@ class _DocTab extends StatefulWidget {
   final DocTabData data;
   final bool active;
   final Translator translator;
-  final RibbonPalette palette;
+  final EditorPalette palette;
   final VoidCallback onSelect;
   final VoidCallback onClose;
 

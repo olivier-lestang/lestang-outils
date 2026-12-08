@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 import 'file_meta.dart';
 import 'fit_buttons.dart';
 import 'mem_workers.dart';
@@ -39,7 +39,7 @@ class PdfStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     final s = state;
     return Container(
       height: kStatusBarHeight,
@@ -93,7 +93,7 @@ class PdfStatusBar extends StatelessWidget {
     );
   }
 
-  Widget _sep(RibbonPalette p) => Container(
+  Widget _sep(EditorPalette p) => Container(
       width: 1,
       height: 24,
       margin: const EdgeInsets.symmetric(horizontal: 7),

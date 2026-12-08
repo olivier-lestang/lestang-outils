@@ -7,7 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// The four panels of the rail, in the mockup's order.
 enum RailPanel { thumbnails, bookmarks, comments, redact }
@@ -64,7 +64,7 @@ class SideRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     final t = translator;
     return Container(
       width: width,
@@ -96,7 +96,7 @@ class SideRail extends StatelessWidget {
     );
   }
 
-  Widget _ptab(RibbonPalette p, Translator t, RailPanel rp, bool on) {
+  Widget _ptab(EditorPalette p, Translator t, RailPanel rp, bool on) {
     return InkWell(
       onTap: () => onPanel(rp),
       child: Container(
@@ -135,7 +135,7 @@ class RailShowButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     return Tooltip(
       message: translator('pdf-v2-rail-afficher'),
       child: InkWell(
@@ -168,7 +168,7 @@ class EmptyPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     return Center(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(panel.icon, size: 28, color: p.muted),

@@ -180,7 +180,7 @@ void main() {
     var closed = false;
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
-            body: ButtonFile(
+            body: FileBackstage(
       translator: tr,
       dark: false,
       state: _state(),
@@ -215,7 +215,7 @@ void main() {
     final a = _FakeActions();
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
-            body: ButtonFile(
+            body: FileBackstage(
       translator: tr,
       dark: false,
       state: _state(),

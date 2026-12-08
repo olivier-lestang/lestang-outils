@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// The base width of an A4 page at zoom 100 %.
 const double kPageBaseWidth = 595.0 * 1.2;
@@ -53,7 +53,7 @@ class PdfViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     final t = translator;
     if (pageCount <= 0) {
       return ColoredBox(

@@ -6,11 +6,11 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// The outline ( bookmarks ) of the current document in the rail.
-class OutlinePanel extends StatelessWidget {
-  const OutlinePanel({
+class BookmarksPanel extends StatelessWidget {
+  const BookmarksPanel({
     super.key,
     required this.dark,
     required this.translator,
@@ -25,7 +25,7 @@ class OutlinePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(dark);
+    final p = editorPalette(dark);
     final t = translator;
     if (rows.isEmpty) {
       return Center(

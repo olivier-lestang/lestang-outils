@@ -6,7 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import '../../entry_button.dart';
+import '../entry_button.dart';
 import '../../pdf_editor_actions.dart';
 import '../../pdf_editor_state.dart';
 import '../../pdf_view_log.dart';

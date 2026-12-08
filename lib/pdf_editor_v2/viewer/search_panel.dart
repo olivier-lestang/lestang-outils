@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// The search bar overlaid on the stage when the search is open.
 class SearchPanel extends StatefulWidget {
@@ -58,7 +58,7 @@ class _SearchPanelState extends State<SearchPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ribbonPalette(widget.dark);
+    final p = editorPalette(widget.dark);
     final t = widget.translator;
     return Material(
       color: p.chrome,

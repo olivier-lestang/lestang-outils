@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// The logo plus the app name, left end of the title bar.
 class AppLogo extends StatelessWidget {
@@ -20,7 +20,7 @@ class AppLogo extends StatelessWidget {
   });
 
   final Translator translator;
-  final RibbonPalette palette;
+  final EditorPalette palette;
 
   @override
   Widget build(BuildContext context) {

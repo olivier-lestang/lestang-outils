@@ -10,7 +10,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// The minimum and maximum zoom in percent ( the mockup's slider ).
 const kZoomMin = 25.0;
@@ -27,7 +27,7 @@ class ZoomControl extends StatelessWidget {
   });
 
   final Translator translator;
-  final RibbonPalette palette;
+  final EditorPalette palette;
   final PdfEditorActions actions;
   final double zoomPercent;
 

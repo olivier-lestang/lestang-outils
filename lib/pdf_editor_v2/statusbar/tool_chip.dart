@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import '../ribbon/ribbon_tool_button.dart';
-import '../ribbon/ribbon_style.dart';
+import '../editor_style.dart';
 
 /// The icon name of [toolName] ( PdfMarkTool.select.name ... ).
 String toolIconOf(String toolName) {
@@ -75,7 +75,7 @@ class ToolChip extends StatelessWidget {
   });
 
   final Translator translator;
-  final RibbonPalette palette;
+  final EditorPalette palette;
   final String activeTool;
 
   @override

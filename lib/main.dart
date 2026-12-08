@@ -49,6 +49,8 @@ import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
     show PdfEditorV2Screen;
+import 'package:lestang_outils/pdf_editor_v2/editor_style.dart'
+    show kEditorAccentSeed;
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -490,12 +492,13 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   late final ThemeData _lightTheme = _buildTheme(Brightness.light);
   late final ThemeData _darkTheme = _buildTheme(Brightness.dark);
 
-  ThemeData _buildTheme(Brightness brightness) => ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xff3b82f6), brightness: brightness),
-      fontFamily: kLatinFont,
-      fontFamilyFallback: kFontFallback);
+  ThemeData _buildTheme(Brightness brightness, {int seed = 0xff3b82f6}) =>
+      ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+              seedColor: Color(seed), brightness: brightness),
+          fontFamily: kLatinFont,
+          fontFamilyFallback: kFontFallback);
 
   void _scheduleTrim() {
     _trimTimer?.cancel();
@@ -921,11 +924,17 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     if (_page >= cardKeys.length) _page = 0;
     /* lot 193: the editor window shows the organiser only */
     if (_editor) {
-      return PdfEditorV2Screen(translator,
-          onOpenToolbox:
-              (!kIsWeb && !Platform.isIOS) ? _openToolbox : null,
-          onLanguageChanged: _changeLanguage,
-          onThemeModeChanged: _changeThemeMode);
+      /* lot 294: the editor window wears its own Material theme
+         seeded with the accent red #D21339 of the mockup, the
+         toolbox window keeps the blue of the site */
+      return Theme(
+        data: _buildTheme(Theme.of(context).brightness,
+            seed: kEditorAccentSeed),
+        child: PdfEditorV2Screen(translator,
+            onOpenToolbox:
+                (!kIsWeb && !Platform.isIOS) ? _openToolbox : null,
+            onLanguageChanged: _changeLanguage,
+            onThemeModeChanged: _changeThemeMode));
     }
     final key = cardKeys[_page];
     /* lot 194: a card of a category that is not installed shows
