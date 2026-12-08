@@ -96,9 +96,9 @@ void main() {
 
   test('the marks follow their pages through a remap', () {
     final s = MarksStore(author: 'Olivier');
-    s.add(PdfMarkModel(
+    s.add(const PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 0, y: 0, w: 5, h: 5));
-    s.add(PdfMarkModel(
+    s.add(const PdfMarkModel(
         type: PdfMarkType.text, page: 3, x: 1, y: 1, text: 'hi'));
     s.remapPages({1: 2, 3: 4});
     expect(s.count, 2);

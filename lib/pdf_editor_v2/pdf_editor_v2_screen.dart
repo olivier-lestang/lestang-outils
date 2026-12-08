@@ -477,7 +477,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     try {
       final srcs = [
         await File(d.path).readAsBytes(),
-        if (extraSrcs != null) ...extraSrcs,
+        ...?extraSrcs,
       ];
       final bytes = await compute(assemblePagesTask, (
         srcs,
@@ -550,7 +550,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         [for (final e in plan) [e.doc, e.page, e.rotation]],
       ));
       await _saveBytes(
-          d.name + '-' + t('pdf-pages-selection') + '.pdf', bytes);
+          '${d.name}-${t('pdf-pages-selection')}.pdf', bytes);
     } catch (e) {
       pdfViewLog('v2 extract failed: $e');
     }
@@ -583,7 +583,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     try {
       final ok = await saveBytes(suggestedName, bytes);
       if (ok) {
-        pdfViewLog('v2 save: ' + d.path + ' -> ' + suggestedName);
+        pdfViewLog('v2 save: ${d.path} -> $suggestedName');
         if (mounted) {
           setState(() {
             d.modified = false;
@@ -592,7 +592,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         }
       }
     } catch (e) {
-      pdfViewLog('v2 save failed: ' + e.toString());
+      pdfViewLog('v2 save failed: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -608,7 +608,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final base = d.name;
     final annotated = await _annotatedBytes(d);
     final bytes = annotated ?? await File(d.path).readAsBytes();
-    await _saveBytes(base + '.pdf', bytes);
+    await _saveBytes('$base.pdf', bytes);
   }
 
   @override
@@ -677,7 +677,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (d == null) return;
     final t = widget.translator;
     await _saveBytes(
-        d.name + '-' + t('pdf-pages-organisé') + '.pdf',
+        '${d.name}-${t('pdf-pages-organisé')}.pdf',
         await File(d.path).readAsBytes());
   }
 
@@ -903,7 +903,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final annotated = await _annotatedBytes(d);
     final bytes = annotated ?? await File(d.path).readAsBytes();
     final name =
-        d.name + '-' + t('pdf-pages-annoté') + '.pdf';
+        '${d.name}-${t('pdf-pages-annoté')}.pdf';
     await _saveBytes(name, bytes);
   }
 
@@ -918,7 +918,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       if (jpegs == null || jpegs.isEmpty) return;
       final bytes = await compute(compressTask, (jpegs, d.sizes));
       await _saveBytes(
-          d.name + '-' + t('pdf-pages-compressé') + '.pdf', bytes);
+          '${d.name}-${t('pdf-pages-compressé')}.pdf', bytes);
     } catch (e) {
       pdfViewLog('v2 exportCompressed failed: $e');
     } finally {
@@ -935,7 +935,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       final jpegs = await _exportJpegs(d);
       if (jpegs == null || jpegs.isEmpty) return;
       final bytes = await compute(pdfaTask, (jpegs, d.sizes, d.name));
-      await _saveBytes(d.name + '-PDFA.pdf', bytes);
+      await _saveBytes('${d.name}-PDFA.pdf', bytes);
     } catch (e) {
       pdfViewLog('v2 exportPdfa failed: $e');
     } finally {
@@ -1013,7 +1013,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final d = _doc;
     if (d == null || !d.marks.canUndo) return;
     setState(() => d.marks.undo());
-    pdfViewLog('v2 undoMark: ' + d.marks.count.toString() + ' marks left');
+    pdfViewLog('v2 undoMark: ${d.marks.count} marks left');
   }
 
   @override
@@ -1021,7 +1021,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final d = _doc;
     if (d == null || !d.marks.canRedo) return;
     setState(() => d.marks.redo());
-    pdfViewLog('v2 redoMark: ' + d.marks.count.toString() + ' marks');
+    pdfViewLog('v2 redoMark: ${d.marks.count} marks');
   }
 
   @override
@@ -1194,12 +1194,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         selected: d.marks.selected,
         onAdd: (m) {
           setState(() => d.marks.add(m));
-          pdfViewLog('v2 mark ' + m.type.name + ' on page ' + page.toString());
+          pdfViewLog('v2 mark ${m.type.name} on page $page');
         },
         onEraseAt: (x, y) {
           if (d.marks.eraseAt(x, y)) {
             setState(() {});
-            pdfViewLog('v2 mark erased on page ' + page.toString());
+            pdfViewLog('v2 mark erased on page $page');
           }
         },
         onSelect: (i) => setState(() => d.marks.selected = i),
@@ -1246,10 +1246,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         d.marks.add(PdfMarkModel(
             type: PdfMarkType.text, page: page, x: x, y: y, text: text));
       });
-      pdfViewLog('v2 text mark on page ' + page.toString());
+      pdfViewLog('v2 text mark on page $page');
     } else {
       setState(() => d.marks.updateSelectedText(text));
-      pdfViewLog('v2 text mark edited on page ' + page.toString());
+      pdfViewLog('v2 text mark edited on page $page');
     }
   }
 

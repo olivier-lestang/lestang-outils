@@ -32,7 +32,7 @@ const String kNewWindowArg = '--new-window';
 const String kToolboxArg = '--toolbox';
 
 /// The argument that names one card of the toolbox after it
-/// ( --card <id>, lot 281 ): the entries of the taskbar menu
+/// ( `--card <id>`, lot 281 ): the entries of the taskbar menu
 /// launch the exe with the toolbox argument plus this one, the
 /// ids answer the keys of the card registry.
 const String kCardArg = '--card';
@@ -49,7 +49,7 @@ bool newWindowModeOf(List<String> args) => args.contains(kNewWindowArg);
 /// True when the args ask for the toolbox window ( lot 213 ).
 bool toolboxModeOf(List<String> args) => args.contains(kToolboxArg);
 
-/// The card the args ask for ( --card <id>, lot 281 ): the value
+/// The card the args ask for ( `--card <id>`, lot 281 ): the value
 /// right after the argument, null when the line ends with it or
 /// when the value stays empty.
 String? toolboxCardOf(List<String> args) {

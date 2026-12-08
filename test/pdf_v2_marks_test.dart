@@ -30,15 +30,15 @@ Uint8List _onePage() {
   final offsets = <int, int>{};
   for (final e in bodies.entries) {
     offsets[e.key] = out.length;
-    out += e.key.toString() + ' 0 obj\n' + e.value + '\nendobj\n';
+    out += '${e.key} 0 obj\n${e.value}\nendobj\n';
   }
   final xrefAt = out.length;
   out += 'xref\n0 6\n0000000000 65535 f \n';
   for (var n = 1; n <= 5; n++) {
-    out += offsets[n]!.toString().padLeft(10, '0') + ' 00000 n \n';
+    out += '${offsets[n]!.toString().padLeft(10, '0')} 00000 n \n';
   }
   out += 'trailer\n<< /Size 6 /Root 1 0 R >>\n';
-  out += 'startxref\n' + xrefAt.toString() + '\n%%EOF\n';
+  out += 'startxref\n$xrefAt\n%%EOF\n';
   return Uint8List.fromList(latin1.encode(out));
 }
 
@@ -54,11 +54,9 @@ void main() {
     final sign = d.timeZoneOffset.isNegative ? '-' : '+';
     expect(
         s,
-        endsWith(sign +
-            off.inHours.toString().padLeft(2, '0') +
-            "'" +
-            (off.inMinutes % 60).toString().padLeft(2, '0') +
-            "'"));
+        endsWith(
+            "$sign${off.inHours.toString().padLeft(2, '0')}'"
+            "${(off.inMinutes % 60).toString().padLeft(2, '0')}'"));
   });
 
   test('the metadata bundle wears author, dates and a uuid name', () {
@@ -73,9 +71,9 @@ void main() {
 
   test('the store walks add, undo, redo, erase, move and text', () {
     final s = MarksStore(author: 'Olivier');
-    s.add(PdfMarkModel(
+    s.add(const PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 0, y: 0, w: 30, h: 40));
-    s.add(PdfMarkModel(
+    s.add(const PdfMarkModel(
         type: PdfMarkType.text, page: 1, x: 50, y: 50, text: 'hi'));
     expect(s.count, 2);
     expect(s.selected, 1);
@@ -131,7 +129,7 @@ void main() {
     final meta =
         annotMeta(author: 'Olivier', now: DateTime.utc(2026, 12, 8, 0, 56));
     final r = annotFromMark(
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40),
         pageW: 200,
         pageH: 100,
@@ -144,16 +142,16 @@ void main() {
     expect(r.flags, 4);
 
     final a = annotFromMark(
-        PdfMarkModel(
-            type: PdfMarkType.arrow, page: 1, points: const [0, 0, 50, 0]),
+        const PdfMarkModel(
+            type: PdfMarkType.arrow, page: 1, points: [0, 0, 50, 0]),
         pageW: 200, pageH: 100, meta: meta);
     expect(a.subtype, PdfAnnotSubtype.line);
     expect(a.line, [0, 100, 50, 100]);
     expect(a.lineEnds, ['None', 'OpenArrow']);
 
     final ink = annotFromMark(
-        PdfMarkModel(
-            type: PdfMarkType.freehand, page: 1, points: const [0, 0, 10, 10]),
+        const PdfMarkModel(
+            type: PdfMarkType.freehand, page: 1, points: [0, 0, 10, 10]),
         pageW: 200, pageH: 100, meta: meta);
     expect(ink.subtype, PdfAnnotSubtype.ink);
     expect(ink.inkList, [
@@ -161,14 +159,14 @@ void main() {
     ]);
 
     final h = annotFromMark(
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.highlight, page: 1, x: 5, y: 6, w: 20, h: 8),
         pageW: 200, pageH: 100, meta: meta);
     expect(h.subtype, PdfAnnotSubtype.highlight);
     expect(h.quadPoints, [5, 94, 25, 94, 5, 86, 25, 86]);
 
     final t = annotFromMark(
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.text, page: 1, x: 7, y: 8, text: 'Bonjour'),
         pageW: 200, pageH: 100, meta: meta);
     expect(t.subtype, PdfAnnotSubtype.freeText);
@@ -176,7 +174,7 @@ void main() {
   });
 
   test('a mark that wears its own metadata keeps it', () {
-    final m = PdfMarkModel(
+    final m = const PdfMarkModel(
       type: PdfMarkType.rect,
       page: 1,
       x: 1,
@@ -197,7 +195,7 @@ void main() {
     final meta =
         annotMeta(author: 'Olivier', now: DateTime.utc(2026, 12, 8, 0, 56));
     final a = annotFromMark(
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 30, h: 40),
         pageW: 200,
         pageH: 100,

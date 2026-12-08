@@ -33,8 +33,10 @@ void main() {
 
   test('annotsFromMarks skips the pages without size', () {
     final marks = [
-      PdfMarkModel(type: PdfMarkType.rect, page: 1, x: 1, y: 2, w: 3, h: 4),
-      PdfMarkModel(type: PdfMarkType.rect, page: 9, x: 1, y: 2, w: 3, h: 4),
+      const PdfMarkModel(
+          type: PdfMarkType.rect, page: 1, x: 1, y: 2, w: 3, h: 4),
+      const PdfMarkModel(
+          type: PdfMarkType.rect, page: 9, x: 1, y: 2, w: 3, h: 4),
     ];
     final out = annotsFromMarks(marks, [
       [200, 100]

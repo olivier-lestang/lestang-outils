@@ -21,8 +21,8 @@ void main() {
           dark: false,
           translator: Translator('fr'),
           rows: [
-            [0, 'Chapitre 1', 1],
-            [1, 'Section A', 3],
+            const [0, 'Chapitre 1', 1],
+            const [1, 'Section A', 3],
           ],
           onGo: (p) => went = p,
         ),
@@ -38,7 +38,7 @@ void main() {
       (tester) async {
     var went = -1;
     const hits = <SearchHit>[
-      SearchHit(2, 10, 4, const []),
+      SearchHit(2, 10, 4, []),
     ];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(

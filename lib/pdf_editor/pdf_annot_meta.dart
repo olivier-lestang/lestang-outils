@@ -20,18 +20,11 @@ String pdfAnnotDateTz(DateTime d) {
   final off = d.timeZoneOffset;
   final sign = off.isNegative ? '-' : '+';
   final a = off.abs();
-  return 'D:'
-      + d.year.toString().padLeft(4, '0')
-      + two(d.month)
-      + two(d.day)
-      + two(d.hour)
-      + two(d.minute)
-      + two(d.second)
-      + sign
-      + two(a.inHours)
-      + "'"
-      + two(a.inMinutes % 60)
-      + "'";
+  return 'D:${d.year.toString().padLeft(4, '0')}'
+      '${two(d.month)}${two(d.day)}'
+      '${two(d.hour)}${two(d.minute)}${two(d.second)}'
+      '$sign${two(a.inHours)}'
+      "'${two(a.inMinutes % 60)}'";
 }
 
 /// The author of the annotations: the preference when the user
