@@ -10,6 +10,12 @@ import 'dart:typed_data';
 
 import 'package:pdfrx/pdfrx.dart';
 
+import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
+    show readPageRotations, PdfStampException;
+
+import 'package:lestang_outils/render_worker/page_type_repair.dart'
+    show repairPageTypeBytes;
+
 import '../backstage/new/new_document.dart' show blankPdfBytes;
 import 'pages_store.dart';
 
@@ -30,10 +36,16 @@ Future<Uint8List> assemblePagesTask(
   final dir = Directory.systemTemp.createTempSync('lestang-v2-asm');
   final docs = <PdfDocument>[];
   try {
+    /* lot 303: pdfrx reads the SOURCE bytes, and a producer may
+       string the /Type of a page ( XChange does, our own save of
+       the lot 302 did ): pdfium would refuse the whole page
+       dictionary, the pasted or the turned page would answer
+       white. The repair cleans the bytes before the engine
+       reads them, the same walk the worker owns at its open. */
     final files = <File>[];
     for (final b in [...srcs, blankPdfBytes()]) {
       final f = File('${dir.path}/s${files.length}.pdf');
-      await f.writeAsBytes(b, flush: true);
+      await f.writeAsBytes(repairPageTypeBytes(b), flush: true);
       files.add(f);
     }
     for (final f in files) {
@@ -46,17 +58,41 @@ Future<Uint8List> assemblePagesTask(
     final plan = expandPlan([
       for (final e in rawPlan) PageRef(e[0], e[1], e[2]),
     ], counts);
+    /* Lot 302: pdfrx writes an ABSOLUTE /Rotate ( the diagnostic
+       of pdf_rotate_marks_test: an identity entry straightens back
+       a page a foreign file carries natively rotated, the latent
+       bug of the lot 288 ). The entries of the plan carry the
+       DELTA the user asked against the display of the source
+       page, so the composition native + delta lands in the file.
+       A broken source reads 0, the plain behaviour of before. */
+    final natives = [for (final b in srcs) readPageRotations(b)];
     final out = await PdfDocument.createNew(sourceName: 'lestang-v2.pdf');
     try {
-      out.pages = [
-        for (final e in plan)
-          e.doc < 0
-              ? blank.pages[0].rotatedTo(pdfrxRotationOf(e.rotation))
-              : docs[e.doc]
-                  .pages[e.page - 1]
-                  .rotatedTo(pdfrxRotationOf(e.rotation)),
-      ];
-      return await out.encodePdf();
+      final pages = <PdfPage>[];
+      for (final e in plan) {
+        final native = e.doc >= 0 &&
+                e.doc < natives.length &&
+                e.page - 1 < natives[e.doc].length
+            ? natives[e.doc][e.page - 1]
+            : 0;
+        final total = pdfrxRotationOf(normRotation(native + e.rotation));
+        pages.add(e.doc < 0
+            ? blank.pages[0].rotatedTo(total)
+            : docs[e.doc].pages[e.page - 1].rotatedTo(total));
+      }
+      out.pages = pages;
+      final bytes = await out.encodePdf();
+      /* lot 305: a failed native encode answers partial bytes
+         on some engines ( the pdfrx pull 875 named it ): the
+         tail asks its %%EOF, a truncated answer never reaches
+         the worker, the caller logs a clear refusal instead of
+         a white page */
+      final tail = String.fromCharCodes(
+          bytes, bytes.length > 32 ? bytes.length - 32 : 0);
+      if (bytes.length < 32 || !tail.contains('%%EOF')) {
+        throw const PdfStampException('encode truncated');
+      }
+      return bytes;
     } finally {
       await out.dispose();
     }

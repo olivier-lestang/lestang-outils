@@ -27,6 +27,21 @@ void main() {
     expect(plan[1].rotation, 0);
   });
 
+  /* lot 300: the drag of a thumbnail tile walks movePlan: forward,
+     backward, past the end, and the no-ops stay put */
+  test('movePlan moves a page anywhere in the plan', () {
+    var plan = identityPlan(5);
+    plan = movePlan(plan, 1, 4);
+    expect([for (final p in plan) p.page], [2, 3, 4, 1, 5]);
+    plan = movePlan(plan, 5, 2);
+    expect([for (final p in plan) p.page], [2, 5, 3, 4, 1]);
+    /* the guards: out of range and the move onto itself */
+    final same = movePlan(identityPlan(3), 2, 2);
+    expect([for (final p in same) p.page], [1, 2, 3]);
+    expect(movePlan(identityPlan(3), 0, 2).length, 3);
+    expect(movePlan(identityPlan(3), 2, 9).length, 3);
+  });
+
   test('the selection toggles one tile, all, and counts', () {
     var sel = [false, false, false];
     expect(insertAtOf(sel), 3);
@@ -108,5 +123,32 @@ void main() {
     expect(s.count, 1);
     expect(s.marks[0].page, 1);
     expect(s.marks[0].author, 'Olivier');
+  });
+
+  test('the clipboard of the rail copies and pastes tiles ( lot 299 )', () {
+    final plan = identityPlan(4);
+    /* tiles 2 and 4 selected, tile 2 rotated by a former op ( the
+       rotation of one tile only, the selection never rotates it ) */
+    final sel = [false, true, false, true];
+    final rotated = rotatePlan(plan, [false, true, false, false], 1, 90);
+    final clip = copyPagesOf(rotated, sel);
+    expect(clip.length, 2);
+    expect(clip[0], const PageRef(0, 2, 90));
+    expect(clip[1], const PageRef(0, 4, 0));
+    /* the paste splices after the last selected tile */
+    final pasted = pastePagesOf(plan, clip, sel);
+    expect(pasted.length, 6);
+    expect(pasted[4], const PageRef(0, 2, 90));
+    expect(pasted[5], const PageRef(0, 4, 0));
+    /* nothing selected: the paste lands at the end */
+    final none = pastePagesOf(plan, clip, [for (final _ in plan) false]);
+    expect(none.length, 6);
+    expect(none[5], const PageRef(0, 4, 0));
+    /* an inserted source never rides the clipboard */
+    final mixed = [
+      const PageRef(0, 1, 0),
+      const PageRef(1, 2, 0),
+    ];
+    expect(copyPagesOf(mixed, [true, true]).length, 1);
   });
 }

@@ -12,9 +12,18 @@
    leans on the shared PrimaryScrollController ( the viewer holds
    another scroll zone and the Scrollbar asserts on more than one
    position ).
+   Lot 300: a long press now DRAGS the tile between the other
+   tiles, the panel auto-scrolls when the pointer nears its top
+   or bottom edge, and the drop asks the screen to move the page.
+   A Ctrl tap ( Cmd tap on macOS ) toggles the selection, so a
+   plain tap still walks to the page and a plain long press
+   without movement stays free of side effects.
    SPDX-License-Identifier: MIT. */
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../editor_style.dart';
 
 /// The guard of an impossibly narrow rail: the tile never reads
@@ -34,6 +43,16 @@ const double kThumbScrollbar = 14.0;
 /// when the rail holds this width for each of them.
 const double kThumbMinSlot = 160.0;
 
+/// Lot 300: how close to the top or bottom edge ( logical
+/// pixels ) the pointer must hover before the drag scrolls the
+/// list on its own.
+const double kThumbAutoScrollEdge = 64.0;
+
+/// Lot 300: the auto-scroll speed, logical pixels per tick; the
+/// timer ticks at the frame rate of a light screen so the scroll
+/// stays smooth without a ticker of its own.
+const double kThumbAutoScrollStep = 9.0;
+
 /// The thumbnail list of the current document.
 class ThumbnailsPanel extends StatefulWidget {
   const ThumbnailsPanel({
@@ -46,6 +65,7 @@ class ThumbnailsPanel extends StatefulWidget {
     this.pageSizeOf,
     this.pageSelected,
     this.onToggleSelect,
+    this.onMovePage,
   });
 
   final bool dark;
@@ -66,8 +86,14 @@ class ThumbnailsPanel extends StatefulWidget {
   /// ( index 0 = page 1 ), empty when the caller has none.
   final List<bool>? pageSelected;
 
-  /// Lot 288: the long press of a tile toggles its selection.
+  /// Lot 300: a Ctrl tap toggles the selection of the page.
   final ValueChanged<int>? onToggleSelect;
+
+  /// Lot 300: the tile dragged onto another slot asks the screen
+  /// to move the page: from is the page it left, to the page it
+  /// now sits before ( or the last page when dropped past the
+  /// end ).
+  final void Function(int from, int to)? onMovePage;
 
   @override
   State<ThumbnailsPanel> createState() => _ThumbnailsPanelState();
@@ -75,11 +101,119 @@ class ThumbnailsPanel extends StatefulWidget {
 
 class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
   final _scroll = ScrollController();
+  final GlobalKey _listKey = GlobalKey();
+
+  /* Lot 300: the drag of a tile: the page it carries, the slot
+     it hovers, and the pointer position the auto-scroll keeps
+     re-targeting while the list slides under it. */
+  int _dragFrom = 0;
+  int _dragTo = 0;
+  Offset _dragPoint = Offset.zero;
+  Timer? _autoScroll;
+  double _rowStride = 0;
+  double _slotW = 0;
+  int _columns = 1;
 
   @override
   void dispose() {
+    _stopAutoScroll();
     _scroll.dispose();
     super.dispose();
+  }
+
+  /* Lot 300: the drag starts after the long press settles; the
+     tile of the dragged page fades, the target slot lights up. */
+  void _dragStart(int page, LongPressStartDetails d) {
+    if (widget.onMovePage == null) return;
+    final box = _listKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    _dragFrom = page;
+    _dragTo = page;
+    _dragPoint = d.globalPosition;
+    /* the stride of a row walks from the aspect of the dragged
+       page: the thumb, its padding and margins, the page number
+       and its gap */
+    final thumbW = _slotW - 2 * kThumbMargin - 2 * kThumbPadding;
+    _rowStride = thumbW / _aspect(page) + 2 * kThumbPadding + 25;
+    _retarget(d.globalPosition);
+    _startAutoScroll();
+    if (mounted) setState(() {});
+  }
+
+  void _dragUpdate(LongPressMoveUpdateDetails d) {
+    if (_dragFrom == 0) return;
+    _dragPoint = d.globalPosition;
+    _retarget(d.globalPosition);
+  }
+
+  void _dragEnd(LongPressEndDetails d) {
+    if (_dragFrom == 0) return;
+    final from = _dragFrom;
+    var to = _dragTo;
+    _dragFrom = 0;
+    _dragTo = 0;
+    _stopAutoScroll();
+    if (mounted) setState(() {});
+    /* to is the slot the tile hovers: the page moves before the
+       page of that slot, or past the end when the slot is the
+       last one; a move to itself is a no-op the screen still
+       accepts for free. */
+    if (to > widget.pageCount) to = widget.pageCount;
+    if (from != to && from + 1 != to) widget.onMovePage?.call(from, to);
+  }
+
+  /* Maps a global pointer position onto the 1-based slot it
+     hovers: the row comes from the scrolled content, the column
+     from the x of the pointer. */
+  void _retarget(Offset global) {
+    final box = _listKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final local = box.globalToLocal(global);
+    final y = local.dy + _scroll.offset - 6;
+    final row = y <= 0 ? 0 : (y / _rowStride).floor();
+    final col = _slotW <= 0
+        ? 0
+        : ((local.dx / _slotW).floor()).clamp(0, _columns - 1);
+    var slot = row * _columns + col + 1;
+    if (slot < 1) slot = 1;
+    if (slot > widget.pageCount) slot = widget.pageCount;
+    if (slot != _dragTo && mounted) setState(() => _dragTo = slot);
+  }
+
+  /* Lot 300: while the pointer hovers near the top or bottom of
+     the panel the list slides on its own; each tick scrolls one
+     step and re-targets the slot, because the content moved
+     under the pointer. */
+  void _startAutoScroll() {
+    _stopAutoScroll();
+    _autoScroll = Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (_dragFrom == 0) {
+        _stopAutoScroll();
+        return;
+      }
+      final box = _listKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null) return;
+      final local = box.globalToLocal(_dragPoint);
+      var dir = 0.0;
+      if (local.dy < kThumbAutoScrollEdge && local.dy >= 0) {
+        dir = -1.0;
+      } else if (local.dy > box.size.height - kThumbAutoScrollEdge &&
+          local.dy <= box.size.height) {
+        dir = 1.0;
+      }
+      if (dir == 0.0) return;
+      final pos = _scroll.position;
+      final next = (pos.pixels + dir * kThumbAutoScrollStep)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if (next == pos.pixels) return;
+      pos.jumpTo(next);
+      _retarget(_dragPoint);
+    });
+  }
+
+  void _stopAutoScroll() {
+    _autoScroll?.cancel();
+    _autoScroll = null;
   }
 
   @override
@@ -96,6 +230,8 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
         var columns = (avail / kThumbMinSlot).floor();
         if (columns < 1) columns = 1;
         final tileW = _atLeast0(avail / columns);
+        _columns = columns;
+        _slotW = tileW + 2 * kThumbMargin;
         final rows = (widget.pageCount + columns - 1) ~/ columns;
         /* lot 295: the scrollbar stays visible, inside the 14 px
            the tiles already keep for it */
@@ -103,6 +239,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
           controller: _scroll,
           thumbVisibility: true,
           child: ListView.builder(
+            key: _listKey,
             controller: _scroll,
             padding: const EdgeInsets.symmetric(vertical: 6),
             itemCount: rows,
@@ -127,54 +264,75 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
     final on = page == widget.currentPage;
     final sel = i < (widget.pageSelected?.length ?? 0) &&
         (widget.pageSelected?[i] ?? false);
+    final dragging = _dragFrom == page;
+    final target = _dragFrom != 0 && _dragTo == page && !dragging;
     /* the frame wraps the thumbnail only, like the mockup; the
        page number stays outside */
     final thumbW = tileW - 2 * kThumbPadding;
     final thumbH = thumbW / _aspect(page);
-    return InkWell(
-      key: ValueKey(page),
-      onTap: () => widget.onPage(page),
-      onLongPress: widget.onToggleSelect == null
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      /* lot 300: a Ctrl tap ( Cmd tap on macOS ) toggles the
+         selection. Lot 302: the plain tap selects the page and
+         walks it on stage ( the door of the screen answers both,
+         the doctrine of Foxit and PDF-XChange ) */
+      onTap: () {
+        if (HardwareKeyboard.instance.isControlPressed &&
+            widget.onToggleSelect != null) {
+          widget.onToggleSelect!(page);
+        } else {
+          widget.onPage(page);
+        }
+      },
+      onLongPressStart: widget.onMovePage == null
           ? null
-          : () => widget.onToggleSelect!(page),
-      child: Container(
-        margin: const EdgeInsets.symmetric(
-            horizontal: kThumbMargin, vertical: 4),
-        padding: const EdgeInsets.all(kThumbPadding),
-        width: tileW,
-        child: Column(children: [
-          Container(
-            height: thumbH,
-            width: thumbW,
-            decoration: BoxDecoration(
-              color: sel
-                  ? p.accent.withValues(alpha: 0.22)
-                  : on
-                      ? p.accentSoft
-                      : Colors.transparent,
-              border: Border.all(color: sel || on ? p.accent : p.border),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Stack(children: [
-              Positioned.fill(
-                child: widget.thumbOf?.call(page) ??
-                    Center(
-                        child: Icon(Icons.picture_as_pdf,
-                            size: 22, color: p.muted)),
+          : (d) => _dragStart(page, d),
+      onLongPressMoveUpdate: _dragUpdate,
+      onLongPressEnd: _dragEnd,
+      child: Opacity(
+        opacity: dragging ? 0.35 : 1,
+        child: Container(
+          margin: const EdgeInsets.symmetric(
+              horizontal: kThumbMargin, vertical: 4),
+          padding: const EdgeInsets.all(kThumbPadding),
+          width: tileW,
+          child: Column(children: [
+            Container(
+              height: thumbH,
+              width: thumbW,
+              decoration: BoxDecoration(
+                color: sel
+                    ? p.accent.withValues(alpha: 0.22)
+                    : on
+                        ? p.accentSoft
+                        : Colors.transparent,
+                border: Border.all(
+                    color: target || sel || on ? p.accent : p.border,
+                    width: target ? 2 : 1),
+                borderRadius: BorderRadius.circular(4),
               ),
-              if (sel)
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: Icon(Icons.check_circle, size: 16, color: p.accent),
+              child: Stack(children: [
+                Positioned.fill(
+                  child: widget.thumbOf?.call(page) ??
+                      Center(
+                          child: Icon(Icons.picture_as_pdf,
+                              size: 22, color: p.muted)),
                 ),
-            ]),
-          ),
-          const SizedBox(height: 3),
-          Text('$page',
-              style: TextStyle(
-                  fontSize: 10, color: sel || on ? p.accent : p.text2)),
-        ]),
+                if (sel)
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child:
+                        Icon(Icons.check_circle, size: 16, color: p.accent),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 3),
+            Text('$page',
+                style: TextStyle(
+                    fontSize: 10, color: sel || on ? p.accent : p.text2)),
+          ]),
+        ),
       ),
     );
   }

@@ -7,8 +7,12 @@
    and the dates travel with it. Pure, the tests walk it.
    SPDX-License-Identifier: MIT. */
 
+import 'dart:typed_data';
+
 import 'pdf_annot_meta.dart';
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
+import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
+    show readAnnotSeats;
 import 'pdf_marks.dart';
 
 /// 0xAARRGGBB ( the alpha is dropped, the marks wear ARGB ) to
@@ -57,24 +61,104 @@ List<double> rectOfPoints(List<double> pts, double pageH) {
   ];
 }
 
+/* Lot 300: the /RC rich contents of a text mark, the XHTML body
+   the readers of Foxit and PDF-XChange parse back ( the same
+   words as /Contents, wrapped the way they expect ), and the
+   /DS default style that travels with it. */
+String xmlEscape(String s) => s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+
+/* The point size of the styles writes like Foxit: no trailing
+   .0 on a whole number ( 12pt, never 12.0pt ). */
+String _pt(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+
+String richContentsOf(String text, double fontSize, int color) =>
+    '<?xml version="1.0"?><body '
+    'xmlns="http://www.w3.org/1999/xhtml" '
+    'xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" '
+    'xfa:spec="2.0.2"><p dir="ltr"><span '
+    "style=\"text-align:left;font-size:${_pt(fontSize)}pt;"
+    'color:#${(color & 0xffffff).toRadixString(16).padLeft(6, '0')}">'
+    '${xmlEscape(text)}</span></p></body>';
+
+String defaultStyleOf(double fontSize, int color) =>
+    "font-family:'Segoe UI',sans-serif; "
+    'font-size:${_pt(fontSize)}pt; '
+    'color:#${(color & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+
 /// One native annotation from one mark of the overlay. [pageW] and
 /// [pageH] are the size of the page in points ( the worker's open
 /// answer ), [meta] the fallback metadata bundle: a mark that
-/// already wears its own author and dates keeps them.
+/// already wears its own author and dates keeps them, [subject]
+/// the /Subj label of the tool ( the localized name the caller
+/// hands, the module stays pure of the glossary ).
 PdfAnnot annotFromMark(
   PdfMarkModel m, {
   required double pageW,
   required double pageH,
   AnnotMeta? meta,
+  String? subject,
+  int rotate = 0,
+  List<double> origin = const [0, 0],
+}) {
+  /* Lot 302: the page wears /Rotate: the mark lives in the turned
+     display ( the frame the overlay draws on, pdfium already
+     applied the turn to the sizes of the worker ), the native
+     annotation has to land in the unrotated user space of the
+     file. The mark walks back through the inverse quarter turn,
+     the sides of the user space swap when the turn is a quarter.
+     [pageW] and [pageH] are the DISPLAY sizes. Lot 306: [origin]
+     is the low corner of the box the viewer shows ( the CropBox
+     the sizes come from ), the pages drawn off the zero corner
+     translate their annotations into the true user space. */
+  final r = ((rotate % 360) + 360) % 360;
+  if (r != 0 && r % 90 == 0 && pageW > 0 && pageH > 0) {
+    final userW = r == 90 || r == 270 ? pageH : pageW;
+    final userH = r == 90 || r == 270 ? pageW : pageH;
+    return _annotFromMark(
+        turnMark(m, (4 - r ~/ 90) % 4, pageW, pageH),
+        pageW: userW,
+        pageH: userH,
+        meta: meta,
+        subject: subject,
+        origin: origin);
+  }
+  return _annotFromMark(m,
+      pageW: pageW,
+      pageH: pageH,
+      meta: meta,
+      subject: subject,
+      origin: origin);
+}
+
+PdfAnnot _annotFromMark(
+  PdfMarkModel m, {
+  required double pageW,
+  required double pageH,
+  AnnotMeta? meta,
+  String? subject,
+  List<double> origin = const [0, 0],
 }) {
   final mt = meta ?? annotMeta();
   final color = annotRgb(m.color);
-  final rect = [
+  /* Lot 306: every x and y below already walked into the frame of
+     the PDF ( the y flipped from the bottom ), the corner of the
+     box translates them the last step into the true user space:
+     the x gains the low x of the box, the y its low y */
+  final ox = origin.isNotEmpty ? origin[0] : 0.0;
+  final oy = origin.length > 1 ? origin[1] : 0.0;
+  List<double> toUser(List<double> flat) => [
+        for (var i = 0; i + 1 < flat.length; i += 2)
+          ...[flat[i] + ox, flat[i + 1] + oy],
+      ];
+  final rect = toUser([
     m.x,
     flipY(m.y + m.h, pageH),
     m.x + m.w,
     flipY(m.y, pageH),
-  ];
+  ]);
   PdfAnnot base(
     PdfAnnotSubtype st, {
     List<double>? rectOverride,
@@ -96,6 +180,15 @@ PdfAnnot annotFromMark(
       modified: m.modified ?? mt.modified,
       created: m.created ?? mt.created,
       nm: newAnnotNm(),
+      subj: subject,
+      richContents: m.text.isNotEmpty && m.type == PdfMarkType.text
+          ? richContentsOf(m.text, m.fontSize, m.color)
+          : null,
+      defaultStyle:
+          m.type == PdfMarkType.text ? defaultStyleOf(m.fontSize, m.color) : null,
+      intent: m.type == PdfMarkType.arrow || m.type == PdfMarkType.arrow2
+          ? 'LineArrow'
+          : null,
       color: color,
       flags: 4,
       quadPoints: quadPoints,
@@ -111,12 +204,12 @@ PdfAnnot annotFromMark(
       final tw = m.w < 40 ? 40 : m.w;
       final th = m.h < m.fontSize * 1.35 ? m.fontSize * 1.35 : m.h;
       return base(PdfAnnotSubtype.freeText,
-          rectOverride: [
+          rectOverride: toUser([
             m.x,
             flipY(m.y + th, pageH),
             m.x + tw,
             flipY(m.y, pageH),
-          ],
+          ]),
           contents: m.text);
     case PdfMarkType.rect:
       return base(PdfAnnotSubtype.square);
@@ -130,8 +223,8 @@ PdfAnnot annotFromMark(
           : [m.x, m.y, m.x + m.w, m.y + m.h];
       return base(
         PdfAnnotSubtype.line,
-        rectOverride: rectOfPoints(pts, pageH),
-        line: flipPoints(pts, pageH),
+        rectOverride: toUser(rectOfPoints(pts, pageH)),
+        line: toUser(flipPoints(pts, pageH)),
         lineEnds: m.type == PdfMarkType.arrow
             ? ['None', 'OpenArrow']
             : m.type == PdfMarkType.arrow2
@@ -140,20 +233,140 @@ PdfAnnot annotFromMark(
       );
     case PdfMarkType.highlight:
       return base(PdfAnnotSubtype.highlight,
-          quadPoints: quadOf(m.x, m.y, m.w, m.h, pageH));
+          quadPoints: toUser(quadOf(m.x, m.y, m.w, m.h, pageH)));
     case PdfMarkType.redact:
       return base(PdfAnnotSubtype.redact);
     case PdfMarkType.freehand:
       return base(PdfAnnotSubtype.ink,
-          inkList: [flipPoints(m.points, pageH)]);
+          inkList: [toUser(flipPoints(m.points, pageH))]);
     case PdfMarkType.polygon:
       return base(PdfAnnotSubtype.polygon,
-          vertices: flipPoints(m.points, pageH));
+          vertices: toUser(flipPoints(m.points, pageH)));
     case PdfMarkType.cloud:
       return base(PdfAnnotSubtype.polygon,
-          vertices: flipPoints(cloudPoints(m.x, m.y, m.w, m.h), pageH));
+          vertices:
+              toUser(flipPoints(cloudPoints(m.x, m.y, m.w, m.h), pageH)));
     case PdfMarkType.stamp:
       return base(PdfAnnotSubtype.stamp, contents: m.text);
+  }
+}
+
+/* Lot 298: the inverse of [annotFromMark]: one annotation a
+   third party wrote ( PDF-XChange and friends ) walks back into
+   the editing model of the overlay, so its objects answer the
+   selection, the move, the resize and the info dialog. Null for
+   the kinds the overlay does not wear ( links, popups, the text
+   markups the editor does not draw ). */
+PdfMarkModel? markFromAnnot(PdfAnnot a,
+    {required double pageH,
+    double pageW = 0,
+    int rotate = 0,
+    List<double> origin = const [0, 0]}) {
+  /* Lot 302: the page wears /Rotate: the raw walk below reads the
+     annotation in the unrotated user space, the quarter turn of
+     [rotate] brings the result into the display frame of the
+     editor. [pageW] and [pageH] are the DISPLAY sizes, the user
+     space swaps its sides when the turn is a quarter. Without a
+     width ( the old callers and the tests ) the plain flip of the
+     axis stands, the pages without rotation read the same. Lot
+     306: [origin] walks the corner of the box out first, the
+     display frame of the editor starts at its zero corner. */
+  final r = ((rotate % 360) + 360) % 360;
+  if (r == 0 || pageW <= 0 || r % 90 != 0) {
+    return _markFromAnnot(a, pageH: pageH, origin: origin);
+  }
+  final userW = r == 90 || r == 270 ? pageH : pageW;
+  final userH = r == 90 || r == 270 ? pageW : pageH;
+  final m = _markFromAnnot(a, pageH: userH, origin: origin);
+  if (m == null) return null;
+  return turnMark(m, r ~/ 90, userW, userH);
+}
+
+PdfMarkModel? _markFromAnnot(PdfAnnot a,
+    {required double pageH, List<double> origin = const [0, 0]}) {
+  /* Lot 306: the x of the user space drops the low x of the box,
+     the y keeps its flip and gains the low y: the walk mirrors
+     [annotFromMark], the corner rides on both sides of the y */
+  final ox = origin.isNotEmpty ? origin[0] : 0.0;
+  final oy = origin.length > 1 ? origin[1] : 0.0;
+  List<double> fromUser(List<double> flat) => [
+        for (var i = 0; i + 1 < flat.length; i += 2)
+          ...[flat[i] - ox, flat[i + 1] + oy],
+      ];
+  final x = a.rect[0] - ox;
+  final y = flipY(a.rect[3], pageH) + oy;
+  final w = a.rect[2] - a.rect[0];
+  final h = a.rect[3] - a.rect[1];
+  var color = 0xffdc2626;
+  final c = a.color;
+  if (c != null && c.length == 3) {
+    color = 0xff000000 |
+        ((c[0].clamp(0, 1) * 255).round() << 16) |
+        ((c[1].clamp(0, 1) * 255).round() << 8) |
+        (c[2].clamp(0, 1) * 255).round();
+  }
+  PdfMarkModel base(PdfMarkType type,
+      {String text = '',
+      List<double> points = const [],
+      double fontSize = 14}) =>
+      PdfMarkModel(
+        type: type,
+        page: a.page,
+        x: x,
+        y: y,
+        w: w,
+        h: h,
+        points: points,
+        text: text,
+        color: color,
+        fontSize: fontSize,
+        author: a.author,
+        created: a.created,
+        modified: a.modified,
+      );
+  switch (a.subtype) {
+    case PdfAnnotSubtype.freeText:
+      return base(PdfMarkType.text, text: a.contents);
+    case PdfAnnotSubtype.square:
+      return base(PdfMarkType.rect);
+    case PdfAnnotSubtype.circle:
+      return base(PdfMarkType.ellipse);
+    case PdfAnnotSubtype.line:
+      final l = a.line;
+      final pts = l != null && l.length == 4
+          ? [
+              l[0] - ox,
+              flipY(l[1], pageH) + oy,
+              l[2] - ox,
+              flipY(l[3], pageH) + oy
+            ]
+          : [x, y + h, x + w, y];
+      final le = a.lineEnds;
+      final kind = le == null
+          ? PdfMarkType.line
+          : le.every((e) => e == 'OpenArrow')
+              ? PdfMarkType.arrow2
+              : le.contains('OpenArrow')
+                  ? PdfMarkType.arrow
+                  : PdfMarkType.line;
+      return base(kind, points: pts);
+    case PdfAnnotSubtype.highlight:
+      return base(PdfMarkType.highlight, fontSize: a.rect[3] - a.rect[1]);
+    case PdfAnnotSubtype.ink:
+      final stroke = a.inkList == null || a.inkList!.isEmpty
+          ? const <double>[]
+          : a.inkList![0];
+      return base(PdfMarkType.freehand,
+          points: fromUser(flipPoints(stroke, pageH)));
+    case PdfAnnotSubtype.polygon:
+      return base(PdfMarkType.polygon,
+          points: fromUser(flipPoints(a.vertices ?? const [], pageH)));
+    case PdfAnnotSubtype.redact:
+      return base(PdfMarkType.redact);
+    case PdfAnnotSubtype.stamp:
+      return base(PdfMarkType.stamp, text: a.contents);
+    default:
+      return null;
   }
 }
 
@@ -166,6 +379,9 @@ List<PdfAnnot> annotsFromMarks(
   List<List<double>> sizes, {
   String? author,
   DateTime? now,
+  String Function(PdfMarkType)? subjectOf,
+  List<int>? rotations,
+  List<List<double>>? origins,
 }) {
   final meta = annotMeta(author: author, now: now);
   final out = <PdfAnnot>[];
@@ -173,7 +389,70 @@ List<PdfAnnot> annotsFromMarks(
     final i = m.page - 1;
     if (i < 0 || i >= sizes.length || sizes[i].length < 2) continue;
     out.add(annotFromMark(m,
-        pageW: sizes[i][0], pageH: sizes[i][1], meta: meta));
+        pageW: sizes[i][0],
+        pageH: sizes[i][1],
+        meta: meta,
+        subject: subjectOf?.call(m.type),
+        /* lot 302: the /Rotate of the page, the save composes the
+           quarter turn the viewer applies. Lot 306: the corner of
+           the box of the page translates the walk */
+        rotate: rotations != null && i < rotations.length ? rotations[i] : 0,
+        origin: origins != null && i < origins.length
+            ? origins[i]
+            : const [0, 0]));
+  }
+  return out;
+}
+
+/* Lot 298: the import of the annotations the file already carries,
+   in a background isolate: every seat of the /Annots arrays of the
+   pages ( the objects a third party wrote, PDF-XChange and
+   friends ) walks back into the editing model of the overlay, its
+   object number rides along so the save drops the old seat before
+   it writes the mark back, no duplicate ever lands. The maps keep
+   the shape of [markToMap] plus the metadata of the annotation. */
+List<Map<String, dynamic>> importAnnotsTask(
+    (Uint8List, List<List<double>>, List<int>, List<List<double>>) args) {
+  final sizes = args.$2;
+  final rots = args.$3;
+  final origins = args.$4;
+  final out = <Map<String, dynamic>>[];
+  for (final seat in readAnnotSeats(args.$1)) {
+    final a = seat.value;
+    if (a.page < 1 || a.page > sizes.length) continue;
+    final s = sizes[a.page - 1];
+    if (s.length < 2) continue;
+    /* lot 302: the /Rotate of the page rides along, the mark lands
+       in the display frame the worker reports */
+    final rot =
+        a.page - 1 < rots.length ? rots[a.page - 1] : 0;
+    /* lot 306: the corner of the box of the page walks out first,
+       the display frame of the editor starts at its zero corner */
+    final origin = a.page - 1 < origins.length
+        ? origins[a.page - 1]
+        : const <double>[0, 0];
+    final m = markFromAnnot(a,
+        pageH: s[1], pageW: s[0], rotate: rot, origin: origin);
+    if (m == null) continue;
+    out.add({
+      'n': seat.key,
+      'm': {
+        't': m.type.index,
+        'p': m.page,
+        'x': m.x,
+        'y': m.y,
+        'w': m.w,
+        'h': m.h,
+        'pts': m.points,
+        'txt': m.text,
+        'c': m.color,
+        'fs': m.fontSize,
+        'd': m.dashed ? 1 : 0,
+        'a': m.author,
+        'cr': m.created,
+        'mo': m.modified,
+      },
+    });
   }
   return out;
 }

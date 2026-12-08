@@ -53,6 +53,10 @@ class _FakeActions implements PdfEditorActions {
 
   @override
   void togglePageSelect(int page) => calls.add('pageSel:$page');
+  @override
+  void selectPageTile(int page) => calls.add('tileSel:$page');
+  @override
+  void movePage(int from, int to) {}
 
   @override
   Future<void> insertBlank() async => calls.add('insertBlank');
@@ -301,7 +305,12 @@ void main() {
     expect(ribbonEnabled('b_select', _state(busy: true)), isFalse);
     expect(ribbonEnabled('b_select', _state(hasDocument: false)), isFalse);
     expect(ribbonEnabled('b_undo', _state(marksCount: 0)), isFalse);
-    expect(ribbonEnabled('b_cut', _state(formatVisible: false)), isFalse);
+    /* lot 302: the clipboard buttons answer whatever the active
+       tool ( the select tool too ), they only ask a document */
+    expect(ribbonEnabled('b_cut', _state(formatVisible: false)), isTrue);
+    expect(ribbonEnabled('b_copy', _state(formatVisible: false)), isTrue);
+    expect(ribbonEnabled('b_paste', _state(formatVisible: false)), isTrue);
+    expect(ribbonEnabled('b_copy', _state(hasDocument: false)), isFalse);
     expect(ribbonEnabled('b_themeDark', _state(hasDocument: false)), isTrue);
     expect(ribbonEnabled('b_undo', _state()), isTrue);
   });

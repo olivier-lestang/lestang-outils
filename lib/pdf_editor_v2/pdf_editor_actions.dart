@@ -53,6 +53,17 @@ abstract interface class PdfEditorActions {
   /// thumbnail of the rail ).
   void togglePageSelect(int page);
 
+  /// Lot 302: the plain tap of a thumbnail tile selects the page:
+  /// the tile walks on stage and the ribbon answers it ( the copy,
+  /// the cut, the delete, the rotation of a single page, the walk
+  /// of Foxit and PDF-XChange ). The Ctrl tap keeps its own door,
+  /// the multi-selection of lot 300.
+  void selectPageTile(int page);
+
+  /// Lot 300: moves a page after the drag of its thumbnail tile:
+  /// the page [from] lands before page [to] ( or past the end ).
+  void movePage(int from, int to);
+
   /// Inserts a blank page after the last selected tile.
   Future<void> insertBlank();
 

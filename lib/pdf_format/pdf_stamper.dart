@@ -38,6 +38,10 @@ import 'package:convert/convert.dart';
 
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
+import 'package:lestang_outils/pdf_format/pdf_names.dart';
+
+import 'package:lestang_outils/render_worker/page_type_repair.dart'
+    show repairPageTypeBytes;
 
 /* one stamp: the page of the document ( 1-based, in the order of
    the pages of the file ) and the content stream to add under the
@@ -101,7 +105,14 @@ class _XRefEntry {
 class _StreamObject {
   final Map<String, dynamic> dict;
   final Uint8List data;
-  const _StreamObject(this.dict, this.data);
+
+  /* lot 300: the span the raw body owns in the source file ( the
+     bytes before the inflate, the /Length of the dictionary ), the
+     compressed save of the rewrite copies them verbatim */
+  final int srcStart;
+  final int srcLen;
+  const _StreamObject(this.dict, this.data,
+      {this.srcStart = -1, this.srcLen = 0});
 }
 
 /* Reads one file: the cross reference chain of every update ( the
@@ -294,6 +305,69 @@ class _Pdf {
     return n;
   }
 
+  /* the PNG predictors of /DecodeParms: every row of the data
+     opens with its filter byte ( 0 none, 1 sub, 2 up, 3 average,
+     4 paeth ), the bytes rebuild themselves out of the decoded
+     row and the row above, the writers of the wild files
+     ( Foxit, PDF-XChange ) lean on the trick inside their xref
+     streams and the parser reads nothing without it */
+  static Uint8List _unpredict(Uint8List d, Map<String, dynamic> p) {
+    final pred = p['Predictor'];
+    if (pred is! int || pred < 10) return d;
+    var columns = 1;
+    var colors = 1;
+    var bpc = 8;
+    final c = p['Columns'];
+    if (c is int && c > 0) columns = c;
+    final cl = p['Colors'];
+    if (cl is int && cl > 0) colors = cl;
+    final bc = p['BitsPerComponent'];
+    if (bc is int && bc > 0) bpc = bc;
+    var bpp = (colors * bpc + 7) >> 3;
+    if (bpp < 1) bpp = 1;
+    final rowlen = (columns * colors * bpc + 7) >> 3;
+    if (rowlen < 1) return d;
+    final rows = d.length ~/ (rowlen + 1);
+    if (rows < 1) return d;
+    final out = Uint8List(rows * rowlen);
+    final prev = Uint8List(rowlen);
+    var src = 0;
+    var dst = 0;
+    for (var r = 0; r < rows; r++) {
+      final ft = d[src];
+      src++;
+      for (var i = 0; i < rowlen; i++) {
+        var cur = d[src];
+        src++;
+        final left = i >= bpp ? out[dst + i - bpp] : 0;
+        final up = prev[i];
+        final ul = i >= bpp ? prev[i - bpp] : 0;
+        if (ft == 1) {
+          cur = (cur + left) & 0xff;
+        } else if (ft == 2) {
+          cur = (cur + up) & 0xff;
+        } else if (ft == 3 || ft == 14) {
+          cur = (cur + ((left + up) >> 1)) & 0xff;
+        } else if (ft == 4 || ft == 15) {
+          final g = left + up - ul;
+          final ga = g > left ? g - left : left - g;
+          final gb = g > up ? g - up : up - g;
+          final gc = g > ul ? g - ul : ul - g;
+          final near = (ga <= gb && ga <= gc)
+              ? left
+              : (gb <= gc ? up : ul);
+          cur = (cur + near) & 0xff;
+        }
+        out[dst + i] = cur;
+      }
+      for (var i = 0; i < rowlen; i++) {
+        prev[i] = out[dst + i];
+      }
+      dst += rowlen;
+    }
+    return Uint8List.sublistView(out, 0, dst);
+  }
+
   /* One object of the file: the normal entries parse at their
      offset, the entries of the object streams read out of their
      parent ( read once, cached ). The generation never matters
@@ -394,14 +468,39 @@ class _Pdf {
         data = Uint8List.sublistView(b, start, start + end);
       }
       /* the flate decode inflates the data when the dictionary
-         asks for it, the plain streams answer as they are */
-      final filter = v['Filter'];
+         asks for it, the plain streams answer as they are, the
+         PNG predictor of /DecodeParms undoes itself after the
+         inflate ( the xref streams of the wild writers carry
+         one: Foxit, PDF-XChange and friends ) */
+      final filterRaw = v['Filter'];
+      /* lot 303: the names of a filter chain read through the
+         name type, a bare name and an array both answer */
+      final filter = filterRaw is List
+          ? [for (final e in filterRaw) pdfNameOf(e)]
+          : pdfNameOf(filterRaw);
+      /* lot 300: the raw span of the body, before the filters
+         decode it, the compressed save copies it verbatim */
+      final rawStart = start;
+      final rawLen = data.length;
+      var parms = v['DecodeParms'] ?? v['DP'];
       if (filter == 'FlateDecode') {
         data = Uint8List.fromList(ZLibCodec().decode(data));
+        if (parms is Map<String, dynamic>) {
+          data = _unpredict(data, parms);
+        }
       } else if (filter is List && filter.contains('FlateDecode')) {
         data = Uint8List.fromList(ZLibCodec().decode(data));
+        if (parms is List) {
+          final i = filter.indexOf('FlateDecode');
+          if (i >= 0 && i < parms.length) {
+            final one = parms[i];
+            if (one is Map<String, dynamic>) {
+              data = _unpredict(data, one);
+            }
+          }
+        }
       }
-      return _StreamObject(v, data);
+      return _StreamObject(v, data, srcStart: rawStart, srcLen: rawLen);
     }
     return v;
   }
@@ -454,6 +553,61 @@ class _Pdf {
       throw const PdfStampException('page broken');
     }
     return d;
+  }
+
+  /* Lot 302: the /Rotate of one page: the viewer turns the page
+     clockwise by that many degrees on the screen, 0 ( the default )
+     90, 180 or 270. The value is inheritable: a leaf without /Rotate
+     walks up its /Parents, so the rotation a whole tree carries
+     answers for every page of it. Out of range values read 0, the
+     callers only ever compose clean quarter turns. */
+  int pageRotate(int pageNum) {
+    var node = pageDict(pageNum);
+    for (var depth = 0; depth < 32; depth++) {
+      final v = node['Rotate'];
+      if (v is num) {
+        final r = ((v.round() % 360) + 360) % 360;
+        return r % 90 == 0 ? r : 0;
+      }
+      final parent = node['Parent'];
+      if (parent is! PdfStampRef) return 0;
+      final p = object(parent.num);
+      if (p is! Map<String, dynamic>) return 0;
+      node = p;
+    }
+    return 0;
+  }
+
+  /* Lot 306: the corner the coordinates of one page start from.
+     The pages drawn off the zero corner exist ( the scanners and
+     friends draw into a box the size of the glass, the /MediaBox
+     rides the corner of the scan ), every mark of the overlay
+     walks from the display frame of the viewer into the true user
+     space, the origin of the box the viewer shows belongs to the
+     walk. The CropBox wins ( the one pdfium answers the size of ),
+     the MediaBox stands when no crop rides the tree, both inherit
+     like /Rotate. [0, 0] answers when nothing readable stands. */
+  List<double> pageOrigin(int pageNum) {
+    final crop = _boxCorner(pageDict(pageNum), 'CropBox');
+    if (crop != null) return crop;
+    return _boxCorner(pageDict(pageNum), 'MediaBox') ?? const [0.0, 0.0];
+  }
+
+  /* the low corner of one box key, up the /Parents */
+  List<double>? _boxCorner(
+      Map<String, dynamic> node, String key) {
+    for (var depth = 0; depth < 32; depth++) {
+      final raw = node[key];
+      if (raw is List && raw.length >= 2 && raw[0] is num && raw[1] is num) {
+        return [(raw[0] as num).toDouble(), (raw[1] as num).toDouble()];
+      }
+      final parent = node['Parent'];
+      if (parent is! PdfStampRef) return null;
+      final p = object(parent.num);
+      if (p is! Map<String, dynamic>) return null;
+      node = p;
+    }
+    return null;
   }
 }
 
@@ -547,7 +701,11 @@ class _Tokenizer {
       return _readHexString();
     }
     if (c == 0x5b /* [ */) return _readArray();
-    if (c == 0x2f /* / */) return _readName();
+    /* lot 303: a name a dictionary VALUE wears answers its own
+       type, so the writer returns it to its slash and never to a
+       literal string; the KEYS stay plain Strings ( a key is a
+       name by grammar ) */
+    if (c == 0x2f /* / */) return PdfStampName(_readName());
     if (c == 0x28 /* ( */) return _readString();
     if (c == 0x74 /* t */ &&
         String.fromCharCodes(b, at, at + 4) == 'true') {
@@ -756,6 +914,10 @@ class _Tokenizer {
 Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
     {List<PdfFontEmbed> embeds = const []}) {
   if (stamps.isEmpty) return src;
+  /* lot 303: a source a producer left broken ( the string
+     /Type of XChange, the save of the lot 302 ) reads repaired,
+     the dictionaries the update rewrites keep their names */
+  src = repairPageTypeBytes(src);
   final pdf = _Pdf.parse(src);
   if (pdf.encrypted) {
     throw const PdfStampException('encrypted pdf');
@@ -1001,10 +1163,18 @@ Uint8List stampPdf(Uint8List src, List<PdfStamp> stamps,
 /* The native annotations of one file ( lot 236 ): every object of
    the /Annots arrays of the pages, parsed back into the model of
    pdf_annots. */
-List<PdfAnnot> readAnnots(Uint8List src) {
+List<PdfAnnot> readAnnots(Uint8List src) =>
+    [for (final s in readAnnotSeats(src)) s.value];
+
+/* Lot 298: the seats of the /Annots arrays with the object number
+   each annotation sits on: the editor imports the annotations a
+   third party wrote ( PDF-XChange and friends ) so they answer
+   the selection, and the save drops the old seats before it
+   writes the marks back, no duplicate ever lands. */
+List<MapEntry<int, PdfAnnot>> readAnnotSeats(Uint8List src) {
   final pdf = _Pdf.parse(src);
   final pages = pdf._pageNumbers();
-  final out = <PdfAnnot>[];
+  final out = <MapEntry<int, PdfAnnot>>[];
   for (var i = 0; i < pages.length; i++) {
     final dict = pdf.pageDict(i + 1);
     final raw = dict['Annots'];
@@ -1022,11 +1192,45 @@ List<PdfAnnot> readAnnots(Uint8List src) {
       final o = pdf.object(e.num);
       if (o is Map<String, dynamic>) {
         final a = annotFromParsedDict(o, page: i + 1);
-        if (a != null) out.add(a);
+        if (a != null) out.add(MapEntry(e.num, a));
       }
     }
   }
   return out;
+}
+
+/* Lot 302: the /Rotate of every page of the file, 1-based, the
+   inheritance of the pages tree applied: the screen and the save
+   both compose the marks with the quarter turn the viewer applies,
+   the native annotations live in the unrotated user space ( the
+   dissection of the KIP files: Foxit and PDF-XChange never touch
+   /M nor /Rect at a rotation, they only turn /Rotate ). A broken
+   file answers an empty list, the callers read 0 for every page. */
+List<int> readPageRotations(Uint8List src) {
+  try {
+    final pdf = _Pdf.parse(src);
+    final pages = pdf._pageNumbers();
+    return [for (var i = 1; i <= pages.length; i++) pdf.pageRotate(i)];
+  } catch (_) {
+    return const [];
+  }
+}
+
+/* Lot 306: the origin of every page of the file, 1-based, the
+   CropBox the viewer shows first, the MediaBox the fallback, the
+   inheritance of the pages tree applied: the marks walk between
+   the display frame and the user space, a page drawn off the
+   zero corner answers the corner its box starts from. A broken
+   file answers an empty list, the callers read [0, 0] for every
+   page. */
+List<List<double>> readPageOrigins(Uint8List src) {
+  try {
+    final pdf = _Pdf.parse(src);
+    final pages = pdf._pageNumbers();
+    return [for (var i = 1; i <= pages.length; i++) pdf.pageOrigin(i)];
+  } catch (_) {
+    return const [];
+  }
 }
 
 /* The native annotations write themselves into the file ( lot 236 ),
@@ -1038,6 +1242,11 @@ List<PdfAnnot> readAnnots(Uint8List src) {
 Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
     {List<int> removeNums = const []}) {
   if (adds.isEmpty && removeNums.isEmpty) return src;
+  /* lot 303: a source a producer left broken ( the string
+     /Type of XChange, the save of the lot 302 ) reads repaired,
+     the pages the update touches answer their names again and
+     the second save heals the file */
+  src = repairPageTypeBytes(src);
   final pdf = _Pdf.parse(src);
   if (pdf.encrypted) {
     throw const PdfStampException('encrypted pdf');
@@ -1286,6 +1495,10 @@ String _writeValue(dynamic v) {
   if (v is double) {
     return v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(4);
   }
+  /* lot 303: a name the parser read answers its own type, so the
+     page dictionaries the update rewrites keep their names and
+     pdfium never meets /Type ( Page ) */
+  if (v is PdfStampName) return '/${_writeName(v.name)}';
   if (v is String) {
     final out = StringBuffer('(');
     for (final c in v.runes) {
@@ -1364,4 +1577,238 @@ List<Map<String, dynamic>> readSignaturesRaw(Uint8List src) {
     });
   }
   return out;
+}
+
+
+/* Lot 300: the compressed save, the full rewrite Foxit and
+   PDF-XChange perform on their own saves. The objects of the
+   latest version of the xref chain land in a fresh file: the
+   plain ones copy their raw bytes verbatim ( the streams never
+   re-encode, their /Length lies stay lies that work ), the ones
+   the wild writers buried inside object streams ride inside a
+   new object stream ( their decoded content copies as it was ),
+   and the cross reference itself becomes a /Type /XRef stream,
+   flated and filtered by the PNG Up predictor ( /Predictor 12,
+   the same filter the reader of lot 298 undoes ). The history of
+   the incremental updates drops away, exactly like the rewrite
+   of the two reference editors. An encrypted file, or any
+   surprise on the way, answers the original bytes unchanged: the
+   caller saves what it read. Top level, it walks inside a
+   compute isolate: pure bytes in, pure bytes out. */
+Uint8List compressPdfTask(Uint8List src) {
+  try {
+    /* lot 303: the objects copy verbatim, a broken /Type would
+       survive the rewrite: the bytes read repaired first */
+    src = repairPageTypeBytes(src);
+    final pdf = _Pdf.parse(src);
+    if (pdf.encrypted) return src;
+    final b = pdf.b;
+    /* the raw bytes hold no string helper: the search walks the
+       needle by hand, from the offset of the entry */
+    int find(String needle, int from) {
+      final n = needle.codeUnits;
+      outer:
+      for (var i = from; i + n.length <= b.length; i++) {
+        for (var j = 0; j < n.length; j++) {
+          if (b[i + j] != n[j]) continue outer;
+        }
+        return i;
+      }
+      return -1;
+    }
+
+    var top = pdf.size;
+    for (final k in pdf.xref.keys) {
+      if (k >= top) top = k + 1;
+    }
+
+    /* pass 1: the latest objects of the chain. The entries of the
+       object streams group by their parent, the entries at an
+       offset pin the span they own: from the object header to
+       the endobj, past the raw stream body when the object holds
+       one ( the parse of the stamper kept the raw start and the
+       raw length of every stream, the indirect /Length included
+       ). The old object streams and xref streams answer nothing:
+       the rewrite grows its own. */
+    final ends = <int, int>{};
+    final gens = <int, int>{};
+    final stmKids = <int, Set<int>>{};
+    for (var num = 1; num < pdf.size; num++) {
+      final e = pdf.xref[num];
+      if (e == null) continue;
+      if (e.objstmNum > 0) {
+        (stmKids[e.objstmNum] ??= {}).add(num);
+        continue;
+      }
+      dynamic parsed;
+      try {
+        parsed = pdf._objectAt(e.offset);
+      } catch (_) {
+        continue;
+      }
+      var skip = false;
+      if (parsed is Map<String, dynamic> &&
+          (pdfNameOf(parsed['Type']) == 'ObjStm' ||
+              pdfNameOf(parsed['Type']) == 'XRef')) {
+        skip = true;
+      }
+      if (parsed is _StreamObject &&
+          (pdfNameOf(parsed.dict['Type']) == 'ObjStm' ||
+              pdfNameOf(parsed.dict['Type']) == 'XRef')) {
+        skip = true;
+      }
+      if (skip) continue;
+      var end = -1;
+      if (parsed is _StreamObject && parsed.srcStart >= 0) {
+        /* the stream body ends at its raw span, the object rides
+           on to its own endobj past it */
+        final stop = parsed.srcStart + parsed.srcLen;
+        var k = stop;
+        while (k < b.length &&
+            (b[k] == 0x20 || b[k] == 0x0a || b[k] == 0x0d ||
+                b[k] == 0x09)) {
+          k++;
+        }
+        if (String.fromCharCodes(b, k, k + 9) == 'endstream') {
+          end = k + 9;
+        } else {
+          final s = find('endstream', parsed.srcStart);
+          if (s < 0) continue;
+          end = s + 9;
+        }
+        final eo = find('endobj', end);
+        if (eo < 0) continue;
+        ends[num] = eo + 6;
+      } else {
+        /* a plain object ends at its OWN endobj: the search must
+           stop there, the next endobj belongs to the neighbor
+           and would copy it twice */
+        final s = find('endobj', e.offset);
+        if (s < 0) continue;
+        ends[num] = s + 6;
+      }
+      gens[num] = e.gen;
+    }
+
+    /* pass 2: the bodies. The plain objects copy first, their
+       numbers keep their order, the offsets land as they write */
+    final out = BytesBuilder(copy: false);
+    out.add(Uint8List.fromList(
+        '%PDF-1.7\n%\xc7\xec\x8f\xa2\n'.codeUnits));
+    final offsets = <int, int>{};
+    final nums = ends.keys.toList()..sort();
+    for (final num in nums) {
+      offsets[num] = out.length;
+      out.add(Uint8List.sublistView(
+          b, pdf.xref[num]!.offset, ends[num]!));
+    }
+
+    /* pass 3: the new object streams, one per old parent that
+       still holds live children. The decoded content rides as it
+       was ( the header pairs name the original numbers, the
+       bodies never moved ), the flate of Dart squeezes it again */
+    final stmNew = <int, int>{};
+    var next = top;
+    for (final s in stmKids.keys) {
+      final obj = pdf.object(s);
+      if (obj is! _StreamObject) continue;
+      final z = Uint8List.fromList(ZLibCodec().encode(obj.data));
+      final n = obj.dict['N'] is int ? obj.dict['N'] as int : 0;
+      final first = obj.dict['First'] is int ? obj.dict['First'] as int : 0;
+      stmNew[s] = next;
+      /* the new object stream owns its row of the table too: a
+         type 1 at the offset it lands at, or its children ( the
+         type 2 rows that name it ) would point at a free seat */
+      offsets[next] = out.length;
+      out.add(Uint8List.fromList('$next 0 obj\n'
+          '<< /Type /ObjStm /N $n /First $first '
+          '/Length ${z.length} /Filter /FlateDecode >> stream\n'
+          .codeUnits));
+      out.add(z);
+      out.add(Uint8List.fromList('\nendstream\nendobj\n'.codeUnits));
+      next++;
+    }
+
+    /* pass 4: the xref stream. Every number up to the highest
+       owns one row of seven bytes ( the type, the offset, the
+       generation ), the rows travel as their Up differences, the
+       predictor the readers undo since lot 298 */
+    final total = next + 1;
+    final xrefNum = next;
+    next++;
+    final raw = Uint8List(total * 7);
+    Uint8List flated() {
+      final pred = Uint8List(total * 8);
+      final prev = Uint8List(7);
+      var pp = 0;
+      var rp = 0;
+      for (var r = 0; r < total; r++) {
+        pred[pp++] = 2;
+        for (var i = 0; i < 7; i++) {
+          pred[pp++] = (raw[rp + i] - prev[i]) & 0xff;
+          prev[i] = raw[rp + i];
+        }
+        rp += 7;
+      }
+      return Uint8List.fromList(ZLibCodec().encode(pred));
+    }
+    void cut(int pos, int width, int v) {
+      var n = v;
+      for (var i = width - 1; i >= 0; i--) {
+        raw[pos + i] = n & 0xff;
+        n >>= 8;
+      }
+    }
+
+    var pos = 0;
+    void row(int type, int f2, int f3) {
+      raw[pos] = type;
+      cut(pos + 1, 4, f2);
+      cut(pos + 5, 2, f3);
+      pos += 7;
+    }
+
+    row(0, 0, 0);
+    for (var num = 1; num < total; num++) {
+      if (num == xrefNum) {
+        /* the xref stream owns its own row: the offset lands once
+           the fixed point below settles ( the row lives inside the
+           stream, the stream starts at the offset the row names ) */
+        row(1, 0, 0);
+        continue;
+      }
+      final e = num < pdf.size ? pdf.xref[num] : null;
+      if (e != null && e.objstmNum > 0 && stmNew.containsKey(e.objstmNum)) {
+        row(2, stmNew[e.objstmNum]!, e.index);
+      } else if (offsets.containsKey(num)) {
+        row(1, offsets[num]!, gens[num] ?? 0);
+      } else {
+        row(0, 0, 0);
+      }
+    }
+    final root = pdf.trailer['Root'];
+    final info = pdf.trailer['Info'];
+    /* the rows filter and flate. The offset of the xref object
+       never moves: it is the position its header lands at, the
+       table writes that constant inside its own rows ( the
+       digits of /Length change the size of the head, never the
+       place it starts ) */
+    final xrefAt = out.length;
+    pos = xrefNum * 7;
+    row(1, xrefAt, 0);
+    final z = flated();
+    final dict = StringBuffer('<< /Type /XRef /Size $total /W [ 1 4 2 ] ');
+    if (root is PdfStampRef) dict.write('/Root ${root.num} 0 R ');
+    if (info is PdfStampRef) dict.write('/Info ${info.num} 0 R ');
+    dict.write('/Filter /FlateDecode /DecodeParms << /Columns 7 '
+        '/Predictor 12 >> /Length ${z.length} >> stream\n');
+    final head = '$xrefNum 0 obj\n${dict.toString()}';
+    out.add(Uint8List.fromList(head.codeUnits));
+    out.add(z);
+    out.add(Uint8List.fromList('\nendstream\nendobj\n'.codeUnits));
+    out.add(Uint8List.fromList('startxref\n$xrefAt\n%%EOF\n'.codeUnits));
+    return out.toBytes();
+  } catch (_) {
+    return src;
+  }
 }

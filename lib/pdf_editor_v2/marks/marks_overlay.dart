@@ -16,6 +16,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show PointerHoverEvent;
+import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
 
 import '../editor_style.dart';
@@ -47,6 +48,14 @@ class MarksOverlay extends StatefulWidget {
     required this.onMoveSelected,
     required this.onTextAt,
     required this.onEditText,
+    required this.onResizeSelected,
+    required this.onCommitText,
+    required this.onOpenMarkInfo,
+    required this.onGestureStart,
+    required this.onGestureEnd,
+    this.multi = const {},
+    this.onToggleSelect,
+    this.textEditing = false,
   });
 
   final int page;
@@ -58,15 +67,49 @@ class MarksOverlay extends StatefulWidget {
   /// The index of the selected mark INSIDE [marks] ( the list of
   /// the page ), -1 when none: the store owns the global index.
   final int selected;
+
+  /// Lot 300: the local indices of the Ctrl-selected marks of the
+  /// page, the painter frames them ( the primary mark keeps the
+  /// grab handles ).
+  final Set<int> multi;
+
+  /// Lot 300: the Ctrl tap of a mark toggles it in the Ctrl
+  /// selection, null when the screen has no store behind.
+  final ValueChanged<int>? onToggleSelect;
+
   final void Function(PdfMarkModel) onAdd;
   final void Function(double, double) onEraseAt;
   final void Function(int) onSelect;
   final void Function(double, double) onMoveSelected;
 
+  /// Lot 298: the store brackets a drag: one snapshot at the
+  /// grab, one undo op at the release ( the whole gesture lands
+  /// on the stack, never one entry per pixel ).
+  final VoidCallback onGestureStart;
+  final VoidCallback onGestureEnd;
+
   /// Asks the words of a text mark inside a box ( PDF points, the
   /// drag passes its box, the plain tap the default box ).
   final void Function(double x, double y, double w, double h) onTextAt;
   final void Function() onEditText;
+
+  /// Lot 298: replaces the geometry of the selected mark while a
+  /// grab handle drags ( PDF points, the freehand scales its ink ).
+  final void Function(double x, double y, double w, double h,
+      List<double> points) onResizeSelected;
+
+  /// Lot 298: commits the words of the inline editor of the
+  /// selected text mark, an empty answer drops the mark.
+  final ValueChanged<String> onCommitText;
+
+  /// Lot 298: opens the info dialog of the selected mark ( the
+  /// double tap of any object that is not a text box ).
+  final VoidCallback onOpenMarkInfo;
+
+  /// Lot 298: true while the selected text mark takes its words
+  /// inline: the box carries its caret, Enter or a click away
+  /// commits.
+  final bool textEditing;
 
   @override
   State<MarksOverlay> createState() => _MarksOverlayState();
@@ -78,6 +121,66 @@ class _MarksOverlayState extends State<MarksOverlay> {
   double _x1 = 0, _y1 = 0, _mx = 0, _my = 0;
   final List<double> _points = [];
   PdfMarkModel? _draft;
+
+  /* lot 298: the grab handle a pan holds ( the ids of
+     [handleCenters] ), the mark frozen at the grab, and the two
+     pieces of the inline text editor */
+  int _resizeHandle = -1;
+  PdfMarkModel? _resizeBase;
+  final _textCtl = TextEditingController();
+  final _focus = FocusNode();
+
+  /* lot 298: the stage point of the last tap, the double tap
+     reads it to find the mark under the click */
+  Offset? _lastTap;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_onFocusChange);
+    _focus.dispose();
+    _textCtl.dispose();
+    super.dispose();
+  }
+
+  /* lot 298: the editor commits when its caret leaves ( Enter,
+     a click anywhere on the page ), the screen owns the truth of
+     the editing session */
+  void _onFocusChange() {
+    if (!widget.textEditing) return;
+    if (!_focus.hasFocus) _commitText();
+  }
+
+  @override
+  void didUpdateWidget(MarksOverlay old) {
+    super.didUpdateWidget(old);
+    if (widget.textEditing && !old.textEditing) {
+      final m = _editingMark();
+      if (m != null) {
+        _textCtl.text = m.text;
+        _focus.requestFocus();
+      }
+    }
+  }
+
+  void _commitText() {
+    if (!widget.textEditing) return;
+    widget.onCommitText(_textCtl.text.trim());
+  }
+
+  /* the selected mark of the page when it is a text box, null
+     otherwise */
+  PdfMarkModel? _editingMark() {
+    final i = widget.selected;
+    if (i < 0 || i >= widget.marks.length) return null;
+    final m = widget.marks[i];
+    return m.type == PdfMarkType.text ? m : null;
+  }
 
   /* lot 295: stage pixels per PDF point, both axes: the pointer
      divides, the painter multiplies, one factor each way */
@@ -98,6 +201,18 @@ class _MarksOverlayState extends State<MarksOverlay> {
 
   double _py(Offset o) => o.dy / _sy;
 
+  /* lot 298: the id of the grab handle under one point of the
+     stage, -1 when none: the handles answer before the move */
+  int _handleHit(Offset stage) {
+    final i = widget.selected;
+    if (i < 0 || i >= widget.marks.length) return -1;
+    final cs = handleCenters(widget.marks[i], _sx, _sy);
+    for (var h = 0; h < cs.length; h++) {
+      if ((stage - cs[h]).distance <= 7) return h;
+    }
+    return -1;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = editorPalette(
@@ -116,34 +231,48 @@ class _MarksOverlayState extends State<MarksOverlay> {
         onExit: (_) => _clearHover(),
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onPanStart: _draws
-              ? _onPanStart
-              : _canMove
-                  ? _onMoveStart
-                  : null,
-          onPanUpdate: _draws
-              ? _onPanUpdate
-              : _canMove
-                  ? _onMoveUpdate
-                  : null,
-          onPanEnd: _draws
-              ? _onPanEnd
-              : _canMove
-                  ? _onMoveEnd
-                  : null,
+          /* lot 298: the gestures sleep while the inline editor of
+             a text box holds the caret, a click anywhere commits */
+          onPanStart: widget.textEditing
+              ? null
+              : _draws
+                  ? _onPanStart
+                  : _canMove
+                      ? _onMoveStart
+                      : null,
+          onPanUpdate: widget.textEditing
+              ? null
+              : _draws
+                  ? _onPanUpdate
+                  : _canMove
+                      ? _onMoveUpdate
+                      : null,
+          onPanEnd: widget.textEditing
+              ? null
+              : _draws
+                  ? _onPanEnd
+                  : _canMove
+                      ? _onMoveEnd
+                      : null,
           onTapUp: _onTapUp,
-          onDoubleTap: widget.tool == 'select' ? _onDoubleTap : null,
+          /* lot 298: the double tap answers under every tool, the
+             info dialog and the inline editor walk from the mark
+             the click lands on */
+          onDoubleTap: widget.textEditing ? null : _onDoubleTap,
           child: Stack(children: [
             CustomPaint(
               painter: _MarksPainter(
                 marks: widget.marks,
                 selected: widget.selected,
+                multi: widget.multi,
                 draft: _draft,
                 sx: _sx,
                 sy: _sy,
               ),
               child: const SizedBox.expand(),
             ),
+            if (widget.textEditing && _editingMark() != null)
+              _inlineTextEditor(p),
             if (_hoverAuthor != null) _authorTip(p),
           ]),
         ),
@@ -151,15 +280,50 @@ class _MarksOverlayState extends State<MarksOverlay> {
     });
   }
 
-  /* lot 295: the drawing tools wear the thin cross, the select
-     tool moves the mark under the pointer, the plain stage keeps
-     the arrow of the platform */
+  /* lot 298: the drawing tools wear the big cross of the
+     spreadsheet cell, the select tool moves the mark under the
+     pointer, the plain stage keeps the arrow of the platform */
   MouseCursor get _cursor {
-    if (_draws) return SystemMouseCursors.precise;
+    if (widget.textEditing) return SystemMouseCursors.text;
+    if (_draws) return SystemMouseCursors.cell;
     if (widget.tool == 'select' && _hoverHit) {
       return SystemMouseCursors.move;
     }
     return SystemMouseCursors.basic;
+  }
+
+  /* lot 298: the inline editor of the selected text box: the box
+     of the mark carries its own caret, the words wrap inside its
+     width and the editor grows as tall as the lines it holds, no
+     dialog ever asks them */
+  Widget _inlineTextEditor(EditorPalette p) {
+    final m = _editingMark()!;
+    final w = math.max(m.w * _sx, 24.0);
+    return Positioned(
+      left: m.x * _sx,
+      top: m.y * _sy,
+      width: w,
+      child: TextField(
+        controller: _textCtl,
+        focusNode: _focus,
+        autofocus: true,
+        maxLines: null,
+        keyboardType: TextInputType.multiline,
+        style: TextStyle(
+          color: Color(m.color),
+          fontSize: m.fontSize * _sy,
+        ),
+        onSubmitted: (_) => _commitText(),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: Colors.white.withValues(alpha: 0.85),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 2),
+          border: InputBorder.none,
+          hintStyle: TextStyle(color: p.muted, fontSize: m.fontSize * _sy),
+        ),
+      ),
+    );
   }
 
   void _onHover(PointerHoverEvent e) {
@@ -287,12 +451,27 @@ class _MarksOverlayState extends State<MarksOverlay> {
   }
 
   void _onMoveStart(DragStartDetails d) {
+    /* lot 298: the grab handles answer first, the plain drag of
+       the body moves the mark */
+    final h = _handleHit(d.localPosition);
+    if (h >= 0) {
+      _resizeHandle = h;
+      _resizeBase = widget.marks[widget.selected];
+      widget.onGestureStart();
+      return;
+    }
     _moving = true;
     _mx = _px(d.localPosition);
     _my = _py(d.localPosition);
+    widget.onGestureStart();
   }
 
   void _onMoveUpdate(DragUpdateDetails d) {
+    final base = _resizeBase;
+    if (base != null) {
+      _applyResize(base, _px(d.localPosition), _py(d.localPosition));
+      return;
+    }
     if (!_moving) return;
     final x = _px(d.localPosition), y = _py(d.localPosition);
     widget.onMoveSelected(x - _mx, y - _my);
@@ -300,12 +479,95 @@ class _MarksOverlayState extends State<MarksOverlay> {
     _my = y;
   }
 
-  void _onMoveEnd(DragEndDetails d) => _moving = false;
+  void _onMoveEnd(DragEndDetails d) {
+    if (_moving || _resizeBase != null) widget.onGestureEnd();
+    _moving = false;
+    _resizeHandle = -1;
+    _resizeBase = null;
+  }
+
+  /* lot 298: one handle drag reads the mark frozen at the grab and
+     walks the edges its handle owns, the opposite edges stay put;
+     the freehand scales its ink inside the new box, the line kinds
+     walk the grabbed end alone */
+  void _applyResize(PdfMarkModel b, double px, double py) {
+    if (_resizeHandle >= 9) {
+      /* the two ends of a line kind: the grabbed end walks to the
+         pointer, the box grows around the run */
+      final pts = b.points.length >= 4
+          ? b.points
+          : [b.x, b.y, b.x + b.w, b.y + b.h];
+      final x1 = _resizeHandle == 9 ? px : pts[0];
+      final y1 = _resizeHandle == 9 ? py : pts[1];
+      final x2 = _resizeHandle == 10 ? px : pts[2];
+      final y2 = _resizeHandle == 10 ? py : pts[3];
+      widget.onResizeSelected(
+          math.min(x1, x2),
+          math.min(y1, y2),
+          (x2 - x1).abs(),
+          (y2 - y1).abs(),
+          [x1, y1, x2, y2]);
+      return;
+    }
+    var x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
+    /* the ids walk the frame: 0 top left, 1 top middle, 2 top
+       right, 3 middle right, 4 bottom right, 5 bottom middle,
+       6 bottom left, 7 middle left */
+    const leftHandles = {0, 6, 7};
+    const rightHandles = {2, 3, 4};
+    const topHandles = {0, 1, 2};
+    const bottomHandles = {4, 5, 6};
+    if (leftHandles.contains(_resizeHandle)) {
+      x1 = math.min(px, x2 - kMarkMinSize);
+    }
+    if (rightHandles.contains(_resizeHandle)) {
+      x2 = math.max(px, x1 + kMarkMinSize);
+    }
+    if (topHandles.contains(_resizeHandle)) {
+      y1 = math.min(py, y2 - kMarkMinSize);
+    }
+    if (bottomHandles.contains(_resizeHandle)) {
+      y2 = math.max(py, y1 + kMarkMinSize);
+    }
+    var points = b.points;
+    if (points.isNotEmpty && b.w > 0 && b.h > 0) {
+      /* the ink of the freehand and the polygon scales inside the
+         new box */
+      points = [
+        for (var i = 0; i + 1 < points.length; i += 2) ...[
+          x1 + (points[i] - b.x) * (x2 - x1) / b.w,
+          y1 + (points[i + 1] - b.y) * (y2 - y1) / b.h,
+        ]
+      ];
+    }
+    widget.onResizeSelected(x1, y1, x2 - x1, y2 - y1, points);
+  }
 
   void _onTapUp(TapUpDetails d) {
+    if (widget.textEditing) {
+      /* a click anywhere on the page drops the caret, the words
+         commit */
+      _focus.unfocus();
+      return;
+    }
     final x = _px(d.localPosition), y = _py(d.localPosition);
+    _lastTap = d.localPosition;
     switch (widget.tool) {
       case 'text':
+        /* lot 298: a tap that lands on an existing text box picks
+           it, a tap on the bare page drops a fresh box. Lot 300:
+           a Ctrl tap toggles the box in the Ctrl selection */
+        for (var i = widget.marks.length - 1; i >= 0; i--) {
+          if (widget.marks[i].hits(x, y)) {
+            if (HardwareKeyboard.instance.isControlPressed &&
+                widget.onToggleSelect != null) {
+              widget.onToggleSelect!(i);
+            } else {
+              widget.onSelect(i);
+            }
+            return;
+          }
+        }
         widget.onTextAt(x, y, kTextMarkDefaultW, kTextMarkDefaultH);
         break;
       case 'eraser':
@@ -319,22 +581,80 @@ class _MarksOverlayState extends State<MarksOverlay> {
             break;
           }
         }
-        widget.onSelect(hit);
+        /* lot 300: the Ctrl tap toggles the hit mark in the Ctrl
+           selection, a plain tap still picks it alone */
+        if (hit >= 0 && HardwareKeyboard.instance.isControlPressed &&
+            widget.onToggleSelect != null) {
+          widget.onToggleSelect!(hit);
+        } else {
+          widget.onSelect(hit);
+        }
         break;
       default:
+        /* lot 298: a plain tap of a drawing tool carries no
+           creation, it drops the selection of the object the
+           last drag left behind */
+        widget.onSelect(-1);
         break;
     }
   }
 
+  /* lot 298: the double tap answers under every tool: the mark
+     under the click is picked first, a text box opens its inline
+     editor, any other object opens its info dialog. */
   void _onDoubleTap() {
-    final i = widget.selected;
-    if (i < 0 || i >= widget.marks.length) return;
-    if (widget.marks[i].type == PdfMarkType.text) widget.onEditText();
+    final t = _lastTap;
+    if (t == null) return;
+    final x = _px(t), y = _py(t);
+    var hit = -1;
+    for (var i = widget.marks.length - 1; i >= 0; i--) {
+      if (widget.marks[i].hits(x, y)) {
+        hit = i;
+        break;
+      }
+    }
+    if (hit < 0) return;
+    widget.onSelect(hit);
+    if (widget.marks[hit].type == PdfMarkType.text) {
+      widget.onEditText();
+    } else {
+      widget.onOpenMarkInfo();
+    }
   }
 }
 
 /// The size of the words of the author tip.
 const double kAuthorTipFs = 11.0;
+
+/* Lot 298: the grab handles of one mark, stage pixels: the box
+   kinds answer eight ( the corners and the middles of the
+   selection frame, the ids walk 0 top left, then clockwise ),
+   the line kinds answer their two ends ( 9 the start, 10 the
+   end of the run ). */
+List<Offset> handleCenters(PdfMarkModel m, double sx, double sy) {
+  if (m.type == PdfMarkType.line ||
+      m.type == PdfMarkType.arrow ||
+      m.type == PdfMarkType.arrow2) {
+    final pts = m.points.length >= 4
+        ? m.points
+        : [m.x, m.y, m.x + m.w, m.y + m.h];
+    return [
+      Offset(pts[0] * sx, pts[1] * sy),
+      Offset(pts[2] * sx, pts[3] * sy),
+    ];
+  }
+  final r = Rect.fromLTWH(m.x * sx, m.y * sy, m.w * sx, m.h * sy).inflate(4);
+  return [
+    r.topLeft, /* 0 */
+    Offset(r.center.dx, r.top), /* 1 */
+    r.topRight, /* 2 */
+    Offset(r.right, r.center.dy), /* 3 */
+    r.bottomRight, /* 4 */
+    Offset(r.center.dx, r.bottom), /* 5 */
+    r.bottomLeft, /* 6 */
+    Offset(r.left, r.center.dy), /* 7 */
+  ];
+}
 
 /// Paints the marks of the page and the live draft of the drag,
 /// scaled from the PDF points to the stage pixels.
@@ -342,6 +662,7 @@ class _MarksPainter extends CustomPainter {
   _MarksPainter({
     required this.marks,
     required this.selected,
+    required this.multi,
     required this.draft,
     required this.sx,
     required this.sy,
@@ -349,6 +670,10 @@ class _MarksPainter extends CustomPainter {
 
   final List<PdfMarkModel> marks;
   final int selected;
+
+  /// Lot 300: the local indices of the Ctrl-selected marks; they
+  /// wear the frame, the primary mark keeps the grab handles.
+  final Set<int> multi;
   final PdfMarkModel? draft;
   final double sx;
   final double sy;
@@ -356,13 +681,14 @@ class _MarksPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     for (var i = 0; i < marks.length; i++) {
-      _paintMark(canvas, marks[i], i == selected);
+      _paintMark(canvas, marks[i], i == selected,
+          frame: multi.contains(i));
     }
     if (draft != null) _paintMark(canvas, draft!, false, live: true);
   }
 
   void _paintMark(Canvas canvas, PdfMarkModel m, bool isSel,
-      {bool live = false}) {
+      {bool live = false, bool frame = false}) {
     final paint = Paint()
       ..color = Color(m.color).withValues(alpha: live ? 0.6 : 1.0)
       ..strokeWidth = kMarkStroke * sx
@@ -384,7 +710,12 @@ class _MarksPainter extends CustomPainter {
                 TextStyle(color: Color(m.color), fontSize: m.fontSize * sy),
           ),
           textDirection: TextDirection.ltr,
-        )..layout();
+        )..layout(
+            /* lot 298: the words wrap inside the width of the box,
+               the line breaks of the editor survive the commit */
+            maxWidth: m.type == PdfMarkType.text && rect.width > 1
+                ? rect.width
+                : double.infinity);
         tp.paint(canvas, Offset(m.x * sx, m.y * sy));
         if (m.type == PdfMarkType.stamp) canvas.drawRect(rect, paint);
         break;
@@ -430,12 +761,34 @@ class _MarksPainter extends CustomPainter {
         canvas.drawRect(rect, rp);
         break;
     }
+    /* lot 300: the frame of the Ctrl selection, without the grab
+       handles ( only the primary mark resizes ) */
+    if (frame && !isSel) {
+      final f = Paint()
+        ..color = const Color(0xff2563eb)
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke;
+      canvas.drawRect(rect.inflate(4), f);
+    }
     if (isSel) {
       final sel = Paint()
         ..color = const Color(0xff2563eb)
         ..strokeWidth = 1.5
         ..style = PaintingStyle.stroke;
       canvas.drawRect(rect.inflate(4), sel);
+      /* lot 298: the grab handles of the selected mark, the white
+         squares of the classic editors: eight around the box
+         kinds, two on the ends of the line kinds */
+      if (!live) {
+        final fill = Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.fill;
+        for (final c in handleCenters(m, sx, sy)) {
+          final hr = Rect.fromCenter(center: c, width: 7, height: 7);
+          canvas.drawRect(hr, fill);
+          canvas.drawRect(hr, sel);
+        }
+      }
     }
   }
 
@@ -475,5 +828,7 @@ class _MarksPainter extends CustomPainter {
   bool shouldRepaint(covariant _MarksPainter old) =>
       old.marks != marks ||
       old.selected != selected ||
+      old.multi.length != multi.length ||
+      multi.any(old.multi.contains) ||
       old.draft != draft;
 }

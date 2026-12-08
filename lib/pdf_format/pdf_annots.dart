@@ -14,6 +14,10 @@
 import 'dart:convert';
 import 'dart:math' show Random;
 
+import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
+    show pdfCp1252;
+import 'package:lestang_outils/pdf_format/pdf_names.dart';
+
 /// The subtypes the editor writes ( ISO 32000-1, table 170 ).
 /// Lot 287 adds the drawing subtypes: ink, polygon, polyLine,
 /// squiggly, caret, stamp and redact.
@@ -134,10 +138,15 @@ class PdfAnnot {
      /NM, the subject /Subj, the opacity /CA, the interior colour
      /IC, the quad points of the text markups /QuadPoints, the
      vertices of the polygons /Vertices, the ink lists /InkList,
-     the line array and its ends /L and /LE, the intent /IT */
+     the line array and its ends /L and /LE, the intent /IT.
+     Lot 300: the rich text of the viewers /RC ( the words again
+     as the XHTML the readers of Foxit and PDF-XChange expect )
+     and its default style /DS. */
   final String? created;
   final String? nm;
   final String? subj;
+  final String? richContents;
+  final String? defaultStyle;
   final double? opacity;
   final List<double>? interior;
   final List<double>? quadPoints;
@@ -161,6 +170,8 @@ class PdfAnnot {
     this.created,
     this.nm,
     this.subj,
+    this.richContents,
+    this.defaultStyle,
     this.opacity,
     this.interior,
     this.quadPoints,
@@ -187,6 +198,8 @@ class PdfAnnot {
         'created': created,
         'nm': nm,
         'subj': subj,
+        'rc': richContents,
+        'ds': defaultStyle,
         'opacity': opacity,
         'interior': interior,
         'quadPoints': quadPoints,
@@ -270,6 +283,8 @@ class PdfAnnot {
       created: m['created'] is String ? m['created'] as String : null,
       nm: m['nm'] is String ? m['nm'] as String : null,
       subj: m['subj'] is String ? m['subj'] as String : null,
+      richContents: m['rc'] is String ? m['rc'] as String : null,
+      defaultStyle: m['ds'] is String ? m['ds'] as String : null,
       opacity:
           m['opacity'] is num ? (m['opacity'] as num).toDouble() : null,
       interior: nums(m['interior']),
@@ -283,13 +298,27 @@ class PdfAnnot {
   }
 }
 
+/// Lot 303: the names of a parsed list ( the /LE line ends of an
+/// annotation, /OpenArrow and friends ): every element answers
+/// its text, a list that holds anything else answers null.
+List<String>? _namesOf(dynamic raw) {
+  if (raw is! List) return null;
+  final out = <String>[];
+  for (final e in raw) {
+    final n = pdfNameOf(e);
+    if (n == null) return null;
+    out.add(n);
+  }
+  return out;
+}
+
 /// One annotation back from its parsed dictionary ( the values of
 /// the parser of the stamper ): null when the dictionary is not an
 /// annotation of a known subtype.
 PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     {required int page}) {
-  final sub = d['Subtype'];
-  if (sub is! String) return null;
+  final sub = pdfNameOf(d['Subtype']);
+  if (sub == null) return null;
   final st = pdfAnnotSubtypeOf(sub);
   if (st == null) return null;
   final rawRect = d['Rect'];
@@ -320,7 +349,7 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
   String? url;
   final action = d['A'];
   if (action is Map<String, dynamic> &&
-      action['S'] == 'URI' &&
+      pdfNameOf(action['S']) == 'URI' &&
       action['URI'] is String) {
     url = action['URI'] as String;
   }
@@ -350,26 +379,26 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     subtype: st,
     page: page,
     rect: rect,
-    contents: contents is String ? contents : '',
-    author: author is String ? author : null,
+    /* lot 304: the text fields read back through the decoder,
+       the BOM of the UTF-16BE and the plain UTF-8 of the wild
+       producers answer their words */
+    contents: contents is String ? pdfDecodedTextString(contents) : '',
+    author: author is String ? pdfDecodedTextString(author) : null,
     modified: modified is String ? modified : null,
     color: color,
     flags: flags is num ? flags.toInt() : 4,
     url: url,
     created: created is String ? created : null,
     nm: nm is String ? nm : null,
-    subj: subj is String ? subj : null,
+    subj: subj is String ? pdfDecodedTextString(subj) : null,
     opacity: d['CA'] is num ? (d['CA'] as num).toDouble() : null,
     interior: nums(d['IC']),
     quadPoints: nums(d['QuadPoints']),
     vertices: nums(d['Vertices']),
     inkList: numLists(d['InkList']),
     line: nums(d['L']),
-    lineEnds:
-        d['LE'] is List ? [for (final e in d['LE']) if (e is String) e] : null,
-    intent: d['IT'] is String
-        ? (d['IT'] as String).replaceFirst('/', '')
-        : null,
+    lineEnds: _namesOf(d['LE']),
+    intent: pdfNameOf(d['IT'])?.replaceFirst('/', ''),
   );
 }
 
@@ -421,6 +450,88 @@ String pdfTextString(String s) {
   return out.toString();
 }
 
+/// One PDF text string of the metadata ( lot 304 ): the plain
+/// ASCII keeps the literal of always, everything else travels as
+/// the UTF-16BE with its BOM the spec asks ( 7.9.2.2, the
+/// /Contents /T /Subj /RC of the annotations ). The strict
+/// readers ( Acrobat ) decode a plain UTF-8 as the
+/// PDFDocEncoding and answer mojibake, the engines and the wild
+/// writers read both: the accented and the foreign words of the
+/// comments stay readable everywhere.
+String pdfMetadataString(String s) {
+  var plain = true;
+  for (final c in s.runes) {
+    if (c > 0x7e) {
+      plain = false;
+      break;
+    }
+  }
+  if (plain) return pdfTextString(s);
+  final out = StringBuffer('(');
+  void byte(int v) =>
+      out.write('\\${v.toRadixString(8).padLeft(3, '0')}');
+  /* the BOM first, then every UTF-16 unit as its two bytes: the
+     wide runes ride as their surrogate pairs, the reader pairs
+     them back */
+  byte(0xfe);
+  byte(0xff);
+  for (final u in s.codeUnits) {
+    byte((u >> 8) & 0xff);
+    byte(u & 0xff);
+  }
+  out.write(')');
+  return out.toString();
+}
+
+/// One parsed string back to its text ( lot 304 ): the BOM of
+/// the UTF-16BE rides first, the plain UTF-8 of the wild
+/// producers ( and our own saves of before this lot ) heals
+/// through the validity of its bytes, the plain PDFDocEncoding
+/// answers as it lies. The engines run the same walk.
+String pdfDecodedTextString(String raw) {
+  final u = raw.codeUnits;
+  if (u.length >= 2 && u[0] == 0xfe && u[1] == 0xff) {
+    final units = <int>[];
+    for (var i = 2; i + 1 < u.length; i += 2) {
+      units.add(u[i] * 256 + u[i + 1]);
+    }
+    return String.fromCharCodes(units);
+  }
+  if (u.any((c) => c >= 0x80) && !u.any((c) => c > 0xff)) {
+    try {
+      return utf8.decode(u);
+    } catch (_) {
+      /* the broken sequence stays as it lies, the PDFDocEncoding
+         keeps its bytes */
+    }
+  }
+  return raw;
+}
+
+/// One literal string of a CONTENT stream ( lot 304 ): the
+/// operands of the base fonts read one byte per glyph, the
+/// accents travel as their Windows ANSI byte, the letters the
+/// page holds nothing for drop. The appearance of the free text
+/// drew the UTF-8 bytes of before: the base fonts answered
+/// mojibake.
+String pdfWinAnsiString(String s) {
+  final out = StringBuffer('(');
+  for (final code in s.runes) {
+    if (code == 0x28 || code == 0x29 || code == 0x5c) {
+      out.write('\\${String.fromCharCode(code)}');
+    } else if (code >= 0x20 && code <= 0x7e) {
+      out.write(String.fromCharCode(code));
+    } else {
+      final byte = pdfCp1252(code);
+      if (byte >= 0) {
+        out.write('\\${byte.toRadixString(8).padLeft(3, '0')}');
+      }
+    }
+  }
+  out.write(')');
+  return out.toString();
+}
+
 /// The whole object body of one annotation ( the stamper writes it
 /// under its object number ): the names with their slash, the
 /// strings as literals, the appearance and the page as references.
@@ -436,10 +547,12 @@ String annotObjectToPdf(PdfAnnot a,
       '/Rect [ ${pdfNum(l)} ${pdfNum(b)} ${pdfNum(rr)} ${pdfNum(t)} ] '
       '/F ${a.flags} /P $pageNum 0 R');
   if (a.contents.isNotEmpty) {
-    buf.write(' /Contents ${pdfTextString(a.contents)}');
+    /* lot 304: the PDF text strings travel as the spec asks,
+       the UTF-16BE with its BOM when the words leave the ASCII */
+    buf.write(' /Contents ${pdfMetadataString(a.contents)}');
   }
   if (a.author != null && a.author!.isNotEmpty) {
-    buf.write(' /T ${pdfTextString(a.author!)}');
+    buf.write(' /T ${pdfMetadataString(a.author!)}');
   }
   if (a.modified != null && a.modified!.isNotEmpty) {
     buf.write(' /M ${pdfTextString(a.modified!)}');
@@ -456,7 +569,13 @@ String annotObjectToPdf(PdfAnnot a,
     buf.write(' /NM ${pdfTextString(a.nm!)}');
   }
   if (a.subj != null && a.subj!.isNotEmpty) {
-    buf.write(' /Subj ${pdfTextString(a.subj!)}');
+    buf.write(' /Subj ${pdfMetadataString(a.subj!)}');
+  }
+  if (a.richContents != null && a.richContents!.isNotEmpty) {
+    buf.write(' /RC ${pdfMetadataString(a.richContents!)}');
+  }
+  if (a.defaultStyle != null && a.defaultStyle!.isNotEmpty) {
+    buf.write(' /DS ${pdfTextString(a.defaultStyle!)}');
   }
   if (a.opacity != null) buf.write(' /CA ${pdfNum(a.opacity!)}');
   if (a.interior != null && a.interior!.length == 3) {
@@ -592,7 +711,9 @@ String buildAppearanceObject(PdfAnnot a) {
       body = 'q 1 1 0.6 rg $l $b $w $h re f '
           '0 0 0 RG 0.5 w $l $b $w $h re S '
           'BT /Helv ${pdfNum(fs)} Tf 2 ${pdfNum(h * 0.2)} Td '
-          '${pdfTextString(line)} Tj ET Q';
+          /* lot 304: the operand reads the Windows ANSI bytes of
+             the base font, never the UTF-8 of the metadata */
+          '${pdfWinAnsiString(line)} Tj ET Q';
       break;
     case PdfAnnotSubtype.ink:
       final sb = StringBuffer('q $cr $cg $cb RG 1.5 w 1 J 1 j ');
@@ -647,7 +768,10 @@ String buildAppearanceObject(PdfAnnot a) {
       if (line2.length > 200) line2 = line2.substring(0, 200);
       body = 'q $cr $cg $cb RG 1 w $l $b $w $h re S '
           'BT /Helv ${pdfNum(fs2)} Tf 0 0 0 rg '
-          '2 ${pdfNum(h * 0.25)} Td ${pdfTextString(line2)} Tj ET Q';
+          /* lot 304: the operand reads the Windows ANSI bytes of
+             the base font, never the UTF-8 of the metadata */
+          '2 ${pdfNum(h * 0.25)} Td ${pdfWinAnsiString(line2)} Tj '
+          'ET Q';
       break;
     case PdfAnnotSubtype.redact:
       body = 'q 0 0 0 rg $l $b $w $h re f Q';

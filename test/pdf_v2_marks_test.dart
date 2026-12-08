@@ -236,4 +236,156 @@ void main() {
     expect(sq.created, "D:20261208005600+00'00'");
     expect(sq.rect, [10, 40, 40, 80]);
   });
+
+  test('the clipboard copies, cuts and pastes a mark ( lot 299 )', () {
+    final s = MarksStore(author: 'Olivier');
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 2, x: 10, y: 10, w: 30, h: 40));
+    expect(s.copySelected(), isTrue);
+    expect(s.paste(), isTrue);
+    expect(s.count, 2);
+    /* the paste lands a step right and down, fresh metadata */
+    expect(s.marks[1].x, 24);
+    expect(s.marks[1].y, 20);
+    expect(s.marks[1].author, 'Olivier');
+    expect(s.marks[1].created, isNotNull);
+    /* the second paste steps again */
+    s.selected = 0;
+    expect(s.paste(), isTrue);
+    expect(s.marks[2].x, 38);
+    /* the cut copies then drops, undo brings the drop back */
+    s.selected = 0;
+    expect(s.cutSelected(), isTrue);
+    expect(s.count, 2);
+    expect(s.undo(), isTrue);
+    expect(s.count, 3);
+    /* the paste walks its own undo entry */
+    expect(s.paste(page: 5), isTrue);
+    expect(s.marks.last.page, 5);
+    expect(s.undo(), isTrue);
+    expect(s.marks.last.page, 2);
+    /* nothing selected: nothing copies */
+    s.selected = -1;
+    expect(s.copySelected(), isFalse);
+    expect(s.cutSelected(), isFalse);
+  });
+
+  test('the annotations wear the subject, the rich text and the '
+      'intent ( lot 300 )', () {
+    final marks = [
+      const PdfMarkModel(
+          type: PdfMarkType.text,
+          page: 1,
+          x: 10, y: 10, w: 100, h: 30,
+          text: 'hello',
+          color: 0xff0000ff,
+          fontSize: 12),
+      const PdfMarkModel(
+          type: PdfMarkType.arrow,
+          page: 1,
+          x: 10, y: 60, w: 80, h: 2,
+          points: [10, 60, 90, 60]),
+    ];
+    final annots = annotsFromMarks(
+      marks,
+      const [
+        [595.0, 842.0]
+      ],
+      author: 'Olivier',
+      now: DateTime(2026, 12, 9),
+      subjectOf: (t) =>
+          t == PdfMarkType.text ? 'Zone de texte' : 'Flèche',
+    );
+    expect(annots[0].subj, 'Zone de texte');
+    expect(annots[0].richContents, contains('hello'));
+    expect(annots[0].richContents, contains('<body'));
+    expect(annots[0].defaultStyle, contains('font-size:12pt'));
+    expect(annots[0].intent, isNull);
+    expect(annots[1].intent, 'LineArrow');
+    expect(annots[1].richContents, isNull);
+    /* the file carries them: the stamped bytes hold the keys */
+    final out = stampAnnots(_onePage(), annots);
+    final raw = String.fromCharCodes(out);
+    expect(raw, contains('/Subj (Zone de texte)'));
+    expect(raw, contains('/RC (<?xml'));
+    expect(raw, contains('/DS (font-family:'));
+    expect(raw, contains('/IT /LineArrow'));
+  });
+
+  /* lot 300: the Ctrl selection of the overlay: the toggle, the
+     multi copy/cut/paste, the batch undo and the group move */
+  test('marks store: ctrl selection toggles, copies and pastes as a batch',
+      () {
+    final s = MarksStore(author: 'Olivier');
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 10, y: 10, w: 40, h: 20));
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.ellipse, page: 1, x: 60, y: 10, w: 40, h: 20));
+    s.selectOnPage(1, 0);
+    s.toggleMultiOnPage(1, 1);
+    /* the ctrl tap folds the primary into the group: the painter
+       of page 1 frames both objects */
+    expect(s.multiOnPage(1), {0, 1});
+    expect(s.copySelected(), true);
+    expect(s.paste(page: 1), true);
+    /* both objects of the clip landed, one undo drops them both */
+    expect(s.count, 4);
+    expect(s.undo(), true);
+    expect(s.count, 2);
+    expect(s.redo(), true);
+    expect(s.count, 4);
+  });
+
+  test('marks store: the ctrl cut of N objects is one undo op', () {
+    final s = MarksStore(author: 'Olivier');
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 10, y: 10, w: 40, h: 20));
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.ellipse, page: 1, x: 60, y: 10, w: 40, h: 20));
+    s.selectOnPage(1, 0);
+    s.toggleMultiOnPage(1, 1);
+    expect(s.cutSelected(), true);
+    expect(s.count, 0);
+    expect(s.undo(), true);
+    expect(s.count, 2);
+  });
+
+  test('marks store: one drag moves the whole ctrl selection as one op', () {
+    final s = MarksStore(author: 'Olivier');
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 10, y: 10, w: 40, h: 20));
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.ellipse, page: 1, x: 60, y: 10, w: 40, h: 20));
+    s.selectOnPage(1, 0);
+    s.toggleMultiOnPage(1, 1);
+    s.beginGesture();
+    expect(s.moveSelected(5, 5), true);
+    expect(s.moveSelected(5, 5), true);
+    s.endGesture();
+    final marks = s.marks;
+    expect(marks[0].x, 20);
+    expect(marks[1].x, 70);
+    /* the whole group drag lands as ONE op: one undo puts both
+       objects back */
+    expect(s.undo(), true);
+    expect(s.marks[0].x, 10);
+    expect(s.marks[1].x, 60);
+  });
+
+  test('marks store: a plain selection drops the ctrl set', () {
+    final s = MarksStore(author: 'Olivier');
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 10, y: 10, w: 40, h: 20));
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.ellipse, page: 1, x: 60, y: 10, w: 40, h: 20));
+    /* after the adds the primary is the ellipse ( the last one ):
+       the first ctrl tap folds it into the group with the rect */
+    s.toggleMultiOnPage(1, 0);
+    expect(s.multiOnPage(1), {0, 1});
+    /* a ctrl tap on a mark of the group drops it out again */
+    s.toggleMultiOnPage(1, 1);
+    expect(s.multiOnPage(1), {0});
+    s.selectOnPage(1, 0);
+    expect(s.multiOnPage(1), isEmpty);
+  });
 }

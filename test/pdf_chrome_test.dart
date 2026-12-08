@@ -50,6 +50,10 @@ class _FakeActions implements PdfEditorActions {
 
   @override
   void togglePageSelect(int page) => calls.add('pageSel:$page');
+  @override
+  void selectPageTile(int page) => calls.add('tileSel:$page');
+  @override
+  void movePage(int from, int to) {}
 
   @override
   Future<void> insertBlank() async => calls.add('insertBlank');

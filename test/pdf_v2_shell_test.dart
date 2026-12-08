@@ -43,6 +43,10 @@ class _FakeActions implements PdfEditorActions {
   @override
   void togglePageSelect(int page) => calls.add('pageSel:$page');
   @override
+  void selectPageTile(int page) => calls.add('tileSel:$page');
+  @override
+  void movePage(int from, int to) {}
+  @override
   Future<void> insertBlank() async => calls.add('insertBlank');
   @override
   Future<void> insertPdf() async => calls.add('insertPdf');
@@ -263,6 +267,57 @@ void main() {
     );
     await tester.pump();
     expect(find.text('3'), findsOneWidget);
+  });
+
+  /* lot 302: the plain tap of a thumbnail tile selects the page
+     ( it walks on stage through the same door ), so the copy of
+     the vignette then Ctrl+C carries the page, the walk of Foxit
+     and PDF-XChange */
+  testWidgets('a thumbnail tap selects the page of the tile', (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    await _wide(tester);
+    final s = _state(hasDoc: true, zoom: 25);
+
+    await tester.pumpWidget(_host(PdfEditorShell(
+      translator: tr,
+      dark: false,
+      state: s,
+      actions: a,
+      ribbonTab: PdfRibbonTab.home,
+      onSelectRibbonTab: (_) {},
+      onOpenFile: () {},
+      backstageOpen: false,
+      docs: const [DocTabData('/tmp/contrat.pdf', 'contrat.pdf')],
+      activeDoc: 0,
+      onSelectDoc: (_) {},
+      onCloseDoc: (_) {},
+      onAddDoc: () {},
+      railOn: true,
+      railPanel: RailPanel.thumbnails,
+      onSelectPanel: (_) {},
+      onToggleRail: a.toggleRail,
+      viewer: _viewer(tr, s),
+      onDragWindow: null,
+    )));
+    await tester.pump();
+
+    /* the full width tiles of the rail stand far taller than the
+       viewport, the tile of the page 2 travels into view first */
+    await tester.scrollUntilVisible(
+      find.text('2'),
+      150,
+      scrollable: find.descendant(
+          of: find.byType(ThumbnailsPanel),
+          matching: find.byType(Scrollable)),
+    );
+    await tester.pump();
+    await tester.tap(find.text('2'));
+    await tester.pump();
+    expect(a.calls, contains('tileSel:2'));
+    /* the tile never walks the plain goToPage door anymore, the
+       stage follows the page the selection carries */
+    expect(a.calls, isNot(contains('page:2')));
   });
 
   testWidgets('the rail hides and the backstage covers the window',

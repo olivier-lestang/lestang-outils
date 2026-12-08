@@ -23,8 +23,50 @@ class MarksStore {
   String author;
 
   final List<PdfMarkModel> _marks = [];
-  final List<PdfMarkModel> _redo = [];
+
+  /* lot 298: the undo walks whole gestures. One op rides the
+     stack per finished drag or per edit, never one per pixel:
+     the resize of a handle drags a hundred updates a second and
+     Ctrl+Z must land the mark back where the gesture began, not
+     shave one pixel off it */
+  final List<_MarkOp> _ops = [];
+  final List<_MarkOp> _redo = [];
   int _selected = -1;
+
+  /* lot 300: the Ctrl selection of the overlay, the global
+     indices of every object the Ctrl tap added; the effective
+     selection is the primary mark plus this set */
+  final Set<int> _multi = {};
+
+  /* lot 298: the snapshot of the selected mark at the start of a
+     drag, endGesture pushes one op out of it ( the move and the
+     resize coalesce into their gesture ). Lot 300 widens it to
+     the whole Ctrl selection: one drag of N objects lands as
+     ONE op on the undo stack. */
+  List<int> _snapIdxs = const [];
+  List<PdfMarkModel> _snapModels = const [];
+
+  /* lot 299: the clipboard. Lot 300: it holds the whole Ctrl
+     selection, every paste lands fresh annotations ( new
+     metadata, the author of the store stamps them ) shifted one
+     step from the previous paste of the same clipboard. */
+  List<PdfMarkModel> _clip = const [];
+  int _clipShift = 0;
+
+  /// Lot 298: the object numbers of the annotation seats the file
+  /// already carries ( the import of a third party document ),
+  /// the save drops them before it writes the marks back so no
+  /// duplicate annotation ever lands.
+  final List<int> importedNums = [];
+
+  /// Lot 298: seeds the marks the import read from the file ( the
+  /// annotations a third party wrote keep their metadata, nothing
+  /// counts as a fresh edit, the selection stays empty ).
+  void seedImported(List<PdfMarkModel> ms, List<int> nums) {
+    _marks.addAll(ms);
+    importedNums.addAll(nums);
+    _selected = -1;
+  }
 
   /// Every mark, oldest first.
   List<PdfMarkModel> get marks => List.unmodifiable(_marks);
@@ -50,7 +92,9 @@ class MarksStore {
 
   /// Lot 295: selects the [localIndex]-th mark of [page] ( the
   /// overlay counts inside the page ), -1 clears the selection.
+  /// Lot 300: a plain selection drops the Ctrl set.
   void selectOnPage(int page, int localIndex) {
+    _multi.clear();
     if (localIndex < 0) {
       _selected = -1;
       return;
@@ -66,12 +110,154 @@ class MarksStore {
     _selected = -1;
   }
 
+  /// Lot 300: the local indices ( inside the page list ) of the
+  /// Ctrl-selected marks of [page], the painter frames them.
+  Set<int> multiOnPage(int page) {
+    final out = <int>{};
+    if (_multi.isEmpty) return out;
+    var local = -1;
+    for (var i = 0; i < _marks.length; i++) {
+      if (_marks[i].page != page) continue;
+      local++;
+      if (_multi.contains(i)) out.add(local);
+    }
+    return out;
+  }
+
+  /// Lot 300: the Ctrl tap of the overlay toggles the
+  /// [localIndex]-th mark of [page] in the Ctrl selection, the
+  /// last mark toggled in becomes the primary one.
+  void toggleMultiOnPage(int page, int localIndex) {
+    if (localIndex < 0) {
+      _multi.clear();
+      return;
+    }
+    var seen = -1;
+    var hit = -1;
+    for (var i = 0; i < _marks.length; i++) {
+      if (_marks[i].page == page) seen++;
+      if (seen == localIndex) {
+        hit = i;
+        break;
+      }
+    }
+    if (hit < 0) return;
+    if (!_multi.remove(hit)) {
+      /* the mark joins the group: the primary mark stays part of
+         it ( it moves into the set ), the new one becomes the
+         primary so the handles follow the last toggle */
+      if (_selected >= 0 && _selected != hit) _multi.add(_selected);
+      _multi.add(hit);
+      _selected = hit;
+    }
+  }
+
+  /* lot 300: the effective selection, the primary mark plus the
+     Ctrl set, sorted, every valid index once */
+  List<int> _selection() {
+    final s = <int>{};
+    if (_selected >= 0 && _selected < _marks.length) s.add(_selected);
+    for (final i in _multi) {
+      if (i >= 0 && i < _marks.length) s.add(i);
+    }
+    return s.toList()..sort();
+  }
+
   /// How many marks live on the document.
   int get count => _marks.length;
 
-  bool get canUndo => _marks.isNotEmpty;
+  bool get canUndo => _ops.isNotEmpty;
 
   bool get canRedo => _redo.isNotEmpty;
+
+  /* lot 298: the overlay brackets a drag with these two, the
+     per pixel updates ride without an op and the release pushes
+     the whole gesture as one */
+  void beginGesture() {
+    final sel = _selection();
+    if (sel.isEmpty) return;
+    _snapIdxs = List.of(sel);
+    _snapModels = [for (final i in sel) _marks[i]];
+  }
+
+  void endGesture() {
+    final idxs = _snapIdxs;
+    final m0s = _snapModels;
+    _snapIdxs = const [];
+    _snapModels = const [];
+    final kids = <_MarkOp>[];
+    for (var k = 0; k < idxs.length; k++) {
+      final i = idxs[k];
+      if (i < 0 || i >= _marks.length) continue;
+      if (identical(_marks[i], m0s[k])) continue;
+      kids.add(_MarkOp.change(i, m0s[k], _marks[i]));
+    }
+    if (kids.isEmpty) return;
+    _ops.add(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
+    _redo.clear();
+  }
+
+  /* lot 298: one op of the undo stack, the change keeps both
+     sides of the edit, the add and the remove keep the mark and
+     the seat it owned */
+  void _pushChange(int i, PdfMarkModel before) {
+    if (_snapModels.isNotEmpty) return;
+    _ops.add(_MarkOp.change(i, before, _marks[i]));
+    _redo.clear();
+  }
+
+  /// Lot 299: freezes the selection onto the clipboard; lot 300
+  /// freezes the whole Ctrl selection.
+  bool copySelected() {
+    final sel = _selection();
+    if (sel.isEmpty) return false;
+    _clip = [for (final i in sel) _marks[i]];
+    _clipShift = 0;
+    return true;
+  }
+
+  /// Lot 299: copies then drops the selection ( the drop rides
+  /// the undo stack, a paste never brings it back ); lot 300:
+  /// the drop of N objects is ONE op.
+  bool cutSelected() {
+    if (!copySelected()) return false;
+    removeSelected();
+    return true;
+  }
+
+  /// Lot 299: pastes the clipboard as fresh marks: new metadata
+  /// ( the author of the store, the dates of now ), a small step
+  /// right and down from the previous paste of the same clip,
+  /// [page] overrides the page of the source ( the screen hands
+  /// the page on stage ). Lot 300: the whole clip pastes, the
+  /// relative offsets between the objects survive, one undo op
+  /// drops the whole paste.
+  bool paste({int? page}) {
+    if (_clip.isEmpty) return false;
+    _clipShift++;
+    final kids = <_MarkOp>[];
+    for (final c in _clip) {
+      _addFresh(PdfMarkModel(
+        type: c.type,
+        page: page ?? c.page,
+        x: c.x + 14.0 * _clipShift,
+        y: c.y + 10.0 * _clipShift,
+        w: c.w,
+        h: c.h,
+        points: List.of(c.points),
+        text: c.text,
+        color: c.color,
+        fontSize: c.fontSize,
+        dashed: c.dashed,
+      ));
+      kids.add(_MarkOp.add(_marks.length - 1, _marks.last));
+    }
+    _ops.add(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
+    _redo.clear();
+    _selected = _marks.length - 1;
+    _multi.clear();
+    return true;
+  }
 
   /// The marks of one page ( 1-based ), drawing order.
   List<PdfMarkModel> ofPage(int page) =>
@@ -79,6 +265,16 @@ class MarksStore {
 
   /// Adds a mark, stamps its metadata, selects it, clears redo.
   void add(PdfMarkModel m) {
+    _addFresh(m);
+    _ops.add(_MarkOp.add(_marks.length - 1, _marks.last));
+    _redo.clear();
+    _selected = _marks.length - 1;
+    _multi.clear();
+  }
+
+  /* lot 300: the body of add ( the stamp of the metadata )
+     without the op, paste builds its batch out of it */
+  void _addFresh(PdfMarkModel m) {
     final now = pdfAnnotDateTz(DateTime.now());
     _marks.add(PdfMarkModel(
       type: m.type,
@@ -96,32 +292,108 @@ class MarksStore {
       created: m.created ?? now,
       modified: m.modified ?? now,
     ));
-    _redo.clear();
-    _selected = _marks.length - 1;
   }
 
-  /// Undoes the last add or erase.
+  /// Undoes the last whole gesture ( an add, an erase, a move,
+  /// a resize, a text edit, or a batch op of lot 300 ).
   bool undo() {
-    if (_marks.isEmpty) return false;
-    _redo.add(_marks.removeLast());
+    if (_ops.isEmpty) return false;
+    final op = _ops.removeLast();
+    _undoOne(op);
+    _multi.clear();
+    _snapIdxs = const [];
+    _snapModels = const [];
     if (_selected >= _marks.length) _selected = -1;
+    _redo.add(op);
     return true;
+  }
+
+  void _undoOne(_MarkOp op) {
+    if (op.kind == _MarkOpKind.batch) {
+      final kids = op.kids;
+      /* the removes undo FORWARD: each insert rebuilds the list
+         at its recorded seat, the ascending order lands every
+         object back where it sat; the adds and the changes undo
+         BACKWARDS */
+      if (kids.isNotEmpty && kids.first.kind == _MarkOpKind.remove) {
+        for (final k in kids) {
+          _undoOne(k);
+        }
+      } else {
+        for (var k = kids.length - 1; k >= 0; k--) {
+          _undoOne(kids[k]);
+        }
+      }
+      return;
+    }
+    switch (op.kind) {
+      case _MarkOpKind.add:
+        _marks.removeAt(op.index);
+        break;
+      case _MarkOpKind.remove:
+        _marks.insert(op.index, op.before);
+        break;
+      case _MarkOpKind.change:
+        if (op.index < _marks.length) _marks[op.index] = op.before;
+        break;
+      default:
+        break;
+    }
   }
 
   /// Redoes the last undo.
   bool redo() {
     if (_redo.isEmpty) return false;
-    _marks.add(_redo.removeLast());
-    _selected = _marks.length - 1;
+    final op = _redo.removeLast();
+    _redoOne(op);
+    _multi.clear();
+    _snapIdxs = const [];
+    _snapModels = const [];
+    _ops.add(op);
+    _selected = op.index < _marks.length ? op.index : _selected;
+    if (_selected >= _marks.length) _selected = -1;
     return true;
+  }
+
+  void _redoOne(_MarkOp op) {
+    if (op.kind == _MarkOpKind.batch) {
+      final kids = op.kids;
+      /* mirror of the undo: the adds redo FORWARD ( each insert
+         lands at its recorded seat ), the removes redo BACKWARDS */
+      if (kids.isNotEmpty && kids.first.kind == _MarkOpKind.add) {
+        for (final k in kids) {
+          _redoOne(k);
+        }
+      } else {
+        for (var k = kids.length - 1; k >= 0; k--) {
+          _redoOne(kids[k]);
+        }
+      }
+      return;
+    }
+    switch (op.kind) {
+      case _MarkOpKind.add:
+        _marks.insert(op.index, op.before);
+        break;
+      case _MarkOpKind.remove:
+        _marks.removeAt(op.index);
+        break;
+      case _MarkOpKind.change:
+        if (op.index < _marks.length) _marks[op.index] = op.after!;
+        break;
+      default:
+        break;
+    }
   }
 
   /// Erases the topmost mark hit by ( x, y ), display points.
   bool eraseAt(double x, double y) {
     for (var i = _marks.length - 1; i >= 0; i--) {
       if (_marks[i].hits(x, y)) {
+        _ops.add(_MarkOp.remove(i, _marks[i]));
         _redo.clear();
         _marks.removeAt(i);
+        _multi.clear();
         if (_selected >= _marks.length) _selected = -1;
         return true;
       }
@@ -129,11 +401,62 @@ class MarksStore {
     return false;
   }
 
-  /// Moves the selected mark by ( dx, dy ), display points.
+  /// Moves the selected mark by ( dx, dy ), display points;
+  /// lot 300: the whole Ctrl selection moves together.
   bool moveSelected(double dx, double dy) {
+    final sel = _selection();
+    if (sel.isEmpty) return false;
+    for (final i in sel) {
+      final before = _marks[i];
+      _marks[i] = before.moved(dx, dy);
+      _pushChange(i, before);
+    }
+    return true;
+  }
+
+  /// Lot 298: replaces the geometry of the selected mark ( the
+  /// drag of a grab handle ), refreshes its modification date and
+  /// clears the redo stack.
+  bool resizeSelected(
+      double x, double y, double w, double h, List<double> points) {
     if (_selected < 0 || _selected >= _marks.length) return false;
-    _marks[_selected] = _marks[_selected].moved(dx, dy);
+    final m = _marks[_selected];
+    _marks[_selected] = PdfMarkModel(
+      type: m.type,
+      page: m.page,
+      x: x,
+      y: y,
+      w: w,
+      h: h,
+      points: points,
+      text: m.text,
+      color: m.color,
+      fontSize: m.fontSize,
+      dashed: m.dashed,
+      author: m.author,
+      created: m.created,
+      modified: pdfAnnotDateTz(DateTime.now()),
+    );
+    _pushChange(_selected, m);
+    return true;
+  }
+
+  /// Lot 298: drops the selected mark ( an empty inline text box
+  /// never stays on the page ); lot 300: N selected objects drop
+  /// as ONE op of the undo stack.
+  bool removeSelected() {
+    final sel = _selection();
+    if (sel.isEmpty) return false;
+    final kids = <_MarkOp>[];
+    for (var k = sel.length - 1; k >= 0; k--) {
+      final i = sel[k];
+      kids.insert(0, _MarkOp.remove(i, _marks[i]));
+      _marks.removeAt(i);
+    }
+    _ops.add(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
     _redo.clear();
+    _selected = -1;
+    _multi.clear();
     return true;
   }
 
@@ -158,15 +481,19 @@ class MarksStore {
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
     );
-    _redo.clear();
+    _pushChange(_selected, m);
     return true;
   }
 
   /// Forgets every mark ( a closed document ).
   void clear() {
     _marks.clear();
+    _ops.clear();
     _redo.clear();
     _selected = -1;
+    _multi.clear();
+    _snapIdxs = const [];
+    _snapModels = const [];
   }
 
   /// Lot 288: the pages walk through a page plan ( a reorder, a
@@ -198,9 +525,67 @@ class MarksStore {
     _marks
       ..clear()
       ..addAll(kept);
+    _ops.clear();
     _redo.clear();
+    _multi.clear();
+    _snapIdxs = const [];
+    _snapModels = const [];
     if (_selected >= _marks.length) _selected = -1;
   }
+
+  /* Lot 302: the plan baked a quarter turn into a page ( the
+     rotation of the rail ): the display of that page turns, the
+     marks follow the turn so they sit on the same ink. [pageW]
+     and [pageH] are the display sizes of the page BEFORE the
+     operation, [delta] the degrees of the turn. No undo entry:
+     the plan the screen applies always calls remapPages right
+     after, and remapPages empties the stacks anyway. The metadata
+     ( /M, /CreationDate, /NM ) rides along untouched, the
+     doctrine of Foxit and PDF-XChange: a rotation never rewrites
+     an annotation. */
+  void rotatePageDisplay(int page, int delta, double pageW, double pageH) {
+    final k = (((delta % 360) + 360) % 360) ~/ 90;
+    if (k == 0 || pageW <= 0 || pageH <= 0) return;
+    for (var i = 0; i < _marks.length; i++) {
+      final m = _marks[i];
+      if (m.page != page) continue;
+      _marks[i] = turnMark(m, k, pageW, pageH);
+    }
+  }
+}
+
+/* lot 298: one entry of the undo stack: the add and the remove
+   keep the mark and the seat it owned, the change keeps both
+   sides of the edit */
+enum _MarkOpKind { add, remove, change, batch }
+
+class _MarkOp {
+  const _MarkOp.add(this.index, this.before)
+      : kind = _MarkOpKind.add,
+        after = null,
+        kids = const [];
+  const _MarkOp.remove(this.index, this.before)
+      : kind = _MarkOpKind.remove,
+        after = null,
+        kids = const [];
+  const _MarkOp.change(this.index, this.before, this.after)
+      : kind = _MarkOpKind.change,
+        kids = const [];
+
+  /* lot 300: the batch of one gesture or of one command over N
+     objects: one undo entry, the kids replay in order on redo
+     and backwards on undo */
+  _MarkOp.batch(this.kids)
+      : kind = _MarkOpKind.batch,
+        index = -1,
+        before = kids.first.before,
+        after = null;
+
+  final _MarkOpKind kind;
+  final int index;
+  final PdfMarkModel before;
+  final PdfMarkModel? after;
+  final List<_MarkOp> kids;
 }
 
 /// The mark type of one tool of the ribbon.

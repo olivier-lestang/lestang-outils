@@ -51,6 +51,13 @@ bool ribbonEnabled(String id, PdfEditorViewState s) {
     case 'b_cut':
     case 'b_copy':
     case 'b_paste':
+      /* Lot 302: the clipboard buttons answer as soon as a
+         document lives: the tiles the rail selected win over the
+         mark of the stage ( lot 299 ), the walk answers both
+         kinds whatever the active tool. The old gate slept the
+         buttons under the plain select tool, the copy of a
+         thumbnail answered nothing. */
+      return s.hasDocument;
     case 'b_selectComments':
       return s.hasDocument && s.formatVisible;
     case 'b_find':

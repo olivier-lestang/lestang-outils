@@ -98,6 +98,38 @@ List<PageRef> duplicatePlan(List<PageRef> plan, List<bool> selected) {
   return out;
 }
 
+/* Lot 299: the clipboard of the rail, two pure walks. The copy
+   keeps the references of the selected tiles ( their rotation
+   rides along ), only the pages of the open document answer: a
+   reference into an inserted source would dangle once the
+   operation that carried the source closed. The paste splices
+   the clipboard at the slot of insertAtOf. */
+List<PageRef> copyPagesOf(List<PageRef> plan, List<bool> selected) => [
+      for (var i = 0; i < plan.length; i++)
+        if (selected[i] && plan[i].doc == 0) plan[i],
+    ];
+
+List<PageRef> pastePagesOf(
+    List<PageRef> plan, List<PageRef> clip, List<bool> selected) {
+  final at = insertAtOf(selected);
+  return [...plan.sublist(0, at), ...clip, ...plan.sublist(at)];
+}
+
+/// Lot 300: one tile walks from its seat [from] to the seat [to]
+/// ( 1-based, the tile at [to] slides away ): the plan of the
+/// drag and drop of the rail, the marks follow their pages
+/// through the remap of the result.
+List<PageRef> movePlan(List<PageRef> plan, int from, int to) {
+  if (from < 1 || from > plan.length || to < 1 || to > plan.length ||
+      from == to) {
+    return plan;
+  }
+  final out = List.of(plan);
+  final e = out.removeAt(from - 1);
+  out.insert(to - 1, e);
+  return out;
+}
+
 /// Inserts one blank page at the slot of [insertAtOf].
 List<PageRef> insertBlankPlan(List<PageRef> plan, List<bool> selected) {
   final at = insertAtOf(selected);

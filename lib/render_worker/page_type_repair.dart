@@ -1,37 +1,49 @@
-/* PageTypeRepair ( lot 255 ): the page types a foreign producer
-   writes as strings, repaired on the sandbox copy alone. The
-   bisect of the lot 254 named the culprit: PDF-XChange 11 writes
-   the /Type of an annotated page as a LITERAL STRING, (Page)
-   instead of the /Page name, and pdfium then rejects the whole
-   page dictionary ( the page answers the default size of 612x792
-   and no render, the other readers display everything ). The
-   repair walks the file BEFORE the open: a page that reads right
-   the first time needs no retry and no stale cache. The loose
-   objects ride a same-length patch ( (Page) and /Page with its
-   padding share their twelve bytes, no offset ever moves ), the
-   page types hidden inside the compressed object streams ride an
-   incremental update ( the stream inflates, the broken object
-   lifts out whole, the string becomes the name and the object
-   answers again, loose, at the end of the file ). The patch
-   never touches a bare string: only the marker followed by the
-   brace that closes the dictionary rides the change, a content
-   that draws the bytes keeps its drawing. The walk rides the
-   same rules as the skeleton of the lot 217, behind a plain
-   byte search: a healthy file without object stream never even
-   decodes. The original of the user NEVER walks through here:
-   the worker feeds the copy of the sandbox alone.
+/* PageTypeRepair ( lot 255, the walk of lot 303 widened ): the
+   page types a producer writes as strings, repaired before the
+   reads that matter. The bisect of the lot 254 named the first
+   culprit: PDF-XChange 11 writes the /Type of an annotated page
+   as a LITERAL STRING, (Page) instead of the /Page name, and
+   pdfium then rejects the whole page dictionary ( the page
+   answers the default size of 612x792 and no render, the other
+   readers display everything ). The lot 303 named the second:
+   our own save of the lot 302, the parser read every name as a
+   String, wrote /Type (Page) in the MIDDLE of the rewritten
+   dictionaries ( other keys follow, the repair of before asked
+   the closing brace ) and the /ProcSet array in strings,
+   [ (PDF) (Text) (ImageC) ]. The repair walks BEFORE the worker
+   opens, BEFORE the assembler feeds pdfium and BEFORE the
+   stamper parses: a page that reads right the first time needs
+   no retry and no stale cache. The loose objects ride a
+   same-length patch ( (Page) and /Page with its padding share
+   their bytes, (PDF) and /PDF the same, no offset ever moves ),
+   the page types hidden inside the compressed object streams
+   ride an incremental update ( the stream inflates, the broken
+   object lifts out whole, the string becomes the name and the
+   object answers again, loose, at the end of the file ). The
+   patch never touches a bare string: the grammar of the literal
+   strings escapes the parens a string draws, the needle never
+   matches a legal drawing. The walk rides a plain byte search:
+   a healthy file never even decodes. The original of the user
+   NEVER walks through here: the worker feeds the copy of the
+   sandbox alone, the tasks feed their own copy.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:convert';
 import 'dart:io' show ZLibDecoder;
 import 'dart:typed_data' show BytesBuilder, Uint8List;
 
-/// The broken marker of a foreign producer followed by the brace
-/// that closes its dictionary, and the same-length replacement:
-/// the string (Page) and the name /Page with the whitespace that
-/// closes it share their twelve bytes.
-final RegExp _kBrokenTypeClosing =
-    RegExp('/Type \\(Page\\)(\\s*>>)');
+/// The broken markers and the same-length replacements: the
+/// string (Page) and the name /Page with the whitespace that
+/// closes it share their bytes, (PDF) and /PDF the same, the
+/// patch of the loose objects never moves an offset. The type
+/// rides ANYWHERE its dictionary wears it ( the save of the lot
+/// 302 wrote it in the middle, other keys follow ), the /ProcSet
+/// array answers the grammar of the names again.
+final RegExp _kBrokenType =
+    RegExp(r'/Type \((Page|Pages|Annot|Catalog|XRef)\)');
+final RegExp _kProcSetArray = RegExp(r'/ProcSet\s*\[[^\]]*\]');
+final RegExp _kProcSetName =
+    RegExp(r'\((PDF|Text|ImageB|ImageC|ImageI)\)');
 
 /// The PDF whitespace: the six delimiters of the keyword grammar
 /// ( the rules of the lot 217 ).
@@ -85,16 +97,26 @@ int? _declaredLength(String window) {
   );
 }
 
-/// The [text] with every broken page type repaired: the marker
-/// followed by the brace that closes its dictionary becomes the
-/// name, the rest of the text stays byte for byte.
-String _repairText(String text) =>
-    text.replaceAllMapped(_kBrokenTypeClosing,
-        (m) => '/Type /Page ${m.group(1)}');
+/// The [text] with every broken marker repaired: a string a
+/// producer wrote where a name belongs becomes the name with its
+/// padding, the /ProcSet arrays answer the grammar again, the
+/// rest of the text stays byte for byte.
+String _repairText(String text) {
+  var out = text.replaceAllMapped(
+      _kBrokenType, (m) => '/Type /${m[1]!} ');
+  out = out.replaceAllMapped(_kProcSetArray,
+      (m) => m[0]!.replaceAllMapped(_kProcSetName, (n) => '/${n[1]!} '));
+  return out;
+}
 
-/// Tells whether [text] carries the broken marker.
-bool _carriesBrokenType(String text) =>
-    _kBrokenTypeClosing.firstMatch(text) != null;
+/// Tells whether [text] carries a broken marker.
+bool _carriesBrokenType(String text) {
+  if (_kBrokenType.hasMatch(text)) return true;
+  for (final m in _kProcSetArray.allMatches(text)) {
+    if (m[0]!.contains('(')) return true;
+  }
+  return false;
+}
 
 /// Answers null when [bytes] carries no broken page type, else
 /// the bytes of the repaired file: the loose page types ride a
@@ -103,9 +125,18 @@ bool _carriesBrokenType(String text) =>
 /// strings.
 Uint8List? repairPageTypeStrings(Uint8List bytes) {
   /* the fast road: the healthy file never decodes, the plain
-     search of the two needles answers for the old files and the
-     ones the foreign producer never touched */
-  final plainHit = _bytesCarry(bytes, '/Type (Page');
+     search of the needles answers for the old files and the
+     ones a producer never broke. The lot 303 widened the
+     needles: the /Type the save of the lot 302 strung never
+     meets the closing brace, the /ProcSet arrays ride the same
+     patch */
+  final plainHit = _bytesCarry(bytes, '/Type (Page') ||
+      _bytesCarry(bytes, '/Type (Pages') ||
+      _bytesCarry(bytes, '/Type (Annot') ||
+      _bytesCarry(bytes, '/Type (Catalog') ||
+      _bytesCarry(bytes, '/Type (XRef') ||
+      _bytesCarry(bytes, '/ProcSet [ (') ||
+      _bytesCarry(bytes, '/ProcSet[(');
   final stmHit = _bytesCarry(bytes, '/ObjStm');
   if (!plainHit && !stmHit) return null;
   final raw = latin1.decode(bytes);
@@ -125,6 +156,13 @@ Uint8List? repairPageTypeStrings(Uint8List bytes) {
   }
   return changed ? out : null;
 }
+
+/// The bytes any task feeds a parser or the engine: a healthy
+/// file answers its own bytes, a broken one answers the repair.
+/// The assembler, the stamper and the compressor call it before
+/// they read, the same walk the worker owns at its open.
+Uint8List repairPageTypeBytes(Uint8List bytes) =>
+    repairPageTypeStrings(bytes) ?? bytes;
 
 /// Tells whether [bytes] carries the [needle] as raw latin1: the
 /// byte search of the fast road, no string ever builds.

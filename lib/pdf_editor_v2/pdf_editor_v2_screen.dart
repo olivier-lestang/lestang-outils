@@ -12,6 +12,8 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytes;
@@ -19,16 +21,19 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart'
     show registerPdfReader;
 import 'package:lestang_outils/core/pdf_names.dart';
+import 'package:lestang_outils/render_worker/page_type_repair.dart'
+    show repairPageTypeBytes;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
     show annotAuthor;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart'
-    show annotsFromMarks;
+    show annotsFromMarks, importAnnotsTask;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
-    show stampAnnotsTask;
+    show compressPdfTask, readPageOrigins, readPageRotations,
+        stampAnnotsTask;
 import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
     'print_selection_dialog.dart'
     show PdfPrintSelectionDialog;
@@ -119,6 +124,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   bool _busy = false;
   String _themeMode = 'system';
 
+  /* lot 298: true while the selected text box takes its words
+     inline inside its own box: the overlay carries the caret */
+  bool _editingText = false;
+
   /* lot 290: the search bar over the stage, the outline of the
      rail, the recently opened files of the backstage. */
   bool _searchOn = false;
@@ -137,6 +146,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   double _viewW = 1200;
   double _viewH = 800;
 
+  /* lot 299: the clipboard of the editor. Two kinds live here:
+     the tiles the rail selected ( references of pages ) and the
+     mark the stage selected. The last copy wins: the paste walks
+     the kind the last copy froze. */
+  List<PageRef> _pageClip = [];
+  bool _pageClipLast = false;
+
   /// The rendered pages, keyed by path|page|scale.
   final Map<String, Uint8List> _pageCache = {};
 
@@ -147,6 +163,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
     unawaited(SharedPreferences.getInstance().then((sp) {
       if (!mounted) return;
       setState(() {
@@ -157,8 +174,125 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     }));
   }
 
+  /* lot 298: Escape cancels the inline editing of a text box (
+     the words walk back, a fresh empty box drops ) or drops the
+     selection, the Suppr key removes the selected object. The
+     handler answers whatever holds the caret, the editor owns no
+     focus plumbing of its own. */
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent) return false;
+    final d = _doc;
+    if (d == null) return false;
+    if (e.logicalKey == LogicalKeyboardKey.escape) {
+      if (_editingText) {
+        setState(() {
+          _editingText = false;
+          final i = d.marks.selected;
+          if (i >= 0 &&
+              i < d.marks.marks.length &&
+              d.marks.marks[i].text.isEmpty) {
+            d.marks.removeSelected();
+          }
+        });
+        return true;
+      }
+      if (d.marks.selected >= 0) {
+        setState(() => d.marks.selected = -1);
+        return true;
+      }
+      return false;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.delete && !_editingText &&
+        d.marks.selected >= 0) {
+      setState(() => d.marks.removeSelected());
+      return true;
+    }
+    /* lot 299: Ctrl+C, Ctrl+X and Ctrl+V. The tiles the rail
+       selected win over the mark of the stage, the paste answers
+       the kind the last copy froze. */
+    if (!_editingText && HardwareKeyboard.instance.isControlPressed) {
+      if (e.logicalKey == LogicalKeyboardKey.keyC) {
+        _copySelection();
+        return true;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.keyX) {
+        _cutSelection();
+        return true;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.keyV) {
+        _pasteSelection();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* lot 299: the copy, the cut and the paste of the selection.
+     The rail holds the tiles, the stage the mark: a selection of
+     tiles answers the pages, everything else the object. The
+     paste of the pages splices the clipboard after the last tile
+     the rail selected ( at the end when none is ), the numbers of
+     the clipboard read the CURRENT document: a cut shifts them,
+     the classic trap of the page numbers. */
+  bool _tilesSelected(_V2Doc d) =>
+      d.sel.isNotEmpty && d.sel.any((s) => s);
+
+  void _copySelection() {
+    final d = _doc;
+    if (d == null || _busy) return;
+    if (_tilesSelected(d)) {
+      _pageClip = copyPagesOf(identityPlan(d.pageCount), d.sel);
+      _pageClipLast = _pageClip.isNotEmpty;
+      pdfViewLog('v2 copied ${_pageClip.length} pages');
+      return;
+    }
+    if (d.marks.copySelected()) {
+      _pageClipLast = false;
+      pdfViewLog('v2 mark copied');
+    }
+  }
+
+  void _cutSelection() {
+    final d = _doc;
+    if (d == null || _busy) return;
+    if (_tilesSelected(d)) {
+      _copySelection();
+      _deleteSelectedPages();
+      return;
+    }
+    if (d.marks.copySelected()) {
+      _pageClipLast = false;
+      setState(() => d.marks.removeSelected());
+      pdfViewLog('v2 mark cut');
+    }
+  }
+
+  void _pasteSelection() {
+    final d = _doc;
+    if (d == null || _busy) return;
+    if (_pageClipLast) {
+      /* the references the document no longer carries drop out,
+         the numbers of the clipboard read the current file */
+      final clip = [
+        for (final e in _pageClip)
+          if (e.page <= d.pageCount) e,
+      ];
+      if (clip.isEmpty) return;
+      final plan =
+          pastePagesOf(identityPlan(d.pageCount), clip, d.sel);
+      unawaited(_applyPlan(plan));
+      return;
+    }
+    var pasted = false;
+    setState(() => pasted = d.marks.paste(page: d.currentPage));
+    if (pasted) {
+      pdfViewLog('v2 mark pasted on page ${d.currentPage}');
+    }
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _authorTimer?.cancel();
     unawaited(_client?.dispose());
     super.dispose();
@@ -211,7 +345,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       final i = _docs.indexWhere((d) => d.path == path);
       if (i >= 0) {
         setState(() {
-          _active = i;
+          _active = i; _editingText = false;
           _busy = false;
         });
         return;
@@ -222,14 +356,69 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           isProtected: isProtected, author: _author);
       setState(() {
         _docs.add(doc);
-        _active = _docs.length - 1;
+        _active = _docs.length - 1; _editingText = false;
         _pageCache.removeWhere((k, _) => k.startsWith('$path|'));
         _busy = false;
       });
       _remember(path);
+      unawaited(_importAnnots(doc));
       pdfViewLog('opened $path ( ${wdoc.pageCount} pages )');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /* lot 298: the annotations the file already carries ( the
+     objects a third party wrote, PDF-XChange and friends ) walk
+     into the marks store of the document, so they answer the
+     selection, the move, the resize and the info dialog: the
+     read runs in a background isolate, the seats ride along so
+     the save drops them before it writes the marks back. A
+     failed import ( encrypted file, exotic structure ) stays
+     silent, the document opens plain. */
+  Future<void> _importAnnots(_V2Doc d) async {
+    try {
+      final src = await File(d.path).readAsBytes();
+      /* lot 302: the /Rotate of every page rides along, the marks
+         land in the display frame the worker reports. Lot 306: the
+         origin of the box of the page rides along too, a page
+         drawn off the zero corner keeps its annotations in place */
+      final rots = await compute(readPageRotations, src);
+      final origins = await compute(readPageOrigins, src);
+      final seats =
+          await compute(importAnnotsTask, (src, d.sizes, rots, origins));
+      if (seats.isEmpty || !mounted) return;
+      setState(() {
+        final ms = <PdfMarkModel>[];
+        final nums = <int>[];
+        for (final s in seats) {
+          final m = s['m'] as Map<String, dynamic>;
+          ms.add(PdfMarkModel(
+            type: PdfMarkType.values[m['t'] as int],
+            page: m['p'] as int,
+            x: (m['x'] as num).toDouble(),
+            y: (m['y'] as num).toDouble(),
+            w: (m['w'] as num).toDouble(),
+            h: (m['h'] as num).toDouble(),
+            points: (m['pts'] as List)
+                .whereType<num>()
+                .map((e) => e.toDouble())
+                .toList(),
+            text: (m['txt'] as String?) ?? '',
+            color: (m['c'] as num?)?.toInt() ?? 0xffdc2626,
+            fontSize: (m['fs'] as num?)?.toDouble() ?? 14,
+            dashed: m['d'] == 1,
+            author: (m['a'] as String?),
+            created: (m['cr'] as String?),
+            modified: (m['mo'] as String?),
+          ));
+          nums.add(s['n'] as int);
+        }
+        d.marks.seedImported(ms, nums);
+        pdfViewLog('v2 imported ${ms.length} annots from ${d.name}');
+      });
+    } catch (e) {
+      pdfViewLog('v2 annot import skipped: $e');
     }
   }
 
@@ -285,6 +474,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       _docs.removeAt(_active);
       _pageCache.removeWhere((k, _) => k.startsWith('${d.path}|'));
       _active = _docs.isEmpty ? -1 : _active.clamp(0, _docs.length - 1);
+      _editingText = false;
     });
     pdfViewLog('closed ${d.path}');
   }
@@ -363,41 +553,48 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (kDesktopWindow) unawaited(windowManager.close());
   }
 
+  void _setTool(String tool) {
+    setState(() {
+      _tool = tool;
+      _editingText = false;
+    });
+  }
+
   @override
   void runCommand(String command) {
     pdfViewLog('runCommand $command');
     switch (command) {
       case 'b_hand':
       case 'b_select':
-        setState(() => _tool = 'select');
+        _setTool('select');
         break;
       case 'b_textbox':
       case 'b_note':
-        setState(() => _tool = 'text');
+        _setTool('text');
         break;
       case 'b_rect':
-        setState(() => _tool = 'rect');
+        _setTool('rect');
         break;
       case 'b_ellipse':
-        setState(() => _tool = 'ellipse');
+        _setTool('ellipse');
         break;
       case 'b_line':
-        setState(() => _tool = 'line');
+        _setTool('line');
         break;
       case 'b_arrow':
-        setState(() => _tool = 'arrow');
+        _setTool('arrow');
         break;
       case 'b_highlight':
-        setState(() => _tool = 'highlight');
+        _setTool('highlight');
         break;
       case 'b_pencil':
-        setState(() => _tool = 'freehand');
+        _setTool('freehand');
         break;
       case 'b_markRedact':
-        setState(() => _tool = 'redact');
+        _setTool('redact');
         break;
       case 'b_eraser':
-        setState(() => _tool = 'eraser');
+        _setTool('eraser');
         break;
       case 'b_bookmarkPanel':
         setState(() {
@@ -461,6 +658,18 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       case 'b_extractPage':
         unawaited(_extractSelectedPages());
         break;
+      /* lot 299: the clipboard buttons of the home ribbon, the
+         same walk as the shortcuts: the tiles of the rail win
+         over the mark of the stage */
+      case 'b_copy':
+        _copySelection();
+        break;
+      case 'b_cut':
+        _cutSelection();
+        break;
+      case 'b_paste':
+        _pasteSelection();
+        break;
       default:
         pdfViewLog('v2: command $command not wired yet');
     }
@@ -504,6 +713,23 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       if (!mounted) return;
       setState(() {
         _pageCache.removeWhere((k, _) => k.startsWith('${d.path}|'));
+        /* lot 302: the marks of a page whose plan entry wears a
+           rotation follow the quarter turn of the display, before
+           the remap renames their page: the sizes of the worker
+           were captured above, they are the display sizes of the
+           page BEFORE the turn. The entries of the plan always
+           carry the delta of THIS operation ( every plan walks
+           out of identityPlan ), an identity entry reads 0. */
+        for (final e in plan) {
+          final r = normRotation(e.rotation);
+          if (e.doc != 0 || r == 0) continue;
+          final i = e.page - 1;
+          if (i < 0 || i >= d.sizes.length || d.sizes[i].length < 2) {
+            continue;
+          }
+          d.marks.rotatePageDisplay(
+              e.page, r, d.sizes[i][0], d.sizes[i][1]);
+        }
         d.marks.remapPages(remapOf(plan));
         d.path = tmp.path;
         d.pageCount = w.pageCount;
@@ -571,13 +797,28 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   Future<Uint8List?> _annotatedBytes(_V2Doc d) async {
     if (d.marks.count == 0) return null;
     final src = await File(d.path).readAsBytes();
-    final annots =
-        annotsFromMarks(d.marks.marks, d.sizes, author: _author);
+    /* lot 302: the /Rotate of every page of the file on disk, the
+       annotations write themselves in the unrotated user space.
+       Lot 306: the origin of the box of the page translates the
+       walk, a page drawn off the zero corner keeps its marks in
+       place */
+    final rots = await compute(readPageRotations, src);
+    final origins = await compute(readPageOrigins, src);
+    final annots = annotsFromMarks(d.marks.marks, d.sizes,
+        author: _author,
+        /* lot 300: the localized name of the tool rides as the
+           /Subj of the annotation, the comment lists of the
+           readers show it */
+        subjectOf: (type) => widget.translator(markToolKey(type)),
+        rotations: rots,
+        origins: origins);
     if (annots.isEmpty) return null;
     return compute(stampAnnotsTask, (
       src,
       [for (final a in annots) a.toMap()],
-      const <int>[],
+      /* lot 298: the seats of the annotations the import read are
+         dropped, every mark of the store writes itself back once */
+      d.marks.importedNums,
     ));
   }
 
@@ -615,7 +856,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (d == null || _busy) return;
     final base = d.name;
     final annotated = await _annotatedBytes(d);
-    final bytes = annotated ?? await File(d.path).readAsBytes();
+    /* lot 303: a save without marks copies the ORIGINAL bytes, a
+       file a producer left broken would carry its broken page
+       types into the copy ( pdfium readers, Chrome, Edge, would
+       answer white ): the copy heals the same way every task
+       does */
+    final bytes =
+        annotated ?? repairPageTypeBytes(await File(d.path).readAsBytes());
     await _saveBytes('$base.pdf', bytes);
   }
 
@@ -686,7 +933,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final t = widget.translator;
     await _saveBytes(
         '${d.name}-${t('pdf-pages-organized')}.pdf',
-        await File(d.path).readAsBytes());
+        /* lot 303: the original heals in its copy, the broken
+           page types never travel into an export */
+        repairPageTypeBytes(await File(d.path).readAsBytes()));
   }
 
   /* lot 289: the raster exports share one walk of the pages
@@ -749,6 +998,31 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final d = _doc;
     if (d == null || page < 1 || page > d.sel.length) return;
     setState(() => d.sel = toggleAtOf(d.sel, page - 1));
+  }
+
+  /* lot 302: the plain tap of a thumbnail tile selects the page
+     and walks it on stage, the walk of Foxit and PDF-XChange: a
+     tap then Ctrl+C ( or the Copier of the ribbon ) carries the
+     page, the operations of the ribbon answer the tapped tile
+     alone. The Ctrl tap keeps the door of the multi-selection. */
+  @override
+  void selectPageTile(int page) {
+    final d = _doc;
+    if (d == null || page < 1 || page > d.pageCount) return;
+    setState(() {
+      d.currentPage = page;
+      d.sel = [for (var i = 1; i <= d.pageCount; i++) i == page];
+    });
+  }
+
+  /* lot 300: the drag of a thumbnail tile moves the page: the
+     plan walks the assembler, the stage reloads behind it. */
+  @override
+  void movePage(int from, int to) {
+    final d = _doc;
+    if (d == null || _busy) return;
+    if (from < 1 || from > d.pageCount || to < 1 || to > d.pageCount) return;
+    unawaited(_applyPlan(movePlan(identityPlan(d.pageCount), from, to)));
   }
 
   @override
@@ -909,7 +1183,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (d == null || _busy) return;
     final t = widget.translator;
     final annotated = await _annotatedBytes(d);
-    final bytes = annotated ?? await File(d.path).readAsBytes();
+    var bytes = annotated ?? await File(d.path).readAsBytes();
+    /* lot 300: the save compresses the whole file the way Foxit
+       and PDF-XChange do: the objects inside object streams, the
+       cross reference as a filtered xref stream, the incremental
+       history flattened away. The task answers the original bytes
+       when the file resists ( encrypted, broken ), the save then
+       keeps what it read. */
+    bytes = await compute(compressPdfTask, bytes);
     final name =
         '${d.name}-${t('pdf-pages-annotated')}.pdf';
     await _saveBytes(name, bytes);
@@ -1128,7 +1409,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             DocTabData(d.path, d.name, modified: d.modified)
         ],
         activeDoc: _active,
-        onSelectDoc: (i) => setState(() => _active = i),
+        onSelectDoc: (i) => setState(() { _active = i; _editingText = false; }),
         onCloseDoc: (i) {
           if (i == _active) {
             closeDocument();
@@ -1249,6 +1530,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         tool: _tool,
         marks: d.marks.ofPage(page),
         selected: d.marks.selectedOnPage(page),
+        multi: d.marks.multiOnPage(page),
+        /* lot 300: the Ctrl tap toggles the mark in the Ctrl
+           selection, the whole set moves, copies and drops at
+           once */
+        onToggleSelect: (i) => setState(() {
+              d.marks.toggleMultiOnPage(page, i);
+              _editingText = false;
+            }),
+        textEditing: _editingText,
         onAdd: (m) {
           setState(() => d.marks.add(m));
           pdfViewLog('v2 mark ${m.type.name} on page $page');
@@ -1259,38 +1549,88 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             pdfViewLog('v2 mark erased on page $page');
           }
         },
-        onSelect: (i) =>
-            setState(() => d.marks.selectOnPage(page, i)),
+        onSelect: (i) => setState(() {
+          d.marks.selectOnPage(page, i);
+          _editingText = false;
+        }),
         onMoveSelected: (dx, dy) =>
             setState(() => d.marks.moveSelected(dx, dy)),
-        onTextAt: (x, y, w, h) => _askTextMark(d, page, x, y, w, h),
-        onEditText: () => _editSelectedText(d),
+        /* lot 298: the text box lands on the page at once, its
+           words walk inline inside its box, the double tap of any
+           other object opens its info dialog */
+        onTextAt: (x, y, w, h) {
+          setState(() {
+            d.marks.add(PdfMarkModel(
+                type: PdfMarkType.text,
+                page: page,
+                x: x,
+                y: y,
+                w: w,
+                h: h));
+            _editingText = true;
+          });
+          pdfViewLog('v2 text mark on page $page');
+        },
+        onEditText: () => setState(() => _editingText = true),
+        onResizeSelected: (x, y, w, h, pts) =>
+            setState(() => d.marks.resizeSelected(x, y, w, h, pts)),
+        /* lot 298: the drag of a move or a grab handle brackets
+           itself, the release pushes one undo op for the whole
+           gesture */
+        onGestureStart: () => d.marks.beginGesture(),
+        onGestureEnd: () => d.marks.endGesture(),
+        onCommitText: (text) {
+          setState(() {
+            _editingText = false;
+            if (text.isEmpty) {
+              d.marks.removeSelected();
+            } else {
+              d.marks.updateSelectedText(text);
+            }
+          });
+          pdfViewLog('v2 text mark committed on page $page');
+        },
+        onOpenMarkInfo: () => _openMarkInfo(d),
       )),
     ]);
   }
 
-  /* Lot 287, lot 295: the text tool drops a text mark inside the
-     box the drag drew ( a transparent box, the words ask after ),
-     the plain tap keeps the default box of the tool; the same
-     dialog reopens on a double tap to edit the selected text mark.
-     The mark keeps its box: the export writes it as the /Rect of
-     the /FreeText annotation ( ISO 32000-1 ). */
-  Future<void> _askTextMark(_V2Doc d, int page, double x, double y,
-      double w, double h,
-      [String initial = '']) async {
+  /* Lot 287, lot 295, lot 298: the words of a text box walk
+     inline inside its own box ( the caret of the editor, Enter or
+     a click away commits ), the double tap of any other object
+     opens its info dialog: the tool it wears, its author, its
+     dates and its words ride next to the field, the save writes
+     everything back on the mark. */
+  Future<void> _openMarkInfo(_V2Doc d) async {
     final t = widget.translator;
-    final controller = TextEditingController(text: initial);
+    final i = d.marks.selected;
+    if (i < 0 || i >= d.marks.marks.length) return;
+    final m = d.marks.marks[i];
+    final controller = TextEditingController(text: m.text);
+    /* the pointer to the object: the author, the creation and the
+       modification dates of the ISO 32000-1 metadata */
+    final info = [
+      if (m.author != null && m.author!.isNotEmpty) m.author!,
+      if (m.created != null) m.created!,
+      if (m.modified != null) m.modified!,
+    ].join(' · ');
     final text = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(t('pdf-ribbon-text-box')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 3,
-          decoration:
-              InputDecoration(hintText: t('pdf-pages-text-placeholder')),
-        ),
+        title: Text(t(markToolKey(m.type))),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (info.isNotEmpty)
+            Text(info,
+                style:
+                    TextStyle(fontSize: 11, color: Colors.grey[600])),
+          TextField(
+            controller: controller,
+            autofocus: true,
+            maxLines: 3,
+            decoration:
+                InputDecoration(hintText: t('pdf-pages-text-placeholder')),
+          ),
+        ]),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(dialog).pop(),
@@ -1302,33 +1642,40 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         ],
       ),
     );
-    if (text == null || text.isEmpty || !mounted) return;
-    if (initial.isEmpty) {
-      setState(() {
-        d.marks.add(PdfMarkModel(
-            type: PdfMarkType.text,
-            page: page,
-            x: x,
-            y: y,
-            w: w,
-            h: h,
-            text: text));
-      });
-      pdfViewLog('v2 text mark on page $page');
-    } else {
-      setState(() => d.marks.updateSelectedText(text));
-      pdfViewLog('v2 text mark edited on page $page');
-    }
-  }
-
-  /// Reopens the words of the selected text mark.
-  Future<void> _editSelectedText(_V2Doc d) async {
-    final i = d.marks.selected;
-    if (i < 0 || i >= d.marks.marks.length) return;
-    final m = d.marks.marks[i];
-    if (m.type != PdfMarkType.text) return;
-    await _askTextMark(d, m.page, m.x, m.y, m.w, m.h, m.text);
+    if (text == null || !mounted) return;
+    setState(() => d.marks.updateSelectedText(text));
+    pdfViewLog('v2 mark info edited on page ${m.page}');
   }}
+
+/* Lot 298: the glossary key of the name of the tool one mark
+   wears, the info dialog reads it as its title. */
+String markToolKey(PdfMarkType type) {
+  switch (type) {
+    case PdfMarkType.text:
+      return 'pdf-ribbon-text-box';
+    case PdfMarkType.rect:
+      return 'pdf-pages-outil-rectangle';
+    case PdfMarkType.ellipse:
+      return 'pdf-pages-outil-ellipse';
+    case PdfMarkType.line:
+      return 'pdf-pages-tool-line';
+    case PdfMarkType.arrow:
+    case PdfMarkType.arrow2:
+      return 'pdf-pages-tool-arrow';
+    case PdfMarkType.highlight:
+      return 'pdf-pages-tool-highlight';
+    case PdfMarkType.freehand:
+      return 'pdf-ribbon-pencil';
+    case PdfMarkType.redact:
+      return 'pdf-pages-tool-redaction';
+    case PdfMarkType.stamp:
+      return 'pdf-ribbon-stamp';
+    case PdfMarkType.cloud:
+      return 'pdf-tool-cloud';
+    case PdfMarkType.polygon:
+      return 'pdf-outil-poly';
+  }
+}
 
 /// One rendered page: the cache answers first, the worker renders
 /// once per path|page|scale.

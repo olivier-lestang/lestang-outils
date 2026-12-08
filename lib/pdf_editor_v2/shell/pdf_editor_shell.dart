@@ -159,11 +159,15 @@ class PdfEditorShell extends StatelessWidget {
         dark: dark,
         pageCount: state.pageCount,
         currentPage: state.currentPage,
-        onPage: actions.goToPage,
+        /* lot 302: the plain tap selects the page and walks it on
+           stage ( the doctrine of Foxit and PDF-XChange ), the
+           operations of the ribbon answer the tapped tile alone */
+        onPage: actions.selectPageTile,
         thumbOf: thumbOf,
         pageSizeOf: pageSizeOf,
         pageSelected: state.pageSelected,
         onToggleSelect: actions.togglePageSelect,
+        onMovePage: actions.movePage,
       );
     }
     if (railPanel == RailPanel.bookmarks) {

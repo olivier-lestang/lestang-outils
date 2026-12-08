@@ -73,6 +73,53 @@ class _PdfViewerState extends State<PdfViewer> {
     super.dispose();
   }
 
+  /* lot 298: the thumbnail tiles, the page field of the status bar
+     and the outline rows all walk goToPage, but the continuous list
+     never listened to the page number: the reveal brings the asked
+     page into view. A page already on screen stays where it is, so
+     the tap of a visible page keeps the list quiet */
+  @override
+  void didUpdateWidget(PdfViewer old) {
+    super.didUpdateWidget(old);
+    if (widget.layout == 2 &&
+        widget.currentPage != old.currentPage &&
+        widget.pageCount > 0 &&
+        _vertical.hasClients) {
+      _revealPage(widget.currentPage);
+    }
+  }
+
+  /// The size of a 1-based page in PDF points, the A4 box when the
+  /// document has none ( lot 293 ).
+  List<double> _boxOf(int page) {
+    final size = widget.pageSizeOf?.call(page);
+    if (size != null && size.length >= 2 && size[0] > 0 && size[1] > 0) {
+      return size;
+    }
+    return [595.0, 842.0];
+  }
+
+  /// The height of one tile of the continuous list: the page box
+  /// scaled, plus its bottom margin.
+  double _tileH(int page, double scale) =>
+      _boxOf(page)[1] * 1.2 * scale + 16;
+
+  void _revealPage(int page) {
+    final scale = widget.zoomPercent / 100.0;
+    var top = 16.0; /* the top padding of the list */
+    for (var p = 1; p < page; p++) {
+      top += _tileH(p, scale);
+    }
+    final pos = _vertical.position;
+    final bottom = top + _tileH(page, scale);
+    if (top >= pos.pixels && bottom <= pos.pixels + pos.viewportDimension) {
+      return; /* the page already sits on screen */
+    }
+    _vertical.animateTo(top.clamp(0.0, pos.maxScrollExtent),
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = editorPalette(widget.dark);
@@ -105,15 +152,6 @@ class _PdfViewerState extends State<PdfViewer> {
       );
     }
     final scale = widget.zoomPercent / 100.0;
-    /* lot 293: the box of a page follows its real size in points,
-       the A4 box only answers when the document has none */
-    List<double> boxOf(int page) {
-      final size = widget.pageSizeOf?.call(page);
-      if (size != null && size.length >= 2 && size[0] > 0 && size[1] > 0) {
-        return size;
-      }
-      return [595.0, 842.0];
-    }
 
     if (widget.layout == 2) {
       /* lot 295: the scrollbars stay visible, the mockup and the
@@ -129,7 +167,7 @@ class _PdfViewerState extends State<PdfViewer> {
             itemCount: widget.pageCount,
             itemBuilder: (context, i) {
               final page = i + 1;
-              final box = boxOf(page);
+              final box = _boxOf(page);
               return Center(
                 child: GestureDetector(
                   onTap: () => widget.onPage(page),
@@ -181,7 +219,7 @@ class _PdfViewerState extends State<PdfViewer> {
                         GestureDetector(
                           onTap: () => widget.onPage(page),
                           child: () {
-                            final box = boxOf(page);
+                            final box = _boxOf(page);
                             return Container(
                               width: box[0] * 1.2 * scale,
                               height: box[1] * 1.2 * scale,

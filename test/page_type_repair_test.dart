@@ -3,9 +3,10 @@
    again, the loose objects ride a same-length patch, the ones
    inside the object streams ride an appended incremental update,
    and a bare string that draws the bytes keeps its drawing. The
-   broken marker walks last in its dictionary ( the producer of
-   the real file sorts its keys, /Type closes the dict ). Pure
-   Dart on the VM, the zlib stays in memory.
+   marker walks ANYWHERE its dictionary wears it ( the lot 303
+   widened the walk: the save of the lot 302 wrote it in the
+   middle, other keys follow, the /ProcSet array rides the same
+   patch ). Pure Dart on the VM, the zlib stays in memory.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io' show ZLibEncoder;
@@ -39,9 +40,65 @@ void main() {
 
     test('a bare string that draws the marker keeps its drawing',
         () {
+      /* the grammar of the literal strings escapes the parens a
+         string draws ( an unescaped paren closes the string ):
+         the needle never matches a legal drawing */
       const text = '5 0 obj\n'
-          '<< /Length 42 >>\nstream\n'
-          'BT (/Type (Page) inside a Tj) Tj ET\nendstream\nendobj\n';
+          '<< /Length 46 >>\nstream\n'
+          'BT (/Type \\(Page\\) inside a Tj) Tj ET\nendstream\nendobj\n';
+      final bytes = Uint8List.fromList(latin1.encode(text));
+      expect(repairPageTypeStrings(bytes), isNull);
+    });
+
+    test('a page type among the keys rides the patch ( lot 303 )',
+        () {
+      /* the save of the lot 302 wrote /Type (Page) in the middle
+         of the dictionary it rewrote, other keys follow, and the
+         /ProcSet array in strings: both ride the same-length
+         patch */
+      const text = '1 0 obj\n'
+          '<< /Parent 6 0 R /MediaBox [0 0 841.89 595.276] '
+          '/Type (Page) /PieceInfo << /InDesign << /Count 22 >> >> '
+          '/ProcSet [ (PDF) (Text) (ImageC) ] >>\n'
+          'endobj\n';
+      final bytes = Uint8List.fromList(latin1.encode(text));
+      final out = repairPageTypeStrings(bytes);
+      expect(out, isNotNull);
+      final raw = latin1.decode(out!);
+      /* the same-length patch trades (Page) for /Page + one space,
+         the separator space of the file follows: two spaces */
+      expect(raw.contains('/Type /Page  /PieceInfo'), isTrue);
+      expect(raw.contains('(Page)'), isFalse);
+      expect(raw.contains('/ProcSet [ /PDF'), isTrue);
+      expect(raw.contains('/ImageC'), isTrue);
+      expect(raw.contains('(PDF)'), isFalse);
+      expect(raw.contains('(Text)'), isFalse);
+      expect(raw.contains('(ImageC)'), isFalse);
+      /* (Page) and /Page with the padding share their bytes, (
+         PDF ) and /PDF the same: no offset of the file moves */
+      expect(out.length, bytes.length);
+    });
+
+    test('a true string beside the markers keeps its bytes', () {
+      /* the strings of a /Title, a /LastModified never ride the
+         patch: only the name positions change */
+      const text = '1 0 obj\n'
+          '<< /Type /Page /T (Page) '
+          '/LastModified (D:20260101000000Z) '
+          '/ProcSet [ (PDF) ] >>\nendobj\n';
+      final bytes = Uint8List.fromList(latin1.encode(text));
+      final out = repairPageTypeStrings(bytes);
+      expect(out, isNotNull);
+      final raw = latin1.decode(out!);
+      expect(raw.contains('/T (Page)'), isTrue);
+      expect(raw.contains('(D:20260101000000Z)'), isTrue);
+      expect(raw.contains('/ProcSet [ /PDF'), isTrue);
+      expect(out.length, bytes.length);
+    });
+
+    test('a healthy ProcSet array answers null', () {
+      const text = '1 0 obj\n'
+          '<< /Type /Page /ProcSet [ /PDF /Text ] >>\nendobj\n';
       final bytes = Uint8List.fromList(latin1.encode(text));
       expect(repairPageTypeStrings(bytes), isNull);
     });

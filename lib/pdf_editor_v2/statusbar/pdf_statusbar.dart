@@ -46,30 +46,38 @@ class PdfStatusBar extends StatelessWidget {
       color: p.strip,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children: [
-        if (s.hasDocument) ...[
-          ToolChip(
-              translator: translator,
-              palette: p,
-              activeTool: s.activeTool),
-          _sep(p),
-          FileMeta(
-            translator: translator,
-            palette: p,
-            actions: actions,
-            fileSizeLabel: s.fileSizeLabel,
-            isProtected: s.isProtected,
-          ),
-          _sep(p),
-          /* the chip shrinks first when the window is narrow, its
-             text ellipsizes instead of pushing the bar off-screen */
-          Flexible(
-              child: MemWorkersChip(translator: translator, palette: p)),
-        ] else
-          Text('—', style: statusText(p)),
-        /* lot 295: the whole right side, from the previous-page
-           button to the fit buttons, reads as ONE cluster glued
-           to the right edge of the window */
-        const Expanded(child: SizedBox.shrink()),
+        /* lot 298: one status bar for the whole editor, whatever
+           the stage holds: with a document the tool chip, the file
+           meta and the memory counter walk the left side, without
+           one the memory counter answers alone; the left cluster
+           owns ALL the free space ( a single Expanded ), so the
+           right cluster stays glued to the right edge in both
+           states, and the mem chip shrinks first when the window
+           is narrow */
+        Expanded(
+          child: s.hasDocument
+              ? Row(children: [
+                  ToolChip(
+                      translator: translator,
+                      palette: p,
+                      activeTool: s.activeTool),
+                  _sep(p),
+                  FileMeta(
+                    translator: translator,
+                    palette: p,
+                    actions: actions,
+                    fileSizeLabel: s.fileSizeLabel,
+                    isProtected: s.isProtected,
+                  ),
+                  _sep(p),
+                  Flexible(
+                      child: MemWorkersChip(translator: translator, palette: p)),
+                ])
+              : Row(children: [
+                  Flexible(
+                      child: MemWorkersChip(translator: translator, palette: p)),
+                ]),
+        ),
         Row(mainAxisSize: MainAxisSize.min, children: [
           PageNav(
             translator: translator,

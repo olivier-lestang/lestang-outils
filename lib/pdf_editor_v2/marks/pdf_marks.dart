@@ -645,6 +645,64 @@ String _rgbStroke(int color) =>
    the difference at the screen */
 double _c(int v) => (v / 255.0 * 1000).round() / 1000;
 
+/* Lot 302: the quarter turn of a flat x y list in a w x h space,
+   the display frame of the editor ( y runs down ): k = 1 turns the
+   space a quarter clockwise ( the /Rotate 90 of a page ), k = 2 a
+   half turn, k = 3 a quarter anticlockwise. The points run in
+   pairs, the odd lengths read unchanged. */
+List<double> turnPoints(List<double> pts, int k, double w, double h) {
+  final n = ((k % 4) + 4) % 4;
+  if (n == 0 || pts.length < 2) return pts;
+  final out = List<double>.filled(pts.length, 0);
+  for (var i = 0; i + 1 < pts.length; i += 2) {
+    final x = pts[i];
+    final y = pts[i + 1];
+    if (n == 1) {
+      out[i] = h - y;
+      out[i + 1] = x;
+    } else if (n == 2) {
+      out[i] = w - x;
+      out[i + 1] = h - y;
+    } else {
+      out[i] = y;
+      out[i + 1] = w - x;
+    }
+  }
+  return out;
+}
+
+/* Lot 302: the same turn for a whole mark: the box walks through
+   the turn of its two opposite corners ( the axis aligned result
+   keeps its sides on the grid ), the freehand, the polygon and
+   the line keep the turn of every point. The metadata, the text,
+   the colour and the dash ride along unchanged: only the geometry
+   of the display moves. */
+PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
+  final n = ((k % 4) + 4) % 4;
+  if (n == 0) return m;
+  final c = turnPoints([m.x, m.y, m.x + m.w, m.y + m.h], n, w, h);
+  final x0 = c[0] < c[2] ? c[0] : c[2];
+  final x1 = c[0] < c[2] ? c[2] : c[0];
+  final y0 = c[1] < c[3] ? c[1] : c[3];
+  final y1 = c[1] < c[3] ? c[3] : c[1];
+  return PdfMarkModel(
+    type: m.type,
+    page: m.page,
+    x: x0,
+    y: y0,
+    w: x1 - x0,
+    h: y1 - y0,
+    points: turnPoints(m.points, n, w, h),
+    text: m.text,
+    color: m.color,
+    fontSize: m.fontSize,
+    dashed: m.dashed,
+    author: m.author,
+    created: m.created,
+    modified: m.modified,
+  );
+}
+
 /* one number of the stream: two decimals read clean, the whole
    numbers drop their tail, the stream stays short */
 String _n(double v) {
