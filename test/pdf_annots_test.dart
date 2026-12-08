@@ -44,7 +44,7 @@ void main() {
     for (final s in PdfAnnotSubtype.values) {
       expect(pdfAnnotSubtypeOf(pdfAnnotSubtypeName(s)), s);
     }
-    expect(pdfAnnotSubtypeOf('Ink'), isNull);
+    expect(pdfAnnotSubtypeOf('TrapNet'), isNull);
   });
 
   test('the sticky note of the fixture reads back', () {
@@ -78,6 +78,7 @@ void main() {
     expect(tail.contains('/Subtype /Form'), true);
     expect(tail.contains('/BBox [ 20 40 90 50 ]'), true);
     expect(tail.contains('/Prev'), true);
+    expect(tail.contains('/ID'), true);
     /* the read back sees the two annotations */
     final annots = readAnnots(out);
     expect(annots.length, 2);
@@ -194,7 +195,7 @@ void main() {
     expect(back.url, 'https://example.com');
     expect(
       PdfAnnot.fromMap(
-          {'subtype': 'Ink', 'page': 1, 'rect': [0, 0, 1, 1]}),
+          {'subtype': 'TrapNet', 'page': 1, 'rect': [0, 0, 1, 1]}),
       isNull,
     );
   });

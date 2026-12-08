@@ -9,6 +9,9 @@ analyzer:
     - android/**
     - macos/**
     - linux/**
+    # lot 283: the superseded ribbon files wait for the git rm of the
+    # commit, the analyzer must not read them meanwhile
+    - temp/**
 linter:
   rules:
     avoid_print: false

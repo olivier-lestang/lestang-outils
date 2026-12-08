@@ -1,11 +1,15 @@
-/* The ribbon of the lot 256: the tabs read translated, File
-   opens the backstage, Format shows only when a zoomed page holds
-   an active tool or a selected mark, the strip of every tab draws
-   the buttons the old stage wore. SPDX-License-Identifier: MIT. */
+/* Lot 283: the ribbon of the mockup converted to Flutter: the tabs
+   read translated, File opens the backstage, Format shows only
+   while the state says so, the strip wires the commands the
+   editor owns and routes the others to runCommand.
+   SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
+
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/pdf_editor_view/pdf_editor_view.dart';
+
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];
@@ -42,6 +46,9 @@ class _FakeActions implements PdfEditorActions {
 
   @override
   void toggleSelectAll() => calls.add('selectAll');
+
+  @override
+  void togglePageSelect(int page) => calls.add('pageSel:$page');
 
   @override
   Future<void> insertBlank() async => calls.add('insertBlank');
@@ -96,17 +103,59 @@ class _FakeActions implements PdfEditorActions {
 
   @override
   void setQuality(int quality) => calls.add('quality:$quality');
+
+  @override
+  void runCommand(String command) => calls.add('runCommand:$command');
+
+  @override
+  void minimizeWindow() => calls.add('minimize');
+
+  @override
+  void maximizeOrRestoreWindow() => calls.add('maximize');
+
+  @override
+  void closeWindow() => calls.add('closeWindow');
+
+  @override
+  void setZoomPercent(double percent) => calls.add('zoom:$percent');
+
+  @override
+  void zoomDelta(double deltaPercent) => calls.add('zoomDelta:$deltaPercent');
+
+  @override
+  void goToPage(int page) => calls.add('page:$page');
+
+  @override
+  void stepPage(int delta) => calls.add('step:$delta');
+
+  @override
+  void setLayoutMode(int mode) => calls.add('layout:$mode');
+
+  @override
+  void fitWidth() => calls.add('fitWidth');
+
+  @override
+  void fitHeight() => calls.add('fitHeight');
+
+  @override
+  void toggleTheme() => calls.add('theme');
+
+  @override
+  void setInterfaceLang(String lang) => calls.add('lang:$lang');
 }
 
-PdfEditorViewState _state({bool formatVisible = false}) =>
+PdfEditorViewState _state({
+  bool formatVisible = false,
+  int marksCount = 2,
+}) =>
     PdfEditorViewState(
       busy: false,
       hasDocument: true,
-      documentPath: '/tmp/rapport-256.pdf',
+      documentPath: '/tmp/rapport-283.pdf',
       pageCount: 3,
       selectedCount: 0,
-      marksCount: 2,
-      recentPaths: const ['/tmp/rapport-256.pdf'],
+      marksCount: marksCount,
+      recentPaths: const ['/tmp/rapport-283.pdf'],
       canMakeDefault: false,
       searchOpen: false,
       outlineOpen: false,
@@ -115,10 +164,25 @@ PdfEditorViewState _state({bool formatVisible = false}) =>
       formatVisible: formatVisible,
       dpi: 150,
       quality: 90,
+      activeTool: 'select',
+      docName: 'rapport-283.pdf',
+      modified: false,
+      zoomPercent: 100,
+      currentPage: 1,
+      fileSizeLabel: '1.0 Mo',
+      isProtected: false,
+      interfaceLang: 'fr',
     );
 
 Widget _host(Widget child) =>
     MaterialApp(home: Scaffold(body: child));
+
+Future<void> _wide(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1600, 600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
 
 void main() {
   testWidgets('the tabs read translated, File opens the backstage',
@@ -126,6 +190,7 @@ void main() {
     final tr = Translator('fr');
     final a = _FakeActions();
     var opened = false;
+
     await tester.pumpWidget(_host(PdfRibbon(
       translator: tr,
       dark: false,
@@ -136,17 +201,24 @@ void main() {
       onOpenFile: () => opened = true,
       fileOpen: false,
     )));
+
     expect(find.text(tr.t('pdf-onglet-fichier')), findsOneWidget);
     expect(find.text(tr.t('accueil')), findsOneWidget);
+    expect(find.text(tr.t('pdf-onglet-insertion')), findsOneWidget);
+    expect(find.text(tr.t('pdf-onglet-commentaire')), findsOneWidget);
+    expect(find.text(tr.t('pdf-onglet-vue')), findsOneWidget);
     expect(find.text(tr.t('pdf-onglet-organiser')), findsOneWidget);
-    /* Format sleeps while no tool is active */
+    expect(find.text(tr.t('pdf-onglet-convertir')), findsOneWidget);
+    /* Format sleeps while the state hides it */
     expect(find.text(tr.t('pdf-onglet-format')), findsNothing);
+
     await tester.tap(find.text(tr.t('pdf-onglet-fichier')));
     await tester.pump();
+
     expect(opened, isTrue);
   });
 
-  testWidgets('Format shows when a mark is selected, the strip answers',
+  testWidgets('Format shows when the state says so, a tab tap is reported',
       (tester) async {
     final tr = Translator('fr');
     final a = _FakeActions();
@@ -163,23 +235,22 @@ void main() {
           onOpenFile: () {},
           fileOpen: false,
         ));
+
     await tester.pumpWidget(host(PdfRibbonTab.home));
     expect(find.text(tr.t('pdf-onglet-format')), findsOneWidget);
+
     await tester.tap(find.text(tr.t('pdf-onglet-organiser')));
     await tester.pump();
+
     expect(picked, PdfRibbonTab.organize);
-    /* the strip of Organize holds the select all button */
-    await tester.pumpWidget(host(PdfRibbonTab.organize));
-    await tester.pump();
-    expect(find.text(tr.t('pdf-pages-tout')), findsOneWidget);
-    await tester.tap(find.text(tr.t('pdf-pages-tout')));
-    await tester.pump();
-    expect(a.calls, contains('selectAll'));
   });
 
-  testWidgets('the Home strip wears the open and the close', (tester) async {
+  testWidgets('the Home strip wires undo, the stubs travel runCommand',
+      (tester) async {
     final tr = Translator('fr');
     final a = _FakeActions();
+    await _wide(tester);
+
     await tester.pumpWidget(_host(PdfRibbon(
       translator: tr,
       dark: false,
@@ -190,16 +261,45 @@ void main() {
       onOpenFile: () {},
       fileOpen: false,
     )));
-    expect(find.text(tr.t('pdf-pages-fermer')), findsOneWidget);
-    await tester.tap(find.text(tr.t('pdf-pages-fermer')));
+
+    /* the undo button of the stack answers undoMark */
+    await tester.tap(find.text(tr.t('annuler')));
     await tester.pump();
-    expect(a.calls, contains('close'));
+    expect(a.calls, contains('undo'));
+
+    /* rotate left is not owned yet: the single runCommand door */
+    await tester.tap(find.text(tr.t('pdf-ruban-rotation-gauche')));
+    await tester.pump();
+    expect(a.calls, contains('runCommand:b_rotateL'));
   });
 
-  testWidgets('the Convert strip wears the exports and the DPI',
+  testWidgets('a button sleeps while its command needs marks',
       (tester) async {
     final tr = Translator('fr');
     final a = _FakeActions();
+    await _wide(tester);
+
+    await tester.pumpWidget(_host(PdfRibbon(
+      translator: tr,
+      dark: false,
+      state: _state(marksCount: 0),
+      actions: a,
+      tab: PdfRibbonTab.home,
+      onSelectTab: (_) {},
+      onOpenFile: () {},
+      fileOpen: false,
+    )));
+
+    await tester.tap(find.text(tr.t('annuler')));
+    await tester.pump();
+    expect(a.calls, isNot(contains('undo')));
+  });
+
+  testWidgets('the Convert strip wears the exports', (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    await _wide(tester);
+
     await tester.pumpWidget(_host(PdfRibbon(
       translator: tr,
       dark: false,
@@ -210,10 +310,16 @@ void main() {
       onOpenFile: () {},
       fileOpen: false,
     )));
-    expect(find.text(tr.t('pdf-pdfa')), findsOneWidget);
-    expect(find.text(tr.t('pdf-pages-compression')), findsOneWidget);
-    await tester.tap(find.text(tr.t('pdf-pdfa')));
+
+    expect(find.text(tr.t('pdf-ruban-convertir-jpeg')), findsOneWidget);
+    expect(find.text(tr.t('pdf-ruban-reduire-taille')), findsOneWidget);
+
+    await tester.tap(find.text(tr.t('pdf-ruban-convertir-jpeg')));
     await tester.pump();
-    expect(a.calls, contains('pdfa'));
+    expect(a.calls, contains('jpeg'));
+
+    await tester.tap(find.text(tr.t('pdf-ruban-reduire-taille')));
+    await tester.pump();
+    expect(a.calls, contains('compressed'));
   });
 }
