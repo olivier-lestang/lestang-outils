@@ -65,7 +65,9 @@ enum PdfMarkTool {
 
 /* the kinds of the marks, one per drawing operator of the stream */
 enum PdfMarkType {
-  text,
+  /* lot 310: the typewriter answers the other readers, the real
+     text box will come later, the drafts on disk keep the index */
+  typewriter,
   rect,
   ellipse,
   line,
@@ -364,7 +366,7 @@ String pdfMarkContent(List<PdfMarkModel> marks,
     final dash = m.dashed ? '[4 3] 0 d ' : '';
     final dashEnd = m.dashed ? '[] 0 d ' : '';
     switch (m.type) {
-      case PdfMarkType.text:
+      case PdfMarkType.typewriter:
         _writeText(out, m, pageH, encoder);
         break;
       case PdfMarkType.rect:
@@ -505,7 +507,7 @@ String pdfMarkContent(List<PdfMarkModel> marks,
           _writeText(
               out,
               PdfMarkModel(
-                  type: PdfMarkType.text,
+                  type: PdfMarkType.typewriter,
                   page: m.page,
                   x: m.x + 4,
                   y: m.y + (m.h - m.fontSize) / 2,

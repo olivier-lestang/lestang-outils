@@ -7,5 +7,7 @@ import '../ribbon_model.dart';
 const homeTextbox = RibbonButtonSpec(
   id: 'b_textbox',
   icon: 'textbox',
-  labelKey: 'pdf-ribbon-text-box',
+  /* lot 310: the button id stays b_textbox on the wire, its label
+     answers the typewriter of the other readers */
+  labelKey: 'pdf-ribbon-typewriter',
 );

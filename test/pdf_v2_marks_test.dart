@@ -74,7 +74,7 @@ void main() {
     s.add(const PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 0, y: 0, w: 30, h: 40));
     s.add(const PdfMarkModel(
-        type: PdfMarkType.text, page: 1, x: 50, y: 50, text: 'hi'));
+        type: PdfMarkType.typewriter, page: 1, x: 50, y: 50, text: 'hi'));
     expect(s.count, 2);
     expect(s.selected, 1);
     expect(s.marks[0].author, 'Olivier');
@@ -190,7 +190,7 @@ void main() {
 
     final t = annotFromMark(
         const PdfMarkModel(
-            type: PdfMarkType.text, page: 1, x: 7, y: 8, text: 'Bonjour'),
+            type: PdfMarkType.typewriter, page: 1, x: 7, y: 8, text: 'Bonjour'),
         pageW: 200, pageH: 100, meta: meta);
     expect(t.subtype, PdfAnnotSubtype.freeText);
     expect(t.contents, 'Bonjour');
@@ -274,7 +274,7 @@ void main() {
       'intent ( lot 300 )', () {
     final marks = [
       const PdfMarkModel(
-          type: PdfMarkType.text,
+          type: PdfMarkType.typewriter,
           page: 1,
           x: 10, y: 10, w: 100, h: 30,
           text: 'hello',
@@ -294,22 +294,27 @@ void main() {
       author: 'Olivier',
       now: DateTime(2026, 12, 9),
       subjectOf: (t) =>
-          t == PdfMarkType.text ? 'Zone de texte' : 'Flèche',
+          t == PdfMarkType.typewriter ? 'Machine à écrire' : 'Flèche',
     );
-    expect(annots[0].subj, 'Zone de texte');
+    expect(annots[0].subj, 'Machine à écrire');
     expect(annots[0].richContents, contains('hello'));
     expect(annots[0].richContents, contains('<body'));
     expect(annots[0].defaultStyle, contains('font-size:12pt'));
-    expect(annots[0].intent, isNull);
+    /* lot 310: the typewriter wears the intent and the border of
+       the readers, Foxit and PDF-XChange stamp the same pair */
+    expect(annots[0].intent, 'FreeTextTypewriter');
     expect(annots[1].intent, 'LineArrow');
     expect(annots[1].richContents, isNull);
     /* the file carries them: the stamped bytes hold the keys */
     final out = stampAnnots(_onePage(), annots);
     final raw = String.fromCharCodes(out);
-    expect(raw, contains('/Subj (Zone de texte)'));
+    /* lot 304: the accented subject travels as the UTF-16BE of
+       the metadata strings, the bytes walk as octal escapes */
+    expect(raw, contains('/Subj (\\376\\377'));
     expect(raw, contains('/RC (<?xml'));
     expect(raw, contains('/DS (font-family:'));
-    expect(raw, contains('/IT /LineArrow'));
+    expect(raw, contains('/IT /FreeTextTypewriter'));
+    expect(raw, contains('/BS << /W 0 >>'));
   });
 
   /* lot 300: the Ctrl selection of the overlay: the toggle, the

@@ -179,7 +179,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
     final i = widget.selected;
     if (i < 0 || i >= widget.marks.length) return null;
     final m = widget.marks[i];
-    return m.type == PdfMarkType.text ? m : null;
+    return m.type == PdfMarkType.typewriter ? m : null;
   }
 
   /* lot 295: stage pixels per PDF point, both axes: the pointer
@@ -615,7 +615,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
     }
     if (hit < 0) return;
     widget.onSelect(hit);
-    if (widget.marks[hit].type == PdfMarkType.text) {
+    if (widget.marks[hit].type == PdfMarkType.typewriter) {
       widget.onEditText();
     } else {
       widget.onOpenMarkInfo();
@@ -695,9 +695,9 @@ class _MarksPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     final rect = Rect.fromLTWH(m.x * sx, m.y * sy, m.w * sx, m.h * sy);
     switch (m.type) {
-      case PdfMarkType.text:
+      case PdfMarkType.typewriter:
       case PdfMarkType.stamp:
-        if (live && m.type == PdfMarkType.text && m.text.isEmpty) {
+        if (live && m.type == PdfMarkType.typewriter && m.text.isEmpty) {
           /* lot 295: the draft of the text tool shows the
              transparent box the drag draws */
           canvas.drawRect(rect, paint);
@@ -713,7 +713,7 @@ class _MarksPainter extends CustomPainter {
         )..layout(
             /* lot 298: the words wrap inside the width of the box,
                the line breaks of the editor survive the commit */
-            maxWidth: m.type == PdfMarkType.text && rect.width > 1
+            maxWidth: m.type == PdfMarkType.typewriter && rect.width > 1
                 ? rect.width
                 : double.infinity);
         tp.paint(canvas, Offset(m.x * sx, m.y * sy));

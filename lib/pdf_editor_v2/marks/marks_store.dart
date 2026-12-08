@@ -592,7 +592,7 @@ class _MarkOp {
 PdfMarkType? typeOfTool(String tool) {
   switch (tool) {
     case 'text':
-      return PdfMarkType.text;
+      return PdfMarkType.typewriter;
     case 'rect':
       return PdfMarkType.rect;
     case 'ellipse':

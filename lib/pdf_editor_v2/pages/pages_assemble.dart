@@ -1,8 +1,15 @@
 /* Lot 288: the assembler of the page plans: pdfrx turns a plan of
    page references into the bytes of a new PDF ( the open document,
    the pages of an inserted file, the blank page ), the screen
-   reopens the result in the worker. Runs in a background isolate
-   through compute, the top level task carries only sendable values.
+   reopens the result in the worker. Lot 307: the task answers on
+   the stage isolate of the screen, never inside compute: the
+   engine of pdfrx 3.2 owns a worker isolate for its pdfium calls
+   ( the heavy work never blocks the stage ), and the Flutter init
+   below touches root isolate services ( the binding, the asset
+   bundle, the platform channels ): a compute isolate refused it
+   with 'UI actions are only available on root isolate', the
+   regression the pdfrx 3.2.0 upgrade brought over the lot 288
+   design.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:io';
@@ -27,8 +34,8 @@ PdfPageRotation pdfrxRotationOf(int degrees) =>
 /// Assembles [rawPlan] over the source documents [srcs] ( index 0
 /// the open document ) into new PDF bytes. A plan entry is
 /// [ doc, page, rotation ]: doc -1 the blank page, page 0 of an
-/// inserted document every page of it. Top level: the message of a
-/// compute call carries only sendable values.
+/// inserted document every page of it. Lot 307: the task walks the
+/// stage isolate ( see the header ), never a compute isolate.
 Future<Uint8List> assemblePagesTask(
     (List<Uint8List>, List<List<int>>) args) async {
   final (srcs, rawPlan) = args;

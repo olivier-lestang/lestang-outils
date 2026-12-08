@@ -114,7 +114,7 @@ void main() {
     s.add(const PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 0, y: 0, w: 5, h: 5));
     s.add(const PdfMarkModel(
-        type: PdfMarkType.text, page: 3, x: 1, y: 1, text: 'hi'));
+        type: PdfMarkType.typewriter, page: 3, x: 1, y: 1, text: 'hi'));
     s.remapPages({1: 2, 3: 4});
     expect(s.count, 2);
     expect(s.marks[0].page, 2);

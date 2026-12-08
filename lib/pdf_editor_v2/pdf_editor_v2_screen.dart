@@ -679,9 +679,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      walk the log door until their lot wires them. */
 
   /* lot 288: a page plan is applied by rebuilding the document:
-     the assembler turns the plan into new bytes in an isolate, the
-     result lands in a temp file the worker reopens, the marks
-     follow their pages through the remap of the plan. */
+     the assembler turns the plan into new bytes, the result lands
+     in a temp file the worker reopens, the marks follow their pages
+     through the remap of the plan. Lot 307: the assembly walks the
+     stage isolate, the engine of pdfrx owns the worker that speaks
+     to pdfium. */
   Future<void> _applyPlan(List<PageRef> plan,
       {List<Uint8List>? extraSrcs}) async {
     final d = _doc;
@@ -696,7 +698,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         await File(d.path).readAsBytes(),
         ...?extraSrcs,
       ];
-      final bytes = await compute(assemblePagesTask, (
+      /* lot 307: the assembly answers on the stage isolate, the
+         engine of pdfrx walks its own worker for the pdfium calls
+         ( a compute isolate refused the Flutter init of the task
+         after the pdfrx 3.2.0 upgrade ) */
+      final bytes = await assemblePagesTask((
         srcs,
         [for (final e in plan) [e.doc, e.page, e.rotation]],
       ));
@@ -779,7 +785,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final plan = extractPlan(identityPlan(d.pageCount), d.sel);
     try {
       final src = await File(d.path).readAsBytes();
-      final bytes = await compute(assemblePagesTask, (
+      /* lot 307: the stage isolate, never compute ( see the
+         _applyPlan walk above ) */
+      final bytes = await assemblePagesTask((
         [src],
         [for (final e in plan) [e.doc, e.page, e.rotation]],
       ));
@@ -910,7 +918,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         );
         if (selection == null || selection.isEmpty) return;
         final order = [...selection]..sort();
-        final bytes = await compute(assemblePagesTask, (
+        /* lot 307: the stage isolate, never compute ( see the
+           _applyPlan walk above ) */
+        final bytes = await assemblePagesTask((
           [await File(path).readAsBytes()],
           [for (final i in order) [0, i + 1, 0]],
         ));
@@ -1561,7 +1571,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         onTextAt: (x, y, w, h) {
           setState(() {
             d.marks.add(PdfMarkModel(
-                type: PdfMarkType.text,
+                type: PdfMarkType.typewriter,
                 page: page,
                 x: x,
                 y: y,
@@ -1651,8 +1661,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
    wears, the info dialog reads it as its title. */
 String markToolKey(PdfMarkType type) {
   switch (type) {
-    case PdfMarkType.text:
-      return 'pdf-ribbon-text-box';
+    case PdfMarkType.typewriter:
+      /* lot 310: the mark answers the typewriter of the readers,
+         the text box key waits for the real zone tool */
+      return 'pdf-ribbon-typewriter';
     case PdfMarkType.rect:
       return 'pdf-pages-outil-rectangle';
     case PdfMarkType.ellipse:

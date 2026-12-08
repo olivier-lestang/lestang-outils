@@ -177,6 +177,20 @@ void main() {
     expect(int.parse(m![1]!), utf8.encode(body).length);
   });
 
+  /* lot 309: the free text paints its words only, the saved file
+     never carries the zone background or the border */
+  test('the free text appearance paints its words and no zone', () {
+    final ap = buildAppearanceObject(const PdfAnnot(
+      subtype: PdfAnnotSubtype.freeText,
+      page: 1,
+      rect: [10, 20, 210, 60],
+      contents: 'Bonjour',
+    ));
+    expect(ap.contains('(Bonjour) Tj'), true);
+    expect(ap.contains('re f'), false);
+    expect(ap.contains('re S'), false);
+  });
+
   test('the map round trips', () {
     const a = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,

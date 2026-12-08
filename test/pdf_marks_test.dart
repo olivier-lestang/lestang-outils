@@ -196,7 +196,7 @@ void main() {
   test('the text writes in Helvetica with its leading', () {
     final s = pdfMarkContent([
       const PdfMarkModel(
-          type: PdfMarkType.text,
+          type: PdfMarkType.typewriter,
           page: 1,
           x: 10,
           y: 20,
@@ -213,7 +213,7 @@ void main() {
   test('the accents travel in their Windows ANSI byte', () {
     final s = pdfMarkContent([
       const PdfMarkModel(
-          type: PdfMarkType.text, page: 1, x: 10, y: 20, text: 'éàü')
+          type: PdfMarkType.typewriter, page: 1, x: 10, y: 20, text: 'éàü')
     ], pageW: 200, pageH: 100);
     expect(s.contains(r'(\351\340\374)'), true);
   });
@@ -221,7 +221,7 @@ void main() {
   test('the reserved characters escape, the strangers drop', () {
     final s = pdfMarkContent([
       const PdfMarkModel(
-          type: PdfMarkType.text, page: 1, x: 10, y: 20, text: r'a(b)c\d€中')
+          type: PdfMarkType.typewriter, page: 1, x: 10, y: 20, text: r'a(b)c\d€中')
     ], pageW: 200, pageH: 100);
     expect(s.contains(r'(a\(b\)c\\d'), true);
     /* the euro sign keeps its Windows byte 0x80, the Chinese drops */
@@ -231,7 +231,7 @@ void main() {
 
   test('the empty text writes nothing', () {
     final s = pdfMarkContent([
-      const PdfMarkModel(type: PdfMarkType.text, page: 1, x: 10, y: 20)
+      const PdfMarkModel(type: PdfMarkType.typewriter, page: 1, x: 10, y: 20)
     ], pageW: 200, pageH: 100);
     expect(s, '');
   });
@@ -247,7 +247,7 @@ void main() {
 
   test('a pure Latin text reads the same with and without the encoder', () {
     const m = PdfMarkModel(
-        type: PdfMarkType.text,
+        type: PdfMarkType.typewriter,
         page: 1,
         x: 10,
         y: 20,
@@ -266,7 +266,7 @@ void main() {
   test('the text of another script reads its glyphs in the hex strings',
       () {
     const m = PdfMarkModel(
-        type: PdfMarkType.text,
+        type: PdfMarkType.typewriter,
         page: 1,
         x: 10,
         y: 20,

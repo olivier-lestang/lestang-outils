@@ -181,14 +181,18 @@ PdfAnnot _annotFromMark(
       created: m.created ?? mt.created,
       nm: newAnnotNm(),
       subj: subject,
-      richContents: m.text.isNotEmpty && m.type == PdfMarkType.text
+      richContents: m.text.isNotEmpty && m.type == PdfMarkType.typewriter
           ? richContentsOf(m.text, m.fontSize, m.color)
           : null,
       defaultStyle:
-          m.type == PdfMarkType.text ? defaultStyleOf(m.fontSize, m.color) : null,
-      intent: m.type == PdfMarkType.arrow || m.type == PdfMarkType.arrow2
-          ? 'LineArrow'
-          : null,
+          m.type == PdfMarkType.typewriter ? defaultStyleOf(m.fontSize, m.color) : null,
+      /* lot 310: the typewriter wears the intent of the readers,
+         Foxit and PDF-XChange stamp the same /IT on their own */
+      intent: m.type == PdfMarkType.typewriter
+          ? 'FreeTextTypewriter'
+          : (m.type == PdfMarkType.arrow || m.type == PdfMarkType.arrow2
+              ? 'LineArrow'
+              : null),
       color: color,
       flags: 4,
       quadPoints: quadPoints,
@@ -200,7 +204,7 @@ PdfAnnot _annotFromMark(
   }
 
   switch (m.type) {
-    case PdfMarkType.text:
+    case PdfMarkType.typewriter:
       final tw = m.w < 40 ? 40 : m.w;
       final th = m.h < m.fontSize * 1.35 ? m.fontSize * 1.35 : m.h;
       return base(PdfAnnotSubtype.freeText,
@@ -326,7 +330,7 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
       );
   switch (a.subtype) {
     case PdfAnnotSubtype.freeText:
-      return base(PdfMarkType.text, text: a.contents);
+      return base(PdfMarkType.typewriter, text: a.contents);
     case PdfAnnotSubtype.square:
       return base(PdfMarkType.rect);
     case PdfAnnotSubtype.circle:

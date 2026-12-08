@@ -601,6 +601,11 @@ String annotObjectToPdf(PdfAnnot a,
   if (a.intent != null && a.intent!.isNotEmpty) {
     buf.write(' /IT /${a.intent}');
   }
+  /* lot 310: the typewriter answers the readers: the border
+     carries no width, Foxit and PDF-XChange stamp the same /BS */
+  if (a.subtype == PdfAnnotSubtype.freeText) {
+    buf.write(' /BS << /W 0 >>');
+  }
   if (apNum != null) buf.write(' /AP << /N $apNum 0 R >>');
   if (a.subtype == PdfAnnotSubtype.link) {
     buf.write(' /Border [ 0 0 0 ]');
@@ -708,9 +713,13 @@ String buildAppearanceObject(PdfAnnot a) {
       final fs = h * 0.7 < 6 ? 6 : h * 0.7;
       var line = a.contents.split('\n').first;
       if (line.length > 200) line = line.substring(0, 200);
-      body = 'q 1 1 0.6 rg $l $b $w $h re f '
-          '0 0 0 RG 0.5 w $l $b $w $h re S '
-          'BT /Helv ${pdfNum(fs)} Tf 2 ${pdfNum(h * 0.2)} Td '
+      /* lot 309: the free text paints its words and nothing else,
+         the yellow zone is a screen affordance, the saved file
+         hands the bare typewriter text to every reader.
+         lot 310: the words wear the colour of the mark, the /DS
+         and /RC tell the same tone to the readers */
+      body = 'q $cr $cg $cb rg BT /Helv ${pdfNum(fs)} Tf '
+          '2 ${pdfNum(h * 0.2)} Td '
           /* lot 304: the operand reads the Windows ANSI bytes of
              the base font, never the UTF-8 of the metadata */
           '${pdfWinAnsiString(line)} Tj ET Q';
