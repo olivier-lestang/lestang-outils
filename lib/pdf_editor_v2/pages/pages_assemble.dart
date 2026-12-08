@@ -13,6 +13,11 @@ import 'package:pdfrx/pdfrx.dart';
 import '../backstage/new/new_document.dart' show blankPdfBytes;
 import 'pages_store.dart';
 
+/// The pdfrx rotation of an angle in degrees ( 0, 90, 180, 270 ),
+/// the enum walks the quarter turns in order.
+PdfPageRotation pdfrxRotationOf(int degrees) =>
+    PdfPageRotation.values[(degrees ~/ 90) % 4];
+
 /// Assembles [rawPlan] over the source documents [srcs] ( index 0
 /// the open document ) into new PDF bytes. A plan entry is
 /// [ doc, page, rotation ]: doc -1 the blank page, page 0 of an
@@ -46,8 +51,10 @@ Future<Uint8List> assemblePagesTask(
       out.pages = [
         for (final e in plan)
           e.doc < 0
-              ? blank.pages[0].rotatedTo(e.rotation)
-              : docs[e.doc].pages[e.page - 1].rotatedTo(e.rotation),
+              ? blank.pages[0].rotatedTo(pdfrxRotationOf(e.rotation))
+              : docs[e.doc]
+                  .pages[e.page - 1]
+                  .rotatedTo(pdfrxRotationOf(e.rotation)),
       ];
       return await out.encodePdf();
     } finally {
