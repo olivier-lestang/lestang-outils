@@ -429,6 +429,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         pdfFileBaseName(d.path) + '-' + t('pdf-pages-organisé') + '.pdf',
         await File(d.path).readAsBytes());
   }
+
   @override
   Future<void> optimize() async => _notWired('optimize');
 
@@ -492,7 +493,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   @override
   void showDiagnostics() => _notWired('showDiagnostics');
 
-  @override
   /* lot 287: the annotated copy as native annotations with their
      metadata ( author, dates, appearance ), asked destination. */
   @override
@@ -517,8 +517,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   Future<void> exportJpeg() async => _notWired('exportJpeg');
 
   @override
-$1  @override
-$1
   void undoMark() {
     final d = _doc;
     if (d == null || !d.marks.canUndo) return;
@@ -527,8 +525,6 @@ $1
   }
 
   @override
-$1  @override
-$1
   void redoMark() {
     final d = _doc;
     if (d == null || !d.marks.canRedo) return;
@@ -653,8 +649,6 @@ $1
         cache: _pageCache);
   }
 
-  /// The rendered page widget, the bytes come from the cache or the
-  /// worker.
   /// The rendered page widget, the bytes come from the cache or the
   /// worker; the marks layer rides above it ( lot 287 ).
   Widget _pageOf(int page) {
