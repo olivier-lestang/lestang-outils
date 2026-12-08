@@ -3148,7 +3148,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                      ( lot 151 ), the chips and the buttons around keep
                      their own voice */
                   child: Semantics(
-                      label: widget.translator('app-\${widget.map}'),
+                      /* lot 151: the map id monde keeps its historical
+                         name, its glossary key reads world */
+                      label: widget.translator(
+                          'app-${widget.map == 'monde' ? 'world' : widget.map}'),
                       image: true,
                       child: CustomPaint(
                   size: Size(constraints.maxWidth, h),
