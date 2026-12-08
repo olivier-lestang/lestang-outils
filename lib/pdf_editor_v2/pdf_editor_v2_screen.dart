@@ -33,7 +33,7 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show compressPdfTask, readPageOrigins, readPageRotations,
-        stampAnnotsTask;
+        stampAnnotsSaveTask;
 import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
     'print_selection_dialog.dart'
     show PdfPrintSelectionDialog;
@@ -821,12 +821,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         rotations: rots,
         origins: origins);
     if (annots.isEmpty) return null;
-    return compute(stampAnnotsTask, (
+    /* lot 311: the idempotent save, the task reads every seat of
+       the source itself and drops them all before the marks
+       write back ( ours of a previous save, the ones of a third
+       party, the ones a pasted page baked in ): a save on a save
+       never doubles an annotation again */
+    return compute(stampAnnotsSaveTask, (
       src,
       [for (final a in annots) a.toMap()],
-      /* lot 298: the seats of the annotations the import read are
-         dropped, every mark of the store writes itself back once */
-      d.marks.importedNums,
     ));
   }
 

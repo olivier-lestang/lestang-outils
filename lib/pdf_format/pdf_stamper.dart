@@ -1557,6 +1557,26 @@ Uint8List stampAnnotsTask(
   return stampAnnots(args.$1, adds, removeNums: args.$3);
 }
 
+/* Lot 311: the idempotent save. The task reads every seat of the
+   source itself ( ours of a previous save, the ones of a third
+   party, the ones an assembly baked into a pasted page ) and
+   drops them all before the marks write back: a file saved
+   twice, or saved after a paste of a page that carried its own
+   annotations, never grows a duplicate. The callers stop
+   tracking imported numbers: the bytes of the source own the
+   truth, every seat of the file walks out. Top level, it walks
+   inside a compute isolate: pure bytes in, pure bytes out. */
+Uint8List stampAnnotsSaveTask(
+    (Uint8List, List<Map<String, dynamic>>) args) {
+  final adds = <PdfAnnot>[];
+  for (final m in args.$2) {
+    final a = PdfAnnot.fromMap(m);
+    if (a != null) adds.add(a);
+  }
+  return stampAnnots(args.$1, adds,
+      removeNums: [for (final s in readAnnotSeats(args.$1)) s.key]);
+}
+
 /* lot 241: the raw signature dictionaries of the file: every
    object that carries a /ByteRange and a /Contents, the Contents
    re-encoded as hex ( the parser of the stamper reads the <...>

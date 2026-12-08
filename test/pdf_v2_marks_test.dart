@@ -393,4 +393,39 @@ void main() {
     s.selectOnPage(1, 0);
     expect(s.multiOnPage(1), isEmpty);
   });
+
+  /* lot 311: the idempotent save. The legacy stampAnnots wrote
+     over the seats of the pages without dropping the seats read
+     by the older saves, the doubles of the KIP file landed this
+     way: the save task reads every seat of the file itself and
+     drops them all before writing the marks back, so a save on
+     a save answers the same file, a fixpoint. */
+  test('the save owns every seat, a save on a save never doubles', () {
+    final annot = annotFromMark(
+        const PdfMarkModel(
+            type: PdfMarkType.typewriter,
+            page: 1,
+            x: 10, y: 20, w: 100, h: 30,
+            text: 'Bonjour'),
+        pageW: 200,
+        pageH: 100);
+    /* the legacy save wrote its annot over the page without
+       dropping the old sticky seat: two seats on one page */
+    final legacy = stampAnnots(_onePage(), [annot], removeNums: const []);
+    expect(readAnnotSeats(legacy).length, 2);
+    /* the idempotent save reads the seats itself, drops them all
+       ( the sticky seat too, the store owns every mark ) and
+       writes the typewriter back exactly once */
+    final saved = stampAnnotsSaveTask((legacy, [annot.toMap()]));
+    var seats = readAnnotSeats(saved);
+    expect(seats.length, 1, reason: 'the old seats dropped, one mark back');
+    expect(seats[0].value.subtype, PdfAnnotSubtype.freeText);
+    expect(seats[0].value.contents, 'Bonjour');
+    /* the save of the saved file answers the same shape: the
+       walk is a fixpoint, no doubling ever grows again */
+    final again = stampAnnotsSaveTask((saved, [annot.toMap()]));
+    seats = readAnnotSeats(again);
+    expect(seats.length, 1);
+    expect(seats[0].value.contents, 'Bonjour');
+  });
 }
