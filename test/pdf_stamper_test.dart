@@ -313,6 +313,86 @@ void main() {
     expect(tail.contains('/RC'), true);
   });
 
+  /* lot 315: the runs the assets never dressed paint through the
+     referenced face of the reader ( the model of Foxit ): the
+     file names the face and its Unicode CMap, the codepoints ride
+     the stream as UTF-16BE, no byte of any font rides */
+  test('the wide words paint in the referenced face of the reader',
+      () {
+    final src = _classic();
+    final annot = PdfAnnot(
+      subtype: PdfAnnotSubtype.freeText,
+      page: 1,
+      rect: [10, 20, 210, 60],
+      contents: '你好',
+      runs: [
+        {
+          'tx': '你好',
+          'fs': 14,
+          'c': 0x00245F,
+          'pc': [
+            [
+              {'k': 'NotoSansSC', 'g': [0x4f60, 0x597d], 'w': 2.0},
+            ],
+          ],
+        },
+      ],
+    );
+    final out = stampAnnots(src, [annot],
+        refs: {'NotoSansSC': {0x4f60, 0x597d}});
+    expect(out.sublist(0, src.length), src);
+    final tail = latin1.decode(out.sublist(src.length));
+    /* the face lands once: the name, the predefined CMap, the
+       CID collection, no font file */
+    expect(tail.contains('/Subtype /Type0'), true);
+    expect(tail.contains('/BaseFont /SimSun'), true);
+    expect(tail.contains('/Encoding /UniGB-UCS2-H'), true);
+    expect(tail.contains('/Ordering (GB1)'), true);
+    expect(tail.contains('/FontFile2'), false);
+    /* the map of the text keeps the search and the copy whole */
+    expect(tail.contains('/ToUnicode'), true);
+    expect(tail.contains('<4f60> <4f60>'), true);
+    /* the appearance paints the codepoints as UTF-16BE and
+       names the face at its seat 8 ( the embeds stay home, the
+       reference takes their seats ) */
+    expect(tail.contains('0 0.1412 0.3725 rg BT /LsUNotoSansSC 14 '
+        'Tf 12 36.2000 Td <4f60597d> Tj ET '), true);
+    expect(tail.contains('/LsUNotoSansSC 8 0 R'), true);
+  });
+
+  /* lot 315: a font the license refuses still paints: the task
+     rides the referenced face, the gap of always dies for the
+     CJK, no byte of the refused font rides the update */
+  test('the save task rides the referenced face of the refused font',
+      () {
+    final src = _classic();
+    final ttf = buildTtf({0x4f60: 77, 0x597d: 78}, fsType: 0x0002);
+    final annot = PdfAnnot(
+      subtype: PdfAnnotSubtype.freeText,
+      page: 1,
+      rect: [10, 20, 210, 60],
+      contents: '你好',
+      runs: [
+        {'tx': '你好', 'fs': 14, 'c': 0x00245F},
+      ],
+    );
+    final out = stampAnnotsSaveTask((
+      src,
+      [annot.toMap()],
+      {'NotoSansSC': ttf},
+    ));
+    expect(out.sublist(0, src.length), src);
+    final tail = latin1.decode(out.sublist(src.length));
+    /* the run painted its codepoints through the face */
+    expect(tail.contains('0 0.1412 0.3725 rg BT /LsUNotoSansSC 14 '
+        'Tf 12 36.2000 Td <4f60597d> Tj ET '), true);
+    expect(tail.contains('/BaseFont /SimSun'), true);
+    expect(tail.contains('/Encoding /UniGB-UCS2-H'), true);
+    /* the license kept its word: nothing of the font rides */
+    expect(tail.contains('/FontFile2'), false);
+    expect(tail.contains('<4f60> <4f60>'), true);
+  });
+
   test('a stamp twice chains three cross references', () {
     final src = _classic();
     final once = stampPdf(src, const [PdfStamp(1, 'q Q')]);
