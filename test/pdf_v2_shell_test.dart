@@ -228,7 +228,14 @@ void main() {
 
     /* the title bar badge and the document tab both wear the name */
     expect(find.text('contrat.pdf'), findsWidgets);
-    expect(find.text(tr.t('pdf-v2-badge-modifie')), findsOneWidget);
+    /* the glossary reads Modifie twice now ( the tab badge and the
+       title bar chip share the French text ), so the badge of the
+       document tab is scoped to DocTabs */
+    expect(
+        find.descendant(
+            of: find.byType(DocTabs),
+            matching: find.text(tr.t('pdf-v2-badge-modifie'))),
+        findsOneWidget);
     /* the status bar reads Page 1 sur 3 through the glossary */
     expect(find.textContaining('sur 3'), findsOneWidget);
     /* the continuous viewer lists the three pages */

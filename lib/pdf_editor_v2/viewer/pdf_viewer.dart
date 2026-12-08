@@ -4,9 +4,13 @@
    two pages, continuous scroll ). Every page lives in a box whose
    size follows the zoom of the status bar; the screen hands the
    rendered page widget through [pageOf].
+   Lot 292: the empty state carries the identity of the mockup, the
+   editor glyph of the title bar on the accent red of the ribbon,
+   not the generic Material PDF page of the old editor.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import '../ribbon/ribbon_style.dart';
@@ -51,7 +55,8 @@ class PdfViewer extends StatelessWidget {
         color: p.canvas,
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.picture_as_pdf, size: 44, color: p.muted),
+            SvgPicture.asset('assets/icon/app-icon-editor.svg',
+                width: 44, height: 44),
             const SizedBox(height: 12),
             Text(t('pdf-v2-vide-titre'),
                 style: ts(kFsTitle, color: p.text)),
@@ -61,6 +66,10 @@ class PdfViewer extends StatelessWidget {
             const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: onOpen,
+              style: FilledButton.styleFrom(
+                backgroundColor: p.accent,
+                foregroundColor: Colors.white,
+              ),
               icon: const Icon(Icons.folder_open, size: 16),
               label: Text(t('pdf-v2-vide-bouton')),
             ),

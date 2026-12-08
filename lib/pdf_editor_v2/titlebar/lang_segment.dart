@@ -73,11 +73,14 @@ class LangSegment extends StatelessWidget {
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: withSep
-            ? BoxDecoration(
-                border: Border(left: BorderSide(color: p.border)))
-            : null,
-        color: on ? p.accentSoft : null,
+        /* lot 292: Container forbids color beside decoration, the
+           selected wash lives inside the BoxDecoration */
+        decoration: BoxDecoration(
+          color: on ? p.accentSoft : null,
+          border: withSep
+              ? Border(left: BorderSide(color: p.border))
+              : null,
+        ),
         alignment: Alignment.center,
         child: Text(c.label,
             style: ts(kFsCaption,

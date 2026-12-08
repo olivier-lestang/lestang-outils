@@ -38,6 +38,29 @@ def dart_string(text):
     return "'" + text.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 
+def check_value(locale, path, key, text):
+    """the mojibake and language guards: a value that carries the
+       signature of a UTF-8 -> Latin-1 -> UTF-8 round trip ( a C1
+       control or a lone A-circumflex / A-tilde byte ) or the script
+       of another glossary stops the run before the corruption
+       reaches the runtime glossary."""
+    for ch in text:
+        if 0x80 <= ord(ch) <= 0x9f:
+            sys.exit('%s: %s holds a C1 control ( mojibake )'
+                     % (path, key))
+        if ord(ch) in (0xc2, 0xc3):
+            sys.exit('%s: %s holds a double-encoded byte'
+                     % (path, key))
+    kana = any(0x3040 <= ord(c) <= 0x30ff for c in text)
+    han = any(0x4e00 <= ord(c) <= 0x9fff for c in text)
+    if locale.startswith('zh') and kana:
+        sys.exit('%s: %s holds kana in a Chinese glossary'
+                 % (path, key))
+    if locale in ('fr', 'en', 'es', 'pt', 'it', 'de') and (kana or han):
+        sys.exit('%s: %s holds CJK inside a %s glossary'
+                 % (path, key, locale))
+
+
 def block(locale):
     """the glossary entries of one language, as Dart source: the app
        keys first, then the keys of the PDF editor ( lot 199 )"""
@@ -61,6 +84,7 @@ def block(locale):
                          % (path, key))
             if not isinstance(value, str):
                 sys.exit('%s: the value of %s is not a string' % (path, key))
+            check_value(locale, path, key, value)
             out.append('    %s: %s,' % (dart_string(key), dart_string(value)))
             seen.add(key)
     out.append('  },')
