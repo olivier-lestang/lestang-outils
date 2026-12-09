@@ -15,8 +15,8 @@ import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
     show scanDocInfo;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
-    show kSaveProducer, readAnnots, readInfoDict, stampAnnots,
-    stampSaveInfo;
+    show compressPdfTask, kSaveProducer, readAnnotSeats, readAnnots,
+    readInfoDict, stampAnnots, stampSaveInfo;
 
 /// One tiny classic PDF ( a catalog, one page ) whose /Info
 /// carries the words of another producer, the offsets of its
@@ -150,5 +150,22 @@ void main() {
   test('a wild file answers its own bytes', () {
     final broken = Uint8List.fromList('not a pdf at all'.codeUnits);
     expect(stampSaveInfo(broken, saved), same(broken));
+  });
+
+  test('the signature rides on a compressed file ( the /Info '
+      'lives inside an object stream )', () {
+    /* the export of the annotated copy signs BEHIND the compress:
+       the xref stream files of Foxit and PDF-XChange answer the
+       same walk, the dictionary of their /Info sits compressed */
+    final compressed = compressPdfTask(_infoPdf());
+    expect(latin1.decode(compressed).contains('/Type /XRef'), isTrue);
+    final signed = stampSaveInfo(compressed, saved);
+    final info = readInfoDict(signed);
+    expect(info, isNotNull);
+    expect(info!['Producer'], kSaveProducer);
+    expect(info['ModDate'], saved);
+    expect(info['Title'], 'KIP Air-Fry');
+    /* the pages of the compressed file still answer */
+    expect(readAnnotSeats(signed).length, 0);
   });
 }
