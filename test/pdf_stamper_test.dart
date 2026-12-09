@@ -286,7 +286,7 @@ void main() {
       () {
     final src = _classic();
     final ttf = buildTtf({0x4f60: 77, 0x597d: 78});
-    const annot = PdfAnnot(
+    final annot = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,
       page: 1,
       rect: [10, 20, 210, 60],
@@ -373,7 +373,7 @@ void main() {
       () {
     final src = _classic();
     final ttf = buildTtf({0x4f60: 77, 0x597d: 78}, fsType: 0x0002);
-    const annot = PdfAnnot(
+    final annot = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,
       page: 1,
       rect: [10, 20, 210, 60],
