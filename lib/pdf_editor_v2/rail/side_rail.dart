@@ -51,6 +51,7 @@ class SideRail extends StatelessWidget {
     required this.onPanel,
     required this.onHide,
     required this.width,
+    this.inactive = false,
     required this.child,
   });
 
@@ -60,6 +61,10 @@ class SideRail extends StatelessWidget {
   final ValueChanged<RailPanel> onPanel;
   final VoidCallback onHide;
   final double width;
+
+  /* lot 323: a rail without a document sleeps, its frame reads a
+     step darker ( borderStrong ), the wake keeps the light line */
+  final bool inactive;
   final Widget child;
 
   @override
@@ -87,10 +92,12 @@ class SideRail extends StatelessWidget {
             ),
           ]),
         ),
-        Container(height: 1, color: p.border),
+        Container(
+            height: 1, color: inactive ? p.borderStrong : p.border),
         for (final rp in RailPanel.values)
           _ptab(p, t, rp, rp == panel),
-        Container(height: 1, color: p.border),
+        Container(
+            height: 1, color: inactive ? p.borderStrong : p.border),
         Expanded(child: child),
       ]),
     );

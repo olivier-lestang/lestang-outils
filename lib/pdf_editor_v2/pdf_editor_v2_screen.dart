@@ -226,6 +226,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      focus plumbing of its own. */
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent) return false;
+    /* lot 323: Ctrl+O answers even an empty stage, the open dialog
+       of the start panel walks out */
+    if (!_editingText &&
+        HardwareKeyboard.instance.isControlPressed &&
+        e.logicalKey == LogicalKeyboardKey.keyO) {
+      unawaited(open());
+      return true;
+    }
     final d = _doc;
     if (d == null) return false;
     if (e.logicalKey == LogicalKeyboardKey.escape) {
@@ -265,7 +273,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        selected win over the mark of the stage, the paste answers
        the kind the last copy froze. Lot 311 adds Ctrl+Z and
        Ctrl+Y: the marks answer first, the page operations walk
-       behind them. */
+       behind them. Lot 323 adds Ctrl+S and Ctrl+F: the save and
+       the search of the stage. */
     if (!_editingText && HardwareKeyboard.instance.isControlPressed) {
       if (e.logicalKey == LogicalKeyboardKey.keyC) {
         _copySelection();
@@ -285,6 +294,39 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       }
       if (e.logicalKey == LogicalKeyboardKey.keyY) {
         redoMark();
+        return true;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.keyS) {
+        unawaited(save());
+        return true;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.keyF) {
+        toggleSearch();
+        return true;
+      }
+    }
+    /* lot 323: the arrows and the page keys walk the pages, the
+       plus and the minus answer the zoom of the buttons ( both
+       hands answer ), everything sleeps while a text edits */
+    if (!_editingText) {
+      if (e.logicalKey == LogicalKeyboardKey.arrowLeft ||
+          e.logicalKey == LogicalKeyboardKey.pageUp) {
+        stepPage(-1);
+        return true;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.arrowRight ||
+          e.logicalKey == LogicalKeyboardKey.pageDown) {
+        stepPage(1);
+        return true;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.equal ||
+          e.logicalKey == LogicalKeyboardKey.numpadAdd) {
+        zoomDelta(10);
+        return true;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.minus ||
+          e.logicalKey == LogicalKeyboardKey.numpadSubtract) {
+        zoomDelta(-10);
         return true;
       }
     }

@@ -3,33 +3,181 @@
    root so every window of the app reads the same rule. The close
    guard stays in the app ( it walks to the navigator ), this file
    only grows and shows the window.
+   Lot 323: the window remembers its place and its size between the
+   sessions, and a low net keeps it reachable: a window whose title
+   band loses every visible square walks back to the nearest edge
+   of a work area, so a monitor unplugged without warning never
+   buries the app in the void.
    SPDX-License-Identifier: MIT. */
+import 'dart:async';
+import 'dart:ui' show Offset, Rect, Size;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:screen_retriever/legacy.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
 
 import '../domain/window_geometry.dart';
 
-/// Prepares and shows the window of the app with its [title]: the
-/// size follows the geometry of the module, a screen that stays
-/// silent falls back to the template size.
-Future<void> prepareAppWindow({required String title}) async {
-  var size = kWindowDefaultSize;
+/// The key of the saved geometry in the preferences of the app.
+const String kWindowGeometryPrefKey = 'app-window-geometry';
+
+/// The work area of one display: the usable place ( the task bar of
+/// the platform stays out ), the full shape answers when the
+/// platform keeps the usable one silent. A silent display answers
+/// null, the caller walks on without it.
+Rect? workAreaOf({Offset? origin, Size? usable, Size? full}) {
+  final s = usable ?? full;
+  if (s == null || s.width <= 0 || s.height <= 0) return null;
+  final o = origin ?? Offset.zero;
+  return Rect.fromLTWH(o.dx, o.dy, s.width, s.height);
+}
+
+/// The work areas of every display of the machine, empty when the
+/// screens stay silent.
+Future<List<Rect>> _workAreas() async {
   try {
-    final display = await ScreenRetriever.instance.getPrimaryDisplay();
-    size = windowSizeFor(display.visibleSize);
+    final displays = await ScreenRetriever.instance.getAllDisplays();
+    final areas = <Rect>[];
+    for (final d in displays) {
+      final area = workAreaOf(
+          origin: d.visiblePosition,
+          usable: d.visibleSize,
+          full: d.size);
+      if (area != null) areas.add(area);
+    }
+    return areas;
   } catch (_) {
-    /* the screen stays silent: the template size answers */
+    try {
+      final display = await ScreenRetriever.instance.getPrimaryDisplay();
+      final area = workAreaOf(
+          origin: display.visiblePosition,
+          usable: display.visibleSize,
+          full: display.size);
+      if (area == null) return const <Rect>[];
+      return <Rect>[area];
+    } catch (_) {
+      return const <Rect>[];
+    }
   }
+}
+
+/// Prepares and shows the window of the app with its [title]: the
+/// place and the shape of the last session answer when they still
+/// fit the screens of today, the template stays the fallback. The
+/// net of the guard starts behind the shown window.
+Future<void> prepareAppWindow({required String title}) async {
+  /* the place of the last session: a wild or silent text answers
+     nothing, the template window centers as before */
+  SavedWindowGeometry? saved;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    saved = decodeWindowGeometry(prefs.getString(kWindowGeometryPrefKey));
+  } catch (_) {
+    /* the preferences stay silent: the template answers */
+  }
+  final areas = await _workAreas();
+  var size = kWindowDefaultSize;
+  if (areas.isNotEmpty) {
+    size = windowSizeFor(Size(areas.first.width, areas.first.height));
+  }
+  /* the saved place only answers when TODAY can reach it: a machine
+     that lost a monitor never wakes a window in the void, a shape
+     bigger than the screen never shows */
+  var useSaved = false;
+  if (saved != null && areas.isNotEmpty) {
+    final wa = areas.first;
+    final fits =
+        saved.rect.width <= wa.width && saved.rect.height <= wa.height;
+    useSaved = fits && windowReachable(saved.rect, areas);
+  }
+  final restored = useSaved ? saved : null;
   final options = WindowOptions(
       /* the native title of the window: without it the runner shows
          the name of the generated project, the MaterialApp title
          alone only answers the task bar of the platform; the
          standalone editor window ( lot 193 ) wears its own title */
       title: title,
-      size: size,
+      size: restored == null ? size : restored.rect.size,
       minimumSize: kWindowMinSize,
-      center: true);
+      center: restored == null);
   await windowManager.waitUntilReadyToShow(options, () async {
+    final r = restored;
+    if (r != null) {
+      try {
+        await windowManager.setPosition(Offset(r.rect.left, r.rect.top));
+      } catch (_) {
+        /* the move stays silent: the centered place answers */
+      }
+    }
     await windowManager.show();
+    if (r != null && r.maximized) {
+      try {
+        await windowManager.maximize();
+      } catch (_) {
+        /* the platform answers plain: the window still shows */
+      }
+    }
+    _WindowGuard.start();
   });
+}
+
+/* --------------------------------------------------- the net ( 323 ) */
+
+/// The low net of the main window: a look every five seconds, the
+/// frequency of a guard that must never tax the machine. The events
+/// of the platform would answer a drag, but a monitor unplugged
+/// never warns anyone, and a move during a drag fights the drag
+/// itself: the net answers both, five seconds after the fact.
+class _WindowGuard {
+  static Timer? _timer;
+  static String _lastSaved = '';
+
+  /// Starts the net of the running app, the web keeps none.
+  static void start() {
+    if (kIsWeb) return;
+    _timer?.cancel();
+    _timer = Timer.periodic(
+        const Duration(seconds: 5), (_) => unawaited(_tick()));
+  }
+
+  static Future<void> _tick() async {
+    try {
+      final maximized = await windowManager.isMaximized();
+      final areas = await _workAreas();
+      final pos = await windowManager.getPosition();
+      final size = await windowManager.getSize();
+      var rect = Rect.fromLTWH(pos.dx, pos.dy, size.width, size.height);
+      if (areas.isNotEmpty && !windowReachable(rect, areas)) {
+        final fixed = clampWindowToDisplays(rect, areas);
+        try {
+          await windowManager.setPosition(
+              Offset(fixed.left, fixed.top));
+          rect = fixed;
+        } catch (_) {
+          /* the move stays silent: the next tick walks again */
+        }
+      }
+      /* the place of the next session: a maximized window keeps its
+         last plain shape, only the flag walks, so the restore of the
+         maximize gives back the shape the user left */
+      String text;
+      if (maximized) {
+        final prefs = await SharedPreferences.getInstance();
+        final prev =
+            decodeWindowGeometry(prefs.getString(kWindowGeometryPrefKey));
+        final base = prev != null && !prev.maximized ? prev.rect : rect;
+        text = encodeWindowGeometry(base, maximized: true);
+      } else {
+        text = encodeWindowGeometry(rect, maximized: false);
+      }
+      if (text != _lastSaved) {
+        _lastSaved = text;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(kWindowGeometryPrefKey, text);
+      }
+    } catch (_) {
+      /* the guard never breaks the app: a silent tick walks on */
+    }
+  }
 }
