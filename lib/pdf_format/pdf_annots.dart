@@ -913,7 +913,7 @@ List<double> _rgbOfMarkColor(int color) => [
    readers scroll what the rect holds. */
 String _freeTextBody(
     PdfAnnot a, double l, double t, double h, List<double> c) {
-  final fsBase = h * 0.7 < 6 ? 6 : h * 0.7;
+  final double fsBase = h * 0.7 < 6 ? 6.0 : h * 0.7;
   final lines = <List<Map<String, dynamic>>>[
     <Map<String, dynamic>>[]
   ];
