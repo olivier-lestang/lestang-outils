@@ -93,9 +93,10 @@ class _V2Doc {
             onDropTemp: (p) => unawaited(deleteEditTempFile(p)));
 
   /* lot 288: the path moves when a page operation rebuilds the
-     document into a temp file, the name keeps the original file */
+     document into a temp file. Lot 326: a save that adopts its
+     file renames the document, the title bar and the tab follow */
   String path;
-  final String name;
+  String name;
   int pageCount;
   String sizeLabel;
   List<List<double>> sizes;
@@ -2070,12 +2071,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       multi: const {},
       translator: widget.translator,
       onAdd: (_) {},
-      onEraseAt: (_, _) {},
-      onSelect: (_) {},
-      onMoveSelected: (_, _) {},
-      onTextAt: (_, _, _, _),
+      onEraseAt: (x, y) {},
+      onSelect: (i) {},
+      onMoveSelected: (dx, dy) {},
+      onTextAt: (x, y, w, h) {},
       onEditText: () {},
-      onResizeSelected: (_, _, _, _, _),
+      onResizeSelected: (x, y, w, h, pts) {},
       onCommitText: (_) {},
       onOpenMarkInfo: () {},
       onGestureStart: () {},
