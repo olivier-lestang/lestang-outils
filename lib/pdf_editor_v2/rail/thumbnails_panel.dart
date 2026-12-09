@@ -22,6 +22,11 @@
    the tapped tile, a Ctrl drop copies the dragged tile instead
    of moving it, and the tiles re-key with the file state stamp
    of the caller.
+   Lot 327: the drag starts at once ( no long press ): the plain
+   press of the mouse walks the tile the moment the pointer
+   moves, a translucent copy of the tile rides the pointer the
+   way the other software draws a floating drag, the tile fades
+   under its copy.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
@@ -142,32 +147,31 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
     super.dispose();
   }
 
-  /* Lot 300: the drag starts after the long press settles; the
-     tile of the dragged page fades, the target slot lights up. */
-  void _dragStart(int page, LongPressStartDetails d) {
+  /* Lot 327: the drag starts the moment the pointer moves, the
+     tile of the dragged page fades, the target slot lights up
+     and a translucent copy of the tile rides the pointer */
+  void _dragStart(int page) {
     if (widget.onMovePage == null && widget.onCopyPage == null) return;
     final box = _listKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return;
     _dragFrom = page;
     _dragTo = page;
-    _dragPoint = d.globalPosition;
     /* the stride of a row walks from the aspect of the dragged
        page: the thumb, its padding and margins, the page number
        and its gap */
     final thumbW = _slotW - 2 * kThumbMargin - 2 * kThumbPadding;
     _rowStride = thumbW / _aspect(page) + 2 * kThumbPadding + 25;
-    _retarget(d.globalPosition);
     _startAutoScroll();
     if (mounted) setState(() {});
   }
 
-  void _dragUpdate(LongPressMoveUpdateDetails d) {
+  void _dragUpdate(DragUpdateDetails d) {
     if (_dragFrom == 0) return;
     _dragPoint = d.globalPosition;
     _retarget(d.globalPosition);
   }
 
-  void _dragEnd(LongPressEndDetails d) {
+  void _dragEnd() {
     if (_dragFrom == 0) return;
     final from = _dragFrom;
     var to = _dragTo;
@@ -299,34 +303,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
        page number stays outside */
     final thumbW = tileW - 2 * kThumbPadding;
     final thumbH = thumbW / _aspect(page);
-    return GestureDetector(
-      /* lot 326: the stamp of the caller re-keys the tile, a
-         rebuilt page never rides the element of the old one */
-      key: ValueKey('${widget.tileNamespace ?? ''}|$page'),
-      behavior: HitTestBehavior.opaque,
-      /* lot 300: a Ctrl tap ( Cmd tap on macOS ) toggles the
-         selection. Lot 302: the plain tap selects the page and
-         walks it on stage ( the door of the screen answers both,
-         the doctrine of Foxit and PDF-XChange ) */
-      onTap: () {
-        if (HardwareKeyboard.instance.isControlPressed &&
-            widget.onToggleSelect != null) {
-          widget.onToggleSelect!(page);
-        } else if (HardwareKeyboard.instance.isShiftPressed &&
-            widget.onRangeSelect != null) {
-          /* lot 326: the Shift tap selects the span that runs from
-             the anchor tile of the screen to the tapped page */
-          widget.onRangeSelect!(page);
-        } else {
-          widget.onPage(page);
-        }
-      },
-      onLongPressStart: widget.onMovePage == null && widget.onCopyPage == null
-          ? null
-          : (d) => _dragStart(page, d),
-      onLongPressMoveUpdate: _dragUpdate,
-      onLongPressEnd: _dragEnd,
-      child: Opacity(
+    final body = Opacity(
         opacity: dragging ? 0.35 : 1,
         child: Container(
           margin: const EdgeInsets.symmetric(
@@ -368,6 +345,87 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
             Text('$page',
                 style: TextStyle(
                     fontSize: 10, color: sel || on ? p.accent : p.text2)),
+          ]),
+        ),
+      ),
+    );
+    /* lot 327: the Draggable starts the move the moment the
+       pointer walks ( a plain tap stays a tap ), the translucent
+       copy of the tile rides the pointer, the tile fades under
+       its copy; the Ctrl drop of the lot 326 keeps its walk */
+    final canDrag =
+        widget.onMovePage != null || widget.onCopyPage != null;
+    return Draggable<int>(
+      /* lot 326: the stamp of the caller re-keys the tile, a
+         rebuilt page never rides the element of the old one */
+      key: ValueKey('${widget.tileNamespace ?? ''}|$page'),
+      data: page,
+      maxSimultaneousDrags: canDrag ? 1 : 0,
+      feedback: _dragFeedback(p, page, tileW),
+      childWhenDragging: body,
+      onDragStarted: () => _dragStart(page),
+      onDragUpdate: _dragUpdate,
+      onDragEnd: (_) => _dragEnd(),
+      onDraggableCanceled: (_, __) => _dragEnd(),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        /* lot 300: a Ctrl tap ( Cmd tap on macOS ) toggles the
+           selection. Lot 302: the plain tap selects the page and
+           walks it on stage ( the door of the screen answers
+           both, the doctrine of Foxit and PDF-XChange ) */
+        onTap: () {
+          if (HardwareKeyboard.instance.isControlPressed &&
+              widget.onToggleSelect != null) {
+            widget.onToggleSelect!(page);
+          } else if (HardwareKeyboard.instance.isShiftPressed &&
+              widget.onRangeSelect != null) {
+            /* lot 326: the Shift tap selects the span that runs
+               from the anchor tile of the screen to the tapped
+               page */
+            widget.onRangeSelect!(page);
+          } else {
+            widget.onPage(page);
+          }
+        },
+        child: body,
+      ),
+    );
+  }
+
+  /* Lot 327: the copy of the tile that rides the pointer: the
+     thumbnail, its page number, translucent and framed the way
+     the other software draws a floating drag */
+  Widget _dragFeedback(EditorPalette p, int page, double tileW) {
+    final thumbW = tileW - 2 * kThumbPadding;
+    final thumbH = thumbW / _aspect(page);
+    return Material(
+      type: MaterialType.transparency,
+      child: Opacity(
+        opacity: 0.55,
+        child: Container(
+          padding: const EdgeInsets.all(kThumbPadding),
+          decoration: BoxDecoration(
+            color: p.chrome,
+            border: Border.all(color: p.accent),
+            borderRadius: BorderRadius.circular(4),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.28),
+                  blurRadius: 10),
+            ],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              height: thumbH,
+              width: thumbW,
+              child: widget.thumbOf?.call(page) ??
+                  Center(
+                      child: Icon(Icons.picture_as_pdf,
+                          size: 22, color: p.muted)),
+            ),
+            const SizedBox(height: 3),
+            Text('$page',
+                style: TextStyle(fontSize: 10, color: p.accent)),
           ]),
         ),
       ),

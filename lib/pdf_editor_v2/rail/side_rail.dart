@@ -3,6 +3,9 @@
    Signets, Commentaires, Caviardage ) and the panel body below.
    The rail can be hidden, a slim show button then stays on the
    left edge of the workspace.
+   Lot 327: the rail stretches: a drag handle hugs the boundary
+   with the page area, the width walks between the constants,
+   the thumbnails re-flow into columns as the rail grows.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -184,5 +187,110 @@ class EmptyPanel extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: p.muted)),
       ]),
     );
+  }
+}
+
+/// Lot 327: the default width of the rail ( the 200 px of the lot
+/// 285 ), the narrowest the panels still read, the widest before
+/// the page area starves.
+const double kRailWidth = 200.0;
+const double kRailMinWidth = 160.0;
+const double kRailMaxWidth = 600.0;
+
+/// Lot 327: the width of the drag handle between the rail and the
+/// page area.
+const double kRailResizeW = 6.0;
+
+/* Lot 327: the width the user chose outlives the widget: hiding
+   and showing the rail rebuilds it, the width stays. */
+double _railWidth = kRailWidth;
+
+/// Lot 327: the rail behind its resize handle: the handle hugs the
+/// boundary with the page area, the drag walks the width between
+/// the constants, a double click walks it home, the body re-flows
+/// at once ( the thumbnails add columns as the rail grows ).
+class ResizableSideRail extends StatefulWidget {
+  const ResizableSideRail({
+    super.key,
+    required this.translator,
+    required this.dark,
+    required this.panel,
+    required this.onPanel,
+    required this.onHide,
+    this.inactive = false,
+    required this.child,
+  });
+
+  final Translator translator;
+  final bool dark;
+  final RailPanel panel;
+  final ValueChanged<RailPanel> onPanel;
+  final VoidCallback onHide;
+
+  /* lot 323: a rail without a document sleeps, its frame reads a
+     step darker ( borderStrong ), the wake keeps the light line */
+  final bool inactive;
+  final Widget child;
+
+  @override
+  State<ResizableSideRail> createState() => _ResizableSideRailState();
+}
+
+class _ResizableSideRailState extends State<ResizableSideRail> {
+  double _width = _railWidth;
+  double _widthAtDragStart = 0;
+  double _xAtDragStart = 0;
+  bool _hovering = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = editorPalette(widget.dark);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      SideRail(
+        translator: widget.translator,
+        dark: widget.dark,
+        panel: widget.panel,
+        onPanel: widget.onPanel,
+        onHide: widget.onHide,
+        width: _width,
+        inactive: widget.inactive,
+        child: widget.child,
+      ),
+      MouseRegion(
+        cursor: SystemMouseCursors.resizeLeftRight,
+        onEnter: (_) => setState(() => _hovering = true),
+        onExit: (_) => setState(() => _hovering = false),
+        child: GestureDetector(
+          key: const ValueKey('rail-resize'),
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (d) {
+            _widthAtDragStart = _width;
+            _xAtDragStart = d.globalPosition.dx;
+          },
+          onPanUpdate: (d) {
+            final w =
+                (_widthAtDragStart + d.globalPosition.dx - _xAtDragStart)
+                    .clamp(kRailMinWidth, kRailMaxWidth);
+            if (w == _width) return;
+            setState(() {
+              _width = w;
+              _railWidth = w;
+            });
+          },
+          onDoubleTap: () {
+            setState(() {
+              _width = kRailWidth;
+              _railWidth = kRailWidth;
+            });
+          },
+          child: Container(
+            width: kRailResizeW,
+            color: _hovering
+                ? p.accent.withValues(alpha: 0.35)
+                : Colors.transparent,
+          ),
+        ),
+      ),
+    ]);
   }
 }

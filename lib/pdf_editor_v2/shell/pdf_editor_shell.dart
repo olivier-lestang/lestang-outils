@@ -145,13 +145,14 @@ class PdfEditorShell extends StatelessWidget {
       Expanded(
         child: Row(children: [
           if (railOn)
-            SideRail(
+            /* lot 327: the rail stretches behind its drag handle,
+               the thumbnails re-flow into columns as it grows */
+            ResizableSideRail(
               translator: translator,
               dark: dark,
               panel: railPanel,
               onPanel: onSelectPanel,
               onHide: onToggleRail,
-              width: 200,
               /* lot 323: the rail of an empty stage sleeps, its
                  frame reads darker */
               inactive: !state.hasDocument,
