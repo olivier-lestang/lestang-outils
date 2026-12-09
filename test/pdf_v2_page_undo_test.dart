@@ -21,7 +21,7 @@ PageSnapshot _snap(String path, {bool temp = true, int current = 1}) =>
       currentPage: current,
       savedMarks: 0,
       modified: false,
-      temp: true,
+      temp: temp,
     );
 
 void main() {
@@ -35,15 +35,17 @@ void main() {
     h.push(_snap('step1.pdf', current: 3));
     h.push(_snap('step1.pdf', current: 4));
     expect(h.canUndo, isTrue);
-    /* the undo walks the steps back in order, the base answers
+    /* the undo walks the steps back in order: every trade pops
+       the top and returns the step BEFORE it, the base answers
        the last one, then nothing */
     final back1 = h.undo(_snap('step1.pdf', current: 4));
     expect(back1!.currentPage, 3);
     final back2 = h.undo(_snap('step1.pdf', current: 3));
     expect(back2!.currentPage, 2);
-    expect(back2.path, 'original.pdf');
-    final back3 = h.undo(_snap('original.pdf', temp: false, current: 2));
+    expect(back2.path, 'step1.pdf');
+    final back3 = h.undo(_snap('step1.pdf', current: 2));
     expect(back3!.currentPage, 1);
+    expect(back3.path, 'original.pdf');
     expect(h.canUndo, isFalse);
     expect(h.undo(_snap('original.pdf', temp: false)), isNull);
     /* the redo walks the traded branch back in order */
@@ -109,12 +111,17 @@ void main() {
     h.base(_snap('original.pdf', temp: false));
     h.push(_snap('step1.pdf', current: 2));
     h.push(_snap('step2.pdf', current: 3));
-    final back = h.undo(_snap('step3.pdf', current: 4));
-    expect(back!.path, 'step2.pdf');
+    /* the current state IS the top of the history in the real
+       screen: the trade pops the top and the current state
+       walks onto the redo branch, the step before it comes
+       back */
+    final back = h.undo(_snap('step2.pdf', current: 3));
+    expect(back!.path, 'step1.pdf');
     h.dispose();
     /* at the close every temp of the document walks off the
-       disk: the restored file and the traded state own one */
-    expect(dropped, containsAll(['step1.pdf', 'step3.pdf', 'step2.pdf']));
+       disk: the popped step rides the redo branch, both stacks
+       answer the cleanup */
+    expect(dropped, containsAll(['step1.pdf', 'step2.pdf']));
     expect(dropped, isNot(contains('original.pdf')));
     expect(h.canUndo, isFalse);
     expect(h.canRedo, isFalse);
