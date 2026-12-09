@@ -1,24 +1,11 @@
 /* Lot 283: the Home tab, the mockup's home strip: the undo/redo
    stack, the clipboard, the tools, the annotate trio, the page
-   quartet. One file per button lives next to this assembler.
+   quartet. The buttons live in one declaration file next to this
+   assembler ( lot 334 ).
    SPDX-License-Identifier: MIT. */
 
 import '../ribbon_model.dart';
-import 'cut_button.dart';
-import 'copy_button.dart';
-import 'delete_page_button.dart';
-import 'extract_page_button.dart';
-import 'hand_button.dart';
-import 'highlight_button.dart';
-import 'note_button.dart';
-import 'paste_button.dart';
-import 'redo_button.dart';
-import 'rotate_left_button.dart';
-import 'rotate_right_button.dart';
-import 'select_button.dart';
-import 'select_comments_button.dart';
-import 'textbox_button.dart';
-import 'undo_button.dart';
+import 'home_buttons.dart';
 
 /// The categories of the Home tab, left to right, the priorities
 /// of the mockup ( the highest collapses first when narrow ).

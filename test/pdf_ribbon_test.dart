@@ -259,7 +259,7 @@ void main() {
     expect(picked, PdfRibbonTab.organize);
   });
 
-  testWidgets('the Home strip wires undo, the stubs travel runCommand',
+  testWidgets('the Home strip rides the single runCommand door',
       (tester) async {
     final tr = Translator('fr');
     final a = _FakeActions();
@@ -276,12 +276,13 @@ void main() {
       fileOpen: false,
     )));
 
-    /* the undo button of the stack answers undoMark */
+    /* lot 334: the undo button of the stack rides the door now,
+       the command table of the screen answers it */
     await tester.tap(find.text(tr.t('pdf-undo')));
     await tester.pump();
-    expect(a.calls, contains('undo'));
+    expect(a.calls, contains('runCommand:b_undo'));
 
-    /* rotate left is not owned yet: the single runCommand door */
+    /* rotate left travels the same single door */
     await tester.tap(find.text(tr.t('pdf-ribbon-rotate-left')));
     await tester.pump();
     expect(a.calls, contains('runCommand:b_rotateL'));
@@ -306,7 +307,7 @@ void main() {
 
     await tester.tap(find.text(tr.t('pdf-undo')));
     await tester.pump();
-    expect(a.calls, isNot(contains('undo')));
+    expect(a.calls, isNot(contains('runCommand:b_undo')));
   });
 
   testWidgets('the Convert strip wears the exports', (tester) async {
@@ -330,10 +331,10 @@ void main() {
 
     await tester.tap(find.text(tr.t('pdf-ribbon-convert-jpeg')));
     await tester.pump();
-    expect(a.calls, contains('jpeg'));
+    expect(a.calls, contains('runCommand:b_toJpg'));
 
     await tester.tap(find.text(tr.t('pdf-ribbon-reduce-size')));
     await tester.pump();
-    expect(a.calls, contains('compressed'));
+    expect(a.calls, contains('runCommand:b_compress'));
   });
 }

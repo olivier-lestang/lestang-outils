@@ -324,7 +324,9 @@ void main() {
     expect(ribbonEnabled('b_undo', _state()), isTrue);
   });
 
-  test('the known buttons answer their own action, the rest runCommand',
+  /* lot 334: every button rides the single runCommand door, the
+     screen owns the command table */
+  test('every button rides the single runCommand door ( lot 334 )',
       () {
     final a = _FakeActions();
     final s = _state();
@@ -334,9 +336,9 @@ void main() {
     ribbonHandler('b_rotateL', a, s)!();
     ribbonHandler('b_themeDark', a, s)!();
     expect(a.calls, [
-      'undo',
-      'search',
-      'insertBlank',
+      'runCommand:b_undo',
+      'runCommand:b_find',
+      'runCommand:b_blankPage',
       'runCommand:b_rotateL',
       'runCommand:b_themeDark',
     ]);
