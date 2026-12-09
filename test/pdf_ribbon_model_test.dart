@@ -344,7 +344,9 @@ void main() {
 
   test('a sleeping button owns no handler', () {
     final a = _FakeActions();
-    expect(ribbonHandler('b_undo', a, _state(marksCount: 0)), isNull);
+    expect(ribbonHandler('b_undo',
+            a, _state(marksCount: 0, canUndo: false)),
+        isNull);
     expect(ribbonHandler('b_select', a, _state(busy: true)), isNull);
     expect(a.calls, isEmpty);
   });
