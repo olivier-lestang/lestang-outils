@@ -259,9 +259,10 @@ class _ZoomFieldState extends State<_ZoomField> {
           style: statusText(p),
           decoration: InputDecoration(
             isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              vertical: 12,
-            ),
+            /* lot 325: zero padding: the box is 38 px tall, the 12
+               px of the old padding ate the room and sat the glyphs
+               low, the center needs the free height to work */
+            contentPadding: EdgeInsets.zero,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(4),
               borderSide: BorderSide(color: p.border),

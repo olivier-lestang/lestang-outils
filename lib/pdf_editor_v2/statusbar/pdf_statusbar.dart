@@ -17,6 +17,7 @@ import 'mem_workers.dart';
 import 'layout_switch.dart';
 import 'page_nav.dart';
 import 'tool_chip.dart';
+import 'window_size.dart';
 import 'zoom_control.dart';
 
 /// The height of the status bar ( the mockup: 45 px, lot 294 ).
@@ -72,10 +73,18 @@ class PdfStatusBar extends StatelessWidget {
                   _sep(p),
                   Flexible(
                       child: MemWorkersChip(translator: translator, palette: p)),
+                  _sep(p),
+                  Flexible(
+                      child: WindowSizeChip(
+                          translator: translator, palette: p)),
                 ])
               : Row(children: [
                   Flexible(
                       child: MemWorkersChip(translator: translator, palette: p)),
+                  _sep(p),
+                  Flexible(
+                      child: WindowSizeChip(
+                          translator: translator, palette: p)),
                 ]),
         ),
         Row(mainAxisSize: MainAxisSize.min, children: [
