@@ -316,5 +316,12 @@
   "pdf-v2-panel-redaction": "塗黑",
   "pdf-v2-empty-title": "未開啟文件",
   "pdf-v2-empty-text": "開啟 PDF 開始，或新增空白文件。",
-  "pdf-v2-empty-button": "開啟 PDF"
+  "pdf-v2-empty-button": "開啟 PDF",
+  "pdf-v2-style-bold": "粗體",
+  "pdf-v2-style-italic": "斜體",
+  "pdf-v2-style-underline": "底線",
+  "pdf-v2-style-strike": "刪除線",
+  "pdf-v2-style-size-up": "增大字號",
+  "pdf-v2-style-size-down": "減小字號",
+  "pdf-v2-style-color": "文字顏色"
 }

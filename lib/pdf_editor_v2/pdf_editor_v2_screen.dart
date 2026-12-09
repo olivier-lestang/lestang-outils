@@ -1779,6 +1779,16 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
               _editingText = false;
             }),
         textEditing: _editingText,
+        translator: widget.translator,
+        onStyleText: (start, end, text, delta) {
+          /* lot 316: the format bar of the inline editor styles
+             the range of the selection, the words and the style
+             land ONE undo op */
+          if (d.marks.styleSelectedText(text, start, end, delta)) {
+            setState(() {});
+            pdfViewLog('v2 mark styled on page $page');
+          }
+        },
         onAdd: (m) {
           setState(() => d.marks.add(m));
           pdfViewLog('v2 mark ${m.type.name} on page $page');

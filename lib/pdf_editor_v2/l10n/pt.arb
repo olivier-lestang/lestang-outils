@@ -316,5 +316,12 @@
   "pdf-v2-panel-redaction": "Remoção",
   "pdf-v2-empty-title": "Nenhum documento aberto",
   "pdf-v2-empty-text": "Abra um PDF para começar ou crie um documento em branco.",
-  "pdf-v2-empty-button": "Abrir um PDF"
+  "pdf-v2-empty-button": "Abrir um PDF",
+  "pdf-v2-style-bold": "Pôr em negrito",
+  "pdf-v2-style-italic": "Pôr em itálico",
+  "pdf-v2-style-underline": "Sublinhar",
+  "pdf-v2-style-strike": "Riscar",
+  "pdf-v2-style-size-up": "Aumentar o tamanho",
+  "pdf-v2-style-size-down": "Diminuir o tamanho",
+  "pdf-v2-style-color": "Cor do texto"
 }

@@ -17,6 +17,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:flutter/services.dart' show HardwareKeyboard;
+import 'package:lestang_outils/core/l10n.dart' show Translator;
+import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
+    show PdfRunStyleDelta, runsStyleInRange;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
 
 import '../editor_style.dart';
@@ -31,6 +34,20 @@ const double kTextMarkDefaultH = 28.0;
 
 /// The width the author tip asks for, stage pixels.
 const double kAuthorTipW = 150.0;
+
+/// Lot 316: the swatches of the colour ask of the format bar, the
+/// palette of the annotation tools.
+const List<int> kTextStyleColors = [
+  0xffdc2626,
+  0xff2563eb,
+  0xff16a34a,
+  0xffea580c,
+  0xff7c3aed,
+  0xff111827,
+];
+
+/// The height of the format bar of the inline editor, stage pixels.
+const double kFormatBarH = 30.0;
 
 /// The interactive marks layer of one page.
 class MarksOverlay extends StatefulWidget {
@@ -53,9 +70,11 @@ class MarksOverlay extends StatefulWidget {
     required this.onOpenMarkInfo,
     required this.onGestureStart,
     required this.onGestureEnd,
+    required this.translator,
     this.multi = const {},
     this.onToggleSelect,
     this.textEditing = false,
+    this.onStyleText,
   });
 
   final int page;
@@ -110,6 +129,16 @@ class MarksOverlay extends StatefulWidget {
   /// inline: the box carries its caret, Enter or a click away
   /// commits.
   final bool textEditing;
+
+  /// Lot 316: the glossary of the tooltips of the format bar.
+  final Translator translator;
+
+  /// Lot 316: styles a range of the words of the inline editor (
+  /// the format bar above the box ): the words of the editor walk
+  /// along, the covered fragments split at the boundaries. Null
+  /// hides the bar.
+  final void Function(int start, int end, String text,
+      PdfRunStyleDelta delta)? onStyleText;
 
   @override
   State<MarksOverlay> createState() => _MarksOverlayState();
@@ -273,6 +302,12 @@ class _MarksOverlayState extends State<MarksOverlay> {
             ),
             if (widget.textEditing && _editingMark() != null)
               _inlineTextEditor(p),
+            /* lot 316: the format bar of the rich words sits above
+               the editing box, it sleeps without a selection */
+            if (widget.textEditing &&
+                _editingMark() != null &&
+                widget.onStyleText != null)
+              _formatBar(p),
             if (_hoverAuthor != null) _authorTip(p),
           ]),
         ),
@@ -324,6 +359,150 @@ class _MarksOverlayState extends State<MarksOverlay> {
         ),
       ),
     );
+  }
+
+  /* lot 316: the selection of the inline editor, normalized (
+     base before extent whatever the drag direction ), collapsed
+     when the caret wears no range */
+  int _selStart() {
+    final s = _textCtl.selection;
+    return math.min(s.base.offset, s.extent.offset);
+  }
+
+  int _selEnd() {
+    final s = _textCtl.selection;
+    return math.max(s.base.offset, s.extent.offset);
+  }
+
+  /* lot 316: the format bar of the rich words: the toggles read
+     the uniform style of the selection ( the tri-state of the
+     runs: on when the whole range wears the style, off when none
+     does, off too when the range mixes, the next tap turns it on
+     ), the size steps walk one point at a time, the colour asks
+     its swatch menu. A collapsed caret styles nothing, the bar
+     stays but the asks sleep. */
+  Widget _formatBar(EditorPalette p) {
+    final m = _editingMark()!;
+    final t = widget.translator;
+    final sel = runsStyleInRange(m.runs, _selStart(), _selEnd());
+    final top = m.y * _sy >= kFormatBarH + 4
+        ? m.y * _sy - kFormatBarH - 2
+        : m.y * _sy + m.h * _sy + 4;
+    return Positioned(
+      left: m.x * _sx,
+      top: top,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        decoration: BoxDecoration(
+          color: p.chrome,
+          border: Border.all(color: p.borderStrong),
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25), blurRadius: 6),
+          ],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _styleToggle(p, Icons.format_bold, 'pdf-v2-style-bold',
+              sel.bold == true, (v) => PdfRunStyleDelta(bold: v)),
+          _styleToggle(p, Icons.format_italic, 'pdf-v2-style-italic',
+              sel.italic == true, (v) => PdfRunStyleDelta(italic: v)),
+          _styleToggle(p, Icons.format_underlined, 'pdf-v2-style-underline',
+              sel.underline == true,
+              (v) => PdfRunStyleDelta(underline: v)),
+          _styleToggle(p, Icons.strikethrough_s, 'pdf-v2-style-strike',
+              sel.strike == true, (v) => PdfRunStyleDelta(strike: v)),
+          _sizeStep(p, false, t('pdf-v2-style-size-down')),
+          _sizeStep(p, true, t('pdf-v2-style-size-up')),
+          _colorMenu(p),
+        ]),
+      ),
+    );
+  }
+
+  Widget _styleToggle(
+      EditorPalette p,
+      IconData icon,
+      String key,
+      bool on,
+      PdfRunStyleDelta Function(bool value) deltaOf) {
+    return Tooltip(
+      message: widget.translator(key),
+      child: InkWell(
+        onTap: () => _askStyle(deltaOf(!on)),
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Icon(icon,
+              size: 15,
+              color: on ? p.accent : p.text2),
+        ),
+      ),
+    );
+  }
+
+  /* the size steps read the uniform size of the selection, the
+     size of the mark when the range wears none, one point at a
+     time inside 6..72 */
+  Widget _sizeStep(EditorPalette p, bool up, String tooltip) {
+    final m = _editingMark()!;
+    final sel = runsStyleInRange(m.runs, _selStart(), _selEnd());
+    final base = sel.fontSize ?? m.fontSize;
+    final next = (base + (up ? 1 : -1)).clamp(6.0, 72.0);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: () =>
+            _askStyle(PdfRunStyleDelta(fontSize: next.toDouble())),
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Text(up ? 'A+' : 'A-',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: p.text2)),
+        ),
+      ),
+    );
+  }
+
+  Widget _colorMenu(EditorPalette p) {
+    return PopupMenuButton<int>(
+      tooltip: widget.translator('pdf-v2-style-color'),
+      icon: Icon(Icons.palette_outlined, size: 15, color: p.text2),
+      onSelected: (c) => _askStyle(PdfRunStyleDelta(color: c)),
+      itemBuilder: (_) => [
+        for (final c in kTextStyleColors)
+          PopupMenuItem(
+            value: c,
+            height: 34,
+            child: Row(children: [
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: Color(c),
+                  border: Border.all(color: p.borderStrong),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ]),
+          ),
+      ],
+    );
+  }
+
+  /* the ask walks the words of the editor and the range of the
+     selection to the screen, the store commits the merge and the
+     style in ONE undo op; a collapsed caret styles nothing */
+  void _askStyle(PdfRunStyleDelta delta) {
+    final ask = widget.onStyleText;
+    if (ask == null) return;
+    final start = _selStart();
+    final end = _selEnd();
+    if (start >= end) return;
+    ask(start, end, _textCtl.text, delta);
   }
 
   void _onHover(PointerHoverEvent e) {
