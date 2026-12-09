@@ -50,6 +50,7 @@ import 'package:lestang_outils/pdf_editor_v2/draft_files.dart'
     show deleteDraft, draftExists, draftPathOf, writeDraft;
 import 'package:lestang_outils/pdf_editor_v2/edit_temp_files.dart'
     show deleteEditTempFile, isEditTempFile, purgeEditTemps;
+import 'package:lestang_outils/pdf_editor_v2/editor_signals.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
@@ -73,7 +74,6 @@ import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show firstFreeNumber, jpegName;
 import 'doctabs/doc_tabs.dart';
 import 'rail/side_rail.dart';
-import 'ribbon/ribbon_model.dart';
 import 'shell/pdf_editor_shell.dart';
 import 'titlebar/pdf_titlebar.dart' show kDesktopWindow;
 import 'viewer/pdf_viewer.dart';
@@ -144,27 +144,25 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   final List<_V2Doc> _docs = [];
   int _active = -1;
 
-  PdfRibbonTab _tab = PdfRibbonTab.home;
   bool _backstage = false;
-  bool _railOn = true;
-  RailPanel _panel = RailPanel.thumbnails;
-  int _layout = 2; // continuous, like the mockup's default
-  double _zoom = 100;
-  String _tool = 'select';
   bool _busy = false;
   String _themeMode = 'system';
 
-  /* lot 298: true while the selected text box takes its words
-     inline inside its own box: the overlay carries the caret */
-  bool _editingText = false;
+  /* lot 328: the observables of the interaction state, the
+     retained UI of the mature software: the zones of the shell
+     subscribe to the aspects they draw alone, a walk of the zoom
+     slider never rebuilds the ribbon. The defaults carry the old
+     fields ( the continuous layout, the rail on, the thumbnails
+     panel, the home tab ) */
+  final EditorSignals _signals = EditorSignals();
 
   /* lot 326: the anchor of the Shift tap of the rail, the plain
      tap of a tile seats it */
   int _selAnchor = 0;
 
-  /* lot 290: the search bar over the stage, the outline of the
-     rail, the recently opened files of the backstage. */
-  bool _searchOn = false;
+  /* lot 290: the outline of the rail, the recently opened files
+     of the backstage. The search bar lives in the signals now
+     ( lot 328 ). */
   List<OutlineRow>? _outline;
   List<String> _recents = const [];
 
@@ -237,7 +235,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     pdfViewLog('key down ${e.logicalKey.debugName ?? '?'}');
     /* lot 323: Ctrl+O answers even an empty stage, the open dialog
        of the start panel walks out */
-    if (!_editingText &&
+    if (!_signals.editingText.value &&
         HardwareKeyboard.instance.isControlPressed &&
         e.logicalKey == LogicalKeyboardKey.keyO) {
       unawaited(open());
@@ -246,20 +244,20 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final d = _doc;
     if (d == null) return false;
     if (e.logicalKey == LogicalKeyboardKey.escape) {
-      if (_editingText) {
-        setState(() {
-          _editingText = false;
-          final i = d.marks.selected;
-          if (i >= 0 &&
-              i < d.marks.marks.length &&
-              d.marks.marks[i].text.isEmpty) {
-            d.marks.removeSelected();
-          }
-        });
+      if (_signals.editingText.value) {
+        _signals.editingText.value = false;
+        final i = d.marks.selected;
+        if (i >= 0 &&
+            i < d.marks.marks.length &&
+            d.marks.marks[i].text.isEmpty) {
+          d.marks.removeSelected();
+        }
+        _notifyMarks();
         return true;
       }
       if (d.marks.selected >= 0) {
-        setState(() => d.marks.selected = -1);
+        d.marks.selected = -1;
+        _notifyMarks();
         return true;
       }
       return false;
@@ -268,13 +266,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        doctrine of the lot 299 clipboard: the tiles win over the
        mark of the stage ), the selected pages walk out, the
        selected mark drops alone when no tile is selected */
-    if (e.logicalKey == LogicalKeyboardKey.delete && !_editingText) {
+    if (e.logicalKey == LogicalKeyboardKey.delete &&
+        !_signals.editingText.value) {
       if (_tilesSelected(d)) {
         _deleteSelectedPages();
         return true;
       }
       if (d.marks.selected >= 0) {
-        setState(() => d.marks.removeSelected());
+        d.marks.removeSelected();
+        _notifyMarks();
         return true;
       }
     }
@@ -284,7 +284,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        Ctrl+Y: the marks answer first, the page operations walk
        behind them. Lot 323 adds Ctrl+S and Ctrl+F: the save and
        the search of the stage. */
-    if (!_editingText && HardwareKeyboard.instance.isControlPressed) {
+    if (!_signals.editingText.value &&
+        HardwareKeyboard.instance.isControlPressed) {
       if (e.logicalKey == LogicalKeyboardKey.keyC) {
         _copySelection();
         return true;
@@ -317,7 +318,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     /* lot 323: the arrows and the page keys walk the pages, the
        plus and the minus answer the zoom of the buttons ( both
        hands answer ), everything sleeps while a text edits */
-    if (!_editingText) {
+    if (!_signals.editingText.value) {
       if (e.logicalKey == LogicalKeyboardKey.arrowLeft ||
           e.logicalKey == LogicalKeyboardKey.pageUp) {
         stepPage(-1);
@@ -377,7 +378,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     }
     if (d.marks.copySelected()) {
       _pageClipLast = false;
-      setState(() => d.marks.removeSelected());
+      d.marks.removeSelected();
+      _notifyMarks();
       pdfViewLog('v2 mark cut');
     }
   }
@@ -398,9 +400,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       unawaited(_applyPlan(plan));
       return;
     }
-    var pasted = false;
-    setState(() => pasted = d.marks.paste(page: d.currentPage));
+    final pasted = d.marks.paste(page: d.currentPage);
     if (pasted) {
+      _notifyMarks();
       pdfViewLog('v2 mark pasted on page ${d.currentPage}');
     }
   }
@@ -408,6 +410,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _signals.dispose();
     _authorTimer?.cancel();
     _draftTimer?.cancel();
     /* lot 321: the drafts stay on the disk here: the walk of a
@@ -472,9 +475,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       final i = _docs.indexWhere((d) => d.path == path);
       if (i >= 0) {
         setState(() {
-          _active = i; _editingText = false;
+          _active = i;
+          _signals.editingText.value = false;
           _busy = false;
         });
+        _syncFromDoc();
         return;
       }
       final bytes = await File(path).length();
@@ -483,10 +488,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           isProtected: isProtected, author: _author);
       setState(() {
         _docs.add(doc);
-        _active = _docs.length - 1; _editingText = false;
+        _active = _docs.length - 1;
+        _signals.editingText.value = false;
         _pageCache.removeWhere((k, _) => k.startsWith('$path|'));
         _busy = false;
       });
+      _syncFromDoc();
       _remember(path);
       /* lot 321: a draft of a past session answers the reopened
          document first, one import answers either way: a yes
@@ -558,6 +565,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           nums.add(s['n'] as int);
         }
         d.marks.seedImported(ms, nums);
+        _notifyMarks();
         pdfViewLog('v2 imported ${ms.length} annots from ${d.name}');
       });
     } catch (e) {
@@ -723,19 +731,22 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       } else if (wasActive) {
         _active = _active.clamp(0, _docs.length - 1);
       }
-      if (wasActive) _editingText = false;
+      if (wasActive) _signals.editingText.value = false;
     });
+    _syncFromDoc();
     pdfViewLog('closed ${d.path}');
   }
 
   @override
-  void toggleRail() => setState(() => _railOn = !_railOn);
+  void toggleRail() =>
+      _signals.railOn.value = !_signals.railOn.value;
 
   @override
   void goToPage(int page) {
     final d = _doc;
     if (d == null || d.pageCount <= 0) return;
-    setState(() => d.currentPage = page.clamp(1, d.pageCount));
+    d.currentPage = page.clamp(1, d.pageCount);
+    _signals.page.value = d.currentPage;
   }
 
   @override
@@ -746,16 +757,18 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   @override
   void setZoomPercent(double percent) =>
-      setState(() => _zoom = percent.clamp(25, 400));
+      _signals.zoom.value = percent.clamp(25, 400);
 
   @override
-  void zoomDelta(double deltaPercent) => setZoomPercent(_zoom + deltaPercent);
+  void zoomDelta(double deltaPercent) =>
+      setZoomPercent(_signals.zoom.value + deltaPercent);
 
   @override
-  void setLayoutMode(int mode) => setState(() => _layout = mode % 3);
+  void setLayoutMode(int mode) => _signals.layout.value = mode % 3;
 
   @override
-  void cycleViewMode() => setLayoutMode(_layout + 1);
+  void cycleViewMode() =>
+      setLayoutMode(_signals.layout.value + 1);
 
   @override
   void fitWidth() {
@@ -769,7 +782,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     setZoomPercent(avail / 842.0 / 1.2 * 100);
   }
 
-  double railOnWidth() => _railOn ? 200 + 26 : 26;
+  double railOnWidth() => _signals.railOn.value ? 200 + 26 : 26;
 
   @override
   void toggleTheme() {
@@ -803,10 +816,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   }
 
   void _setTool(String tool) {
-    setState(() {
-      _tool = tool;
-      _editingText = false;
-    });
+    _signals.tool.value = tool;
+    _signals.editingText.value = false;
   }
 
   @override
@@ -846,17 +857,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _setTool('eraser');
         break;
       case 'b_bookmarkPanel':
-        setState(() {
-          _panel = RailPanel.bookmarks;
-          _railOn = true;
-        });
+        _signals.railPanel.value = RailPanel.bookmarks;
+        _signals.railOn.value = true;
         unawaited(_loadOutline());
         break;
       case 'b_commentList':
-        setState(() {
-          _panel = RailPanel.comments;
-          _railOn = true;
-        });
+        _signals.railPanel.value = RailPanel.comments;
+        _signals.railOn.value = true;
         break;
       case 'b_layoutSingle':
         setLayoutMode(0);
@@ -1001,6 +1008,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         d.sel = List.filled(w.pageCount, false);
         d.currentPage = d.currentPage.clamp(1, w.pageCount);
         d.modified = true;
+        _syncFromDoc();
       });
       pdfViewLog('v2 page op applied: ${w.pageCount} pages');
       d.pageUndo.push(before);
@@ -1091,6 +1099,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       d.currentPage = snap.currentPage.clamp(1, w.pageCount);
       d.modified = snap.modified;
       d.savedMarks = snap.savedMarks;
+      _syncFromDoc();
     });
   }
 
@@ -1442,14 +1451,16 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   void toggleSelectAll() {
     final d = _doc;
     if (d == null) return;
-    setState(() => d.sel = toggleAllOf(d.sel));
+    d.sel = toggleAllOf(d.sel);
+    _notifySelection();
   }
 
   @override
   void togglePageSelect(int page) {
     final d = _doc;
     if (d == null || page < 1 || page > d.sel.length) return;
-    setState(() => d.sel = toggleAtOf(d.sel, page - 1));
+    d.sel = toggleAtOf(d.sel, page - 1);
+    _notifySelection();
   }
 
   /* lot 302: the plain tap of a thumbnail tile selects the page
@@ -1462,11 +1473,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   void selectPageTile(int page) {
     final d = _doc;
     if (d == null || page < 1 || page > d.pageCount) return;
-    setState(() {
-      d.currentPage = page;
-      d.sel = [for (var i = 1; i <= d.pageCount; i++) i == page];
-      _selAnchor = page;
-    });
+    d.currentPage = page;
+    d.sel = [for (var i = 1; i <= d.pageCount; i++) i == page];
+    _selAnchor = page;
+    _signals.page.value = page;
+    _notifySelection();
   }
 
   /* lot 326: the Shift tap of a tile selects the whole span that
@@ -1478,12 +1489,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final d = _doc;
     if (d == null || to < 1 || to > d.pageCount) return;
     final from = _selAnchor >= 1 ? _selAnchor : d.currentPage;
-    setState(() {
-      d.currentPage = to;
-      final lo = from < to ? from : to;
-      final hi = from < to ? to : from;
-      d.sel = [for (var i = 1; i <= d.pageCount; i++) i >= lo && i <= hi];
-    });
+    d.currentPage = to;
+    final lo = from < to ? from : to;
+    final hi = from < to ? to : from;
+    d.sel = [for (var i = 1; i <= d.pageCount; i++) i >= lo && i <= hi];
+    _signals.page.value = to;
+    _notifySelection();
   }
 
   /* lot 326: the Ctrl drag of a thumbnail tile copies the page
@@ -1533,18 +1544,18 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      in the bookmarks panel of the rail, the history is the File
      backstage with its recent documents. */
   @override
-  void toggleSearch() => setState(() => _searchOn = !_searchOn);
+  void toggleSearch() =>
+      _signals.searchOn.value = !_signals.searchOn.value;
 
   @override
   void toggleOutline() {
-    if (_railOn && _panel == RailPanel.bookmarks) {
-      setState(() => _railOn = false);
+    if (_signals.railOn.value &&
+        _signals.railPanel.value == RailPanel.bookmarks) {
+      _signals.railOn.value = false;
       return;
     }
-    setState(() {
-      _panel = RailPanel.bookmarks;
-      _railOn = true;
-    });
+    _signals.railPanel.value = RailPanel.bookmarks;
+    _signals.railOn.value = true;
     unawaited(_loadOutline());
   }
 
@@ -1792,7 +1803,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     /* lot 311: the marks undo answers first, the page operations
        walk when the stack of the marks is empty */
     if (d.marks.canUndo) {
-      setState(() => d.marks.undo());
+      d.marks.undo();
+      _notifyMarks();
       pdfViewLog('v2 undoMark: ${d.marks.count} marks left');
       return;
     }
@@ -1804,7 +1816,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final d = _doc;
     if (d == null) return;
     if (d.marks.canRedo) {
-      setState(() => d.marks.redo());
+      d.marks.redo();
+      _notifyMarks();
       pdfViewLog('v2 redoMark: ${d.marks.count} marks');
       return;
     }
@@ -1837,12 +1850,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     var n = name.trim();
     if (n.isEmpty) n = annotAuthor();
     if (n == _author) return;
-    setState(() {
-      _author = n;
-      for (final d in _docs) {
-        d.marks.author = n;
-      }
-    });
+    _author = n;
+    for (final d in _docs) {
+      d.marks.author = n;
+    }
+    _notifyMarks();
     _authorTimer?.cancel();
     _authorTimer = Timer(const Duration(milliseconds: 600), () {
       unawaited(SharedPreferences.getInstance()
@@ -1851,18 +1863,19 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     pdfViewLog('v2 annot author set');
   }
 
-  // ------------------------------------------------------ snapshot
-
-  PdfEditorViewState _snapshot(bool dark) {
+  /* lot 328: the digests of the observables. After every mutation
+     of a store the screen rebuilds the digest, the zones that
+     watch it rebuild alone, the whole window never pays for a
+     mark that moved one page. */
+  EditorMarks _marksDigest() {
     final d = _doc;
     final ms = d?.marks.marks;
-    return PdfEditorViewState(
-      busy: _busy,
-      hasDocument: d != null,
-      documentPath: d?.path,
-      pageCount: d?.pageCount ?? 0,
-      selectedCount: d == null ? 0 : selectedCountOf(d.sel),
-      pageSelected: d?.sel ?? const [],
+    return EditorMarks(
+      count: d?.marks.count ?? 0,
+      /* lot 318: the undo and redo of BOTH stacks answer the
+         buttons: the marks first, the page operations behind */
+      canUndo: d != null && (d.marks.canUndo || d.pageUndo.canUndo),
+      canRedo: d != null && (d.marks.canRedo || d.pageUndo.canRedo),
       /* lot 320: the marks of the tab walk in as the comment rows
          of the rail panel, the panel filters them and opens them */
       comments: [
@@ -1877,29 +1890,70 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
               color: ms[i].color,
             ),
       ],
-      marksCount: d?.marks.count ?? 0,
-      /* lot 318: the undo and redo of BOTH stacks answer the
-         buttons: the marks first, the page operations behind */
-      canUndo: d != null && (d.marks.canUndo || d.pageUndo.canUndo),
-      canRedo: d != null && (d.marks.canRedo || d.pageUndo.canRedo),
+    );
+  }
+
+  /// Lot 328: rebuilds the marks digest after a store mutation.
+  void _notifyMarks() => _signals.marks.value = _marksDigest();
+
+  /// Lot 328: rebuilds the page selection digest of the rail.
+  void _notifySelection() {
+    final d = _doc;
+    _signals.selection.value = EditorSelection(
+      flags: d?.sel ?? const [],
+      count: d == null ? 0 : selectedCountOf(d.sel),
+    );
+  }
+
+  /* lot 328: after a lifecycle walk ( an open, a close, a page
+     operation, a tab switch ) the signals read the stores again,
+     the zones and the screen stay honest with one another */
+  void _syncFromDoc() {
+    final d = _doc;
+    _signals.page.value = d?.currentPage ?? 1;
+    _notifySelection();
+    _notifyMarks();
+  }
+
+  // ------------------------------------------------------ snapshot
+
+  PdfEditorViewState _snapshot(bool dark) {
+    final d = _doc;
+    /* lot 328: the interaction fields read the signals ( the
+       digests answer the marks and the selection ), the lifecycle
+       fields stay with the screen */
+    final marks = _signals.marks.value;
+    final sel = _signals.selection.value;
+    return PdfEditorViewState(
+      busy: _busy,
+      hasDocument: d != null,
+      documentPath: d?.path,
+      pageCount: d?.pageCount ?? 0,
+      selectedCount: sel.count,
+      pageSelected: sel.flags,
+      comments: marks.comments,
+      marksCount: marks.count,
+      canUndo: marks.canUndo,
+      canRedo: marks.canRedo,
       recentPaths: _recents,
       canMakeDefault: !kIsWeb && Platform.isWindows,
-      searchOpen: _searchOn,
-      outlineOpen: _railOn && _panel == RailPanel.bookmarks,
-      railOpen: _railOn,
-      viewMode: _layout,
-      formatVisible: d != null && _tool != 'select',
+      searchOpen: _signals.searchOn.value,
+      outlineOpen: _signals.railOn.value &&
+          _signals.railPanel.value == RailPanel.bookmarks,
+      railOpen: _signals.railOn.value,
+      viewMode: _signals.layout.value,
+      formatVisible: d != null && _signals.tool.value != 'select',
       dpi: _dpi,
       quality: _quality,
-      activeTool: _tool,
+      activeTool: _signals.tool.value,
       docName: d == null ? null : _docLabel(d.name),
       modified: d != null && docHasUnsavedChanges(
             modified: d.modified,
             marksCount: d.marks.count,
             savedMarks: d.savedMarks,
           ),
-      zoomPercent: _zoom,
-      currentPage: d?.currentPage ?? 1,
+      zoomPercent: _signals.zoom.value,
+      currentPage: _signals.page.value,
       fileSizeLabel: d?.sizeLabel ?? '',
       isProtected: d?.isProtected ?? false,
       interfaceLang: widget.translator.language,
@@ -1919,9 +1973,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         translator: widget.translator,
         dark: dark,
         state: state,
+        signals: _signals,
         actions: this,
-        ribbonTab: _tab,
-        onSelectRibbonTab: (t) => setState(() => _tab = t),
+        onSelectRibbonTab: (t) => _signals.tab.value = t,
         onOpenFile: () => setState(() => _backstage = true),
         backstageOpen: _backstage,
         docs: [
@@ -1940,48 +1994,18 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             )
         ],
         activeDoc: _active,
-        onSelectDoc: (i) => setState(() { _active = i; _editingText = false; }),
+        onSelectDoc: (i) {
+          setState(() => _active = i);
+          _signals.editingText.value = false;
+          _syncFromDoc();
+        },
         onCloseDoc: (i) => unawaited(_closeDocAt(i)),
         onAddDoc: open,
-        railOn: _railOn,
-        railPanel: _panel,
-        onSelectPanel: (p) => setState(() => _panel = p),
+        onSelectPanel: (p) => _signals.railPanel.value = p,
         onToggleRail: toggleRail,
-        /* lot 325: the click log of the stage: every press tells
-           its window coordinates, the overlay says the rest ( the
-           page, the tool, what the layer hit ), debug runs alone */
-        viewer: Stack(children: [
-          Listener(
-            onPointerDown: (e) => pdfViewLog(
-                'pointer down window ${e.position.dx.round()}'
-                ' ${e.position.dy.round()}'),
-            child: PdfViewer(
-              translator: widget.translator,
-              dark: dark,
-              layout: _layout,
-              zoomPercent: _zoom,
-              pageCount: state.pageCount,
-              currentPage: state.currentPage,
-              onPage: goToPage,
-              pageOf: _pageOf,
-              onOpen: open,
-              pageSizeOf: _doc == null ? null : _pageSizeOf,
-            ),
-          ),
-          if (_searchOn)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SearchPanel(
-                dark: dark,
-                translator: widget.translator,
-                onSearch: _search,
-                onGo: goToPage,
-                onClose: toggleSearch,
-              ),
-            ),
-        ]),
+        /* lot 325: the click log of the stage lives inside the
+           zone of the viewer ( lot 328 ) */
+        viewer: _viewerZone(state, dark),
         outlineRows: _outline,
         onOutlineGo: goToPage,
         /* lot 320: a comment row walks the stage to its page and
@@ -1990,7 +2014,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           goToPage(page);
           final d = _doc;
           if (d == null) return;
-          setState(() => d.marks.selected = mark);
+          d.marks.selected = mark;
+          _notifyMarks();
         },
         onDragWindow: kDesktopWindow
             ? () => unawaited(windowManager.startDragging())
@@ -2012,6 +2037,56 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         ),
       );
     });
+  }
+
+  /* lot 328: the stage zone, the only place of the shell that
+     answers the zoom, the layout and the walk of the pages: the
+     subscriber rebuilds alone, the ribbon never hears about it */
+  Widget _viewerZone(PdfEditorViewState state, bool dark) {
+    final s = _signals;
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        s.zoom,
+        s.layout,
+        s.page,
+        s.marks,
+        s.editingText,
+        s.searchOn,
+        s.tool,
+      ]),
+      builder: (context, _) => Stack(children: [
+        Listener(
+          onPointerDown: (e) => pdfViewLog(
+              'pointer down window ${e.position.dx.round()}'
+              ' ${e.position.dy.round()}'),
+          child: PdfViewer(
+            translator: widget.translator,
+            dark: dark,
+            layout: s.layout.value,
+            zoomPercent: s.zoom.value,
+            pageCount: state.pageCount,
+            currentPage: s.page.value,
+            onPage: goToPage,
+            pageOf: _pageOf,
+            onOpen: open,
+            pageSizeOf: _doc == null ? null : _pageSizeOf,
+          ),
+        ),
+        if (s.searchOn.value)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SearchPanel(
+              dark: dark,
+              translator: widget.translator,
+              onSearch: _search,
+              onGo: goToPage,
+              onClose: toggleSearch,
+            ),
+          ),
+      ]),
+    );
   }
 
   /// The real size of a 1-based page in PDF points, the A4 box
@@ -2096,7 +2171,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (d == null || client == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final scale = 1.2 * _zoom / 100.0;
+    final scale = 1.2 * _signals.zoom.value / 100.0;
     final rendered = _RenderedPage(
         client: client,
         path: d.path,
@@ -2118,77 +2193,85 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         page: page,
         pdfW: size[0],
         pdfH: size[1],
-        tool: _tool,
+        tool: _signals.tool.value,
         marks: d.marks.ofPage(page),
         selected: d.marks.selectedOnPage(page),
         multi: d.marks.multiOnPage(page),
         /* lot 300: the Ctrl tap toggles the mark in the Ctrl
            selection, the whole set moves, copies and drops at
            once */
-        onToggleSelect: (i) => setState(() {
-              d.marks.toggleMultiOnPage(page, i);
-              _editingText = false;
-            }),
-        textEditing: _editingText,
+        onToggleSelect: (i) {
+          d.marks.toggleMultiOnPage(page, i);
+          _signals.editingText.value = false;
+          _notifyMarks();
+        },
+        textEditing: _signals.editingText.value,
         translator: widget.translator,
         onStyleText: (start, end, text, delta) {
           /* lot 316: the format bar of the inline editor styles
              the range of the selection, the words and the style
              land ONE undo op */
           if (d.marks.styleSelectedText(text, start, end, delta)) {
-            setState(() {});
+            _notifyMarks();
             pdfViewLog('v2 mark styled on page $page');
           }
         },
         onAdd: (m) {
-          setState(() => d.marks.add(m));
+          d.marks.add(m);
+          _notifyMarks();
           pdfViewLog('v2 mark ${m.type.name} on page $page');
         },
         onEraseAt: (x, y) {
           if (d.marks.eraseAt(x, y)) {
-            setState(() {});
+            _notifyMarks();
             pdfViewLog('v2 mark erased on page $page');
           }
         },
-        onSelect: (i) => setState(() {
+        onSelect: (i) {
           d.marks.selectOnPage(page, i);
-          _editingText = false;
-        }),
-        onMoveSelected: (dx, dy) =>
-            setState(() => d.marks.moveSelected(dx, dy)),
+          _signals.editingText.value = false;
+          _notifyMarks();
+        },
+        onMoveSelected: (dx, dy) {
+          d.marks.moveSelected(dx, dy);
+          _notifyMarks();
+        },
         /* lot 298: the text box lands on the page at once, its
            words walk inline inside its box, the double tap of any
            other object opens its info dialog */
         onTextAt: (x, y, w, h) {
-          setState(() {
-            d.marks.add(PdfMarkModel(
-                type: PdfMarkType.typewriter,
-                page: page,
-                x: x,
-                y: y,
-                w: w,
-                h: h));
-            _editingText = true;
-          });
+          d.marks.add(PdfMarkModel(
+              type: PdfMarkType.typewriter,
+              page: page,
+              x: x,
+              y: y,
+              w: w,
+              h: h));
+          _signals.editingText.value = true;
+          _notifyMarks();
           pdfViewLog('v2 text mark on page $page');
         },
-        onEditText: () => setState(() => _editingText = true),
-        onResizeSelected: (x, y, w, h, pts) =>
-            setState(() => d.marks.resizeSelected(x, y, w, h, pts)),
+        onEditText: () => _signals.editingText.value = true,
+        onResizeSelected: (x, y, w, h, pts) {
+          d.marks.resizeSelected(x, y, w, h, pts);
+          _notifyMarks();
+        },
         /* lot 298: the drag of a move or a grab handle brackets
            itself, the release pushes one undo op for the whole
            gesture */
         onGestureStart: () => d.marks.beginGesture(),
-        onGestureEnd: () => d.marks.endGesture(),
+        onGestureEnd: () {
+          d.marks.endGesture();
+          _notifyMarks();
+        },
         onCommitText: (text) {
-          setState(() {
-            _editingText = false;
-            if (text.isEmpty) {
-              d.marks.removeSelected();
-            } else {
-              d.marks.updateSelectedText(text);
-            }
-          });
+          _signals.editingText.value = false;
+          if (text.isEmpty) {
+            d.marks.removeSelected();
+          } else {
+            d.marks.updateSelectedText(text);
+          }
+          _notifyMarks();
           pdfViewLog('v2 text mark committed on page $page');
         },
         onOpenMarkInfo: () => _openMarkInfo(d),
@@ -2244,7 +2327,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       ),
     );
     if (text == null || !mounted) return;
-    setState(() => d.marks.updateSelectedText(text));
+    d.marks.updateSelectedText(text);
+    _notifyMarks();
     pdfViewLog('v2 mark info edited on page ${m.page}');
   }}
 

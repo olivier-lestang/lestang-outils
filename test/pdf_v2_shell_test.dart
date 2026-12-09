@@ -8,11 +8,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/pdf_editor_v2/editor_signals.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2.dart';
 import 'package:lestang_outils/pdf_editor_v2/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/pdf_editor_v2/rail/side_rail.dart';
 import 'package:lestang_outils/pdf_editor_v2/rail/thumbnails_panel.dart';
+import 'package:lestang_outils/pdf_editor_v2/ribbon/pdf_ribbon.dart';
 import 'package:lestang_outils/pdf_editor_v2/shell/pdf_editor_shell.dart';
+import 'package:lestang_outils/pdf_editor_v2/statusbar/pdf_statusbar.dart';
 import 'package:lestang_outils/pdf_editor_v2/viewer/pdf_viewer.dart';
 
 class _FakeActions implements PdfEditorActions {
@@ -171,13 +174,14 @@ void main() {
     final a = _FakeActions();
     await _wide(tester);
     final s = _state(hasDoc: false);
+    final sig = EditorSignals();
 
     await tester.pumpWidget(_host(PdfEditorShell(
       translator: tr,
       dark: false,
       state: s,
+      signals: sig,
       actions: a,
-      ribbonTab: PdfRibbonTab.home,
       onSelectRibbonTab: (_) {},
       onOpenFile: () {},
       backstageOpen: false,
@@ -186,8 +190,6 @@ void main() {
       onSelectDoc: (_) {},
       onCloseDoc: (_) {},
       onAddDoc: () {},
-      railOn: true,
-      railPanel: RailPanel.thumbnails,
       onSelectPanel: (_) {},
       onToggleRail: a.toggleRail,
       viewer: _viewer(tr, s),
@@ -211,13 +213,14 @@ void main() {
     /* zoom 25 %: the three pages fit the viewport, the lazy list
        builds them all */
     final s = _state(hasDoc: true, zoom: 25);
+    final sig = EditorSignals(zoom: 25);
 
     await tester.pumpWidget(_host(PdfEditorShell(
       translator: tr,
       dark: false,
       state: s,
+      signals: sig,
       actions: a,
-      ribbonTab: PdfRibbonTab.home,
       onSelectRibbonTab: (_) {},
       onOpenFile: () {},
       backstageOpen: false,
@@ -228,8 +231,6 @@ void main() {
       onSelectDoc: (_) {},
       onCloseDoc: (_) {},
       onAddDoc: () {},
-      railOn: true,
-      railPanel: RailPanel.thumbnails,
       onSelectPanel: (_) {},
       onToggleRail: a.toggleRail,
       viewer: _viewer(tr, s),
@@ -278,13 +279,14 @@ void main() {
     final a = _FakeActions();
     await _wide(tester);
     final s = _state(hasDoc: true, zoom: 25);
+    final sig = EditorSignals(zoom: 25);
 
     await tester.pumpWidget(_host(PdfEditorShell(
       translator: tr,
       dark: false,
       state: s,
+      signals: sig,
       actions: a,
-      ribbonTab: PdfRibbonTab.home,
       onSelectRibbonTab: (_) {},
       onOpenFile: () {},
       backstageOpen: false,
@@ -293,8 +295,6 @@ void main() {
       onSelectDoc: (_) {},
       onCloseDoc: (_) {},
       onAddDoc: () {},
-      railOn: true,
-      railPanel: RailPanel.thumbnails,
       onSelectPanel: (_) {},
       onToggleRail: a.toggleRail,
       viewer: _viewer(tr, s),
@@ -326,13 +326,14 @@ void main() {
     final a = _FakeActions();
     await _wide(tester);
     final s = _state(hasDoc: true);
+    final sig = EditorSignals(railOn: false);
 
     await tester.pumpWidget(_host(PdfEditorShell(
       translator: tr,
       dark: false,
       state: s,
+      signals: sig,
       actions: a,
-      ribbonTab: PdfRibbonTab.home,
       onSelectRibbonTab: (_) {},
       onOpenFile: () {},
       backstageOpen: true,
@@ -341,8 +342,6 @@ void main() {
       onSelectDoc: (_) {},
       onCloseDoc: (_) {},
       onAddDoc: () {},
-      railOn: false,
-      railPanel: RailPanel.thumbnails,
       onSelectPanel: (_) {},
       onToggleRail: a.toggleRail,
       viewer: _viewer(tr, s),
@@ -362,8 +361,8 @@ void main() {
       translator: tr,
       dark: false,
       state: s,
+      signals: sig,
       actions: a,
-      ribbonTab: PdfRibbonTab.home,
       onSelectRibbonTab: (_) {},
       onOpenFile: () {},
       backstageOpen: false,
@@ -372,8 +371,6 @@ void main() {
       onSelectDoc: (_) {},
       onCloseDoc: (_) {},
       onAddDoc: () {},
-      railOn: false,
-      railPanel: RailPanel.thumbnails,
       onSelectPanel: (_) {},
       onToggleRail: a.toggleRail,
       viewer: _viewer(tr, s),
@@ -383,5 +380,52 @@ void main() {
     await tester.tap(find.byType(RailShowButton));
     await tester.pump();
     expect(a.calls, contains('rail'));
+  });
+
+  /* lot 328: the retained UI. A walk of the zoom rebuilds the
+     status bar alone, the ribbon keeps the state it was built
+     with: every zone subscribes to the aspects it draws */
+  testWidgets('a zoom walk never rebuilds the ribbon', (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    await _wide(tester);
+    final s = _state(hasDoc: true);
+    final sig = EditorSignals();
+
+    await tester.pumpWidget(_host(PdfEditorShell(
+      translator: tr,
+      dark: false,
+      state: s,
+      signals: sig,
+      actions: a,
+      onSelectRibbonTab: (_) {},
+      onOpenFile: () {},
+      backstageOpen: false,
+      docs: const [DocTabData('/tmp/contrat.pdf', 'contrat.pdf')],
+      activeDoc: 0,
+      onSelectDoc: (_) {},
+      onCloseDoc: (_) {},
+      onAddDoc: () {},
+      onSelectPanel: (_) {},
+      onToggleRail: a.toggleRail,
+      viewer: _viewer(tr, s),
+      onDragWindow: null,
+    )));
+    await tester.pump();
+
+    sig.zoom.value = 250;
+    await tester.pump();
+
+    /* the status bar follows the walk of the slider, the ribbon
+       never heard about it ( it kept the state of its build ) */
+    expect(
+        tester
+            .widget<PdfStatusBar>(find.byType(PdfStatusBar))
+            .state
+            .zoomPercent,
+        250);
+    expect(
+        tester.widget<PdfRibbon>(find.byType(PdfRibbon)).state.zoomPercent,
+        100);
   });
 }
