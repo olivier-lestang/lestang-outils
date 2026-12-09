@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "Text colour",
   "pdf-v2-comments-search": "Search the comments…",
   "pdf-v2-comments-none": "No comments",
-  "pdf-v2-comments-none-found": "No comment matches"
+  "pdf-v2-comments-none-found": "No comment matches",
+  "pdf-v2-draft-found-title": "Recover the draft?",
+  "pdf-v2-draft-found-body": "An unsaved draft of \"{name}\" was found. Do you want to recover its annotations?",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "Recover the draft"
 }

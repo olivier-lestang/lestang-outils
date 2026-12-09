@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "Couleur du texte",
   "pdf-v2-comments-search": "Rechercher dans les commentaires…",
   "pdf-v2-comments-none": "Aucun commentaire",
-  "pdf-v2-comments-none-found": "Aucun commentaire ne correspond"
+  "pdf-v2-comments-none-found": "Aucun commentaire ne correspond",
+  "pdf-v2-draft-found-title": "Récupérer le brouillon ?",
+  "pdf-v2-draft-found-body": "Un brouillon non enregistré de « {name} » a été retrouvé. Voulez-vous récupérer ses annotations ?",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "Récupérer le brouillon"
 }

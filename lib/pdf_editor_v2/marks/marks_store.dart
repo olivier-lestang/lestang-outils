@@ -175,6 +175,12 @@ class MarksStore {
 
   bool get canRedo => _redo.isNotEmpty;
 
+  /// Lot 321: the depth of the undo and redo stacks, the draft
+  /// timer reads them to skip the writes nothing changed.
+  int get opsCount => _ops.length;
+
+  int get redoCount => _redo.length;
+
   /* lot 298: the overlay brackets a drag with these two, the
      per pixel updates ride without an op and the release pushes
      the whole gesture as one */

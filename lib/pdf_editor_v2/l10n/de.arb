@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "Textfarbe",
   "pdf-v2-comments-search": "In den Kommentaren suchen…",
   "pdf-v2-comments-none": "Keine Kommentare",
-  "pdf-v2-comments-none-found": "Kein Kommentar stimmt überein"
+  "pdf-v2-comments-none-found": "Kein Kommentar stimmt überein",
+  "pdf-v2-draft-found-title": "Entwurf wiederherstellen?",
+  "pdf-v2-draft-found-body": "Ein ungespeicherter Entwurf von „{name}“ wurde gefunden. Möchten Sie seine Anmerkungen wiederherstellen?",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "Entwurf wiederherstellen"
 }

@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "文本颜色",
   "pdf-v2-comments-search": "搜索注释…",
   "pdf-v2-comments-none": "暂无注释",
-  "pdf-v2-comments-none-found": "没有匹配的注释"
+  "pdf-v2-comments-none-found": "没有匹配的注释",
+  "pdf-v2-draft-found-title": "恢复草稿？",
+  "pdf-v2-draft-found-body": "找到了“{name}”的未保存草稿。要恢复其注释吗？",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "恢复草稿"
 }

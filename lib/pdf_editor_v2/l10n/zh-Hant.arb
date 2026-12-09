@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "文字顏色",
   "pdf-v2-comments-search": "搜尋註解…",
   "pdf-v2-comments-none": "暫無註解",
-  "pdf-v2-comments-none-found": "沒有符合的註解"
+  "pdf-v2-comments-none-found": "沒有符合的註解",
+  "pdf-v2-draft-found-title": "復原草稿？",
+  "pdf-v2-draft-found-body": "找到「{name}」的未儲存草稿。要復原其註解嗎？",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "復原草稿"
 }

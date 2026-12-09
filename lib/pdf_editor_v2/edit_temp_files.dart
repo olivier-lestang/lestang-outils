@@ -12,6 +12,8 @@ import 'dart:io';
 
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 
+import 'draft_files.dart' show isStaleDraft;
+
 /// Lot 311: the prefix of the temp files of the page walks, the
 /// original file of the user never wears it.
 const String kEditTempPrefix = 'lestang-v2-edit-';
@@ -45,9 +47,11 @@ bool isStaleEditTemp(String name, DateTime modified, DateTime now,
 
 /// Lot 317: the startup purge. Every stale temp of the system
 /// folder walks off the disk ( the orphans a crash left behind ),
-/// the count answers. The walk never throws: a locked or missing
-/// file stays for the next start, a broken folder answers the log
-/// alone. The io stays here, the screen only asks once.
+/// the count answers. Lot 321 adds the stale drafts of the same
+/// window, one walk clears both. The walk never throws: a locked
+/// or missing file stays for the next start, a broken folder
+/// answers the log alone. The io stays here, the screen only asks
+/// once.
 Future<int> purgeEditTemps(
     {Duration maxAge = const Duration(hours: 24), DateTime? now}) async {
   final at = now ?? DateTime.now();
@@ -57,8 +61,11 @@ Future<int> purgeEditTemps(
       if (e is! File) continue;
       final name = e.uri.pathSegments.last;
       try {
-        if (!isStaleEditTemp(name, await e.lastModified(), at,
-            maxAge: maxAge)) {
+        /* lot 321: one read of the stats, the edit temps and the
+           drafts share the walk and the window */
+        final modified = await e.lastModified();
+        if (!isStaleEditTemp(name, modified, at, maxAge: maxAge) &&
+            !isStaleDraft(name, modified, at, maxAge: maxAge)) {
           continue;
         }
         await e.delete();

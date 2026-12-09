@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "文字の色",
   "pdf-v2-comments-search": "コメントを検索…",
   "pdf-v2-comments-none": "コメントはありません",
-  "pdf-v2-comments-none-found": "一致するコメントはありません"
+  "pdf-v2-comments-none-found": "一致するコメントはありません",
+  "pdf-v2-draft-found-title": "下書きを復元しますか？",
+  "pdf-v2-draft-found-body": "「{name}」の未保存の下書きが見つかりました。注釈を復元しますか？",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "下書きを復元"
 }

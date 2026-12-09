@@ -46,6 +46,8 @@ import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
     show PdfPrintSelectionDialog;
 import 'package:lestang_outils/pdf_editor_v2/close_confirm.dart'
     show docHasUnsavedChanges, showCloseConfirm;
+import 'package:lestang_outils/pdf_editor_v2/draft_files.dart'
+    show deleteDraft, draftExists, draftPathOf, writeDraft;
 import 'package:lestang_outils/pdf_editor_v2/edit_temp_files.dart'
     show deleteEditTempFile, isEditTempFile, purgeEditTemps;
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
@@ -170,6 +172,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /// rests ).
   Timer? _authorTimer;
 
+  /// Lot 321: the automatic draft. The timer walks every half
+  /// minute, the key of the last write ( path and stacks ) skips
+  /// the walks nothing changed.
+  Timer? _draftTimer;
+  String? _draftKey;
+
   double _viewW = 1200;
   double _viewH = 800;
 
@@ -195,6 +203,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        at the start ( older than a day, the temps another window
        holds stay ), the walk never blocks the boot */
     unawaited(purgeEditTemps());
+    /* lot 321: the draft timer walks every half minute, the
+       annotated bytes of a modified tab reach a temp file, a
+       crash costs seconds of work instead of the session */
+    _draftTimer = Timer.periodic(
+        const Duration(seconds: 30), (_) => unawaited(_autosaveDraft()));
     unawaited(SharedPreferences.getInstance().then((sp) {
       if (!mounted) return;
       setState(() {
@@ -344,6 +357,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _authorTimer?.cancel();
+    _draftTimer?.cancel();
+    /* lot 321: the drafts stay on the disk here: the walk of a
+       crash needs them at the next start, a clean leave deletes
+       them with its save or its close */
     /* lot 311: the temps of the page walks drop with the screen:
        the history of every tab deletes its snapshots, the file
        the tab holds deletes when it wears the prefix too, the
@@ -419,7 +436,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _busy = false;
       });
       _remember(path);
-      unawaited(_importAnnots(doc));
+      /* lot 321: a draft of a past session answers the reopened
+         document first, one import answers either way: a yes
+         reads the draft ( it holds every mark, the ones the file
+         carries too ), a no walks back to the plain file */
+      unawaited(_openAnnots(doc));
       pdfViewLog('opened $path ( ${wdoc.pageCount} pages )');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -433,10 +454,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      read runs in a background isolate, the seats ride along so
      the save drops them before it writes the marks back. A
      failed import ( encrypted file, exotic structure ) stays
-     silent, the document opens plain. */
-  Future<void> _importAnnots(_V2Doc d) async {
+     silent, the document opens plain. Lot 321: [from] answers
+     the recovery of a draft, the walk reads that file instead
+     while the marks land as unsaved ones ( the pastille and the
+     save of the tab react as usual ). */
+  Future<void> _importAnnots(_V2Doc d, {String? from}) async {
     try {
-      final src = await File(d.path).readAsBytes();
+      final src = await File(from ?? d.path).readAsBytes();
       /* lot 302: the /Rotate of every page rides along, the marks
          land in the display frame the worker reports. Lot 306: the
          origin of the box of the page rides along too, a page
@@ -487,6 +511,81 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     } catch (e) {
       pdfViewLog('v2 annot import skipped: $e');
     }
+  }
+
+  /* lot 321: the automatic draft. The timer asks every half
+     minute: a tab without unsaved marks answers nothing, the
+     key of the last write ( the path and the five depths ) skips
+     the walk of an idle session, a weak machine never pays twice
+     for the same state. The annotated bytes reach a temp file of
+     the draft module, the original of the user never hears about
+     it, the io never throws. The draft keys on the path the tab
+     holds: after a page operation the path becomes a temp, the
+     draft of the old path walks out with the purge of a day. */
+  Future<void> _autosaveDraft() async {
+    final d = _doc;
+    if (d == null || _busy || d.marks.count == 0) return;
+    if (!docHasUnsavedChanges(
+      modified: d.modified,
+      marksCount: d.marks.count,
+      savedMarks: d.savedMarks,
+    )) {
+      return;
+    }
+    final key = '${d.path}|${d.marks.count}|${d.marks.opsCount}|'
+        '${d.marks.redoCount}|${d.pageUndo.undoCount}|'
+        '${d.pageUndo.redoCount}';
+    if (key == _draftKey) return;
+    try {
+      final bytes = await _annotatedBytes(d);
+      if (bytes == null) return;
+      await writeDraft(draftPathOf(d.path), bytes);
+      _draftKey = key;
+      pdfViewLog('v2 draft saved ( ${d.marks.count} marks )');
+    } catch (e) {
+      pdfViewLog('v2 draft save failed: $e');
+    }
+  }
+
+  /* lot 321: the boot of the annotations. A draft of a past
+     session answers the reopened document first: a yes imports
+     the marks of the draft as unsaved ones ( the pastille
+     reacts, the save writes them natively ), a no deletes the
+     draft, the plain file answers in both cases where the
+     draft says nothing. The offer never blocks the boot, the
+     question never asks twice for the same file. */
+  Future<void> _openAnnots(_V2Doc d) async {
+    final draft = draftPathOf(d.path);
+    if (await draftExists(draft)) {
+      final t = widget.translator;
+      final go = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          title: Text(t('pdf-v2-draft-found-title')),
+          content:
+              Text(t('pdf-v2-draft-found-body').replaceFirst('{name}', d.name)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: Text(t('cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(c).pop(true),
+              child: Text(t('pdf-v2-draft-recover')),
+            ),
+          ],
+        ),
+      );
+      if (go == true) {
+        await _importAnnots(d, from: draft);
+        await deleteDraft(draft);
+        pdfViewLog('v2 draft recovered for ${d.path}');
+        return;
+      }
+      await deleteDraft(draft);
+    }
+    await _importAnnots(d);
   }
 
   /// The password dialog of a protected document ( lot 291 ): the
@@ -557,6 +656,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        history and the file it holds when it wears the prefix */
     d.pageUndo.dispose();
     if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
+    /* lot 321: the closed tab takes its draft along, a save or a
+       confirm close ends the story */
+    unawaited(deleteDraft(draftPathOf(d.path)));
     if (!mounted) return;
     setState(() {
       final wasActive = _active == i;
@@ -1082,6 +1184,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       final ok = await saveBytes(suggestedName, bytes);
       if (ok) {
         pdfViewLog('v2 save: ${d.path} -> $suggestedName');
+        /* lot 321: a save tells the draft its work is done, the
+           next edit starts a new story */
+        unawaited(deleteDraft(draftPathOf(d.path)));
+        _draftKey = null;
         if (mounted) {
           setState(() {
             d.modified = false;
