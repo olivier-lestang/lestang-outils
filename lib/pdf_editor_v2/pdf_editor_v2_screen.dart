@@ -1875,18 +1875,26 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         railPanel: _panel,
         onSelectPanel: (p) => setState(() => _panel = p),
         onToggleRail: toggleRail,
+        /* lot 325: the click log of the stage: every press tells
+           its window coordinates, the overlay says the rest ( the
+           page, the tool, what the layer hit ), debug runs alone */
         viewer: Stack(children: [
-          PdfViewer(
-            translator: widget.translator,
-            dark: dark,
-            layout: _layout,
-            zoomPercent: _zoom,
-            pageCount: state.pageCount,
-            currentPage: state.currentPage,
-            onPage: goToPage,
-            pageOf: _pageOf,
-            onOpen: open,
-            pageSizeOf: _doc == null ? null : _pageSizeOf,
+          Listener(
+            onPointerDown: (e) => pdfViewLog(
+                'pointer down window ${e.position.dx.round()}'
+                ' ${e.position.dy.round()}'),
+            child: PdfViewer(
+              translator: widget.translator,
+              dark: dark,
+              layout: _layout,
+              zoomPercent: _zoom,
+              pageCount: state.pageCount,
+              currentPage: state.currentPage,
+              onPage: goToPage,
+              pageOf: _pageOf,
+              onOpen: open,
+              pageSizeOf: _doc == null ? null : _pageSizeOf,
+            ),
           ),
           if (_searchOn)
             Positioned(
@@ -1979,7 +1987,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             d.sizes[page - 1].length >= 2
         ? d.sizes[page - 1]
         : [595.0, 842.0];
-    return Stack(children: [
+    /* lot 325: each page keeps its own raster layer: the hover and
+       the drag of the marks repaint the overlay alone, the page
+       bitmap behind stays cached */
+    return RepaintBoundary(
+        child: Stack(children: [
       rendered,
       Positioned.fill(child: MarksOverlay(
         page: page,
@@ -2060,7 +2072,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         },
         onOpenMarkInfo: () => _openMarkInfo(d),
       )),
-    ]);
+    ]));
   }
 
   /* Lot 287, lot 295, lot 298: the words of a text box walk

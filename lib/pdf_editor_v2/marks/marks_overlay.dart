@@ -21,6 +21,7 @@ import 'package:lestang_outils/core/l10n.dart' show Translator;
 import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
     show PdfRunStyleDelta, runsStyleInRange;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
 
 import '../editor_style.dart';
 import 'marks_store.dart';
@@ -723,13 +724,23 @@ class _MarksOverlayState extends State<MarksOverlay> {
   }
 
   void _onTapUp(TapUpDetails d) {
+    final x = _px(d.localPosition), y = _py(d.localPosition);
+    /* lot 325: every tap tells what the layer understands: the
+       page, the spot in view pixels and PDF points, the tool and
+       the in-app marks it can reach. The annotations of the file
+       live inside the rendered bitmap, they never show here: the
+       log says so when a click lands on a stamp of the file and
+       nothing answers. */
+    pdfViewLog('tap page ${widget.page} tool ${widget.tool} view '
+        '${d.localPosition.dx.round()} ${d.localPosition.dy.round()} '
+        'pdf ${x.toStringAsFixed(1)} ${y.toStringAsFixed(1)} '
+        'in-app marks ${widget.marks.length}');
     if (widget.textEditing) {
       /* a click anywhere on the page drops the caret, the words
          commit */
       _focus.unfocus();
       return;
     }
-    final x = _px(d.localPosition), y = _py(d.localPosition);
     _lastTap = d.localPosition;
     switch (widget.tool) {
       case 'text':
@@ -760,6 +771,12 @@ class _MarksOverlayState extends State<MarksOverlay> {
             break;
           }
         }
+        /* lot 325: the tap log says what the select tool found:
+           the mark of the store answers, the stamp of the file
+           stays silent */
+        pdfViewLog(hit >= 0
+            ? 'select picks in-app mark ${hit}'
+            : 'select finds no in-app mark at the spot');
         /* lot 300: the Ctrl tap toggles the hit mark in the Ctrl
            selection, a plain tap still picks it alone */
         if (hit >= 0 && HardwareKeyboard.instance.isControlPressed &&
