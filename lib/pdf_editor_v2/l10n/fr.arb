@@ -154,6 +154,7 @@
   "pdf-file-new-name": "sans-titre.pdf",
   "pdf-annotate-help-short": "Double-cliquez une page pour l'annoter.",
   "pdf-format-note": "Les réglages de l'élément sélectionné se trouvent sur la palette de la page agrandie.",
+  "pdf-undo": "Annuler",
   "pdf-redo": "Rétablir",
   "pdf-tab-view": "Vue",
   "pdf-group-clipboard": "Presse-papiers",

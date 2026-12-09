@@ -18,6 +18,8 @@ class PdfEditorViewState {
     required this.pageCount,
     required this.selectedCount,
     required this.marksCount,
+    this.canUndo = false,
+    this.canRedo = false,
     required this.recentPaths,
     required this.canMakeDefault,
     required this.searchOpen,
@@ -59,6 +61,14 @@ class PdfEditorViewState {
 
   /// The annotation count of the current tab.
   final int marksCount;
+
+  /// Lot 318: true while the undo stacks hold a step ( the marks
+  /// first, the page operations behind them ): the undo buttons
+  /// of the ribbon and of the quick access read it.
+  final bool canUndo;
+
+  /// Lot 318: true while the redo stacks hold a step.
+  final bool canRedo;
 
   /// The recent documents, the newest first ( full paths ).
   final List<String> recentPaths;

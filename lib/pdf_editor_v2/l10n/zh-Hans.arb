@@ -154,6 +154,7 @@
   "pdf-file-new-name": "无标题.pdf",
   "pdf-annotate-help-short": "双击页面即可添加注释。",
   "pdf-format-note": "所选内容的设置位于放大页面的调色板上。",
+  "pdf-undo": "撤销",
   "pdf-redo": "重做",
   "pdf-tab-view": "视图",
   "pdf-group-clipboard": "剪贴板",

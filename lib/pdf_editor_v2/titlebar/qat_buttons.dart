@@ -80,7 +80,10 @@ class QatButtons extends StatelessWidget {
           onTap: a.open),
       QatButton(
           icon: Icons.undo,
-          tooltip: t('cancel'),
+          /* lot 318: the undo wears its own glossary entry, the
+             cancel key never translated it right ( the readers
+             answer Undo ) */
+          tooltip: t('pdf-undo'),
           palette: palette,
           enabled: canUndo,
           onTap: a.undoMark),

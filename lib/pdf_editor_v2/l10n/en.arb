@@ -154,6 +154,7 @@
   "pdf-file-new-name": "untitled.pdf",
   "pdf-annotate-help-short": "Double-click a page to annotate it.",
   "pdf-format-note": "The settings of the selected item live on the palette of the zoomed page.",
+  "pdf-undo": "Undo",
   "pdf-redo": "Redo",
   "pdf-tab-view": "View",
   "pdf-group-clipboard": "Clipboard",

@@ -154,6 +154,7 @@
   "pdf-file-new-name": "sin-titulo.pdf",
   "pdf-annotate-help-short": "Haga doble clic en una página para anotarla.",
   "pdf-format-note": "Los ajustes del elemento seleccionado están en la paleta de la página ampliada.",
+  "pdf-undo": "Deshacer",
   "pdf-redo": "Rehacer",
   "pdf-tab-view": "Vista",
   "pdf-group-clipboard": "Portapapeles",

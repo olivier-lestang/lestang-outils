@@ -154,6 +154,7 @@
   "pdf-file-new-name": "sem-titulo.pdf",
   "pdf-annotate-help-short": "Toque duas vezes numa página para anotá-la.",
   "pdf-format-note": "As definições do item selecionado ficam na paleta da página ampliada.",
+  "pdf-undo": "Desfazer",
   "pdf-redo": "Refazer",
   "pdf-tab-view": "Exibir",
   "pdf-group-clipboard": "Área de transferência",

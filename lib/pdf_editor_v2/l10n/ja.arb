@@ -154,6 +154,7 @@
   "pdf-file-new-name": "無題.pdf",
   "pdf-annotate-help-short": "ページをダブルクリックすると注釈を付けられます。",
   "pdf-format-note": "選択した要素の設定は、拡大ページのパレットにあります。",
+  "pdf-undo": "元に戻す",
   "pdf-redo": "やり直す",
   "pdf-tab-view": "ビュー",
   "pdf-group-clipboard": "クリップボード",

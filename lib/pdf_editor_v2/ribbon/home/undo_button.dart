@@ -1,4 +1,6 @@
-/* Lot 283: the b_undo button of the home ribbon tab. */
+/* Lot 283: the b_undo button of the home ribbon tab. Lot 318:
+   the undo wears its own glossary entry, the cancel key never
+   translated it right. */
 // SPDX-License-Identifier: MIT.
 
 import '../ribbon_model.dart';
@@ -7,6 +9,6 @@ import '../ribbon_model.dart';
 const homeUndo = RibbonButtonSpec(
   id: 'b_undo',
   icon: 'undo',
-  labelKey: 'cancel',
+  labelKey: 'pdf-undo',
   kind: RibbonButtonKind.stack,
 );

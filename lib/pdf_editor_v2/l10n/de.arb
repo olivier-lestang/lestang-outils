@@ -154,6 +154,7 @@
   "pdf-file-new-name": "unbenannt.pdf",
   "pdf-annotate-help-short": "Doppelklicken Sie eine Seite, um sie zu kommentieren.",
   "pdf-format-note": "Die Einstellungen des ausgewählten Elements liegen auf der Palette der vergrößerten Seite.",
+  "pdf-undo": "Rückgängig",
   "pdf-redo": "Wiederholen",
   "pdf-tab-view": "Ansicht",
   "pdf-group-clipboard": "Zwischenablage",

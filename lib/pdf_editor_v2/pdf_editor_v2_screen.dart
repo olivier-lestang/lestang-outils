@@ -1599,6 +1599,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       selectedCount: d == null ? 0 : selectedCountOf(d.sel),
       pageSelected: d?.sel ?? const [],
       marksCount: d?.marks.count ?? 0,
+      /* lot 318: the undo and redo of BOTH stacks answer the
+         buttons: the marks first, the page operations behind */
+      canUndo: d != null && (d.marks.canUndo || d.pageUndo.canUndo),
+      canRedo: d != null && (d.marks.canRedo || d.pageUndo.canRedo),
       recentPaths: _recents,
       canMakeDefault: !kIsWeb && Platform.isWindows,
       searchOpen: _searchOn,
