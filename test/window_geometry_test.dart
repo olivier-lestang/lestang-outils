@@ -1,7 +1,7 @@
 /* The geometry of the windows ( lot 199 ): the rule shared by the
    main window and the standalone PDF editor windows. Pure code, the
    test suite walks it. SPDX-License-Identifier: MIT. */
-import 'dart:ui' show Size;
+import 'dart:ui' show Rect, Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/window_setup/window_setup.dart';
