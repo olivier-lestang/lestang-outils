@@ -24,7 +24,7 @@ import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
 
 import '../editor_style.dart';
-import 'marks_store.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/marks_store.dart';
 
 /// The default box of a text mark the plain tap drops, in PDF
 /// points ( a drag draws its own box ).
@@ -775,7 +775,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
            the mark of the store answers, the stamp of the file
            stays silent */
         pdfViewLog(hit >= 0
-            ? 'select picks in-app mark ${hit}'
+            ? 'select picks in-app mark $hit'
             : 'select finds no in-app mark at the spot');
         /* lot 300: the Ctrl tap toggles the hit mark in the Ctrl
            selection, a plain tap still picks it alone */
