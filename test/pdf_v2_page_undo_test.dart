@@ -7,7 +7,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
-    show PdfMarkModel;
+    show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_editor_v2/pages/page_undo_stack.dart';
 
 /* one step of a walk: the marks stay light here, the stack never
