@@ -53,6 +53,7 @@ import 'package:lestang_outils/pdf_editor_v2/io/edit_temp_files.dart'
 import 'package:lestang_outils/pdf_editor_v2/model/editor_signals.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/side_buttons.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/rail/comment_row.dart'
     show PdfCommentRow;
@@ -286,8 +287,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     /* lot 299: Ctrl+C, Ctrl+X and Ctrl+V. The tiles the rail
        selected win over the mark of the stage, the paste answers
        the kind the last copy froze. Lot 311 adds Ctrl+Z and
-       Ctrl+Y: the marks answer first, the page operations walk
-       behind them. Lot 323 adds Ctrl+S and Ctrl+F: the save and
+       Ctrl+Y, lot 333 answers the Ctrl+Shift+Z of the other
+       hand. Lot 323 adds Ctrl+S and Ctrl+F: the save and
        the search of the stage. */
     if (!_signals.editingText.value &&
         HardwareKeyboard.instance.isControlPressed) {
@@ -304,7 +305,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         return true;
       }
       if (e.logicalKey == LogicalKeyboardKey.keyZ) {
-        undoMark();
+        /* lot 333: Ctrl+Shift+Z answers the redo as well, the
+           other hand of the keyboard rides too */
+        if (HardwareKeyboard.instance.isShiftPressed) {
+          redoMark();
+        } else {
+          undoMark();
+        }
         return true;
       }
       if (e.logicalKey == LogicalKeyboardKey.keyY) {
@@ -1985,7 +1992,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     return LayoutBuilder(builder: (context, c) {
       _viewW = c.maxWidth;
       _viewH = c.maxHeight;
-      return PdfEditorShell(
+      final shell = PdfEditorShell(
         translator: widget.translator,
         dark: dark,
         state: state,
@@ -2051,6 +2058,24 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           actions: this,
           onClose: () => setState(() => _backstage = false),
         ),
+      );
+
+      /* lot 333: the raw side buttons of the mouse ride the undo
+         and the redo over the whole window ( back walks back,
+         forward walks the traded branch again ), the same answer
+         as the Ctrl+Z and the Ctrl+Y of the keys; a mouse that
+         speaks the keyboard rides the key handler already */
+      return Listener(
+        onPointerDown: (e) {
+          if (_signals.editingText.value) return;
+          final ride = sideRideOf(e.buttons);
+          if (ride < 0) {
+            undoMark();
+          } else if (ride > 0) {
+            redoMark();
+          }
+        },
+        child: shell,
       );
     });
   }
