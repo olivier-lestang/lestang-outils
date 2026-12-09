@@ -269,6 +269,10 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
         child: GestureDetector(
           key: const ValueKey('rail-resize'),
           behavior: HitTestBehavior.opaque,
+          /* the walk counts from the press, not from the spot the
+             recognizer wakes at: the rail lands under the
+             pointer, the first pixels of the drag never vanish */
+          dragStartBehavior: DragStartBehavior.down,
           onPanStart: (d) {
             _widthAtDragStart = _width;
             _xAtDragStart = d.globalPosition.dx;

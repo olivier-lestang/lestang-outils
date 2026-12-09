@@ -102,6 +102,18 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
   @override
   void initState() {
     super.initState();
+    /* the node of the caller rides the same Escape road: the
+       gabarit wires its handler on the borrowed node the way it
+       wires its own, the handler the caller set walks after
+       whenever the road is not the Escape */
+    if (widget.focusNode != null) {
+      final prior = widget.focusNode!.onKeyEvent;
+      widget.focusNode!.onKeyEvent = (node, event) {
+        final r = _onKey(event);
+        if (r == KeyEventResult.handled) return r;
+        return prior?.call(node, event) ?? KeyEventResult.ignored;
+      };
+    }
     _focus.addListener(_onFocus);
   }
 

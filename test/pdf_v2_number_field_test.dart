@@ -227,6 +227,43 @@ void main() {
     expect(find.text(tr.t('pdf-sb-fit-width')), findsNothing);
   });
 
+  testWidgets('the zoom field cancels its typed number on Escape',
+      (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_host(Align(
+      alignment: Alignment.bottomRight,
+      child: ZoomControl(
+        translator: tr,
+        palette: editorPalette(false),
+        actions: a,
+        zoomPercent: 100,
+      ),
+    )));
+    await tester.pump();
+
+    await tester.tap(find.text('100 %'));
+    await tester.pump();
+    /* the node the zoom lends the gabarit answers the Escape the
+       way the node of the gabarit does */
+    await tester.enterText(find.byType(TextField), '99');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+
+    expect(find.text('100 %'), findsOneWidget);
+    expect(find.text('99'), findsNothing);
+    expect(a.calls.where((c) => c.startsWith('zoom')), isEmpty);
+    /* the cancel closes the panel too: the road out never
+       applied anything */
+    expect(find.text(tr.t('pdf-sb-fit-width')), findsNothing);
+  });
+
   testWidgets('the rail resizes behind its handle', (tester) async {
     final tr = Translator('fr');
     tester.view.physicalSize = const Size(1400, 900);
@@ -253,9 +290,9 @@ void main() {
     await tester.pump();
     await gesture.up();
     await tester.pump();
-    /* the drag walks the width, the small slop of the mouse eats
-       a hair of it */
+    /* the walk counts from the press ( dragStartBehavior.down ):
+       the 40 px land whole on the width */
     final w = tester.getSize(find.byType(SideRail)).width;
-    expect(w, allOf(greaterThan(230), lessThan(245)));
+    expect(w, allOf(greaterThan(235), lessThan(245)));
   });
 }

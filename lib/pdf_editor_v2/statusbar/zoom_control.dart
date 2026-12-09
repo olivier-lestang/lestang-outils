@@ -255,12 +255,18 @@ class _ZoomFieldState extends State<_ZoomField> {
               child: on ? Icon(Icons.check, size: 12, color: p.accent) : null,
             ),
             const SizedBox(width: 8),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: on ? p.accent : p.text2,
-                    fontWeight:
-                        on ? FontWeight.w600 : FontWeight.normal)),
+            /* the label yields when it cannot fit: the words of a
+               language never overflow the panel */
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: on ? p.accent : p.text2,
+                      fontWeight:
+                          on ? FontWeight.w600 : FontWeight.normal)),
+            ),
           ]),
         ),
       ),
