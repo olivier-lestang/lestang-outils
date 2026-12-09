@@ -74,7 +74,11 @@ String pdfFontResourceName(String key) {
    in the thousandths of the em, the units of the fonts of the
    PDF ), the ascent and the descent of the metrics, the box of
    the outlines. The stamper embeds it once, the pages reference
-   it by its name. */
+   it by its name. Lot 313: the ids of the glyphs walk back to
+   their code points ( the first character of a glyph wins, the
+   ligatures answer their presentation form ), the /ToUnicode of
+   the stamper reads the map, the readers search and copy the
+   text of the embedded words. */
 class PdfFontEmbed {
   final String key;
   final Uint8List ttf;
@@ -83,8 +87,10 @@ class PdfFontEmbed {
   final int ascent1000;
   final int descent1000;
   final List<int> bbox1000;
+  final Map<int, int> chars;
   const PdfFontEmbed(this.key, this.ttf, this.gids, this.width1000,
-      this.ascent1000, this.descent1000, this.bbox1000);
+      this.ascent1000, this.descent1000, this.bbox1000,
+      [this.chars = const {}]);
 }
 
 /* One parsed TrueType file: the tables the editor reads, the map
@@ -666,6 +672,15 @@ class PdfTtfFont {
     for (final gid in gids) {
       widths[gid] = advance1000(gid);
     }
+    /* lot 313: the ids back to the characters ( the ordered walk
+       keeps the first code point of every glyph ) */
+    final chars = <int, int>{};
+    final keys = charToGid.keys.toList()..sort();
+    for (final cp in keys) {
+      final gid = charToGid[cp]!;
+      if (!usedGids.contains(gid)) continue;
+      chars.putIfAbsent(gid, () => cp);
+    }
     return PdfFontEmbed(
       key,
       ttf,
@@ -674,6 +689,7 @@ class PdfTtfFont {
       (ascentUnits * 1000 / unitsPerEm).round(),
       (descentUnits * 1000 / unitsPerEm).round(),
       [for (final v in bboxUnits) (v * 1000 / unitsPerEm).round()],
+      chars,
     );
   }
 }

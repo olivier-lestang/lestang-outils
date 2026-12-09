@@ -11,9 +11,9 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291 and 311-312 answer
-    # on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312]
+    # the working branches of the lots 287-291, 311-312 and 313
+    # answer on every push too, the PC of Olivier may be off
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313]
   pull_request:
     branches: [main]
 

@@ -13,7 +13,8 @@ import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey;
+    show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey,
+        rootBundle;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytes;
@@ -36,6 +37,10 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show compressPdfTask, readPageOrigins, readPageRotations,
         stampAnnotsSaveTask;
+import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
+    show PdfTextEncoder, pdfCp1252;
+import 'package:lestang_outils/pdf_format/pdf_annots.dart'
+    show PdfAnnot;
 import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
     'print_selection_dialog.dart'
     show PdfPrintSelectionDialog;
@@ -985,11 +990,49 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        the source itself and drops them all before the marks
        write back ( ours of a previous save, the ones of a third
        party, the ones a pasted page baked in ): a save on a save
-       never doubles an annotation again */
+       never doubles an annotation again. Lot 313: the fonts of
+       the wide runs load on the root isolate, the task shapes
+       the pieces and embeds the subsets */
+    final assets = await _wideFontAssets(annots);
     return compute(stampAnnotsSaveTask, (
       src,
       [for (final a in annots) a.toMap()],
+      assets,
     ));
+  }
+
+  /* lot 313: the TrueType bytes the wide runs ask: the scan of
+     the runs walks the map of the families ( no parse, the
+     answer is static ), the root bundle loads the fonts the
+     words really need, a family the user never downloaded never
+     blocks the save ( the run keeps its gap of always, the
+     truth stays in /RC, the log tells it ) */
+  Future<Map<String, Uint8List>> _wideFontAssets(
+      List<PdfAnnot> annots) async {
+    final keys = <String>{};
+    for (final a in annots) {
+      for (final r in a.runs ?? const <Map<String, dynamic>>[]) {
+        final tx = r['tx'];
+        if (tx is! String) continue;
+        for (final cp in tx.runes) {
+          if (cp == 0x0a || pdfCp1252(cp) >= 0) continue;
+          final k = PdfTextEncoder.familyOf(cp);
+          if (k != null) keys.add(k);
+        }
+      }
+    }
+    final out = <String, Uint8List>{};
+    for (final k in keys) {
+      try {
+        final data = await rootBundle.load('assets/fonts/$k.ttf');
+        out[k] = data.buffer
+            .asUint8List(data.offsetInBytes, data.lengthInBytes);
+      } catch (_) {
+        pdfViewLog('v2 font asset missing: $k ( the wide runs keep '
+            'their truth in /RC, the appearance leaves a gap )');
+      }
+    }
+    return out;
   }
 
   /* The destination is always asked ( the shared helper of lot

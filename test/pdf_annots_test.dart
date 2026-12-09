@@ -191,6 +191,39 @@ void main() {
     expect(ap.contains('re S'), false);
   });
 
+  /* lot 313: the words outside the single byte page paint their
+     glyphs in the embedded font of the save, the resources
+     reference the family beside the faces of the base font */
+  test('the free text paints the glyphs of the embedded fonts', () {
+    final ap = buildAppearanceObject(
+      PdfAnnot(
+        subtype: PdfAnnotSubtype.freeText,
+        page: 1,
+        rect: [10, 20, 210, 60],
+        contents: '你好',
+        runs: [
+          {
+            'tx': '你好',
+            'fs': 14,
+            'c': 0x00245F,
+            'pc': [
+              [
+                {'k': 'NotoSansSC', 'g': [77, 78], 'w': 1.0},
+              ],
+            ],
+          },
+        ],
+      ),
+      fontNums: {'NotoSansSC': 42},
+    );
+    /* the glyphs read as their four hex digits, the cursor and
+       the rules walk the width of the pieces */
+    expect(ap.contains('0 0.1412 0.3725 rg BT /LsUNotoSansSC 14 '
+        'Tf 12 36.2000 Td <004d004e> Tj ET '), true);
+    /* the resources reference the embedded family of the save */
+    expect(ap.contains('/LsUNotoSansSC 42 0 R'), true);
+  });
+
   test('the map round trips', () {
     const a = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,

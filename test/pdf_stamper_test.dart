@@ -11,8 +11,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
+
+import 'pdf_fonts_test.dart' show buildTtf;
 
 /* A two page file with a classic cross reference: the resources
    live on the parent node ( the pages keep none ), the contents
@@ -228,6 +231,92 @@ void main() {
     expect(out.sublist(0, src.length), src);
     final tail = latin1.decode(out.sublist(src.length));
     expect(tail.contains('/LsUAmiri'), true);
+  });
+
+  /* lot 313: the annotations of the wide runs share the objects
+     of the embedded fonts, the appearances reference the family,
+     the /ToUnicode maps the ids back to the characters */
+  test('the wide words of the annotations paint in the embedded fonts',
+      () {
+    final src = _classic();
+    final embed = PdfFontEmbed('NotoSansSC', Uint8List(64), [77, 78],
+        {77: 500, 78: 500}, 800, -200, [0, -200, 1000, 800],
+        {77: 0x4f60, 78: 0x597d});
+    final annot = PdfAnnot(
+      subtype: PdfAnnotSubtype.freeText,
+      page: 1,
+      rect: [10, 20, 210, 60],
+      contents: '你好',
+      runs: [
+        {
+          'tx': '你好',
+          'fs': 14,
+          'c': 0x00245F,
+          'pc': [
+            [
+              {'k': 'NotoSansSC', 'g': [77, 78], 'w': 1.0},
+            ],
+          ],
+        },
+      ],
+    );
+    final out = stampAnnots(src, [annot], embeds: [embed]);
+    expect(out.sublist(0, src.length), src);
+    final tail = latin1.decode(out.sublist(src.length));
+    /* the family lands once, every appearance shares it */
+    expect(tail.contains('/Subtype /Type0'), true);
+    expect(tail.contains('/FontFile2'), true);
+    expect(tail.contains('/Encoding /Identity-H'), true);
+    /* the map of the text the readers search and copy */
+    expect(tail.contains('/ToUnicode'), true);
+    expect(tail.contains('<004d> <4f60>'), true);
+    /* the appearance paints the glyphs and names the font */
+    expect(tail.contains('0 0.1412 0.3725 rg BT /LsUNotoSansSC 14 '
+        'Tf 12 36.2000 Td <004d004e> Tj ET '), true);
+    /* the fixture keeps its objects under 8: the seats of the
+       fonts grow from 8 ( the code allocates them at pdf.size,
+       the xref holds no seat 8 ) */
+    expect(tail.contains('/LsUNotoSansSC 8 0 R'), true);
+  });
+
+  /* lot 313: the save task shapes the wide runs itself, the
+     pieces of every run read in the TrueType bytes of the
+     assets, the subset of the fixture embeds once */
+  test('the save task shapes the wide runs and embeds the subsets',
+      () {
+    final src = _classic();
+    final ttf = buildTtf({0x4f60: 77, 0x597d: 78});
+    final annot = PdfAnnot(
+      subtype: PdfAnnotSubtype.freeText,
+      page: 1,
+      rect: [10, 20, 210, 60],
+      contents: '你好',
+      /* the typewriter tells its words to the readers twice,
+         /RC rides with the runs of the save */
+      richContents: '<?xml version="1.0"?><body '
+          'xmlns="http://www.w3.org/1999/xhtml"><p dir="ltr">'
+          '<span style="font-size:14pt;color:#00245f">你好</span>'
+          '</p></body>',
+      runs: [
+        {'tx': '你好', 'fs': 14, 'c': 0x00245F},
+      ],
+    );
+    final out = stampAnnotsSaveTask((
+      src,
+      [annot.toMap()],
+      {'NotoSansSC': ttf},
+    ));
+    expect(out.sublist(0, src.length), src);
+    final tail = latin1.decode(out.sublist(src.length));
+    /* the run read its pieces, the glyphs paint in the subset */
+    expect(tail.contains('0 0.1412 0.3725 rg BT /LsUNotoSansSC 14 '
+        'Tf 12 36.2000 Td <004d004e> Tj ET '), true);
+    /* the subset of the fixture embeds once, its text maps back */
+    expect(tail.contains('/Subtype /Type0'), true);
+    expect(tail.contains('/FontFile2'), true);
+    expect(tail.contains('<004d> <4f60>'), true);
+    /* the truth of the words stays in the object */
+    expect(tail.contains('/RC'), true);
   });
 
   test('a stamp twice chains three cross references', () {
