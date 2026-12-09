@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/pdf_editor_v2/close_confirm.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/close_confirm.dart';
 
 void main() {
   test('the unsaved truth reads the flag and the marks', () {

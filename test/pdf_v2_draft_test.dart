@@ -7,7 +7,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/draft_files.dart';
+import 'package:lestang_outils/pdf_editor_v2/io/draft_files.dart';
 
 void main() {
   test('the hash of the draft name walks the same walk every run', () {

@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:lestang_outils/pdf_editor_v2/export/export_tasks.dart';
+import 'package:lestang_outils/pdf_editor_v2/io/export_tasks.dart';
 
 Uint8List tinyJpeg() {
   final im = img.Image(width: 4, height: 4);

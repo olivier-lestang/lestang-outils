@@ -5,7 +5,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/edit_temp_files.dart';
+import 'package:lestang_outils/pdf_editor_v2/io/edit_temp_files.dart';
 
 void main() {
   test('the prefix tells the temps of the page walks', () {
