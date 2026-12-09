@@ -26,11 +26,13 @@
    press of the mouse walks the tile the moment the pointer
    moves, a translucent copy of the tile rides the pointer the
    way the other software draws a floating drag, the tile fades
-   under its copy.
+   under its copy. The drag answers the mouse alone: the wheel
+   owns the scroll of the list, a touch drag stays the scroll.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../editor_style.dart';
@@ -351,10 +353,11 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
     /* lot 327: the Draggable starts the move the moment the
        pointer walks ( a plain tap stays a tap ), the translucent
        copy of the tile rides the pointer, the tile fades under
-       its copy; the Ctrl drop of the lot 326 keeps its walk */
+       its copy; the Ctrl drop of the lot 326 keeps its walk. The
+       drag answers the mouse alone, the wheel owns the scroll */
     final canDrag =
         widget.onMovePage != null || widget.onCopyPage != null;
-    return Draggable<int>(
+    return _MouseDraggable(
       /* lot 326: the stamp of the caller re-keys the tile, a
          rebuilt page never rides the element of the old one */
       key: ValueKey('${widget.tileNamespace ?? ''}|$page'),
@@ -439,5 +442,37 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
       return size[0] / size[1];
     }
     return 595.0 / 842.0;
+  }
+}
+
+/* Lot 327: the drag walks the primary button alone, a click of
+   the wheel or the right button never lifts a tile */
+bool _primaryButtonOnly(int buttons) => buttons == kPrimaryButton;
+
+/* Lot 327: the mouse-only draggable of a tile: the recognizer
+   of the stock Draggable eats the vertical drag of the touch,
+   the list never scrolls under a finger; the mouse drags and
+   the wheel scrolls, the way the desktop editors work */
+class _MouseDraggable extends Draggable<int> {
+  const _MouseDraggable({
+    super.key,
+    required super.data,
+    required super.feedback,
+    required super.child,
+    super.maxSimultaneousDrags,
+    super.childWhenDragging,
+    super.onDragStarted,
+    super.onDragUpdate,
+    super.onDragEnd,
+    super.onDraggableCanceled,
+  });
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+      GestureMultiDragStartCallback onStart) {
+    return ImmediateMultiDragGestureRecognizer(
+        supportedDevices: const {PointerDeviceKind.mouse},
+        allowedButtonsFilter: _primaryButtonOnly)
+      ..onStart = onStart;
   }
 }
