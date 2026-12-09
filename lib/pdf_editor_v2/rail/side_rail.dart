@@ -8,6 +8,7 @@
    the thumbnails re-flow into columns as the rail grows.
    SPDX-License-Identifier: MIT. */
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import '../editor_style.dart';
