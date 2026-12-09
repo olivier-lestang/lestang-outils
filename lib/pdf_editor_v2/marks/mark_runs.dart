@@ -229,7 +229,10 @@ String _xmlDecode(String s) => s
 /* The declarations of one style attribute, lowercased keys, the
    single and double quotes of the wild files both answer. */
 Map<String, String> _styleDeclarations(String tag) {
-  final m = RegExp(r'style\s*=\s*(?:"([^"]*)"|\'([^\']*)\')')
+  /* Lot 312: the style regex reads a raw triple-quoted string:
+     a single quote inside a one-quote raw string closes it. */
+  final m = RegExp(
+          r'''style\s*=\s*(?:"([^"]*)"|'([^']*)')''')
       .firstMatch(tag);
   final raw = m?[1] ?? m?[2];
   if (raw == null) return {};
