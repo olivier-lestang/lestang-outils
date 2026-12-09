@@ -240,37 +240,61 @@ void main() {
     expect(sq.rect, [10, 40, 40, 80]);
   });
 
-  test('the clipboard copies, cuts and pastes a mark ( lot 299 )', () {
+  test('the clipboard copies, cuts and pastes a mark ( lots 299 '
+      'and 331 )', () {
     final s = MarksStore(author: 'Olivier');
     s.add(const PdfMarkModel(
         type: PdfMarkType.rect, page: 2, x: 10, y: 10, w: 30, h: 40));
-    expect(s.copySelected(), isTrue);
-    expect(s.paste(), isTrue);
+    final clip = s.copySelection();
+    expect(clip, isNotNull);
+    expect(s.paste(clip!), isTrue);
     expect(s.count, 2);
     /* the paste lands a step right and down, fresh metadata */
     expect(s.marks[1].x, 24);
     expect(s.marks[1].y, 20);
     expect(s.marks[1].author, 'Olivier');
     expect(s.marks[1].created, isNotNull);
-    /* the second paste steps again */
+    /* the second paste of the same clip steps again */
     s.selected = 0;
-    expect(s.paste(), isTrue);
+    expect(s.paste(clip), isTrue);
     expect(s.marks[2].x, 38);
     /* the cut copies then drops, undo brings the drop back */
     s.selected = 0;
-    expect(s.cutSelected(), isTrue);
+    final cut = s.cutSelection();
+    expect(cut, isNotNull);
     expect(s.count, 2);
     expect(s.undo(), isTrue);
     expect(s.count, 3);
     /* the paste walks its own undo entry */
-    expect(s.paste(page: 5), isTrue);
+    expect(s.paste(cut!, page: 5), isTrue);
     expect(s.marks.last.page, 5);
     expect(s.undo(), isTrue);
     expect(s.marks.last.page, 2);
     /* nothing selected: nothing copies */
     s.selected = -1;
-    expect(s.copySelected(), isFalse);
-    expect(s.cutSelected(), isFalse);
+    expect(s.copySelection(), isNull);
+    expect(s.cutSelection(), isNull);
+  });
+
+  /* lot 331: the clip rides between the stores, the screen owns
+     one clipboard for every document of the tabs */
+  test('the clip travels between stores ( lot 331 )', () {
+    final a = MarksStore(author: 'Anna');
+    a.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 2, x: 10, y: 10, w: 30, h: 40));
+    final b = MarksStore(author: 'Olivier');
+    final clip = a.copySelection();
+    expect(clip, isNotNull);
+    /* the paste into the other store stamps the author of that
+       store and lands the page the screen hands, the source
+       keeps its mark untouched */
+    expect(b.paste(clip!, page: 3), isTrue);
+    expect(b.count, 1);
+    expect(b.marks[0].author, 'Olivier');
+    expect(b.marks[0].page, 3);
+    expect(b.marks[0].x, 24);
+    expect(a.count, 1);
+    expect(a.marks[0].author, 'Anna');
   });
 
   test('the annotations wear the subject, the rich text and the '
@@ -334,8 +358,9 @@ void main() {
     /* the ctrl tap folds the primary into the group: the painter
        of page 1 frames both objects */
     expect(s.multiOnPage(1), {0, 1});
-    expect(s.copySelected(), true);
-    expect(s.paste(page: 1), true);
+    final clip = s.copySelection();
+    expect(clip, isNotNull);
+    expect(s.paste(clip!, page: 1), true);
     /* both objects of the clip landed, one undo drops them both */
     expect(s.count, 4);
     expect(s.undo(), true);
@@ -352,7 +377,7 @@ void main() {
         type: PdfMarkType.ellipse, page: 1, x: 60, y: 10, w: 40, h: 20));
     s.selectOnPage(1, 0);
     s.toggleMultiOnPage(1, 1);
-    expect(s.cutSelected(), true);
+    expect(s.cutSelection(), isNotNull);
     expect(s.count, 0);
     expect(s.undo(), true);
     expect(s.count, 2);

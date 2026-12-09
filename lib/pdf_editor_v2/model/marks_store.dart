@@ -51,12 +51,10 @@ class MarksStore {
   List<int> _snapIdxs = const [];
   List<PdfMarkModel> _snapModels = const [];
 
-  /* lot 299: the clipboard. Lot 300: it holds the whole Ctrl
-     selection, every paste lands fresh annotations ( new
-     metadata, the author of the store stamps them ) shifted one
-     step from the previous paste of the same clipboard. */
-  List<PdfMarkModel> _clip = const [];
-  int _clipShift = 0;
+  /* lot 331: the clipboard left the store. The clip travels
+     between the documents of the tabs now, the screen owns one
+     MarksClipboard and every store pastes it: the reach the
+     clip of the pages already had. */
 
   /// Lot 298: the object numbers of the annotation seats the file
   /// already carries ( the import of a third party document ),
@@ -218,41 +216,44 @@ class MarksStore {
   }
 
   /// Lot 299: freezes the selection onto the clipboard; lot 300
-  /// freezes the whole Ctrl selection.
-  bool copySelected() {
+  /// freezes the whole Ctrl selection. Lot 331: the clip rides
+  /// out with the caller, the screen keeps the single clipboard
+  /// every open document pastes.
+  MarksClipboard? copySelection() {
     final sel = _selection();
-    if (sel.isEmpty) return false;
-    _clip = [for (final i in sel) _marks[i]];
-    _clipShift = 0;
-    return true;
+    if (sel.isEmpty) return null;
+    return MarksClipboard([for (final i in sel) _marks[i]]);
   }
 
   /// Lot 299: copies then drops the selection ( the drop rides
   /// the undo stack, a paste never brings it back ); lot 300:
-  /// the drop of N objects is ONE op.
-  bool cutSelected() {
-    if (!copySelected()) return false;
+  /// the drop of N objects is ONE op. Lot 331: the clip rides
+  /// out with the caller, null when the selection was empty.
+  MarksClipboard? cutSelection() {
+    final clip = copySelection();
+    if (clip == null) return null;
     removeSelected();
-    return true;
+    return clip;
   }
 
-  /// Lot 299: pastes the clipboard as fresh marks: new metadata
-  /// ( the author of the store, the dates of now ), a small step
-  /// right and down from the previous paste of the same clip,
-  /// [page] overrides the page of the source ( the screen hands
-  /// the page on stage ). Lot 300: the whole clip pastes, the
+  /// Lot 299: pastes [clip] as fresh marks: new metadata ( the
+  /// author of the store, the dates of now ), a small step right
+  /// and down from the previous paste of the same clip, [page]
+  /// overrides the page of the source ( the screen hands the
+  /// page on stage ). Lot 300: the whole clip pastes, the
   /// relative offsets between the objects survive, one undo op
-  /// drops the whole paste.
-  bool paste({int? page}) {
-    if (_clip.isEmpty) return false;
-    _clipShift++;
+  /// drops the whole paste. Lot 331: the clip walks in, the
+  /// clipboard of another document lands the same walk.
+  bool paste(MarksClipboard clip, {int? page}) {
+    if (clip.models.isEmpty) return false;
+    final shift = clip.takeShift();
     final kids = <_MarkOp>[];
-    for (final c in _clip) {
+    for (final c in clip.models) {
       _addFresh(PdfMarkModel(
         type: c.type,
         page: page ?? c.page,
-        x: c.x + 14.0 * _clipShift,
-        y: c.y + 10.0 * _clipShift,
+        x: c.x + 14.0 * shift,
+        y: c.y + 10.0 * shift,
         w: c.w,
         h: c.h,
         points: List.of(c.points),
@@ -801,4 +802,23 @@ PdfMarkModel? markFromDrag({
     color: tool == 'highlight' ? kHighlightColor : color,
     fontSize: fontSize,
   );
+}
+
+/* lot 331: the clipboard of the marks, the one object every
+   document of the tabs shares ( the store kept it per document
+   before, a copy never crossed a tab ). The copy freezes the
+   models of the selection, every paste of the same clip lands
+   one step right and down from the previous one; the store
+   stamps the fresh metadata of the paste itself. Pure, no io. */
+class MarksClipboard {
+  MarksClipboard(this.models);
+
+  /// The frozen models of the copied selection, oldest first.
+  final List<PdfMarkModel> models;
+
+  int _pastes = 0;
+
+  /// The stride of the next paste of this clip, one step further
+  /// every time the same clip lands again.
+  int takeShift() => ++_pastes;
 }
