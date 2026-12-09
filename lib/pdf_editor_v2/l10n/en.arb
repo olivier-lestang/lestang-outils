@@ -154,6 +154,7 @@
   "pdf-file-new-name": "untitled.pdf",
   "pdf-annotate-help-short": "Double-click a page to annotate it.",
   "pdf-format-note": "The settings of the selected item live on the palette of the zoomed page.",
+  "pdf-undo": "Undo",
   "pdf-redo": "Redo",
   "pdf-tab-view": "View",
   "pdf-group-clipboard": "Clipboard",
@@ -325,3 +326,5 @@
   "pdf-v2-style-size-down": "Shrink the size",
   "pdf-v2-style-color": "Text colour"
 }
+
+<<<LESTANG-FILE:lib/pdf_editor_v2/l10n/es.arb>>>

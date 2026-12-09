@@ -154,6 +154,7 @@
   "pdf-file-new-name": "無標題.pdf",
   "pdf-annotate-help-short": "點兩下頁面即可新增註解。",
   "pdf-format-note": "所選內容的設定位於放大頁面的調色盤上。",
+  "pdf-undo": "復原",
   "pdf-redo": "重做",
   "pdf-tab-view": "視圖",
   "pdf-group-clipboard": "剪貼簿",
@@ -325,3 +326,5 @@
   "pdf-v2-style-size-down": "減小字號",
   "pdf-v2-style-color": "文字顏色"
 }
+
+<<<LESTANG-FILE:test/pdf_ribbon_model_test.dart>>>

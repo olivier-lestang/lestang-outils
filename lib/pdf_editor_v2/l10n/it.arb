@@ -154,6 +154,7 @@
   "pdf-file-new-name": "senza-titolo.pdf",
   "pdf-annotate-help-short": "Tocca due volte una pagina per annotarla.",
   "pdf-format-note": "Le impostazioni dell'elemento selezionato si trovano sulla tavolozza della pagina ingrandita.",
+  "pdf-undo": "Annulla",
   "pdf-redo": "Ripeti",
   "pdf-tab-view": "Visualizza",
   "pdf-group-clipboard": "Appunti",
@@ -325,3 +326,5 @@
   "pdf-v2-style-size-down": "Ridurre la dimensione",
   "pdf-v2-style-color": "Colore del testo"
 }
+
+<<<LESTANG-FILE:lib/pdf_editor_v2/l10n/ja.arb>>>

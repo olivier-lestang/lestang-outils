@@ -75,8 +75,10 @@ class PdfTitleBar extends StatelessWidget {
           translator: t,
           palette: p,
           actions: a,
-          canUndo: s.marksCount > 0,
-          canRedo: s.marksCount > 0,
+          /* lot 318: the quick access reads the real stacks, the
+             buttons sleep when the history holds nothing */
+          canUndo: s.canUndo,
+          canRedo: s.canRedo,
         ),
         DocNameBadge(translator: t, palette: p, state: s),
         const Expanded(child: SizedBox.shrink()),
@@ -119,3 +121,5 @@ class PdfTitleBar extends StatelessWidget {
     return bar;
   }
 }
+
+<<<LESTANG-FILE:lib/pdf_editor_v2/titlebar/qat_buttons.dart>>>

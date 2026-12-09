@@ -154,6 +154,7 @@
   "pdf-file-new-name": "无标题.pdf",
   "pdf-annotate-help-short": "双击页面即可添加注释。",
   "pdf-format-note": "所选内容的设置位于放大页面的调色板上。",
+  "pdf-undo": "撤销",
   "pdf-redo": "重做",
   "pdf-tab-view": "视图",
   "pdf-group-clipboard": "剪贴板",
@@ -325,3 +326,5 @@
   "pdf-v2-style-size-down": "减小字号",
   "pdf-v2-style-color": "文本颜色"
 }
+
+<<<LESTANG-FILE:lib/pdf_editor_v2/l10n/zh-Hant.arb>>>

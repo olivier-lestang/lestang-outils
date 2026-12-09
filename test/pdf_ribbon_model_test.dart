@@ -163,6 +163,8 @@ PdfEditorViewState _state({
   bool hasDocument = true,
   int marksCount = 2,
   bool formatVisible = true,
+  bool canUndo = true,
+  bool canRedo = true,
 }) =>
     PdfEditorViewState(
       busy: busy,
@@ -171,6 +173,8 @@ PdfEditorViewState _state({
       pageCount: 3,
       selectedCount: 0,
       marksCount: marksCount,
+      canUndo: canUndo,
+      canRedo: canRedo,
       recentPaths: const ['/tmp/rapport-283.pdf'],
       canMakeDefault: false,
       searchOpen: false,
@@ -304,7 +308,12 @@ void main() {
     expect(ribbonEnabled('b_undo', _state(busy: true)), isFalse);
     expect(ribbonEnabled('b_select', _state(busy: true)), isFalse);
     expect(ribbonEnabled('b_select', _state(hasDocument: false)), isFalse);
-    expect(ribbonEnabled('b_undo', _state(marksCount: 0)), isFalse);
+    /* lot 318: the undo pair reads the real stacks of the state,
+       the count of the marks never wakes it */
+    expect(ribbonEnabled('b_undo', _state(canUndo: false)), isFalse);
+    expect(ribbonEnabled('b_redo', _state(canRedo: false)), isFalse);
+    expect(ribbonEnabled('b_undo', _state(marksCount: 0)), isTrue);
+    expect(ribbonEnabled('b_redo', _state()), isTrue);
     /* lot 302: the clipboard buttons answer whatever the active
        tool ( the select tool too ), they only ask a document */
     expect(ribbonEnabled('b_cut', _state(formatVisible: false)), isTrue);

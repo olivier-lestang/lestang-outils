@@ -41,13 +41,17 @@ String? toolButtonOf(String toolName) {
 
 /// True while [id] can be tapped: the document commands sleep
 /// without a document or while a worker runs, the mark commands
-/// need marks, the view commands only need the app alive.
+/// need marks, the undo pair reads the stacks of the state (
+/// lot 318 ), the view commands only need the app alive.
 bool ribbonEnabled(String id, PdfEditorViewState s) {
   if (s.busy) return false;
   switch (id) {
     case 'b_undo':
     case 'b_redo':
-      return s.marksCount > 0;
+      /* lot 318: the undo and the redo read the real stacks of
+         the state ( the marks AND the page operations ), the
+         buttons sleep when the history holds nothing */
+      return id == 'b_undo' ? s.canUndo : s.canRedo;
     case 'b_cut':
     case 'b_copy':
     case 'b_paste':
@@ -114,3 +118,5 @@ void Function()? ribbonHandler(
   }
   return () => a.runCommand(id);
 }
+
+<<<LESTANG-FILE:lib/pdf_editor_v2/ribbon/home/undo_button.dart>>>

@@ -631,6 +631,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': 'sans-titre.pdf',
     'pdf-annotate-help-short': 'Double-cliquez une page pour l\'annoter.',
     'pdf-format-note': 'Les réglages de l\'élément sélectionné se trouvent sur la palette de la page agrandie.',
+    'pdf-undo': 'Annuler',
     'pdf-redo': 'Rétablir',
     'pdf-tab-view': 'Vue',
     'pdf-group-clipboard': 'Presse-papiers',
@@ -1355,6 +1356,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': 'untitled.pdf',
     'pdf-annotate-help-short': 'Double-click a page to annotate it.',
     'pdf-format-note': 'The settings of the selected item live on the palette of the zoomed page.',
+    'pdf-undo': 'Undo',
     'pdf-redo': 'Redo',
     'pdf-tab-view': 'View',
     'pdf-group-clipboard': 'Clipboard',
@@ -2079,6 +2081,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': 'sin-titulo.pdf',
     'pdf-annotate-help-short': 'Haga doble clic en una página para anotarla.',
     'pdf-format-note': 'Los ajustes del elemento seleccionado están en la paleta de la página ampliada.',
+    'pdf-undo': 'Deshacer',
     'pdf-redo': 'Rehacer',
     'pdf-tab-view': 'Vista',
     'pdf-group-clipboard': 'Portapapeles',
@@ -2803,6 +2806,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': 'sem-titulo.pdf',
     'pdf-annotate-help-short': 'Toque duas vezes numa página para anotá-la.',
     'pdf-format-note': 'As definições do item selecionado ficam na paleta da página ampliada.',
+    'pdf-undo': 'Desfazer',
     'pdf-redo': 'Refazer',
     'pdf-tab-view': 'Exibir',
     'pdf-group-clipboard': 'Área de transferência',
@@ -3527,6 +3531,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': 'senza-titolo.pdf',
     'pdf-annotate-help-short': 'Tocca due volte una pagina per annotarla.',
     'pdf-format-note': 'Le impostazioni dell\'elemento selezionato si trovano sulla tavolozza della pagina ingrandita.',
+    'pdf-undo': 'Annulla',
     'pdf-redo': 'Ripeti',
     'pdf-tab-view': 'Visualizza',
     'pdf-group-clipboard': 'Appunti',
@@ -4251,6 +4256,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': 'unbenannt.pdf',
     'pdf-annotate-help-short': 'Doppelklicken Sie eine Seite, um sie zu kommentieren.',
     'pdf-format-note': 'Die Einstellungen des ausgewählten Elements liegen auf der Palette der vergrößerten Seite.',
+    'pdf-undo': 'Rückgängig',
     'pdf-redo': 'Wiederholen',
     'pdf-tab-view': 'Ansicht',
     'pdf-group-clipboard': 'Zwischenablage',
@@ -4975,6 +4981,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': '无标题.pdf',
     'pdf-annotate-help-short': '双击页面即可添加注释。',
     'pdf-format-note': '所选内容的设置位于放大页面的调色板上。',
+    'pdf-undo': '撤销',
     'pdf-redo': '重做',
     'pdf-tab-view': '视图',
     'pdf-group-clipboard': '剪贴板',
@@ -5699,6 +5706,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': '無標題.pdf',
     'pdf-annotate-help-short': '點兩下頁面即可新增註解。',
     'pdf-format-note': '所選內容的設定位於放大頁面的調色盤上。',
+    'pdf-undo': '復原',
     'pdf-redo': '重做',
     'pdf-tab-view': '視圖',
     'pdf-group-clipboard': '剪貼簿',
@@ -6423,6 +6431,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-file-new-name': '無題.pdf',
     'pdf-annotate-help-short': 'ページをダブルクリックすると注釈を付けられます。',
     'pdf-format-note': '選択した要素の設定は、拡大ページのパレットにあります。',
+    'pdf-undo': '元に戻す',
     'pdf-redo': 'やり直す',
     'pdf-tab-view': 'ビュー',
     'pdf-group-clipboard': 'クリップボード',
@@ -6611,3 +6620,5 @@ class Translator {
   /* the translator is used like a function : translator ( 'key' ) */
   String call(String key) => t(key);
 }
+
+<<<LESTANG-FILE:lib/pdf_editor_v2/l10n/de.arb>>>
