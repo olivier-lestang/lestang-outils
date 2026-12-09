@@ -137,6 +137,9 @@ class PdfEditorShell extends StatelessWidget {
               onPanel: onSelectPanel,
               onHide: onToggleRail,
               width: 200,
+              /* lot 323: the rail of an empty stage sleeps, its
+                 frame reads darker */
+              inactive: !state.hasDocument,
               child: _railBody(),
             )
           else
