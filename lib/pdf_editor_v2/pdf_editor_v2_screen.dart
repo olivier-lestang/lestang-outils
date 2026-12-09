@@ -1850,3 +1850,376 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         state: state,
         actions: this,
         ribbonTab: _tab,
+        onSelectRibbonTab: (t) => setState(() => _tab = t),
+        onOpenFile: () => setState(() => _backstage = true),
+        backstageOpen: _backstage,
+        docs: [
+          for (final d in _docs)
+            DocTabData(
+              d.path,
+              d.name,
+              /* lot 319: the tab dot reads the same truth as the
+                 close confirm, marks included */
+              modified: docHasUnsavedChanges(
+                modified: d.modified,
+                marksCount: d.marks.count,
+                savedMarks: d.savedMarks,
+              ),
+            )
+        ],
+        activeDoc: _active,
+        onSelectDoc: (i) => setState(() { _active = i; _editingText = false; }),
+        onCloseDoc: (i) => unawaited(_closeDocAt(i)),
+        onAddDoc: open,
+        railOn: _railOn,
+        railPanel: _panel,
+        onSelectPanel: (p) => setState(() => _panel = p),
+        onToggleRail: toggleRail,
+        viewer: Stack(children: [
+          PdfViewer(
+            translator: widget.translator,
+            dark: dark,
+            layout: _layout,
+            zoomPercent: _zoom,
+            pageCount: state.pageCount,
+            currentPage: state.currentPage,
+            onPage: goToPage,
+            pageOf: _pageOf,
+            onOpen: open,
+            pageSizeOf: _doc == null ? null : _pageSizeOf,
+          ),
+          if (_searchOn)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SearchPanel(
+                dark: dark,
+                translator: widget.translator,
+                onSearch: _search,
+                onGo: goToPage,
+                onClose: toggleSearch,
+              ),
+            ),
+        ]),
+        outlineRows: _outline,
+        onOutlineGo: goToPage,
+        /* lot 320: a comment row walks the stage to its page and
+           selects its mark */
+        onOpenComment: (page, mark) {
+          goToPage(page);
+          final d = _doc;
+          if (d == null) return;
+          setState(() => d.marks.selected = mark);
+        },
+        onDragWindow: kDesktopWindow
+            ? () => unawaited(windowManager.startDragging())
+            : null,
+        onOpenToolbox: widget.onOpenToolbox,
+        thumbOf: _doc == null ? null : _thumbOf,
+        pageSizeOf: _doc == null ? null : _pageSizeOf,
+        backstage: FileBackstage(
+          translator: widget.translator,
+          dark: dark,
+          state: state,
+          actions: this,
+          onClose: () => setState(() => _backstage = false),
+        ),
+      );
+    });
+  }
+
+  /// The real size of a 1-based page in PDF points, the A4 box
+  /// when the document does not tell ( lot 293: the page boxes of
+  /// the viewer and the thumbnails follow it ).
+  List<double> _pageSizeOf(int page) {
+    final d = _doc;
+    if (d != null &&
+        page >= 1 &&
+        page <= d.sizes.length &&
+        d.sizes[page - 1].length >= 2) {
+      return d.sizes[page - 1];
+    }
+    return [595.0, 842.0];
+  }
+
+  /// The thumbnail of a page for the rail, rendered small. Lot
+  /// 295: the tiles fill the rail now, the render walks to 0.5 of
+  /// the page so the wide tiles stay crisp on the hi-dpi screens (
+  /// the rows stay lazy, only the visible tiles ask the worker ).
+  Widget _thumbOf(int page) {
+    final d = _doc;
+    final client = _client;
+    if (d == null || client == null) return const SizedBox.shrink();
+    return _RenderedPage(
+        client: client,
+        path: d.path,
+        page: page,
+        scale: 0.5,
+        cache: _pageCache);
+  }
+
+  /// The rendered page widget, the bytes come from the cache or the
+  /// worker; the marks layer rides above it ( lot 287 ).
+  Widget _pageOf(int page) {
+    final d = _doc;
+    final client = _client;
+    if (d == null || client == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final scale = 1.2 * _zoom / 100.0;
+    final rendered = _RenderedPage(
+        client: client,
+        path: d.path,
+        page: page,
+        scale: scale,
+        cache: _pageCache);
+    final size = page >= 1 &&
+            page <= d.sizes.length &&
+            d.sizes[page - 1].length >= 2
+        ? d.sizes[page - 1]
+        : [595.0, 842.0];
+    return Stack(children: [
+      rendered,
+      Positioned.fill(child: MarksOverlay(
+        page: page,
+        pdfW: size[0],
+        pdfH: size[1],
+        tool: _tool,
+        marks: d.marks.ofPage(page),
+        selected: d.marks.selectedOnPage(page),
+        multi: d.marks.multiOnPage(page),
+        /* lot 300: the Ctrl tap toggles the mark in the Ctrl
+           selection, the whole set moves, copies and drops at
+           once */
+        onToggleSelect: (i) => setState(() {
+              d.marks.toggleMultiOnPage(page, i);
+              _editingText = false;
+            }),
+        textEditing: _editingText,
+        translator: widget.translator,
+        onStyleText: (start, end, text, delta) {
+          /* lot 316: the format bar of the inline editor styles
+             the range of the selection, the words and the style
+             land ONE undo op */
+          if (d.marks.styleSelectedText(text, start, end, delta)) {
+            setState(() {});
+            pdfViewLog('v2 mark styled on page $page');
+          }
+        },
+        onAdd: (m) {
+          setState(() => d.marks.add(m));
+          pdfViewLog('v2 mark ${m.type.name} on page $page');
+        },
+        onEraseAt: (x, y) {
+          if (d.marks.eraseAt(x, y)) {
+            setState(() {});
+            pdfViewLog('v2 mark erased on page $page');
+          }
+        },
+        onSelect: (i) => setState(() {
+          d.marks.selectOnPage(page, i);
+          _editingText = false;
+        }),
+        onMoveSelected: (dx, dy) =>
+            setState(() => d.marks.moveSelected(dx, dy)),
+        /* lot 298: the text box lands on the page at once, its
+           words walk inline inside its box, the double tap of any
+           other object opens its info dialog */
+        onTextAt: (x, y, w, h) {
+          setState(() {
+            d.marks.add(PdfMarkModel(
+                type: PdfMarkType.typewriter,
+                page: page,
+                x: x,
+                y: y,
+                w: w,
+                h: h));
+            _editingText = true;
+          });
+          pdfViewLog('v2 text mark on page $page');
+        },
+        onEditText: () => setState(() => _editingText = true),
+        onResizeSelected: (x, y, w, h, pts) =>
+            setState(() => d.marks.resizeSelected(x, y, w, h, pts)),
+        /* lot 298: the drag of a move or a grab handle brackets
+           itself, the release pushes one undo op for the whole
+           gesture */
+        onGestureStart: () => d.marks.beginGesture(),
+        onGestureEnd: () => d.marks.endGesture(),
+        onCommitText: (text) {
+          setState(() {
+            _editingText = false;
+            if (text.isEmpty) {
+              d.marks.removeSelected();
+            } else {
+              d.marks.updateSelectedText(text);
+            }
+          });
+          pdfViewLog('v2 text mark committed on page $page');
+        },
+        onOpenMarkInfo: () => _openMarkInfo(d),
+      )),
+    ]);
+  }
+
+  /* Lot 287, lot 295, lot 298: the words of a text box walk
+     inline inside its own box ( the caret of the editor, Enter or
+     a click away commits ), the double tap of any other object
+     opens its info dialog: the tool it wears, its author, its
+     dates and its words ride next to the field, the save writes
+     everything back on the mark. */
+  Future<void> _openMarkInfo(_V2Doc d) async {
+    final t = widget.translator;
+    final i = d.marks.selected;
+    if (i < 0 || i >= d.marks.marks.length) return;
+    final m = d.marks.marks[i];
+    final controller = TextEditingController(text: m.text);
+    /* the pointer to the object: the author, the creation and the
+       modification dates of the ISO 32000-1 metadata */
+    final info = [
+      if (m.author != null && m.author!.isNotEmpty) m.author!,
+      if (m.created != null) m.created!,
+      if (m.modified != null) m.modified!,
+    ].join(' · ');
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(t(markToolKey(m.type))),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (info.isNotEmpty)
+            Text(info,
+                style:
+                    TextStyle(fontSize: 11, color: Colors.grey[600])),
+          TextField(
+            controller: controller,
+            autofocus: true,
+            maxLines: 3,
+            decoration:
+                InputDecoration(hintText: t('pdf-pages-text-placeholder')),
+          ),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(t('cancel'))),
+          FilledButton(
+              onPressed: () =>
+                  Navigator.of(dialog).pop(controller.text.trim()),
+              child: Text(t('yes'))),
+        ],
+      ),
+    );
+    if (text == null || !mounted) return;
+    setState(() => d.marks.updateSelectedText(text));
+    pdfViewLog('v2 mark info edited on page ${m.page}');
+  }}
+
+/* Lot 298: the glossary key of the name of the tool one mark
+   wears, the info dialog reads it as its title. */
+String markToolKey(PdfMarkType type) {
+  switch (type) {
+    case PdfMarkType.typewriter:
+      /* lot 310: the mark answers the typewriter of the readers,
+         the text box key waits for the real zone tool */
+      return 'pdf-ribbon-typewriter';
+    case PdfMarkType.rect:
+      return 'pdf-pages-outil-rectangle';
+    case PdfMarkType.ellipse:
+      return 'pdf-pages-outil-ellipse';
+    case PdfMarkType.line:
+      return 'pdf-pages-tool-line';
+    case PdfMarkType.arrow:
+    case PdfMarkType.arrow2:
+      return 'pdf-pages-tool-arrow';
+    case PdfMarkType.highlight:
+      return 'pdf-pages-tool-highlight';
+    case PdfMarkType.freehand:
+      return 'pdf-ribbon-pencil';
+    case PdfMarkType.redact:
+      return 'pdf-pages-tool-redaction';
+    case PdfMarkType.stamp:
+      return 'pdf-ribbon-stamp';
+    case PdfMarkType.cloud:
+      return 'pdf-tool-cloud';
+    case PdfMarkType.polygon:
+      return 'pdf-outil-poly';
+  }
+}
+
+/// One rendered page: the cache answers first, the worker renders
+/// once per path|page|scale.
+class _RenderedPage extends StatefulWidget {
+  const _RenderedPage({
+    required this.client,
+    required this.path,
+    required this.page,
+    required this.scale,
+    required this.cache,
+  });
+
+  final PdfRenderClient client;
+  final String path;
+  final int page;
+  final double scale;
+  final Map<String, Uint8List> cache;
+
+  @override
+  State<_RenderedPage> createState() => _RenderedPageState();
+}
+
+class _RenderedPageState extends State<_RenderedPage> {
+  Future<Uint8List?>? _future;
+
+  String get _key => '${widget.path}|${widget.page}|${widget.scale}';
+
+  @override
+  void didUpdateWidget(covariant _RenderedPage old) {
+    super.didUpdateWidget(old);
+    if (old.path != widget.path ||
+        old.page != widget.page ||
+        old.scale != widget.scale) {
+      _future = null;
+    }
+  }
+
+  Future<Uint8List?> _load() {
+    final hit = widget.cache[_key];
+    if (hit != null) return Future.value(hit);
+    return widget.client
+        .renderJpeg(widget.path, widget.page, widget.scale)
+        .then((j) {
+      if (j != null) widget.cache[_key] = j;
+      return j;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _future ??= _load();
+    return FutureBuilder<Uint8List?>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(
+              child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2)));
+        }
+        final j = snap.data;
+        if (j == null) {
+          return const Center(child: Icon(Icons.broken_image));
+        }
+        return Image.memory(j, fit: BoxFit.fill, gaplessPlayback: true);
+      },
+    );
+  }
+}
+
+/// "1,2 Mo" and friends, locale-free ( the status bar shows it raw ).
+String _sizeLabel(int bytes) {
+  if (bytes < 1024) return '$bytes o';
+  if (bytes < 1048576) return '${(bytes / 1024).toStringAsFixed(1)} Ko';
+  return '${(bytes / 1048576).toStringAsFixed(1)} Mo';
+}
