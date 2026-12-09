@@ -51,6 +51,8 @@ import 'package:lestang_outils/pdf_editor_v2/edit_temp_files.dart'
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
+import 'package:lestang_outils/pdf_editor_v2/rail/comment_row.dart'
+    show PdfCommentRow;
 import 'package:window_manager/legacy.dart' show windowManager;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
@@ -1616,6 +1618,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   PdfEditorViewState _snapshot(bool dark) {
     final d = _doc;
+    final ms = d?.marks.marks;
     return PdfEditorViewState(
       busy: _busy,
       hasDocument: d != null,
@@ -1623,6 +1626,20 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       pageCount: d?.pageCount ?? 0,
       selectedCount: d == null ? 0 : selectedCountOf(d.sel),
       pageSelected: d?.sel ?? const [],
+      /* lot 320: the marks of the tab walk in as the comment rows
+         of the rail panel, the panel filters them and opens them */
+      comments: [
+        if (ms != null)
+          for (var i = 0; i < ms.length; i++)
+            PdfCommentRow(
+              page: ms[i].page,
+              mark: i,
+              tool: widget.translator(markToolKey(ms[i].type)),
+              author: ms[i].author ?? '',
+              text: ms[i].text,
+              color: ms[i].color,
+            ),
+      ],
       marksCount: d?.marks.count ?? 0,
       /* lot 318: the undo and redo of BOTH stacks answer the
          buttons: the marks first, the page operations behind */
@@ -1721,6 +1738,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         ]),
         outlineRows: _outline,
         onOutlineGo: goToPage,
+        /* lot 320: a comment row walks the stage to its page and
+           selects its mark */
+        onOpenComment: (page, mark) {
+          goToPage(page);
+          final d = _doc;
+          if (d == null) return;
+          setState(() => d.marks.selected = mark);
+        },
         onDragWindow: kDesktopWindow
             ? () => unawaited(windowManager.startDragging())
             : null,

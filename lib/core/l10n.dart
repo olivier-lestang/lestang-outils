@@ -802,6 +802,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': 'Augmenter la taille',
     'pdf-v2-style-size-down': 'Réduire la taille',
     'pdf-v2-style-color': 'Couleur du texte',
+    'pdf-v2-comments-search': 'Rechercher dans les commentaires…',
+    'pdf-v2-comments-none': 'Aucun commentaire',
+    'pdf-v2-comments-none-found': 'Aucun commentaire ne correspond',
   },
   'en': {
     'title': 'Lestang - Boîte à outils',
@@ -1527,6 +1530,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': 'Grow the size',
     'pdf-v2-style-size-down': 'Shrink the size',
     'pdf-v2-style-color': 'Text colour',
+    'pdf-v2-comments-search': 'Search the comments…',
+    'pdf-v2-comments-none': 'No comments',
+    'pdf-v2-comments-none-found': 'No comment matches',
   },
   'es': {
     'title': 'Lestang - Boîte à outils',
@@ -2252,6 +2258,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': 'Aumentar el tamaño',
     'pdf-v2-style-size-down': 'Reducir el tamaño',
     'pdf-v2-style-color': 'Color del texto',
+    'pdf-v2-comments-search': 'Buscar en los comentarios…',
+    'pdf-v2-comments-none': 'Sin comentarios',
+    'pdf-v2-comments-none-found': 'Ningún comentario coincide',
   },
   'pt': {
     'title': 'Lestang - Boîte à outils',
@@ -2977,6 +2986,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': 'Aumentar o tamanho',
     'pdf-v2-style-size-down': 'Diminuir o tamanho',
     'pdf-v2-style-color': 'Cor do texto',
+    'pdf-v2-comments-search': 'Pesquisar nos comentários…',
+    'pdf-v2-comments-none': 'Sem comentários',
+    'pdf-v2-comments-none-found': 'Nenhum comentário corresponde',
   },
   'it': {
     'title': 'Lestang - Boîte à outils',
@@ -3702,6 +3714,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': 'Aumentare la dimensione',
     'pdf-v2-style-size-down': 'Ridurre la dimensione',
     'pdf-v2-style-color': 'Colore del testo',
+    'pdf-v2-comments-search': 'Cerca nei commenti…',
+    'pdf-v2-comments-none': 'Nessun commento',
+    'pdf-v2-comments-none-found': 'Nessun commento corrisponde',
   },
   'de': {
     'title': 'Lestang - Boîte à outils',
@@ -4427,6 +4442,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': 'Schriftgröße erhöhen',
     'pdf-v2-style-size-down': 'Schriftgröße verkleinern',
     'pdf-v2-style-color': 'Textfarbe',
+    'pdf-v2-comments-search': 'In den Kommentaren suchen…',
+    'pdf-v2-comments-none': 'Keine Kommentare',
+    'pdf-v2-comments-none-found': 'Kein Kommentar stimmt überein',
   },
   'zh-Hans': {
     'title': 'Lestang - Boîte à outils',
@@ -5152,6 +5170,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': '增大字号',
     'pdf-v2-style-size-down': '减小字号',
     'pdf-v2-style-color': '文本颜色',
+    'pdf-v2-comments-search': '搜索注释…',
+    'pdf-v2-comments-none': '暂无注释',
+    'pdf-v2-comments-none-found': '没有匹配的注释',
   },
   'zh-Hant': {
     'title': 'Lestang - Boîte à outils',
@@ -5877,6 +5898,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': '增大字號',
     'pdf-v2-style-size-down': '減小字號',
     'pdf-v2-style-color': '文字顏色',
+    'pdf-v2-comments-search': '搜尋註解…',
+    'pdf-v2-comments-none': '暫無註解',
+    'pdf-v2-comments-none-found': '沒有符合的註解',
   },
   'ja': {
     'title': 'Lestang - ツールボックス',
@@ -6602,6 +6626,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-style-size-up': 'サイズを大きく',
     'pdf-v2-style-size-down': 'サイズを小さく',
     'pdf-v2-style-color': '文字の色',
+    'pdf-v2-comments-search': 'コメントを検索…',
+    'pdf-v2-comments-none': 'コメントはありません',
+    'pdf-v2-comments-none-found': '一致するコメントはありません',
   },
 };
 

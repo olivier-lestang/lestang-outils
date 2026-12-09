@@ -15,6 +15,7 @@ import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import '../doctabs/doc_tabs.dart';
 import '../rail/side_rail.dart';
 import '../rail/bookmarks_panel.dart';
+import '../rail/comments_panel.dart';
 import '../rail/thumbnails_panel.dart';
 import '../ribbon/pdf_ribbon.dart';
 import '../ribbon/ribbon_model.dart';
@@ -49,6 +50,7 @@ class PdfEditorShell extends StatelessWidget {
     this.pageSizeOf,
     this.outlineRows,
     this.onOutlineGo,
+    this.onOpenComment,
     this.backstage,
   });
 
@@ -77,6 +79,10 @@ class PdfEditorShell extends StatelessWidget {
 
   /// Walks the stage to the page of an outline row.
   final ValueChanged<int>? onOutlineGo;
+
+  /// Lot 320: walks the stage to the page of a comment row and
+  /// selects its mark, null when the screen wires nothing.
+  final void Function(int page, int mark)? onOpenComment;
   final VoidCallback? onDragWindow;
 
   /// Opens the tools window, null on the platforms without one.
@@ -176,6 +182,16 @@ class PdfEditorShell extends StatelessWidget {
         translator: translator,
         rows: outlineRows ?? const [],
         onGo: onOutlineGo ?? (_) {},
+      );
+    }
+    if (railPanel == RailPanel.comments) {
+      /* lot 320: the marks of the tab as comment rows, the search
+         of the panel filters them and a tap opens the mark */
+      return CommentsPanel(
+        dark: dark,
+        translator: translator,
+        rows: state.comments,
+        onOpen: onOpenComment ?? (_, __) {},
       );
     }
     return EmptyPanel(translator: translator, dark: dark, panel: railPanel);
