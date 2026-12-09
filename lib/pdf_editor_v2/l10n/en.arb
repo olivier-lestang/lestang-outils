@@ -56,6 +56,8 @@
   "pdf-pages-default-help": "Register Lestang Outils as a candidate for PDF files: the Windows settings open, pick it for PDF. No administrator right is required.",
   "pdf-pages-defaut-ok": "Lestang Outils is registered: in the Windows settings that just opened, pick it for PDF files.",
   "pdf-pages-default-failed": "The registration failed: check that reg.exe answers on this machine.",
+  "pdf-save-failed": "Save failed",
+  "pdf-save-failed-text": "The write of the file was refused. Close the file if another program holds it open, then try again.",
   "pdf-pages-size": "Text and stroke size",
   "pdf-pages-undo": "Undo the last annotation",
   "pdf-pages-redo": "Redo the last annotation",

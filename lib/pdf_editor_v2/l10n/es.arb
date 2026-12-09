@@ -40,6 +40,8 @@
   "pdf-pages-default-help": "Registrar Lestang Outils como aplicación posible para los archivos PDF: se abren los ajustes de Windows, elíjala para el PDF. No hace falta ningún derecho de administrador.",
   "pdf-pages-defaut-ok": "Lestang Outils está inscrita: en los ajustes de Windows que se acaban de abrir, elíjala para los archivos PDF.",
   "pdf-pages-default-failed": "La inscripción falló: compruebe que reg.exe responde en esta máquina.",
+  "pdf-save-failed": "Error al guardar",
+  "pdf-save-failed-text": "La escritura del archivo fue rechazada. Cierre el archivo si otro programa lo mantiene abierto y vuelva a intentarlo.",
   "pdf-pages-size": "Tamaño del texto y del trazo",
   "pdf-pages-undo": "Deshacer la última anotación",
   "pdf-pages-redo": "Rehacer la última anotación",
