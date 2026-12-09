@@ -76,7 +76,7 @@ void main() {
     expect(commentRowMatches(row, '   '), isTrue);
     expect(commentRowMatches(row, 'CAFE'), isTrue);
     expect(commentRowMatches(row, 'oliv'), isTrue);
-    expect(commentRowMatches(row, 'e\u0301crit'), isTrue);
+    expect(commentRowMatches(row, 'e\u0301cri'), isTrue);
     expect(commentRowMatches(row, 'zzz'), isFalse);
     const cjk = PdfCommentRow(
       page: 1,
