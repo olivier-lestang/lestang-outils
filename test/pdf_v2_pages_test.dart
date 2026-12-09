@@ -151,4 +151,31 @@ void main() {
     ];
     expect(copyPagesOf(mixed, [true, true]).length, 1);
   });
+
+  test('the Ctrl drag of a tile copies it between the seats ( lot 326 )', () {
+    final plan = identityPlan(4);
+    /* the copy of tile 2 sits before tile 4, the original keeps
+       its seat */
+    final a = copyPagePlan(plan, 2, 4);
+    expect(a.length, 5);
+    expect(a[3], const PageRef(0, 2, 0));
+    expect(a[4], const PageRef(0, 4, 0));
+    /* the last seat lands past the end */
+    final b = copyPagePlan(plan, 1, 4);
+    expect(b.length, 5);
+    expect(b[3], const PageRef(0, 4, 0));
+    expect(b[4], const PageRef(0, 1, 0));
+    /* a drop on the source seat still copies, beside the source */
+    final c = copyPagePlan(plan, 3, 3);
+    expect(c.length, 5);
+    expect(c[2], const PageRef(0, 3, 0));
+    expect(c[3], const PageRef(0, 3, 0));
+    /* the rotation of the tile rides along */
+    final rotated = rotatePlan(plan, [false, false, true, false], 1, 90);
+    final d = copyPagePlan(rotated, 3, 1);
+    expect(d[0], const PageRef(0, 3, 90));
+    /* the guards refuse the seats outside the plan */
+    expect(copyPagePlan(plan, 0, 2), plan);
+    expect(copyPagePlan(plan, 2, 5), plan);
+  });
 }

@@ -129,6 +129,19 @@ List<PageRef> movePlan(List<PageRef> plan, int from, int to) {
   out.insert(to - 1, e);
   return out;
 }
+/// Lot 326: one tile COPIES from its seat [from] to the seat
+/// [to] ( 1-based ): the copy sits before the page of [to], past
+/// the end when [to] is the last seat. The original keeps its
+/// seat, the marks of the page ride along through the remap of
+/// the caller ( the rule of the duplicate ).
+List<PageRef> copyPagePlan(List<PageRef> plan, int from, int to) {
+  if (from < 1 || from > plan.length || to < 1 || to > plan.length) {
+    return plan;
+  }
+  final out = List.of(plan);
+  out.insert(to == plan.length ? to : to - 1, plan[from - 1]);
+  return out;
+}
 
 /// Inserts one blank page at the slot of [insertAtOf].
 List<PageRef> insertBlankPlan(List<PageRef> plan, List<bool> selected) {
