@@ -413,7 +413,9 @@
   "attached-syria": "Annesso alla Siria",
   "settings-map": "Impostazioni mappa",
   "stat-ram": "RAM",
-  "stat-workers": "workers",
+  "stat-workers": "workers",  "stat-window": "Finestra",
+  "stat-scale": "Scala",
+
   "style-sketch": "Schizzo",
   "style-ink": "Inchiostro",
   "style-night": "Notte",

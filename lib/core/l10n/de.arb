@@ -413,7 +413,9 @@
   "attached-syria": "Syrien zugeordnet",
   "settings-map": "Karteinstellungen",
   "stat-ram": "RAM",
-  "stat-workers": "workers",
+  "stat-workers": "workers",  "stat-window": "Fenster",
+  "stat-scale": "Skalierung",
+
   "style-sketch": "Skizze",
   "style-ink": "Tinte",
   "style-night": "Nacht",

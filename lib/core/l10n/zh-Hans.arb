@@ -220,7 +220,9 @@
   "now": "现在",
   "stat-ram": "内存",
   "stat-ram-free": "可用",
-  "stat-workers": "工作进程",
+  "stat-workers": "工作进程",  "stat-window": "窗口",
+  "stat-scale": "缩放",
+
   "grp-regions": "大区",
   "grp-departments": "省份",
   "grp-motorways": "高速公路",
