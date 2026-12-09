@@ -191,6 +191,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   List<PageRef> _pageClip = [];
   bool _pageClipLast = false;
 
+  /* lot 331: the marks clip lives beside the pages clip, one
+     clipboard for every document of the tabs: a copy in one tab
+     answers the paste of another. */
+  MarksClipboard? _markClip;
+
   /// The rendered pages, keyed by path|page|scale.
   final Map<String, Uint8List> _pageCache = {};
 
@@ -362,7 +367,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       pdfViewLog('v2 copied ${_pageClip.length} pages');
       return;
     }
-    if (d.marks.copySelected()) {
+    final clip = d.marks.copySelection();
+    if (clip != null) {
+      _markClip = clip;
       _pageClipLast = false;
       pdfViewLog('v2 mark copied');
     }
@@ -376,9 +383,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       _deleteSelectedPages();
       return;
     }
-    if (d.marks.copySelected()) {
+    final clip = d.marks.cutSelection();
+    if (clip != null) {
+      _markClip = clip;
       _pageClipLast = false;
-      d.marks.removeSelected();
       _notifyMarks();
       pdfViewLog('v2 mark cut');
     }
@@ -400,7 +408,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       unawaited(_applyPlan(plan));
       return;
     }
-    final pasted = d.marks.paste(page: d.currentPage);
+    if (_markClip == null) return;
+    final pasted = d.marks.paste(_markClip!, page: d.currentPage);
     if (pasted) {
       _notifyMarks();
       pdfViewLog('v2 mark pasted on page ${d.currentPage}');

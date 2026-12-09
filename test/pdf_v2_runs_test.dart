@@ -204,8 +204,9 @@ void main() {
         x: 0, y: 0, w: 50, h: 20,
         text: 'hi',
         runs: [PdfMarkRun(text: 'hi', bold: true)]));
-    expect(s.copySelected(), isTrue);
-    expect(s.paste(), isTrue);
+    final clip = s.copySelection();
+    expect(clip, isNotNull);
+    expect(s.paste(clip!), isTrue);
     expect(s.marks[1].runs.length, 1);
     expect(s.marks[1].runs[0].bold, isTrue);
     /* every occurrence of the page owns its runs */
