@@ -24,7 +24,10 @@
    order, the numbers and the Latin inside them keep their own
    order. Lot 314: the license of every font reads in its
    OS/2 table, a font that forbids the embedding never rides
-   a file. All under an MIT or related Apache license.
+   a file. Lot 315: the CJK the assets never dressed paints
+   through the referenced face of the reader ( the model of
+   Foxit: the name, the Unicode CMap, no byte of the font ).
+   All under an MIT or related Apache license.
    Standard(s): ISO 32000, section 9 (embedded TrueType fonts).
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
@@ -908,16 +911,25 @@ class PdfTextPiece {
   /* the text of a Helvetica piece ( the escaping happens at the
      stream ), empty for the embedded fonts */
   final String latin;
-  /* the glyphs of an embedded piece, in the display order */
+  /* the glyphs of an embedded piece, in the display order, the
+     codepoints of a referenced piece ( lot 315 ) */
   final List<int> gids;
+  /* lot 315: the piece rides a face the reader owns ( the model
+     of Foxit ), its gids hold the codepoints of the text */
+  final bool reference;
   /* the width of the piece in fractions of the em: the stream
      positions the next piece behind it */
   final double widthEm;
   const PdfTextPiece.helvetica(this.latin, this.widthEm)
       : fontKey = null,
-        gids = const [];
+        gids = const [],
+        reference = false;
   const PdfTextPiece.glyphs(this.fontKey, this.gids, this.widthEm)
-      : latin = '';
+      : latin = '',
+        reference = false;
+  const PdfTextPiece.reference(this.fontKey, this.gids, this.widthEm)
+      : latin = '',
+        reference = true;
 }
 
 /* one line of the text: the pieces read in the display order */
@@ -943,11 +955,20 @@ class PdfTextEncoder {
      keep the gap of always, nothing rides a file against the
      law of its author */
   final Set<String> restrictedFonts = {};
+  /* lot 315: the annotations ask the referenced faces: a family
+     the assets never dressed ( the file missing, the license
+     refusing ) paints through the face of the reader, the
+     codepoints collect here for the /ToUnicode of the text */
+  final Map<String, Set<int>> refChars = {};
+  /* lot 315: the annotations turn the reference on, the
+     organiser keeps its encoder of always ( the gap answers
+     there, its page stamps never name a face ) */
+  final bool reference;
   /* the glyphs every mark used, per font: the subsets keep them */
   final Map<String, Set<int>> _used = {};
   final Map<String, Map<int, int>> _chars = {};
 
-  PdfTextEncoder({Map<String, Uint8List>? assets}) {
+  PdfTextEncoder({Map<String, Uint8List>? assets, this.reference = false}) {
     for (final e in (assets ?? const <String, Uint8List>{}).entries) {
       try {
         final f = PdfTtfFont.parse(e.key, e.value);
@@ -1058,6 +1079,35 @@ class PdfTextEncoder {
     return units / 1000;
   }
 
+  /* lot 315: the predefined Unicode CMaps of the CJK families:
+     the stream reads as UTF-16BE, the reader maps the codepoints
+     and substitutes a face that covers them. The scripts the
+     standard keeps no Unicode CMap for ( the Thai, the Arabic,
+     the Hebrew... ) never ride a reference: a wrong mapping
+     paints wrong glyphs, they keep the honest gap */
+  static String? refCMapOf(String family) {
+    if (family == 'NotoSansSC') return 'UniGB-UCS2-H';
+    if (family == 'NotoSansJP') return 'UniJIS-UCS2-H';
+    if (family == 'NotoSansKR') return 'UniKS-UCS2-H';
+    return null;
+  }
+
+  /* the faces the readers know: pdfium walks its list of names
+     ( SimSun answers ), the rest substitutes by coverage */
+  static String refFaceOf(String family) {
+    if (family == 'NotoSansJP') return 'MS-Gothic';
+    if (family == 'NotoSansKR') return 'Gulim';
+    return 'SimSun';
+  }
+
+  /* the CID collection the CMap reads in: the registry, the
+     ordering and its supplement */
+  static (String, String, int) refCidOf(String family) {
+    if (family == 'NotoSansJP') return ('Adobe', 'Japan1', 6);
+    if (family == 'NotoSansKR') return ('Adobe', 'Korea1', 2);
+    return ('Adobe', 'GB1', 5);
+  }
+
   /* one line of the Unicode path: the clusters shape, the bidi
      walks, the pieces group per font */
   PdfTextLine _encodeLine(String line) {
@@ -1166,9 +1216,35 @@ class PdfTextEncoder {
     var gids = <int>[];
     var units = 0.0;
     String? pieceKey;
+    var pieceRef = false;
     for (final c in order) {
       var key = c.fontKey;
       var font = fonts[key];
+      if (font == null && key != null && reference &&
+          refCMapOf(key) != null) {
+        /* lot 315: the model of Foxit: the family the assets
+           never dressed ( the file missing, or the license of
+           the lot 314 refusing its bytes ) paints through the
+           referenced face of the reader: the codepoints ride
+           the stream as UTF-16BE, the reader substitutes a
+           face that covers them, no byte of any font rides the
+           update */
+        if (pieceKey != key) {
+          if (gids.isNotEmpty) {
+            pieces.add(pieceRef
+                ? PdfTextPiece.reference(pieceKey!, gids, units)
+                : PdfTextPiece.glyphs(pieceKey, gids, units));
+          }
+          pieceKey = key;
+          gids = <int>[];
+          units = 0.0;
+          pieceRef = true;
+        }
+        gids.add(c.base);
+        units += 1.0;
+        refChars.putIfAbsent(key, () => <int>{}).add(c.base);
+        continue;
+      }
       if (font == null) {
         missingFonts.add(key ?? '');
         /* the default sans takes over when the font of the script
@@ -1202,17 +1278,22 @@ class PdfTextEncoder {
       if (clusterGids.isEmpty) continue;
       if (pieceKey != key) {
         if (gids.isNotEmpty) {
-          pieces.add(PdfTextPiece.glyphs(pieceKey, gids, units));
+          pieces.add(pieceRef
+              ? PdfTextPiece.reference(pieceKey!, gids, units)
+              : PdfTextPiece.glyphs(pieceKey, gids, units));
         }
         pieceKey = key;
         gids = <int>[];
         units = 0.0;
+        pieceRef = false;
       }
       gids.addAll(clusterGids);
       units += clusterUnits;
     }
     if (gids.isNotEmpty) {
-      pieces.add(PdfTextPiece.glyphs(pieceKey, gids, units));
+      pieces.add(pieceRef
+          ? PdfTextPiece.reference(pieceKey!, gids, units)
+          : PdfTextPiece.glyphs(pieceKey, gids, units));
     }
     return PdfTextLine(pieces);
   }

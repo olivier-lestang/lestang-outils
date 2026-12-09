@@ -5,7 +5,9 @@
    subset ( the ids of the glyphs stay the ones of the original,
    the checksums hold ), the permission of the license ( lot 314:
    the fsType field of the OS/2 table refuses the fonts that
-   forbid the embedding ), the shaping of the Arabic ( the joining
+   forbid the embedding ), the referenced faces ( lot 315: the
+   CJK the assets never dressed paints through the face of the
+   reader, the model of Foxit ), the shaping of the Arabic ( the joining
    forms, the ligature of the lam-alef ), the bidi of the Hebrew,
    the matras of the Devanagari, the split of the runs and the
    report of the missing characters. SPDX-License-Identifier:
@@ -310,7 +312,9 @@ void main() {
   test('a font the license refuses never embeds', () {
     /* lot 314: the encoder drops the restricted font before the
        shaping: the run falls back the way of the missing fonts,
-       the gap of always answers, no subset rides the file */
+       the gap of always answers, no subset rides the file. The
+       plain encoder keeps the gap ( the organiser never names a
+       face ), the annotations ask their reference of the lot 315 */
     final enc = PdfTextEncoder(assets: {
       'NotoSansSC': buildTtf({0x4e2d: 5}, fsType: 0x0002),
     });
@@ -320,6 +324,47 @@ void main() {
     expect(enc.missingFonts.contains('NotoSansSC'), true);
     expect(enc.missingChars.contains(0x4e2d), true);
     expect(enc.embeds(), isEmpty);
+  });
+
+  test('the missing CJK rides the referenced face of the reader', () {
+    /* lot 315: the model of Foxit: the family the assets never
+       dressed paints through a face the reader owns, the
+       codepoints ride the stream as UTF-16BE, the reader
+       substitutes a face that covers them */
+    final enc = PdfTextEncoder(assets: {}, reference: true);
+    final lines = enc.encode('中文');
+    final p = lines.single.pieces.single;
+    expect(p.fontKey, 'NotoSansSC');
+    expect(p.gids, [0x4e2d, 0x6587]); /* the codepoints */
+    expect(p.reference, true);
+    expect(p.widthEm, 2.0); /* the CJK reads full width */
+    expect(enc.refChars['NotoSansSC'], {0x4e2d, 0x6587});
+    expect(enc.embeds(), isEmpty); /* no byte of any font rides */
+    expect(enc.missingChars, isEmpty);
+    /* the default encoder keeps the gap of always: the pages of
+       the organiser never name a face */
+    final plain = PdfTextEncoder(assets: {});
+    expect(plain.encode('中文').single.pieces, isEmpty);
+  });
+
+  test('the families of the referenced faces keep their CMaps', () {
+    /* lot 315: the predefined Unicode CMaps of the CJK, the
+       faces the readers know, the CID collections they read in */
+    expect(PdfTextEncoder.refCMapOf('NotoSansSC'), 'UniGB-UCS2-H');
+    expect(PdfTextEncoder.refCMapOf('NotoSansJP'), 'UniJIS-UCS2-H');
+    expect(PdfTextEncoder.refCMapOf('NotoSansKR'), 'UniKS-UCS2-H');
+    /* the scripts the standard keeps no Unicode CMap for never
+       ride a reference: a wrong mapping paints wrong glyphs */
+    expect(PdfTextEncoder.refCMapOf('NotoSansThai'), null);
+    expect(PdfTextEncoder.refCMapOf('NotoSans'), null);
+    expect(PdfTextEncoder.refFaceOf('NotoSansSC'), 'SimSun');
+    expect(PdfTextEncoder.refFaceOf('NotoSansJP'), 'MS-Gothic');
+    expect(PdfTextEncoder.refFaceOf('NotoSansKR'), 'Gulim');
+    expect(PdfTextEncoder.refCidOf('NotoSansSC'), ('Adobe', 'GB1', 5));
+    expect(
+        PdfTextEncoder.refCidOf('NotoSansJP'), ('Adobe', 'Japan1', 6));
+    expect(
+        PdfTextEncoder.refCidOf('NotoSansKR'), ('Adobe', 'Korea1', 2));
   });
 
   test('a broken font answers one clear refusal', () {

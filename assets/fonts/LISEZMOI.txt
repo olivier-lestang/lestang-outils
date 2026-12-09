@@ -42,3 +42,13 @@ sous-ensemblement ( bit 0x0100 ) ou d'embarquement des contours
 alors le même écart muet que si la police manquait, et le journal de
 conception le dit. Les polices OFL de cette liste ( Noto, Amiri )
 autorisent l'embarquement et le sous-ensemblement.
+
+Quand une police CJK ( chinois, japonais, coréen ) manque ou que
+sa licence interdit l'embarquement ( lot 315 ), le texte part sur la
+référence d'une police du lecteur, la façon de Foxit : le PDF nomme
+la police ( SimSun, MS Gothic, Gulim ) et son CMap Unicode prédéfini,
+le lecteur substitue une police locale qui couvre les caractères ;
+le /ToUnicode garde le texte cherchable et copiable. Plus d'écart
+muet pour le CJK, et aucun octet de police illégale ne voyage : les
+autres écritures ( thaï, arabe, hébreu... ) sans CMap Unicode standard
+gardent l'écart honnête, leur vérité restant dans le texte.

@@ -1202,10 +1202,14 @@ List<List<double>> readPageOrigins(Uint8List src) {
    as an object of the /Annots array of its page with its own
    appearance stream ( /AP /N ), so every reader renders it the
    same. [removeNums] drops the seats of the arrays ( the objects
-   stay in the file, the arrays forget them ). */
+   stay in the file, the arrays forget them ). Lot 313: [embeds]
+   names the embedded fonts of the wide runs. Lot 315: [refs]
+   names the referenced faces ( the model of Foxit ), the
+   families the assets never dressed. */
 Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
     {List<int> removeNums = const [],
-    List<PdfFontEmbed> embeds = const []}) {
+    List<PdfFontEmbed> embeds = const [],
+    Map<String, Set<int>> refs = const {}}) {
   if (adds.isEmpty && removeNums.isEmpty) return src;
   /* lot 303: a source a producer left broken ( the string
      /Type of XChange, the save of the lot 302 ) reads repaired,
@@ -1275,6 +1279,21 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
         fileNum, touniNum));
   }
 
+  /* lot 315: the seats of the referenced faces: the reader owns
+     the bytes of the font, the file keeps its name, its Unicode
+     CMap and the /ToUnicode of its text, the appearances share
+     the objects the way the embedded families do */
+  final refObjs = <_RefFontObjects>[];
+  for (final e in refs.entries) {
+    final type0Num = next++;
+    final cidNum = next++;
+    final descNum = next++;
+    final touniNum = next++;
+    fontNums[e.key] = type0Num;
+    refObjs.add(_RefFontObjects(e.key, e.value, type0Num, cidNum,
+        descNum, touniNum));
+  }
+
   final redefs = <int, Map<String, dynamic>>{};
   final annotObjs = <int, String>{};
   final apObjs = <int, String>{};
@@ -1335,8 +1354,10 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
     objectOut(e.key, _writeDict(e.value));
   }
   /* lot 313: the fonts of the wide runs, the shared writer of
-     the embedded families */
+     the embedded families, then the referenced faces of the lot
+     315 ( the model of Foxit ) */
   _writeEmbedFonts(out, offsets, fontObjs, objectOut);
+  _writeRefFonts(out, refObjs, objectOut);
 
   /* the cross reference subsections of the update */
   final xrefAt = out.length;
@@ -1350,6 +1371,12 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
       f.descNum,
       f.fileNum,
       if (f.touniNum != null) f.touniNum!,
+    ],
+    for (final f in refObjs) ...[
+      f.type0Num,
+      f.cidNum,
+      f.descNum,
+      f.touniNum,
     ],
   ]..sort();
   final sections = <List<int>>[];
@@ -1453,6 +1480,60 @@ void _writeEmbedFonts(BytesBuilder out, Map<int, int> offsets,
           '<< /Length ${utf8.encode(cmap).length} >>\nstream\n'
           '$cmap\nendstream');
     }
+  }
+}
+
+/* lot 315: one referenced face, the model of Foxit: the file
+   names a font the machine of the reader owns ( SimSun and its
+   peers ), the predefined Unicode CMap reads the stream as
+   UTF-16BE and the reader substitutes a face that covers the
+   codepoints when the name sits nowhere. The /ToUnicode keeps
+   the text whole for the search and the copy: some readers
+   never read the predefined CMaps, the text never turns into
+   mojibake. The face carries no /FontFile2: no byte of any
+   font rides the update, the license never meets the file */
+class _RefFontObjects {
+  final String key;
+  final Set<int> cps;
+  final int type0Num, cidNum, descNum, touniNum;
+  const _RefFontObjects(this.key, this.cps, this.type0Num, this.cidNum,
+      this.descNum, this.touniNum);
+}
+
+void _writeRefFonts(BytesBuilder out, List<_RefFontObjects> refObjs,
+    void Function(int num, String body) objectOut) {
+  for (final f in refObjs) {
+    final face = PdfTextEncoder.refFaceOf(f.key);
+    final cmap = PdfTextEncoder.refCMapOf(f.key)!;
+    final cid = PdfTextEncoder.refCidOf(f.key);
+    /* the codepoints map to themselves: the stream paints them,
+       the /ToUnicode repeats them, the readers that never read
+       the predefined CMaps still own the text */
+    final touni = <int, int>{};
+    for (final cp in f.cps) {
+      touni[cp] = cp;
+    }
+    final touniData = _toUnicodeCMap(touni);
+    objectOut(
+        f.descNum,
+        '<< /Type /FontDescriptor /FontName /$face /Flags 4 '
+        '/FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 '
+        '/Descent -200 /CapHeight 700 /StemV 80 >>');
+    objectOut(
+        f.cidNum,
+        '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$face '
+        '/CIDSystemInfo << /Registry (${cid.$1}) /Ordering '
+        '(${cid.$2}) /Supplement ${cid.$3} >> /FontDescriptor '
+        '${f.descNum} 0 R /CIDToGIDMap /Identity /DW 1000 >>');
+    objectOut(
+        f.type0Num,
+        '<< /Type /Font /Subtype /Type0 /BaseFont /$face '
+        '/Encoding /$cmap /DescendantFonts [${f.cidNum} 0 R] '
+        '/ToUnicode ${f.touniNum} 0 R >>');
+    objectOut(
+        f.touniNum,
+        '<< /Length ${utf8.encode(touniData).length} >>\nstream\n'
+        '$touniData\nendstream');
   }
 }
 
@@ -1668,7 +1749,10 @@ Uint8List stampAnnotsTask(
    Lot 313: the third seat carries the TrueType bytes of the
    assets the wide runs asked ( the screen scans the runs, the
    root bundle loads on the root isolate ), the runs read their
-   pieces here, the subsets of the fonts ride the update. */
+   pieces here, the subsets of the fonts ride the update. Lot
+   315: the encoder of the task asks the referenced faces, a
+   family the assets never dressed paints through the face of
+   the reader instead of the gap. */
 Uint8List stampAnnotsSaveTask(
     (Uint8List, List<Map<String, dynamic>>,
         Map<String, Uint8List>) args) {
@@ -1678,16 +1762,23 @@ Uint8List stampAnnotsSaveTask(
     if (a != null) adds.add(a);
   }
   final embeds = <PdfFontEmbed>[];
+  var refs = const <String, Set<int>>{};
   if (args.$3.isNotEmpty) {
-    final enc = PdfTextEncoder(assets: args.$3);
+    /* lot 315: the annotations ask the referenced faces: a run
+       the assets never dressed ( the font missing, the license
+       refusing ) paints through the face of the reader instead
+       of the gap of always */
+    final enc = PdfTextEncoder(assets: args.$3, reference: true);
     for (final a in adds) {
       _encodeWideRuns(enc, a);
     }
     embeds.addAll(enc.embeds());
+    refs = enc.refChars;
   }
   return stampAnnots(args.$1, adds,
       removeNums: [for (final s in readAnnotSeats(args.$1)) s.key],
-      embeds: embeds);
+      embeds: embeds,
+      refs: refs);
 }
 
 /* lot 313: the pieces of the wide runs. The text of a run that
@@ -1697,10 +1788,13 @@ Uint8List stampAnnotsSaveTask(
    CJK ), the pieces ride the run map ( 'pc', one list per line
    of the run, one map per piece: the Latin keeps its face, the
    glyphs keep their ids and their width ), the guard of two
-   hundred glyphs a line keeps the appearances lean. A run the
-   assets never dressed keeps the gap of always: the truth of
-   the words stays in /Contents and /RC, nothing drops silently
-   ( the encoder reports the missing families ). */
+   hundred glyphs a line keeps the appearances lean. A CJK run
+   the assets never dressed rides the referenced face of the
+   reader ( lot 315, the model of Foxit ): the codepoints paint
+   through the substituted face, no gap anymore. The other
+   scripts keep the gap of always: the truth of the words stays
+   in /Contents and /RC, nothing drops silently ( the encoder
+   reports the missing families ). */
 void _encodeWideRuns(PdfTextEncoder enc, PdfAnnot a) {
   if (a.runs == null) return;
   for (final r in a.runs!) {
