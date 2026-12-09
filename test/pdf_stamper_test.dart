@@ -286,7 +286,11 @@ void main() {
       () {
     final src = _classic();
     final ttf = buildTtf({0x4f60: 77, 0x597d: 78});
-    final annot = PdfAnnot(
+    /* the save task writes in the runs of the annot while it
+       shapes them: a const shape would freeze the inner maps
+       and lists, the walk would crash, final stays and the
+       ignore keeps the analyzer from asking again */
+    final annot = PdfAnnot( // ignore: prefer_const_constructors
       subtype: PdfAnnotSubtype.freeText,
       page: 1,
       rect: [10, 20, 210, 60],
@@ -373,7 +377,9 @@ void main() {
       () {
     final src = _classic();
     final ttf = buildTtf({0x4f60: 77, 0x597d: 78}, fsType: 0x0002);
-    final annot = PdfAnnot(
+    /* same guard as the wide runs above: the save task writes
+       in the runs, a const shape would freeze them */
+    final annot = PdfAnnot( // ignore: prefer_const_constructors
       subtype: PdfAnnotSubtype.freeText,
       page: 1,
       rect: [10, 20, 210, 60],
