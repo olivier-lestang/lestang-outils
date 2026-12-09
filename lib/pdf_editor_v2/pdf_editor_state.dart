@@ -135,4 +135,69 @@ class PdfEditorViewState {
   /// The code of the interface language ( fr, en, zh-Hans ... ):
   /// the language segment of the title bar marks it.
   final String interfaceLang;
+
+  /// Lot 328: the overlay a shell zone builds from the signals:
+  /// the snapshot the screen last published, the interaction
+  /// fields overridden by the observables that own them. Only
+  /// the aspects a zone subscribes to change between two calls,
+  /// so a zone never rebuilds for a state it ignores.
+  PdfEditorViewState copyWith({
+    bool? busy,
+    bool? hasDocument,
+    String? documentPath,
+    int? pageCount,
+    int? selectedCount,
+    List<bool>? pageSelected,
+    List<PdfCommentRow>? comments,
+    int? marksCount,
+    bool? canUndo,
+    bool? canRedo,
+    List<String>? recentPaths,
+    bool? canMakeDefault,
+    bool? searchOpen,
+    bool? outlineOpen,
+    bool? railOpen,
+    int? viewMode,
+    bool? formatVisible,
+    int? dpi,
+    int? quality,
+    String? activeTool,
+    String? docName,
+    bool? modified,
+    double? zoomPercent,
+    int? currentPage,
+    String? fileSizeLabel,
+    bool? isProtected,
+    String? interfaceLang,
+  }) {
+    return PdfEditorViewState(
+      busy: busy ?? this.busy,
+      hasDocument: hasDocument ?? this.hasDocument,
+      documentPath: documentPath ?? this.documentPath,
+      pageCount: pageCount ?? this.pageCount,
+      selectedCount: selectedCount ?? this.selectedCount,
+      marksCount: marksCount ?? this.marksCount,
+      canUndo: canUndo ?? this.canUndo,
+      canRedo: canRedo ?? this.canRedo,
+      recentPaths: recentPaths ?? this.recentPaths,
+      canMakeDefault: canMakeDefault ?? this.canMakeDefault,
+      searchOpen: searchOpen ?? this.searchOpen,
+      outlineOpen: outlineOpen ?? this.outlineOpen,
+      railOpen: railOpen ?? this.railOpen,
+      viewMode: viewMode ?? this.viewMode,
+      formatVisible: formatVisible ?? this.formatVisible,
+      dpi: dpi ?? this.dpi,
+      quality: quality ?? this.quality,
+      activeTool: activeTool ?? this.activeTool,
+      docName: docName ?? this.docName,
+      modified: modified ?? this.modified,
+      zoomPercent: zoomPercent ?? this.zoomPercent,
+      currentPage: currentPage ?? this.currentPage,
+      fileSizeLabel: fileSizeLabel ?? this.fileSizeLabel,
+      isProtected: isProtected ?? this.isProtected,
+      interfaceLang: interfaceLang ?? this.interfaceLang,
+      pageSelected: pageSelected ?? this.pageSelected,
+      comments: comments ?? this.comments,
+    );
+  }
 }
