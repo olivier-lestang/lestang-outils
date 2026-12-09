@@ -38,7 +38,7 @@ import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show compressPdfTask, readPageOrigins, readPageRotations,
         stampAnnotsSaveTask;
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
-    show PdfTextEncoder, pdfCp1252;
+    show PdfFontException, PdfTtfFont, PdfTextEncoder, pdfCp1252;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'
     show PdfAnnot;
 import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
@@ -1006,7 +1006,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      answer is static ), the root bundle loads the fonts the
      words really need, a family the user never downloaded never
      blocks the save ( the run keeps its gap of always, the
-     truth stays in /RC, the log tells it ) */
+     truth stays in /RC, the log tells it ). Lot 314: the
+     license of each font answers before the save, a font that
+     forbids the embedding never loads */
   Future<Map<String, Uint8List>> _wideFontAssets(
       List<PdfAnnot> annots) async {
     final keys = <String>{};
@@ -1025,8 +1027,21 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     for (final k in keys) {
       try {
         final data = await rootBundle.load('assets/fonts/$k.ttf');
-        out[k] = data.buffer
+        final bytes = data.buffer
             .asUint8List(data.offsetInBytes, data.lengthInBytes);
+        /* lot 314: the license of the font reads before the save:
+           the fsType field of its OS/2 table decides, a font that
+           forbids the embedding never rides the PDF, the run
+           keeps its gap and the log tells the law */
+        if (!PdfTtfFont.parse(k, bytes).embeddingAllowed) {
+          pdfViewLog('v2 font embedding restricted: $k ( the '
+              'license refuses, the wide runs keep their gap )');
+          continue;
+        }
+        out[k] = bytes;
+      } on PdfFontException {
+        pdfViewLog('v2 font broken: $k ( the wide runs keep their '
+            'truth in /RC, the appearance leaves a gap )');
       } catch (_) {
         pdfViewLog('v2 font asset missing: $k ( the wide runs keep '
             'their truth in /RC, the appearance leaves a gap )');

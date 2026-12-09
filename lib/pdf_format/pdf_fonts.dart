@@ -22,7 +22,9 @@
    Burmese pass as they are. The bidi walks the runs of the
    scripts: the right to left lines read their runs in the visual
    order, the numbers and the Latin inside them keep their own
-   order. All under an MIT or related Apache license.
+   order. Lot 314: the license of every font reads in its
+   OS/2 table, a font that forbids the embedding never rides
+   a file. All under an MIT or related Apache license.
    Standard(s): ISO 32000, section 9 (embedded TrueType fonts).
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
@@ -109,6 +111,10 @@ class PdfTtfFont {
   late List<int> bboxUnits;
   final Map<int, int> cmap = {};
   late List<int> advances;
+  /* lot 314: the permission of the embedding, the fsType field
+     of the OS/2 table: 0 ( the default when the font carries
+     none ) means the license installs the font anywhere */
+  int fsType = 0;
   late Uint8List _glyf;
   late List<int> _loca;
   final Map<int, Set<int>> _components = {};
@@ -130,6 +136,17 @@ class PdfTtfFont {
   int _s16(int at) {
     final v = _u16(at);
     return v > 0x7fff ? v - 0x10000 : v;
+  }
+
+  /* lot 314: the license answers here. The low nibble of the
+     fsType field: 0 installs the font anywhere, 8 allows the
+     editable embedding of the documents, 2 restricts, 4 prints
+     and previews only. The bit 8 forbids the subsetting, the
+     bit 9 the outlines: the subsets need both, a font that
+     answers false never rides a PDF */
+  bool get embeddingAllowed {
+    final perm = fsType & 0x000f;
+    return (perm == 0 || perm == 0x0008) && (fsType & 0x0300) == 0;
   }
 
   /* the offset of one table of the directory, -1 when the font
@@ -174,6 +191,14 @@ class PdfTtfFont {
     numGlyphs = _u16(maxpAt + 4);
     if (numGlyphs < 1 || unitsPerEm <= 0) {
       throw const PdfFontException('font metrics broken');
+    }
+
+    /* lot 314: the permission of the embedding reads the OS/2
+       table when the font carries one: the parse stays tolerant,
+       the loader of the assets decides on the answer */
+    final os2At = _table('OS/2');
+    if (os2At >= 0 && os2At + 10 <= data.length) {
+      fsType = _u16(os2At + 8);
     }
 
     /* the loca: the offsets of the glyphs, the long format reads
@@ -914,6 +939,10 @@ class PdfTextEncoder {
   final Set<String> missingFonts = {};
   /* the characters no loaded font draws: nothing drops silently */
   final Set<int> missingChars = {};
+  /* lot 314: the fonts the license refuses to embed: their runs
+     keep the gap of always, nothing rides a file against the
+     law of its author */
+  final Set<String> restrictedFonts = {};
   /* the glyphs every mark used, per font: the subsets keep them */
   final Map<String, Set<int>> _used = {};
   final Map<String, Map<int, int>> _chars = {};
@@ -921,7 +950,15 @@ class PdfTextEncoder {
   PdfTextEncoder({Map<String, Uint8List>? assets}) {
     for (final e in (assets ?? const <String, Uint8List>{}).entries) {
       try {
-        fonts[e.key] = PdfTtfFont.parse(e.key, e.value);
+        final f = PdfTtfFont.parse(e.key, e.value);
+        /* lot 314: the license decides first: a font that forbids
+           the embedding never registers, its runs fall back the
+           way of the missing fonts */
+        if (!f.embeddingAllowed) {
+          restrictedFonts.add(e.key);
+          continue;
+        }
+        fonts[e.key] = f;
       } on PdfFontException {
         /* a broken or missing font never stops the export */
         continue;

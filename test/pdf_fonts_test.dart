@@ -3,7 +3,9 @@
    directory, the map of the characters in the format 12, the
    rectangle glyphs ), the tests drive the parse, the sparse
    subset ( the ids of the glyphs stay the ones of the original,
-   the checksums hold ), the shaping of the Arabic ( the joining
+   the checksums hold ), the permission of the license ( lot 314:
+   the fsType field of the OS/2 table refuses the fonts that
+   forbid the embedding ), the shaping of the Arabic ( the joining
    forms, the ligature of the lam-alef ), the bidi of the Hebrew,
    the matras of the Devanagari, the split of the runs and the
    report of the missing characters. SPDX-License-Identifier:
@@ -55,8 +57,10 @@ Uint8List _rectGlyph() {
    rectangles, the map of the characters in the format 12 ( the
    wide blocks of the CJK read the same way ), the metrics of the
    advances in the hmtx. The checksums stay at zero: the parse
-   never checks them, the subset writes its own. */
-Uint8List buildTtf(Map<int, int> cmap, {int upem = 1000}) {
+   never checks them, the subset writes its own. The OS/2 table
+   of lot 314 carries the fsType the test asks ( the default
+   keeps the license of the installable fonts ). */
+Uint8List buildTtf(Map<int, int> cmap, {int upem = 1000, int fsType = 0}) {
   var numGlyphs = 1;
   for (final gid in cmap.values) {
     if (gid + 1 > numGlyphs) numGlyphs = gid + 1;
@@ -170,6 +174,15 @@ Uint8List buildTtf(Map<int, int> cmap, {int upem = 1000}) {
     _u16(maxp, 0);
   }
 
+  /* lot 314: the OS/2 table carries the permission of the
+     embedding, the fsType field reads at its seat 8 */
+  final os2 = BytesBuilder();
+  _u16(os2, 0); /* the version */
+  _u16(os2, 500); /* the average width of the characters */
+  _u16(os2, 400); /* the weight */
+  _u16(os2, 5); /* the width */
+  _u16(os2, fsType); /* the permission of the embedding */
+
   final locaBytes = BytesBuilder();
   for (final v in loca) {
     _u32(locaBytes, v);
@@ -184,6 +197,7 @@ Uint8List buildTtf(Map<int, int> cmap, {int upem = 1000}) {
     'hmtx': hmtx.toBytes(),
     'loca': locaBytes.toBytes(),
     'maxp': maxp.toBytes(),
+    'OS/2': os2.toBytes(),
   };
   final tags = tables.keys.toList()..sort();
   var at = 12 + tags.length * 16;
@@ -262,6 +276,50 @@ void main() {
     expect(font.ascentUnits, 800);
     expect(font.descentUnits, -200);
     expect(font.unitsPerEm, 1000);
+    expect(font.fsType, 0); /* lot 314: the fixture installs */
+    expect(font.embeddingAllowed, true);
+  });
+
+  test('the license of the font decides the embedding', () {
+    /* lot 314: the fsType field of the OS/2 table. 0 installs the
+       font anywhere, 8 allows the editable embedding of the
+       documents */
+    expect(
+        PdfTtfFont.parse('NotoSans', buildTtf({0x41: 1}, fsType: 0))
+            .embeddingAllowed,
+        true);
+    expect(
+        PdfTtfFont.parse(
+                'NotoSans', buildTtf({0x41: 1}, fsType: 0x0008))
+            .embeddingAllowed,
+        true);
+    /* 2 restricts, 4 prints and previews only, the Apple bit
+       restricts too, 9 mixes the editable seat with it, 0x0100
+       forbids the subsetting, 0x0200 the outlines */
+    for (final t in const [0x0002, 0x0004, 0x0001, 0x0009, 0x0100,
+      0x0200]) {
+      expect(
+          PdfTtfFont.parse(
+                  'NotoSans', buildTtf({0x41: 1}, fsType: t))
+              .embeddingAllowed,
+          false,
+          reason: 'fsType $t refuses the embedding');
+    }
+  });
+
+  test('a font the license refuses never embeds', () {
+    /* lot 314: the encoder drops the restricted font before the
+       shaping: the run falls back the way of the missing fonts,
+       the gap of always answers, no subset rides the file */
+    final enc = PdfTextEncoder(assets: {
+      'NotoSansSC': buildTtf({0x4e2d: 5}, fsType: 0x0002),
+    });
+    final lines = enc.encode('中文');
+    expect(lines.single.pieces, isEmpty);
+    expect(enc.restrictedFonts, {'NotoSansSC'});
+    expect(enc.missingFonts.contains('NotoSansSC'), true);
+    expect(enc.missingChars.contains(0x4e2d), true);
+    expect(enc.embeds(), isEmpty);
   });
 
   test('a broken font answers one clear refusal', () {
