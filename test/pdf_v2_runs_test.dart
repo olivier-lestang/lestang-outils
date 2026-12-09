@@ -175,8 +175,8 @@ void main() {
     expect(ap, contains('(two) Tj'));
     expect(ap, contains('/Helvetica-BoldOblique'));
     /* the plain words paint no rule and no zone ( lot 309 ) */
-    expect(ap, contains('re f'), false);
-    expect(ap, contains('re S'), false);
+    expect(ap, isNot(contains('re f')));
+    expect(ap, isNot(contains('re S')));
   });
 
   test('the underline and the strike of a run paint their rules', () {

@@ -31,7 +31,7 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart'
     show annotsFromMarks, importAnnotsTask;
 import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
-    show PdfRunStyleDelta, runsFromMaps;
+    show runsFromMaps;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
