@@ -172,9 +172,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /// rests ).
   Timer? _authorTimer;
 
-  /// Lot 321: the automatic draft. The timer walks every half
-  /// minute, the key of the last write ( path and stacks ) skips
-  /// the walks nothing changed.
+  /// Lot 321: the automatic draft. Lot 322 calms the timer to
+  /// five minutes, the key of the last write ( path and stacks )
+  /// skips the walks nothing changed.
   Timer? _draftTimer;
   String? _draftKey;
 
@@ -203,11 +203,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        at the start ( older than a day, the temps another window
        holds stay ), the walk never blocks the boot */
     unawaited(purgeEditTemps());
-    /* lot 321: the draft timer walks every half minute, the
-       annotated bytes of a modified tab reach a temp file, a
-       crash costs seconds of work instead of the session */
+    /* lot 321: the draft timer walks, lot 322 calms the walk to
+       five minutes ( the cadence of the market, a heavy file
+       never pays the disk twice a minute ), a crash costs
+       minutes instead of the session */
     _draftTimer = Timer.periodic(
-        const Duration(seconds: 30), (_) => unawaited(_autosaveDraft()));
+        const Duration(minutes: 5), (_) => unawaited(_autosaveDraft()));
     unawaited(SharedPreferences.getInstance().then((sp) {
       if (!mounted) return;
       setState(() {
@@ -513,8 +514,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     }
   }
 
-  /* lot 321: the automatic draft. The timer asks every half
-     minute: a tab without unsaved marks answers nothing, the
+  /* lot 321: the automatic draft. The timer asks every five
+     minutes ( lot 322 ): a tab without unsaved marks answers
+     nothing, the
      key of the last write ( the path and the five depths ) skips
      the walk of an idle session, a weak machine never pays twice
      for the same state. The annotated bytes reach a temp file of
