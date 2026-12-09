@@ -347,7 +347,6 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
                     fontSize: 10, color: sel || on ? p.accent : p.text2)),
           ]),
         ),
-      ),
     );
     /* lot 327: the Draggable starts the move the moment the
        pointer walks ( a plain tap stays a tap ), the translucent
