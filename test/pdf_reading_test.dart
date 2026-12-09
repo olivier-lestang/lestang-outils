@@ -6,7 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart';
 
 void main() {

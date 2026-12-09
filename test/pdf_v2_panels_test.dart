@@ -8,10 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
-import 'package:lestang_outils/pdf_editor_v2/rail/bookmarks_panel.dart';
-import 'package:lestang_outils/pdf_editor_v2/rail/comment_row.dart';
-import 'package:lestang_outils/pdf_editor_v2/rail/comments_panel.dart';
-import 'package:lestang_outils/pdf_editor_v2/viewer/search_panel.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/rail/bookmarks_panel.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/rail/comment_row.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/rail/comments_panel.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/viewer/search_panel.dart';
 
 void main() {
   testWidgets('BookmarksPanel lists the rows, a tap answers the page',

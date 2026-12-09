@@ -5,9 +5,9 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/marks_store.dart';
-import 'package:lestang_outils/pdf_editor_v2/pages/pages_store.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/marks_store.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pages_store.dart';
 
 void main() {
   test('normRotation keeps the angle inside 0..359', () {

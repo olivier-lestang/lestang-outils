@@ -26,13 +26,13 @@ import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeBytes;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_annot_meta.dart'
     show annotAuthor, pdfAnnotDateTz;
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart'
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_mark_annots.dart'
     show annotsFromMarks, importAnnotsTask;
-import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
+import 'package:lestang_outils/pdf_editor_v2/model/mark_runs.dart'
     show runsFromMaps;
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show compressPdfTask, readPageOrigins, readPageRotations,
@@ -41,20 +41,20 @@ import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
     show PdfFontException, PdfTtfFont, PdfTextEncoder, pdfCp1252;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'
     show PdfAnnot;
-import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
+import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/'
     'print_selection_dialog.dart'
     show PdfPrintSelectionDialog;
-import 'package:lestang_outils/pdf_editor_v2/close_confirm.dart'
+import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/close_confirm.dart'
     show docHasUnsavedChanges, showCloseConfirm;
-import 'package:lestang_outils/pdf_editor_v2/draft_files.dart'
+import 'package:lestang_outils/pdf_editor_v2/io/draft_files.dart'
     show deleteDraft, draftExists, draftPathOf, writeDraft;
-import 'package:lestang_outils/pdf_editor_v2/edit_temp_files.dart'
+import 'package:lestang_outils/pdf_editor_v2/io/edit_temp_files.dart'
     show deleteEditTempFile, isEditTempFile, purgeEditTemps;
-import 'package:lestang_outils/pdf_editor_v2/editor_signals.dart';
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
-import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
-import 'package:lestang_outils/pdf_editor_v2/rail/comment_row.dart'
+import 'package:lestang_outils/pdf_editor_v2/model/editor_signals.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/rail/comment_row.dart'
     show PdfCommentRow;
 import 'package:window_manager/legacy.dart' show windowManager;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,21 +62,21 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show SearchHit, OutlineRow, flattenOutline, kRecentPrefKey,
         recentAdd, recentDecode, recentEncode;
 
-import 'backstage/file_backstage.dart';
-import 'marks/marks_overlay.dart';
-import 'marks/marks_store.dart';
-import 'pages/pages_assemble.dart' show assemblePagesTask;
-import 'pages/page_undo_stack.dart';
-import 'pages/pages_store.dart';
-import 'export/export_tasks.dart';
-import 'viewer/search_panel.dart';
+import 'ui/dialogs/file_backstage.dart';
+import 'ui/viewer/marks_overlay.dart';
+import 'model/marks_store.dart';
+import 'model/pages_assemble.dart' show assemblePagesTask;
+import 'model/page_undo_stack.dart';
+import 'model/pages_store.dart';
+import 'io/export_tasks.dart';
+import 'ui/viewer/search_panel.dart';
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show firstFreeNumber, jpegName;
-import 'doctabs/doc_tabs.dart';
-import 'rail/side_rail.dart';
-import 'shell/pdf_editor_shell.dart';
-import 'titlebar/pdf_titlebar.dart' show kDesktopWindow;
-import 'viewer/pdf_viewer.dart';
+import 'ui/doctabs/doc_tabs.dart';
+import 'ui/rail/side_rail.dart';
+import 'ui/shell/pdf_editor_shell.dart';
+import 'ui/titlebar/pdf_titlebar.dart' show kDesktopWindow;
+import 'ui/viewer/pdf_viewer.dart';
 
 /// One open document of the tab strip.
 class _V2Doc {

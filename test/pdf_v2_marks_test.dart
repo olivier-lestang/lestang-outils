@@ -7,14 +7,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_annot_meta.dart';
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_mark_annots.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/marks_store.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart';
-import 'package:lestang_outils/pdf_editor_v2/pages/pages_store.dart'
+import 'package:lestang_outils/pdf_editor_v2/model/marks_store.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/mark_runs.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pages_store.dart'
     show PageRef;
 
 /* A one page file with one sticky note in its /Annots array ( the

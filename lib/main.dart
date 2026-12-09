@@ -49,7 +49,7 @@ import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
     show PdfEditorV2Screen;
-import 'package:lestang_outils/pdf_editor_v2/editor_style.dart'
+import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart'
     show kEditorAccentSeed;
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';

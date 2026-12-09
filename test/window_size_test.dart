@@ -5,7 +5,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/statusbar/window_size.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/window_size.dart';
 
 void main() {
   test('scale one: the logical pixels and the rate alone', () {

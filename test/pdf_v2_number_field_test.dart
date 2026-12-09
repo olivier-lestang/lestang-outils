@@ -12,11 +12,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/pdf_editor_v2/editor_style.dart';
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_v2/rail/side_rail.dart';
-import 'package:lestang_outils/pdf_editor_v2/statusbar/number_field.dart';
-import 'package:lestang_outils/pdf_editor_v2/statusbar/zoom_control.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/rail/side_rail.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/number_field.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/zoom_control.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];

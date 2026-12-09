@@ -4,7 +4,7 @@
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_builder.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_annot_builder.dart';
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 
 void main() {

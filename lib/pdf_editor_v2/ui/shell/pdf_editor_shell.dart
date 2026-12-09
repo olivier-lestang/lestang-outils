@@ -1,0 +1,281 @@
+/* Lot 285: the shell of the standalone editor window, the mockup's
+   app assembled: title bar, ribbon ( tab strip + categories ),
+   document tabs, the workspace ( side rail + page area ) and the
+   status bar, with the backstage covering everything when the File
+   tab is open. The shell is pure: it renders the state snapshot and
+   calls the actions, the stateful screen behind it owns the worker.
+   Lot 328: the retained UI, the way the mature software works: the
+   interaction state lives in the signals, every zone ( the title
+   bar, the ribbon, the rail, the status bar ) subscribes to the
+   aspects it draws alone and rebuilds alone, a walk of the zoom
+   slider never rebuilds the ribbon.
+   SPDX-License-Identifier: MIT. */
+
+import 'package:flutter/material.dart';
+import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
+    show OutlineRow;
+import 'package:lestang_outils/pdf_editor_v2/model/editor_signals.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
+import '../doctabs/doc_tabs.dart';
+import '../rail/side_rail.dart';
+import '../rail/bookmarks_panel.dart';
+import '../rail/comments_panel.dart';
+import '../rail/thumbnails_panel.dart';
+import '../ribbon/pdf_ribbon.dart';
+import '../ribbon/ribbon_model.dart';
+import '../statusbar/pdf_statusbar.dart';
+import '../titlebar/pdf_titlebar.dart';
+
+/// The whole editor window, backstage included.
+class PdfEditorShell extends StatelessWidget {
+  const PdfEditorShell({
+    super.key,
+    required this.translator,
+    required this.dark,
+    required this.state,
+    required this.signals,
+    required this.actions,
+    required this.onSelectRibbonTab,
+    required this.onOpenFile,
+    required this.backstageOpen,
+    required this.docs,
+    required this.activeDoc,
+    required this.onSelectDoc,
+    required this.onCloseDoc,
+    required this.onAddDoc,
+    required this.onSelectPanel,
+    required this.onToggleRail,
+    required this.viewer,
+    required this.onDragWindow,
+    this.onOpenToolbox,
+    this.thumbOf,
+    this.pageSizeOf,
+    this.onRangeSelect,
+    this.onCopyPage,
+    this.thumbNamespace,
+    this.outlineRows,
+    this.onOutlineGo,
+    this.onOpenComment,
+    this.backstage,
+  });
+
+  final Translator translator;
+  final bool dark;
+  final PdfEditorViewState state;
+
+  /// Lot 328: the observables of the interaction state, the
+  /// zones of the window subscribe to the aspects they draw.
+  final EditorSignals signals;
+  final PdfEditorActions actions;
+  final ValueChanged<PdfRibbonTab> onSelectRibbonTab;
+  final VoidCallback onOpenFile;
+  final bool backstageOpen;
+  final List<DocTabData> docs;
+  final int activeDoc;
+  final ValueChanged<int> onSelectDoc;
+  final ValueChanged<int> onCloseDoc;
+  final VoidCallback onAddDoc;
+  final ValueChanged<RailPanel> onSelectPanel;
+  final VoidCallback onToggleRail;
+  final Widget viewer;
+
+  /// The flattened outline of the active document ( lot 290 ),
+  /// null when the screen has none.
+  final List<OutlineRow>? outlineRows;
+
+  /// Walks the stage to the page of an outline row.
+  final ValueChanged<int>? onOutlineGo;
+
+  /// Lot 320: walks the stage to the page of a comment row and
+  /// selects its mark, null when the screen wires nothing.
+  final void Function(int page, int mark)? onOpenComment;
+  final VoidCallback? onDragWindow;
+
+  /// Opens the tools window, null on the platforms without one.
+  final VoidCallback? onOpenToolbox;
+
+  /// Builds the thumbnail of a 1-based page for the rail, null when
+  /// no renderer is available.
+  final Widget Function(int page)? thumbOf;
+
+  /// The size of a 1-based page in PDF points, null when the screen
+  /// has none; the thumbnail tiles keep the aspect of the page.
+  final List<double> Function(int page)? pageSizeOf;
+
+  /// Lot 326: the Shift tap of a tile selects the span that runs
+  /// from the anchor of the screen to the tapped page.
+  final ValueChanged<int>? onRangeSelect;
+
+  /// Lot 326: the Ctrl drag of a tile asks the screen to copy the
+  /// page instead of moving it.
+  final void Function(int from, int to)? onCopyPage;
+
+  /// Lot 326: the file state stamp of the caller, the tiles of the
+  /// rail re-key when it changes.
+  final String? thumbNamespace;
+  final Widget? backstage;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = signals;
+    final body = Column(children: [
+      _zone([s.searchOn, s.marks], () => PdfTitleBar(
+            translator: translator,
+            dark: dark,
+            state: _live(),
+            actions: actions,
+            onDragWindow: onDragWindow,
+            onOpenToolbox: onOpenToolbox,
+          )),
+      _zone([s.tab, s.tool, s.marks, s.selection, s.searchOn],
+          () => PdfRibbon(
+                translator: translator,
+                dark: dark,
+                state: _live(),
+                actions: actions,
+                tab: s.tab.value,
+                onSelectTab: onSelectRibbonTab,
+                onOpenFile: onOpenFile,
+                fileOpen: backstageOpen,
+              )),
+      DocTabs(
+        translator: translator,
+        dark: dark,
+        docs: docs,
+        active: activeDoc,
+        onSelect: onSelectDoc,
+        onClose: onCloseDoc,
+        onAdd: onAddDoc,
+      ),
+      Expanded(
+        child: Row(children: [
+          _railZone(),
+          Expanded(child: viewer),
+        ]),
+      ),
+      _zone([s.zoom, s.page, s.layout, s.marks, s.selection, s.railOn],
+          () => PdfStatusBar(
+                translator: translator,
+                dark: dark,
+                state: _live(),
+                actions: actions,
+              )),
+    ]);
+    if (backstage == null || !backstageOpen) return body;
+    return Stack(children: [body, Positioned.fill(child: backstage!)]);
+  }
+
+  /* lot 328: one zone of the retained UI. The zone rebuilds when
+     one of its aspects changes and never for a state it ignores */
+  Widget _zone(List<Listenable> aspects, Widget Function() build) {
+    return AnimatedBuilder(
+      animation: Listenable.merge(aspects),
+      builder: (context, _) => build(),
+    );
+  }
+
+  /* lot 328: the overlay of the signals over the snapshot the
+     screen published: the interaction fields read the observables,
+     the lifecycle fields ( the documents, the recents, the
+     backstage ) stay with the screen */
+  PdfEditorViewState _live() {
+    final s = signals;
+    final sel = s.selection.value;
+    final marks = s.marks.value;
+    return state.copyWith(
+      zoomPercent: s.zoom.value,
+      currentPage: s.page.value,
+      viewMode: s.layout.value,
+      activeTool: s.tool.value,
+      railOpen: s.railOn.value,
+      searchOpen: s.searchOn.value,
+      outlineOpen:
+          s.railOn.value && s.railPanel.value == RailPanel.bookmarks,
+      formatVisible: state.hasDocument && s.tool.value != 'select',
+      pageSelected: sel.flags,
+      selectedCount: sel.count,
+      comments: marks.comments,
+      marksCount: marks.count,
+      canUndo: marks.canUndo,
+      canRedo: marks.canRedo,
+    );
+  }
+
+  Widget _railZone() {
+    final s = signals;
+    return _zone([s.railOn, s.railPanel, s.page, s.selection, s.marks],
+        () {
+      if (!s.railOn.value) {
+        return RailShowButton(
+          translator: translator,
+          dark: dark,
+          onShow: onToggleRail,
+        );
+      }
+      /* lot 327: the rail stretches behind its drag handle, the
+         thumbnails re-flow into columns as it grows */
+      return ResizableSideRail(
+        translator: translator,
+        dark: dark,
+        panel: s.railPanel.value,
+        onPanel: onSelectPanel,
+        onHide: onToggleRail,
+        /* lot 323: the rail of an empty stage sleeps, its
+           frame reads darker */
+        inactive: !state.hasDocument,
+        child: _railBody(),
+      );
+    });
+  }
+
+  Widget _railBody() {
+    final s = signals;
+    if (s.railPanel.value == RailPanel.thumbnails) {
+      final live = _live();
+      return ThumbnailsPanel(
+        dark: dark,
+        pageCount: live.pageCount,
+        currentPage: live.currentPage,
+        /* lot 302: the plain tap selects the page and walks it on
+           stage ( the doctrine of Foxit and PDF-XChange ), the
+           operations of the ribbon answer the tapped tile alone */
+        onPage: actions.selectPageTile,
+        thumbOf: thumbOf,
+        pageSizeOf: pageSizeOf,
+        pageSelected: live.pageSelected,
+        onToggleSelect: actions.togglePageSelect,
+        onMovePage: actions.movePage,
+        /* lot 326: the Shift tap selects a span, the Ctrl drag
+           copies the tile, the stamp keeps the tiles honest */
+        onRangeSelect: onRangeSelect,
+        onCopyPage: onCopyPage,
+        tileNamespace: thumbNamespace,
+      );
+    }
+    if (s.railPanel.value == RailPanel.bookmarks) {
+      return BookmarksPanel(
+        dark: dark,
+        translator: translator,
+        rows: outlineRows ?? const [],
+        onGo: onOutlineGo ?? (_) {},
+      );
+    }
+    if (s.railPanel.value == RailPanel.comments) {
+      /* lot 320: the marks of the tab as comment rows, the search
+         of the panel filters them and a tap opens the mark */
+      return CommentsPanel(
+        dark: dark,
+        translator: translator,
+        rows: _live().comments,
+        onOpen: onOpenComment ?? (_, _) {},
+      );
+    }
+    return EmptyPanel(
+      translator: translator,
+      dark: dark,
+      panel: s.railPanel.value,
+    );
+  }
+}

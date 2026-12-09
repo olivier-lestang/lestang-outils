@@ -5,7 +5,7 @@
    the hit test of the gestures. SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
-import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart';
 
 import 'pdf_fonts_test.dart' show buildTtf;
 

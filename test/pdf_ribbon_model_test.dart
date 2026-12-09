@@ -8,12 +8,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
-import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_dispatch.dart';
-import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_layout.dart';
-import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_model.dart';
-import 'package:lestang_outils/pdf_editor_v2/ribbon/ribbon_tab_strip.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/ribbon_dispatch.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/ribbon_layout.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/ribbon_model.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/ribbon_tab_strip.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];
