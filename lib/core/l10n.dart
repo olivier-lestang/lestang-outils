@@ -6620,5 +6620,3 @@ class Translator {
   /* the translator is used like a function : translator ( 'key' ) */
   String call(String key) => t(key);
 }
-
-<<<LESTANG-FILE:lib/pdf_editor_v2/l10n/de.arb>>>

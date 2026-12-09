@@ -130,5 +130,3 @@ class PdfEditorViewState {
   /// the language segment of the title bar marks it.
   final String interfaceLang;
 }
-
-<<<LESTANG-FILE:lib/pdf_editor_v2/pdf_editor_v2_screen.dart>>>

@@ -2003,5 +2003,3 @@ String _sizeLabel(int bytes) {
   if (bytes < 1048576) return '${(bytes / 1024).toStringAsFixed(1)} Ko';
   return '${(bytes / 1048576).toStringAsFixed(1)} Mo';
 }
-
-<<<LESTANG-FILE:lib/pdf_editor_v2/titlebar/pdf_titlebar.dart>>>

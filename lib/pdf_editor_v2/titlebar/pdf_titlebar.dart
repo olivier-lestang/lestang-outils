@@ -121,5 +121,3 @@ class PdfTitleBar extends StatelessWidget {
     return bar;
   }
 }
-
-<<<LESTANG-FILE:lib/pdf_editor_v2/titlebar/qat_buttons.dart>>>

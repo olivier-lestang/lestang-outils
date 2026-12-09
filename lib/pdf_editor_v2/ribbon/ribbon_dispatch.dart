@@ -118,5 +118,3 @@ void Function()? ribbonHandler(
   }
   return () => a.runCommand(id);
 }
-
-<<<LESTANG-FILE:lib/pdf_editor_v2/ribbon/home/undo_button.dart>>>

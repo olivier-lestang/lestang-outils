@@ -106,5 +106,3 @@ class QatButtons extends StatelessWidget {
     ]);
   }
 }
-
-<<<LESTANG-FILE:lib/pdf_editor_v2/ribbon/ribbon_dispatch.dart>>>

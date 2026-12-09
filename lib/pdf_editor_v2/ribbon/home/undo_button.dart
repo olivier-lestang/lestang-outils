@@ -12,5 +12,3 @@ const homeUndo = RibbonButtonSpec(
   labelKey: 'pdf-undo',
   kind: RibbonButtonKind.stack,
 );
-
-<<<LESTANG-FILE:lib/core/l10n.dart>>>
