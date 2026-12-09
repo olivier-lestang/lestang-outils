@@ -155,13 +155,19 @@ class _FakeActions implements PdfEditorActions {
   void setInterfaceLang(String lang) => calls.add('lang:$lang');
 }
 
-PdfEditorViewState _state({bool modified = false}) => PdfEditorViewState(
+PdfEditorViewState _state({
+  bool modified = false,
+  bool canUndo = true,
+  bool canRedo = true,
+}) => PdfEditorViewState(
       busy: false,
       hasDocument: true,
       documentPath: '/tmp/rapport-284.pdf',
       pageCount: 3,
       selectedCount: 0,
       marksCount: 2,
+      canUndo: canUndo,
+      canRedo: canRedo,
       recentPaths: const ['/tmp/rapport-284.pdf'],
       canMakeDefault: false,
       searchOpen: false,

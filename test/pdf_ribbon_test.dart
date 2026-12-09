@@ -157,6 +157,8 @@ class _FakeActions implements PdfEditorActions {
 PdfEditorViewState _state({
   bool formatVisible = false,
   int marksCount = 2,
+  bool canUndo = true,
+  bool canRedo = true,
 }) =>
     PdfEditorViewState(
       busy: false,
@@ -165,6 +167,8 @@ PdfEditorViewState _state({
       pageCount: 3,
       selectedCount: 0,
       marksCount: marksCount,
+      canUndo: canUndo,
+      canRedo: canRedo,
       recentPaths: const ['/tmp/rapport-283.pdf'],
       canMakeDefault: false,
       searchOpen: false,
@@ -273,7 +277,7 @@ void main() {
     )));
 
     /* the undo button of the stack answers undoMark */
-    await tester.tap(find.text(tr.t('cancel')));
+    await tester.tap(find.text(tr.t('pdf-undo')));
     await tester.pump();
     expect(a.calls, contains('undo'));
 
@@ -292,7 +296,7 @@ void main() {
     await tester.pumpWidget(_host(PdfRibbon(
       translator: tr,
       dark: false,
-      state: _state(marksCount: 0),
+      state: _state(marksCount: 0, canUndo: false),
       actions: a,
       tab: PdfRibbonTab.home,
       onSelectTab: (_) {},
@@ -300,7 +304,7 @@ void main() {
       fileOpen: false,
     )));
 
-    await tester.tap(find.text(tr.t('cancel')));
+    await tester.tap(find.text(tr.t('pdf-undo')));
     await tester.pump();
     expect(a.calls, isNot(contains('undo')));
   });
