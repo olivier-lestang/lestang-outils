@@ -44,6 +44,8 @@ import 'package:lestang_outils/pdf_format/pdf_annots.dart'
 import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
     'print_selection_dialog.dart'
     show PdfPrintSelectionDialog;
+import 'package:lestang_outils/pdf_editor_v2/close_confirm.dart'
+    show docHasUnsavedChanges, showCloseConfirm;
 import 'package:lestang_outils/pdf_editor_v2/edit_temp_files.dart'
     show deleteEditTempFile, isEditTempFile, purgeEditTemps;
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
@@ -530,18 +532,41 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   @override
   Future<void> closeDocument() async {
-    final d = _doc;
-    if (d == null) return;
+    if (_doc == null) return;
+    await _closeDocAt(_active);
+  }
+
+  /// Lot 319: one close path for every tab, front or background:
+  /// the worker doc, the history and the temp file always walk off
+  /// together, and a modified tab asks before it goes.
+  Future<void> _closeDocAt(int i) async {
+    if (i < 0 || i >= _docs.length) return;
+    final d = _docs[i];
+    if (docHasUnsavedChanges(
+          modified: d.modified,
+          marksCount: d.marks.count,
+          savedMarks: d.savedMarks,
+        ) &&
+        !await showCloseConfirm(context, widget.translator, d.name)) {
+      return;
+    }
     unawaited(_client?.closeDoc(d.path));
     /* lot 311: the temps of the closed tab walk off the disk, its
        history and the file it holds when it wears the prefix */
     d.pageUndo.dispose();
     if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
+    if (!mounted) return;
     setState(() {
-      _docs.removeAt(_active);
+      final wasActive = _active == i;
+      _docs.removeAt(i);
       _pageCache.removeWhere((k, _) => k.startsWith('${d.path}|'));
-      _active = _docs.isEmpty ? -1 : _active.clamp(0, _docs.length - 1);
-      _editingText = false;
+      if (_active > i) _active--;
+      if (_docs.isEmpty) {
+        _active = -1;
+      } else if (wasActive) {
+        _active = _active.clamp(0, _docs.length - 1);
+      }
+      if (wasActive) _editingText = false;
     });
     pdfViewLog('closed ${d.path}');
   }
@@ -1614,8 +1639,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       quality: _quality,
       activeTool: _tool,
       docName: d?.name,
-      modified:
-          d == null ? false : d.modified || d.marks.count != d.savedMarks,
+      modified: d != null && docHasUnsavedChanges(
+            modified: d.modified,
+            marksCount: d.marks.count,
+            savedMarks: d.savedMarks,
+          ),
       zoomPercent: _zoom,
       currentPage: d?.currentPage ?? 1,
       fileSizeLabel: d?.sizeLabel ?? '',
@@ -1644,20 +1672,21 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         backstageOpen: _backstage,
         docs: [
           for (final d in _docs)
-            DocTabData(d.path, d.name, modified: d.modified)
+            DocTabData(
+              d.path,
+              d.name,
+              /* lot 319: the tab dot reads the same truth as the
+                 close confirm, marks included */
+              modified: docHasUnsavedChanges(
+                modified: d.modified,
+                marksCount: d.marks.count,
+                savedMarks: d.savedMarks,
+              ),
+            )
         ],
         activeDoc: _active,
         onSelectDoc: (i) => setState(() { _active = i; _editingText = false; }),
-        onCloseDoc: (i) {
-          if (i == _active) {
-            closeDocument();
-          } else {
-            setState(() {
-              _docs.removeAt(i);
-              if (_active > i) _active--;
-            });
-          }
-        },
+        onCloseDoc: (i) => unawaited(_closeDocAt(i)),
         onAddDoc: open,
         railOn: _railOn,
         railPanel: _panel,
