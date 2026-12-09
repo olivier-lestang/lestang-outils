@@ -17,8 +17,7 @@ import 'package:flutter/services.dart'
         rootBundle;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart' show Printing;
-import 'package:lestang_outils/core/backup.dart'
-    show saveBytes, saveBytesAs;
+import 'package:lestang_outils/core/backup.dart' show saveBytesAs;
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart'
     show registerPdfReader;
