@@ -232,6 +232,15 @@ Future<void> runPdfWorker(List<String> args) async {
       final scale = r['scale'];
       final rot = r['rot'];
       final invert = r['invert'] == true;
+      /* lot 329: the editing view asks its pages bare, the
+         annotations of the file are baked into the raster of
+         pdfium: the import of the lot 321 already holds them
+         as marks, the view hides the originals here so a
+         move or a delete never leaves a ghost underneath; the
+         reader, the print dialog and the exports keep the
+         annotated pages, the save of the editor drops every
+         seat of the file anyway ( lot 311 ) */
+      final bare = r['annots'] == false;
       /* lot 229: the id names the sidecar file of the payload, it
          rides every render request of the client */
       final id = r['id'];
@@ -285,25 +294,34 @@ Future<void> runPdfWorker(List<String> args) async {
            fullWidth/fullHeight names the virtual size the whole
            page scales into, the same road the crop rides since the
            lot 205 */
+        final annotMode = bare
+            ? PdfAnnotationRenderingMode.none
+            : PdfAnnotationRenderingMode.annotationAndForms;
         var rendered = cropPts.length == 4
-            ? await _renderCrop(
-                p, cropPts, eff, swap)
+            ? await _renderCrop(p, cropPts, eff, swap,
+                annotationRenderingMode: annotMode)
             : await p.render(
-                fullWidth: w.toDouble(), fullHeight: h.toDouble());
+                fullWidth: w.toDouble(),
+                fullHeight: h.toDouble(),
+                annotationRenderingMode: annotMode);
         /* lot 254: a page pdfium refuses whole ( the annotation of
            a foreign producer can break the walk, the file reads in
            the other readers ) answers its pixels WITHOUT them: the
            page without its annotations beats a blank one, the
-           trust panel keeps its list of the annotations anyway */
-        rendered ??= cropPts.length == 4
-            ? await _renderCrop(p, cropPts, eff, swap,
-                annotationRenderingMode:
-                    PdfAnnotationRenderingMode.none)
-            : await p.render(
-                fullWidth: w.toDouble(),
-                fullHeight: h.toDouble(),
-                annotationRenderingMode:
-                    PdfAnnotationRenderingMode.none);
+           trust panel keeps its list of the annotations anyway.
+           Lot 329: a bare ask already walked without them, the
+           retry stays the road of the annotated asks alone */
+        if (!bare) {
+          rendered ??= cropPts.length == 4
+              ? await _renderCrop(p, cropPts, eff, swap,
+                  annotationRenderingMode:
+                      PdfAnnotationRenderingMode.none)
+              : await p.render(
+                  fullWidth: w.toDouble(),
+                  fullHeight: h.toDouble(),
+                  annotationRenderingMode:
+                      PdfAnnotationRenderingMode.none);
+        }
         /* pdfrx stays silent on a failed render: the page answers
            its error */
         if (rendered == null) {

@@ -542,7 +542,8 @@ class _PdfWorkerShard {
     final b = StringBuffer('send id=$id cmd=${r['cmd']}');
     if (r['cmd'] == 'render') {
       b.write(' page=${r['page']} scale=${r['scale']}'
-          ' crop=${r['crop']} raw=${r['raw']} pri=${r['pri']}');
+          ' crop=${r['crop']} raw=${r['raw']} pri=${r['pri']}'
+          ' annots=${r['annots']}');
     }
     renderDebugLog(b.toString());
     final c = Completer<Map<String, dynamic>>();
@@ -657,12 +658,16 @@ class _PdfWorkerShard {
   /// [crop] renders the visible area alone ( lot 206octier ): its
   /// rect in display points ( left, top, width, height, the axes
   /// already swapped by the rotation ), the tile stays the size
-  /// of the viewport whatever the zoom says.
+  /// of the viewport whatever the zoom says. [annotations] (
+  /// lot 329 ) false asks the page without the baked
+  /// annotations of the file, the editing view hides the
+  /// originals behind its imported marks.
   Future<Uint8List?> renderJpeg(
       String path, int page, double scale,
       {int rotation = 0,
       bool invert = false,
       List<double>? crop,
+      bool annotations = true,
       int pri = 0}) async {
     /* lot 230: a dead shard answers at once, the retries of the
        tile road cover the gap of the respawn */
@@ -671,7 +676,8 @@ class _PdfWorkerShard {
     if (workerPath == null) return null;
     try {
       final r = await _send(renderCmd(workerPath, page, scale,
-          rot: rotation, invert: invert, crop: crop, pri: pri));
+          rot: rotation, invert: invert, crop: crop,
+          annots: annotations, pri: pri));
       if (r['ok'] != true) {
         /* lot 206trezecier: the refused render ( the worker answered
            its error ) lands in the debug log */
@@ -968,15 +974,19 @@ class PdfRenderClient {
   /* lot 231: the key of a tile walks its full signature, the
      rotation, the invert, the scale at a thousandth and the
      crop: two asks of the same page share their tile */
+  /* lot 329: the key of a tile walks its bare ask too, the
+     bare pages of the editor and the annotated pages of the
+     reader never share a bitmap */
   static String _tileKey(String path, int page, double scale,
       {int rotation = 0,
       bool invert = false,
-      List<double>? crop}) {
+      List<double>? crop,
+      bool annotations = true}) {
     final c = crop == null
         ? 'full'
         : [for (final v in crop) v.toStringAsFixed(2)].join(',');
     return '$path|$page|$rotation|$invert|'
-        '${(scale * 1000).round()}|$c';
+        '${(scale * 1000).round()}|$c|$annotations';
   }
 
   static Future<_PdfWorkerShard?> _tryStart(int i) async {
@@ -1210,19 +1220,21 @@ class PdfRenderClient {
       {int rotation = 0,
       bool invert = false,
       List<double>? crop,
+      bool annotations = true,
       int pri = 0}) async {
     /* lot 231: the cache answers the tile of a page the user
        just saw without a worker round trip, the single flight
        folds the asks of the same tile inside one request */
     final key = _tileKey(path, page, scale,
-        rotation: rotation, invert: invert, crop: crop);
+        rotation: rotation, invert: invert, crop: crop,
+        annotations: annotations);
     final cached = _tiles?.get(key);
     if (cached != null) return Future.value(cached);
     final flight = _jpegFlights[key];
     if (flight != null) return flight;
     final f = _renderJpegSlow(path, page, scale,
         rotation: rotation, invert: invert, crop: crop,
-        pri: pri, key: key);
+        annotations: annotations, pri: pri, key: key);
     _jpegFlights[key] = f;
     unawaited(f.whenComplete(() => _jpegFlights.remove(key)));
     return f;
@@ -1236,11 +1248,13 @@ class PdfRenderClient {
       {int rotation = 0,
       bool invert = false,
       List<double>? crop,
+      bool annotations = true,
       int pri = 0,
       required String key}) async {
     final s = _shards[_shardFor(path, pri)];
     final t = await s.renderJpeg(path, page, scale * _budgets.dpiScale,
-        rotation: rotation, invert: invert, crop: crop, pri: pri);
+        rotation: rotation, invert: invert, crop: crop,
+        annotations: annotations, pri: pri);
     if (t != null) _tiles?.put(key, t);
     /* lot 231: the prefetch walks ONLY behind the page on stage
        ( pri 0, the whole page ): the neighbours ride at pri 1
@@ -1250,11 +1264,13 @@ class PdfRenderClient {
       if (count != null) {
         for (final n in prefetchNeighbours(page, count)) {
           final k = _tileKey(path, n, scale,
-              rotation: rotation, invert: invert);
+              rotation: rotation, invert: invert,
+              annotations: annotations);
           if (_tiles?.get(k) != null) continue;
           if (_jpegFlights.containsKey(k)) continue;
           final f = _renderJpegSlow(path, n, scale,
-              rotation: rotation, invert: invert, pri: 1, key: k);
+              rotation: rotation, invert: invert,
+              annotations: annotations, pri: 1, key: k);
           _jpegFlights[k] = f;
           unawaited(
               f.whenComplete(() => _jpegFlights.remove(k)));

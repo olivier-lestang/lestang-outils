@@ -82,14 +82,19 @@ class WorkerDoc {
 /// worker: 0 the page on stage, 1 the neighbour of the implicit
 /// scrolling, 2 the thumbnails of the rail, a call without pri (
 /// the open, the reads of the user, the base of the continuous
-/// view ) walks first.
+/// view ) walks first. [annots] ( lot 329 ) keeps the
+/// annotations of the file on the page: false asks a bare
+/// raster, the editing view hides the baked originals behind
+/// the marks its import already holds ( lot 321 ), the
+/// reader and the exports keep the default.
 Map<String, dynamic> renderCmd(String path, int page, double scale,
         {int rot = 0,
         bool invert = false,
         List<double>? crop,
         bool raw = false,
+        bool annots = true,
         int pri = 0}) =>
-    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert, 'crop': crop, 'raw': raw, 'pri': pri};
+    {'cmd': 'render', 'path': path, 'page': page, 'scale': scale, 'rot': rot, 'invert': invert, 'crop': crop, 'raw': raw, 'annots': annots, 'pri': pri};
 
 /* lot 206douzecier: the raw answer of a crop render, the BGRA
    buffer of the visible area with its size in pixels: pdfium

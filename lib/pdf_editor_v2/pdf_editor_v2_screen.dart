@@ -2365,7 +2365,11 @@ String markToolKey(PdfMarkType type) {
 }
 
 /// One rendered page: the cache answers first, the worker renders
-/// once per path|page|scale.
+/// once per path|page|scale. Lot 329: the view asks the page
+/// bare ( annotations: false ), the baked annotations of the
+/// file hide behind the imported marks of the store, the rail
+/// thumbnails ride the same road while the print dialog and
+/// the exports keep the annotated pages.
 class _RenderedPage extends StatefulWidget {
   const _RenderedPage({
     required this.client,
@@ -2404,7 +2408,8 @@ class _RenderedPageState extends State<_RenderedPage> {
     final hit = widget.cache[_key];
     if (hit != null) return Future.value(hit);
     return widget.client
-        .renderJpeg(widget.path, widget.page, widget.scale)
+        .renderJpeg(widget.path, widget.page, widget.scale,
+            annotations: false)
         .then((j) {
       if (j != null) widget.cache[_key] = j;
       return j;

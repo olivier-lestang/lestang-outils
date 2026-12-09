@@ -52,6 +52,14 @@ void main() {
     expect(renderCmd('/a.pdf', 1, 2.0, pri: 2)['pri'], 2);
   });
 
+  // lot 329: the bare ask of the editing view rides its request,
+  // the worker hides the baked annotations of the file behind
+  // the imported marks of the editor.
+  test('the bare ask of a render rides its request', () {
+    expect(renderCmd('/a.pdf', 1, 2.0)['annots'], true);
+    expect(renderCmd('/a.pdf', 1, 2.0, annots: false)['annots'], false);
+  });
+
   // lot 229: the binary payload rides a sidecar file beside the
   // JSON answer of the same id, no base64 walks the channel
   // anymore.
