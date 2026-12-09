@@ -16,6 +16,11 @@ import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show readAnnotSeats;
 import 'pdf_marks.dart';
 
+/* Lot 312: the escape of the styled runs lives in mark_runs.dart,
+   the export keeps the same surface for the callers of old ( the
+   directive sits with the imports, Dart wants them first ). */
+export 'mark_runs.dart' show xmlEscape;
+
 /// 0xAARRGGBB ( the alpha is dropped, the marks wear ARGB ) to
 /// the /C array [ r g b ] of the file ( 0..1 ).
 List<double> annotRgb(int color) => [
@@ -68,7 +73,6 @@ List<double> rectOfPoints(List<double> pts, double pageH) {
    /DS default style that travels with it. Lot 312: the escape
    and the walks of the styled runs live in mark_runs.dart, the
    export keeps the same surface for the callers of old. */
-export 'mark_runs.dart' show xmlEscape;
 
 /* The point size of the styles writes like Foxit: no trailing
    .0 on a whole number ( 12pt, never 12.0pt ). */

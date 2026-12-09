@@ -50,8 +50,8 @@ class _CommentsPanelState extends State<CommentsPanel> {
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
         child: TextField(
           controller: _query,
-          isDense: true,
           decoration: InputDecoration(
+            isDense: true,
             hintText: t('pdf-v2-comments-search'),
             prefixIcon: Icon(Icons.search, size: 15, color: p.muted),
           ),

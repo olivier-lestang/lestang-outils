@@ -1473,9 +1473,10 @@ void _writeEmbedFonts(BytesBuilder out, Map<int, int> offsets,
         '<< /Type /Font /Subtype /Type0 /BaseFont /$baseName '
         '/Encoding /Identity-H '
         '/DescendantFonts [${f.cidNum} 0 R]$touni >>');
-    if (f.touniNum != null) {
+    final touniNum = f.touniNum;
+    if (touniNum != null) {
       final cmap = _toUnicodeCMap(f.embed.chars);
-      objectOut(f.touniNum,
+      objectOut(touniNum,
           '<< /Length ${utf8.encode(cmap).length} >>\nstream\n'
           '$cmap\nendstream');
     }
