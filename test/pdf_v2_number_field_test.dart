@@ -289,7 +289,10 @@ void main() {
     await gesture.moveBy(const Offset(40, 0));
     await tester.pump();
     await gesture.up();
-    await tester.pump();
+    /* the double tap recognizer of the handle wakes a 40 ms
+       countdown at every press and never cancels it: the clock
+       walks past it so the test ends with a quiet pocket */
+    await tester.pump(const Duration(milliseconds: 100));
     /* the walk counts from the press ( dragStartBehavior.down ):
        the 40 px land whole on the width */
     final w = tester.getSize(find.byType(SideRail)).width;
