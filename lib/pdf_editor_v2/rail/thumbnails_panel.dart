@@ -18,6 +18,10 @@
    A Ctrl tap ( Cmd tap on macOS ) toggles the selection, so a
    plain tap still walks to the page and a plain long press
    without movement stays free of side effects.
+   Lot 326: a Shift tap asks the span from the last plain tap to
+   the tapped tile, a Ctrl drop copies the dragged tile instead
+   of moving it, and the tiles re-key with the file state stamp
+   of the caller.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
@@ -66,6 +70,9 @@ class ThumbnailsPanel extends StatefulWidget {
     this.pageSelected,
     this.onToggleSelect,
     this.onMovePage,
+    this.onRangeSelect,
+    this.onCopyPage,
+    this.tileNamespace,
   });
 
   final bool dark;
@@ -94,6 +101,20 @@ class ThumbnailsPanel extends StatefulWidget {
   /// now sits before ( or the last page when dropped past the
   /// end ).
   final void Function(int from, int to)? onMovePage;
+
+  /// Lot 326: a Shift tap asks the screen to select the span that
+  /// runs from the anchor tile to the tapped page.
+  final ValueChanged<int>? onRangeSelect;
+
+  /// Lot 326: a Ctrl drop asks the screen to copy the dragged
+  /// page before the page of the slot ( past the end when the
+  /// slot is the last one ), the original keeps its seat.
+  final void Function(int from, int to)? onCopyPage;
+
+  /// Lot 326: the file state stamp of the caller, the tiles
+  /// re-key when it changes: a rebuilt page never rides the
+  /// element of the old one.
+  final String? tileNamespace;
 
   @override
   State<ThumbnailsPanel> createState() => _ThumbnailsPanelState();
@@ -124,7 +145,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
   /* Lot 300: the drag starts after the long press settles; the
      tile of the dragged page fades, the target slot lights up. */
   void _dragStart(int page, LongPressStartDetails d) {
-    if (widget.onMovePage == null) return;
+    if (widget.onMovePage == null && widget.onCopyPage == null) return;
     final box = _listKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return;
     _dragFrom = page;
@@ -159,7 +180,15 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
        last one; a move to itself is a no-op the screen still
        accepts for free. */
     if (to > widget.pageCount) to = widget.pageCount;
-    if (from != to && from + 1 != to) widget.onMovePage?.call(from, to);
+    /* lot 326: a Ctrl drop ( Cmd drop on macOS ) copies the tile
+       instead of moving it: a copy beside its source is a real
+       seat, the plain drop keeps the no-op guards of the move */
+    if (HardwareKeyboard.instance.isControlPressed &&
+        widget.onCopyPage != null) {
+      widget.onCopyPage!(from, to);
+    } else if (from != to && from + 1 != to) {
+      widget.onMovePage?.call(from, to);
+    }
   }
 
   /* Maps a global pointer position onto the 1-based slot it
@@ -271,6 +300,9 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
     final thumbW = tileW - 2 * kThumbPadding;
     final thumbH = thumbW / _aspect(page);
     return GestureDetector(
+      /* lot 326: the stamp of the caller re-keys the tile, a
+         rebuilt page never rides the element of the old one */
+      key: ValueKey('${widget.tileNamespace ?? ''}|$page'),
       behavior: HitTestBehavior.opaque,
       /* lot 300: a Ctrl tap ( Cmd tap on macOS ) toggles the
          selection. Lot 302: the plain tap selects the page and
@@ -280,11 +312,16 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
         if (HardwareKeyboard.instance.isControlPressed &&
             widget.onToggleSelect != null) {
           widget.onToggleSelect!(page);
+        } else if (HardwareKeyboard.instance.isShiftPressed &&
+            widget.onRangeSelect != null) {
+          /* lot 326: the Shift tap selects the span that runs from
+             the anchor tile of the screen to the tapped page */
+          widget.onRangeSelect!(page);
         } else {
           widget.onPage(page);
         }
       },
-      onLongPressStart: widget.onMovePage == null
+      onLongPressStart: widget.onMovePage == null && widget.onCopyPage == null
           ? null
           : (d) => _dragStart(page, d),
       onLongPressMoveUpdate: _dragUpdate,

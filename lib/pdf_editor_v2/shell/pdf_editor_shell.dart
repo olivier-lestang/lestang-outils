@@ -48,6 +48,9 @@ class PdfEditorShell extends StatelessWidget {
     this.onOpenToolbox,
     this.thumbOf,
     this.pageSizeOf,
+    this.onRangeSelect,
+    this.onCopyPage,
+    this.thumbNamespace,
     this.outlineRows,
     this.onOutlineGo,
     this.onOpenComment,
@@ -95,6 +98,18 @@ class PdfEditorShell extends StatelessWidget {
   /// The size of a 1-based page in PDF points, null when the screen
   /// has none; the thumbnail tiles keep the aspect of the page.
   final List<double> Function(int page)? pageSizeOf;
+
+  /// Lot 326: the Shift tap of a tile selects the span that runs
+  /// from the anchor of the screen to the tapped page.
+  final ValueChanged<int>? onRangeSelect;
+
+  /// Lot 326: the Ctrl drag of a tile asks the screen to copy the
+  /// page instead of moving it.
+  final void Function(int from, int to)? onCopyPage;
+
+  /// Lot 326: the file state stamp of the caller, the tiles of the
+  /// rail re-key when it changes.
+  final String? thumbNamespace;
   final Widget? backstage;
 
   @override
@@ -177,6 +192,11 @@ class PdfEditorShell extends StatelessWidget {
         pageSelected: state.pageSelected,
         onToggleSelect: actions.togglePageSelect,
         onMovePage: actions.movePage,
+        /* lot 326: the Shift tap selects a span, the Ctrl drag
+           copies the tile, the stamp keeps the tiles honest */
+        onRangeSelect: onRangeSelect,
+        onCopyPage: onCopyPage,
+        tileNamespace: thumbNamespace,
       );
     }
     if (railPanel == RailPanel.bookmarks) {
