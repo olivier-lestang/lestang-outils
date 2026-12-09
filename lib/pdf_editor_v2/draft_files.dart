@@ -63,7 +63,9 @@ Future<void> writeDraft(String path, List<int> bytes) async {
 /// answers false.
 Future<bool> draftExists(String path) async {
   try {
-    return File(path).exists();
+    /* lot 321: the await walks the future inside the try, the
+       catch answers a folder that refuses */
+    return await File(path).exists();
   } catch (_) {
     return false;
   }
