@@ -258,8 +258,9 @@ String _infoField(String raw, String name) {
      NEWEST wins, the same rule the xref chain walks: a saved
      file reads the producer its save wrote, never the words of
      the producer it replaced */
-  final m = RegExp('/$name' r'\s*').lastMatch(raw);
-  if (m == null) return '';
+  final matches = RegExp('/$name' r'\s*').allMatches(raw);
+  if (matches.isEmpty) return '';
+  final m = matches.last;
   var i = m.end;
   if (i < raw.length && raw.codeUnitAt(i) == 40) {
     /* '(' opens a literal string */
