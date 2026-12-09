@@ -17,7 +17,8 @@ import 'package:flutter/services.dart'
         rootBundle;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart' show Printing;
-import 'package:lestang_outils/core/backup.dart' show saveBytes;
+import 'package:lestang_outils/core/backup.dart'
+    show saveBytes, saveBytesAs;
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart'
     show registerPdfReader;
@@ -157,6 +158,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      inline inside its own box: the overlay carries the caret */
   bool _editingText = false;
 
+  /* lot 326: the anchor of the Shift tap of the rail, the plain
+     tap of a tile seats it */
+  int _selAnchor = 0;
+
   /* lot 290: the search bar over the stage, the outline of the
      rail, the recently opened files of the backstage. */
   bool _searchOn = false;
@@ -226,6 +231,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      focus plumbing of its own. */
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent) return false;
+    /* lot 326: the debug journal wants the keys of the window as
+       well, every key down of the editor answers here, the words
+       of a text field included */
+    pdfViewLog('key down ${e.logicalKey.debugName ?? '?'}');
     /* lot 323: Ctrl+O answers even an empty stage, the open dialog
        of the start panel walks out */
     if (!_editingText &&
@@ -1224,15 +1233,21 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   /* The destination is always asked ( the shared helper of lot
      215 ), the app never writes over the file it reads. A
-     successful save clears the modified dot of the tab. */
-  Future<void> _saveBytes(String suggestedName, Uint8List bytes) async {
+     successful save clears the modified dot of the tab.
+     Lot 326: the file the user chose names the document when the
+     save adopts it ( the title bar and the tab follow, the
+     suggestion of the next save keeps the bare name ), and a
+     refused write tells the user on screen, the journal alone
+     never hides it. */
+  Future<void> _saveBytes(String suggestedName, Uint8List bytes,
+      {bool adoptName = false}) async {
     final d = _doc;
     if (d == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final ok = await saveBytes(suggestedName, bytes);
-      if (ok) {
-        pdfViewLog('v2 save: ${d.path} -> $suggestedName');
+      final dest = await saveBytesAs(suggestedName, bytes);
+      if (dest != null) {
+        pdfViewLog('v2 save: ${d.path} -> $dest');
         /* lot 321: a save tells the draft its work is done, the
            next edit starts a new story */
         unawaited(deleteDraft(draftPathOf(d.path)));
@@ -1241,11 +1256,36 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           setState(() {
             d.modified = false;
             d.savedMarks = d.marks.count;
+            if (adoptName) {
+              /* the basename of the chosen file drops its .pdf:
+                 the title bar adds it back, the plan of the next
+                 save suggests the bare name */
+              final slash = dest.lastIndexOf(Platform.pathSeparator);
+              var base = slash >= 0 ? dest.substring(slash + 1) : dest;
+              final dot = base.toLowerCase().lastIndexOf('.pdf');
+              if (dot > 0 && dot == base.length - 4) {
+                base = base.substring(0, dot);
+              }
+              if (base.isNotEmpty) d.name = base;
+            }
           });
         }
       }
     } catch (e) {
       pdfViewLog('v2 save failed: $e');
+      if (mounted) {
+        await showDialog<void>(
+            context: context,
+            builder: (dialog) => AlertDialog(
+                    title: Text(widget.translator('pdf-save-failed')),
+                    content: Text(
+                        '${widget.translator('pdf-save-failed-text')}\n\n$e'),
+                    actions: [
+                      FilledButton(
+                          onPressed: () => Navigator.of(dialog).pop(),
+                          child: Text(widget.translator('yes'))),
+                    ]));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1273,7 +1313,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        words of the author cross untouched */
     final saved = await compute(
         stampSaveInfoTask, (bytes, pdfAnnotDateTz(DateTime.now())));
-    await _saveBytes('$base.pdf', saved);
+    await _saveBytes('$base.pdf', saved, adoptName: true);
   }
 
   @override
@@ -1416,7 +1456,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      and walks it on stage, the walk of Foxit and PDF-XChange: a
      tap then Ctrl+C ( or the Copier of the ribbon ) carries the
      page, the operations of the ribbon answer the tapped tile
-     alone. The Ctrl tap keeps the door of the multi-selection. */
+     alone. The Ctrl tap keeps the door of the multi-selection.
+     Lot 326: the plain tap anchors the range of the Shift tap. */
   @override
   void selectPageTile(int page) {
     final d = _doc;
@@ -1424,7 +1465,37 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     setState(() {
       d.currentPage = page;
       d.sel = [for (var i = 1; i <= d.pageCount; i++) i == page];
+      _selAnchor = page;
     });
+  }
+
+  /* lot 326: the Shift tap of a tile selects the whole span that
+     runs from the anchored tile to the tapped one, the group
+     operations of the ribbon answer the span at once; the anchor
+     keeps its seat, a second Shift tap extends or shrinks the
+     span around it */
+  void _selectPageRange(int to) {
+    final d = _doc;
+    if (d == null || to < 1 || to > d.pageCount) return;
+    final from = _selAnchor >= 1 ? _selAnchor : d.currentPage;
+    setState(() {
+      d.currentPage = to;
+      final lo = from < to ? from : to;
+      final hi = from < to ? to : from;
+      d.sel = [for (var i = 1; i <= d.pageCount; i++) i >= lo && i <= hi];
+    });
+  }
+
+  /* lot 326: the Ctrl drag of a thumbnail tile copies the page
+     instead of moving it: the plan walks the assembler like the
+     move, the original keeps its seat */
+  void copyPage(int from, int to) {
+    final d = _doc;
+    if (d == null || _busy) return;
+    if (from < 1 || from > d.pageCount || to < 1 || to > d.pageCount) {
+      return;
+    }
+    unawaited(_applyPlan(copyPagePlan(identityPlan(d.pageCount), from, to)));
   }
 
   /* lot 300: the drag of a thumbnail tile moves the page: the
@@ -1821,7 +1892,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       dpi: _dpi,
       quality: _quality,
       activeTool: _tool,
-      docName: d?.name,
+      docName: d == null ? null : _docLabel(d.name),
       modified: d != null && docHasUnsavedChanges(
             modified: d.modified,
             marksCount: d.marks.count,
@@ -1857,7 +1928,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           for (final d in _docs)
             DocTabData(
               d.path,
-              d.name,
+              /* lot 326: the tab shows the extension of the file */
+              _docLabel(d.name),
               /* lot 319: the tab dot reads the same truth as the
                  close confirm, marks included */
               modified: docHasUnsavedChanges(
@@ -1926,6 +1998,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         onOpenToolbox: widget.onOpenToolbox,
         thumbOf: _doc == null ? null : _thumbOf,
         pageSizeOf: _doc == null ? null : _pageSizeOf,
+        /* lot 326: the rail selects spans, copies a dragged tile
+           and stamps its tiles with the file state */
+        onRangeSelect: _selectPageRange,
+        onCopyPage: copyPage,
+        thumbNamespace: _doc?.path,
         backstage: FileBackstage(
           translator: widget.translator,
           dark: dark,
@@ -1959,13 +2036,57 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final d = _doc;
     final client = _client;
     if (d == null || client == null) return const SizedBox.shrink();
-    return _RenderedPage(
-        client: client,
-        path: d.path,
-        page: page,
-        scale: 0.5,
-        cache: _pageCache);
+    final size = page >= 1 && page <= d.sizes.length &&
+            d.sizes[page - 1].length >= 2
+        ? d.sizes[page - 1]
+        : [595.0, 842.0];
+    /* lot 326: the vignette tells the story of the page, its
+       marks ride above the bitmap, read only */
+    return Stack(children: [
+      _RenderedPage(
+          client: client,
+          path: d.path,
+          page: page,
+          scale: 0.5,
+          cache: _pageCache),
+      Positioned.fill(child: _thumbMarksOf(page, size)),
+    ]);
   }
+
+  /* lot 326: the marks of a thumbnail, read only: no handle, no
+     caret, no hover, the painter draws the plain shapes of the
+     page at the scale of the vignette */
+  Widget _thumbMarksOf(int page, List<double> size) {
+    final d = _doc;
+    if (d == null) return const SizedBox.shrink();
+    return IgnorePointer(
+        child: MarksOverlay(
+      page: page,
+      pdfW: size[0],
+      pdfH: size[1],
+      tool: 'select',
+      marks: d.marks.ofPage(page),
+      selected: -1,
+      multi: const {},
+      translator: widget.translator,
+      onAdd: (_) {},
+      onEraseAt: (_, _) {},
+      onSelect: (_) {},
+      onMoveSelected: (_, _) {},
+      onTextAt: (_, _, _, _),
+      onEditText: () {},
+      onResizeSelected: (_, _, _, _, _),
+      onCommitText: (_) {},
+      onOpenMarkInfo: () {},
+      onGestureStart: () {},
+      onGestureEnd: () {},
+    ));
+  }
+
+  /* lot 326: the title bar and the tab show the extension of the
+     file, the suggestions of the save keep the bare name */
+  String _docLabel(String name) =>
+      name.toLowerCase().endsWith('.pdf') ? name : '$name.pdf';
 
   /// The rendered page widget, the bytes come from the cache or the
   /// worker; the marks layer rides above it ( lot 287 ).
