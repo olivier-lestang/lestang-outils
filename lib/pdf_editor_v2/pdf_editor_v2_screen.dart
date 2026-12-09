@@ -85,10 +85,10 @@ class _V2Doc {
       : currentPage = 1,
         sel = List.filled(pageCount, false),
         marks = MarksStore(author: author),
-        /* lot 311: every document owns its own undo history of
-           the page operations, the temps of one tab never leak
-           into another */
-        pageUndo = PageUndoStack(
+        /* lot 332: every document owns its ONE undo history, the
+           marks and the page operations share the list, the
+           temps of one tab never leak into another */
+        history = DocHistory(
             onDropTemp: (p) => unawaited(deleteEditTempFile(p)));
 
   /* lot 288: the path moves when a page operation rebuilds the
@@ -104,8 +104,8 @@ class _V2Doc {
   final MarksStore marks;
   int savedMarks = 0;
 
-  /// Lot 311: the undo history of the page operations.
-  final PageUndoStack pageUndo;
+  /// Lot 332: the unified undo history of the document.
+  final DocHistory history;
 
   /// Opened through a password ( lot 291 ).
   bool isProtected;
@@ -430,7 +430,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        the tab holds deletes when it wears the prefix too, the
        original of the user never does */
     for (final d in _docs) {
-      d.pageUndo.dispose();
+      d.history.dispose();
       if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
     }
     unawaited(_client?.dispose());
@@ -495,6 +495,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       final doc = _V2Doc(path, pdfFileBaseName(path), wdoc.pageCount,
           _sizeLabel(bytes), wdoc.sizes,
           isProtected: isProtected, author: _author);
+      /* lot 332: the state of the open lands as the base of the
+         unified history, every op the marks store lands pushes
+         its step after itself */
+      doc.marks.onOp = () => doc.history.push(_stepOf(doc));
+      doc.history.base(_stepOf(doc));
       setState(() {
         _docs.add(doc);
         _active = _docs.length - 1;
@@ -575,6 +580,16 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         }
         d.marks.seedImported(ms, nums);
         _notifyMarks();
+        /* lot 332: the seeded state answers the unified history:
+           the base walks onto it while no op landed, the import
+           walks as a step otherwise ( a mark drawn before the
+           read finished undoes first, the chronology stays
+           honest ) */
+        if (d.history.stepless) {
+          d.history.rebase(_stepOf(d));
+        } else {
+          d.history.push(_stepOf(d));
+        }
         pdfViewLog('v2 imported ${ms.length} annots from ${d.name}');
       });
     } catch (e) {
@@ -603,8 +618,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       return;
     }
     final key = '${d.path}|${d.marks.count}|${d.marks.opsCount}|'
-        '${d.marks.redoCount}|${d.pageUndo.undoCount}|'
-        '${d.pageUndo.redoCount}';
+        '${d.marks.redoCount}|${d.history.undoCount}|'
+        '${d.history.redoCount}';
     if (key == _draftKey) return;
     try {
       final bytes = await _annotatedBytes(d);
@@ -724,7 +739,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     unawaited(_client?.closeDoc(d.path));
     /* lot 311: the temps of the closed tab walk off the disk, its
        history and the file it holds when it wears the prefix */
-    d.pageUndo.dispose();
+    d.history.dispose();
     if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
     /* lot 321: the closed tab takes its draft along, a save or a
        confirm close ends the story */
@@ -957,10 +972,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       pdfViewLog('v2 page op refused: the plan is empty');
       return;
     }
-    /* lot 311: the state BEFORE the operation walks into the undo
-       history once the operation applied, a refused or failed plan
-       never lands a step */
-    final before = _snapshotOf(d);
     setState(() => _busy = true);
     try {
       final srcs = [
@@ -1020,7 +1031,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _syncFromDoc();
       });
       pdfViewLog('v2 page op applied: ${w.pageCount} pages');
-      d.pageUndo.push(before);
+      /* lot 332: the state AFTER the plan lands as one step of
+         the unified history, the file and the marks ride
+         together, a refused or failed plan never lands a step */
+      d.history.push(_stepOf(d));
     } catch (e) {
       pdfViewLog('v2 page op failed: $e');
     } finally {
@@ -1030,8 +1044,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   /* lot 311: the light state of one instant of the document, the
      bytes stay on the disk, the snapshot owns deep copies of the
-     marks alone */
-  PageSnapshot _snapshotOf(_V2Doc d) => PageSnapshot(
+     marks alone. Lot 332: the unified history trades these steps
+     after every undoable walk of the document. */
+  PageSnapshot _stepOf(_V2Doc d) => PageSnapshot(
         path: d.path,
         marks: [for (final m in d.marks.marks) m.cloneMark()],
         selection: List.of(d.sel),
@@ -1041,41 +1056,27 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         temp: isEditTempFile(d.path),
       );
 
-  /* lot 311: the undo of a page operation. The current state
-     trades itself for the snapshot on top of the history, the
-     file of the snapshot reopens through the worker, the marks,
-     the selection and the flags come back with it. The marks undo
-     answers first ( undoMark chains into this walk when its own
-     stack is empty ). */
-  Future<void> _undoPages() async {
-    final d = _doc;
-    if (d == null || _busy || !d.pageUndo.canUndo) return;
-    setState(() => _busy = true);
-    try {
-      final snap = d.pageUndo.undo(_snapshotOf(d));
-      if (snap == null) return;
-      await _restoreSnapshot(d, snap);
-      pdfViewLog('v2 page undo: ${d.pageCount} pages');
-    } catch (e) {
-      pdfViewLog('v2 page undo failed: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  /* lot 332: the restore of a step of the same file: the file
+     never hears about it, the marks, the selection and the flags
+     of the instant walk back in place, no worker, no busy */
+  void _restoreInPlace(_V2Doc d, PageSnapshot snap) {
+    d.marks.restore([for (final m in snap.marks) m.cloneMark()]);
+    d.sel = List.of(snap.selection);
+    d.currentPage = snap.currentPage.clamp(1, d.pageCount);
+    d.modified = snap.modified;
+    d.savedMarks = snap.savedMarks;
+    _syncFromDoc();
   }
 
-  /* lot 311: the redo of a page operation, the same walk on the
-     other stack */
-  Future<void> _redoPages() async {
-    final d = _doc;
-    if (d == null || _busy || !d.pageUndo.canRedo) return;
+  /* lot 332: the restore of a step of another file: the worker
+     reopens it, the marks and the flags ride along, the busy
+     flag guards the walk */
+  Future<void> _restorePageStep(_V2Doc d, PageSnapshot snap) async {
     setState(() => _busy = true);
     try {
-      final snap = d.pageUndo.redo(_snapshotOf(d));
-      if (snap == null) return;
       await _restoreSnapshot(d, snap);
-      pdfViewLog('v2 page redo: ${d.pageCount} pages');
     } catch (e) {
-      pdfViewLog('v2 page redo failed: $e');
+      pdfViewLog('v2 page undo failed: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1805,32 +1806,38 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     }
   }
 
+  /* lot 332: the unified walk. The history holds every undoable
+     walk of the document in order ( a mark gesture, a paste, a
+     text edit, a page operation ), the undo trades the current
+     state against the previous entry: a step of another file
+     reopens it, a step of the same file restores the marks in
+     place. */
   @override
   void undoMark() {
     final d = _doc;
-    if (d == null) return;
-    /* lot 311: the marks undo answers first, the page operations
-       walk when the stack of the marks is empty */
-    if (d.marks.canUndo) {
-      d.marks.undo();
-      _notifyMarks();
-      pdfViewLog('v2 undoMark: ${d.marks.count} marks left');
+    if (d == null || _busy || !d.history.canUndo) return;
+    final snap = d.history.undo(_stepOf(d));
+    if (snap == null) return;
+    if (snap.path != d.path) {
+      unawaited(_restorePageStep(d, snap));
       return;
     }
-    unawaited(_undoPages());
+    setState(() => _restoreInPlace(d, snap));
+    pdfViewLog('v2 undo: ${d.marks.count} marks left');
   }
 
   @override
   void redoMark() {
     final d = _doc;
-    if (d == null) return;
-    if (d.marks.canRedo) {
-      d.marks.redo();
-      _notifyMarks();
-      pdfViewLog('v2 redoMark: ${d.marks.count} marks');
+    if (d == null || _busy || !d.history.canRedo) return;
+    final snap = d.history.redo();
+    if (snap == null) return;
+    if (snap.path != d.path) {
+      unawaited(_restorePageStep(d, snap));
       return;
     }
-    unawaited(_redoPages());
+    setState(() => _restoreInPlace(d, snap));
+    pdfViewLog('v2 redo: ${d.marks.count} marks');
   }
 
   @override
@@ -1881,10 +1888,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final ms = d?.marks.marks;
     return EditorMarks(
       count: d?.marks.count ?? 0,
-      /* lot 318: the undo and redo of BOTH stacks answer the
-         buttons: the marks first, the page operations behind */
-      canUndo: d != null && (d.marks.canUndo || d.pageUndo.canUndo),
-      canRedo: d != null && (d.marks.canRedo || d.pageUndo.canRedo),
+      /* lot 332: the unified history answers the buttons, the
+         marks and the page operations walk one list */
+      canUndo: d != null && d.history.canUndo,
+      canRedo: d != null && d.history.canRedo,
       /* lot 320: the marks of the tab walk in as the comment rows
          of the rail panel, the panel filters them and opens them */
       comments: [
