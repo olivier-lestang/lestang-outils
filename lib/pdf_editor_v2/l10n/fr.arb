@@ -324,5 +324,8 @@
   "pdf-v2-style-strike": "Barrer",
   "pdf-v2-style-size-up": "Augmenter la taille",
   "pdf-v2-style-size-down": "Réduire la taille",
-  "pdf-v2-style-color": "Couleur du texte"
+  "pdf-v2-style-color": "Couleur du texte",
+  "pdf-v2-comments-search": "Rechercher dans les commentaires…",
+  "pdf-v2-comments-none": "Aucun commentaire",
+  "pdf-v2-comments-none-found": "Aucun commentaire ne correspond"
 }

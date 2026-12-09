@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/pdf_editor_v2/rail/bookmarks_panel.dart';
+import 'package:lestang_outils/pdf_editor_v2/rail/comment_row.dart';
+import 'package:lestang_outils/pdf_editor_v2/rail/comments_panel.dart';
 import 'package:lestang_outils/pdf_editor_v2/viewer/search_panel.dart';
 
 void main() {
@@ -57,5 +59,114 @@ void main() {
     expect(find.text('p. 2'), findsOneWidget);
     await tester.tap(find.text('p. 2'));
     expect(went, 2);
+  });
+
+  /* lot 320: the comment search folds the accents away, the CJK
+     matches as it stands */
+  test('the comment rows answer the folded query', () {
+    const row = PdfCommentRow(
+      page: 3,
+      mark: 1,
+      tool: 'Machine à écrire',
+      author: 'Olivier',
+      text: 'Café ?',
+      color: 0xffdc2626,
+    );
+    expect(commentRowMatches(row, ''), isTrue);
+    expect(commentRowMatches(row, '   '), isTrue);
+    expect(commentRowMatches(row, 'CAFE'), isTrue);
+    expect(commentRowMatches(row, 'oliv'), isTrue);
+    expect(commentRowMatches(row, 'e\u0301cri'), isTrue);
+    expect(commentRowMatches(row, 'zzz'), isFalse);
+    const cjk = PdfCommentRow(
+      page: 1,
+      mark: 0,
+      tool: '',
+      author: '',
+      text: '你好',
+      color: 0,
+    );
+    expect(commentRowMatches(cjk, '你'), isTrue);
+    expect(commentRowMatches(cjk, '你好'), isTrue);
+  });
+
+  testWidgets('CommentsPanel filters the rows and opens the mark',
+      (tester) async {
+    final opened = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CommentsPanel(
+          dark: false,
+          translator: Translator('fr'),
+          rows: const [
+            PdfCommentRow(
+              page: 2,
+              mark: 0,
+              tool: 'Machine à écrire',
+              author: 'Olivier',
+              text: 'Café ?',
+              color: 0xffdc2626,
+            ),
+            PdfCommentRow(
+              page: 5,
+              mark: 1,
+              tool: 'Surlignage',
+              author: '',
+              text: 'Secret',
+              color: 0xff2563eb,
+            ),
+          ],
+          onOpen: (page, mark) => opened..add(page)..add(mark),
+        ),
+      ),
+    ));
+    expect(find.text('Café ?'), findsOneWidget);
+    expect(find.text('Secret'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'cafe');
+    await tester.pump();
+    expect(find.text('Secret'), findsNothing);
+    expect(find.text('Café ?'), findsOneWidget);
+    await tester.tap(find.text('Café ?'));
+    expect(opened, [2, 0]);
+  });
+
+  testWidgets('CommentsPanel speaks its two empty states',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CommentsPanel(
+          dark: false,
+          translator: Translator('fr'),
+          rows: const [],
+          onOpen: (_, __) {},
+        ),
+      ),
+    ));
+    expect(find.text('Aucun commentaire'), findsOneWidget);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CommentsPanel(
+          dark: false,
+          translator: Translator('fr'),
+          rows: const [
+            PdfCommentRow(
+              page: 1,
+              mark: 0,
+              tool: '',
+              author: '',
+              text: 'Seul',
+              color: 0,
+            ),
+          ],
+          onOpen: (_, __) {},
+        ),
+      ),
+    ));
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pump();
+    expect(
+      find.text('Aucun commentaire ne correspond'),
+      findsOneWidget,
+    );
   });
 }

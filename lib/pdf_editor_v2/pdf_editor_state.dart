@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT.
 
 import 'package:flutter/foundation.dart';
+import 'rail/comment_row.dart';
 
 /// What the ribbon and the backstage need to draw themselves: a
 /// snapshot of the editor, cheap to build, immutable, no worker
@@ -38,6 +39,7 @@ class PdfEditorViewState {
     required this.isProtected,
     required this.interfaceLang,
     this.pageSelected = const [],
+    this.comments = const [],
   });
 
   /// True while a worker runs ( every action button sleeps ).
@@ -58,6 +60,10 @@ class PdfEditorViewState {
   /// Lot 288: the selection flag of every page tile ( the long
   /// press of a thumbnail toggles it ), empty when no document.
   final List<bool> pageSelected;
+
+  /// Lot 320: the marks of the current tab as comment rows for the
+  /// rail panel, empty when no document.
+  final List<PdfCommentRow> comments;
 
   /// The annotation count of the current tab.
   final int marksCount;
