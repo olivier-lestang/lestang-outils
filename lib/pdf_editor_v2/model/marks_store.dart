@@ -38,6 +38,14 @@ class MarksStore {
   final List<_MarkOp> _redo = [];
   int _selected = -1;
 
+  /* lot 332: every op the store lands tells the screen, the
+     unified history of the document pushes one step per op (
+     one gesture, one paste, one edit ). The walks of the store
+     move an op between the stacks, they land nothing and stay
+     silent; the store keeps its own stacks for its tests and
+     the draft key of the screen. */
+  void Function()? onOp;
+
   /* lot 300: the Ctrl selection of the overlay, the global
      indices of every object the Ctrl tap added; the effective
      selection is the primary mark plus this set */
@@ -173,6 +181,14 @@ class MarksStore {
 
   bool get canRedo => _redo.isNotEmpty;
 
+  /// Lot 332: one op lands on the undo stack, the redo branch
+  /// dies and the listener of the screen hears about it.
+  void _land(_MarkOp op) {
+    _ops.add(op);
+    _redo.clear();
+    onOp?.call();
+  }
+
   /// Lot 321: the depth of the undo and redo stacks, the draft
   /// timer reads them to skip the writes nothing changed.
   int get opsCount => _ops.length;
@@ -202,8 +218,7 @@ class MarksStore {
       kids.add(_MarkOp.change(i, m0s[k], _marks[i]));
     }
     if (kids.isEmpty) return;
-    _ops.add(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
-    _redo.clear();
+    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
   }
 
   /* lot 298: one op of the undo stack, the change keeps both
@@ -211,8 +226,7 @@ class MarksStore {
      the seat it owned */
   void _pushChange(int i, PdfMarkModel before) {
     if (_snapModels.isNotEmpty) return;
-    _ops.add(_MarkOp.change(i, before, _marks[i]));
-    _redo.clear();
+    _land(_MarkOp.change(i, before, _marks[i]));
   }
 
   /// Lot 299: freezes the selection onto the clipboard; lot 300
@@ -265,8 +279,7 @@ class MarksStore {
       ));
       kids.add(_MarkOp.add(_marks.length - 1, _marks.last));
     }
-    _ops.add(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
-    _redo.clear();
+    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
     _selected = _marks.length - 1;
     _multi.clear();
     return true;
@@ -279,8 +292,7 @@ class MarksStore {
   /// Adds a mark, stamps its metadata, selects it, clears redo.
   void add(PdfMarkModel m) {
     _addFresh(m);
-    _ops.add(_MarkOp.add(_marks.length - 1, _marks.last));
-    _redo.clear();
+    _land(_MarkOp.add(_marks.length - 1, _marks.last));
     _selected = _marks.length - 1;
     _multi.clear();
   }
@@ -404,8 +416,7 @@ class MarksStore {
   bool eraseAt(double x, double y) {
     for (var i = _marks.length - 1; i >= 0; i--) {
       if (_marks[i].hits(x, y)) {
-        _ops.add(_MarkOp.remove(i, _marks[i]));
-        _redo.clear();
+        _land(_MarkOp.remove(i, _marks[i]));
         _marks.removeAt(i);
         _multi.clear();
         if (_selected >= _marks.length) _selected = -1;
@@ -468,8 +479,7 @@ class MarksStore {
       kids.insert(0, _MarkOp.remove(i, _marks[i]));
       _marks.removeAt(i);
     }
-    _ops.add(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
-    _redo.clear();
+    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
     _selected = -1;
     _multi.clear();
     return true;

@@ -297,6 +297,34 @@ void main() {
     expect(a.marks[0].author, 'Anna');
   });
 
+  /* lot 332: every op the store lands tells the screen, the
+     unified history of the document pushes one step per op */
+  test('every op of the store tells the listener ( lot 332 )', () {
+    final heard = <int>[];
+    final s = MarksStore(author: 'Olivier')..onOp = () => heard.add(1);
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.rect, page: 1, x: 10, y: 10, w: 30, h: 40));
+    expect(heard.length, 1);
+    final clip = s.copySelection();
+    expect(clip, isNotNull);
+    expect(s.paste(clip!, page: 2), isTrue);
+    expect(heard.length, 2);
+    s.selected = 0;
+    expect(s.cutSelection(), isNotNull);
+    expect(heard.length, 3);
+    /* the walk of the store moves an op between the stacks, it
+       lands nothing: the listener stays silent */
+    expect(s.undo(), isTrue);
+    expect(s.undo(), isTrue);
+    expect(heard.length, 3);
+    expect(s.redo(), isTrue);
+    expect(heard.length, 3);
+    /* the restore of a step lands nothing either */
+    s.restore(const []);
+    expect(heard.length, 3);
+    expect(s.count, 0);
+  });
+
   test('the annotations wear the subject, the rich text and the '
       'intent ( lot 300 )', () {
     final marks = [
