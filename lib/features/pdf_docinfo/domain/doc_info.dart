@@ -253,8 +253,14 @@ bool _isPdfSpace(int c) =>
 /// or without its mark, UTF-16LE, naive UTF-8, PDFDocEncoding )
 /// and the answer walks sanitized.
 String _infoField(String raw, String name) {
-  final m = RegExp('/$name' r'\s*').firstMatch(raw);
-  if (m == null) return '';
+  /* lot 324: the saves stack their /Info dictionaries at the end
+     of the file ( the incremental update of the stamper ), the
+     NEWEST wins, the same rule the xref chain walks: a saved
+     file reads the producer its save wrote, never the words of
+     the producer it replaced */
+  final matches = RegExp('/$name' r'\s*').allMatches(raw);
+  if (matches.isEmpty) return '';
+  final m = matches.last;
   var i = m.end;
   if (i < raw.length && raw.codeUnitAt(i) == 40) {
     /* '(' opens a literal string */

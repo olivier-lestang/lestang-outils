@@ -129,6 +129,12 @@ class _Pdf {
   int lastXrefOffset = 0;
   bool encrypted = false;
 
+  /* lot 324: the /Info of the chain. The updates of the stamper
+     append their own trailers ( the annots one drops the key ),
+     the walk keeps the /Info of the newest section that carries
+     one: the file of a save reads the dictionary its save wrote */
+  PdfStampRef? info;
+
   _Pdf(this.b);
 
   /* the object streams read once: the number of the stream to the
@@ -279,7 +285,9 @@ class _Pdf {
   }
 
   /* the trailer of the LAST section wins, the /Size keeps its
-     highest value ( the updates only grow the file ) */
+     highest value ( the updates only grow the file ). Lot 324:
+     the /Info keeps the newest section that carries one, the
+     sections walk newest first, the first one seen wins */
   void _takeTrailer(Map<String, dynamic> dict) {
     if (size == 0) {
       trailer = dict;
@@ -288,6 +296,8 @@ class _Pdf {
     }
     final s = dict['Size'];
     if (s is int && s > size) size = s;
+    final i = dict['Info'];
+    if (info == null && i is PdfStampRef) info = i;
   }
 
   static int sizeOf(Map<String, dynamic> dict) {
@@ -1780,6 +1790,96 @@ Uint8List stampAnnotsSaveTask(
       embeds: embeds,
       refs: refs);
 }
+
+/* The Info dictionary of a save ( lot 324 ): the Producer walks
+   to the name and the version of the editor, the ModDate to the
+   moment of the save, the market convention the dissected
+   editors follow ( Acrobat, Foxit, PDF-XChange: the tool that
+   wrote the last bytes answers for them ). Everything else
+   crosses untouched: the title, the author, the subject, the
+   keywords, the Creator of the original ( its creation tool,
+   never touched ) and its CreationDate stay the words of their
+   author. The update rides the same incremental append as the
+   annotations: the original bytes never move, the new
+   dictionary lands as a new object at the end of the file, the
+   trailer chain walks to it. An encrypted or wild file answers
+   its own bytes: a metadata never breaks a save.
+   SPDX-License-Identifier: MIT. */
+
+/// The producer of every save: the name of the editor and its
+/// version, the convention of the dissected files ( Foxit signs
+/// "Foxit PDF Editor", Acrobat its name and build ). The version
+/// follows the pubspec.
+const String kSaveProducer = 'Lestang PDF Editor 1.7.26';
+
+/// The /Info dictionary of [src] as the writer reads it: the
+/// tests walk it back, the chain of the updates answers the
+/// newest dictionary. Null when the file carries none, the
+/// broken files throw, the callers of the save never walk here.
+Map<String, dynamic>? readInfoDict(Uint8List src) {
+  final pdf = _Pdf.parse(src);
+  final ref = pdf.info;
+  if (ref == null) return null;
+  final o = pdf.object(ref.num);
+  return o is Map<String, dynamic> ? o : null;
+}
+
+/// The save writes its own name into the /Info of the file:
+/// [modDate] carries the moment of the save ( the D: form with
+/// the UTC offset, the annots walk the same ), the Producer
+/// walks to [kSaveProducer], the other fields cross untouched,
+/// a file without /Info grows one. The dictionary lands as a
+/// new object behind the highest number of the file, the same
+/// seat rule as the annotations, the sections of the annots
+/// keep chaining under it.
+Uint8List stampSaveInfo(Uint8List src, String modDate) {
+  try {
+    final pdf = _Pdf.parse(src);
+    if (pdf.encrypted) return src;
+    var dict = <String, dynamic>{};
+    final ref = pdf.info;
+    if (ref != null) {
+      final o = pdf.object(ref.num);
+      if (o is Map<String, dynamic>) {
+        dict = Map<String, dynamic>.from(o);
+      }
+    }
+    /* the two fields of the save: the seats in place keep their
+       order, the absent ones walk in at the end */
+    dict['Producer'] = kSaveProducer;
+    dict['ModDate'] = modDate;
+    var num = pdf.size;
+    for (final e in pdf.xref.keys) {
+      if (e >= num) num = e + 1;
+    }
+    final out = BytesBuilder(copy: false);
+    out.add(src);
+    final at = out.length;
+    out.add(utf8.encode('$num 0 obj\n${_writeDict(dict)}\nendobj\n'));
+    /* the single row of the update, the chain keeps its elders */
+    final xrefAt = out.length;
+    final size = num + 1 > pdf.size ? num + 1 : pdf.size;
+    final buf = StringBuffer('xref\n$num 1\n');
+    buf.write('${at.toString().padLeft(10, '0')} 00000 n \n');
+    buf.write('trailer\n<< /Size $size '
+        '/Root ${_writeValue(pdf.trailer['Root'])}');
+    buf.write(' /ID ${_trailerId(pdf.trailer, src)} /Info $num 0 R');
+    buf.write(' /Prev ${pdf.lastXrefOffset} >>\n');
+    buf.write('startxref\n$xrefAt\n%%EOF\n');
+    out.add(utf8.encode(buf.toString()));
+    return out.toBytes();
+  } catch (_) {
+    /* the wild file answers its own bytes: the save walks on
+       with the words of the original producer */
+    return src;
+  }
+}
+
+/// The save info in a background isolate ( the same doctrine as
+/// the annots task ): pure bytes and the moment of the save walk
+/// in, the bytes of the save walk out.
+Uint8List stampSaveInfoTask((Uint8List, String) args) =>
+    stampSaveInfo(args.$1, args.$2);
 
 /* lot 313: the pieces of the wide runs. The text of a run that
    holds a character outside the single byte page reads entirely
