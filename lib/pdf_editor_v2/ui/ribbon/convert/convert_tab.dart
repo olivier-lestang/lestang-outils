@@ -1,11 +1,9 @@
 /* Lot 283: the Convert tab, the mockup's convert strip: the JPEG
-   conversion, the optimize pair. One file per button lives next
-   to this assembler. SPDX-License-Identifier: MIT. */
+   conversion, the optimize pair. The buttons live in one declaration file next to this
+   assembler ( lot 334 ). SPDX-License-Identifier: MIT. */
 
 import '../ribbon_model.dart';
-import 'compress_button.dart';
-import 'ocr_button.dart';
-import 'to_jpeg_button.dart';
+import 'convert_buttons.dart';
 
 /// The categories of the Convert tab, left to right.
 RibbonTabSpec convertTabSpec() => const RibbonTabSpec(

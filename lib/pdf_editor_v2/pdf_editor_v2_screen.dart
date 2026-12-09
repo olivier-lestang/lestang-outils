@@ -957,6 +957,33 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       case 'b_paste':
         _pasteSelection();
         break;
+      /* lot 334: the dispatch rides the single door, the commands
+         the ribbon owned answer here with the rest of the table */
+      case 'b_undo':
+        undoMark();
+        break;
+      case 'b_redo':
+        redoMark();
+        break;
+      case 'b_find':
+        toggleSearch();
+        break;
+      case 'b_blankPage':
+      case 'b_insertPage':
+        unawaited(insertBlank());
+        break;
+      case 'b_insertFromFile':
+        unawaited(insertPdf());
+        break;
+      case 'b_toJpg':
+        unawaited(exportJpeg());
+        break;
+      case 'b_compress':
+        unawaited(exportCompressed());
+        break;
+      case 'b_railV':
+        toggleRail();
+        break;
       default:
         pdfViewLog('v2: command $command not wired yet');
     }

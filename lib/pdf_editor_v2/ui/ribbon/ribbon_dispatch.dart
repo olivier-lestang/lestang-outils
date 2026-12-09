@@ -1,10 +1,11 @@
 /* Lot 283: the dispatch of the ribbon buttons, pure: which action
    a button id triggers and when it sleeps. The view never opens a
    file nor touches a worker, it calls the PdfEditorActions behind
-   it; the commands the editor does not own yet travel the single
-   runCommand door and the screen logs them in design-debug.log
-   ( debug runs alone ), so a maquette button is never a dead
-   silent tap. SPDX-License-Identifier: MIT. */
+   it. Lot 334: EVERY button rides the single runCommand door,
+   the screen owns the command table behind it and logs the ids
+   it does not own yet in design-debug.log ( debug runs alone ),
+   so a maquette button is never a dead silent tap.
+   SPDX-License-Identifier: MIT. */
 
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
@@ -91,30 +92,12 @@ bool ribbonEnabled(String id, PdfEditorViewState s) {
   return true;
 }
 
-/// The tap handler of [id], null while [ribbonEnabled] sleeps it.
-/// The known commands of the editor answer their own method, the
-/// rest travel runCommand with a stable command string.
+/// The tap handler of [id], null while [ribbonEnabled] sleeps
+/// it. Lot 334: every button of the ribbon rides the single
+/// runCommand door, the screen owns the command table, the ids
+/// it does not own yet ( b_password, b_stamp ) log themselves.
 void Function()? ribbonHandler(
     String id, PdfEditorActions a, PdfEditorViewState s) {
   if (!ribbonEnabled(id, s)) return null;
-  switch (id) {
-    case 'b_undo':
-      return a.undoMark;
-    case 'b_redo':
-      return a.redoMark;
-    case 'b_find':
-      return a.toggleSearch;
-    case 'b_blankPage':
-    case 'b_insertPage':
-      return () => a.insertBlank();
-    case 'b_insertFromFile':
-      return () => a.insertPdf();
-    case 'b_toJpg':
-      return () => a.exportJpeg();
-    case 'b_compress':
-      return () => a.exportCompressed();
-    case 'b_railV':
-      return a.toggleRail;
-  }
   return () => a.runCommand(id);
 }
