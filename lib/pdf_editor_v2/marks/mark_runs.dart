@@ -358,3 +358,282 @@ List<PdfMarkRun>? runsFromRichContents(String? rich) {
      plain words of /Contents */
   return runs.isEmpty ? null : runs;
 }
+
+/* Lot 316: the rich words of the inline editor. The format bar of
+   the typewriter asks three pure walks: the runs aligned to the
+   new words of the editor ( the styles around the edit survive,
+   the typed words inherit the style of the char before the caret,
+   a whole replace answers plain words ), the style delta of a
+   range ( the covered fragments split at the boundaries ) and the
+   uniform style of a range ( the tri-state of the bar: true the
+   whole range wears it, false none does, null the range mixes ).
+   Pure Dart, no io, the tests of the simulation walk them.
+   SPDX-License-Identifier: MIT. */
+
+/// Lot 316: one style ask of the format bar over a range of the
+/// words. A null flag leaves its style alone, the value walks the
+/// covered fragments.
+class PdfRunStyleDelta {
+  const PdfRunStyleDelta({
+    this.bold,
+    this.italic,
+    this.underline,
+    this.strike,
+    this.fontSize,
+    this.color,
+  });
+
+  final bool? bold;
+  final bool? italic;
+  final bool? underline;
+  final bool? strike;
+
+  /// The point size the range wears after the ask.
+  final double? fontSize;
+
+  /// The 0xffRRGGBB colour the range wears after the ask.
+  final int? color;
+
+  /// True when the ask carries nothing, the caller sleeps.
+  bool get isEmpty =>
+      bold == null &&
+      italic == null &&
+      underline == null &&
+      strike == null &&
+      fontSize == null &&
+      color == null;
+}
+
+/* One piece of the run list at its absolute offset of the plain
+   words, the walk the splits share. */
+class _RunPiece {
+  const _RunPiece(this.at, this.run);
+  final int at;
+  final PdfMarkRun run;
+}
+
+List<_RunPiece> _piecesOf(List<PdfMarkRun> runs) {
+  final out = <_RunPiece>[];
+  var at = 0;
+  for (final r in runs) {
+    out.add(_RunPiece(at, r));
+    at += r.text.length;
+  }
+  return out;
+}
+
+PdfMarkRun _withText(PdfMarkRun r, String text) => PdfMarkRun(
+      text: text,
+      bold: r.bold,
+      italic: r.italic,
+      underline: r.underline,
+      strike: r.strike,
+      sup: r.sup,
+      fontSize: r.fontSize,
+      color: r.color,
+    );
+
+/* The style of the plain words at [offset], the plain run past the
+   end ( the caret of a whole replace reads plain ). */
+PdfMarkRun _styleAt(List<PdfMarkRun> runs, int offset) {
+  for (final p in _piecesOf(runs)) {
+    if (p.at <= offset && offset < p.at + p.run.text.length) {
+      return p.run;
+    }
+  }
+  return const PdfMarkRun(text: '');
+}
+
+/* The runs cut at every offset of [cuts]: the pieces keep their
+   style, the cuts on the seats of the split change nothing, the
+   empty pieces never answer. */
+List<PdfMarkRun> _splitRuns(List<PdfMarkRun> runs, List<int> cuts) {
+  final ins = List<int>.from(cuts)..sort();
+  final out = <PdfMarkRun>[];
+  var at = 0;
+  for (final r in runs) {
+    final end = at + r.text.length;
+    var from = at;
+    for (final cut in ins) {
+      if (cut <= from) continue;
+      if (cut >= end) break;
+      out.add(_withText(r, r.text.substring(from - at, cut - at)));
+      from = cut;
+    }
+    if (from < end) out.add(_withText(r, r.text.substring(from - at)));
+    at = end;
+  }
+  return out;
+}
+
+/// Lot 316: the fold of a run list: the adjacent fragments of the
+/// same style join into one, the empty pieces drop, plain words
+/// alone answer no runs ( the legacy shape of a plain mark ).
+List<PdfMarkRun> normalizeRuns(List<PdfMarkRun> runs) {
+  final out = <PdfMarkRun>[];
+  for (final r in runs) {
+    if (r.text.isEmpty) continue;
+    final last = out.isEmpty ? null : out.last;
+    if (last != null &&
+        last.bold == r.bold &&
+        last.italic == r.italic &&
+        last.underline == r.underline &&
+        last.strike == r.strike &&
+        last.sup == r.sup &&
+        last.fontSize == r.fontSize &&
+        last.color == r.color) {
+      out[out.length - 1] = _withText(last, '${last.text}${r.text}');
+    } else {
+      out.add(r);
+    }
+  }
+  if (out.length == 1 &&
+      !out.first.bold &&
+      !out.first.italic &&
+      !out.first.underline &&
+      !out.first.strike &&
+      !out.first.sup &&
+      out.first.fontSize == null &&
+      out.first.color == null) {
+    return const [];
+  }
+  return out;
+}
+
+/* Lot 316: the runs of the head [0, until) and of the tail
+   [from, end), cut at their boundary, the walk the merge shares. */
+List<PdfMarkRun> _runsBefore(List<PdfMarkRun> runs, int until) {
+  if (until <= 0) return const [];
+  final out = <PdfMarkRun>[];
+  var at = 0;
+  for (final piece in _splitRuns(runs, [until])) {
+    final end = at + piece.text.length;
+    if (at + piece.text.length <= until) {
+      out.add(piece);
+    } else if (at < until) {
+      out.add(_withText(piece, piece.text.substring(0, until - at)));
+    }
+    at = end;
+  }
+  return out;
+}
+
+List<PdfMarkRun> _runsFrom(List<PdfMarkRun> runs, int from) {
+  if (from <= 0) return List.of(runs);
+  final out = <PdfMarkRun>[];
+  var at = 0;
+  for (final piece in _splitRuns(runs, [from])) {
+    if (at >= from) {
+      out.add(piece);
+    } else if (at + piece.text.length > from) {
+      out.add(_withText(piece, piece.text.substring(from - at)));
+    }
+    at += piece.text.length;
+  }
+  return out;
+}
+
+/// Lot 316: the runs aligned to the new words of the inline editor.
+/// The edit reads as the common prefix and suffix around it: the
+/// styles before and after survive, the inserted words inherit the
+/// style of the char before the caret ( the plain words when the
+/// replace owns everything, the legacy shape of a plain mark ),
+/// so a typed word inside a bold fragment stays bold.
+List<PdfMarkRun> runsMergedIntoText(
+    List<PdfMarkRun> runs, String newText) {
+  final old = plainTextOfRuns(runs);
+  if (newText == old) return runs;
+  var p = 0;
+  final shortest =
+      old.length < newText.length ? old.length : newText.length;
+  while (p < shortest && old[p] == newText[p]) {
+    p++;
+  }
+  var s = 0;
+  while (s < shortest - p &&
+      old.codeUnitAt(old.length - 1 - s) ==
+          newText.codeUnitAt(newText.length - 1 - s)) {
+    s++;
+  }
+  final head = _runsBefore(runs, p);
+  final tail = _runsFrom(runs, old.length - s);
+  final inserted = newText.substring(p, newText.length - s);
+  if (inserted.isEmpty) return normalizeRuns([...head, ...tail]);
+  /* the typed words inherit the style of the char before the
+     caret, the plain words at the head of the whole replace */
+  final style = p > 0 ? _styleAt(runs, p - 1) : const PdfMarkRun(text: '');
+  return normalizeRuns(
+      [...head, _withText(style, inserted), ...tail]);
+}
+
+/// Lot 316: the style delta of [start, end) of the plain words:
+/// the covered fragments split at the boundaries, the null flags
+/// of [delta] leave their style alone, the adjacent fragments of
+/// the same style fold back.
+List<PdfMarkRun> runsStyledInRange(List<PdfMarkRun> runs, int start,
+    int end, PdfRunStyleDelta delta) {
+  final text = plainTextOfRuns(runs);
+  final lo = start < 0 ? 0 : (start > text.length ? text.length : start);
+  final hi = end < 0 ? 0 : (end > text.length ? text.length : end);
+  if (lo >= hi || delta.isEmpty) return runs;
+  final out = <PdfMarkRun>[];
+  var at = 0;
+  for (final piece in _splitRuns(runs, [lo, hi])) {
+    final covered = at >= lo && at + piece.text.length <= hi;
+    out.add(covered
+        ? PdfMarkRun(
+            text: piece.text,
+            bold: delta.bold ?? piece.bold,
+            italic: delta.italic ?? piece.italic,
+            underline: delta.underline ?? piece.underline,
+            strike: delta.strike ?? piece.strike,
+            sup: piece.sup,
+            fontSize: delta.fontSize ?? piece.fontSize,
+            color: delta.color ?? piece.color,
+          )
+        : piece);
+    at += piece.text.length;
+  }
+  return normalizeRuns(out);
+}
+
+/// Lot 316: the uniform style of [start, end) of the plain words,
+/// the tri-state the format bar reads: a flag true means the whole
+/// range wears it, false none does, null the range mixes. The
+/// size and the colour answer the value every covered fragment
+/// wears, null when the range mixes or reads the mark. An empty
+/// range answers the empty delta ( the bar sleeps ).
+PdfRunStyleDelta runsStyleInRange(
+    List<PdfMarkRun> runs, int start, int end) {
+  final text = plainTextOfRuns(runs);
+  final lo = start < 0 ? 0 : (start > text.length ? text.length : start);
+  final hi = end < 0 ? 0 : (end > text.length ? text.length : end);
+  if (lo >= hi) return const PdfRunStyleDelta();
+  final bolds = <bool>[];
+  final italics = <bool>[];
+  final underlines = <bool>[];
+  final strikes = <bool>[];
+  var sizes = <double>{};
+  var colors = <int>{};
+  for (final p in _piecesOf(runs)) {
+    if (p.at >= hi || p.at + p.run.text.length <= lo) continue;
+    bolds.add(p.run.bold);
+    italics.add(p.run.italic);
+    underlines.add(p.run.underline);
+    strikes.add(p.run.strike);
+    sizes.add(p.run.fontSize ?? -1.0);
+    colors.add(p.run.color ?? -1);
+  }
+  bool? tri(List<bool> vs) =>
+      vs.every((v) => v) ? true : vs.any((v) => v) ? null : false;
+  final size = sizes.length == 1 ? sizes.first : -1.0;
+  final color = colors.length == 1 ? colors.first : -1;
+  return PdfRunStyleDelta(
+    bold: tri(bolds),
+    italic: tri(italics),
+    underline: tri(underlines),
+    strike: tri(strikes),
+    fontSize: size > 0 ? size : null,
+    color: color >= 0 ? color : null,
+  );
+}

@@ -31,7 +31,7 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart'
     show annotsFromMarks, importAnnotsTask;
 import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
-    show runsFromMaps;
+    show PdfRunStyleDelta, runsFromMaps;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
@@ -1779,6 +1779,16 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
               _editingText = false;
             }),
         textEditing: _editingText,
+        translator: widget.translator,
+        onStyleText: (start, end, text, delta) {
+          /* lot 316: the format bar of the inline editor styles
+             the range of the selection, the words and the style
+             land ONE undo op */
+          if (d.marks.styleSelectedText(text, start, end, delta)) {
+            setState(() {});
+            pdfViewLog('v2 mark styled on page $page');
+          }
+        },
         onAdd: (m) {
           setState(() => d.marks.add(m));
           pdfViewLog('v2 mark ${m.type.name} on page $page');

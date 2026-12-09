@@ -8,6 +8,9 @@
 
 import 'dart:math' as math;
 
+import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
+    show PdfMarkRun, PdfRunStyleDelta, normalizeRuns, runsMergedIntoText,
+        runsStyledInRange;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
     show pdfAnnotDateTz;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
@@ -467,6 +470,11 @@ class MarksStore {
 
   /// Replaces the words of the selected text mark and refreshes
   /// its modification date.
+  ///
+  /// Lot 316: the inline editor writes plain words, the merge
+  /// keeps the styles around the edit: the typed words inherit
+  /// the style of the char before the caret, plain words alone
+  /// answer no runs ( the legacy shape of a plain mark ).
   bool updateSelectedText(String text) {
     if (_selected < 0 || _selected >= _marks.length) return false;
     final m = _marks[_selected];
@@ -482,9 +490,47 @@ class MarksStore {
       color: m.color,
       fontSize: m.fontSize,
       dashed: m.dashed,
-      /* lot 312: the inline editor writes plain words, a change
-         folds the runs back; unchanged words keep their styles */
-      runs: text == m.text ? m.runs : const [],
+      runs: text == m.text
+          ? m.runs
+          : normalizeRuns(runsMergedIntoText(
+              m.runs.isEmpty ? [PdfMarkRun(text: m.text)] : m.runs,
+              text)),
+      author: m.author,
+      created: m.created,
+      modified: pdfAnnotDateTz(DateTime.now()),
+    );
+    _pushChange(_selected, m);
+    return true;
+  }
+
+  /// Lot 316: styles [start, end) of the words of the selected
+  /// text mark, the format bar of the inline editor. The words of
+  /// the editor commit first ( the same merge as
+  /// [updateSelectedText] ), the covered fragments split at the
+  /// boundaries, ONE undo op lands the whole ask.
+  bool styleSelectedText(
+      String text, int start, int end, PdfRunStyleDelta delta) {
+    if (_selected < 0 || _selected >= _marks.length) return false;
+    if (delta.isEmpty) return false;
+    final m = _marks[_selected];
+    var runs = m.runs.isEmpty
+        ? [PdfMarkRun(text: m.text)]
+        : List<PdfMarkRun>.of(m.runs);
+    runs = runsMergedIntoText(runs, text);
+    runs = runsStyledInRange(runs, start, end, delta);
+    _marks[_selected] = PdfMarkModel(
+      type: m.type,
+      page: m.page,
+      x: m.x,
+      y: m.y,
+      w: m.w,
+      h: m.h,
+      points: m.points,
+      text: text,
+      color: m.color,
+      fontSize: m.fontSize,
+      dashed: m.dashed,
+      runs: normalizeRuns(runs),
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),

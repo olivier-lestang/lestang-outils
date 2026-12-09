@@ -29,7 +29,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 L10N = os.path.join(HERE, '..', 'lib', 'core', 'l10n.dart')
 ARBS = [os.path.join(HERE, '..', 'lib', 'core', 'l10n'),
-        os.path.join(HERE, '..', 'lib', 'pdf_editor', 'l10n')]
+        os.path.join(HERE, '..', 'lib', 'pdf_editor_v2', 'l10n')]
 LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant', 'ja']
 
 

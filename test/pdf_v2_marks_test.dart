@@ -13,6 +13,7 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart';
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 import 'package:lestang_outils/pdf_editor_v2/marks/marks_store.dart';
+import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart';
 import 'package:lestang_outils/pdf_editor_v2/pages/pages_store.dart'
     show PageRef;
 
@@ -482,5 +483,56 @@ void main() {
     expect(identical(c.points, m.points), isFalse);
     expect(c.text, 'hello');
     expect(c.author, 'Ada');
+  });
+
+  /* lot 316: the format bar of the inline editor styles a range
+     of the words, the words of the editor commit inside the same
+     ask, ONE undo op lands the whole walk ( the cases answer the
+     Python simulation of the lot ) */
+  test('the store styles a range of the words in one undo op', () {
+    final s = MarksStore(author: 'Olivier');
+    s.add(const PdfMarkModel(
+        type: PdfMarkType.typewriter,
+        page: 1,
+        x: 0, y: 0, w: 100, h: 20,
+        text: 'Hello world'));
+    expect(s.selected, 0);
+    /* bold over the first word, the rest stays plain */
+    expect(
+        s.styleSelectedText('Hello world', 0, 5,
+            const PdfRunStyleDelta(bold: true)),
+        isTrue);
+    expect(s.marks[0].text, 'Hello world');
+    expect(s.marks[0].runs.length, 2);
+    expect(s.marks[0].runs[0].text, 'Hello');
+    expect(s.marks[0].runs[0].bold, isTrue);
+    expect(s.marks[0].runs[1].bold, isFalse);
+    /* ONE undo op lands the whole ask */
+    expect(s.undo(), isTrue);
+    expect(s.marks[0].runs, isEmpty);
+    expect(s.redo(), isTrue);
+    expect(s.marks[0].runs[0].bold, isTrue);
+    /* the words of the editor commit inside the same ask: the
+       typed words inherit the style of the char before the caret */
+    expect(
+        s.styleSelectedText('Hello world!', 11, 12,
+            const PdfRunStyleDelta(underline: true)),
+        isTrue);
+    expect(s.marks[0].text, 'Hello world!');
+    expect(s.marks[0].runs.length, 3);
+    expect(s.marks[0].runs[1].text, ' world');
+    expect(s.marks[0].runs[1].underline, isFalse);
+    expect(s.marks[0].runs[2].text, '!');
+    expect(s.marks[0].runs[2].underline, isTrue);
+    /* an empty delta or no selection answers false */
+    expect(
+        s.styleSelectedText(
+            'Hello world!', 0, 1, const PdfRunStyleDelta()),
+        isFalse);
+    s.selected = -1;
+    expect(
+        s.styleSelectedText(
+            'Hello world!', 0, 1, const PdfRunStyleDelta(bold: true)),
+        isFalse);
   });
 }
