@@ -2,7 +2,8 @@
    converted: logo and app name, quick access row, document name with
    its modified badge, search box, language segment, theme toggle and
    the window controls on the desktop ( the window is frameless
-   there, the bar steers it: drag to move, min / max / close ).
+   there, the bar steers it: drag to move, double click to
+   maximize or restore, min / max / close ).
    One file per cluster lives next to this assembler. The taps are
    logged in design-debug.log ( debug runs alone ).
    SPDX-License-Identifier: MIT. */
@@ -114,6 +115,13 @@ class PdfTitleBar extends StatelessWidget {
         onPanStart: (_) {
           pdfViewLog('title bar drag');
           onDragWindow!();
+        },
+        /* lot 322: the double click of the bar maximizes or
+           restores the window, the gesture of every desktop
+           software, the drag keeps the move */
+        onDoubleTap: () {
+          pdfViewLog('title bar double click');
+          a.maximizeOrRestoreWindow();
         },
         child: bar,
       );
