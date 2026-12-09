@@ -44,6 +44,8 @@ import 'package:lestang_outils/pdf_format/pdf_annots.dart'
 import 'package:lestang_outils/pdf_editor_v2/backstage/print/'
     'print_selection_dialog.dart'
     show PdfPrintSelectionDialog;
+import 'package:lestang_outils/pdf_editor_v2/edit_temp_files.dart'
+    show deleteEditTempFile, isEditTempFile, purgeEditTemps;
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_view_log.dart';
@@ -106,21 +108,9 @@ class _V2Doc {
 }
 
 /* Lot 311: the temp files of the page walks answer by their
-   prefix, the original file of the user never wears it. */
-bool isEditTempFile(String path) {
-  final name = path.split(RegExp(r'[/\\]')).last;
-  return name.startsWith('lestang-v2-edit-');
-}
-
-/// Deletes one temp of the page undo history, a miss answers the
-/// log, the editor keeps walking.
-Future<void> deleteEditTempFile(String path) async {
-  try {
-    await File(path).delete();
-  } catch (e) {
-    pdfViewLog('v2 edit temp delete failed: $e');
-  }
-}
+   prefix, the original file of the user never wears it. Lot 317:
+   the prefix, the delete and the startup purge live in
+   edit_temp_files.dart. */
 
 /// The standalone editor screen, the mockup's whole window.
 class PdfEditorV2Screen extends StatefulWidget {
@@ -197,6 +187,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    /* lot 317: the orphans a crash left behind walk off the disk
+       at the start ( older than a day, the temps another window
+       holds stay ), the walk never blocks the boot */
+    unawaited(purgeEditTemps());
     unawaited(SharedPreferences.getInstance().then((sp) {
       if (!mounted) return;
       setState(() {
