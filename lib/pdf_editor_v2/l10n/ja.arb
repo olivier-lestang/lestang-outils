@@ -56,6 +56,8 @@
   "pdf-pages-default-help": "Lestang OutilsをPDFファイルの候補アプリとして登録します：Windowsの設定が開くので、PDFに選んでください。管理者権限は不要です。",
   "pdf-pages-defaut-ok": "Lestang Outilsを登録しました：開いたWindowsの設定で、PDFに選んでください。",
   "pdf-pages-default-failed": "登録に失敗しました：このパソコンでreg.exeが応答するか確認してください。",
+  "pdf-save-failed": "保存に失敗しました",
+  "pdf-save-failed-text": "ファイルの書き込みが拒否されました。別のプログラムで開いている場合は閉じてから、もう一度お試しください。",
   "pdf-pages-size": "テキストと線のサイズ",
   "pdf-pages-undo": "最後の注釈を元に戻す",
   "pdf-pages-redo": "最後の注釈をやり直す",

@@ -56,6 +56,8 @@
   "pdf-pages-default-help": "將 Lestang Outils 註冊為可開啟 PDF 檔案的應用程式：Windows 設定會隨即開啟，請在 PDF 一欄選擇 Lestang Outils。無需管理員權限。",
   "pdf-pages-defaut-ok": "Lestang Outils 已註冊：在剛開啟的 Windows 設定中，請將它選為 PDF 檔案的開啟應用程式。",
   "pdf-pages-default-failed": "註冊失敗：請檢查 reg.exe 在這台機器上是否可用。",
+  "pdf-save-failed": "儲存失敗",
+  "pdf-save-failed-text": "檔案寫入被拒絕。若檔案已在其他程式中開啟，請將其關閉後再試一次。",
   "pdf-pages-size": "文字與線條大小",
   "pdf-pages-undo": "復原最後一條批註",
   "pdf-pages-redo": "恢復上一條標註",

@@ -546,7 +546,7 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-save-failed': 'Salvataggio non riuscito',
     'pdf-save-failed-text': 'La scrittura del file è stata rifiutata. Chiudi il file se un altro programma lo tiene aperto, poi riprova.',
     'pdf-save-failed': 'Falha ao guardar',
-    'pdf-save-failed-text': 'A escrita du ficheiro foi recusada. Feche o ficheiro se outro programa o mantiver aberto e tente novamente.',
+    'pdf-save-failed-text': 'A escrita do ficheiro foi recusada. Feche o ficheiro se outro programa o mantiver aberto e tente novamente.',
     'pdf-save-failed': 'Error al guardar',
     'pdf-save-failed-text': 'La escritura del archivo fue rechazada. Cierre el archivo si otro programa lo mantiene abierto y vuelva a intentarlo.',
     'pdf-save-failed': 'Save failed',

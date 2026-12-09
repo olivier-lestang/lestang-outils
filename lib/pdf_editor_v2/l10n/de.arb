@@ -40,6 +40,8 @@
   "pdf-pages-default-help": "Lestang Outils als Kandidatin für PDF-Dateien eintragen: Die Einstellungen von Windows öffnen sich, wählen Sie es für PDF. Es sind keine Administratorrechte nötig.",
   "pdf-pages-defaut-ok": "Lestang Outils ist eingetragen: Wählen Sie es in den soeben geöffneten Windows-Einstellungen für PDF-Dateien.",
   "pdf-pages-default-failed": "Die Eintragung ist fehlgeschlagen: Prüfen Sie, ob reg.exe auf diesem Rechner antwortet.",
+  "pdf-save-failed": "Speichern fehlgeschlagen",
+  "pdf-save-failed-text": "Das Schreiben der Datei wurde abgelehnt. Schließen Sie die Datei, wenn ein anderes Programm sie offen hält, und versuchen Sie es erneut.",
   "pdf-pages-size": "Text- und Strichstärke",
   "pdf-pages-undo": "Letzte Anmerkung zurücknehmen",
   "pdf-pages-redo": "Die letzte Anmerkung wiederherstellen",
