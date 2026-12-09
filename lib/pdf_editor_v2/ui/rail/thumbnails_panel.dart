@@ -368,7 +368,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
       onDragStarted: () => _dragStart(page),
       onDragUpdate: _dragUpdate,
       onDragEnd: (_) => _dragEnd(),
-      onDraggableCanceled: (_, __) => _dragEnd(),
+      onDraggableCanceled: (_, _) => _dragEnd(),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         /* lot 300: a Ctrl tap ( Cmd tap on macOS ) toggles the
@@ -417,7 +417,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
             ],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
+            SizedBox(
               height: thumbH,
               width: thumbW,
               child: widget.thumbOf?.call(page) ??

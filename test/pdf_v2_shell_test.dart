@@ -13,9 +13,7 @@ import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/rail/side_rail.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/rail/thumbnails_panel.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/pdf_ribbon.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/shell/pdf_editor_shell.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/pdf_statusbar.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/viewer/pdf_viewer.dart';
 
 class _FakeActions implements PdfEditorActions {
