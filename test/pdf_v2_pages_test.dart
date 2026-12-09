@@ -154,13 +154,13 @@ void main() {
 
   test('the Ctrl drag of a tile copies it between the seats ( lot 326 )', () {
     final plan = identityPlan(4);
-    /* the copy of tile 2 sits before tile 4, the original keeps
+    /* the copy of tile 2 sits before tile 3, the original keeps
        its seat */
-    final a = copyPagePlan(plan, 2, 4);
+    final a = copyPagePlan(plan, 2, 3);
     expect(a.length, 5);
-    expect(a[3], const PageRef(0, 2, 0));
-    expect(a[4], const PageRef(0, 4, 0));
-    /* the last seat lands past the end */
+    expect(a[2], const PageRef(0, 2, 0));
+    expect(a[3], const PageRef(0, 3, 0));
+    /* the last seat lands past the end, like the move */
     final b = copyPagePlan(plan, 1, 4);
     expect(b.length, 5);
     expect(b[3], const PageRef(0, 4, 0));
