@@ -27,7 +27,7 @@ import 'package:lestang_outils/render_worker/page_type_repair.dart'
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_annot_meta.dart'
-    show annotAuthor;
+    show annotAuthor, pdfAnnotDateTz;
 import 'package:lestang_outils/pdf_editor_v2/marks/pdf_mark_annots.dart'
     show annotsFromMarks, importAnnotsTask;
 import 'package:lestang_outils/pdf_editor_v2/marks/mark_runs.dart'
@@ -36,7 +36,7 @@ import 'package:lestang_outils/pdf_editor_v2/marks/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show compressPdfTask, readPageOrigins, readPageRotations,
-        stampAnnotsSaveTask;
+        stampAnnotsSaveTask, stampSaveInfoTask;
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
     show PdfFontException, PdfTtfFont, PdfTextEncoder, pdfCp1252;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'
@@ -1262,7 +1262,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        does */
     final bytes =
         annotated ?? repairPageTypeBytes(await File(d.path).readAsBytes());
-    await _saveBytes('$base.pdf', bytes);
+    /* lot 324: the save signs the /Info of the file: the Producer
+       walks to the name and the version of the editor, the
+       ModDate to the moment ( the D: form of the annots ), the
+       words of the author cross untouched */
+    final saved = await compute(
+        stampSaveInfoTask, (bytes, pdfAnnotDateTz(DateTime.now())));
+    await _saveBytes('$base.pdf', saved);
   }
 
   @override
