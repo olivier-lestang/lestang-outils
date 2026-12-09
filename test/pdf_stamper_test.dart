@@ -291,6 +291,12 @@ void main() {
       page: 1,
       rect: [10, 20, 210, 60],
       contents: '你好',
+      /* the typewriter tells its words to the readers twice,
+         /RC rides with the runs of the save */
+      richContents: '<?xml version="1.0"?><body '
+          'xmlns="http://www.w3.org/1999/xhtml"><p dir="ltr">'
+          '<span style="font-size:14pt;color:#00245f">你好</span>'
+          '</p></body>',
       runs: [
         {'tx': '你好', 'fs': 14, 'c': 0x00245F},
       ],
