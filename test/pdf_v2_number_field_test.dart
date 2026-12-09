@@ -159,7 +159,10 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byType(TextField), '9');
     await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    /* the SDK doc of onSubmitted: sendKeyEvent never walks the
+       submit in a test, the engine translates the Enter key into
+       a done action, the test IME plays the engine */
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
 
     expect(applied, [9]);
@@ -179,7 +182,11 @@ void main() {
     await tester.pump();
     /* a tap outside the field walks the focus out: the blur
        applies, the number clamps to the range of the caller */
-    await tester.tapAt(const Offset(10, 10));
+    /* the SDK doc of the tap outside: a touch never walks the
+       focus out on a mobile platform, the test host reads
+       android, the mouse plays the desktop */
+    await tester.tapAt(const Offset(10, 10),
+        kind: PointerDeviceKind.mouse);
     await tester.pump();
 
     expect(applied, [9]);

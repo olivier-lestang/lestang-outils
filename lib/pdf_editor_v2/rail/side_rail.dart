@@ -245,7 +245,13 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
   @override
   Widget build(BuildContext context) {
     final p = editorPalette(widget.dark);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+    /* stretch: the handle hugs the full height of the rail, a
+       zero-height sliver at the side of the page area would
+       never sit under a pointer */
+    return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
       SideRail(
         translator: widget.translator,
         dark: widget.dark,
