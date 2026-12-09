@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "Color del texto",
   "pdf-v2-comments-search": "Buscar en los comentarios…",
   "pdf-v2-comments-none": "Sin comentarios",
-  "pdf-v2-comments-none-found": "Ningún comentario coincide"
+  "pdf-v2-comments-none-found": "Ningún comentario coincide",
+  "pdf-v2-draft-found-title": "¿Recuperar el borrador?",
+  "pdf-v2-draft-found-body": "Se encontró un borrador sin guardar de «{name}». ¿Quieres recuperar sus anotaciones?",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "Recuperar el borrador"
 }

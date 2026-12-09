@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "Cor do texto",
   "pdf-v2-comments-search": "Pesquisar nos comentários…",
   "pdf-v2-comments-none": "Sem comentários",
-  "pdf-v2-comments-none-found": "Nenhum comentário corresponde"
+  "pdf-v2-comments-none-found": "Nenhum comentário corresponde",
+  "pdf-v2-draft-found-title": "Recuperar o rascunho?",
+  "pdf-v2-draft-found-body": "Foi encontrado um rascunho não guardado de «{name}». Quer recuperar as suas anotações?",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "Recuperar o rascunho"
 }

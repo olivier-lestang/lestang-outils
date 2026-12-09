@@ -327,5 +327,15 @@
   "pdf-v2-style-color": "Colore del testo",
   "pdf-v2-comments-search": "Cerca nei commenti…",
   "pdf-v2-comments-none": "Nessun commento",
-  "pdf-v2-comments-none-found": "Nessun commento corrisponde"
+  "pdf-v2-comments-none-found": "Nessun commento corrisponde",
+  "pdf-v2-draft-found-title": "Recuperare la bozza?",
+  "pdf-v2-draft-found-body": "È stata trovata una bozza non salvata di «{name}». Vuoi recuperare le sue annotazioni?",
+  "@pdf-v2-draft-found-body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-v2-draft-recover": "Recuperare la bozza"
 }

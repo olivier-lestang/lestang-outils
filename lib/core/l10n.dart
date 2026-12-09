@@ -805,6 +805,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': 'Rechercher dans les commentaires…',
     'pdf-v2-comments-none': 'Aucun commentaire',
     'pdf-v2-comments-none-found': 'Aucun commentaire ne correspond',
+    'pdf-v2-draft-found-title': 'Récupérer le brouillon ?',
+    'pdf-v2-draft-found-body': 'Un brouillon non enregistré de « {name} » a été retrouvé. Voulez-vous récupérer ses annotations ?',
+    'pdf-v2-draft-recover': 'Récupérer le brouillon',
   },
   'en': {
     'title': 'Lestang - Boîte à outils',
@@ -1533,6 +1536,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': 'Search the comments…',
     'pdf-v2-comments-none': 'No comments',
     'pdf-v2-comments-none-found': 'No comment matches',
+    'pdf-v2-draft-found-title': 'Recover the draft?',
+    'pdf-v2-draft-found-body': 'An unsaved draft of "{name}" was found. Do you want to recover its annotations?',
+    'pdf-v2-draft-recover': 'Recover the draft',
   },
   'es': {
     'title': 'Lestang - Boîte à outils',
@@ -2261,6 +2267,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': 'Buscar en los comentarios…',
     'pdf-v2-comments-none': 'Sin comentarios',
     'pdf-v2-comments-none-found': 'Ningún comentario coincide',
+    'pdf-v2-draft-found-title': '¿Recuperar el borrador?',
+    'pdf-v2-draft-found-body': 'Se encontró un borrador sin guardar de «{name}». ¿Quieres recuperar sus anotaciones?',
+    'pdf-v2-draft-recover': 'Recuperar el borrador',
   },
   'pt': {
     'title': 'Lestang - Boîte à outils',
@@ -2989,6 +2998,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': 'Pesquisar nos comentários…',
     'pdf-v2-comments-none': 'Sem comentários',
     'pdf-v2-comments-none-found': 'Nenhum comentário corresponde',
+    'pdf-v2-draft-found-title': 'Recuperar o rascunho?',
+    'pdf-v2-draft-found-body': 'Foi encontrado um rascunho não guardado de «{name}». Quer recuperar as suas anotações?',
+    'pdf-v2-draft-recover': 'Recuperar o rascunho',
   },
   'it': {
     'title': 'Lestang - Boîte à outils',
@@ -3717,6 +3729,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': 'Cerca nei commenti…',
     'pdf-v2-comments-none': 'Nessun commento',
     'pdf-v2-comments-none-found': 'Nessun commento corrisponde',
+    'pdf-v2-draft-found-title': 'Recuperare la bozza?',
+    'pdf-v2-draft-found-body': 'È stata trovata una bozza non salvata di «{name}». Vuoi recuperare le sue annotazioni?',
+    'pdf-v2-draft-recover': 'Recuperare la bozza',
   },
   'de': {
     'title': 'Lestang - Boîte à outils',
@@ -4445,6 +4460,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': 'In den Kommentaren suchen…',
     'pdf-v2-comments-none': 'Keine Kommentare',
     'pdf-v2-comments-none-found': 'Kein Kommentar stimmt überein',
+    'pdf-v2-draft-found-title': 'Entwurf wiederherstellen?',
+    'pdf-v2-draft-found-body': 'Ein ungespeicherter Entwurf von „{name}“ wurde gefunden. Möchten Sie seine Anmerkungen wiederherstellen?',
+    'pdf-v2-draft-recover': 'Entwurf wiederherstellen',
   },
   'zh-Hans': {
     'title': 'Lestang - Boîte à outils',
@@ -5173,6 +5191,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': '搜索注释…',
     'pdf-v2-comments-none': '暂无注释',
     'pdf-v2-comments-none-found': '没有匹配的注释',
+    'pdf-v2-draft-found-title': '恢复草稿？',
+    'pdf-v2-draft-found-body': '找到了“{name}”的未保存草稿。要恢复其注释吗？',
+    'pdf-v2-draft-recover': '恢复草稿',
   },
   'zh-Hant': {
     'title': 'Lestang - Boîte à outils',
@@ -5901,6 +5922,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': '搜尋註解…',
     'pdf-v2-comments-none': '暫無註解',
     'pdf-v2-comments-none-found': '沒有符合的註解',
+    'pdf-v2-draft-found-title': '復原草稿？',
+    'pdf-v2-draft-found-body': '找到「{name}」的未儲存草稿。要復原其註解嗎？',
+    'pdf-v2-draft-recover': '復原草稿',
   },
   'ja': {
     'title': 'Lestang - ツールボックス',
@@ -6629,6 +6653,9 @@ final Map<String, Map<String, String>> _glossaries = {
     'pdf-v2-comments-search': 'コメントを検索…',
     'pdf-v2-comments-none': 'コメントはありません',
     'pdf-v2-comments-none-found': '一致するコメントはありません',
+    'pdf-v2-draft-found-title': '下書きを復元しますか？',
+    'pdf-v2-draft-found-body': '「{name}」の未保存の下書きが見つかりました。注釈を復元しますか？',
+    'pdf-v2-draft-recover': '下書きを復元',
   },
 };
 
