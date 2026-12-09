@@ -242,7 +242,7 @@ void main() {
     final embed = PdfFontEmbed('NotoSansSC', Uint8List(64), [77, 78],
         {77: 500, 78: 500}, 800, -200, [0, -200, 1000, 800],
         {77: 0x4f60, 78: 0x597d});
-    final annot = PdfAnnot(
+    const annot = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,
       page: 1,
       rect: [10, 20, 210, 60],
@@ -286,7 +286,7 @@ void main() {
       () {
     final src = _classic();
     final ttf = buildTtf({0x4f60: 77, 0x597d: 78});
-    final annot = PdfAnnot(
+    const annot = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,
       page: 1,
       rect: [10, 20, 210, 60],
@@ -326,7 +326,7 @@ void main() {
   test('the wide words paint in the referenced face of the reader',
       () {
     final src = _classic();
-    final annot = PdfAnnot(
+    const annot = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,
       page: 1,
       rect: [10, 20, 210, 60],
@@ -373,7 +373,7 @@ void main() {
       () {
     final src = _classic();
     final ttf = buildTtf({0x4f60: 77, 0x597d: 78}, fsType: 0x0002);
-    final annot = PdfAnnot(
+    const annot = PdfAnnot(
       subtype: PdfAnnotSubtype.freeText,
       page: 1,
       rect: [10, 20, 210, 60],

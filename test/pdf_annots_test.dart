@@ -196,7 +196,7 @@ void main() {
      reference the family beside the faces of the base font */
   test('the free text paints the glyphs of the embedded fonts', () {
     final ap = buildAppearanceObject(
-      PdfAnnot(
+      const PdfAnnot(
         subtype: PdfAnnotSubtype.freeText,
         page: 1,
         rect: [10, 20, 210, 60],

@@ -35,7 +35,7 @@ void main() {
     /* the folder of the walk answers the injection */
     expect(
         draftPathOf('/docs/rapport.pdf', folder: '/tmp'),
-        '/tmp/' + draftNameOf('/docs/rapport.pdf'));
+        '/tmp/${draftNameOf('/docs/rapport.pdf')}');
   });
 
   test('the prefix tells the drafts apart', () {

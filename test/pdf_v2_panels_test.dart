@@ -138,7 +138,7 @@ void main() {
           dark: false,
           translator: Translator('fr'),
           rows: const [],
-          onOpen: (_, __) {},
+          onOpen: (_, _) {},
         ),
       ),
     ));
@@ -158,7 +158,7 @@ void main() {
               color: 0,
             ),
           ],
-          onOpen: (_, __) {},
+          onOpen: (_, _) {},
         ),
       ),
     ));

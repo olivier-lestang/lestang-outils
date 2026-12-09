@@ -194,7 +194,7 @@ class PdfEditorShell extends StatelessWidget {
         dark: dark,
         translator: translator,
         rows: state.comments,
-        onOpen: onOpenComment ?? (_, __) {},
+        onOpen: onOpenComment ?? (_, _) {},
       );
     }
     return EmptyPanel(translator: translator, dark: dark, panel: railPanel);
