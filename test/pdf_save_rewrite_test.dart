@@ -47,7 +47,44 @@ Uint8List _idPdf() {
   return Uint8List.fromList(body.toString().codeUnits);
 }
 
+/// One tiny ENCRYPTED classic PDF ( a catalog, one page, a
+/// /Standard filter the app never recalculates ): the save of
+/// the lot 348 answers the file it cannot rewrite verbatim (
+/// lot 355 ).
+Uint8List _encPdf() {
+  final objs = <String>[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [ 3 0 R ] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 612 792 ] >>',
+    '<< /Title (Locked) >>',
+    '<< /Filter /Standard /V 1 /R 2 '
+        '/O (0123456789abcdef01234567) '
+        '/U (fedcba9876543210fedcba98) /P -1 >>',
+  ];
+  final body = StringBuffer('%PDF-1.4\n');
+  final offsets = <int>[];
+  for (var i = 0; i < objs.length; i++) {
+    offsets.add(body.length);
+    body.write('${D}{i + 1} 0 obj ${D}{objs[i]} endobj\n');
+  }
+  final xrefAt = body.length;
+  body.write('xref\n0 6\n0000000000 65535 f \n');
+  for (final o in offsets) {
+    body.write('${D}{o.toString().padLeft(10, '0')} 00000 n \n');
+  }
+  body.write('trailer << /Size 6 /Root 1 0 R /Encrypt 5 0 R >>\n'
+      'startxref\n${D}{xrefAt}\n%%EOF\n');
+  return Uint8List.fromList(body.toString().codeUnits);
+}
+
 void main() {
+  test('the save of an encrypted file answers its own bytes', () {
+    final src = _encPdf();
+    final out = saveRewriteTask((src, "D:20261210220300+01'00'"));
+    expect(out.length, src.length);
+    expect(String.fromCharCodes(out), String.fromCharCodes(src));
+  });
+
   test('the save rewrites completely, the second id regenerates', () {
     final src = _idPdf();
     final out1 = saveRewriteTask((src, "D:20261210220000+01'00'"));

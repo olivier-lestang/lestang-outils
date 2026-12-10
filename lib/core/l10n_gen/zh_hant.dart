@@ -822,5 +822,7 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-ribbon-align-center': '置中對齊',
     'pdf-ribbon-align-right': '靠右對齊',
     'pdf-mark-add-comment': '新增註解',
+    'pdf-save-protected-title': '儲存被拒絕',
+    'pdf-save-protected-body': '該文件受密碼保護。完整重寫無法重新計算加密,檔案保持原樣。',
 };
 

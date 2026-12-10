@@ -822,5 +822,7 @@ const Map<String, String> l10nGenJa = {
     'pdf-ribbon-align-center': '中央揃え',
     'pdf-ribbon-align-right': '右揃え',
     'pdf-mark-add-comment': 'コメントを追加',
+    'pdf-save-protected-title': '保存できません',
+    'pdf-save-protected-body': 'この文書はパスワードで保護されています。完全な書き直しでは暗号を再計算できません。ファイルはそのまま残ります。',
 };
 

@@ -822,5 +822,7 @@ const Map<String, String> l10nGenDe = {
     'pdf-ribbon-align-center': 'Zentrieren',
     'pdf-ribbon-align-right': 'Rechtsbündig',
     'pdf-mark-add-comment': 'Kommentar hinzufügen',
+    'pdf-save-protected-title': 'Speichern verweigert',
+    'pdf-save-protected-body': 'Dieses Dokument ist passwortgeschützt. Die vollständige Neuschreibung kann die Verschlüsselung nicht neu berechnen, die Datei bleibt, wie sie ist.',
 };
 

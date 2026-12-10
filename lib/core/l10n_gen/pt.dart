@@ -822,5 +822,7 @@ const Map<String, String> l10nGenPt = {
     'pdf-ribbon-align-center': 'Centrar',
     'pdf-ribbon-align-right': 'Alinhar à direita',
     'pdf-mark-add-comment': 'Adicionar um comentário',
+    'pdf-save-protected-title': 'Guardado recusado',
+    'pdf-save-protected-body': 'Este documento está protegido por palavra-passe. A reescrita completa não consegue recalcular a encriptação, o ficheiro fica como está.',
 };
 
