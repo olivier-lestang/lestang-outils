@@ -14,11 +14,11 @@ void main() {
   test('every literal translation key used in lib exists in the glossary',
       _keysExist);
   /* lot 222: the four partial languages walk complete, the nine
-     glossaries answer the same key set and the generated blocks of
-     lib/core/l10n.dart mirror the ARB files ( keys, values and
+     glossaries answer the same key set and the generated files of
+     lib/core/l10n_gen/ mirror the ARB files ( keys, values and
      order ), so a key added by hand on one side alone dies here */
   test('the nine languages own the same key set', _parity);
-  test('the dart blocks mirror the ARB files', _mirror);
+  test('the generated files mirror the ARB files', _mirror);
 }
 
 void _keysExist() {
@@ -94,44 +94,38 @@ void _parity() {
   }
 }
 
+/* lot 345: the generated glossary of one language lives in its own
+   file of lib/core/l10n_gen/, the locale names the file ( zh-Hans
+   answers zh_hans.dart ) */
+String _genFileOf(String lang) =>
+    'lib/core/l10n_gen/${lang.toLowerCase().replaceAll('-', '_')}.dart';
+
 void _mirror() {
-  /* the hand walk of the generated blocks: one entry per line, the
+  /* the hand walk of the generated files: one entry per line, the
      escapes of the dart literals walk back to their raw text */
   final entry = RegExp(r"^    '((?:\\.|[^'\\])*)': '((?:\\.|[^'\\])*)',$");
-  final open = RegExp(r"^  '([^']+)': \{$");
   String unescape(String s) =>
       s.replaceAllMapped(RegExp(r'\\(.)'), (m) => m.group(1)!);
-  final blocks = <String, Map<String, String>>{};
-  String? current;
-  final src = File('lib/core/l10n.dart').readAsStringSync();
-  for (final rawLine in src.split('\n')) {
-    final line = rawLine.trimRight();
-    final o = open.firstMatch(line);
-    if (o != null && _langs.contains(o.group(1))) {
-      current = o.group(1);
-      blocks[current!] = {};
-      continue;
-    }
-    if (current == null) continue;
-    if (line == '  },') {
-      current = null;
-      continue;
-    }
-    final m = entry.firstMatch(line);
-    if (m != null) {
-      blocks[current]![unescape(m.group(1)!)] = unescape(m.group(2)!);
-    }
-  }
-  expect(blocks.length, _langs.length,
-      reason: 'the walk found ${blocks.length} blocks, not ${_langs.length}');
   for (final lang in _langs) {
+    final caps =
+        lang.split('-').map((p) => p[0].toUpperCase() + p.substring(1));
+    final varName = 'l10nGen${caps.join()}';
+    final src = File(_genFileOf(lang)).readAsStringSync();
+    expect(src.contains('const Map<String, String> $varName = {'), isTrue,
+        reason: '$lang: the generated file lost its map');
+    final actual = <String, String>{};
+    for (final rawLine in src.split('\n')) {
+      final m = entry.firstMatch(rawLine.trimRight());
+      if (m != null) {
+        actual[unescape(m.group(1)!)] = unescape(m.group(2)!);
+      }
+    }
     final expected = _fusion(lang);
-    final actual = blocks[lang]!;
     expect(actual.keys.toList(), expected.keys.toList(),
-        reason: '$lang: the dart block diverges from the ARB fusion');
+        reason: '$lang: the generated file diverges from the ARB fusion');
     for (final e in expected.entries) {
       expect(actual[e.key], e.value,
-          reason: '$lang: ${e.key} diverges between the block and the ARB');
+          reason: '$lang: ${e.key} diverges between the file and the ARB');
     }
   }
 }

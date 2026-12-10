@@ -11,7 +11,7 @@ RibbonTabSpec commentTabSpec() => const RibbonTabSpec(
       tab: PdfRibbonTab.comment,
       categories: [
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-annotations',
+            labelKey: 'pdf-group-annotations',
             priority: 5,
             buttons: [
               commentNote,

@@ -224,7 +224,7 @@ void main() {
     expect(find.text(tr.t('pdf-tab-organize')), findsOneWidget);
     expect(find.text(tr.t('pdf-tab-convert')), findsOneWidget);
     /* Format sleeps while the state hides it */
-    expect(find.text(tr.t('pdf-onglet-format')), findsNothing);
+    expect(find.text(tr.t('pdf-tab-format')), findsNothing);
 
     await tester.tap(find.text(tr.t('pdf-tab-file')));
     await tester.pump();
@@ -251,7 +251,7 @@ void main() {
         ));
 
     await tester.pumpWidget(host(PdfRibbonTab.home));
-    expect(find.text(tr.t('pdf-onglet-format')), findsOneWidget);
+    expect(find.text(tr.t('pdf-tab-format')), findsOneWidget);
 
     await tester.tap(find.text(tr.t('pdf-tab-organize')));
     await tester.pump();

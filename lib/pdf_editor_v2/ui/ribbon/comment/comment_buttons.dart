@@ -77,14 +77,14 @@ const commentReplaceText = RibbonButtonSpec(
 const commentRect = RibbonButtonSpec(
   id: 'b_rect',
   icon: 'rectShape',
-  labelKey: 'pdf-pages-outil-rectangle',
+  labelKey: 'pdf-pages-tool-rectangle',
 );
 
 /// The spec of the b_ellipse ribbon button.
 const commentEllipse = RibbonButtonSpec(
   id: 'b_ellipse',
   icon: 'ellipse',
-  labelKey: 'pdf-pages-outil-ellipse',
+  labelKey: 'pdf-pages-tool-ellipse',
 );
 
 /// The spec of the b_line ribbon button.

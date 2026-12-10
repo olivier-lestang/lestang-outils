@@ -15,7 +15,7 @@ RibbonTabSpec organizeTabSpec() => const RibbonTabSpec(
             priority: 6,
             buttons: [organizePassword]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-pages',
+            labelKey: 'pdf-group-pages',
             priority: 5,
             buttons: [
               organizeInsertPage,

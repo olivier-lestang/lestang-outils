@@ -27,7 +27,7 @@ RibbonTabSpec homeTabSpec() => const RibbonTabSpec(
             priority: 1,
             buttons: [homeHighlight, homeNote, homeTextbox]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-pages',
+            labelKey: 'pdf-group-pages',
             priority: 2,
             buttons: [
               homeRotateLeft,

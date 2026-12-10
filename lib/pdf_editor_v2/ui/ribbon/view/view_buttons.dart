@@ -18,7 +18,7 @@ const viewRulers = RibbonButtonSpec(
 const viewFocus = RibbonButtonSpec(
   id: 'b_focus',
   icon: 'focus',
-  labelKey: 'pdf-ruban-focus',
+  labelKey: 'pdf-ribbon-focus',
   kind: RibbonButtonKind.split,
 );
 

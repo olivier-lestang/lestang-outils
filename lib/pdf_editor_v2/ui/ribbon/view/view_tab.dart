@@ -24,7 +24,7 @@ RibbonTabSpec viewTabSpec() => const RibbonTabSpec(
               viewRail
             ]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-zoom',
+            labelKey: 'pdf-group-zoom',
             priority: 2,
             buttons: [
               viewZoomIn,
@@ -33,7 +33,7 @@ RibbonTabSpec viewTabSpec() => const RibbonTabSpec(
               viewFitPage
             ]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-theme',
+            labelKey: 'pdf-group-theme',
             priority: 1,
             buttons: [
               viewThemeLight,
