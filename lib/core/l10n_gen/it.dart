@@ -814,6 +814,7 @@ const Map<String, String> l10nGenIt = {
     'pdf-v2-draft-recover': 'Recuperare la bozza',
     'pdf-ribbon-border-color': 'Colore del bordo',
     'pdf-ribbon-fill-color': 'Colore di riempimento',
+    'pdf-ribbon-opacity': 'Opacità',
     'pdf-ribbon-object-rotate': 'Ruota a destra',
     'pdf-ribbon-object-rotate-left': 'Ruota a sinistra',
     'pdf-ribbon-line-spacing': 'Interlinea',

@@ -121,6 +121,10 @@ IconData ribbonIcon(String name) {
       return Icons.border_color;
     case 'fillColor':
       return Icons.format_color_fill;
+
+    /* lot 353: the opacity steps of the selected mark */
+    case 'opacity':
+      return Icons.opacity;
     case 'rotateObjL':
       return Icons.rotate_90_degrees_ccw_outlined;
     case 'rotateObj':

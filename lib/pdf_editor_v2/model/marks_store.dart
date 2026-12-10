@@ -507,6 +507,35 @@ class MarksStore {
     return true;
   }
 
+  /// Lot 353: cycles the opacity of the selected mark through the
+  /// four steps of the ribbon ( 100, 75, 50, 25 % ), one undo op
+  /// lands the whole tap whatever the step.
+  bool stepOpacitySelected() {
+    if (_selected < 0 || _selected >= _marks.length) return false;
+    final m = _marks[_selected];
+    _marks[_selected] = PdfMarkModel(
+      type: m.type,
+      page: m.page,
+      x: m.x,
+      y: m.y,
+      w: m.w,
+      h: m.h,
+      points: m.points,
+      text: m.text,
+      color: m.color,
+      fontSize: m.fontSize,
+      dashed: m.dashed,
+      opacity: nextOpacity(m.opacity),
+      rotation: m.rotation,
+      author: m.author,
+      created: m.created,
+      modified: pdfAnnotDateTz(DateTime.now()),
+      runs: m.runs,
+    );
+    _pushChange(_selected, m);
+    return true;
+  }
+
   /// Lot 298: drops the selected mark ( an empty inline text box
   /// never stays on the page ); lot 300: N selected objects drop
   /// as ONE op of the undo stack.

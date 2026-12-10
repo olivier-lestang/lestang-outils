@@ -863,6 +863,18 @@ PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
   );
 }
 
+/* lot 353: the four opacity steps of the ribbon button, one tap
+   walks the next step, the cycle closes on the full paint */
+const List<double> kOpacitySteps = [1.0, 0.75, 0.5, 0.25];
+
+/// The next opacity of the cycle of the ribbon ( pure, the
+/// store and the tests share it ): a wild imported value walks
+/// back to the full paint first.
+double nextOpacity(double v) {
+  final i = kOpacitySteps.indexOf(v);
+  return kOpacitySteps[(i + 1) % kOpacitySteps.length];
+}
+
 /* one number of the stream: two decimals read clean, the whole
    numbers drop their tail, the stream stays short */
 String _n(double v) {

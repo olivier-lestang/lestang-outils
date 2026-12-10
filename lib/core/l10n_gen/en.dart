@@ -814,6 +814,7 @@ const Map<String, String> l10nGenEn = {
     'pdf-v2-draft-recover': 'Recover the draft',
     'pdf-ribbon-border-color': 'Border color',
     'pdf-ribbon-fill-color': 'Fill color',
+    'pdf-ribbon-opacity': 'Opacity',
     'pdf-ribbon-object-rotate': 'Rotate right',
     'pdf-ribbon-object-rotate-left': 'Rotate left',
     'pdf-ribbon-line-spacing': 'Line spacing',

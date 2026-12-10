@@ -76,6 +76,11 @@ bool ribbonEnabled(String id, PdfEditorViewState s) {
        paragraph and align buttons want a text */
     case 'b_setDefault':
       return s.formatSelKind != 'none';
+    /* lot 353: the opacity button answers both kinds of the
+       selection, the gate keeps it quiet without a mark */
+    case 'b_opacity':
+      return s.formatSelKind != 'none';
+
     case 'b_objRotate':
     case 'b_objRotateL':
       return s.formatSelKind == 'object';

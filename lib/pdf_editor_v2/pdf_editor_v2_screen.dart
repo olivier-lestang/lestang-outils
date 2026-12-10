@@ -1028,6 +1028,16 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         }
         break;
       }
+      /* lot 353: the opacity button cycles the four steps of the
+         ribbon on the selected mark ( 100, 75, 50, 25 % ) */
+      case 'b_opacity': {
+        final dm = _doc;
+        if (dm != null) {
+          dm.marks.stepOpacitySelected();
+          _notifyMarks();
+        }
+        break;
+      }
       case 'b_bold':
       case 'b_italic':
         _toggleRunFlag(command == 'b_bold');

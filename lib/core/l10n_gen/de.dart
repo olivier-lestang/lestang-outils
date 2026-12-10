@@ -814,6 +814,7 @@ const Map<String, String> l10nGenDe = {
     'pdf-v2-draft-recover': 'Entwurf wiederherstellen',
     'pdf-ribbon-border-color': 'Rahmenfarbe',
     'pdf-ribbon-fill-color': 'Füllfarbe',
+    'pdf-ribbon-opacity': 'Deckkraft',
     'pdf-ribbon-object-rotate': 'Nach rechts drehen',
     'pdf-ribbon-object-rotate-left': 'Nach links drehen',
     'pdf-ribbon-line-spacing': 'Zeilenabstand',

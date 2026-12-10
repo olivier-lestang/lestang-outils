@@ -349,6 +349,7 @@
   "pdf-v2-draft-recover": "恢复草稿",
   "pdf-ribbon-border-color": "边框颜色",
   "pdf-ribbon-fill-color": "填充颜色",
+  "pdf-ribbon-opacity": "不透明度",
   "pdf-ribbon-object-rotate": "向右旋转",
   "pdf-ribbon-object-rotate-left": "向左旋转",
   "pdf-ribbon-line-spacing": "行距",
