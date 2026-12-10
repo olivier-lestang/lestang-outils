@@ -39,6 +39,7 @@ class PdfEditorViewState {
     required this.fileSizeLabel,
     required this.isProtected,
     this.isReadOnly = false,
+    this.isFreed = false,
     required this.interfaceLang,
     this.pageSelected = const [],
     this.comments = const [],
@@ -144,6 +145,10 @@ class PdfEditorViewState {
   /// only badge beside the lock.
   final bool isReadOnly;
 
+  /// Lot 355: the probe found the write back, the badge turns
+  /// clickable and the reload answers the click.
+  final bool isFreed;
+
   /// The code of the interface language ( fr, en, zh-Hans ... ):
   /// the language segment of the title bar marks it.
   final String interfaceLang;
@@ -182,6 +187,7 @@ class PdfEditorViewState {
     String? fileSizeLabel,
     bool? isProtected,
     bool? isReadOnly,
+    bool? isFreed,
     String? interfaceLang,
   }) {
     return PdfEditorViewState(
@@ -211,6 +217,7 @@ class PdfEditorViewState {
       fileSizeLabel: fileSizeLabel ?? this.fileSizeLabel,
       isProtected: isProtected ?? this.isProtected,
       isReadOnly: isReadOnly ?? this.isReadOnly,
+      isFreed: isFreed ?? this.isFreed,
       interfaceLang: interfaceLang ?? this.interfaceLang,
       pageSelected: pageSelected ?? this.pageSelected,
       comments: comments ?? this.comments,

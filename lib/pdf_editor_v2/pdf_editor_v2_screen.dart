@@ -132,6 +132,10 @@ class _V2Doc {
   /// only badge.
   bool readOnly;
 
+  /// Lot 355: the probe found the write back, the badge turns
+  /// clickable until the reload answers.
+  bool freed = false;
+
   /// The selection flag of every page tile ( lot 288 ).
   List<bool> sel;
 }
@@ -212,6 +216,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /// skips the walks nothing changed.
   Timer? _draftTimer;
   String? _draftKey;
+
+  /// Lot 355: the probe of a read only document, one polite pass
+  /// asks the file whether its write came back.
+  Timer? _readOnlyProbe;
 
   double _viewW = 1200;
   double _viewH = 800;
@@ -473,6 +481,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     _signals.dispose();
     _authorTimer?.cancel();
     _draftTimer?.cancel();
+    _readOnlyProbe?.cancel();
     /* lot 321: the drafts stay on the disk here: the walk of a
        crash needs them at the next start, a clean leave deletes
        them with its save or its close */
@@ -636,6 +645,126 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
          carries too ), a no walks back to the plain file */
       unawaited(_openAnnots(doc));
       pdfViewLog('opened $path ( ${wdoc.pageCount} pages )');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /* lot 355: the reload of a freed document. The other program
+     may have SAVED before it left: the bytes on the disk tell a
+     new story, the copy of the sandbox walks out with the close,
+     the open answers a fresh copy, the tab keeps its seat. The
+     marks of the old story walk out with the reload, the confirm
+     asks first when the work is not saved. */
+  Future<void> _reloadFreedDoc(_V2Doc d) async {
+    final t = widget.translator;
+    if (docHasUnsavedChanges(
+        modified: d.modified,
+        marksCount: d.marks.count,
+        savedMarks: d.savedMarks)) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(t('pdf-reload-ask')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: Text(t('cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(c).pop(true),
+              child: Text(t('yes')),
+            ),
+          ],
+        ),
+      );
+      if (go != true) return;
+    }
+    setState(() => _busy = true);
+    try {
+      final client = await _ensureClient();
+      /* lot 355: the close walks FIRST, the copy of the sandbox
+         leaves with the handle and the open answers the fresh
+         bytes of the disk */
+      unawaited(_client?.closeDoc(d.path));
+      var refusal = '';
+      void note(String reason) => refusal = reason;
+      var isProtected = false;
+      var wdoc = client == null
+          ? null
+          : await client.open(d.path, onRefused: note);
+      var tries = 0;
+      while (wdoc == null &&
+          client != null &&
+          mounted &&
+          refusal == 'password' &&
+          tries < 3) {
+        final pwd = await _askPassword(again: tries > 0);
+        if (pwd == null || pwd.isEmpty) break;
+        tries++;
+        wdoc = await client.open(d.path,
+            password: pwd, onRefused: note);
+        isProtected = wdoc != null;
+      }
+      if (wdoc == null) {
+        pdfViewLog('reload refused by the worker '
+            '( $refusal ): ${d.path}');
+        if (refusal != 'password') {
+          await showDialog<void>(
+            context: context,
+            builder: (c) => AlertDialog(
+              title: Text(t(openRefusalTitleKey(refusal))),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(c).pop(),
+                  child: Text(t('pdf-default-close')),
+                ),
+              ],
+            ),
+          );
+        }
+        /* the badge walks back to its read only seat, the probe
+           starts again */
+        if (mounted) {
+          setState(() => d.freed = false);
+          _syncFromDoc();
+        }
+        return;
+      }
+      final bytes = await File(d.path).length();
+      final readOnly =
+          kIsWeb ? false : !await fileWritable(d.path);
+      /* lot 355: the fresh document keeps the seat and the page
+         of the tab, the marks of the old story walk out with
+         the copy */
+      final fresh = _V2Doc(d.path, d.name, wdoc.pageCount,
+          _sizeLabel(bytes), wdoc.sizes,
+          isProtected: isProtected,
+          readOnly: readOnly,
+          author: _author);
+      fresh.currentPage =
+          d.currentPage.clamp(1, wdoc.pageCount);
+      fresh.marks.onOp = () =>
+          fresh.history.push(_stepOf(fresh));
+      fresh.history.base(_stepOf(fresh));
+      if (mounted) {
+        setState(() {
+          final i = _docs.indexOf(d);
+          if (i >= 0) _docs[i] = fresh;
+          _pageCache.removeWhere(
+              (k) => k.startsWith('${d.path}|'));
+          _busy = false;
+        });
+      }
+      /* lot 321: the draft of the old story walks out, the next
+         edit starts a new one */
+      unawaited(deleteDraft(draftPathOf(d.path)));
+      _draftKey = null;
+      d.history.dispose();
+      unawaited(_openAnnots(fresh));
+      _syncFromDoc();
+      pdfViewLog('reloaded ${d.path} '
+          '( ${wdoc.pageCount} pages )');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1003,6 +1132,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         break;
       case 'b_eraser':
         _setTool('eraser');
+        break;
+      case 'b_reloadFreed':
+        {
+          final d = _doc;
+          if (d != null && d.readOnly && d.freed) {
+            unawaited(_reloadFreedDoc(d));
+          }
+        }
         break;
       case 'b_bookmarkPanel':
         _signals.railPanel.value = RailPanel.bookmarks;
@@ -2222,6 +2359,40 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     _signals.page.value = d?.currentPage ?? 1;
     _notifySelection();
     _notifyMarks();
+    _syncReadOnlyProbe();
+  }
+
+  /* lot 355: the probe of a read only document. One polite pass
+     asks the ORIGINAL whether its write came back: ten seconds
+     on the local disk, sixty on a network share ( a UNC path ),
+     each pass is one open and one close, nothing else. The pass
+     that finds the write flips the badge of the status bar, the
+     click of the badge answers the reload. */
+  void _syncReadOnlyProbe() {
+    final d = _doc;
+    final want = !kIsWeb && d != null && d.readOnly && !d.freed;
+    if (!want) {
+      _readOnlyProbe?.cancel();
+      _readOnlyProbe = null;
+      return;
+    }
+    if (_readOnlyProbe != null) return;
+    _readOnlyProbe = Timer.periodic(
+        probeDelayOf(d.path), (_) => _probePass());
+  }
+
+  Future<void> _probePass() async {
+    final d = _doc;
+    if (d == null || !d.readOnly || d.freed) {
+      _syncReadOnlyProbe();
+      return;
+    }
+    if (!await fileWritable(d.path)) return;
+    if (!mounted || d != _doc || !d.readOnly || d.freed) return;
+    pdfViewLog('read only probe: the write came back');
+    _readOnlyProbe?.cancel();
+    _readOnlyProbe = null;
+    setState(() => d.freed = true);
   }
 
   // ------------------------------------------------------ snapshot
@@ -2271,6 +2442,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       fileSizeLabel: d?.sizeLabel ?? '',
       isProtected: d?.isProtected ?? false,
       isReadOnly: d?.readOnly ?? false,
+      isFreed: d != null && d.readOnly && d.freed,
       interfaceLang: widget.translator.language,
     );
   }
@@ -2765,6 +2937,14 @@ String openRefusalTitleKey(String refusal) {
       return 'pdf-open-refused';
   }
 }
+
+/* lot 355: the polite cadence of the probe of a read only
+   document: ten seconds on the local disk, sixty on a network
+   share ( a UNC path ), each pass is one open and one close */
+Duration probeDelayOf(String path) =>
+    path.startsWith('\\\\') || path.startsWith('//')
+        ? const Duration(seconds: 60)
+        : const Duration(seconds: 10);
 
 /// "1,2 Mo" and friends, locale-free ( the status bar shows it raw ).
 String _sizeLabel(int bytes) {

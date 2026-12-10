@@ -70,6 +70,7 @@ class PdfStatusBar extends StatelessWidget {
                     fileSizeLabel: s.fileSizeLabel,
                     isProtected: s.isProtected,
                     isReadOnly: s.isReadOnly,
+                    isFreed: s.isFreed,
                   ),
                   _sep(p),
                   Flexible(

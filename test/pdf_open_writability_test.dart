@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
-    show openRefusalTitleKey;
+    show openRefusalTitleKey, probeDelayOf;
 import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/file_meta.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
@@ -20,6 +20,16 @@ String _refusalOf(int code) => copyRefusalOf(FileSystemException(
     'the copy failed', 'doc.pdf', OSError('refused', code)));
 
 class _FakeActions implements PdfEditorActions {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _RecordingActions implements PdfEditorActions {
+  final commands = <String>[];
+
+  @override
+  void runCommand(String command) => commands.add(command);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
@@ -77,9 +87,42 @@ void main() {
           fileSizeLabel: '1,2 Mo',
           isProtected: false,
           isReadOnly: true,
+          isFreed: false,
         ),
       ),
     ));
     expect(find.text('Lecture seule'), findsOneWidget);
+  });
+
+  test('the probe walks its polite cadence', () {
+    expect(probeDelayOf(r'\\SERVER\share\doc.pdf'),
+        const Duration(seconds: 60));
+    expect(probeDelayOf('//server/share/doc.pdf'),
+        const Duration(seconds: 60));
+    expect(probeDelayOf(r'C:\docs\doc.pdf'),
+        const Duration(seconds: 10));
+    expect(probeDelayOf('/home/olivier/doc.pdf'),
+        const Duration(seconds: 10));
+  });
+
+  testWidgets('the freed badge answers its reload command',
+      (tester) async {
+    final tr = Translator('fr');
+    final actions = _RecordingActions();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: FileMeta(
+          translator: tr,
+          palette: editorPalette(false),
+          actions: actions,
+          fileSizeLabel: '1,2 Mo',
+          isProtected: false,
+          isReadOnly: true,
+          isFreed: true,
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Édition disponible'));
+    expect(actions.commands, ['b_reloadFreed']);
   });
 }

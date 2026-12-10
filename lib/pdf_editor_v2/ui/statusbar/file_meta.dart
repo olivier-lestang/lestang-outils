@@ -19,6 +19,7 @@ class FileMeta extends StatelessWidget {
     required this.fileSizeLabel,
     required this.isProtected,
     required this.isReadOnly,
+    required this.isFreed,
   });
 
   final Translator translator;
@@ -30,6 +31,10 @@ class FileMeta extends StatelessWidget {
   /// Lot 354: the original refuses its write today, the badge
   /// answers beside the protection badge.
   final bool isReadOnly;
+
+  /// Lot 355: the probe found the write back, the badge answers
+  /// the click of a reload.
+  final bool isFreed;
 
   @override
   Widget build(BuildContext context) {
@@ -76,9 +81,11 @@ class FileMeta extends StatelessWidget {
         ),
       ),
       /* lot 354: the read only badge rides beside the protection
-         badge, the file refuses its write today */
-      if (isReadOnly) const SizedBox(width: 10),
-      if (isReadOnly)
+         badge, the file refuses its write today, lot 355: the
+         freed file hides it */
+      if (isReadOnly && !isFreed)
+        const SizedBox(width: 10),
+      if (isReadOnly && !isFreed)
         Container(
           padding: const EdgeInsets.symmetric(
               horizontal: 6, vertical: 2),
@@ -93,6 +100,29 @@ class FileMeta extends StatelessWidget {
             Text(translator('pdf-sb-readonly'),
                 style: statusText(palette)),
           ]),
+        ),
+      /* lot 355: the probe found the write back, the badge turns
+         clickable, the reload walks the runCommand door like the
+         protection menu */
+      if (isFreed) const SizedBox(width: 10),
+      if (isFreed)
+        InkWell(
+          onTap: () => actions.runCommand('b_reloadFreed'),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              color: palette.accentSoft,
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.edit,
+                  size: kStatusIcon, color: palette.text2),
+              const SizedBox(width: 4),
+              Text(translator('pdf-sb-freed'),
+                  style: statusText(palette)),
+            ]),
+          ),
         ),
     ]);
   }
