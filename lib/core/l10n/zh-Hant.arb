@@ -513,5 +513,7 @@
   "pdf-open-locked": "檔案已在其他程式中開啟。",
   "pdf-open-denied": "拒絕存取該檔案。",
   "pdf-open-unreachable": "無法存取網路磁碟上的檔案。",
-  "pdf-sb-readonly": "唯讀"
+  "pdf-sb-readonly": "唯讀",
+  "pdf-sb-freed": "可編輯",
+  "pdf-reload-ask": "恢復編輯會從磁碟重新載入檔案，工作階段中未儲存的註解將遺失。"
 }

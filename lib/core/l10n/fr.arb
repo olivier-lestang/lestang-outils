@@ -513,5 +513,7 @@
   "pdf-open-locked": "Le fichier est ouvert par un autre logiciel.",
   "pdf-open-denied": "L’accès au fichier est interdit.",
   "pdf-open-unreachable": "Le fichier est injoignable sur le disque réseau.",
-  "pdf-sb-readonly": "Lecture seule"
+  "pdf-sb-readonly": "Lecture seule",
+  "pdf-sb-freed": "Édition disponible",
+  "pdf-reload-ask": "Reprendre l’édition recharge le fichier du disque, les annotations non enregistrées de la séance seront perdues."
 }

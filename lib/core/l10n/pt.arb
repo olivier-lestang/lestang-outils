@@ -513,5 +513,7 @@
   "pdf-open-locked": "O ficheiro está aberto noutro programa.",
   "pdf-open-denied": "O acesso ao ficheiro está negado.",
   "pdf-open-unreachable": "O ficheiro está inacessível no disco de rede.",
-  "pdf-sb-readonly": "Apenas leitura"
+  "pdf-sb-readonly": "Apenas leitura",
+  "pdf-sb-freed": "Edição disponível",
+  "pdf-reload-ask": "Retomar a edição recarrega o ficheiro do disco, as anotações não guardadas da sessão perdem-se."
 }

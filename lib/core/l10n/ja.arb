@@ -513,5 +513,7 @@
   "pdf-open-locked": "ファイルは別のプログラムで開かれています。",
   "pdf-open-denied": "ファイルへのアクセスが拒否されました。",
   "pdf-open-unreachable": "ネットワークディスク上のファイルに到達できません。",
-  "pdf-sb-readonly": "読み取り専用"
+  "pdf-sb-readonly": "読み取り専用",
+  "pdf-sb-freed": "編集できます",
+  "pdf-reload-ask": "編集を再開するとディスクからファイルが再読み込みされ、保存していないセッションの注釈は失われます。"
 }

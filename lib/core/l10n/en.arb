@@ -513,5 +513,7 @@
   "pdf-open-locked": "The file is open in another program.",
   "pdf-open-denied": "Access to the file is denied.",
   "pdf-open-unreachable": "The file is unreachable on the network disk.",
-  "pdf-sb-readonly": "Read only"
+  "pdf-sb-readonly": "Read only",
+  "pdf-sb-freed": "Editing available",
+  "pdf-reload-ask": "Taking the edit back reloads the file from the disk, the unsaved annotations of the session walk out."
 }

@@ -513,5 +513,7 @@
   "pdf-open-locked": "El archivo está abierto en otro programa.",
   "pdf-open-denied": "El acceso al archivo está denegado.",
   "pdf-open-unreachable": "El archivo no se puede alcanzar en el disco de red.",
-  "pdf-sb-readonly": "Solo lectura"
+  "pdf-sb-readonly": "Solo lectura",
+  "pdf-sb-freed": "Edición disponible",
+  "pdf-reload-ask": "Retomar la edición recarga el archivo del disco, las anotaciones sin guardar de la sesión se pierden."
 }
