@@ -102,7 +102,7 @@ bool ribbonEnabled(String id, PdfEditorViewState s) {
     'b_pencil', 'b_eraser', 'b_commentList', 'b_exportComments',
     'b_password', 'b_insertPage', 'b_movePage', 'b_duplicatePage',
     'b_cropPage', 'b_split', 'b_merge', 'b_addBookmark',
-    'b_bookmarkPanel', 'b_toJpg', 'b_compress', 'b_ocr',
+    'b_bookmarkPanel', 'b_toJpg', 'b_compress', 'b_ocr', 'b_ocrLangs',
     'b_replace', 'b_rulers', 'b_focus',
     'b_layoutSingle', 'b_layoutTwo', 'b_layoutContinuous', 'b_railV',
     'b_zoomIn', 'b_zoomOut', 'b_fitWidth', 'b_fitPage',

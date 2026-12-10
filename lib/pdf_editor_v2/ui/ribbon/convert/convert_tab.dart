@@ -16,6 +16,6 @@ RibbonTabSpec convertTabSpec() => const RibbonTabSpec(
         RibbonCategorySpec(
             labelKey: 'pdf-group-optimize',
             priority: 1,
-            buttons: [convertCompress, convertOcr]),
+            buttons: [convertCompress, convertOcr, convertOcrLanguages]),
       ],
     );

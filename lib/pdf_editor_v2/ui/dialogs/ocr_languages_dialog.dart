@@ -1,0 +1,193 @@
+/* Lot 349: the languages of the text recognition, the block of
+   the croquis of the 10/12. The dialog answers the question the
+   user really asks: which words can the OCR read? The base pack
+   of the PP-OCRv6 small socle owns fifty languages ( the lot
+   345 walked their names into the nine glossaries ), the eight
+   script packs of the lot 337 sit pinned in the assets. The
+   button of the base pack lives on one side, the scrollable
+   list of the middle reads the languages of the SELECTED pack
+   sorted in the DISPLAY language ( the names localize, the
+   order follows the words the user reads ), one button per
+   installed pack lives on the other side, the scrollbars
+   always show and the row mirrors under RTL ( the base pack
+   sits right in Arabic ). The dialog tells the truth of the
+   engine: the worker loads the pinned models of the socle
+   today, the packs answer their languages the same honest
+   way, no fake switch lands anywhere.
+   SPDX-License-Identifier: MIT. */
+
+import 'package:flutter/material.dart';
+
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_assets.dart';
+
+/// The fifty language keys of the base socle of PP-OCRv6 small (
+/// the lot 345 ): the dialog reads their names through the
+/// glossary of the display language.
+const List<String> ocrBaseLangKeys = <String>[
+  'afrikaans', 'albanian', 'azerbaijani', 'basque', 'bosnian',
+  'catalan', 'chinese-simplified', 'chinese-traditional',
+  'croatian', 'czech', 'danish', 'dutch', 'english', 'estonian',
+  'finnish', 'french', 'galician', 'german', 'hungarian',
+  'icelandic', 'indonesian', 'irish', 'italian', 'japanese',
+  'kurdish', 'latin', 'latvian', 'lithuanian', 'luxembourgish',
+  'malay', 'maltese', 'maori', 'norwegian', 'occitan', 'polish',
+  'portuguese', 'quechua', 'romanian', 'romansh', 'serbian',
+  'slovak', 'slovenian', 'spanish', 'swahili', 'swedish',
+  'tagalog', 'turkish', 'uzbek', 'vietnamese', 'welsh',
+];
+
+/// The language key every headline code of a pinned pack answers
+/// ( the lot 349 walks the names the lot 345 never carried ).
+const Map<String, String> ocrPackLangKeyOf = <String, String>{
+  'ko': 'korean',
+  'ru': 'russian',
+  'uk': 'ukrainian',
+  'be': 'belarusian',
+  'bg': 'bulgarian',
+  'sr': 'serbian',
+  'mk': 'macedonian',
+  'ar': 'arabic',
+  'fa': 'persian',
+  'ur': 'urdu',
+  'ps': 'pashto',
+  'ku': 'kurdish',
+  'sd': 'sindhi',
+  'hi': 'hindi',
+  'mr': 'marathi',
+  'ne': 'nepali',
+  'sa': 'sanskrit',
+  'el': 'greek',
+  'th': 'thai',
+  'ta': 'tamil',
+  'te': 'telugu',
+};
+
+/// The label key of the button of every pinned pack: the two
+/// script packs wear their script, the language packs their
+/// headline language.
+const Map<String, String> ocrPackLabelKeyOf = <String, String>{
+  'korean': 'lang-korean',
+  'cyrillic': 'pdf-ocr-script-cyrillic',
+  'arabic': 'lang-arabic',
+  'devanagari': 'pdf-ocr-script-devanagari',
+  'greek': 'lang-greek',
+  'thai': 'lang-thai',
+  'tamil': 'lang-tamil',
+  'telugu': 'lang-telugu',
+};
+
+/// The language keys a pinned pack reads.
+List<String> ocrPackLangKeys(OcrPack p) =>
+    [for (final c in p.langs) ocrPackLangKeyOf[c] ?? c];
+
+/// The names of [keys] through [t], sorted the way the display
+/// language reads them ( the croquis of the 10/12 ): the sort
+/// walks the words the user reads, never the keys.
+List<String> ocrDialogNames(
+    List<String> keys, String Function(String key) t) {
+  final names = [for (final k in keys) t('lang-$k')];
+  names.sort();
+  return names;
+}
+
+/// The dialog of the languages the recognition reads ( the
+/// croquis of the 10/12 ): the base pack button on one side, the
+/// sorted scrollable list of the selected pack in the middle,
+/// one button per installed pack on the other side, the row
+/// mirrors under RTL.
+class OcrLanguagesDialog extends StatefulWidget {
+  const OcrLanguagesDialog(
+      {super.key, required this.translator, this.packs = ocrPacks});
+
+  /// The translator of the display language.
+  final String Function(String key) translator;
+
+  /// The installed packs, the pinned list answers the app.
+  final List<OcrPack> packs;
+
+  @override
+  State<OcrLanguagesDialog> createState() => _OcrLanguagesDialogState();
+}
+
+class _OcrLanguagesDialogState extends State<OcrLanguagesDialog> {
+  /* -1 answers the base pack of the fifty languages, the seat
+     of a pack answers its own list */
+  int _sel = -1;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.translator;
+    final keys = _sel < 0
+        ? ocrBaseLangKeys
+        : ocrPackLangKeys(widget.packs[_sel]);
+    final names = ocrDialogNames(keys, t);
+    /* one shape for every pack button: the selected seat wears
+       the filled dress, the others the tonal one */
+    Widget packButton(int seat, String label) => seat == _sel
+        ? FilledButton(
+            onPressed: () => setState(() => _sel = seat),
+            child: Text(label))
+        : FilledButton.tonal(
+            onPressed: () => setState(() => _sel = seat),
+            child: Text(label));
+    return AlertDialog(
+      title: Text(t('pdf-ocr-languages-title')),
+      content: SizedBox(
+        width: 640,
+        height: 380,
+        child: Row(
+          children: [
+            /* the base pack, the fifty languages of the socle */
+            packButton(-1, t('pdf-ocr-pack-base')),
+            const SizedBox(width: 16),
+            /* the scrollable list, sorted in the display
+               language, the scrollbar always shows */
+            Expanded(
+              child: Scrollbar(
+                thumbVisibility: true,
+                child: ListView(
+                  children: [
+                    for (final n in names)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        child: Text(n),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            /* one button per installed pack, the scrollbar
+               answers here too ( the croquis asks the
+               scrollbars ) */
+            SizedBox(
+              width: 230,
+              child: Scrollbar(
+                thumbVisibility: true,
+                child: ListView(
+                  children: [
+                    for (var i = 0; i < widget.packs.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: packButton(
+                            i,
+                            t(ocrPackLabelKeyOf[widget.packs[i].id] ??
+                                widget.packs[i].id)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t('yes')),
+        ),
+      ],
+    );
+  }
+}
