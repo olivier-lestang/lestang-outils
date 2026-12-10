@@ -244,6 +244,8 @@ class OcrWorkerPool {
   /// waiter answers null, every worker dies.
   void _teardown(String why) {
     if (_dead) return;
+    designDebugLog('ocr pool: the pool dies for the session '
+        '( $why )');
     _dead = true;
     _deaths.clear();
     _idleTimer?.cancel();
