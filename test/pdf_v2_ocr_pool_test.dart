@@ -33,6 +33,7 @@ class _FakePoolWorker implements OcrPoolWorker {
   final Map<String, Completer<List<OcrWorkerWord>?>> gates;
   final _Mode mode;
   int disposes = 0;
+  @override
   bool dead = false;
 
   @override
