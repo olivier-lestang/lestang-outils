@@ -465,6 +465,8 @@ const Map<String, String> l10nGenFr = {
     'pdf-open-denied': 'L’accès au fichier est interdit.',
     'pdf-open-unreachable': 'Le fichier est injoignable sur le disque réseau.',
     'pdf-sb-readonly': 'Lecture seule',
+    'pdf-sb-freed': 'Édition disponible',
+    'pdf-reload-ask': 'Reprendre l’édition recharge le fichier du disque, les annotations non enregistrées de la séance seront perdues.',
     'pdf-pages-title': 'Réorganiser les pages d\'un PDF',
     'pdf-pages-help': 'Ouvrez un PDF pour voir ses pages : réorganisez-les par glisser-déposer, supprimez ou pivotez celles que vous voulez, agrandissez les vignettes ( Ctrl + molette ou pincer ), double-cliquez pour afficher une page en grand et l\'annoter ( Échap pour revenir ), écrivez des textes, tracez des formes, surlignez, puis enregistrez toutes les pages affichées ou seulement une sélection : en PDF d\'origine, en PDF annoté, en PDF compressé ou en JPEG.',
     'pdf-pages-open': 'Ouvrir un PDF…',

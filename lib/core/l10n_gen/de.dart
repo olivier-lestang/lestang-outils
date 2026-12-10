@@ -465,6 +465,8 @@ const Map<String, String> l10nGenDe = {
     'pdf-open-denied': 'Der Zugriff auf die Datei ist verweigert.',
     'pdf-open-unreachable': 'Die Datei ist auf dem Netzlaufwerk nicht erreichbar.',
     'pdf-sb-readonly': 'Schreibgeschützt',
+    'pdf-sb-freed': 'Bearbeitung verfügbar',
+    'pdf-reload-ask': 'Die Bearbeitung zurückzunehmen lädt die Datei neu von der Festplatte, die ungespeicherten Anmerkungen der Sitzung gehen verloren.',
     'pdf-pages-title': 'Die Seiten eines PDF neu anordnen',
     'pdf-pages-help': 'Öffnen Sie ein PDF, um seine Seiten zu sehen: Ordnen Sie sie per Drag-and-Drop neu, löschen oder drehen Sie die gewünschten, vergrößern Sie die Miniaturen ( Strg + Mausrad oder ziehen ), doppelklicken Sie, um eine Seite groß anzuzeigen und zu beschriften ( Esc kehrt zurück ), schreiben Sie Texte, zeichnen Sie Formen, markieren Sie, und speichern Sie alle angezeigten Seiten oder nur eine Auswahl: als Original-PDF, als kommentiertes PDF, als komprimiertes PDF oder als JPEG.',
     'pdf-pages-open': 'Ein PDF öffnen…',
