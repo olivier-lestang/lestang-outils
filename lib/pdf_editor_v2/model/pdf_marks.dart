@@ -149,8 +149,8 @@ int norm360(int deg) => ((deg % 360) + 360) % 360;
    one degree at a time, the multiples of 90 pull the drag inside
    the tolerance the way the ray of 45 magnetised the lines of the
    lot 177. */
-int snappedRotation(int deg, {int tolerance = 3}) {
-  final d = norm360(deg);
+int snappedRotation(num deg, {int tolerance = 3}) {
+  final d = norm360(deg.round());
   final r = d % 90;
   if (r <= tolerance) return norm360(d - r);
   if (r >= 90 - tolerance) return norm360(d + (90 - r));
@@ -193,7 +193,7 @@ List<double> markAabb(PdfMarkModel m) {
   /* the numbers cut at six decimals: the floats of the turns
      never leak their dust into the stream of the file */
   double cut(double v) => (v * 1000000).round() / 1000000;
-  return [cut(x0), cut(y0), cut(x1), cut(y1]);
+  return [cut(x0), cut(y0), cut(x1), cut(y1)];
 }
 
 /* The scalloped frame of the cloud ( lot 186 ): the perimeter of

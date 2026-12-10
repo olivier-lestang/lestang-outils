@@ -250,7 +250,7 @@ PdfAnnot _annotFromMark(
 
   switch (m.type) {
     case PdfMarkType.typewriter:
-      final tw = m.w < 40 ? 40 : m.w;
+      final tw = m.w < 40 ? 40.0 : m.w;
       final th = m.h < m.fontSize * 1.35 ? m.fontSize * 1.35 : m.h;
       return base(PdfAnnotSubtype.freeText,
           rectOverride: markRect(m.withBox(w: tw, h: th)),
