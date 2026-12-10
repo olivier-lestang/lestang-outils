@@ -97,6 +97,9 @@ import 'ui/titlebar/pdf_titlebar.dart' show kDesktopWindow;
 import 'ui/viewer/pdf_viewer.dart';
 import 'ui/viewer/rendered_page.dart';
 
+part 'pdf_editor_v2_screen_ocr.dart';
+part 'pdf_editor_v2_screen_io.dart';
+
 /// One open document of the tab strip.
 class _V2Doc {
   _V2Doc(this.path, this.name, this.pageCount, this.sizeLabel, this.sizes,
@@ -509,19 +512,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      Lot 350: the spawn pins the pack the languages dialog
      picked, a change of the pick kills the pool, the next
      recognize spawns the models of the new pack. */
-  OcrWorkerPool _ensureOcr() => _ocr ??= OcrWorkerPool(
-      spawn: () => OcrWorkerClient.start(pack: _ocrPackId));
-
   /* lot 350: the pick of the languages dialog: the pool dies (
      its workers walk the models of the old pack ), the next
      recognize builds the workers of the new pick */
-  void _setOcrPack(String? id) {
-    if (id == _ocrPackId) return;
-    _ocrPackId = id;
-    unawaited(_ocr?.dispose());
-    _ocr = null;
-  }
-
   // ------------------------------------------------------- actions
 
   @override
@@ -631,78 +624,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      the recovery of a draft, the walk reads that file instead
      while the marks land as unsaved ones ( the pastille and the
      save of the tab react as usual ). */
-  Future<void> _importAnnots(_V2Doc d, {String? from}) async {
-    try {
-      final src = await File(from ?? d.path).readAsBytes();
-      /* lot 302: the /Rotate of every page rides along, the marks
-         land in the display frame the worker reports. Lot 306: the
-         origin of the box of the page rides along too, a page
-         drawn off the zero corner keeps its annotations in place */
-      final rots = await compute(readPageRotations, src);
-      final origins = await compute(readPageOrigins, src);
-      final seats =
-          await compute(importAnnotsTask, (src, d.sizes, rots, origins));
-      if (seats.isEmpty || !mounted) return;
-      setState(() {
-        final ms = <PdfMarkModel>[];
-        final nums = <int>[];
-        for (final s in seats) {
-          final m = s['m'] as Map<String, dynamic>;
-          ms.add(PdfMarkModel(
-            type: PdfMarkType.values[m['t'] as int],
-            page: m['p'] as int,
-            x: (m['x'] as num).toDouble(),
-            y: (m['y'] as num).toDouble(),
-            w: (m['w'] as num).toDouble(),
-            h: (m['h'] as num).toDouble(),
-            points: (m['pts'] as List)
-                .whereType<num>()
-                .map((e) => e.toDouble())
-                .toList(),
-            text: (m['txt'] as String?) ?? '',
-            color: (m['c'] as num?)?.toInt() ?? 0xffdc2626,
-            fontSize: (m['fs'] as num?)?.toDouble() ?? 14,
-            dashed: m['d'] == 1,
-            /* lot 351: the /CA of the imported annot rides back
-               into the mark */
-            opacity: (m['o'] as num?)?.toDouble() ?? 1.0,
-            /* lot 340: the angle of the rotation handle rides
-               along, the annots of the wild writers answer 0 */
-            rotation: (m['rot'] as num?)?.toInt() ?? 0,
-            /* lot 312: the styled fragments of the imported
-               typewriter ride along, a broken list answers the
-               plain words */
-            runs: runsFromMaps(
-                (m['runs'] as List?)
-                    ?.whereType<Map>()
-                    .map((e) => Map<String, dynamic>.from(e))
-                    .toList()) ??
-                const [],
-            author: (m['a'] as String?),
-            created: (m['cr'] as String?),
-            modified: (m['mo'] as String?),
-          ));
-          nums.add(s['n'] as int);
-        }
-        d.marks.seedImported(ms, nums);
-        _notifyMarks();
-        /* lot 332: the seeded state answers the unified history:
-           the base walks onto it while no op landed, the import
-           walks as a step otherwise ( a mark drawn before the
-           read finished undoes first, the chronology stays
-           honest ) */
-        if (d.history.stepless) {
-          d.history.rebase(_stepOf(d));
-        } else {
-          d.history.push(_stepOf(d));
-        }
-        pdfViewLog('v2 imported ${ms.length} annots from ${d.name}');
-      });
-    } catch (e) {
-      pdfViewLog('v2 annot import skipped: $e');
-    }
-  }
-
   /* lot 321: the automatic draft. The timer asks every five
      minutes ( lot 322 ): a tab without unsaved marks answers
      nothing, the
@@ -713,31 +634,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      it, the io never throws. The draft keys on the path the tab
      holds: after a page operation the path becomes a temp, the
      draft of the old path walks out with the purge of a day. */
-  Future<void> _autosaveDraft() async {
-    final d = _doc;
-    if (d == null || _busy || d.marks.count == 0) return;
-    if (!docHasUnsavedChanges(
-      modified: d.modified,
-      marksCount: d.marks.count,
-      savedMarks: d.savedMarks,
-    )) {
-      return;
-    }
-    final key = '${d.path}|${d.marks.count}|${d.marks.opsCount}|'
-        '${d.marks.redoCount}|${d.history.undoCount}|'
-        '${d.history.redoCount}';
-    if (key == _draftKey) return;
-    try {
-      final bytes = await _annotatedBytes(d);
-      if (bytes == null) return;
-      await writeDraft(draftPathOf(d.path), bytes);
-      _draftKey = key;
-      pdfViewLog('v2 draft saved ( ${d.marks.count} marks )');
-    } catch (e) {
-      pdfViewLog('v2 draft save failed: $e');
-    }
-  }
-
   /* lot 321: the boot of the annotations. A draft of a past
      session answers the reopened document first: a yes imports
      the marks of the draft as unsaved ones ( the pastille
@@ -745,40 +641,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      draft, the plain file answers in both cases where the
      draft says nothing. The offer never blocks the boot, the
      question never asks twice for the same file. */
-  Future<void> _openAnnots(_V2Doc d) async {
-    final draft = draftPathOf(d.path);
-    if (await draftExists(draft)) {
-      final t = widget.translator;
-      final go = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (c) => AlertDialog(
-          title: Text(t('pdf-v2-draft-found-title')),
-          content:
-              Text(t('pdf-v2-draft-found-body').replaceFirst('{name}', d.name)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: Text(t('cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: Text(t('pdf-v2-draft-recover')),
-            ),
-          ],
-        ),
-      );
-      if (go == true) {
-        await _importAnnots(d, from: draft);
-        await deleteDraft(draft);
-        pdfViewLog('v2 draft recovered for ${d.path}');
-        return;
-      }
-      await deleteDraft(draft);
-    }
-    await _importAnnots(d);
-  }
-
   /// The password dialog of a protected document ( lot 291 ): the
   /// password stays in memory, it never lands on disk.
   Future<String?> _askPassword({bool again = false}) async {
@@ -1144,155 +1006,21 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      through the remap of the plan. Lot 307: the assembly walks the
      stage isolate, the engine of pdfrx owns the worker that speaks
      to pdfium. */
-  Future<void> _applyPlan(List<PageRef> plan,
-      {List<Uint8List>? extraSrcs}) async {
-    final d = _doc;
-    if (d == null || _busy) return;
-    if (plan.isEmpty) {
-      pdfViewLog('v2 page op refused: the plan is empty');
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final srcs = [
-        await File(d.path).readAsBytes(),
-        ...?extraSrcs,
-      ];
-      /* lot 307: the assembly answers on the stage isolate, the
-         engine of pdfrx walks its own worker for the pdfium calls
-         ( a compute isolate refused the Flutter init of the task
-         after the pdfrx 3.2.0 upgrade ) */
-      final bytes = await assemblePagesTask((
-        srcs,
-        [for (final e in plan) [e.doc, e.page, e.rotation]],
-      ));
-      final tmp = File('${Directory.systemTemp.path}/lestang-v2-edit-'
-          '${DateTime.now().millisecondsSinceEpoch}.pdf');
-      await tmp.writeAsBytes(bytes, flush: true);
-      final client = await _ensureClient();
-      final w = client == null ? null : await client.open(tmp.path);
-      if (w == null) {
-        pdfViewLog('v2 page op refused by the worker: ${tmp.path}');
-        return;
-      }
-      unawaited(client?.closeDoc(d.path));
-      if (!mounted) return;
-      setState(() {
-        _pageCache.removeWhere((k) => k.startsWith('${d.path}|'));
-        /* lot 302: the marks of a page whose plan entry wears a
-           rotation follow the quarter turn of the display, before
-           the remap renames their page: the sizes of the worker
-           were captured above, they are the display sizes of the
-           page BEFORE the turn. The entries of the plan always
-           carry the delta of THIS operation ( every plan walks
-           out of identityPlan ), an identity entry reads 0. */
-        for (final e in plan) {
-          final r = normRotation(e.rotation);
-          if (e.doc != 0 || r == 0) continue;
-          final i = e.page - 1;
-          if (i < 0 || i >= d.sizes.length || d.sizes[i].length < 2) {
-            continue;
-          }
-          d.marks.rotatePageDisplay(
-              e.page, r, d.sizes[i][0], d.sizes[i][1]);
-        }
-        /* lot 311: the faithful remap, every occurrence of a page
-           of the plan owns its marks ( the first moves, a paste
-           or a duplicate lands fresh copies on the others ), the
-           legacy first-wins map left the pasted pages empty */
-        d.marks.remapPagesOfPlan(plan);
-        d.path = tmp.path;
-        d.pageCount = w.pageCount;
-        d.sizes = w.sizes;
-        d.sizeLabel = _sizeLabel(bytes.length);
-        d.sel = List.filled(w.pageCount, false);
-        d.currentPage = d.currentPage.clamp(1, w.pageCount);
-        d.modified = true;
-        _syncFromDoc();
-      });
-      pdfViewLog('v2 page op applied: ${w.pageCount} pages');
-      /* lot 332: the state AFTER the plan lands as one step of
-         the unified history, the file and the marks ride
-         together, a refused or failed plan never lands a step */
-      d.history.push(_stepOf(d));
-    } catch (e) {
-      pdfViewLog('v2 page op failed: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   /* lot 311: the light state of one instant of the document, the
      bytes stay on the disk, the snapshot owns deep copies of the
      marks alone. Lot 332: the unified history trades these steps
      after every undoable walk of the document. */
-  PageSnapshot _stepOf(_V2Doc d) => PageSnapshot(
-        path: d.path,
-        marks: [for (final m in d.marks.marks) m.cloneMark()],
-        selection: List.of(d.sel),
-        currentPage: d.currentPage,
-        savedMarks: d.savedMarks,
-        modified: d.modified,
-        temp: isEditTempFile(d.path),
-      );
-
   /* lot 332: the restore of a step of the same file: the file
      never hears about it, the marks, the selection and the flags
      of the instant walk back in place, no worker, no busy */
-  void _restoreInPlace(_V2Doc d, PageSnapshot snap) {
-    d.marks.restore([for (final m in snap.marks) m.cloneMark()]);
-    d.sel = List.of(snap.selection);
-    d.currentPage = snap.currentPage.clamp(1, d.pageCount);
-    d.modified = snap.modified;
-    d.savedMarks = snap.savedMarks;
-    _syncFromDoc();
-  }
-
   /* lot 332: the restore of a step of another file: the worker
      reopens it, the marks and the flags ride along, the busy
      flag guards the walk */
-  Future<void> _restorePageStep(_V2Doc d, PageSnapshot snap) async {
-    setState(() => _busy = true);
-    try {
-      await _restoreSnapshot(d, snap);
-    } catch (e) {
-      pdfViewLog('v2 page undo failed: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   /* lot 311: the file of the snapshot becomes the file of the
      tab: the worker opens it, the old one closes, the deep copies
      of the marks walk into the store, the cache of the old file
      drops. The byte count reads for the size label only, the
      bytes never cross an isolate. */
-  Future<void> _restoreSnapshot(_V2Doc d, PageSnapshot snap) async {
-    final oldPath = d.path;
-    final byteCount = await File(snap.path).length();
-    final client = await _ensureClient();
-    final w = client == null ? null : await client.open(snap.path);
-    if (w == null) {
-      pdfViewLog('v2 page undo refused by the worker: ${snap.path}');
-      return;
-    }
-    unawaited(client?.closeDoc(oldPath));
-    if (!mounted) return;
-    setState(() {
-      _pageCache.removeWhere((k) => k.startsWith('$oldPath|'));
-      d.marks.restore([for (final m in snap.marks) m.cloneMark()]);
-      d.path = snap.path;
-      d.pageCount = w.pageCount;
-      d.sizes = w.sizes;
-      d.sizeLabel = _sizeLabel(byteCount);
-      d.sel = List.of(snap.selection);
-      d.currentPage = snap.currentPage.clamp(1, w.pageCount);
-      d.modified = snap.modified;
-      d.savedMarks = snap.savedMarks;
-      _syncFromDoc();
-    });
-  }
-
   /* The rotation walks the selected tiles, the tile on stage when
      nothing is selected. */
   void _rotatePages(int delta) {
@@ -1339,78 +1067,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   /* The extraction writes the kept tiles as their own PDF, the
      destination dialog answers ( the shared helper of lot 215 ). */
-  Future<void> _extractSelectedPages() async {
-    final d = _doc;
-    if (d == null || _busy) return;
-    /* lot 355: the protected files answer an honest no, the
-       complete rewrite cannot recalculate the encryption */
-    if (d.isProtected) {
-      await _protectedSaveRefused();
-      return;
-    }
-    final t = widget.translator;
-    final plan = extractPlan(identityPlan(d.pageCount), d.sel);
-    try {
-      final src = await File(d.path).readAsBytes();
-      /* lot 307: the stage isolate, never compute ( see the
-         _applyPlan walk above ) */
-      final bytes = await assemblePagesTask((
-        [src],
-        [for (final e in plan) [e.doc, e.page, e.rotation]],
-      ));
-      /* lot 324: the extract signs its own name the way the save
-         does: the engine of the assembly never answers PDFium
-         anymore, the words of the original cross untouched.
-         Lot 348: the signature rides a COMPLETE rewrite, the
-         answer holds one xref stream, no /Prev chain, and the
-         second /ID regenerates */
-      final signed = await compute(
-          saveRewriteTask, (bytes, pdfAnnotDateTz(DateTime.now())));
-      await _saveBytes(
-          '${d.name}-${t('pdf-pages-selection')}.pdf', signed);
-    } catch (e) {
-      pdfViewLog('v2 extract failed: $e');
-    }
-  }
-
   /* lot 287: the annotated bytes of the active document: every
      mark lands in the /Annots of its page as a native annotation
      ( ISO 32000-1 ) with its appearance stream and its metadata,
      the stamper runs in a background isolate. Null without marks. */
-  Future<Uint8List?> _annotatedBytes(_V2Doc d) async {
-    if (d.marks.count == 0) return null;
-    final src = await File(d.path).readAsBytes();
-    /* lot 302: the /Rotate of every page of the file on disk, the
-       annotations write themselves in the unrotated user space.
-       Lot 306: the origin of the box of the page translates the
-       walk, a page drawn off the zero corner keeps its marks in
-       place */
-    final rots = await compute(readPageRotations, src);
-    final origins = await compute(readPageOrigins, src);
-    final annots = annotsFromMarks(d.marks.marks, d.sizes,
-        author: _author,
-        /* lot 300: the localized name of the tool rides as the
-           /Subj of the annotation, the comment lists of the
-           readers show it */
-        subjectOf: (type) => widget.translator(markToolKey(type)),
-        rotations: rots,
-        origins: origins);
-    if (annots.isEmpty) return null;
-    /* lot 311: the idempotent save, the task reads every seat of
-       the source itself and drops them all before the marks
-       write back ( ours of a previous save, the ones of a third
-       party, the ones a pasted page baked in ): a save on a save
-       never doubles an annotation again. Lot 313: the fonts of
-       the wide runs load on the root isolate, the task shapes
-       the pieces and embeds the subsets */
-    final assets = await _wideFontAssets(annots);
-    return compute(stampAnnotsSaveTask, (
-      src,
-      [for (final a in annots) a.toMap()],
-      assets,
-    ));
-  }
-
   /* lot 313: the TrueType bytes the wide runs ask: the scan of
      the runs walks the map of the families ( no parse, the
      answer is static ), the root bundle loads the fonts the
@@ -1419,47 +1079,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      truth stays in /RC, the log tells it ). Lot 314: the
      license of each font answers before the save, a font that
      forbids the embedding never loads */
-  Future<Map<String, Uint8List>> _wideFontAssets(
-      List<PdfAnnot> annots) async {
-    final keys = <String>{};
-    for (final a in annots) {
-      for (final r in a.runs ?? const <Map<String, dynamic>>[]) {
-        final tx = r['tx'];
-        if (tx is! String) continue;
-        for (final cp in tx.runes) {
-          if (cp == 0x0a || pdfCp1252(cp) >= 0) continue;
-          final k = PdfTextEncoder.familyOf(cp);
-          if (k != null) keys.add(k);
-        }
-      }
-    }
-    final out = <String, Uint8List>{};
-    for (final k in keys) {
-      try {
-        final data = await rootBundle.load('assets/fonts/$k.ttf');
-        final bytes = data.buffer
-            .asUint8List(data.offsetInBytes, data.lengthInBytes);
-        /* lot 314: the license of the font reads before the save:
-           the fsType field of its OS/2 table decides, a font that
-           forbids the embedding never rides the PDF, the run
-           keeps its gap and the log tells the law */
-        if (!PdfTtfFont.parse(k, bytes).embeddingAllowed) {
-          pdfViewLog('v2 font embedding restricted: $k ( the '
-              'license refuses, the wide runs keep their gap )');
-          continue;
-        }
-        out[k] = bytes;
-      } on PdfFontException {
-        pdfViewLog('v2 font broken: $k ( the wide runs keep their '
-            'truth in /RC, the appearance leaves a gap )');
-      } catch (_) {
-        pdfViewLog('v2 font asset missing: $k ( the wide runs keep '
-            'their truth in /RC, the appearance leaves a gap )');
-      }
-    }
-    return out;
-  }
-
   /* The destination is always asked ( the shared helper of lot
      215 ), the app never writes over the file it reads. A
      successful save clears the modified dot of the tab.
@@ -1468,58 +1087,6 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      suggestion of the next save keeps the bare name ), and a
      refused write tells the user on screen, the journal alone
      never hides it. */
-  Future<void> _saveBytes(String suggestedName, Uint8List bytes,
-      {bool adoptName = false}) async {
-    final d = _doc;
-    if (d == null || _busy) return;
-    setState(() => _busy = true);
-    try {
-      final dest = await saveBytesAs(suggestedName, bytes);
-      if (dest != null) {
-        pdfViewLog('v2 save: ${d.path} -> $dest');
-        /* lot 321: a save tells the draft its work is done, the
-           next edit starts a new story */
-        unawaited(deleteDraft(draftPathOf(d.path)));
-        _draftKey = null;
-        if (mounted) {
-          setState(() {
-            d.modified = false;
-            d.savedMarks = d.marks.count;
-            if (adoptName) {
-              /* the basename of the chosen file drops its .pdf:
-                 the title bar adds it back, the plan of the next
-                 save suggests the bare name */
-              final slash = dest.lastIndexOf(Platform.pathSeparator);
-              var base = slash >= 0 ? dest.substring(slash + 1) : dest;
-              final dot = base.toLowerCase().lastIndexOf('.pdf');
-              if (dot > 0 && dot == base.length - 4) {
-                base = base.substring(0, dot);
-              }
-              if (base.isNotEmpty) d.name = base;
-            }
-          });
-        }
-      }
-    } catch (e) {
-      pdfViewLog('v2 save failed: $e');
-      if (mounted) {
-        await showDialog<void>(
-            context: context,
-            builder: (dialog) => AlertDialog(
-                    title: Text(widget.translator('pdf-save-failed')),
-                    content: Text(
-                        '${widget.translator('pdf-save-failed-text')}\n\n$e'),
-                    actions: [
-                      FilledButton(
-                          onPressed: () => Navigator.of(dialog).pop(),
-                          child: Text(widget.translator('yes'))),
-                    ]));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   /* lot 287: the save writes the annotated copy when the document
      holds marks, the original bytes otherwise ( the contract of
      the interface ). */
@@ -2023,141 +1590,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      of the answer follows the order of the pages. The words land
      in a dialog, a refusal or a death answers its own line, no
      word is faked. */
-  Future<void> _runOcr() async {
-    final d = _doc;
-    if (d == null || _busy) return;
-    final client = await _ensureClient();
-    if (client == null) return;
-    final ocr = _ensureOcr();
-    final t = widget.translator;
-    final pages = <int>[
-      if (_tilesSelected(d))
-        for (var i = 0; i < d.sel.length; i++)
-          if (d.sel[i]) i + 1
-      else
-        d.currentPage,
-    ];
-    setState(() => _busy = true);
-    var failed = false;
-    final texts = <String>[];
-    try {
-      /* lot 341: the render worker cooks one page at a time, the
-         recognizes leave AS EACH jpeg answers: the pool chews
-         the pages already rendered while the render worker
-         produces the next one, the wall time of a walk reads
-         like the longest of the two lines, not their sum. The
-         order of the answers follows the order of the pages, a
-         page without its render never asks the pool */
-      final answers = <Future<List<OcrWorkerWord>?>>[];
-      for (final p in pages) {
-        final jpeg = await client.renderJpeg(d.path, p, 2.0);
-        if (jpeg == null) continue;
-        answers.add(ocr.recognize(jpeg).then((words) {
-          if (words != null && words.isNotEmpty) {
-            pdfViewLog('v2 ocr page $p: ${words.length} words');
-          }
-          return words;
-        }));
-      }
-      final done = await Future.wait(answers);
-      for (final words in done) {
-        if (words == null) {
-          failed = true;
-          break;
-        }
-        if (words.isEmpty) continue;
-        texts.add([for (final w in words) w.text].join(' '));
-      }
-    } catch (e) {
-      pdfViewLog('v2 ocr failed: $e');
-      failed = true;
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (!mounted) return;
-    if (failed) {
-      await _ocrDialog(t('pdf-ocr-failed'));
-      return;
-    }
-    if (texts.isEmpty) {
-      await _ocrDialog(t('pdf-ocr-none'));
-      return;
-    }
-    await _ocrDialog(texts.join('\n\n'), selectable: true);
-  }
-
   /* lot 349: the dialog of the languages the recognition
      reads ( the croquis of the 10/12 ): the base pack button on
      one side, the sorted scrollable list of the selected pack
      in the middle, one button per installed pack on the other
      side, the row mirrors under RTL. Lot 350: the pick rides
      to the pool, the next recognize walks the new models. */
-  Future<void> _ocrLanguages() async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialog) => OcrLanguagesDialog(
-          translator: widget.translator.call,
-          initialPackId: _ocrPackId,
-          onPackChanged: _setOcrPack),
-    );
-  }
-
   /* lot 338b: the answer of the walk, one honest line or the
      recognized text, the words stay selectable for a copy */
-  Future<void> _ocrDialog(String body, {bool selectable = false}) async {
-    final t = widget.translator;
-    await showDialog<void>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(t('pdf-ribbon-recognize-text')),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: selectable ? SelectableText(body) : Text(body),
-          ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialog).pop(),
-            child: Text(t('yes')),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Renders every page of [d] as a JPEG at the chosen DPI and
-  /// re-encodes at the chosen quality in an isolate. When the
-  /// document carries marks, the annotated copy answers instead.
-  Future<List<Uint8List>?> _exportJpegs(_V2Doc d) async {
-    final client = await _ensureClient();
-    if (client == null) return null;
-    var path = d.path;
-    var opened = false;
-    if (d.marks.count > 0) {
-      final annotated = await _annotatedBytes(d);
-      if (annotated != null) {
-        path = '${Directory.systemTemp.path}/lestang-v2-exp-'
-            '${DateTime.now().millisecondsSinceEpoch}.pdf';
-        await File(path).writeAsBytes(annotated, flush: true);
-        opened = await client.open(path) != null;
-        if (!opened) path = d.path;
-      }
-    }
-    try {
-      final scale = _dpi / 72.0;
-      final raw = <Uint8List>[];
-      for (var p = 1; p <= d.pageCount; p++) {
-        final jpeg = await client.renderJpeg(path, p, scale);
-        if (jpeg == null) return null;
-        raw.add(jpeg);
-      }
-      return await compute(qualityTask, (raw, _quality));
-    } finally {
-      if (opened) unawaited(client.closeDoc(path));
-    }
-  }
-
   /* lot 332: the unified walk. The history holds every undoable
      walk of the document in order ( a mark gesture, a paste, a
      text edit, a page operation ), the undo trades the current
