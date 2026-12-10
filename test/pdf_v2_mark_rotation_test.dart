@@ -56,12 +56,12 @@ void main() {
   });
 
   test('markAabb keeps the smallest box of the turned corners', () {
-    final plain = const PdfMarkModel(
+    const plain = PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 100, h: 50);
     expect(markAabb(plain), [10, 20, 110, 70]);
     /* the quarter turn of a 100 x 50 frame answers a 50 x 100 box
        centred on the same centre */
-    final q = const PdfMarkModel(
+    const q = PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -100,7 +100,7 @@ void main() {
     }
     /* the 45 degree turns own one degree of freedom, the square
        takes the place of the lost pair */
-    final m45 = const PdfMarkModel(
+    const m45 = PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -114,7 +114,7 @@ void main() {
   });
 
   test('a turned frame answers the hit test of its ink', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 0,
@@ -185,7 +185,7 @@ void main() {
 
   test('annotFromMark answers the axis aligned /Rect of the corners',
       () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -200,14 +200,14 @@ void main() {
     expect(a.rect[2], closeTo(85, 1e-6));
     expect(a.rect[3], closeTo(105, 1e-6));
     /* the kinds without a frame never carry an angle */
-    final line = const PdfMarkModel(
+    const line = PdfMarkModel(
         type: PdfMarkType.line,
         page: 1,
         x: 10,
         y: 20,
         w: 100,
         h: 50,
-        points: const [10, 20, 110, 70],
+        points: [10, 20, 110, 70],
         rotation: 90);
     expect(annotFromMark(line, pageW: 200, pageH: 100).rotation, 0);
   });
@@ -281,7 +281,7 @@ void main() {
   });
 
   test('markFromAnnot walks the angle and the frame back', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -319,7 +319,7 @@ void main() {
   });
 
   test('the quarter turn of the page composes with the angle', () {
-    final m = const PdfMarkModel(
+    const m = PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -383,7 +383,7 @@ void main() {
   });
 
   test('the typewriter keeps its padded box through the turn', () {
-    final tw = const PdfMarkModel(
+    const tw = PdfMarkModel(
         type: PdfMarkType.typewriter,
         page: 1,
         x: 10,
