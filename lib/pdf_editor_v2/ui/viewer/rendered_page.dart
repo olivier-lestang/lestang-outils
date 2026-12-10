@@ -4,13 +4,18 @@
    asks the page bare ( annotations: false ), the baked
    annotations of the file hide behind the imported marks of the
    store, the rail thumbnails ride the same road while the print
-   dialog and the exports keep the annotated pages.
+   dialog and the exports keep the annotated pages. Lot 342:
+   the cache walks the byte budget LRU of the lot 231 now, the
+   page the user left first leaves first, the walk of a long
+   document keeps its air.
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient;
+import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
+    show TileLru;
 
 class RenderedPage extends StatefulWidget {
   const RenderedPage({
@@ -25,7 +30,7 @@ class RenderedPage extends StatefulWidget {
   final String path;
   final int page;
   final double scale;
-  final Map<String, Uint8List> cache;
+  final TileLru cache;
 
   @override
   State<RenderedPage> createState() => _RenderedPageState();
@@ -47,13 +52,13 @@ class _RenderedPageState extends State<RenderedPage> {
   }
 
   Future<Uint8List?> _load() {
-    final hit = widget.cache[_key];
+    final hit = widget.cache.get(_key);
     if (hit != null) return Future.value(hit);
     return widget.client
         .renderJpeg(widget.path, widget.page, widget.scale,
             annotations: false)
         .then((j) {
-      if (j != null) widget.cache[_key] = j;
+      if (j != null) widget.cache.put(_key, j);
       return j;
     });
   }

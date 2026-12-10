@@ -21,6 +21,9 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytesAs;
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/machine_profile.dart'
+    show tileBudgetFor;
+import 'package:lestang_outils/core/memory.dart' show systemMemory;
 import 'package:lestang_outils/core/pdf_default.dart'
     show registerPdfReader;
 import 'package:lestang_outils/core/pdf_names.dart';
@@ -28,6 +31,8 @@ import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeBytes;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
+import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
+    show TileLru;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_annot_meta.dart'
     show annotAuthor, pdfAnnotDateTz;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_mark_annots.dart'
@@ -209,8 +214,19 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      answers the paste of another. */
   MarksClipboard? _markClip;
 
-  /// The rendered pages, keyed by path|page|scale.
-  final Map<String, Uint8List> _pageCache = {};
+  /// The rendered pages, keyed by path|page|scale, under the
+  /// byte budget of the machine ( lot 342, the road of the tile
+  /// budget of the lot 242: the LRU drops the page the user
+  /// left first, the walk of a thousand pages keeps its air ).
+  final TileLru _pageCache =
+      TileLru(budgetBytes: tileBudgetFor(_machineRamMb()));
+
+  /// The ram of the machine in megabytes, null where the platform
+  /// keeps its memory silent.
+  static int? _machineRamMb() {
+    final m = systemMemory();
+    return m == null ? null : m.totalBytes ~/ (1024 * 1024);
+  }
 
   _V2Doc? get _doc => _active >= 0 && _active < _docs.length
       ? _docs[_active]
@@ -529,7 +545,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _docs.add(doc);
         _active = _docs.length - 1;
         _signals.editingText.value = false;
-        _pageCache.removeWhere((k, _) => k.startsWith('$path|'));
+        _pageCache.removeWhere((k) => k.startsWith('$path|'));
         _busy = false;
       });
       _syncFromDoc();
@@ -773,7 +789,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     setState(() {
       final wasActive = _active == i;
       _docs.removeAt(i);
-      _pageCache.removeWhere((k, _) => k.startsWith('${d.path}|'));
+      _pageCache.removeWhere((k) => k.startsWith('${d.path}|'));
       if (_active > i) _active--;
       if (_docs.isEmpty) {
         _active = -1;
@@ -1056,7 +1072,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       unawaited(client?.closeDoc(d.path));
       if (!mounted) return;
       setState(() {
-        _pageCache.removeWhere((k, _) => k.startsWith('${d.path}|'));
+        _pageCache.removeWhere((k) => k.startsWith('${d.path}|'));
         /* lot 302: the marks of a page whose plan entry wears a
            rotation follow the quarter turn of the display, before
            the remap renames their page: the sizes of the worker
@@ -1157,7 +1173,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     unawaited(client?.closeDoc(oldPath));
     if (!mounted) return;
     setState(() {
-      _pageCache.removeWhere((k, _) => k.startsWith('$oldPath|'));
+      _pageCache.removeWhere((k) => k.startsWith('$oldPath|'));
       d.marks.restore([for (final m in snap.marks) m.cloneMark()]);
       d.path = snap.path;
       d.pageCount = w.pageCount;
