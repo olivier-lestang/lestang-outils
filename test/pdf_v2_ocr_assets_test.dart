@@ -18,12 +18,12 @@ void main() {
     for (final f in ocrAllPinnedFiles) {
       final file = File(f.asset);
       expect(file.existsSync(), isTrue,
-          reason: f.asset + ' is missing, git add assets/ocr');
+          reason: '${f.asset} is missing, git add assets/ocr');
       final bytes = await file.readAsBytes();
       expect(bytes.length, f.bytes,
-          reason: f.asset + ' answers the wrong size');
+          reason: '${f.asset} answers the wrong size');
       expect(sha256.convert(bytes).toString(), f.sha256,
-          reason: f.asset + ' answers the wrong sha256');
+          reason: '${f.asset} answers the wrong sha256');
     }
   });
 
