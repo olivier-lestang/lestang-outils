@@ -47,6 +47,8 @@ const ppocrv6RecHeight = 48;
 /// the image_shape of the rec yml.
 const ppocrv6RecMaxWidth = 320;
 
-/// The ImageNet statistics both models expect, RGB order.
+/// The ImageNet statistics both models expect, applied in the
+/// BGR order of the DecodeImage of the yml configs ( the first
+/// channel reads the blue plane ).
 const ppocrv6Mean = [0.485, 0.456, 0.406];
 const ppocrv6Std = [0.229, 0.224, 0.225];

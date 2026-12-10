@@ -1,7 +1,9 @@
 /* Lot 335: the image preparation of the OCR pipeline, pure Dart
    over package:image: the letterboxed detection input and the
    resized recognition crop, both normalized to the ImageNet
-   statistics of PP-OCRv6. SPDX-License-Identifier: MIT. */
+   statistics of PP-OCRv6. The lot 338 walks the planes in the
+   BGR order of the DecodeImage of the yml configs.
+   SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 
 import 'package:image/image.dart';
@@ -13,7 +15,8 @@ import 'ppocrv6.dart';
 class PrepInput {
   PrepInput(this.data, this.width, this.height, this.ratio);
 
-  /// The normalized pixels, channel first, RGB order.
+  /// The normalized pixels, channel first, the BGR order of
+  /// the DecodeImage of the yml configs.
   final Float32List data;
 
   /// The padded width of [data].
@@ -56,9 +59,9 @@ PrepInput prepDetInput(Image image,
         b = p.b.toDouble();
       }
       final i = y * pw + x;
-      data[i] = (r / 255.0 - ppocrv6Mean[0]) / ppocrv6Std[0];
+      data[i] = (b / 255.0 - ppocrv6Mean[0]) / ppocrv6Std[0];
       data[plane + i] = (g / 255.0 - ppocrv6Mean[1]) / ppocrv6Std[1];
-      data[2 * plane + i] = (b / 255.0 - ppocrv6Mean[2]) / ppocrv6Std[2];
+      data[2 * plane + i] = (r / 255.0 - ppocrv6Mean[2]) / ppocrv6Std[2];
     }
   }
   return PrepInput(data, pw, ph, ratio);
@@ -79,11 +82,11 @@ PrepInput prepRecInput(Image crop,
     for (var x = 0; x < w; x++) {
       final p = resized.getPixel(x, y);
       final i = y * w + x;
-      data[i] = (p.r.toDouble() / 255.0 - ppocrv6Mean[0]) / ppocrv6Std[0];
+      data[i] = (p.b.toDouble() / 255.0 - ppocrv6Mean[0]) / ppocrv6Std[0];
       data[plane + i] =
           (p.g.toDouble() / 255.0 - ppocrv6Mean[1]) / ppocrv6Std[1];
       data[2 * plane + i] =
-          (p.b.toDouble() / 255.0 - ppocrv6Mean[2]) / ppocrv6Std[2];
+          (p.r.toDouble() / 255.0 - ppocrv6Mean[2]) / ppocrv6Std[2];
     }
   }
   return PrepInput(data, w, height, 1.0);
