@@ -19,6 +19,7 @@ import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
 
 class RenderedPage extends StatefulWidget {
   const RenderedPage({
+    super.key,
     required this.client,
     required this.path,
     required this.page,

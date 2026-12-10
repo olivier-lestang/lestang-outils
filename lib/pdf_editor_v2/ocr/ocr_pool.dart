@@ -50,10 +50,9 @@ const Duration kOcrRespawnWindow = Duration(seconds: 60);
 
 class OcrWorkerPool {
   OcrWorkerPool({Future<OcrPoolWorker> Function()? spawn, int? ceiling,
-      bool Function()? memoryPressed})
+      bool Function()? this.memoryPressed})
       : _spawn = spawn ?? OcrWorkerClient.start,
-        _ceilingOverride = ceiling,
-        _memoryPressed = memoryPressed;
+        _ceilingOverride = ceiling;
 
   /// The factory of the workers, the tests script a fake.
   final Future<OcrPoolWorker> Function() _spawn;
@@ -61,7 +60,7 @@ class OcrWorkerPool {
   /// The live veto of the extra spawns ( lot 342 ): the caller
   /// scripts the answer in the tests, the machine answers
   /// otherwise ( the floor of the house, one free gigabyte ).
-  final bool Function()? _memoryPressed;
+  final bool Function()? memoryPressed;
 
   /// The ceiling pinned by the caller ( the tests ), the machine
   /// answers otherwise.
@@ -137,7 +136,7 @@ class OcrWorkerPool {
   /// that never starts answers no ocr at all. The tests script
   /// the answer.
   bool _machinePressed() {
-    final veto = _memoryPressed;
+    final veto = memoryPressed;
     if (veto != null) return veto();
     return memoryLow(systemMemory());
   }

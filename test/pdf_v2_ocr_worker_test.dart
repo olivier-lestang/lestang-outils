@@ -21,7 +21,7 @@ void main() {
   });
 
   test('a word walks to its map and back', () {
-    final w = const OcrWorkerWord('abc', 0.9, 10, 20, 30, 40);
+    const w = OcrWorkerWord('abc', 0.9, 10, 20, 30, 40);
     final m = w.toMap();
     expect(m['text'], 'abc');
     expect(m['score'], 0.9);

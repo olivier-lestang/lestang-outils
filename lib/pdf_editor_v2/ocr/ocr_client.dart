@@ -61,6 +61,7 @@ class OcrWorkerClient implements OcrPoolWorker {
 
   /// A dead client answers at once, no call ever writes into the
   /// deleted working folder.
+  @override
   bool get dead => _dead;
 
   /// Spawns the OCR worker inside the OS sandbox. Throws when no
@@ -265,6 +266,7 @@ class OcrWorkerClient implements OcrPoolWorker {
   /// the sessions ): true when the worker answers ready, false
   /// answers the missing library or the broken asset and the
   /// error rides the design log.
+  @override
   Future<bool> startEngine() async {
     try {
       final r = await _send(ocrStartCmd());
@@ -281,6 +283,7 @@ class OcrWorkerClient implements OcrPoolWorker {
   /// Recognizes the words of one page image ( the JPEG bytes the
   /// render worker answered ), null when the worker refuses, dies
   /// or stays mute: the caller answers its honest dialog.
+  @override
   Future<List<OcrWorkerWord>?> recognize(Uint8List jpeg) async {
     if (_dead) return null;
     final id = ++_id;
@@ -321,6 +324,7 @@ class OcrWorkerClient implements OcrPoolWorker {
     }
   }
 
+  @override
   Future<void> dispose() async {
     if (_watchdog == null &&
         _watch == null &&

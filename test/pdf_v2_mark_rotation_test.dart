@@ -56,12 +56,12 @@ void main() {
   });
 
   test('markAabb keeps the smallest box of the turned corners', () {
-    final plain = PdfMarkModel(
+    final plain = const PdfMarkModel(
         type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 100, h: 50);
     expect(markAabb(plain), [10, 20, 110, 70]);
     /* the quarter turn of a 100 x 50 frame answers a 50 x 100 box
        centred on the same centre */
-    final q = PdfMarkModel(
+    final q = const PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -100,7 +100,7 @@ void main() {
     }
     /* the 45 degree turns own one degree of freedom, the square
        takes the place of the lost pair */
-    final m45 = PdfMarkModel(
+    final m45 = const PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -114,7 +114,7 @@ void main() {
   });
 
   test('a turned frame answers the hit test of its ink', () {
-    final m = PdfMarkModel(
+    final m = const PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 0,
@@ -147,7 +147,7 @@ void main() {
   test('the store rotates, undoes and keeps the angle through the edits',
       () {
     final store = MarksStore(author: 'Test');
-    store.add(PdfMarkModel(
+    store.add(const PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -185,7 +185,7 @@ void main() {
 
   test('annotFromMark answers the axis aligned /Rect of the corners',
       () {
-    final m = PdfMarkModel(
+    final m = const PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -200,7 +200,7 @@ void main() {
     expect(a.rect[2], closeTo(85, 1e-6));
     expect(a.rect[3], closeTo(105, 1e-6));
     /* the kinds without a frame never carry an angle */
-    final line = PdfMarkModel(
+    final line = const PdfMarkModel(
         type: PdfMarkType.line,
         page: 1,
         x: 10,
@@ -214,7 +214,7 @@ void main() {
 
   test('annotObjectToPdf writes /Rotation only when it turns', () {
     final turned = annotFromMark(
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.rect,
             page: 1,
             x: 10,
@@ -227,7 +227,7 @@ void main() {
     final pdf = annotObjectToPdf(turned, pageNum: 3, apNum: 7);
     expect(pdf.contains(' /Rotation 90'), isTrue);
     final plain = annotFromMark(
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.rect, page: 1, x: 10, y: 20, w: 100, h: 50),
         pageW: 200,
         pageH: 100);
@@ -238,7 +238,7 @@ void main() {
   test('buildAppearanceObject bakes the quarter turn with clean integers',
       () {
     final a = annotFromMark(
-        PdfMarkModel(
+        const PdfMarkModel(
             type: PdfMarkType.rect,
             page: 1,
             x: 10,
@@ -281,7 +281,7 @@ void main() {
   });
 
   test('markFromAnnot walks the angle and the frame back', () {
-    final m = PdfMarkModel(
+    final m = const PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -299,7 +299,7 @@ void main() {
     /* the /Rotation of the wild writers reads back ( the
        fractionary values round at annotFromParsedDict, covered
        below ) */
-    final foxit = const PdfAnnot(
+    const foxit = PdfAnnot(
         subtype: PdfAnnotSubtype.square,
         page: 1,
         rect: [10, 10, 110, 60],
@@ -307,7 +307,7 @@ void main() {
     final fm = markFromAnnot(foxit, pageH: 100);
     expect(fm!.rotation, 309);
     /* an angle of a kind without a frame never lands */
-    final ink = const PdfAnnot(
+    const ink = PdfAnnot(
         subtype: PdfAnnotSubtype.ink,
         page: 1,
         rect: [10, 10, 110, 60],
@@ -319,7 +319,7 @@ void main() {
   });
 
   test('the quarter turn of the page composes with the angle', () {
-    final m = PdfMarkModel(
+    final m = const PdfMarkModel(
         type: PdfMarkType.rect,
         page: 1,
         x: 10,
@@ -337,13 +337,13 @@ void main() {
   });
 
   test('the map of the annotation carries the angle', () {
-    final a = const PdfAnnot(
+    const a = PdfAnnot(
         subtype: PdfAnnotSubtype.square,
         page: 1,
         rect: [10, 10, 50, 40],
         rotation: 45);
     expect(PdfAnnot.fromMap(a.toMap())!.rotation, 45);
-    final plain = const PdfAnnot(
+    const plain = PdfAnnot(
         subtype: PdfAnnotSubtype.square, page: 1, rect: [10, 10, 50, 40]);
     expect(PdfAnnot.fromMap(plain.toMap())!.rotation, 0);
   });
@@ -383,7 +383,7 @@ void main() {
   });
 
   test('the typewriter keeps its padded box through the turn', () {
-    final tw = PdfMarkModel(
+    final tw = const PdfMarkModel(
         type: PdfMarkType.typewriter,
         page: 1,
         x: 10,
