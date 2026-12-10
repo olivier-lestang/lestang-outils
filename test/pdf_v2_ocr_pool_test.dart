@@ -2,11 +2,13 @@
    workers. The workers are SCRIPTED fakes behind the spawner, no
    process spawns here ( the confined child answers the runs of
    the machine of Olivier, the CI keeps its Linux runner without
-   the spawn ). The ceiling rides the tests ( the count that
-   answers the machine walks its own file ). The policy of the
-   pool walks alone: the backlog spawns, the queue waits at the
-   ceiling, the calm reclaims the extras, the quiet death retries
-   once, the violation and the spent budget fail the session.
+   the spawn ). The ceiling and the memory veto ride the tests (
+   the count and the pressure that answer the machine walk their
+   own file ). The policy of the pool walks alone: the backlog
+   spawns, the queue waits at the ceiling, the calm reclaims the
+   extras, the quiet death retries once, the violation and the
+   spent budget fail the session, the pressed machine vetoes the
+   extra spawns ( lot 342 ).
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:typed_data' show Uint8List;
@@ -69,11 +71,17 @@ class _FakePoolWorker implements OcrPoolWorker {
 
 /* The script of one test: the spawner counts, the gates hold the
    busy workers, the mode of every spawn answers the index, the
-   ceiling rides the pool instead of the machine. */
+   ceiling and the memory veto ride the pool instead of the
+   machine. */
 class _Script {
-  _Script({this.ceiling = 2});
+  _Script({this.ceiling = 2, this.pressed});
 
   final int ceiling;
+
+  /// The scripted memory veto of the extra spawns ( lot 342 ):
+  /// false keeps the honest spawn policy of the pool.
+  final bool Function()? pressed;
+
   final gates = <String, Completer<List<OcrWorkerWord>?>>{};
   final workers = <_FakePoolWorker>[];
   int spawns = 0;
@@ -85,7 +93,8 @@ class _Script {
           'w$spawns', gates, mode?.call(spawns) ?? _Mode.words);
       workers.add(w);
       return w;
-    }, ceiling: ceiling);
+    }, ceiling: ceiling,
+        memoryPressed: pressed ?? () => false);
   }
 }
 
@@ -162,6 +171,28 @@ void main() {
       pool.dispose();
       async.flushMicrotasks();
     });
+  });
+
+  test('a pressed machine keeps its workers, the queue waits',
+      () async {
+    final s = _Script(ceiling: 4, pressed: () => true);
+    final pool = s.build();
+    final gate = Completer<List<OcrWorkerWord>?>();
+    s.gates['w1'] = gate;
+    /* the first worker always walks ( a pool that never starts
+       answers no ocr at all ), the pressed machine vetoes the
+       extra: the second call queues behind the first ( lot 342
+       ) */
+    final r1 = pool.recognize(bytes);
+    await Future<void>.delayed(Duration.zero);
+    expect(s.spawns, 1);
+    final r2 = pool.recognize(bytes);
+    await Future<void>.delayed(Duration.zero);
+    expect(s.spawns, 1);
+    gate.complete(_words);
+    expect((await r1)!.length, 1);
+    expect((await r2)!.length, 1);
+    await pool.dispose();
   });
 
   test('a quiet death walks the page one more time', () async {

@@ -16,14 +16,21 @@
    worker that leaves its sandbox is a signal of security, not a
    hiccup ) and too many quiet deaths inside the window of the
    budget fail it the same way: the honest dialog answers, no
-   word is faked. Pure policy on top of the client of the lot
-   338b, the tests walk it with scripted workers, the CI spawns
+   word is faked. Lot 342: the spawn of an EXTRA worker asks the
+   LIVE memory of the machine first ( core/memory.dart, the
+   floor of the house ): a pressed machine keeps the workers it
+   holds and the call queues, the first worker of a session
+   never asks ( a pool that never starts answers no ocr at
+   all ). Pure policy on top of the client of the lot 338b,
+   the tests walk it with scripted workers, the CI spawns
    no process. SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:typed_data' show Uint8List;
 
 import 'package:lestang_outils/core/design_log.dart'
     show designDebugLog;
+import 'package:lestang_outils/core/memory.dart'
+    show memoryLow, systemMemory;
 
 import 'ocr_client.dart' show OcrWorkerClient;
 import 'ocr_machine.dart';
@@ -42,12 +49,19 @@ const int kOcrRespawnMax = 2;
 const Duration kOcrRespawnWindow = Duration(seconds: 60);
 
 class OcrWorkerPool {
-  OcrWorkerPool({Future<OcrPoolWorker> Function()? spawn, int? ceiling})
+  OcrWorkerPool({Future<OcrPoolWorker> Function()? spawn, int? ceiling,
+      bool Function()? memoryPressed})
       : _spawn = spawn ?? OcrWorkerClient.start,
-        _ceilingOverride = ceiling;
+        _ceilingOverride = ceiling,
+        _memoryPressed = memoryPressed;
 
   /// The factory of the workers, the tests script a fake.
   final Future<OcrPoolWorker> Function() _spawn;
+
+  /// The live veto of the extra spawns ( lot 342 ): the caller
+  /// scripts the answer in the tests, the machine answers
+  /// otherwise ( the floor of the house, one free gigabyte ).
+  final bool Function()? _memoryPressed;
 
   /// The ceiling pinned by the caller ( the tests ), the machine
   /// answers otherwise.
@@ -115,6 +129,19 @@ class OcrWorkerPool {
     return Future<void>.value();
   }
 
+  /// True when the machine is pressed for memory ( lot 342 ):
+  /// an EXTRA spawn asks the live ram first, a machine under the
+  /// floor of the house keeps the workers it holds and the call
+  /// queues. The first worker of a session never asks: the
+  /// ceiling of the machine already sized the pool and a pool
+  /// that never starts answers no ocr at all. The tests script
+  /// the answer.
+  bool _machinePressed() {
+    final veto = _memoryPressed;
+    if (veto != null) return veto();
+    return memoryLow(systemMemory());
+  }
+
   /// Picks the worker of one call: a fresh spawn under the
   /// ceiling, the least loaded worker otherwise, a place in the
   /// queue at the ceiling.
@@ -129,11 +156,18 @@ class OcrWorkerPool {
       return least;
     }
     /* the pool is busy: the ceiling decides between a fresh
-       spawn under a real backlog and a place in the queue */
+       spawn under a real backlog and a place in the queue, the
+       pressed machine vetoes the extra and the call queues the
+       same way ( lot 342 ) */
     if (_workers.length < _ceiling) {
-      final w = await _spawnHeld();
-      if (w != null) return w;
-      if (_dead) return null;
+      if (_machinePressed()) {
+        designDebugLog('ocr pool: the machine is pressed, the '
+            'pool keeps its workers');
+      } else {
+        final w = await _spawnHeld();
+        if (w != null) return w;
+        if (_dead) return null;
+      }
     }
     final c = Completer<OcrPoolWorker?>();
     _waiting.add(c);
