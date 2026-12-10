@@ -583,16 +583,22 @@ class _PdfWorkerShard {
   /// the user once, the worker hands the answer to pdfium, the
   /// password never lands in a log and the dialog stays in the
   /// parent ( the confined worker owns no keyboard ).
-  Future<WorkerDoc?> open(String path, {String? password}) async {
+  Future<WorkerDoc?> open(String path,
+      {String? password, void Function(String reason)? onRefused})
+      async {
     /* lot 230: a dead shard answers at once, the sixty seconds
        timeout stays for the mute worker that still lives */
-    if (_dead) return null;
+    if (_dead) {
+      onRefused?.call('dead');
+      return null;
+    }
     final workerPath = _ensureCopy(path);
     /* lot 206quatorzecier: a copy that never lands tells the run
        the working folder refused the document */
     if (workerPath == null) {
       renderDebugLog('open refused: the copy into the working '
           'folder failed');
+      onRefused?.call('copy');
       return null;
     }
     try {
@@ -605,8 +611,12 @@ class _PdfWorkerShard {
       });
       if (r['ok'] != true) {
         /* lot 206quatorzecier: the open that the worker refuses
-           tells its error */
+           tells its error, lot 353: the reason of the worker
+           rides along, the parent asks its password dialog
+           for a protected document alone */
         renderDebugLog('open refused: ${r['error']}');
+        final reason = r['reason'];
+        onRefused?.call(reason is String ? reason : 'broken');
         return null;
       }
       final doc = r['doc'];
@@ -616,12 +626,14 @@ class _PdfWorkerShard {
       renderDebugLog('open done: ${w == null
           ? 'no doc in the answer'
           : '${w.pageCount} pages in the worker'}');
+      if (w == null) onRefused?.call('broken');
       return w;
     } catch (e) {
       /* lot 206quatorzecier: an open that dies ( the timeout of a
          mute worker ) tells its reason */
       renderDebugLog('open failed ( timeout of 60 s or dead '
           'worker ): $e');
+      onRefused?.call('timeout');
       /* lot 206dixhuitier: the state of the worker log tells the run
          whether the Dart of the child ever started: an absent log
          after a minute is a child that never ran its first line, a
@@ -1160,7 +1172,9 @@ class PdfRenderClient {
   /// for the rail. A background shard that refuses answers
   /// nothing: the routing reads its documents and the front
   /// carries the tiles alone until it comes back.
-  Future<WorkerDoc?> open(String path, {String? password}) async {
+  Future<WorkerDoc?> open(String path,
+      {String? password, void Function(String reason)? onRefused})
+      async {
     /* lot 245: an open wakes the sleeping pool at once */
     _lastActivity = DateTime.now();
     if (_idleSleeping) {
@@ -1170,7 +1184,8 @@ class PdfRenderClient {
       }
       _startMemoryWatch();
     }
-    final w = await _shards[_front].open(path, password: password);
+    final w = await _shards[_front].open(path,
+        password: password, onRefused: onRefused);
     if (w == null) return null;
     _openPaths.add(path);
     _pageCounts[path] = w.pageCount;

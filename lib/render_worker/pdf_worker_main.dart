@@ -66,6 +66,31 @@ import 'pdf_worker_protocol.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
+/* Lot 353: the refusal of an open answers its reason. The
+   skeleton of the refused copy says whether the file carries
+   its /Encrypt ( the scan of the lot 187 on the window of
+   the lot 250 ): a protected document answers 'password', a
+   broken, exotic or truncated file answers 'broken'. */
+/// The latin1 skeleton of the bytes of a refused file: the
+/// bounded window of the lot 250, a giant file stops flooding
+/// the memory of the worker.
+String skeletonOf(String path) {
+  final all = File(path).readAsBytesSync();
+  final window = scanWindow(all);
+  return pdfSkeleton(latin1.decode(window), window);
+}
+
+/// The reason of a refused open: a skeleton that carries its
+/// /Encrypt answers 'password', anything else answers
+/// 'broken', the tests walk the pure answer.
+String openRefusalReasonOf(String skeleton) {
+  try {
+    return scanDocInfo(skeleton).encrypted ? 'password' : 'broken';
+  } catch (_) {
+    return 'broken';
+  }
+}
+
 /// One outline node as the JSON map the parent parses.
 Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
       'title': n.title,
@@ -223,7 +248,17 @@ Future<void> runPdfWorker(List<String> args) async {
             ]).toMap(),
         };
       } catch (e) {
-        return {'ok': false, 'error': '$e'};
+        /* lot 353: the refusal answers its reason, a protected
+           document alone wears the mask of a password, the
+           parent never asks the password of a broken file */
+        var reason = 'broken';
+        try {
+          reason = openRefusalReasonOf(skeletonOf(path));
+        } catch (_) {
+          /* the reason never masks the error of the open */
+        }
+        return {'ok': false, 'error': '$e',
+            'reason': reason};
       }
     }
     if (cmd == 'render') {
