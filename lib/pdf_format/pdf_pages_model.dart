@@ -138,6 +138,8 @@ Map<String, dynamic> markToMap({
   required double fontSize,
   bool dashed = false,
   double opacity = 1.0,
+  int rotation = 0,
+  List<Map<String, dynamic>>? runs,
 }) =>
     {
       't': type,
@@ -155,6 +157,10 @@ Map<String, dynamic> markToMap({
       /* the lot 351: the opacity rides along, the session keeps
          the fade of the marks */
       'o': opacity,
+      /* lot 354: the angle of the handle and the styled runs ride
+         with the mark, a restored session keeps them whole */
+      'rot': rotation,
+      'runs': runs ?? const [],
     };
 
 /// The inverse of [markToMap] with normalised numbers, null when
@@ -180,6 +186,11 @@ Map<String, dynamic>? markFromMap(dynamic m) {
     'fs': (m['fs'] as num?)?.toDouble() ?? 14.0,
     'd': m['d'] == 1,
     'o': (m['o'] as num?)?.toDouble() ?? 1.0,
+    'rot': (m['rot'] as num?)?.toInt() ?? 0,
+    'runs': [
+      for (final r in (m['runs'] as List?) ?? const [])
+        if (r is Map) Map<String, dynamic>.from(r),
+    ],
   };
 }
 
