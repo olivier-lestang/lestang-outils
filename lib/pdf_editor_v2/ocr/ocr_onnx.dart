@@ -15,16 +15,24 @@ import 'ocr_ort.dart';
 /// The OcrModelRunner of a machine with the onnxruntime: the tests
 /// of the lot 338 exercise it, the worker of the next lots owns it.
 class OcrOnnxRunner implements OcrModelRunner {
-  OcrOnnxRunner._(
-      this._ort, this._det, this._rec, this._recHead, this._recClasses);
+  OcrOnnxRunner._(this._ort, this._det, this._rec, this._detHead,
+      this._recHead, this._recClasses);
 
   final OcrOrt _ort;
   final OrtModelSession _det;
   final OrtModelSession _rec;
 
+  /// The index of the sigmoid output of the detection graph,
+  /// the first output answers when no name says sigmoid.
+  final int _detHead;
+
   /// The index of the ctc output of the recognition graph, the
   /// first output answers when no name says ctc.
   final int _recHead;
+
+  /// The output names of the detection graph, the diagnostics
+  /// of the tests read them.
+  List<String> get detOutputNames => _det.outputNames;
 
   /// The classes the recognition head must answer: the blank, the
   /// dictionary characters and the trailing space.
@@ -44,9 +52,13 @@ class OcrOnnxRunner implements OcrModelRunner {
     try {
       det = ort.sessionFromBytes(detModel);
       rec = ort.sessionFromBytes(recModel);
+      var detHead = det.outputNames.indexWhere(
+          (n) => n.contains('sigmoid'));
+      if (detHead < 0) detHead = 0;
       var head = rec.outputNames.indexWhere((n) => n.contains('ctc'));
       if (head < 0) head = 0;
-      return OcrOnnxRunner._(ort, det, rec, head, recClasses);
+      return OcrOnnxRunner._(
+          ort, det, rec, detHead, head, recClasses);
     } catch (_) {
       rec?.close();
       det?.close();
@@ -57,8 +69,8 @@ class OcrOnnxRunner implements OcrModelRunner {
 
   @override
   Future<Float32List> runDet(PrepInput input) async {
-    final out =
-        _det.run(input.data, [1, 3, input.height, input.width], const [0]);
+    final out = _det.run(
+        input.data, [1, 3, input.height, input.width], [_detHead]);
     final dims = out[0].dims;
     if (dims.length != 4 ||
         dims[0] != 1 ||
