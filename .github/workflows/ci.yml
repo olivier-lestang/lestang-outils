@@ -11,9 +11,9 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291 and 311-337
+    # the working branches of the lots 287-291 and 311-338
     # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337]
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338]
   pull_request:
     branches: [main]
 
@@ -33,6 +33,14 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+      # lot 338: the onnxruntime 1.32.0 runs the pinned OCR models
+      # of the tests, the runner downloads the Linux .so and the
+      # sha256 of the release page pins the archive
+      - run: |
+          curl -sSLO https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-linux-x64-1.32.0.tgz
+          echo "bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503  onnxruntime-linux-x64-1.32.0.tgz" | sha256sum -c
+          tar -xzf onnxruntime-linux-x64-1.32.0.tgz
+          echo "OCR_ORT_LIB=$PWD/onnxruntime-linux-x64-1.32.0/lib/libonnxruntime.so" >> "$GITHUB_ENV"
       - run: flutter pub get
       # the style hints ( info ) of the legacy files do not fail the
       # build, the warnings and the errors do. The lot 206undecier
