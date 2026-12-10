@@ -10,25 +10,25 @@ import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 void main() {
   test('annotFromParsedDict reads /StateModel and its /State', () {
     final a = annotFromParsedDict({
-      'Subtype': '/Text',
+      'Subtype': 'Text',
       'Rect': [10, 30, 110, 80],
-      'StateModel': '/Marked',
-      'State': '/Marked',
+      'StateModel': 'Marked',
+      'State': 'Marked',
     }, page: 1)!;
     expect(a.stateModel, 'Marked');
     expect(a.state, 'Marked');
     final b = annotFromParsedDict({
-      'Subtype': '/Text',
+      'Subtype': 'Text',
       'Rect': [10, 30, 110, 80],
-      'StateModel': '/Review',
-      'State': '/Accepted',
+      'StateModel': 'Review',
+      'State': 'Accepted',
     }, page: 1)!;
     expect(b.stateModel, 'Review');
     expect(b.state, 'Accepted');
   });
 
   test('markFromAnnot refuses the state annots, no parasite mark', () {
-    final a = PdfAnnot(
+    const a = PdfAnnot(
       subtype: PdfAnnotSubtype.text,
       page: 1,
       rect: const [10, 30, 110, 80],
@@ -39,7 +39,7 @@ void main() {
   });
 
   test('toMap and fromMap keep the review state on the voyage', () {
-    final a = PdfAnnot(
+    const a = PdfAnnot(
       subtype: PdfAnnotSubtype.text,
       page: 1,
       rect: const [10, 30, 110, 80],

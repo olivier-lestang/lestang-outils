@@ -33,7 +33,7 @@ void main() {
   });
 
   test('markFromAnnot reads the /CA back and clamps the wild values', () {
-    final a = PdfAnnot(
+    const a = PdfAnnot(
       subtype: PdfAnnotSubtype.square,
       page: 1,
       rect: const [10, 30, 110, 80],
@@ -41,7 +41,7 @@ void main() {
     );
     final m = markFromAnnot(a, pageH: 100)!;
     expect(m.opacity, 0.5);
-    final wild = PdfAnnot(
+    const wild = PdfAnnot(
       subtype: PdfAnnotSubtype.square,
       page: 1,
       rect: const [10, 30, 110, 80],
