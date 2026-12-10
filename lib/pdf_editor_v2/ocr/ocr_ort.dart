@@ -196,7 +196,7 @@ class OcrOrt {
   late final _Int32OutD _getTensorElementType;
   late final _IntPtrOutD _getDimensionsCount;
   late final _DimsD _getDimensions;
-  late final _OutHandleD _getTensorTypeAndShape;
+  late final _ValueOutD _getTensorTypeAndShape;
   late final _MemInfoD _createCpuMemoryInfo;
   late final _AllocFreeD _allocatorFree;
   late final _OutHandleD _getAllocator;
