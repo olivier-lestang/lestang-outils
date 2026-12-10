@@ -130,6 +130,72 @@ List<double> snappedPointToMarks(
   return [px, py];
 }
 
+/* Lot 340: the framed kinds wear the rotation handle: the box
+   kinds answer the nine grab handles of the overlay, the lines,
+   the freehand, the polygon, the cloud, the highlight and the
+   redaction stay axis aligned ( the redaction covers the ink of
+   the page, a tilt would open a gap ). Pure, the tests walk it. */
+bool markRotatable(PdfMarkType t) =>
+    t == PdfMarkType.rect ||
+    t == PdfMarkType.ellipse ||
+    t == PdfMarkType.stamp ||
+    t == PdfMarkType.typewriter;
+
+/* Lot 340: any angle to its whole degrees 0..359, the handle and
+   the file never carry a negative nor a 360. */
+int norm360(int deg) => ((deg % 360) + 360) % 360;
+
+/* Lot 340: the magnetism of the rotation handle: the angle walks
+   one degree at a time, the multiples of 90 pull the drag inside
+   the tolerance the way the ray of 45 magnetised the lines of the
+   lot 177. */
+int snappedRotation(int deg, {int tolerance = 3}) {
+  final d = norm360(deg);
+  final r = d % 90;
+  if (r <= tolerance) return norm360(d - r);
+  if (r >= 90 - tolerance) return norm360(d + (90 - r));
+  return d;
+}
+
+/* Lot 340: one point turned around a centre, whole degrees
+   clockwise in the display frame ( y down ): the rotated frame
+   reads [ x y ] pairs, the inverse turn answers with the
+   negative angle. */
+List<double> rotatedPoint(
+    double x, double y, int rotation, double cx, double cy) {
+  final r = norm360(rotation);
+  if (r == 0) return [x, y];
+  final a = r * math.pi / 180;
+  final c = math.cos(a), s = math.sin(a);
+  final dx = x - cx, dy = y - cy;
+  return [cx + dx * c - dy * s, cy + dx * s + dy * c];
+}
+
+/* Lot 340: the axis aligned box of the turned frame of one mark
+   ( display points, [ x0 y0 x1 y1 ] ): the corners walk through
+   [rotatedPoint], the box keeps the smallest square that holds
+   them. The export hands it to the /Rect of the annotation. */
+List<double> markAabb(PdfMarkModel m) {
+  final cx = m.x + m.w / 2, cy = m.y + m.h / 2;
+  var x0 = cx, x1 = cx, y0 = cy, y1 = cy;
+  for (var i = 0; i < 4; i++) {
+    final p = rotatedPoint(
+        (i & 1) == 1 ? m.x + m.w : m.x,
+        (i & 2) == 2 ? m.y + m.h : m.y,
+        m.rotation,
+        cx,
+        cy);
+    if (p[0] < x0) x0 = p[0];
+    if (p[0] > x1) x1 = p[0];
+    if (p[1] < y0) y0 = p[1];
+    if (p[1] > y1) y1 = p[1];
+  }
+  /* the numbers cut at six decimals: the floats of the turns
+     never leak their dust into the stream of the file */
+  double cut(double v) => (v * 1000000).round() / 1000000;
+  return [cut(x0), cut(y0), cut(x1), cut(y1]);
+}
+
 /* The scalloped frame of the cloud ( lot 186 ): the perimeter of
    the box walks side by side, every side carries [bumps] semicircle
    bumps pointing outward, the run of points closes on itself. The
@@ -183,6 +249,13 @@ class PdfMarkModel {
      language instead of the plain line */
   final bool dashed;
 
+  /* lot 340: the angle of the rotation handle, whole degrees
+     0..359 clockwise in the display frame ( y down ). Only the
+     framed kinds wear it, the box stays the upright frame of
+     the object, the export bakes the angle into the appearance
+     of the stamper ( pdfMarkContent walks the tests only ). */
+  final int rotation;
+
   /* lot 287: the metadata the export writes on the native
      annotation ( ISO 32000-1 ): the author /T, the creation and
      modification dates /CreationDate and /M ( UTC, the Z form ) */
@@ -211,6 +284,7 @@ class PdfMarkModel {
     this.color = 0xffdc2626,
     this.fontSize = 14,
     this.dashed = false,
+    this.rotation = 0,
     this.author,
     this.created,
     this.modified,
@@ -224,6 +298,7 @@ class PdfMarkModel {
     double? h,
     List<double>? points,
     bool? dashed,
+    int? rotation,
   }) =>
       PdfMarkModel(
         type: type,
@@ -237,6 +312,7 @@ class PdfMarkModel {
         color: color,
         fontSize: fontSize,
         dashed: dashed ?? this.dashed,
+        rotation: rotation ?? this.rotation,
         author: author,
         created: created,
         modified: modified,
@@ -259,6 +335,14 @@ class PdfMarkModel {
      thin line, the tap of the user never misses its mark */
   bool hits(double px, double py) {
     const pad = 4.0;
+    /* lot 340: a turned frame answers after the inverse turn of
+       the point around its centre, the tap lands on the ink the
+       painter shows whatever the angle */
+    if (rotation != 0 && markRotatable(type)) {
+      final p = rotatedPoint(px, py, -rotation, x + w / 2, y + h / 2);
+      px = p[0];
+      py = p[1];
+    }
     if (type == PdfMarkType.line ||
         type == PdfMarkType.arrow ||
         type == PdfMarkType.arrow2) {
@@ -301,6 +385,7 @@ class PdfMarkModel {
         color: color,
         fontSize: fontSize,
         dashed: dashed,
+        rotation: rotation,
         author: author,
         created: created,
         modified: modified,
@@ -358,6 +443,7 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     color: m.color,
     fontSize: m.fontSize,
     dashed: m.dashed,
+    rotation: m.rotation,
     author: m.author,
     created: m.created,
     modified: m.modified,
@@ -734,6 +820,7 @@ PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
     color: m.color,
     fontSize: m.fontSize,
     dashed: m.dashed,
+    rotation: m.rotation,
     author: m.author,
     created: m.created,
     modified: m.modified,

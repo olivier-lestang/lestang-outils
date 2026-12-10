@@ -67,6 +67,7 @@ class MarksOverlay extends StatefulWidget {
     required this.onTextAt,
     required this.onEditText,
     required this.onResizeSelected,
+    required this.onRotateSelected,
     required this.onCommitText,
     required this.onOpenMarkInfo,
     required this.onGestureStart,
@@ -118,6 +119,12 @@ class MarksOverlay extends StatefulWidget {
   final void Function(double x, double y, double w, double h,
       List<double> points) onResizeSelected;
 
+  /// Lot 340: replaces the angle of the rotation handle of the
+  /// selected framed mark ( whole degrees 0..359, the drag snaps
+  /// to the multiples of 90 ), the store owns the undo op of the
+  /// whole gesture.
+  final ValueChanged<int> onRotateSelected;
+
   /// Lot 298: commits the words of the inline editor of the
   /// selected text mark, an empty answer drops the mark.
   final ValueChanged<String> onCommitText;
@@ -157,6 +164,12 @@ class _MarksOverlayState extends State<MarksOverlay> {
      pieces of the inline text editor */
   int _resizeHandle = -1;
   PdfMarkModel? _resizeBase;
+  /* lot 340: the rotation drag: the mark frozen at the grab, the
+     angle of the pointer at the grab, the handle follows the
+     pointer without a jump whatever the angle it starts from */
+  bool _rotating = false;
+  PdfMarkModel? _rotateBase;
+  double _rotateGrab = 0;
   final _textCtl = TextEditingController();
   final _focus = FocusNode();
 
@@ -209,7 +222,9 @@ class _MarksOverlayState extends State<MarksOverlay> {
     final i = widget.selected;
     if (i < 0 || i >= widget.marks.length) return null;
     final m = widget.marks[i];
-    return m.type == PdfMarkType.typewriter ? m : null;
+    /* lot 340: the inline editor stays upright, a turned text
+       box answers its words through the info dialog */
+    return m.type == PdfMarkType.typewriter && m.rotation == 0 ? m : null;
   }
 
   /* lot 295: stage pixels per PDF point, both axes: the pointer
@@ -630,10 +645,26 @@ class _MarksOverlayState extends State<MarksOverlay> {
     }
   }
 
+  /* lot 340: the centre of the frozen mark on the stage, the
+     angle of the drag walks around it */
+  Offset _rotateCenter(PdfMarkModel m) =>
+      Offset((m.x + m.w / 2) * _sx, (m.y + m.h / 2) * _sy);
+
+  double _angleAt(Offset stage, Offset c) =>
+      math.atan2(stage.dy - c.dy, stage.dx - c.dx) * 180 / math.pi;
+
   void _onMoveStart(DragStartDetails d) {
     /* lot 298: the grab handles answer first, the plain drag of
-       the body moves the mark */
+       the body moves the mark. Lot 340: the rotation handle
+       answers before the eight of the resize */
     final h = _handleHit(d.localPosition);
+    if (h == 8) {
+      _rotating = true;
+      _rotateBase = widget.marks[widget.selected];
+      _rotateGrab = _angleAt(d.localPosition, _rotateCenter(_rotateBase!));
+      widget.onGestureStart();
+      return;
+    }
     if (h >= 0) {
       _resizeHandle = h;
       _resizeBase = widget.marks[widget.selected];
@@ -647,6 +678,15 @@ class _MarksOverlayState extends State<MarksOverlay> {
   }
 
   void _onMoveUpdate(DragUpdateDetails d) {
+    final rotBase = _rotateBase;
+    if (_rotating && rotBase != null) {
+      /* lot 340: the angle walks whole degrees around the frozen
+         mark, the snap of the quarter turns magnetises the drag */
+      final ang = _angleAt(d.localPosition, _rotateCenter(rotBase));
+      widget.onRotateSelected(
+          snappedRotation(rotBase.rotation + ang - _rotateGrab));
+      return;
+    }
     final base = _resizeBase;
     if (base != null) {
       _applyResize(base, _px(d.localPosition), _py(d.localPosition));
@@ -660,10 +700,14 @@ class _MarksOverlayState extends State<MarksOverlay> {
   }
 
   void _onMoveEnd(DragEndDetails d) {
-    if (_moving || _resizeBase != null) widget.onGestureEnd();
+    if (_moving || _resizeBase != null || _rotating) {
+      widget.onGestureEnd();
+    }
     _moving = false;
     _resizeHandle = -1;
     _resizeBase = null;
+    _rotating = false;
+    _rotateBase = null;
   }
 
   /* lot 298: one handle drag reads the mark frozen at the grab and
@@ -671,6 +715,14 @@ class _MarksOverlayState extends State<MarksOverlay> {
      the freehand scales its ink inside the new box, the line kinds
      walk the grabbed end alone */
   void _applyResize(PdfMarkModel b, double px, double py) {
+    /* lot 340: a turned frame resizes on its upright box, the
+       pointer walks back through the inverse turn first */
+    if (b.rotation != 0 && markRotatable(b.type)) {
+      final p =
+          rotatedPoint(px, py, -b.rotation, b.x + b.w / 2, b.y + b.h / 2);
+      px = p[0];
+      py = p[1];
+    }
     if (_resizeHandle >= 9) {
       /* the two ends of a line kind: the grabbed end walks to the
          pointer, the box grows around the run */
@@ -811,7 +863,10 @@ class _MarksOverlayState extends State<MarksOverlay> {
     }
     if (hit < 0) return;
     widget.onSelect(hit);
-    if (widget.marks[hit].type == PdfMarkType.typewriter) {
+    /* lot 340: the inline editor stays upright, a turned text
+       box opens the info dialog instead */
+    if (widget.marks[hit].type == PdfMarkType.typewriter &&
+        widget.marks[hit].rotation == 0) {
       widget.onEditText();
     } else {
       widget.onOpenMarkInfo();
@@ -840,15 +895,30 @@ List<Offset> handleCenters(PdfMarkModel m, double sx, double sy) {
     ];
   }
   final r = Rect.fromLTWH(m.x * sx, m.y * sy, m.w * sx, m.h * sy).inflate(4);
+  /* lot 340: the turned frames wear their handles on their
+     rotated spots, the squares never turn on the screen */
+  Offset turned(Offset o) {
+    if (m.rotation == 0) return o;
+    final c = Offset(m.x * sx + m.w * sx / 2, m.y * sy + m.h * sy / 2);
+    final a = norm360(m.rotation) * math.pi / 180;
+    final dx = o.dx - c.dx, dy = o.dy - c.dy;
+    return Offset(c.dx + dx * math.cos(a) - dy * math.sin(a),
+        c.dy + dx * math.sin(a) + dy * math.cos(a));
+  }
+
   return [
-    r.topLeft, /* 0 */
-    Offset(r.center.dx, r.top), /* 1 */
-    r.topRight, /* 2 */
-    Offset(r.right, r.center.dy), /* 3 */
-    r.bottomRight, /* 4 */
-    Offset(r.center.dx, r.bottom), /* 5 */
-    r.bottomLeft, /* 6 */
-    Offset(r.left, r.center.dy), /* 7 */
+    turned(r.topLeft), /* 0 */
+    turned(Offset(r.center.dx, r.top)), /* 1 */
+    turned(r.topRight), /* 2 */
+    turned(Offset(r.right, r.center.dy)), /* 3 */
+    turned(r.bottomRight), /* 4 */
+    turned(Offset(r.center.dx, r.bottom)), /* 5 */
+    turned(r.bottomLeft), /* 6 */
+    turned(Offset(r.left, r.center.dy)), /* 7 */
+    /* lot 340: the rotation handle sits above the top middle of
+       every framed kind, outside the frame the way the editors
+       draw it */
+    turned(Offset(r.center.dx, r.top - 16)), /* 8 */
   ];
 }
 
@@ -890,6 +960,16 @@ class _MarksPainter extends CustomPainter {
       ..strokeWidth = kMarkStroke * sx
       ..style = PaintingStyle.stroke;
     final rect = Rect.fromLTWH(m.x * sx, m.y * sy, m.w * sx, m.h * sy);
+    /* lot 340: a turned frame draws inside the turn, the words
+       and the shapes follow the handle */
+    final turned = m.rotation != 0 && markRotatable(m.type);
+    if (turned) {
+      final c = rect.center;
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(norm360(m.rotation) * math.pi / 180);
+      canvas.translate(-c.dx, -c.dy);
+    }
     switch (m.type) {
       case PdfMarkType.typewriter:
       case PdfMarkType.stamp:
@@ -1000,18 +1080,25 @@ class _MarksPainter extends CustomPainter {
         ..strokeWidth = 1.5
         ..style = PaintingStyle.stroke;
       canvas.drawRect(rect.inflate(4), sel);
-      /* lot 298: the grab handles of the selected mark, the white
-         squares of the classic editors: eight around the box
-         kinds, two on the ends of the line kinds */
-      if (!live) {
-        final fill = Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.fill;
-        for (final c in handleCenters(m, sx, sy)) {
-          final hr = Rect.fromCenter(center: c, width: 7, height: 7);
-          canvas.drawRect(hr, fill);
-          canvas.drawRect(hr, sel);
-        }
+    }
+    if (turned) canvas.restore();
+    /* lot 298: the grab handles of the selected mark, the white
+       squares of the classic editors. Lot 340: nine around the
+       box kinds ( the eight of the frame plus the rotation one ),
+       two on the ends of the line kinds, every square sits on
+       its turned spot, the bodies never turn on the screen */
+    if (isSel && !live) {
+      final fill = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.fill;
+      final sel = Paint()
+        ..color = const Color(0xff2563eb)
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke;
+      for (final c in handleCenters(m, sx, sy)) {
+        final hr = Rect.fromCenter(center: c, width: 7, height: 7);
+        canvas.drawRect(hr, fill);
+        canvas.drawRect(hr, sel);
       }
     }
   }
