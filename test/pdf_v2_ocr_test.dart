@@ -14,14 +14,14 @@ import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_engine.dart';
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_image_prep.dart';
 
 img.Image _solid(int w, int h, int r, int g, int b) {
-  final img = img.Image(width: w, height: h);
+  final im = img.Image(width: w, height: h);
   final c = img.ColorRgb8(r, g, b);
   for (var y = 0; y < h; y++) {
     for (var x = 0; x < w; x++) {
-      img.setPixel(x, y, c);
+      im.setPixel(x, y, c);
     }
   }
-  return img;
+  return im;
 }
 
 class _FakeRunner implements OcrModelRunner {

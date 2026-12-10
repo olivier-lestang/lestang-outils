@@ -17,7 +17,7 @@ import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey,
         rootBundle;
 import 'package:flutter/material.dart';
-import 'package:image/image.dart' show decodeJpeg;
+import 'package:image/image.dart' show decodeJpg;
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytesAs;
 import 'package:lestang_outils/core/l10n.dart';
@@ -1857,7 +1857,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       for (final p in pages) {
         final jpeg = await client.renderJpeg(d.path, p, 2.0);
         if (jpeg == null) continue;
-        final page = decodeJpeg(jpeg);
+        final page = decodeJpg(jpeg);
         if (page == null) continue;
         final res = await engine.recognize(page);
         if (!res.modelsReady) {
