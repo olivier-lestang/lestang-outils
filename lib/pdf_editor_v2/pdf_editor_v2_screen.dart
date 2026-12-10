@@ -37,8 +37,11 @@ import 'package:lestang_outils/pdf_editor_v2/model/pdf_annot_meta.dart'
     show annotAuthor, pdfAnnotDateTz;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_mark_annots.dart'
     show annotsFromMarks, importAnnotsTask;
+import 'package:lestang_outils/pdf_editor_v2/model/mark_defaults.dart'
+    show MarkDefaults, kMarkDefaultsPrefKey, markDefaultsDecode,
+        markDefaultsEncode;
 import 'package:lestang_outils/pdf_editor_v2/model/mark_runs.dart'
-    show runsFromMaps;
+    show PdfMarkRun, PdfRunStyleDelta, runsFromMaps;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_pool.dart'
@@ -188,6 +191,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /// pdf-annot-author when set, the machine account otherwise.
   String _author = '';
 
+  /* lot 347: the frozen criteria of the Définir par défaut, the
+     next marks are born with them ( the prefs of a past session
+     walk back at the start ) */
+  MarkDefaults _markDefaults = const MarkDefaults();
+
   /// The debounced write of the author preference ( the field of
   /// the General section types, the disk writes once the typing
   /// rests ).
@@ -252,6 +260,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _author = annotAuthor(pref: sp.getString('pdf-annot-author'));
         _recents =
             recentDecode(sp.getString(kRecentPrefKey) ?? '');
+        _markDefaults =
+            markDefaultsDecode(sp.getString(kMarkDefaultsPrefKey) ?? '');
       });
     }));
   }
@@ -981,6 +991,25 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         break;
       case 'b_fitPage':
         fitHeight();
+        break;
+      /* lot 347: the Format commands of the selected mark ( the
+         dispatch gates them on the kind of the selection ) */
+      case 'b_objRotate':
+      case 'b_objRotateL': {
+        final dm = _doc;
+        if (dm != null) {
+          dm.marks.rotateSelected(command == 'b_objRotate' ? 90 : -90);
+          _notifyMarks();
+          pdfViewLog('v2 mark rotated ${command == 'b_objRotate' ? 90 : -90}');
+        }
+        break;
+      }
+      case 'b_bold':
+      case 'b_italic':
+        _toggleRunFlag(command == 'b_bold');
+        break;
+      case 'b_setDefault':
+        _freezeMarkDefaults();
         break;
       case 'b_themeLight':
         _themeMode = 'light';
@@ -2100,8 +2129,16 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   EditorMarks _marksDigest() {
     final d = _doc;
     final ms = d?.marks.marks;
+    /* lot 347: the Format categories follow the kind of the
+       selected mark ( the typewriter answers a text, every other
+       object answers an object ), the selection bumps land here */
+    final si = d?.marks.selected ?? -1;
+    final selKind = si >= 0 && ms != null && si < ms.length
+        ? (ms[si].type == PdfMarkType.typewriter ? 'text' : 'object')
+        : 'none';
     return EditorMarks(
       count: d?.marks.count ?? 0,
+      selKind: selKind,
       /* lot 332: the unified history answers the buttons, the
          marks and the page operations walk one list */
       canUndo: d != null && d.history.canUndo,
@@ -2167,12 +2204,17 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       canRedo: marks.canRedo,
       recentPaths: _recents,
       canMakeDefault: !kIsWeb && Platform.isWindows,
+      /* lot 347: a mark under the plain select tool wakes the
+         Format tab too, the categories follow the kind */
+      formatVisible: d != null &&
+          (_signals.tool.value != 'select' ||
+              _signals.marks.value.selKind != 'none'),
+      formatSelKind: _signals.marks.value.selKind,
       searchOpen: _signals.searchOn.value,
       outlineOpen: _signals.railOn.value &&
           _signals.railPanel.value == RailPanel.bookmarks,
       railOpen: _signals.railOn.value,
       viewMode: _signals.layout.value,
-      formatVisible: d != null && _signals.tool.value != 'select',
       dpi: _dpi,
       quality: _quality,
       activeTool: _signals.tool.value,
@@ -2401,7 +2443,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       onResizeSelected: (x, y, w, h, pts) {},
       onRotateSelected: (deg) {},
       onCommitText: (_) {},
-      onOpenMarkInfo: () {},
+      onAddComment: () {},
       onGestureStart: () {},
       onGestureEnd: () {},
     ));
@@ -2466,7 +2508,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           }
         },
         onAdd: (m) {
-          d.marks.add(m);
+          /* lot 347: a shape is born with the frozen criteria of
+             the Définir par défaut, the colour and the dash of the
+             objects walk into the store */
+          d.marks.add(m.styled(
+              color: _markDefaults.color, dashed: _markDefaults.dashed));
           _notifyMarks();
           pdfViewLog('v2 mark ${m.type.name} on page $page');
         },
@@ -2487,15 +2533,19 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         },
         /* lot 298: the text box lands on the page at once, its
            words walk inline inside its box, the double tap of any
-           other object opens its info dialog */
+           other object opens its comment entry ( lot 347 ) */
         onTextAt: (x, y, w, h) {
+          /* lot 347: the words of a fresh text box wear the frozen
+             colour and size of the Définir par défaut */
           d.marks.add(PdfMarkModel(
               type: PdfMarkType.typewriter,
               page: page,
               x: x,
               y: y,
               w: w,
-              h: h));
+              h: h,
+              color: _markDefaults.color,
+              fontSize: _markDefaults.fontSize));
           _signals.editingText.value = true;
           _notifyMarks();
           pdfViewLog('v2 text mark on page $page');
@@ -2529,7 +2579,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           _notifyMarks();
           pdfViewLog('v2 text mark committed on page $page');
         },
-        onOpenMarkInfo: () => _openMarkInfo(d),
+        onAddComment: () => _openMarkComment(d),
       )),
     ]));
   }
@@ -2540,7 +2590,46 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      opens its info dialog: the tool it wears, its author, its
      dates and its words ride next to the field, the save writes
      everything back on the mark. */
-  Future<void> _openMarkInfo(_V2Doc d) async {
+  /// Lot 347: the bold and the italic of the Format tab walk the
+  /// words of the selected typewriter as ONE undo op, the flag
+  /// toggles: the whole words wear it or drop it together.
+  void _toggleRunFlag(bool bold) {
+    final d = _doc;
+    final i = d?.marks.selected ?? -1;
+    if (d == null || i < 0 || i >= d.marks.marks.length) return;
+    final m = d.marks.marks[i];
+    if (m.type != PdfMarkType.typewriter || m.text.isEmpty) return;
+    final runs = m.runs.isEmpty ? [PdfMarkRun(text: m.text)] : m.runs;
+    final all = runs.every((r) => bold ? r.bold : r.italic);
+    d.marks.styleSelectedText(
+        m.text,
+        0,
+        m.text.length,
+        bold ? PdfRunStyleDelta(bold: !all) : PdfRunStyleDelta(italic: !all));
+    _notifyMarks();
+    pdfViewLog('v2 mark ${bold ? 'bold' : 'italic'} ${!all}');
+  }
+
+  /// Lot 347: Définir par défaut reads the selected mark and
+  /// freezes its criteria ( the colour, the size of the words, the
+  /// dash ): the next marks are born with them, the freeze walks
+  /// the preferences and lives past the sessions.
+  void _freezeMarkDefaults() {
+    final d = _doc;
+    final i = d?.marks.selected ?? -1;
+    if (d == null || i < 0 || i >= d.marks.marks.length) return;
+    final next = MarkDefaults.ofMark(d.marks.marks[i]);
+    setState(() => _markDefaults = next);
+    unawaited(SharedPreferences.getInstance().then(
+        (sp) => sp.setString(kMarkDefaultsPrefKey, markDefaultsEncode(next))));
+    pdfViewLog('v2 mark defaults frozen: ${markDefaultsEncode(next)}');
+  }
+
+  /* lot 347: the double tap of an object opens the comment entry
+     ( the rotated text box walks here too, its words never edit
+     inline ), the info line of the metadata stays, the words walk
+     into the comments panel of the rail */
+  Future<void> _openMarkComment(_V2Doc d) async {
     final t = widget.translator;
     final i = d.marks.selected;
     if (i < 0 || i >= d.marks.marks.length) return;
@@ -2556,7 +2645,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     final text = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(t(markToolKey(m.type))),
+        title: Text(t('pdf-mark-add-comment')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           if (info.isNotEmpty)
             Text(info,

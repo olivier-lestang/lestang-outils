@@ -113,6 +113,28 @@ IconData ribbonIcon(String name) {
       return Icons.document_scanner_outlined;
     case 'defFmt':
       return Icons.push_pin_outlined;
+    /* lot 347: the icons of the format categories of the selected
+       mark ( the object, the font, the paragraph, the align ) */
+    case 'borderColor':
+      return Icons.border_color;
+    case 'fillColor':
+      return Icons.format_color_fill;
+    case 'rotateObjL':
+      return Icons.rotate_90_degrees_ccw_outlined;
+    case 'rotateObj':
+      return Icons.rotate_90_degrees_cw_outlined;
+    case 'bold':
+      return Icons.format_bold;
+    case 'italic':
+      return Icons.format_italic;
+    case 'lineSpacing':
+      return Icons.format_line_spacing;
+    case 'alignL':
+      return Icons.format_align_left;
+    case 'alignC':
+      return Icons.format_align_center;
+    case 'alignR':
+      return Icons.format_align_right;
     case 'search':
       return Icons.search;
     case 'replace':

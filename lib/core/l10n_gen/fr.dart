@@ -788,5 +788,14 @@ const Map<String, String> l10nGenFr = {
     'pdf-v2-draft-found-title': 'Récupérer le brouillon ?',
     'pdf-v2-draft-found-body': 'Un brouillon non enregistré de « {name} » a été retrouvé. Voulez-vous récupérer ses annotations ?',
     'pdf-v2-draft-recover': 'Récupérer le brouillon',
+    'pdf-ribbon-border-color': 'Couleur de la bordure',
+    'pdf-ribbon-fill-color': 'Couleur de remplissage',
+    'pdf-ribbon-object-rotate': 'Pivoter à droite',
+    'pdf-ribbon-object-rotate-left': 'Pivoter à gauche',
+    'pdf-ribbon-line-spacing': 'Interligne',
+    'pdf-ribbon-align-left': 'Aligner à gauche',
+    'pdf-ribbon-align-center': 'Centrer',
+    'pdf-ribbon-align-right': 'Aligner à droite',
+    'pdf-mark-add-comment': 'Ajouter un commentaire',
 };
 

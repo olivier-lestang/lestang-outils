@@ -788,5 +788,14 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-v2-draft-found-title': '恢复草稿？',
     'pdf-v2-draft-found-body': '找到了“{name}”的未保存草稿。要恢复其注释吗？',
     'pdf-v2-draft-recover': '恢复草稿',
+    'pdf-ribbon-border-color': '边框颜色',
+    'pdf-ribbon-fill-color': '填充颜色',
+    'pdf-ribbon-object-rotate': '向右旋转',
+    'pdf-ribbon-object-rotate-left': '向左旋转',
+    'pdf-ribbon-line-spacing': '行距',
+    'pdf-ribbon-align-left': '左对齐',
+    'pdf-ribbon-align-center': '居中',
+    'pdf-ribbon-align-right': '右对齐',
+    'pdf-mark-add-comment': '添加注释',
 };
 

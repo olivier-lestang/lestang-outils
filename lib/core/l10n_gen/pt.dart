@@ -788,5 +788,14 @@ const Map<String, String> l10nGenPt = {
     'pdf-v2-draft-found-title': 'Recuperar o rascunho?',
     'pdf-v2-draft-found-body': 'Foi encontrado um rascunho não guardado de «{name}». Quer recuperar as suas anotações?',
     'pdf-v2-draft-recover': 'Recuperar o rascunho',
+    'pdf-ribbon-border-color': 'Cor da borda',
+    'pdf-ribbon-fill-color': 'Cor de preenchimento',
+    'pdf-ribbon-object-rotate': 'Rodar à direita',
+    'pdf-ribbon-object-rotate-left': 'Rodar à esquerda',
+    'pdf-ribbon-line-spacing': 'Espaçamento de linhas',
+    'pdf-ribbon-align-left': 'Alinhar à esquerda',
+    'pdf-ribbon-align-center': 'Centrar',
+    'pdf-ribbon-align-right': 'Alinhar à direita',
+    'pdf-mark-add-comment': 'Adicionar um comentário',
 };
 

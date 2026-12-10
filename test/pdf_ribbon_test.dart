@@ -159,6 +159,7 @@ class _FakeActions implements PdfEditorActions {
 
 PdfEditorViewState _state({
   bool formatVisible = false,
+  String formatSelKind = 'none',
   int marksCount = 2,
   bool canUndo = true,
   bool canRedo = true,
@@ -179,6 +180,7 @@ PdfEditorViewState _state({
       railOpen: false,
       viewMode: 0,
       formatVisible: formatVisible,
+      formatSelKind: formatSelKind,
       dpi: 150,
       quality: 90,
       activeTool: 'select',
@@ -260,6 +262,46 @@ void main() {
     await tester.pump();
 
     expect(picked, PdfRibbonTab.organize);
+  });
+
+  testWidgets('the Format categories follow the kind of the selection',
+      (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    await _wide(tester);
+    await tester.pumpWidget(_host(PdfRibbon(
+      translator: tr,
+      dark: false,
+      state: _state(formatVisible: true, formatSelKind: 'text'),
+      actions: a,
+      tab: PdfRibbonTab.format,
+      onSelectTab: (v) {},
+      onOpenFile: () {},
+      fileOpen: false,
+    )));
+    /* lot 347: a text answers Police, Paragraphe, Alignement, the
+       Par défaut category walks FIRST in LTR, the search pair of
+       the plain strip walks away */
+    expect(find.text(tr.t('pdf-group-defaults')), findsOneWidget);
+    expect(find.text(tr.t('pdf-group-font')), findsOneWidget);
+    expect(find.text(tr.t('pdf-group-paragraph')), findsOneWidget);
+    expect(find.text(tr.t('pdf-group-align')), findsOneWidget);
+    expect(find.text(tr.t('pdf-group-search')), findsNothing);
+    await tester.pumpWidget(_host(PdfRibbon(
+      translator: tr,
+      dark: false,
+      state: _state(formatVisible: true, formatSelKind: 'object'),
+      actions: a,
+      tab: PdfRibbonTab.format,
+      onSelectTab: (v) {},
+      onOpenFile: () {},
+      fileOpen: false,
+    )));
+    /* a shape answers Objet, the text categories walk away */
+    expect(find.text(tr.t('pdf-group-object')), findsOneWidget);
+    expect(find.text(tr.t('pdf-group-font')), findsNothing);
+    expect(find.text(tr.t('pdf-group-paragraph')), findsNothing);
+    expect(find.text(tr.t('pdf-group-align')), findsNothing);
   });
 
   testWidgets('the Home strip rides the single runCommand door',

@@ -70,6 +70,25 @@ bool ribbonEnabled(String id, PdfEditorViewState s) {
     case 'b_themeDark':
     case 'b_themeSystem':
       return true;
+    /* lot 347: the Format commands of the selected mark: the
+       kind of the selection gates them, b_setDefault answers
+       both kinds, the object buttons want an object, the font,
+       paragraph and align buttons want a text */
+    case 'b_setDefault':
+      return s.formatSelKind != 'none';
+    case 'b_objRotate':
+    case 'b_objRotateL':
+      return s.formatSelKind == 'object';
+    case 'b_borderColor':
+    case 'b_fillColor':
+      return s.formatSelKind == 'object';
+    case 'b_bold':
+    case 'b_italic':
+    case 'b_lineSpacing':
+    case 'b_alignL':
+    case 'b_alignC':
+    case 'b_alignR':
+      return s.formatSelKind == 'text';
   }
   const docCommands = {
     'b_hand', 'b_select', 'b_highlight', 'b_note', 'b_textbox',
@@ -84,7 +103,7 @@ bool ribbonEnabled(String id, PdfEditorViewState s) {
     'b_password', 'b_insertPage', 'b_movePage', 'b_duplicatePage',
     'b_cropPage', 'b_split', 'b_merge', 'b_addBookmark',
     'b_bookmarkPanel', 'b_toJpg', 'b_compress', 'b_ocr',
-    'b_setDefault', 'b_replace', 'b_rulers', 'b_focus',
+    'b_replace', 'b_rulers', 'b_focus',
     'b_layoutSingle', 'b_layoutTwo', 'b_layoutContinuous', 'b_railV',
     'b_zoomIn', 'b_zoomOut', 'b_fitWidth', 'b_fitPage',
   };

@@ -26,12 +26,18 @@ class EditorMarks {
     this.canUndo = false,
     this.canRedo = false,
     this.comments = const [],
+    this.selKind = 'none',
   });
 
   final int count;
   final bool canUndo;
   final bool canRedo;
   final List<PdfCommentRow> comments;
+
+  /// Lot 347: the kind of the selected mark the Format tab reads (
+  /// 'none' when the stage holds no selection, 'object' for a
+  /// shape, 'text' for the typewriter ).
+  final String selKind;
 }
 
 /// Lot 328: the page selection of the rail at one instant: the

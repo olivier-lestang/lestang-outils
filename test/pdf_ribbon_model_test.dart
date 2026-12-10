@@ -166,6 +166,7 @@ PdfEditorViewState _state({
   bool hasDocument = true,
   int marksCount = 2,
   bool formatVisible = true,
+  String formatSelKind = 'none',
   bool canUndo = true,
   bool canRedo = true,
 }) =>
@@ -185,6 +186,7 @@ PdfEditorViewState _state({
       railOpen: false,
       viewMode: 0,
       formatVisible: formatVisible,
+      formatSelKind: formatSelKind,
       dpi: 150,
       quality: 90,
       activeTool: 'select',
@@ -214,7 +216,7 @@ Set<String> _frGlossary() {
 
 void main() {
   test('the layout lists the tabs in the display order', () {
-    final layout = ribbonLayout();
+    final layout = ribbonLayout('none');
     expect(layout.map((s) => s.tab).toList(), PdfRibbonTab.values.toList());
     for (final spec in layout) {
       expect(spec.categories, isNotEmpty);
@@ -222,7 +224,7 @@ void main() {
   });
 
   test('the button ids are unique inside their tab', () {
-    for (final spec in ribbonLayout()) {
+    for (final spec in ribbonLayout('none')) {
       final ids = spec.categories
           .expand((c) => c.buttons)
           .map((b) => b.id)
@@ -236,25 +238,61 @@ void main() {
     final known = _frGlossary();
     final keys = <String>{
       for (final t in PdfRibbonTab.values) t.labelKey,
-      for (final spec in ribbonLayout())
-        for (final c in spec.categories) ...[
-          if (c.labelKey != null) c.labelKey!,
-          for (final b in c.buttons) b.labelKey,
-        ],
+      /* lot 347: the three kinds of the Format tab walk in, the
+         labels of the object, the font, the paragraph and the
+         align categories answer too */
+      for (final kind in const ['none', 'object', 'text'])
+        for (final spec in ribbonLayout(kind))
+          for (final c in spec.categories) ...[
+            if (c.labelKey != null) c.labelKey!,
+            for (final b in c.buttons) b.labelKey,
+          ],
     };
     final missing = keys.where((k) => !known.contains(k)).toList()..sort();
     expect(missing, isEmpty, reason: 'label keys absent: $missing');
   });
 
+  test('the Format tab follows the kind of the selection ( lot 347 )', () {
+    /* without a selection the strip keeps the pair of the lot 283 */
+    final none = tabSpecOf(PdfRibbonTab.format, 'none');
+    expect(none.categories.map((c) => c.labelKey).toList(),
+        ['pdf-group-defaults', 'pdf-group-search']);
+    /* a shape answers Objet, the Par défaut category walks FIRST
+       in LTR, the ask of Olivier primes the mockup here */
+    final object = tabSpecOf(PdfRibbonTab.format, 'object');
+    expect(object.categories.map((c) => c.labelKey).toList(),
+        ['pdf-group-defaults', 'pdf-group-object']);
+    expect(
+        object.categories[1].buttons.map((b) => b.id).toList(),
+        ['b_borderColor', 'b_fillColor', 'b_objRotateL', 'b_objRotate']);
+    expect(object.categories[0].priority, 2);
+    expect(object.categories[1].priority, 1);
+    /* a text answers Police, Paragraphe, Alignement, the Par
+       défaut category still walks first */
+    final text = tabSpecOf(PdfRibbonTab.format, 'text');
+    expect(text.categories.map((c) => c.labelKey).toList(), [
+      'pdf-group-defaults',
+      'pdf-group-font',
+      'pdf-group-paragraph',
+      'pdf-group-align',
+    ]);
+    expect(text.categories[1].buttons.map((b) => b.id).toList(),
+        ['b_bold', 'b_italic']);
+    expect(text.categories[2].buttons.map((b) => b.id).toList(),
+        ['b_lineSpacing']);
+    expect(text.categories[3].buttons.map((b) => b.id).toList(),
+        ['b_alignL', 'b_alignC', 'b_alignR']);
+  });
+
   test('a wide window keeps every category normal', () {
-    for (final spec in ribbonLayout()) {
+    for (final spec in ribbonLayout('none')) {
       final modes = computeCategoryModes(10000, spec.categories);
       expect(modes, everyElement(RibbonCategoryMode.normal));
     }
   });
 
   test('the narrowest window degrades everything to menu', () {
-    for (final spec in ribbonLayout()) {
+    for (final spec in ribbonLayout('none')) {
       final modes = computeCategoryModes(0, spec.categories);
       expect(modes, everyElement(RibbonCategoryMode.menu));
     }
@@ -320,6 +358,31 @@ void main() {
     /* lot 302: the clipboard buttons answer whatever the active
        tool ( the select tool too ), they only ask a document */
     expect(ribbonEnabled('b_cut', _state(formatVisible: false)), isTrue);
+    /* lot 347: the Format commands of the selected mark sleep
+       without a selection, the kind of the selection gates them */
+    expect(ribbonEnabled('b_setDefault', _state(formatSelKind: 'none')),
+        isFalse);
+    expect(ribbonEnabled('b_setDefault', _state(formatSelKind: 'object')),
+        isTrue);
+    expect(ribbonEnabled('b_setDefault', _state(formatSelKind: 'text')),
+        isTrue);
+    expect(ribbonEnabled('b_objRotate', _state(formatSelKind: 'text')),
+        isFalse);
+    expect(ribbonEnabled('b_objRotate', _state(formatSelKind: 'object')),
+        isTrue);
+    expect(ribbonEnabled('b_objRotateL', _state(formatSelKind: 'text')),
+        isFalse);
+    expect(ribbonEnabled('b_objRotateL', _state(formatSelKind: 'object')),
+        isTrue);
+    expect(ribbonEnabled('b_bold', _state(formatSelKind: 'object')), isFalse);
+    expect(ribbonEnabled('b_bold', _state(formatSelKind: 'text')), isTrue);
+    expect(
+        ribbonEnabled('b_alignL', _state(formatSelKind: 'none')), isFalse);
+    expect(
+        ribbonEnabled('b_borderColor', _state(formatSelKind: 'text')),
+        isFalse);
+    expect(ribbonEnabled('b_borderColor', _state(formatSelKind: 'object')),
+        isTrue);
     expect(ribbonEnabled('b_copy', _state(formatVisible: false)), isTrue);
     expect(ribbonEnabled('b_paste', _state(formatVisible: false)), isTrue);
     expect(ribbonEnabled('b_copy', _state(hasDocument: false)), isFalse);

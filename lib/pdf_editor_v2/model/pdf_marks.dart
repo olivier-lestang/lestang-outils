@@ -319,6 +319,29 @@ class PdfMarkModel {
         runs: runs,
       );
 
+  /* lot 347: the frozen criteria of the Définir par défaut ride a
+     mark at its birth, the styled copy keeps everything else, the
+     colour, the size of the words and the dash answer the ask */
+  PdfMarkModel styled({int? color, double? fontSize, bool? dashed}) =>
+      PdfMarkModel(
+        type: type,
+        page: page,
+        x: x,
+        y: y,
+        w: w,
+        h: h,
+        points: points,
+        text: text,
+        color: color ?? this.color,
+        fontSize: fontSize ?? this.fontSize,
+        dashed: dashed ?? this.dashed,
+        rotation: rotation,
+        author: author,
+        created: created,
+        modified: modified,
+        runs: runs,
+      );
+
   PdfMarkModel moved(double dx, double dy) => withBox(
       x: x + dx,
       y: y + dy,

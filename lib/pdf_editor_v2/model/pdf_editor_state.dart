@@ -28,6 +28,7 @@ class PdfEditorViewState {
     required this.railOpen,
     required this.viewMode,
     required this.formatVisible,
+    this.formatSelKind = 'none',
     required this.dpi,
     required this.quality,
     required this.activeTool,
@@ -98,6 +99,11 @@ class PdfEditorViewState {
   /// Format tab shows then, and only then.
   final bool formatVisible;
 
+  /// Lot 347: the kind of the selected mark the Format categories
+  /// follow ( 'none' without a selection, 'object' for a shape,
+  /// 'text' for the typewriter ).
+  final String formatSelKind;
+
   /// The DPI of the raster exports.
   final int dpi;
 
@@ -159,6 +165,7 @@ class PdfEditorViewState {
     bool? railOpen,
     int? viewMode,
     bool? formatVisible,
+    String? formatSelKind,
     int? dpi,
     int? quality,
     String? activeTool,
@@ -186,6 +193,7 @@ class PdfEditorViewState {
       railOpen: railOpen ?? this.railOpen,
       viewMode: viewMode ?? this.viewMode,
       formatVisible: formatVisible ?? this.formatVisible,
+      formatSelKind: formatSelKind ?? this.formatSelKind,
       dpi: dpi ?? this.dpi,
       quality: quality ?? this.quality,
       activeTool: activeTool ?? this.activeTool,

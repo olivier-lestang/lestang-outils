@@ -58,7 +58,10 @@ class _PdfRibbonState extends State<PdfRibbon> {
   @override
   Widget build(BuildContext context) {
     final p = editorPalette(widget.dark);
-    final spec = tabSpecOf(widget.tab);
+    /* lot 347: the Format categories follow the kind of the
+       selected mark, the state of the zone stays fresh with the
+       marks digest */
+    final spec = tabSpecOf(widget.tab, widget.state.formatSelKind);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

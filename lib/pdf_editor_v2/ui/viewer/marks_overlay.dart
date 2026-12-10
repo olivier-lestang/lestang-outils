@@ -69,7 +69,7 @@ class MarksOverlay extends StatefulWidget {
     required this.onResizeSelected,
     required this.onRotateSelected,
     required this.onCommitText,
-    required this.onOpenMarkInfo,
+    required this.onAddComment,
     required this.onGestureStart,
     required this.onGestureEnd,
     required this.translator,
@@ -129,9 +129,10 @@ class MarksOverlay extends StatefulWidget {
   /// selected text mark, an empty answer drops the mark.
   final ValueChanged<String> onCommitText;
 
-  /// Lot 298: opens the info dialog of the selected mark ( the
-  /// double tap of any object that is not a text box ).
-  final VoidCallback onOpenMarkInfo;
+  /// Lot 298, lot 347: opens the comment entry of the selected
+  /// mark ( the double tap of any object that is not an upright
+  /// text box, the words walk into the comments panel ).
+  final VoidCallback onAddComment;
 
   /// Lot 298: true while the selected text mark takes its words
   /// inline: the box carries its caret, Enter or a click away
@@ -849,7 +850,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
 
   /* lot 298: the double tap answers under every tool: the mark
      under the click is picked first, a text box opens its inline
-     editor, any other object opens its info dialog. */
+     editor, any other object opens the comment entry ( lot 347 ). */
   void _onDoubleTap() {
     final t = _lastTap;
     if (t == null) return;
@@ -869,7 +870,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
         widget.marks[hit].rotation == 0) {
       widget.onEditText();
     } else {
-      widget.onOpenMarkInfo();
+      widget.onAddComment();
     }
   }
 }

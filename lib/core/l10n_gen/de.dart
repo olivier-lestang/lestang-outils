@@ -788,5 +788,14 @@ const Map<String, String> l10nGenDe = {
     'pdf-v2-draft-found-title': 'Entwurf wiederherstellen?',
     'pdf-v2-draft-found-body': 'Ein ungespeicherter Entwurf von „{name}“ wurde gefunden. Möchten Sie seine Anmerkungen wiederherstellen?',
     'pdf-v2-draft-recover': 'Entwurf wiederherstellen',
+    'pdf-ribbon-border-color': 'Rahmenfarbe',
+    'pdf-ribbon-fill-color': 'Füllfarbe',
+    'pdf-ribbon-object-rotate': 'Nach rechts drehen',
+    'pdf-ribbon-object-rotate-left': 'Nach links drehen',
+    'pdf-ribbon-line-spacing': 'Zeilenabstand',
+    'pdf-ribbon-align-left': 'Linksbündig',
+    'pdf-ribbon-align-center': 'Zentrieren',
+    'pdf-ribbon-align-right': 'Rechtsbündig',
+    'pdf-mark-add-comment': 'Kommentar hinzufügen',
 };
 

@@ -14,20 +14,21 @@ import 'format/format_tab.dart';
 import 'ribbon_model.dart';
 
 /// The tabs of the ribbon in display order ( File opens the
-/// backstage, it owns no strip ).
-List<RibbonTabSpec> ribbonLayout() => [
+/// backstage, it owns no strip ). The [formatSelKind] of the
+/// selection ( lot 347 ) walks into the Format tab alone.
+List<RibbonTabSpec> ribbonLayout(String formatSelKind) => [
       homeTabSpec(),
       insertTabSpec(),
       commentTabSpec(),
       viewTabSpec(),
       organizeTabSpec(),
       convertTabSpec(),
-      formatTabSpec(),
+      formatTabSpec(formatSelKind),
     ];
 
 /// The spec of [tab], home when unknown.
-RibbonTabSpec tabSpecOf(PdfRibbonTab tab) {
-  for (final spec in ribbonLayout()) {
+RibbonTabSpec tabSpecOf(PdfRibbonTab tab, String formatSelKind) {
+  for (final spec in ribbonLayout(formatSelKind)) {
     if (spec.tab == tab) return spec;
   }
   return homeTabSpec();

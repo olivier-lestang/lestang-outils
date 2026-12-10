@@ -788,5 +788,14 @@ const Map<String, String> l10nGenEn = {
     'pdf-v2-draft-found-title': 'Recover the draft?',
     'pdf-v2-draft-found-body': 'An unsaved draft of "{name}" was found. Do you want to recover its annotations?',
     'pdf-v2-draft-recover': 'Recover the draft',
+    'pdf-ribbon-border-color': 'Border color',
+    'pdf-ribbon-fill-color': 'Fill color',
+    'pdf-ribbon-object-rotate': 'Rotate right',
+    'pdf-ribbon-object-rotate-left': 'Rotate left',
+    'pdf-ribbon-line-spacing': 'Line spacing',
+    'pdf-ribbon-align-left': 'Align left',
+    'pdf-ribbon-align-center': 'Center',
+    'pdf-ribbon-align-right': 'Align right',
+    'pdf-mark-add-comment': 'Add a comment',
 };
 

@@ -788,5 +788,14 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-v2-draft-found-title': '復原草稿？',
     'pdf-v2-draft-found-body': '找到「{name}」的未儲存草稿。要復原其註解嗎？',
     'pdf-v2-draft-recover': '復原草稿',
+    'pdf-ribbon-border-color': '邊框顏色',
+    'pdf-ribbon-fill-color': '填滿顏色',
+    'pdf-ribbon-object-rotate': '向右旋轉',
+    'pdf-ribbon-object-rotate-left': '向左旋轉',
+    'pdf-ribbon-line-spacing': '行距',
+    'pdf-ribbon-align-left': '靠左對齊',
+    'pdf-ribbon-align-center': '置中對齊',
+    'pdf-ribbon-align-right': '靠右對齊',
+    'pdf-mark-add-comment': '新增註解',
 };
 

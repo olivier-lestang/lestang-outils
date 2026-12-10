@@ -341,5 +341,14 @@
       }
     }
   },
-  "pdf-v2-draft-recover": "Recover the draft"
+  "pdf-v2-draft-recover": "Recover the draft",
+  "pdf-ribbon-border-color": "Border color",
+  "pdf-ribbon-fill-color": "Fill color",
+  "pdf-ribbon-object-rotate": "Rotate right",
+  "pdf-ribbon-object-rotate-left": "Rotate left",
+  "pdf-ribbon-line-spacing": "Line spacing",
+  "pdf-ribbon-align-left": "Align left",
+  "pdf-ribbon-align-center": "Center",
+  "pdf-ribbon-align-right": "Align right",
+  "pdf-mark-add-comment": "Add a comment"
 }

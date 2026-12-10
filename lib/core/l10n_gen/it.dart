@@ -788,5 +788,14 @@ const Map<String, String> l10nGenIt = {
     'pdf-v2-draft-found-title': 'Recuperare la bozza?',
     'pdf-v2-draft-found-body': 'È stata trovata una bozza non salvata di «{name}». Vuoi recuperare le sue annotazioni?',
     'pdf-v2-draft-recover': 'Recuperare la bozza',
+    'pdf-ribbon-border-color': 'Colore del bordo',
+    'pdf-ribbon-fill-color': 'Colore di riempimento',
+    'pdf-ribbon-object-rotate': 'Ruota a destra',
+    'pdf-ribbon-object-rotate-left': 'Ruota a sinistra',
+    'pdf-ribbon-line-spacing': 'Interlinea',
+    'pdf-ribbon-align-left': 'Allinea a sinistra',
+    'pdf-ribbon-align-center': 'Centra',
+    'pdf-ribbon-align-right': 'Allinea a destra',
+    'pdf-mark-add-comment': 'Aggiungi un commento',
 };
 

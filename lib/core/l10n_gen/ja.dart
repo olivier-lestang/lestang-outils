@@ -788,5 +788,14 @@ const Map<String, String> l10nGenJa = {
     'pdf-v2-draft-found-title': '下書きを復元しますか？',
     'pdf-v2-draft-found-body': '「{name}」の未保存の下書きが見つかりました。注釈を復元しますか？',
     'pdf-v2-draft-recover': '下書きを復元',
+    'pdf-ribbon-border-color': '枠線の色',
+    'pdf-ribbon-fill-color': '塗りつぶしの色',
+    'pdf-ribbon-object-rotate': '右回転',
+    'pdf-ribbon-object-rotate-left': '左回転',
+    'pdf-ribbon-line-spacing': '行間隔',
+    'pdf-ribbon-align-left': '左揃え',
+    'pdf-ribbon-align-center': '中央揃え',
+    'pdf-ribbon-align-right': '右揃え',
+    'pdf-mark-add-comment': 'コメントを追加',
 };
 

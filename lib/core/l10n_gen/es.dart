@@ -788,5 +788,14 @@ const Map<String, String> l10nGenEs = {
     'pdf-v2-draft-found-title': '¿Recuperar el borrador?',
     'pdf-v2-draft-found-body': 'Se encontró un borrador sin guardar de «{name}». ¿Quieres recuperar sus anotaciones?',
     'pdf-v2-draft-recover': 'Recuperar el borrador',
+    'pdf-ribbon-border-color': 'Color del borde',
+    'pdf-ribbon-fill-color': 'Color de relleno',
+    'pdf-ribbon-object-rotate': 'Girar a la derecha',
+    'pdf-ribbon-object-rotate-left': 'Girar a la izquierda',
+    'pdf-ribbon-line-spacing': 'Interlineado',
+    'pdf-ribbon-align-left': 'Alinear a la izquierda',
+    'pdf-ribbon-align-center': 'Centrar',
+    'pdf-ribbon-align-right': 'Alinear a la derecha',
+    'pdf-mark-add-comment': 'Añadir un comentario',
 };
 

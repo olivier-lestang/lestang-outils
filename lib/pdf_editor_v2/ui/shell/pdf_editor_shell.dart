@@ -193,7 +193,12 @@ class PdfEditorShell extends StatelessWidget {
       searchOpen: s.searchOn.value,
       outlineOpen:
           s.railOn.value && s.railPanel.value == RailPanel.bookmarks,
-      formatVisible: state.hasDocument && s.tool.value != 'select',
+      /* lot 347: the Format tab answers a selected mark under the
+         plain select tool too, the categories follow the kind of
+         the selection */
+      formatVisible: state.hasDocument &&
+          (s.tool.value != 'select' || marks.selKind != 'none'),
+      formatSelKind: marks.selKind,
       pageSelected: sel.flags,
       selectedCount: sel.count,
       comments: marks.comments,
