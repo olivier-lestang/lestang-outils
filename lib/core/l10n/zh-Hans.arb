@@ -509,5 +509,9 @@
   "lang-romansh": "罗曼什语",
   "lang-quechua": "克丘亚语",
   "pdf-recent-missing": "此文件已不存在。",
-  "pdf-open-refused": "文件拒绝打开。"
+  "pdf-open-refused": "文件拒绝打开。",
+  "pdf-open-locked": "文件已在其他程序中打开。",
+  "pdf-open-denied": "拒绝访问该文件。",
+  "pdf-open-unreachable": "无法访问网络磁盘上的文件。",
+  "pdf-sb-readonly": "只读"
 }

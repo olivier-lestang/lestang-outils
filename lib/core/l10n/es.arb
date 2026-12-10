@@ -509,5 +509,9 @@
   "lang-romansh": "Romanche",
   "lang-quechua": "Quechua",
   "pdf-recent-missing": "Este archivo ya no existe.",
-  "pdf-open-refused": "El archivo se niega a abrirse."
+  "pdf-open-refused": "El archivo se niega a abrirse.",
+  "pdf-open-locked": "El archivo está abierto en otro programa.",
+  "pdf-open-denied": "El acceso al archivo está denegado.",
+  "pdf-open-unreachable": "El archivo no se puede alcanzar en el disco de red.",
+  "pdf-sb-readonly": "Solo lectura"
 }

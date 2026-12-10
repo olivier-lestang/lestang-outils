@@ -509,5 +509,9 @@
   "lang-romansh": "Rätoromanisch",
   "lang-quechua": "Quechua",
   "pdf-recent-missing": "Diese Datei existiert nicht mehr.",
-  "pdf-open-refused": "Die Datei verweigert das Öffnen."
+  "pdf-open-refused": "Die Datei verweigert das Öffnen.",
+  "pdf-open-locked": "Die Datei ist in einem anderen Programm geöffnet.",
+  "pdf-open-denied": "Der Zugriff auf die Datei ist verweigert.",
+  "pdf-open-unreachable": "Die Datei ist auf dem Netzlaufwerk nicht erreichbar.",
+  "pdf-sb-readonly": "Schreibgeschützt"
 }
