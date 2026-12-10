@@ -24,11 +24,11 @@ import 'package:lestang_outils/pdf_editor_v2/ocr/ppocrv6.dart';
    the training taught the detector to ignore ) */
 img.Image _textPage() {
   final page = img.Image(width: 640, height: 480);
-  img.fill(page, color: const img.ColorRgb8(255, 255, 255));
+  img.fill(page, color: img.ColorRgb8(255, 255, 255));
   img.drawString(page, 'Lestang Outils', font: img.arial48, x: 120, y: 150,
-      color: const img.ColorRgb8(0, 0, 0));
+      color: img.ColorRgb8(0, 0, 0));
   img.drawString(page, 'bonjour le monde', font: img.arial48, x: 120, y: 280,
-      color: const img.ColorRgb8(0, 0, 0));
+      color: img.ColorRgb8(0, 0, 0));
   return page;
 }
 
