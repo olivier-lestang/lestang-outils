@@ -231,6 +231,7 @@
   "pdf-ribbon-convert-jpeg": "轉換為 JPEG",
   "pdf-ribbon-reduce-size": "縮小大小",
   "pdf-ribbon-recognize-text": "辨識文字",
+  "pdf-ocr-models-missing": "此版本尚未內建 PP-OCRv6 OCR 模型。",
   "pdf-ribbon-set-default": "設為預設",
   "pdf-ribbon-search": "搜尋",
   "pdf-ribbon-replace": "取代",

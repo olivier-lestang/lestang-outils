@@ -231,6 +231,7 @@
   "pdf-ribbon-convert-jpeg": "JPEG に変換",
   "pdf-ribbon-reduce-size": "サイズを縮小",
   "pdf-ribbon-recognize-text": "テキストを認識",
+  "pdf-ocr-models-missing": "PP-OCRv6 の OCR モデルはこのビルドにはまだ含まれていません。",
   "pdf-ribbon-set-default": "デフォルトに設定",
   "pdf-ribbon-search": "検索",
   "pdf-ribbon-replace": "置換",
