@@ -97,13 +97,15 @@ List<String> ocrDialogNames(
 /// mirrors under RTL.
 class OcrLanguagesDialog extends StatefulWidget {
   const OcrLanguagesDialog(
-      {super.key, required this.translator, this.packs = ocrPacks});
+      {super.key, required this.translator, this.packs});
 
   /// The translator of the display language.
   final String Function(String key) translator;
 
-  /// The installed packs, the pinned list answers the app.
-  final List<OcrPack> packs;
+  /// The installed packs, the pinned list answers the app
+  /// when the caller stays silent ( a null default stays the
+  /// only const the analyzer accepts here ).
+  final List<OcrPack>? packs;
 
   @override
   State<OcrLanguagesDialog> createState() => _OcrLanguagesDialogState();
@@ -117,9 +119,10 @@ class _OcrLanguagesDialogState extends State<OcrLanguagesDialog> {
   @override
   Widget build(BuildContext context) {
     final t = widget.translator;
+    final packs = widget.packs ?? ocrPacks;
     final keys = _sel < 0
         ? ocrBaseLangKeys
-        : ocrPackLangKeys(widget.packs[_sel]);
+        : ocrPackLangKeys(packs[_sel]);
     final names = ocrDialogNames(keys, t);
     /* one shape for every pack button: the selected seat wears
        the filled dress, the others the tonal one */
@@ -167,13 +170,13 @@ class _OcrLanguagesDialogState extends State<OcrLanguagesDialog> {
                 thumbVisibility: true,
                 child: ListView(
                   children: [
-                    for (var i = 0; i < widget.packs.length; i++)
+                    for (var i = 0; i < packs.length; i++)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: packButton(
                             i,
-                            t(ocrPackLabelKeyOf[widget.packs[i].id] ??
-                                widget.packs[i].id)),
+                            t(ocrPackLabelKeyOf[packs[i].id] ??
+                                packs[i].id)),
                       ),
                   ],
                 ),
