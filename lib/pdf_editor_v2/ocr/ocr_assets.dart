@@ -90,7 +90,7 @@ class OcrPack {
 
 /// The script packs of the repo, every one walks the same
 /// detection model as the base bundle.
-const ocrPacks = <OcrPack>[
+final ocrPacks = <OcrPack>[
   OcrPack.raw('korean', ['ko'], 13418787,
       '92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08',
       96039,
