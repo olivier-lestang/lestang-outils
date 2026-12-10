@@ -2016,7 +2016,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     await showDialog<void>(
       context: context,
       builder: (dialog) =>
-          OcrLanguagesDialog(translator: widget.translator),
+          OcrLanguagesDialog(translator: widget.translator.call),
     );
   }
 
