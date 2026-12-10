@@ -544,20 +544,49 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     setState(() => _busy = true);
     try {
       final client = await _ensureClient();
-      var wdoc = client == null ? null : await client.open(path);
-      /* lot 291: a refused open may be a protected document, the
-         password dialog answers, three tries at most */
+      /* lot 351: the refusal of an open answers its reason, the
+         password dialog walks a protected document alone: a
+         file that resists its copy or its parse never wears
+         the mask of a password */
+      var refusal = '';
+      void note(String reason) => refusal = reason;
+      var wdoc = client == null
+          ? null
+          : await client.open(path, onRefused: note);
+      /* lot 291: a protected document asks its password, three
+         tries at most */
       var isProtected = false;
       var tries = 0;
-      while (wdoc == null && client != null && mounted && tries < 3) {
+      while (wdoc == null &&
+          client != null &&
+          mounted &&
+          refusal == 'password' &&
+          tries < 3) {
         final pwd = await _askPassword(again: tries > 0);
         if (pwd == null || pwd.isEmpty) break;
         tries++;
-        wdoc = await client.open(path, password: pwd);
+        wdoc = await client.open(path,
+            password: pwd, onRefused: note);
         isProtected = wdoc != null;
       }
       if (wdoc == null) {
-        pdfViewLog('open refused by the worker: $path');
+        pdfViewLog('open refused by the worker ( $refusal )'
+            ': $path');
+        if (refusal != 'password') {
+          final t = widget.translator;
+          await showDialog<void>(
+            context: context,
+            builder: (c) => AlertDialog(
+              title: Text(t('pdf-open-refused')),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(c).pop(),
+                  child: Text(t('pdf-default-close')),
+                ),
+              ],
+            ),
+          );
+        }
         return;
       }
       final i = _docs.indexWhere((d) => d.path == path);

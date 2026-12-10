@@ -508,5 +508,6 @@
   "lang-luxembourgish": "Lussemburghese",
   "lang-romansh": "Romancio",
   "lang-quechua": "Quechua",
-  "pdf-recent-missing": "Questo file non esiste più."
+  "pdf-recent-missing": "Questo file non esiste più.",
+  "pdf-open-refused": "Il file si rifiuta di aprirsi."
 }
