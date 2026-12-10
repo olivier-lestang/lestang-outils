@@ -323,8 +323,10 @@ Future<void> main(List<String> args) async {
 
   /* lot 192: the integrity of the binary is checked at the start,
      an alert is logged and shown when the signature or the hash no
-     longer matches the pinned build */
-  if (!kIsWeb) unawaited(_checkIntegrityAtStartup());
+     longer matches the pinned build. Lot 346: a debug run carries
+     no Authenticode signature and no pinned hash, the check can
+     only fail there, the red band never walks into a debug window */
+  if (!kIsWeb && !kDebugMode) unawaited(_checkIntegrityAtStartup());
 }
 
 /* lot 192: the check of the integrity of the app at the start: the

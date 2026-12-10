@@ -1,6 +1,7 @@
 /* The backstage of the lot 256 ( the File menu ): the eight
    entries answer, the recent documents list and the details
-   column read the picked file, the close walks the user back,
+   column read the picked file, the trailing button of the lot 346
+   walks a stale recent out, the close walks the user back,
    and the blank PDF builder writes a file that never lies about
    itself ( the offsets of the xref compute while the objects
    append ). SPDX-License-Identifier: MIT. */
@@ -17,6 +18,9 @@ class _FakeActions implements PdfEditorActions {
 
   @override
   Future<void> openPath(String path) async => calls.add('openPath:$path');
+
+  @override
+  void forgetRecent(String path) => calls.add('forgetRecent:$path');
 
   @override
   Future<void> save() async => calls.add('save');
@@ -241,6 +245,29 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, tr.t('open')));
     await tester.pump();
     expect(a.calls, contains('openPath:/tmp/rapport-256.pdf'));
+  });
+
+  testWidgets('the trailing button walks a stale recent out', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: FileBackstage(
+      translator: tr,
+      dark: false,
+      state: _state(),
+      actions: a,
+      onClose: () {},
+    ))));
+    /* the removal button of the row fires the forget, the picked
+       recent empties with it */
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+    expect(a.calls, contains('forgetRecent:/tmp/rapport-256.pdf'));
   });
 
   test('the blank PDF carries a truthful xref', () {

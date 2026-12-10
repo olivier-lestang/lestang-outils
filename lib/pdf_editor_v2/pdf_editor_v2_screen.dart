@@ -72,7 +72,7 @@ import 'package:window_manager/legacy.dart' show windowManager;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show SearchHit, OutlineRow, flattenOutline, kRecentPrefKey,
-        recentAdd, recentDecode, recentEncode;
+        recentAdd, recentDecode, recentEncode, recentRemove;
 
 import 'ui/dialogs/file_backstage.dart';
 import 'ui/viewer/marks_overlay.dart';
@@ -503,6 +503,34 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   @override
   Future<void> openPath(String path) async {
+    /* lot 346: a file that left the disk never reaches the worker (
+       the lot 291 loop read its refusal as a protected document and
+       asked for a password three times ), the dialog says the file
+       is gone and offers to walk it out of the recents */
+    if (!kIsWeb && !File(path).existsSync()) {
+      pdfViewLog('recent file gone: $path');
+      final t = widget.translator;
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(t('pdf-recent-missing')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(),
+              child: Text(t('pdf-default-close')),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(c).pop();
+                forgetRecent(path);
+              },
+              child: Text(t('delete')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     setState(() => _busy = true);
     try {
       final client = await _ensureClient();
@@ -1677,6 +1705,18 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   void _remember(String path) {
     if (kIsWeb) return;
     final next = recentAdd(_recents, path);
+    setState(() => _recents = next);
+    unawaited(SharedPreferences.getInstance().then(
+        (sp) => sp.setString(kRecentPrefKey, recentEncode(next))));
+  }
+
+  /// Lot 346: a recent that left the disk walks out of the list ( the
+  /// removal button of the backstage and the gone-file dialog walk
+  /// here ), the removal persists the same way the remember writes.
+  @override
+  void forgetRecent(String path) {
+    if (kIsWeb) return;
+    final next = recentRemove(_recents, path);
     setState(() => _recents = next);
     unawaited(SharedPreferences.getInstance().then(
         (sp) => sp.setString(kRecentPrefKey, recentEncode(next))));

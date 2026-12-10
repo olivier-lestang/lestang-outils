@@ -37,14 +37,13 @@ bool FlutterWindow::OnCreate() {
   RegisterTaskbarChannel(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
-  });
-
-  // Flutter can complete the first frame before the "show window" callback is
-  // registered. The following call ensures a frame is pending to ensure the
-  // window is shown. It is a no-op if the first frame hasn't completed yet.
-  flutter_controller_->ForceRedraw();
+  /* lot 346: the Dart side owns the show ( prepareAppWindow sizes
+     and centers the window before it appears ), the runner keeps
+     the window hidden. The template showed the window at the first
+     frame, the raw ( 10, 10 ) 1280x720 geometry of main.cpp flashed
+     on screen while the debug startup of the Dart was still walking
+     ( the slow words of a debug run made the race visible, a release
+     run never saw it ). */
 
   return true;
 }
