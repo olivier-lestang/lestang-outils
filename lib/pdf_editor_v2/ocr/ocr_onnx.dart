@@ -6,7 +6,7 @@
    must answer the dictionary: the blank + the characters + the
    space. The worker process of the next lots keeps this runner to
    itself, one thread and no network. SPDX-License-Identifier: MIT. */
-import 'dart:typed_data' show Uint8List;
+import 'dart:typed_data' show Float32List, Uint8List;
 
 import 'ocr_engine.dart';
 import 'ocr_image_prep.dart';

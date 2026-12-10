@@ -6,12 +6,12 @@
    moves. The telemetry drops on the environment, the errors read
    through GetErrorMessage and no handle ever leaks: every release
    entry sits beside its create. SPDX-License-Identifier: MIT. */
+import 'dart:convert' show utf8;
 import 'dart:ffi' as ffi;
 import 'dart:io' show Platform;
 import 'dart:typed_data' show Float32List, Uint8List;
 
-import 'package:ffi/ffi.dart'
-    show malloc, PointerUtf8Pointer, StringUtf8Pointer;
+import 'package:ffi/ffi.dart' show malloc;
 
 /// An opaque handle of the onnxruntime C API.
 typedef OrtHandle = ffi.Pointer<ffi.Void>;
@@ -28,6 +28,26 @@ String ortLibraryName() {
   if (Platform.isWindows) return 'onnxruntime.dll';
   if (Platform.isMacOS) return 'libonnxruntime.dylib';
   return 'libonnxruntime.so';
+}
+
+/* the c strings of the runtime walk the utf8 of dart:convert,
+   the helpers of package:ffi answered differently across its
+   versions, the walk stays home */
+ffi.Pointer<ffi.Uint8> _newCString(String s) {
+  final bytes = utf8.encode(s);
+  final p = malloc<ffi.Uint8>(bytes.length + 1);
+  final view = p.asTypedList(bytes.length + 1);
+  view.setAll(0, bytes);
+  view[bytes.length] = 0;
+  return p;
+}
+
+String _readCString(ffi.Pointer<ffi.Uint8> p) {
+  var n = 0;
+  while (p[n] != 0) {
+    n++;
+  }
+  return utf8.decode(p.asTypedList(n));
 }
 
 /// One output tensor of a run: the float data and the dims.
@@ -99,6 +119,10 @@ typedef _OutHandleC =
     OrtStatusPtr Function(ffi.Pointer<ffi.Pointer<ffi.Void>>);
 typedef _OutHandleD =
     OrtStatusPtr Function(ffi.Pointer<ffi.Pointer<ffi.Void>>);
+typedef _ValueOutC = OrtStatusPtr Function(ffi.Pointer<ffi.Void>,
+    ffi.Pointer<ffi.Pointer<ffi.Void>>);
+typedef _ValueOutD = OrtStatusPtr Function(OrtHandle,
+    ffi.Pointer<ffi.Pointer<ffi.Void>>);
 typedef _IntPtrOutC = OrtStatusPtr Function(
     ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.IntPtr>);
 typedef _IntPtrOutD = OrtStatusPtr Function(
@@ -206,10 +230,10 @@ class OcrOrt {
       throw StateError(
           'the onnxruntime answers no API 21 ( >= 1.21 wanted )');
     }
-    final ort = OcrOrt._(baseSlots[1]
+    final version = baseSlots[1]
         .cast<ffi.NativeFunction<_VersionC>>()
-        .asFunction<_VersionD>()()
-        .toDartString());
+        .asFunction<_VersionD>()();
+    final ort = OcrOrt._(_readCString(version));
     ort._bind(table);
     ort._start();
     return ort;
@@ -270,8 +294,8 @@ class OcrOrt {
         .cast<ffi.NativeFunction<_DimsC>>()
         .asFunction<_DimsD>();
     _getTensorTypeAndShape = api[65]
-        .cast<ffi.NativeFunction<_OutHandleC>>()
-        .asFunction<_OutHandleD>();
+        .cast<ffi.NativeFunction<_ValueOutC>>()
+        .asFunction<_ValueOutD>();
     _createCpuMemoryInfo = api[69]
         .cast<ffi.NativeFunction<_MemInfoC>>()
         .asFunction<_MemInfoD>();
@@ -307,7 +331,7 @@ class OcrOrt {
   /* the environment answers, the handles walk out with their
      release on every path */
   void _start() {
-    final logid = 'lestang-ocr'.toUtf8();
+    final logid = _newCString('lestang-ocr');
     final env = malloc<ffi.Pointer<ffi.Void>>();
     final allocator = malloc<ffi.Pointer<ffi.Void>>();
     final mem = malloc<ffi.Pointer<ffi.Void>>();
@@ -350,7 +374,7 @@ class OcrOrt {
   void _check(OrtStatusPtr status) {
     if (status == ffi.nullptr) return;
     final code = _getErrorCode(status);
-    final message = _getErrorMessage(status).toDartString();
+    final message = _readCString(_getErrorMessage(status));
     _releaseStatus(status);
     throw StateError('onnxruntime $code: $message');
   }
@@ -474,7 +498,7 @@ class OrtModelSession {
         ort._check(
             ort._getOutputName(_session, i, ort._allocator!, name));
         _outputNames.add(name.value);
-        strings.add(name.value.toDartString());
+        strings.add(_readCString(name.value));
       }
       outputNames = List.unmodifiable(strings);
     } catch (_) {
