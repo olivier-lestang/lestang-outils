@@ -27,7 +27,7 @@ import 'ocr_worker_protocol.dart';
 /// stays generous.
 const Duration kOcrCallTimeout = Duration(seconds: 120);
 
-class OcrWorkerClient {
+class OcrWorkerClient implements OcrPoolWorker {
   OcrWorkerClient._(this.process, this.workDir, this.token) {
     Directory('$workDir/in').createSync(recursive: true);
     Directory('$workDir/out').createSync(recursive: true);

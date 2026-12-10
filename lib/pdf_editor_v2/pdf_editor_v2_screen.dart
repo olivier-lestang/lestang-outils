@@ -36,8 +36,10 @@ import 'package:lestang_outils/pdf_editor_v2/model/mark_runs.dart'
     show runsFromMaps;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
-import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_client.dart'
-    show OcrWorkerClient;
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_pool.dart'
+    show OcrWorkerPool;
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_protocol.dart'
+    show OcrWorkerWord;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show compressPdfTask, readPageOrigins, readPageRotations,
         stampAnnotsSaveTask, stampSaveInfoTask;
@@ -147,10 +149,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   PdfRenderClient? _client;
   bool _clientFailed = false;
 
-  /* lot 338b: the confined OCR worker of the convert tab, one per
-     editor window, the models never load in this process */
-  OcrWorkerClient? _ocr;
-  bool _ocrFailed = false;
+  /* lot 339: the pool of the confined OCR workers of the convert
+     tab, one warm worker carries the session, a second spawns
+     only under a backlog, the models never load in this process */
+  OcrWorkerPool? _ocr;
 
   final List<_V2Doc> _docs = [];
   int _active = -1;
@@ -468,21 +470,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     }
   }
 
-  /* lot 338b: the OCR worker spawns on the first OCR walk, a
-     refusal ( no confinement on the machine ) stays for the
-     session and the walk answers its dialog */
-  Future<OcrWorkerClient?> _ensureOcr() async {
-    if (_ocr != null) return _ocr;
-    if (_ocrFailed) return null;
-    try {
-      _ocr = await OcrWorkerClient.start();
-      return _ocr;
-    } catch (e) {
-      pdfViewLog('v2 ocr worker refused: $e');
-      _ocrFailed = true;
-      return null;
-    }
-  }
+  /* lot 339: the pool builds on the first OCR walk and never
+     throws, the spawns walk inside it ( a refusal answers the
+     recognize of the caller, the walk answers its dialog ) */
+  OcrWorkerPool _ensureOcr() => _ocr ??= OcrWorkerPool();
 
   // ------------------------------------------------------- actions
 
@@ -1841,20 +1832,22 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     }
   }
 
-  /* lot 338: the OCR walk of the convert tab ( b_ocr ). The tiles
-     the rail selected answer, the page on stage otherwise: every
-     page renders through the pdf worker at 144 dpi and the JPEG
-     bytes walk to the confined OCR worker of the lot 338b, the
-     pinned models and the onnxruntime run inside its sandbox and
-     this process keeps its memory flat. The words land in a
-     dialog, a refusal or a death answers its own line, no word
-     is faked. */
+  /* lot 338 + 339: the OCR walk of the convert tab ( b_ocr ). The
+     tiles the rail selected answer, the page on stage otherwise:
+     every page renders through the pdf worker at 144 dpi and the
+     JPEG bytes walk to the pool of the confined OCR workers, the
+     pinned models and the onnxruntime run inside their sandbox
+     and this process keeps its memory flat. The pages walk
+     CONCURRENT, the pool answers one page per worker, the order
+     of the answer follows the order of the pages. The words land
+     in a dialog, a refusal or a death answers its own line, no
+     word is faked. */
   Future<void> _runOcr() async {
     final d = _doc;
     if (d == null || _busy) return;
     final client = await _ensureClient();
-    final ocr = client == null ? null : await _ensureOcr();
-    if (client == null || ocr == null) return;
+    if (client == null) return;
+    final ocr = _ensureOcr();
     final t = widget.translator;
     final pages = <int>[
       if (_tilesSelected(d))
@@ -1867,17 +1860,30 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     var failed = false;
     final texts = <String>[];
     try {
-      for (final p in pages) {
-        final jpeg = await client.renderJpeg(d.path, p, 2.0);
-        if (jpeg == null) continue;
-        final words = await ocr.recognize(jpeg);
+      /* lot 339: the renders and the recognizes walk CONCURRENT,
+         the pool dispatches one page per worker, the order of the
+         answer follows the order of the pages */
+      final jpegs = await Future.wait(
+          [for (final p in pages) client.renderJpeg(d.path, p, 2.0)]);
+      final answers = await Future.wait([
+        for (var i = 0; i < pages.length; i++)
+          jpegs[i] == null
+              ? Future<List<OcrWorkerWord>?>.value(const [])
+              : ocr.recognize(jpegs[i]!).then((words) {
+                  if (words != null && words.isNotEmpty) {
+                    pdfViewLog(
+                        'v2 ocr page ${pages[i]}: ${words.length} words');
+                  }
+                  return words;
+                }),
+      ]);
+      for (final words in answers) {
         if (words == null) {
           failed = true;
           break;
         }
         if (words.isEmpty) continue;
         texts.add([for (final w in words) w.text].join(' '));
-        pdfViewLog('v2 ocr page $p: ${words.length} words');
       }
     } catch (e) {
       pdfViewLog('v2 ocr failed: $e');

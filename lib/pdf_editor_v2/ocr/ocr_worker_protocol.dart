@@ -9,6 +9,8 @@
    page answers a few kilobytes. Pure code, the test suite walks
    it. SPDX-License-Identifier: MIT. */
 
+import 'dart:typed_data' show Uint8List;
+
 export 'package:lestang_outils/core/file_channel/file_channel.dart';
 
 /// The argument that runs the confined OCR worker, the main of
@@ -78,4 +80,33 @@ class OcrWorkerWord {
     }
     return OcrWorkerWord(text, score.toDouble(), x, y, w, h);
   }
+}
+
+/// The surface the pool of the lot 339 drives: the client of the
+/// worker walks it, the tests of the pool script a fake. The pool
+/// owns the policy ( the count of the workers, the respawn, the
+/// calm that kills the extras ), the worker owns its channel.
+abstract class OcrPoolWorker {
+  /// True once the worker died, its pending calls answer null.
+  bool get dead;
+
+  /// The watchdog of the worker wakes it on a quiet death ( a
+  /// crash, an exit ): the pool counts it against its budget.
+  set onDied(void Function()? f);
+
+  /// The watchdog wakes it when the child leaves its confinement:
+  /// the pool fails closed for the whole session.
+  set onViolation(void Function(String message)? f);
+
+  /// Builds the engine of the worker ( the pinned models, the
+  /// dictionary, the sessions ), false answers a refusal.
+  Future<bool> startEngine();
+
+  /// Recognizes the words of one page image ( the JPEG bytes the
+  /// render worker answered ), null answers a refusal, a death or
+  /// a mute worker.
+  Future<List<OcrWorkerWord>?> recognize(Uint8List jpeg);
+
+  /// Kills the worker and drops its working folder.
+  Future<void> dispose();
 }
