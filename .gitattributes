@@ -1,0 +1,8 @@
+# the OCR assets answer byte pins in the tests ( lot 337, lot
+# 338 ): the sizes and the sha256 of the pinned files must read
+# the same on every machine, git never converts their line
+# endings whatever the autocrlf of the developer says ( a
+# checkout on Windows with autocrlf true wrote CRLF into the
+# det yml, the size pin refused the 937 bytes against the 885 )
+*.onnx -text
+assets/ocr/*.yml -text
