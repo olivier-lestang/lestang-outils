@@ -160,6 +160,11 @@ class PdfEditorV2Screen extends StatefulWidget {
 
 class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     implements PdfEditorActions {
+
+  /* lot 357: the extensions of the part files never touch the
+     protected setState of the State on their own, this door
+     hands the rerender to them */
+  void _rerender(VoidCallback fn) => setState(fn);
   PdfRenderClient? _client;
   bool _clientFailed = false;
 
