@@ -1,0 +1,333 @@
+/* The client of the confined OCR worker ( lot 338b ): the editor
+   spawns the same executable with --ocr-worker inside the OS
+   sandbox ( no network, the working folder alone writable ) and
+   talks to it through the file channel with a session token (
+   the lot 191 pattern ). The JPEG of the page rides a binary
+   sidecar of the request, the words of the answer ride the JSON.
+   The watchdog checks the child every three seconds: a violation
+   kills it and wakes onViolation, a quiet death wakes onDied and
+   the caller decides ( the respawn policy of the pool lands with
+   the lot 339 ). A worker that never starts throws and the
+   caller answers its honest dialog.
+   SPDX-License-Identifier: MIT. */
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data' show Uint8List;
+
+import 'package:lestang_outils/core/design_log.dart'
+    show designDebugLog;
+import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/core/workers.dart' show AppWorkers;
+
+import 'ocr_worker_protocol.dart';
+
+/// The timeout of one recognize call: the engine builds on the
+/// first ask ( seconds of session creation on the 31 Mio of the
+/// models ) and a dense page walks hundreds of crops, the cap
+/// stays generous.
+const Duration kOcrCallTimeout = Duration(seconds: 120);
+
+class OcrWorkerClient {
+  OcrWorkerClient._(this.process, this.workDir, this.token) {
+    Directory('$workDir/in').createSync(recursive: true);
+    Directory('$workDir/out').createSync(recursive: true);
+  }
+
+  final SandboxedProcess process;
+  final String workDir;
+
+  /// The session token, rides in every file name and is
+  /// validated in every response.
+  final String token;
+  int _id = 0;
+  Timer? _pollTimer;
+  Timer? _safety;
+  Timer? _watchdog;
+  StreamSubscription<FileSystemEvent>? _watch;
+  bool _watchOk = false;
+  bool _passQueued = false;
+  bool _fastPoll = false;
+  bool _dead = false;
+  final Map<int, Completer<Map<String, dynamic>>> _pending = {};
+
+  /// Called when the watchdog sees the child leave its
+  /// confinement: the client is already dead, the caller decides.
+  void Function(String message)? onViolation;
+
+  /// Called when the watchdog sees the child die: the caller
+  /// respawns or answers its fallback ( the lot 339 wires the
+  /// policy of the respawn ).
+  void Function()? onDied;
+
+  /// A dead client answers at once, no call ever writes into the
+  /// deleted working folder.
+  bool get dead => _dead;
+
+  /// Spawns the OCR worker inside the OS sandbox. Throws when no
+  /// confinement is available ( fail closed, the lot 191 stance
+  /// ): the caller answers its dialog and never walks the models
+  /// in the UI process.
+  static Future<OcrWorkerClient> start() async {
+    /* the working folder lives inside the profile folder of the
+       confinement container when the platform offers one, the
+       system temp answers the rest */
+    final basePath = await containerWorkDir() ?? Directory.systemTemp.path;
+    final workDir = await Directory(basePath).createTemp('lestang-ocr-');
+    final token = newSessionToken();
+    await hardenSandboxDir(workDir.path);
+    final profile = SandboxProfile.forCurrent(
+        workDir: workDir.path, readDirs: const []);
+    final proc = await SandboxedProcess.start(profile,
+        Platform.resolvedExecutable,
+        [kOcrWorkerArg, workDir.path, token]);
+    final client = OcrWorkerClient._(proc, workDir.path, token);
+    /* the status bar counts the worker processes ( lot 293 ) */
+    AppWorkers.processes++;
+    client._startWatch();
+    client._watchdog = Timer.periodic(
+        const Duration(seconds: 3), (_) => client._checkConfined());
+    return client;
+  }
+
+  /* the watch on the out/ folder carries the answers, the poll
+     stays the safety net of a missed event: it walks ONLY while
+     calls wait, an idle client wakes nothing but the watchdog (
+     the lot 229 + 206ter stance of the render client ) */
+  void _startWatch() {
+    try {
+      _watch = Directory('$workDir/out').watch().listen(
+          (_) => _wake(),
+          onError: (Object e) => _watchDown(e));
+      _watchOk = true;
+    } catch (e) {
+      _watchDown(e);
+    }
+  }
+
+  void _watchDown(Object e) {
+    _watchOk = false;
+    _watch?.cancel();
+    _watch = null;
+    designDebugLog('ocr worker: out watch down: $e, the poll '
+        'alone carries the answers');
+    _schedule();
+  }
+
+  void _wake() {
+    if (_dead || !_watchOk) return;
+    if (_passQueued) return;
+    _passQueued = true;
+    Timer(const Duration(milliseconds: 20), () {
+      _passQueued = false;
+      if (_dead) return;
+      _poll();
+    });
+  }
+
+  void _schedule() {
+    if (_dead) return;
+    if (_watchOk) {
+      final want = _pending.isNotEmpty;
+      if (want == (_safety?.isActive ?? false)) return;
+      _safety?.cancel();
+      _safety = null;
+      if (want) {
+        _safety = Timer.periodic(
+            const Duration(milliseconds: 500), (_) => _poll());
+      }
+      return;
+    }
+    /* a refused watch walks the old poll alone, fast while calls
+       wait, slow once idle */
+    final wantFast = _pending.isNotEmpty;
+    if (_pollTimer != null && wantFast == _fastPoll) return;
+    _pollTimer?.cancel();
+    _fastPoll = wantFast;
+    _pollTimer = Timer.periodic(
+        Duration(milliseconds: wantFast ? 20 : 500), (_) => _poll());
+  }
+
+  void _poll() {
+    final out = Directory('$workDir/out');
+    List<File> files;
+    try {
+      files = out.listSync().whereType<File>().toList();
+    } catch (_) {
+      return;
+    }
+    final prefix = 'res-$token-';
+    for (final f in files) {
+      try {
+        /* only the responses of this session are read, a planted
+           file is dropped without a look */
+        final name = f.path.split(RegExp(r'[\\/]')).last;
+        if (!name.startsWith(prefix)) {
+          f.deleteSync();
+          continue;
+        }
+        final r = parseResponse(f.readAsStringSync());
+        f.deleteSync();
+        if (r == null || r['token'] != token) continue;
+        final id = r['id'];
+        if (id is int) {
+          final c = _pending.remove(id);
+          c?.complete(r);
+        }
+      } catch (_) {
+        /* a half written response waits the next pass */
+      }
+    }
+    _schedule();
+  }
+
+  /* the watchdog of the lot 191: the child must stay inside its
+     job, a violation kills it, a quiet death wakes onDied */
+  Future<void> _checkConfined() async {
+    final pid = process.pid;
+    if (pid == null) return; /* spawned through Process.start */
+    final r = await checkSpawnedConfined(pid);
+    if (r == null) return;
+    if (r['alive'] != true) {
+      onDied?.call();
+      final exit = r['exitCode'];
+      await _die(exit is int ? 'worker died, exit $exit' : 'worker died');
+      return;
+    }
+    final inJob = r['inJob'] == true;
+    final integrity = r['integrity'] is int ? r['integrity'] as int : 0;
+    final appContainer = r['appContainer'];
+    if (inJob && (appContainer == true || integrity <= 0x1000)) {
+      return;
+    }
+    onViolation?.call('ocr worker pid $pid out of confinement '
+        '(inJob=$inJob integrity=$integrity '
+        'appContainer=$appContainer)');
+    await _die('sandbox violation');
+  }
+
+  Future<void> _die(String error) async {
+    designDebugLog('ocr worker: the client dies ($error)');
+    /* the last words of the child live in its working folder, the
+       client relays them before the folder leaves */
+    try {
+      final f = File('$workDir/worker-debug.log');
+      if (f.existsSync()) {
+        for (final line in f.readAsLinesSync()) {
+          if (line.trim().isNotEmpty) {
+            designDebugLog('ocr worker (dart): $line');
+          }
+        }
+      }
+    } catch (_) {
+      /* the relay never blocks the death */
+    }
+    _dead = true;
+    _watch?.cancel();
+    _safety?.cancel();
+    _pollTimer?.cancel();
+    _watchdog?.cancel();
+    _watch = null;
+    _safety = null;
+    _pollTimer = null;
+    _watchdog = null;
+    for (final c in _pending.values) {
+      c.complete({'ok': false, 'error': error});
+    }
+    _pending.clear();
+    AppWorkers.processes--;
+    if (AppWorkers.processes < 0) AppWorkers.processes = 0;
+    await process.kill();
+    try {
+      Directory(workDir).deleteSync(recursive: true);
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> _send(Map<String, dynamic> r,
+      {Duration timeout = const Duration(seconds: 60)}) {
+    if (_dead) {
+      return Future<Map<String, dynamic>>.value(
+          const <String, dynamic>{'ok': false, 'error': 'worker died'});
+    }
+    final id = ++_id;
+    r['id'] = id;
+    r['token'] = token;
+    /* the version of the channel rides every request */
+    r['v'] = channelProtocolVersion;
+    final c = Completer<Map<String, dynamic>>();
+    _pending[id] = c;
+    File('$workDir/in/${requestFileName(token, id)}')
+        .writeAsStringSync(encodeRequest(r));
+    _schedule();
+    return c.future.timeout(timeout);
+  }
+
+  /// Builds the engine of the worker ( the models, the dictionary,
+  /// the sessions ): true when the worker answers ready, false
+  /// answers the missing library or the broken asset and the
+  /// error rides the design log.
+  Future<bool> startEngine() async {
+    try {
+      final r = await _send(ocrStartCmd());
+      if (r['ok'] == true) return true;
+      designDebugLog('ocr worker: the engine refused to start: '
+          '${r['error']}');
+      return false;
+    } catch (e) {
+      designDebugLog('ocr worker: the start never answered: $e');
+      return false;
+    }
+  }
+
+  /// Recognizes the words of one page image ( the JPEG bytes the
+  /// render worker answered ), null when the worker refuses, dies
+  /// or stays mute: the caller answers its honest dialog.
+  Future<List<OcrWorkerWord>?> recognize(Uint8List jpeg) async {
+    if (_dead) return null;
+    final id = ++_id;
+    final r = ocrRecognizeCmd();
+    r['id'] = id;
+    r['token'] = token;
+    r['v'] = channelProtocolVersion;
+    /* the image lands in its sidecar BEFORE the request that
+       names it, the worker never reads a half written jpeg */
+    File('$workDir/in/${ocrRequestPayloadName(token, id)}')
+        .writeAsBytesSync(jpeg);
+    final c = Completer<Map<String, dynamic>>();
+    _pending[id] = c;
+    File('$workDir/in/${requestFileName(token, id)}')
+        .writeAsStringSync(encodeRequest(r));
+    _schedule();
+    try {
+      final res = await c.future.timeout(kOcrCallTimeout);
+      if (res['ok'] != true) {
+        designDebugLog('ocr worker: recognize refused: '
+            '${res['error']}');
+        return null;
+      }
+      final words = res['words'];
+      if (words is! List) return null;
+      final out = <OcrWorkerWord>[];
+      for (final w in words) {
+        if (w is Map<String, dynamic>) {
+          final one = OcrWorkerWord.fromMap(w);
+          if (one != null) out.add(one);
+        }
+      }
+      return out;
+    } catch (e) {
+      designDebugLog('ocr worker: recognize failed ( timeout of '
+          'the mute worker or dead worker ): $e');
+      return null;
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_watchdog == null &&
+        _watch == null &&
+        _safety == null &&
+        _pollTimer == null) {
+      return;
+    }
+    await _die('worker died');
+  }
+}

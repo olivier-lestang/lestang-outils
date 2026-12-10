@@ -35,6 +35,8 @@ import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
         spawnEditorWindow, spawnToolboxWindow;
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart';
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_main.dart'
+    show runOcrWorker;
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
@@ -112,6 +114,15 @@ Future<void> main(List<String> args) async {
      network access */
   if (netWorkerModeOf(args)) {
     await runNetWorker(args);
+    return;
+  }
+
+  /* lot 338b: the confined OCR worker, the same executable
+     relaunched with --ocr-worker, the pinned PP-OCRv6 models and
+     the onnxruntime run inside the OS sandbox and the UI process
+     keeps its memory flat */
+  if (args.contains('--ocr-worker')) {
+    await runOcrWorker(args);
     return;
   }
 
