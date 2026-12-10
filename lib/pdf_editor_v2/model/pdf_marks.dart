@@ -256,6 +256,12 @@ class PdfMarkModel {
      of the stamper ( pdfMarkContent walks the tests only ). */
   final int rotation;
 
+  /* lot 351: the opacity of the mark, 0..1: the export writes
+     it as /CA on the annotation and as an ExtGState on its
+     appearance, the import reads it back, 1.0 answers the plain
+     full paint of the marks of the old days */
+  final double opacity;
+
   /* lot 287: the metadata the export writes on the native
      annotation ( ISO 32000-1 ): the author /T, the creation and
      modification dates /CreationDate and /M ( UTC, the Z form ) */
@@ -284,6 +290,7 @@ class PdfMarkModel {
     this.color = 0xffdc2626,
     this.fontSize = 14,
     this.dashed = false,
+    this.opacity = 1.0,
     this.rotation = 0,
     this.author,
     this.created,
@@ -312,6 +319,7 @@ class PdfMarkModel {
         color: color,
         fontSize: fontSize,
         dashed: dashed ?? this.dashed,
+        opacity: opacity,
         rotation: rotation ?? this.rotation,
         author: author,
         created: created,
@@ -335,6 +343,7 @@ class PdfMarkModel {
         color: color ?? this.color,
         fontSize: fontSize ?? this.fontSize,
         dashed: dashed ?? this.dashed,
+        opacity: opacity,
         rotation: rotation,
         author: author,
         created: created,
@@ -408,6 +417,7 @@ class PdfMarkModel {
         color: color,
         fontSize: fontSize,
         dashed: dashed,
+        opacity: opacity,
         rotation: rotation,
         author: author,
         created: created,
@@ -466,6 +476,7 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     color: m.color,
     fontSize: m.fontSize,
     dashed: m.dashed,
+    opacity: m.opacity,
     rotation: m.rotation,
     author: m.author,
     created: m.created,
@@ -843,6 +854,7 @@ PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
     color: m.color,
     fontSize: m.fontSize,
     dashed: m.dashed,
+    opacity: m.opacity,
     rotation: m.rotation,
     author: m.author,
     created: m.created,
