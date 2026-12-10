@@ -112,8 +112,13 @@ void main() {
         closeTo(1 / (1 + exp(-2)), 1e-6));
   });
 
-  test('the dictionary parses one character per line ( lot 335 )', () {
-    expect(parseOcrDict('a\nb\r\nc\n\n'), ['a', 'b', 'c']);
+  test('the yml dictionary parses and the space closes it ( lot 337 )',
+      () {
+    const yml = 'PostProcess:\n  character_dict:\n  - a\n  - b\r\n'
+        '  - c\nNext:\n  x: 1';
+    expect(parseOcrYmlDict(yml), ['a', 'b', 'c']);
+    expect(loadRecDict(yml), ['a', 'b', 'c', ' ']);
+    expect(ctcGreedyDecode([1, 4], loadRecDict(yml)), 'a ');
   });
 
   test('the engine recognizes a page with a fake runner ( lot 335 )',
