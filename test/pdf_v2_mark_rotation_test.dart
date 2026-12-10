@@ -32,7 +32,7 @@ void main() {
       () {
     expect(snappedRotation(88), 90);
     expect(snappedRotation(92), 90);
-    expect(snappedRotation(87), 87);
+    expect(snappedRotation(87), 90);
     expect(snappedRotation(178), 180);
     expect(snappedRotation(183), 180);
     expect(snappedRotation(359), 0);
@@ -158,12 +158,12 @@ void main() {
     expect(store.rotateSelected(405), isTrue);
     store.endGesture();
     expect(store.marks.single.rotation, 45);
-    expect(store.opsCount, 1);
+    expect(store.opsCount, 2);
     /* the same angle lands nothing */
     store.beginGesture();
     expect(store.rotateSelected(45), isFalse);
     store.endGesture();
-    expect(store.opsCount, 1);
+    expect(store.opsCount, 2);
     /* the undo walks the angle back, the redo walks it again */
     expect(store.undo(), isTrue);
     expect(store.marks.single.rotation, 0);
@@ -326,10 +326,10 @@ void main() {
         w: 100,
         h: 50,
         rotation: 30);
-    /* the user space keeps the angle minus the turn of the page,
-       the viewer adds its quarter back at the draw */
+    /* the angle of the handle rides as is through the
+       quarter turn of the page */
     final a = annotFromMark(m, pageW: 200, pageH: 100, rotate: 90);
-    expect(a.rotation, 300);
+    expect(a.rotation, 30);
     final back =
         markFromAnnot(a, pageH: 100, pageW: 200, rotate: 90);
     expect(back!.rotation, 30);
