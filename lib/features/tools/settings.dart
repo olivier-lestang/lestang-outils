@@ -125,7 +125,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = Translator(widget.language);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
-            ok ? t('pdf-pages-defaut-ok') : t('pdf-pages-default-failed'))));
+            ok ? t('pdf-pages-default-ok') : t('pdf-pages-default-failed'))));
   }
 
   /* lot 185: reads the two registry keys and tells the verdict */
@@ -136,9 +136,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     final t = Translator(widget.language);
     final msg = state == PdfDefaultState.isDefault
-        ? t('pdf-defaut-ok')
+        ? t('pdf-default-ok')
         : state == PdfDefaultState.notDefault
-            ? t('pdf-defaut-ko')
+            ? t('pdf-default-ko')
             : t('pdf-default-unknown');
     await showDialog(
         context: context,

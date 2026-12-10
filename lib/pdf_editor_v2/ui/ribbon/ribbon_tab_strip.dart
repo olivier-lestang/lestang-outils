@@ -146,7 +146,7 @@ extension RibbonTabLabel on PdfRibbonTab {
       case PdfRibbonTab.convert:
         return 'pdf-tab-convert';
       case PdfRibbonTab.format:
-        return 'pdf-onglet-format';
+        return 'pdf-tab-format';
     }
   }
 }

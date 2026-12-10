@@ -601,7 +601,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
               _dropdown(
                   'sort',
                   _sort,
-                  {'date': t('sort-date'), 'alpha': t('trier-alpha')},
+                  {'date': t('sort-date'), 'alpha': t('sort-alpha')},
                   _setSort),
               _dropdown(
                   'display',

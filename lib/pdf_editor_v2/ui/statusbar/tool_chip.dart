@@ -40,7 +40,7 @@ String toolIconOf(String toolName) {
 String toolLabelKeyOf(String toolName) {
   switch (toolName) {
     case 'select':
-      return 'pdf-pages-outil-selection';
+      return 'pdf-pages-tool-selection';
     case 'hand':
       return 'pdf-pages-tool-freehand';
     case 'text':
@@ -48,9 +48,9 @@ String toolLabelKeyOf(String toolName) {
          answers the typewriter of the readers */
       return 'pdf-ribbon-typewriter';
     case 'rect':
-      return 'pdf-pages-outil-rectangle';
+      return 'pdf-pages-tool-rectangle';
     case 'ellipse':
-      return 'pdf-pages-outil-ellipse';
+      return 'pdf-pages-tool-ellipse';
     case 'line':
       return 'pdf-pages-tool-line';
     case 'arrow':
@@ -62,7 +62,7 @@ String toolLabelKeyOf(String toolName) {
     case 'redact':
       return 'pdf-pages-tool-redaction';
     default:
-      return 'pdf-pages-outil-selection';
+      return 'pdf-pages-tool-selection';
   }
 }
 

@@ -1520,7 +1520,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         builder: (dialog) => AlertDialog(
                 title: Text(t('pdf-pages-default')),
                 content: Text(done
-                    ? t('pdf-pages-defaut-ok')
+                    ? t('pdf-pages-default-ok')
                     : t('pdf-pages-default-failed')),
                 actions: [
                   FilledButton(
@@ -2556,9 +2556,9 @@ String markToolKey(PdfMarkType type) {
          the text box key waits for the real zone tool */
       return 'pdf-ribbon-typewriter';
     case PdfMarkType.rect:
-      return 'pdf-pages-outil-rectangle';
+      return 'pdf-pages-tool-rectangle';
     case PdfMarkType.ellipse:
-      return 'pdf-pages-outil-ellipse';
+      return 'pdf-pages-tool-ellipse';
     case PdfMarkType.line:
       return 'pdf-pages-tool-line';
     case PdfMarkType.arrow:
@@ -2575,7 +2575,7 @@ String markToolKey(PdfMarkType type) {
     case PdfMarkType.cloud:
       return 'pdf-tool-cloud';
     case PdfMarkType.polygon:
-      return 'pdf-outil-poly';
+      return 'pdf-tool-polygon';
   }
 }
 

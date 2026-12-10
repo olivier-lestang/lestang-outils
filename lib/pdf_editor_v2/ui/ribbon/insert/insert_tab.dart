@@ -11,7 +11,7 @@ RibbonTabSpec insertTabSpec() => const RibbonTabSpec(
       tab: PdfRibbonTab.insert,
       categories: [
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-pages',
+            labelKey: 'pdf-group-pages',
             priority: 5,
             buttons: [
               insertFromFile,
@@ -19,11 +19,11 @@ RibbonTabSpec insertTabSpec() => const RibbonTabSpec(
               insertClipboard
             ]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-images',
+            labelKey: 'pdf-group-images',
             priority: 4,
             buttons: [insertImageFromFile, insertImageClipboard]),
         RibbonCategorySpec(
-            labelKey: 'pdf-groupe-annotations',
+            labelKey: 'pdf-group-annotations',
             priority: 2,
             buttons: [insertStamp]),
         RibbonCategorySpec(

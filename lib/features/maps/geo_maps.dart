@@ -2541,7 +2541,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     String callingCodes(db.Country c) => c.callingCodes.join(' ');
     final fields = <String, String Function(db.Country)>{
       'country-name': text,
-      'pays-population': (c) =>
+      'country-population': (c) =>
           c.population == null ? '-' : formatInt(c.population!, widget.translator.language),
       'country-languages': langs,
       'country-currencies': currencies,

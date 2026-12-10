@@ -333,7 +333,7 @@ class _VerbCardState extends State<_VerbCard> {
       final saved = await saveBytes('${_withoutSe(v)}.pdf', bytes);
       if (saved && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t('verbe-pdf-ok'))));
+            SnackBar(content: Text(t('verb-pdf-ok'))));
       }
     } catch (e) {
       if (mounted) {
