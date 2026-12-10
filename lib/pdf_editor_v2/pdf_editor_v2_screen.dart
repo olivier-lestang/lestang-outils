@@ -604,6 +604,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             color: (m['c'] as num?)?.toInt() ?? 0xffdc2626,
             fontSize: (m['fs'] as num?)?.toDouble() ?? 14,
             dashed: m['d'] == 1,
+            /* lot 340: the angle of the rotation handle rides
+               along, the annots of the wild writers answer 0 */
+            rotation: (m['rot'] as num?)?.toInt() ?? 0,
             /* lot 312: the styled fragments of the imported
                typewriter ride along, a broken list answers the
                plain words */
@@ -2356,6 +2359,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       onTextAt: (x, y, w, h) {},
       onEditText: () {},
       onResizeSelected: (x, y, w, h, pts) {},
+      onRotateSelected: (deg) {},
       onCommitText: (_) {},
       onOpenMarkInfo: () {},
       onGestureStart: () {},
@@ -2459,6 +2463,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         onEditText: () => _signals.editingText.value = true,
         onResizeSelected: (x, y, w, h, pts) {
           d.marks.resizeSelected(x, y, w, h, pts);
+          _notifyMarks();
+        },
+        /* lot 340: the rotation handle walks the angle of the
+           selected frame, one undo op per gesture */
+        onRotateSelected: (deg) {
+          d.marks.rotateSelected(deg);
           _notifyMarks();
         },
         /* lot 298: the drag of a move or a grab handle brackets

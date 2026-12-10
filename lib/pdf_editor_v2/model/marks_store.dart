@@ -275,6 +275,7 @@ class MarksStore {
         color: c.color,
         fontSize: c.fontSize,
         dashed: c.dashed,
+        rotation: c.rotation,
         runs: List.of(c.runs),
       ));
       kids.add(_MarkOp.add(_marks.length - 1, _marks.last));
@@ -313,6 +314,7 @@ class MarksStore {
       color: m.color,
       fontSize: m.fontSize,
       dashed: m.dashed,
+      rotation: m.rotation,
       runs: m.runs,
       author: author.isEmpty ? m.author : author,
       created: m.created ?? now,
@@ -454,10 +456,44 @@ class MarksStore {
       w: w,
       h: h,
       points: points,
+      rotation: m.rotation,
       text: m.text,
       color: m.color,
       fontSize: m.fontSize,
       dashed: m.dashed,
+      runs: m.runs,
+      author: m.author,
+      created: m.created,
+      modified: pdfAnnotDateTz(DateTime.now()),
+    );
+    _pushChange(_selected, m);
+    return true;
+  }
+
+  /// Lot 340: replaces the angle of the rotation handle of the
+  /// selected mark ( whole degrees 0..359, the upright frame
+  /// never moves ), refreshes its modification date. The drag of
+  /// the handle brackets itself the way the resize does (
+  /// [beginGesture] then [endGesture] ), one undo op lands per
+  /// gesture, never one per degree.
+  bool rotateSelected(int degrees) {
+    if (_selected < 0 || _selected >= _marks.length) return false;
+    final m = _marks[_selected];
+    final rot = norm360(degrees);
+    if (rot == m.rotation) return false;
+    _marks[_selected] = PdfMarkModel(
+      type: m.type,
+      page: m.page,
+      x: m.x,
+      y: m.y,
+      w: m.w,
+      h: m.h,
+      points: m.points,
+      text: m.text,
+      color: m.color,
+      fontSize: m.fontSize,
+      dashed: m.dashed,
+      rotation: rot,
       runs: m.runs,
       author: m.author,
       created: m.created,
@@ -507,6 +543,7 @@ class MarksStore {
       color: m.color,
       fontSize: m.fontSize,
       dashed: m.dashed,
+      rotation: m.rotation,
       runs: text == m.text
           ? m.runs
           : normalizeRuns(runsMergedIntoText(
@@ -548,6 +585,7 @@ class MarksStore {
       fontSize: m.fontSize,
       dashed: m.dashed,
       runs: normalizeRuns(runs),
+      rotation: m.rotation,
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
@@ -603,6 +641,7 @@ class MarksStore {
         color: mk.color,
         fontSize: mk.fontSize,
         dashed: mk.dashed,
+        rotation: mk.rotation,
         runs: List.of(mk.runs),
         author: mk.author,
         created: mk.created,

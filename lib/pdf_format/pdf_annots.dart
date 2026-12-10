@@ -12,6 +12,7 @@
    Standard(s): ISO 32000 (PDF), the /Annots arrays of pages.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:math' show Random;
 
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
@@ -163,6 +164,15 @@ class PdfAnnot {
      /Contents and /RC tell the same words to the readers. */
   final List<Map<String, dynamic>>? runs;
 
+  /* lot 340: /Rotation of the framed annotations ( the key Foxit
+     and PDF-XChange write, Adobe answers /Rotate on its
+     squares ), whole degrees clockwise on the rendered page.
+     Zero writes nothing: the readers draw the appearance stream
+     as it lies, the stamper bakes the angle into the /AP, the
+     key only tells the other editors the angle their handles
+     read back. */
+  final int rotation;
+
   const PdfAnnot({
     required this.subtype,
     required this.page,
@@ -188,6 +198,7 @@ class PdfAnnot {
     this.lineEnds,
     this.intent,
     this.runs,
+    this.rotation = 0,
   });
 
   /// The JSON map of the annotation ( the session of the editor,
@@ -217,6 +228,7 @@ class PdfAnnot {
         'lineEnds': lineEnds,
         'intent': intent,
         'runs': runs,
+        'rotation': rotation,
       };
 
   /// The annotation back from its map, null when the subtype or the
@@ -319,6 +331,8 @@ class PdfAnnot {
       lineEnds: strs(m['lineEnds']),
       intent: m['intent'] is String ? m['intent'] as String : null,
       runs: runMaps(m['runs']),
+      rotation:
+          m['rotation'] is num ? _normDeg(m['rotation'] as num) : 0,
     );
   }
 }
@@ -424,6 +438,12 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     line: nums(d['L']),
     lineEnds: _namesOf(d['LE']),
     intent: pdfNameOf(d['IT'])?.replaceFirst('/', ''),
+    /* lot 340: /Rotation ( Foxit, PDF-XChange ) comes first, the
+       /Rotate Adobe stamps on its squares answers when it is
+       absent, the fractionary angles of PXC round to the degree */
+    rotation: d['Rotation'] is num
+        ? _normDeg(d['Rotation'] as num)
+        : (d['Rotate'] is num ? _normDeg(d['Rotate'] as num) : 0),
   );
 }
 
@@ -431,6 +451,74 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
 /// keep four decimals.
 String pdfNum(num v) =>
     v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(4);
+
+/* Lot 340: any angle to its whole degrees 0..359, the fractionary
+   /Rotation of the wild writers rounds to the nearest degree, the
+   file never carries a negative nor a 360. */
+int _normDeg(num v) => ((v.round() % 360) + 360) % 360;
+
+/* Lot 340: the upright frame centred on the axis aligned box of a
+   turned object. The widths solve the two equations of the turn
+   ( the sides of the bounding box of a rotation read the cosines
+   and the sines of the angle ), the corners stay on the centre.
+   The 45 degree turns own one degree of freedom ( the cosines and
+   the sines weigh the same, every pair of widths answers ), the
+   square takes the place; a broken box falls back on the axis
+   aligned one, the object never dies. The frame is agnostic of
+   the axis direction, the display ( y down ) and the user space
+   ( y up ) read the same numbers. */
+List<double> unrotatedFrameOf(List<double> aabb, int rotation) {
+  final w1 = aabb[2] - aabb[0];
+  final h1 = aabb[3] - aabb[1];
+  final cx = (aabb[0] + aabb[2]) / 2;
+  final cy = (aabb[1] + aabb[3]) / 2;
+  final r = _normDeg(rotation);
+  if (r == 0 || w1 <= 0 || h1 <= 0) {
+    return [aabb[0], aabb[1], w1, h1];
+  }
+  final a = r * math.pi / 180;
+  final c = math.cos(a).abs();
+  final s = math.sin(a).abs();
+  final d = c * c - s * s;
+  double w0;
+  double h0;
+  if (d.abs() < 0.02) {
+    w0 = h0 = (w1 + h1) / (2 * (c + s));
+  } else {
+    w0 = (w1 * c - h1 * s) / d;
+    h0 = (h1 * c - w1 * s) / d;
+  }
+  if (w0 <= 0 || h0 <= 0) {
+    w0 = w1;
+    h0 = h1;
+  }
+  /* the numbers cut at six decimals: the floats of the turns
+     never leak their dust into the stream of the file */
+  double cut(double v) => (v * 1000000).round() / 1000000;
+  w0 = cut(w0);
+  h0 = cut(h0);
+  return [cut(cx - w0 / 2), cut(cy - h0 / 2), w0, h0];
+}
+
+/* Lot 340: the cm that turns the upright frame back around the
+   centre ( cx, cy ) of its axis aligned box: the whole degrees
+   walk clockwise on the rendered page, the y up frame of the
+   file reads them as the negative trigonometric angle. The six
+   coefficients cut at six decimals: the quarter turns answer
+   the plain integers of the editors, pdfNum never writes a
+   minus zero. */
+List<double> bakedRotationMatrix(int rotation, double cx, double cy) {
+  final r = _normDeg(rotation);
+  final a = r * math.pi / 180;
+  double cut(double v) => (v * 1000000).round() / 1000000;
+  final A = cut(math.cos(a));
+  final B = cut(-math.sin(a));
+  final C = cut(math.sin(a));
+  final D = cut(math.cos(a));
+  final e = cut(cx - (A * cx + C * cy));
+  final f = cut(cy - (B * cx + D * cy));
+  return [A, B, C, D, e, f];
+}
 
 /// One unique annotation name ( /NM ): a random UUID v4, the
 /// 8-4-4-4-12 hex form the readers expect.
@@ -571,6 +659,11 @@ String annotObjectToPdf(PdfAnnot a,
       '${pdfAnnotSubtypeName(a.subtype)} '
       '/Rect [ ${pdfNum(l)} ${pdfNum(b)} ${pdfNum(rr)} ${pdfNum(t)} ] '
       '/F ${a.flags} /P $pageNum 0 R');
+  if (a.rotation != 0) {
+    /* lot 340: the angle of the rotation handle rides as
+       /Rotation, the other editors read it back */
+    buf.write(' /Rotation ${_normDeg(a.rotation)}');
+  }
   if (a.contents.isNotEmpty) {
     /* lot 304: the PDF text strings travel as the spec asks,
        the UTF-16BE with its BOM when the words leave the ASCII */
@@ -678,12 +771,31 @@ List<double> _defaultColor(PdfAnnotSubtype s) {
 String buildAppearanceObject(PdfAnnot a,
     {Map<String, int> fontNums = const {}}) {
   final r = a.rect;
-  final l = r[0] < r[2] ? r[0] : r[2];
-  final b = r[1] < r[3] ? r[1] : r[3];
-  final rr = r[0] > r[2] ? r[0] : r[2];
-  final t = r[1] > r[3] ? r[1] : r[3];
-  final w = rr - l;
-  final h = t - b;
+  final bl = r[0] < r[2] ? r[0] : r[2];
+  final bb = r[1] < r[3] ? r[1] : r[3];
+  final brr = r[0] > r[2] ? r[0] : r[2];
+  final bt = r[1] > r[3] ? r[1] : r[3];
+  /* lot 340: the angle of the handle bakes into the stream. The
+     body below draws in the upright frame of the object ( the
+     solved frame of [unrotatedFrameOf], centred on the axis
+     aligned /Rect ), the cm turns it around the centre: the
+     quarter turns answer the integer coefficients of the
+     editors, the other angles keep their four decimals. Without
+     an angle the body draws exactly as before, the readers never
+     applied /Rotation to a rendered appearance. */
+  final rot = _normDeg(a.rotation);
+  final u = rot == 0 ? null : unrotatedFrameOf([bl, bb, brr, bt], rot);
+  var l = bl, b = bb, rr = brr, t = bt;
+  var w = rr - l;
+  var h = t - b;
+  if (u != null) {
+    l = u[0];
+    b = u[1];
+    w = u[2];
+    h = u[3];
+    rr = l + w;
+    t = b + h;
+  }
   final c = a.color ?? _defaultColor(a.subtype);
   final cr = pdfNum(c[0]);
   final cg = pdfNum(c[1]);
@@ -825,9 +937,15 @@ String buildAppearanceObject(PdfAnnot a,
       body = '';
       break;
   }
+  if (u != null) {
+    final cx = (bl + brr) / 2;
+    final cy = (bb + bt) / 2;
+    final m = bakedRotationMatrix(rot, cx, cy);
+    body = 'q ${m.map(pdfNum).join(' ')} cm $body Q';
+  }
   final data = utf8.encode(body);
   final head = '<< /Type /XObject /Subtype /Form '
-      '/BBox [ ${pdfNum(l)} ${pdfNum(b)} ${pdfNum(rr)} ${pdfNum(t)} ] '
+      '/BBox [ ${pdfNum(bl)} ${pdfNum(bb)} ${pdfNum(brr)} ${pdfNum(bt)} ] '
       '/Resources $resources /Length ${data.length} >>'
       '\nstream\n';
   return '$head$body\nendstream';

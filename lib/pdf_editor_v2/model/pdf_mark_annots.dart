@@ -133,8 +133,13 @@ PdfAnnot annotFromMark(
   if (r != 0 && r % 90 == 0 && pageW > 0 && pageH > 0) {
     final userW = r == 90 || r == 270 ? pageH : pageW;
     final userH = r == 90 || r == 270 ? pageW : pageH;
+    /* lot 340: the quarter turn of the page walks the frame and
+       the angle together: the display angle lands as r - turn in
+       the user space, the viewer adds its quarter back at the
+       draw */
     return _annotFromMark(
-        turnMark(m, (4 - r ~/ 90) % 4, pageW, pageH),
+        turnMark(m, (4 - r ~/ 90) % 4, pageW, pageH)
+            .withBox(rotation: norm360(m.rotation - r)),
         pageW: userW,
         pageH: userH,
         meta: meta,
@@ -169,12 +174,25 @@ PdfAnnot _annotFromMark(
         for (var i = 0; i + 1 < flat.length; i += 2)
           ...[flat[i] + ox, flat[i + 1] + oy],
       ];
-  final rect = toUser([
-    m.x,
-    flipY(m.y + m.h, pageH),
-    m.x + m.w,
-    flipY(m.y, pageH),
-  ]);
+  /* lot 340: the turned frames answer the axis aligned box of
+     their rotated corners as /Rect, the upright frame rides
+     inside the appearance of the stamper */
+  final turned = m.rotation != 0 && markRotatable(m.type);
+  List<double> markRect(PdfMarkModel mk) {
+    if (mk.rotation != 0 && markRotatable(mk.type)) {
+      final bb = markAabb(mk);
+      return toUser(
+          [bb[0], flipY(bb[3], pageH), bb[2], flipY(bb[1], pageH)]);
+    }
+    return toUser([
+      mk.x,
+      flipY(mk.y + mk.h, pageH),
+      mk.x + mk.w,
+      flipY(mk.y, pageH),
+    ]);
+  }
+
+  final rect = markRect(m);
   PdfAnnot base(
     PdfAnnotSubtype st, {
     List<double>? rectOverride,
@@ -221,6 +239,7 @@ PdfAnnot _annotFromMark(
               : null),
       color: color,
       flags: 4,
+      rotation: turned ? m.rotation : 0,
       quadPoints: quadPoints,
       vertices: vertices,
       inkList: inkList,
@@ -234,12 +253,7 @@ PdfAnnot _annotFromMark(
       final tw = m.w < 40 ? 40 : m.w;
       final th = m.h < m.fontSize * 1.35 ? m.fontSize * 1.35 : m.h;
       return base(PdfAnnotSubtype.freeText,
-          rectOverride: toUser([
-            m.x,
-            flipY(m.y + th, pageH),
-            m.x + tw,
-            flipY(m.y, pageH),
-          ]),
+          rectOverride: markRect(m.withBox(w: tw, h: th)),
           /* lot 312: the plain words stay the /Contents, the runs
              answer the styles only, an empty text with runs never
              writes a silent annotation */
@@ -312,7 +326,12 @@ PdfMarkModel? markFromAnnot(PdfAnnot a,
   final userH = r == 90 || r == 270 ? pageW : pageH;
   final m = _markFromAnnot(a, pageH: userH, origin: origin);
   if (m == null) return null;
-  return turnMark(m, r ~/ 90, userW, userH);
+  final turned = turnMark(m, r ~/ 90, userW, userH);
+  /* lot 340: the display angle adds the quarter of the page back,
+     the user space stored it minus the turn */
+  return turned.rotation == 0
+      ? turned
+      : turned.withBox(rotation: norm360(turned.rotation + r));
 }
 
 PdfMarkModel? _markFromAnnot(PdfAnnot a,
@@ -330,6 +349,24 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
   final y = flipY(a.rect[3], pageH) + oy;
   final w = a.rect[2] - a.rect[0];
   final h = a.rect[3] - a.rect[1];
+  /* lot 340: the /Rotation ( ours, the one of Foxit, the /Rotate
+     of Adobe ) rides back as the angle of the handle, the
+     upright frame solves centred on the box of the file; the
+     kinds without a frame keep their plain box, an angle of the
+     wild writers never breaks them */
+  final framed = a.subtype == PdfAnnotSubtype.freeText ||
+      a.subtype == PdfAnnotSubtype.square ||
+      a.subtype == PdfAnnotSubtype.circle ||
+      a.subtype == PdfAnnotSubtype.stamp;
+  final rot = a.rotation == 0 || !framed ? 0 : norm360(a.rotation);
+  var fx = x, fy = y, fw = w, fh = h;
+  if (rot != 0) {
+    final u = unrotatedFrameOf([x, y, x + w, y + h], rot);
+    fx = u[0];
+    fy = u[1];
+    fw = u[2];
+    fh = u[3];
+  }
   var color = 0xffdc2626;
   final c = a.color;
   if (c != null && c.length == 3) {
@@ -346,10 +383,11 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
       PdfMarkModel(
         type: type,
         page: a.page,
-        x: x,
-        y: y,
-        w: w,
-        h: h,
+        x: fx,
+        y: fy,
+        w: fw,
+        h: fh,
+        rotation: rot,
         points: points,
         text: text,
         color: color,
@@ -494,6 +532,7 @@ List<Map<String, dynamic>> importAnnotsTask(
         'a': m.author,
         'cr': m.created,
         'mo': m.modified,
+        'rot': m.rotation,
         /* lot 312: the styled fragments of the typewriter ride as
            plain maps, the isolate of the import hands them to the
            screen */
