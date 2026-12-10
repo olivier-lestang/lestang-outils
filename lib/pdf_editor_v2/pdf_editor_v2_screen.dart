@@ -1860,24 +1860,26 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     var failed = false;
     final texts = <String>[];
     try {
-      /* lot 339: the renders and the recognizes walk CONCURRENT,
-         the pool dispatches one page per worker, the order of the
-         answer follows the order of the pages */
-      final jpegs = await Future.wait(
-          [for (final p in pages) client.renderJpeg(d.path, p, 2.0)]);
-      final answers = await Future.wait([
-        for (var i = 0; i < pages.length; i++)
-          jpegs[i] == null
-              ? Future<List<OcrWorkerWord>?>.value(const [])
-              : ocr.recognize(jpegs[i]!).then((words) {
-                  if (words != null && words.isNotEmpty) {
-                    pdfViewLog(
-                        'v2 ocr page ${pages[i]}: ${words.length} words');
-                  }
-                  return words;
-                }),
-      ]);
-      for (final words in answers) {
+      /* lot 341: the render worker cooks one page at a time, the
+         recognizes leave AS EACH jpeg answers: the pool chews
+         the pages already rendered while the render worker
+         produces the next one, the wall time of a walk reads
+         like the longest of the two lines, not their sum. The
+         order of the answers follows the order of the pages, a
+         page without its render never asks the pool */
+      final answers = <Future<List<OcrWorkerWord>?>>[];
+      for (final p in pages) {
+        final jpeg = await client.renderJpeg(d.path, p, 2.0);
+        if (jpeg == null) continue;
+        answers.add(ocr.recognize(jpeg).then((words) {
+          if (words != null && words.isNotEmpty) {
+            pdfViewLog('v2 ocr page $p: ${words.length} words');
+          }
+          return words;
+        }));
+      }
+      final done = await Future.wait(answers);
+      for (final words in done) {
         if (words == null) {
           failed = true;
           break;
