@@ -264,7 +264,8 @@ void main() {
         ['pdf-group-defaults', 'pdf-group-object']);
     expect(
         object.categories[1].buttons.map((b) => b.id).toList(),
-        ['b_borderColor', 'b_fillColor', 'b_objRotateL', 'b_objRotate']);
+        ['b_borderColor', 'b_fillColor', 'b_objRotateL', 'b_objRotate',
+            'b_opacity']);
     expect(object.categories[0].priority, 2);
     expect(object.categories[1].priority, 1);
     /* a text answers Police, Paragraphe, Alignement, the Par
@@ -279,7 +280,7 @@ void main() {
     expect(text.categories[1].buttons.map((b) => b.id).toList(),
         ['b_bold', 'b_italic']);
     expect(text.categories[2].buttons.map((b) => b.id).toList(),
-        ['b_lineSpacing']);
+        ['b_lineSpacing', 'b_opacity']);
     expect(text.categories[3].buttons.map((b) => b.id).toList(),
         ['b_alignL', 'b_alignC', 'b_alignR']);
   });
