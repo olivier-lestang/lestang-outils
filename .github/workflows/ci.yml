@@ -11,9 +11,9 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291 and 311-342
+    # the working branches of the lots 287-291 and 311-343
     # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation]
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol]
   pull_request:
     branches: [main]
 
