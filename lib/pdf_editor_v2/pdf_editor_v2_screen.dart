@@ -7,6 +7,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -16,6 +17,7 @@ import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey,
         rootBundle;
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' show decodeJpeg;
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytesAs;
 import 'package:lestang_outils/core/l10n.dart';
@@ -34,6 +36,12 @@ import 'package:lestang_outils/pdf_editor_v2/model/mark_runs.dart'
     show runsFromMaps;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_dict.dart'
+    show parseOcrDict;
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_engine.dart'
+    show OcrEngine;
+import 'package:lestang_outils/pdf_editor_v2/ocr/ppocrv6.dart'
+    show ppocrv6DictAsset;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show compressPdfTask, readPageOrigins, readPageRotations,
         stampAnnotsSaveTask, stampSaveInfoTask;
@@ -984,6 +992,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       case 'b_railV':
         toggleRail();
         break;
+      /* lot 335: the OCR of the convert tab rides the pure Dart
+         pipeline of the ocr module, the bundled PP-OCRv6 models
+         answer from the lot 335b */
+      case 'b_ocr':
+        unawaited(_runOcr());
+        break;
       default:
         pdfViewLog('v2: command $command not wired yet');
     }
@@ -1803,6 +1817,72 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       }
     } catch (e) {
       pdfViewLog('v2 exportJpeg failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /* lot 335: the OCR walk of the convert tab ( b_ocr ). The tiles
+     the rail selected answer, the page on stage otherwise: every
+     page renders through the worker at 144 dpi and the pure Dart
+     pipeline ( prep, boxes, CTC ) decodes it. Until the lot 335b
+     bundles the PP-OCRv6 models the walk answers honestly: a
+     dialog says the models are missing, no word is faked. */
+  Future<void> _runOcr() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final client = await _ensureClient();
+    if (client == null) return;
+    final t = widget.translator;
+    final pages = <int>[
+      if (_tilesSelected(d))
+        for (var i = 0; i < d.sel.length; i++)
+          if (d.sel[i]) i + 1
+      else
+        d.currentPage,
+    ];
+    setState(() => _busy = true);
+    try {
+      var dict = const <String>[];
+      try {
+        final data = await rootBundle.load(ppocrv6DictAsset);
+        dict = parseOcrDict(utf8.decode(data.buffer.asUint8List(
+            data.offsetInBytes, data.lengthInBytes)));
+      } catch (_) {
+        /* the dictionary lands with the models of the lot 335b */
+      }
+      /* lot 335: no ONNX runner yet, the engine reports the models
+         missing instead of faking words */
+      final engine = OcrEngine(runner: null, dict: dict);
+      for (final p in pages) {
+        final jpeg = await client.renderJpeg(d.path, p, 2.0);
+        if (jpeg == null) continue;
+        final page = decodeJpeg(jpeg);
+        if (page == null) continue;
+        final res = await engine.recognize(page);
+        if (!res.modelsReady) {
+          pdfViewLog('v2 ocr: the PP-OCRv6 models are not bundled');
+          if (mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (dialog) => AlertDialog(
+                title: Text(t('pdf-ribbon-recognize-text')),
+                content: Text(t('pdf-ocr-models-missing')),
+                actions: [
+                  FilledButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: Text(t('yes')),
+                  ),
+                ],
+              ),
+            );
+          }
+          return;
+        }
+        pdfViewLog('v2 ocr page \$p: \${res.words.length} words');
+      }
+    } catch (e) {
+      pdfViewLog('v2 ocr failed: \$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

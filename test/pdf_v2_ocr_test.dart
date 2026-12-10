@@ -1,0 +1,141 @@
+/* Lot 335: the tests of the pure Dart PP-OCRv6 pipeline of the
+   b_ocr button: the prep geometry, the detection boxes, the CTC
+   decode, the dictionary and the engine end to end with a fake
+   runner. SPDX-License-Identifier: MIT. */
+import 'dart:math' show exp;
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart';
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_ctc.dart';
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_det_post.dart';
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_dict.dart';
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_engine.dart';
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_image_prep.dart';
+
+Img _solid(int w, int h, int r, int g, int b) {
+  final img = Img(width: w, height: h);
+  final c = ColorRgb8(r, g, b);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      img.setPixel(x, y, c);
+    }
+  }
+  return img;
+}
+
+class _FakeRunner implements OcrModelRunner {
+  @override
+  Future<Float32List> runDet(PrepInput input) async {
+    final w = input.width;
+    final h = input.height;
+    final prob = Float32List(w * h);
+    for (var y = 100; y < 150; y++) {
+      for (var x = 100; x < 200; x++) {
+        prob[y * w + x] = 0.9;
+      }
+    }
+    return prob;
+  }
+
+  @override
+  Future<RecLogits> runRec(PrepInput input) async {
+    const steps = 4, classes = 3;
+    final data = Float32List(steps * classes);
+    data[1] = 5.0; /* step 0 answers class 1, the 'h' of the dict */
+    data[2 * classes + 2] = 5.0; /* step 2 answers class 2, the 'i' */
+    return (data: data, steps: steps, classes: classes);
+  }
+}
+
+void main() {
+  test('the detection prep letterboxes and normalizes ( lot 335 )', () {
+    final page = _solid(100, 50, 255, 255, 255);
+    final prep = prepDetInput(page, maxSide: 64, multiple: 32);
+    expect(prep.width, 64);
+    expect(prep.height, 32);
+    expect(prep.ratio, closeTo(0.64, 1e-9));
+    expect(prep.data.length, 3 * 64 * 32);
+    /* a white pixel normalizes to ( 1 - mean ) / std, per channel */
+    expect(prep.data[0], closeTo((1.0 - 0.485) / 0.229, 1e-4));
+    expect(prep.data[64 * 32], closeTo((1.0 - 0.456) / 0.224, 1e-4));
+    expect(prep.data[2 * 64 * 32], closeTo((1.0 - 0.406) / 0.225, 1e-4));
+  });
+
+  test('the recognition prep keeps the aspect and the bound '
+      '( lot 335 )', () {
+    final rec = prepRecInput(_solid(200, 40, 0, 0, 0),
+        height: 48, maxWidth: 320);
+    expect(rec.height, 48);
+    expect(rec.width, 240);
+    expect(rec.data.length, 3 * 240 * 48);
+    final wide = prepRecInput(_solid(2000, 40, 0, 0, 0),
+        height: 48, maxWidth: 320);
+    expect(wide.width, 320);
+  });
+
+  test('the probability map answers its boxes in reading order '
+      '( lot 335 )', () {
+    const w = 12, h = 12;
+    final map = Float32List(w * h);
+    for (var y = 3; y <= 5; y++) {
+      for (var x = 2; x <= 5; x++) {
+        map[y * w + x] = 0.9;
+      }
+    }
+    for (var y = 8; y <= 10; y++) {
+      for (var x = 8; x <= 10; x++) {
+        map[y * w + x] = 0.8;
+      }
+    }
+    map[0] = 0.9; /* a 1x1 component drops below the min side */
+    final boxes = boxesFromProbMap(map, w, h);
+    expect(boxes.length, 2);
+    expect(boxes[0].y, lessThan(boxes[1].y));
+    /* the unclip grows the first box past its raw 4x3 */
+    expect(boxes[0].x, lessThan(2));
+    expect(boxes[0].w, greaterThan(4));
+    expect(boxes[0].score, closeTo(0.9, 1e-6));
+  });
+
+  test('the CTC decode collapses the repeats and drops the blank '
+      '( lot 335 )', () {
+    const dict = ['a', 'b', 'c'];
+    expect(ctcGreedyDecode([1, 1, 0, 2, 2, 3], dict), 'abc');
+    expect(ctcGreedyDecode([1, 0, 1], dict), 'aa');
+    expect(ctcGreedyDecode([0, 0], dict), '');
+    expect(ctcGreedyDecode([9], dict), '');
+    expect(
+        argmaxPerStep(Float32List.fromList([0, 5, 1, 3, 0, 0]), 2, 3),
+        [1, 0]);
+    expect(maxSoftmax(Float32List.fromList([0, 2]), 2),
+        closeTo(1 / (1 + exp(-2)), 1e-6));
+  });
+
+  test('the dictionary parses one character per line ( lot 335 )', () {
+    expect(parseOcrDict('a\nb\r\nc\n\n'), ['a', 'b', 'c']);
+  });
+
+  test('the engine recognizes a page with a fake runner ( lot 335 )',
+      () async {
+    final page = _solid(64, 64, 0, 0, 0);
+    final engine =
+        OcrEngine(runner: _FakeRunner(), dict: const ['h', 'i']);
+    expect(engine.modelsReady, isTrue);
+    final res = await engine.recognize(page);
+    expect(res.modelsReady, isTrue);
+    expect(res.words.length, 1);
+    expect(res.words[0].text, 'hi');
+    expect(res.words[0].score, greaterThan(0.5));
+    expect(res.words[0].box.w, greaterThan(0));
+  });
+
+  test('without models the engine answers honestly ( lot 335 )',
+      () async {
+    final engine = OcrEngine(runner: null, dict: const ['h']);
+    expect(engine.modelsReady, isFalse);
+    final res = await engine.recognize(_solid(32, 32, 0, 0, 0));
+    expect(res.modelsReady, isFalse);
+    expect(res.words, isEmpty);
+  });
+}

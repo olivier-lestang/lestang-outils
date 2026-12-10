@@ -231,6 +231,7 @@
   "pdf-ribbon-convert-jpeg": "Convert to JPEG",
   "pdf-ribbon-reduce-size": "Reduce Size",
   "pdf-ribbon-recognize-text": "Recognize Text",
+  "pdf-ocr-models-missing": "The PP-OCRv6 OCR models are not bundled in this build yet.",
   "pdf-ribbon-set-default": "Set as Default",
   "pdf-ribbon-search": "Find",
   "pdf-ribbon-replace": "Replace",
