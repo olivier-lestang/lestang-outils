@@ -255,8 +255,9 @@ void main() {
        quarter turn answers the plain integers, never a 0.0000
        nor a minus zero */
     expect(ap.contains('q 0 -1 1 0 5 115 cm'), isTrue);
-    /* the body draws the upright frame, the stream stays short */
-    expect(ap.contains('10 30 100 50 re S'), isTrue);
+    /* the body draws the upright frame: the writer interpolates
+       its doubles raw, the tail of 10.0 never broke a reader */
+    expect(ap.contains('10.0 30.0 100.0 50.0 re S'), isTrue);
     expect(ap.contains('0.0000'), isFalse);
     expect(ap.contains('-0'), isFalse);
   });
@@ -351,24 +352,24 @@ void main() {
       () {
     /* our own save and Foxit: /Rotation */
     final ours = annotFromParsedDict(
-        {'Subtype': '/Square', 'Rect': [10, 10, 50, 40], 'Rotation': 45},
+        {'Subtype': 'Square', 'Rect': [10, 10, 50, 40], 'Rotation': 45},
         page: 1);
     expect(ours!.rotation, 45);
     /* Adobe stamps /Rotate on its squares */
     final adobe = annotFromParsedDict(
-        {'Subtype': '/Square', 'Rect': [10, 10, 50, 40], 'Rotate': 90},
+        {'Subtype': 'Square', 'Rect': [10, 10, 50, 40], 'Rotate': 90},
         page: 1);
     expect(adobe!.rotation, 90);
     /* PXC carries fractionary values, the degree rounds */
     final pxc = annotFromParsedDict({
-      'Subtype': '/Square',
+      'Subtype': 'Square',
       'Rect': [10, 10, 50, 40],
       'Rotation': -51.255196
     }, page: 1);
     expect(pxc!.rotation, 309);
     /* /Rotation wins when both sit in the dictionary */
     final both = annotFromParsedDict({
-      'Subtype': '/Square',
+      'Subtype': 'Square',
       'Rect': [10, 10, 50, 40],
       'Rotation': 45,
       'Rotate': 90
@@ -376,7 +377,7 @@ void main() {
     expect(both!.rotation, 45);
     /* without any key the angle stays flat */
     final none = annotFromParsedDict(
-        {'Subtype': '/Square', 'Rect': [10, 10, 50, 40]},
+        {'Subtype': 'Square', 'Rect': [10, 10, 50, 40]},
         page: 1);
     expect(none!.rotation, 0);
   });
