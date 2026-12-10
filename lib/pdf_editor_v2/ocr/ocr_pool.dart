@@ -1,11 +1,13 @@
-/* The pool of the confined OCR workers ( lot 339 ): the walk of
-   the convert tab may ask many pages at once and one worker
-   answers them one by one, the pool spawns a SECOND worker only
-   under a real backlog ( a call that would queue behind a busy
-   worker ), never for the pleasure of the count. The first worker
-   of the session stays WARM until the editor closes: its engine
-   ( the 31 Mio of the pinned models and the onnxruntime sessions
-   ) builds once and every click after the first answers in
+/* The pool of the confined OCR workers ( lot 339 + 341 ): the
+   walk of the convert tab may ask many pages at once and one
+   worker answers them one by one, the pool spawns a fresh worker
+   only under a real backlog ( a call that would queue behind a
+   busy worker ), never for the pleasure of the count, and never
+   past the CEILING the machine answers ( the cores and the ram
+   of ocr_machine.dart, lot 341 ). The first worker of the
+   session stays WARM until the editor closes: its engine ( the
+   31 Mio of the pinned models and the onnxruntime sessions )
+   builds once and every click after the first answers in
    milliseconds, the extras die after half a minute of calm. A
    quiet death ( a crash, an exit, the watchdog ) respawns the
    worker and the page walks ONE more time: a single hiccup of
@@ -24,12 +26,8 @@ import 'package:lestang_outils/core/design_log.dart'
     show designDebugLog;
 
 import 'ocr_client.dart' show OcrWorkerClient;
+import 'ocr_machine.dart';
 import 'ocr_worker_protocol.dart';
-
-/// The ceiling of the pool: every worker past the first doubles
-/// the memory of the models, two carry a selection of pages
-/// twice as fast, more buys little on a desktop editor.
-const int kOcrPoolMax = 2;
 
 /// The calm that kills the extras: the first worker stays warm
 /// for the whole session, a worker spawned under a backlog dies
@@ -44,11 +42,22 @@ const int kOcrRespawnMax = 2;
 const Duration kOcrRespawnWindow = Duration(seconds: 60);
 
 class OcrWorkerPool {
-  OcrWorkerPool({Future<OcrPoolWorker> Function()? spawn})
-      : _spawn = spawn ?? OcrWorkerClient.start;
+  OcrWorkerPool({Future<OcrPoolWorker> Function()? spawn, int? ceiling})
+      : _spawn = spawn ?? OcrWorkerClient.start,
+        _ceilingOverride = ceiling;
 
   /// The factory of the workers, the tests script a fake.
   final Future<OcrPoolWorker> Function() _spawn;
+
+  /// The ceiling pinned by the caller ( the tests ), the machine
+  /// answers otherwise.
+  final int? _ceilingOverride;
+
+  /// The count of workers the machine carries ( lot 341 ): the
+  /// cores and the ram decide ( see ocrPoolCeiling ), the answer
+  /// reads the machine ONCE per pool, the probe never walks
+  /// twice.
+  late final int _ceiling = _ceilingOverride ?? ocrPoolCeiling();
 
   /// The live workers of the pool, the first of the list is the
   /// warm one that never idles out.
@@ -121,7 +130,7 @@ class OcrWorkerPool {
     }
     /* the pool is busy: the ceiling decides between a fresh
        spawn under a real backlog and a place in the queue */
-    if (_workers.length < kOcrPoolMax) {
+    if (_workers.length < _ceiling) {
       final w = await _spawnHeld();
       if (w != null) return w;
       if (_dead) return null;
@@ -147,7 +156,7 @@ class OcrWorkerPool {
   /// Spawns one worker and wires its deaths, null when the pool
   /// died, the ceiling answered or the factory refused.
   Future<OcrPoolWorker?> _spawnWorker() async {
-    if (_dead || _workers.length >= kOcrPoolMax) return null;
+    if (_dead || _workers.length >= _ceiling) return null;
     try {
       final w = await _spawn();
       if (w.dead) {

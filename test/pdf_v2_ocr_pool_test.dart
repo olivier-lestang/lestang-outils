@@ -1,12 +1,13 @@
-/* Lot 339: the tests of the pool of the confined OCR workers.
-   The workers are SCRIPTED fakes behind the spawner, no process
-   spawns here ( the confined child answers the runs of the
-   machine of Olivier, the CI keeps its Linux runner without the
-   spawn ). The policy of the pool walks alone: the backlog
-   spawns, the queue waits at the ceiling, the calm reclaims the
-   extras, the quiet death retries once, the violation and the
-   spent budget fail the session. SPDX-License-Identifier:
-   MIT. */
+/* Lot 339 + 341: the tests of the pool of the confined OCR
+   workers. The workers are SCRIPTED fakes behind the spawner, no
+   process spawns here ( the confined child answers the runs of
+   the machine of Olivier, the CI keeps its Linux runner without
+   the spawn ). The ceiling rides the tests ( the count that
+   answers the machine walks its own file ). The policy of the
+   pool walks alone: the backlog spawns, the queue waits at the
+   ceiling, the calm reclaims the extras, the quiet death retries
+   once, the violation and the spent budget fail the session.
+   SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:typed_data' show Uint8List;
 
@@ -67,8 +68,12 @@ class _FakePoolWorker implements OcrPoolWorker {
 }
 
 /* The script of one test: the spawner counts, the gates hold the
-   busy workers, the mode of every spawn answers the index. */
+   busy workers, the mode of every spawn answers the index, the
+   ceiling rides the pool instead of the machine. */
 class _Script {
+  _Script({this.ceiling = 2});
+
+  final int ceiling;
   final gates = <String, Completer<List<OcrWorkerWord>?>>{};
   final workers = <_FakePoolWorker>[];
   int spawns = 0;
@@ -80,15 +85,15 @@ class _Script {
           'w$spawns', gates, mode?.call(spawns) ?? _Mode.words);
       workers.add(w);
       return w;
-    });
+    }, ceiling: ceiling);
   }
 }
 
 void main() {
   final bytes = Uint8List(0);
 
-  test('the second worker spawns only under a real backlog', () async {
-    final s = _Script();
+  test('the workers spawn only under a real backlog', () async {
+    final s = _Script(ceiling: 2);
     final pool = s.build();
     final gate = Completer<List<OcrWorkerWord>?>();
     s.gates['w1'] = gate;
@@ -112,9 +117,32 @@ void main() {
     await pool.dispose();
   });
 
+  test('a bigger ceiling carries more workers, the queue waits',
+      () async {
+    final s = _Script(ceiling: 4);
+    final pool = s.build();
+    final gate = Completer<List<OcrWorkerWord>?>();
+    s.gates['w1'] = gate;
+    /* the first worker sits busy, the next three calls spawn the
+       workers the ceiling answers ( lot 341 ) */
+    final calls = [
+      pool.recognize(bytes),
+      pool.recognize(bytes),
+      pool.recognize(bytes),
+      pool.recognize(bytes),
+    ];
+    await Future<void>.delayed(Duration.zero);
+    expect(s.spawns, 4);
+    gate.complete(_words);
+    for (final r in calls) {
+      expect((await r)!.length, 1);
+    }
+    await pool.dispose();
+  });
+
   test('the calm kills the extras, the first stays warm', () {
     fakeAsync((async) {
-      final s = _Script();
+      final s = _Script(ceiling: 2);
       final pool = s.build();
       final gate = Completer<List<OcrWorkerWord>?>();
       s.gates['w1'] = gate;
@@ -137,7 +165,7 @@ void main() {
   });
 
   test('a quiet death walks the page one more time', () async {
-    final s = _Script();
+    final s = _Script(ceiling: 2);
     final pool = s.build(
         mode: (i) => i == 1 ? _Mode.dieMidCall : _Mode.words);
     final words = await pool.recognize(bytes);
@@ -150,7 +178,7 @@ void main() {
   });
 
   test('a violation fails the pool closed for the session', () async {
-    final s = _Script();
+    final s = _Script(ceiling: 2);
     final pool = s.build(mode: (_) => _Mode.violateMidCall);
     expect(await pool.recognize(bytes), isNull);
     /* the retry never spawns: the pool died at the violation */
@@ -160,7 +188,7 @@ void main() {
   });
 
   test('too many quiet deaths fail the pool for the session', () async {
-    final s = _Script();
+    final s = _Script(ceiling: 2);
     final pool = s.build(mode: (_) => _Mode.dieMidCall);
     /* two deaths walk inside the budget, the answer stays
        honest ( null ) but the pool lives */
@@ -179,7 +207,7 @@ void main() {
     final pool = OcrWorkerPool(spawn: () async {
       spawns++;
       throw StateError('no sandbox on the machine');
-    });
+    }, ceiling: 2);
     expect(await pool.recognize(bytes), isNull);
     expect(spawns, 1);
     expect(await pool.recognize(bytes), isNull);
