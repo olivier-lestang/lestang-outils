@@ -14,7 +14,7 @@
 import 'dart:ffi' as ffi;
 import 'dart:io' show File, Platform;
 
-import 'package:ffi/ffi.dart' show calloc, Utf8;
+import 'package:ffi/ffi.dart';
 
 /// The hard cap of the pool: a ceiling of eight workers costs
 /// about 3 Go of ram and eight cores, a machine that carries more
