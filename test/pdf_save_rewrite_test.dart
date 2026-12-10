@@ -65,15 +65,15 @@ Uint8List _encPdf() {
   final offsets = <int>[];
   for (var i = 0; i < objs.length; i++) {
     offsets.add(body.length);
-    body.write('${D}{i + 1} 0 obj ${D}{objs[i]} endobj\n');
+    body.write('${i + 1} 0 obj ${objs[i]} endobj\n');
   }
   final xrefAt = body.length;
   body.write('xref\n0 6\n0000000000 65535 f \n');
   for (final o in offsets) {
-    body.write('${D}{o.toString().padLeft(10, '0')} 00000 n \n');
+    body.write('${o.toString().padLeft(10, '0')} 00000 n \n');
   }
   body.write('trailer << /Size 6 /Root 1 0 R /Encrypt 5 0 R >>\n'
-      'startxref\n${D}{xrefAt}\n%%EOF\n');
+      'startxref\n${xrefAt}\n%%EOF\n');
   return Uint8List.fromList(body.toString().codeUnits);
 }
 
