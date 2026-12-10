@@ -1,12 +1,11 @@
 /* Lot 338: the smoke test of the onnxruntime runner on the real
    pinned models of assets/ocr: the detection answers a map of the
-   geometry of its input, the black bars of a white page read like
-   the lines of a text and give their boxes, the recognition head
-   answers the 18710 classes of the base dictionary and the CTC
-   decode walks the logits. The library of the platform must sit
-   beside the tests ( the CI downloads the .so, Windows wants
-   onnxruntime.dll ), a missing library fails with the reason.
-   SPDX-License-Identifier: MIT. */
+   geometry of its input, the arial text of a white page gives its
+   boxes, the recognition head answers the 18710 classes of the
+   base dictionary and the CTC decode reads the glyphs back. The
+   library of the platform must sit beside the tests ( the CI
+   downloads the .so, Windows wants onnxruntime.dll ), a missing
+   library fails with the reason. SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,28 +19,16 @@ import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_image_prep.dart';
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_onnx.dart';
 import 'package:lestang_outils/pdf_editor_v2/ocr/ppocrv6.dart';
 
-/* a white page with three thin black bars, the lines of a text the
-   detection model answers */
-img.Image _barredPage() {
-  final white = img.ColorRgb8(255, 255, 255);
-  final black = img.ColorRgb8(0, 0, 0);
+/* a white page with two lines of arial text, the real stimulus of
+   the models ( the solid rectangles read like the hard negatives
+   the training taught the detector to ignore ) */
+img.Image _textPage() {
   final page = img.Image(width: 640, height: 480);
-  const bars = [
-    [180, 140, 500],
-    [220, 140, 430],
-    [260, 140, 470],
-  ];
-  for (var y = 0; y < 480; y++) {
-    for (var x = 0; x < 640; x++) {
-      var ink = false;
-      for (final b in bars) {
-        if (y >= b[0] && y < b[0] + 16 && x >= b[1] && x <= b[2]) {
-          ink = true;
-        }
-      }
-      page.setPixel(x, y, ink ? black : white);
-    }
-  }
+  img.fill(page, color: const img.ColorRgb8(255, 255, 255));
+  img.drawString(page, 'Lestang Outils', font: img.arial48, x: 120, y: 150,
+      color: const img.ColorRgb8(0, 0, 0));
+  img.drawString(page, 'bonjour le monde', font: img.arial48, x: 120, y: 280,
+      color: const img.ColorRgb8(0, 0, 0));
   return page;
 }
 
@@ -65,22 +52,22 @@ void main() {
           'answers OCR_ORT_LIB, Windows wants onnxruntime.dll');
     }
     addTearDown(runner.close);
-    final page = _barredPage();
+    final page = _textPage();
     final prep = prepDetInput(page);
     final prob = await runner.runDet(prep);
     expect(prob.length, prep.width * prep.height);
-    /* the peak of the map walks into the annotations: a flat map
-       says the stimulus never convinced the model */
+    /* the peak of the map rides the annotations on a flat answer:
+       the model must see the text */
     var peak = 0.0;
     for (final v in prob) {
       if (v > peak) peak = v;
     }
     expect(peak, greaterThan(ppocrv6DetBoxThreshold),
-        reason: 'the map peaks at $peak only, the det outputs answer ' +
+        reason: 'the map peaks at $peak only, the det outputs answer '
         '${runner.detOutputNames}');
     final boxes = boxesFromProbMap(prob, prep.width, prep.height);
     expect(boxes, isNotEmpty,
-        reason: 'the detection model missed the bars ( peak $peak )');
+        reason: 'the detection model missed the text ( peak $peak )');
     /* the first box maps back to the page, its crop walks the
        recognition head */
     final box = boxes[0];
@@ -95,13 +82,16 @@ void main() {
     expect(logits.steps, greaterThan(0));
     expect(logits.classes, ocrBaseDictChars + 2);
     expect(logits.data.length, logits.steps * logits.classes);
-    /* the bars are no real text: the decode only proves the logits
-       walk, the empty answer stays honest */
-    ctcGreedyDecode(
-        argmaxPerStep(logits.data, logits.steps, logits.classes), dict);
+    /* the arial glyphs are real text: the decode answers words */
+    final idx = argmaxPerStep(logits.data, logits.steps, logits.classes);
+    final text = ctcGreedyDecode(idx, dict);
+    expect(text, isNotEmpty,
+        reason: 'the recognition head decoded nothing of the crop');
     /* the engine end to end on the real models */
     final engine = OcrEngine(runner: runner, dict: dict);
     final res = await engine.recognize(page);
     expect(res.modelsReady, isTrue);
+    expect(res.words, isNotEmpty,
+        reason: 'the engine found no word of the page');
   });
 }
