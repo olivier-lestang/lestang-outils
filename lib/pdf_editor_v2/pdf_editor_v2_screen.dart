@@ -39,7 +39,7 @@ import 'package:lestang_outils/pdf_editor_v2/model/mark_runs.dart'
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_dict.dart'
-    show parseOcrDict;
+    show loadRecDict;
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_engine.dart'
     show OcrEngine;
 import 'package:lestang_outils/pdf_editor_v2/ocr/ppocrv6.dart'
@@ -1828,9 +1828,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /* lot 335: the OCR walk of the convert tab ( b_ocr ). The tiles
      the rail selected answer, the page on stage otherwise: every
      page renders through the worker at 144 dpi and the pure Dart
-     pipeline ( prep, boxes, CTC ) decodes it. Until the lot 335b
-     bundles the PP-OCRv6 models the walk answers honestly: a
-     dialog says the models are missing, no word is faked. */
+     pipeline ( prep, boxes, CTC ) decodes it. The lot 337 pins the
+     models as verified assets, the ONNX runner still waits, the
+     walk answers honestly: a dialog says the runner is missing,
+     no word is faked. */
   Future<void> _runOcr() async {
     final d = _doc;
     if (d == null || _busy) return;
@@ -1849,13 +1850,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       var dict = const <String>[];
       try {
         final data = await rootBundle.load(ppocrv6DictAsset);
-        dict = parseOcrDict(utf8.decode(data.buffer.asUint8List(
+        dict = loadRecDict(utf8.decode(data.buffer.asUint8List(
             data.offsetInBytes, data.lengthInBytes)));
       } catch (_) {
-        /* the dictionary lands with the models of the lot 335b */
+        /* the dictionary rides the pinned assets, the guard stays
+           for the day a file of the bundle walks away */
       }
-      /* lot 335: no ONNX runner yet, the engine reports the models
-         missing instead of faking words */
+      /* lot 337: the assets are pinned and verified, the ONNX
+         runner of the next lot plugs the pipeline, until then
+         the engine reports the runner missing, no word faked */
       final engine = OcrEngine(runner: null, dict: dict);
       for (final p in pages) {
         final jpeg = await client.renderJpeg(d.path, p, 2.0);
@@ -1864,7 +1867,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         if (page == null) continue;
         final res = await engine.recognize(page);
         if (!res.modelsReady) {
-          pdfViewLog('v2 ocr: the PP-OCRv6 models are not bundled');
+          pdfViewLog('v2 ocr: the ONNX runner is not wired yet');
           if (mounted) {
             await showDialog<void>(
               context: context,

@@ -53,4 +53,7 @@ flutter:
     # sub-folders, the 37 svg of the sky sat out of the bundle.
     - assets/icon/meteo/
     - assets/fonts/
+    # lot 337: the pinned PP-OCR assets of the OCR button, the onnx
+    # weights and the yml dictionaries ride assets/ocr/
+    - assets/ocr/
 
