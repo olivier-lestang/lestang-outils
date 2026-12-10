@@ -118,9 +118,9 @@ void main() {
       final pool = s.build();
       final gate = Completer<List<OcrWorkerWord>?>();
       s.gates['w1'] = gate;
-      final r1 = pool.recognize(bytes);
+      unawaited(pool.recognize(bytes));
       async.flushMicrotasks();
-      final r2 = pool.recognize(bytes);
+      unawaited(pool.recognize(bytes));
       async.flushMicrotasks();
       expect(s.spawns, 2);
       gate.complete(_words);
