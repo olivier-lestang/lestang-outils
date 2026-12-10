@@ -1,0 +1,85 @@
+/* Lot 354: the write test of the original and the reasons of the
+   refused copy answer their pure laws: a code of the system names
+   its refusal, the honest dialog picks its key by the reason, and
+   the read only badge answers the file meta of the status bar.
+   SPDX-License-Identifier: MIT. */
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
+    show openRefusalTitleKey;
+import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/file_meta.dart';
+import 'package:lestang_outils/render_worker/pdf_render_client.dart'
+    show copyRefusalOf, fileWritable;
+
+String _refusalOf(int code) => copyRefusalOf(FileSystemException(
+    'the copy failed', 'doc.pdf', OSError('refused', code)));
+
+class _FakeActions implements PdfEditorActions {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+void main() {
+  test('the codes of the system answer their reasons', () {
+    expect(_refusalOf(32), 'locked');
+    expect(_refusalOf(5), 'denied');
+    expect(_refusalOf(13), 'denied');
+    expect(_refusalOf(53), 'unreachable');
+    expect(_refusalOf(64), 'unreachable');
+    expect(_refusalOf(121), 'unreachable');
+    expect(_refusalOf(2), 'gone');
+    expect(_refusalOf(0), 'copy');
+  });
+
+  test('a text without a code keeps the honest copy', () {
+    expect(copyRefusalOf('not a file error'), 'copy');
+  });
+
+  test('the honest dialog picks its key by the reason', () {
+    expect(openRefusalTitleKey('locked'), 'pdf-open-locked');
+    expect(openRefusalTitleKey('denied'), 'pdf-open-denied');
+    expect(openRefusalTitleKey('unreachable'), 'pdf-open-unreachable');
+    expect(openRefusalTitleKey('copy'), 'pdf-open-refused');
+    expect(openRefusalTitleKey('password'), 'pdf-open-refused');
+  });
+
+  test('a living file answers writable, a gone file answers no',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('writ');
+    final p = '${dir.path}/doc.pdf';
+    File(p).writeAsStringSync('pdf');
+    expect(await fileWritable(p), isTrue);
+    expect(await fileWritable('${dir.path}/gone.pdf'), isFalse);
+    /* the readonly answer walks the Unix chmod alone, the
+       Windows commands own no chmod */
+    if (!Platform.isWindows) {
+      Process.runSync('chmod', ['444', p]);
+      final w = await fileWritable(p);
+      Process.runSync('chmod', ['644', p]);
+      expect(w, isFalse);
+    }
+  });
+
+  testWidgets('the read only badge answers the file meta',
+      (tester) async {
+    final tr = Translator('fr');
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: FileMeta(
+          translator: tr,
+          palette: editorPalette(false),
+          actions: _FakeActions(),
+          fileSizeLabel: '1,2 Mo',
+          isProtected: false,
+          isReadOnly: true,
+        ),
+      ),
+    ));
+    expect(find.text('Lecture seule'), findsOneWidget);
+  });
+}

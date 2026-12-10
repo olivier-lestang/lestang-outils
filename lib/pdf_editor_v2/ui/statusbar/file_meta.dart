@@ -18,6 +18,7 @@ class FileMeta extends StatelessWidget {
     required this.actions,
     required this.fileSizeLabel,
     required this.isProtected,
+    required this.isReadOnly,
   });
 
   final Translator translator;
@@ -25,6 +26,10 @@ class FileMeta extends StatelessWidget {
   final PdfEditorActions actions;
   final String fileSizeLabel;
   final bool isProtected;
+
+  /// Lot 354: the original refuses its write today, the badge
+  /// answers beside the protection badge.
+  final bool isReadOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +75,25 @@ class FileMeta extends StatelessWidget {
           ]),
         ),
       ),
+      /* lot 354: the read only badge rides beside the protection
+         badge, the file refuses its write today */
+      if (isReadOnly) const SizedBox(width: 10),
+      if (isReadOnly)
+        Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(4),
+            color: palette.accentSoft,
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.edit_off,
+                size: kStatusIcon, color: palette.text2),
+            const SizedBox(width: 4),
+            Text(translator('pdf-sb-readonly'),
+                style: statusText(palette)),
+          ]),
+        ),
     ]);
   }
 }

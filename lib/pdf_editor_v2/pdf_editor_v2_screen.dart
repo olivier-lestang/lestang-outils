@@ -30,7 +30,7 @@ import 'package:lestang_outils/core/pdf_names.dart';
 import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeBytes;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
-    show PdfRenderClient, renderDebugLog;
+    show PdfRenderClient, fileWritable, renderDebugLog;
 import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
     show TileLru;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_annot_meta.dart'
@@ -97,7 +97,8 @@ import 'ui/viewer/rendered_page.dart';
 /// One open document of the tab strip.
 class _V2Doc {
   _V2Doc(this.path, this.name, this.pageCount, this.sizeLabel, this.sizes,
-      {this.isProtected = false, String author = ''})
+      {this.isProtected = false, this.readOnly = false,
+       String author = ''})
       : currentPage = 1,
         sel = List.filled(pageCount, false),
         marks = MarksStore(author: author),
@@ -125,6 +126,11 @@ class _V2Doc {
 
   /// Opened through a password ( lot 291 ).
   bool isProtected;
+
+  /// Lot 354: the original refuses its write today ( a lock, an
+  /// attribute, a permission ), the status bar answers its read
+  /// only badge.
+  bool readOnly;
 
   /// The selection flag of every page tile ( lot 288 ).
   List<bool> sel;
@@ -577,7 +583,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           await showDialog<void>(
             context: context,
             builder: (c) => AlertDialog(
-              title: Text(t('pdf-open-refused')),
+              title: Text(t(openRefusalTitleKey(refusal))),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(c).pop(),
@@ -599,10 +605,17 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _syncFromDoc();
         return;
       }
+      /* lot 354: the write test of the original answers the read
+         only badge of the status bar: a file another program
+         holds, an attribute or a permission the account does not
+         own */
+      final readOnly = kIsWeb ? false : !await fileWritable(path);
       final bytes = await File(path).length();
       final doc = _V2Doc(path, pdfFileBaseName(path), wdoc.pageCount,
           _sizeLabel(bytes), wdoc.sizes,
-          isProtected: isProtected, author: _author);
+          isProtected: isProtected,
+          readOnly: readOnly,
+          author: _author);
       /* lot 332: the state of the open lands as the base of the
          unified history, every op the marks store lands pushes
          its step after itself */
@@ -2257,6 +2270,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       currentPage: _signals.page.value,
       fileSizeLabel: d?.sizeLabel ?? '',
       isProtected: d?.isProtected ?? false,
+      isReadOnly: d?.readOnly ?? false,
       interfaceLang: widget.translator.language,
     );
   }
@@ -2734,6 +2748,21 @@ String markToolKey(PdfMarkType type) {
       return 'pdf-tool-cloud';
     case PdfMarkType.polygon:
       return 'pdf-tool-polygon';
+  }
+}
+
+/* lot 354: the honest dialog picks its words by the reason of
+   the refusal, the password keeps its own loop above */
+String openRefusalTitleKey(String refusal) {
+  switch (refusal) {
+    case 'locked':
+      return 'pdf-open-locked';
+    case 'denied':
+      return 'pdf-open-denied';
+    case 'unreachable':
+      return 'pdf-open-unreachable';
+    default:
+      return 'pdf-open-refused';
   }
 }
 

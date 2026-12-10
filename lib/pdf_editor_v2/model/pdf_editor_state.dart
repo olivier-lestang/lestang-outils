@@ -38,6 +38,7 @@ class PdfEditorViewState {
     required this.currentPage,
     required this.fileSizeLabel,
     required this.isProtected,
+    this.isReadOnly = false,
     required this.interfaceLang,
     this.pageSelected = const [],
     this.comments = const [],
@@ -138,6 +139,11 @@ class PdfEditorViewState {
   /// the lock badge.
   final bool isProtected;
 
+  /// Lot 354: the original refuses its write today ( a lock, an
+  /// attribute, a permission ): the status bar wears the read
+  /// only badge beside the lock.
+  final bool isReadOnly;
+
   /// The code of the interface language ( fr, en, zh-Hans ... ):
   /// the language segment of the title bar marks it.
   final String interfaceLang;
@@ -175,6 +181,7 @@ class PdfEditorViewState {
     int? currentPage,
     String? fileSizeLabel,
     bool? isProtected,
+    bool? isReadOnly,
     String? interfaceLang,
   }) {
     return PdfEditorViewState(
@@ -203,6 +210,7 @@ class PdfEditorViewState {
       currentPage: currentPage ?? this.currentPage,
       fileSizeLabel: fileSizeLabel ?? this.fileSizeLabel,
       isProtected: isProtected ?? this.isProtected,
+      isReadOnly: isReadOnly ?? this.isReadOnly,
       interfaceLang: interfaceLang ?? this.interfaceLang,
       pageSelected: pageSelected ?? this.pageSelected,
       comments: comments ?? this.comments,

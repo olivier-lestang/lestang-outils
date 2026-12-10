@@ -92,6 +92,65 @@ void renderDebugLog(String line) {
   }
 }
 
+/* lot 354: the refused copy of a document answers its reason by
+   the code of the system: a file another program holds ( 32 on
+   Windows ), a permission the account does not own ( 5, EACCES ),
+   a path that left the disk ( 2, 3, ENOENT ), a network disk
+   that stays silent ( 53, 64, 67, 121 ). The unknown keeps the
+   honest 'copy' of the lot 206quatorzecier. */
+String copyRefusalOf(Object error) {
+  final code = error is FileSystemException
+      ? error.osError?.errorCode
+      : null;
+  switch (code) {
+    case 32:
+      return 'locked';
+    case 5:
+    case 13:
+      return 'denied';
+    case 2:
+    case 3:
+    case 4:
+      return 'gone';
+    case 53:
+    case 64:
+    case 67:
+    case 121:
+      return 'unreachable';
+    default:
+      return 'copy';
+  }
+}
+
+/* lot 354: the write test of the ORIGINAL file, the worker reads
+   its sandbox copy alone: the handle opens for a write and closes
+   at once, no byte moves, and one retry answers the transient
+   hold of a pass of the antivirus. A file that answers false
+   wears the read only badge of the status bar. */
+Future<bool> fileWritable(String path) async {
+  try {
+    if (!File(path).existsSync()) return false;
+  } catch (_) {
+    return false;
+  }
+  for (var i = 0; i < 2; i++) {
+    try {
+      final handle = await File(path).open(mode: FileMode.write);
+      await handle.close();
+      return true;
+    } catch (e) {
+      if (i > 0) {
+        renderDebugLog('write test refused ( '
+            '${copyRefusalOf(e)} ): $path');
+        return false;
+      }
+      await Future<void>.delayed(
+          const Duration(milliseconds: 200));
+    }
+  }
+  return false;
+}
+
 class _PdfWorkerShard {
   _PdfWorkerShard._(this.process, this.workDir, this.token) {
     Directory('$workDir/in').createSync(recursive: true);
@@ -559,20 +618,27 @@ class _PdfWorkerShard {
   /// the path the worker reads, null when the file cannot be handed
   /// over. A document already copied keeps its copy, the worker
   /// reads the copy and never the original location.
-  String? _ensureCopy(String path) {
+  /* lot 354: the copy answers its refusal by the code of the
+     system, the honest dialog of the screen picks its words */
+  (String?, String) _ensureCopy(String path) {
     final existing = _copies[path];
-    if (existing != null && File(existing).existsSync()) return existing;
+    if (existing != null && File(existing).existsSync()) {
+      return (existing, '');
+    }
     try {
       final dir = Directory('$workDir/files')..createSync(recursive: true);
       final target = '${dir.path}/doc-${_copyId++}.pdf';
       File(path).copySync(target);
       _copies[path] = target;
-      return target;
+      return (target, '');
     } catch (e) {
       /* lot 206quatorzecier: a document the sandbox cannot hold
-         tells the run why */
-      renderDebugLog('copy of the document failed: $e');
-      return null;
+         tells the run why, lot 354: the code of the system names
+         the reason */
+      final refusal = copyRefusalOf(e);
+      renderDebugLog(
+          'copy of the document failed ( $refusal ): $e');
+      return (null, refusal);
     }
   }
 
@@ -592,13 +658,15 @@ class _PdfWorkerShard {
       onRefused?.call('dead');
       return null;
     }
-    final workerPath = _ensureCopy(path);
+    final (workerPath, copyRefusal) = _ensureCopy(path);
     /* lot 206quatorzecier: a copy that never lands tells the run
        the working folder refused the document */
     if (workerPath == null) {
-      renderDebugLog('open refused: the copy into the working '
-          'folder failed');
-      onRefused?.call('copy');
+      /* lot 354: the refusal of the copy answers its reason, the
+         honest dialog of the screen picks its words */
+      renderDebugLog('open refused ( $copyRefusal ): the copy '
+          'into the working folder failed');
+      onRefused?.call(copyRefusal);
       return null;
     }
     try {
