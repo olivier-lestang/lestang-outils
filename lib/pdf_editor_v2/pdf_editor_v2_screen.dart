@@ -80,7 +80,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show SearchHit, OutlineRow, flattenOutline, kRecentPrefKey,
         recentAdd, recentDecode, recentEncode, recentRemove;
 
-import 'ui/dialogs/file_backstage.dart';import 'ui/dialogs/file_backstage.dart';
+import 'ui/dialogs/file_backstage.dart';
 import 'ui/dialogs/color_palette_dialog.dart';
 import 'ui/viewer/marks_overlay.dart';
 import 'model/marks_store.dart';
@@ -161,6 +161,11 @@ class PdfEditorV2Screen extends StatefulWidget {
 
 class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     implements PdfEditorActions {
+
+  /* lot 357: the extensions of the part files never touch the
+     protected setState of the State on their own, this door
+     hands the rerender to them */
+  void _rerender(VoidCallback fn) => setState(fn);
   PdfRenderClient? _client;
   bool _clientFailed = false;
 

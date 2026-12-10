@@ -20,7 +20,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
       final seats =
           await compute(importAnnotsTask, (src, d.sizes, rots, origins));
       if (seats.isEmpty || !mounted) return;
-      setState(() {
+      _rerender(() {
         final ms = <PdfMarkModel>[];
         final nums = <int>[];
         for (final s in seats) {
@@ -152,7 +152,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
       pdfViewLog('v2 page op refused: the plan is empty');
       return;
     }
-    setState(() => _busy = true);
+    _rerender(() => _busy = true);
     try {
       final srcs = [
         await File(d.path).readAsBytes(),
@@ -177,7 +177,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
       }
       unawaited(client?.closeDoc(d.path));
       if (!mounted) return;
-      setState(() {
+      _rerender(() {
         _pageCache.removeWhere((k) => k.startsWith('${d.path}|'));
         /* lot 302: the marks of a page whose plan entry wears a
            rotation follow the quarter turn of the display, before
@@ -218,7 +218,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
     } catch (e) {
       pdfViewLog('v2 page op failed: $e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _rerender(() => _busy = false);
     }
   }
 
@@ -245,13 +245,13 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
 
 
   Future<void> _restorePageStep(_V2Doc d, PageSnapshot snap) async {
-    setState(() => _busy = true);
+    _rerender(() => _busy = true);
     try {
       await _restoreSnapshot(d, snap);
     } catch (e) {
       pdfViewLog('v2 page undo failed: $e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _rerender(() => _busy = false);
     }
   }
 
@@ -267,7 +267,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
     }
     unawaited(client?.closeDoc(oldPath));
     if (!mounted) return;
-    setState(() {
+    _rerender(() {
       _pageCache.removeWhere((k) => k.startsWith('$oldPath|'));
       d.marks.restore([for (final m in snap.marks) m.cloneMark()]);
       d.path = snap.path;
@@ -399,7 +399,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
       {bool adoptName = false}) async {
     final d = _doc;
     if (d == null || _busy) return;
-    setState(() => _busy = true);
+    _rerender(() => _busy = true);
     try {
       final dest = await saveBytesAs(suggestedName, bytes);
       if (dest != null) {
@@ -409,7 +409,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
         unawaited(deleteDraft(draftPathOf(d.path)));
         _draftKey = null;
         if (mounted) {
-          setState(() {
+          _rerender(() {
             d.modified = false;
             d.savedMarks = d.marks.count;
             if (adoptName) {
@@ -443,7 +443,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
                     ]));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _rerender(() => _busy = false);
     }
   }
 

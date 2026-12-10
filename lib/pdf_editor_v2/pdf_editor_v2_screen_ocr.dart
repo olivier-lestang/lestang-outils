@@ -34,7 +34,7 @@ extension _ScreenOcr on _PdfEditorV2ScreenState {
       else
         d.currentPage,
     ];
-    setState(() => _busy = true);
+    _rerender(() => _busy = true);
     var failed = false;
     final texts = <String>[];
     try {
@@ -69,7 +69,7 @@ extension _ScreenOcr on _PdfEditorV2ScreenState {
       pdfViewLog('v2 ocr failed: $e');
       failed = true;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _rerender(() => _busy = false);
     }
     if (!mounted) return;
     if (failed) {
