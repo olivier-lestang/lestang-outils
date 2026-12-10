@@ -50,7 +50,7 @@ const Duration kOcrRespawnWindow = Duration(seconds: 60);
 
 class OcrWorkerPool {
   OcrWorkerPool({Future<OcrPoolWorker> Function()? spawn, int? ceiling,
-      bool Function()? this.memoryPressed})
+      this.memoryPressed})
       : _spawn = spawn ?? OcrWorkerClient.start,
         _ceilingOverride = ceiling;
 
