@@ -67,7 +67,7 @@ class OcrEngine {
       runner != null && dict != null && dict!.isNotEmpty;
 
   /// Recognizes the text of one page image.
-  Future<OcrPageResult> recognize(Img page) async {
+  Future<OcrPageResult> recognize(Image page) async {
     final r = runner;
     final d = dict;
     if (r == null || d == null || d.isEmpty) {

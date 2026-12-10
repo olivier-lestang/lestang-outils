@@ -27,16 +27,19 @@ class PrepInput {
   final double ratio;
 }
 
+/// Clamps [v] to [lo]..[hi] as an int, the analyzer-proof walk.
+int _clampInt(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
+
 /// Resizes [image] so its longer side fits [maxSide], pads the
 /// result to a multiple of [multiple] and normalizes it to CHW
 /// floats. The padded pixels stay black.
-PrepInput prepDetInput(Img image,
+PrepInput prepDetInput(Image image,
     {int maxSide = ppocrv6DetMaxSide, int multiple = ppocrv6DetMultiple}) {
   final ow = image.width;
   final oh = image.height;
   final ratio = (ow >= oh ? maxSide / ow : maxSide / oh);
-  final rw = (ow * ratio).round().clamp(1, maxSide);
-  final rh = (oh * ratio).round().clamp(1, maxSide);
+  final rw = _clampInt((ow * ratio).round(), 1, maxSide);
+  final rh = _clampInt((oh * ratio).round(), 1, maxSide);
   final resized = copyResize(image,
       width: rw, height: rh, interpolation: Interpolation.nearest);
   final pw = (rw + multiple - 1) ~/ multiple * multiple;
@@ -64,9 +67,10 @@ PrepInput prepDetInput(Img image,
 /// Resizes [crop] to the recognition input: the height lands on
 /// [height], the width keeps the aspect and never walks past
 /// [maxWidth]. Same normalization as the detection input.
-PrepInput prepRecInput(Img crop,
+PrepInput prepRecInput(Image crop,
     {int height = ppocrv6RecHeight, int maxWidth = ppocrv6RecMaxWidth}) {
-  final w = (crop.width * height / crop.height).round().clamp(1, maxWidth);
+  final w =
+      _clampInt((crop.width * height / crop.height).round(), 1, maxWidth);
   final resized = copyResize(crop,
       width: w, height: height, interpolation: Interpolation.nearest);
   final plane = w * height;
@@ -86,10 +90,10 @@ PrepInput prepRecInput(Img crop,
 }
 
 /// Crops [src] to the rectangle, clamped to the image bounds.
-Img cropRect(Img src, int x, int y, int w, int h) {
-  final x0 = x.clamp(0, src.width - 1);
-  final y0 = y.clamp(0, src.height - 1);
-  final w0 = w.clamp(1, src.width - x0);
-  final h0 = h.clamp(1, src.height - y0);
+Image cropRect(Image src, int x, int y, int w, int h) {
+  final x0 = _clampInt(x, 0, src.width - 1);
+  final y0 = _clampInt(y, 0, src.height - 1);
+  final w0 = _clampInt(w, 1, src.width - x0);
+  final h0 = _clampInt(h, 1, src.height - y0);
   return copyCrop(src, x: x0, y: y0, width: w0, height: h0);
 }
