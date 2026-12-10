@@ -75,3 +75,10 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
+      # lot 340: one step answers ten annotations at most, the
+      # lines 11 to 20 of the failures of the tests land here,
+      # the tail of the diagnosis never stays behind the cap
+      - name: Annotate the tail of the test failures
+        if: always()
+        run: |
+          grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
