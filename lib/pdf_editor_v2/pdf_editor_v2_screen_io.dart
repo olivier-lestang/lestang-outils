@@ -42,7 +42,9 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
             dashed: m['d'] == 1,
             /* lot 351: the /CA of the imported annot rides back
                into the mark */
-            opacity: (m['o'] as num?)?.toDouble() ?? 1.0,
+            opacity: (m['o'] as num?)?.toDouble() ?? 1.0,            align: (m['al'] as num?)?.toInt() ?? 0,
+            lineSpacing: (m['lh'] as num?)?.toDouble() ?? 1.0,
+            fillColor: (m['fc'] as num?)?.toInt(),
             /* lot 340: the angle of the rotation handle rides
                along, the annots of the wild writers answer 0 */
             rotation: (m['rot'] as num?)?.toInt() ?? 0,

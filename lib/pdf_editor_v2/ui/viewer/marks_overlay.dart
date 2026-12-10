@@ -1015,10 +1015,18 @@ class _MarksPainter extends CustomPainter {
           text: TextSpan(
             style: TextStyle(
                 color: Color(m.color).withValues(alpha: m.opacity),
-                fontSize: m.fontSize * sy),
+                fontSize: m.fontSize * sy,
+                /* lot 358: the line spacing of the paragraph */
+                height: m.lineSpacing),
             children: runSpans ?? [TextSpan(text: m.text)],
           ),
           textDirection: TextDirection.ltr,
+          /* lot 358: the justification of the paragraph */
+          textAlign: m.align == 1
+              ? TextAlign.center
+              : m.align == 2
+                  ? TextAlign.right
+                  : TextAlign.left,
         )..layout(
             /* lot 298: the words wrap inside the width of the box,
                the line breaks of the editor survive the commit */
@@ -1029,9 +1037,25 @@ class _MarksPainter extends CustomPainter {
         if (m.type == PdfMarkType.stamp) canvas.drawRect(rect, paint);
         break;
       case PdfMarkType.rect:
+        /* lot 358: the fill colour of the shape paints under
+           the stroke */
+        if (m.fillColor != null) {
+          final fill = Paint()
+            ..color = Color(m.fillColor!)
+                .withValues(alpha: m.opacity)
+            ..style = PaintingStyle.fill;
+          canvas.drawRect(rect, fill);
+        }
         canvas.drawRect(rect, paint);
         break;
       case PdfMarkType.ellipse:
+        if (m.fillColor != null) {
+          final fill = Paint()
+            ..color = Color(m.fillColor!)
+                .withValues(alpha: m.opacity)
+            ..style = PaintingStyle.fill;
+          canvas.drawOval(rect, fill);
+        }
         canvas.drawOval(rect, paint);
         break;
       case PdfMarkType.line:

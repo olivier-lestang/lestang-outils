@@ -87,10 +87,14 @@ String richContentsOf(String text, double fontSize, int color) =>
     'color:#${(color & 0xffffff).toRadixString(16).padLeft(6, '0')}">'
     '${xmlEscape(text)}</span></p></body>';
 
-String defaultStyleOf(double fontSize, int color) =>
+String defaultStyleOf(double fontSize, int color,
+        {double lineSpacing = 1.0}) =>
     "font-family:'Segoe UI',sans-serif; "
     'font-size:${_pt(fontSize)}pt; '
-    'color:#${(color & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+    'color:#${(color & 0xffffff).toRadixString(16).padLeft(6, '0')}'
+    /* lot 358: the line height of the paragraph rides the same
+       /DS, the import reads it back */
+    '${lineSpacing != 1.0 ? ' line-height:${_pt(lineSpacing)}' : ''}';
 
 /* lot 312: the point size of the /DS default style of a reader
    ( Foxit and PDF-XChange stamp it, our own save writes it ):
@@ -224,7 +228,8 @@ PdfAnnot _annotFromMark(
               : richContentsOf(m.text, m.fontSize, m.color))
           : null,
       defaultStyle:
-          m.type == PdfMarkType.typewriter ? defaultStyleOf(m.fontSize, m.color) : null,
+          m.type == PdfMarkType.typewriter ? defaultStyleOf(m.fontSize, m.color,
+              lineSpacing: m.lineSpacing) : null,
       /* lot 312: the styled fragments ride along as plain maps
          ( the shape of PdfMarkRun.toMap ), the appearance of the
          stamper draws them run by run */
@@ -241,7 +246,17 @@ PdfAnnot _annotFromMark(
       rotation: turned ? m.rotation : 0,
       /* lot 351: the opacity of the mark rides as /CA, a full
          paint answers null ( the readers keep their default ) */
-      opacity: m.opacity < 1.0 ? m.opacity : null,
+      opacity: m.opacity < 1.0 ? m.opacity : null,      /* lot 358: the justification /Q of the typewriter and the
+         interior /IC of the shapes ride along */
+      align: m.type == PdfMarkType.typewriter && m.align != 0
+          ? m.align
+          : null,
+      interior:
+          (m.type == PdfMarkType.rect || m.type == PdfMarkType.ellipse) &&
+                  m.fillColor != null
+              ? annotRgb(m.fillColor!)
+              : null,
+
       quadPoints: quadPoints,
       vertices: vertices,
       inkList: inkList,
@@ -396,7 +411,18 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
         w: fw,
         h: fh,
         rotation: rot,
-        opacity: op,
+        opacity: op,        align: a.align == null || a.align! < 0 || a.align! > 2
+            ? 0
+            : a.align!,
+        lineSpacing:
+            lineHeightOfDefaultStyle(a.defaultStyle) ?? 1.0,
+        fillColor: a.interior == null || a.interior!.length != 3
+            ? null
+            : 0xff000000 |
+                ((a.interior![0].clamp(0, 1) * 255).round() << 16) |
+                ((a.interior![1].clamp(0, 1) * 255).round() << 8) |
+                (a.interior![2].clamp(0, 1) * 255).round(),
+
         points: points,
         text: text,
         color: color,
@@ -543,7 +569,9 @@ List<Map<String, dynamic>> importAnnotsTask(
         'mo': m.modified,
         'rot': m.rotation,
         /* lot 351: the /CA the import read rides to the screen */
-        'o': m.opacity,
+        'o': m.opacity,        'al': m.align,
+        'lh': m.lineSpacing,
+        'fc': m.fillColor,
         /* lot 312: the styled fragments of the typewriter ride as
            plain maps, the isolate of the import hands them to the
            screen */

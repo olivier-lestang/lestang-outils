@@ -276,6 +276,9 @@ class MarksStore {
         fontSize: c.fontSize,
         dashed: c.dashed,
         opacity: c.opacity,
+        align: c.align,
+        lineSpacing: c.lineSpacing,
+        fillColor: c.fillColor,
         rotation: c.rotation,
         runs: List.of(c.runs),
       ));
@@ -316,6 +319,9 @@ class MarksStore {
       fontSize: m.fontSize,
       dashed: m.dashed,
       opacity: m.opacity,
+      align: m.align,
+      lineSpacing: m.lineSpacing,
+      fillColor: m.fillColor,
       rotation: m.rotation,
       runs: m.runs,
       author: author.isEmpty ? m.author : author,
@@ -464,6 +470,9 @@ class MarksStore {
       fontSize: m.fontSize,
       dashed: m.dashed,
       opacity: m.opacity,
+      align: m.align,
+      lineSpacing: m.lineSpacing,
+      fillColor: m.fillColor,
       runs: m.runs,
       author: m.author,
       created: m.created,
@@ -497,6 +506,9 @@ class MarksStore {
       fontSize: m.fontSize,
       dashed: m.dashed,
       opacity: m.opacity,
+      align: m.align,
+      lineSpacing: m.lineSpacing,
+      fillColor: m.fillColor,
       rotation: rot,
       runs: m.runs,
       author: m.author,
@@ -526,6 +538,9 @@ class MarksStore {
       fontSize: m.fontSize,
       dashed: m.dashed,
       opacity: nextOpacity(m.opacity),
+      align: m.align,
+      lineSpacing: m.lineSpacing,
+      fillColor: m.fillColor,
       rotation: m.rotation,
       author: m.author,
       created: m.created,
@@ -577,6 +592,9 @@ class MarksStore {
       fontSize: m.fontSize,
       dashed: m.dashed,
       opacity: m.opacity,
+      align: m.align,
+      lineSpacing: m.lineSpacing,
+      fillColor: m.fillColor,
       rotation: m.rotation,
       runs: text == m.text
           ? m.runs
@@ -619,6 +637,9 @@ class MarksStore {
       fontSize: m.fontSize,
       dashed: m.dashed,
       opacity: m.opacity,
+      align: m.align,
+      lineSpacing: m.lineSpacing,
+      fillColor: m.fillColor,
       runs: normalizeRuns(runs),
       rotation: m.rotation,
       author: m.author,
@@ -627,6 +648,71 @@ class MarksStore {
     );
     _pushChange(_selected, m);
     return true;
+  }
+
+  /* lot 358: the justification of the selected text box (
+     0 left, 1 centre, 2 right ), one undo op answers the
+     ask */
+  bool alignSelected(int align) {
+    if (_selected < 0 || _selected >= _marks.length) return false;
+    final m = _marks[_selected];
+    if (m.align == align) return false;
+    _marks[_selected] = m.styled(
+        align: align, modified: pdfAnnotDateTz(DateTime.now()));
+    _pushChange(_selected, m);
+    return true;
+  }
+
+  /// Lot 358: the line spacing of the selected text box
+  /// cycles through the four steps of the paragraph.
+  bool stepLineSpacingSelected() {
+    if (_selected < 0 || _selected >= _marks.length) return false;
+    const steps = [1.0, 1.3, 1.6, 2.0];
+    final m = _marks[_selected];
+    final next =
+        steps[(steps.indexOf(m.lineSpacing) + 1) % steps.length];
+    if (next == m.lineSpacing) return false;
+    _marks[_selected] = m.styled(
+        lineSpacing: next, modified: pdfAnnotDateTz(DateTime.now()));
+    _pushChange(_selected, m);
+    return true;
+  }
+
+  /// Lot 358: the border colour of the selection ( the Ctrl
+  /// selection walks object by object the way the move does ).
+  bool colorSelected(int color) {
+    final sel = _selection();
+    if (sel.isEmpty) return false;
+    var landed = false;
+    for (final i in sel) {
+      final before = _marks[i];
+      if (before.color == color) continue;
+      _marks[i] = before.styled(color: color);
+      _pushChange(i, before);
+      landed = true;
+    }
+    return landed;
+  }
+
+  /// Lot 358: the fill colour of the selected shapes ( the
+  /// rectangle and the ellipse ), the other kinds answer
+  /// false.
+  bool fillSelected(int color) {
+    final sel = _selection();
+    if (sel.isEmpty) return false;
+    var landed = false;
+    for (final i in sel) {
+      final before = _marks[i];
+      if (before.type != PdfMarkType.rect &&
+          before.type != PdfMarkType.ellipse) {
+        continue;
+      }
+      if (before.fillColor == color) continue;
+      _marks[i] = before.styled(fillColor: color);
+      _pushChange(i, before);
+      landed = true;
+    }
+    return landed;
   }
 
   /// Forgets every mark ( a closed document ).
@@ -677,6 +763,9 @@ class MarksStore {
         fontSize: mk.fontSize,
         dashed: mk.dashed,
         opacity: mk.opacity,
+        align: mk.align,
+        lineSpacing: mk.lineSpacing,
+        fillColor: mk.fillColor,
         rotation: mk.rotation,
         runs: List.of(mk.runs),
         author: mk.author,
