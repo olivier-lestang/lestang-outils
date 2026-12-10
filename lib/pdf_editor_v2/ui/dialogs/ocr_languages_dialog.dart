@@ -116,6 +116,19 @@ class _OcrLanguagesDialogState extends State<OcrLanguagesDialog> {
      of a pack answers its own list */
   int _sel = -1;
 
+  /* lot 349: one controller per column, the two scrollables of
+     the croquis never share the primary one and every thumb
+     finds its single position */
+  final ScrollController _listCtrl = ScrollController();
+  final ScrollController _packCtrl = ScrollController();
+
+  @override
+  void dispose() {
+    _listCtrl.dispose();
+    _packCtrl.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = widget.translator;
@@ -148,7 +161,9 @@ class _OcrLanguagesDialogState extends State<OcrLanguagesDialog> {
             Expanded(
               child: Scrollbar(
                 thumbVisibility: true,
+                controller: _listCtrl,
                 child: ListView(
+                  controller: _listCtrl,
                   children: [
                     for (final n in names)
                       Padding(
@@ -168,7 +183,9 @@ class _OcrLanguagesDialogState extends State<OcrLanguagesDialog> {
               width: 230,
               child: Scrollbar(
                 thumbVisibility: true,
+                controller: _packCtrl,
                 child: ListView(
+                  controller: _packCtrl,
                   children: [
                     for (var i = 0; i < packs.length; i++)
                       Padding(
