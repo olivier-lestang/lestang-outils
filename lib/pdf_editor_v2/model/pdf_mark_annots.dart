@@ -133,13 +133,12 @@ PdfAnnot annotFromMark(
   if (r != 0 && r % 90 == 0 && pageW > 0 && pageH > 0) {
     final userW = r == 90 || r == 270 ? pageH : pageW;
     final userH = r == 90 || r == 270 ? pageW : pageH;
-    /* lot 340: the quarter turn of the page walks the frame and
-       the angle together: the display angle lands as r - turn in
-       the user space, the viewer adds its quarter back at the
-       draw */
+    /* lot 340: the quarter turn of the page walks the frame only,
+       the angle of the handle rides as is: the viewer turns the
+       appearance of the annot back at the draw */
     return _annotFromMark(
         turnMark(m, (4 - r ~/ 90) % 4, pageW, pageH)
-            .withBox(rotation: norm360(m.rotation - r)),
+            .withBox(rotation: m.rotation),
         pageW: userW,
         pageH: userH,
         meta: meta,
@@ -327,11 +326,9 @@ PdfMarkModel? markFromAnnot(PdfAnnot a,
   final m = _markFromAnnot(a, pageH: userH, origin: origin);
   if (m == null) return null;
   final turned = turnMark(m, r ~/ 90, userW, userH);
-  /* lot 340: the display angle adds the quarter of the page back,
-     the user space stored it minus the turn */
-  return turned.rotation == 0
-      ? turned
-      : turned.withBox(rotation: norm360(turned.rotation + r));
+  /* lot 340: the angle of the handle rides as is through the
+     quarter turn of the page */
+  return turned;
 }
 
 PdfMarkModel? _markFromAnnot(PdfAnnot a,
