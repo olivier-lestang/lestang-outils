@@ -59,15 +59,15 @@ class OcrPack {
 
   /// Builds the pack of [id]: the model and the yml config ride
   /// assets/ocr/ with the id in their name.
-  const OcrPack.raw(String id, List<String> langs, int modelBytes,
+  OcrPack.raw(String id, List<String> langs, int modelBytes,
       String modelSha, int dictBytes, String dictSha, int dictChars)
       : this(
             id,
             langs,
-            OcrPinnedFile('assets/ocr/' + id + '_rec.onnx',
+            OcrPinnedFile('assets/ocr/${id}_rec.onnx',
                 modelBytes, modelSha),
             OcrPinnedFile(
-                'assets/ocr/' + id + '_rec.yml', dictBytes, dictSha),
+                'assets/ocr/${id}_rec.yml', dictBytes, dictSha),
             dictChars);
 
   /// The pack id, the asset file names derive from it.
