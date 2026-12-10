@@ -508,5 +508,6 @@
   "lang-luxembourgish": "卢森堡语",
   "lang-romansh": "罗曼什语",
   "lang-quechua": "克丘亚语",
-  "pdf-recent-missing": "此文件已不存在。"
+  "pdf-recent-missing": "此文件已不存在。",
+  "pdf-open-refused": "文件拒绝打开。"
 }
