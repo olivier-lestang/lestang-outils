@@ -9,7 +9,6 @@
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
-import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -19,7 +18,6 @@ import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey,
         rootBundle;
 import 'package:flutter/material.dart';
-import 'package:image/image.dart' show decodeJpg;
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytesAs;
 import 'package:lestang_outils/core/l10n.dart';
@@ -38,12 +36,8 @@ import 'package:lestang_outils/pdf_editor_v2/model/mark_runs.dart'
     show runsFromMaps;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
-import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_dict.dart'
-    show loadRecDict;
-import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_engine.dart'
-    show OcrEngine;
-import 'package:lestang_outils/pdf_editor_v2/ocr/ppocrv6.dart'
-    show ppocrv6DictAsset;
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_client.dart'
+    show OcrWorkerClient;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show compressPdfTask, readPageOrigins, readPageRotations,
         stampAnnotsSaveTask, stampSaveInfoTask;
@@ -152,6 +146,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     implements PdfEditorActions {
   PdfRenderClient? _client;
   bool _clientFailed = false;
+
+  /* lot 338b: the confined OCR worker of the convert tab, one per
+     editor window, the models never load in this process */
+  OcrWorkerClient? _ocr;
+  bool _ocrFailed = false;
 
   final List<_V2Doc> _docs = [];
   int _active = -1;
@@ -452,6 +451,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
     }
     unawaited(_client?.dispose());
+    unawaited(_ocr?.dispose());
     super.dispose();
   }
 
@@ -464,6 +464,22 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     } catch (_) {
       renderDebugLog('v2 client failed to start');
       _clientFailed = true;
+      return null;
+    }
+  }
+
+  /* lot 338b: the OCR worker spawns on the first OCR walk, a
+     refusal ( no confinement on the machine ) stays for the
+     session and the walk answers its dialog */
+  Future<OcrWorkerClient?> _ensureOcr() async {
+    if (_ocr != null) return _ocr;
+    if (_ocrFailed) return null;
+    try {
+      _ocr = await OcrWorkerClient.start();
+      return _ocr;
+    } catch (e) {
+      pdfViewLog('v2 ocr worker refused: $e');
+      _ocrFailed = true;
       return null;
     }
   }
@@ -995,9 +1011,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       case 'b_railV':
         toggleRail();
         break;
-      /* lot 335: the OCR of the convert tab rides the pure Dart
-         pipeline of the ocr module, the bundled PP-OCRv6 models
-         answer from the lot 335b */
+      /* lot 338b: the OCR of the convert tab rides the confined
+         ocr worker, the bundled PP-OCRv6 models answer inside the
+         sandbox of the child process */
       case 'b_ocr':
         unawaited(_runOcr());
         break;
@@ -1825,18 +1841,20 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     }
   }
 
-  /* lot 335: the OCR walk of the convert tab ( b_ocr ). The tiles
+  /* lot 338: the OCR walk of the convert tab ( b_ocr ). The tiles
      the rail selected answer, the page on stage otherwise: every
-     page renders through the worker at 144 dpi and the pure Dart
-     pipeline ( prep, boxes, CTC ) decodes it. The lot 337 pins the
-     models as verified assets, the ONNX runner still waits, the
-     walk answers honestly: a dialog says the runner is missing,
-     no word is faked. */
+     page renders through the pdf worker at 144 dpi and the JPEG
+     bytes walk to the confined OCR worker of the lot 338b, the
+     pinned models and the onnxruntime run inside its sandbox and
+     this process keeps its memory flat. The words land in a
+     dialog, a refusal or a death answers its own line, no word
+     is faked. */
   Future<void> _runOcr() async {
     final d = _doc;
     if (d == null || _busy) return;
     final client = await _ensureClient();
-    if (client == null) return;
+    final ocr = client == null ? null : await _ensureOcr();
+    if (client == null || ocr == null) return;
     final t = widget.translator;
     final pages = <int>[
       if (_tilesSelected(d))
@@ -1846,52 +1864,61 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         d.currentPage,
     ];
     setState(() => _busy = true);
+    var failed = false;
+    final texts = <String>[];
     try {
-      var dict = const <String>[];
-      try {
-        final data = await rootBundle.load(ppocrv6DictAsset);
-        dict = loadRecDict(utf8.decode(data.buffer.asUint8List(
-            data.offsetInBytes, data.lengthInBytes)));
-      } catch (_) {
-        /* the dictionary rides the pinned assets, the guard stays
-           for the day a file of the bundle walks away */
-      }
-      /* lot 337: the assets are pinned and verified, the ONNX
-         runner of the next lot plugs the pipeline, until then
-         the engine reports the runner missing, no word faked */
-      final engine = OcrEngine(runner: null, dict: dict);
       for (final p in pages) {
         final jpeg = await client.renderJpeg(d.path, p, 2.0);
         if (jpeg == null) continue;
-        final page = decodeJpg(jpeg);
-        if (page == null) continue;
-        final res = await engine.recognize(page);
-        if (!res.modelsReady) {
-          pdfViewLog('v2 ocr: the ONNX runner is not wired yet');
-          if (mounted) {
-            await showDialog<void>(
-              context: context,
-              builder: (dialog) => AlertDialog(
-                title: Text(t('pdf-ribbon-recognize-text')),
-                content: Text(t('pdf-ocr-models-missing')),
-                actions: [
-                  FilledButton(
-                    onPressed: () => Navigator.of(dialog).pop(),
-                    child: Text(t('yes')),
-                  ),
-                ],
-              ),
-            );
-          }
-          return;
+        final words = await ocr.recognize(jpeg);
+        if (words == null) {
+          failed = true;
+          break;
         }
-        pdfViewLog('v2 ocr page \$p: \${res.words.length} words');
+        if (words.isEmpty) continue;
+        texts.add([for (final w in words) w.text].join(' '));
+        pdfViewLog('v2 ocr page $p: ${words.length} words');
       }
     } catch (e) {
-      pdfViewLog('v2 ocr failed: \$e');
+      pdfViewLog('v2 ocr failed: $e');
+      failed = true;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (!mounted) return;
+    if (failed) {
+      await _ocrDialog(t('pdf-ocr-failed'));
+      return;
+    }
+    if (texts.isEmpty) {
+      await _ocrDialog(t('pdf-ocr-none'));
+      return;
+    }
+    await _ocrDialog(texts.join('\n\n'), selectable: true);
+  }
+
+  /* lot 338b: the answer of the walk, one honest line or the
+     recognized text, the words stay selectable for a copy */
+  Future<void> _ocrDialog(String body, {bool selectable = false}) async {
+    final t = widget.translator;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(t('pdf-ribbon-recognize-text')),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: selectable ? SelectableText(body) : Text(body),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(),
+            child: Text(t('yes')),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Renders every page of [d] as a JPEG at the chosen DPI and
