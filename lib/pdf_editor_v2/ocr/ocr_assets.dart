@@ -88,6 +88,16 @@ class OcrPack {
   final int dictChars;
 }
 
+/// The pack of [id] among the pinned ones, null when the id
+/// names no pack ( the lot 350: the worker and the dialog ask
+/// it, an unknown id answers a refusal, never a silent socle ).
+OcrPack? ocrPackNamed(String id) {
+  for (final p in ocrPacks) {
+    if (p.id == id) return p;
+  }
+  return null;
+}
+
 /// The script packs of the repo, every one walks the same
 /// detection model as the base bundle.
 final ocrPacks = <OcrPack>[

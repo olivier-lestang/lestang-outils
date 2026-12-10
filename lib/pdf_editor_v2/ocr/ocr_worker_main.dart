@@ -53,6 +53,10 @@ Future<void> runOcrWorker(List<String> args) async {
   /* the session token comes with the working directory ( the lot
      191 pattern of the render worker ) */
   final token = args.length > 2 ? args[2] : '';
+  /* lot 350: the 4th argv names a pinned pack, its absence
+     walks the socle of the fifty languages */
+  final packArg = args.length > 3 ? args[3] : '';
+  final pack = packArg.isEmpty ? null : ocrPackNamed(packArg);
   if (workDir.isEmpty) {
     stderr.writeln('usage: $kOcrWorkerArg <workDir> [token]');
     exit(64);
@@ -100,10 +104,19 @@ Future<void> runOcrWorker(List<String> args) async {
     if (engineError != null) {
       return {'ok': false, 'error': engineError};
     }
+    /* lot 350: an unknown pack id refuses here, the socle never
+       walks in silence behind the back of the pick */
+    if (packArg.isNotEmpty && pack == null) {
+      engineError = 'unknown ocr pack: $packArg';
+      wlog('engine refused: $engineError');
+      return {'ok': false, 'error': engineError!};
+    }
     wlog('engine build starts');
     final det = await _verifiedAsset(ocrDetFile);
-    final rec = await _verifiedAsset(ocrBaseRecFile);
-    final yml = await _verifiedAsset(ocrBaseDictFile);
+    /* lot 350: the pack owns its rec model and its dict, the
+       socle answers the rest */
+    final rec = await _verifiedAsset(pack?.model ?? ocrBaseRecFile);
+    final yml = await _verifiedAsset(pack?.dict ?? ocrBaseDictFile);
     if (det == null || rec == null || yml == null) {
       engineError = 'a pinned OCR asset failed its check '
           '( det=${det != null} rec=${rec != null} '
@@ -112,9 +125,10 @@ Future<void> runOcrWorker(List<String> args) async {
       return {'ok': false, 'error': engineError!};
     }
     final dict = loadRecDict(utf8.decode(yml));
-    if (dict.length != ocrBaseDictChars + 1) {
+    final dictChars = pack?.dictChars ?? ocrBaseDictChars;
+    if (dict.length != dictChars + 1) {
       engineError = 'the dictionary answers ${dict.length} '
-          'entries, ${ocrBaseDictChars + 1} were wanted';
+          'entries, ${dictChars + 1} were wanted';
       wlog('engine refused: $engineError');
       return {'ok': false, 'error': engineError!};
     }

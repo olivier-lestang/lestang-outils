@@ -10,10 +10,10 @@
    order follows the words the user reads ), one button per
    installed pack lives on the other side, the scrollbars
    always show and the row mirrors under RTL ( the base pack
-   sits right in Arabic ). The dialog tells the truth of the
-   engine: the worker loads the pinned models of the socle
-   today, the packs answer their languages the same honest
-   way, no fake switch lands anywhere.
+   sits right in Arabic ). The switch walks its truth since
+   the lot 350: the pick rides to the caller, the pool of the
+   workers dies, the next recognize builds the models of the
+   new pack, the socle answers a null pick.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -97,7 +97,11 @@ List<String> ocrDialogNames(
 /// mirrors under RTL.
 class OcrLanguagesDialog extends StatefulWidget {
   const OcrLanguagesDialog(
-      {super.key, required this.translator, this.packs});
+      {super.key,
+      required this.translator,
+      this.packs,
+      this.initialPackId,
+      this.onPackChanged});
 
   /// The translator of the display language.
   final String Function(String key) translator;
@@ -107,6 +111,16 @@ class OcrLanguagesDialog extends StatefulWidget {
   /// only const the analyzer accepts here ).
   final List<OcrPack>? packs;
 
+  /// The id of the pack the engine walks today ( null answers
+  /// the base socle ): the dialog seats its pick on the truth
+  /// of the session ( the lot 350 ).
+  final String? initialPackId;
+
+  /// The pick of the user lands here: the caller kills its
+  /// worker pool, the next recognize walks the new models (
+  /// the lot 350 made the switch real ).
+  final void Function(String? id)? onPackChanged;
+
   @override
   State<OcrLanguagesDialog> createState() => _OcrLanguagesDialogState();
 }
@@ -115,6 +129,18 @@ class _OcrLanguagesDialogState extends State<OcrLanguagesDialog> {
   /* -1 answers the base pack of the fifty languages, the seat
      of a pack answers its own list */
   int _sel = -1;
+
+  /* lot 350: the dialog seats on the pack the session walks
+     today, an unknown id falls back to the socle */
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.initialPackId;
+    if (id != null) {
+      _sel = (widget.packs ?? ocrPacks)
+          .indexWhere((p) => p.id == id);
+    }
+  }
 
   /* lot 349: one controller per column, the two scrollables of
      the croquis never share the primary one and every thumb
@@ -139,13 +165,18 @@ class _OcrLanguagesDialogState extends State<OcrLanguagesDialog> {
     final names = ocrDialogNames(keys, t);
     /* one shape for every pack button: the selected seat wears
        the filled dress, the others the tonal one */
+    /* lot 350: the pick seats the dialog AND rides to the
+       caller, the pool of the workers rebuilds on it */
+    void pick(int seat) {
+      setState(() => _sel = seat);
+      widget.onPackChanged?.call(
+          seat < 0 ? null : packs[seat].id);
+    }
     Widget packButton(int seat, String label) => seat == _sel
         ? FilledButton(
-            onPressed: () => setState(() => _sel = seat),
-            child: Text(label))
+            onPressed: () => pick(seat), child: Text(label))
         : FilledButton.tonal(
-            onPressed: () => setState(() => _sel = seat),
-            child: Text(label));
+            onPressed: () => pick(seat), child: Text(label));
     return AlertDialog(
       title: Text(t('pdf-ocr-languages-title')),
       content: SizedBox(
