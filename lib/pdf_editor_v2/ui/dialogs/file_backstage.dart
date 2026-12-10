@@ -199,7 +199,17 @@ class _FileBackstageState extends State<FileBackstage> {
             Expanded(
               child: recentDocuments(t, s,
                   selected: _pickedRecent,
-                  onSelect: (p) => setState(() => _pickedRecent = p)),
+                  onSelect: (p) => setState(() => _pickedRecent = p),
+                  /* lot 346: the removal button walks a stale recent
+                     out of the list, a removed pick empties the
+                     details column */
+                  onRemove: (p) {
+                    pdfViewLog('backstage: forget recent');
+                    setState(() {
+                      if (_pickedRecent == p) _pickedRecent = null;
+                    });
+                    a.forgetRecent(p);
+                  }),
             ),
             if (wide) ...[
               const VerticalDivider(width: 1),

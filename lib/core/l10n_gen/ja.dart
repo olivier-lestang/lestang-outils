@@ -459,6 +459,7 @@ const Map<String, String> l10nGenJa = {
     'lang-luxembourgish': 'ルクセンブルク語',
     'lang-romansh': 'ロマンシュ語',
     'lang-quechua': 'ケチュア語',
+    'pdf-recent-missing': 'このファイルは存在しません。',
     'pdf-pages-title': 'PDFのページを再編成',
     'pdf-pages-help': 'PDFを開くとページが表示されます：ドラッグ＆ドロップで並べ替え、削除や回転も自由に、サムネイルを拡大（Ctrl+ホイールまたはピンチ）、ダブルクリックでページを大きく表示して注釈を付け（Escで戻る）、テキストを書き、図形を描き、ハイライトし、表示中の全ページまたは選択したページだけを保存：元のPDF、注釈付きPDF、圧縮PDF、またはJPEG。',
     'pdf-pages-open': 'PDFを開く…',

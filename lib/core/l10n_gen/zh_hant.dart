@@ -459,6 +459,7 @@ const Map<String, String> l10nGenZhHant = {
     'lang-luxembourgish': '盧森堡語',
     'lang-romansh': '羅曼什語',
     'lang-quechua': '克丘亞語',
+    'pdf-recent-missing': '此檔案已不存在。',
     'pdf-pages-title': '整理 PDF 的頁面',
     'pdf-pages-help': '開啟 PDF 檢視其頁面：拖曳重排，刪除或旋轉任意頁面，放大縮圖（ Ctrl + 滾輪或捏合 ），雙擊放大顯示並加上批註（ Esc 返回 ），書寫文字、繪製圖形、螢光標記，然後儲存全部顯示頁面或僅儲存選取的：原始 PDF、批註 PDF、壓縮 PDF 或 JPEG。',
     'pdf-pages-open': '開啟 PDF…',

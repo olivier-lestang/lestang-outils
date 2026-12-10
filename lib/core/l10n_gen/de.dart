@@ -459,6 +459,7 @@ const Map<String, String> l10nGenDe = {
     'lang-luxembourgish': 'Luxemburgisch',
     'lang-romansh': 'Rätoromanisch',
     'lang-quechua': 'Quechua',
+    'pdf-recent-missing': 'Diese Datei existiert nicht mehr.',
     'pdf-pages-title': 'Die Seiten eines PDF neu anordnen',
     'pdf-pages-help': 'Öffnen Sie ein PDF, um seine Seiten zu sehen: Ordnen Sie sie per Drag-and-Drop neu, löschen oder drehen Sie die gewünschten, vergrößern Sie die Miniaturen ( Strg + Mausrad oder ziehen ), doppelklicken Sie, um eine Seite groß anzuzeigen und zu beschriften ( Esc kehrt zurück ), schreiben Sie Texte, zeichnen Sie Formen, markieren Sie, und speichern Sie alle angezeigten Seiten oder nur eine Auswahl: als Original-PDF, als kommentiertes PDF, als komprimiertes PDF oder als JPEG.',
     'pdf-pages-open': 'Ein PDF öffnen…',

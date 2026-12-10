@@ -16,6 +16,11 @@ abstract interface class PdfEditorActions {
   /// travels this road too ).
   Future<void> openPath(String path);
 
+  /// Drops [path] from the recent documents ( lot 346: a file that
+  /// left the disk walks out of the list, the removal persists the
+  /// same way the remember writes ).
+  void forgetRecent(String path);
+
   /// Saves the document: the annotated copy when marks exist, the
   /// original bytes otherwise. The destination is always asked, the
   /// app never writes over the file it reads.

@@ -459,6 +459,7 @@ const Map<String, String> l10nGenEn = {
     'lang-luxembourgish': 'Luxembourgish',
     'lang-romansh': 'Romansh',
     'lang-quechua': 'Quechua',
+    'pdf-recent-missing': 'This file no longer exists.',
     'pdf-pages-title': 'Reorganise the pages of a PDF',
     'pdf-pages-help': 'Open a PDF to see its pages: reorder them by drag and drop, delete or rotate the ones you want, grow the thumbnails ( Ctrl + wheel or pinch ), double click to show one page large and annotate it ( Esc comes back ), write texts, draw shapes, highlight, then save every displayed page or only a selection: as original PDF, annotated PDF, compressed PDF or JPEG.',
     'pdf-pages-open': 'Open a PDF…',

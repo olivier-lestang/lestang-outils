@@ -459,6 +459,7 @@ const Map<String, String> l10nGenFr = {
     'lang-luxembourgish': 'Luxembourgeois',
     'lang-romansh': 'Romanche',
     'lang-quechua': 'Quechua',
+    'pdf-recent-missing': 'Ce fichier n\'existe plus.',
     'pdf-pages-title': 'Réorganiser les pages d\'un PDF',
     'pdf-pages-help': 'Ouvrez un PDF pour voir ses pages : réorganisez-les par glisser-déposer, supprimez ou pivotez celles que vous voulez, agrandissez les vignettes ( Ctrl + molette ou pincer ), double-cliquez pour afficher une page en grand et l\'annoter ( Échap pour revenir ), écrivez des textes, tracez des formes, surlignez, puis enregistrez toutes les pages affichées ou seulement une sélection : en PDF d\'origine, en PDF annoté, en PDF compressé ou en JPEG.',
     'pdf-pages-open': 'Ouvrir un PDF…',

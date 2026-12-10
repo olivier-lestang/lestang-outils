@@ -25,6 +25,9 @@ class _FakeActions implements PdfEditorActions {
   Future<void> openPath(String path) async => calls.add('openPath:$path');
 
   @override
+  void forgetRecent(String path) => calls.add('forgetRecent:$path');
+
+  @override
   Future<void> save() async => calls.add('save');
 
   @override

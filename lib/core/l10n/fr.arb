@@ -507,5 +507,6 @@
   "lang-galician": "Galicien",
   "lang-luxembourgish": "Luxembourgeois",
   "lang-romansh": "Romanche",
-  "lang-quechua": "Quechua"
+  "lang-quechua": "Quechua",
+  "pdf-recent-missing": "Ce fichier n'existe plus."
 }

@@ -459,6 +459,7 @@ const Map<String, String> l10nGenZhHans = {
     'lang-luxembourgish': '卢森堡语',
     'lang-romansh': '罗曼什语',
     'lang-quechua': '克丘亚语',
+    'pdf-recent-missing': '此文件已不存在。',
     'pdf-pages-title': '整理 PDF 的页面',
     'pdf-pages-help': '打开 PDF 查看其页面：拖拽重排，删除或旋转任意页面，放大缩略图（ Ctrl + 滚轮或捏合 ），双击放大显示并批注页面（ Esc 返回 ），书写文字、绘制图形、高亮，然后保存全部显示页面或仅保存选中的：原始 PDF、批注 PDF、压缩 PDF 或 JPEG。',
     'pdf-pages-open': '打开 PDF…',
