@@ -4,6 +4,8 @@
    owns what the view never touches: the render worker, the open
    documents, the page cache, the window. The old editor screen is
    archived ( temp/lot-285-old-editor ), this one replaces it.
+   Lot 336: the rendered page moved to ui/viewer/rendered_page.dart,
+   the screen sheds its first block past 2 500 lines.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
@@ -86,6 +88,7 @@ import 'ui/rail/side_rail.dart';
 import 'ui/shell/pdf_editor_shell.dart';
 import 'ui/titlebar/pdf_titlebar.dart' show kDesktopWindow;
 import 'ui/viewer/pdf_viewer.dart';
+import 'ui/viewer/rendered_page.dart';
 
 /// One open document of the tab strip.
 class _V2Doc {
@@ -2266,7 +2269,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     /* lot 326: the vignette tells the story of the page, its
        marks ride above the bitmap, read only */
     return Stack(children: [
-      _RenderedPage(
+      RenderedPage(
           client: client,
           path: d.path,
           page: page,
@@ -2320,7 +2323,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       return const Center(child: CircularProgressIndicator());
     }
     final scale = 1.2 * _signals.zoom.value / 100.0;
-    final rendered = _RenderedPage(
+    final rendered = RenderedPage(
         client: client,
         path: d.path,
         page: page,
@@ -2509,81 +2512,6 @@ String markToolKey(PdfMarkType type) {
       return 'pdf-tool-cloud';
     case PdfMarkType.polygon:
       return 'pdf-outil-poly';
-  }
-}
-
-/// One rendered page: the cache answers first, the worker renders
-/// once per path|page|scale. Lot 329: the view asks the page
-/// bare ( annotations: false ), the baked annotations of the
-/// file hide behind the imported marks of the store, the rail
-/// thumbnails ride the same road while the print dialog and
-/// the exports keep the annotated pages.
-class _RenderedPage extends StatefulWidget {
-  const _RenderedPage({
-    required this.client,
-    required this.path,
-    required this.page,
-    required this.scale,
-    required this.cache,
-  });
-
-  final PdfRenderClient client;
-  final String path;
-  final int page;
-  final double scale;
-  final Map<String, Uint8List> cache;
-
-  @override
-  State<_RenderedPage> createState() => _RenderedPageState();
-}
-
-class _RenderedPageState extends State<_RenderedPage> {
-  Future<Uint8List?>? _future;
-
-  String get _key => '${widget.path}|${widget.page}|${widget.scale}';
-
-  @override
-  void didUpdateWidget(covariant _RenderedPage old) {
-    super.didUpdateWidget(old);
-    if (old.path != widget.path ||
-        old.page != widget.page ||
-        old.scale != widget.scale) {
-      _future = null;
-    }
-  }
-
-  Future<Uint8List?> _load() {
-    final hit = widget.cache[_key];
-    if (hit != null) return Future.value(hit);
-    return widget.client
-        .renderJpeg(widget.path, widget.page, widget.scale,
-            annotations: false)
-        .then((j) {
-      if (j != null) widget.cache[_key] = j;
-      return j;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _future ??= _load();
-    return FutureBuilder<Uint8List?>(
-      future: _future,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Center(
-              child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2)));
-        }
-        final j = snap.data;
-        if (j == null) {
-          return const Center(child: Icon(Icons.broken_image));
-        }
-        return Image.memory(j, fit: BoxFit.fill, gaplessPlayback: true);
-      },
-    );
   }
 }
 
