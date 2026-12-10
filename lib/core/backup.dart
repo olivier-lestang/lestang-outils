@@ -18,6 +18,32 @@ const _mimes = {
   'json': 'application/json',
 };
 
+/* Lot 348: the atomic dress of every write of the app: the bytes
+   land in a temporary SIBLING of the destination first ( the
+   rename never crosses a volume ), then one rename replaces the
+   target. A crash midway never leaves a half written file
+   behind: the destination keeps its previous bytes until the
+   new ones are complete ( the choice of the 10/12, the complete
+   rewrite at each save, makes the atom matter even more ). The
+   rename of Dart replaces an existing target on every platform
+   the app serves, a refused rename ( a target a reader holds
+   locked, a full disk ) throws and the temporary drops: the
+   caller answers the error the way a write error always
+   answered. */
+Future<void> writeFileAtomic(String path, List<int> bytes) async {
+  final tmp = File(
+      '$path.lestang-${DateTime.now().millisecondsSinceEpoch}.tmp');
+  await tmp.writeAsBytes(bytes, flush: true);
+  try {
+    await tmp.rename(path);
+  } catch (_) {
+    try {
+      await tmp.delete();
+    } catch (_) {}
+    rethrow;
+  }
+}
+
 /* Writes [bytes] to a file named [name]. Returns false if the user
    cancels; throws on a write error. Lot 326: the chosen path walks
    back to the caller through saveBytesAs, the document names
@@ -31,7 +57,7 @@ Future<String?> saveBytesAs(String name, List<int> bytes) async {
   if (!kIsWeb && Platform.isAndroid) {
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/$name');
-    await file.writeAsBytes(bytes, flush: true);
+    await writeFileAtomic(file.path, bytes);
     final res = await Share.shareXFiles([
       XFile(file.path, mimeType: _mimes[ext] ?? 'application/octet-stream')
     ]);
@@ -47,12 +73,12 @@ Future<String?> saveBytesAs(String name, List<int> bytes) async {
             ],
     );
     if (location == null) return null;
-    await File(location.path).writeAsBytes(bytes, flush: true);
+    await writeFileAtomic(location.path, bytes);
     return location.path;
   } on UnimplementedError {
     final dir = await getApplicationDocumentsDirectory();
     final path = '${dir.path}/$name';
-    await File(path).writeAsBytes(bytes, flush: true);
+    await writeFileAtomic(path, bytes);
     return path;
   }
 }
