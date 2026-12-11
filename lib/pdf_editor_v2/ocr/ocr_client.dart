@@ -67,8 +67,10 @@ class OcrWorkerClient implements OcrPoolWorker {
   /// Spawns the OCR worker inside the OS sandbox. Throws when no
   /// confinement is available ( fail closed, the lot 191 stance
   /// ): the caller answers its dialog and never walks the models
-  /// in the UI process.
-  static Future<OcrWorkerClient> start() async {
+  /// in the UI process. Lot 350: [pack] names a pinned pack, its
+  /// id rides the argv and the worker walks its models, a null
+  /// pack answers the socle of the fifty languages.
+  static Future<OcrWorkerClient> start({String? pack}) async {
     /* the working folder lives inside the profile folder of the
        confinement container when the platform offers one, the
        system temp answers the rest */
@@ -78,9 +80,10 @@ class OcrWorkerClient implements OcrPoolWorker {
     await hardenSandboxDir(workDir.path);
     final profile = SandboxProfile.forCurrent(
         workDir: workDir.path, readDirs: const []);
+    final argv = [kOcrWorkerArg, workDir.path, token];
+    if (pack != null && pack.isNotEmpty) argv.add(pack);
     final proc = await SandboxedProcess.start(profile,
-        Platform.resolvedExecutable,
-        [kOcrWorkerArg, workDir.path, token]);
+        Platform.resolvedExecutable, argv);
     final client = OcrWorkerClient._(proc, workDir.path, token);
     /* the status bar counts the worker processes ( lot 293 ) */
     AppWorkers.processes++;

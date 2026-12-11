@@ -14,7 +14,10 @@ import 'dart:typed_data' show Uint8List;
 export 'package:lestang_outils/core/file_channel/file_channel.dart';
 
 /// The argument that runs the confined OCR worker, the main of
-/// the app dispatches it before its window opens.
+/// the app dispatches it before its window opens. The client
+/// walks the argv [kOcrWorkerArg, workDir, token] then appends
+/// the id of a pinned pack when the user picked one ( the lot
+/// 350 ), an empty tail answers the socle of the fifty languages.
 const String kOcrWorkerArg = '--ocr-worker';
 
 /// The name of the binary sidecar of one request: the JPEG bytes

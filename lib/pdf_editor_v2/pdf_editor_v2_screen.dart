@@ -46,6 +46,8 @@ import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_pool.dart'
     show OcrWorkerPool;
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_client.dart'
+    show OcrWorkerClient;
 import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/ocr_languages_dialog.dart';
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_protocol.dart'
     show OcrWorkerWord;
@@ -179,6 +181,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      tab, one warm worker carries the session, a second spawns
      only under a backlog, the models never load in this process */
   OcrWorkerPool? _ocr;
+
+  /* lot 350: the id of the pack the recognition walks ( null
+     answers the socle ), the pool dies on a change of the pick */
+  String? _ocrPackId;
 
   final List<_V2Doc> _docs = [];
   int _active = -1;
@@ -525,8 +531,22 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   /* lot 339: the pool builds on the first OCR walk and never
      throws, the spawns walk inside it ( a refusal answers the
-     recognize of the caller, the walk answers its dialog ) */
-  OcrWorkerPool _ensureOcr() => _ocr ??= OcrWorkerPool();
+     recognize of the caller, the walk answers its dialog ).
+     Lot 350: the spawn pins the pack the languages dialog
+     picked, a change of the pick kills the pool, the next
+     recognize spawns the models of the new pack. */
+  OcrWorkerPool _ensureOcr() => _ocr ??= OcrWorkerPool(
+      spawn: () => OcrWorkerClient.start(pack: _ocrPackId));
+
+  /* lot 350: the pick of the languages dialog: the pool dies (
+     its workers walk the models of the old pack ), the next
+     recognize builds the workers of the new pick */
+  void _setOcrPack(String? id) {
+    if (id == _ocrPackId) return;
+    _ocrPackId = id;
+    unawaited(_ocr?.dispose());
+    _ocr = null;
+  }
 
   // ------------------------------------------------------- actions
 
@@ -2246,12 +2266,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      reads ( the croquis of the 10/12 ): the base pack button on
      one side, the sorted scrollable list of the selected pack
      in the middle, one button per installed pack on the other
-     side, the row mirrors under RTL */
+     side, the row mirrors under RTL. Lot 350: the pick rides
+     to the pool, the next recognize walks the new models. */
   Future<void> _ocrLanguages() async {
     await showDialog<void>(
       context: context,
-      builder: (dialog) =>
-          OcrLanguagesDialog(translator: widget.translator.call),
+      builder: (dialog) => OcrLanguagesDialog(
+          translator: widget.translator.call,
+          initialPackId: _ocrPackId,
+          onPackChanged: _setOcrPack),
     );
   }
 
