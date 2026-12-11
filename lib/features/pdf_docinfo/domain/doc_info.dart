@@ -11,6 +11,8 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 
+import '../../pdf_crypt/pdf_crypt.dart';
+
 /// The level of risk of one document, the panel shows the warnings
 /// of the level and up.
 enum DocRisk { none, low, high }
@@ -32,6 +34,7 @@ class DocInfo {
     this.openActionNavigation = false,
     this.signature = false,
     this.pageCount = 0,
+    this.crypt,
   });
 
   final String title;
@@ -66,6 +69,11 @@ class DocInfo {
   /// The number of pages, read by the worker through pdfium.
   final int pageCount;
 
+  /// The crypt report of an encrypted file ( lot 367 ): the scheme,
+  /// the revision, the declared and effective permissions, the
+  /// open mode. Null when the file carries no readable /Encrypt.
+  final Map<String, dynamic>? crypt;
+
   Map<String, dynamic> toMap() => {
         'title': title,
         'author': author,
@@ -81,6 +89,7 @@ class DocInfo {
         'openActionNavigation': openActionNavigation,
         'signature': signature,
         'pageCount': pageCount,
+        'crypt': crypt,
       };
 
   static DocInfo? fromMap(Map<String, dynamic> m) {
@@ -101,6 +110,9 @@ class DocInfo {
       openActionNavigation: m['openActionNavigation'] == true,
       signature: m['signature'] == true,
       pageCount: pages is int ? pages : 0,
+      crypt: m['crypt'] is Map
+          ? Map<String, dynamic>.from(m['crypt'] as Map)
+          : null,
     );
   }
 }
@@ -169,6 +181,11 @@ DocInfo scanDocInfo(String raw, {int pageCount = 0}) {
     signature:
         raw.contains('/ByteRange') && raw.contains('/Sig'),
     pageCount: pageCount,
+    /* lot 367: the crypt panel, the /Encrypt dictionary of the
+       skeleton parsed by the pure domain of pdf_crypt, no
+       password here ( the open request of the worker recomputes
+       the report with the password the user typed ) */
+    crypt: cryptReportOf(raw),
   );
 }
 
