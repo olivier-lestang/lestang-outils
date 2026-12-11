@@ -51,6 +51,8 @@ import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_client.dart'
 import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/ocr_languages_dialog.dart';
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_protocol.dart'
     show OcrWorkerWord;
+import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_text.dart'
+    show ocrKeepConfident, ocrPageText;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show readPageOrigins, readPageRotations, saveRewriteTask,
         stampAnnotsSaveTask;
@@ -959,20 +961,16 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (d != null) goToPage(d.currentPage + delta);
   }
 
+  /* lot 360: the bounds of the zoom live in the viewer, the
+     badge of the pinch announces the same ceiling the settle
+     applies */
   @override
-  void setZoomPercent(double percent) =>
-      _signals.zoom.value = percent.clamp(25, 400);
+  void setZoomPercent(double percent) => _signals.zoom.value =
+      percent.clamp(kZoomMinPercent, kZoomMaxPercent);
 
   @override
   void zoomDelta(double deltaPercent) =>
       setZoomPercent(_signals.zoom.value + deltaPercent);
-
-  /* lot 356: one step of the trackpad pinch of the stage: the
-     factor of the update answers a RELATIVE delta of the
-     zoom, the signal rebuilds the stage on every step, the
-     zoom follows the fingers frame by frame */
-  void _pinchZoom(double factor) =>
-      zoomDelta(_signals.zoom.value * (factor - 1.0));
 
   @override
   void setLayoutMode(int mode) => _signals.layout.value = mode % 3;
@@ -2201,7 +2199,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             onPage: goToPage,
             pageOf: _pageOf,
             onOpen: open,
-            onPinch: _pinchZoom,
+            onPinchSettle: setZoomPercent,
             pageSizeOf: _doc == null ? null : _pageSizeOf,
           ),
         ),

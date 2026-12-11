@@ -1,8 +1,10 @@
-/* Lot 356: the trackpad pinch zoom of the stage. The focal
-   correction is a pure walk, the viewer carries the hook
-   without a gesture, one real trackpad event rides it and
-   the refresh lands DURING the gesture, never at the release
-   only.
+/* Lot 360: the trackpad pinch arms. The noise of the pad
+   ( the micro scales around 1.0005 ) travels as pan alone, an
+   armed gesture announces its target in a badge beside the
+   pointer ( a ValueNotifier walks the badge, the page tree
+   never rebuilds during the travel ), the settle applies the
+   target ONCE at the release, a release outside the viewer
+   cancels instead of applying the last focal.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
@@ -22,8 +24,21 @@ PdfViewer _stage(Translator tr, void Function(double)? onPinch) =>
       onPage: (_) {},
       pageOf: (page) => Container(color: Colors.grey),
       onOpen: () {},
-      onPinch: onPinch,
+      onPinchSettle: onPinch,
     );
+
+Future<void> _pinch(WidgetTester tester, double scale,
+    {Offset? endAt}) async {
+  final center = tester.getCenter(find.byType(PdfViewer));
+  await tester.sendEventToBinding(PointerPanZoomStartEvent(
+      pointer: 10, position: center));
+  await tester.sendEventToBinding(PointerPanZoomUpdateEvent(
+      pointer: 10, position: center, scale: scale, pan: Offset.zero));
+  await tester.pump();
+  await tester.sendEventToBinding(PointerPanZoomEndEvent(
+      pointer: 10, position: endAt ?? center));
+  await tester.pump();
+}
 
 void main() {
   test('the focal correction keeps the point under the fingers', () {
@@ -37,51 +52,72 @@ void main() {
     expect(pinchOffset(-50, 10, 1.5, 0, 100), 0);
   });
 
-  testWidgets('the viewer builds with and without the hook',
-      (tester) async {
-    final tr = Translator('fr');
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: _stage(tr, null))));
-    expect(find.byType(PdfViewer), findsOneWidget);
-    var calls = 0;
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: _stage(tr, (f) {
-              calls++;
-            }))));
-    expect(calls, 0);
+  test('the arm threshold reads the noise of the pad', () {
+    /* the micro variations of the Precision pads never arm */
+    expect(pinchArmed(1.0005), isFalse);
+    expect(pinchArmed(1.0199), isFalse);
+    expect(pinchArmed(1.02), isTrue);
+    /* the down side: 1.5 % under stays noise, the 3 % arms */
+    expect(pinchArmed(0.985), isFalse);
+    expect(pinchArmed(0.97), isTrue);
+    expect(pinchArmed(1.0), isFalse);
   });
 
-  testWidgets('one trackpad pinch step rides the hook at once',
+  test('the target accumulates and never leaves the bounds', () {
+    expect(pinchTarget(100, 1.45, 25, 400), 145);
+    /* the badge never announces 400 % when the ceiling sits
+       lower */
+    expect(pinchTarget(100, 6.0, 25, 200), 200);
+    expect(pinchTarget(100, 0.9, 25, 400), 90);
+    expect(pinchTarget(100, 0.1, 25, 400), 25);
+  });
+
+  testWidgets('the noise band never settles a zoom',
       (tester) async {
     final tr = Translator('fr');
-    final factors = <double>[];
+    var settled = 0.0;
     await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: _stage(tr, factors.add))));
+        home: Scaffold(body: _stage(tr, (p) => settled = p))));
+    await _pinch(tester, 1.005);
+    expect(settled, 0.0); /* a plain pan, the zoom never moved */
+    expect(find.text('100 %'), findsNothing);
+  });
+
+  testWidgets('an armed pinch shows its badge then settles',
+      (tester) async {
+    final tr = Translator('fr');
+    var settled = 0.0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: _stage(tr, (p) => settled = p))));
     final center = tester.getCenter(find.byType(PdfViewer));
     await tester.sendEventToBinding(PointerPanZoomStartEvent(
         pointer: 10, position: center));
     await tester.sendEventToBinding(PointerPanZoomUpdateEvent(
         pointer: 10,
         position: center,
-        scale: 1.5,
+        scale: 1.45,
         pan: Offset.zero));
     await tester.pump();
-    expect(factors.length, 1);
-    expect(factors.single, 1.5);
-    await tester.sendEventToBinding(PointerPanZoomUpdateEvent(
-        pointer: 10,
-        position: center,
-        scale: 1.8,
-        pan: Offset.zero));
-    await tester.pump();
-    /* the scale of the events counts from the start of the
-       gesture: the second factor answers the travel since the
-       previous one ( 1.8 / 1.5 ) */
-    expect(factors.length, 2);
-    expect(factors[1], closeTo(1.2, 0.01));
+    /* the badge answers DURING the travel, before the release */
+    expect(find.text('145 %'), findsOneWidget);
+    expect(settled, 0.0); /* the stage never moved yet */
     await tester.sendEventToBinding(PointerPanZoomEndEvent(
         pointer: 10, position: center));
+    await tester.pump();
+    expect(settled, 145.0); /* ONCE, at the release */
+    expect(find.text('145 %'), findsNothing); /* the badge fell */
+  });
+
+  testWidgets('a release outside the viewer cancels',
+      (tester) async {
+    final tr = Translator('fr');
+    var settled = 0.0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: _stage(tr, (p) => settled = p))));
+    /* the fingers lift OUTSIDE the page area: the cancel keeps
+       the zoom, nothing applies to the last known focal */
+    await _pinch(tester, 1.45, endAt: const Offset(-40, -40));
+    expect(settled, 0.0);
+    expect(find.text('145 %'), findsNothing);
   });
 }

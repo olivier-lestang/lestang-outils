@@ -63,7 +63,17 @@ extension _ScreenOcr on _PdfEditorV2ScreenState {
           break;
         }
         if (words.isEmpty) continue;
-        texts.add([for (final w in words) w.text].join(' '));
+        /* lot 361: the words walk the text pipeline before the
+           dialog shows them: the confidence filter drops the
+           doubtful ones, the NFC composition folds the split
+           diacritics, the line bands read the flow */
+        final kept = ocrKeepConfident(words);
+        if (kept.length != words.length) {
+          pdfViewLog('v2 ocr page: '
+              '${words.length - kept.length} low score dropped');
+        }
+        final text = ocrPageText(words);
+        if (text.isNotEmpty) texts.add(text);
       }
     } catch (e) {
       pdfViewLog('v2 ocr failed: $e');
