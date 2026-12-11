@@ -30,7 +30,7 @@ import 'package:lestang_outils/core/pdf_names.dart';
 import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeBytes;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
-    show PdfRenderClient, fileWritable, renderDebugLog;
+    show PdfRenderClient, renderDebugLog;
 import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
     show TileLru;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_annot_meta.dart'
@@ -64,6 +64,8 @@ import 'package:lestang_outils/pdf_editor_v2/io/draft_files.dart'
     show deleteDraft, draftExists, draftPathOf, writeDraft;
 import 'package:lestang_outils/pdf_editor_v2/io/edit_temp_files.dart'
     show deleteEditTempFile, isEditTempFile, purgeEditTemps;
+import 'package:lestang_outils/pdf_editor_v2/io/file_lock.dart'
+    show FileWriteLock;
 import 'package:lestang_outils/pdf_editor_v2/model/editor_signals.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
@@ -97,7 +99,7 @@ import 'ui/viewer/rendered_page.dart';
 /// One open document of the tab strip.
 class _V2Doc {
   _V2Doc(this.path, this.name, this.pageCount, this.sizeLabel, this.sizes,
-      {this.isProtected = false, this.readOnly = false,
+      {this.isProtected = false, this.readOnly = false, this.lock,
        String author = ''})
       : currentPage = 1,
         sel = List.filled(pageCount, false),
@@ -135,6 +137,11 @@ class _V2Doc {
   /// Lot 355: the probe found the write back, the badge turns
   /// clickable until the reload answers.
   bool freed = false;
+
+  /// Lot 359: the deny-write handle of the session, the writers
+  /// of the other programs answer a sharing violation while the
+  /// tab lives, the release walks with the close.
+  FileWriteLock? lock;
 
   /// The selection flag of every page tile ( lot 288 ).
   List<bool> sel;
@@ -490,6 +497,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        the tab holds deletes when it wears the prefix too, the
        original of the user never does */
     for (final d in _docs) {
+      /* lot 359: the deny-write handle leaves before the temps
+         walk off the disk, a dead process never keeps a lock:
+         the kernel owns that road */
+      d.lock?.release();
       d.history.dispose();
       if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
     }
@@ -614,16 +625,19 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         _syncFromDoc();
         return;
       }
-      /* lot 354: the write test of the original answers the read
-         only badge of the status bar: a file another program
-         holds, an attribute or a permission the account does not
-         own */
-      final readOnly = kIsWeb ? false : !await fileWritable(path);
+      /* lot 354: the read only badge of the status bar answers
+         the file that refuses its write. Lot 359: the OPEN takes
+         the deny-write handle itself, the readers of the other
+         programs never wait, the writers answer a sharing
+         violation while the tab lives */
+      final lock = kIsWeb ? null : FileWriteLock.acquire(path);
+      final readOnly = lock == null;
       final bytes = await File(path).length();
       final doc = _V2Doc(path, pdfFileBaseName(path), wdoc.pageCount,
           _sizeLabel(bytes), wdoc.sizes,
           isProtected: isProtected,
           readOnly: readOnly,
+          lock: lock,
           author: _author);
       /* lot 332: the state of the open lands as the base of the
          unified history, every op the marks store lands pushes
@@ -724,7 +738,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           );
         }
         /* the badge walks back to its read only seat, the probe
-           starts again */
+           starts again, lot 359: the held handle leaves first
+           ( the probe re-asks it on its next pass ) */
+        d.lock?.release();
+        d.lock = null;
         if (mounted) {
           setState(() => d.freed = false);
           _syncFromDoc();
@@ -732,8 +749,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         return;
       }
       final bytes = await File(d.path).length();
-      final readOnly =
-          kIsWeb ? false : !await fileWritable(d.path);
+      /* lot 359: the lock the probe acquired walks to the fresh
+         document ( the held handle answers writable, a second
+         ask would answer against the tab itself ) */
+      final lock = d.lock;
+      final readOnly = lock == null;
       /* lot 355: the fresh document keeps the seat and the page
          of the tab, the marks of the old story walk out with
          the copy */
@@ -741,6 +761,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           _sizeLabel(bytes), wdoc.sizes,
           isProtected: isProtected,
           readOnly: readOnly,
+          lock: lock,
           author: _author);
       fresh.currentPage =
           d.currentPage.clamp(1, wdoc.pageCount);
@@ -750,11 +771,21 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       if (mounted) {
         setState(() {
           final i = _docs.indexOf(d);
-          if (i >= 0) _docs[i] = fresh;
+          if (i >= 0) {
+            _docs[i] = fresh;
+            /* lot 359: the held handle walks with the swap */
+            d.lock = null;
+          }
           _pageCache.removeWhere(
               (k) => k.startsWith('${d.path}|'));
           _busy = false;
         });
+        if (_docs.indexOf(d) < 0) {
+          /* lot 359: the tab left meanwhile, the handle of the
+             gone story walks off with it */
+          d.lock?.release();
+          d.lock = null;
+        }
       }
       /* lot 321: the draft of the old story walks out, the next
          edit starts a new one */
@@ -989,6 +1020,10 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         !await showCloseConfirm(context, widget.translator, d.name)) {
       return;
     }
+    /* lot 359: the deny-write handle leaves with the tab,
+       before the temp of the tab walks off the disk */
+    d.lock?.release();
+    d.lock = null;
     unawaited(_client?.closeDoc(d.path));
     /* lot 311: the temps of the closed tab walk off the disk, its
        history and the file it holds when it wears the prefix */
@@ -1334,6 +1369,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
            or a duplicate lands fresh copies on the others ), the
            legacy first-wins map left the pasted pages empty */
         d.marks.remapPagesOfPlan(plan);
+        /* lot 359: the lock follows the file the tab holds */
+        d.lock?.release();
+        d.lock = FileWriteLock.acquire(tmp.path);
         d.path = tmp.path;
         d.pageCount = w.pageCount;
         d.sizes = w.sizes;
@@ -1414,6 +1452,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     setState(() {
       _pageCache.removeWhere((k) => k.startsWith('$oldPath|'));
       d.marks.restore([for (final m in snap.marks) m.cloneMark()]);
+      /* lot 359: the lock follows the file the tab holds */
+      d.lock?.release();
+      d.lock = FileWriteLock.acquire(snap.path);
       d.path = snap.path;
       d.pageCount = w.pageCount;
       d.sizes = w.sizes;
@@ -1577,6 +1618,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (d == null || _busy) return;
     setState(() => _busy = true);
     try {
+      /* lot 359: the write and the rename of its atom walk free
+         of the held handle, the lock comes back with the file
+         the tab holds after */
+      d.lock?.release();
+      d.lock = null;
       final dest = await saveBytesAs(suggestedName, bytes);
       if (dest != null) {
         pdfViewLog('v2 save: ${d.path} -> $dest');
@@ -1601,6 +1647,16 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
               if (base.isNotEmpty) d.name = base;
             }
           });
+        }
+        /* lot 359: the lock comes back on the file the tab holds
+           now ( the rename of the atomic write orphaned the old
+           handle ), a refused re-acquisition answers the read
+           only badge and wakes the probe again */
+        if (!kIsWeb) {
+          d.lock = FileWriteLock.acquire(d.path);
+          d.readOnly = d.lock == null;
+          d.freed = false;
+          if (mounted) setState(_syncFromDoc);
         }
       }
     } catch (e) {
@@ -2387,12 +2443,22 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       _syncReadOnlyProbe();
       return;
     }
-    if (!await fileWritable(d.path)) return;
-    if (!mounted || d != _doc || !d.readOnly || d.freed) return;
+    /* lot 359: the pass takes the deny-write handle itself:
+       the file stays ours between the badge and the click of the
+       reload, no writer sneaks in between */
+    final lock = FileWriteLock.acquire(d.path);
+    if (lock == null) return;
+    if (!mounted || d != _doc || !d.readOnly || d.freed) {
+      lock.release();
+      return;
+    }
     pdfViewLog('read only probe: the write came back');
     _readOnlyProbe?.cancel();
     _readOnlyProbe = null;
-    setState(() => d.freed = true);
+    setState(() {
+      d.lock = lock;
+      d.freed = true;
+    });
   }
 
   // ------------------------------------------------------ snapshot
