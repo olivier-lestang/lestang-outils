@@ -83,6 +83,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
         recentAdd, recentDecode, recentEncode, recentRemove;
 
 import 'ui/dialogs/file_backstage.dart';
+import 'ui/dialogs/color_palette_dialog.dart';
 import 'ui/viewer/marks_overlay.dart';
 import 'model/marks_store.dart';
 import 'model/pages_assemble.dart' show assemblePagesTask;
@@ -1126,6 +1127,33 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         }
         break;
       }
+      /* lot 358: the paragraph and the colours of the format
+         strip act for real: the line spacing cycles its
+         steps, the align buttons write the justification,
+         the colour buttons open the palette */
+      case 'b_lineSpacing': {
+        final dm = _doc;
+        if (dm != null) {
+          dm.marks.stepLineSpacingSelected();
+          _notifyMarks();
+        }
+        break;
+      }
+      case 'b_alignL':
+      case 'b_alignC':
+      case 'b_alignR': {
+        final dm = _doc;
+        if (dm != null) {
+          dm.marks.alignSelected(
+              command == 'b_alignL' ? 0 : command == 'b_alignC' ? 1 : 2);
+          _notifyMarks();
+        }
+        break;
+      }
+      case 'b_borderColor':
+      case 'b_fillColor':
+        unawaited(_pickMarkColor(command == 'b_fillColor'));
+        break;
       case 'b_bold':
       case 'b_italic':
         _toggleRunFlag(command == 'b_bold');
@@ -2408,6 +2436,24 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /// Lot 347: the bold and the italic of the Format tab walk the
   /// words of the selected typewriter as ONE undo op, the flag
   /// toggles: the whole words wear it or drop it together.
+  /* lot 358: the palette of the border and of the fill: the
+     picked swatch lands on the selection, the store answers
+     one undo op per object the way the move does */
+  Future<void> _pickMarkColor(bool fill) async {
+    final dm = _doc;
+    if (dm == null) return;
+    final t = widget.translator;
+    final picked = await showColorPalette(
+        context,
+        t,
+        t(fill ? 'pdf-ribbon-fill-color' : 'pdf-ribbon-border-color'));
+    if (picked == null || !mounted) return;
+    final landed = fill
+        ? dm.marks.fillSelected(picked)
+        : dm.marks.colorSelected(picked);
+    if (landed) _notifyMarks();
+  }
+
   void _toggleRunFlag(bool bold) {
     final d = _doc;
     final i = d?.marks.selected ?? -1;

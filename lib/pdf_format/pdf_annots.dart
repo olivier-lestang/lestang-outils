@@ -150,6 +150,10 @@ class PdfAnnot {
   final String? defaultStyle;
   final double? opacity;
   final List<double>? interior;
+  /* lot 358: the justification of the free text ( /Q, ISO
+     32000-1 ): 0 left, 1 centre, 2 right, null answers the
+     plain left of the old saves */
+  final int? align;
   final List<double>? quadPoints;
   final List<double>? vertices;
   final List<List<double>>? inkList;
@@ -199,6 +203,7 @@ class PdfAnnot {
     this.defaultStyle,
     this.opacity,
     this.interior,
+    this.align,
     this.quadPoints,
     this.vertices,
     this.inkList,
@@ -231,6 +236,7 @@ class PdfAnnot {
         'ds': defaultStyle,
         'opacity': opacity,
         'interior': interior,
+        'align': align,
         'quadPoints': quadPoints,
         'vertices': vertices,
         'inkList': inkList,
@@ -336,6 +342,7 @@ class PdfAnnot {
       opacity:
           m['opacity'] is num ? (m['opacity'] as num).toDouble() : null,
       interior: nums(m['interior']),
+      align: m['align'] is int ? m['align'] as int : null,
       quadPoints: nums(m['quadPoints']),
       vertices: nums(m['vertices']),
       inkList: numLists(m['inkList']),
@@ -444,7 +451,13 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     created: created is String ? created : null,
     nm: nm is String ? nm : null,
     subj: subj is String ? pdfDecodedTextString(subj) : null,
-    opacity: d['CA'] is num ? (d['CA'] as num).toDouble() : null,
+    opacity: d['CA'] is num ? (d['CA'] as num).toDouble() : null,    /* lot 358: the justification /Q of the free text and the
+       /DS of the readers ride back ( the line height of the
+       paragraph reads the style ) */
+    align: d['Q'] is num ? (d['Q'] as num).toInt() : null,
+    defaultStyle:
+        d['DS'] is String ? pdfDecodedTextString(d['DS'] as String) : null,
+
     interior: nums(d['IC']),
     quadPoints: nums(d['QuadPoints']),
     vertices: nums(d['Vertices']),
@@ -713,6 +726,11 @@ String annotObjectToPdf(PdfAnnot a,
   if (a.defaultStyle != null && a.defaultStyle!.isNotEmpty) {
     buf.write(' /DS ${pdfTextString(a.defaultStyle!)}');
   }
+  /* lot 358: the justification of the free text ( /Q, ISO
+     32000-1: 0 left, 1 centre, 2 right ) */
+  if (a.align != null && a.align! >= 0 && a.align! <= 2) {
+    buf.write(' /Q ${a.align}');
+  }
   if (a.opacity != null) buf.write(' /CA ${pdfNum(a.opacity!)}');
   if (a.interior != null && a.interior!.length == 3) {
     buf.write(' /IC ${arr(a.interior!)}');
@@ -838,6 +856,14 @@ String buildAppearanceObject(PdfAnnot a,
       break;
     case PdfAnnotSubtype.square:
       body = 'q $cr $cg $cb RG 1 w $l $b $w $h re S Q';
+      /* lot 358: the interior colour of /IC fills under the
+         stroke the way the readers paint it */
+      if (a.interior != null && a.interior!.length == 3) {
+        body =
+            'q ${pdfNum(a.interior![0])} ${pdfNum(a.interior![1])} '
+            '${pdfNum(a.interior![2])} rg $l $b $w $h re f '
+            '$body Q';
+      }
       break;
     case PdfAnnotSubtype.circle:
       const k = 0.5523;
@@ -845,7 +871,7 @@ String buildAppearanceObject(PdfAnnot a,
       final cy = b + h / 2;
       final rx = w / 2;
       final ry = h / 2;
-      body = 'q $cr $cg $cb RG 1 w '
+      final path =
           '${pdfNum(cx + rx)} ${pdfNum(cy)} m '
           '${pdfNum(cx + rx)} ${pdfNum(cy + k * ry)} '
           '${pdfNum(cx + k * rx)} ${pdfNum(cy + ry)} '
@@ -858,7 +884,15 @@ String buildAppearanceObject(PdfAnnot a,
           '${pdfNum(cx)} ${pdfNum(cy - ry)} c '
           '${pdfNum(cx + k * rx)} ${pdfNum(cy - ry)} '
           '${pdfNum(cx + rx)} ${pdfNum(cy - k * ry)} '
-          '${pdfNum(cx + rx)} ${pdfNum(cy)} c h S Q';
+          '${pdfNum(cx + rx)} ${pdfNum(cy)} c';
+      body = 'q $cr $cg $cb RG 1 w $path h S Q';
+      /* lot 358: the interior colour of /IC fills under the
+         stroke, the path stays the one of the stroke */
+      if (a.interior != null && a.interior!.length == 3) {
+        body =
+            'q ${pdfNum(a.interior![0])} ${pdfNum(a.interior![1])} '
+            '${pdfNum(a.interior![2])} rg $path h f Q $body';
+      }
       break;
     case PdfAnnotSubtype.line:
       body = 'q $cr $cg $cb RG 1.5 w $l $b $rr $t l S Q';
@@ -888,7 +922,7 @@ String buildAppearanceObject(PdfAnnot a,
           '/Helv-BoldOblique << /Type /Font /Subtype /Type1 '
           '/BaseFont /Helvetica-BoldOblique >> '
           '$embedsRes>> >>';
-      body = _freeTextBody(a, l, t, h, c);
+      body = _freeTextBody(a, l, t, w, h, c);
       break;
     case PdfAnnotSubtype.ink:
       final sb = StringBuffer('q $cr $cg $cb RG 1.5 w 1 J 1 j ');
@@ -1067,7 +1101,8 @@ List<double> _rgbOfMarkColor(int color) => [
    paints, the words never drop behind the first line again, the
    readers scroll what the rect holds. */
 String _freeTextBody(
-    PdfAnnot a, double l, double t, double h, List<double> c) {
+    PdfAnnot a, double l, double t, double w, double h,
+    List<double> c) {
   final double fsBase = h * 0.7 < 6 ? 6.0 : h * 0.7;
   final lines = <List<Map<String, dynamic>>>[
     <Map<String, dynamic>>[]
@@ -1130,9 +1165,25 @@ String _freeTextBody(
 
   final sb = StringBuffer('q ');
   var y = t - fsBase * 0.85;
-  final leading = fsBase * 1.25;
+  /* lot 358: the line height of the /DS stretches the walk of
+     the lines */
+  final lh = lineHeightOfDefaultStyle(a.defaultStyle) ?? 1.0;
+  final leading = fsBase * 1.25 * lh;
   for (final line in lines) {
     var x = l + 2;
+    /* lot 358: the justification /Q: the width of the line
+       answers the shift of its start, the centre and the
+       right ride the freed space */
+    if (a.align != null && a.align! > 0 && line.isNotEmpty) {
+      var lw = 0.0;
+      for (final r in line) {
+        lw += _segAdvance(r, fsBase);
+      }
+      final avail = w - 4;
+      if (lw < avail) {
+        x += (avail - lw) * (a.align == 1 ? 0.5 : 1.0);
+      }
+    }
     for (final r in line) {
       final painted = r['tx'] as String;
       final fsRun = r['fs'] is num ? (r['fs'] as num).toDouble() : fsBase;
@@ -1214,6 +1265,49 @@ String _freeTextBody(
   }
   sb.write('Q');
   return sb.toString();
+}
+
+/* lot 358: the line height of the /DS default style of a free
+   text ( the readers stamp 'line-height:1.3', our own save
+   writes it ): null answers the plain walk of before */
+double? lineHeightOfDefaultStyle(String? ds) {
+  if (ds == null) return null;
+  final m = RegExp(r'line-height:\s*([0-9]+(?:\.[0-9]+)?)')
+      .firstMatch(ds.toLowerCase());
+  final v = m == null ? null : double.tryParse(m[1]!);
+  return v == null || v <= 0 ? null : v;
+}
+
+/* lot 358: the advance of one run of a line ( pure, the
+   justification walks the whole line before it draws ): the
+   pieces of the wide runs weigh their glyphs, the latin keeps
+   the table of the base font */
+double _segAdvance(Map<String, dynamic> r, double fsBase) {
+  final fsRun = r['fs'] is num ? (r['fs'] as num).toDouble() : fsBase;
+  final size = r['p'] == 1 ? fsRun * 0.662 : fsRun;
+  final pieces = r['pc'] as List?;
+  if (pieces != null && pieces.isNotEmpty) {
+    var adv = 0.0;
+    for (final raw in pieces) {
+      if (raw is! Map) continue;
+      final pk = raw['k'];
+      final pg = raw['g'];
+      if (pk is String && pg is List) {
+        var gids = 0;
+        for (final g in pg) {
+          if (g is int) gids++;
+        }
+        if (gids == 0) continue;
+        adv +=
+            (raw['w'] is num ? (raw['w'] as num).toDouble() : 1.0) *
+                size;
+      } else if (raw['t'] is String) {
+        adv += _helvAdvance(raw['t'] as String, size);
+      }
+    }
+    return adv;
+  }
+  return _helvAdvance(r['tx'] as String? ?? '', size);
 }
 
 /* lot 313: the ids of the glyphs as the hex string of the

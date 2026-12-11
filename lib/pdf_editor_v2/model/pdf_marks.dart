@@ -261,6 +261,14 @@ class PdfMarkModel {
      appearance, the import reads it back, 1.0 answers the plain
      full paint of the marks of the old days */
   final double opacity;
+  /* lot 358: the justification of the typewriter ( 0 left,
+     1 centre, 2 right, the /Q of the file ), the line height
+     of its paragraph ( the /DS of the readers ) and the fill
+     colour of the shapes ( 0xRRGGBB, null answers the plain
+     stroke of before ) */
+  final int align;
+  final double lineSpacing;
+  final int? fillColor;
 
   /* lot 287: the metadata the export writes on the native
      annotation ( ISO 32000-1 ): the author /T, the creation and
@@ -291,6 +299,9 @@ class PdfMarkModel {
     this.fontSize = 14,
     this.dashed = false,
     this.opacity = 1.0,
+    this.align = 0,
+    this.lineSpacing = 1.0,
+    this.fillColor,
     this.rotation = 0,
     this.author,
     this.created,
@@ -320,6 +331,9 @@ class PdfMarkModel {
         fontSize: fontSize,
         dashed: dashed ?? this.dashed,
         opacity: opacity,
+        align: align,
+        lineSpacing: lineSpacing,
+        fillColor: fillColor,
         rotation: rotation ?? this.rotation,
         author: author,
         created: created,
@@ -329,8 +343,18 @@ class PdfMarkModel {
 
   /* lot 347: the frozen criteria of the Définir par défaut ride a
      mark at its birth, the styled copy keeps everything else, the
-     colour, the size of the words and the dash answer the ask */
-  PdfMarkModel styled({int? color, double? fontSize, bool? dashed}) =>
+     colour, the size of the words and the dash answer the ask.
+     Lot 358: the justification, the line spacing, the fill
+     colour and the modification date join the ask ( the
+     format strip writes them ). */
+  PdfMarkModel styled(
+          {int? color,
+          double? fontSize,
+          bool? dashed,
+          int? align,
+          double? lineSpacing,
+          int? fillColor,
+          String? modified}) =>
       PdfMarkModel(
         type: type,
         page: page,
@@ -344,10 +368,13 @@ class PdfMarkModel {
         fontSize: fontSize ?? this.fontSize,
         dashed: dashed ?? this.dashed,
         opacity: opacity,
+        align: align ?? this.align,
+        lineSpacing: lineSpacing ?? this.lineSpacing,
+        fillColor: fillColor ?? this.fillColor,
         rotation: rotation,
         author: author,
         created: created,
-        modified: modified,
+        modified: modified ?? this.modified,
         runs: runs,
       );
 
@@ -418,6 +445,9 @@ class PdfMarkModel {
         fontSize: fontSize,
         dashed: dashed,
         opacity: opacity,
+        align: align,
+        lineSpacing: lineSpacing,
+        fillColor: fillColor,
         rotation: rotation,
         author: author,
         created: created,
@@ -477,6 +507,9 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     fontSize: m.fontSize,
     dashed: m.dashed,
     opacity: m.opacity,
+    align: m.align,
+    lineSpacing: m.lineSpacing,
+    fillColor: m.fillColor,
     rotation: m.rotation,
     author: m.author,
     created: m.created,
@@ -855,6 +888,9 @@ PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
     fontSize: m.fontSize,
     dashed: m.dashed,
     opacity: m.opacity,
+    align: m.align,
+    lineSpacing: m.lineSpacing,
+    fillColor: m.fillColor,
     rotation: m.rotation,
     author: m.author,
     created: m.created,
