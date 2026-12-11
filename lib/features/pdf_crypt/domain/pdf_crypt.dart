@@ -7,16 +7,17 @@
    in read-only mode, the panel says which scheme wears the file and
    which permissions the /Perms entry proves. No engine, no IO: the
    worker hands the skeleton over, the test suite feeds strings.
-   The password never lands in a returned map or a log.
+   The password never lands in a returned map or a log. The
+   primitives ( MD5, SHA-256/384/512, RC4, AES-CBC ) come from
+   infrastructure/crypt_primitives.dart: the C++ core of the runner
+   when its symbols resolve, the pure Dart twins otherwise.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
-import 'package:crypto/crypto.dart';
 
-import 'src/aes.dart';
-import 'src/rc4.dart';
+import '../infrastructure/crypt_primitives.dart';
 
 /// The scheme of one /Encrypt dictionary.
 enum CryptScheme {
@@ -340,10 +341,10 @@ Uint8List _key2A(
       ..add(id0);
     if (r >= 4 && !encryptMetadata) input.add([0xFF, 0xFF, 0xFF, 0xFF]);
   }
-  var d = md5.convert(input.toBytes()).bytes;
+  var d = cryptPrimitives.md5(input.toBytes());
   if (r >= 3) {
     for (var i = 0; i < 50; i++) {
-      d = md5.convert(d.sublist(0, n)).bytes;
+      d = cryptPrimitives.md5(d.sublist(0, n));
     }
   }
   return Uint8List.fromList(d.sublist(0, n));
@@ -351,20 +352,20 @@ Uint8List _key2A(
 
 /// Algorithm 3.4/3.5: the /U entry of R2-R4 from the padded password.
 Uint8List _u2A(Uint8List pw32, Uint8List id0, Uint8List key, int r) {
-  if (r == 2) return rc4(key, kPdfPad);
-  var x = md5.convert([...kPdfPad, ...id0]).bytes;
+  if (r == 2) return cryptPrimitives.rc4(key, kPdfPad);
+  var x = cryptPrimitives.md5([...kPdfPad, ...id0]);
   for (var i = 0; i < 20; i++) {
-    x = rc4([for (final b in key) b ^ i], x);
+    x = cryptPrimitives.rc4([for (final b in key) b ^ i], x);
   }
   return Uint8List.fromList(x);
 }
 
 /// Algorithm 3.3: the owner key from the padded owner password.
 Uint8List _ownerKey2A(Uint8List pw32, int r, int n) {
-  var d = md5.convert(pw32).bytes;
+  var d = cryptPrimitives.md5(pw32);
   if (r >= 3) {
     for (var i = 0; i < 50; i++) {
-      d = md5.convert(d.sublist(0, n)).bytes;
+      d = cryptPrimitives.md5(d.sublist(0, n));
     }
   }
   return Uint8List.fromList(d.sublist(0, n));
@@ -372,10 +373,10 @@ Uint8List _ownerKey2A(Uint8List pw32, int r, int n) {
 
 /// Decrypts /O with the owner key: the padded user password.
 Uint8List _decryptO(Uint8List ok, Uint8List o, int r) {
-  if (r == 2) return rc4(ok, o);
+  if (r == 2) return cryptPrimitives.rc4(ok, o);
   var d = o;
   for (var i = 19; i >= 0; i--) {
-    d = rc4([for (final b in ok) b ^ i], d);
+    d = cryptPrimitives.rc4([for (final b in ok) b ^ i], d);
   }
   return Uint8List.fromList(d);
 }
@@ -389,7 +390,7 @@ Uint8List _decryptO(Uint8List ok, Uint8List o, int r) {
 /// of E alone ), the loop stops once 64 rounds are done and the last
 /// byte of E is at most roundsDone - 32.
 Uint8List hash2B(List<int> pw, List<int> salt, List<int> udata) {
-  var k = sha256.convert([...pw, ...salt, ...udata]).bytes;
+  var k = cryptPrimitives.sha256([...pw, ...salt, ...udata]);
   var rounds = 0;
   while (true) {
     final unit = [...pw, ...k, ...udata];
@@ -397,15 +398,16 @@ Uint8List hash2B(List<int> pw, List<int> salt, List<int> udata) {
     for (var i = 0; i < 64; i++) {
       k1.add(unit);
     }
-    final e = Aes.cbcEncrypt(k.sublist(0, 16), k.sublist(16, 32), k1.toBytes());
+    final e = cryptPrimitives.aesCbcEncrypt(
+        k.sublist(0, 16), k.sublist(16, 32), k1.toBytes());
     var sum = 0;
     for (var i = 0; i < 16; i++) {
       sum += e[i];
     }
     k = switch (sum % 3) {
-      0 => sha256.convert(e).bytes,
-      1 => sha384.convert(e).bytes,
-      _ => sha512.convert(e).bytes,
+      0 => cryptPrimitives.sha256(e),
+      1 => cryptPrimitives.sha384(e),
+      _ => cryptPrimitives.sha512(e),
     };
     rounds++;
     if (rounds >= 64 && e[e.length - 1] <= rounds - 32) {
@@ -428,7 +430,8 @@ bool validateUserPassword(EncryptInfo e, String pw) {
       final u = _u2A(pw32, e.id0, key, e.r);
       return _eq(u, e.u.sublist(0, 32));
     case CryptScheme.aes256R5:
-      final h = sha256.convert([..._rawPw(pw), ...e.u.sublist(32, 40)]).bytes;
+      final h = cryptPrimitives
+          .sha256([..._rawPw(pw), ...e.u.sublist(32, 40)]);
       return _eq(h, e.u.sublist(0, 32));
     case CryptScheme.aes256R6:
       final h = hash2B(_rawPw(pw), e.u.sublist(32, 40), const []);
@@ -454,9 +457,8 @@ bool validateOwnerPassword(EncryptInfo e, String pw) {
       final u = _u2A(user32, e.id0, key, e.r);
       return _eq(u, e.u.sublist(0, 32));
     case CryptScheme.aes256R5:
-      final h = sha256
-          .convert([..._rawPw(pw), ...e.o.sublist(32, 40), ...e.u.sublist(0, 48)])
-          .bytes;
+      final h = cryptPrimitives.sha256(
+          [..._rawPw(pw), ...e.o.sublist(32, 40), ...e.u.sublist(0, 48)]);
       return _eq(h, e.o.sublist(0, 32));
     case CryptScheme.aes256R6:
       final h = hash2B(_rawPw(pw), e.o.sublist(32, 40), e.u.sublist(0, 48));
@@ -491,34 +493,37 @@ Uint8List? fileKeyOf(EncryptInfo e, String pw) {
           input.add([0xFF, 0xFF, 0xFF, 0xFF]);
         }
       }
-      var dd = md5.convert(input.toBytes()).bytes;
+      var dd = cryptPrimitives.md5(input.toBytes());
       if (e.r >= 3) {
         for (var i = 0; i < 50; i++) {
-          dd = md5.convert(dd.sublist(0, e.lengthBytes)).bytes;
+          dd = cryptPrimitives.md5(dd.sublist(0, e.lengthBytes));
         }
       }
       return Uint8List.fromList(dd.sublist(0, e.lengthBytes));
     case CryptScheme.aes256R5:
       if (userOk && e.ue.length >= 32) {
-        final k = sha256.convert([..._rawPw(pw), ...e.u.sublist(40, 48)]).bytes;
-        return Aes.cbcDecrypt(k, List.filled(16, 0), e.ue.sublist(0, 32));
+        final k = cryptPrimitives
+            .sha256([..._rawPw(pw), ...e.u.sublist(40, 48)]);
+        return cryptPrimitives.aesCbcDecrypt(
+            k, List.filled(16, 0), e.ue.sublist(0, 32));
       }
       if (ownerOk && e.oe.length >= 32) {
-        final k = sha256
-            .convert(
-                [..._rawPw(pw), ...e.o.sublist(40, 48), ...e.u.sublist(0, 48)])
-            .bytes;
-        return Aes.cbcDecrypt(k, List.filled(16, 0), e.oe.sublist(0, 32));
+        final k = cryptPrimitives.sha256(
+            [..._rawPw(pw), ...e.o.sublist(40, 48), ...e.u.sublist(0, 48)]);
+        return cryptPrimitives.aesCbcDecrypt(
+            k, List.filled(16, 0), e.oe.sublist(0, 32));
       }
       return null;
     case CryptScheme.aes256R6:
       if (userOk && e.ue.length >= 32) {
         final k = hash2B(_rawPw(pw), e.u.sublist(40, 48), e.u.sublist(0, 48));
-        return Aes.cbcDecrypt(k, List.filled(16, 0), e.ue.sublist(0, 32));
+        return cryptPrimitives.aesCbcDecrypt(
+            k, List.filled(16, 0), e.ue.sublist(0, 32));
       }
       if (ownerOk && e.oe.length >= 32) {
         final k = hash2B(_rawPw(pw), e.o.sublist(40, 48), e.u.sublist(0, 48));
-        return Aes.cbcDecrypt(k, List.filled(16, 0), e.oe.sublist(0, 32));
+        return cryptPrimitives.aesCbcDecrypt(
+            k, List.filled(16, 0), e.oe.sublist(0, 32));
       }
       return null;
     default:
@@ -562,7 +567,8 @@ List<String> deniedPermissionKeys(int p) => [
 /// wrote it wrong ): the declared /P then answers alone.
 ({int p, bool encryptMetadata})? permsOf(EncryptInfo e, Uint8List fileKey) {
   if (e.perms.length < 16) return null;
-  final d = Aes.cbcDecrypt(fileKey, List.filled(16, 0), e.perms.sublist(0, 16));
+  final d = cryptPrimitives.aesCbcDecrypt(
+      fileKey, List.filled(16, 0), e.perms.sublist(0, 16));
   if (d[9] != 0x61 || d[10] != 0x64 || d[11] != 0x62) return null;
   final p = d[0] | (d[1] << 8) | (d[2] << 16) | (d[3] << 24);
   return (p: p, encryptMetadata: d[8] == 0x54);
