@@ -1,157 +1,158 @@
 # Lestang Outils
 
-Application multiplateforme ( Windows, macOS, Linux, iOS, Android )
-issue du projet web Vibetab, en deux identités.
+Cross-platform application (Windows, macOS, Linux, iOS, Android)
+born from the Vibetab web project, in two identities.
 
-**La boîte à outils** : conjugaisons en neuf langues ( fr, en, es, de,
-it, pt, pl, cs, ro ; les formes sont calculées sur l'appareil par des
-moteurs portés du web ou écrits pour l'app ), vocabulaire du chinois
-HSK du standard 2021 ( 10 969 mots, pinyin, radicaux, traductions
-française et anglaise, voix de l'appareil, ordre des traits ), cartes
-géographiques ( France, Union européenne, Monde, avec jour/nuit et
-cadrages outre-mer ), météo multi-sources ( open-meteo, Meteo-France,
-wttr, met.no, IPMA, JMA, NWS, BOM, HKO ), recherche web paramétrable
-( 47 moteurs ), générateur de QR ( lien, texte, téléphone, e-mail,
-SMS, WhatsApp, adresse ; export JPEG, PNG, SVG ), compresseur de PDF,
-générateur de mot de passe ( 100 % local ), raccourcis web, réglages
-( langue, thème, ordre des cartes, sauvegarde ).
+**The toolbox**: conjugations in nine languages (fr, en, es, de, it,
+pt, pl, cs, ro; the forms are computed on the device by engines
+ported from the web or written for the app), vocabulary of Chinese
+HSK from the 2021 standard (10,969 words, pinyin, radicals, French
+and English translations, device voice, stroke order), geographical
+maps (France, European Union, World, with day/night and overseas
+framings), multi-source weather (open-meteo, Meteo-France, wttr,
+met.no, IPMA, JMA, NWS, BOM, HKO), configurable web search
+(47 engines), QR generator (link, text, phone, e-mail, SMS,
+WhatsApp, address; JPEG, PNG, SVG export), PDF compressor, password
+generator (100% local), web shortcuts, settings (language, theme,
+card order, backup).
 
-**L'éditeur PDF** : un logiciel à part entière, avec ruban, onglets
-de documents et rail de panneaux. Ouverture de plusieurs documents
-avec refus honnête et mot de passe là où il s'applique, verrou de
-session deny-write tenu à l'ouverture ( les autres logiciels lisent
-le fichier, n'y écrivent jamais ), badge et sonde de lecture seule,
-annotation ISO 32000-1 ( texte, rectangles, ellipses, lignes,
-surlignage, encre, polygones, tampons, caviardage ) avec undo/redo,
-opérations de pages, exports ( PDF compressé, PDF/A, série JPEG ),
-impression avec choix des pages, recherche, signets et OCR embarqué
-sans clé ni réseau. Le détail :
-[`docs/EDITEUR-PDF.md`](docs/EDITEUR-PDF.md).
+**The PDF editor**: a full piece of software of its own, with a
+ribbon, document tabs and a side rail of panels. Opening several
+documents with honest refusals and a password prompt where it
+applies, a deny-write session lock held from the opening (other
+software can read the file, never write to it), a read-only badge
+and probe, ISO 32000-1 annotation (text, rectangles, ellipses,
+lines, highlight, ink, polygons, stamps, redaction) with
+undo/redo, page operations, exports (compressed PDF, PDF/A, JPEG
+series), printing with page selection, search, bookmarks and
+on-device OCR without key or network. The details:
+[`docs/PDF-EDITOR.md`](docs/PDF-EDITOR.md).
 
-Les données vivent dans des bases SQLite embarquées par domaine, sous
-`assets/db/` : `conjugation_xx.db` ( une par langue de conjugaison ),
-`geo.db` ( cartes et pays ) et `hsk.db` ( chinois ), chacune recopiée
-au premier usage dans le dossier de l'application. L'interface parle
-neuf langues ( fr, en, es, pt, it, de, zh-Hans, zh-Hant, ja ),
-régénérée depuis les fichiers ARB de `lib/core/l10n/` et de
-`lib/pdf_editor_v2/l10n/` vers `lib/core/l10n_gen/`.
+The data lives in per-domain embedded SQLite databases, under
+`assets/db/`: `conjugation_xx.db` (one per conjugation language),
+`geo.db` (maps and countries) and `hsk.db` (Chinese), each copied
+to the application folder on first use. The interface speaks
+seventeen languages (fr, en, es, pt, it, de, el, zh-Hans, zh-Hant,
+ja, pl, cs, nl, da, nb, sv, fi), generated from the ARB files of
+`lib/core/l10n/` and `lib/pdf_editor_v2/l10n/` into
+`lib/core/l10n_gen/`.
 
-## Construire et lancer
+## Build and run
 
 ```bash
 flutter pub get
-flutter run -d windows    # ou -d macos / -d linux / -d ios / -d android
+flutter run -d windows    # or -d macos / -d linux / -d ios / -d android
 flutter build apk --release          # Android
 flutter build windows --release      # Windows, etc.
 ```
 
-Sur Windows, le module sécurisé des mots de passe (
-flutter_secure_storage, lot 152 ) demande le composant ATL de Visual
-Studio : Installeur Visual Studio, Modifier, Composants individuels,
-cocher C++ ATL for latest v143 build tools (x86 & x64), puis flutter
-clean et le build repart. Sans ce composant, la compilation s'arrête
-sur atlstr.h introuvable.
+On Windows, the secure password module (flutter_secure_storage,
+lot 152) needs the ATL component of Visual Studio: Visual Studio
+Installer, Modify, Individual components, check C++ ATL for latest
+v143 build tools (x86 & x64), then flutter clean and the build
+starts again. Without this component the compilation stops on
+atlstr.h not found.
 
-L'OCR embarqué a besoin de `onnxruntime.dll` : elle vit à la racine du
-dépôt pour les tests, à côté de l'exe pour les runs de l'app ; la
-variable d'environnement OCR_ORT_LIB force son chemin complet.
+The embedded OCR needs `onnxruntime.dll`: it lives at the root of
+the repository for the tests, next to the exe for app runs; the
+OCR_ORT_LIB environment variable forces its full path.
 
-Les tests ( 111 fichiers, 757 tests au moment de cette réorganisation
-du README : moteurs de conjugaison, données, ruban, marques, OCR,
-verrous, préférences, icônes ) :
+The tests (111 files, 757 tests at the time of this README
+reorganisation: conjugation engines, data, ribbon, marks, OCR,
+locks, preferences, icons):
 
 ```bash
 flutter test
 ```
 
-Sur Android, les boîtes de dialogue « enregistrer sous » n'existent
-pas : le PDF compressé et l'export des préférences passent par la
-feuille de partage du système ( Enregistrer dans Téléchargements,
-Drive, e-mail… via `share_plus` ). Sur bureau, la boîte de dialogue
-native est utilisée ( `file_selector` ).
+On Android, "save as" dialog boxes do not exist: the compressed
+PDF and the preferences export go through the system share sheet
+(Save to Downloads, Drive, e-mail… via `share_plus`). On desktop,
+the native dialog box is used (`file_selector`).
 
 ## Architecture
 
-- `lib/main.dart` : le point d'entrée des deux fenêtres ( boîte à
-  outils et éditeur, deux process sur le bureau ).
-- `lib/core/` : les fondations, bases SQLite recopiées des assets au
-  premier usage ( database.dart ), union des préférences entre les
-  deux fenêtres ( prefs_union.dart : le fichier du disque reste la
-  seule vérité ), glossaire et l10n ( l10n.dart + l10n_gen/ ),
-  mémoire et workers, écriture atomique ( backup.dart ), fenêtre et
-  mono-instance.
-- `lib/features/conjugation/` : l'écran et les moteurs de
-  conjugaison ( portages Dart fidèles des moteurs du web pour
-  fr/en/es/de/it/pt, moteurs `Pl`/`Cs`/`Ro` écrits pour l'app ) ; la
-  base ne stocke que les chaînes brutes, toutes les formes sont
-  calculées sur l'appareil.
-- `lib/features/chinese/` : le HSK ( données, tracé des traits,
-  prononciation ).
-- `lib/features/maps/` : cartes géographiques en `CustomPaint`
-  ( zoom et déplacement ), deux palettes clair/sombre fidèles au web.
-- `lib/features/tools/` : météo ( Open-Meteo, sans clé ), mot de
-  passe, QR, raccourcis, recherche web, compresseur de PDF,
-  réglages, informations machine, licences.
+- `lib/main.dart`: the entry point of the two windows (toolbox and
+  editor, two processes on the desktop).
+- `lib/core/`: the foundations, SQLite databases copied from the
+  assets on first use (database.dart), union of the preferences
+  between the two windows (prefs_union.dart: the file on disk
+  stays the only truth), glossary and l10n (l10n.dart +
+  l10n_gen/), memory and workers, atomic writes (backup.dart),
+  window and single instance.
+- `lib/features/conjugation/`: the screen and the conjugation
+  engines (faithful Dart ports of the web engines for
+  fr/en/es/de/it/pt, `Pl`/`Cs`/`Ro` engines written for the app);
+  the database only stores the raw strings, every form is
+  computed on the device.
+- `lib/features/chinese/`: the HSK (data, stroke drawing,
+  pronunciation).
+- `lib/features/maps/`: geographical maps in `CustomPaint` (zoom
+  and pan), two light/dark palettes faithful to the web.
+- `lib/features/tools/`: weather (Open-Meteo, no key), password,
+  QR, shortcuts, web search, PDF compressor, settings, machine
+  information, licences.
 - `lib/features/pdf_default/`, `pdf_docinfo/`, `pdf_reading/`,
-  `pdf_signature/`, `taskbar/`, `app_integrity/`, `diagnostics/` :
-  lecteur PDF par défaut sous Windows, informations de document,
-  lecture ( liens, historique ), vérification de signatures ( X509,
-  CMS ), menu de la barre des taches, intégrité de l'app,
-  diagnostics.
-- `lib/pdf_editor_v2/` : l'éditeur complet ( voir
-  [`docs/EDITEUR-PDF.md`](docs/EDITEUR-PDF.md) ) : l'écran et ses
-  deux parts, `ui/` ( shell, titlebar, ruban, onglets, rail,
-  visionneuse, barre d'état ), `model/`, `io/`, `ocr/`, `l10n/`.
-- `lib/pdf_format/` : l'écriture des annotations ISO 32000-1, les
-  polices embarquées et leurs licences, le tampon des marques.
-- `lib/render_worker/` : pdfium en processus confiné : protocole,
-  pool de shards, politique de respawn, cache de tuiles LRU budgété.
-- `lib/views/` : les widgets partagés ( cartes, panneaux, barres ).
+  `pdf_signature/`, `taskbar/`, `app_integrity/`, `diagnostics/`:
+  default PDF reader on Windows, document information, reading
+  (links, history), signature verification (X509, CMS), taskbar
+  menu, app integrity, diagnostics.
+- `lib/pdf_editor_v2/`: the full editor (see
+  [`docs/PDF-EDITOR.md`](docs/PDF-EDITOR.md)): the screen and its
+  two parts, `ui/` (shell, titlebar, ribbon, tabs, rail, viewer,
+  status bar), `model/`, `io/`, `ocr/`, `l10n/`.
+- `lib/pdf_format/`: ISO 32000-1 annotation writing, embedded
+  fonts and their licences, the stamping of marks.
+- `lib/render_worker/`: pdfium in a sandboxed process: protocol,
+  pool of shards, respawn policy, budgeted LRU tile cache.
+- `lib/views/`: the shared widgets (cards, panels, bars).
 
-## Contenu de la base
+## Database content
 
-Les données vivent dans onze bases par domaine sous `assets/db/` :
-`conjugation_xx.db` ( une par langue, table `payload` lue par
-l'application + tables normalisées de l'atelier pour cette langue ),
-`geo.db` ( tables `features`, `places`, `countries` ) et `hsk.db`
-( `hsk_words`, `hsk_french`, `hsk_strokes` ).
+The data lives in eleven per-domain databases under `assets/db/`:
+`conjugation_xx.db` (one per language, `payload` table read by the
+application + normalised workshop tables for that language),
+`geo.db` (tables `features`, `places`, `countries`) and `hsk.db`
+(`hsk_words`, `hsk_french`, `hsk_strokes`).
 
-- Conjugaison : en 19 070, it 12 429, pl 9 064, ro 6 970, fr 8 535,
-  es 8 957, pt 6 084, de 4 220, cs 4 143 verbes ; aucun doublon ;
-  chaque verbe a une définition ( le détail par langue, les sources
-  et les licences :
-  [`docs/CONJUGAISON.md`](docs/CONJUGAISON.md) ).
-- France : 160 départements, 2 461 autoroutes, 2 884 nationales,
-  50 984 départementales, 54 fleuves, LGV, 178 villes des transports,
-  103 tronçons parisiens.
-- Union : 322 contours membres, ZEE, 17 routes européennes, LGV,
-  capitales et villes.
-- Monde : 3 992 frontières ( précision 1:10M ), grandes villes.
+- Conjugation: en 19,070, it 12,429, pl 9,064, ro 6,970, fr 8,535,
+  es 8,957, pt 6,084, de 4,220, cs 4,143 verbs; no duplicate; every
+  verb has a definition (the per-language detail, the sources and
+  the licences: [`docs/CONJUGATION.md`](docs/CONJUGATION.md)).
+- France: 160 departments, 2,461 motorways, 2,884 national roads,
+  50,984 departmental roads, 54 rivers, high-speed lines, 178
+  transit cities, 103 Parisian sections.
+- European Union: 322 member outlines, EEZ, 17 European routes,
+  high-speed lines, capitals and cities.
+- World: 3,992 borders (1:10M precision), major cities.
 
 ## Documentation
 
-- [`docs/DONNEES.md`](docs/DONNEES.md) : reconstruire les bases,
-  l'atelier SQL des conjugaisons ; le trajet de chaque source à
-  chaque table : [`tools/data_flow.md`](tools/data_flow.md).
-- [`docs/CONJUGAISON.md`](docs/CONJUGAISON.md) : le procédé langue
-  par langue, les dictionnaires du domaine public, les lots de
-  traduction des gloses, les licences des données.
-- [`docs/EDITEUR-PDF.md`](docs/EDITEUR-PDF.md) : l'éditeur PDF, son
-  architecture et ses garanties.
-- [`docs/HISTORIQUE-LOTS.md`](docs/HISTORIQUE-LOTS.md) : le journal
-  des lots 261 à 292.
-- [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) : comment l'app
-  garde sa mémoire et ses trames légères.
-- [`CHARTE-GRAPHIQUE.md`](CHARTE-GRAPHIQUE.md) : l'échelle
-  typographique et les couleurs de l'interface.
+- [`docs/DATA.md`](docs/DATA.md): rebuilding the databases, the
+  conjugation SQL workshop; the journey of every source to every
+  table: [`tools/data_flow.md`](tools/data_flow.md).
+- [`docs/CONJUGATION.md`](docs/CONJUGATION.md): the per-language
+  process, the public-domain dictionaries, the translation batches
+  of the glosses, the data licences.
+- [`docs/PDF-EDITOR.md`](docs/PDF-EDITOR.md): the PDF editor, its
+  architecture and its guarantees.
+- [`docs/LOTS-CHANGELOG.md`](docs/LOTS-CHANGELOG.md): the journal
+  of lots 261 to 292.
+- [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md): how the app keeps
+  its memory and its frames light.
+- [`CHARTE-GRAPHIQUE.md`](CHARTE-GRAPHIQUE.md): the typographic
+  scale and the interface colours (in French).
 
 ## Licences
 
-Code de l'application et moteurs de conjugaison ( portages Dart des
-moteurs du projet web pour fr/en/es/de/it/pt, moteurs `Pl`/`Cs`
-écrits pour l'app ) : MIT ( `LICENSE` ). Les données de conjugaison
-mélangent le Wiktionary ( CC BY-SA ), des dictionnaires du domaine
-public ( Académie, Littré, Webster, RAE, Sanders, Petrocchi,
-Figueiredo, Słownik warszawski, Dictionarul Academiei ) et le travail
-maison : le détail langue par langue vit dans
-[`docs/CONJUGAISON.md`](docs/CONJUGAISON.md).
+Application code and conjugation engines (Dart ports of the web
+project engines for fr/en/es/de/it/pt, `Pl`/`Cs` engines written
+for the app): MIT (`LICENSE`). The conjugation data mixes the
+Wiktionary (CC BY-SA), public-domain dictionaries (Academie,
+Littre, Webster, RAE, Sanders, Petrocchi, Figueiredo, Slownik
+warszawski, Dictionarul Academiei) and house work: the
+per-language detail lives in
+[`docs/CONJUGATION.md`](docs/CONJUGATION.md).
+
+The French translation of this README lives in
+[`README_fr.md`](README_fr.md).

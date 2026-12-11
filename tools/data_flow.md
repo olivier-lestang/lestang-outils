@@ -2,7 +2,7 @@
 
 Ce document décrit quelle source engendre quel fichier, quelle table ou
 quelle constante, du monde extérieur jusqu'à l'écran. Il complète la
-section « Regénérer la base » de [docs/DONNEES.md](../docs/DONNEES.md), qui liste les commandes dans
+section « Regénérer la base » de [docs/DATA.md](../docs/DATA.md), qui liste les commandes dans
 l'ordre ; ici, on lit le trajet par famille de données.
 
 ## Vue d'ensemble
