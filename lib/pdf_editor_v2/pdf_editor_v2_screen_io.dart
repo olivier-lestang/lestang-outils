@@ -437,16 +437,6 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
             }
           });
         }
-        /* lot 359: the lock comes back on the file the tab holds
-           now ( the rename of the atomic write orphaned the old
-           handle ), a refused re-acquisition answers the read
-           only badge and wakes the probe again */
-        if (!kIsWeb) {
-          d.lock = FileWriteLock.acquire(d.path);
-          d.readOnly = d.lock == null;
-          d.freed = false;
-          if (mounted) _rerender(_syncFromDoc);
-        }
       }
     } catch (e) {
       pdfViewLog('v2 save failed: $e');
@@ -464,6 +454,18 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
                     ]));
       }
     } finally {
+      /* lot 362: the lock comes back on the file the tab holds,
+         whatever the road of the save answered ( the rename of
+         the atomic write orphaned the old handle, a cancelled or
+         failed write never drops the seat silently ), a refused
+         re-acquisition answers the read only badge and wakes the
+         probe again */
+      if (!kIsWeb && _docs.contains(d)) {
+        d.lock = FileWriteLock.acquire(d.path);
+        d.readOnly = d.lock == null;
+        d.freed = false;
+        if (mounted) _rerender(_syncFromDoc);
+      }
       if (mounted) _rerender(() => _busy = false);
     }
   }
