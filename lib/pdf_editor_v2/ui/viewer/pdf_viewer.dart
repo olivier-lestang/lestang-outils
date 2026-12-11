@@ -13,7 +13,7 @@
    position ): every scroll zone owns its controller here.
    SPDX-License-Identifier: MIT. */
 
-import 'dart:ui' show PointerPanZoomUpdateEvent;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';

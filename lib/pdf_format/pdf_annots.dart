@@ -341,7 +341,7 @@ class PdfAnnot {
       defaultStyle: m['ds'] is String ? m['ds'] as String : null,
       opacity:
           m['opacity'] is num ? (m['opacity'] as num).toDouble() : null,
-      interior: nums(m['interior']),      interior: nums(m['interior']),
+      interior: nums(m['interior']),
       align: m['align'] is int ? m['align'] as int : null,
       quadPoints: nums(m['quadPoints']),
       vertices: nums(m['vertices']),
