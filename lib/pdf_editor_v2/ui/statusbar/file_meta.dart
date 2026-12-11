@@ -20,6 +20,7 @@ class FileMeta extends StatelessWidget {
     required this.isProtected,
     required this.isReadOnly,
     required this.isFreed,
+    this.cryptKey = '',
   });
 
   final Translator translator;
@@ -36,6 +37,11 @@ class FileMeta extends StatelessWidget {
   /// the click of a reload.
   final bool isFreed;
 
+  /// Lot 367: the l10n key of the crypt scheme ( '' when the file
+  /// is plain or the scheme is unknown ): the badge translates it
+  /// instead of the generic protected word.
+  final String cryptKey;
+
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -43,9 +49,11 @@ class FileMeta extends StatelessWidget {
         Text(fileSizeLabel, style: statusText(palette)),
       if (fileSizeLabel.isNotEmpty) const SizedBox(width: 10),
       PopupMenuButton<String>(
-        tooltip: translator(isProtected
-            ? 'pdf-sb-protected'
-            : 'pdf-sb-unprotected'),
+        tooltip: translator(!isProtected
+            ? 'pdf-sb-unprotected'
+            : cryptKey.isEmpty
+                ? 'pdf-sb-protected'
+                : cryptKey),
         onSelected: (id) => actions.runCommand(id),
         itemBuilder: (context) => [
           PopupMenuItem(
@@ -73,9 +81,11 @@ class FileMeta extends StatelessWidget {
                 size: kStatusIcon, color: palette.text2),
             const SizedBox(width: 4),
             Text(
-                translator(isProtected
-                    ? 'pdf-sb-protected'
-                    : 'pdf-sb-unprotected'),
+                translator(!isProtected
+                    ? 'pdf-sb-unprotected'
+                    : cryptKey.isEmpty
+                        ? 'pdf-sb-protected'
+                        : cryptKey),
                 style: statusText(palette)),
           ]),
         ),
