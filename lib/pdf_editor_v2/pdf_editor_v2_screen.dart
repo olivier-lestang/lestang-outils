@@ -110,6 +110,7 @@ part 'pdf_editor_v2_screen_io.dart';
 class _V2Doc {
   _V2Doc(this.path, this.name, this.pageCount, this.sizeLabel, this.sizes,
       {this.isProtected = false, this.readOnly = false, this.lock,
+       this.crypt,
        String author = ''})
       : currentPage = 1,
         sel = List.filled(pageCount, false),
@@ -138,6 +139,11 @@ class _V2Doc {
 
   /// Opened through a password ( lot 291 ).
   bool isProtected;
+
+  /// Lot 367: the crypt report of the open answer ( the scheme,
+  /// the permissions, the open mode ), null when the file carries
+  /// no readable /Encrypt. The password never rides it.
+  Map<String, dynamic>? crypt;
 
   /// Lot 354: the original refuses its write today ( a lock, an
   /// attribute, a permission ), the status bar answers its read
@@ -672,6 +678,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           isProtected: isProtected,
           readOnly: readOnly,
           lock: lock,
+          crypt: wdoc.crypt,
           author: _author);
       /* lot 332: the state of the open lands as the base of the
          unified history, every op the marks store lands pushes
@@ -796,6 +803,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           isProtected: isProtected,
           readOnly: readOnly,
           lock: lock,
+          crypt: wdoc.crypt,
           author: _author);
       fresh.currentPage =
           d.currentPage.clamp(1, wdoc.pageCount);
@@ -1679,8 +1687,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           builder: (c, snap) {
             final info = snap.data?.$1 ?? const {};
             final sigs = snap.data?.$2 ?? 0;
+            /* lot 367: the raw crypt map never prints as is, its
+               translated rows walk instead */
+            final crypt = d.crypt ?? info['crypt'];
             final rows = <String>[
-              for (final e in info.entries) '${e.key}: ${e.value}',
+              for (final e in info.entries)
+                if (e.key != 'crypt') '${e.key}: ${e.value}',
+              if (crypt is Map) ..._cryptRows(crypt, t),
               sigs == 0
                   ? t('pdf-sig-none')
                   : '${t('pdf-sig-title')}: $sigs',
@@ -1709,6 +1722,47 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         await client.docInfoRaw(path) ?? <String, dynamic>{};
     final sigs = await client.signatures(path);
     return (info, sigs.length);
+  }
+
+  /// Lot 367: the l10n key of the crypt scheme of [d], '' when the
+  /// file carries no readable /Encrypt: the lock badge of the status
+  /// bar translates it.
+  String _cryptKeyOf(_V2Doc? d) {
+    final c = d?.crypt;
+    if (c is Map && c['labelKey'] is String) {
+      return c['labelKey'] as String;
+    }
+    return '';
+  }
+
+  /// Lot 367: the translated rows of the crypt report of the info
+  /// dialog: the scheme, the revision, the open mode and the granted
+  /// / denied permissions. The password never rides the report.
+  List<String> _cryptRows(
+      Map<dynamic, dynamic> c, String Function(String) t) {
+    final labelKey = c['labelKey'] is String
+        ? c['labelKey'] as String
+        : 'pdf-crypt-unknown';
+    final r = c['r'] is int ? c['r'] as int : 0;
+    final bits = c['lengthBits'] is int ? c['lengthBits'] as int : 0;
+    final openKey = c['userEmpty'] == true
+        ? 'pdf-crypt-open-free'
+        : c['ownerValid'] == true
+            ? 'pdf-crypt-open-owner'
+            : 'pdf-crypt-open-user';
+    String keysOf(dynamic v) => v is List
+        ? [for (final k in v) if (k is String) t(k)].join(', ')
+        : '';
+    return <String>[
+      t('pdf-crypt-title'),
+      '${t(labelKey)} · R$r · $bits ${t('pdf-crypt-bits')}',
+      t(openKey),
+      t('pdf-crypt-perms-title'),
+      if (keysOf(c['permsGranted']).isNotEmpty)
+        '${t('pdf-crypt-granted')}: ${keysOf(c['permsGranted'])}',
+      if (keysOf(c['permsDenied']).isNotEmpty)
+        '${t('pdf-crypt-denied')}: ${keysOf(c['permsDenied'])}',
+    ];
   }
 
   @override
@@ -2135,6 +2189,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       isProtected: d?.isProtected ?? false,
       isReadOnly: d?.readOnly ?? false,
       isFreed: d != null && d.readOnly && d.freed,
+      cryptKey: _cryptKeyOf(d),
       interfaceLang: widget.translator.language,
     );
   }
