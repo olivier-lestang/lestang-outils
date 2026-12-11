@@ -311,6 +311,11 @@ PdfMarkModel? markFromAnnot(PdfAnnot a,
     double pageW = 0,
     int rotate = 0,
     List<double> origin = const [0, 0]}) {
+  /* lot 352: the state annots of the review ( /Marked,
+     /Accepted ... ) never become marks: no parasite object on
+     the page, they stay third party and the save keeps them
+     alive */
+  if (a.stateModel != null) return null;
   /* Lot 302: the page wears /Rotate: the raw walk below reads the
      annotation in the unrotated user space, the quarter turn of
      [rotate] brings the result into the display frame of the

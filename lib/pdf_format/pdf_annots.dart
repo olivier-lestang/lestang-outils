@@ -173,6 +173,14 @@ class PdfAnnot {
      read back. */
   final int rotation;
 
+  /* lot 352: the review states of the third parties ( ISO
+     32000-1, 12.5.6 ): /StateModel answers Marked or Review,
+     /State the word of the verdict ( Marked, Accepted,
+     Rejected ... ). The state annots never become marks, they
+     stay third party and the save keeps them alive. */
+  final String? stateModel;
+  final String? state;
+
   const PdfAnnot({
     required this.subtype,
     required this.page,
@@ -199,6 +207,8 @@ class PdfAnnot {
     this.intent,
     this.runs,
     this.rotation = 0,
+    this.stateModel,
+    this.state,
   });
 
   /// The JSON map of the annotation ( the session of the editor,
@@ -229,6 +239,8 @@ class PdfAnnot {
         'intent': intent,
         'runs': runs,
         'rotation': rotation,
+        'stateModel': stateModel,
+        'state': state,
       };
 
   /// The annotation back from its map, null when the subtype or the
@@ -333,6 +345,8 @@ class PdfAnnot {
       runs: runMaps(m['runs']),
       rotation:
           m['rotation'] is num ? _normDeg(m['rotation'] as num) : 0,
+      stateModel: m['stateModel'] is String ? m['stateModel'] as String : null,
+      state: m['state'] is String ? m['state'] as String : null,
     );
   }
 }
@@ -444,6 +458,10 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     rotation: d['Rotation'] is num
         ? _normDeg(d['Rotation'] as num)
         : (d['Rotate'] is num ? _normDeg(d['Rotate'] as num) : 0),
+    /* lot 352: the review states of the third parties ride
+       along, the markFromAnnot refuses them */
+    stateModel: pdfNameOf(d['StateModel'])?.replaceFirst('/', ''),
+    state: pdfNameOf(d['State'])?.replaceFirst('/', ''),
   );
 }
 
