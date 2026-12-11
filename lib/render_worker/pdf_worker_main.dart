@@ -56,6 +56,8 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show findHits, invertBgra, mergeRects;
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
     show scanDocInfo;
+import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
+    show cryptReportOf;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
@@ -241,11 +243,22 @@ Future<void> runPdfWorker(List<String> args) async {
                 ? createSimplePasswordProvider(pass)
                 : null);
         docs[path] = doc;
+        /* lot 367: the crypt panel rides the open answer: the
+           report of the /Encrypt dictionary computed on the
+           skeleton, the password validates the /U and /O entries
+           but never rides the answer */
+        Map<String, dynamic>? crypt;
+        try {
+          crypt = cryptReportOf(skeletonOf(path),
+              pass is String && pass.isNotEmpty ? pass : null);
+        } catch (_) {
+          crypt = null;
+        }
         return {
           'ok': true,
           'doc': WorkerDoc(path, doc.pages.length, [
               for (final p in doc.pages) [p.width, p.height],
-            ]).toMap(),
+            ], crypt: crypt).toMap(),
         };
       } catch (e) {
         /* lot 353: the refusal answers its reason, a protected
