@@ -35,6 +35,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
+import 'package:crypto/crypto.dart';
 
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
@@ -1804,6 +1805,9 @@ Uint8List stampAnnotsSaveTask(
    dictionary lands as a new object at the end of the file, the
    trailer chain walks to it. An encrypted or wild file answers
    its own bytes: a metadata never breaks a save.
+   Lot 348: the saves of the editor flatten this layer right
+   after ( saveRewriteTask ): the words land inside ONE complete
+   rewrite, no /Prev chain rides the final file.
    SPDX-License-Identifier: MIT. */
 
 /// The producer of every save: the name of the editor and its
@@ -1969,9 +1973,17 @@ List<Map<String, dynamic>> readSignaturesRaw(Uint8List src) {
    the incremental updates drops away, exactly like the rewrite
    of the two reference editors. An encrypted file, or any
    surprise on the way, answers the original bytes unchanged: the
-   caller saves what it read. Top level, it walks inside a
-   compute isolate: pure bytes in, pure bytes out. */
-Uint8List compressPdfTask(Uint8List src) {
+   caller saves what it read.
+   Lot 348: the rewrite carries the /ID of the file ( ISO
+   32000-1, 7.5.8.2: the dictionary of the xref stream serves
+   as the trailer ): the first string keeps the identity of the
+   original, the second REGENERATES at every save when the
+   caller walks the moment of the save in [idSeed], the rule
+   Acrobat and Foxit follow and PXC freezes, a caller without a
+   seed answers the deterministic pair of the bytes.
+   Top level, it walks inside a compute isolate: pure bytes in,
+   pure bytes out. */
+Uint8List compressPdfTask(Uint8List src, {String? idSeed}) {
   try {
     /* lot 303: the objects copy verbatim, a broken /Type would
        survive the rewrite: the bytes read repaired first */
@@ -2176,6 +2188,11 @@ Uint8List compressPdfTask(Uint8List src) {
     final dict = StringBuffer('<< /Type /XRef /Size $total /W [ 1 4 2 ] ');
     if (root is PdfStampRef) dict.write('/Root ${root.num} 0 R ');
     if (info is PdfStampRef) dict.write('/Info ${info.num} 0 R ');
+    /* lot 348: the /ID rides the dictionary of the xref stream
+       ( the trailer of the rewrite ), the first string keeps
+       the identity of the original, the second regenerates from
+       the moment of the save */
+    dict.write('/ID ${_rewriteId(pdf.trailer, src, idSeed)} ');
     dict.write('/Filter /FlateDecode /DecodeParms << /Columns 7 '
         '/Predictor 12 >> /Length ${z.length} >> stream\n');
     final head = '$xrefNum 0 obj\n${dict.toString()}';
@@ -2187,4 +2204,42 @@ Uint8List compressPdfTask(Uint8List src) {
   } catch (_) {
     return src;
   }
+}
+
+/* Lot 348: the /ID pair of the rewrite. The first string of
+   the source keeps its seat ( the identity of the original,
+   ISO 32000-1 7.5.5: the update carries the identifier along ),
+   a file without a pair grows a fresh one hashed from its bytes
+   ( the deterministic FNV of the lot 324 ). The second string
+   regenerates at every save when the caller walks the moment in
+   [idSeed]: the md5 digest of the Adobe recipe ( the moment of
+   the save, the size of the file ), one answer per save. */
+String _rewriteId(Map<String, dynamic> trailer, Uint8List src,
+    String? idSeed) {
+  final id = trailer['ID'];
+  final first = (id is List && id.length >= 2 && id[0] is String)
+      ? _hexStr(id[0] as String)
+      : '<${_fnvHex(src, 0)}>';
+  final second = idSeed == null
+      ? '<${_fnvHex(src, 0x5a17)}>'
+      : '<${md5.convert(utf8.encode('$idSeed|${src.length}')).toString()}>';
+  return '[ $first $second ]';
+}
+
+/* Lot 348: the COMPLETE rewrite of a save, the choice of the
+   10/12: NO incremental layer rides the saved file. The
+   signature of the lot 324 lands first ( in memory, the words
+   of the producer walk the chain the way the readers do ), the
+   rewrite of the lot 300 flattens every layer right after: the
+   answer holds ONE xref stream, no /Prev chain, and the second
+   /ID regenerates from the moment of the save. An encrypted or
+   wild file answers its own bytes: the app never rewrites what
+   it cannot parse ( the editor refuses the encrypted files at
+   open, the entire recalc of /Encrypt stays out of the app ).
+   Top level, it walks inside a compute isolate: the bytes and
+   the moment of the save walk in, the bytes of the rewrite walk
+   out. */
+Uint8List saveRewriteTask((Uint8List, String) args) {
+  final signed = stampSaveInfo(args.$1, args.$2);
+  return compressPdfTask(signed, idSeed: args.$2);
 }

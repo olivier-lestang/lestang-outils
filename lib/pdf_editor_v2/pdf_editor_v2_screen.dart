@@ -49,8 +49,8 @@ import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_pool.dart'
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_protocol.dart'
     show OcrWorkerWord;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
-    show compressPdfTask, readPageOrigins, readPageRotations,
-        stampAnnotsSaveTask, stampSaveInfoTask;
+    show readPageOrigins, readPageRotations, saveRewriteTask,
+        stampAnnotsSaveTask;
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
     show PdfFontException, PdfTtfFont, PdfTextEncoder, pdfCp1252;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'
@@ -1507,9 +1507,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       ));
       /* lot 324: the extract signs its own name the way the save
          does: the engine of the assembly never answers PDFium
-         anymore, the words of the original cross untouched */
+         anymore, the words of the original cross untouched.
+         Lot 348: the signature rides a COMPLETE rewrite, the
+         answer holds one xref stream, no /Prev chain, and the
+         second /ID regenerates */
       final signed = await compute(
-          stampSaveInfoTask, (bytes, pdfAnnotDateTz(DateTime.now())));
+          saveRewriteTask, (bytes, pdfAnnotDateTz(DateTime.now())));
       await _saveBytes(
           '${d.name}-${t('pdf-pages-selection')}.pdf', signed);
     } catch (e) {
@@ -1698,9 +1701,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     /* lot 324: the save signs the /Info of the file: the Producer
        walks to the name and the version of the editor, the
        ModDate to the moment ( the D: form of the annots ), the
-       words of the author cross untouched */
+       words of the author cross untouched. Lot 348: the words
+       ride a COMPLETE rewrite ( the choice of the 10/12 ): one
+       xref stream answers, no /Prev chain, the second /ID
+       regenerates at every save, the history of the incremental
+       layers of the source drops away */
     final saved = await compute(
-        stampSaveInfoTask, (bytes, pdfAnnotDateTz(DateTime.now())));
+        saveRewriteTask, (bytes, pdfAnnotDateTz(DateTime.now())));
     await _saveBytes('$base.pdf', saved, adoptName: true);
   }
 
@@ -2075,12 +2082,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        history flattened away. The task answers the original bytes
        when the file resists ( encrypted, broken ), the save then
        keeps what it read. */
-    bytes = await compute(compressPdfTask, bytes);
-    /* lot 324: the annotated copy signs the producer and the
-       moment of its save, behind the compress ( the chain of the
-       update reads the compressed shape ) */
+    /* lot 348: the annotated copy rides the complete rewrite of
+       the save: the signature of the lot 324 lands first ( in
+       memory ), the rewrite of the lot 300 flattens every layer
+       behind it, one xref stream answers, no /Prev chain, and
+       the second /ID regenerates at every save */
     bytes = await compute(
-        stampSaveInfoTask, (bytes, pdfAnnotDateTz(DateTime.now())));
+        saveRewriteTask, (bytes, pdfAnnotDateTz(DateTime.now())));
     final name =
         '${d.name}-${t('pdf-pages-annotated')}.pdf';
     await _saveBytes(name, bytes);
