@@ -800,7 +800,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
               (k) => k.startsWith('${d.path}|'));
           _busy = false;
         });
-        if (_docs.indexOf(d) < 0) {
+        if (!_docs.contains(d)) {
           /* lot 359: the tab left meanwhile, the handle of the
              gone story walks off with it */
           d.lock?.release();

@@ -73,7 +73,7 @@ Uint8List _encPdf() {
     body.write('${o.toString().padLeft(10, '0')} 00000 n \n');
   }
   body.write('trailer << /Size 6 /Root 1 0 R /Encrypt 5 0 R >>\n'
-      'startxref\n${xrefAt}\n%%EOF\n');
+      'startxref\n$xrefAt\n%%EOF\n');
   return Uint8List.fromList(body.toString().codeUnits);
 }
 

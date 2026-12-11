@@ -31,7 +31,7 @@ void main() {
     const a = PdfAnnot(
       subtype: PdfAnnotSubtype.text,
       page: 1,
-      rect: const [10, 30, 110, 80],
+      rect: [10, 30, 110, 80],
       stateModel: 'Marked',
       state: 'Marked',
     );
@@ -42,7 +42,7 @@ void main() {
     const a = PdfAnnot(
       subtype: PdfAnnotSubtype.text,
       page: 1,
-      rect: const [10, 30, 110, 80],
+      rect: [10, 30, 110, 80],
       stateModel: 'Review',
       state: 'Accepted',
     );

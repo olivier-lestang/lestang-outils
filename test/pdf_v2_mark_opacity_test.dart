@@ -36,7 +36,7 @@ void main() {
     const a = PdfAnnot(
       subtype: PdfAnnotSubtype.square,
       page: 1,
-      rect: const [10, 30, 110, 80],
+      rect: [10, 30, 110, 80],
       opacity: 0.5,
     );
     final m = markFromAnnot(a, pageH: 100)!;
@@ -44,7 +44,7 @@ void main() {
     const wild = PdfAnnot(
       subtype: PdfAnnotSubtype.square,
       page: 1,
-      rect: const [10, 30, 110, 80],
+      rect: [10, 30, 110, 80],
       opacity: 1.7,
     );
     expect(markFromAnnot(wild, pageH: 100)!.opacity, 1.0);
