@@ -41,6 +41,9 @@ dependencies:
   # lot 338: the malloc of the FFI bindings of onnxruntime, the
   # model bytes and the tensors walk it
   ffi: ^2.1.0
+  # lot 364: the toast of the server come back, the shortcutPolicy
+  # dresses the identity of the unpackaged app on Windows
+  local_notifier: ^0.1.6
 
 dev_dependencies:
   flutter_test:

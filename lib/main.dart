@@ -1,6 +1,7 @@
 /* Lestang Outils, cross-platform application: the card registry, light or
    dark theme, language of choice, card order of choice.
    Flutter + embedded SQLite. SPDX-License-Identifier: MIT. */
+import 'package:local_notifier/local_notifier.dart';
 import 'dart:async';
 import 'dart:io' show exit, Platform;
 import 'dart:ui' show AppExitResponse;
@@ -311,6 +312,16 @@ Future<void> main(List<String> args) async {
     await prepareAppWindow(
         title: editorMode ? pdfEditorTitle(bootLang) : toolboxTitle(bootLang));
   }
+  /* lot 364: the native toast of the server come back asks its
+     notifier once at the start, the unpackaged app of Windows
+     needs its shortcut for the identity ( shortcutPolicy ), a
+     platform that refuses answers the log alone, the app walks
+     on */
+  try {
+    await localNotifier.setup(
+        appName: 'Lestang Outils',
+        shortcutPolicy: ShortcutPolicy.requireCreate);
+  } catch (_) {}
   /* the logo of the home screen is preloaded into the asset cache
      before the first frame ( lot 147 ): the home screen shows it at
      once instead of waiting for the first read of the bundle */
