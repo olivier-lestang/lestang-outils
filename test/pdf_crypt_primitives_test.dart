@@ -126,10 +126,11 @@ void main() {
     final iv = h('101112131415161718191a1b1c1d1e1f');
     final data = blob.sublist(0, 64);
 
-    test('nativeCryptPrimitives resolves or the CI runner skips', () {
-      /* on the CI runner no native library carries the symbols: the
-         fallback is the Dart twins and the comparison is skipped */
-      expect(n == null || n is CryptPrimitives, isTrue);
+    test('the active primitives answer on every target', () {
+      /* the getter picks the C++ core on the desktop runner, the pure
+         Dart twins on the CI runner: both answer the standard vectors */
+      expect(hex.encode(cryptPrimitives.sha256('abc'.codeUnits)),
+          'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
     });
 
     test('digests and ciphers agree', () {
