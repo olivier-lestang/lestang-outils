@@ -1,8 +1,8 @@
 /* Lot 285: the shell of the standalone editor window, the mockup's
    app assembled: title bar, ribbon ( tab strip + categories ),
    document tabs, the workspace ( side rail + page area ) and the
-   status bar, with the backstage covering everything when the File
-   tab is open. The shell is pure: it renders the state snapshot and
+   status bar, with the backstage covering the stage under the
+   title bar when the File tab is open. The shell is pure: it renders the state snapshot and
    calls the actions, the stateful screen behind it owns the worker.
    Lot 328: the retained UI, the way the mature software works: the
    interaction state lives in the signals, every zone ( the title
@@ -120,15 +120,19 @@ class PdfEditorShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = signals;
+    /* lot 366: the title bar keeps its own seat above everything:
+       the backstage of the File menu covers the stage, never the
+       bar ( the drag, the maximize and the close stay on the
+       road, the user never loses the way home ) */
+    final title = _zone([s.searchOn, s.marks], () => PdfTitleBar(
+          translator: translator,
+          dark: dark,
+          state: _live(),
+          actions: actions,
+          onDragWindow: onDragWindow,
+          onOpenToolbox: onOpenToolbox,
+        ));
     final body = Column(children: [
-      _zone([s.searchOn, s.marks], () => PdfTitleBar(
-            translator: translator,
-            dark: dark,
-            state: _live(),
-            actions: actions,
-            onDragWindow: onDragWindow,
-            onOpenToolbox: onOpenToolbox,
-          )),
       _zone([s.tab, s.tool, s.marks, s.selection, s.searchOn],
           () => PdfRibbon(
                 translator: translator,
@@ -163,8 +167,17 @@ class PdfEditorShell extends StatelessWidget {
                 actions: actions,
               )),
     ]);
-    if (backstage == null || !backstageOpen) return body;
-    return Stack(children: [body, Positioned.fill(child: backstage!)]);
+    if (backstage == null || !backstageOpen) {
+      return Column(children: [title, Expanded(child: body)]);
+    }
+    return Column(children: [
+      title,
+      Expanded(
+        child: Stack(
+          children: [body, Positioned.fill(child: backstage!)],
+        ),
+      ),
+    ]);
   }
 
   /* lot 328: one zone of the retained UI. The zone rebuilds when

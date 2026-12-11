@@ -101,7 +101,7 @@ class _StripTabState extends State<_StripTab> {
         onTap: widget.onTap,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
         child: Container(
-          height: 31,
+          height: kRibbonTabHeight,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: active

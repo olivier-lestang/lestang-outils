@@ -53,7 +53,8 @@ import 'package:lestang_outils/features/tools/pdf.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
     show PdfEditorV2Screen;
 import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart'
-    show kEditorAccentSeed;
+    show editorPalette, kEditorAccentSeed;
+import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/dialog_theme.dart';
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -515,14 +516,37 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
      navigation or language change */
   late final ThemeData _lightTheme = _buildTheme(Brightness.light);
   late final ThemeData _darkTheme = _buildTheme(Brightness.dark);
+  /* lot 366: the Material theme of the editor window sits beside its
+     two sisters, built once too. The State lives above the
+     MaterialApp, the Theme.of the old road answered the fallback
+     brightness ( always light ): the editor read its Material
+     colors in light even when the app walked dark. The build now
+     hands the truth of the mode down and the seat picks its theme. */
+  late final ThemeData _editorLightTheme =
+      _buildTheme(Brightness.light, seed: kEditorAccentSeed);
+  late final ThemeData _editorDarkTheme =
+      _buildTheme(Brightness.dark, seed: kEditorAccentSeed);
 
-  ThemeData _buildTheme(Brightness brightness, {int seed = 0xff3b82f6}) =>
-      ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-              seedColor: Color(seed), brightness: brightness),
-          fontFamily: kLatinFont,
-          fontFamilyFallback: kFontFallback);
+  ThemeData _buildTheme(Brightness brightness, {int seed = 0xff3b82f6}) {
+    /* Lot 365: the dialog template of the mockup, the boxes of the
+       two windows read these slots. The accent of the buttons walks
+       the seed of the window ( the red of the editor role, the blue
+       of the toolbox ), the chrome, the text and the corners walk the
+       palette of the mockup. */
+    final dark = brightness == Brightness.dark;
+    final palette = editorPalette(dark);
+    return ThemeData(
+        useMaterial3: true,
+        colorScheme:
+            ColorScheme.fromSeed(seedColor: Color(seed), brightness: brightness),
+        fontFamily: kLatinFont,
+        fontFamilyFallback: kFontFallback,
+        dialogTheme: lestangDialogTheme(dark, palette),
+        snackBarTheme: lestangSnackTheme(),
+        bottomSheetTheme: lestangSheetTheme(palette),
+        textButtonTheme: lestangTextButtonTheme(dark, palette),
+        filledButtonTheme: lestangFilledButtonTheme());
+  }
 
   void _scheduleTrim() {
     _trimTimer?.cancel();
@@ -932,7 +956,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                 body: Padding(
                   padding:
                       _editor ? EdgeInsets.zero : const EdgeInsets.all(14),
-                  child: _currentPage(translator),
+                  child: _currentPage(translator, light),
                 ),
               ),
             ),
@@ -944,16 +968,18 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     );
   }
 
-  Widget _currentPage(Translator translator) {
+  Widget _currentPage(Translator translator, bool light) {
     if (_page >= cardKeys.length) _page = 0;
     /* lot 193: the editor window shows the organiser only */
     if (_editor) {
       /* lot 294: the editor window wears its own Material theme
          seeded with the accent red #D21339 of the mockup, the
-         toolbox window keeps the blue of the site */
+         toolbox window keeps the blue of the site; lot 366: the
+         mode walks in from the build, the seat answers the right
+         brightness ( the Theme.of above the MaterialApp never
+         knew it ) */
       return Theme(
-        data: _buildTheme(Theme.of(context).brightness,
-            seed: kEditorAccentSeed),
+        data: light ? _editorLightTheme : _editorDarkTheme,
         child: PdfEditorV2Screen(translator,
             onOpenToolbox:
                 (!kIsWeb && !Platform.isIOS) ? _openToolbox : null,

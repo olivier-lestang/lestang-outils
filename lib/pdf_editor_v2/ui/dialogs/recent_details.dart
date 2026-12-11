@@ -9,6 +9,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/features/pdf_reading/domain/recent_files.dart';
 import '../../model/pdf_editor_state.dart';
+import 'dialog_theme.dart';
 
 /// The details column of the backstage: [path] is the picked
 /// recent, null reads the current document instead.
@@ -105,10 +106,14 @@ class _DetailBody extends StatelessWidget {
             if (onOpen != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: FilledButton.icon(
+                /* lot 366: the open action reads the template button
+                   ( lestangPrimaryButton, the flat red of the mockup ),
+                   the raw FilledButton painted the brown M3 tone of
+                   the seed; the pdf icon walks out, the words read
+                   alone */
+                child: lestangPrimaryButton(
                   onPressed: onOpen,
-                  icon: const Icon(Icons.picture_as_pdf),
-                  label: Text(t('open')),
+                  child: Text(t('open')),
                 ),
               ),
           ],

@@ -92,6 +92,11 @@ class ZoomControl extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(4),
           onTap: onTap,
+          /* lot 366: the same feedback language as the buttons of
+             the bar, the hover wash, the accent holds the press */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           child: Icon(icon, size: kStatusIcon, color: palette.text2),
         ),
       ),
@@ -195,20 +200,24 @@ class _ZoomFieldState extends State<_ZoomField> {
      field still validates */
   Widget _panelBody(EditorPalette p, Translator t) {
     return TextFieldTapRegion(
-      child: Material(
-        type: MaterialType.transparency,
-        child: Container(
-          width: kZoomPanelW,
-          decoration: BoxDecoration(
-            color: p.chrome,
-            border: Border.all(color: p.borderStrong),
-            borderRadius: BorderRadius.circular(6),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.28),
-                  blurRadius: 10),
-            ],
-          ),
+      child: Container(
+        width: kZoomPanelW,
+        decoration: BoxDecoration(
+          color: p.chrome,
+          border: Border.all(color: p.borderStrong),
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                blurRadius: 10),
+          ],
+        ),
+        /* lot 366: the Material sits INSIDE the decorated
+           container: the ink of the rows painted on a Material
+           UNDER the white chrome never showed, the hover and the
+           press of the choices read now */
+        child: Material(
+          type: MaterialType.transparency,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             /* the mockup's header: the label of the zoom */
             Padding(
@@ -247,6 +256,10 @@ class _ZoomFieldState extends State<_ZoomField> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(5),
         hoverColor: p.hover,
+        /* lot 366: the press holds one step stronger than the
+           hover, the way the menus of the app read */
+        highlightColor: p.borderStrong,
+        splashColor: Colors.transparent,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: Row(children: [

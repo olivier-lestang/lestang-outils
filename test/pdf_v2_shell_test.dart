@@ -1,7 +1,8 @@
 /* Lot 285: the standalone editor shell ( the whole mockup window ):
    the title bar, the ribbon, the document tabs, the side rail, the
    page area and the status bar assemble in one pure widget, the
-   backstage covers everything when the File tab opens. The screen
+   backstage covers the stage under the title bar when the File tab
+   opens. The screen
    behind ( the worker, the files ) is not under test here.
    SPDX-License-Identifier: MIT. */
 
@@ -352,6 +353,8 @@ void main() {
 
     /* the backstage covers everything */
     expect(find.byKey(const ValueKey('bs')), findsOneWidget);
+    /* lot 366: the title bar keeps its seat over the backstage */
+    expect(find.byType(PdfTitleBar), findsOneWidget);
     /* the rail is hidden: only its show button stays */
     expect(find.byType(RailShowButton), findsOneWidget);
     expect(find.byType(SideRail), findsNothing);

@@ -50,8 +50,15 @@ class WindowControls extends StatelessWidget {
       child: SizedBox(
         width: 40,
         height: 40,
+        /* lot 366: the hover wash of the palette like every other
+           button of the chrome, the accent red holds the press until
+           the pointer goes up ( the InkWell highlight lives the whole
+           press ), the splash walks out */
         child: InkWell(
           onTap: onTap,
+          hoverColor: p.hover,
+          highlightColor: p.accent,
+          splashColor: Colors.transparent,
           child: Icon(icon,
               size: 16, color: close ? p.text : p.text2),
         ),

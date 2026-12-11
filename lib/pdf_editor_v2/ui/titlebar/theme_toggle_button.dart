@@ -34,6 +34,11 @@ class ThemeToggleButton extends StatelessWidget {
         height: 30,
         child: InkWell(
           borderRadius: BorderRadius.circular(6),
+          /* lot 366: the same feedback language as the window
+             controls and the quick access row */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           onTap: () {
             pdfViewLog('theme toggle');
             actions.toggleTheme();

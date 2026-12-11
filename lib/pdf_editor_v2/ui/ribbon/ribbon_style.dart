@@ -11,6 +11,11 @@ const double kRibbonHeight = 100.0;
 /// The height of the tab strip above it ( the mockup: 36 px ).
 const double kRibbonTabStripHeight = 36.0;
 
+/// The height of one tab of the strip ( lot 366: the seat of the
+/// tabs walks alone, the backstage reads it to align its back
+/// button on the center of the File tab ).
+const double kRibbonTabHeight = 31.0;
+
 /// The height of the full-height hover block of a normal button.
 const double kRibbonButtonHoverHeight = 74.0;
 

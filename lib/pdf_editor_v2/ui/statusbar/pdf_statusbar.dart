@@ -42,11 +42,18 @@ class PdfStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = editorPalette(dark);
     final s = state;
-    return Container(
+    return SizedBox(
       height: kStatusBarHeight,
-      color: p.strip,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(children: [
+      /* lot 366: the bar reads a Material, not a Container: the
+         ink of its buttons ( the zoom steps, the page arrows, the
+         fits ) paints on the nearest Material, the opaque
+         Container of the old road sat ON it and the feedback
+         never showed */
+      child: Material(
+        color: p.strip,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(children: [
         /* lot 298: one status bar for the whole editor, whatever
            the stage holds: with a document the tool chip, the file
            meta and the memory counter walk the left side, without
@@ -114,6 +121,8 @@ class PdfStatusBar extends StatelessWidget {
           FitButtons(translator: translator, palette: p, actions: actions),
         ]),
       ]),
+        ),
+      ),
     );
   }
 
@@ -121,5 +130,7 @@ class PdfStatusBar extends StatelessWidget {
       width: 1,
       height: 24,
       margin: const EdgeInsets.symmetric(horizontal: 7),
-      color: p.border);
+      /* lot 366: the strong border grey of the palette ( the one
+         of the boxes of the app ), the plain one read too weak */
+      color: p.borderStrong);
 }

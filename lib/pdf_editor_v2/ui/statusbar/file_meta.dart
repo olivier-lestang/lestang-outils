@@ -108,6 +108,11 @@ class FileMeta extends StatelessWidget {
       if (isFreed)
         InkWell(
           onTap: () => actions.runCommand('b_reloadFreed'),
+          /* lot 366: the shared feedback language of the buttons
+             of the bar */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           child: Container(
             padding: const EdgeInsets.symmetric(
                 horizontal: 6, vertical: 2),

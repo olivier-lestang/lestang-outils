@@ -483,9 +483,10 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
          the atomic write orphaned the old handle, a cancelled or
          failed write never drops the seat silently ), a refused
          re-acquisition answers the read only badge and wakes the
-         probe again */
+         probe again. Lot 366: the ask walks the polite road, the
+         fresh bytes of the rename meet the antivirus pass */
       if (!kIsWeb && _docs.contains(d)) {
-        d.lock = FileWriteLock.acquire(d.path);
+        d.lock = await FileWriteLock.acquirePatiently(d.path);
         d.readOnly = d.lock == null;
         d.freed = false;
         if (mounted) _rerender(_syncFromDoc);

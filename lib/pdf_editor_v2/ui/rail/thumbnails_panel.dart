@@ -28,6 +28,10 @@
    way the other software draws a floating drag, the tile fades
    under its copy. The drag answers the mouse alone: the wheel
    owns the scroll of the list, a touch drag stays the scroll.
+   Lot 366: the seat of the drop answers its blue bar, drawn
+   between the two tiles without shifting the row; the column
+   math walks the slots ( tile + margins ) so a wide rail never
+   overflows its rows.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
@@ -53,6 +57,11 @@ const double kThumbScrollbar = 14.0;
 /// The narrowest a tile reads well: the panel adds a column only
 /// when the rail holds this width for each of them.
 const double kThumbMinSlot = 160.0;
+
+/// The blue of the drop bar of a tile drag ( lot 366 ): the blue of
+/// the site and of the toolbox window, the bar of the drop reads it
+/// between the two tiles the seat sits.
+const Color kThumbDropBar = Color(0xFF3B82F6);
 
 /// Lot 300: how close to the top or bottom edge ( logical
 /// pixels ) the pointer must hover before the drag scrolls the
@@ -150,8 +159,9 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
   }
 
   /* Lot 327: the drag starts the moment the pointer moves, the
-     tile of the dragged page fades, the target slot lights up
-     and a translucent copy of the tile rides the pointer */
+     tile of the dragged page fades, the blue bar of the drop
+     answers the hovered slot and a translucent copy of the tile
+     rides the pointer */
   void _dragStart(int page) {
     if (widget.onMovePage == null && widget.onCopyPage == null) return;
     final box = _listKey.currentContext?.findRenderObject() as RenderBox?;
@@ -259,14 +269,19 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
       builder: (context, constraints) {
         /* lot 295: the tiles share the width of the rail ( logical
            pixels ): one column fills it, a wide rail adds columns,
-           the rows center what they hold */
-        final avail =
-            constraints.maxWidth - kThumbScrollbar - 2 * kThumbMargin;
-        var columns = (avail / kThumbMinSlot).floor();
+           the rows center what they hold. Lot 366: every tile
+           carries its two margins, so the slot ( tile + margins )
+           walks the math: the old road deducted the margins once
+           for the whole row, the second column pushed the row past
+           the width of the rail ( the overflow of the resizer ),
+           the slot now owns them and the row never overflows */
+        final avail = constraints.maxWidth - kThumbScrollbar;
+        var columns = (avail / (kThumbMinSlot + 2 * kThumbMargin)).floor();
         if (columns < 1) columns = 1;
-        final tileW = _atLeast0(avail / columns);
+        final slotW = avail / columns;
+        final tileW = _atLeast0(slotW - 2 * kThumbMargin);
         _columns = columns;
-        _slotW = tileW + 2 * kThumbMargin;
+        _slotW = slotW;
         final rows = (widget.pageCount + columns - 1) ~/ columns;
         /* lot 295: the scrollbar stays visible, inside the 14 px
            the tiles already keep for it */
@@ -279,7 +294,11 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
             padding: const EdgeInsets.symmetric(vertical: 6),
             itemCount: rows,
             itemBuilder: (context, r) {
-              return Row(
+              /* lot 366: the blue bar of the drop sits on the seam
+                 the hovered slot answers, horizontal between two
+                 rows, vertical between two tiles, drawn over the row
+                 without taking room ( the tiles never shift ) */
+              Widget row = Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   for (var c = 0; c < columns; c++)
@@ -288,6 +307,52 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
                           p, r * columns + c + 1, r * columns + c, tileW),
                 ],
               );
+              final dropRow = _dragFrom != 0 && _dragTo != _dragFrom
+                  ? (_dragTo - 1) ~/ _columns
+                  : -1;
+              if (dropRow == r) {
+                /* lot 366: the seam reads the hovered seat. The first
+                   column answers the boundary between two rows, the
+                   bar reads horizontal over the top edge of the row (
+                   the eight pixel gap straddles that edge ); a middle
+                   column answers the boundary between two tiles of
+                   the row, the bar reads vertical between them */
+                final col = (_dragTo - 1) % _columns;
+                final rowStart =
+                    (constraints.maxWidth - columns * slotW) / 2;
+                if (col == 0) {
+                  final left = rowStart + kThumbMargin;
+                  row = Stack(children: [
+                    row,
+                    Positioned(
+                      left: left < 0 ? 0 : left,
+                      top: 0,
+                      child: Container(
+                        width: tileW,
+                        height: 3,
+                        color: kThumbDropBar,
+                      ),
+                    ),
+                  ]);
+                } else {
+                  final thumbH =
+                      (tileW - 2 * kThumbPadding) / _aspect(_dragTo);
+                  final left = rowStart + col * slotW - 1.5;
+                  row = Stack(children: [
+                    row,
+                    Positioned(
+                      left: left < 0 ? 0 : left,
+                      top: 4,
+                      child: Container(
+                        width: 3,
+                        height: thumbH + 2 * kThumbPadding,
+                        color: kThumbDropBar,
+                      ),
+                    ),
+                  ]);
+                }
+              }
+              return row;
             },
           ),
         );
@@ -300,7 +365,8 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
     final sel = i < (widget.pageSelected?.length ?? 0) &&
         (widget.pageSelected?[i] ?? false);
     final dragging = _dragFrom == page;
-    final target = _dragFrom != 0 && _dragTo == page && !dragging;
+    /* lot 366: the blue bar of the drop answers the seat, the
+       target border of the old road walked out */
     /* the frame wraps the thumbnail only, like the mockup; the
        page number stays outside */
     final thumbW = tileW - 2 * kThumbPadding;
@@ -323,8 +389,8 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
                         ? p.accentSoft
                         : Colors.transparent,
                 border: Border.all(
-                    color: target || sel || on ? p.accent : p.border,
-                    width: target ? 2 : 1),
+                    color: sel || on ? p.accent : p.border,
+                    width: 1),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Stack(children: [

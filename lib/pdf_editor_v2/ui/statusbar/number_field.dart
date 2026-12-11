@@ -76,6 +76,9 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
   FocusNode? _ownFocus;
   TextEditingController? _ownController;
   bool _canceling = false;
+  /* lot 366: the border of the shell reads the focus, the field
+     itself carries no decoration anymore */
+  bool _focused = false;
 
   FocusNode get _focus =>
       widget.focusNode ??
@@ -139,6 +142,9 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
      field never swallows a value the user believed in, except on
      the Escape road, the words already read the state again */
   void _onFocus() {
+    /* lot 366: the shell repaints its border the moment the focus
+       walks in or out */
+    if (mounted) setState(() => _focused = _focus.hasFocus);
     if (_focus.hasFocus) {
       _canceling = false;
       widget.onFocusGained?.call();
@@ -167,14 +173,27 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
   Widget build(BuildContext context) {
     final p = widget.palette;
     final style = statusText(p);
-    return SizedBox(
+    /* lot 366: the frame and the centering split their jobs. The
+       shell draws the border, the box and its center; the field
+       inside keeps a collapsed input ( one line, no padding, no
+       decoration ): its line box wears the very metrics of the
+       words beside it, the center of the shell sits it on the
+       baseline of the labels, whatever the leading of the
+       platform does. The old road ( textAlignVertical inside a
+       decorated InputDecorator ) sat the digits one to two
+       pixels low on Windows. */
+    return Container(
       width: widget.width,
       height: kStatusFieldH,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: _focused ? p.accent : p.border),
+      ),
       child: TextField(
         controller: _controller,
         focusNode: _focus,
         textAlign: TextAlign.center,
-        textAlignVertical: TextAlignVertical.center,
         style: style,
         /* the strut pins the line of the editable to the very
            metrics of the words beside it: the digits read the
@@ -182,25 +201,12 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
            font of the platform does with the leading */
         strutStyle: StrutStyle.fromTextStyle(style,
             forceStrutHeight: true),
-        decoration: InputDecoration(
-          isDense: true,
-          /* lot 325: zero padding: the box is 38 px tall, the 12
-             px of the old padding ate the room and sat the glyphs
-             low, the center needs the free height to work */
-          contentPadding: EdgeInsets.zero,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
-            borderSide: BorderSide(color: p.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
-            borderSide: BorderSide(color: p.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
-            borderSide: BorderSide(color: p.accent),
-          ),
-        ),
+        /* a collapsed input owns no padding and no decorator: the
+           shell above owns the geometry. Lot 366: border none keeps
+           the InputDecorator from drawing its underline under the
+           digits ( it covers the enabled and the focused states ) */
+        decoration: const InputDecoration(
+            isCollapsed: true, border: InputBorder.none),
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         onSubmitted: (_) => _focus.unfocus(),

@@ -86,6 +86,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
         recentAdd, recentDecode, recentEncode, recentRemove;
 
 import 'ui/dialogs/file_backstage.dart';
+import 'ui/dialogs/lestang_dialogs.dart' show showLestangConfirm;
 import 'ui/dialogs/color_palette_dialog.dart';
 import 'ui/viewer/marks_overlay.dart';
 import 'model/marks_store.dart';
@@ -580,25 +581,17 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (!kIsWeb && !File(path).existsSync()) {
       pdfViewLog('recent file gone: $path');
       final t = widget.translator;
-      await showDialog<void>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text(t('pdf-recent-missing')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: Text(t('pdf-default-close')),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(c).pop();
-                forgetRecent(path);
-              },
-              child: Text(t('delete')),
-            ),
-          ],
-        ),
+      /* lot 366: the box of the template replaces the raw SDK one (
+         lot 346 ): the title says it all, no message, the close
+         verb answers the cancel and the delete the confirm */
+      final gone = await showLestangConfirm(
+        context,
+        t,
+        title: t('pdf-recent-missing'),
+        confirm: t('delete'),
+        cancel: t('pdf-default-close'),
       );
+      if (gone == true) forgetRecent(path);
       return;
     }
     setState(() => _busy = true);
@@ -663,8 +656,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
          the file that refuses its write. Lot 359: the OPEN takes
          the deny-write handle itself, the readers of the other
          programs never wait, the writers answer a sharing
-         violation while the tab lives */
-      final lock = kIsWeb ? null : FileWriteLock.acquire(path);
+         violation while the tab lives. Lot 366: the seat asks
+         again politely before the badge lands, a holder that
+         lives a blink ( the antivirus, the preview of the shell
+         dialog ) never wears it at once */
+      final lock = kIsWeb
+          ? null
+          : await FileWriteLock.acquirePatiently(path);
       final readOnly = lock == null;
       final bytes = await File(path).length();
       final doc = _V2Doc(path, pdfFileBaseName(path), wdoc.pageCount,

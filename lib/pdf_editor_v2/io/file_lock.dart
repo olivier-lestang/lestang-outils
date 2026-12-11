@@ -10,10 +10,13 @@
    read only badge of the lot 354 answers the stage, the probe of
    the lot 355 walks its polite road.
    SPDX-License-Identifier: MIT. */
+import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io' show Platform;
 
 import 'package:ffi/ffi.dart';
+
+import 'pdf_view_log.dart';
 
 /// One held deny-write handle. The class never throws: a dead
 /// handle, a refused path and an unknown platform answer the same
@@ -47,6 +50,23 @@ class FileWriteLock {
       /* a road that refuses answers null, the editor walks on
          top of it */
       return null;
+    }
+    return null;
+  }
+
+  /// Lot 366: the polite ask of the open and of the save: a
+  /// holder that lives a blink ( the antivirus pass on the fresh
+  /// read, the preview of the shell dialog, the sync of a cloud
+  /// home ) never wears the read only badge at once, the seat
+  /// asks again over a breath. The probe keeps its own cadence
+  /// after, the honest refusal stays honest.
+  static Future<FileWriteLock?> acquirePatiently(String path,
+      {int tries = 3,
+      Duration pause = const Duration(milliseconds: 250)}) async {
+    for (var i = 0; i < tries; i++) {
+      final lock = acquire(path);
+      if (lock != null) return lock;
+      if (i < tries - 1) await Future<void>.delayed(pause);
     }
     return null;
   }
@@ -117,8 +137,19 @@ class FileWriteLock {
           /* FILE_ATTRIBUTE_NORMAL */
           0x00000080,
           ffi.nullptr);
-      /* INVALID_HANDLE_VALUE answers the refusal of the seat */
-      if (handle == -1) return null;
+      /* INVALID_HANDLE_VALUE answers the refusal of the seat.
+         Lot 366: the code of the refusal rides the design log (
+         GetLastError reads at once, before any other road of the
+         machine overwrites it ): 32 names another writer that
+         holds the file, 5 names a permission or the read only
+         attribute, the badge of the status bar tells its truth */
+      if (handle == -1) {
+        final err = kernel32.lookupFunction<
+            ffi.Uint32 Function(),
+            int Function()>('GetLastError');
+        pdfViewLog('write lock refused ( err ${err()} )');
+        return null;
+      }
       return FileWriteLock._(path, handle, null);
     } finally {
       calloc.free(name);

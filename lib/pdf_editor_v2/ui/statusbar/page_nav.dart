@@ -79,6 +79,12 @@ class PageNav extends StatelessWidget {
         height: 38,
         child: InkWell(
           borderRadius: BorderRadius.circular(4),
+          /* lot 366: the shared feedback language of the buttons
+             of the bar ( the hover wash, the accent holds the
+             press ) */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           onTap: enabled ? onTap : null,
           child: Icon(icon,
               size: kStatusIcon,

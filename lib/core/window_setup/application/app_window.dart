@@ -144,11 +144,25 @@ class _WindowGuard {
   static Future<void> _tick() async {
     try {
       final maximized = await windowManager.isMaximized();
+      /* lot 366: a full screen window never walks the net: its
+         shape covers the whole display, the reach test reads it
+         lost ( the title band climbs over the top of the work
+         area, the frameless maximize walks its edges over the
+         borders ), the move of the guard would restore it to its
+         plain shape at once, and the place of the next session
+         keeps the shape the user left before the full screen */
+      if (await windowManager.isFullScreen()) return;
       final areas = await _workAreas();
       final pos = await windowManager.getPosition();
       final size = await windowManager.getSize();
       var rect = Rect.fromLTWH(pos.dx, pos.dy, size.width, size.height);
-      if (areas.isNotEmpty && !windowReachable(rect, areas)) {
+      /* lot 366: the net never moves a maximized window either:
+         the frameless maximize reports a rect that climbs over
+         the work area, the clamp of the guard answered a restore
+         ( the window walked back to its plain shape, the 1678 x
+         1112 of the report ), the reach test reads the plain
+         window alone */
+      if (!maximized && areas.isNotEmpty && !windowReachable(rect, areas)) {
         final fixed = clampWindowToDisplays(rect, areas);
         try {
           await windowManager.setPosition(

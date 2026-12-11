@@ -36,6 +36,12 @@ class QatButton extends StatelessWidget {
         height: 30,
         child: InkWell(
           borderRadius: BorderRadius.circular(6),
+          /* lot 366: the same feedback language as the window
+             controls, the hover wash of the palette, the accent
+             holds the press until the pointer goes up */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           onTap: enabled
               ? () {
                   pdfViewLog('qat tap: $tooltip');

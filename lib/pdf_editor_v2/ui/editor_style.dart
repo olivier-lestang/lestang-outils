@@ -94,3 +94,15 @@ EditorPalette editorPalette(bool dark) => dark
         hover: Color(0xFFE2E6EC),
         canvas: Color(0xFF525659),
       );
+
+/* Lot 365: the tokens of the dialog template, the HTML mockup of the
+   dialog boxes walked to Dart. The barrier wash ( the rgba(15,18,22,
+   .45) of the mockup ), the ten pixel corners, the width of the
+   wide boxes, and the two gaps of the box: twelve pixels between the
+   title and the message, sixteen between the message and the
+   buttons. The theme of main.dart and the dialog helpers read them. */
+const Color kDialogBarrier = Color(0x730F1616);
+const double kDialogRadius = 10.0;
+const double kDialogWidth = 400.0;
+const double kDialogGapTitle = 12.0;
+const double kDialogGapActions = 16.0;

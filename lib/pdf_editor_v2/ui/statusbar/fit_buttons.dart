@@ -44,6 +44,11 @@ class FitButtons extends StatelessWidget {
         height: 24,
         child: InkWell(
           borderRadius: BorderRadius.circular(4),
+          /* lot 366: the shared feedback language of the buttons
+             of the bar */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           onTap: onTap,
           child: Icon(icon, size: kStatusIcon, color: palette.text2),
         ),
