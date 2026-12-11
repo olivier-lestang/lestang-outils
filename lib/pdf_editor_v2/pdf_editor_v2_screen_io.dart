@@ -402,7 +402,7 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
 
 
   Future<void> _saveBytes(String suggestedName, Uint8List bytes,
-      {bool adoptName = false}) async {
+      {bool adoptName = false, bool follow = false}) async {
     final d = _doc;
     if (d == null || _busy) return;
     _rerender(() => _busy = true);
@@ -436,6 +436,30 @@ extension _ScreenIo on _PdfEditorV2ScreenState {
               if (base.isNotEmpty) d.name = base;
             }
           });
+        }
+        /* lot 363: the save that saves the tab: the file the user
+           chose becomes the file of the tab ( the refonte of the
+           lot 326 ), the worker reopens it, the cache of the old
+           path drops, the recents welcome the new home. The
+           exports never walk this road, the temps of the old
+           story stay for the purge of the next start */
+        if (follow && dest != d.path) {
+          final old = d.path;
+          final client = await _ensureClient();
+          final wdoc = client == null ? null : await client.open(dest);
+          if (wdoc != null && mounted) {
+            final reachable = await File(old).exists();
+            unawaited(_client?.closeDoc(old));
+            _rerender(() {
+              d.path = dest;
+              _pageCache.removeWhere((k) => k.startsWith('$old|'));
+              d.strandedFrom = strandedFromOf(old, dest, reachable);
+            });
+            _remember(dest);
+            pdfViewLog('v2 save follows: $old -> $dest');
+          } else {
+            pdfViewLog('v2 save follow refused by the worker: $dest');
+          }
         }
       }
     } catch (e) {
