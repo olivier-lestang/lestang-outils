@@ -2050,14 +2050,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      toast by file by episode of cut */
   void _toastServerBack(String name) {
     try {
-      LocalNotification(
-              title: 'Lestang Outils',
-              body: serverBackToastBody(name, widget.translator.call),
-              onClick: () {
-                windowManager.show();
-                windowManager.focus();
-              })
-          .show();
+      final n = LocalNotification(
+          title: 'Lestang Outils',
+          body: serverBackToastBody(name, widget.translator.call));
+      n.onClick = () {
+        windowManager.show();
+        windowManager.focus();
+      };
+      unawaited(n.show());
     } catch (_) {
       /* a platform that refuses answers the log alone */
     }
