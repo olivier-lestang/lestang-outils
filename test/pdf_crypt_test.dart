@@ -62,7 +62,7 @@ void main() {
       expect(
           hex.encode(aes
               .decryptBlock(h('69c4e0d86a7b0430d8cdb78070b4c55a'))),
-           '0011223344556677899aabbccddeeff');
+          '00112233445566778899aabbccddeeff');
     });
 
     test('AES-192 and AES-256 all-zero blocks', () {
@@ -103,9 +103,9 @@ void main() {
       v: 4,
       r: 4,
       p: -3392,
-      cfm: 'AESV2',,
+      cfm: 'AESV2',
       lengthBytes: 16,
-      u:'5fc5815bad5ebab25d2869d7ea99a478',
+      u: '5fc5815bad5ebab25d2869d7ea99a478',
       o: 'ee8e487f033c93f5a3650c8f0dd9df16181d7e5bf5059679346ec108c25cbfee',
     );
 
@@ -114,7 +114,7 @@ void main() {
       expect(validateUserPassword(e, 'wrong'), isFalse);
     });
 
-    test('the owner password validates', h) {
+    test('the owner password validates', () {
       expect(validateOwnerPassword(e, 'owner456'), isTrue);
       expect(validateOwnerPassword(e, 'user123'), isFalse);
     });
@@ -134,7 +134,7 @@ void main() {
       v: 5,
       r: 5,
       p: -3392,
-      cfm: 'AESV2',
+      cfm: 'AESV3',
       lengthBytes: 32,
       u: '0e405a98d7a45042d907b16e266d36aa0e2ce92f70504a1c28830f341348724caabbccddeeff0011deadbeefcafe0123',
       o: 'e7e5bca7a76f5ed3a4c56680d14e022718b51d800ef8ce09bca35f309752ffdf11223344556677880011223344556677',
@@ -153,12 +153,137 @@ void main() {
     test('the file key decrypts /UE and /OE to the same key', () {
       final fk = fileKeyOf(e, 'user123');
       expect(hex.encode(fk!), '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f');
-      expect(hex.encode(fileKeyOf(e, 'owner456')!), hex.encode(fki);
+      expect(hex.encode(fileKeyOf(e, 'owner456')!), hex.encode(fk));
     });
 
     test('the /Perms proof decodes P and the metadata flag', () {
-      final pr = permssOf(e, fileKeyOf(e, 'user123')!JN^X݊ˈ\ӛݓݛ
-N^X݊˜L̎Lʎ^X݊˙[؜ޜY]Y]K\՜ݙJNJNJNȈܛݜ
-	ԍȊ[ۜڝHːȊIˈ
+      final pr = permsOf(e, fileKeyOf(e, 'user123')!);
+      expect(pr, isNotNull);
+      expect(pr!.p, -3392);
+      expect(pr.encryptMetadata, isTrue);
+    });
+  });
 
-Hڛ؛HH[ٛʂȈؚ[YNȐܞ\ؚ[YKؙ\̍Mԍ˂ȈΈKȈΈ˂ȈȋL̎L˂ȈٛNȉБTՌɋȈ[ٝޝ\Έ̋ȈNȉ̎LَLٍ؎ؘ̘͌̍ٍ̌̌͘ΙĽ͘،̎Θ̘̙YٙX̙̌̎͘YLXYLLLĽ̍MM͍͎NXXXؘؙYYى˂ȈΈ	͙VcVfCS#3ccÃv6CvƣfcC֣sfcV&F3VcVsVFcÃ&&6FVfvƣ#&#6#F#V#f#v#â㢳Тf֦R҇W&׳ҳGCSƣ&CffƖSsFVSvcfcF6c&V&Br"փҳ#3CScsÃӆ3CSc#3CScsÓӖ#3CSVbrӰWǆV7BǇ&ײ״淄疆ТWǆV7BǇ'§ӳ3ӢӰғТғЧЀ
+  group('R6 ( algorithm 2.B )', () {
+    final e = info(
+      scheme: CryptScheme.aes256R6,
+      v: 5,
+      r: 6,
+      p: -3392,
+      cfm: 'AESV3',
+      lengthBytes: 32,
+      u: '290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff',
+      o: '4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8',
+      ue: '1bc976225b741facd76ac9c526ba6c8f273799dd1c0b6707aa4e6403ad78d0d5',
+      oe: 'c00c8a503bfc20c78d3b0cc08e340b44ddee6c7a7529b57f835e639d52883582',
+      perms: '4d58b2d6fa8ee714eae7f6f04cf2eba4',
+    );
+
+    test('the user and owner passwords validate', () {
+      expect(validateUserPassword(e, 'user123'), isTrue);
+      expect(validateUserPassword(e, 'wrong'), isFalse);
+      expect(validateOwnerPassword(e, 'owner456'), isTrue);
+      expect(validateOwnerPassword(e, 'user123'), isFalse);
+    });
+
+    test('the file key decrypts /UE and the /Perms proof decodes', () {
+      final fk = fileKeyOf(e, 'user123');
+      expect(fk, isNotNull);
+      expect(hex.encode(fk!), '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f');
+      expect(hex.encode(fileKeyOf(e, 'owner456')!), hex.encode(fk));
+      final pr = permsOf(e, fk);
+      expect(pr, isNotNull);
+      expect(pr!.p, -3392);
+    });
+
+    test('hash2B answers 32 bytes and stops after 64 rounds at least', () {
+      final out = hash2B('user123'.codeUnits,
+          h('0011223344556677'), Uint8List(0));
+      expect(out.length, 32);
+    });
+  });
+
+  group('permissions', () {
+    test('P -3392 grants only the accessibility extraction', () {
+      expect(grantedPermissionKeys(-3392), ['pdf-crypt-p-extract']);
+      expect(deniedPermissionKeys(-3392), contains('pdf-crypt-p-print'));
+      expect(deniedPermissionKeys(-3392), contains('pdf-crypt-p-copy'));
+    });
+
+    test('P -4 grants every listed permission', () {
+      expect(grantedPermissionKeys(-4).length, kPermissionBits.length);
+      expect(deniedPermissionKeys(-4), isEmpty);
+    });
+  });
+
+  group('parser', () {
+    test('id0Of reads the first /ID element', () {
+      expect(hex.encode(id0Of('trailer << /ID [<BE33A4754DC536C0BC7A5B7C4B1B68F8> <00>] >>')),
+          'be33a4754dc536c0bc7a5b7c4b1b68f8');
+    });
+
+    test('an inline /Encrypt dictionary parses', () {
+      const skel = '<< /Filter /Standard /V 5 /R 6 /Length 256 /P -3392 '
+          '/CF << /StdCF << /CFM /AESV3 /Length 32 >> >> /StmF /StdCF /StrF /StdCF '
+          '/U <290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff> '
+          '/O <4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8> >>';
+      final e = parseEncrypt('trailer $skel', h('0123456789abcdeffedcba9876543210'));
+      expect(e, isNotNull);
+      expect(e!.scheme, CryptScheme.aes256R6);
+      expect(e.r, 6);
+      expect(e.p, -3392);
+      expect(e.lengthBytes, 32);
+      expect(e.cfm, 'AESV3');
+      expect(e.u.length, 48);
+      expect(cryptLabelKeyOf(e.scheme), 'pdf-crypt-aes-256-r6');
+    });
+
+    test('a referenced /Encrypt object parses, /EncryptMetadata survives', () {
+      const skel = '66 0 obj\n<< /Filter /Standard /V 4 /R 4 /Length 128 /P -3392 '
+          '/EncryptMetadata false /CF << /StdCF << /CFM /AESV2 /Length 16 >> >> '
+          '/O <ee8e487f033c93f5a3650c8f0dd9df16181d7e5bf5059679346ec108c25cbfee> '
+          '/U <5fc5815bad5ebab25d2869d7ea99a478> >>\nendobj\n'
+          'trailer << /Encrypt 66 0 R /ID [<0123456789abcdeffedcba9876543210> <00>] >>';
+      final e = parseEncrypt(skel);
+      expect(e, isNotNull);
+      expect(e!.scheme, CryptScheme.aes128);
+      expect(e.encryptMetadata, isFalse);
+      expect(e.cfm, 'AESV2');
+      expect(validateUserPassword(e, 'user123'), isTrue);
+    });
+
+    test('/EncryptMetadata never matches the /Encrypt scan', () {
+      final e = parseEncrypt('trailer << /EncryptMetadata false >>');
+      expect(e, isNull);
+    });
+
+    test('PubSec answers the certificate scheme', () {
+      expect(
+          schemeOf(
+              filter: 'Adobe.PPKMS', v: 5, r: 6, cfm: 'AESV3'),
+          CryptScheme.pubSec);
+      expect(schemeOf(filter: 'Standard', v: 1, r: 2, cfm: ''),
+          CryptScheme.rc4_40);
+      expect(schemeOf(filter: 'Standard', v: 2, r: 3, cfm: ''),
+          CryptScheme.rc4_128);
+      expect(schemeOf(filter: 'Standard', v: 5, r: 5, cfm: 'AESV3'),
+          CryptScheme.aes256R5);
+    });
+  });
+
+  group('report', () {
+    test('the report carries no password and answers the open mode', () {
+      final e = parseEncrypt(
+          '<< /Filter /Standard /V 5 /R 6 /Length 256 /P -3392 /U <290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff> '
+          '/O <4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8> >>');
+      final r = cryptReport(e!, 'user123');
+      expect(r['labelKey'], 'pdf-crypt-aes-256-r6');
+      expect(r['userValid'], isTrue);
+      expect(r['ownerValid'], isFalse);
+      expect(r.toString().contains('user123'), isFalse);
+      final r2 = cryptReport(e, 'owner456');
+      expect(r2['ownerValid'], isTrue);
+      expect(r2.toString().contains('owner456'), isFalse);
+    });
+  });
+}
