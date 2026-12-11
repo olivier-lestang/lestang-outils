@@ -485,6 +485,7 @@ const Map<String, String> l10nGenPl = {
     'pdf-open-unreachable': 'Plik jest nieosiągalny na dysku sieciowym.',
     'pdf-sb-readonly': 'Tylko do odczytu',
     'pdf-sb-freed': 'Edycja dostępna',
+    'pdf-toast-server-back': 'jest ponownie dostępny na serwerze.',
     'pdf-reload-ask': 'Odzyskanie edycji przeładowuje plik z dysku, niezapisane adnotacje sesji przepadną.',
     'pdf-pages-title': 'Zmień kolejność stron pliku PDF',
     'pdf-pages-help': 'Otwórz plik PDF, aby zobaczyć jego strony: uporządkuj je metodą przeciągnij i upuść, usuń lub obróć wybrane, powiększ miniatury (Ctrl + kółko myszy lub gest), kliknij dwukrotnie, aby pokazać stronę w dużym formacie i opatrzyć ją adnotacjami (Esc wraca), pisz teksty, rysuj kształty, zakreślaj, a następnie zapisz każdą wyświetlaną stronę lub tylko wybrane: jako oryginalny PDF, PDF z adnotacjami, skompresowany PDF lub JPEG.',

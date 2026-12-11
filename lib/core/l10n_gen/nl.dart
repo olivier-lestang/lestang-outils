@@ -485,6 +485,7 @@ const Map<String, String> l10nGenNl = {
     'pdf-open-unreachable': 'Het bestand is onbereikbaar op de netwerkschijf.',
     'pdf-sb-readonly': 'Alleen lezen',
     'pdf-sb-freed': 'Bewerken beschikbaar',
+    'pdf-toast-server-back': 'is weer bereikbaar op de server.',
     'pdf-reload-ask': 'Het terugkrijgen van de bewerking herlaadt het bestand van de schijf, niet-opgeslagen aantekeningen van de sessie gaan verloren.',
     'pdf-pages-title': 'De pagina\'s van een PDF herordenen',
     'pdf-pages-help': 'Open een PDF om de pagina\'s te zien: herschik ze door te slepen, verwijder of roteer de pagina\'s die u wilt, maak de miniaturen groter (Ctrl + wiel of knijpen), dubbelklik om één pagina groot te tonen en te annoteren (Esc komt terug), schrijf teksten, teken vormen, markeer, en sla dan elke getoonde pagina of alleen een selectie op: als originele PDF, geannoteerde PDF, gecomprimeerde PDF of JPEG.',

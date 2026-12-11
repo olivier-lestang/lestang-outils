@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Die Datei ist auf dem Netzlaufwerk nicht erreichbar.",
   "pdf-sb-readonly": "Schreibgeschützt",
   "pdf-sb-freed": "Bearbeitung verfügbar",
+  "pdf-toast-server-back": "ist auf dem Server wieder erreichbar.",
   "pdf-reload-ask": "Die Bearbeitung zurückzunehmen lädt die Datei neu von der Festplatte, die ungespeicherten Anmerkungen der Sitzung gehen verloren."
 }

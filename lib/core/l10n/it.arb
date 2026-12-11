@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Il file non è raggiungibile sul disco di rete.",
   "pdf-sb-readonly": "Sola lettura",
   "pdf-sb-freed": "Modifica disponibile",
+  "pdf-toast-server-back": "è di nuovo accessibile sul server.",
   "pdf-reload-ask": "Riprendere la modifica ricarica il file dal disco, le annotazioni non salvate della sessione vanno perse."
 }

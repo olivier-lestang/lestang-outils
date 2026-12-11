@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Filen er utilgjengelig på nettverksdisken.",
   "pdf-sb-readonly": "Skrivebeskyttet",
   "pdf-sb-freed": "Redigering tilgjengelig",
+  "pdf-toast-server-back": "er igjen tilgjengelig på serveren.",
   "pdf-reload-ask": "Å gjenopprette redigeringen laster filen på nytt fra disken, ulagrede merknader fra økten går tapt."
 }

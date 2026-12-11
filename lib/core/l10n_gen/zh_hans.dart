@@ -485,6 +485,7 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-open-unreachable': '无法访问网络磁盘上的文件。',
     'pdf-sb-readonly': '只读',
     'pdf-sb-freed': '可编辑',
+    'pdf-toast-server-back': '服务器上的文件已恢复访问。',
     'pdf-reload-ask': '恢复编辑会从磁盘重新加载文件，会话中未保存的注释将丢失。',
     'pdf-pages-title': '整理 PDF 的页面',
     'pdf-pages-help': '打开 PDF 查看其页面：拖拽重排，删除或旋转任意页面，放大缩略图（ Ctrl + 滚轮或捏合 ），双击放大显示并批注页面（ Esc 返回 ），书写文字、绘制图形、高亮，然后保存全部显示页面或仅保存选中的：原始 PDF、批注 PDF、压缩 PDF 或 JPEG。',

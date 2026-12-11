@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "无法访问网络磁盘上的文件。",
   "pdf-sb-readonly": "只读",
   "pdf-sb-freed": "可编辑",
+  "pdf-toast-server-back": "服务器上的文件已恢复访问。",
   "pdf-reload-ask": "恢复编辑会从磁盘重新加载文件，会话中未保存的注释将丢失。"
 }

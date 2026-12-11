@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Het bestand is onbereikbaar op de netwerkschijf.",
   "pdf-sb-readonly": "Alleen lezen",
   "pdf-sb-freed": "Bewerken beschikbaar",
+  "pdf-toast-server-back": "is weer bereikbaar op de server.",
   "pdf-reload-ask": "Het terugkrijgen van de bewerking herlaadt het bestand van de schijf, niet-opgeslagen aantekeningen van de sessie gaan verloren."
 }

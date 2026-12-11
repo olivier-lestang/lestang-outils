@@ -485,6 +485,7 @@ const Map<String, String> l10nGenFi = {
     'pdf-open-unreachable': 'Tiedosto on tavoittamaton verkkolevyllä.',
     'pdf-sb-readonly': 'Vain luku',
     'pdf-sb-freed': 'Muokkaus käytettävissä',
+    'pdf-toast-server-back': 'on taas käytettävissä palvelimella.',
     'pdf-reload-ask': 'Muokkauksen palautus lataa tiedoston uudelleen levyltä, tallentamattomat istunnon huomautukset katoavat.',
     'pdf-pages-title': 'Järjestele PDF:n sivuja uudelleen',
     'pdf-pages-help': 'Avaa PDF nähdäksesi sen sivut: järjestä ne raahaamalla ja pudottamalla, poista tai käännä haluamasi, suurenna pienoiskuvia (Ctrl + rulla tai nipistys), kaksoisnapsauta näyttääksesi yhden sivun suurena ja lisätäksesi huomautuksia (Esc palaa takaisin), kirjoita tekstejä, piirrä muotoja, korosta, ja tallenna sitten jokainen näytetty sivu tai vain valikoima: alkuperäisenä PDF:nä, huomautuksin varustettuna PDF:nä, pakattuna PDF:nä tai JPEG:nä.',

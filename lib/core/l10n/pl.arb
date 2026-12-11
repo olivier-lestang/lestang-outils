@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Plik jest nieosiągalny na dysku sieciowym.",
   "pdf-sb-readonly": "Tylko do odczytu",
   "pdf-sb-freed": "Edycja dostępna",
+  "pdf-toast-server-back": "jest ponownie dostępny na serwerze.",
   "pdf-reload-ask": "Odzyskanie edycji przeładowuje plik z dysku, niezapisane adnotacje sesji przepadną."
 }

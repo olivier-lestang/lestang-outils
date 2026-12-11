@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Filen är onåbar på nätverksdisken.",
   "pdf-sb-readonly": "Skrivskyddad",
   "pdf-sb-freed": "Redigering tillgänglig",
+  "pdf-toast-server-back": "är åter tillgänglig på servern.",
   "pdf-reload-ask": "Att återfå redigeringen läser om filen från disken, osparade anteckningar från sessionen går förlorade."
 }

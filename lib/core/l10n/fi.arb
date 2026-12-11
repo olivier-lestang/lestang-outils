@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Tiedosto on tavoittamaton verkkolevyllä.",
   "pdf-sb-readonly": "Vain luku",
   "pdf-sb-freed": "Muokkaus käytettävissä",
+  "pdf-toast-server-back": "on taas käytettävissä palvelimella.",
   "pdf-reload-ask": "Muokkauksen palautus lataa tiedoston uudelleen levyltä, tallentamattomat istunnon huomautukset katoavat."
 }

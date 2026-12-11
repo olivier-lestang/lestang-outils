@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "The file is unreachable on the network disk.",
   "pdf-sb-readonly": "Read only",
   "pdf-sb-freed": "Editing available",
+  "pdf-toast-server-back": "is reachable again on the server.",
   "pdf-reload-ask": "Taking the edit back reloads the file from the disk, the unsaved annotations of the session walk out."
 }
