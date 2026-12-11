@@ -31,7 +31,10 @@ void main() {
     expect(pinchOffset(100, 50, 1.5, 0, 10000), 175);
     expect(pinchOffset(100, 50, 2.0, 0, 160), 160);
     expect(pinchOffset(10, 50, 1.0, 0, 100), 10);
-    expect(pinchOffset(-5, 50, 1.2, 0, 100), 0);
+    /* ( -5 + 50 ) * 1.2 - 50 = 4: the walk keeps the focal put,
+       the clamp only answers the travel out of the range */
+    expect(pinchOffset(-5, 50, 1.2, 0, 100), 4.0);
+    expect(pinchOffset(-50, 10, 1.5, 0, 100), 0);
   });
 
   testWidgets('the viewer builds with and without the hook',
