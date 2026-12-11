@@ -58,11 +58,10 @@ void main() {
             body: _stage(tr, factors.add))));
     final center = tester.getCenter(find.byType(PdfViewer));
     await tester.sendEventToBinding(PointerPanZoomStartEvent(
-        pointer: 10, position: center, kind: PointerDeviceKind.trackpad));
+        pointer: 10, position: center));
     await tester.sendEventToBinding(PointerPanZoomUpdateEvent(
         pointer: 10,
         position: center,
-        kind: PointerDeviceKind.trackpad,
         scale: 1.5,
         pan: Offset.zero));
     await tester.pump();
@@ -71,7 +70,6 @@ void main() {
     await tester.sendEventToBinding(PointerPanZoomUpdateEvent(
         pointer: 10,
         position: center,
-        kind: PointerDeviceKind.trackpad,
         scale: 1.8,
         pan: Offset.zero));
     await tester.pump();
@@ -81,6 +79,6 @@ void main() {
     expect(factors.length, 2);
     expect(factors[1], closeTo(1.2, 0.01));
     await tester.sendEventToBinding(PointerPanZoomEndEvent(
-        pointer: 10, position: center, kind: PointerDeviceKind.trackpad));
+        pointer: 10, position: center));
   });
 }
