@@ -1693,7 +1693,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             final rows = <String>[
               for (final e in info.entries)
                 if (e.key != 'crypt') '${e.key}: ${e.value}',
-              if (crypt is Map) ..._cryptRows(crypt, t),
+              if (crypt is Map) ..._cryptRows(crypt, t.call),
               sigs == 0
                   ? t('pdf-sig-none')
                   : '${t('pdf-sig-title')}: $sigs',
@@ -1729,10 +1729,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /// bar translates it.
   String _cryptKeyOf(_V2Doc? d) {
     final c = d?.crypt;
-    if (c is Map && c['labelKey'] is String) {
-      return c['labelKey'] as String;
-    }
-    return '';
+    if (c == null) return '';
+    final k = c['labelKey'];
+    return k is String ? k : '';
   }
 
   /// Lot 367: the translated rows of the crypt report of the info

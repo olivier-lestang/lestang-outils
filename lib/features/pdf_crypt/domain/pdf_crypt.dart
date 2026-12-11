@@ -165,7 +165,7 @@ Uint8List id0Of(String skeleton) {
   if (m == null) return Uint8List(0);
   final clean = m.group(1)!.replaceAll(RegExp(r'\s'), '');
   if (clean.isEmpty) return Uint8List(0);
-  final padded = clean.length.isOdd ? clean + '0' : clean;
+  final padded = clean.length.isOdd ? '${clean}0' : clean;
   try {
     return Uint8List.fromList(hex.decode(padded));
   } catch (_) {
@@ -789,7 +789,7 @@ class _Parser {
     }
     if (i < s.length) i++; /* '>' */
     var h = buf.toString();
-    if (h.length.isOdd) h = h + '0';
+    if (h.length.isOdd) h = '${h}0';
     try {
       return Uint8List.fromList(hex.decode(h));
     } catch (_) {

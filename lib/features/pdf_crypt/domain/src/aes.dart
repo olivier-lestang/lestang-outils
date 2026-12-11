@@ -11,7 +11,7 @@ import 'dart:typed_data';
 
 /// The S-box of FIPS-197, built through the multiplicative inverse
 /// in GF(2^8) and the affine transform ( the loop of the standard ).
-const List<int> aesSBox = _buildSBox;
+final List<int> aesSBox = _buildSBox();
 
 List<int> _buildSBox() {
   final sbox = List<int>.filled(256, 0);
@@ -36,7 +36,7 @@ List<int> _buildSBox() {
   return sbox;
 }
 
-const List<int> _aesInvSBox = _buildInvSBox;
+final List<int> _aesInvSBox = _buildInvSBox();
 
 List<int> _buildInvSBox() {
   final inv = List<int>.filled(256, 0);
