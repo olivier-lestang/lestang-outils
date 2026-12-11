@@ -39,7 +39,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The guard of an impossibly narrow rail: the tile never reads
 /// a negative width.
@@ -59,7 +59,7 @@ const double kThumbScrollbar = 14.0;
 const double kThumbMinSlot = 160.0;
 
 /// The blue of the drop bar of a tile drag ( lot 366 ): the blue of
-/// the site and of the toolbox window, the bar of the drop reads it
+/// the site and of the tools window, the bar of the drop reads it
 /// between the two tiles the seat sits.
 const Color kThumbDropBar = Color(0xFF3B82F6);
 
@@ -360,7 +360,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
     );
   }
 
-  Widget _tile(EditorPalette p, int page, int i, double tileW) {
+  Widget _tile(Palette p, int page, int i, double tileW) {
     final on = page == widget.currentPage;
     final sel = i < (widget.pageSelected?.length ?? 0) &&
         (widget.pageSelected?[i] ?? false);
@@ -463,7 +463,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
   /* Lot 327: the copy of the tile that rides the pointer: the
      thumbnail, its page number, translucent and framed the way
      the other software draws a floating drag */
-  Widget _dragFeedback(EditorPalette p, int page, double tileW) {
+  Widget _dragFeedback(Palette p, int page, double tileW) {
     final thumbW = tileW - 2 * kThumbPadding;
     final thumbH = thumbW / _aspect(page);
     return Material(

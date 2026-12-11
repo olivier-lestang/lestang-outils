@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The fit-width and fit-page buttons of the status bar.
 class FitButtons extends StatelessWidget {
@@ -19,7 +19,7 @@ class FitButtons extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
 
   @override

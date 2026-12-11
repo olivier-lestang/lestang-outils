@@ -8,7 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The height of every field of the status bar ( lot 295 ).
 const double kStatusFieldH = 38.0;
@@ -30,7 +30,7 @@ class StatusNumberField extends StatefulWidget {
     this.onFocusLost,
   });
 
-  final EditorPalette palette;
+  final Palette palette;
 
   /// The width of the box, 34 for the page, 46 for the zoom.
   final double width;

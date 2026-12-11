@@ -38,7 +38,7 @@ void main() {
     expect(netWorkerModeOf([kFaviconTraceArg]), isFalse);
     expect(pdfEditorModeOf([kFaviconTraceArg]), isFalse);
     expect(newWindowModeOf([kFaviconTraceArg]), isFalse);
-    expect(toolboxModeOf([kFaviconTraceArg]), isFalse);
+    expect(toolsModeOf([kFaviconTraceArg]), isFalse);
     expect(kFaviconTraceArg == kFaviconSmokeArg, isFalse);
   });
 }

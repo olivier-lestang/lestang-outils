@@ -10,7 +10,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
 import 'ribbon_model.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'ribbon_style.dart';
 
 /// The row of tabs above the strip.
@@ -27,7 +27,7 @@ class RibbonTabStrip extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfRibbonTab tab;
   final bool formatVisible;
   final bool fileOpen;
@@ -62,7 +62,7 @@ class RibbonTabStrip extends StatelessWidget {
     );
   }
 
-  Widget _tab(String label, bool active, VoidCallback onTap, EditorPalette p) {
+  Widget _tab(String label, bool active, VoidCallback onTap, Palette p) {
     return _StripTab(
         label: label, active: active, onTap: onTap, palette: p);
   }
@@ -81,7 +81,7 @@ class _StripTab extends StatefulWidget {
   final String label;
   final bool active;
   final VoidCallback onTap;
-  final EditorPalette palette;
+  final Palette palette;
 
   @override
   State<_StripTab> createState() => _StripTabState();

@@ -5,7 +5,7 @@
 #include "flutter/generated_plugin_registrant.h"
 
 /* lot 213, lot 214: the PDF editor is the main app, the tools run
-   with --toolbox. The two launches are two applications for the
+   with --tools. The two launches are two applications for the
    desktop shell: each rides its own application id and its own
    prgname, so the taskbar shows the editor apart ( its red icon,
    its own .desktop entry ) and the tools under their own id ( the
@@ -16,7 +16,7 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
-  gboolean toolbox;
+  gboolean tools;
 };
 
 /* The application id of the editor, its own group in the shell. The
@@ -61,7 +61,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   /* lot 213, lot 214: the title follows the role of the launch */
-  gtk_window_set_title(window, self->toolbox ? "Lestang - Outils"
+  gtk_window_set_title(window, self->tools ? "Lestang - Outils"
                                              : "Lestang - Éditeur de PDF");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
@@ -145,21 +145,21 @@ static void my_application_class_init(MyApplicationClass* klass) {
 
 static void my_application_init(MyApplication* self) {}
 
-MyApplication* my_application_new(gboolean toolbox) {
+MyApplication* my_application_new(gboolean tools) {
   /* Set the program name and the application id to the launch mode,
      which helps various systems like GTK and desktop environments
      map this running application to its corresponding .desktop file
      ( the StartupWMClass of the entry matches this id on X11 and
      Wayland alike ). The editor is the main app since the lot 213:
-     the default launch rides the editor id, --toolbox rides the
+     the default launch rides the editor id, --tools rides the
      tools id since the lot 214 ( the binary is LestangPdfEditor,
      the tools are the secondary role ). */
-  const char* app_id = toolbox ? kToolsApplicationId : kEditorApplicationId;
+  const char* app_id = tools ? kToolsApplicationId : kEditorApplicationId;
   g_set_prgname(app_id);
 
   MyApplication* self = MY_APPLICATION(g_object_new(
       my_application_get_type(), "application-id", app_id, "flags",
       G_APPLICATION_NON_UNIQUE, nullptr));
-  self->toolbox = toolbox;
+  self->tools = tools;
   return self;
 }

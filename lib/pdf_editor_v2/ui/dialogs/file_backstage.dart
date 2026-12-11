@@ -23,7 +23,7 @@ import 'new_document.dart'
 import 'recent_details.dart';
 import 'recent_documents.dart';
 import 'settings_button.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import '../ribbon/ribbon_style.dart'
     show kRibbonTabHeight, kRibbonTabStripHeight;
 

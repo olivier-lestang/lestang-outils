@@ -1,7 +1,7 @@
 /* Lot 283: the geometry of the ribbon strip, read from the HTML
    mockup of the editor: the 100 px ribbon, the 36 px tab strip,
    the button sizes. The palette of the whole editor window lives
-   in lib/pdf_editor_v2/ui/editor_style.dart ( lot 294 ), the sizes of
+   in lib/views/palette_editor.dart ( lot 294 ), the sizes of
    the interface text come from lib/core/style.dart.
    SPDX-License-Identifier: MIT. */
 

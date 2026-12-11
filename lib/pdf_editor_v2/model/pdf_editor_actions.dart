@@ -7,7 +7,7 @@
 /// Every action the ribbon and the backstage can trigger. One
 /// interface, grouped by intent: the backstage ( open, save,
 /// share ), the tabs ( insert, comment, protect, organize, convert,
-/// format ) and the shell ( the toolbox window ).
+/// format ) and the shell ( the tools window ).
 abstract interface class PdfEditorActions {
   /// Opens the file picker of the platform.
   Future<void> open();
@@ -44,9 +44,9 @@ abstract interface class PdfEditorActions {
   /// Asks Windows to register the app as the default PDF viewer.
   Future<void> makeDefault();
 
-  /// Opens the toolbox ( a second window on the desktop, the home
+  /// Opens the tools ( a second window on the desktop, the home
   /// page of the app on Android ).
-  Future<void> openToolbox();
+  Future<void> openTools();
 
   /// Closes the current tab.
   Future<void> closeDocument();

@@ -8,7 +8,7 @@
    English ): the editor shortcut ( no argument, the editor is the
    main app, the binary is LestangPdfEditor.exe ) wears the red
    editor icon of the roaming folder, the tools shortcut runs with
-   --toolbox and keeps the blue icon of the exe. A layout that
+   --tools and keeps the blue icon of the exe. A layout that
    changed once ( the marker of the lot 215, one per language )
    refreshes the shortcuts a single time, deletes the .lnk of the
    older names and of the other language, so the desktop keeps no
@@ -52,11 +52,11 @@ Future<bool> ensureDesktopShortcuts(String exe) async {
   }
   final editor = pdfEditorShortcutName(lang);
   var ok = true;
-  for (final name in [editor, toolboxShortcutName(lang)]) {
+  for (final name in [editor, toolsShortcutName(lang)]) {
     final lnk = lnkPath(desktop, name);
     if (!refresh && File(lnk).existsSync()) continue;
     /* the editor shortcut wears the red editor icon the runner
-       wrote in the roaming folder before the Dart ran, the toolbox
+       wrote in the roaming folder before the Dart ran, the tools
        shortcut keeps the icon of the exe */
     final icon = name == editor ? editorIconRoamingPathOf(env) ?? '' : '';
     ok = await _ensureOne(exe, lnk, name,

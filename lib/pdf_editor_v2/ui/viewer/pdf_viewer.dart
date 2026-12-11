@@ -25,7 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// Lot 356: the focal correction of one zoom step ( pure, the
 /// tests walk it ): the point at [focal] inside the viewport

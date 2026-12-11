@@ -19,7 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'number_field.dart';
 
 /// The minimum and maximum zoom in percent ( the mockup's slider ).
@@ -45,7 +45,7 @@ class ZoomControl extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final double zoomPercent;
 
@@ -114,7 +114,7 @@ class _ZoomField extends StatefulWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final double zoomPercent;
 
@@ -198,7 +198,7 @@ class _ZoomFieldState extends State<_ZoomField> {
   /* the TextFieldTapRegion keeps the taps of the panel inside the
      field: the blur never fires on a pick, every road out of the
      field still validates */
-  Widget _panelBody(EditorPalette p, Translator t) {
+  Widget _panelBody(Palette p, Translator t) {
     return TextFieldTapRegion(
       child: Container(
         width: kZoomPanelW,
@@ -248,7 +248,7 @@ class _ZoomFieldState extends State<_ZoomField> {
     );
   }
 
-  Widget _row(EditorPalette p, String label,
+  Widget _row(Palette p, String label,
       {bool on = false, VoidCallback? onTap}) {
     return SizedBox(
       width: double.infinity,

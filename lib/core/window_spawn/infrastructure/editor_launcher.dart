@@ -31,7 +31,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../app_language.dart';
-import '../../launch_modes.dart' show pdfEditorTitle, toolboxTitle;
+import '../../launch_modes.dart' show pdfEditorTitle, toolsTitle;
 
 /// The display name of the editor launcher bundle in [lang] ( the
 /// Dock shows it ), the same name the desktop shortcut of the
@@ -42,9 +42,9 @@ import '../../launch_modes.dart' show pdfEditorTitle, toolboxTitle;
 String editorLauncherName(String lang) => pdfEditorTitle(lang);
 
 /// The display name of the tools launcher bundle in [lang] ( lot
-/// 214: the toolbox becomes the tools, lot 215: the name follows
+/// 214: the tools becomes the tools, lot 215: the name follows
 /// the language of the interface like the editor one ).
-String toolsLauncherName(String lang) => toolboxTitle(lang);
+String toolsLauncherName(String lang) => toolsTitle(lang);
 
 /// The executable inside a launcher bundle, ASCII on purpose: the
 /// stem of the binary itself ( lot 214: LestangPdfEditor on every

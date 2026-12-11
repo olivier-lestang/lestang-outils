@@ -2,7 +2,7 @@
 """Icon pipeline of Lestang Outils ( lot 292 ).
 
 Regenerates every launcher icon of the application from the two vector
-sources assets/icon/app-icon.svg ( toolbox, flat blue ) and
+sources assets/icon/app-icon.svg ( tools, flat blue ) and
 assets/icon/app-icon-editor.svg ( editor, flat red ), with the standard
 library alone, so the script runs anywhere Python 3 runs, including
 low-end machines and CI runners.

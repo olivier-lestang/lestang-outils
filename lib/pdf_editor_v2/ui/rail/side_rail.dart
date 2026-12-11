@@ -14,7 +14,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The four panels of the rail, in the mockup's order.
 enum RailPanel { thumbnails, bookmarks, comments, redact }
@@ -121,7 +121,7 @@ class SideRail extends StatelessWidget {
     );
   }
 
-  Widget _ptab(EditorPalette p, Translator t, RailPanel rp, bool on) {
+  Widget _ptab(Palette p, Translator t, RailPanel rp, bool on) {
     return InkWell(
       onTap: () => onPanel(rp),
       /* lot 366: the tab answers the pointer: the wash of the

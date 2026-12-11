@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The size plus the protection badge of the status bar.
 class FileMeta extends StatelessWidget {
@@ -23,7 +23,7 @@ class FileMeta extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final String fileSizeLabel;
   final bool isProtected;

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The theme toggle of the title bar.
 class ThemeToggleButton extends StatelessWidget {
@@ -21,7 +21,7 @@ class ThemeToggleButton extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final bool dark;
 

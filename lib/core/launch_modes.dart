@@ -1,12 +1,12 @@
 /* The launch modes of the executable ( lot 193, lot 197, lot 198,
    lot 213, lot 214 ): lot 213 flips the roles, the PDF editor is the
    main app on Windows, macOS, Linux and Android ( the default
-   launch, no argument ), the toolbox runs with --toolbox, and the
-   web keeps its own rule ( no argument opens the toolbox, iOS shows
+   launch, no argument ), the tools runs with --tools, and the
+   web keeps its own rule ( no argument opens the tools, iOS shows
    the editor alone ). Lot 214 renames the two apps: the binary is
    LestangPdfEditor everywhere ( the CMake of Windows and of Linux
    and the PRODUCT_NAME of macOS carry the stem ), the editor shows
-   "Lestang - Éditeur de PDF" / "Lestang - PDF Editor", the toolbox
+   "Lestang - Éditeur de PDF" / "Lestang - PDF Editor", the tools
    becomes the tools, "Lestang - Outils" / "Lestang - Tools". The
    standalone editor window keeps its --pdf-editor argument ( the
    second desktop shortcut and the file association name it ), the
@@ -26,14 +26,14 @@ const String kNetWorkerArg = '--net-worker';
 /// only and never joins the editor single instance hand over.
 const String kNewWindowArg = '--new-window';
 
-/// The argument that opens the toolbox window ( lot 213 ): the
+/// The argument that opens the tools window ( lot 213 ): the
 /// roles flipped, the editor is the main app ( the default launch ),
-/// the toolbox is the secondary one.
-const String kToolboxArg = '--toolbox';
+/// the tools is the secondary one.
+const String kToolsArg = '--tools';
 
-/// The argument that names one card of the toolbox after it
+/// The argument that names one card of the tools after it
 /// ( `--card <id>`, lot 281 ): the entries of the taskbar menu
-/// launch the exe with the toolbox argument plus this one, the
+/// launch the exe with the tools argument plus this one, the
 /// ids answer the keys of the card registry.
 const String kCardArg = '--card';
 
@@ -46,13 +46,13 @@ bool netWorkerModeOf(List<String> args) => args.contains(kNetWorkerArg);
 /// True when the args ask for a detached editor window ( lot 197 ).
 bool newWindowModeOf(List<String> args) => args.contains(kNewWindowArg);
 
-/// True when the args ask for the toolbox window ( lot 213 ).
-bool toolboxModeOf(List<String> args) => args.contains(kToolboxArg);
+/// True when the args ask for the tools window ( lot 213 ).
+bool toolsModeOf(List<String> args) => args.contains(kToolsArg);
 
 /// The card the args ask for ( `--card <id>`, lot 281 ): the value
 /// right after the argument, null when the line ends with it or
 /// when the value stays empty.
-String? toolboxCardOf(List<String> args) {
+String? toolsCardOf(List<String> args) {
   final i = args.indexOf(kCardArg);
   if (i < 0 || i + 1 >= args.length) return null;
   final card = args[i + 1];
@@ -61,7 +61,7 @@ String? toolboxCardOf(List<String> args) {
 
 /// The payload of the single instance channel of the tools when
 /// the second run asks for a card ( lot 281 ): the card argument
-/// line alone, the running toolbox reads it back.
+/// line alone, the running tools reads it back.
 String cardHandOverPayload(String card) => '$kCardArg $card';
 
 /// The card a hand over payload carries ( lot 281 ), null when
@@ -77,14 +77,14 @@ String? cardOfHandOverPayload(String payload) {
 /// The main mode of the executable ( lot 213 ): the PDF editor is
 /// the main app on Windows, macOS, Linux and Android, so the
 /// default launch ( no argument, or --pdf-editor ) opens it and
-/// --toolbox opens the toolbox. The web keeps its own rule ( no
-/// argument opens the toolbox, --pdf-editor the editor ) and iOS
+/// --tools opens the tools. The web keeps its own rule ( no
+/// argument opens the tools, --pdf-editor the editor ) and iOS
 /// shows the editor alone.
 bool editorModeOf(List<String> args,
     {required bool isWeb, required bool isIOS}) {
   if (isWeb) return pdfEditorModeOf(args);
   if (isIOS) return true;
-  return !toolboxModeOf(args);
+  return !toolsModeOf(args);
 }
 
 /// The args that relaunch the executable as a detached editor window
@@ -102,10 +102,10 @@ List<String> editorLaunchArgs(String? path) =>
     path == null ? [kPdfEditorArg] : [kPdfEditorArg, path];
 
 /// The args that open the tools window ( lot 213, lot 214 ): the
-/// executable with the toolbox argument, the blue identity of the
+/// executable with the tools argument, the blue identity of the
 /// tools role on every desktop ( on macOS the spawn walks the tools
 /// launcher bundle, like the editor walks its own ).
-List<String> toolboxLaunchArgs() => [kToolboxArg];
+List<String> toolsLaunchArgs() => [kToolsArg];
 
 /// The title of the standalone editor window, French then English
 /// ( lot 214: "Éditeur de PDF" and the tools rename ).
@@ -119,27 +119,27 @@ const String kPdfEditorTitleEn = 'Lestang - PDF Editor';
 String pdfEditorTitle(String lang) =>
     lang == 'fr' ? kPdfEditorTitleFr : kPdfEditorTitleEn;
 
-/// The title of the toolbox window, French then English ( lot 213,
-/// lot 214: the toolbox becomes the tools ).
-const String kToolboxTitleFr = 'Lestang - Outils';
-const String kToolboxTitleEn = 'Lestang - Tools';
+/// The title of the tools window, French then English ( lot 213,
+/// lot 214: the tools becomes the tools ).
+const String kToolsTitleFr = 'Lestang - Outils';
+const String kToolsTitleEn = 'Lestang - Tools';
 
-/// The title of the toolbox window in [lang]: French alone reads the
+/// The title of the tools window in [lang]: French alone reads the
 /// French title, every other language falls back to the English one
 /// ( lot 215 ).
-String toolboxTitle(String lang) =>
-    lang == 'fr' ? kToolboxTitleFr : kToolboxTitleEn;
+String toolsTitle(String lang) =>
+    lang == 'fr' ? kToolsTitleFr : kToolsTitleEn;
 
-/// The label of the shortcut of the editor that opens the toolbox,
+/// The label of the shortcut of the editor that opens the tools,
 /// French then English ( lot 213, lot 214: the tools ).
-const String kOpenToolboxFr = 'Ouvrir les outils';
-const String kOpenToolboxEn = 'Open the tools';
+const String kOpenToolsFr = 'Ouvrir les outils';
+const String kOpenToolsEn = 'Open the tools';
 
-/// The label of the open-toolbox shortcut in [lang]: French alone
+/// The label of the open-tools shortcut in [lang]: French alone
 /// reads the French label, every other language falls back to the
 /// English one ( lot 215 ).
-String openToolboxLabel(String lang) =>
-    lang == 'fr' ? kOpenToolboxFr : kOpenToolboxEn;
+String openToolsLabel(String lang) =>
+    lang == 'fr' ? kOpenToolsFr : kOpenToolsEn;
 
 /// The name of the main desktop shortcut before the lot 213 ( the
 /// legacy layouts deleted by the refresh ).
@@ -156,15 +156,15 @@ String pdfEditorShortcutName(String lang) => pdfEditorTitle(lang);
 /// The name of the tools desktop shortcut in [lang] ( without the
 /// .lnk, lot 213, lot 214, lot 215: the name follows the language
 /// of the interface like the editor one ).
-String toolboxShortcutName(String lang) => toolboxTitle(lang);
+String toolsShortcutName(String lang) => toolsTitle(lang);
 
 /// The shortcut names of the language [lang] does not read ( lot
 /// 215 ): a refresh deletes the .lnk of the other language, so a
 /// switch of the interface language never leaves an orphan on the
 /// desktop.
 List<String> otherLanguageShortcutNames(String lang) => lang == 'fr'
-    ? [pdfEditorShortcutName('en'), toolboxShortcutName('en')]
-    : [pdfEditorShortcutName('fr'), toolboxShortcutName('fr')];
+    ? [pdfEditorShortcutName('en'), toolsShortcutName('en')]
+    : [pdfEditorShortcutName('fr'), toolsShortcutName('fr')];
 
 /// The shortcut names of the layouts before the lot 214: the refresh
 /// of the lot 214 deletes their .lnk once, so the desktop keeps no
@@ -178,14 +178,14 @@ const List<String> kLegacyShortcutNames = [
 /// The .lnk path of the shortcut [name] on the desktop [desktopDir].
 String lnkPath(String desktopDir, String name) => '$desktopDir\\$name.lnk';
 
-/// The arguments of the shortcut [name]: the toolbox shortcut
-/// carries the toolbox argument ( lot 213, lot 215: the name of
-/// the toolbox answers its two languages ), the editor shortcut
+/// The arguments of the shortcut [name]: the tools shortcut
+/// carries the tools argument ( lot 213, lot 215: the name of
+/// the tools answers its two languages ), the editor shortcut
 /// carries none ( the editor is the default launch since the
 /// lot 213 ).
 String shortcutArgumentsOf(String name) =>
-    name == toolboxShortcutName('fr') || name == toolboxShortcutName('en')
-        ? kToolboxArg
+    name == toolsShortcutName('fr') || name == toolsShortcutName('en')
+        ? kToolsArg
         : '';
 
 /// The desktop folder from the environment ( Windows ), null when the

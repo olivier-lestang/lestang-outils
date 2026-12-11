@@ -6,7 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The outline ( bookmarks ) of the current document in the rail.
 class BookmarksPanel extends StatelessWidget {

@@ -9,7 +9,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/features/pdf_reading/domain/recent_files.dart';
 import '../../model/pdf_editor_state.dart';
-import 'dialog_theme.dart';
+import 'package:lestang_outils/views/dialogs/dialog_theme.dart';
 
 /// The details column of the backstage: [path] is the picked
 /// recent, null reads the current document instead.

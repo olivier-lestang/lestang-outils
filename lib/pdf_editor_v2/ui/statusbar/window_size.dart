@@ -9,7 +9,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The label of the window dimensions: the logical pixels, the
 /// physical pixels when the device scale differs from one, then
@@ -36,7 +36,7 @@ class WindowSizeChip extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
 
   @override
   Widget build(BuildContext context) {

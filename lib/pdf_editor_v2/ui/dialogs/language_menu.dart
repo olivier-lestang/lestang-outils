@@ -2,7 +2,7 @@
    grouping follows the site map of noyau.js: the European languages
    first, the Asian languages after, the groups the app does not
    speak stay out of the list. The rows read the native names ( the
-   names the settings of the toolbox already wear ), the group
+   names the settings of the tools already wear ), the group
    headers read the translator. Lot 366: the rows sit at the size of
    the label of the row ( 14, the weight walks out ), the headers
    wear the same size in bold on the strip grey of the palette, the
@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The native names of the seventeen interface languages.
 const Map<String, String> languageNativeNames = {
@@ -73,7 +73,7 @@ List<LestangLanguageGroup> languageGroups() => const [
 /// kFsBodyStrong, no weight ), the headers walk the LanguageHeader
 /// band below.
 List<DropdownMenuItem<String>> buildLanguageItems(
-        Translator t, EditorPalette p) =>
+        Translator t, Palette p) =>
     [
       for (final group in languageGroups()) ...[
         DropdownMenuItem<String>(
@@ -102,7 +102,7 @@ class LanguageHeader extends StatelessWidget {
   const LanguageHeader({super.key, required this.palette, required this.text});
 
   /// The palette of the backstage, the band reads its strip grey.
-  final EditorPalette palette;
+  final Palette palette;
 
   /// The words of the header, through the translator of the caller.
   final String text;

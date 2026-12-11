@@ -46,7 +46,7 @@ class _FakeActions implements PdfEditorActions {
   Future<void> makeDefault() async => calls.add('makeDefault');
 
   @override
-  Future<void> openToolbox() async => calls.add('openToolbox');
+  Future<void> openTools() async => calls.add('openTools');
 
   @override
   Future<void> closeDocument() async => calls.add('close');

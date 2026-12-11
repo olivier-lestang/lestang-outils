@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/launch_modes.dart' show toolboxTitle;
+import 'package:lestang_outils/core/launch_modes.dart' show toolsTitle;
 import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/style.dart';
 
@@ -22,9 +22,9 @@ class InfoScreen extends StatelessWidget {
         padding: const EdgeInsets.only(right: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       /* lot 214: the title of this window follows its role, the tools
-         since the rename ( the toolbox was "Lestang - Boîte à
+         since the rename ( the tools was "Lestang - Boîte à
          outils" ) */
-      Text(toolboxTitle(translator.language),
+      Text(toolsTitle(translator.language),
           style: const TextStyle(
               fontSize: kFsScreenTitle, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),

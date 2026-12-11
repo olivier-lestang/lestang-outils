@@ -5,7 +5,7 @@ project(runner LANGUAGES CXX)
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 # lot 214: the main app is the PDF editor, the binary is LestangPdfEditor
-# ( the tools role runs from the same file with --toolbox, it carries its
+# ( the tools role runs from the same file with --tools, it carries its
 # own application id in runner/my_application.cc ).
 set(BINARY_NAME "LestangPdfEditor")
 # The unique GTK application identifier for this application. See:
@@ -133,7 +133,7 @@ endif()
 # named after the application ids ( the desktop file id convention ).
 # The editor is the main app ( the default launch of LestangPdfEditor,
 # its own red icon and its own StartupWMClass, so the taskbar of the
-# desktop shell shows it apart ), the tools run with --toolbox ( the
+# desktop shell shows it apart ), the tools run with --tools ( the
 # blue icon and their own id ). The runner of linux/runner maps the
 # launch mode to the same application id and prgname, so X11 maps
 # the window through the wmclass and Wayland through the app_id.

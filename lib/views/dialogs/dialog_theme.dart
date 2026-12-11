@@ -2,24 +2,26 @@
    of the dialog boxes walked to Dart. The theme of main.dart reads
    these pieces for the two windows of the app, the accent of the
    buttons walks the seed of the window: the red of the editor role,
-   the blue of the toolbox. The boxes keep the wash of the mockup (
+   the blue of the tools. The boxes keep the wash of the mockup (
    the barrier, every helper passes it to showDialog ), the ten pixel
    corners, the black text of the light brightness ( the white of the
    dark one ) and the bold weight of the action buttons. The title
    and content paddings stay out of the theme ( DialogThemeData does
    not carry them here ), the helpers pass them to every AlertDialog.
+   Lot 367: the file walks to the shared views/dialogs/ layer, the
+   dialog boxes are common to the two windows of the app.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';
 
-import '../editor_style.dart';
+import '../palette.dart';
 
 /// The dress of the AlertDialog of the template: the chrome of the
 /// palette, the black title and message of the light brightness (
 /// the white of the dark one ), the house sizes and the bold weight
 /// of the action button.
-DialogThemeData lestangDialogTheme(bool dark, EditorPalette p) =>
+DialogThemeData lestangDialogTheme(bool dark, Palette p) =>
     DialogThemeData(
       backgroundColor: p.chrome,
       surfaceTintColor: Colors.transparent,
@@ -77,7 +79,7 @@ SnackBarThemeData lestangSnackTheme() => const SnackBarThemeData(
 /// The modal sheet of the mockup: the chrome of the palette, the
 /// fourteen pixel corners of the top edge, the drag handle of
 /// Material.
-BottomSheetThemeData lestangSheetTheme(EditorPalette p) => BottomSheetThemeData(
+BottomSheetThemeData lestangSheetTheme(Palette p) => BottomSheetThemeData(
       backgroundColor: p.chrome,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
@@ -94,7 +96,7 @@ BottomSheetThemeData lestangSheetTheme(EditorPalette p) => BottomSheetThemeData(
 /// splash walks out. This SDK folds hover, highlight and splash
 /// into the single overlay of the style ( state by state ), the
 /// styleFrom of the older SDK had one seat per state.
-TextButtonThemeData lestangTextButtonTheme(bool dark, EditorPalette p) =>
+TextButtonThemeData lestangTextButtonTheme(bool dark, Palette p) =>
     TextButtonThemeData(
         style: TextButton.styleFrom(
           textStyle: ts(kFsLabel, weight: FontWeight.w700),

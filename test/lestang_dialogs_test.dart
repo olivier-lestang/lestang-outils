@@ -11,9 +11,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/lestang_dialogs.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/lestang_progress.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/lestang_surfaces.dart';
+import 'package:lestang_outils/views/dialogs/lestang_dialogs.dart';
+import 'package:lestang_outils/views/dialogs/lestang_progress.dart';
+import 'package:lestang_outils/views/dialogs/lestang_surfaces.dart';
 
 /// The answer of the dialog under test.
 class _Holder<T> {

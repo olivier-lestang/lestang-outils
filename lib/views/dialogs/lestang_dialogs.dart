@@ -20,7 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 
-import '../editor_style.dart';
+import '../palette.dart';
 import 'dialog_theme.dart';
 
 /// The plain message box: a title, a text and the one OK action of

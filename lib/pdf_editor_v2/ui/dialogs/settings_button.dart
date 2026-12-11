@@ -1,8 +1,8 @@
 /* Lot 256: the Settings entry of the backstage. The honest v1:
    the two settings the editor owns today ( the Windows default
-   viewer, the toolbox window where the full settings live ); the
+   viewer, the tools window where the full settings live ); the
    backstage stays open under the dialog, the deep settings screen
-   needs the shell of the toolbox and stays there. */
+   needs the shell of the tools and stays there. */
 // SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
@@ -39,7 +39,7 @@ Widget buildSettingsButton(BuildContext context, Translator t,
             if (s.canMakeDefault) const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () {
-                a.openToolbox();
+                a.openTools();
               },
               icon: const Icon(Icons.construction_outlined),
               label: Text(t('pdf-file-toolbox')),

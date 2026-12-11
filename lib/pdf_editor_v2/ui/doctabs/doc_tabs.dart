@@ -7,7 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// One open document of the strip.
 @immutable
@@ -58,7 +58,7 @@ class DocTabs extends StatelessWidget {
     );
   }
 
-  Widget _dtab(EditorPalette p, Translator t, DocTabData d, bool on, int i) {
+  Widget _dtab(Palette p, Translator t, DocTabData d, bool on, int i) {
     return _DocTab(
       data: d,
       active: on,
@@ -69,7 +69,7 @@ class DocTabs extends StatelessWidget {
     );
   }
 
-  Widget _add(EditorPalette p, Translator t) {
+  Widget _add(Palette p, Translator t) {
     return Tooltip(
       message: t('pdf-v2-dtab-new'),
       child: InkWell(
@@ -99,7 +99,7 @@ class _DocTab extends StatefulWidget {
   final DocTabData data;
   final bool active;
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final VoidCallback onSelect;
   final VoidCallback onClose;
 

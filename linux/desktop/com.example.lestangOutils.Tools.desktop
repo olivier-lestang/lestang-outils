@@ -1,14 +1,14 @@
 [Desktop Entry]
 Type=Application
 # lot 214: the tools are the secondary app, this entry runs the same
-# LestangPdfEditor binary with --toolbox, under their own application
+# LestangPdfEditor binary with --tools, under their own application
 # id and the blue icon, so the taskbar shows them apart from the
 # editor.
 Name=Lestang - Tools
 Name[fr]=Lestang - Outils
 Comment=Tools of Lestang ( conjugations, maps, weather )
 Comment[fr]=Outils de Lestang ( conjugaisons, cartes, météo )
-Exec=LestangPdfEditor --toolbox
+Exec=LestangPdfEditor --tools
 Icon=com.example.lestangOutils.Tools
 Terminal=false
 Categories=Utility;

@@ -49,7 +49,7 @@ class PdfEditorShell extends StatelessWidget {
     required this.onToggleRail,
     required this.viewer,
     required this.onDragWindow,
-    this.onOpenToolbox,
+    this.onOpenTools,
     this.thumbOf,
     this.pageSizeOf,
     this.onRangeSelect,
@@ -94,7 +94,7 @@ class PdfEditorShell extends StatelessWidget {
   final VoidCallback? onDragWindow;
 
   /// Opens the tools window, null on the platforms without one.
-  final VoidCallback? onOpenToolbox;
+  final VoidCallback? onOpenTools;
 
   /// Builds the thumbnail of a 1-based page for the rail, null when
   /// no renderer is available.
@@ -130,7 +130,7 @@ class PdfEditorShell extends StatelessWidget {
           state: _live(),
           actions: actions,
           onDragWindow: onDragWindow,
-          onOpenToolbox: onOpenToolbox,
+          onOpenTools: onOpenTools,
         ));
     final body = Column(children: [
       _zone([s.tab, s.tool, s.marks, s.selection, s.searchOn],

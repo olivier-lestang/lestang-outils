@@ -12,7 +12,7 @@ import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
 import 'ribbon_dispatch.dart';
 import 'ribbon_model.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'ribbon_style.dart';
 import 'ribbon_tool_button.dart';
 
@@ -33,7 +33,7 @@ class RibbonCategoryWidget extends StatelessWidget {
   final RibbonCategoryMode mode;
   final bool last;
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorViewState state;
   final PdfEditorActions actions;
 
@@ -123,7 +123,7 @@ class RibbonCategoryWidget extends StatelessWidget {
   }
 
   /// Menu mode: the chip opens every tool of the category.
-  Widget _menuChip(String label, EditorPalette p) {
+  Widget _menuChip(String label, Palette p) {
     return PopupMenuButton<String>(
       tooltip: label,
       onSelected: (id) {

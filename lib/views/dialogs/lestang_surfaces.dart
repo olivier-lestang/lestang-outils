@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 
-import '../editor_style.dart';
+import '../palette.dart';
 
 /// One row of the modal sheet.
 class LestangSheetAction {

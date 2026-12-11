@@ -9,8 +9,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/dialog_theme.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart';
+import 'package:lestang_outils/views/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 void main() {
   test('the tokens of the template match the mockup', () {

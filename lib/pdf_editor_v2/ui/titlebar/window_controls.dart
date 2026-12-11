@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The minimize / maximize / close row of the title bar.
 class WindowControls extends StatelessWidget {
@@ -22,7 +22,7 @@ class WindowControls extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
 
   @override
@@ -43,7 +43,7 @@ class WindowControls extends StatelessWidget {
     ]);
   }
 
-  Widget _winBtn(IconData icon, String tip, EditorPalette p, VoidCallback onTap,
+  Widget _winBtn(IconData icon, String tip, Palette p, VoidCallback onTap,
       {bool close = false}) {
     return Tooltip(
       message: tip,

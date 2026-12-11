@@ -86,7 +86,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
         recentAdd, recentDecode, recentEncode, recentRemove;
 
 import 'ui/dialogs/file_backstage.dart';
-import 'ui/dialogs/lestang_dialogs.dart' show showLestangConfirm;
+import 'package:lestang_outils/views/dialogs/lestang_dialogs.dart' show showLestangConfirm;
 import 'ui/dialogs/color_palette_dialog.dart';
 import 'ui/viewer/marks_overlay.dart';
 import 'model/marks_store.dart';
@@ -172,12 +172,12 @@ class _V2Doc {
 class PdfEditorV2Screen extends StatefulWidget {
   const PdfEditorV2Screen(this.translator,
       {super.key,
-      this.onOpenToolbox,
+      this.onOpenTools,
       this.onLanguageChanged,
       this.onThemeModeChanged});
 
   final Translator translator;
-  final void Function()? onOpenToolbox;
+  final void Function()? onOpenTools;
   final void Function(String lang)? onLanguageChanged;
   final void Function(String mode)? onThemeModeChanged;
 
@@ -1495,7 +1495,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   }
 
   @override
-  Future<void> openToolbox() async => widget.onOpenToolbox?.call();
+  Future<void> openTools() async => widget.onOpenTools?.call();
 
   /* lot 288: the page selection of the thumbnails, one tile per
      long press, the ribbon walks every tile at once. */
@@ -2197,7 +2197,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         onDragWindow: kDesktopWindow
             ? () => unawaited(windowManager.startDragging())
             : null,
-        onOpenToolbox: widget.onOpenToolbox,
+        onOpenTools: widget.onOpenTools,
         thumbOf: _doc == null ? null : _thumbOf,
         pageSizeOf: _doc == null ? null : _pageSizeOf,
         /* lot 326: the rail selects spans, copies a dragged tile

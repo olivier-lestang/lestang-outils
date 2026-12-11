@@ -7,7 +7,7 @@
    com.example.lestangOutils.Tools ). A file entry opens through
    the file association of the shell and the single instance hand
    over of the lot 178 carries it to the living window, a command
-   entry relaunches the exe with its argument line ( the toolbox
+   entry relaunches the exe with its argument line ( the tools
    with --card <id>, the editor with an empty line ). Every
    section keeps its own named category, the shell holds the
    payload order ( the recent files hang first ) and the pin

@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/workers.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The RAM and workers chip of the editor status bar.
 class MemWorkersChip extends StatefulWidget {
@@ -22,7 +22,7 @@ class MemWorkersChip extends StatefulWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
 
   @override
   State<MemWorkersChip> createState() => _MemWorkersChipState();

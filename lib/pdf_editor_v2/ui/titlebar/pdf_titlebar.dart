@@ -19,11 +19,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/launch_modes.dart'
-    show openToolboxLabel;
+    show openToolsLabel;
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'app_logo.dart';
 import 'bar_seat.dart';
 import 'doc_name_badge.dart';
@@ -49,7 +49,7 @@ class PdfTitleBar extends StatelessWidget {
     required this.state,
     required this.actions,
     this.onDragWindow,
-    this.onOpenToolbox,
+    this.onOpenTools,
   });
 
   final Translator translator;
@@ -62,7 +62,7 @@ class PdfTitleBar extends StatelessWidget {
   final VoidCallback? onDragWindow;
 
   /// Opens the tools window, null on the platforms without one.
-  final VoidCallback? onOpenToolbox;
+  final VoidCallback? onOpenTools;
 
   @override
   Widget build(BuildContext context) {
@@ -104,14 +104,14 @@ class PdfTitleBar extends StatelessWidget {
             child: ThemeToggleButton(
                 translator: t, palette: p, actions: a, dark: dark),
           ),
-          if (onOpenToolbox != null) ...[
+          if (onOpenTools != null) ...[
             const SizedBox(width: 4),
             TitleBarSeat(
               child: QatButton(
                   icon: Icons.widgets_outlined,
-                  tooltip: openToolboxLabel(t.language),
+                  tooltip: openToolsLabel(t.language),
                   palette: p,
-                  onTap: onOpenToolbox!),
+                  onTap: onOpenTools!),
             ),
           ],
           if (kDesktopWindow) ...[

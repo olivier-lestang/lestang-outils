@@ -11,7 +11,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
     show openRefusalTitleKey, probeDelayOf;
-import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/file_meta.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show copyRefusalOf, fileWritable;

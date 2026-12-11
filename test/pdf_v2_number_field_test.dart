@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/rail/side_rail.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/rail/thumbnails_panel.dart';
@@ -41,7 +41,7 @@ class _FakeActions implements PdfEditorActions {
   @override
   Future<void> makeDefault() async => calls.add('makeDefault');
   @override
-  Future<void> openToolbox() async => calls.add('toolbox');
+  Future<void> openTools() async => calls.add('tools');
   @override
   Future<void> closeDocument() async => calls.add('close');
   @override

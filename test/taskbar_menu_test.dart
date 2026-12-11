@@ -20,11 +20,11 @@ void main() {
     final tools = menu[1].entries;
     expect(tools, hasLength(3));
     expect(tools[0].label, 'Mot de passe');
-    expect(tools[0].argument, '--toolbox --card password');
+    expect(tools[0].argument, '--tools --card password');
     expect(tools[1].label, 'Météo');
-    expect(tools[1].argument, '--toolbox --card weather');
+    expect(tools[1].argument, '--tools --card weather');
     expect(tools[2].label, 'Raccourcis');
-    expect(tools[2].argument, '--toolbox --card shortcuts');
+    expect(tools[2].argument, '--tools --card shortcuts');
     expect(tools[0].path, isNull);
   });
 
@@ -33,7 +33,7 @@ void main() {
     final pdf = menu[2].entries;
     expect(pdf, hasLength(2));
     expect(pdf[0].label, 'Compresseur');
-    expect(pdf[0].argument, '--toolbox --card pdf');
+    expect(pdf[0].argument, '--tools --card pdf');
     expect(pdf[1].label, 'Éditeur PDF');
     expect(pdf[1].argument, '');
   });
