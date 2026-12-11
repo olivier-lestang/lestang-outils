@@ -32,6 +32,15 @@ const formatFillColor = RibbonButtonSpec(
   labelKey: 'pdf-ribbon-fill-color',
 );
 
+/// The spec of the b_opacity ribbon button ( the object and
+/// the paragraph categories, lot 353: one tap cycles the
+/// opacity of the selected mark through 100, 75, 50 and 25 % ).
+const formatOpacity = RibbonButtonSpec(
+  id: 'b_opacity',
+  icon: 'opacity',
+  labelKey: 'pdf-ribbon-opacity',
+);
+
 /// The spec of the b_objRotateL ribbon button ( the object
 /// category, lot 347: one tap walks the selected mark a quarter
 /// turn counter-clockwise ).

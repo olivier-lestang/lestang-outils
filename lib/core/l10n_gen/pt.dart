@@ -821,6 +821,7 @@ const Map<String, String> l10nGenPt = {
     'pdf-v2-draft-recover': 'Recuperar o rascunho',
     'pdf-ribbon-border-color': 'Cor da borda',
     'pdf-ribbon-fill-color': 'Cor de preenchimento',
+    'pdf-ribbon-opacity': 'Opacidade',
     'pdf-ribbon-object-rotate': 'Rodar à direita',
     'pdf-ribbon-object-rotate-left': 'Rodar à esquerda',
     'pdf-ribbon-line-spacing': 'Espaçamento de linhas',

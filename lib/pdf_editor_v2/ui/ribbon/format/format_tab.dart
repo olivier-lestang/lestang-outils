@@ -32,7 +32,8 @@ RibbonTabSpec formatTabSpec(String selKind) {
                 formatBorderColor,
                 formatFillColor,
                 formatObjectRotateLeft,
-                formatObjectRotate
+                formatObjectRotate,
+                formatOpacity
               ]),
         ],
       );
@@ -51,7 +52,7 @@ RibbonTabSpec formatTabSpec(String selKind) {
           RibbonCategorySpec(
               labelKey: 'pdf-group-paragraph',
               priority: 5,
-              buttons: [formatLineSpacing]),
+              buttons: [formatLineSpacing, formatOpacity]),
           RibbonCategorySpec(
               labelKey: 'pdf-group-align',
               priority: 4,

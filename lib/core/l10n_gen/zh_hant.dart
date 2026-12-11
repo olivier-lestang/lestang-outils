@@ -821,6 +821,7 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-v2-draft-recover': '復原草稿',
     'pdf-ribbon-border-color': '邊框顏色',
     'pdf-ribbon-fill-color': '填滿顏色',
+    'pdf-ribbon-opacity': '不透明度',
     'pdf-ribbon-object-rotate': '向右旋轉',
     'pdf-ribbon-object-rotate-left': '向左旋轉',
     'pdf-ribbon-line-spacing': '行距',

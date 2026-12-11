@@ -349,6 +349,7 @@
   "pdf-v2-draft-recover": "Récupérer le brouillon",
   "pdf-ribbon-border-color": "Couleur de la bordure",
   "pdf-ribbon-fill-color": "Couleur de remplissage",
+  "pdf-ribbon-opacity": "Opacité",
   "pdf-ribbon-object-rotate": "Pivoter à droite",
   "pdf-ribbon-object-rotate-left": "Pivoter à gauche",
   "pdf-ribbon-line-spacing": "Interligne",
