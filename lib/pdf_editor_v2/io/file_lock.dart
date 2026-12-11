@@ -91,17 +91,22 @@ class FileWriteLock {
             ffi.Pointer<ffi.Uint16>,
             ffi.Uint32,
             ffi.Uint32,
-            ffi.IntPtr,
+            ffi.Pointer<ffi.Void>,
             ffi.Uint32,
             ffi.Uint32,
-            ffi.IntPtr),
+            ffi.Pointer<ffi.Void>),
         int Function(
-            ffi.Pointer<ffi.Uint16>, int, int, int, int, int, int)>(
-        'CreateFileW');
+            ffi.Pointer<ffi.Uint16>,
+            int,
+            int,
+            ffi.Pointer<ffi.Void>,
+            int,
+            int,
+            ffi.Pointer<ffi.Void>)>('CreateFileW');
     final name = path.toNativeUtf16();
     try {
       final handle = createFileW(
-          name,
+          name.cast<ffi.Uint16>(),
           /* GENERIC_READ | GENERIC_WRITE */
           0xC0000000,
           /* FILE_SHARE_READ alone */
