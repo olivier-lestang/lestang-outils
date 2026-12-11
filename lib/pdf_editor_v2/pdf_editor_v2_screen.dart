@@ -78,6 +78,7 @@ import 'package:lestang_outils/pdf_editor_v2/model/side_buttons.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/rail/comment_row.dart'
     show PdfCommentRow;
+import 'package:local_notifier/local_notifier.dart';
 import 'package:window_manager/legacy.dart' show windowManager;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
@@ -250,6 +251,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /// Lot 355: the probe of a read only document, one polite pass
   /// asks the file whether its write came back.
   Timer? _readOnlyProbe;
+
+  /* lot 364: the watcher of the homes a save left behind, one
+     polite pass each minute by stranded tab */
+  Timer? _strandedProbe;
+  bool _strandedBusy = false;
 
   double _viewW = 1200;
   double _viewH = 800;
@@ -512,6 +518,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     _authorTimer?.cancel();
     _draftTimer?.cancel();
     _readOnlyProbe?.cancel();
+    _strandedProbe?.cancel();
     /* lot 321: the drafts stay on the disk here: the walk of a
        crash needs them at the next start, a clean leave deletes
        them with its save or its close */
@@ -1980,6 +1987,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     _notifySelection();
     _notifyMarks();
     _syncReadOnlyProbe();
+    _syncStrandedProbe();
   }
 
   /* lot 355: the probe of a read only document. One polite pass
@@ -1999,6 +2007,60 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     if (_readOnlyProbe != null) return;
     _readOnlyProbe = Timer.periodic(
         probeDelayOf(d.path), (_) => _probePass());
+  }
+
+  /* lot 364: the watcher of the homes a save left behind. The
+     tab points its file elsewhere, the network home it left
+     answered unreachable at the save ( strandedFrom ): one
+     polite pass each minute asks only whether the old road
+     answered again, the toast of the come back tells the user,
+     the watcher stops once every tab came home */
+  void _syncStrandedProbe() {
+    final want = !kIsWeb && _docs.any((d) => d.strandedFrom != null);
+    if (!want) {
+      _strandedProbe?.cancel();
+      _strandedProbe = null;
+      return;
+    }
+    if (_strandedProbe != null) return;
+    _strandedProbe = Timer.periodic(const Duration(seconds: 60),
+        (_) => _probeStranded());
+  }
+
+  Future<void> _probeStranded() async {
+    if (_strandedBusy) return;
+    _strandedBusy = true;
+    try {
+      for (final d in List<_V2Doc>.of(_docs)) {
+        final p = d.strandedFrom;
+        if (p == null) continue;
+        if (await File(p).exists()) {
+          _rerender(() => d.strandedFrom = null);
+          _toastServerBack(pdfFileBaseName(p));
+        }
+      }
+    } finally {
+      _strandedBusy = false;
+      if (mounted) _syncStrandedProbe();
+    }
+  }
+
+  /* lot 364: the toast of the server come back walks the native
+     notifier of the platform, the click shows the window, one
+     toast by file by episode of cut */
+  void _toastServerBack(String name) {
+    try {
+      LocalNotification(
+              title: 'Lestang Outils',
+              body: serverBackToastBody(name, widget.translator.call),
+              onClick: () {
+                windowManager.show();
+                windowManager.focus();
+              })
+          .show();
+    } catch (_) {
+      /* a platform that refuses answers the log alone */
+    }
   }
 
   Future<void> _probePass() async {
@@ -2608,6 +2670,12 @@ String? strandedFromOf(
     !oldReachable && oldPath != dest && isUncPath(oldPath)
         ? oldPath
         : null;
+
+/* lot 364: the body of the toast of the server come back: the
+   name of the file walks in front, the translator answers the
+   words of the language of the user */
+String serverBackToastBody(String name, String Function(String) t) =>
+    '$name ${t('pdf-toast-server-back')}';
 
 /// "1,2 Mo" and friends, locale-free ( the status bar shows it raw ).
 String _sizeLabel(int bytes) {
