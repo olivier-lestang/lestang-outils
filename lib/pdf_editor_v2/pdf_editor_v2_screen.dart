@@ -1099,6 +1099,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   void zoomDelta(double deltaPercent) =>
       setZoomPercent(_signals.zoom.value + deltaPercent);
 
+  /* lot 356: one step of the trackpad pinch of the stage: the
+     factor of the update answers a RELATIVE delta of the
+     zoom, the signal rebuilds the stage on every step, the
+     zoom follows the fingers frame by frame */
+  void _pinchZoom(double factor) =>
+      zoomDelta(_signals.zoom.value * (factor - 1.0));
+
   @override
   void setLayoutMode(int mode) => _signals.layout.value = mode % 3;
 
@@ -2742,6 +2749,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             onPage: goToPage,
             pageOf: _pageOf,
             onOpen: open,
+            onPinch: _pinchZoom,
             pageSizeOf: _doc == null ? null : _pageSizeOf,
           ),
         ),

@@ -13,11 +13,23 @@
    position ): every scroll zone owns its controller here.
    SPDX-License-Identifier: MIT. */
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import '../editor_style.dart';
+
+/// Lot 356: the focal correction of one zoom step ( pure, the
+/// tests walk it ): the point at [focal] inside the viewport
+/// stays put on screen when the travel zooms by [factor].
+double pinchOffset(double offset, double focal, double factor,
+    double min, double max) {
+  final v = (offset + focal) * factor - focal;
+  if (v < min) return min;
+  if (v > max) return max;
+  return v;
+}
 
 /// The base width of an A4 page at zoom 100 %.
 const double kPageBaseWidth = 595.0 * 1.2;
@@ -39,6 +51,7 @@ class PdfViewer extends StatefulWidget {
     required this.pageOf,
     required this.onOpen,
     this.pageSizeOf,
+    this.onPinch,
   });
 
   final Translator translator;
@@ -54,6 +67,11 @@ class PdfViewer extends StatefulWidget {
   /// The size of a 1-based page in PDF points [ width, height ],
   /// null when the screen has none ( the A4 box answers there ).
   final List<double> Function(int page)? pageSizeOf;
+  /// Lot 356: one step of the trackpad pinch zoom ( the factor of
+  /// THIS update alone, 1.05 answers +5 % ). The events arrive
+  /// CONTINUOUSLY while the fingers travel, the hook fires on
+  /// every update, the stage never waits for the release.
+  final void Function(double factor)? onPinch;
 
   @override
   State<PdfViewer> createState() => _PdfViewerState();
@@ -66,11 +84,46 @@ class _PdfViewerState extends State<PdfViewer> {
   final _vertical = ScrollController();
   final _horizontal = ScrollController();
 
+  /* lot 356: the scale of the pointer pan zoom events counts
+     from the START of the gesture, this holds the last one
+     seen: the factor of one update answers the travel since
+     the previous one */
+  double _pinchLast = 1.0;
+
   @override
   void dispose() {
     _vertical.dispose();
     _horizontal.dispose();
     super.dispose();
+  }
+
+  /* lot 356: one update of the trackpad pinch. The factor rides
+     the zoom hook of the screen, the scroll offsets follow the
+     focal point: the page under the fingers stays put on
+     screen, the pan of the trackpad keeps travelling with it */
+  void _onPanZoom(PointerPanZoomUpdateEvent e) {
+    final factor = e.scale / _pinchLast;
+    _pinchLast = e.scale;
+    if ((factor - 1.0).abs() < 0.001) return;
+    widget.onPinch?.call(factor);
+    if (_vertical.hasClients) {
+      final pos = _vertical.position;
+      final focal =
+          e.localPosition.dy.clamp(0.0, pos.viewportDimension);
+      final zoomed = pinchOffset(
+          _vertical.offset, focal, factor, 0.0, double.maxFinite);
+      _vertical.jumpTo(pinchOffset(
+          zoomed - e.localPanDelta.dy, 0.0, 1.0,
+          pos.minScrollExtent, pos.maxScrollExtent));
+    }
+    if (_horizontal.hasClients) {
+      final pos = _horizontal.position;
+      final focal =
+          e.localPosition.dx.clamp(0.0, pos.viewportDimension);
+      _horizontal.jumpTo(pinchOffset(
+          _horizontal.offset, focal, factor,
+          pos.minScrollExtent, pos.maxScrollExtent));
+    }
   }
 
   /* lot 298: the thumbnail tiles, the page field of the status bar
@@ -122,6 +175,22 @@ class _PdfViewerState extends State<PdfViewer> {
 
   @override
   Widget build(BuildContext context) {
+    final pages = _buildBody(context);
+    /* lot 356: the trackpad pinch zooms the stage while pages
+       sit under the fingers; the empty stage has nothing to
+       zoom */
+    if (widget.onPinch == null || widget.pageCount <= 0) {
+      return pages;
+    }
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerPanZoomStart: (e) => _pinchLast = 1.0,
+      onPointerPanZoomUpdate: _onPanZoom,
+      child: pages,
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final p = editorPalette(widget.dark);
     final t = widget.translator;
     if (widget.pageCount <= 0) {
