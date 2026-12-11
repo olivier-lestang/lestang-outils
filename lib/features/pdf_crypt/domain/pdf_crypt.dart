@@ -595,15 +595,18 @@ Map<String, dynamic> cryptReport(EncryptInfo e, [String? password]) {
     'ownerValid': ownerValid,
   };
   final fk = fileKeyOf(e, pw);
-  if (fk != null) {
-    final pr = permsOf(e, fk);
-    if (pr != null) {
-      report['permsEffective'] = pr.p;
-      report['permsMetadata'] = pr.encryptMetadata;
-      report['permsGranted'] = grantedPermissionKeys(pr.p);
-      report['permsDenied'] = deniedPermissionKeys(pr.p);
-    }
+  final pr = fk == null ? null : permsOf(e, fk);
+  /* the effective /P rides when the /Perms entry decodes, the
+     declared /P answers alone otherwise ( R2-R4, or a password
+     that does not validate ): the panel always lists the
+     permissions of the file */
+  final effP = pr?.p ?? e.p;
+  if (pr != null) {
+    report['permsEffective'] = pr.p;
+    report['permsMetadata'] = pr.encryptMetadata;
   }
+  report['permsGranted'] = grantedPermissionKeys(effP);
+  report['permsDenied'] = deniedPermissionKeys(effP);
   return report;
 }
 
