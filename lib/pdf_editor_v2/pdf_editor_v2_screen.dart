@@ -152,6 +152,11 @@ class _V2Doc {
   /// tab lives, the release walks with the close.
   FileWriteLock? lock;
 
+  /// Lot 363: the network home the tab left behind, armed only
+  /// when it answered unreachable ( the watcher of the server
+  /// come back walks it ).
+  String? strandedFrom;
+
   /// The selection flag of every page tile ( lot 288 ).
   List<bool> sel;
 }
@@ -1364,7 +1369,7 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        layers of the source drops away */
     final saved = await compute(
         saveRewriteTask, (bytes, pdfAnnotDateTz(DateTime.now())));
-    await _saveBytes('$base.pdf', saved, adoptName: true);
+    await _saveBytes('$base.pdf', saved, adoptName: true, follow: true);
   }
 
   @override
@@ -2586,9 +2591,23 @@ String openRefusalTitleKey(String refusal) {
    document: ten seconds on the local disk, sixty on a network
    share ( a UNC path ), each pass is one open and one close */
 Duration probeDelayOf(String path) =>
-    path.startsWith('\\\\') || path.startsWith('//')
+    isUncPath(path)
         ? const Duration(seconds: 60)
         : const Duration(seconds: 10);
+
+/* lot 363: the network home of a path, the UNC road of Windows
+   ( the double backslash or the double slash ) */
+bool isUncPath(String path) =>
+    path.startsWith('\\\\') || path.startsWith('//');
+
+/* lot 363: the memory of the home the tab left behind arms only
+   when the old home answers unreachable: a plain copy elsewhere,
+   a server alive, never arms a watcher */
+String? strandedFromOf(
+        String oldPath, String dest, bool oldReachable) =>
+    !oldReachable && oldPath != dest && isUncPath(oldPath)
+        ? oldPath
+        : null;
 
 /// "1,2 Mo" and friends, locale-free ( the status bar shows it raw ).
 String _sizeLabel(int bytes) {
