@@ -1529,11 +1529,38 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
     unawaited(_applyPlan(duplicatePlan(identityPlan(d.pageCount), d.sel)));
   }
 
+  /* lot 355: the honest no of the protected files: the save, the
+     annotated export and the extract refuse to rewrite a
+     document the engine opened through a password, the words
+     tell it instead of the silent no-op of the old days */
+  Future<void> _protectedSaveRefused() async {
+    final t = widget.translator;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t('pdf-save-protected-title')),
+        content: Text(t('pdf-save-protected-body')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(),
+            child: Text(t('yes')),
+          ),
+        ],
+      ),
+    );
+  }
+
   /* The extraction writes the kept tiles as their own PDF, the
      destination dialog answers ( the shared helper of lot 215 ). */
   Future<void> _extractSelectedPages() async {
     final d = _doc;
     if (d == null || _busy) return;
+    /* lot 355: the protected files answer an honest no, the
+       complete rewrite cannot recalculate the encryption */
+    if (d.isProtected) {
+      await _protectedSaveRefused();
+      return;
+    }
     final t = widget.translator;
     final plan = extractPlan(identityPlan(d.pageCount), d.sel);
     try {
@@ -1728,6 +1755,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   Future<void> save() async {
     final d = _doc;
     if (d == null || _busy) return;
+    /* lot 355: the protected files answer an honest no, the
+       complete rewrite cannot recalculate the encryption */
+    if (d.isProtected) {
+      await _protectedSaveRefused();
+      return;
+    }
     final base = d.name;
     final annotated = await _annotatedBytes(d);
     /* lot 303: a save without marks copies the ORIGINAL bytes, a
@@ -2112,6 +2145,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   Future<void> exportAnnotated() async {
     final d = _doc;
     if (d == null || _busy) return;
+    /* lot 355: the protected files answer an honest no, the
+       complete rewrite cannot recalculate the encryption */
+    if (d.isProtected) {
+      await _protectedSaveRefused();
+      return;
+    }
     final t = widget.translator;
     final annotated = await _annotatedBytes(d);
     var bytes = annotated ?? await File(d.path).readAsBytes();

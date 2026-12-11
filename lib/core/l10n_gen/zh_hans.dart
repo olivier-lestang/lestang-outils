@@ -829,5 +829,7 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-ribbon-align-center': '居中',
     'pdf-ribbon-align-right': '右对齐',
     'pdf-mark-add-comment': '添加注释',
+    'pdf-save-protected-title': '保存被拒绝',
+    'pdf-save-protected-body': '该文档受密码保护。完整重写无法重新计算加密,文件保持原样。',
 };
 

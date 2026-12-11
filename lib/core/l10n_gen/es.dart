@@ -829,5 +829,7 @@ const Map<String, String> l10nGenEs = {
     'pdf-ribbon-align-center': 'Centrar',
     'pdf-ribbon-align-right': 'Alinear a la derecha',
     'pdf-mark-add-comment': 'Añadir un comentario',
+    'pdf-save-protected-title': 'Guardado rechazado',
+    'pdf-save-protected-body': 'Este documento está protegido con contraseña. La reescritura completa no puede recalcular el cifrado, el archivo se queda como está.',
 };
 
