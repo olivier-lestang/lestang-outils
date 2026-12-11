@@ -57,7 +57,7 @@ jobs:
           # the diagnostics of the analyzer become public error
           # annotations of the run ( 10 max per step ): nobody
           # downloads the logs, the pub noise is skipped
-          grep -E '^[[:space:]]*(error|warning)[[:space:]]|issues? found' analyze.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          grep -E '^[[:space:]]*(error|warning|info)[[:space:]]|issues? found' analyze.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           {
             echo "## flutter analyze"
             echo '```'
@@ -82,3 +82,15 @@ jobs:
         if: always()
         run: |
           grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+      # lot 349: the widget failures throw exceptions without any
+      # Expected/Actual pair, the first lines after every [E] ride
+      # the annotations the same public way
+      - name: Annotate the exception of the first failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+      - name: Annotate the exception of the second failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true

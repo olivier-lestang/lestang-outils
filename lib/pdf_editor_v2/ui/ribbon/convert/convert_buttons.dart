@@ -27,3 +27,11 @@ const convertOcr = RibbonButtonSpec(
   icon: 'ocr',
   labelKey: 'pdf-ribbon-recognize-text',
 );
+
+/// The spec of the b_ocrLangs ribbon button ( lot 349: the
+/// languages of the recognition answer their own dialog ).
+const convertOcrLanguages = RibbonButtonSpec(
+  id: 'b_ocrLangs',
+  icon: 'ocrLangs',
+  labelKey: 'pdf-ribbon-ocr-languages',
+);

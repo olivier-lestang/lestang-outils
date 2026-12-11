@@ -111,6 +111,8 @@ IconData ribbonIcon(String name) {
       return Icons.compress;
     case 'ocr':
       return Icons.document_scanner_outlined;
+    case 'ocrLangs':
+      return Icons.language;
     case 'defFmt':
       return Icons.push_pin_outlined;
     /* lot 347: the icons of the format categories of the selected

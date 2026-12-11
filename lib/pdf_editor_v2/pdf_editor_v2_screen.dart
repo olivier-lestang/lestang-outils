@@ -46,6 +46,7 @@ import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_pool.dart'
     show OcrWorkerPool;
+import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/ocr_languages_dialog.dart';
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_protocol.dart'
     show OcrWorkerWord;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
@@ -1298,6 +1299,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       case 'b_ocr':
         unawaited(_runOcr());
         break;
+      /* lot 349: the languages of the recognition answer their
+         own dialog, the block of the croquis of the 10/12 */
+      case 'b_ocrLangs':
+        unawaited(_ocrLanguages());
+        break;
       default:
         pdfViewLog('v2: command $command not wired yet');
     }
@@ -2234,6 +2240,19 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       return;
     }
     await _ocrDialog(texts.join('\n\n'), selectable: true);
+  }
+
+  /* lot 349: the dialog of the languages the recognition
+     reads ( the croquis of the 10/12 ): the base pack button on
+     one side, the sorted scrollable list of the selected pack
+     in the middle, one button per installed pack on the other
+     side, the row mirrors under RTL */
+  Future<void> _ocrLanguages() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) =>
+          OcrLanguagesDialog(translator: widget.translator.call),
+    );
   }
 
   /* lot 338b: the answer of the walk, one honest line or the

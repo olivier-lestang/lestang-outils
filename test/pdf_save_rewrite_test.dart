@@ -69,7 +69,7 @@ void main() {
     /* the /ID of the trailer: the first string keeps the
        identity of the original, the second regenerates at every
        save */
-    final idOf = (Uint8List b) => RegExp(
+    RegExpMatch idOf(Uint8List b) => RegExp(
             r'/ID \[ <([0-9a-f]+)> <([0-9a-f]+)> \]')
         .firstMatch(String.fromCharCodes(b))!;
     expect(idOf(out1).group(1), '00112233445566778899aabbccddeeff');
