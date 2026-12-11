@@ -956,8 +956,10 @@ class _MarksPainter extends CustomPainter {
 
   void _paintMark(Canvas canvas, PdfMarkModel m, bool isSel,
       {bool live = false, bool frame = false}) {
+    /* lot 351: the paint reads the opacity of the mark, the
+       live draft keeps its 0.6 of the gesture */
     final paint = Paint()
-      ..color = Color(m.color).withValues(alpha: live ? 0.6 : 1.0)
+      ..color = Color(m.color).withValues(alpha: live ? 0.6 : m.opacity)
       ..strokeWidth = kMarkStroke * sx
       ..style = PaintingStyle.stroke;
     final rect = Rect.fromLTWH(m.x * sx, m.y * sy, m.w * sx, m.h * sy);
@@ -991,7 +993,8 @@ class _MarksPainter extends CustomPainter {
                   TextSpan(
                     text: r.text,
                     style: TextStyle(
-                      color: Color(r.color ?? m.color),
+                      color: Color(r.color ?? m.color)
+                          .withValues(alpha: m.opacity),
                       fontSize: (r.fontSize ?? m.fontSize) *
                           sy *
                           (r.sup ? 0.662 : 1.0),
@@ -1010,8 +1013,9 @@ class _MarksPainter extends CustomPainter {
               ];
         final tp = TextPainter(
           text: TextSpan(
-            style:
-                TextStyle(color: Color(m.color), fontSize: m.fontSize * sy),
+            style: TextStyle(
+                color: Color(m.color).withValues(alpha: m.opacity),
+                fontSize: m.fontSize * sy),
             children: runSpans ?? [TextSpan(text: m.text)],
           ),
           textDirection: TextDirection.ltr,

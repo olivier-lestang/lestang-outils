@@ -937,6 +937,25 @@ String buildAppearanceObject(PdfAnnot a,
       body = '';
       break;
   }
+  /* lot 351: the opacity of the annot writes as an ExtGState
+     the readers honour on the fill AND the stroke ( the verdict
+     of the Siemens export ): the highlight keeps its own /GS0,
+     the others answer /LsCa beside it */
+  final op = a.opacity;
+  if (op != null && op < 1.0) {
+    final gs =
+        '/LsCa << /Type /ExtGState /CA ${pdfNum(op)} /ca ${pdfNum(op)} >>';
+    if (resources == '<< >>') {
+      resources = '<< /ExtGState << $gs >> >>';
+    } else if (resources.contains('/ExtGState')) {
+      resources = resources.replaceFirst(
+          '/ExtGState <<', '/ExtGState << $gs ');
+    } else {
+      resources = resources.replaceFirst(
+          RegExp(r'>>\s*$'), '/ExtGState << $gs >> >>');
+    }
+    body = '/LsCa gs $body';
+  }
   if (u != null) {
     final cx = (bl + brr) / 2;
     final cy = (bb + bt) / 2;

@@ -137,6 +137,7 @@ Map<String, dynamic> markToMap({
   required int color,
   required double fontSize,
   bool dashed = false,
+  double opacity = 1.0,
 }) =>
     {
       't': type,
@@ -151,6 +152,9 @@ Map<String, dynamic> markToMap({
       'fs': fontSize,
       /* the lot 186: the dashed stroke rides with the mark */
       'd': dashed ? 1 : 0,
+      /* the lot 351: the opacity rides along, the session keeps
+         the fade of the marks */
+      'o': opacity,
     };
 
 /// The inverse of [markToMap] with normalised numbers, null when
@@ -175,6 +179,7 @@ Map<String, dynamic>? markFromMap(dynamic m) {
     'c': (m['c'] as num?)?.toInt() ?? 0xffdc2626,
     'fs': (m['fs'] as num?)?.toDouble() ?? 14.0,
     'd': m['d'] == 1,
+    'o': (m['o'] as num?)?.toDouble() ?? 1.0,
   };
 }
 

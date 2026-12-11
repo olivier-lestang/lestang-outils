@@ -865,6 +865,9 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
             color: (m['c'] as num?)?.toInt() ?? 0xffdc2626,
             fontSize: (m['fs'] as num?)?.toDouble() ?? 14,
             dashed: m['d'] == 1,
+            /* lot 351: the /CA of the imported annot rides back
+               into the mark */
+            opacity: (m['o'] as num?)?.toDouble() ?? 1.0,
             /* lot 340: the angle of the rotation handle rides
                along, the annots of the wild writers answer 0 */
             rotation: (m['rot'] as num?)?.toInt() ?? 0,

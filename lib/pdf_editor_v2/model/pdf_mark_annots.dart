@@ -239,6 +239,9 @@ PdfAnnot _annotFromMark(
       color: color,
       flags: 4,
       rotation: turned ? m.rotation : 0,
+      /* lot 351: the opacity of the mark rides as /CA, a full
+         paint answers null ( the readers keep their default ) */
+      opacity: m.opacity < 1.0 ? m.opacity : null,
       quadPoints: quadPoints,
       vertices: vertices,
       inkList: inkList,
@@ -356,6 +359,9 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
       a.subtype == PdfAnnotSubtype.circle ||
       a.subtype == PdfAnnotSubtype.stamp;
   final rot = a.rotation == 0 || !framed ? 0 : norm360(a.rotation);
+  /* lot 351: the /CA of the third party rides back into the
+     mark, the wild values clamp into 0..1 */
+  final op = a.opacity == null ? 1.0 : a.opacity!.clamp(0.0, 1.0);
   var fx = x, fy = y, fw = w, fh = h;
   if (rot != 0) {
     final u = unrotatedFrameOf([x, y, x + w, y + h], rot);
@@ -385,6 +391,7 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
         w: fw,
         h: fh,
         rotation: rot,
+        opacity: op,
         points: points,
         text: text,
         color: color,
@@ -530,6 +537,8 @@ List<Map<String, dynamic>> importAnnotsTask(
         'cr': m.created,
         'mo': m.modified,
         'rot': m.rotation,
+        /* lot 351: the /CA the import read rides to the screen */
+        'o': m.opacity,
         /* lot 312: the styled fragments of the typewriter ride as
            plain maps, the isolate of the import hands them to the
            screen */
