@@ -1,5 +1,5 @@
-/* Interface glossary: nine languages, the system one is followed.
-   The nine glossaries live in lib/core/l10n_gen/, one generated
+/* Interface glossary: seventeen languages, the system one is followed.
+   The seventeen glossaries live in lib/core/l10n_gen/, one generated
    file per language: they come from the ARB files ( lib/core/l10n/
    for the app, lib/pdf_editor_v2/l10n/ for the PDF editor, the
    source of truth of the translations ), tools/arb_to_l10n.py
@@ -7,19 +7,28 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:ui' as ui;
 
+import 'l10n_gen/cs.dart';
+import 'l10n_gen/da.dart';
 import 'l10n_gen/de.dart';
+import 'l10n_gen/el.dart';
 import 'l10n_gen/en.dart';
 import 'l10n_gen/es.dart';
+import 'l10n_gen/fi.dart';
 import 'l10n_gen/fr.dart';
 import 'l10n_gen/it.dart';
 import 'l10n_gen/ja.dart';
+import 'l10n_gen/nb.dart';
+import 'l10n_gen/nl.dart';
+import 'l10n_gen/pl.dart';
 import 'l10n_gen/pt.dart';
+import 'l10n_gen/sv.dart';
 import 'l10n_gen/zh_hans.dart';
 import 'l10n_gen/zh_hant.dart';
 
-/// The nine interface languages of the glossary.
+/// The seventeen interface languages of the glossary.
 const uiLanguages = [
-  'fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant', 'ja'
+  'fr', 'en', 'es', 'pt', 'it', 'de', 'nl', 'da', 'nb', 'sv',
+  'fi', 'pl', 'cs', 'el', 'zh-Hans', 'zh-Hant', 'ja'
 ];
 
 /// The language of the system: the written Chinese follows the script
@@ -50,8 +59,8 @@ String translateIn(String language, String key) =>
 
 /// The thousands separator of a display language, the convention of
 /// the reader: a comma for English and Chinese, a point for German,
-/// Spanish and Italian, an unbreakable space for French and
-/// Portuguese.
+/// Spanish, Italian, Dutch, Danish and Greek, an unbreakable space
+/// for the others.
 String thousandsSeparator(String language) {
   switch (language) {
     case 'en':
@@ -61,6 +70,9 @@ String thousandsSeparator(String language) {
     case 'de':
     case 'es':
     case 'it':
+    case 'nl':
+    case 'da':
+    case 'el':
       return '.';
     default:
       return '\u00a0';
@@ -95,6 +107,14 @@ final Map<String, Map<String, String>> _glossaries = {
   'pt': l10nGenPt,
   'it': l10nGenIt,
   'de': l10nGenDe,
+  'nl': l10nGenNl,
+  'da': l10nGenDa,
+  'nb': l10nGenNb,
+  'sv': l10nGenSv,
+  'fi': l10nGenFi,
+  'pl': l10nGenPl,
+  'cs': l10nGenCs,
+  'el': l10nGenEl,
   'zh-Hans': l10nGenZhHans,
   'zh-Hant': l10nGenZhHant,
   'ja': l10nGenJa,

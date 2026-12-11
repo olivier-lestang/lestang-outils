@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Regenerates the nine glossary files of lib/core/l10n_gen/ from the
-   ARB sources ( one per interface language: fr, en, es, pt, it, de,
-   zh-Hans, zh-Hant, ja ). The ARB files are the source of truth of
-   the interface translations, this script writes the runtime
+"""Regenerates the seventeen glossary files of lib/core/l10n_gen/ from
+   the ARB sources ( one per interface language: fr, en, es, pt,
+   it, de, nl, da, nb, sv, fi, pl, cs, el, zh-Hans, zh-Hant, ja ). The
+   ARB files are the source of truth of the interface
+   translations, this script writes the runtime
    glossaries the application imports through lib/core/l10n.dart;
    lib/core/l10n.dart itself ( the scaffold around the imports )
    stays untouched.
@@ -23,8 +24,8 @@
    day the app adopts it.
    An ARB file holds JSON: @@locale names the language, an entry
    carries the text of its key, a key with a {placeholder} documents
-   it under @key, and the missing keys of a partial language ( es,
-   pt, it, de ) fall back to the French block at runtime.
+   it under @key, and the missing keys of a language fall back to
+   English at runtime ( lot 215 ).
    Usage: python3 tools/arb_to_l10n.py
    SPDX-License-Identifier: MIT."""
 import json
@@ -35,7 +36,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GEN = os.path.join(HERE, '..', 'lib', 'core', 'l10n_gen')
 ARBS = [os.path.join(HERE, '..', 'lib', 'core', 'l10n'),
         os.path.join(HERE, '..', 'lib', 'pdf_editor_v2', 'l10n')]
-LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'zh-Hans', 'zh-Hant', 'ja']
+LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'nl', 'da', 'nb', 'sv',
+           'fi', 'pl', 'cs', 'el', 'zh-Hans', 'zh-Hant', 'ja']
 
 HEADER = ('/* Generated from the ARB sources, the same fusion as\n'
           '   tools/arb_to_l10n.py: do not edit, the ARB files are the\n'
@@ -66,7 +68,8 @@ def check_value(locale, path, key, text):
     if locale.startswith('zh') and kana:
         sys.exit('%s: %s holds kana in a Chinese glossary'
                  % (path, key))
-    if locale in ('fr', 'en', 'es', 'pt', 'it', 'de') and (kana or han):
+    if locale in ('fr', 'en', 'es', 'pt', 'it', 'de', 'nl', 'da', 'nb',
+                  'sv', 'fi', 'pl', 'cs', 'el') and (kana or han):
         sys.exit('%s: %s holds CJK inside a %s glossary'
                  % (path, key, locale))
 
@@ -107,11 +110,11 @@ def main():
         # piece carries its own capital
         var = 'l10nGen' + ''.join(p.capitalize() for p in locale.split('-'))
         path = os.path.join(GEN, locale.lower().replace('-', '_') + '.dart')
-        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        with open(path, 'w', encoding='utf-8', newline='\r\n') as f:
             f.write(HEADER)
             f.write('const Map<String, String> %s = {\n' % var)
             f.write('\n'.join(entries_of(locale)))
-            f.write('\n};\n')
+            f.write('\n};\n\n')
         print('%s regenere' % path)
     print('lib/core/l10n_gen/ regenere depuis les ARB (%d langues)'
           % len(LOCALES))

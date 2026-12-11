@@ -1,6 +1,6 @@
 /* Lot 284: the language segment of the title bar, the mockup's
    langseg cluster: three quick languages ( FR, EN, 中文 ), the full
-   picker of the nine languages stays in the settings. The picked
+   picker of the seventeen languages stays in the settings. The picked
    language travels setInterfaceLang and the whole app rebuilds in
    it.
    SPDX-License-Identifier: MIT. */

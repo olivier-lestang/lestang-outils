@@ -17,10 +17,10 @@
    needs no special case. SF Pro would also embed with a licence to
    check, the system font of Apple answers for free and it is what
    the terminals show anyway.
-   The digits themselves: the eight interface languages ( fr, en,
-   es, pt, it, de, zh-Hans, zh-Hant ) all read the Arabic numerals
-   0-9, the western shapes of the site. No language of the app
-   writes its numbers in another script today; a ninth language
+   The digits themselves: the seventeen interface languages all read
+   the Arabic numerals 0-9, the western shapes of the site. No
+   language of the app writes its numbers in another script today;
+   a new language
    that would ( the eastern Arabic ٠١٢ of Arabic, the ०१२ of
    Devanagari ) extends formatInt below: the digits map of that
    language replaces the western ones inside the same function and

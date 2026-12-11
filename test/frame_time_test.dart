@@ -144,21 +144,39 @@ Future<void> _settings(WidgetTester tester) async {
               const {}, (_) {}, (_) {}, (_) {}, (_) {}, const {},
               (_) {}))));
   expect(find.text('Flou des blocs'), findsOneWidget);
-  expect(find.text('Automatique'), findsOneWidget);
-  expect(find.text('Activé'), findsOneWidget);
-  expect(find.text('Désactivé'), findsOneWidget);
+  /* the language chips stretch the page: the blur block lives
+     below the fold, dragUntilVisible walks it in sight then the
+     ensureVisible inside animates the last stretch of the scroll,
+     the settle waits for the end of the walk before the reading */
+  await tester.dragUntilVisible(find.textContaining('Frame time'),
+      find.byType(ListView), const Offset(0, -50));
+  await tester.pumpAndSettle();
+  /* the machine panel reads its eco state with the same words: the
+     chips alone own the blur, the finder names the chip, not the
+     text of the whole tree */
+  expect(find.widgetWithText(ChoiceChip, 'Automatique'), findsOneWidget);
+  expect(find.widgetWithText(ChoiceChip, 'Activé'), findsOneWidget);
+  expect(find.widgetWithText(ChoiceChip, 'Désactivé'), findsOneWidget);
   expect(find.textContaining('Frame time'), findsOneWidget);
   expect(find.byType(BackdropFilter), findsNothing,
       reason: 'the settings screen owns no glass card');
-  /* the disabled chip turns the blur off everywhere */
-  await tester.tap(find.text('Désactivé'));
+  /* the disabled chip turns the blur off everywhere: the scroll
+     of the settle owns the last word of the walk, the tap reads
+     the chips where they really sit */
+  await tester.dragUntilVisible(find.widgetWithText(ChoiceChip, 'Désactivé'),
+      find.byType(ListView), const Offset(0, -50));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(ChoiceChip, 'Désactivé'));
   await tester.pump();
   expect(frameTimes.mode, BlurMode.off);
   expect(frameTimes.blurEnabled.value, isFalse);
   final p = await SharedPreferences.getInstance();
   expect(p.getString('flou'), 'desactive');
   /* the enabled chip paints whatever the pace */
-  await tester.tap(find.text('Activé'));
+  await tester.dragUntilVisible(find.widgetWithText(ChoiceChip, 'Activé'),
+      find.byType(ListView), const Offset(0, -50));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(ChoiceChip, 'Activé'));
   await tester.pump();
   expect(frameTimes.mode, BlurMode.on);
   expect(frameTimes.blurEnabled.value, isTrue);

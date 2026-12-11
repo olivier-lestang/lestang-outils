@@ -1,5 +1,5 @@
 /* Lot 319: the close confirm of a modified tab: the question and
-   the wording of the pages panel already speak the nine languages,
+   the wording of the pages panel already speak the seventeen languages,
    the decision itself stays a pure function so the tests pin it.
    SPDX-License-Identifier: MIT. */
 

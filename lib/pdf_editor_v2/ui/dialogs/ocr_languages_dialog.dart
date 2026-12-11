@@ -2,7 +2,7 @@
    the croquis of the 10/12. The dialog answers the question the
    user really asks: which words can the OCR read? The base pack
    of the PP-OCRv6 small socle owns fifty languages ( the lot
-   345 walked their names into the nine glossaries ), the eight
+   345 walked their names into the seventeen glossaries ), the eight
    script packs of the lot 337 sit pinned in the assets. The
    button of the base pack lives on one side, the scrollable
    list of the middle reads the languages of the SELECTED pack

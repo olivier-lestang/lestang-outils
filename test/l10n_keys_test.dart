@@ -13,11 +13,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('every literal translation key used in lib exists in the glossary',
       _keysExist);
-  /* lot 222: the four partial languages walk complete, the nine
+  /* lot 222: the four partial languages walk complete, the seventeen
      glossaries answer the same key set and the generated files of
      lib/core/l10n_gen/ mirror the ARB files ( keys, values and
      order ), so a key added by hand on one side alone dies here */
-  test('the nine languages own the same key set', _parity);
+  test('the seventeen languages own the same key set', _parity);
   test('the generated files mirror the ARB files', _mirror);
 }
 
@@ -53,7 +53,7 @@ void _keysExist() {
       reason: 'keys used in lib/ but absent from the glossary: $missing');
 }
 
-/* lot 222: the nine interface languages, the order of the blocks
+/* lot 222: the seventeen interface languages, the order of the blocks
    of lib/core/l10n.dart */
 const _langs = [
   'fr',
@@ -62,6 +62,14 @@ const _langs = [
   'pt',
   'it',
   'de',
+  'nl',
+  'da',
+  'nb',
+  'sv',
+  'fi',
+  'pl',
+  'cs',
+  'el',
   'zh-Hans',
   'zh-Hant',
   'ja',
