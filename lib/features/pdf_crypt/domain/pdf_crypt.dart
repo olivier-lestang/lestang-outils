@@ -428,7 +428,9 @@ bool validateUserPassword(EncryptInfo e, String pw) {
       final key =
           _key2A(pw32, e.o, e.p, e.id0, e.r, e.lengthBytes, e.encryptMetadata);
       final u = _u2A(pw32, e.id0, key, e.r);
-      return _eq(u, e.u.sublist(0, 32));
+      /* R2 answers 32 bytes, R3/R4 only the first 16 ( the rest of
+         /U is arbitrary ): compare on the computed length */
+      return _eq(u, e.u.sublist(0, u.length));
     case CryptScheme.aes256R5:
       final h = cryptPrimitives
           .sha256([..._rawPw(pw), ...e.u.sublist(32, 40)]);
@@ -455,7 +457,7 @@ bool validateOwnerPassword(EncryptInfo e, String pw) {
       final key = _key2A(
           user32, e.o, e.p, e.id0, e.r, e.lengthBytes, e.encryptMetadata);
       final u = _u2A(user32, e.id0, key, e.r);
-      return _eq(u, e.u.sublist(0, 32));
+      return _eq(u, e.u.sublist(0, u.length));
     case CryptScheme.aes256R5:
       final h = cryptPrimitives.sha256(
           [..._rawPw(pw), ...e.o.sublist(32, 40), ...e.u.sublist(0, 48)]);
@@ -508,8 +510,10 @@ Uint8List? fileKeyOf(EncryptInfo e, String pw) {
             k, List.filled(16, 0), e.ue.sublist(0, 32));
       }
       if (ownerOk && e.oe.length >= 32) {
+        /* R5 derives the /OE key from the VALIDATION salt ( o[32:40] ),
+           not the key salt: pinned on the regenerated R5 vector */
         final k = cryptPrimitives.sha256(
-            [..._rawPw(pw), ...e.o.sublist(40, 48), ...e.u.sublist(0, 48)]);
+            [..._rawPw(pw), ...e.o.sublist(32, 40), ...e.u.sublist(0, 48)]);
         return cryptPrimitives.aesCbcDecrypt(
             k, List.filled(16, 0), e.oe.sublist(0, 32));
       }
@@ -569,8 +573,20 @@ List<String> deniedPermissionKeys(int p) => [
   if (e.perms.length < 16) return null;
   final d = cryptPrimitives.aesCbcDecrypt(
       fileKey, List.filled(16, 0), e.perms.sublist(0, 16));
-  if (d[9] != 0x61 || d[10] != 0x64 || d[11] != 0x62) return null;
-  final p = d[0] | (d[1] << 8) | (d[2] << 16) | (d[3] << 24);
+  /* the 'adb' mark rides at 8-10 or 9-11 depending on the producer,
+     only P ( the first 4 bytes ) proves the key */
+  var hasAdb = false;
+  for (var i = 8; i + 3 <= d.length; i++) {
+    if (d[i] == 0x61 && d[i + 1] == 0x64 && d[i + 2] == 0x62) {
+      hasAdb = true;
+      break;
+    }
+  }
+  if (!hasAdb) return null;
+  var p = d[0] | (d[1] << 8) | (d[2] << 16) | (d[3] << 24);
+  /* Dart ints are 64-bit: the top bit stays positive, bring P back to
+     its signed 32-bit value ( -3392, not 4294963904 ) */
+  if (p >= 0x80000000) p -= 0x100000000;
   return (p: p, encryptMetadata: d[8] == 0x54);
 }
 
