@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Soubor je nedosažitelný na síťovém disku.",
   "pdf-sb-readonly": "Jen ke čtení",
   "pdf-sb-freed": "Úpravy dostupné",
+  "pdf-toast-server-back": "je na serveru opět dostupný.",
   "pdf-reload-ask": "Získání úprav znovu načte soubor z disku, neuložené poznámky relace propadnou."
 }

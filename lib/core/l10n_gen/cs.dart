@@ -485,6 +485,7 @@ const Map<String, String> l10nGenCs = {
     'pdf-open-unreachable': 'Soubor je nedosažitelný na síťovém disku.',
     'pdf-sb-readonly': 'Jen ke čtení',
     'pdf-sb-freed': 'Úpravy dostupné',
+    'pdf-toast-server-back': 'je na serveru opět dostupný.',
     'pdf-reload-ask': 'Získání úprav znovu načte soubor z disku, neuložené poznámky relace propadnou.',
     'pdf-pages-title': 'Přeuspořádat stránky PDF',
     'pdf-pages-help': 'Otevřete PDF a uvidíte jeho stránky: seřaďte je přetahováním, smažte nebo otočte, co chcete, zvětšete miniatury (Ctrl + kolečko myši nebo přitažení), dvojklikem stránku zvětšete a opatřete poznámkami (Esc se vrací), pište texty, kreslete tvary, zvýrazňujte, pak uložte každou zobrazenou stránku nebo jen výběr: jako původní PDF, PDF s poznámkami, komprimované PDF nebo JPEG.',

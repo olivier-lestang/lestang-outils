@@ -485,6 +485,7 @@ const Map<String, String> l10nGenSv = {
     'pdf-open-unreachable': 'Filen är onåbar på nätverksdisken.',
     'pdf-sb-readonly': 'Skrivskyddad',
     'pdf-sb-freed': 'Redigering tillgänglig',
+    'pdf-toast-server-back': 'är åter tillgänglig på servern.',
     'pdf-reload-ask': 'Att återfå redigeringen läser om filen från disken, osparade anteckningar från sessionen går förlorade.',
     'pdf-pages-title': 'Organisera om sidorna i en PDF',
     'pdf-pages-help': 'Öppna en PDF för att se sidorna: ordna dem genom att dra och släppa, ta bort eller rotera dem du vill, förstora miniatyrbilderna (Ctrl + hjul eller nypning), dubbelklicka för att visa en sida stor och anteckna på den (Esc går tillbaka), skriv texter, rita figurer, markera, och spara sedan varje visad sida eller bara ett urval: som original-PDF, antecknad PDF, komprimerad PDF eller JPEG.',

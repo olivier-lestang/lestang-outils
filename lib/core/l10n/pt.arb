@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "O ficheiro está inacessível no disco de rede.",
   "pdf-sb-readonly": "Apenas leitura",
   "pdf-sb-freed": "Edição disponível",
+  "pdf-toast-server-back": "está novamente acessível no servidor.",
   "pdf-reload-ask": "Retomar a edição recarrega o ficheiro do disco, as anotações não guardadas da sessão perdem-se."
 }

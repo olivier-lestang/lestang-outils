@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "無法存取網路磁碟上的檔案。",
   "pdf-sb-readonly": "唯讀",
   "pdf-sb-freed": "可編輯",
+  "pdf-toast-server-back": "伺服器上的檔案已恢復存取。",
   "pdf-reload-ask": "恢復編輯會從磁碟重新載入檔案，工作階段中未儲存的註解將遺失。"
 }

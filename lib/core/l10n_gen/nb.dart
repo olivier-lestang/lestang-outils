@@ -485,6 +485,7 @@ const Map<String, String> l10nGenNb = {
     'pdf-open-unreachable': 'Filen er utilgjengelig på nettverksdisken.',
     'pdf-sb-readonly': 'Skrivebeskyttet',
     'pdf-sb-freed': 'Redigering tilgjengelig',
+    'pdf-toast-server-back': 'er igjen tilgjengelig på serveren.',
     'pdf-reload-ask': 'Å gjenopprette redigeringen laster filen på nytt fra disken, ulagrede merknader fra økten går tapt.',
     'pdf-pages-title': 'Omorganiser sidene i en PDF',
     'pdf-pages-help': 'Åpne en PDF for å se sidene: flytt dem ved dra og slipp, slett eller rotér dem du vil, gjør miniatyrbildene større (Ctrl + hjul eller knip), dobbeltklikk for å vise én side stor og merke den (Esc går tilbake), skriv tekster, tegn figurer, uthev, og lagre deretter hver vist side eller bare et utvalg: som original PDF, merket PDF, komprimert PDF eller JPEG.',

@@ -485,6 +485,7 @@ const Map<String, String> l10nGenDa = {
     'pdf-open-unreachable': 'Filen er utilgængelig på netværksdisken.',
     'pdf-sb-readonly': 'Skrivebeskyttet',
     'pdf-sb-freed': 'Redigering tilgængelig',
+    'pdf-toast-server-back': 'er igen tilgængelig på serveren.',
     'pdf-reload-ask': 'At genvinde redigeringen genindlæser filen fra disken, ugemte anmærkninger fra sessionen går tabt.',
     'pdf-pages-title': 'Omorganisér siderne i en PDF',
     'pdf-pages-help': 'Åbn en PDF for at se dens sider: flyt dem ved træk og slip, slet eller rotér dem, du vil, gør minibillederne større (Ctrl + hjul eller knib), dobbeltklik for at vise én side stor og anmærke den (Esc vender tilbage), skriv tekster, tegn figurer, fremhæv, og gem derefter hver vist side eller kun et udvalg: som original PDF, anmærket PDF, komprimeret PDF eller JPEG.',

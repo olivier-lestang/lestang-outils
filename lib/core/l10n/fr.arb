@@ -534,5 +534,6 @@
   "pdf-open-unreachable": "Le fichier est injoignable sur le disque réseau.",
   "pdf-sb-readonly": "Lecture seule",
   "pdf-sb-freed": "Édition disponible",
+  "pdf-toast-server-back": "est de nouveau accessible sur le serveur.",
   "pdf-reload-ask": "Reprendre l’édition recharge le fichier du disque, les annotations non enregistrées de la séance seront perdues."
 }
