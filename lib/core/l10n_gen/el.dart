@@ -1,4 +1,5 @@
-/* Generated from the ARB sources, the same fusion as tools/arb_to_l10n.py: do not edit, the ARB files are the
+/* Generated from the ARB sources, the same fusion as
+   tools/arb_to_l10n.py: do not edit, the ARB files are the
    source of truth ( lot 345: one glossary file per language ). */
 const Map<String, String> l10nGenEl = {
     'title': 'Lestang - Εργαλειοθήκη',
@@ -831,5 +832,29 @@ const Map<String, String> l10nGenEl = {
     'pdf-mark-add-comment': 'Προσθήκη σχολίου',
     'pdf-save-protected-title': 'Η αποθήκευση απορρίφθηκε',
     'pdf-save-protected-body': 'Το έγγραφο προστατεύεται με κωδικό. Η πλήρης επανεγγραφή δεν μπορεί να ξαναϋπολογίσει την κρυπτογράφηση, το αρχείο μένει όπως είναι.',
+    'pdf-crypt-none': 'Χωρίς κρυπτογράφηση',
+    'pdf-crypt-rc4-40': 'RC4 40 bit',
+    'pdf-crypt-rc4-128': 'RC4 128 bit',
+    'pdf-crypt-aes-128': 'AES 128 bit',
+    'pdf-crypt-aes-256-r5': 'AES-256 (R5)',
+    'pdf-crypt-aes-256-r6': 'AES-256 (R6)',
+    'pdf-crypt-pubsec': 'Πιστοποιητικό (δημόσιο κλειδί)',
+    'pdf-crypt-unknown': 'Άγνωστο σχήμα',
+    'pdf-crypt-title': 'Κρυπτογράφηση',
+    'pdf-crypt-bits': 'bit',
+    'pdf-crypt-open-free': 'Άνοιγμα χωρίς κωδικό',
+    'pdf-crypt-open-user': 'Άνοιγμα με τον κωδικό χρήστη',
+    'pdf-crypt-open-owner': 'Άνοιγμα με τον κωδικό ιδιοκτήτη',
+    'pdf-crypt-perms-title': 'Δικαιώματα',
+    'pdf-crypt-granted': 'Επιτρέπονται',
+    'pdf-crypt-denied': 'Απορρίπτονται',
+    'pdf-crypt-p-print': 'Εκτύπωση',
+    'pdf-crypt-p-modify': 'Τροποποίηση',
+    'pdf-crypt-p-copy': 'Αντιγραφή κειμένου',
+    'pdf-crypt-p-annot': 'Σχολιασμός',
+    'pdf-crypt-p-fill': 'Συμπλήρωση φορμών',
+    'pdf-crypt-p-extract': 'Εξαγωγή (προσβασιμότητα)',
+    'pdf-crypt-p-assemble': 'Συναρμολόγηση εγγράφου',
+    'pdf-crypt-p-hqprint': 'Εκτύπωση υψηλής ποιότητας',
 };
 
