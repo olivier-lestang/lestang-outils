@@ -15,24 +15,31 @@ import 'package:ffi/ffi.dart';
 
 import 'crypt_primitives.dart';
 
+/* Lot 374: in a Dart typedef ( the ...D side ) every native integer is
+   declared int, NEVER ffi.UintPtr: ffi.UintPtr only exists in the C
+   signature ( the ...C side ), and lookupFunction requires D to be a
+   subtype of C ( CI red otherwise: must_be_a_subtype ). The Dart int is
+   64-bit even on a 32-bit platform; only a buffer > 2^31 on a 32-bit
+   platform would overflow the native size_t, impossible with that RAM. */
+
 /* int f(const uint8_t* in, size_t n, uint8_t* out) */
 typedef _HashC = ffi.Int32 Function(
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>);
 typedef _HashD = int Function(
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>);
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>);
 
 /* int f(const uint8_t* key, size_t keylen, const uint8_t* in, size_t n, uint8_t* out) */
 typedef _Rc4C = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>);
-typedef _Rc4D = int Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>);
+typedef _Rc4D = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>);
 
 /* int f(const uint8_t* key, int keybits, const uint8_t iv[16], const uint8_t* in, size_t n, uint8_t* out) */
 typedef _AesC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.Int32,
     ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Uint8>);
 typedef _AesD = int Function(ffi.Pointer<ffi.Uint8>, int,
-    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Uint8>);
 
 /// Resolves the C++ core on the process library. Null when the
@@ -171,9 +178,9 @@ typedef _DecryptPdfD = int Function(
     int,
     int,
     ffi.Pointer<ffi.Uint8>,
-    ffi.UintPtr,
+    int,
     ffi.Pointer<ffi.Uint8>,
-    ffi.UintPtr,
+    int,
     ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
     ffi.Pointer<ffi.UintPtr>,
     ffi.Pointer<ffi.Int32>);
@@ -247,8 +254,8 @@ PdfcDecryptFn? nativeDecryptPdf() {
 typedef _Hash2bC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Uint8>);
-typedef _Hash2bD = int Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+typedef _Hash2bD = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Uint8>);
 
 /// Algorithm 2.B ( the R6 hash ) of the C++ core, 32 bytes out.
@@ -296,12 +303,12 @@ typedef _CheckPwC = ffi.Int32 Function(
     ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>);
 typedef _CheckPwD = int Function(
     int, int, int, int, int,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Int32>, ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>);
 
@@ -379,8 +386,8 @@ CheckPasswordFn? nativeCheckPassword() {
 typedef _ObjKeyC = ffi.Int32 Function(ffi.Int32, ffi.Int32,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Int32,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr);
-typedef _ObjKeyD = int Function(int, int, ffi.Pointer<ffi.Uint8>, ffi.UintPtr, int,
-    int, ffi.Pointer<ffi.Uint8>, ffi.UintPtr);
+typedef _ObjKeyD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
+    int, ffi.Pointer<ffi.Uint8>, int);
 
 /// Algorithm 3.1 of the C++ core: the object key of one object ( 32
 /// bytes out, the shorter RC4/AESV2 keys sit in the first bytes ).
@@ -413,8 +420,8 @@ Uint8List? Function(int scheme, int lengthBytes, Uint8List fileKey,
 typedef _DecStreamC = ffi.Int32 Function(ffi.Int32, ffi.Pointer<ffi.Uint8>,
     ffi.UintPtr, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Pointer<ffi.Uint8>>, ffi.Pointer<ffi.UintPtr>);
-typedef _DecStreamD = int Function(int, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+typedef _DecStreamD = int Function(int, ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
     ffi.Pointer<ffi.UintPtr>);
 
 /// One stream decrypted by the C++ core. Null when the bytes refuse
@@ -464,8 +471,8 @@ typedef _DecAutoC = ffi.Int32 Function(ffi.Int32, ffi.Int32,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Pointer<ffi.Uint8>>, ffi.Pointer<ffi.UintPtr>,
     ffi.Pointer<ffi.Int32>);
-typedef _DecAutoD = int Function(int, int, ffi.Pointer<ffi.Uint8>, ffi.UintPtr, int,
-    int, ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+typedef _DecAutoD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
+    int, ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
     ffi.Pointer<ffi.UintPtr>, ffi.Pointer<ffi.Int32>);
 
 /// The answer of the native stream decryption.
@@ -520,8 +527,8 @@ DecStreamAutoResult? Function(int scheme, int lengthBytes, Uint8List fileKey,
 typedef _PermsC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Int32>);
-typedef _PermsD = int Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Int32>,
+typedef _PermsD = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Int32>);
 
 /// The /Perms proof of the C++ core. Null when the symbol is absent or
