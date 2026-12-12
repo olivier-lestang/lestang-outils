@@ -99,7 +99,8 @@ void main() {
      user123, owner owner456. The R4 /U /O, the R4 file key and the R5
      /Perms were regenerated with the Node mirror of the algorithm ( the
      first Python pass was wrong ): /U R4 carries 32 bytes, only the
-     first 16 are computed. */
+     first 16 are computed. The referenced-parser skeleton carries
+     /EncryptMetadata false, so its /U is the meta=false vector. */
   group('R4 ( algorithm 2.A )', () {
     final e = info(
       scheme: CryptScheme.aes128,
@@ -230,7 +231,7 @@ void main() {
           '/CF << /StdCF << /CFM /AESV3 /Length 32 >> >> /StmF /StdCF /StrF /StdCF '
           '/U <290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff> '
           '/O <4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8> >>';
-      final e = parseEncrypt('trailer $skel', h('0123456789abcdeffedcba9876543210'));
+      final e = parseEncrypt('trailer << /Encrypt $skel >>', h('0123456789abcdeffedcba9876543210'));
       expect(e, isNotNull);
       expect(e!.scheme, CryptScheme.aes256R6);
       expect(e.r, 6);
@@ -245,7 +246,7 @@ void main() {
       const skel = '66 0 obj\n<< /Filter /Standard /V 4 /R 4 /Length 128 /P -3392 '
           '/EncryptMetadata false /CF << /StdCF << /CFM /AESV2 /Length 16 >> >> '
           '/O <d1193a47cb705cccdf6e05fa89c6f4e67135a52dad3f4f43feebe37626287fef> '
-          '/U <ba2f0e6b83eb620ad8efa656ccc8e23c00112233445566778899aabbccddeeff> >>\nendobj\n'
+          '/U <aacc9ab3efff1ded629e82e745afd12c00112233445566778899aabbccddeeff> >>\nendobj\n'
           'trailer << /Encrypt 66 0 R /ID [<0123456789abcdeffedcba9876543210> <00>] >>';
       final e = parseEncrypt(skel);
       expect(e, isNotNull);
@@ -277,8 +278,8 @@ void main() {
   group('report', () {
     test('the report carries no password and answers the open mode', () {
       final e = parseEncrypt(
-          '<< /Filter /Standard /V 5 /R 6 /Length 256 /P -3392 /U <290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff> '
-          '/O <4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8> >>');
+          'trailer << /Encrypt << /Filter /Standard /V 5 /R 6 /Length 256 /P -3392 /U <290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff> '
+          '/O <4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8> >> >>');
       final r = cryptReport(e!, 'user123');
       expect(r['labelKey'], 'pdf-crypt-aes-256-r6');
       expect(r['userValid'], isTrue);
