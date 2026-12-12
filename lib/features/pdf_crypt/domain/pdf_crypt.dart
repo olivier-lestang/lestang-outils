@@ -485,23 +485,11 @@ Uint8List? fileKeyOf(EncryptInfo e, String pw) {
             e.encryptMetadata);
       }
       final ok = _ownerKey2A(_padPw(pw), e.r, e.lengthBytes);
-      final d = _decryptO(ok, e.o, e.r);
-      /* algorithm 3.2 from the decrypted /O: the file key walks
-         MD5( d || id0 || P [|| FF] ) with the 50 rounds of R3/R4 */
-      final input = BytesBuilder(copy: false)..add(d)..add(e.id0);
-      if (e.r >= 3) {
-        input.add(_int32LE(e.p));
-        if (e.r >= 4 && !e.encryptMetadata) {
-          input.add([0xFF, 0xFF, 0xFF, 0xFF]);
-        }
-      }
-      var dd = cryptPrimitives.md5(input.toBytes());
-      if (e.r >= 3) {
-        for (var i = 0; i < 50; i++) {
-          dd = cryptPrimitives.md5(dd.sublist(0, e.lengthBytes));
-        }
-      }
-      return Uint8List.fromList(dd.sublist(0, e.lengthBytes));
+      final user32 = _decryptO(ok, e.o, e.r);
+      /* algorithm 3.2 again from the decrypted /O: the file key is
+         MD5( user32 || /O || P || /ID [|| FF] ), 50 rounds of R3/R4 */
+      return _key2A(
+          user32, e.o, e.p, e.id0, e.r, e.lengthBytes, e.encryptMetadata);
     case CryptScheme.aes256R5:
       if (userOk && e.ue.length >= 32) {
         final k = cryptPrimitives
