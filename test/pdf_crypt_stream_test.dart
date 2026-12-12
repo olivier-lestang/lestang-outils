@@ -254,17 +254,18 @@ void main() {
       final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
       expect(r.allStreamsClear, isTrue);
       final out = latin1.decode(r.bytes);
-      expect(out.contains(plainV3), isTrue);
-      final xi = out.lastIndexOf('\nxref\n');
-      final xref = out.substring(xi + 1);
-      final entries = RegExp(r'(\d{10}) 00000 n ')
-          .allMatches(xref)
-          .map((m) => int.parse(m.group(1)!))
-          .toList();
+      expect(out.contains(latin1.decode(h(plainV3))), isTrue);
       final first12 = out.indexOf('12 0 obj\n<< /Type /Dummy >>');
-      final second12 = out.indexOf('12 0 obj\n<< /Length 80 >>');
+      final second12 =
+          RegExp(r'12 0 obj\n<< /Length \d+ >>').firstMatch(out)!.start;
       expect(second12, greaterThan(first12));
-      expect(entries[11], second12); /* the LAST header won */
+      final xref = out.substring(out.lastIndexOf('\nxref\n') + 1);
+      final rows = RegExp(r'^(\d{10}) (\d{5}) ([nf]) $', multiLine: true)
+          .allMatches(xref)
+          .toList();
+      expect(rows.length, 13); /* objects 0..12 */
+      /* the xref row of object 12 points at the LAST header */
+      expect(rows[12].group(1), second12.toString().padLeft(10, '0'));
     });
 
     test('S6: an empty stream (/Length 0) is copied verbatim, no veto', () {
@@ -283,7 +284,7 @@ void main() {
       final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
       expect(r.allStreamsClear, isTrue);
       final out = latin1.decode(r.bytes);
-      expect(out.contains(plainV3), isTrue);
+      expect(out.contains(latin1.decode(h(plainV3))), isTrue);
       expect(out.contains('/Length 0'), isTrue);
     });
 
@@ -327,7 +328,7 @@ void main() {
       final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
       expect(r.allStreamsClear, isTrue);
       final out = latin1.decode(r.bytes);
-      expect(out.contains(plainV3), isTrue);
+      expect(out.contains(latin1.decode(h(plainV3))), isTrue);
       expect(out.contains('/XRefStm $prev'), isTrue);
       expect(out.contains('/Prev $prev'), isTrue);
     });

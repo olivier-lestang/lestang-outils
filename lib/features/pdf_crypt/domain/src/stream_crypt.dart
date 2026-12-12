@@ -182,7 +182,7 @@ bool _isAesScheme(CryptScheme s) =>
 String _blankEncryptSeg(String s) {
   var t = s.replaceAllMapped(RegExp(r'/Encrypt\s+\d+\s+\d+\s+R'),
       (m) => ' ' * m[0]!.length);
-  t = t.replaceAllMapped(RegExp(r'/Encrypt@@BS*<<[\s\S]*?>>'),
+  t = t.replaceAllMapped(RegExp(r'/Encrypt\s*<<[\s\S]*?>>'),
       (m) => ' ' * m[0]!.length);
   return t;
 }
@@ -403,7 +403,7 @@ String _appendFreshXref(
     while (p < raw.length && _isPdfWs(raw.codeUnitAt(p))) {
       p++;
     }
-    if (!raw.startsWith('xref', p)) xrefStmPart = ' /XRefStm $prev';
+    if (p < raw.length && !raw.startsWith('xref', p)) xrefStmPart = ' /XRefStm $prev';
   }
   if (xrefStmPart.isEmpty && xrefStmS != null) {
     xrefStmPart = ' /XRefStm $xrefStmS';

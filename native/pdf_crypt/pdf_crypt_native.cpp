@@ -876,7 +876,7 @@ void pdfcAppendFreshXref(const std::string &raw, std::string &text,
   if (!prev.empty()) {
     size_t pp = (size_t)atol(prev.c_str());
     while (pp < raw.size() && pdfcIsWs((uint8_t)raw[pp])) pp++;
-    if (raw.compare(pp, 4, "xref") != 0) xrefStmPart = " /XRefStm " + prev;
+    if (pp < raw.size() && raw.compare(pp, 4, "xref") != 0) xrefStmPart = " /XRefStm " + prev;
   }
   if (xrefStmPart.empty() && !xrefStm.empty())
     xrefStmPart = " /XRefStm " + xrefStm;
