@@ -102,7 +102,7 @@ void main() {
       final e = info(CryptScheme.rc4_128, 16);
       final d = decryptStreamAuto(e, h(fkV2), 7, 3, h(streamR));
       expect(d, isNotNull);
-      expect(hex.encode(d.content), plainR);
+      expect(hex.encode(d!.content), plainR);
     });
 
     test('the PXC v2 R5 trap: the standard key refuses, the fallback answers', () {
@@ -122,10 +122,10 @@ void main() {
   group('whole-file decrypted copy', () {
     test('decryptPdfBytes clears the streams, rewrites /Length, blanks /Encrypt', () {
       final e = info(CryptScheme.aes256R6, 32);
-      final head = '%PDF-1.7\n'
+      const head = '%PDF-1.7\n'
           '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
           '12 0 obj\n<< /Length 80 >>\nstream\n';
-      final tail = '\nendstream\nendobj\n'
+      const tail = '\nendstream\nendobj\n'
           'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
           '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
       final pdf = Uint8List.fromList([

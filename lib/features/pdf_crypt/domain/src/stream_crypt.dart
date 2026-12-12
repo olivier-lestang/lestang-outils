@@ -192,7 +192,7 @@ Uint8List decryptPdfBytes(EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
       final newLen = '${dec.content.length}';
       final pad = oldLen.length - newLen.length;
       final repl =
-          pad > 0 ? '/Length ${' ' * pad}${newLen}' : '/Length ${newLen}';
+          pad > 0 ? '/Length ${' ' * pad}$newLen' : '/Length $newLen';
       header = header.replaceFirst(RegExp(r'/Length\s+\d+'), repl);
     }
     out.write(header);

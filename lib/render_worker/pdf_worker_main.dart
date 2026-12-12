@@ -274,7 +274,7 @@ Future<void> runPdfWorker(List<String> args) async {
             final enc = parseEncrypt(skel);
             final pw = pass is String ? pass : '';
             final fk = enc == null ? null : fileKeyOf(enc, pw);
-            if (fk != null) {
+            if (enc != null && fk != null) {
               final clear =
                   decryptPdfBytes(enc, fk, File(path).readAsBytesSync());
               File(path).writeAsBytesSync(clear);
