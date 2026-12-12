@@ -239,18 +239,25 @@ void main() {
       expect(out.contains('/Encrypt'), isFalse);
     });
     test('S5: a double object header, the last one wins the xref', () {
-      final pdf = latin1.encode(
-          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
           '12 0 obj\n<< /Type /Dummy >>\nendobj\n'
-          '12 0 obj\n<< /Length 80 >>\nstream\n' + streamV3 + '\nendstream\nendobj\n'
-          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R /ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
-          'startxref\n999\n%%EOF\n');
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
       final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
       expect(r.allStreamsClear, isTrue);
       final out = latin1.decode(r.bytes);
       expect(out.contains(plainV3), isTrue);
-      final xref = out.substring(out.lastIndexOf('xref\n'));
-      final entries = RegExp(r'(\d{10}) 00000 n')
+      final xi = out.lastIndexOf('\nxref\n');
+      final xref = out.substring(xi + 1);
+      final entries = RegExp(r'(\d{10}) 00000 n ')
           .allMatches(xref)
           .map((m) => int.parse(m.group(1)!))
           .toList();
@@ -261,12 +268,18 @@ void main() {
     });
 
     test('S6: an empty stream (/Length 0) is copied verbatim, no veto', () {
-      final pdf = latin1.encode(
-          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
           '13 0 obj\n<< /Length 0 >>\nstream\n\nendstream\nendobj\n'
-          '12 0 obj\n<< /Length 80 >>\nstream\n' + streamV3 + '\nendstream\nendobj\n'
-          'trailer\n<< /Size 14 /Root 1 0 R /Encrypt 9 0 R /ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
-          'startxref\n999\n%%EOF\n');
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 14 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
       final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
       expect(r.allStreamsClear, isTrue);
       final out = latin1.decode(r.bytes);
@@ -275,11 +288,17 @@ void main() {
     });
 
     test('S7: /Encrypt inside a decrypted stream content survives', () {
-      final pdf = latin1.encode(
-          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
-          '12 0 obj\n<< /Length 64 >>\nstream\n' + streamS7 + '\nendstream\nendobj\n'
-          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R /ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
-          'startxref\n999\n%%EOF\n');
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 64 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamS7),
+        ...latin1.encode(tail),
+      ]);
       final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
       expect(r.allStreamsClear, isTrue);
       final out = latin1.decode(r.bytes);
@@ -290,14 +309,21 @@ void main() {
     });
 
     test('S8: a previous xref STREAM, the appended trailer carries /XRefStm', () {
-      final body =
-          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
-          '12 0 obj\n<< /Length 80 >>\nstream\n' + streamV3 + '\nendstream\nendobj\n'
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      const mid = '\nendstream\nendobj\n'
           '20 0 obj\n<< /Type /XRef /Length 0 >>\nstream\n\nendstream\nendobj\n'
-          'trailer\n<< /Size 21 /Root 1 0 R /ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
-      final prev = body.length;
-      final pdf =
-          latin1.encode(body + 'startxref\n$prev\n%%EOF\n');
+          'trailer\n<< /Size 21 /Root 1 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
+      final headB = latin1.encode(head);
+      final midB = latin1.encode(mid);
+      final prev = headB.length + 80 + midB.length;
+      final pdf = Uint8List.fromList([
+        ...headB,
+        ...h(streamV3),
+        ...midB,
+        ...latin1.encode('startxref\n$prev\n%%EOF\n'),
+      ]);
       final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
       expect(r.allStreamsClear, isTrue);
       final out = latin1.decode(r.bytes);
@@ -309,17 +335,25 @@ void main() {
     test('S9: the C++ core answers the same bytes as the Dart twin ( desktop only )', () {
       final native = nativeDecryptPdf();
       if (native == null) return; /* the CI runner carries no native crypt */
-      final pdf = latin1.encode(
-          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
-          '12 0 obj\n<< /Length 80 >>\nstream\n' + streamV3 + '\nendstream\nendobj\n'
-          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R /ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
-          'startxref\n999\n%%EOF\n');
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
       final e = info(CryptScheme.aes256R6, 32);
       final r = native(e.scheme.index, e.lengthBytes, e.encryptMetadata,
           h(fkV3), pdf);
+      if (r == null) {
+        fail('the native pass did not answer');
+      }
       final d = decryptPdfBytesDart(e, h(fkV3), pdf);
-      expect(r, isNotNull);
-      expect(r!.allClear, d.allStreamsClear);
+      expect(r.allClear, d.allStreamsClear);
       expect(r.bytes, d.bytes);
     });
   });
