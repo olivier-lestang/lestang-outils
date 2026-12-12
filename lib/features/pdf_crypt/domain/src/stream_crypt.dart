@@ -187,6 +187,41 @@ String _blankEncryptSeg(String s) {
   return t;
 }
 
+/// The balanced `<< ... >>` dictionary starting at or after [from]
+/// ( angle brackets nest, a regex would stop at the first `>>` ).
+String? _dictAt(String s, int from) {
+  if (from < 0) return null;
+  var q = from;
+  while (q < s.length && _isPdfWs(s.codeUnitAt(q))) {
+    q++;
+  }
+  if (q + 1 >= s.length || s.codeUnitAt(q) != 60 || s.codeUnitAt(q + 1) != 60) {
+    return null;
+  }
+  var depth = 0;
+  for (var i = q; i + 1 < s.length; i++) {
+    final c = s.codeUnitAt(i);
+    if (c == 60 && s.codeUnitAt(i + 1) == 60) {
+      depth++;
+      i++;
+    } else if (c == 62 && s.codeUnitAt(i + 1) == 62) {
+      depth--;
+      i++;
+      if (depth == 0) return s.substring(q, i + 1);
+    }
+  }
+  return null;
+}
+
+/// The balanced dictionary that follows the PDF name [key] in [s]
+/// ( the key must end at a name boundary: /CF must not match /CFM,
+/// /Encrypt must not match /EncryptMetadata ).
+String? _dictAfterKey(String s, String key) {
+  final m = RegExp(RegExp.escape(key) + r'\b').firstMatch(s);
+  if (m == null) return null;
+  return _dictAt(s, m.end);
+}
+
 /// True when the /Encrypt dictionary routes the streams through a
 /// crypt filter whose /CFM is /None or /Identity ( or a /StmF
 /// /Identity ): the streams are then PLAIN in an encrypted file
@@ -197,21 +232,19 @@ bool _streamsPlain(String raw) {
       RegExp(r'/Encrypt\s+(\d+)\s+\d+\s+R').allMatches(raw).toList();
   if (refs.isNotEmpty) {
     final obj = refs.last.group(1)!;
-    final m = RegExp('(?<![0-9])' + obj + '\s+0\s+obj\s*(<<[\s\S]*?>>)')
+    final m = RegExp(r'(?<![0-9])$obj\s+0\s+obj\b')
         .firstMatch(raw);
-    encDict = m?.group(1);
+    encDict = m == null ? null : _dictAt(raw, m.end);
   } else {
-    final inl = RegExp(r'/Encrypt\s*(<<[\s\S]*?>>)').allMatches(raw).toList();
-    if (inl.isNotEmpty) encDict = inl.last.group(1);
+    encDict = _dictAfterKey(raw, '/Encrypt');
   }
   if (encDict == null) return false;
   final stmF =
       RegExp(r'/StmF\s*/(\w+)').firstMatch(encDict)?.group(1) ?? 'StdCF';
   if (stmF == 'Identity' || stmF == 'None') return true;
-  final cf = RegExp(r'/CF\s*(<<[\s\S]*?>>)').firstMatch(encDict)?.group(1);
+  final cf = _dictAfterKey(encDict, '/CF');
   if (cf == null) return false;
-  final entry =
-      RegExp('/$stmF\s*(<<[\s\S]*?>>)').firstMatch(cf)?.group(1);
+  final entry = _dictAfterKey(cf, '/$stmF');
   if (entry == null) return false;
   final cfm = RegExp(r'/CFM\s*/(\w+)').firstMatch(entry)?.group(1);
   return cfm == 'None' || cfm == 'Identity';
@@ -299,7 +332,7 @@ DecryptedPdf decryptPdfBytesDart(
        object; an indirect /Length ( N G R ) is excluded */
     RegExpMatch? lenMatch;
     for (final m in RegExp(
-            r'/Length\s+(\d+)(?!\s+\d+\s+R)')
+            r'/Length\s+(\d+)\b(?!\s+\d+\s+R)')
         .allMatches(window)) {
       lenMatch = m;
     }

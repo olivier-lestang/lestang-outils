@@ -910,6 +910,51 @@ void pdfcAppendFreshXref(const std::string &raw, std::string &text,
   text = buf;
 }
 
+/* The balanced << ... >> dictionary starting at or after [from]
+   ( angle brackets nest, a first-">>" scan would truncate ). */
+static std::string pdfcDictAt(const std::string &s, size_t from) {
+  if (from == std::string::npos || from >= s.size()) return std::string();
+  size_t q = from;
+  while (q < s.size() && pdfcIsWs((uint8_t)s[q])) q++;
+  if (q + 1 >= s.size() || s[q] != '<' || s[q + 1] != '<')
+    return std::string();
+  int depth = 0;
+  for (size_t i = q; i + 1 < s.size(); i++) {
+    if (s[i] == '<' && s[i + 1] == '<') {
+      depth++;
+      i++;
+    } else if (s[i] == '>' && s[i + 1] == '>') {
+      depth--;
+      i++;
+      if (depth == 0) return s.substr(q, i + 1 - q);
+    }
+  }
+  return std::string();
+}
+
+/* The position of the PDF name [key] used as a whole name ( /CF
+   must not match /CFM, /Encrypt must not match /EncryptMetadata ). */
+static size_t pdfcKeyPos(const std::string &s, const std::string &key) {
+  size_t p = 0;
+  while ((p = s.find(key, p)) != std::string::npos) {
+    size_t e = p + key.size();
+    if (e >= s.size()) return p;
+    uint8_t c = (uint8_t)s[e];
+    bool nameChar = pdfcIsDig(c) || (c >= 'a' && c <= 'z') ||
+                    (c >= 'A' && c <= 'Z') || c == '_' || c == '#';
+    if (!nameChar) return p;
+    p = e;
+  }
+  return std::string::npos;
+}
+
+static std::string pdfcDictAfterKey(const std::string &s,
+                                    const std::string &key) {
+  size_t p = pdfcKeyPos(s, key);
+  if (p == std::string::npos) return std::string();
+  return pdfcDictAt(s, p + key.size());
+}
+
 /* lot 368: true when the /Encrypt dictionary routes the streams
    through a crypt filter whose /CFM is /None or /Identity ( or a
    /StmF /Identity ): the streams are then PLAIN in an encrypted
@@ -967,12 +1012,8 @@ bool pdfcStreamsPlain(const std::string &raw) {
         lastH = hp;
         hp += head.size();
       }
-      if (lastH != std::string::npos) {
-        size_t d = raw.find("<<", lastH);
-        size_t c = d == std::string::npos ? d : raw.find(">>", d + 2);
-        if (d != std::string::npos && c != std::string::npos)
-          encDict = raw.substr(d, c + 2 - d);
-      }
+      if (lastH != std::string::npos)
+        encDict = pdfcDictAt(raw, lastH + head.size());
     } else {
       size_t p = 0, lastP = std::string::npos;
       while ((p = raw.find("/Encrypt", p)) != std::string::npos) {
@@ -981,30 +1022,18 @@ bool pdfcStreamsPlain(const std::string &raw) {
         if (q < raw.size() && raw[q] == '<') lastP = p;
         p += 8;
       }
-      if (lastP != std::string::npos) {
-        size_t d = raw.find("<<", lastP);
-        size_t c = d == std::string::npos ? d : raw.find(">>", d + 2);
-        if (d != std::string::npos && c != std::string::npos)
-          encDict = raw.substr(d, c + 2 - d);
-      }
+      if (lastP != std::string::npos)
+        encDict = pdfcDictAt(raw, lastP + 8);
     }
   }
   if (encDict.empty()) return false;
   std::string stmF = nameOf(encDict, "/StmF");
   if (stmF.empty()) stmF = "StdCF";
   if (stmF == "Identity" || stmF == "None") return true;
-  size_t cf = encDict.find("/CF");
-  if (cf == std::string::npos) return false;
-  size_t d = encDict.find("<<", cf);
-  size_t c = d == std::string::npos ? d : encDict.find(">>", d + 2);
-  if (d == std::string::npos || c == std::string::npos) return false;
-  std::string cfDict = encDict.substr(d, c + 2 - d);
-  size_t e = cfDict.find("/" + stmF);
-  if (e == std::string::npos) return false;
-  size_t d2 = cfDict.find("<<", e);
-  size_t c2 = d2 == std::string::npos ? d2 : cfDict.find(">>", d2 + 2);
-  if (d2 == std::string::npos || c2 == std::string::npos) return false;
-  std::string entry = cfDict.substr(d2, c2 + 2 - d2);
+  std::string cfDict = pdfcDictAfterKey(encDict, "/CF");
+  if (cfDict.empty()) return false;
+  std::string entry = pdfcDictAfterKey(cfDict, "/" + stmF);
+  if (entry.empty()) return false;
   std::string cfm = nameOf(entry, "/CFM");
   return cfm == "None" || cfm == "Identity";
 }
