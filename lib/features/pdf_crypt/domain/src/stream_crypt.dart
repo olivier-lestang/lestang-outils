@@ -187,8 +187,7 @@ Uint8List decryptPdfBytes(EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
         Uint8List.fromList(bytes.sublist(a, contentEnd)));
     /* only a direct /Length can be rewritten: an indirect one keeps
        the stream as it lies, the file stays coherent */
-    final writeDec = dec != null && lenMatch != null;
-    if (writeDec) {
+    if (dec != null && lenMatch != null) {
       final oldLen = lenMatch.group(1)!;
       final newLen = '${dec.content.length}';
       final pad = oldLen.length - newLen.length;
@@ -197,7 +196,7 @@ Uint8List decryptPdfBytes(EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
       header = header.replaceFirst(RegExp(r'/Length\s+\d+'), repl);
     }
     out.write(header);
-    if (writeDec) {
+    if (dec != null && lenMatch != null) {
       out.write(latin1.decode(dec.content));
     } else {
       out.write(raw.substring(a, contentEnd));
