@@ -1878,14 +1878,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        history flattened away. The task answers the original bytes
        when the file resists ( encrypted, broken ), the save then
        keeps what it read. */
-    /* lot 348: the annotated copy rides the complete rewrite of
-       the save: the signature of the lot 324 lands first ( in
-       memory ), the rewrite of the lot 300 flattens every layer
-       behind it, one xref stream answers, no /Prev chain, and
-       the second /ID regenerates at every save */
-    /* lot 371 ( the decision of Olivier, 12/12 ): a SIGNED or
-       CERTIFIED file only accepts the INCREMENTAL save here too,
-       the signature rides the annotated copy unbroken */
+    /* lot 348: the annotated copy of a PLAIN file rides the
+       complete rewrite of the save: the signature of the lot 324
+       lands first ( in memory ), the rewrite of the lot 300 flattens
+       every layer behind it, one xref stream answers, no /Prev
+       chain, and the second /ID regenerates at every save. Lot 371
+       ( the decision of Olivier, 12/12 ): a SIGNED or CERTIFIED
+       file only accepts the INCREMENTAL save here too, the
+       signature rides the annotated copy unbroken */
     final dateTz = pdfAnnotDateTz(DateTime.now());
     final incremental = needsIncrementalSave(d.sigStatus, d.certified);
     bytes = incremental

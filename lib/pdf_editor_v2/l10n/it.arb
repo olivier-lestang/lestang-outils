@@ -111,7 +111,7 @@
   "pdf-sig-invalid": "Firma non valida",
   "pdf-sig-author": "Firmatario",
   "pdf-sig-approve": "Considera attendibile questo certificato",
-  "pdf-sig-partial": "Firma con copertura parcial",
+  "pdf-sig-partial": "Firma con copertura parziale",
   "pdf-sig-certified": "Documento certificato",
   "pdf-sig-encrypted-warn": "Cifrato e firmato: la copia decifrata invalida la firma",
   "pdf-save-incremental": "Salvataggio incrementale applicato (file firmato/certificato)",
