@@ -71,8 +71,9 @@ List<Map<String, dynamic>> decryptSignatureContents(
           try {
             final enc = Uint8List.fromList(hex.decode(hexStr));
             final num = s['num'];
+            final gen = s['gen'];
             final clear = decryptSignatureString(
-                e, fileKey, num is int ? num : 0, 0, enc);
+                e, fileKey, num is int ? num : 0, gen is int ? gen : 0, enc);
             return clear == null ? hexStr : hex.encode(clear);
           } catch (_) {
             return hexStr;

@@ -78,10 +78,10 @@ void main() {
       expect(res.allStreamsClear, isTrue);
       final out = latin1.decode(res.bytes);
       /* the whole dictionary went to spaces: no /CFM survives, and
-         only the three structural '>>' remain ( the catalog of the
-         head, the original trailer, the appended fresh trailer ) */
+         only the four structural '>>' remain ( the catalog of the
+         stream header, the original trailer, the appended fresh one ) */
       expect(out.contains('/CFM'), isFalse);
-      expect(out.split('>>').length - 1, 3);
+      expect(out.split('>>').length - 1, 4);
     });
 
     test('P2: the fresh trailer keeps the /Info of the last revision', () {
@@ -239,6 +239,7 @@ void main() {
       final rawSigs = [
         {
           'num': 7,
+          'gen': 3,
           'byteRange': [0, 10, 20, 30],
           'contents': hex.encode(enc),
         }
@@ -257,6 +258,7 @@ void main() {
       final rawSigs = [
         {
           'num': 7,
+          'gen': 3,
           'byteRange': [0, 10, 20, 30],
           'contents': hex.encode(enc),
         }
