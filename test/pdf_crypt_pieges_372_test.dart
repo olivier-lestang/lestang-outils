@@ -124,10 +124,10 @@ void main() {
     test('P4: a /ObjStm inside a clear stream content does not veto', () {
       final e = info(CryptScheme.aes256R6, 32, meta: false);
       const meta = '<?xpacket begin /ObjStm fake in a metadata stream end?>';
-      final head = '%PDF-1.7\n'
+      const head = '%PDF-1.7\n'
           '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
           '12 0 obj\n<< /Type /Metadata /Length ${meta.length} >>\nstream\n';
-      final tail = '\nendstream\nendobj\n'
+      const tail = '\nendstream\nendobj\n'
           'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R >>\n';
       final pdf = Uint8List.fromList([
         ...latin1.encode(head),

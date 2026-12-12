@@ -11,6 +11,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:convert/convert.dart' show hex;
+
 import 'package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart'
     show CryptScheme, EncryptInfo;
 import 'package:lestang_outils/features/pdf_crypt/domain/src/aes.dart'

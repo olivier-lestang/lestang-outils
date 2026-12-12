@@ -220,7 +220,9 @@ String _blankEncryptSeg(String s) {
       break;
     }
     var r = k + 8;
-    while (r < t.length && _isPdfWs(t.codeUnitAt(r))) r++;
+    while (r < t.length && _isPdfWs(t.codeUnitAt(r))) {
+      r++;
+    }
     if (r + 1 < t.length &&
         t.codeUnitAt(r) == 60 &&
         t.codeUnitAt(r + 1) == 60) {
@@ -650,7 +652,7 @@ String? _appendFreshXref(
     List<(int, int)> regions) {
   /* lot 372: the last match OUTSIDE the stream regions */
   String? lastGroupOutside(String start, RegExp re) {
-    RegExpMatch? last;
+    Match? last;
     var p = 0;
     while (true) {
       final k = _findOutside(raw, start, p, regions);
@@ -682,7 +684,9 @@ String? _appendFreshXref(
       final k = _findOutside(raw, '/ID', p, regions);
       if (k < 0) break;
       var q = k + 3;
-      while (q < raw.length && _isPdfWs(raw.codeUnitAt(q))) q++;
+      while (q < raw.length && _isPdfWs(raw.codeUnitAt(q))) {
+        q++;
+      }
       if (q < raw.length && (raw.codeUnitAt(q) == 91 || raw.codeUnitAt(q) == 40)) {
         final open = raw.codeUnitAt(q);
         final c1 = open == 91
@@ -690,7 +694,9 @@ String? _appendFreshXref(
             : _litStringEnd(raw, q);
         if (c1 >= 0) {
           var r = c1 + 1;
-          while (r < raw.length && _isPdfWs(raw.codeUnitAt(r))) r++;
+          while (r < raw.length && _isPdfWs(raw.codeUnitAt(r))) {
+            r++;
+          }
           if (r < raw.length && raw.codeUnitAt(r) == open) {
             final c2 = open == 91
                 ? raw.indexOf(']', r + 1)
