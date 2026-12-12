@@ -232,7 +232,7 @@ bool _streamsPlain(String raw) {
       RegExp(r'/Encrypt\s+(\d+)\s+\d+\s+R').allMatches(raw).toList();
   if (refs.isNotEmpty) {
     final obj = refs.last.group(1)!;
-    final m = RegExp(r'(?<![0-9])$obj\s+0\s+obj\b')
+    final m = RegExp('(?<![0-9])$obj\\s+0\\s+obj\\b')
         .firstMatch(raw);
     encDict = m == null ? null : _dictAt(raw, m.end);
   } else {
