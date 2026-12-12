@@ -190,7 +190,10 @@ Uint8List decryptPdfBytes(EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
       }
       contentEnd = word;
     }
-    var header = raw.substring(pos, k + 6);
+    /* the header runs up to the CONTENT start ( a ), the EOL after
+       the stream keyword belongs to the header, dropping it would
+       glue the keyword to the decrypted bytes */
+    var header = raw.substring(pos, a);
     final (objNum, genNum) = _objRefOf(raw, k);
     final dec = decryptStreamAuto(e, fileKey, objNum, genNum,
         Uint8List.fromList(bytes.sublist(a, contentEnd)));
