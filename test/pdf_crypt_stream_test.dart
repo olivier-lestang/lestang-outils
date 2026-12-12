@@ -14,13 +14,13 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
 
 Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
 
-EncryptInfo info(CryptScheme scheme, int lengthBytes) => EncryptInfo(
+EncryptInfo info(CryptScheme scheme, int lengthBytes, {bool meta = true}) => EncryptInfo(
       filter: 'Standard',
       v: scheme == CryptScheme.aes128 ? 4 : 5,
       r: scheme == CryptScheme.aes128 ? 4 : 6,
       p: -3392,
       lengthBytes: lengthBytes,
-      encryptMetadata: true,
+      encryptMetadata: meta,
       cfm: scheme == CryptScheme.aes128 ? 'AESV2' : 'AESV3',
       stmF: 'StdCF',
       strF: 'StdCF',
@@ -120,7 +120,7 @@ void main() {
   });
 
   group('whole-file decrypted copy', () {
-    test('decryptPdfBytes clears the streams, rewrites /Length, blanks /Encrypt', () {
+    test('clears the streams, rewrites /Length, blanks /Encrypt, appends a fresh xref', () {
       final e = info(CryptScheme.aes256R6, 32);
       const head = '%PDF-1.7\n'
           '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
@@ -133,7 +133,9 @@ void main() {
         ...h(streamV3),
         ...latin1.encode(tail),
       ]);
-      final out = latin1.decode(decryptPdfBytes(e, h(fkV3), pdf));
+      final res = decryptPdfBytes(e, h(fkV3), pdf);
+      final out = latin1.decode(res.bytes);
+      expect(res.allStreamsClear, isTrue);
       /* the stream of object 12 reads in the clear */
       expect(out.contains('Hello PDF stream, this is a secret page content!'),
           isTrue);
@@ -141,8 +143,95 @@ void main() {
       expect(RegExp(r'/Length 48').hasMatch(out), isTrue);
       /* the /Encrypt entry of the trailer is blanked */
       expect(out.contains('/Encrypt'), isFalse);
-      /* the decrypted content is shorter than the ciphertext */
-      expect(out.length, pdf.length - (80 - 48));
+      /* the AES stream shrank by 32 bytes: a fresh xref + trailer were
+         appended ( incremental update ) with the recalculated offsets */
+      final obj1 = head.indexOf('1 0 obj');
+      final obj12 = head.indexOf('12 0 obj');
+      expect(out.contains('${obj1.toString().padLeft(10, '0')} 00000 n'),
+          isTrue);
+      expect(out.contains('${obj12.toString().padLeft(10, '0')} 00000 n'),
+          isTrue);
+      final xrefPos = pdf.length - (80 - 48);
+      expect(out.endsWith('startxref\n$xrefPos\n%%EOF\n'), isTrue);
+    });
+
+    test('a fake stream inside a plain string changes nothing', () {
+      final e = info(CryptScheme.aes256R6, 32);
+      const head = '%PDF-1.7\n'
+          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '5 0 obj\n<< /Title (voir stream ici) >>\nendobj\n'
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
+      final res = decryptPdfBytes(e, h(fkV3), pdf);
+      final out = latin1.decode(res.bytes);
+      expect(res.allStreamsClear, isTrue);
+      expect(out.contains('Hello PDF stream, this is a secret page content!'),
+          isTrue);
+      /* the string that carries the fake keyword is preserved verbatim */
+      expect(out.contains('(voir stream ici)'), isTrue);
+      expect(out.contains('/Encrypt'), isFalse);
+    });
+
+    test('an indirect /Length gives the original bytes back, /Encrypt kept', () {
+      final e = info(CryptScheme.aes256R6, 32);
+      const head = '%PDF-1.7\n'
+          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 13 0 R >>\nstream\n';
+      const tail = '\nendstream\nendobj\n13 0 obj\n80\nendobj\n'
+          'trailer\n<< /Size 14 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
+      final res = decryptPdfBytes(e, h(fkV3), pdf);
+      expect(res.allStreamsClear, isFalse);
+      /* all or nothing: the bytes come back untouched, /Encrypt stays */
+      expect(res.bytes.length, pdf.length);
+      final out = latin1.decode(res.bytes);
+      expect(out.contains('/Encrypt 9 0 R'), isTrue);
+      expect(out.contains('Hello PDF stream'), isFalse);
+    });
+
+    test('EncryptMetadata false: the metadata stream is copied verbatim', () {
+      final e = info(CryptScheme.aes256R6, 32, meta: false);
+      final clearMeta =
+          '<x:xmpmeta>clear metadata, not encrypted</x:xmpmeta>'
+              .padRight(80);
+      final head = '%PDF-1.7\n'
+          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R /Metadata 14 0 R >>\n'
+          'endobj\n'
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      final tail = '\nendstream\nendobj\n'
+          '14 0 obj\n<< /Type /Metadata /Length 80 >>\nstream\n'
+          '$clearMeta'
+          '\nendstream\nendobj\n'
+          'trailer\n<< /Size 15 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
+      final res = decryptPdfBytes(e, h(fkV3), pdf);
+      final out = latin1.decode(res.bytes);
+      expect(res.allStreamsClear, isTrue);
+      expect(out.contains('Hello PDF stream, this is a secret page content!'),
+          isTrue);
+      /* the clear metadata stream is never decrypted, copied verbatim */
+      expect(
+          out.contains(
+              '<x:xmpmeta>clear metadata, not encrypted</x:xmpmeta>'),
+          isTrue);
+      expect(out.contains('/Encrypt'), isFalse);
     });
   });
 }

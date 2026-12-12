@@ -275,19 +275,25 @@ Future<void> runPdfWorker(List<String> args) async {
             final pw = pass is String ? pass : '';
             final fk = enc == null ? null : fileKeyOf(enc, pw);
             if (enc != null && fk != null) {
-              final clear =
+              final res =
                   decryptPdfBytes(enc, fk, File(path).readAsBytesSync());
-              File(path).writeAsBytesSync(clear);
-              wlog('lot 367: the sandbox copy of $path was decrypted in '
-                  'place ( scheme ${enc.scheme.name} )');
-              final doc = await PdfDocument.openFile(path);
-              docs[path] = doc;
-              return {
-                'ok': true,
-                'doc': WorkerDoc(path, doc.pages.length, [
-                    for (final p in doc.pages) [p.width, p.height],
-                  ], crypt: crypt).toMap(),
-              };
+              /* all or nothing: only a copy whose every stream was
+                 cleared is written back and reopened without the
+                 password; otherwise pdfium already refused with the
+                 password and the refusal below answers */
+              if (res.allStreamsClear) {
+                File(path).writeAsBytesSync(res.bytes);
+                wlog('lot 367: the sandbox copy of $path was decrypted in '
+                    'place ( scheme ${enc.scheme.name} )');
+                final doc = await PdfDocument.openFile(path);
+                docs[path] = doc;
+                return {
+                  'ok': true,
+                  'doc': WorkerDoc(path, doc.pages.length, [
+                      for (final p in doc.pages) [p.width, p.height],
+                    ], crypt: crypt).toMap(),
+                };
+              }
             }
           } catch (_) {
             /* the decrypted retry never masks the original error */
