@@ -4,8 +4,8 @@
    ( maps, icons, PDF, hanzi glyphs ) keep their own sizes, they are
    drawings, not interface text.
    The scale, ten steps of the site: micro 10, caption 11, label 12,
-   body 13, body strong 14, subheading 16, heading 18, title 20,
-   screen title 22, display 26.
+   body 13, body strong 15, subheading 16, heading 19, title 20,
+   screen title 22, display 28.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 
@@ -14,12 +14,12 @@ const double kFsMicro = 10.0; // status bar, micro labels
 const double kFsCaption = 11.0; // panel group headers, tooltips
 const double kFsLabel = 12.0; // buttons, chips, tile labels
 const double kFsBody = 13.0; // running text
-const double kFsBodyStrong = 14.0; // settings rows, lists
+const double kFsBodyStrong = 15.0; // settings rows, lists
 const double kFsSubhead = 16.0; // subtitles, search field
-const double kFsHeading = 18.0; // section headings
+const double kFsHeading = 19.0; // section headings
 const double kFsTitle = 20.0; // card titles
 const double kFsScreenTitle = 22.0; // screen title
-const double kFsDisplay = 26.0; // big display ( logo text, glyphs )
+const double kFsDisplay = 28.0; // big display ( logo text, glyphs )
 
 /// The fallback families of the text that carries the content of
 /// the user ( lot 219 ): the metadata of a PDF walks in every
