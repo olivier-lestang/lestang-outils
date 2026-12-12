@@ -73,6 +73,8 @@ import 'pdf_worker_protocol.dart';
 import 'render_stats.dart';
 import 'respawn_policy.dart';
 
+import 'worker_timeouts.dart';
+
 /* lot 206trezecier: the debug log of the render channel, the
    suggestion of the run: the confined worker cannot write outside
    its working folder, the PARENT owns the log alone. Every line
@@ -583,7 +585,8 @@ class _PdfWorkerShard {
     } catch (_) {}
   }
 
-  Future<Map<String, dynamic>> _send(Map<String, dynamic> r) {
+  Future<Map<String, dynamic>> _send(Map<String, dynamic> r,
+      {Duration? timeout}) {
     final id = ++_id;
     r['id'] = id;
     r['token'] = token;
@@ -611,7 +614,10 @@ class _PdfWorkerShard {
         .writeAsStringSync(encodeRequest(r));
     /* lot 206ter: a call that waits wakes the fast poll at once */
     _schedule();
-    return c.future.timeout(const Duration(seconds: 60));
+    /* lot 370: the open/crypt rides its size aware timeout, the
+       other requests keep the seventy seconds of lot 370 */
+    return c.future.timeout(timeout ??
+        requestTimeoutOf(r['cmd'] is String ? r['cmd'] as String : ''));
   }
 
   /// Copies one PDF into the working folder ( lot 204 ) and returns
@@ -669,6 +675,12 @@ class _PdfWorkerShard {
       onRefused?.call(copyRefusal);
       return null;
     }
+    /* lot 370: the size of the sandbox copy drives the open/crypt
+       timeout ( seventy seconds plus one per ten megabytes ) */
+    var openBytes = 0;
+    try {
+      openBytes = File(workerPath).lengthSync();
+    } catch (_) {}
     try {
       final r = await _send({
         'cmd': 'open',
@@ -676,7 +688,7 @@ class _PdfWorkerShard {
         /* lot 225: null answers a file without a password, the
            worker walks its empty first attempt alone */
         'pass': password,
-      });
+      }, timeout: requestTimeoutOf('open', fileBytes: openBytes));
       if (r['ok'] != true) {
         /* lot 206quatorzecier: the open that the worker refuses
            tells its error, lot 353: the reason of the worker
@@ -699,8 +711,17 @@ class _PdfWorkerShard {
     } catch (e) {
       /* lot 206quatorzecier: an open that dies ( the timeout of a
          mute worker ) tells its reason */
-      renderDebugLog('open failed ( timeout of 60 s or dead '
-          'worker ): $e');
+      /* lot 370: a timeout on the open/crypt kills the worker for a
+         respawn ( the walk respawns the dead shards alone, lot 230 )
+         instead of waiting on a stuck child; the parent then falls
+         back on the Dart twins of the crypt pass */
+      if (e is TimeoutException) {
+        renderDebugLog('open timeout ( '
+            '${requestTimeoutOf('open', fileBytes: openBytes).inSeconds} '
+            's ), killing the worker for a respawn');
+        await _die();
+      }
+      renderDebugLog('open failed ( timeout or dead worker ): $e');
       onRefused?.call('timeout');
       /* lot 206dixhuitier: the state of the worker log tells the run
          whether the Dart of the child ever started: an absent log
@@ -771,7 +792,7 @@ class _PdfWorkerShard {
     } catch (_) {
       /* lot 206trezecier: a request that dies ( the timeout of a
          slow or dead worker ) lands in the debug log */
-      renderDebugLog('jpeg failed ( timeout of 60 s or dead worker )');
+      renderDebugLog('jpeg failed ( timeout of 70 s or dead worker )');
       return null;
     }
   }
@@ -816,7 +837,7 @@ class _PdfWorkerShard {
     } catch (_) {
       /* lot 206trezecier: a raw request that dies ( the timeout of
          a dead worker ) lands in the debug log */
-      renderDebugLog('raw failed ( timeout of 60 s or dead worker )');
+      renderDebugLog('raw failed ( timeout of 70 s or dead worker )');
       return null;
     }
   }
