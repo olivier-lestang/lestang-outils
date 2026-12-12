@@ -55,4 +55,23 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
                                          const uint8_t in[16],
                                          uint8_t out[16]);
 
+/* The whole-file decryption pass ( lot 367 ): walks [inLen] bytes of an
+   encrypted PDF and writes a decrypted copy into a malloc'd buffer the
+   caller releases with pdfc_free. [scheme] is the CryptScheme index of
+   the Dart enum ( 1 rc4_40, 2 rc4_128, 3 aes128, 4 aes256R5, 5 aes256R6 ),
+   [lengthBytes] is the /Length of the crypt filter in bytes ( the RC4
+   object-key derivation ), [encryptMetadata] is 0 when /EncryptMetadata
+   is false ( the /Metadata stream then stays verbatim ). *allClear
+   answers 1 when every stream was cleared ( the copy is written and
+   /Encrypt blanked outside the streams ); when one stream resists the
+   ORIGINAL bytes come back with *allClear = 0 and /Encrypt left alone
+   ( all or nothing ). Returns 0 on success, -1 on a bad argument. */
+PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
+                                 const uint8_t *fileKey, size_t fileKeyLen,
+                                 const uint8_t *in, size_t inLen,
+                                 uint8_t **outBuf, size_t *outLen, int *allClear);
+
+/* Releases a buffer pdfc_decrypt_pdf malloc'd. */
+PDFC_EXPORT void pdfc_free(void *p);
+
 #endif /* LESTANG_OUTILS_PDF_CRYPT_NATIVE_H */

@@ -151,3 +151,80 @@ class _NativeCryptPrimitives implements CryptPrimitives {
   Uint8List aesCbcDecrypt(List<int> key, List<int> iv, List<int> data) =>
       _aes(_dec, key, iv, data);
 }
+
+/* int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
+   const uint8_t* fileKey, size_t fileKeyLen, const uint8_t* in, size_t inLen,
+   uint8_t** outBuf, size_t* outLen, int* allClear) */
+typedef _DecryptPdfC = ffi.Int32 Function(
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>,
+    ffi.Pointer<ffi.Int32>);
+typedef _DecryptPdfD = int Function(
+    int,
+    int,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>,
+    ffi.Pointer<ffi.Int32>);
+typedef _FreeC = ffi.Void Function(ffi.Pointer<ffi.Void>);
+typedef _FreeD = void Function(ffi.Pointer<ffi.Void>);
+
+/// The answer of the native whole-file pass.
+typedef PdfcDecryptResult = ({Uint8List bytes, bool allClear});
+
+/// The whole-file pass of the C++ core, as a closure over the resolved
+/// symbols ( the desktop path Olivier mandates: all the cryptography in
+/// C++ ). Null when the symbols are absent ( the CI runner, the web
+/// target ): the Dart twin of stream_crypt.dart then walks.
+typedef PdfcDecryptFn = PdfcDecryptResult? Function(int scheme,
+    int lengthBytes, bool encryptMetadata, Uint8List fileKey, Uint8List bytes);
+
+PdfcDecryptFn? nativeDecryptPdf() {
+  try {
+    final lib = ffi.DynamicLibrary.process();
+    final call =
+        lib.lookupFunction<_DecryptPdfC, _DecryptPdfD>('pdfc_decrypt_pdf');
+    final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
+    return (int scheme, int lengthBytes, bool encryptMetadata,
+        Uint8List fileKey, Uint8List bytes) {
+      final fkP = malloc<ffi.Uint8>(fileKey.length);
+      final inP = malloc<ffi.Uint8>(bytes.length);
+      final outP = malloc<ffi.Pointer<ffi.Uint8>>();
+      final lenP = malloc<ffi.UintPtr>();
+      final clearP = malloc<ffi.Int32>();
+      try {
+        fkP.asTypedList(fileKey.length).setAll(0, fileKey);
+        inP.asTypedList(bytes.length).setAll(0, bytes);
+        final rc = call(
+            scheme, lengthBytes, encryptMetadata ? 1 : 0, fkP, fileKey.length,
+            inP, bytes.length, outP, lenP, clearP);
+        if (rc != 0) return null;
+        final n = lenP.value;
+        final p = outP.value;
+        final data = Uint8List.fromList(p.asTypedList(n));
+        free(p.cast<ffi.Void>());
+        return (bytes: data, allClear: clearP.value != 0);
+      } finally {
+        malloc.free(fkP);
+        malloc.free(inP);
+        malloc.free(outP);
+        malloc.free(lenP);
+        malloc.free(clearP);
+      }
+    };
+  } catch (_) {
+    /* the CI runner carries no native crypt: the Dart twin walks */
+    return null;
+  }
+}

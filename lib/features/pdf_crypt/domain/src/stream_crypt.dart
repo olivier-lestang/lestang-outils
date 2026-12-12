@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../infrastructure/crypt_primitives.dart';
+import '../../infrastructure/crypt_primitives_native.dart';
 import '../pdf_crypt.dart';
 
 /// The per-object key ( algorithm 3.1 ): AESV3 ( R5/R6 ) hashes
@@ -170,39 +171,78 @@ bool _atEndstream(String raw, int j) {
   return raw.startsWith('endstream', j);
 }
 
-/// Writes a decrypted copy of [bytes]: every stream content walks
-/// through [decryptStreamAuto] and its direct /Length is rewritten
-/// ( same width, the front padded with spaces ). The rules of the
-/// walk: a 'stream' not followed by an EOL is a fake inside a plain
-/// string, the scan resumes just after it and nothing is written
-/// from it; a real keyword whose /Length does not land on endstream
-/// falls back on the endstream search; an indirect /Length
-/// ( N G R, excluded by the lookahead ) keeps the stream as it lies
-/// and makes the whole pass give up. All or nothing: if any stream
-/// stays encrypted the original bytes come back and /Encrypt is
-/// left alone. The /Encrypt entries of the trailers are blanked
-/// ( same width ) only when every stream was cleared. An AES stream
-/// shrinks ( IV 16 bytes + padding ), so the objects after it move:
-/// when anything shrank, a fresh xref table + trailer are appended
-/// ( an incremental update ) with the recalculated offsets, the copy
-/// stays a valid PDF instead of relying on the xref rebuild of the
-/// reader. EncryptMetadata false: the /Type /Metadata stream is
-/// already clear, it is copied verbatim and never decrypted.
+bool _isAesScheme(CryptScheme s) =>
+    s == CryptScheme.aes128 ||
+    s == CryptScheme.aes256R5 ||
+    s == CryptScheme.aes256R6;
+
+/// Blanks the /Encrypt entries of one NON-STREAM segment ( same
+/// width ): the trailer carries them, a decrypted stream content is
+/// never touched even when it spells '/Encrypt 9 0 R'.
+String _blankEncryptSeg(String s) {
+  var t = s.replaceAllMapped(RegExp(r'/Encrypt\s+\d+\s+\d+\s+R'),
+      (m) => ' ' * m[0]!.length);
+  t = t.replaceAllMapped(RegExp(r'/Encrypt@@BS*<<[\s\S]*?>>'),
+      (m) => ' ' * m[0]!.length);
+  return t;
+}
+
+/// Writes a decrypted copy of [bytes]. On the desktop the C++ core
+/// answers ( pdfc_decrypt_pdf, the mandate of Olivier: all the
+/// cryptography in C++ ); the Dart twin [decryptPdfBytesDart] walks on
+/// the CI runner and the web target where no native symbol resolves.
 DecryptedPdf decryptPdfBytes(
+    EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
+  final native = nativeDecryptPdf();
+  if (native != null) {
+    try {
+      final r = native(e.scheme.index, e.lengthBytes, e.encryptMetadata,
+          fileKey, bytes);
+      if (r != null) {
+        return DecryptedPdf(r.bytes, allStreamsClear: r.allClear);
+      }
+    } catch (_) {
+      /* a native failure never masks the file: the Dart twin walks */
+    }
+  }
+  return decryptPdfBytesDart(e, fileKey, bytes);
+}
+
+/// The Dart twin of the whole-file pass ( the fallback of the CI
+/// runner and the web target, and the reference the native core is
+/// compared against on the desktop ). The rules of the walk: a
+/// 'stream' not followed by an EOL is a fake inside a plain string,
+/// the scan resumes just after it and nothing is written from it; a
+/// real keyword whose /Length does not land on endstream falls back
+/// on the endstream search; an indirect /Length ( N G R, excluded by
+/// the lookahead ) keeps the stream as it lies and vetoes the whole
+/// pass. An empty stream ( or one too short for AES ) is plain: it is
+/// copied verbatim and never vetoes. All or nothing: if any stream
+/// stays encrypted the original bytes come back and /Encrypt is left
+/// alone. The /Encrypt entries are blanked ( same width ) only OUTSIDE
+/// the streams. An AES stream shrinks ( IV 16 bytes + padding ), so
+/// the objects after it move: when anything shrank, a fresh xref
+/// table + trailer are appended ( an incremental update ) with the
+/// recalculated offsets, the copy stays a valid PDF instead of relying
+/// on the xref rebuild of the reader. EncryptMetadata false: the
+/// /Type /Metadata stream is already clear, it is copied verbatim and
+/// never decrypted.
+DecryptedPdf decryptPdfBytesDart(
     EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
   final raw = latin1.decode(bytes);
   final out = StringBuffer();
-  final replacements = <(int, int)>[]; // ( content start, delta )
+  /* ( content start, content end, delta ) of each replaced stream */
+  final replacements = <(int, int, int)>[];
   var allClear = true;
   var pos = 0;
   while (true) {
     final k = raw.indexOf('stream', pos);
     if (k < 0) {
-      out.write(raw.substring(pos));
+      out.write(_blankEncryptSeg(raw.substring(pos)));
       break;
     }
     if (!_opensStream(raw, k)) {
-      out.write(raw.substring(pos, k + 6));
+      out.write(_blankEncryptSeg(raw.substring(pos, k + 6)));
       pos = k + 6;
       continue;
     }
@@ -238,7 +278,7 @@ DecryptedPdf decryptPdfBytes(
         /* a real keyword whose /Length lies: fall back on endstream */
         final word = raw.indexOf('endstream', a);
         if (word < 0) {
-          out.write(raw.substring(pos));
+          out.write(_blankEncryptSeg(raw.substring(pos)));
           pos = raw.length;
           break;
         }
@@ -248,7 +288,7 @@ DecryptedPdf decryptPdfBytes(
       /* a real stream whose /Length is indirect: kept as it lies */
       final word = raw.indexOf('endstream', a);
       if (word < 0) {
-        out.write(raw.substring(pos));
+        out.write(_blankEncryptSeg(raw.substring(pos)));
         pos = raw.length;
         break;
       }
@@ -256,12 +296,20 @@ DecryptedPdf decryptPdfBytes(
       allClear = false;
     } else {
       /* a fake 'stream' inside a plain string: not a keyword */
-      out.write(raw.substring(pos, k + 6));
+      out.write(_blankEncryptSeg(raw.substring(pos, k + 6)));
       pos = k + 6;
       continue;
     }
     if (isMetadata) {
-      out.write(raw.substring(pos, contentEnd));
+      out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
+      pos = contentEnd;
+      continue;
+    }
+    final contentLen = contentEnd - a;
+    if (contentLen == 0 || (_isAesScheme(e.scheme) && contentLen < 32)) {
+      /* an empty stream ( or too short for an AES one ) is plain:
+         copied verbatim, it never vetoes the whole file */
+      out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
       pos = contentEnd;
       continue;
     }
@@ -277,28 +325,21 @@ DecryptedPdf decryptPdfBytes(
           ? '/Length @@{' ' * pad}$newLen'
           : '/Length $newLen';
       header = header.replaceFirst(RegExp(r'/Length\s+\d+'), repl);
-      replacements.add((a, dec.content.length - (contentEnd - a)));
-      out.write(header);
+      replacements.add((a, contentEnd, dec.content.length - contentLen));
+      out.write(_blankEncryptSeg(header));
       out.write(latin1.decode(dec.content));
     } else {
       if (lenUsable) allClear = false;
-      out.write(raw.substring(pos, contentEnd));
+      out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
     }
     pos = contentEnd;
   }
   if (!allClear) {
     return DecryptedPdf(bytes, allStreamsClear: false);
   }
-  /* blank the /Encrypt entries of the trailers, same width */
   var text = out.toString();
-  text = text.replaceAllMapped(
-      RegExp(r'/Encrypt\s+\d+\s+\d+\s+R'),
-      (m) => ' ' * m[0]!.length);
-  text = text.replaceAllMapped(
-      RegExp(r'/Encrypt\s*<<[\s\S]*?>>'),
-      (m) => ' ' * m[0]!.length);
   /* the AES streams shrank: the objects moved, append a fresh xref */
-  final totalDelta = replacements.fold<int>(0, (s, r) => s + r.$2);
+  final totalDelta = replacements.fold<int>(0, (s, r) => s + r.$3);
   if (totalDelta != 0) {
     text = _appendFreshXref(raw, text, replacements);
   }
@@ -312,7 +353,7 @@ DecryptedPdf decryptPdfBytes(
 /// the /Root or /Size of the last revision cannot be found ( the
 /// reader then rebuilds the xref itself ).
 String _appendFreshXref(
-    String raw, String text, List<(int, int)> replacements) {
+    String raw, String text, List<(int, int, int)> replacements) {
   String? lastGroup(RegExp re) {
     RegExpMatch? last;
     for (final m in re.allMatches(raw)) {
@@ -328,9 +369,12 @@ String _appendFreshXref(
   final id = lastGroup(
       RegExp(r'/ID(\s*\[[^\]]*\]\s*\[[^\]]*\])'));
   final prev = lastGroup(RegExp(r'startxref\s+(\d+)'));
-  /* the old offsets of the objects; the matches inside a stream
-     content ( binary noise can spell 'N G obj' ) are skipped */
-  bool inStream(int i) => replacements.any((r) => i >= r.$1);
+  final xrefStmS = lastGroup(RegExp(r'/XRefStm\s+(\d+)'));
+  /* the old offsets of the objects: the LAST 'N G obj' of the file
+     wins ( an incrementally saved file carries superseded headers ),
+     and a match inside a replaced stream content is skipped */
+  bool inStream(int i) =>
+      replacements.any((r) => i >= r.$1 && i < r.$2);
   final objOld = <int, int>{};
   for (final m in RegExp(r'(\d+)\s+(\d+)\s+obj(?![\w])')
       .allMatches(raw)) {
@@ -340,14 +384,29 @@ String _appendFreshXref(
         _isPdfWs(raw.codeUnitAt(i - 1)) ||
         raw.codeUnitAt(i - 1) == 62;
     if (!before) continue;
-    objOld.putIfAbsent(int.parse(m.group(1)!), () => i);
+    objOld[int.parse(m.group(1)!)] = i; /* le DERNIER gagne */
   }
   int deltaBefore(int x) {
     var d = 0;
     for (final r in replacements) {
-      if (r.$1 < x) d += r.$2;
+      if (r.$1 < x) d += r.$3;
     }
     return d;
+  }
+  /* when the previous revision is an xref STREAM ( not a classic
+     table ), the new trailer carries /XRefStm so the hybrid readers
+     keep the compressed objects; an original /XRefStm of a hybrid
+     trailer is copied too */
+  var xrefStmPart = '';
+  if (prev != null) {
+    var p = int.parse(prev);
+    while (p < raw.length && _isPdfWs(raw.codeUnitAt(p))) {
+      p++;
+    }
+    if (!raw.startsWith('xref', p)) xrefStmPart = ' /XRefStm $prev';
+  }
+  if (xrefStmPart.isEmpty && xrefStmS != null) {
+    xrefStmPart = ' /XRefStm $xrefStmS';
   }
   final buf = StringBuffer(text);
   final xrefPos = text.length;
@@ -364,7 +423,8 @@ String _appendFreshXref(
   }
   buf.write('trailer\n<< /Size $size /Root $root'
       '${id != null ? ' /ID $id' : ''}'
-      '${prev != null ? ' /Prev $prev' : ''} >>\n');
+      '${prev != null ? ' /Prev $prev' : ''}'
+      '$xrefStmPart >>\n');
   buf.write('startxref\n$xrefPos\n%%EOF\n');
   return buf.toString();
 }

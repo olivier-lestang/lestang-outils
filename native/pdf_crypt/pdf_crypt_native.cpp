@@ -498,6 +498,536 @@ int aesCbc(const AesKey &ak, const uint8_t iv[16], const uint8_t *in, size_t n,
 
 } /* namespace */
 
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace {
+
+/* ---------------------------------------------------------------- */
+/*  The whole-file decryption pass ( lot 367 ).                      */
+/*                                                                   */
+/*  The same pass the Dart twin of stream_crypt.dart runs on the CI  */
+/*  runner: every stream content is decrypted with its object key    */
+/*  ( algorithm 3.1, with the raw-file-key fallback of the PXC trap  */
+/*  ), a direct /Length is rewritten at the same width, the /Encrypt  */
+/*  entries OUTSIDE the streams are blanked at the same width, and   */
+/*  when an AES stream shrank a fresh xref table + trailer are       */
+/*  appended as an incremental update with the recalculated offsets  */
+/*  ( the LAST 'N G obj' of the file wins, a header inside a stream  */
+/*  content is skipped; when the previous revision is an xref       */
+/*  stream the new trailer carries /XRefStm so the hybrid readers   */
+/*  keep the compressed objects ). All or nothing: one stream that   */
+/*  resists answers the ORIGINAL bytes with allClear = 0 and         */
+/*  /Encrypt left alone.                                             */
+/* ---------------------------------------------------------------- */
+
+bool pdfcIsWs(uint8_t c) {
+  return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
+}
+bool pdfcIsDig(uint8_t c) { return c >= '0' && c <= '9'; }
+
+bool pdfcOpensStream(const std::string &raw, size_t k) {
+  if (k == 0) return true;
+  uint8_t c = (uint8_t)raw[k - 1];
+  return pdfcIsWs(c) || c == 62; /* '>' */
+}
+
+bool pdfcAtEndstream(const std::string &raw, size_t j) {
+  while (j < raw.size() && pdfcIsWs((uint8_t)raw[j])) j++;
+  return raw.compare(j, 9, "endstream") == 0;
+}
+
+struct PdfcObjHeader {
+  long num;
+  long gen;
+  size_t start;
+};
+
+/* Matches 'N G obj' at [i] and parses the two numbers backwards. */
+bool pdfcMatchObjHeader(const std::string &s, size_t i, size_t end,
+                        PdfcObjHeader *out) {
+  if (i + 3 > end || s.compare(i, 3, "obj") != 0) return false;
+  size_t q = i;
+  while (q > 0 && pdfcIsWs((uint8_t)s[q - 1])) q--;
+  size_t d2e = q;
+  while (q > 0 && pdfcIsDig((uint8_t)s[q - 1])) q--;
+  if (q == d2e) return false;
+  out->gen = atol(s.substr(q, d2e - q).c_str());
+  size_t w = q;
+  while (w > 0 && pdfcIsWs((uint8_t)s[w - 1])) w--;
+  size_t d1e = w;
+  while (w > 0 && pdfcIsDig((uint8_t)s[w - 1])) w--;
+  if (w == d1e) return false;
+  out->num = atol(s.substr(w, d1e - w).c_str());
+  out->start = w;
+  return true;
+}
+
+/* The window of an object starts on the digits of the LAST 'N G obj'
+   before the stream keyword at [k]. */
+size_t pdfcObjectStart(const std::string &raw, size_t k) {
+  size_t from = k > 2048 ? k - 2048 : 0;
+  bool found = false;
+  size_t start = from;
+  for (size_t i = from; i + 3 <= k; i++) {
+    PdfcObjHeader h;
+    if (pdfcMatchObjHeader(raw, i, k, &h)) {
+      found = true;
+      start = h.start;
+    }
+  }
+  if (found) return start;
+  size_t objK = k > 0 ? raw.rfind("obj", k - 1) : std::string::npos;
+  if (objK != std::string::npos && k - objK < 4096) return objK;
+  return from;
+}
+
+void pdfcObjRefOf(const std::string &raw, size_t k, long *num, long *gen) {
+  size_t ws = pdfcObjectStart(raw, k);
+  std::string window = raw.substr(ws, k - ws);
+  bool found = false;
+  PdfcObjHeader h;
+  for (size_t i = 0; i + 3 <= window.size(); i++) {
+    if (pdfcMatchObjHeader(window, i, window.size(), &h)) found = true;
+  }
+  if (found) {
+    *num = h.num;
+    *gen = h.gen;
+  } else {
+    *num = 0;
+    *gen = 0;
+  }
+}
+
+struct PdfcLen {
+  bool found;
+  long value;
+  int digits;
+};
+
+/* The LAST direct /Length of the window; an indirect /Length
+   ( N G R ) is excluded. */
+PdfcLen pdfcLastDirectLength(const std::string &win) {
+  PdfcLen lm;
+  lm.found = false;
+  lm.value = 0;
+  lm.digits = 0;
+  size_t p = 0;
+  while ((p = win.find("/Length", p)) != std::string::npos) {
+    size_t q = p + 7;
+    while (q < win.size() && pdfcIsWs((uint8_t)win[q])) q++;
+    size_t de = q;
+    while (q < win.size() && pdfcIsDig((uint8_t)win[q])) q++;
+    if (q == de) {
+      p += 7;
+      continue;
+    }
+    long val = atol(win.substr(de, q - de).c_str());
+    size_t r = q;
+    while (r < win.size() && pdfcIsWs((uint8_t)win[r])) r++;
+    size_t d2 = r;
+    while (r < win.size() && pdfcIsDig((uint8_t)win[r])) r++;
+    if (r > d2) {
+      size_t r2 = r;
+      while (r2 < win.size() && pdfcIsWs((uint8_t)win[r2])) r2++;
+      if (r2 < win.size() && (win[r2] == 'R' || win[r2] == 'r')) {
+        p = q; /* indirect reference: not a length */
+        continue;
+      }
+    }
+    lm.found = true;
+    lm.value = val;
+    lm.digits = (int)(q - de);
+    p = q;
+  }
+  return lm;
+}
+
+/* Blanks the /Encrypt entries of one NON-STREAM segment, same width:
+   the trailer carries them, a decrypted stream content is never
+   touched even when it spells '/Encrypt 9 0 R'. */
+std::string pdfcBlankEncrypt(std::string seg) {
+  size_t p = 0;
+  while ((p = seg.find("/Encrypt", p)) != std::string::npos) {
+    size_t q = p + 8;
+    while (q < seg.size() && pdfcIsWs((uint8_t)seg[q])) q++;
+    size_t d = q;
+    while (q < seg.size() && pdfcIsDig((uint8_t)seg[q])) q++;
+    size_t end = std::string::npos;
+    bool hit = false;
+    if (q > d) {
+      size_t r = q;
+      while (r < seg.size() && pdfcIsWs((uint8_t)seg[r])) r++;
+      size_t d2 = r;
+      while (r < seg.size() && pdfcIsDig((uint8_t)seg[r])) r++;
+      if (r > d2) {
+        size_t r2 = r;
+        while (r2 < seg.size() && pdfcIsWs((uint8_t)seg[r2])) r2++;
+        if (r2 < seg.size() && seg[r2] == 'R') {
+          end = r2 + 1;
+          hit = true;
+        }
+      }
+    }
+    if (!hit) {
+      size_t r = p + 8;
+      while (r < seg.size() && pdfcIsWs((uint8_t)seg[r])) r++;
+      if (r + 1 < seg.size() && seg[r] == '<' && seg[r + 1] == '<') {
+        size_t close = seg.find(">>", r + 2);
+        if (close != std::string::npos) {
+          end = close + 2;
+          hit = true;
+        }
+      }
+    }
+    if (hit) {
+      for (size_t i = p; i < end; i++) seg[i] = ' ';
+      p = end;
+    } else {
+      p += 8;
+    }
+  }
+  return seg;
+}
+
+bool pdfcSchemeAes(int scheme) {
+  return scheme == 3 || scheme == 4 || scheme == 5;
+}
+bool pdfcSchemeRc4(int scheme) { return scheme == 1 || scheme == 2; }
+
+/* The object key of algorithm 3.1: SHA-256 for AESV3, MD5 keeping
+   min( n + 5, 16 ) bytes for AESV2 / RC4. */
+void pdfcObjectKey(int scheme, int lengthBytes, const uint8_t *fk,
+                   size_t fkLen, long obj, long gen, uint8_t *out,
+                   size_t *outLen) {
+  std::vector<uint8_t> in(fk, fk + fkLen);
+  in.push_back((uint8_t)(obj & 0xFF));
+  in.push_back((uint8_t)((obj >> 8) & 0xFF));
+  in.push_back((uint8_t)((obj >> 16) & 0xFF));
+  in.push_back((uint8_t)(gen & 0xFF));
+  in.push_back((uint8_t)((gen >> 8) & 0xFF));
+  if (scheme == 4 || scheme == 5) {
+    uint8_t h[32];
+    sha256(in.data(), in.size(), h);
+    memcpy(out, h, 32);
+    *outLen = 32;
+  } else {
+    uint8_t h[16];
+    md5(in.data(), in.size(), h);
+    int keep = lengthBytes + 5;
+    if (keep > 16) keep = 16;
+    if (keep < 1) keep = 1;
+    memcpy(out, h, (size_t)keep);
+    *outLen = (size_t)keep;
+  }
+}
+
+/* 1 = decrypted into [out], 0 = the bytes do not fit ( too short, not
+   a block multiple, invalid PKCS#7 padding ). */
+int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
+                      const uint8_t *raw, size_t n,
+                      std::vector<uint8_t> &out) {
+  if (pdfcSchemeAes(scheme)) {
+    if (n < 32 || (n - 16) % 16 != 0) return 0;
+    AesKey ak;
+    if (!aesExpand(ak, key, (int)keyLen * 8)) return 0;
+    std::vector<uint8_t> d(n - 16);
+    if (aesCbc(ak, raw, raw + 16, n - 16, d.data(), false) != 0) return 0;
+    size_t dn = d.size();
+    if (dn == 0 || dn % 16 != 0) return 0;
+    uint8_t p = d[dn - 1];
+    if (p < 1 || p > 16) return 0;
+    for (size_t i = dn - p; i < dn; i++)
+      if (d[i] != p) return 0;
+    out.assign(d.begin(), d.begin() + (dn - p));
+    return 1;
+  }
+  if (pdfcSchemeRc4(scheme)) {
+    out.resize(n);
+    rc4Crypt(key, keyLen, raw, n, out.data());
+    return 1;
+  }
+  return 0;
+}
+
+/* The standard object key first, the raw file key as the PXC v2 R5
+   fallback when the padding refuses an AESV3 stream. */
+int pdfcDecryptAuto(int scheme, int lengthBytes, const uint8_t *fk,
+                    size_t fkLen, long obj, long gen, const uint8_t *raw,
+                    size_t n, std::vector<uint8_t> &out) {
+  uint8_t key[32];
+  size_t keyLen = 0;
+  pdfcObjectKey(scheme, lengthBytes, fk, fkLen, obj, gen, key, &keyLen);
+  if (pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) return 1;
+  if ((scheme == 4 || scheme == 5) && fkLen == 32) {
+    if (pdfcDecryptStream(scheme, fk, fkLen, raw, n, out)) return 1;
+  }
+  return 0;
+}
+
+struct PdfcRep {
+  size_t a;
+  size_t end;
+  long delta;
+};
+
+/* Appends the incremental update: a fresh classic xref table over
+   0..Size-1 with the recalculated offsets, a trailer without
+   /Encrypt, a new startxref and %%EOF. */
+void pdfcAppendFreshXref(const std::string &raw, std::string &text,
+                         const std::vector<PdfcRep> &reps) {
+  std::string root, sizeS, id, prev, xrefStm;
+  auto scanRef = [&](const std::string &needle, std::string &outVal) {
+    size_t p = 0;
+    bool found = false;
+    while ((p = raw.find(needle, p)) != std::string::npos) {
+      size_t q = p + needle.size();
+      while (q < raw.size() && pdfcIsWs((uint8_t)raw[q])) q++;
+      size_t d1 = q;
+      while (q < raw.size() && pdfcIsDig((uint8_t)raw[q])) q++;
+      if (q > d1) {
+        size_t r = q;
+        while (r < raw.size() && pdfcIsWs((uint8_t)raw[r])) r++;
+        size_t d2 = r;
+        while (r < raw.size() && pdfcIsDig((uint8_t)raw[r])) r++;
+        if (r > d2) {
+          size_t r2 = r;
+          while (r2 < raw.size() && pdfcIsWs((uint8_t)raw[r2])) r2++;
+          if (r2 < raw.size() && raw[r2] == 'R') {
+            outVal = raw.substr(d1, r2 + 1 - d1);
+            found = true;
+          }
+        }
+      }
+      p = q > p ? q : p + needle.size();
+    }
+    return found;
+  };
+  auto scanNum = [&](const std::string &needle, std::string &outVal) {
+    size_t p = 0;
+    bool found = false;
+    while ((p = raw.find(needle, p)) != std::string::npos) {
+      size_t q = p + needle.size();
+      while (q < raw.size() && pdfcIsWs((uint8_t)raw[q])) q++;
+      size_t d = q;
+      while (q < raw.size() && pdfcIsDig((uint8_t)raw[q])) q++;
+      if (q > d) {
+        outVal = raw.substr(d, q - d);
+        found = true;
+      }
+      p = q > p ? q : p + needle.size();
+    }
+    return found;
+  };
+  scanRef("/Root", root);
+  scanNum("/Size", sizeS);
+  scanNum("startxref", prev);
+  scanNum("/XRefStm", xrefStm);
+  {
+    size_t p = 0;
+    while ((p = raw.find("/ID", p)) != std::string::npos) {
+      size_t q = p + 3;
+      while (q < raw.size() && pdfcIsWs((uint8_t)raw[q])) q++;
+      if (q < raw.size() && raw[q] == '[') {
+        size_t c1 = raw.find(']', q);
+        if (c1 != std::string::npos) {
+          size_t r = c1 + 1;
+          while (r < raw.size() && pdfcIsWs((uint8_t)raw[r])) r++;
+          if (r < raw.size() && raw[r] == '[') {
+            size_t c2 = raw.find(']', r);
+            if (c2 != std::string::npos) id = raw.substr(q, c2 + 1 - q);
+          }
+        }
+      }
+      p += 3;
+    }
+  }
+  if (root.empty() || sizeS.empty()) return;
+  long size = atol(sizeS.c_str());
+  auto inStream = [&](size_t i) {
+    for (const auto &r : reps)
+      if (i >= r.a && i < r.end) return true;
+    return false;
+  };
+  std::map<long, size_t> objOld;
+  for (size_t i = 0; i + 3 <= raw.size(); i++) {
+    PdfcObjHeader h;
+    if (!pdfcMatchObjHeader(raw, i, raw.size(), &h)) continue;
+    if (inStream(h.start)) continue;
+    bool before = h.start == 0 || pdfcIsWs((uint8_t)raw[h.start - 1]) ||
+                  raw[h.start - 1] == 62;
+    if (!before) continue;
+    objOld[h.num] = h.start; /* the LAST header wins */
+  }
+  auto deltaBefore = [&](size_t x) {
+    long d = 0;
+    for (const auto &r : reps)
+      if (r.a < x) d += r.delta;
+    return d;
+  };
+  /* when the previous revision is an xref STREAM ( not a classic
+     table ) the new trailer carries /XRefStm so the hybrid readers
+     keep the compressed objects; an original /XRefStm of a hybrid
+     trailer is copied too */
+  std::string xrefStmPart;
+  if (!prev.empty()) {
+    size_t pp = (size_t)atol(prev.c_str());
+    while (pp < raw.size() && pdfcIsWs((uint8_t)raw[pp])) pp++;
+    if (raw.compare(pp, 4, "xref") != 0) xrefStmPart = " /XRefStm " + prev;
+  }
+  if (xrefStmPart.empty() && !xrefStm.empty())
+    xrefStmPart = " /XRefStm " + xrefStm;
+  size_t xrefPos = text.size();
+  std::string buf = text;
+  buf += "xref\n0 " + sizeS + "\n";
+  buf += "0000000000 65535 f \n";
+  char entry[32];
+  for (long i = 1; i < size; i++) {
+    auto it = objOld.find(i);
+    if (it == objOld.end()) {
+      buf += "0000000000 65535 f \n";
+    } else {
+      long off = (long)it->second + deltaBefore(it->second);
+      snprintf(entry, sizeof entry, "%010ld 00000 n \n", off);
+      buf += entry;
+    }
+  }
+  buf += "trailer\n<< /Size " + sizeS + " /Root " + root;
+  if (!id.empty()) buf += " /ID " + id;
+  if (!prev.empty()) buf += " /Prev " + prev;
+  buf += xrefStmPart;
+  buf += " >>\n";
+  char sx[48];
+  snprintf(sx, sizeof sx, "startxref\n%zu\n%%%%EOF\n", xrefPos);
+  buf += sx;
+  text = buf;
+}
+
+void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
+                        const uint8_t *fk, size_t fkLen,
+                        const std::string &raw, std::string &out,
+                        bool &allClear) {
+  std::vector<PdfcRep> reps;
+  allClear = true;
+  size_t pos = 0;
+  while (true) {
+    size_t k = raw.find("stream", pos);
+    if (k == std::string::npos) {
+      out += pdfcBlankEncrypt(raw.substr(pos));
+      break;
+    }
+    if (!pdfcOpensStream(raw, k)) {
+      out += pdfcBlankEncrypt(raw.substr(pos, k + 6 - pos));
+      pos = k + 6;
+      continue;
+    }
+    size_t a = k + 6;
+    bool hadEol = false;
+    if (a < raw.size() && raw[a] == 13) {
+      a++;
+      hadEol = true;
+    }
+    if (a < raw.size() && raw[a] == 10) {
+      a++;
+      hadEol = true;
+    }
+    size_t ws = pdfcObjectStart(raw, k);
+    std::string window = raw.substr(ws, k - ws);
+    PdfcLen lm = pdfcLastDirectLength(window);
+    bool isMeta =
+        !encryptMetadata && window.find("/Metadata") != std::string::npos;
+    size_t contentEnd = 0;
+    bool lenUsable = false;
+    if (lm.found && hadEol) {
+      lenUsable = true;
+      long cand = (long)a + lm.value;
+      if (cand >= 0 && (size_t)cand <= raw.size() &&
+          pdfcAtEndstream(raw, (size_t)cand)) {
+        contentEnd = (size_t)cand;
+      } else {
+        size_t w = raw.find("endstream", a);
+        if (w == std::string::npos) {
+          out += pdfcBlankEncrypt(raw.substr(pos));
+          pos = raw.size();
+          break;
+        }
+        contentEnd = w;
+      }
+    } else if (!lm.found && hadEol) {
+      size_t w = raw.find("endstream", a);
+      if (w == std::string::npos) {
+        out += pdfcBlankEncrypt(raw.substr(pos));
+        pos = raw.size();
+        break;
+      }
+      contentEnd = w;
+      allClear = false;
+    } else {
+      /* a fake 'stream' inside a plain string: not a keyword */
+      out += pdfcBlankEncrypt(raw.substr(pos, k + 6 - pos));
+      pos = k + 6;
+      continue;
+    }
+    if (isMeta) {
+      out += pdfcBlankEncrypt(raw.substr(pos, contentEnd - pos));
+      pos = contentEnd;
+      continue;
+    }
+    size_t clen = contentEnd - a;
+    if (clen == 0 || (pdfcSchemeAes(scheme) && clen < 32)) {
+      /* an empty stream ( or too short for an AES one ) is plain:
+         copied verbatim, it never vetoes the whole file */
+      out += pdfcBlankEncrypt(raw.substr(pos, contentEnd - pos));
+      pos = contentEnd;
+      continue;
+    }
+    std::string header = raw.substr(pos, a - pos);
+    long obj, gen;
+    pdfcObjRefOf(raw, k, &obj, &gen);
+    std::vector<uint8_t> content;
+    int ok = pdfcDecryptAuto(scheme, lengthBytes, fk, fkLen, obj, gen,
+                             (const uint8_t *)raw.data() + a, clen, content);
+    if (ok && lenUsable) {
+      std::string newLen = std::to_string(content.size());
+      int pad = lm.digits - (int)newLen.size();
+      std::string repl = "/Length ";
+      if (pad > 0) repl.append((size_t)pad, ' ');
+      repl += newLen;
+      size_t hp = header.find("/Length");
+      if (hp != std::string::npos) {
+        size_t q = hp + 7;
+        while (q < header.size() && pdfcIsWs((uint8_t)header[q])) q++;
+        size_t de = q;
+        while (q < header.size() && pdfcIsDig((uint8_t)header[q])) q++;
+        if (q > de) header.replace(hp, q - hp, repl);
+      }
+      PdfcRep r;
+      r.a = a;
+      r.end = contentEnd;
+      r.delta = (long)content.size() - (long)clen;
+      reps.push_back(r);
+      out += pdfcBlankEncrypt(header);
+      out.append((const char *)content.data(), content.size());
+    } else {
+      if (lenUsable) allClear = false;
+      out += pdfcBlankEncrypt(raw.substr(pos, contentEnd - pos));
+    }
+    pos = contentEnd;
+  }
+  if (!allClear) {
+    out.assign(raw);
+    return;
+  }
+  long total = 0;
+  for (const auto &r : reps) total += r.delta;
+  if (total != 0) pdfcAppendFreshXref(raw, out, reps);
+}
+
+} /* namespace */
+
 /* ---------------------------------------------------------------- */
 /*  The C exports the Dart FFI wrapper resolves.                      */
 /* ---------------------------------------------------------------- */
@@ -570,3 +1100,27 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
   aesDecryptBlock(ak, in, out);
   return 0;
 }
+
+PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
+                                 const uint8_t *fileKey, size_t fileKeyLen,
+                                 const uint8_t *in, size_t inLen,
+                                 uint8_t **outBuf, size_t *outLen,
+                                 int *allClear) {
+  if (!fileKey || !in || !outBuf || !outLen || !allClear) return -1;
+  if (fileKeyLen == 0 || inLen == 0) return -1;
+  if (scheme < 1 || scheme > 5) return -1;
+  std::string raw((const char *)in, inLen);
+  std::string out;
+  bool clear = false;
+  pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
+                     raw, out, clear);
+  uint8_t *buf = (uint8_t *)malloc(out.size());
+  if (!buf) return -1;
+  memcpy(buf, out.data(), out.size());
+  *outBuf = buf;
+  *outLen = out.size();
+  *allClear = clear ? 1 : 0;
+  return 0;
+}
+
+PDFC_EXPORT void pdfc_free(void *p) { free(p); }
