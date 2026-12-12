@@ -357,5 +357,98 @@ void main() {
       expect(r.allClear, d.allStreamsClear);
       expect(r.bytes, d.bytes);
     });
+    test('S10: /CFM /None routes the streams plain, copied verbatim', () {
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      final o48 = 'ab' * 48;
+      final u48 = 'cd' * 32;
+      final trailer = '\nendstream\nendobj\ntrailer\n'
+          '<< /Size 13 /Root 1 0 R /Encrypt << /Filter /Standard /V 2 /R 3 /Length 40 '
+          '/CF << /StdCF << /CFM /None >> >> /StmF /StdCF /StrF /StdCF '
+          '/O <$o48> /U <$u48> >> >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(trailer),
+      ]);
+      final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
+      expect(r.allStreamsClear, isTrue);
+      final out = latin1.decode(r.bytes);
+      /* the stream is plain already: verbatim, NOT decrypted */
+      expect(out.contains(String.fromCharCodes(h(streamV3))), isTrue);
+      expect(out.split('/Encrypt').length - 1, 0);
+    });
+
+    test('S11: a /Length that counts the EOL before endstream still decrypts', () {
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 81 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
+      final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
+      expect(r.allStreamsClear, isTrue);
+      final out = latin1.decode(r.bytes);
+      expect(out.contains(latin1.decode(h(plainV3))), isTrue);
+      expect(out.contains('/Length 48'), isTrue);
+    });
+
+    test('S12: an object stream (/ObjStm) refuses the whole-file copy', () {
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '15 0 obj\n<< /Type /ObjStm /N 1 /First 8 /Length 0 >>\nstream\n\nendstream\nendobj\n'
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 16 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
+      final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
+      expect(r.allStreamsClear, isFalse);
+      expect(r.bytes, pdf); /* the ORIGINAL bytes come back */
+    });
+
+    test('S13: a /ID in literal strings survives in the appended trailer', () {
+      const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R /ID (abc)(def) >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
+      final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
+      expect(r.allStreamsClear, isTrue);
+      final out = latin1.decode(r.bytes);
+      expect(out.contains(latin1.decode(h(plainV3))), isTrue);
+      expect(out.contains('/ID (abc)(def)'), isTrue);
+    });
+
+    test('S14: a certificate-locked signed file answers its flags', () {
+      final o48 = 'ab' * 48;
+      final u48 = 'cd' * 48;
+      final skel = 'trailer\n<< /Size 13 /Root 1 0 R /ByteRange [0 10 20 30] '
+          '/Encrypt << /Filter /Adobe.PPKLite /V 5 /R 6 /Length 32 /P -3392 '
+          '/CF << /StdCF << /CFM /AESV3 >> >> /StmF /StdCF /StrF /StdCF '
+          '/O <$o48> /U <$u48> /OE <$o48> /UE <$u48> '
+          '/Perms <$o48> >> '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
+      final rep = cryptReportOf(skel, 'whatever');
+      expect(rep, isNotNull);
+      expect(rep!['certificateLocked'], isTrue);
+      expect(rep['filter'], 'Adobe.PPKLite');
+      expect(rep['signed'], isTrue);
+    });
   });
 }

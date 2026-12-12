@@ -600,6 +600,10 @@ Map<String, dynamic> cryptReport(EncryptInfo e, [String? password]) {
     'lengthBits': e.lengthBytes * 8,
     'encryptMetadata': e.encryptMetadata,
     'cfm': e.cfm,
+    'filter': e.filter,
+    /* lot 368: a certificate lock ( Adobe.PubSec / Adobe.PPKLite ) is
+       not a password lock: the panel says so instead of asking one */
+    'certificateLocked': e.filter != 'Standard',
     'userEmpty': userEmpty,
     'userValid': userValid,
     'ownerValid': ownerValid,
@@ -623,7 +627,12 @@ Map<String, dynamic> cryptReport(EncryptInfo e, [String? password]) {
 /// Parses the /Encrypt of one skeleton and answers its report.
 Map<String, dynamic>? cryptReportOf(String skeleton, [String? password]) {
   final e = parseEncrypt(skeleton);
-  return e == null ? null : cryptReport(e, password);
+  if (e == null) return null;
+  final report = cryptReport(e, password);
+  /* lot 368: a signed file answers it; the signature covers the
+     encrypted original, not a decrypted copy */
+  report['signed'] = skeleton.contains('/ByteRange');
+  return report;
 }
 
 /* ---------------------------------------------------------------- *

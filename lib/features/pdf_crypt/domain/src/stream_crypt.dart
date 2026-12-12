@@ -187,6 +187,69 @@ String _blankEncryptSeg(String s) {
   return t;
 }
 
+/// The balanced `<< ... >>` dictionary starting at or after [from]
+/// ( angle brackets nest, a regex would stop at the first `>>` ).
+String? _dictAt(String s, int from) {
+  if (from < 0) return null;
+  var q = from;
+  while (q < s.length && _isPdfWs(s.codeUnitAt(q))) {
+    q++;
+  }
+  if (q + 1 >= s.length || s.codeUnitAt(q) != 60 || s.codeUnitAt(q + 1) != 60) {
+    return null;
+  }
+  var depth = 0;
+  for (var i = q; i + 1 < s.length; i++) {
+    final c = s.codeUnitAt(i);
+    if (c == 60 && s.codeUnitAt(i + 1) == 60) {
+      depth++;
+      i++;
+    } else if (c == 62 && s.codeUnitAt(i + 1) == 62) {
+      depth--;
+      i++;
+      if (depth == 0) return s.substring(q, i + 1);
+    }
+  }
+  return null;
+}
+
+/// The balanced dictionary that follows the PDF name [key] in [s]
+/// ( the key must end at a name boundary: /CF must not match /CFM,
+/// /Encrypt must not match /EncryptMetadata ).
+String? _dictAfterKey(String s, String key) {
+  final m = RegExp(RegExp.escape(key) + r'\b').firstMatch(s);
+  if (m == null) return null;
+  return _dictAt(s, m.end);
+}
+
+/// True when the /Encrypt dictionary routes the streams through a
+/// crypt filter whose /CFM is /None or /Identity ( or a /StmF
+/// /Identity ): the streams are then PLAIN in an encrypted file
+/// ( lot 368 pitfall: decrypting them would corrupt them ).
+bool _streamsPlain(String raw) {
+  String? encDict;
+  final refs =
+      RegExp(r'/Encrypt\s+(\d+)\s+\d+\s+R').allMatches(raw).toList();
+  if (refs.isNotEmpty) {
+    final obj = refs.last.group(1)!;
+    final m = RegExp('(?<![0-9])$obj\\s+0\\s+obj\\b')
+        .firstMatch(raw);
+    encDict = m == null ? null : _dictAt(raw, m.end);
+  } else {
+    encDict = _dictAfterKey(raw, '/Encrypt');
+  }
+  if (encDict == null) return false;
+  final stmF =
+      RegExp(r'/StmF\s*/(\w+)').firstMatch(encDict)?.group(1) ?? 'StdCF';
+  if (stmF == 'Identity' || stmF == 'None') return true;
+  final cf = _dictAfterKey(encDict, '/CF');
+  if (cf == null) return false;
+  final entry = _dictAfterKey(cf, '/$stmF');
+  if (entry == null) return false;
+  final cfm = RegExp(r'/CFM\s*/(\w+)').firstMatch(entry)?.group(1);
+  return cfm == 'None' || cfm == 'Identity';
+}
+
 /// Writes a decrypted copy of [bytes]. On the desktop the C++ core
 /// answers ( pdfc_decrypt_pdf, the mandate of Olivier: all the
 /// cryptography in C++ ); the Dart twin [decryptPdfBytesDart] walks on
@@ -230,6 +293,14 @@ DecryptedPdf decryptPdfBytes(
 DecryptedPdf decryptPdfBytesDart(
     EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
   final raw = latin1.decode(bytes);
+  /* lot 368: an object stream ( /Type /ObjStm ) carries its objects
+     with internal offsets that refer to the CIPHERTEXT layout; a
+     whole-file copy would be inconsistent, the reader decrypts such
+     files itself with the password */
+  if (raw.contains('/ObjStm')) {
+    return DecryptedPdf(bytes, allStreamsClear: false);
+  }
+  final streamsArePlain = _streamsPlain(raw);
   final out = StringBuffer();
   /* ( content start, content end, delta ) of each replaced stream */
   final replacements = <(int, int, int)>[];
@@ -261,7 +332,7 @@ DecryptedPdf decryptPdfBytesDart(
        object; an indirect /Length ( N G R ) is excluded */
     RegExpMatch? lenMatch;
     for (final m in RegExp(
-            r'/Length\s+(\d+)(?!\s+\d+\s+R)')
+            r'/Length\s+(\d+)\b(?!\s+\d+\s+R)')
         .allMatches(window)) {
       lenMatch = m;
     }
@@ -305,18 +376,41 @@ DecryptedPdf decryptPdfBytesDart(
       pos = contentEnd;
       continue;
     }
-    final contentLen = contentEnd - a;
-    if (contentLen == 0 || (_isAesScheme(e.scheme) && contentLen < 32)) {
-      /* an empty stream ( or too short for an AES one ) is plain:
-         copied verbatim, it never vetoes the whole file */
+    var contentLen = contentEnd - a;
+    /* lot 368: a /CFM /None ( or /StmF /Identity ) routes the
+       streams through a PLAIN crypt filter: like an empty stream,
+       copied verbatim, never a veto */
+    if (streamsArePlain ||
+        contentLen == 0 ||
+        (_isAesScheme(e.scheme) && contentLen < 32)) {
       out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
       pos = contentEnd;
       continue;
     }
     var header = raw.substring(pos, a);
     final (objNum, genNum) = _objRefOf(raw, k);
-    final dec = decryptStreamAuto(e, fileKey, objNum, genNum,
+    var dec = decryptStreamAuto(e, fileKey, objNum, genNum,
         Uint8List.fromList(bytes.sublist(a, contentEnd)));
+    var end = contentEnd;
+    /* lot 368: some producers count the EOL before endstream in the
+       /Length: when the decryption refuses, retry without the one or
+       two trailing EOL bytes */
+    if (dec == null && lenUsable) {
+      for (final trim in [1, 2]) {
+        final ce = contentEnd - trim;
+        if (ce <= a) break;
+        final cu = raw.codeUnitAt(ce);
+        if (cu != 10 && cu != 13) break;
+        final d2 = decryptStreamAuto(e, fileKey, objNum, genNum,
+            Uint8List.fromList(bytes.sublist(a, ce)));
+        if (d2 != null) {
+          dec = d2;
+          end = ce;
+          break;
+        }
+      }
+    }
+    contentLen = end - a;
     if (dec != null && lenUsable) {
       final oldLen = lenMatch!.group(1)!;
       final newLen = dec.content.length.toString();
@@ -325,14 +419,14 @@ DecryptedPdf decryptPdfBytesDart(
           ? '/Length @@{' ' * pad}$newLen'
           : '/Length $newLen';
       header = header.replaceFirst(RegExp(r'/Length\s+\d+'), repl);
-      replacements.add((a, contentEnd, dec.content.length - contentLen));
+      replacements.add((a, end, dec.content.length - contentLen));
       out.write(_blankEncryptSeg(header));
       out.write(latin1.decode(dec.content));
     } else {
       if (lenUsable) allClear = false;
       out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
     }
-    pos = contentEnd;
+    pos = end;
   }
   if (!allClear) {
     return DecryptedPdf(bytes, allStreamsClear: false);
@@ -366,8 +460,10 @@ String _appendFreshXref(
   final sizeS = lastGroup(RegExp(r'/Size\s+(\d+)'));
   if (root == null || sizeS == null) return text;
   final size = int.parse(sizeS);
-  final id = lastGroup(
-      RegExp(r'/ID(\s*\[[^\]]*\]\s*\[[^\]]*\])'));
+  /* lot 368: the /ID rides as hex strings [<..> <..>] or as literal
+     strings (..)(..) */
+  final id = lastGroup(RegExp(
+      r'/ID(\s*(?:\[[^\]]*\]\s*\[[^\]]*\]|\([^)]*\)\s*\([^)]*\)))'));
   final prev = lastGroup(RegExp(r'startxref\s+(\d+)'));
   final xrefStmS = lastGroup(RegExp(r'/XRefStm\s+(\d+)'));
   /* the old offsets of the objects: the LAST 'N G obj' of the file

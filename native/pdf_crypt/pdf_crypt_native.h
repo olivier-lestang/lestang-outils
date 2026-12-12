@@ -65,7 +65,13 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
    answers 1 when every stream was cleared ( the copy is written and
    /Encrypt blanked outside the streams ); when one stream resists the
    ORIGINAL bytes come back with *allClear = 0 and /Encrypt left alone
-   ( all or nothing ). Returns 0 on success, -1 on a bad argument. */
+   ( all or nothing ). Lot 368: a file with an object stream (
+   /ObjStm ) answers allClear = 0 with the ORIGINAL bytes ( the
+   internal offsets of an ObjStm refer to the ciphertext layout, a
+   whole-file copy would be inconsistent ), streams routed through
+   a /CFM /None or /Identity filter are copied verbatim, and a
+   /Length that counts the EOL before endstream is retried without
+   it. Returns 0 on success, -1 on a bad argument. */
 PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
                                  const uint8_t *fileKey, size_t fileKeyLen,
                                  const uint8_t *in, size_t inLen,
