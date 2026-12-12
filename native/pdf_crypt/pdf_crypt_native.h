@@ -10,7 +10,9 @@
    Every entry returns 0 on success, -1 on a bad argument ( null
    pointer, a length that is not a multiple of 16 for the AES modes,
    a key of an unsupported size ). No allocation crosses the boundary:
-   the caller hands the input and the output buffers.
+   the caller hands the input and the output buffers. Lot 374: every
+   export body is wrapped in try/catch(...) answering -1, an exception
+   never crosses the C boundary ( it would call std::terminate ).
    SPDX-License-Identifier: MIT. */
 #ifndef LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
 #define LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
@@ -59,6 +61,7 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
    encrypted PDF and writes a decrypted copy into a malloc'd buffer the
    caller releases with pdfc_free. [scheme] is the CryptScheme index of
    the Dart enum ( 1 rc4_40, 2 rc4_128, 3 aes128, 4 aes256R5, 5 aes256R6 ),
+   pinned by test/pdf_crypt_ffi_contrat_test.dart ( lot 374 ),
    [lengthBytes] is the /Length of the crypt filter in bytes ( the RC4
    object-key derivation ), [encryptMetadata] is 0 when /EncryptMetadata
    is false ( the /Metadata stream then stays verbatim ). *allClear
