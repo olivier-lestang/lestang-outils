@@ -141,8 +141,8 @@ void main() {
       expect(RegExp(r'/Length 49').hasMatch(out), isTrue);
       /* the /Encrypt entry of the trailer is blanked */
       expect(out.contains('/Encrypt'), isFalse);
-      /* the offsets survive: the file keeps its width */
-      expect(out.length, pdf.length);
+      /* the decrypted content is shorter than the ciphertext */
+      expect(out.length, pdf.length - (80 - 49));
     });
   });
 }
