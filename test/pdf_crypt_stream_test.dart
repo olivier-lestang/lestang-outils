@@ -450,5 +450,37 @@ void main() {
       expect(rep['filter'], 'Adobe.PPKLite');
       expect(rep['signed'], isTrue);
     });
+
+    test('S15: the C++ stream core answers the Dart twin ( desktop only )', () {
+      final native = nativeDecryptStreamAuto();
+      final nativeKey = nativeObjectKey();
+      if (native == null || nativeKey == null) {
+        return; /* the CI runner carries no native crypt */
+      }
+      final e = info(CryptScheme.aes256R6, 32);
+      final rn = native(
+          e.scheme.index, e.lengthBytes, h(fkV3), 12, 0, h(streamV3));
+      final rd = decryptStreamAutoDart(e, h(fkV3), 12, 0, h(streamV3));
+      expect(rn, isNotNull);
+      expect(rn!.fallbackUsed, isFalse);
+      expect(hex.encode(rn.content), plainV3);
+      expect(hex.encode(rn.content), hex.encode(rd!.content));
+      final e2 = info(CryptScheme.aes256R5, 32);
+      final rp = native(
+          e2.scheme.index, e2.lengthBytes, h(fkPXC), 42, 0, h(streamP));
+      final dp = decryptStreamAutoDart(e2, h(fkPXC), 42, 0, h(streamP));
+      expect(rp, isNotNull);
+      expect(rp!.fallbackUsed, isTrue);
+      expect(rp.fallbackUsed, dp!.fallbackUsed);
+      expect(hex.encode(rp.content), plainP);
+      expect(hex.encode(rp.content), hex.encode(dp.content));
+      expect(
+          hex.encode(
+              nativeKey(e.scheme.index, e.lengthBytes, h(fkV3), 12, 0)),
+          objKeyV3);
+      expect(
+          hex.encode(nativeKey(e.scheme.index, e.lengthBytes, h(fkV3), 12, 0)),
+          hex.encode(objectKeyOfDart(e, h(fkV3), 12, 0)));
+    });
   });
 }

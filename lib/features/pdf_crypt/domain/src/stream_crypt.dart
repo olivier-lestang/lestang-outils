@@ -26,6 +26,17 @@ import '../pdf_crypt.dart';
 /// min( n + 5, 16 ) bytes.
 Uint8List objectKeyOf(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum) {
+  final native = nativeObjectKey();
+  if (native != null) {
+    final k = native(e.scheme.index, e.lengthBytes, fileKey, objNum, genNum);
+    if (k != null) return k;
+  }
+  return objectKeyOfDart(e, fileKey, objNum, genNum);
+}
+
+/// The pure Dart twin of [objectKeyOf].
+Uint8List objectKeyOfDart(
+    EncryptInfo e, Uint8List fileKey, int objNum, int genNum) {
   final tail = Uint8List(5)
     ..[0] = objNum & 0xFF
     ..[1] = (objNum >> 8) & 0xFF
@@ -104,8 +115,23 @@ class DecryptedStream {
 /// the raw file key of an AESV3 file. Null when nothing answers.
 DecryptedStream? decryptStreamAuto(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum, Uint8List raw) {
+  final native = nativeDecryptStreamAuto();
+  if (native != null) {
+    final r = native(
+        e.scheme.index, e.lengthBytes, fileKey, objNum, genNum, raw);
+    if (r != null) {
+      return DecryptedStream(r.content, fallbackUsed: r.fallbackUsed);
+    }
+  }
+  return decryptStreamAutoDart(e, fileKey, objNum, genNum, raw);
+}
+
+/// The pure Dart twin of [decryptStreamAuto]: the standard object
+/// key first, the raw file key of an AESV3 file as the PXC fallback.
+DecryptedStream? decryptStreamAutoDart(
+    EncryptInfo e, Uint8List fileKey, int objNum, int genNum, Uint8List raw) {
   final std = decryptStreamWithKey(
-      e, objectKeyOf(e, fileKey, objNum, genNum), raw);
+      e, objectKeyOfDart(e, fileKey, objNum, genNum), raw);
   if (std != null) return DecryptedStream(std, fallbackUsed: false);
   if (e.scheme == CryptScheme.aes256R5 || e.scheme == CryptScheme.aes256R6) {
     if (fileKey.length == 32) {
