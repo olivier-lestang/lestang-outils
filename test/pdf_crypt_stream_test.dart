@@ -138,11 +138,11 @@ void main() {
       expect(out.contains('Hello PDF stream, this is a secret page content!'),
           isTrue);
       /* the /Length rides the decrypted width, same digits width */
-      expect(RegExp(r'/Length 49').hasMatch(out), isTrue);
+      expect(RegExp(r'/Length 48').hasMatch(out), isTrue);
       /* the /Encrypt entry of the trailer is blanked */
       expect(out.contains('/Encrypt'), isFalse);
       /* the decrypted content is shorter than the ciphertext */
-      expect(out.length, pdf.length - (80 - 49));
+      expect(out.length, pdf.length - (80 - 48));
     });
   });
 }
