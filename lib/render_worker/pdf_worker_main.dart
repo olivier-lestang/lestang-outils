@@ -57,7 +57,12 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
     show scanDocInfo;
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
-    show cryptReportOf, parseEncrypt, fileKeyOf, decryptPdfBytes;
+    show
+        EncryptInfo,
+        cryptReportOf,
+        parseEncrypt,
+        fileKeyOf,
+        decryptPdfBytes;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
@@ -186,6 +191,12 @@ Future<void> runPdfWorker(List<String> args) async {
   await pdfrxFlutterInitialize();
   wlog('pdfium ready');
   final docs = <String, PdfDocument>{};
+  /* lot 372: for a decrypted-in-place sandbox copy, the original
+     ciphertext plus the /Encrypt and the file key, so the
+     signatures command can verify the CMS against the ORIGINAL
+     ( the /ByteRange digest covers the ciphertext, only the
+     /Contents strings are decrypted, see verify_encrypted.dart ) */
+  final encState = <String, (EncryptInfo, Uint8List, Uint8List)>{};
   final inDir = Directory('$workDir/in');
   final outDir = Directory('$workDir/out');
   /* lot 206vingttroisier: a worker that cannot create its folders
@@ -282,6 +293,11 @@ Future<void> runPdfWorker(List<String> args) async {
                  password; otherwise pdfium already refused with the
                  password and the refusal below answers */
               if (res.allStreamsClear) {
+                /* lot 372: keep the original ciphertext before the
+                   in-place rewrite, the signatures of an encrypted
+                   file verify on it ( the /Contents strings get
+                   decrypted at verify time, see verify_encrypted ) */
+                encState[path] = (enc, fk, File(path).readAsBytesSync());
                 File(path).writeAsBytesSync(res.bytes);
                 wlog('lot 367: the sandbox copy of $path was decrypted in '
                     'place ( scheme ${enc.scheme.name} )');
@@ -563,8 +579,20 @@ Future<void> runPdfWorker(List<String> args) async {
            the /Sig objects and checks them ( digest of the
            ByteRange, RSA of the CMS, chain, dates ) */
         final bytes = await File(path).readAsBytes();
-        final raw = readSignaturesRaw(bytes);
-        final infos = verifyPdfSignatures(bytes, raw, trusted: trusted);
+        var raw = readSignaturesRaw(bytes);
+        var digestBytes = bytes;
+        /* lot 372: when the sandbox copy was decrypted in place, the
+           file on disk is the clear copy but the signature covers
+           the ORIGINAL ciphertext: digest the original bytes and
+           decrypt only the /Contents strings of the raw list */
+        final snap = encState[path];
+        if (snap != null) {
+          digestBytes = snap.$3;
+          raw = readSignaturesRaw(digestBytes);
+          raw = decryptSignatureContents(raw, snap.$1, snap.$2);
+        }
+        final infos =
+            verifyPdfSignatures(digestBytes, raw, trusted: trusted);
         return {
           'ok': true,
           'signatures': [for (final s in infos) s.toMap()],
@@ -637,6 +665,7 @@ Future<void> runPdfWorker(List<String> args) async {
     if (cmd == 'close') {
       final path = r['path'];
       final doc = path is String ? docs.remove(path) : null;
+      if (path is String) encState.remove(path);
       doc?.dispose();
       return {'ok': true};
     }

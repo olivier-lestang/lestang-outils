@@ -5,3 +5,4 @@ export 'der.dart';
 export 'x509.dart';
 export 'cms.dart';
 export 'verify.dart';
+export 'verify_encrypted.dart'; /* lot 372: the /Contents decryption of the encrypted files */
