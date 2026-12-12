@@ -1,0 +1,148 @@
+/* The stream decryption tests of the crypt panel ( lot 367 ):
+   the per-object key ( algorithm 3.1 ) and the AES-CBC / RC4
+   decryption pinned on vectors an independent implementation
+   ( node:crypto ) generated, the PXC v2 R5 fallback pinned on its
+   dedicated vector, and the whole-file decrypted copy. No real
+   password rides here.
+   SPDX-License-Identifier: MIT. */
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:convert/convert.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
+
+Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
+
+EncryptInfo info(CryptScheme scheme, int lengthBytes) => EncryptInfo(
+      filter: 'Standard',
+      v: scheme == CryptScheme.aes128 ? 4 : 5,
+      r: scheme == CryptScheme.aes128 ? 4 : 6,
+      p: -3392,
+      lengthBytes: lengthBytes,
+      encryptMetadata: true,
+      cfm: scheme == CryptScheme.aes128 ? 'AESV2' : 'AESV3',
+      stmF: 'StdCF',
+      strF: 'StdCF',
+      u: Uint8List(48),
+      o: Uint8List(48),
+      ue: Uint8List(0),
+      oe: Uint8List(0),
+      perms: Uint8List(0),
+      id0: h('0123456789abcdeffedcba9876543210'),
+      scheme: scheme,
+    );
+
+void main() {
+  /* Vectors of node:crypto: AESV3 fileKey 000102..1f, object 12
+     generation 0, AES-256-CBC( IV at the head, PKCS#7 ). */
+  const fkV3 = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+  const objKeyV3 =
+      '4c996e4025cc549da976089f57a90be6d3b4b8fb8ba0bae680528331c2db5183';
+  const streamV3 =
+      'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
+      '51e78743194b7cf2ff9f80995bad735794adb864907af76a66c744f437705e0cdc307bc2228d996d3d876418141b5306605f3a22a4472c97519f9d70fb33dca0';
+  const plainV3 =
+      '48656c6c6f205044462073747265616d2c2074686973206973206120736563726574207061676520636f6e74656e7421';
+
+  /* AESV2 ( R4 ) and RC4 ( R3 ): fileKey of the R4 vector, object 7
+     generation 3, object key = MD5( fileKey || obj || gen )[:16]. */
+  const fkV2 = '707010458019885b5df41cfea1e224c8';
+  const objKeyV2 = 'a5402672a9afc2aad1578dbb0a9b49e6';
+  const streamV2 =
+      'b0b1b2b3b4b5b6b7b8b9babbbcbdbebf'
+      '4f5965a2f31ae5130654a49eb2dfb8860dbe2cff3039a464bc6c7cba3a261f56';
+  const plainV2 = '41455356322073656372657420636f6e74656e742e';
+  const streamR =
+      '5916e412967b6e1842319954b3eee05c1b4178836be6055938e0e5cd86871da48249ffc6d2';
+  const plainR =
+      '5243342073656372657420636f6e74656e742c206e6f204956206e6f2070616464696e672e';
+
+  /* The PXC v2 R5 trap: the stream was encrypted with the RAW file
+     key, the standard derivation of object 42 refuses it. */
+  const fkPXC = 'b28c9d1dc2fd27ff7ccd935de4ff49a45b0c18d95c5fb040c5777a98aed6ae88';
+  const streamP =
+      'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf'
+      '693aa4f4a7ecfa6869991ee9eece4732f40176abd2f22081cc0a43b2775d406115c14d47a8338b91158a78c42ccedc398341a0678c552ebab36cdd8ce72e37a2';
+  const plainP =
+      '5058432076322066616c6c6261636b20636f6e74656e742c20656e63727970746564207769746820746865207261772066696c65206b65792e';
+
+  group('object key ( algorithm 3.1 )', () {
+    test('AESV3 hashes SHA-256 of fileKey || obj || gen', () {
+      final e = info(CryptScheme.aes256R6, 32);
+      expect(hex.encode(objectKeyOf(e, h(fkV3), 12, 0)), objKeyV3);
+    });
+
+    test('AESV2 and RC4 hash MD5 and keep min( n+5, 16 ) bytes', () {
+      final e = info(CryptScheme.aes128, 16);
+      expect(hex.encode(objectKeyOf(e, h(fkV2), 7, 3)), objKeyV2);
+      final r = info(CryptScheme.rc4_128, 16);
+      expect(hex.encode(objectKeyOf(r, h(fkV2), 7, 3)), objKeyV2);
+    });
+  });
+
+  group('stream decryption', () {
+    test('AESV3: IV at the head, PKCS#7 stripped', () {
+      final e = info(CryptScheme.aes256R6, 32);
+      final d = decryptStreamAuto(e, h(fkV3), 12, 0, h(streamV3));
+      expect(d, isNotNull);
+      expect(d!.fallbackUsed, isFalse);
+      expect(hex.encode(d.content), plainV3);
+    });
+
+    test('AESV2 ( R4 )', () {
+      final e = info(CryptScheme.aes128, 16);
+      final d = decryptStreamAuto(e, h(fkV2), 7, 3, h(streamV2));
+      expect(d, isNotNull);
+      expect(d!.fallbackUsed, isFalse);
+      expect(hex.encode(d.content), plainV2);
+    });
+
+    test('RC4 ( R3 ): the whole stream, no IV no padding', () {
+      final e = info(CryptScheme.rc4_128, 16);
+      final d = decryptStreamAuto(e, h(fkV2), 7, 3, h(streamR));
+      expect(d, isNotNull);
+      expect(hex.encode(d.content), plainR);
+    });
+
+    test('the PXC v2 R5 trap: the standard key refuses, the fallback answers', () {
+      final e = info(CryptScheme.aes256R5, 32);
+      /* the standard derivation of object 42 does not decrypt */
+      final std = decryptStreamWithKey(
+          e, objectKeyOf(e, h(fkPXC), 42, 0), h(streamP));
+      expect(std, isNull);
+      /* the raw file key does, and the auto pass reports it */
+      final d = decryptStreamAuto(e, h(fkPXC), 42, 0, h(streamP));
+      expect(d, isNotNull);
+      expect(d!.fallbackUsed, isTrue);
+      expect(hex.encode(d.content), plainP);
+    });
+  });
+
+  group('whole-file decrypted copy', () {
+    test('decryptPdfBytes clears the streams, rewrites /Length, blanks /Encrypt', () {
+      final e = info(CryptScheme.aes256R6, 32);
+      final head = '%PDF-1.7\n'
+          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 80 >>\nstream\n';
+      final tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(streamV3),
+        ...latin1.encode(tail),
+      ]);
+      final out = latin1.decode(decryptPdfBytes(e, h(fkV3), pdf));
+      /* the stream of object 12 reads in the clear */
+      expect(out.contains('Hello PDF stream, this is a secret page content!'),
+          isTrue);
+      /* the /Length rides the decrypted width, same digits width */
+      expect(RegExp(r'/Length 49').hasMatch(out), isTrue);
+      /* the /Encrypt entry of the trailer is blanked */
+      expect(out.contains('/Encrypt'), isFalse);
+      /* the offsets survive: the file keeps its width */
+      expect(out.length, pdf.length);
+    });
+  });
+}
