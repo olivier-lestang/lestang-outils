@@ -41,6 +41,8 @@ class PdfEditorViewState {
     this.isReadOnly = false,
     this.isFreed = false,
     this.cryptKey = '',
+    this.sigStatus = 'none',
+    this.certified = false,
     required this.interfaceLang,
     this.pageSelected = const [],
     this.comments = const [],
@@ -155,6 +157,14 @@ class PdfEditorViewState {
   /// the lock badge of the status bar translates it.
   final String cryptKey;
 
+  /// Lot 371: the signature status of the open document ( 'none',
+  /// 'valid', 'partial' ): the status bar wears the signed badge.
+  final String sigStatus;
+
+  /// Lot 371: true when the document is locked by a certificate: the
+  /// status bar wears the certified badge.
+  final bool certified;
+
   /// The code of the interface language ( fr, en, zh-Hans ... ):
   /// the language segment of the title bar marks it.
   final String interfaceLang;
@@ -195,6 +205,8 @@ class PdfEditorViewState {
     bool? isReadOnly,
     bool? isFreed,
     String? cryptKey,
+    String? sigStatus,
+    bool? certified,
     String? interfaceLang,
   }) {
     return PdfEditorViewState(
@@ -226,6 +238,8 @@ class PdfEditorViewState {
       isReadOnly: isReadOnly ?? this.isReadOnly,
       isFreed: isFreed ?? this.isFreed,
       cryptKey: cryptKey ?? this.cryptKey,
+      sigStatus: sigStatus ?? this.sigStatus,
+      certified: certified ?? this.certified,
       interfaceLang: interfaceLang ?? this.interfaceLang,
       pageSelected: pageSelected ?? this.pageSelected,
       comments: comments ?? this.comments,

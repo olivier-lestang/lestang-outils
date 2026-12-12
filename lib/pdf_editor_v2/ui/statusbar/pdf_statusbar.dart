@@ -72,6 +72,8 @@ class PdfStatusBar extends StatelessWidget {
                     isReadOnly: s.isReadOnly,
                     isFreed: s.isFreed,
                     cryptKey: s.cryptKey,
+                    sigStatus: s.sigStatus,
+                    certified: s.certified,
                   ),
                   _sep(p),
                   Flexible(

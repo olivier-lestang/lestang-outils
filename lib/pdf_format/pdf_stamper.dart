@@ -1644,6 +1644,24 @@ String _trailerId(Map<String, dynamic> trailer, Uint8List src) {
   return '[ <${_fnvHex(src, 0)}> <${_fnvHex(src, 0x5a17)}> ]';
 }
 
+/* Lot 371: the /ID of an INCREMENTAL save ( the decision of Olivier,
+   12/12 ): the first string keeps the identity of the original file
+   ( ISO 32000-2 7.5.5 ), the SECOND REGENERATES at every save from
+   the moment of the save ( the md5 recipe of the lot 348: the seed
+   and the size of the file ), one answer per save, exactly like
+   Acrobat and Foxit. A file without a pair grows a fresh one hashed
+   from its bytes. */
+String _updateId(Map<String, dynamic> trailer, Uint8List src,
+    String idSeed) {
+  final id = trailer['ID'];
+  final first = (id is List && id.length >= 2 && id[0] is String)
+      ? _hexStr(id[0] as String)
+      : '<${_fnvHex(src, 0)}>';
+  final second =
+      '<${md5.convert(utf8.encode('$idSeed|${src.length}')).toString()}>';
+  return '[ $first $second ]';
+}
+
 /* the dictionary of one object back to the syntax of the file: the
    parser only reads what the writer writes back, the streams stay
    behind their references */
@@ -1836,6 +1854,11 @@ Map<String, dynamic>? readInfoDict(Uint8List src) {
 /// new object behind the highest number of the file, the same
 /// seat rule as the annotations, the sections of the annots
 /// keep chaining under it.
+/// The incremental save of the /Info ( lot 324, lot 371 ): the
+/// original bytes never move, the new dictionary lands as a new
+/// object at the end of the file, the trailer carries /Prev and a
+/// second /ID regenerated from [modDate]. This is the save a signed
+/// or certified file accepts ( the decision of Olivier, 12/12 ).
 Uint8List stampSaveInfo(Uint8List src, String modDate) {
   try {
     final pdf = _Pdf.parse(src);
@@ -1867,7 +1890,9 @@ Uint8List stampSaveInfo(Uint8List src, String modDate) {
     buf.write('${at.toString().padLeft(10, '0')} 00000 n \n');
     buf.write('trailer\n<< /Size $size '
         '/Root ${_writeValue(pdf.trailer['Root'])}');
-    buf.write(' /ID ${_trailerId(pdf.trailer, src)} /Info $num 0 R');
+    /* lot 371: the incremental save regenerates the second /ID at
+       every save ( the first keeps the identity of the original ) */
+    buf.write(' /ID ${_updateId(pdf.trailer, src, modDate)} /Info $num 0 R');
     buf.write(' /Prev ${pdf.lastXrefOffset} >>\n');
     buf.write('startxref\n$xrefAt\n%%EOF\n');
     out.add(utf8.encode(buf.toString()));

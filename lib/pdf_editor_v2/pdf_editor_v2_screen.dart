@@ -54,8 +54,11 @@ import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_protocol.dart'
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_text.dart'
     show ocrKeepConfident, ocrPageText;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
-    show readPageOrigins, readPageRotations, saveRewriteTask,
-        stampAnnotsSaveTask;
+    show readPageOrigins, readPageRotations, readSignaturesRaw,
+        saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
+
+import 'package:lestang_outils/pdf_editor_v2/model/signature_status.dart'
+    show needsIncrementalSave, sigStatusOf;
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
     show PdfFontException, PdfTtfFont, PdfTextEncoder, pdfCp1252;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'
@@ -144,6 +147,16 @@ class _V2Doc {
   /// the permissions, the open mode ), null when the file carries
   /// no readable /Encrypt. The password never rides it.
   Map<String, dynamic>? crypt;
+
+  /// Lot 371: the signature status of the open document ( 'none',
+  /// 'valid', 'partial' ), read on the ORIGINAL bytes: an encrypted
+  /// file verifies its signature on the encrypted original, the
+  /// decrypted sandbox copy breaks the ByteRange.
+  String sigStatus = 'none';
+
+  /// Lot 371: true when the file is locked by a certificate (
+  /// Adobe.PubSec / PPKLite ): the crypt report answers it.
+  bool certified = false;
 
   /// Lot 354: the original refuses its write today ( a lock, an
   /// attribute, a permission ), the status bar answers its read
@@ -680,6 +693,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           lock: lock,
           crypt: wdoc.crypt,
           author: _author);
+      /* lot 371: the signature facts of the open document, read on
+         the original bytes; a certified file answers its crypt
+         report */
+      doc.sigStatus = await _sigFactsOf(client, path);
+      final cryptReport = wdoc.crypt;
+      doc.certified =
+          cryptReport != null && cryptReport['certificateLocked'] == true;
       /* lot 332: the state of the open lands as the base of the
          unified history, every op the marks store lands pushes
          its step after itself */
@@ -805,6 +825,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
           lock: lock,
           crypt: wdoc.crypt,
           author: _author);
+      /* lot 371: the reloaded document reads its signature facts
+         again on the original bytes */
+      fresh.sigStatus = await _sigFactsOf(client, d.path);
+      final cryptReport = wdoc.crypt;
+      fresh.certified =
+          cryptReport != null && cryptReport['certificateLocked'] == true;
       fresh.currentPage =
           d.currentPage.clamp(1, wdoc.pageCount);
       fresh.marks.onOp = () =>
@@ -1381,9 +1407,23 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        ride a COMPLETE rewrite ( the choice of the 10/12 ): one
        xref stream answers, no /Prev chain, the second /ID
        regenerates at every save, the history of the incremental
-       layers of the source drops away */
-    final saved = await compute(
-        saveRewriteTask, (bytes, pdfAnnotDateTz(DateTime.now())));
+       layers of the source drops away. Lot 371 ( the decision of
+       Olivier, 12/12 ): a SIGNED or CERTIFIED file only accepts an
+       INCREMENTAL save here ( append-only, /Prev, the second /ID
+       regenerates ): the signature of the original never breaks */
+    final dateTz = pdfAnnotDateTz(DateTime.now());
+    final incremental = needsIncrementalSave(d.sigStatus, d.certified);
+    final saved = incremental
+        ? await compute(stampSaveInfoTask, (bytes, dateTz))
+        : await compute(saveRewriteTask, (bytes, dateTz));
+    if (incremental) {
+      pdfViewLog('v2 save incremental ( signed/certified ): ${d.path}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(widget.translator('pdf-save-incremental'))));
+      }
+    }
+
     await _saveBytes('$base.pdf', saved, adoptName: true, follow: true);
   }
 
@@ -1697,6 +1737,18 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
               sigs == 0
                   ? t('pdf-sig-none')
                   : '${t('pdf-sig-title')}: $sigs',
+              /* lot 371: the explicit status of the document ( the
+                 decision of Olivier, 12/12 ): signed valid or
+                 partial, certified, and the warning of an
+                 encrypted signed file ( its decrypted copy breaks
+                 the ByteRange ) */
+              if (d.sigStatus == 'valid') t('pdf-sig-valid'),
+              if (d.sigStatus == 'partial') t('pdf-sig-partial'),
+              if (d.certified) t('pdf-sig-certified'),
+              if (crypt != null && d.sigStatus != 'none')
+                t('pdf-sig-encrypted-warn'),
+              if (d.sigStatus != 'none' || d.certified)
+                t('pdf-save-incremental'),
             ];
             return ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -1722,6 +1774,23 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         await client.docInfoRaw(path) ?? <String, dynamic>{};
     final sigs = await client.signatures(path);
     return (info, sigs.length);
+  }
+
+  /// Lot 371: the signature status of [path], read on the ORIGINAL
+  /// bytes ( the raw /ByteRange seats of the skeleton ) crossed with
+  /// the cryptographic verdicts of the worker. The decrypted sandbox
+  /// copy would break the ByteRange of an encrypted signed file.
+  Future<String> _sigFactsOf(PdfRenderClient? client, String path) async {
+    if (client == null) return 'none';
+    try {
+      final src = await File(path).readAsBytes();
+      final rawSigs = readSignaturesRaw(src);
+      final infos = await client.signatures(path);
+      return sigStatusOf(
+          rawSigs, src.length, [for (final i in infos) i.valid]);
+    } catch (_) {
+      return 'none';
+    }
   }
 
   /// Lot 367: the l10n key of the crypt scheme of [d], '' when the
@@ -1809,13 +1878,27 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        history flattened away. The task answers the original bytes
        when the file resists ( encrypted, broken ), the save then
        keeps what it read. */
-    /* lot 348: the annotated copy rides the complete rewrite of
-       the save: the signature of the lot 324 lands first ( in
-       memory ), the rewrite of the lot 300 flattens every layer
-       behind it, one xref stream answers, no /Prev chain, and
-       the second /ID regenerates at every save */
-    bytes = await compute(
-        saveRewriteTask, (bytes, pdfAnnotDateTz(DateTime.now())));
+    /* lot 348: the annotated copy of a PLAIN file rides the
+       complete rewrite of the save: the signature of the lot 324
+       lands first ( in memory ), the rewrite of the lot 300 flattens
+       every layer behind it, one xref stream answers, no /Prev
+       chain, and the second /ID regenerates at every save. Lot 371
+       ( the decision of Olivier, 12/12 ): a SIGNED or CERTIFIED
+       file only accepts the INCREMENTAL save here too, the
+       signature rides the annotated copy unbroken */
+    final dateTz = pdfAnnotDateTz(DateTime.now());
+    final incremental = needsIncrementalSave(d.sigStatus, d.certified);
+    bytes = incremental
+        ? await compute(stampSaveInfoTask, (bytes, dateTz))
+        : await compute(saveRewriteTask, (bytes, dateTz));
+    if (incremental) {
+      pdfViewLog('v2 export annotated incremental ( signed/certified )'
+          ': ${d.path}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(widget.translator('pdf-save-incremental'))));
+      }
+    }
     final name =
         '${d.name}-${t('pdf-pages-annotated')}.pdf';
     await _saveBytes(name, bytes);
@@ -2189,6 +2272,8 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       isReadOnly: d?.readOnly ?? false,
       isFreed: d != null && d.readOnly && d.freed,
       cryptKey: _cryptKeyOf(d),
+      sigStatus: d?.sigStatus ?? 'none',
+      certified: d?.certified ?? false,
       interfaceLang: widget.translator.language,
     );
   }

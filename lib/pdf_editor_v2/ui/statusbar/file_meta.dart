@@ -21,6 +21,8 @@ class FileMeta extends StatelessWidget {
     required this.isReadOnly,
     required this.isFreed,
     this.cryptKey = '',
+    this.sigStatus = 'none',
+    this.certified = false,
   });
 
   final Translator translator;
@@ -41,6 +43,15 @@ class FileMeta extends StatelessWidget {
   /// is plain or the scheme is unknown ): the badge translates it
   /// instead of the generic protected word.
   final String cryptKey;
+
+  /// Lot 371: the signature status of the open document ( 'none',
+  /// 'valid', 'partial' ): the signed badge rides beside the lock,
+  /// green when valid, amber on a partial coverage.
+  final String sigStatus;
+
+  /// Lot 371: true when the document is locked by a certificate: the
+  /// certified badge rides beside the signed one.
+  final bool certified;
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +144,51 @@ class FileMeta extends StatelessWidget {
                   style: statusText(palette)),
             ]),
           ),
+        ),
+      /* lot 371: the explicit status badges ( the decision of
+         Olivier, 12/12 ): signed ( green valid, amber partial )
+         then certified, beside the protection badge */
+      if (sigStatus == 'valid' || sigStatus == 'partial')
+        const SizedBox(width: 10),
+      if (sigStatus == 'valid' || sigStatus == 'partial')
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(4),
+            color: sigStatus == 'valid'
+                ? palette.accentSoft
+                : const Color(0xFFFFF3CD),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(
+                sigStatus == 'valid'
+                    ? Icons.verified_outlined
+                    : Icons.warning_amber_outlined,
+                size: kStatusIcon,
+                color: palette.text2),
+            const SizedBox(width: 4),
+            Text(
+                translator(sigStatus == 'valid'
+                    ? 'pdf-sig-valid'
+                    : 'pdf-sig-partial'),
+                style: statusText(palette)),
+          ]),
+        ),
+      if (certified) const SizedBox(width: 10),
+      if (certified)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(4),
+            color: palette.accentSoft,
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.workspace_premium_outlined,
+                size: kStatusIcon, color: palette.text2),
+            const SizedBox(width: 4),
+            Text(translator('pdf-sig-certified'),
+                style: statusText(palette)),
+          ]),
         ),
     ]);
   }
