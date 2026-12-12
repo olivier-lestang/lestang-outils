@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Brand guidelines - Lestang Outils</title>
+<style>
+  :root {
+    --ink: #24292f;
+    --muted: #6b7280;
+    --line: #e3e6eb;
+    --bg: #f5f6f8;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); line-height: 1.5; padding: 32px 20px 64px;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  /* language toggle: a hidden checkbox + its label, pure CSS so it works
+     even where inline scripts are blocked ( canvas iframes ) */
+  .lang-toggle-check { position: fixed; top: 0; right: 0; width: 1px; height: 1px; opacity: 0; }
+  .lang-toggle { position: fixed; top: 16px; right: 16px; z-index: 10; cursor: pointer; user-select: none;
+    padding: 8px 16px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 13px;
+    background: linear-gradient(120deg, #d21339, #3b82f6);
+    box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .fr { display: none; }
+  #langToggle:checked ~ .lang-toggle .en { display: none; }
+  #langToggle:checked ~ .lang-toggle .fr { display: inline; }
+  #langToggle:checked ~ .wrap .en { display: none; }
+  #langToggle:checked ~ .wrap .fr { display: inline; }
+  header.hero { border-radius: 18px; padding: 36px 40px; color: #fff; margin-bottom: 28px;
+    background: linear-gradient(120deg, #d21339 0%, #3b82f6 100%); }
+  header.hero h1 { font-size: 30px; font-weight: 700; }
+  header.hero p { margin-top: 8px; opacity: .92; font-size: 15px; max-width: 80ch; }
+  header.hero code { background: rgba(255,255,255,.22); color: #fff; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 28px 32px; margin-bottom: 24px; }
+  h2 { font-size: 21px; font-weight: 700; margin-bottom: 6px; }
+  h2 .tag { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 8px; }
+  h3 { font-size: 15px; font-weight: 700; margin: 24px 0 10px; }
+  h3:first-of-type { margin-top: 0; }
+  .lead { color: var(--muted); font-size: 14px; margin-bottom: 18px; max-width: 95ch; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td .dot { display: inline-block; width: 15px; height: 15px; border-radius: 5px; border: 1px solid rgba(0,0,0,.15); vertical-align: -3px; margin: 0 6px 0 0; }
+  td .hex { color: var(--muted); font-family: ui-monospace, monospace; font-size: 12px; }
+  code { font-family: ui-monospace, monospace; font-size: 12px; background: #e7e9ee; color: #1f2430; padding: 1px 5px; border-radius: 5px; }
+  td code { background: #eef0f4; }
+  .usage { color: var(--muted); font-size: 12px; }
+  /* swatch chip of the brand tables: dot on top, key and hex under it */
+  .sw { display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
+    margin: 3px 12px 3px 0; padding: 7px 9px 6px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fafbfc; vertical-align: top; }
+  .sw .dot { display: inline-block; width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); }
+  .sw code { background: none; padding: 0; font-size: 10px; }
+  .sw .hex { color: var(--muted); font-family: ui-monospace, monospace; font-size: 10px; }
+  .grid { display: grid; gap: 14px; }
+  .grid.cols-2 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 860px) { .grid.cols-2 { grid-template-columns: 1fr; } }
+  .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 860px) { .rules { grid-template-columns: 1fr; } }
+  .rule { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .rule b { display: block; font-size: 13px; margin-bottom: 4px; }
+  .rule > span { font-size: 13px; color: var(--muted); }
+  .typo td:first-child { font-family: ui-monospace, monospace; font-size: 12px; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<input type="checkbox" id="langToggle" class="lang-toggle-check" />
+<label for="langToggle" class="lang-toggle"><span class="en">Français</span><span class="fr">English</span></label>
+<div class="wrap">
+
+  <header class="hero">
+    <h1><span class="en">Brand guidelines - Lestang Outils</span><span class="fr">Charte graphique - Lestang Outils</span></h1>
+    <p><span class="en">Two windows, two colour roles: the PDF editor in red, the tools window in blue. Every hexadecimal value lives in one file, <code>lib/views/palette.dart</code>, read everywhere via <code>Color(kXxx)</code>. The colours come in three tiers: brand colors and grayscale in Apple style ( one row per color, its shades on the same row, the key under each swatch ), then a system-colors table ( semantic role, light and dark columns ), then token tables where the key leads and the hex stays in the cell.</span><span class="fr">Deux fenetres, deux roles de couleur : l'editeur de PDF en rouge, la fenetre des outils en bleu. Toutes les valeurs hexadecimales vivent dans un seul fichier, <code>lib/views/palette.dart</code>, lu partout via <code>Color(kXxx)</code>. Les couleurs sont presentees en trois niveaux : couleurs de marque et nuances de gris facon Apple ( une rangee par couleur, ses declinaisons sur la meme rangee, la cle sous chaque pastille ), puis un tableau de couleurs systeme ( role semantique, colonnes clair et sombre ), puis des tableaux de tokens ou la cle mene et le hex reste dans la cellule.</span></p>
+  </header>
+
+  <section>
+    <h2><span class="en">Brand colors</span><span class="fr">Couleurs de marque</span> <span class="tag">Apple style - <span class="en">one row per color, its shades on the same row, the key under each swatch</span><span class="fr">une rangee par couleur, ses declinaisons sur la meme rangee, la cle sous chaque pastille</span></span></h2>
+    <p class="lead"><span class="en">The brand colors and the grayscale, laid out like the color pages of the Apple HIG: one table for the colors, one for the grayscale. On each row of the first table the shades of the color sit side by side, and every swatch carries its key, the one the Dart files reuse as <code>Color(kXxx)</code> from <code>lib/views/palette.dart</code>.</span><span class="fr">Les couleurs de marque et les nuances de gris, presentees comme les pages couleur du HIG d'Apple : un tableau pour les couleurs, un pour les nuances de gris. Sur chaque rangee du premier tableau, les declinaisons de la couleur sont cote a cote, et chaque pastille porte sa cle, celle que les fichiers Dart reutilisent via <code>Color(kXxx)</code> depuis <code>lib/views/palette.dart</code>.</span></p>
+
+    <h3><span class="en">Colors</span><span class="fr">Couleurs</span></h3>
+    <table>
+      <tr><th><span class="en">Color</span><span class="fr">Couleur</span></th><th><span class="en">Base key</span><span class="fr">Cle de base</span></th><th><span class="en">Shades, same row</span><span class="fr">Declinaisons, meme rangee</span></th></tr>
+      <tr>
+        <td><b><span class="en">Editor red</span><span class="fr">Rouge editeur</span></b><br /><span class="usage"><span class="en">PDF window accent</span><span class="fr">accent de la fenetre PDF</span></span></td>
+        <td><code>kRedPrimary</code></td>
+        <td>
+          <span class="sw"><span class="dot" style="background:#d21339"></span><code>kRedPrimary</code><span class="hex">#D21339</span></span>
+          <span class="sw"><span class="dot" style="background:#a9102e"></span><code>kRedHover</code><span class="hex">#A9102E</span></span>
+          <span class="sw"><span class="dot" style="background:#fdeef2"></span><code>kRedSoft</code><span class="hex">#FDEEF2</span></span>
+          <span class="sw"><span class="dot" style="background:#f2ccd5"></span><code>kRedBorder</code><span class="hex">#F2CCD5</span></span>
+          <span class="sw"><span class="dot" style="background:#ff6b8a"></span><code>kRedOnDark</code><span class="hex">#FF6B8A</span></span>
+          <span class="sw"><span class="dot" style="background:#4a2833"></span><code>kRedSoftDark</code><span class="hex">#4A2833</span></span>
+          <span class="sw"><span class="dot" style="background:#6d4050"></span><code>kRedBorderDark</code><span class="hex">#6D4050</span></span>
+          <span class="sw"><span class="dot" style="background:#14fa5252"></span><code>kRedWash</code><span class="hex">#14FA5252</span></span>
+          <span class="sw"><span class="dot" style="background:#80fa5252"></span><code>kRedDim</code><span class="hex">#80FA5252</span></span>
+          <span class="sw"><span class="dot" style="background:#ff9d97"></span><code>kRedText</code><span class="hex">#FF9D97</span></span>
+          <span class="sw"><span class="dot" style="background:#c92a2a"></span><code>kRedDelete</code><span class="hex">#C92A2A</span></span>
+        </td>
+      </tr>
+      <tr>
+        <td><b><span class="en">Tools blue</span><span class="fr">Bleu outils</span></b><br /><span class="usage"><span class="en">tools window accent</span><span class="fr">accent de la fenetre outils</span></span></td>
+        <td><code>kBlue500</code></td>
+        <td>
+          <span class="sw"><span class="dot" style="background:#2563eb"></span><code>kBlue700</code><span class="hex">#2563EB</span></span>
+          <span class="sw"><span class="dot" style="background:#3b82f6"></span><code>kBlue500</code><span class="hex">#3B82F6</span></span>
+          <span class="sw"><span class="dot" style="background:#60a5fa"></span><code>kBlue400</code><span class="hex">#60A5FA</span></span>
+          <span class="sw"><span class="dot" style="background:#93c5fd"></span><code>kBlue300</code><span class="hex">#93C5FD</span></span>
+          <span class="sw"><span class="dot" style="background:#dbeafe"></span><code>kBlueSoft1</code><span class="hex">#DBEAFE</span></span>
+          <span class="sw"><span class="dot" style="background:#bfdbfe"></span><code>kBlueSoft2</code><span class="hex">#BFDBFE</span></span>
+          <span class="sw"><span class="dot" style="background:#4038bdf8"></span><code>kBlueRing</code><span class="hex">#4038BDF8</span></span>
+          <span class="sw"><span class="dot" style="background:#733b82f6"></span><code>kBlueWash</code><span class="hex">#733B82F6</span></span>
+        </td>
+      </tr>
+      <tr>
+        <td><b><span class="en">Amber</span><span class="fr">Ambre</span></b><br /><span class="usage"><span class="en">warnings, move mode</span><span class="fr">avertissements, mode deplacement</span></span></td>
+        <td><code>kAmber</code></td>
+        <td>
+          <span class="sw"><span class="dot" style="background:#f59e0b"></span><code>kAmber</code><span class="hex">#F59E0B</span></span>
+          <span class="sw"><span class="dot" style="background:#24ffd25e"></span><code>kAmberSoft</code><span class="hex">#24FFD25E</span></span>
+          <span class="sw"><span class="dot" style="background:#ccffd25e"></span><code>kAmberBorder</code><span class="hex">#CCFFD25E</span></span>
+        </td>
+      </tr>
+      <tr>
+        <td><b><span class="en">Green</span><span class="fr">Vert</span></b><br /><span class="usage"><span class="en">toggle on</span><span class="fr">interrupteur allume</span></span></td>
+        <td><code>kGreen</code></td>
+        <td>
+          <span class="sw"><span class="dot" style="background:#3ed461"></span><code>kGreen</code><span class="hex">#3ED461</span></span>
+          <span class="sw"><span class="dot" style="background:#2db150"></span><code>kGreenDark</code><span class="hex">#2DB150</span></span>
+          <span class="sw"><span class="dot" style="background:#59268a42"></span><code>kGreenRim</code><span class="hex">#59268A42</span></span>
+        </td>
+      </tr>
+      <tr>
+        <td><b><span class="en">Annotation marks</span><span class="fr">Pastilles d'annotation</span></b><br /><span class="usage"><span class="en">format bar swatches</span><span class="fr">pastilles de la barre de format</span></span></td>
+        <td><code>kMarkRed</code></td>
+        <td>
+          <span class="sw"><span class="dot" style="background:#dc2626"></span><code>kMarkRed</code><span class="hex">#DC2626</span></span>
+          <span class="sw"><span class="dot" style="background:#16a34a"></span><code>kMarkGreen</code><span class="hex">#16A34A</span></span>
+          <span class="sw"><span class="dot" style="background:#ea580c"></span><code>kMarkOrange</code><span class="hex">#EA580C</span></span>
+          <span class="sw"><span class="dot" style="background:#7c3aed"></span><code>kMarkPurple</code><span class="hex">#7C3AED</span></span>
+          <span class="sw"><span class="dot" style="background:#111827"></span><code>kMarkInk</code><span class="hex">#111827</span></span>
+        </td>
+      </tr>
+    </table>
+
+    <h3><span class="en">Grayscale</span><span class="fr">Nuances de gris</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Swatch</span><span class="fr">Pastille</span></th><th><span class="en">Hex</span><span class="fr">Hex</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>kWhite</code></td><td><span class="dot" style="background:#ffffff"></span></td><td class="hex">#FFFFFF</td><td class="usage"><span class="en">light chrome</span><span class="fr">chrome clair</span></td></tr>
+      <tr><td><code>kInk</code></td><td><span class="dot" style="background:#24292f"></span></td><td class="hex">#24292F</td><td class="usage"><span class="en">main text</span><span class="fr">texte principal</span></td></tr>
+      <tr><td><code>kInk2</code></td><td><span class="dot" style="background:#374151"></span></td><td class="hex">#374151</td><td class="usage"><span class="en">secondary text</span><span class="fr">texte secondaire</span></td></tr>
+      <tr><td><code>kInkMuted</code></td><td><span class="dot" style="background:#6b7280"></span></td><td class="hex">#6B7280</td><td class="usage"><span class="en">muted text</span><span class="fr">texte estompe</span></td></tr>
+      <tr><td><code>kHint</code></td><td><span class="dot" style="background:#9ca3af"></span></td><td class="hex">#9CA3AF</td><td class="usage"><span class="en">placeholders</span><span class="fr">champs de saisie</span></td></tr>
+      <tr><td><code>kSlate</code></td><td><span class="dot" style="background:#64748b"></span></td><td class="hex">#64748B</td><td class="usage"><span class="en">panel headers</span><span class="fr">en-tetes du panneau</span></td></tr>
+      <tr><td><code>kSlateDark</code></td><td><span class="dot" style="background:#495057"></span></td><td class="hex">#495057</td><td class="usage"><span class="en">dark status bar</span><span class="fr">barre d'etat sombre</span></td></tr>
+      <tr><td><code>kChromeDark</code></td><td><span class="dot" style="background:#232a34"></span></td><td class="hex">#232A34</td><td class="usage"><span class="en">dark chrome</span><span class="fr">chrome sombre</span></td></tr>
+      <tr><td><code>kStripLight</code></td><td><span class="dot" style="background:#eceef2"></span></td><td class="hex">#ECEEF2</td><td class="usage"><span class="en">light strips</span><span class="fr">bandes claires</span></td></tr>
+      <tr><td><code>kStripDark</code></td><td><span class="dot" style="background:#1b2129"></span></td><td class="hex">#1B2129</td><td class="usage"><span class="en">dark strips</span><span class="fr">bandes sombres</span></td></tr>
+      <tr><td><code>kHoverLight</code></td><td><span class="dot" style="background:#e2e6ec"></span></td><td class="hex">#E2E6EC</td><td class="usage"><span class="en">light hover</span><span class="fr">survol clair</span></td></tr>
+      <tr><td><code>kHoverDark</code></td><td><span class="dot" style="background:#2d3743"></span></td><td class="hex">#2D3743</td><td class="usage"><span class="en">dark hover</span><span class="fr">survol sombre</span></td></tr>
+      <tr><td><code>kBorderLight</code></td><td><span class="dot" style="background:#e3e6eb"></span></td><td class="hex">#E3E6EB</td><td class="usage"><span class="en">light borders</span><span class="fr">bordures claires</span></td></tr>
+      <tr><td><code>kBorderDark</code></td><td><span class="dot" style="background:#3a4350"></span></td><td class="hex">#3A4350</td><td class="usage"><span class="en">dark borders</span><span class="fr">bordures sombres</span></td></tr>
+      <tr><td><code>kBorderStrongLight</code></td><td><span class="dot" style="background:#d4d8de"></span></td><td class="hex">#D4D8DE</td><td class="usage"><span class="en">strong light borders</span><span class="fr">bordures fortes claires</span></td></tr>
+      <tr><td><code>kBorderStrongDark</code></td><td><span class="dot" style="background:#2c3440"></span></td><td class="hex">#2C3440</td><td class="usage"><span class="en">strong dark borders</span><span class="fr">bordures fortes sombres</span></td></tr>
+      <tr><td><code>kCanvas</code></td><td><span class="dot" style="background:#525659"></span></td><td class="hex">#525659</td><td class="usage"><span class="en">document workspace</span><span class="fr">espace du document</span></td></tr>
+      <tr><td><code>kCardLight</code></td><td><span class="dot" style="background:#f1f3f5"></span></td><td class="hex">#F1F3F5</td><td class="usage"><span class="en">light cards</span><span class="fr">cartes claires</span></td></tr>
+      <tr><td><code>kCardDark</code></td><td><span class="dot" style="background:#212529"></span></td><td class="hex">#212529</td><td class="usage"><span class="en">dark cards</span><span class="fr">cartes sombres</span></td></tr>
+      <tr><td><code>kBlack</code></td><td><span class="dot" style="background:#000000"></span></td><td class="hex">#000000</td><td class="usage"><span class="en">redaction masks</span><span class="fr">masques de redaction</span></td></tr>
+      <tr><td><code>kBlack66</code></td><td><span class="dot" style="background:#66000000"></span></td><td class="hex">#66000000</td><td class="usage"><span class="en">shadow 66%</span><span class="fr">ombre 66%</span></td></tr>
+      <tr><td><code>kBlack40</code></td><td><span class="dot" style="background:#40000000"></span></td><td class="hex">#40000000</td><td class="usage"><span class="en">shadow 40%</span><span class="fr">ombre 40%</span></td></tr>
+      <tr><td><code>kBlack33</code></td><td><span class="dot" style="background:#33000000"></span></td><td class="hex">#33000000</td><td class="usage"><span class="en">shadow 33%</span><span class="fr">ombre 33%</span></td></tr>
+      <tr><td><code>kBlack26</code></td><td><span class="dot" style="background:#26000000"></span></td><td class="hex">#26000000</td><td class="usage"><span class="en">shadow 26%</span><span class="fr">ombre 26%</span></td></tr>
+      <tr><td><code>kWhite12</code></td><td><span class="dot" style="background:#12ffffff"></span></td><td class="hex">#12FFFFFF</td><td class="usage"><span class="en">glass edge 12%</span><span class="fr">bord du verre 12%</span></td></tr>
+      <tr><td><code>kWhite24</code></td><td><span class="dot" style="background:#24ffffff"></span></td><td class="hex">#24FFFFFF</td><td class="usage"><span class="en">select fill 24%</span><span class="fr">remplissage select 24%</span></td></tr>
+      <tr><td><code>kWhite47</code></td><td><span class="dot" style="background:#47ffffff"></span></td><td class="hex">#47FFFFFF</td><td class="usage"><span class="en">engine button 47%</span><span class="fr">bouton moteur 47%</span></td></tr>
+      <tr><td><code>kWhiteCC</code></td><td><span class="dot" style="background:#ccffffff"></span></td><td class="hex">#CCFFFFFF</td><td class="usage"><span class="en">dropdown 88%</span><span class="fr">liste deroulante 88%</span></td></tr>
+      <tr><td><code>kGray40</code></td><td><span class="dot" style="background:#40808080"></span></td><td class="hex">#40808080</td><td class="usage"><span class="en">pill off 40%</span><span class="fr">pastille éteinte 40%</span></td></tr>
+      <tr><td><code>kGray66</code></td><td><span class="dot" style="background:#66808080"></span></td><td class="hex">#66808080</td><td class="usage"><span class="en">pill rim 66%</span><span class="fr">bord de pastille 66%</span></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2><span class="en">System colors</span><span class="fr">Couleurs systeme</span> <span class="tag">Apple HIG style - <span class="en">role, light, dark</span><span class="fr">role, clair, sombre</span></span></h2>
+    <p class="lead"><span class="en">One row per semantic role, like the system-color tables of the Apple HIG; the cells carry the constant of <code>palette.dart</code> with its swatch and hex.</span><span class="fr">Une ligne par role semantique, comme les tableaux de couleurs systeme du HIG d'Apple ; les cellules portent la constante de <code>palette.dart</code> avec sa pastille et son hex.</span></p>
+    <table>
+      <tr><th><span class="en">Role</span><span class="fr">Role</span></th><th><span class="en">Light</span><span class="fr">Clair</span></th><th><span class="en">Dark</span><span class="fr">Sombre</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><span class="en">Label</span><span class="fr">Label</span></td><td><code>kInk</code> <span class="dot" style="background:#24292f"></span><span class="hex">#24292F</span></td><td><code>kInkOnDark</code> <span class="dot" style="background:#dfe4ea"></span><span class="hex">#DFE4EA</span></td><td class="usage"><span class="en">main text</span><span class="fr">texte principal</span></td></tr>
+      <tr><td><span class="en">Secondary label</span><span class="fr">Label secondaire</span></td><td><code>kInk2</code> <span class="dot" style="background:#374151"></span><span class="hex">#374151</span></td><td><code>kInk2OnDark</code> <span class="dot" style="background:#cfd6de"></span><span class="hex">#CFD6DE</span></td><td class="usage"><span class="en">secondary text</span><span class="fr">texte secondaire</span></td></tr>
+      <tr><td><span class="en">Tertiary label</span><span class="fr">Label estompe</span></td><td><code>kInkMuted</code> <span class="dot" style="background:#6b7280"></span><span class="hex">#6B7280</span></td><td><code>kInkMutedOnDark</code> <span class="dot" style="background:#97a1ad"></span><span class="hex">#97A1AD</span></td><td class="usage"><span class="en">muted text, hints</span><span class="fr">texte estompe, indices</span></td></tr>
+      <tr><td><span class="en">Placeholder text</span><span class="fr">Texte d'indice</span></td><td><code>kHint</code> <span class="dot" style="background:#9ca3af"></span><span class="hex">#9CA3AF</span></td><td><code>kHint</code> <span class="dot" style="background:#9ca3af"></span><span class="hex">#9CA3AF</span></td><td class="usage"><span class="en">field placeholders</span><span class="fr">champs de saisie</span></td></tr>
+      <tr><td><span class="en">Link / editor accent</span><span class="fr">Lien / accent editeur</span></td><td><code>kRedPrimary</code> <span class="dot" style="background:#d21339"></span><span class="hex">#D21339</span></td><td><code>kRedOnDark</code> <span class="dot" style="background:#ff6b8a"></span><span class="hex">#FF6B8A</span></td><td class="usage"><span class="en">PDF window seed <code>kEditorAccentSeed</code></span><span class="fr">semence fenetre PDF <code>kEditorAccentSeed</code></span></td></tr>
+      <tr><td><span class="en">Tools accent</span><span class="fr">Accent outils</span></td><td><code>kBlue500</code> <span class="dot" style="background:#3b82f6"></span><span class="hex">#3B82F6</span></td><td><code>kBlue400</code> <span class="dot" style="background:#60a5fa"></span><span class="hex">#60A5FA</span></td><td class="usage"><span class="en">tools window theme seed</span><span class="fr">semence du theme outils</span></td></tr>
+      <tr><td><span class="en">Fill (hover wash)</span><span class="fr">Remplissage (survol)</span></td><td><code>kHoverLight</code> <span class="dot" style="background:#e2e6ec"></span><span class="hex">#E2E6EC</span></td><td><code>kHoverDark</code> <span class="dot" style="background:#2d3743"></span><span class="hex">#2D3743</span></td><td class="usage"><span class="en">hover on every surface</span><span class="fr">survol sur toutes les surfaces</span></td></tr>
+      <tr><td><span class="en">Separator</span><span class="fr">Separateur</span></td><td><code>kBorderLight</code> <span class="dot" style="background:#e3e6eb"></span><span class="hex">#E3E6EB</span></td><td><code>kBorderDark</code> <span class="dot" style="background:#3a4350"></span><span class="hex">#3A4350</span></td><td class="usage"><span class="en">hairline borders</span><span class="fr">bordures fines</span></td></tr>
+      <tr><td><span class="en">Opaque separator</span><span class="fr">Separateur opaque</span></td><td><code>kBorderStrongLight</code> <span class="dot" style="background:#d4d8de"></span><span class="hex">#D4D8DE</span></td><td><code>kBorderStrongDark</code> <span class="dot" style="background:#2c3440"></span><span class="hex">#2C3440</span></td><td class="usage"><span class="en">pressed menus and tabs</span><span class="fr">menus et onglets enfonces</span></td></tr>
+      <tr><td><span class="en">Background (chrome)</span><span class="fr">Fond (chrome)</span></td><td><code>kWhite</code> <span class="dot" style="background:#ffffff"></span><span class="hex">#FFFFFF</span></td><td><code>kChromeDark</code> <span class="dot" style="background:#232a34"></span><span class="hex">#232A34</span></td><td class="usage"><span class="en">title bar, ribbon</span><span class="fr">barre de titre, ruban</span></td></tr>
+      <tr><td><span class="en">Secondary background</span><span class="fr">Fond secondaire</span></td><td><code>kStripLight</code> <span class="dot" style="background:#eceef2"></span><span class="hex">#ECEEF2</span></td><td><code>kStripDark</code> <span class="dot" style="background:#1b2129"></span><span class="hex">#1B2129</span></td><td class="usage"><span class="en">tab strips, status bar</span><span class="fr">bandes d'onglets, barre d'etat</span></td></tr>
+      <tr><td><span class="en">Grouped background</span><span class="fr">Fond groupe</span></td><td><code>kCanvas</code> <span class="dot" style="background:#525659"></span><span class="hex">#525659</span></td><td><code>kCanvas</code> <span class="dot" style="background:#525659"></span><span class="hex">#525659</span></td><td class="usage"><span class="en">workspace behind the document</span><span class="fr">espace derriere le document</span></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2><span class="en">Color tokens</span><span class="fr">Tokens de couleur</span> <span class="tag">Fluent style - <span class="en">the key leads, the hex stays in the cell</span><span class="fr">la cle mene, le hex reste dans la cellule</span></span></h2>
+    <p class="lead"><span class="en">Tables per alias group, like the Fluent color-token pages: first column the key, then the light and dark values with swatch and hex. Every key is a <code>const int</code> of <code>lib/views/palette.dart</code>.</span><span class="fr">Tableaux par groupe d'alias, comme les pages de tokens de Fluent : premiere colonne la cle, puis les valeurs clair et sombre avec pastille et hex. Chaque cle est un <code>const int</code> de <code>lib/views/palette.dart</code>.</span></p>
+
+    <h3><span class="en">Brand - editor red</span><span class="fr">Marque - rouge editeur</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Light</span><span class="fr">Clair</span></th><th><span class="en">Dark</span><span class="fr">Sombre</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>accent</code> (<code>kEditorAccentSeed</code>)</td><td><code>kRedPrimary</code> <span class="dot" style="background:#d21339"></span><span class="hex">#D21339</span></td><td><code>kRedOnDark</code> <span class="dot" style="background:#ff6b8a"></span><span class="hex">#FF6B8A</span></td><td class="usage"><span class="en">theme seed, pressed icon buttons</span><span class="fr">semence du theme, boutons icones enfonces</span></td></tr>
+      <tr><td><code>accentHover</code></td><td><code>kRedHover</code> <span class="dot" style="background:#a9102e"></span><span class="hex">#A9102E</span></td><td><code>kRedOnDark</code> <span class="dot" style="background:#ff6b8a"></span><span class="hex">#FF6B8A</span></td><td class="usage"><span class="en">hover of the accent</span><span class="fr">survol de l'accent</span></td></tr>
+      <tr><td><code>accentSoft</code></td><td><code>kRedSoft</code> <span class="dot" style="background:#fdeef2"></span><span class="hex">#FDEEF2</span></td><td><code>kRedSoftDark</code> <span class="dot" style="background:#4a2833"></span><span class="hex">#4A2833</span></td><td class="usage"><span class="en">selected wash</span><span class="fr">lavis de selection</span></td></tr>
+      <tr><td><code>accentBorder</code></td><td><code>kRedBorder</code> <span class="dot" style="background:#f2ccd5"></span><span class="hex">#F2CCD5</span></td><td><code>kRedBorderDark</code> <span class="dot" style="background:#6d4050"></span><span class="hex">#6D4050</span></td><td class="usage"><span class="en">hover border</span><span class="fr">bordure de survol</span></td></tr>
+      <tr><td><code>kBackstageNavColor</code></td><td colspan="2"><code>kRedPrimary</code> <span class="dot" style="background:#d21339"></span><span class="hex">#D21339</span></td><td class="usage"><span class="en">backstage rail</span><span class="fr">rail du backstage</span></td></tr>
+    </table>
+
+    <h3><span class="en">Brand - tools blue</span><span class="fr">Marque - bleu outils</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Light</span><span class="fr">Clair</span></th><th><span class="en">Dark</span><span class="fr">Sombre</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>seed</code></td><td colspan="2"><code>kBlue500</code> <span class="dot" style="background:#3b82f6"></span><span class="hex">#3B82F6</span></td><td class="usage"><span class="en">default theme seed of <code>main.dart</code></span><span class="fr">semence par defaut du theme dans <code>main.dart</code></span></td></tr>
+      <tr><td><code>logo gradient</code></td><td><code>kBlue700</code> <span class="dot" style="background:#2563eb"></span><span class="hex">#2563EB</span> &rarr; <code>kBlue500</code> &rarr; <code>kBlue400</code></td><td><code>kBlue400</code> <span class="dot" style="background:#60a5fa"></span><span class="hex">#60A5FA</span></td><td class="usage"><code>appGradient</code></td></tr>
+      <tr><td><code>icon</code></td><td><code>kBlue700</code> <span class="dot" style="background:#2563eb"></span><span class="hex">#2563EB</span></td><td><code>kBlue400</code> <span class="dot" style="background:#60a5fa"></span><span class="hex">#60A5FA</span></td><td class="usage"><span class="en">panel icons, fallback icon color</span><span class="fr">icones du panneau, couleur d'icone par defaut</span></td></tr>
+      <tr><td><code>panel border</code></td><td><code>kBlue300</code> <span class="dot" style="background:#93c5fd"></span><span class="hex">#93C5FD</span></td><td>&mdash;</td><td class="usage"><span class="en">light side panel edge</span><span class="fr">bord du panneau clair</span></td></tr>
+      <tr><td><code>panel gradient</code></td><td><code>kBlueSoft1</code> <span class="dot" style="background:#dbeafe"></span><span class="hex">#DBEAFE</span> &rarr; <code>kBlueSoft2</code> <span class="dot" style="background:#bfdbfe"></span><span class="hex">#BFDBFE</span></td><td>&mdash;</td><td class="usage"><span class="en">light side panel</span><span class="fr">panneau clair</span></td></tr>
+      <tr><td><code>focus ring</code></td><td><code>kBlueRing</code> <span class="dot" style="background:#38bdf8"></span><span class="hex">#4038BDF8</span></td><td>&mdash;</td><td class="usage"><span class="en">search bar glow</span><span class="fr">lueur de la barre de recherche</span></td></tr>
+      <tr><td><code>button shadow</code></td><td><code>kBlueWash</code> <span class="dot" style="background:#3b82f6"></span><span class="hex">#733B82F6</span></td><td>&mdash;</td><td class="usage"><span class="en">gradient buttons</span><span class="fr">boutons en degrade</span></td></tr>
+    </table>
+
+    <h3><span class="en">Neutral</span><span class="fr">Neutre</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Light</span><span class="fr">Clair</span></th><th><span class="en">Dark</span><span class="fr">Sombre</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>chrome</code></td><td><code>kWhite</code> <span class="dot" style="background:#ffffff"></span><span class="hex">#FFFFFF</span></td><td><code>kChromeDark</code> <span class="dot" style="background:#232a34"></span><span class="hex">#232A34</span></td><td class="usage"><span class="en">title bar, ribbon</span><span class="fr">barre de titre, ruban</span></td></tr>
+      <tr><td><code>strip</code></td><td><code>kStripLight</code> <span class="dot" style="background:#eceef2"></span><span class="hex">#ECEEF2</span></td><td><code>kStripDark</code> <span class="dot" style="background:#1b2129"></span><span class="hex">#1B2129</span></td><td class="usage"><span class="en">tab strips, status bar</span><span class="fr">bandes d'onglets, barre d'etat</span></td></tr>
+      <tr><td><code>hover</code></td><td><code>kHoverLight</code> <span class="dot" style="background:#e2e6ec"></span><span class="hex">#E2E6EC</span></td><td><code>kHoverDark</code> <span class="dot" style="background:#2d3743"></span><span class="hex">#2D3743</span></td><td class="usage"><span class="en">hover wash</span><span class="fr">lavis de survol</span></td></tr>
+      <tr><td><code>border</code></td><td><code>kBorderLight</code> <span class="dot" style="background:#e3e6eb"></span><span class="hex">#E3E6EB</span></td><td><code>kBorderDark</code> <span class="dot" style="background:#3a4350"></span><span class="hex">#3A4350</span></td><td class="usage"><span class="en">hairline borders</span><span class="fr">bordures fines</span></td></tr>
+      <tr><td><code>borderStrong</code></td><td><code>kBorderStrongLight</code> <span class="dot" style="background:#d4d8de"></span><span class="hex">#D4D8DE</span></td><td><code>kBorderStrongDark</code> <span class="dot" style="background:#2c3440"></span><span class="hex">#2C3440</span></td><td class="usage"><span class="en">pressed menus/tabs</span><span class="fr">menus/onglets enfonces</span></td></tr>
+      <tr><td><code>text</code></td><td><code>kInk</code> <span class="dot" style="background:#24292f"></span><span class="hex">#24292F</span></td><td><code>kInkOnDark</code> <span class="dot" style="background:#dfe4ea"></span><span class="hex">#DFE4EA</span></td><td class="usage"><span class="en">main text</span><span class="fr">texte principal</span></td></tr>
+      <tr><td><code>text2</code></td><td><code>kInk2</code> <span class="dot" style="background:#374151"></span><span class="hex">#374151</span></td><td><code>kInk2OnDark</code> <span class="dot" style="background:#cfd6de"></span><span class="hex">#CFD6DE</span></td><td class="usage"><span class="en">secondary text, status bar</span><span class="fr">texte secondaire, barre d'etat</span></td></tr>
+      <tr><td><code>muted</code></td><td><code>kInkMuted</code> <span class="dot" style="background:#6b7280"></span><span class="hex">#6B7280</span></td><td><code>kInkMutedOnDark</code> <span class="dot" style="background:#97a1ad"></span><span class="hex">#97A1AD</span></td><td class="usage"><span class="en">muted labels</span><span class="fr">etiquettes estompees</span></td></tr>
+      <tr><td><code>canvas</code></td><td colspan="2"><code>kCanvas</code> <span class="dot" style="background:#525659"></span><span class="hex">#525659</span></td><td class="usage"><span class="en">document workspace</span><span class="fr">espace du document</span></td></tr>
+      <tr><td><code>kHint</code></td><td colspan="2"><code>kHint</code> <span class="dot" style="background:#9ca3af"></span><span class="hex">#9CA3AF</span></td><td class="usage"><span class="en">placeholders</span><span class="fr">champs de saisie</span></td></tr>
+      <tr><td><code>kSlate</code> / <code>kSlateDark</code></td><td><code>kSlate</code> <span class="dot" style="background:#64748b"></span><span class="hex">#64748B</span></td><td><code>kSlateDark</code> <span class="dot" style="background:#495057"></span><span class="hex">#495057</span></td><td class="usage"><span class="en">panel headers / status bar fallback</span><span class="fr">en-tetes du panneau / repli barre d'etat</span></td></tr>
+    </table>
+
+    <h3><span class="en">Glass and shadows</span><span class="fr">Verre et ombres</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Light</span><span class="fr">Clair</span></th><th><span class="en">Dark</span><span class="fr">Sombre</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>glassFill</code></td><td><code>kGlassLight</code> <span class="dot" style="background:#9effffff"></span><span class="hex">#9EFFFFFF</span></td><td><code>kGlassDark</code> <span class="dot" style="background:#800f152a"></span><span class="hex">#800F152A</span></td><td class="usage"><span class="en">cards, search bar</span><span class="fr">cartes, barre de recherche</span></td></tr>
+      <tr><td><code>glassFillStrong</code></td><td><code>kGlassLightStrong</code> <span class="dot" style="background:#e0ffffff"></span><span class="hex">#E0FFFFFF</span></td><td><code>kGlassDarkStrong</code> <span class="dot" style="background:#b80f152a"></span><span class="hex">#B80F152A</span></td><td class="usage"><span class="en">tiles, focused bar</span><span class="fr">tuiles, barre focalisee</span></td></tr>
+      <tr><td><code>glassBorder</code></td><td><code>kGlassEdgeLight</code> <span class="dot" style="background:#291c2233"></span><span class="hex">#291C2233</span></td><td><code>kWhite24</code> <span class="dot" style="background:#24ffffff"></span><span class="hex">#24FFFFFF</span></td><td class="usage"><span class="en">glass edges</span><span class="fr">bords du verre</span></td></tr>
+      <tr><td><code>kShadow</code></td><td colspan="2"><code>kShadow</code> <span class="dot" style="background:#80020614"></span><span class="hex">#80020614</span></td><td class="usage"><span class="en">big soft shadow of cards and tiles</span><span class="fr">ombre douce des cartes et tuiles</span></td></tr>
+      <tr><td><code>kTileScrimLight</code></td><td><code>kTileScrimLight</code> <span class="dot" style="background:#2e465078"></span><span class="hex">#2E465078</span></td><td>&mdash;</td><td class="usage"><span class="en">tile shadow, light</span><span class="fr">ombre des tuiles, clair</span></td></tr>
+      <tr><td><code>kTileText</code></td><td colspan="2"><code>kTileText</code> <span class="dot" style="background:#59212529"></span><span class="hex">#59212529</span></td><td class="usage"><span class="en">delete mark circle</span><span class="fr">cercle de la marque de suppression</span></td></tr>
+    </table>
+
+    <h3><span class="en">Status and interaction</span><span class="fr">Etats et interaction</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Light</span><span class="fr">Clair</span></th><th><span class="en">Dark</span><span class="fr">Sombre</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>kAmber</code></td><td colspan="2"><code>kAmber</code> <span class="dot" style="background:#f59e0b"></span><span class="hex">#F59E0B</span></td><td class="usage"><span class="en">warnings (QR contrast, gusts)</span><span class="fr">avertissements (contraste QR, rafales)</span></td></tr>
+      <tr><td><code>move mode</code></td><td><code>kAmberSoft</code> <span class="dot" style="background:#24ffd25e"></span><span class="hex">#24FFD25E</span> + <code>kAmberBorder</code> <span class="dot" style="background:#ccffd25e"></span><span class="hex">#CCFFD25E</span></td><td>&mdash;</td><td class="usage"><span class="en">wash and dashes of a moving tile</span><span class="fr">lavis et tirets d'une tuile en deplacement</span></td></tr>
+      <tr><td><code>delete mode</code></td><td><code>kRedWash</code> <span class="dot" style="background:#14fa5252"></span><span class="hex">#14FA5252</span> + <code>kRedDim</code> <span class="dot" style="background:#80fa5252"></span><span class="hex">#80FA5252</span></td><td>&mdash;</td><td class="usage"><span class="en">wash and border of a deleting tile</span><span class="fr">lavis et bordure d'une tuile en suppression</span></td></tr>
+      <tr><td><code>kRedDelete</code></td><td colspan="2"><code>kRedDelete</code> <span class="dot" style="background:#c92a2a"></span><span class="hex">#FFC92A2A</span></td><td class="usage"><span class="en">delete button of the shortcuts</span><span class="fr">bouton supprimer des raccourcis</span></td></tr>
+      <tr><td><code>kRedText</code></td><td>&mdash;</td><td><code>kRedText</code> <span class="dot" style="background:#ff9d97"></span><span class="hex">#FFFF9D97</span></td><td class="usage"><span class="en">error text of the search settings</span><span class="fr">texte d'erreur des reglages de recherche</span></td></tr>
+      <tr><td><code>pill on</code></td><td colspan="2"><code>kGreen</code> <span class="dot" style="background:#3ed461"></span><span class="hex">#3ED461</span> &rarr; <code>kGreenDark</code> <span class="dot" style="background:#2db150"></span><span class="hex">#2DB150</span>, rim <code>kGreenRim</code> <span class="hex">#59268A42</span></td><td class="usage"><span class="en">toggle switches</span><span class="fr">interrupteurs</span></td></tr>
+      <tr><td><code>add door dashes</code></td><td><code>kDashInk70</code> <span class="dot" style="background:#b31c2233"></span><span class="hex">#B31C2233</span> / <code>kDashInk35</code> <span class="hex">#591C2233</span></td><td><code>kDashWhite70</code> <span class="dot" style="background:#b3ffffff"></span><span class="hex">#B3FFFFFF</span> / <code>kDashWhite35</code> <span class="hex">#59FFFFFF</span></td><td class="usage"><span class="en">dashed outline of the Add tile</span><span class="fr">contour en tirets de la tuile Ajouter</span></td></tr>
+    </table>
+
+    <h3><span class="en">Alpha inks</span><span class="fr">Encres alpha</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Value</span><span class="fr">Valeur</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>kBlack</code></td><td><span class="dot" style="background:#000000"></span><span class="hex">#FF000000</span></td><td class="usage"><span class="en">redaction marks, opaque mask</span><span class="fr">masques de redaction</span></td></tr>
+      <tr><td><code>kBlack66</code> / <code>kBlack40</code> / <code>kBlack33</code> / <code>kBlack26</code></td><td><span class="hex">#66000000 / #40000000 / #33000000 / #26000000</span></td><td class="usage"><span class="en">knob and bubble shadows</span><span class="fr">ombres du pommeau et des bulles</span></td></tr>
+      <tr><td><code>kWhite12</code> / <code>kWhite24</code> / <code>kWhite47</code> / <code>kWhiteCC</code></td><td><span class="hex">#12FFFFFF / #24FFFFFF / #47FFFFFF / #CCFFFFFF</span></td><td class="usage"><span class="en">select fill, glass edge, engine button border, dropdown</span><span class="fr">remplissage select, bord du verre, bordure bouton moteur, liste deroulante</span></td></tr>
+      <tr><td><code>kGray40</code> / <code>kGray66</code></td><td><span class="hex">#40808080 / #66808080</span></td><td class="usage"><span class="en">pill off track and rim</span><span class="fr">piste et bord de la pastille eteinte</span></td></tr>
+    </table>
+
+    <h3><span class="en">Backgrounds and cards</span><span class="fr">Fonds et cartes</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Light</span><span class="fr">Clair</span></th><th><span class="en">Dark</span><span class="fr">Sombre</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>logo background</code></td><td><code>kLogoBgLight1</code> <span class="hex">#DDE7F3</span> &rarr; <code>kLogoBgLight2</code> <span class="hex">#CDDDEC</span> &rarr; <code>kLogoBgLight3</code> <span class="hex">#B9CBE2</span></td><td><code>kLogoBgDark1</code> <span class="hex">#0B1026</span> &rarr; <code>kLogoBgDark2</code> <span class="hex">#1A1442</span> &rarr; <code>kLogoBgDark3</code> <span class="hex">#07222B</span></td><td class="usage"><span class="en">logo screen wallpaper</span><span class="fr">fond de l'ecran logo</span></td></tr>
+      <tr><td><code>logo card</code></td><td>&mdash;</td><td><code>kLogoCardDark1</code> <span class="hex">#0B1220</span> &rarr; <code>kLogoCardDark2</code> <span class="hex">#101C33</span></td><td class="usage"><span class="en">side panel of the logo screen, dark</span><span class="fr">panneau de l'ecran logo, sombre</span></td></tr>
+      <tr><td><code>weather card</code></td><td><code>kCardLight</code> <span class="dot" style="background:#f1f3f5"></span><span class="hex">#F1F3F5</span></td><td><code>kCardDark</code> <span class="dot" style="background:#212529"></span><span class="hex">#FF212529</span></td><td class="usage"><span class="en">weather city blocks and bubbles</span><span class="fr">blocs et bulles meteo</span></td></tr>
+    </table>
+
+    <h3><span class="en">Annotation marks</span><span class="fr">Pastilles d'annotation</span></h3>
+    <table>
+      <tr><th><span class="en">Key</span><span class="fr">Cle</span></th><th><span class="en">Value</span><span class="fr">Valeur</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td><code>kTextStyleColors</code></td><td><code>kMarkRed</code> <span class="dot" style="background:#dc2626"></span><span class="hex">#DC2626</span>, <code>kBlue700</code> <span class="dot" style="background:#2563eb"></span><span class="hex">#2563EB</span>, <code>kMarkGreen</code> <span class="dot" style="background:#16a34a"></span><span class="hex">#16A34A</span>, <code>kMarkOrange</code> <span class="dot" style="background:#ea580c"></span><span class="hex">#EA580C</span>, <code>kMarkPurple</code> <span class="dot" style="background:#7c3aed"></span><span class="hex">#7C3AED</span>, <code>kMarkInk</code> <span class="dot" style="background:#111827"></span><span class="hex">#111827</span></td><td class="usage"><span class="en">format bar swatches (<code>marks_overlay.dart</code>); the 12 swatches of <code>kPaletteColors</code> stay painted data</span><span class="fr">pastilles de la barre de format (<code>marks_overlay.dart</code>) ; les 12 pastilles de <code>kPaletteColors</code> restent des donnees peintes</span></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2><span class="en">Type scale</span><span class="fr">Echelle typographique</span> <span class="tag">10 <span class="en">steps</span><span class="fr">paliers</span>, lot 144, <code>lib/core/style.dart</code></span></h2>
+    <p class="lead"><span class="en">One scale for the whole interface; shortcut <code>ts(kFsBody, weight: FontWeight.w600)</code>.</span><span class="fr">Une seule echelle pour toute l'interface ; raccourci <code>ts(kFsBody, weight: FontWeight.w600)</code>.</span></p>
+    <table class="typo">
+      <tr><th><span class="en">Constant</span><span class="fr">Constante</span></th><th><span class="en">Size</span><span class="fr">Taille</span></th><th><span class="en">Preview</span><span class="fr">Apercu</span></th><th><span class="en">Usage</span><span class="fr">Usage</span></th></tr>
+      <tr><td>kFsMicro</td><td>10</td><td style="font-size:10px"><span class="en">Status bar, micro-labels</span><span class="fr">Barre d'etat, micro-labels</span></td><td class="usage"><span class="en">status bar, micro-labels</span><span class="fr">barre d'etat, micro-labels</span></td></tr>
+      <tr><td>kFsCaption</td><td>11</td><td style="font-size:11px"><span class="en">Group headers, tooltips</span><span class="fr">En-tetes de groupes, tooltips</span></td><td class="usage"><span class="en">panel group headers, tooltips</span><span class="fr">en-tetes de groupes du panneau, tooltips</span></td></tr>
+      <tr><td>kFsLabel</td><td>12</td><td style="font-size:12px"><span class="en">Buttons, pills</span><span class="fr">Boutons, pastilles</span></td><td class="usage"><span class="en">buttons, pills, tile labels</span><span class="fr">boutons, pastilles, etiquettes de tuiles</span></td></tr>
+      <tr><td>kFsBody</td><td>13</td><td style="font-size:13px"><span class="en">Body text</span><span class="fr">Texte courant</span></td><td class="usage"><span class="en">body text</span><span class="fr">texte courant</span></td></tr>
+      <tr><td>kFsBodyStrong</td><td>14</td><td style="font-size:14px;font-weight:600"><span class="en">Settings rows</span><span class="fr">Lignes de reglages</span></td><td class="usage"><span class="en">settings rows, lists</span><span class="fr">lignes de reglages, listes</span></td></tr>
+      <tr><td>kFsSubhead</td><td>16</td><td style="font-size:16px"><span class="en">Subtitles</span><span class="fr">Sous-titres</span></td><td class="usage"><span class="en">subtitles, search field</span><span class="fr">sous-titres, champ de recherche</span></td></tr>
+      <tr><td>kFsHeading</td><td>18</td><td style="font-size:18px"><span class="en">Section titles</span><span class="fr">Titres de section</span></td><td class="usage"><span class="en">section titles</span><span class="fr">titres de section</span></td></tr>
+      <tr><td>kFsTitle</td><td>20</td><td style="font-size:20px"><span class="en">Card titles</span><span class="fr">Titres de cartes</span></td><td class="usage"><span class="en">card titles</span><span class="fr">titres de cartes</span></td></tr>
+      <tr><td>kFsScreenTitle</td><td>22</td><td style="font-size:22px"><span class="en">Screen title</span><span class="fr">Titre d'ecran</span></td><td class="usage"><span class="en">screen title</span><span class="fr">titre d'ecran</span></td></tr>
+      <tr><td>kFsDisplay</td><td>26</td><td style="font-size:26px;font-weight:700"><span class="en">Display</span><span class="fr">Grand affichage</span></td><td class="usage"><span class="en">logo text, glyphs</span><span class="fr">texte du logo, glyphes</span></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2><span class="en">Interaction rules</span><span class="fr">Regles d'interaction</span> <span class="tag">lot 366</span></h2>
+    <div class="rules">
+      <div class="rule"><b><span class="en">Hover</span><span class="fr">Survol</span></b><span><span class="en">Neutral <code>hover</code> wash on every surface (title bar, ribbon, rail, status bar, backstage).</span><span class="fr">Lavage neutre <code>hover</code> sur toutes les surfaces (barre de titre, ruban, rail, barre d'etat, backstage).</span></span></div>
+      <div class="rule"><b><span class="en">Press, icon buttons</span><span class="fr">Appui, boutons a icones</span></b><span><span class="en"><code>accent</code> of the window (red in the editor, blue in the tools).</span><span class="fr"><code>accent</code> de la fenetre (rouge dans l'editeur, bleu dans les outils).</span></span></div>
+      <div class="rule"><b><span class="en">Press, menu rows and tabs</span><span class="fr">Appui, lignes de menus et onglets</span></b><span><span class="en"><code>borderStrong</code>, one step stronger than hover.</span><span class="fr"><code>borderStrong</code>, un cran plus fort que le survol.</span></span></div>
+      <div class="rule"><b><span class="en">Splash</span><span class="fr">Splash</span></b><span><span class="en">Transparent everywhere (ink washes paint hover and press only).</span><span class="fr">Transparent partout (les lavis d'encre ne peignent que survol et appui).</span></span></div>
+      <div class="rule"><b><span class="en">Primary buttons and backstage rail</span><span class="fr">Boutons primaires et rail du backstage</span></b><span><span class="en">Editor red <code>kRedPrimary</code> (#D21339): <code>kBackstageNavColor</code> in <code>file_backstage.dart</code>, <code>FilledButton</code>s seeded by the theme.</span><span class="fr">Rouge de l'editeur <code>kRedPrimary</code> (#D21339) : <code>kBackstageNavColor</code> dans <code>file_backstage.dart</code>, boutons <code>FilledButton</code> semés par le theme.</span></span></div>
+      <div class="rule"><b><span class="en">Window drag</span><span class="fr">Glissement de fenetre</span></b><span><span class="en">The title bar moves the window frameless via <code>onDragWindow</code> (<code>pdf_titlebar.dart</code>); a drag starting on a button never moves the window.</span><span class="fr">La barre de titre deplace la fenetre sans cadre via <code>onDragWindow</code> (<code>pdf_titlebar.dart</code>) ; un drag qui demarre sur un bouton ne deplace jamais la fenetre.</span></span></div>
+    </div>
+  </section>
+
+  <footer><span class="en">Generated from lib/views/palette.dart and lib/pdf_editor_v2/ui/editor_style.dart. No hardcoded Color(0x...) outside palette.dart and the painted content (maps, flags, icons, annotation swatches). Layout follows the Apple HIG system-color tables and the Fluent color-token tables.</span><span class="fr">Generee depuis lib/views/palette.dart et lib/pdf_editor_v2/ui/editor_style.dart. Aucun Color(0x...) en dur hors de palette.dart et des contenus peints (cartes, drapeaux, icones, pastilles d'annotation). Mise en page inspiree des tableaux de couleurs systeme du HIG d'Apple et des tableaux de tokens de Fluent.</span></footer>
+</div>
+<script>
+  /* optional enhancement only: the toggle itself is pure CSS above, this
+     just keeps <html lang> and the tab title in sync when scripts run */
+  document.getElementById('langToggle').addEventListener('change', function (e) {
+    var fr = e.target.checked;
+    document.documentElement.lang = fr ? 'fr' : 'en';
+    document.title = fr ? 'Charte graphique - Lestang Outils' : 'Brand guidelines - Lestang Outils';
+  });
+</script>
+</body>
+</html>
