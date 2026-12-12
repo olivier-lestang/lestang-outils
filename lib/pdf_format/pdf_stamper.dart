@@ -1656,7 +1656,7 @@ String _updateId(Map<String, dynamic> trailer, Uint8List src,
   final id = trailer['ID'];
   final first = (id is List && id.length >= 2 && id[0] is String)
       ? _hexStr(id[0] as String)
-      : '<${_fnvHex(src, 0)}>'
+      : '<${_fnvHex(src, 0)}>';
   final second =
       '<${md5.convert(utf8.encode('$idSeed|${src.length}')).toString()}>';
   return '[ $first $second ]';
