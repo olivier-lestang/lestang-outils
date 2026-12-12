@@ -26,9 +26,16 @@ void main() {
     );
   });
 
+  test('five gigabytes stay under the cap', () {
+    expect(
+      requestTimeoutOf('open', fileBytes: 5 * 1024 * 1024 * 1024),
+      const Duration(seconds: 582),
+    );
+  });
+
   test('the cap wins on the huge documents', () {
     expect(
-      requestTimeoutOf('open', fileBytes: 1024 * 1024 * 1024),
+      requestTimeoutOf('open', fileBytes: 6 * 1024 * 1024 * 1024),
       const Duration(minutes: 10),
     );
     expect(
