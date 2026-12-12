@@ -80,4 +80,76 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
 /* Releases a buffer pdfc_decrypt_pdf malloc'd. */
 PDFC_EXPORT void pdfc_free(void *p);
 
+/* Lot 369: the standard security handler as C exports, so the
+   Dart side runs the whole password check inside the C++ core of the
+   runner ( native ?? Dart ). Same scheme index as pdfc_decrypt_pdf.
+   The buffers are caller-owned; only the stream buffers are malloc'd
+   by the callee, released with pdfc_free. All return 0 on success,
+   -1 on a bad argument ( pdfc_decrypt_stream/_auto also answer 1
+   when the bytes refuse, pdfc_decrypt_perms -2 when no 'adb' mark
+   rides in the decoded block ). */
+
+/* Algorithm 2.B ( the R6 hash ): 32 bytes out. */
+PDFC_EXPORT int pdfc_hash_2b(const uint8_t *pw, size_t pwLen,
+                             const uint8_t salt[8], const uint8_t *udata,
+                             size_t udataLen, uint8_t out[32]);
+
+/* Algorithm 3.2 ( R2-R4 ): [n] bytes of the file key into [out]. */
+PDFC_EXPORT int pdfc_key_2a(const uint8_t pw32[32], const uint8_t *o,
+                            size_t oLen, int32_t p, const uint8_t *id0,
+                            size_t id0Len, int r, int n, int encryptMetadata,
+                            uint8_t *out, size_t outCap);
+
+/* Algorithm 2.A: the /U proof ( 32 bytes R2, 16 bytes R3/R4 ). */
+PDFC_EXPORT int pdfc_u_2a(const uint8_t pw32[32], const uint8_t *id0,
+                          size_t id0Len, const uint8_t *key, size_t keyLen,
+                          int r, uint8_t out[32], size_t *outLen);
+
+/* Algorithm 3.3: the owner key, [n] bytes into [out]. */
+PDFC_EXPORT int pdfc_owner_key_2a(const uint8_t pw32[32], int r, int n,
+                                  uint8_t *out, size_t outCap);
+
+/* Algorithms 3.4/3.5: the decrypted /O, oLen bytes into [out]. */
+PDFC_EXPORT int pdfc_decrypt_o(const uint8_t *ok, size_t okLen,
+                              const uint8_t *o, size_t oLen, int r,
+                              uint8_t *out, size_t outCap);
+
+/* The whole password check: *userOk / *ownerOk answer which side
+   [pw] opens, *fileKey / *fileKeyLen answer the file key ( 0 length
+   when nothing opens ). The password never leaves the call. */
+PDFC_EXPORT int pdfc_check_password(
+    int scheme, int r, int lengthBytes, int32_t p, int encryptMetadata,
+    const uint8_t *u, size_t uLen, const uint8_t *o, size_t oLen,
+    const uint8_t *ue, size_t ueLen, const uint8_t *oe, size_t oeLen,
+    const uint8_t *id0, size_t id0Len, const uint8_t *pw, size_t pwLen,
+    int *userOk, int *ownerOk, uint8_t *fileKey, size_t *fileKeyLen);
+
+/* Algorithm 3.1: the object key of [obj]/[gen] into [out]. */
+PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
+                                const uint8_t *fk, size_t fkLen, int32_t obj,
+                                int32_t gen, uint8_t *out, size_t outCap);
+
+/* One stream: 0 = decrypted into a malloc'd *outBuf ( pdfc_free ),
+   1 = the bytes refuse, -1 = bad argument. */
+PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
+                                    size_t keyLen, const uint8_t *raw,
+                                    size_t n, uint8_t **outBuf,
+                                    size_t *outLen);
+
+/* One stream with the object key derived inside plus the PXC v2 R5
+   fallback on the raw file key: 0 = decrypted ( *fallbackUsed answers
+   which key ), 1 = nothing answered, -1 = bad argument. */
+PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
+                                         const uint8_t *fk, size_t fkLen,
+                                         int32_t obj, int32_t gen,
+                                         const uint8_t *raw, size_t n,
+                                         uint8_t **outBuf, size_t *outLen,
+                                         int *fallbackUsed);
+
+/* The /Perms proof: 0 = decoded into *p and *encryptMetadata,
+   -1 = bad argument, -2 = no 'adb' mark. */
+PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
+                                   const uint8_t *perms, size_t permsLen,
+                                   int32_t *p, int *encryptMetadata);
+
 #endif /* LESTANG_OUTILS_PDF_CRYPT_NATIVE_H */

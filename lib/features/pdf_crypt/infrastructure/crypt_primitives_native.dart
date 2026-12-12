@@ -228,3 +228,319 @@ PdfcDecryptFn? nativeDecryptPdf() {
     return null;
   }
 }
+
+/* ---------------------------------------------------------------- */
+/*  Lot 369: the standard security handler of the C++ core ( the
+    desktop path Olivier mandates ): algorithm 2.B, 2.A, the /UE /OE
+    /Perms unwraps, the object key and the stream decryption as
+    closures over the resolved symbols. Each answers null when its
+    symbol is absent ( the CI runner, the web target ): the pure Dart
+    twins of the domain then walk. No allocation crosses the boundary
+    except the malloc'd stream buffers, released inside with
+    pdfc_free. */
+
+/* int pdfc_hash_2b(pw, pwLen, salt8, udata, udataLen, out32) */
+typedef _Hash2bC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>);
+typedef _Hash2bD = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>);
+
+/// Algorithm 2.B ( the R6 hash ) of the C++ core, 32 bytes out.
+Uint8List Function(Uint8List pw, Uint8List salt8, Uint8List udata)?
+    nativeHash2b() {
+  try {
+    final lib = ffi.DynamicLibrary.process();
+    final call = lib.lookupFunction<_Hash2bC, _Hash2bD>('pdfc_hash_2b');
+    return (Uint8List pw, Uint8List salt8, Uint8List udata) {
+      final pwP = malloc<ffi.Uint8>(pw.isEmpty ? 1 : pw.length);
+      final saltP = malloc<ffi.Uint8>(8);
+      final uP = malloc<ffi.Uint8>(udata.isEmpty ? 1 : udata.length);
+      final outP = malloc<ffi.Uint8>(32);
+      try {
+        pwP.asTypedList(pw.length).setAll(0, pw);
+        saltP.asTypedList(8).setAll(0, salt8);
+        uP.asTypedList(udata.length).setAll(0, udata);
+        final rc = call(pwP, pw.length, saltP, uP, udata.length, outP);
+        if (rc != 0) throw StateError('pdfc_hash_2b refused');
+        return Uint8List.fromList(outP.asTypedList(32));
+      } finally {
+        malloc.free(pwP);
+        malloc.free(saltP);
+        malloc.free(uP);
+        malloc.free(outP);
+      }
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/* int pdfc_check_password( scheme, r, lengthBytes, p, encryptMetadata,
+   u, uLen, o, oLen, ue, ueLen, oe, oeLen, id0, id0Len, pw, pwLen,
+   &userOk, &ownerOk, fileKey, &fileKeyLen ) */
+typedef _CheckPwC = ffi.Int32 Function(
+    ffi.Int32, ffi.Int32, ffi.Int32, ffi.Int32, ffi.Int32,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Int32>, ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>);
+typedef _CheckPwD = int Function(
+    int, int, int, int, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Int32>, ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>);
+
+/// The answer of one password check of the C++ core: which side the
+/// password opens and the file key when it does. Never the password.
+typedef CheckPasswordResult = ({bool userOk, bool ownerOk, Uint8List? fileKey});
+
+/// The signature of the native password check.
+typedef CheckPasswordFn = CheckPasswordResult? Function(
+    int scheme,
+    int r,
+    int lengthBytes,
+    int p,
+    bool encryptMetadata,
+    Uint8List u,
+    Uint8List o,
+    Uint8List ue,
+    Uint8List oe,
+    Uint8List id0,
+    Uint8List pw);
+
+/// The whole password check of the C++ core ( algorithms 2.A/2.B, the
+/// /UE /OE unwrap ), as a closure over the resolved symbol. Null when
+/// the symbol is absent ( the CI runner, the web target ): the Dart
+/// twin then walks.
+CheckPasswordFn? nativeCheckPassword() {
+  try {
+    final lib = ffi.DynamicLibrary.process();
+    final call =
+        lib.lookupFunction<_CheckPwC, _CheckPwD>('pdfc_check_password');
+    return (int scheme, int r, int lengthBytes, int p, bool encryptMetadata,
+        Uint8List u, Uint8List o, Uint8List ue, Uint8List oe, Uint8List id0,
+        Uint8List pw) {
+      ffi.Pointer<ffi.Uint8> put(List<int> b) {
+        final q = malloc<ffi.Uint8>(b.isEmpty ? 1 : b.length);
+        q.asTypedList(b.length).setAll(0, b);
+        return q;
+      }
+      final uP = put(u);
+      final oP = put(o);
+      final ueP = put(ue);
+      final oeP = put(oe);
+      final id0P = put(id0);
+      final pwP = put(pw);
+      final userP = malloc<ffi.Int32>();
+      final ownerP = malloc<ffi.Int32>();
+      final fkP = malloc<ffi.Uint8>(32);
+      final fkLenP = malloc<ffi.UintPtr>();
+      try {
+        final rc = call(scheme, r, lengthBytes, p, encryptMetadata ? 1 : 0,
+            uP, u.length, oP, o.length, ueP, ue.length, oeP, oe.length, id0P,
+            id0.length, pwP, pw.length, userP, ownerP, fkP, fkLenP);
+        if (rc != 0) return null;
+        final n = fkLenP.value;
+        return (
+          userOk: userP.value != 0,
+          ownerOk: ownerP.value != 0,
+          fileKey: n == 0 ? null : Uint8List.fromList(fkP.asTypedList(n)),
+        );
+      } finally {
+        for (final q in [uP, oP, ueP, oeP, id0P, pwP, fkP]) {
+          malloc.free(q);
+        }
+        malloc.free(userP);
+        malloc.free(ownerP);
+        malloc.free(fkLenP);
+      }
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/* int pdfc_object_key(scheme, lengthBytes, fk, fkLen, obj, gen, out, outCap) */
+typedef _ObjKeyC = ffi.Int32 Function(ffi.Int32, ffi.Int32,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Int32,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr);
+typedef _ObjKeyD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
+    int, ffi.Pointer<ffi.Uint8>, int);
+
+/// Algorithm 3.1 of the C++ core: the object key of one object ( 32
+/// bytes out, the shorter RC4/AESV2 keys sit in the first bytes ).
+Uint8List? Function(int scheme, int lengthBytes, Uint8List fileKey,
+    int objNum, int genNum)? nativeObjectKey() {
+  try {
+    final lib = ffi.DynamicLibrary.process();
+    final call = lib.lookupFunction<_ObjKeyC, _ObjKeyD>('pdfc_object_key');
+    return (int scheme, int lengthBytes, Uint8List fileKey, int objNum,
+        int genNum) {
+      final fkP = malloc<ffi.Uint8>(fileKey.length);
+      final outP = malloc<ffi.Uint8>(32);
+      try {
+        fkP.asTypedList(fileKey.length).setAll(0, fileKey);
+        final rc = call(
+            scheme, lengthBytes, fkP, fileKey.length, objNum, genNum, outP, 32);
+        if (rc != 0) return null;
+        return Uint8List.fromList(outP.asTypedList(32));
+      } finally {
+        malloc.free(fkP);
+        malloc.free(outP);
+      }
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/* int pdfc_decrypt_stream(scheme, key, keyLen, raw, n, &outBuf, &outLen) */
+typedef _DecStreamC = ffi.Int32 Function(ffi.Int32, ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>, ffi.Pointer<ffi.UintPtr>);
+typedef _DecStreamD = int Function(int, ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>);
+
+/// One stream decrypted by the C++ core. Null when the bytes refuse
+/// or the symbol is absent; the malloc'd buffer is released inside.
+Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
+    nativeDecryptStream() {
+  try {
+    final lib = ffi.DynamicLibrary.process();
+    final call =
+        lib.lookupFunction<_DecStreamC, _DecStreamD>('pdfc_decrypt_stream');
+    final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
+    return (int scheme, Uint8List key, Uint8List raw) {
+      final keyP = malloc<ffi.Uint8>(key.length);
+      final inP = malloc<ffi.Uint8>(raw.isEmpty ? 1 : raw.length);
+      final outP = malloc<ffi.Pointer<ffi.Uint8>>();
+      final lenP = malloc<ffi.UintPtr>();
+      try {
+        keyP.asTypedList(key.length).setAll(0, key);
+        inP.asTypedList(raw.length).setAll(0, raw);
+        final rc =
+            call(scheme, keyP, key.length, inP, raw.length, outP, lenP);
+        if (rc != 0) return null; /* 1 refuses, -1 bad args */
+        final n = lenP.value;
+        final p = outP.value;
+        final data = Uint8List.fromList(p.asTypedList(n));
+        free(p.cast<ffi.Void>());
+        return data;
+      } finally {
+        malloc.free(keyP);
+        malloc.free(inP);
+        malloc.free(outP);
+        malloc.free(lenP);
+      }
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/* int pdfc_decrypt_stream_auto(scheme, lengthBytes, fk, fkLen, obj, gen,
+   raw, n, &outBuf, &outLen, &fallbackUsed) */
+typedef _DecAutoC = ffi.Int32 Function(ffi.Int32, ffi.Int32,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Int32,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>, ffi.Pointer<ffi.UintPtr>,
+    ffi.Pointer<ffi.Int32>);
+typedef _DecAutoD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
+    int, ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>, ffi.Pointer<ffi.Int32>);
+
+/// The answer of the native stream decryption.
+typedef DecStreamAutoResult = ({Uint8List content, bool fallbackUsed});
+
+/// One stream decrypted by the C++ core with the object key derived
+/// inside plus the PXC v2 R5 fallback. Null when nothing answers or
+/// the symbol is absent.
+DecStreamAutoResult? Function(int scheme, int lengthBytes, Uint8List fileKey,
+    int objNum, int genNum, Uint8List raw)? nativeDecryptStreamAuto() {
+  try {
+    final lib = ffi.DynamicLibrary.process();
+    final call = lib.lookupFunction<_DecAutoC, _DecAutoD>(
+        'pdfc_decrypt_stream_auto');
+    final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
+    return (int scheme, int lengthBytes, Uint8List fileKey, int objNum,
+        int genNum, Uint8List raw) {
+      final fkP = malloc<ffi.Uint8>(fileKey.length);
+      final inP = malloc<ffi.Uint8>(raw.isEmpty ? 1 : raw.length);
+      final outP = malloc<ffi.Pointer<ffi.Uint8>>();
+      final lenP = malloc<ffi.UintPtr>();
+      final fbP = malloc<ffi.Int32>();
+      try {
+        fkP.asTypedList(fileKey.length).setAll(0, fileKey);
+        inP.asTypedList(raw.length).setAll(0, raw);
+        final rc = call(scheme, lengthBytes, fkP, fileKey.length, objNum,
+            genNum, inP, raw.length, outP, lenP, fbP);
+        if (rc != 0) return null; /* 1 nothing answered, -1 bad args */
+        final n = lenP.value;
+        final p = outP.value;
+        final data = Uint8List.fromList(p.asTypedList(n));
+        free(p.cast<ffi.Void>());
+        return (content: data, fallbackUsed: fbP.value != 0);
+      } finally {
+        malloc.free(fkP);
+        malloc.free(inP);
+        malloc.free(outP);
+        malloc.free(lenP);
+        malloc.free(fbP);
+      }
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/* int pdfc_decrypt_perms(fileKey, fileKeyLen, perms, permsLen, &p, &meta) */
+typedef _PermsC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+typedef _PermsD = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+
+/// The /Perms proof of the C++ core. Null when the symbol is absent or
+/// no 'adb' mark rides in the decoded block.
+({int p, bool encryptMetadata})? Function(Uint8List fileKey,
+    Uint8List perms)? nativeDecryptPerms() {
+  try {
+    final lib = ffi.DynamicLibrary.process();
+    final call =
+        lib.lookupFunction<_PermsC, _PermsD>('pdfc_decrypt_perms');
+    return (Uint8List fileKey, Uint8List perms) {
+      final fkP = malloc<ffi.Uint8>(fileKey.length);
+      final pP = malloc<ffi.Uint8>(perms.isEmpty ? 1 : perms.length);
+      final outP = malloc<ffi.Int32>();
+      final metaP = malloc<ffi.Int32>();
+      try {
+        fkP.asTypedList(fileKey.length).setAll(0, fileKey);
+        pP.asTypedList(perms.length).setAll(0, perms);
+        final rc =
+            call(fkP, fileKey.length, pP, perms.length, outP, metaP);
+        if (rc != 0) return null;
+        return (p: outP.value, encryptMetadata: metaP.value != 0);
+      } finally {
+        malloc.free(fkP);
+        malloc.free(pP);
+        malloc.free(outP);
+        malloc.free(metaP);
+      }
+    };
+  } catch (_) {
+    return null;
+  }
+}
