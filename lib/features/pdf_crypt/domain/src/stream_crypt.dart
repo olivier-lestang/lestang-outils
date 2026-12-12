@@ -37,8 +37,7 @@ Uint8List objectKeyOf(
   switch (e.scheme) {
     case CryptScheme.aes256R5:
     case CryptScheme.aes256R6:
-      return Uint8List.fromList(
-          cryptPrimitives.sha256(input).sublist(0, 32));
+      return Uint8List.fromList(cryptPrimitives.sha256(input).sublist(0, 32));
     case CryptScheme.aes128:
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
@@ -79,8 +78,7 @@ Uint8List? decryptStreamWithKey(
     case CryptScheme.aes128:
       if (raw.length < 32 || (raw.length - 16) % 16 != 0) return null;
       final iv = raw.sublist(0, 16);
-      final d = cryptPrimitives.aesCbcDecrypt(
-          objKey, iv, raw.sublist(16));
+      final d = cryptPrimitives.aesCbcDecrypt(objKey, iv, raw.sublist(16));
       if (!_hasValidPadding(d)) return null;
       return _unpad(d);
     case CryptScheme.rc4_40:
@@ -132,22 +130,24 @@ int _objectStart(String raw, int k) {
   return k > 2048 ? k - 2048 : 0;
 }
 
-/// The ( objNum, genNum ) of the object that owns the stream at [k].
+/// The ( objNum, genNum ) of the object that owns the stream at [k]:
+/// the LAST 'N G obj' of the window before the keyword.
 (int, int) _objRefOf(String raw, int k) {
   final window = raw.substring(_objectStart(raw, k), k);
-  final m = RegExp(r'(\d+)\s+(\d+)\s+obj')
-      .allMatches(window)
-      .lastOrNull;
-  if (m == null) return (0, 0);
-  return (int.parse(m.group(1)!), int.parse(m.group(2)!));
+  RegExpMatch? last;
+  for (final m in RegExp(r'(\d+)\s+(\d+)\s+obj').allMatches(window)) {
+    last = m;
+  }
+  if (last == null) return (0, 0);
+  return (int.parse(last.group(1)!), int.parse(last.group(2)!));
 }
 
 /// Writes a decrypted copy of [bytes]: every stream content walks
-/// through [decryptStreamAuto] and its /Length is rewritten ( same
-/// width, padded with spaces, the offsets of the file stay ), the
-/// /Encrypt entry of the trailer is blanked ( same width too ).
-/// A stream nothing decrypts stays as it lies. The xref offsets
-/// survive because no segment changes width.
+/// through [decryptStreamAuto] and its direct /Length is rewritten
+/// ( same width, the front padded with spaces, so the xref offsets of
+/// the file stay ), the /Encrypt entry of the trailer is blanked
+/// ( same width too ). A stream nothing decrypts, or whose /Length
+/// rides an indirect reference, stays as it lies.
 Uint8List decryptPdfBytes(EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
   final raw = latin1.decode(bytes);
   final out = StringBuffer();
@@ -170,8 +170,7 @@ Uint8List decryptPdfBytes(EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
     final window = raw.substring(windowStart, k);
     final lenMatch = RegExp(r'/Length\s+(\d+)').firstMatch(window);
     int contentEnd;
-    if (lenMatch != null &&
-        a + int.parse(lenMatch.group(1)!) <= raw.length) {
+    if (lenMatch != null && a + int.parse(lenMatch.group(1)!) <= raw.length) {
       contentEnd = a + int.parse(lenMatch.group(1)!);
     } else {
       final word = raw.indexOf('endstream', a);
@@ -182,24 +181,23 @@ Uint8List decryptPdfBytes(EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
       }
       contentEnd = word;
     }
-    /* the header of the stream, with a /Length rewritten to the
-       decrypted width ( same width: spaces pad the front ) */
     var header = raw.substring(pos, k + 6);
     final (objNum, genNum) = _objRefOf(raw, k);
-    final dec = decryptStreamAuto(
-        e, fileKey, objNum, genNum, Uint8List.fromList(bytes.sublist(a, contentEnd)));
-    if (dec != null && lenMatch != null) {
+    final dec = decryptStreamAuto(e, fileKey, objNum, genNum,
+        Uint8List.fromList(bytes.sublist(a, contentEnd)));
+    /* only a direct /Length can be rewritten: an indirect one keeps
+       the stream as it lies, the file stays coherent */
+    final writeDec = dec != null && lenMatch != null;
+    if (writeDec) {
       final oldLen = lenMatch.group(1)!;
       final newLen = '${dec.content.length}';
       final pad = oldLen.length - newLen.length;
-      final repl = pad > 0
-          ? '/Length ${' ' * pad}${newLen}'
-          : '/Length ${newLen}';
-      header = header.replaceFirst(
-          RegExp(r'/Length\s+\d+'), repl.replaceAll('$', ''));
+      final repl =
+          pad > 0 ? '/Length ${' ' * pad}${newLen}' : '/Length ${newLen}';
+      header = header.replaceFirst(RegExp(r'/Length\s+\d+'), repl);
     }
     out.write(header);
-    if (dec != null) {
+    if (writeDec) {
       out.write(latin1.decode(dec.content));
     } else {
       out.write(raw.substring(a, contentEnd));
@@ -210,7 +208,7 @@ Uint8List decryptPdfBytes(EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
   var text = out.toString();
   text = text.replaceAllMapped(
       RegExp(r'/Encrypt\s+\d+\s+\d+\s+R'), (m) => ' ' * m[0]!.length);
-  text = text.replaceAllMapped(RegExp(r'/Encrypt\s*<<.*?>>'),
-      (m) => ' ' * m[0]!.length);
+  text = text.replaceAllMapped(
+      RegExp(r'/Encrypt\s*<<.*?>>'), (m) => ' ' * m[0]!.length);
   return Uint8List.fromList(latin1.encode(text));
 }
