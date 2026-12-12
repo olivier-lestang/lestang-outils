@@ -6,12 +6,15 @@
    Lot 327: the rail stretches: a drag handle hugs the boundary
    with the page area, the width walks between the constants,
    the thumbnails re-flow into columns as the rail grows.
+   Lot 366: the re-flow of the panels waits for the release of
+   the handle: the frame follows the pointer, the body keeps its
+   width under the drag.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The four panels of the rail, in the mockup's order.
 enum RailPanel { thumbnails, bookmarks, comments, redact }
@@ -75,41 +78,58 @@ class SideRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = editorPalette(dark);
     final t = translator;
-    return Container(
+    return SizedBox(
       width: width,
-      color: p.chrome,
-      child: Column(children: [
-        SizedBox(
-          height: 30,
-          child: Row(children: [
-            const Spacer(),
-            Tooltip(
-              message: t('pdf-v2-rail-hide'),
-              child: InkWell(
-                onTap: onHide,
-                borderRadius: BorderRadius.circular(4),
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: Icon(Icons.chevron_left, size: 15, color: p.muted),
+      /* lot 366: the rail reads a Material, not a Container: the
+         ink of the tabs and of the hide button paints on the
+         nearest Material, the opaque Container of the old road
+         sat ON it and the feedback never showed */
+      child: Material(
+        color: p.chrome,
+        child: Column(children: [
+          SizedBox(
+            height: 30,
+            child: Row(children: [
+              const Spacer(),
+              Tooltip(
+                message: t('pdf-v2-rail-hide'),
+                child: InkWell(
+                  onTap: onHide,
+                  borderRadius: BorderRadius.circular(4),
+                  /* lot 366: the wash of the palette answers the
+                     hover, one step stronger holds the press */
+                  hoverColor: p.hover,
+                  highlightColor: p.borderStrong,
+                  splashColor: Colors.transparent,
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Icon(Icons.chevron_left, size: 15, color: p.muted),
+                  ),
                 ),
               ),
-            ),
-          ]),
-        ),
-        Container(
-            height: 1, color: inactive ? p.borderStrong : p.border),
-        for (final rp in RailPanel.values)
-          _ptab(p, t, rp, rp == panel),
-        Container(
-            height: 1, color: inactive ? p.borderStrong : p.border),
-        Expanded(child: child),
-      ]),
+            ]),
+          ),
+          Container(
+              height: 1, color: inactive ? p.borderStrong : p.border),
+          for (final rp in RailPanel.values)
+            _ptab(p, t, rp, rp == panel),
+          Container(
+              height: 1, color: inactive ? p.borderStrong : p.border),
+          Expanded(child: child),
+        ]),
+      ),
     );
   }
 
-  Widget _ptab(EditorPalette p, Translator t, RailPanel rp, bool on) {
+  Widget _ptab(Palette p, Translator t, RailPanel rp, bool on) {
     return InkWell(
       onTap: () => onPanel(rp),
+      /* lot 366: the tab answers the pointer: the wash of the
+         palette on the hover, one step stronger holds the press,
+         the splash walks out */
+      hoverColor: p.hover,
+      highlightColor: p.borderStrong,
+      splashColor: Colors.transparent,
       child: Container(
         color: on ? p.hover : null,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -149,14 +169,21 @@ class RailShowButton extends StatelessWidget {
     final p = editorPalette(dark);
     return Tooltip(
       message: translator('pdf-v2-rail-show'),
-      child: InkWell(
-        onTap: onShow,
-        child: Container(
-          width: 26,
-          color: p.chrome,
-          alignment: Alignment.topCenter,
-          padding: const EdgeInsets.only(top: 8),
-          child: Icon(Icons.chevron_right, size: 15, color: p.muted),
+      /* lot 366: the Material sits under the button, the ink of
+         the press paints on it above the chrome */
+      child: Material(
+        color: p.chrome,
+        child: InkWell(
+          onTap: onShow,
+          hoverColor: p.hover,
+          highlightColor: p.borderStrong,
+          splashColor: Colors.transparent,
+          child: Container(
+            width: 26,
+            alignment: Alignment.topCenter,
+            padding: const EdgeInsets.only(top: 8),
+            child: Icon(Icons.chevron_right, size: 15, color: p.muted),
+          ),
         ),
       ),
     );
@@ -208,8 +235,10 @@ double _railWidth = kRailWidth;
 
 /// Lot 327: the rail behind its resize handle: the handle hugs the
 /// boundary with the page area, the drag walks the width between
-/// the constants, a double click walks it home, the body re-flows
-/// at once ( the thumbnails add columns as the rail grows ).
+/// the constants, a double click walks it home. Lot 366: the
+/// frame follows the pointer live, the body keeps the width the
+/// drag started from ( the thumbnails never re-flow under the
+/// pointer ), the relayout walks once at the release.
 class ResizableSideRail extends StatefulWidget {
   const ResizableSideRail({
     super.key,
@@ -243,6 +272,33 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
   double _xAtDragStart = 0;
   bool _hovering = false;
 
+  /* lot 366: the width the body lays out at: the drag freezes it,
+     the release walks it onto the width of the frame */
+  double _bodyWidth = _railWidth;
+  bool _resizing = false;
+
+  /* The body always walks the same ClipRect, SizedBox and
+     OverflowBox seats, the panel never loses its element between
+     the two roads. The frozen drag hands the panel the width the
+     drag started from ( null hands it the width of the frame ):
+     the thumbnails keep their columns and their sizes under the
+     pointer, the clip stays pinned at the bounds of the frame (
+     the SizedBox.expand owns them ), the relayout walks once at
+     the release. */
+  Widget _body() {
+    final w = _resizing ? _bodyWidth : null;
+    return ClipRect(
+      child: SizedBox.expand(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: w,
+          maxWidth: w,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = editorPalette(widget.dark);
@@ -261,7 +317,7 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
         onHide: widget.onHide,
         width: _width,
         inactive: widget.inactive,
-        child: widget.child,
+        child: _body(),
       ),
       MouseRegion(
         cursor: SystemMouseCursors.resizeLeftRight,
@@ -277,6 +333,7 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
           onPanStart: (d) {
             _widthAtDragStart = _width;
             _xAtDragStart = d.globalPosition.dx;
+            setState(() => _resizing = true);
           },
           onPanUpdate: (d) {
             final w =
@@ -288,10 +345,23 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
               _railWidth = w;
             });
           },
+          onPanEnd: (_) {
+            setState(() {
+              _resizing = false;
+              _bodyWidth = _width;
+            });
+          },
+          onPanCancel: () {
+            setState(() {
+              _resizing = false;
+              _bodyWidth = _width;
+            });
+          },
           onDoubleTap: () {
             setState(() {
               _width = kRailWidth;
               _railWidth = kRailWidth;
+              _bodyWidth = kRailWidth;
             });
           },
           child: Container(

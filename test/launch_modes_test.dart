@@ -21,29 +21,29 @@ void main() {
         isTrue);
     expect(newWindowModeOf(['--pdf-editor', 'C:/a.pdf']), isFalse);
     expect(newWindowModeOf(const []), isFalse);
-    /* lot 213: the toolbox marker */
-    expect(toolboxModeOf(['--toolbox']), isTrue);
-    expect(toolboxModeOf(['--toolbox', 'C:/a.pdf']), isTrue);
-    expect(toolboxModeOf(['--pdf-editor']), isFalse);
-    expect(toolboxModeOf(const []), isFalse);
+    /* lot 213: the tools marker */
+    expect(toolsModeOf(['--tools']), isTrue);
+    expect(toolsModeOf(['--tools', 'C:/a.pdf']), isTrue);
+    expect(toolsModeOf(['--pdf-editor']), isFalse);
+    expect(toolsModeOf(const []), isFalse);
   });
 
   test('the roles flip per platform ( lot 213 )', () {
-    /* the desktop: the default launch is the editor, --toolbox
-       opens the toolbox */
+    /* the desktop: the default launch is the editor, --tools
+       opens the tools */
     expect(editorModeOf(const [], isWeb: false, isIOS: false), isTrue);
     expect(editorModeOf(['--pdf-editor'], isWeb: false, isIOS: false), isTrue);
-    expect(editorModeOf(['--toolbox'], isWeb: false, isIOS: false), isFalse);
+    expect(editorModeOf(['--tools'], isWeb: false, isIOS: false), isFalse);
     expect(
         editorModeOf(['--pdf-editor', 'C:/a.pdf'], isWeb: false, isIOS: false),
         isTrue);
     /* iOS shows the editor alone, whatever the args */
     expect(editorModeOf(const [], isWeb: false, isIOS: true), isTrue);
-    expect(editorModeOf(['--toolbox'], isWeb: false, isIOS: true), isTrue);
-    /* the web keeps its own rule: no argument opens the toolbox */
+    expect(editorModeOf(['--tools'], isWeb: false, isIOS: true), isTrue);
+    /* the web keeps its own rule: no argument opens the tools */
     expect(editorModeOf(const [], isWeb: true, isIOS: false), isFalse);
     expect(editorModeOf(['--pdf-editor'], isWeb: true, isIOS: false), isTrue);
-    expect(editorModeOf(['--toolbox'], isWeb: true, isIOS: false), isFalse);
+    expect(editorModeOf(['--tools'], isWeb: true, isIOS: false), isFalse);
   });
 
   test('the args of a detached editor window ( lot 197 )', () {
@@ -57,7 +57,7 @@ void main() {
         isTrue);
   });
 
-  test('the args of the editor window opened from the toolbox ( lot 198 )',
+  test('the args of the editor window opened from the tools ( lot 198 )',
       () {
     /* the icon click spawns the editor without a file: the window
        joins the editor hand over, a second click focuses it */
@@ -70,24 +70,24 @@ void main() {
   });
 
   test('the args of the tools window opened from the editor ( lot 213 )', () {
-    expect(toolboxLaunchArgs(), [kToolboxArg]);
-    expect(toolboxModeOf(toolboxLaunchArgs()), isTrue);
-    expect(editorModeOf(toolboxLaunchArgs(), isWeb: false, isIOS: false),
+    expect(toolsLaunchArgs(), [kToolsArg]);
+    expect(toolsModeOf(toolsLaunchArgs()), isTrue);
+    expect(editorModeOf(toolsLaunchArgs(), isWeb: false, isIOS: false),
         isFalse);
-    expect(newWindowModeOf(toolboxLaunchArgs()), isFalse);
+    expect(newWindowModeOf(toolsLaunchArgs()), isFalse);
   });
 
-  test('the editor and the toolbox have their own titles', () {
+  test('the editor and the tools have their own titles', () {
     expect(pdfEditorTitle('fr'), kPdfEditorTitleFr);
     expect(pdfEditorTitle('en'), kPdfEditorTitleEn);
     expect(pdfEditorTitle('de'), kPdfEditorTitleEn);
-    expect(toolboxTitle('fr'), kToolboxTitleFr);
-    expect(toolboxTitle('en'), kToolboxTitleEn);
+    expect(toolsTitle('fr'), kToolsTitleFr);
+    expect(toolsTitle('en'), kToolsTitleEn);
     /* lot 215: any language beside French falls back to English */
-    expect(toolboxTitle('de'), kToolboxTitleEn);
-    expect(openToolboxLabel('fr'), kOpenToolboxFr);
-    expect(openToolboxLabel('en'), kOpenToolboxEn);
-    expect(openToolboxLabel('de'), kOpenToolboxEn);
+    expect(toolsTitle('de'), kToolsTitleEn);
+    expect(openToolsLabel('fr'), kOpenToolsFr);
+    expect(openToolsLabel('en'), kOpenToolsEn);
+    expect(openToolsLabel('de'), kOpenToolsEn);
   });
 
   test('the shortcut paths and arguments', () {
@@ -99,9 +99,9 @@ void main() {
         'C:\\Users\\O\\Desktop\\Lestang - Éditeur de PDF.lnk');
     expect(lnkPath('C:\\Users\\O\\Desktop', pdfEditorShortcutName('en')),
         'C:\\Users\\O\\Desktop\\Lestang - PDF Editor.lnk');
-    expect(lnkPath('C:\\Users\\O\\Desktop', toolboxShortcutName('fr')),
+    expect(lnkPath('C:\\Users\\O\\Desktop', toolsShortcutName('fr')),
         'C:\\Users\\O\\Desktop\\Lestang - Outils.lnk');
-    expect(lnkPath('C:\\Users\\O\\Desktop', toolboxShortcutName('en')),
+    expect(lnkPath('C:\\Users\\O\\Desktop', toolsShortcutName('en')),
         'C:\\Users\\O\\Desktop\\Lestang - Tools.lnk');
     /* lot 215: the refresh deletes the .lnk of the other language */
     expect(otherLanguageShortcutNames('fr'),
@@ -112,13 +112,13 @@ void main() {
     expect(kLegacyShortcutNames,
         ['Lestang Outils', 'Lestang - Éditeur PDF', 'Lestang - Boîte à outils']);
     /* lot 213: the editor shortcut carries no argument ( the editor
-       is the default launch ), the toolbox shortcut carries --toolbox
+       is the default launch ), the tools shortcut carries --tools
        in its two languages ( lot 215 ) */
     expect(shortcutArgumentsOf(kAppShortcutName), '');
     expect(shortcutArgumentsOf(pdfEditorShortcutName('fr')), '');
     expect(shortcutArgumentsOf(pdfEditorShortcutName('en')), '');
-    expect(shortcutArgumentsOf(toolboxShortcutName('fr')), kToolboxArg);
-    expect(shortcutArgumentsOf(toolboxShortcutName('en')), kToolboxArg);
+    expect(shortcutArgumentsOf(toolsShortcutName('fr')), kToolsArg);
+    expect(shortcutArgumentsOf(toolsShortcutName('en')), kToolsArg);
     expect(desktopDirOf({'USERPROFILE': 'C:\\Users\\O'}),
         'C:\\Users\\O\\Desktop');
     expect(desktopDirOf(const {}), isNull);
@@ -177,14 +177,14 @@ void main() {
   });
 
   test('the card argument names one card ( lot 281 )', () {
-    expect(toolboxCardOf(['--toolbox', '--card', 'password']),
+    expect(toolsCardOf(['--tools', '--card', 'password']),
         'password');
-    expect(toolboxCardOf(['--toolbox', '--card', 'weather']), 'weather');
+    expect(toolsCardOf(['--tools', '--card', 'weather']), 'weather');
     /* the line may end with the argument alone */
-    expect(toolboxCardOf(['--toolbox', '--card']), isNull);
-    expect(toolboxCardOf(['--card', '']), isNull);
-    expect(toolboxCardOf(['--toolbox']), isNull);
-    expect(toolboxCardOf(const []), isNull);
+    expect(toolsCardOf(['--tools', '--card']), isNull);
+    expect(toolsCardOf(['--card', '']), isNull);
+    expect(toolsCardOf(['--tools']), isNull);
+    expect(toolsCardOf(const []), isNull);
   });
 
   test('the hand over payload carries a card ( lot 281 )', () {

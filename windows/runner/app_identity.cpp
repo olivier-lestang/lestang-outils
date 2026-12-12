@@ -6,7 +6,7 @@
    ), so their separation rides an explicit AppUserModel ID set on
    each role process: the editor ( the main app, the default launch
    ) under com.example.lestangOutils.PdfEditor, the tools (
-   --toolbox ) under com.example.lestangOutils.Tools, so the taskbar
+   --tools ) under com.example.lestangOutils.Tools, so the taskbar
    shows the two applications apart and a pin of one never moves
    the other. The red icon of the editor never rides a .ico
    compiled into the resources: the bytes of the icon pipeline live
@@ -37,13 +37,13 @@
 
 namespace app_identity {
 
-/* The argument of the tools role since the lot 213 ( --toolbox ),
+/* The argument of the tools role since the lot 213 ( --tools ),
    and the arguments of the workers, which never show a window of
-   the app. Kept in sync with the Dart layer: kToolboxArg and
+   the app. Kept in sync with the Dart layer: kToolsArg and
    kNetWorkerArg of lib/core/launch_modes.dart, kBootCheckArg of
    lib/features/pdf_default ( the pdf worker never reaches this
    call, wWinMain returns before ). */
-const char kToolboxArg[] = "--toolbox";
+const char kToolsArg[] = "--tools";
 const char kNetWorkerArg[] = "--net-worker";
 const char kBootCheckArg[] = "--pdf-default-check";
 
@@ -143,7 +143,7 @@ bool IsEditorLaunch(const std::vector<std::string>& args) {
   /* lot 213: the editor is the main app, every launch is an editor
      launch unless it asks for the tools or for a worker */
   for (const auto& arg : args) {
-    if (arg == kToolboxArg || arg == kNetWorkerArg || arg == kBootCheckArg) {
+    if (arg == kToolsArg || arg == kNetWorkerArg || arg == kBootCheckArg) {
       return false;
     }
   }
@@ -151,9 +151,9 @@ bool IsEditorLaunch(const std::vector<std::string>& args) {
 }
 
 bool IsToolsLaunch(const std::vector<std::string>& args) {
-  /* lot 214: the tools role asks for --toolbox explicitly */
+  /* lot 214: the tools role asks for --tools explicitly */
   for (const auto& arg : args) {
-    if (arg == kToolboxArg) return true;
+    if (arg == kToolsArg) return true;
   }
   return false;
 }
@@ -202,7 +202,7 @@ void DressEditorWindow(HWND window) {
   }
   /* the relaunch identity of the group: a pin or a jump list
      relaunches the editor ( the default launch, no argument since
-     the lot 213 ), under its name and its icon, the toolbox never
+     the lot 213 ), under its name and its icon, the tools never
      owns the group */
   IPropertyStore* store = nullptr;
   if (FAILED(::SHGetPropertyStoreForWindow(
@@ -247,7 +247,7 @@ void DressToolsWindow(HWND window) {
   /* lot 214: the tools window keeps the blue icon of the window
      class ( the exe resources ), it only claims the relaunch
      identity of its own taskbar group: a pin or a jump list
-     relaunches the tools ( the exe with --toolbox ), under the
+     relaunches the tools ( the exe with --tools ), under the
      tools name and the blue icon of the exe */
   IPropertyStore* store = nullptr;
   if (FAILED(::SHGetPropertyStoreForWindow(
@@ -260,7 +260,7 @@ void DressToolsWindow(HWND window) {
   const DWORD exe_len = ::GetModuleFileNameW(nullptr, exe, 1024);
   if (exe_len > 0 && exe_len < 1024) {
     const std::wstring quoted =
-        L"\"" + std::wstring(exe, exe_len) + L"\" --toolbox";
+        L"\"" + std::wstring(exe, exe_len) + L"\" --tools";
     SetProperty(store, PKEY_AppUserModel_RelaunchCommand, quoted.c_str());
     /* the name and the icon of the pin: the indirect resources of
        the exe, the documented relaunch keys ( lot 214 fix: the

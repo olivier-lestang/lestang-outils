@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// One layout mode of the switch.
 class LayoutMode {
@@ -41,7 +41,7 @@ class LayoutSwitch extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final int viewMode;
 
@@ -56,6 +56,11 @@ class LayoutSwitch extends StatelessWidget {
             height: 24,
             child: InkWell(
               borderRadius: BorderRadius.circular(4),
+              /* lot 366: the shared feedback language of the
+                 buttons of the bar */
+              hoverColor: palette.hover,
+              highlightColor: palette.accent,
+              splashColor: Colors.transparent,
               onTap: () {
                 pdfViewLog('layout mode: ${m.mode}');
                 actions.setLayoutMode(m.mode);

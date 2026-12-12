@@ -1,8 +1,9 @@
 /* Lot 284: the chrome of the editor window ( the title bar and the
    status bar of the mockup ): the app name, the quick access row,
-   the document name with its badge, the language segment, the theme
-   toggle, and on the status bar the page navigation, the layout
-   switch, the zoom control and the fit buttons.
+   the document name with its badge, the theme toggle, and on the
+   status bar the page navigation, the layout switch, the zoom
+   control and the fit buttons. Lot 366: the quick language
+   segment walked out of the bar.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 
@@ -43,7 +44,7 @@ class _FakeActions implements PdfEditorActions {
   Future<void> makeDefault() async => calls.add('makeDefault');
 
   @override
-  Future<void> openToolbox() async => calls.add('openToolbox');
+  Future<void> openTools() async => calls.add('openTools');
 
   @override
   Future<void> closeDocument() async => calls.add('close');
@@ -227,15 +228,89 @@ void main() {
     await tester.pump();
     expect(a.calls, contains('print'));
 
-    /* the language segment switches */
-    await tester.tap(find.text('EN'));
-    await tester.pump();
-    expect(a.calls, contains('lang:en'));
+    /* lot 366: the quick language segment walked out of the bar,
+       the whole picker stays in the backstage */
+    expect(find.text('FR'), findsNothing);
+    expect(find.text('EN'), findsNothing);
+    expect(find.text('中文'), findsNothing);
 
     /* the theme toggle cycles */
     await tester.tap(find.byIcon(Icons.dark_mode_outlined));
     await tester.pump();
     expect(a.calls, contains('theme'));
+  });
+
+  /* lot 366: the seat of the interactive clusters: a drag that
+     starts on a button of the bar never moves the window, the
+     drag of the bar answers the empty surface alone */
+  testWidgets('a drag from a button never moves the window',
+      (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    var drags = 0;
+    await _wide(tester);
+
+    await tester.pumpWidget(_host(PdfTitleBar(
+      translator: tr,
+      dark: false,
+      state: _state(),
+      actions: a,
+      onDragWindow: () => drags++,
+    )));
+
+    /* the drag from the empty surface of the bar moves the window */
+    await tester.drag(find.byType(PdfTitleBar), const Offset(40, 0));
+    await tester.pump();
+    expect(drags, 1);
+
+    /* the drag from the theme toggle never moves the window */
+    await tester
+        .drag(find.byIcon(Icons.dark_mode_outlined), const Offset(40, 0));
+    await tester.pump();
+    expect(drags, 1);
+
+    /* the drag from the close control never moves the window */
+    await tester.drag(find.byIcon(Icons.close), const Offset(40, 0));
+    await tester.pump();
+    expect(drags, 1);
+
+    /* the tap of the close control keeps its road ( the double
+       click of the bar is read by hand in the tap of the bar,
+       no double tap recognizer holds the arena over the button ) */
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump();
+    expect(a.calls, contains('closeWindow'));
+  });
+
+  /* lot 366: a double click on the empty surface of the bar
+     maximizes or restores the window, a single tap does not */
+  testWidgets('a double click on the empty bar maximizes the window',
+      (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    var drags = 0;
+    await _wide(tester);
+
+    await tester.pumpWidget(_host(PdfTitleBar(
+      translator: tr,
+      dark: false,
+      state: _state(),
+      actions: a,
+      onDragWindow: () => drags++,
+    )));
+
+    /* a single tap on the empty surface does nothing */
+    await tester.tap(find.byType(PdfTitleBar));
+    await tester.pump();
+    expect(a.calls, isNot(contains('maximize')));
+
+    /* two quick taps on the empty surface maximize the window */
+    await tester.tap(find.byType(PdfTitleBar));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byType(PdfTitleBar));
+    await tester.pump();
+    expect(a.calls, contains('maximize'));
+    expect(drags, 0);
   });
 
   testWidgets('the status bar walks the pages, the layout and the zoom',

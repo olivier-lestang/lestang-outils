@@ -23,6 +23,9 @@ import 'new_document.dart'
 import 'recent_details.dart';
 import 'recent_documents.dart';
 import 'settings_button.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
+import '../ribbon/ribbon_style.dart'
+    show kRibbonTabHeight, kRibbonTabStripHeight;
 
 /// The red of the navigation rail ( the accent of the mockup ).
 const kBackstageNavColor = Color(0xFFD21339);
@@ -77,7 +80,10 @@ class _FileBackstageState extends State<FileBackstage> {
       });
     }
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      /* lot 366: the backstage reads the strip grey of the ribbon
+         tab bar of the palette ( the mockup's backstage floor ),
+         the M3 surface of the ColorScheme painted a rosy white */
+      color: editorPalette(widget.dark).strip,
       child: Row(children: [
         _navRail(t, s, a, close, pick),
         const VerticalDivider(width: 1),
@@ -90,12 +96,26 @@ class _FileBackstageState extends State<FileBackstage> {
   Widget _navRail(Translator t, PdfEditorViewState s, PdfEditorActions a,
       void Function() close, void Function(BsSection) pick) {
     Widget item(IconData icon, String label, VoidCallback onTap,
-        {bool active = false, bool enabled = true}) {
+        {bool active = false, bool enabled = true, double? height}) {
+      /* lot 366: a fixed height seats the words in the middle of
+         the row ( the back button of the top ), the free rows keep
+         their vertical padding */
+      final fixed = height != null;
       return InkWell(
         onTap: enabled ? onTap : null,
+        /* lot 366: the white wash of the red rail answers the
+           hover, one step stronger holds the press, the grey
+           defaults of Material never read on the red */
+        hoverColor: Colors.white.withValues(alpha: .12),
+        highlightColor: Colors.white.withValues(alpha: .2),
+        splashColor: Colors.transparent,
         child: Container(
           color: active ? Colors.white.withValues(alpha: .2) : null,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          height: height,
+          alignment: fixed ? Alignment.centerLeft : null,
+          padding: fixed
+              ? const EdgeInsets.symmetric(horizontal: 20)
+              : const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           child: Row(children: [
             Icon(icon,
                 size: 17,
@@ -113,12 +133,23 @@ class _FileBackstageState extends State<FileBackstage> {
       );
     }
 
-    return Container(
+    return SizedBox(
       width: 232,
-      color: kBackstageNavColor,
-      child: ListView(children: [
-        const SizedBox(height: 10),
-        item(Icons.arrow_back, t('pdf-bs-back'), close),
+      /* lot 366: the rail reads a Material, not a Container: the
+         ink of its rows paints on it, the opaque Container of the
+         old road sat ON it and the feedback never showed */
+      child: Material(
+        color: kBackstageNavColor,
+        child: ListView(children: [
+        /* lot 366: the back button reads the seat of the File tab:
+           the title bar stays visible over the backstage now, the
+           tab sits at the bottom of the strip ( 36 ), its center
+           walks at 36 - 31 / 2; the button of one tab height under
+           the same offset sits its own center on the very pixel */
+        const SizedBox(
+            height: kRibbonTabStripHeight - kRibbonTabHeight),
+        item(Icons.arrow_back, t('pdf-bs-back'), close,
+            height: kRibbonTabHeight),
         const SizedBox(height: 30),
         item(Icons.note_add_outlined, t('pdf-bs-new'), () {
           pdfViewLog('backstage: new document');
@@ -172,6 +203,7 @@ class _FileBackstageState extends State<FileBackstage> {
             () => pick(BsSection.account),
             active: _section == BsSection.account),
       ]),
+      ),
     );
   }
 
@@ -184,7 +216,9 @@ class _FileBackstageState extends State<FileBackstage> {
             translator: t,
             state: s,
             author: a.authorName,
-            onAuthor: a.setAuthor);
+            onAuthor: a.setAuthor,
+            onLanguage: a.setInterfaceLang,
+            dark: widget.dark);
       case BsSection.info:
         return InfoSection(translator: t, version: '1.7.26+284');
       case BsSection.license:

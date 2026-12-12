@@ -15,7 +15,7 @@ import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
 import 'ribbon_category_widget.dart';
 import 'ribbon_layout.dart';
 import 'ribbon_model.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'ribbon_style.dart';
 import 'ribbon_tab_strip.dart';
 

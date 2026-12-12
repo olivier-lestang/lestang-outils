@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'file_meta.dart';
 import 'fit_buttons.dart';
 import 'mem_workers.dart';
@@ -42,11 +42,18 @@ class PdfStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = editorPalette(dark);
     final s = state;
-    return Container(
+    return SizedBox(
       height: kStatusBarHeight,
-      color: p.strip,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(children: [
+      /* lot 366: the bar reads a Material, not a Container: the
+         ink of its buttons ( the zoom steps, the page arrows, the
+         fits ) paints on the nearest Material, the opaque
+         Container of the old road sat ON it and the feedback
+         never showed */
+      child: Material(
+        color: p.strip,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(children: [
         /* lot 298: one status bar for the whole editor, whatever
            the stage holds: with a document the tool chip, the file
            meta and the memory counter walk the left side, without
@@ -117,12 +124,16 @@ class PdfStatusBar extends StatelessWidget {
           FitButtons(translator: translator, palette: p, actions: actions),
         ]),
       ]),
+        ),
+      ),
     );
   }
 
-  Widget _sep(EditorPalette p) => Container(
+  Widget _sep(Palette p) => Container(
       width: 1,
       height: 24,
       margin: const EdgeInsets.symmetric(horizontal: 7),
-      color: p.border);
+      /* lot 366: the strong border grey of the palette ( the one
+         of the boxes of the app ), the plain one read too weak */
+      color: p.borderStrong);
 }

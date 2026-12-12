@@ -15,7 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'number_field.dart';
 
 /// The page navigation of the status bar.
@@ -30,7 +30,7 @@ class PageNav extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final int currentPage;
   final int pageCount;
@@ -79,6 +79,12 @@ class PageNav extends StatelessWidget {
         height: 38,
         child: InkWell(
           borderRadius: BorderRadius.circular(4),
+          /* lot 366: the shared feedback language of the buttons
+             of the bar ( the hover wash, the accent holds the
+             press ) */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           onTap: enabled ? onTap : null,
           child: Icon(icon,
               size: kStatusIcon,

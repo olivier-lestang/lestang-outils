@@ -1,7 +1,7 @@
 /* Lot 283: the geometry of the ribbon strip, read from the HTML
    mockup of the editor: the 100 px ribbon, the 36 px tab strip,
    the button sizes. The palette of the whole editor window lives
-   in lib/pdf_editor_v2/ui/editor_style.dart ( lot 294 ), the sizes of
+   in lib/views/palette_editor.dart ( lot 294 ), the sizes of
    the interface text come from lib/core/style.dart.
    SPDX-License-Identifier: MIT. */
 
@@ -10,6 +10,11 @@ const double kRibbonHeight = 100.0;
 
 /// The height of the tab strip above it ( the mockup: 36 px ).
 const double kRibbonTabStripHeight = 36.0;
+
+/// The height of one tab of the strip ( lot 366: the seat of the
+/// tabs walks alone, the backstage reads it to align its back
+/// button on the center of the File tab ).
+const double kRibbonTabHeight = 31.0;
 
 /// The height of the full-height hover block of a normal button.
 const double kRibbonButtonHoverHeight = 74.0;

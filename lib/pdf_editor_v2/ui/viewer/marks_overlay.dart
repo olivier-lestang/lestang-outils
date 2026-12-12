@@ -23,7 +23,7 @@ import 'package:lestang_outils/pdf_editor_v2/model/mark_runs.dart'
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
 
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/marks_store.dart';
 
 /// The default box of a text mark the plain tap drops, in PDF
@@ -348,7 +348,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
      of the mark carries its own caret, the words wrap inside its
      width and the editor grows as tall as the lines it holds, no
      dialog ever asks them */
-  Widget _inlineTextEditor(EditorPalette p) {
+  Widget _inlineTextEditor(Palette p) {
     final m = _editingMark()!;
     final w = math.max(m.w * _sx, 24.0);
     return Positioned(
@@ -398,7 +398,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
      ), the size steps walk one point at a time, the colour asks
      its swatch menu. A collapsed caret styles nothing, the bar
      stays but the asks sleep. */
-  Widget _formatBar(EditorPalette p) {
+  Widget _formatBar(Palette p) {
     final m = _editingMark()!;
     final t = widget.translator;
     final sel = runsStyleInRange(m.runs, _selStart(), _selEnd());
@@ -438,7 +438,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
   }
 
   Widget _styleToggle(
-      EditorPalette p,
+      Palette p,
       IconData icon,
       String key,
       bool on,
@@ -461,7 +461,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
   /* the size steps read the uniform size of the selection, the
      size of the mark when the range wears none, one point at a
      time inside 6..72 */
-  Widget _sizeStep(EditorPalette p, bool up, String tooltip) {
+  Widget _sizeStep(Palette p, bool up, String tooltip) {
     final m = _editingMark()!;
     final sel = runsStyleInRange(m.runs, _selStart(), _selEnd());
     final base = sel.fontSize ?? m.fontSize;
@@ -484,7 +484,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
     );
   }
 
-  Widget _colorMenu(EditorPalette p) {
+  Widget _colorMenu(Palette p) {
     return PopupMenuButton<int>(
       tooltip: widget.translator('pdf-v2-style-color'),
       icon: Icon(Icons.palette_outlined, size: 15, color: p.text2),
@@ -554,7 +554,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
   /* the name of the author rides near the pointer while it stays
      on the mark: the standard /T the save writes, shown the way
      the readers do */
-  Widget _authorTip(EditorPalette p) {
+  Widget _authorTip(Palette p) {
     final top = _hoverY >= 34 ? _hoverY - 30 : _hoverY + 14;
     final maxLeft = _w > kAuthorTipW ? _w - kAuthorTipW : 0.0;
     var left = _hoverX + 12;

@@ -3,7 +3,7 @@
    group the windows of one executable, and since the lot 214 the
    executable is LestangPdfEditor.exe, one file for the two roles.
    The editor is the main app ( the default launch ), the tools
-   ( --toolbox ) are the secondary one, and EACH role rides its own
+   ( --tools ) are the secondary one, and EACH role rides its own
    explicit AppUserModel ID, so the taskbar shows two applications:
    the editor under com.example.lestangOutils.PdfEditor with the red
    icon of the roaming folder ( the bytes of editor_icon_data.cpp
@@ -25,10 +25,10 @@ namespace app_identity {
 
 /* True when the command line asks for the editor ( the main app
    since the lot 213 ): every launch is an editor launch unless it
-   asks for the tools ( --toolbox ) or for a worker. */
+   asks for the tools ( --tools ) or for a worker. */
 bool IsEditorLaunch(const std::vector<std::string>& args);
 
-/* True when the command line asks for the tools ( --toolbox,
+/* True when the command line asks for the tools ( --tools,
    lot 213, lot 214 ). */
 bool IsToolsLaunch(const std::vector<std::string>& args);
 
@@ -51,7 +51,7 @@ void ApplyToolsProcessIdentity();
 void DressEditorWindow(HWND window);
 
 /* Dresses the tools window [window] ( lot 214 ): the relaunch
-   identity of its own taskbar group ( the exe with --toolbox, the
+   identity of its own taskbar group ( the exe with --tools, the
    tools name, the blue icon of the exe resources ). The caption
    keeps the icon of the window class, the blue app icon already
    compiled into the exe. Call after the window is created. */

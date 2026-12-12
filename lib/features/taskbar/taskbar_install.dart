@@ -62,7 +62,7 @@ Future<void> installTaskbarMenu(List<TaskbarSection> sections) async {
 
 /// Builds and installs the menu of the running role: the recent
 /// files of the reader, the labels of the display language. The
-/// startup calls it once, the editor and the toolbox both hang
+/// startup calls it once, the editor and the tools both hang
 /// their own menu under their own AppUserModel ID.
 Future<void> installTaskbarMenuFromPrefs() async {
   try {

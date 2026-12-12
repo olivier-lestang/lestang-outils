@@ -4,7 +4,8 @@
    apply the typed number, the number clamps to the range of the
    caller. The zoom field opens its preset panel above the bar
    the way the mockup draws it, a pick walks setZoomPercent, and
-   the rail resizes behind its handle. */
+   the rail resizes behind its handle. Lot 366: the resize waits
+   for the release before the panel re-flows. */
 // SPDX-License-Identifier: MIT.
 
 import 'package:flutter/gestures.dart';
@@ -12,9 +13,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/rail/side_rail.dart';
+import 'package:lestang_outils/pdf_editor_v2/ui/rail/thumbnails_panel.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/pdf_editor_v2/ui/statusbar/zoom_control.dart';
 
@@ -39,7 +41,7 @@ class _FakeActions implements PdfEditorActions {
   @override
   Future<void> makeDefault() async => calls.add('makeDefault');
   @override
-  Future<void> openToolbox() async => calls.add('toolbox');
+  Future<void> openTools() async => calls.add('tools');
   @override
   Future<void> closeDocument() async => calls.add('close');
   @override
@@ -299,5 +301,49 @@ void main() {
        the 40 px land whole on the width */
     final w = tester.getSize(find.byType(SideRail)).width;
     expect(w, allOf(greaterThan(235), lessThan(245)));
+  });
+
+  /* lot 366: the drag of the handle follows the pointer, the
+     panel keeps the width the drag started from, the re-flow
+     walks once at the release */
+  testWidgets('the rail waits for the release to re-flow the panel',
+      (tester) async {
+    final tr = Translator('fr');
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_host(ResizableSideRail(
+      translator: tr,
+      dark: false,
+      panel: RailPanel.thumbnails,
+      onPanel: (_) {},
+      onHide: () {},
+      child: ThumbnailsPanel(
+        dark: false,
+        pageCount: 2,
+        currentPage: 1,
+        onPage: (_) {},
+      ),
+    )));
+    await tester.pump();
+
+    final w0 = tester.getSize(find.byType(ThumbnailsPanel)).width;
+    final handle = find.byKey(const ValueKey('rail-resize'));
+    final gesture = await tester.startGesture(tester.getCenter(handle),
+        kind: PointerDeviceKind.mouse);
+    await gesture.moveBy(const Offset(120, 0));
+    await tester.pump();
+    /* the frame follows the pointer, the body keeps its width */
+    expect(tester.getSize(find.byType(SideRail)).width,
+        allOf(greaterThan(w0 + 115), lessThan(w0 + 125)));
+    expect(tester.getSize(find.byType(ThumbnailsPanel)).width, w0);
+    await gesture.up();
+    await tester.pump();
+    /* the release walks the re-flow of the panel */
+    expect(tester.getSize(find.byType(ThumbnailsPanel)).width,
+        allOf(greaterThan(w0 + 115), lessThan(w0 + 125)));
+    await tester.pump(const Duration(milliseconds: 100));
   });
 }

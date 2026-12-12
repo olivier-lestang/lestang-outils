@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The minimize / maximize / close row of the title bar.
 class WindowControls extends StatelessWidget {
@@ -22,7 +22,7 @@ class WindowControls extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
 
   @override
@@ -43,15 +43,22 @@ class WindowControls extends StatelessWidget {
     ]);
   }
 
-  Widget _winBtn(IconData icon, String tip, EditorPalette p, VoidCallback onTap,
+  Widget _winBtn(IconData icon, String tip, Palette p, VoidCallback onTap,
       {bool close = false}) {
     return Tooltip(
       message: tip,
       child: SizedBox(
         width: 40,
         height: 40,
+        /* lot 366: the hover wash of the palette like every other
+           button of the chrome, the accent red holds the press until
+           the pointer goes up ( the InkWell highlight lives the whole
+           press ), the splash walks out */
         child: InkWell(
           onTap: onTap,
+          hoverColor: p.hover,
+          highlightColor: p.accent,
+          splashColor: Colors.transparent,
           child: Icon(icon,
               size: 16, color: close ? p.text : p.text2),
         ),

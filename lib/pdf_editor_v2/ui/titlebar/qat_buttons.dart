@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// One icon button of the quick access toolbar.
 class QatButton extends StatelessWidget {
@@ -23,7 +23,7 @@ class QatButton extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final EditorPalette palette;
+  final Palette palette;
   final VoidCallback onTap;
   final bool enabled;
 
@@ -36,6 +36,12 @@ class QatButton extends StatelessWidget {
         height: 30,
         child: InkWell(
           borderRadius: BorderRadius.circular(6),
+          /* lot 366: the same feedback language as the window
+             controls, the hover wash of the palette, the accent
+             holds the press until the pointer goes up */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           onTap: enabled
               ? () {
                   pdfViewLog('qat tap: $tooltip');
@@ -63,7 +69,7 @@ class QatButtons extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final bool canUndo;
   final bool canRedo;

@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 
 /// The size plus the protection badge of the status bar.
 class FileMeta extends StatelessWidget {
@@ -26,7 +26,7 @@ class FileMeta extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final String fileSizeLabel;
   final bool isProtected;
@@ -129,6 +129,11 @@ class FileMeta extends StatelessWidget {
       if (isFreed)
         InkWell(
           onTap: () => actions.runCommand('b_reloadFreed'),
+          /* lot 366: the shared feedback language of the buttons
+             of the bar */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           child: Container(
             padding: const EdgeInsets.symmetric(
                 horizontal: 6, vertical: 2),

@@ -19,7 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor_v2/io/pdf_view_log.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'number_field.dart';
 
 /// The minimum and maximum zoom in percent ( the mockup's slider ).
@@ -45,7 +45,7 @@ class ZoomControl extends StatelessWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final double zoomPercent;
 
@@ -92,6 +92,11 @@ class ZoomControl extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(4),
           onTap: onTap,
+          /* lot 366: the same feedback language as the buttons of
+             the bar, the hover wash, the accent holds the press */
+          hoverColor: palette.hover,
+          highlightColor: palette.accent,
+          splashColor: Colors.transparent,
           child: Icon(icon, size: kStatusIcon, color: palette.text2),
         ),
       ),
@@ -109,7 +114,7 @@ class _ZoomField extends StatefulWidget {
   });
 
   final Translator translator;
-  final EditorPalette palette;
+  final Palette palette;
   final PdfEditorActions actions;
   final double zoomPercent;
 
@@ -193,22 +198,26 @@ class _ZoomFieldState extends State<_ZoomField> {
   /* the TextFieldTapRegion keeps the taps of the panel inside the
      field: the blur never fires on a pick, every road out of the
      field still validates */
-  Widget _panelBody(EditorPalette p, Translator t) {
+  Widget _panelBody(Palette p, Translator t) {
     return TextFieldTapRegion(
-      child: Material(
-        type: MaterialType.transparency,
-        child: Container(
-          width: kZoomPanelW,
-          decoration: BoxDecoration(
-            color: p.chrome,
-            border: Border.all(color: p.borderStrong),
-            borderRadius: BorderRadius.circular(6),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.28),
-                  blurRadius: 10),
-            ],
-          ),
+      child: Container(
+        width: kZoomPanelW,
+        decoration: BoxDecoration(
+          color: p.chrome,
+          border: Border.all(color: p.borderStrong),
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                blurRadius: 10),
+          ],
+        ),
+        /* lot 366: the Material sits INSIDE the decorated
+           container: the ink of the rows painted on a Material
+           UNDER the white chrome never showed, the hover and the
+           press of the choices read now */
+        child: Material(
+          type: MaterialType.transparency,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             /* the mockup's header: the label of the zoom */
             Padding(
@@ -239,7 +248,7 @@ class _ZoomFieldState extends State<_ZoomField> {
     );
   }
 
-  Widget _row(EditorPalette p, String label,
+  Widget _row(Palette p, String label,
       {bool on = false, VoidCallback? onTap}) {
     return SizedBox(
       width: double.infinity,
@@ -247,6 +256,10 @@ class _ZoomFieldState extends State<_ZoomField> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(5),
         hoverColor: p.hover,
+        /* lot 366: the press holds one step stronger than the
+           hover, the way the menus of the app read */
+        highlightColor: p.borderStrong,
+        splashColor: Colors.transparent,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: Row(children: [

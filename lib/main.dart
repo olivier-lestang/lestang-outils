@@ -34,7 +34,7 @@ import 'package:lestang_outils/core/prefs_union.dart';
 import 'package:lestang_outils/core/security_log.dart' show securityLog;
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
-        spawnEditorWindow, spawnToolboxWindow;
+        spawnEditorWindow, spawnToolsWindow;
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart';
 import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_main.dart'
     show runOcrWorker;
@@ -52,8 +52,11 @@ import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
 import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
     show PdfEditorV2Screen;
-import 'package:lestang_outils/pdf_editor_v2/ui/editor_style.dart'
-    show kEditorAccentSeed;
+import 'package:lestang_outils/views/palette_editor.dart'
+    show Palette, editorPalette, kEditorAccentSeed;
+import 'package:lestang_outils/views/palette_tools.dart'
+    show toolsPalette, kToolsAccentSeed;
+import 'package:lestang_outils/views/dialogs/dialog_theme.dart';
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -151,7 +154,7 @@ Future<void> main(List<String> args) async {
   /* lot 267: the two windows of the app share one file, each
      process kept its own snapshot and every write rewrote the
      WHOLE file from it ( the lot 213 ): a shortcut posed by the
-     toolbox died at the next flush of the editor. The union store
+     tools died at the next flush of the editor. The union store
      replaces the windows file store before the first read: every
      write reads the disk again and carries the keys of the other
      process, the file is the single truth */
@@ -161,7 +164,7 @@ Future<void> main(List<String> args) async {
      folder of the preferences moved with the identity and the
      data of the old folder stayed behind. The keys the new
      folder misses walk over here, before the first card reads
-     the store ( the toolbox process finds nothing left to
+     the store ( the tools process finds nothing left to
      move, the walk only carries what the new store lacks ) */
   await migrateLegacyPrefs(await SharedPreferences.getInstance());
 
@@ -172,17 +175,17 @@ Future<void> main(List<String> args) async {
   /* lot 193: --pdf-editor still names the editor window.
      lot 213: the roles flip, the PDF editor is the main app on
      Windows, macOS, Linux and Android ( the default launch ), the
-     toolbox runs with --toolbox; the web keeps its own rule and
+     tools runs with --tools; the web keeps its own rule and
      iOS shows the editor alone.
      lot 214: the binary is LestangPdfEditor on the desktop, the
      editor shows "Lestang - Éditeur de PDF" / "Lestang - PDF
-     Editor", the toolbox becomes the tools ("Lestang - Outils" /
+     Editor", the tools becomes the tools ("Lestang - Outils" /
      "Lestang - Tools").
      lot 197: a window detached from a tab drag ( --new-window )
      never joins any hand over */
   final editorMode = editorModeOf(args,
       isWeb: kIsWeb, isIOS: !kIsWeb && Platform.isIOS);
-  final toolboxMode = !kIsWeb && toolboxModeOf(args);
+  final toolsMode = !kIsWeb && toolsModeOf(args);
   final newWindow = newWindowModeOf(args);
   final handOver = PdfHandOver();
   if (!kIsWeb && Platform.isWindows) {
@@ -192,7 +195,7 @@ Future<void> main(List<String> args) async {
          its own: no hand over, no session restore, its file only */
       pdfSessionRestoreEnabled.value = false;
       if (arg != null) pdfHandOver.value = arg;
-    } else if (!toolboxMode) {
+    } else if (!toolsMode) {
       /* lot 213: the editor is the main app, it owns the default
          channel: a second launch hands its file over and exits */
       if (handOver.claim()) {
@@ -210,7 +213,7 @@ Future<void> main(List<String> args) async {
         });
         if (arg != null) pdfHandOver.value = arg;
         /* lot 193: the first run writes the two desktop shortcuts
-           ( the editor and the toolbox, lot 213 ) */
+           ( the editor and the tools, lot 213 ) */
         unawaited(ensureDesktopShortcuts(Platform.resolvedExecutable));
         /* lot 262: the menu of the taskbar hangs on the icon of
            the editor ( the runner answers the channel, lot 263 ),
@@ -222,11 +225,11 @@ Future<void> main(List<String> args) async {
         exit(0);
       }
     } else {
-      /* lot 213: the toolbox window ( --toolbox ) owns a channel of
-         its own, a second --toolbox launch focuses it and exits */
-      final toolboxHandOver = PdfHandOver('-toolbox');
-      if (toolboxHandOver.claim()) {
-        toolboxHandOver.watch((path) async {
+      /* lot 213: the tools window ( --tools ) owns a channel of
+         its own, a second --tools launch focuses it and exits */
+      final toolsHandOver = PdfHandOver('-tools');
+      if (toolsHandOver.claim()) {
+        toolsHandOver.watch((path) async {
           /* lot 281: the payload of the tools channel carries the
              card request of a taskbar entry or nothing at all */
           final card = cardOfHandOverPayload(path);
@@ -244,19 +247,19 @@ Future<void> main(List<String> args) async {
           }
         });
         if (arg != null) pdfHandOver.value = arg;
-        /* lot 262: the toolbox window hangs the same menu under
+        /* lot 262: the tools window hangs the same menu under
            its own AppUserModel ID, the entries that carry the
-           --toolbox line already sit inside this role */
+           --tools line already sit inside this role */
         unawaited(installTaskbarMenuFromPrefs());
         /* lot 281: the taskbar menu asks for a card at the launch
            ( --card <id> ), the shell walks to it once up */
-        final card = toolboxCardOf(args);
+        final card = toolsCardOf(args);
         if (card != null) cardRequest.value = card;
       } else {
-        /* lot 281: a taskbar entry while the toolbox runs hands
+        /* lot 281: a taskbar entry while the tools runs hands
            its card over, the running window walks to it */
-        final card = toolboxCardOf(args);
-        toolboxHandOver.handOver(
+        final card = toolsCardOf(args);
+        toolsHandOver.handOver(
             arg ?? (card != null ? cardHandOverPayload(card) : ''));
         exit(0);
       }
@@ -289,7 +292,7 @@ Future<void> main(List<String> args) async {
     windowManager.addListener(_WindowCloseGuard(_navigatorKey));
     /* lot 284: the editor window is frameless, the title bar of the
        editor ( logo, quick access row, window controls ) draws the
-       frame itself and steers the window; the toolbox keeps the
+       frame itself and steers the window; the tools keeps the
        native frame */
     if (editorMode) {
       await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
@@ -310,7 +313,7 @@ Future<void> main(List<String> args) async {
        the main window and the standalone editor windows read the
        same rule */
     await prepareAppWindow(
-        title: editorMode ? pdfEditorTitle(bootLang) : toolboxTitle(bootLang));
+        title: editorMode ? pdfEditorTitle(bootLang) : toolsTitle(bootLang));
   }
   /* lot 364: the native toast of the server come back asks its
      notifier once at the start, the unpackaged app of Windows
@@ -439,7 +442,7 @@ PreferredSizeWidget gradientAppBar(String title, Translator translator,
     );
 
 /* lot 281: the card a taskbar entry or a second run asks for: the
-   toolbox shell listens and walks the panel to the card, the
+   tools shell listens and walks the panel to the card, the
    request carries the key of the card registry */
 final ValueNotifier<String?> cardRequest = ValueNotifier<String?>(null);
 
@@ -491,7 +494,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
      the web and the mobile always work this way ) */
   bool _spawnEditorBroken = false;
   /* lot 213: this window is the editor ( the main app ) or the
-     toolbox; on Android the shortcut of the editor swaps between
+     tools; on Android the shortcut of the editor swaps between
      the two inside this window */
   bool _editor = false;
 
@@ -513,16 +516,43 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   /* the two themes are built once for the life of the app ( lot 147 ):
      the build of the root no longer recreates a ThemeData at every
      navigation or language change */
-  late final ThemeData _lightTheme = _buildTheme(Brightness.light);
-  late final ThemeData _darkTheme = _buildTheme(Brightness.dark);
+  late final ThemeData _lightTheme =
+      _buildTheme(Brightness.light, palette: toolsPalette(false));
+  late final ThemeData _darkTheme =
+      _buildTheme(Brightness.dark, palette: toolsPalette(true));
+  /* lot 366: the Material theme of the editor window sits beside its
+     two sisters, built once too. The State lives above the
+     MaterialApp, the Theme.of the old road answered the fallback
+     brightness ( always light ): the editor read its Material
+     colors in light even when the app walked dark. The build now
+     hands the truth of the mode down and the seat picks its theme. */
+  late final ThemeData _editorLightTheme = _buildTheme(Brightness.light,
+      seed: kEditorAccentSeed, palette: editorPalette(false));
+  late final ThemeData _editorDarkTheme = _buildTheme(Brightness.dark,
+      seed: kEditorAccentSeed, palette: editorPalette(true));
 
-  ThemeData _buildTheme(Brightness brightness, {int seed = 0xff3b82f6}) =>
-      ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-              seedColor: Color(seed), brightness: brightness),
-          fontFamily: kLatinFont,
-          fontFamilyFallback: kFontFallback);
+  /* Lot 367: each window walks its own palette ( the tools blue,
+     the editor red ), the seed of the ColorScheme walks the role too. */
+  ThemeData _buildTheme(Brightness brightness,
+      {int seed = kToolsAccentSeed, required Palette palette}) {
+    /* Lot 365: the dialog template of the mockup, the boxes of the
+       two windows read these slots. The accent of the buttons walks
+       the seed of the window ( the red of the editor role, the blue
+       of the tools ), the chrome, the text and the corners walk the
+       palette of the window. */
+    final dark = brightness == Brightness.dark;
+    return ThemeData(
+        useMaterial3: true,
+        colorScheme:
+            ColorScheme.fromSeed(seedColor: Color(seed), brightness: brightness),
+        fontFamily: kLatinFont,
+        fontFamilyFallback: kFontFallback,
+        dialogTheme: lestangDialogTheme(dark, palette),
+        snackBarTheme: lestangSnackTheme(),
+        bottomSheetTheme: lestangSheetTheme(palette),
+        textButtonTheme: lestangTextButtonTheme(dark, palette),
+        filledButtonTheme: lestangFilledButtonTheme());
+  }
 
   void _scheduleTrim() {
     _trimTimer?.cancel();
@@ -637,13 +667,13 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   }
 
   /* lot 213, lot 214: the shortcut of the editor that opens the
-     tools: on the desktop a detached tools window ( --toolbox, the
+     tools: on the desktop a detached tools window ( --tools, the
      blue identity of its own on macOS and Windows ), on Android
      the tools inside this window. The web and iOS never see it
      ( no tools window there ) */
-  void _openToolbox() {
+  void _openTools() {
     if (!kIsWeb && canSpawnDetachedProcess()) {
-      unawaited(spawnToolboxWindow(Platform.resolvedExecutable));
+      unawaited(spawnToolsWindow(Platform.resolvedExecutable));
     } else if (!kIsWeb) {
       _setEditor(false);
     }
@@ -652,7 +682,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   /* lot 285: the editor draws its own frame ( lot 284 ), also when
      it opens inside this window ( the mobile, a spawn that failed ):
      the native title bar follows the role of the window, the
-     toolbox keeps it */
+     tools keeps it */
   void _setEditor(bool editor) {
     setState(() => _editor = editor);
     if (kIsWeb ||
@@ -681,7 +711,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       return;
     }
     /* lot 213: on the mobile no child process exists, the editor
-       card of the toolbox switches this window to the editor */
+       card of the tools switches this window to the editor */
     if (!kIsWeb && !canSpawnDetachedProcess() && _keyOf(i) == 'pdf-pages') {
       _setEditor(true);
       return;
@@ -853,7 +883,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       navigatorKey: _navigatorKey,
       /* lot 213: the title follows the role of the window, the
          editor is the main app on the desktop and the mobile */
-      title: _editor ? pdfEditorTitle(_language) : toolboxTitle(_language),
+      title: _editor ? pdfEditorTitle(_language) : toolsTitle(_language),
       /* the blue family of the web replaces the purple of the default
          Material 3 seed: every chip, slider, switch and button of the
          application derives from the light blue #3b82f6 ( PATCH213 ),
@@ -888,7 +918,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         child: Scaffold(
         /* the editor window carries its own status bar with the RAM
            and the workers ( lot 293 ), the common one stays on the
-           toolbox window */
+           tools window */
         bottomNavigationBar: _editor ? null : StatusBar(translator),
         body: DecoratedBox(
           decoration: BoxDecoration(gradient: light ? _bgLight : _bgDark),
@@ -919,7 +949,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                 /* lot 198: the editor window shows no side panel.
                    lot 285: the v2 editor draws its own title bar
                    ( lot 284 ), the root app bar stays to the
-                   toolbox, no double frame in the editor window;
+                   tools, no double frame in the editor window;
                    the shortcut that opens the tools moved to the
                    title bar of the v2 editor ( hidden on the web
                    and on iOS, the two platforms without a tools
@@ -932,7 +962,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
                 body: Padding(
                   padding:
                       _editor ? EdgeInsets.zero : const EdgeInsets.all(14),
-                  child: _currentPage(translator),
+                  child: _currentPage(translator, light),
                 ),
               ),
             ),
@@ -944,19 +974,21 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     );
   }
 
-  Widget _currentPage(Translator translator) {
+  Widget _currentPage(Translator translator, bool light) {
     if (_page >= cardKeys.length) _page = 0;
     /* lot 193: the editor window shows the organiser only */
     if (_editor) {
       /* lot 294: the editor window wears its own Material theme
          seeded with the accent red #D21339 of the mockup, the
-         toolbox window keeps the blue of the site */
+         tools window keeps the blue of the site; lot 366: the
+         mode walks in from the build, the seat answers the right
+         brightness ( the Theme.of above the MaterialApp never
+         knew it ) */
       return Theme(
-        data: _buildTheme(Theme.of(context).brightness,
-            seed: kEditorAccentSeed),
+        data: light ? _editorLightTheme : _editorDarkTheme,
         child: PdfEditorV2Screen(translator,
-            onOpenToolbox:
-                (!kIsWeb && !Platform.isIOS) ? _openToolbox : null,
+            onOpenTools:
+                (!kIsWeb && !Platform.isIOS) ? _openTools : null,
             onLanguageChanged: _changeLanguage,
             onThemeModeChanged: _changeThemeMode));
     }
@@ -1033,7 +1065,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return PdfScreen(translator);
       case 'pdf-pages':
         return PdfEditorV2Screen(translator,
-            onOpenToolbox: _openToolbox,
+            onOpenTools: _openTools,
             onLanguageChanged: _changeLanguage,
             onThemeModeChanged: _changeThemeMode);
       case 'search':

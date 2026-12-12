@@ -63,7 +63,7 @@ std::wstring EditorIconPath() {
    line. The display name walks the property store of the link
    ( PKEY_Title ), the editor line ( an empty argument, the
    default window ) wears the red icon of the roaming folder when
-   it exists, the toolbox lines keep the blue icon of the exe. */
+   it exists, the tools lines keep the blue icon of the exe. */
 void AddCommandEntry(IObjectCollection* collection, const std::wstring& exe,
                      const std::wstring& label,
                      const std::wstring& arguments) {

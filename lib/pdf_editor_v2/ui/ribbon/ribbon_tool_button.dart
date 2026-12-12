@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'ribbon_model.dart';
-import '../editor_style.dart';
+import 'package:lestang_outils/views/palette_editor.dart';
 import 'ribbon_style.dart';
 
 /// The IconData of a mockup icon name, a plain circle when the
@@ -193,7 +193,7 @@ class RibbonToolButton extends StatefulWidget {
   final RibbonButtonSpec spec;
   final RibbonCategoryMode mode;
   final String label;
-  final EditorPalette palette;
+  final Palette palette;
   final bool enabled;
   final bool selected;
   final VoidCallback? onTap;
@@ -280,7 +280,7 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
 
   /// The face of the button: the tap, the hover block and the icon
   /// ( over the label in big mode ).
-  Widget _face(EditorPalette p, bool compact,
+  Widget _face(Palette p, bool compact,
       double iconSize, bool block) {
     final color = widget.enabled
         ? (widget.selected ? p.accent : p.text2)
@@ -341,7 +341,7 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
   }
 
   /// The slim horizontal row of the undo/redo stack.
-  Widget _stackButton(EditorPalette p) {
+  Widget _stackButton(Palette p) {
     return SizedBox(
       width: 92,
       height: 34, /* lot 294: 2x34 + 6 = 74, the big button height */

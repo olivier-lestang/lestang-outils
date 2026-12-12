@@ -224,7 +224,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
      the shell: the taskbar and the Task Manager of Windows group
      the windows by AppUserModel ID, the editor ( the main app since
      the lot 213, the default launch ) gets its own group under
-     com.example.lestangOutils.PdfEditor and the tools ( --toolbox )
+     com.example.lestangOutils.PdfEditor and the tools ( --tools )
      theirs under com.example.lestangOutils.Tools ( lot 214: the exe
      is LestangPdfEditor.exe, the default ID of the process would
      name the editor for both roles ). The calls sit before any
@@ -277,7 +277,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
      editor and its relaunch identity ( a pin or a jump list
      relaunches the editor, the default launch, never the tools ),
      the tools window claims the relaunch identity of its own group
-     ( the exe with --toolbox, the blue icon of the exe ) */
+     ( the exe with --tools, the blue icon of the exe ) */
   if (editor_launch) {
     app_identity::DressEditorWindow(window.GetHandle());
   } else if (tools_launch) {

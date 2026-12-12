@@ -33,6 +33,6 @@ void main() {
     expect(netWorkerModeOf([kFaviconSmokeArg]), isFalse);
     expect(pdfEditorModeOf([kFaviconSmokeArg]), isFalse);
     expect(newWindowModeOf([kFaviconSmokeArg]), isFalse);
-    expect(toolboxModeOf([kFaviconSmokeArg]), isFalse);
+    expect(toolsModeOf([kFaviconSmokeArg]), isFalse);
   });
 }

@@ -14,7 +14,7 @@
        exists ( app_identity ); a file entry opens through the
        file association and the hand over of the single instance
        already carries it, a command entry relaunches the exe
-       with its arguments ( --toolbox --card <id> );
+       with its arguments ( --tools --card <id> );
      - macOS: NSApplicationDockMenu, dynamic at every call, the
        same three sections with the paths of the recents;
      - Linux: the Actions of the .desktop launcher ( static text
@@ -25,7 +25,7 @@
        static and dynamic, the decision of the product waits.
    SPDX-License-Identifier: MIT. */
 import 'package:lestang_outils/core/launch_modes.dart'
-    show kCardArg, kToolboxArg;
+    show kCardArg, kToolsArg;
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/domain/recent_files.dart'
     show recentLabel;
@@ -34,11 +34,11 @@ import 'package:lestang_outils/features/pdf_reading/domain/recent_files.dart'
 /// the ten last opened or converted files.
 const int kTaskbarRecentCap = 10;
 
-/// The command line that opens the toolbox on [card]: a jump list
+/// The command line that opens the tools on [card]: a jump list
 /// entry relaunches the exe with this line ( the lot 281 parses
 /// --card on the Dart side and on the runner side the COM door
 /// answers the channel ).
-String toolboxCardCommand(String card) => '$kToolboxArg $kCardArg $card';
+String toolsCardCommand(String card) => '$kToolsArg $kCardArg $card';
 
 /// One line of the menu: a FILE entry opens its path through the
 /// file association of the shell, a COMMAND entry relaunches the
@@ -83,15 +83,15 @@ List<TaskbarSection> taskbarMenuOf(Translator t, List<String> recents) {
     ]),
     TaskbarSection(t('task-tool'), [
       TaskbarEntry.command(
-          t('password'), toolboxCardCommand('password')),
-      TaskbarEntry.command(t('weather'), toolboxCardCommand('weather')),
+          t('password'), toolsCardCommand('password')),
+      TaskbarEntry.command(t('weather'), toolsCardCommand('weather')),
       TaskbarEntry.command(
-          t('shortcuts'), toolboxCardCommand('shortcuts')),
+          t('shortcuts'), toolsCardCommand('shortcuts')),
     ]),
     TaskbarSection(t('task-pdf'), [
       /* the compressor is the pdf card of the registry, the editor
          is the default window, an empty command line */
-      TaskbarEntry.command(t('compressor'), toolboxCardCommand('pdf')),
+      TaskbarEntry.command(t('compressor'), toolsCardCommand('pdf')),
       TaskbarEntry.command(t('pdf-editor-button'), ''),
     ]),
   ];

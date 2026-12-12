@@ -3,7 +3,7 @@
 Cross-platform application (Windows, macOS, Linux, iOS, Android)
 born from the Vibetab web project, in two identities.
 
-**The toolbox**: conjugations in nine languages (fr, en, es, de, it,
+**The tools**: conjugations in nine languages (fr, en, es, de, it,
 pt, pl, cs, ro; the forms are computed on the device by engines
 ported from the web or written for the app), vocabulary of Chinese
 HSK from the 2021 standard (10,969 words, pinyin, radicals, French
@@ -72,7 +72,7 @@ the native dialog box is used (`file_selector`).
 
 ## Architecture
 
-- `lib/main.dart`: the entry point of the two windows (toolbox and
+- `lib/main.dart`: the entry point of the two windows (tools and
   editor, two processes on the desktop).
 - `lib/core/`: the foundations, SQLite databases copied from the
   assets on first use (database.dart), union of the preferences

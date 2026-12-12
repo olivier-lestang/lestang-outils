@@ -150,7 +150,7 @@ class UnionDiskStore extends SharedPreferencesStorePlatform {
    the preferences ( the plugin loads its values once, the store
    must stand before that load ). The worker branches of main()
    exit before the call, they never touch the store. The other
-   platforms keep their stock store: the toolbox of the lot 213
+   platforms keep their stock store: the tools of the lot 213
    spawns its own process on every desktop, the file union answers
    the windows file store alone for now. */
 void installUnionPrefsStore() {
