@@ -1755,3 +1755,172 @@ PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
 }
 
 /* One stream: 0 = decrypted into a malloc'd [*outBuf] ( release with
+   pdfc_free ), 1 = the bytes refuse ( length, PKCS#7 padding ),
+   -1 = bad argument. */
+PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
+                                    size_t keyLen, const uint8_t *raw,
+                                    size_t n, uint8_t **outBuf,
+                                    size_t *outLen) {
+  if (!key || !raw || !outBuf || !outLen) return -1;
+  std::vector<uint8_t> out;
+  if (!pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) return 1;
+  uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
+  if (!buf) return -1;
+  if (!out.empty()) memcpy(buf, out.data(), out.size());
+  *outBuf = buf;
+  *outLen = out.size();
+  return 0;
+}
+
+/* One stream with the object key derived inside ( algorithm 3.1 ) and
+   the PXC v2 R5 fallback on the raw file key: 0 = decrypted ( *fallbackUsed
+   answers which key ), 1 = nothing answered, -1 = bad argument. */
+PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
+                                         const uint8_t *fk, size_t fkLen,
+                                         int32_t obj, int32_t gen,
+                                         const uint8_t *raw, size_t n,
+                                         uint8_t **outBuf, size_t *outLen,
+                                         int *fallbackUsed) {
+  if (!fk || !raw || !outBuf || !outLen || !fallbackUsed) return -1;
+  std::vector<uint8_t> out;
+  uint8_t key[32];
+  size_t keyLen = 0;
+  pdfcObjectKey(scheme, lengthBytes, fk, fkLen, (long)obj, (long)gen, key,
+                &keyLen);
+  if (pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) {
+    *fallbackUsed = 0;
+  } else if ((scheme == 4 || scheme == 5) && fkLen == 32 &&
+             pdfcDecryptStream(scheme, fk, fkLen, raw, n, out)) {
+    *fallbackUsed = 1;
+  } else {
+    return 1;
+  }
+  uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
+  if (!buf) return -1;
+  if (!out.empty()) memcpy(buf, out.data(), out.size());
+  *outBuf = buf;
+  *outLen = out.size();
+  return 0;
+}
+
+/* The /Perms proof: AES-256-CBC of the 16 bytes with a zero IV, the
+   'adb' mark must ride at 8..10 or 9..11. 0 = decoded into *p and
+   *encryptMetadata, -1 = bad argument, -2 = no 'adb' mark ( the key
+   proves nothing ). */
+PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
+                                   const uint8_t *perms, size_t permsLen,
+                                   int32_t *p, int *encryptMetadata) {
+  if (!fileKey || !perms || !p || !encryptMetadata) return -1;
+  if (fileKeyLen != 32 || permsLen < 16) return -2;
+  AesKey ak;
+  if (!aesExpand(ak, fileKey, 256)) return -1;
+  uint8_t zero[16] = {0};
+  uint8_t d[16];
+  if (aesCbc(ak, zero, perms, 16, d, false) != 0) return -1;
+  bool hasAdb = false;
+  for (int i = 8; i + 3 <= 16; i++) {
+    if (d[i] == 0x61 && d[i + 1] == 0x64 && d[i + 2] == 0x62) {
+      hasAdb = true;
+      break;
+    }
+  }
+  if (!hasAdb) return -2;
+  uint32_t v = (uint32_t)d[0] | ((uint32_t)d[1] << 8) |
+               ((uint32_t)d[2] << 16) | ((uint32_t)d[3] << 24);
+  *p = (int32_t)v;
+  *encryptMetadata = d[8] == 0x54 ? 1 : 0;
+  return 0;
+}
+
+PDFC_EXPORT int pdfc_md5(const uint8_t *in, size_t n, uint8_t out[16]) {
+  if (!in || !out) return -1;
+  md5(in, n, out);
+  return 0;
+}
+
+PDFC_EXPORT int pdfc_sha256(const uint8_t *in, size_t n, uint8_t out[32]) {
+  if (!in || !out) return -1;
+  sha256(in, n, out);
+  return 0;
+}
+
+PDFC_EXPORT int pdfc_sha384(const uint8_t *in, size_t n, uint8_t out[48]) {
+  if (!in || !out) return -1;
+  sha384(in, n, out);
+  return 0;
+}
+
+PDFC_EXPORT int pdfc_sha512(const uint8_t *in, size_t n, uint8_t out[64]) {
+  if (!in || !out) return -1;
+  sha512(in, n, out);
+  return 0;
+}
+
+PDFC_EXPORT int pdfc_rc4(const uint8_t *key, size_t keylen, const uint8_t *in,
+                         size_t n, uint8_t *out) {
+  if (!key || !in || !out || keylen < 1 || keylen > 256) return -1;
+  rc4Crypt(key, keylen, in, n, out);
+  return 0;
+}
+
+PDFC_EXPORT int pdfc_aes_cbc_encrypt(const uint8_t *key, int keybits,
+                                     const uint8_t iv[16], const uint8_t *in,
+                                     size_t n, uint8_t *out) {
+  if (!key || !iv || !in || !out || n % 16 != 0) return -1;
+  AesKey ak;
+  if (!aesExpand(ak, key, keybits)) return -1;
+  return aesCbc(ak, iv, in, n, out, true);
+}
+
+PDFC_EXPORT int pdfc_aes_cbc_decrypt(const uint8_t *key, int keybits,
+                                     const uint8_t iv[16], const uint8_t *in,
+                                     size_t n, uint8_t *out) {
+  if (!key || !iv || !in || !out || n % 16 != 0) return -1;
+  AesKey ak;
+  if (!aesExpand(ak, key, keybits)) return -1;
+  return aesCbc(ak, iv, in, n, out, false);
+}
+
+PDFC_EXPORT int pdfc_aes_ecb_encrypt_block(const uint8_t *key, int keybits,
+                                           const uint8_t in[16],
+                                           uint8_t out[16]) {
+  if (!key || !in || !out) return -1;
+  AesKey ak;
+  if (!aesExpand(ak, key, keybits)) return -1;
+  aesEncryptBlock(ak, in, out);
+  return 0;
+}
+
+PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
+                                           const uint8_t in[16],
+                                           uint8_t out[16]) {
+  if (!key || !in || !out) return -1;
+  AesKey ak;
+  if (!aesExpand(ak, key, keybits)) return -1;
+  aesDecryptBlock(ak, in, out);
+  return 0;
+}
+
+PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
+                                 const uint8_t *fileKey, size_t fileKeyLen,
+                                 const uint8_t *in, size_t inLen,
+                                 uint8_t **outBuf, size_t *outLen,
+                                 int *allClear) {
+  if (!fileKey || !in || !outBuf || !outLen || !allClear) return -1;
+  if (fileKeyLen == 0 || inLen == 0) return -1;
+  if (scheme < 1 || scheme > 5) return -1;
+  std::string raw((const char *)in, inLen);
+  std::string out;
+  bool clear = false;
+  pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
+                     raw, out, clear);
+  uint8_t *buf = (uint8_t *)malloc(out.size());
+  if (!buf) return -1;
+  memcpy(buf, out.data(), out.size());
+  *outBuf = buf;
+  *outLen = out.size();
+  *allClear = clear ? 1 : 0;
+  return 0;
+}
+
+PDFC_EXPORT void pdfc_free(void *p) { free(p); }
