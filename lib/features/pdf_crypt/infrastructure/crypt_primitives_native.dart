@@ -15,6 +15,13 @@ import 'package:ffi/ffi.dart';
 
 import 'crypt_primitives.dart';
 
+/* Lot 374: in a Dart typedef ( the ...D side ) every native integer is
+   declared int, NEVER ffi.UintPtr: ffi.UintPtr only exists in the C
+   signature ( the ...C side ), and lookupFunction requires D to be a
+   subtype of C ( CI red otherwise: must_be_a_subtype ). The Dart int is
+   64-bit even on a 32-bit platform; only a buffer > 2^31 on a 32-bit
+   platform would overflow the native size_t, impossible with that RAM. */
+
 /* int f(const uint8_t* in, size_t n, uint8_t* out) */
 typedef _HashC = ffi.Int32 Function(
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>);
@@ -101,6 +108,8 @@ class _NativeCryptPrimitives implements CryptPrimitives {
 
   @override
   Uint8List rc4(List<int> key, List<int> data) {
+    /* lot 375: an empty key refuses like the pure twin ( the C++ export answers -1 on keylen 0, a SIGFPE otherwise ) */
+    if (key.isEmpty) return Uint8List(data.length);
     final n = data.length;
     final keyP = malloc<ffi.Uint8>(key.length);
     final inP = malloc<ffi.Uint8>(n == 0 ? 1 : n);
@@ -212,9 +221,13 @@ PdfcDecryptFn? nativeDecryptPdf() {
         if (rc != 0) return null;
         final n = lenP.value;
         final p = outP.value;
-        final data = Uint8List.fromList(p.asTypedList(n));
-        free(p.cast<ffi.Void>());
-        return (bytes: data, allClear: clearP.value != 0);
+        try {
+          final data = Uint8List.fromList(p.asTypedList(n));
+          return (bytes: data, allClear: clearP.value != 0);
+        } finally {
+          /* lot 374: the malloc'd buffer leaves even when the copy throws */
+          free(p.cast<ffi.Void>());
+        }
       } finally {
         malloc.free(fkP);
         malloc.free(inP);
@@ -435,9 +448,12 @@ Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
         if (rc != 0) return null; /* 1 refuses, -1 bad args */
         final n = lenP.value;
         final p = outP.value;
-        final data = Uint8List.fromList(p.asTypedList(n));
-        free(p.cast<ffi.Void>());
-        return data;
+        try {
+          return Uint8List.fromList(p.asTypedList(n));
+        } finally {
+          /* lot 374: the malloc'd buffer leaves even when the copy throws */
+          free(p.cast<ffi.Void>());
+        }
       } finally {
         malloc.free(keyP);
         malloc.free(inP);
@@ -489,9 +505,13 @@ DecStreamAutoResult? Function(int scheme, int lengthBytes, Uint8List fileKey,
         if (rc != 0) return null; /* 1 nothing answered, -1 bad args */
         final n = lenP.value;
         final p = outP.value;
-        final data = Uint8List.fromList(p.asTypedList(n));
-        free(p.cast<ffi.Void>());
-        return (content: data, fallbackUsed: fbP.value != 0);
+        try {
+          final data = Uint8List.fromList(p.asTypedList(n));
+          return (content: data, fallbackUsed: fbP.value != 0);
+        } finally {
+          /* lot 374: the malloc'd buffer leaves even when the copy throws */
+          free(p.cast<ffi.Void>());
+        }
       } finally {
         malloc.free(fkP);
         malloc.free(inP);

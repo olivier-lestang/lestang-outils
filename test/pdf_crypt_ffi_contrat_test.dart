@@ -1,0 +1,161 @@
+/* Lot 374: the FFI contract pins. The CryptScheme ordinals are the
+   contract with the C++ core ( the .h documents 1 rc4_40, 2 rc4_128,
+   3 aes128, 4 aes256R5, 5 aes256R6 ): inserting a value in the Dart enum
+   shifts every following ordinal and the native side would silently
+   decrypt with the wrong scheme ( RC4 has no integrity check, the
+   garbage would pass ). The first test pins the ordinals everywhere
+   ( the CI runner included ), the second compares the native object key
+   against the pure Dart twin on every scheme when the symbols resolve
+   ( desktop only, early return on the CI runner ).
+   SPDX-License-Identifier: MIT. */
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
+import 'dart:ffi' as ffi;
+
+import 'package:ffi/ffi.dart';
+import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart' show rc4;
+import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart'
+    show nativeDecryptStream, nativeDecryptStreamAuto, nativeObjectKey;
+
+/* int pdfc_rc4(key, keylen, in, n, out) */
+typedef _Rc4C = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>);
+typedef _Rc4D = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>);
+
+EncryptInfo encOfLen(CryptScheme s, int lengthBytes) => EncryptInfo(
+      filter: 'Standard',
+      v: (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 5 : 2,
+      r: 6,
+      p: -4,
+      lengthBytes: lengthBytes,
+      encryptMetadata: true,
+      cfm: '',
+      stmF: 'StdCF',
+      strF: 'StdCF',
+      u: Uint8List(0),
+      o: Uint8List(0),
+      ue: Uint8List(0),
+      oe: Uint8List(0),
+      perms: Uint8List(0),
+      id0: Uint8List(16),
+      scheme: s,
+    );
+
+EncryptInfo encOf(CryptScheme s) => EncryptInfo(
+      filter: 'Standard',
+      v: (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 5 : 2,
+      r: 6,
+      p: -4,
+      lengthBytes:
+          (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 32 : 16,
+      encryptMetadata: true,
+      cfm: '',
+      stmF: 'StdCF',
+      strF: 'StdCF',
+      u: Uint8List(0),
+      o: Uint8List(0),
+      ue: Uint8List(0),
+      oe: Uint8List(0),
+      perms: Uint8List(0),
+      id0: Uint8List(16),
+      scheme: s,
+    );
+
+void main() {
+  test('the CryptScheme ordinals pin the C++ contract (1..5)', () {
+    expect(CryptScheme.none.index, 0);
+    expect(CryptScheme.rc4_40.index, 1);
+    expect(CryptScheme.rc4_128.index, 2);
+    expect(CryptScheme.aes128.index, 3);
+    expect(CryptScheme.aes256R5.index, 4);
+    expect(CryptScheme.aes256R6.index, 5);
+    expect(CryptScheme.pubSec.index, 6);
+    expect(CryptScheme.unknown.index, 7);
+  });
+
+  test('the native object key matches the Dart twin on every scheme', () {
+    final nat = nativeObjectKey();
+    if (nat == null) return; /* the CI runner carries no native symbols */
+    final fk = Uint8List.fromList(List<int>.filled(32, 0xAB));
+    for (final s in [
+      CryptScheme.rc4_40,
+      CryptScheme.rc4_128,
+      CryptScheme.aes128,
+      CryptScheme.aes256R5,
+      CryptScheme.aes256R6,
+    ]) {
+      final e = encOf(s);
+      final a = nat(e.scheme.index, e.lengthBytes, fk, 42, 3);
+      final b = objectKeyOfDart(e, fk, 42, 3);
+      expect(a, isNotNull, reason: 'scheme ${s.index} must resolve natively');
+      expect(a, b, reason: 'scheme ${s.index}: native != Dart twin');
+    }
+  });
+
+  test('an empty key refuses on the pure Dart twins (lot 375, CI too)', () {
+    expect(rc4(const <int>[], [1, 2, 3]), Uint8List.fromList([0, 0, 0]));
+    final e = encOf(CryptScheme.rc4_128);
+    expect(
+        decryptStreamWithKey(e, Uint8List(0), Uint8List.fromList([1, 2, 3])),
+        isNull);
+  });
+
+  test('a zero key length answers -1 natively, never a SIGFPE (lot 375)', () {
+    if (nativeObjectKey() == null) return; /* the CI runner has no native symbols */
+    final ds = nativeDecryptStream();
+    expect(ds, isNotNull);
+    expect(
+        ds!(CryptScheme.rc4_128.index, Uint8List(0), Uint8List.fromList([1, 2, 3])),
+        isNull,
+        reason: 'pdfc_decrypt_stream with keyLen 0 must answer -1, not crash');
+    final da = nativeDecryptStreamAuto();
+    expect(da, isNotNull);
+    expect(
+        da!(CryptScheme.rc4_128.index, 16, Uint8List(0), 42, 3,
+            Uint8List.fromList([1, 2, 3])),
+        isNull,
+        reason: 'pdfc_decrypt_stream_auto with fkLen 0 must answer -1');
+    /* the raw export itself: pdfc_rc4(keylen=0) -> -1 and the process lives */
+    final lib = ffi.DynamicLibrary.process();
+    final rc4c = lib.lookupFunction<_Rc4C, _Rc4D>('pdfc_rc4');
+    final keyP = malloc<ffi.Uint8>(1);
+    final inP = malloc<ffi.Uint8>(3);
+    final outP = malloc<ffi.Uint8>(3);
+    try {
+      inP.asTypedList(3).setAll(0, [1, 2, 3]);
+      expect(rc4c(keyP, 0, inP, 3, outP), -1);
+    } finally {
+      malloc.free(keyP);
+      malloc.free(inP);
+      malloc.free(outP);
+    }
+  });
+
+  test('a malformed /Length is clamped like the C++ core (lot 376, CI too)', () {
+    expect(clampLengthBytes(2, 124999999), 16);
+    expect(clampLengthBytes(2, -5), 5);
+    expect(clampLengthBytes(2, 16), 16);
+    expect(clampLengthBytes(2, 5), 5);
+    expect(clampLengthBytes(4, 16), 16);
+    expect(clampLengthBytes(5, 999), 32);
+    /* the object key never leaves 1..16 bytes, no RangeError */
+    final fk = Uint8List.fromList(List<int>.filled(32, 0xAB));
+    for (final lb in [-10, 0, 5, 16, 124999999]) {
+      final e = encOfLen(CryptScheme.rc4_128, lb);
+      final k = objectKeyOfDart(e, fk, 42, 3);
+      expect(k.length >= 1 && k.length <= 16, isTrue, reason: 'lengthBytes=$lb');
+    }
+  });
+
+  test('a malformed AES object key refuses, no ArgumentError (lot 376, CI too)', () {
+    final e = encOfLen(CryptScheme.aes128, 0); /* keep = 5 bytes */
+    final fk = Uint8List.fromList(List<int>.filled(16, 0xAB));
+    final objKey = objectKeyOfDart(e, fk, 42, 3);
+    expect(objKey.length, 5);
+    final raw = Uint8List.fromList(List<int>.filled(48, 0x42));
+    expect(decryptStreamWithKey(e, objKey, raw), isNull);
+  });
+}
