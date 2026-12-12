@@ -330,7 +330,7 @@ String _appendFreshXref(
   final prev = lastGroup(RegExp(r'startxref\s+(\d+)'));
   /* the old offsets of the objects; the matches inside a stream
      content ( binary noise can spell 'N G obj' ) are skipped */
-  final inStream = (int i) => replacements.any((r) => i >= r.$1);
+  bool inStream(int i) => replacements.any((r) => i >= r.$1);
   final objOld = <int, int>{};
   for (final m in RegExp(r'(\d+)\s+(\d+)\s+obj(?![\w])')
       .allMatches(raw)) {
@@ -340,7 +340,7 @@ String _appendFreshXref(
         _isPdfWs(raw.codeUnitAt(i - 1)) ||
         raw.codeUnitAt(i - 1) == 62;
     if (!before) continue;
-    objOld.putIfAbsent(int.parse(m.group(1)!), i);
+    objOld.putIfAbsent(int.parse(m.group(1)!), () => i);
   }
   int deltaBefore(int x) {
     var d = 0;
