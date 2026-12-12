@@ -71,6 +71,7 @@ class EncryptInfo {
     required this.perms,
     required this.id0,
     required this.scheme,
+    this.dictResolved = true,
   });
 
   /// The /Filter name without the slash ( Standard, Adobe.PPKMS ).
@@ -111,6 +112,11 @@ class EncryptInfo {
   /// The detected scheme.
   final CryptScheme scheme;
 
+  /// lot 372: false when the /Encrypt reference was found but its
+  /// object lies outside the scan window ( a giant file ): the file
+  /// IS encrypted, only the dictionary could not be read.
+  final bool dictResolved;
+
   Map<String, dynamic> toMap() => {
         'filter': filter,
         'v': v,
@@ -129,6 +135,7 @@ class EncryptInfo {
         'oe': hex.encode(oe),
         'perms': hex.encode(perms),
         'id0': hex.encode(id0),
+        'dictResolved': dictResolved,
       };
 
   static EncryptInfo? fromMap(Map<String, dynamic> m) {
@@ -153,6 +160,7 @@ class EncryptInfo {
         id0: h('id0'),
         scheme: CryptScheme.values.firstWhere(
             (s) => s.name == m['scheme'], orElse: () => CryptScheme.unknown),
+        dictResolved: m['dictResolved'] != false,
       );
     } catch (_) {
       return null;
@@ -180,6 +188,7 @@ Uint8List id0Of(String skeleton) {
 /// no readable /Encrypt.
 EncryptInfo? parseEncrypt(String skeleton, [Uint8List? id0]) {
   id0 ??= id0Of(skeleton);
+  var unresolvedRef = false;
   for (final m in RegExp(r'/Encrypt(?![A-Za-z])').allMatches(skeleton)) {
     var i = m.end;
     while (i < skeleton.length && _isWs(skeleton.codeUnitAt(i))) {
@@ -195,10 +204,36 @@ EncryptInfo? parseEncrypt(String skeleton, [Uint8List? id0]) {
       final ref = RegExp(r'(\d+)\s+(\d+)\s+R').matchAsPrefix(skeleton, i);
       if (ref == null) continue;
       dict = _dictOfObject(skeleton, ref.group(1)!, ref.group(2)!);
+      if (dict == null) unresolvedRef = true;
     }
     if (dict == null) continue;
     final e = _encryptInfoOf(dict, id0);
     if (e != null) return e;
+  }
+  /* lot 372: a reference whose object lies outside the scan window
+     ( a giant file ) still proves the file is encrypted: answer an
+     unresolved EncryptInfo instead of null, so the badge says
+     'encrypted, scheme unknown' rather than nothing */
+  if (unresolvedRef) {
+    return EncryptInfo(
+      filter: 'Standard',
+      v: 0,
+      r: 2,
+      p: -1,
+      lengthBytes: 5,
+      encryptMetadata: true,
+      cfm: '',
+      stmF: 'Identity',
+      strF: 'Identity',
+      u: Uint8List(0),
+      o: Uint8List(0),
+      ue: Uint8List(0),
+      oe: Uint8List(0),
+      perms: Uint8List(0),
+      id0: id0,
+      scheme: CryptScheme.unknown,
+      dictResolved: false,
+    );
   }
   return null;
 }
@@ -299,17 +334,99 @@ EncryptInfo _withScheme(EncryptInfo e) => EncryptInfo(
       perms: e.perms,
       id0: e.id0,
       scheme: schemeOf(filter: e.filter, v: e.v, r: e.r, cfm: e.cfm),
+      dictResolved: e.dictResolved,
     );
 
 /* ---------------------------------------------------------------- *
  *  The password validation ( ISO 32000-2 7.6.4.3 ).              *
  * ---------------------------------------------------------------- */
 
-/// The password bytes of the old revisions ( R2 to R5 ): the UTF-8
-/// of the string padded or truncated to 32 bytes with the padding
-/// string.
+/// lot 372 pitfall: the old revisions ( R2 to R5 ) read the password
+/// in PDFDocEncoding, NOT UTF-8: an accented password sent as UTF-8
+/// never validated. ASCII passes, Latin-1 0xA0-0xFF passes as one
+/// byte, the 0x80-0x9F range rides the WinAnsi table of Annex D,
+/// anything else falls back to '?'.
+const Map<int, int> _kPdfDocHigh = {
+  0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85,
+  0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A,
+  0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E, 0x2018: 0x91, 0x2019: 0x92,
+  0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+  0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C,
+  0x017E: 0x9E, 0x0178: 0x9F,
+};
+
+/// Encodes [s] in PDFDocEncoding ( ISO 32000-1 Annex D, the
+/// encoding of the R2-R5 passwords ).
+Uint8List pdfDocEncode(String s) {
+  final out = <int>[];
+  for (final ch in s.runes) {
+    if (ch < 0x80) {
+      out.add(ch);
+    } else if (ch >= 0xA0 && ch <= 0xFF) {
+      out.add(ch);
+    } else if (_kPdfDocHigh.containsKey(ch)) {
+      out.add(_kPdfDocHigh[ch]!);
+    } else {
+      out.add(0x3F); /* '?' */
+    }
+  }
+  return Uint8List.fromList(out);
+}
+
+/// lot 372 pitfall: R6 reads the password as UTF-8 after SASLprep
+/// ( RFC 4013 ): a decomposed 'e + U+0301' sent as-is never
+/// validated. The full Unicode tables of the RFC stay out of scope;
+/// this light pass folds the composed Latin forms ( base + combining
+/// mark ) to their precomposed code point and drops the ASCII
+/// controls, which covers the real passwords of the corpus.
+const Map<int, Map<int, int>> _kCombineLatin = {
+  0x0300: {0x41: 0xC0, 0x61: 0xE0, 0x45: 0xC8, 0x65: 0xE8, 0x49: 0xCC,
+      0x69: 0xEC, 0x4F: 0xD2, 0x6F: 0xF2, 0x55: 0xD9, 0x75: 0xF9,
+      0x57: 0x1E80, 0x77: 0x1E81, 0x59: 0x1EF2, 0x79: 0x1EF3},
+  0x0301: {0x41: 0xC1, 0x61: 0xE1, 0x45: 0xC9, 0x65: 0xE9, 0x49: 0xCD,
+      0x69: 0xED, 0x4F: 0xD3, 0x6F: 0xF3, 0x55: 0xDA, 0x75: 0xFA,
+      0x59: 0xDD, 0x79: 0xFD, 0x63: 0x107, 0x43: 0x106, 0x73: 0x15B,
+      0x53: 0x15A, 0x7A: 0x017A, 0x5A: 0x179, 0x6E: 0x144, 0x4E: 0x143},
+  0x0302: {0x41: 0xC2, 0x61: 0xE2, 0x45: 0xCA, 0x65: 0xEA, 0x49: 0xCE,
+      0x69: 0xEE, 0x4F: 0xD4, 0x6F: 0xF4, 0x55: 0xDB, 0x75: 0xFB,
+      0x57: 0x174, 0x77: 0x175, 0x59: 0x176, 0x79: 0x177},
+  0x0303: {0x41: 0xC3, 0x61: 0xE3, 0x4E: 0xD1, 0x6E: 0xF1, 0x4F: 0xD5,
+      0x6F: 0xF5, 0x55: 0x168, 0x75: 0x169},
+  0x0308: {0x41: 0xC4, 0x61: 0xE4, 0x45: 0xCB, 0x65: 0xEB, 0x49: 0xCF,
+      0x69: 0xEF, 0x4F: 0xD6, 0x6F: 0xF6, 0x55: 0xDC, 0x75: 0xFC,
+      0x79: 0xFF, 0x57: 0x1E84, 0x77: 0x1E85},
+  0x030A: {0x41: 0xC5, 0x61: 0xE5},
+  0x0327: {0x43: 0xC7, 0x63: 0xE7},
+  0x030C: {0x63: 0x10D, 0x43: 0x10C, 0x65: 0x11B, 0x45: 0x11A,
+      0x72: 0x159, 0x52: 0x158, 0x73: 0x161, 0x53: 0x160},
+};
+
+/// A light SASLprep for the R6 passwords: folds the composed Latin
+/// forms, drops the ASCII controls.
+String saslprepLight(String s) {
+  final runes = s.runes.toList();
+  final out = <int>[];
+  for (var i = 0; i < runes.length; i++) {
+    final r = runes[i];
+    if (r < 0x20 && r != 0x09) continue; /* ASCII controls drop */
+    if (i + 1 < runes.length && _kCombineLatin.containsKey(runes[i + 1])) {
+      final c = _kCombineLatin[runes[i + 1]]![r];
+      if (c != null) {
+        out.add(c);
+        i++;
+        continue;
+      }
+    }
+    out.add(r);
+  }
+  return String.fromCharCodes(out);
+}
+
+/// The password bytes of the old revisions ( R2 to R5 ): the
+/// PDFDocEncoding of the string padded or truncated to 32 bytes with
+/// the padding string ( lot 372: UTF-8 was wrong here ).
 Uint8List _padPw(String pw) {
-  final raw = utf8.encode(pw);
+  final raw = pdfDocEncode(pw);
   final out = Uint8List(32);
   for (var i = 0; i < 32; i++) {
     out[i] = i < raw.length ? raw[i] : kPdfPad[i];
@@ -317,10 +434,10 @@ Uint8List _padPw(String pw) {
   return out;
 }
 
-/// The password bytes of R6: the raw UTF-8, truncated to 127 bytes,
-/// never padded.
+/// The password bytes of R6: the UTF-8 of the SASLprep form,
+/// truncated to 127 bytes, never padded.
 Uint8List _rawPw(String pw) {
-  final raw = utf8.encode(pw);
+  final raw = utf8.encode(saslprepLight(pw));
   return Uint8List.fromList(raw.length > 127 ? raw.sublist(0, 127) : raw);
 }
 
@@ -647,6 +764,28 @@ List<String> deniedPermissionKeys(int p) => [
 /// the open mode ( free when the empty user password validates ).
 /// [password] validates the entries, it never appears in the map.
 Map<String, dynamic> cryptReport(EncryptInfo e, [String? password]) {
+  /* lot 372: an unresolved /Encrypt reference ( giant file ) proves
+     the encryption but carries no dictionary to validate against */
+  if (!e.dictResolved) {
+    return <String, dynamic>{
+      'scheme': CryptScheme.unknown.name,
+      'labelKey': cryptLabelKeyOf(CryptScheme.unknown),
+      'v': e.v,
+      'r': e.r,
+      'p': e.p,
+      'lengthBits': e.lengthBytes * 8,
+      'encryptMetadata': e.encryptMetadata,
+      'cfm': e.cfm,
+      'filter': e.filter,
+      'certificateLocked': e.filter != 'Standard',
+      'dictResolved': false,
+      'userEmpty': false,
+      'userValid': false,
+      'ownerValid': false,
+      'permsGranted': const <String>[],
+      'permsDenied': const <String>[],
+    };
+  }
   final pw = password ?? '';
   final userEmpty = validateUserPassword(e, '');
   final userValid = userEmpty || validateUserPassword(e, pw);

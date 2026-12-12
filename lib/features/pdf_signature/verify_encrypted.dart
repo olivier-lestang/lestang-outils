@@ -1,0 +1,84 @@
+/* lot 372, pitfall 11: the signatures of an ENCRYPTED file verify on
+   the ORIGINAL ciphertext. The /ByteRange digest covers the
+   ciphertext segments, only the /Contents string of each /Sig
+   object is encrypted ( with the object key of that object,
+   algorithm 3.1; AES-CBC with a ZERO IV for AESV2/V3, RC4 for the
+   old revisions ). This file decrypts those /Contents strings so
+   verifyPdfSignatures reads a parseable CMS while still digesting
+   the untouched original bytes: the /ByteRange entries are not
+   modified, they exclude the /Contents hole by construction.
+   Pure and tested. SPDX-License-Identifier: MIT. */
+import 'dart:typed_data';
+
+import 'package:convert/convert.dart' show hex;
+
+import 'package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart'
+    show CryptScheme, EncryptInfo;
+import 'package:lestang_outils/features/pdf_crypt/domain/src/aes.dart'
+    show Aes;
+import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart'
+    show rc4;
+import 'package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart'
+    show objectKeyOf;
+
+Uint8List? _unpadPkcs7(Uint8List d) {
+  if (d.isEmpty || d.length % 16 != 0) return null;
+  final p = d[d.length - 1];
+  if (p < 1 || p > 16) return null;
+  for (var i = d.length - p; i < d.length; i++) {
+    if (d[i] != p) return null;
+  }
+  return Uint8List.fromList(d.sublist(0, d.length - p));
+}
+
+/// Decrypts the /Contents string of the signature object
+/// [objNum]/[genNum]: the object key of algorithm 3.1, then RC4
+/// directly or AES-CBC with a zero IV plus the PKCS#7 unpad.
+Uint8List? decryptSignatureString(EncryptInfo e, Uint8List fileKey,
+    int objNum, int genNum, Uint8List raw) {
+  final key = objectKeyOf(e, fileKey, objNum, genNum);
+  switch (e.scheme) {
+    case CryptScheme.rc4_40:
+    case CryptScheme.rc4_128:
+      return rc4(key, raw);
+    case CryptScheme.aes128:
+    case CryptScheme.aes256R5:
+    case CryptScheme.aes256R6:
+      if (raw.isEmpty || raw.length % 16 != 0) return null;
+      final d = Aes.cbcDecrypt(key, List.filled(16, 0), raw);
+      return _unpadPkcs7(d);
+    case CryptScheme.none:
+    case CryptScheme.pubSec:
+    case CryptScheme.unknown:
+      return null;
+  }
+}
+
+/// The raw signature list of an encrypted file with every /Contents
+/// decrypted ( hex re-encoded ). The /ByteRange entries are carried
+/// unchanged: pass the ORIGINAL bytes to verifyPdfSignatures together
+/// with this list, it digests the ciphertext segments and parses
+/// the CMS from the decrypted strings.
+List<Map<String, dynamic>> decryptSignatureContents(
+    List<Map<String, dynamic>> rawSigs, EncryptInfo e, Uint8List fileKey) {
+  return [
+    for (final s in rawSigs)
+      {
+        ...s,
+        'contents': () {
+          final hexStr = s['contents'];
+          if (hexStr is! String) return hexStr;
+          try {
+            final enc = Uint8List.fromList(hex.decode(hexStr));
+            final num = s['num'];
+            final gen = s['gen'];
+            final clear = decryptSignatureString(
+                e, fileKey, num is int ? num : 0, gen is int ? gen : 0, enc);
+            return clear == null ? hexStr : hex.encode(clear);
+          } catch (_) {
+            return hexStr;
+          }
+        }(),
+      }
+  ];
+}

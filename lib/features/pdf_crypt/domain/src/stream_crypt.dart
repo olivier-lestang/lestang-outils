@@ -204,13 +204,59 @@ bool _isAesScheme(CryptScheme s) =>
 
 /// Blanks the /Encrypt entries of one NON-STREAM segment ( same
 /// width ): the trailer carries them, a decrypted stream content is
-/// never touched even when it spells '/Encrypt 9 0 R'.
+/// never touched even when it spells '/Encrypt 9 0 R'. lot 372: an
+/// inline dictionary balances its angle brackets ( /CF << /StdCF
+/// << ... >> ... >> ), the first '>>' would truncate the blanking
+/// and leave a fragment of the dictionary alive in the trailer.
 String _blankEncryptSeg(String s) {
-  var t = s.replaceAllMapped(RegExp(r'/Encrypt\s+\d+\s+\d+\s+R'),
+  final t = s.replaceAllMapped(RegExp(r'/Encrypt\s+\d+\s+\d+\s+R'),
       (m) => ' ' * m[0]!.length);
-  t = t.replaceAllMapped(RegExp(r'/Encrypt\s*<<[\s\S]*?>>'),
-      (m) => ' ' * m[0]!.length);
-  return t;
+  final out = StringBuffer();
+  var pos = 0;
+  while (true) {
+    final k = t.indexOf('/Encrypt', pos);
+    if (k < 0) {
+      out.write(t.substring(pos));
+      break;
+    }
+    var r = k + 8;
+    while (r < t.length && _isPdfWs(t.codeUnitAt(r))) {
+      r++;
+    }
+    if (r + 1 < t.length &&
+        t.codeUnitAt(r) == 60 &&
+        t.codeUnitAt(r + 1) == 60) {
+      var depth = 0;
+      var j = r;
+      var closed = false;
+      while (j + 1 < t.length) {
+        final c0 = t.codeUnitAt(j);
+        final c1 = t.codeUnitAt(j + 1);
+        if (c0 == 60 && c1 == 60) {
+          depth++;
+          j += 2;
+        } else if (c0 == 62 && c1 == 62) {
+          depth--;
+          j += 2;
+          if (depth == 0) {
+            closed = true;
+            break;
+          }
+        } else {
+          j++;
+        }
+      }
+      if (closed) {
+        out.write(t.substring(pos, k));
+        out.write(' ' * (j - k));
+        pos = j;
+        continue;
+      }
+    }
+    out.write(t.substring(pos, k + 8));
+    pos = k + 8;
+  }
+  return out.toString();
 }
 
 /// The balanced `<< ... >>` dictionary starting at or after [from]
@@ -248,21 +294,128 @@ String? _dictAfterKey(String s, String key) {
   return _dictAt(s, m.end);
 }
 
+/// lot 372: the [from, to[ regions of the stream CONTENTS of [raw]
+/// ( the same detection the walk runs ). The structural scans must
+/// skip them: a binary stream can spell '/ObjStm' or '/Encrypt' by
+/// chance.
+List<(int, int)> _streamRegions(String raw) {
+  final regs = <(int, int)>[];
+  var pos = 0;
+  while (true) {
+    final k = raw.indexOf('stream', pos);
+    if (k < 0) break;
+    if (!_opensStream(raw, k)) {
+      pos = k + 6;
+      continue;
+    }
+    var a = k + 6;
+    var hadEol = false;
+    if (a < raw.length && raw.codeUnitAt(a) == 13) {
+      a++;
+      hadEol = true;
+    }
+    if (a < raw.length && raw.codeUnitAt(a) == 10) {
+      a++;
+      hadEol = true;
+    }
+    if (!hadEol) {
+      pos = k + 6;
+      continue;
+    }
+    final window = raw.substring(_objectStart(raw, k), k);
+    RegExpMatch? lenMatch;
+    for (final m in RegExp(r'/Length\s+(\d+)\b(?!\s+\d+\s+R)')
+        .allMatches(window)) {
+      lenMatch = m;
+    }
+    int contentEnd;
+    if (lenMatch != null) {
+      final cand = a + int.parse(lenMatch.group(1)!);
+      if (cand <= raw.length && _atEndstream(raw, cand)) {
+        contentEnd = cand;
+      } else {
+        final w = raw.indexOf('endstream', a);
+        if (w < 0) break;
+        contentEnd = w;
+      }
+    } else {
+      final w = raw.indexOf('endstream', a);
+      if (w < 0) break;
+      contentEnd = w;
+    }
+    regs.add((a, contentEnd));
+    pos = contentEnd;
+  }
+  return regs;
+}
+
+/// The next [needle] at or after [from] that lies OUTSIDE the stream
+/// regions ( lot 372 ).
+int _findOutside(String raw, String needle, int from, List<(int, int)> regs) {
+  var p = from;
+  while (true) {
+    final k = raw.indexOf(needle, p);
+    if (k < 0) return k;
+    if (regs.any((r) => k >= r.$1 && k < r.$2)) {
+      p = k + needle.length;
+      continue;
+    }
+    return k;
+  }
+}
+
+/// lot 372: the end of the literal string opening at [q] ( a '(' ):
+/// a backslash escapes the next char, parentheses nest.
+int _litStringEnd(String s, int q) {
+  var depth = 1;
+  var i = q + 1;
+  while (i < s.length) {
+    final c = s.codeUnitAt(i);
+    if (c == 92) {
+      i += 2;
+      continue;
+    }
+    if (c == 40) {
+      depth++;
+    } else if (c == 41) {
+      depth--;
+      if (depth == 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
 /// True when the /Encrypt dictionary routes the streams through a
 /// crypt filter whose /CFM is /None or /Identity ( or a /StmF
 /// /Identity ): the streams are then PLAIN in an encrypted file
-/// ( lot 368 pitfall: decrypting them would corrupt them ).
-bool _streamsPlain(String raw) {
+/// ( lot 368 pitfall: decrypting them would corrupt them ). lot 372:
+/// the scan skips the stream contents, a binary stream must not be
+/// read as a dictionary.
+bool _streamsPlain(String raw, [List<(int, int)>? regions]) {
+  final regs = regions ?? _streamRegions(raw);
   String? encDict;
-  final refs =
-      RegExp(r'/Encrypt\s+(\d+)\s+\d+\s+R').allMatches(raw).toList();
-  if (refs.isNotEmpty) {
-    final obj = refs.last.group(1)!;
-    final m = RegExp('(?<![0-9])$obj\\s+0\\s+obj\\b')
-        .firstMatch(raw);
-    encDict = m == null ? null : _dictAt(raw, m.end);
+  int? refObj;
+  var p = 0;
+  while (true) {
+    final k = _findOutside(raw, '/Encrypt', p, regs);
+    if (k < 0) break;
+    final m = RegExp(r'/Encrypt\s+(\d+)\s+\d+\s+R').matchAsPrefix(raw, k);
+    if (m != null) refObj = int.parse(m.group(1)!);
+    p = k + 8;
+  }
+  if (refObj != null) {
+    final head = '$refObj 0 obj';
+    var hp = _findOutside(raw, head, 0, regs);
+    int? lastH;
+    while (hp >= 0) {
+      lastH = hp;
+      hp = _findOutside(raw, head, hp + head.length, regs);
+    }
+    if (lastH != null) encDict = _dictAt(raw, lastH + head.length);
   } else {
-    encDict = _dictAfterKey(raw, '/Encrypt');
+    final k = _findOutside(raw, '/Encrypt', 0, regs);
+    if (k >= 0) encDict = _dictAt(raw, k + 8);
   }
   if (encDict == null) return false;
   final stmF =
@@ -319,14 +472,17 @@ DecryptedPdf decryptPdfBytes(
 DecryptedPdf decryptPdfBytesDart(
     EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
   final raw = latin1.decode(bytes);
+  /* lot 372: the stream regions first, every structural scan skips
+     them ( a binary stream can spell '/ObjStm' by chance ) */
+  final regions = _streamRegions(raw);
   /* lot 368: an object stream ( /Type /ObjStm ) carries its objects
      with internal offsets that refer to the CIPHERTEXT layout; a
      whole-file copy would be inconsistent, the reader decrypts such
      files itself with the password */
-  if (raw.contains('/ObjStm')) {
+  if (_findOutside(raw, '/ObjStm', 0, regions) >= 0) {
     return DecryptedPdf(bytes, allStreamsClear: false);
   }
-  final streamsArePlain = _streamsPlain(raw);
+  final streamsArePlain = _streamsPlain(raw, regions);
   final out = StringBuffer();
   /* ( content start, content end, delta ) of each replaced stream */
   final replacements = <(int, int, int)>[];
@@ -353,7 +509,8 @@ DecryptedPdf decryptPdfBytesDart(
       a++;
       hadEol = true;
     }
-    final window = raw.substring(_objectStart(raw, k), k);
+    final windowStart = _objectStart(raw, k);
+    final window = raw.substring(windowStart, k);
     /* the last direct /Length of the window is the one of this
        object; an indirect /Length ( N G R ) is excluded */
     RegExpMatch? lenMatch;
@@ -444,7 +601,15 @@ DecryptedPdf decryptPdfBytesDart(
       final repl = pad > 0
           ? '/Length @@{' ' * pad}$newLen'
           : '/Length $newLen';
-      header = header.replaceFirst(RegExp(r'/Length\s+\d+'), repl);
+      /* lot 372: rewrite the LAST direct /Length of the header ( the
+         one the value was computed from ), at its own position,
+         not the first match of the segment */
+      final absLen = windowStart + lenMatch.start;
+      final inHeader = absLen - pos;
+      final m2 = RegExp(r'/Length\s+\d+').matchAsPrefix(header, inHeader);
+      if (m2 != null) {
+        header = header.replaceRange(inHeader, m2.end, repl);
+      }
       replacements.add((a, end, dec.content.length - contentLen));
       out.write(_blankEncryptSeg(header));
       out.write(latin1.decode(dec.content));
@@ -461,43 +626,97 @@ DecryptedPdf decryptPdfBytesDart(
   /* the AES streams shrank: the objects moved, append a fresh xref */
   final totalDelta = replacements.fold<int>(0, (s, r) => s + r.$3);
   if (totalDelta != 0) {
-    text = _appendFreshXref(raw, text, replacements);
+    /* lot 372: null = absurd /Size, the pass vetoes itself */
+    final fresh = _appendFreshXref(raw, text, replacements, regions);
+    if (fresh == null) {
+      return DecryptedPdf(bytes, allStreamsClear: false);
+    }
+    text = fresh;
   }
   return DecryptedPdf(Uint8List.fromList(latin1.encode(text)),
       allStreamsClear: true);
 }
 
 /// Appends an incremental update: a new classic xref table covering
-/// 0..Size-1 with the recalculated object offsets, a trailer without
-/// /Encrypt, a new startxref and %%EOF. Returns [text] unchanged when
-/// the /Root or /Size of the last revision cannot be found ( the
-/// reader then rebuilds the xref itself ).
-String _appendFreshXref(
-    String raw, String text, List<(int, int, int)> replacements) {
-  String? lastGroup(RegExp re) {
-    RegExpMatch? last;
-    for (final m in re.allMatches(raw)) {
-      last = m;
+/// 0..Size-1 with the recalculated object offsets ( and the real
+/// generation of each object ), a trailer without /Encrypt but WITH
+/// the /Info of the last revision, a new startxref and %%EOF.
+/// lot 372: every structural scan skips the stream contents [regions];
+/// returns null when the /Size is absurd ( 20 bytes per entry past
+/// 2M entries ): the caller vetoes the pass and the reader retries
+/// with the password. Returns [text] unchanged when the /Root or
+/// /Size of the last revision cannot be found ( the reader then
+/// rebuilds the xref itself ).
+String? _appendFreshXref(
+    String raw, String text, List<(int, int, int)> replacements,
+    List<(int, int)> regions) {
+  /* lot 372: the last match OUTSIDE the stream regions */
+  String? lastGroupOutside(String start, RegExp re) {
+    Match? last;
+    var p = 0;
+    while (true) {
+      final k = _findOutside(raw, start, p, regions);
+      if (k < 0) break;
+      final m = re.matchAsPrefix(raw, k);
+      if (m != null) {
+        last = m;
+        p = m.end;
+      } else {
+        p = k + start.length;
+      }
     }
     return last?.group(1);
   }
-  final root =
-      lastGroup(RegExp(r'/Root\s+(\d+\s+\d+\s+R)'));
-  final sizeS = lastGroup(RegExp(r'/Size\s+(\d+)'));
+  final root = lastGroupOutside('/Root', RegExp(r'/Root\s+(\d+\s+\d+\s+R)'));
+  final sizeS = lastGroupOutside('/Size', RegExp(r'/Size\s+(\d+)'));
+  final info = lastGroupOutside('/Info', RegExp(r'/Info\s+(\d+\s+\d+\s+R)'));
   if (root == null || sizeS == null) return text;
   final size = int.parse(sizeS);
+  /* lot 372: an absurd /Size would write 20 bytes per entry */
+  if (size > 2000000) return null;
   /* lot 368: the /ID rides as hex strings [<..> <..>] or as literal
-     strings (..)(..) */
-  final id = lastGroup(RegExp(
-      r'/ID(\s*(?:\[[^\]]*\]\s*\[[^\]]*\]|\([^)]*\)\s*\([^)]*\)))'));
-  final prev = lastGroup(RegExp(r'startxref\s+(\d+)'));
-  final xrefStmS = lastGroup(RegExp(r'/XRefStm\s+(\d+)'));
+     strings (..)(..); lot 372: a literal string parses its escapes
+     and nesting, a bare [^)]* truncated an escaped '\)' */
+  String? id;
+  {
+    var p = 0;
+    while (true) {
+      final k = _findOutside(raw, '/ID', p, regions);
+      if (k < 0) break;
+      var q = k + 3;
+      while (q < raw.length && _isPdfWs(raw.codeUnitAt(q))) {
+        q++;
+      }
+      if (q < raw.length && (raw.codeUnitAt(q) == 91 || raw.codeUnitAt(q) == 40)) {
+        final open = raw.codeUnitAt(q);
+        final c1 = open == 91
+            ? raw.indexOf(']', q + 1)
+            : _litStringEnd(raw, q);
+        if (c1 >= 0) {
+          var r = c1 + 1;
+          while (r < raw.length && _isPdfWs(raw.codeUnitAt(r))) {
+            r++;
+          }
+          if (r < raw.length && raw.codeUnitAt(r) == open) {
+            final c2 = open == 91
+                ? raw.indexOf(']', r + 1)
+                : _litStringEnd(raw, r);
+            if (c2 >= 0) id = raw.substring(q, c2 + 1);
+          }
+        }
+      }
+      p = k + 3;
+    }
+  }
+  final prev = lastGroupOutside('startxref', RegExp(r'startxref\s+(\d+)'));
+  final xrefStmS =
+      lastGroupOutside('/XRefStm', RegExp(r'/XRefStm\s+(\d+)'));
   /* the old offsets of the objects: the LAST 'N G obj' of the file
      wins ( an incrementally saved file carries superseded headers ),
-     and a match inside a replaced stream content is skipped */
+     and a match inside a stream content is skipped */
   bool inStream(int i) =>
-      replacements.any((r) => i >= r.$1 && i < r.$2);
-  final objOld = <int, int>{};
+      regions.any((r) => i >= r.$1 && i < r.$2);
+  final objOld = <int, (int, int)>{};
   for (final m in RegExp(r'(\d+)\s+(\d+)\s+obj(?![\w])')
       .allMatches(raw)) {
     final i = m.start;
@@ -506,7 +725,10 @@ String _appendFreshXref(
         _isPdfWs(raw.codeUnitAt(i - 1)) ||
         raw.codeUnitAt(i - 1) == 62;
     if (!before) continue;
-    objOld[int.parse(m.group(1)!)] = i; /* le DERNIER gagne */
+    /* lot 372: the generation rides too ( 00000 was wrong for a
+       gen > 0 object ) */
+    objOld[int.parse(m.group(1)!)] =
+        (i, int.parse(m.group(2)!)); /* le DERNIER gagne */
   }
   int deltaBefore(int x) {
     var d = 0;
@@ -539,11 +761,15 @@ String _appendFreshXref(
     if (old == null) {
       buf.write('0000000000 65535 f \n');
     } else {
-      final off = old + deltaBefore(old);
-      buf.write('${off.toString().padLeft(10, '0')} 00000 n \n');
+      final off = old.$1 + deltaBefore(old.$1);
+      /* lot 372: the real generation rides in the entry */
+      buf.write('${off.toString().padLeft(10, '0')} '
+          '${old.$2.toString().padLeft(5, '0')} n \n');
     }
   }
   buf.write('trailer\n<< /Size $size /Root $root'
+      /* lot 372: the /Info of the last revision rides too */
+      '${info != null ? ' /Info $info' : ''}'
       '${id != null ? ' /ID $id' : ''}'
       '${prev != null ? ' /Prev $prev' : ''}'
       '$xrefStmPart >>\n');
