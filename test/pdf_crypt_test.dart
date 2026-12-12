@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
+import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart';
 
 import 'package:lestang_outils/features/pdf_crypt/domain/src/aes.dart';
 import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart';
@@ -288,6 +289,81 @@ void main() {
       final r2 = cryptReport(e, 'owner456');
       expect(r2['ownerValid'], isTrue);
       expect(r2.toString().contains('owner456'), isFalse);
+    });
+  });
+
+  group('C++ core vs Dart twin ( desktop only )', () {
+    const fkV3hex =
+        '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+    final r4 = info(
+      scheme: CryptScheme.aes128,
+      v: 4,
+      r: 4,
+      p: -3392,
+      cfm: 'AESV2',
+      lengthBytes: 16,
+      u: 'ba2f0e6b83eb620ad8efa656ccc8e23c00112233445566778899aabbccddeeff',
+      o: 'd1193a47cb705cccdf6e05fa89c6f4e67135a52dad3f4f43feebe37626287fef',
+    );
+    final r5 = info(
+      scheme: CryptScheme.aes256R5,
+      v: 5,
+      r: 5,
+      p: -3392,
+      cfm: 'AESV3',
+      lengthBytes: 32,
+      u: '0e405a98d7a45042d907b16e266d36aa0e2ce92f70504a1c28830f341348724caabbccddeeff0011deadbeefcafe0123',
+      o: 'e7e5bca7a76f5ed3a4c56680d14e022718b51d800ef8ce09bca35f309752ffdf11223344556677880011223344556677',
+      ue: '5defffb043374f34d8d305b4acc6edc07c955c94d88743ce0e5cf2b427c33645',
+      oe: 'c89999e40d2038b0846e15e5d6ee85a475bc13b71e7dbeb78867c8424813e94a',
+      perms: '4d58b2d6fa8ee714eae7f6f04cf2eba4',
+    );
+    final r6 = info(
+      scheme: CryptScheme.aes256R6,
+      v: 5,
+      r: 6,
+      p: -3392,
+      cfm: 'AESV3',
+      lengthBytes: 32,
+      u: '290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff',
+      o: '4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8',
+      ue: '1bc976225b741facd76ac9c526ba6c8f273799dd1c0b6707aa4e6403ad78d0d5',
+      oe: 'c00c8a503bfc20c78d3b0cc08e340b44ddee6c7a7529b57f835e639d52883582',
+      perms: '4d58b2d6fa8ee714eae7f6f04cf2eba4',
+    );
+
+    test('checkPasswordOf answers the Dart twin on R4/R5/R6', () {
+      final native = nativeCheckPassword();
+      if (native == null) return; /* the CI runner carries no native crypt */
+      for (final e in [r4, r5, r6]) {
+        for (final pw in ['user123', 'owner456', 'wrong']) {
+          final n = checkPasswordOf(e, pw);
+          final d = checkPasswordOfDart(e, pw);
+          expect(n.userOk, d.userOk, reason: 'userOk pw=$pw');
+          expect(n.ownerOk, d.ownerOk, reason: 'ownerOk pw=$pw');
+          expect(n.fileKey == null, d.fileKey == null, reason: 'fk pw=$pw');
+          if (d.fileKey != null) {
+            expect(hex.encode(n.fileKey!), hex.encode(d.fileKey!),
+                reason: 'fk bytes pw=$pw');
+          }
+        }
+      }
+    });
+
+    test('the wrappers route through checkPasswordOf', () {
+      expect(validateUserPassword(r6, 'user123'), isTrue);
+      expect(validateOwnerPassword(r6, 'owner456'), isTrue);
+      expect(fileKeyOf(r6, 'wrong'), isNull);
+      expect(hex.encode(fileKeyOf(r6, 'user123')!), fkV3hex);
+    });
+
+    test('permsOf and objectKeyOf answer the Dart twin', () {
+      if (nativeDecryptPerms() == null || nativeObjectKey() == null) return;
+      final fk = fileKeyOf(r5, 'user123')!;
+      expect(permsOf(r5, fk), permsOfDart(r5, fk));
+      expect(permsOf(r5, fk)!.p, -3392);
+      expect(hex.encode(objectKeyOf(r6, h(fkV3hex), 12, 0)),
+          hex.encode(objectKeyOfDart(r6, h(fkV3hex), 12, 0)));
     });
   });
 }

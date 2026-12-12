@@ -18,6 +18,7 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart';
 
 import '../infrastructure/crypt_primitives.dart';
+import '../infrastructure/crypt_primitives_native.dart';
 
 /// The scheme of one /Encrypt dictionary.
 enum CryptScheme {
@@ -418,7 +419,7 @@ Uint8List hash2B(List<int> pw, List<int> salt, List<int> udata) {
 
 /// Validates the user password against /U ( algorithm 2.A for R2-R4,
 /// the simple SHA-256 of R5, algorithm 2.B for R6 ).
-bool validateUserPassword(EncryptInfo e, String pw) {
+bool validateUserPasswordDart(EncryptInfo e, String pw) {
   if (e.u.length < 32) return false;
   switch (e.scheme) {
     case CryptScheme.rc4_40:
@@ -445,7 +446,7 @@ bool validateUserPassword(EncryptInfo e, String pw) {
 
 /// Validates the owner password against /O ( the /U entry rides
 /// along as auxiliary data from R5 ).
-bool validateOwnerPassword(EncryptInfo e, String pw) {
+bool validateOwnerPasswordDart(EncryptInfo e, String pw) {
   if (e.o.length < 32) return false;
   switch (e.scheme) {
     case CryptScheme.rc4_40:
@@ -472,10 +473,10 @@ bool validateOwnerPassword(EncryptInfo e, String pw) {
 
 /// The file encryption key when [pw] validates ( user or owner
 /// password ), null otherwise. Never returns the password.
-Uint8List? fileKeyOf(EncryptInfo e, String pw) {
-  final userOk = validateUserPassword(e, pw);
-  final ownerOk = userOk ? false : validateOwnerPassword(e, pw);
-  if (!userOk && !ownerOk) return null;
+/// The file key once [pw] is known to open [e] ( the user side when
+/// [userOk], the owner side otherwise ): pure Dart twin, the wrapper
+/// routes on the C++ core when its symbols resolve.
+Uint8List? _fileKeyOfOpened(EncryptInfo e, String pw, bool userOk) {
   switch (e.scheme) {
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
@@ -497,7 +498,7 @@ Uint8List? fileKeyOf(EncryptInfo e, String pw) {
         return cryptPrimitives.aesCbcDecrypt(
             k, List.filled(16, 0), e.ue.sublist(0, 32));
       }
-      if (ownerOk && e.oe.length >= 32) {
+      if (!userOk && e.oe.length >= 32) {
         /* R5 derives the /OE key from the VALIDATION salt ( o[32:40] ),
            not the key salt: pinned on the regenerated R5 vector */
         final k = cryptPrimitives.sha256(
@@ -512,7 +513,7 @@ Uint8List? fileKeyOf(EncryptInfo e, String pw) {
         return cryptPrimitives.aesCbcDecrypt(
             k, List.filled(16, 0), e.ue.sublist(0, 32));
       }
-      if (ownerOk && e.oe.length >= 32) {
+      if (!userOk && e.oe.length >= 32) {
         final k = hash2B(_rawPw(pw), e.o.sublist(40, 48), e.u.sublist(0, 48));
         return cryptPrimitives.aesCbcDecrypt(
             k, List.filled(16, 0), e.oe.sublist(0, 32));
@@ -522,6 +523,53 @@ Uint8List? fileKeyOf(EncryptInfo e, String pw) {
       return null;
   }
 }
+
+/// The answer of one password check: which side the password opens and
+/// the file key when it does. The password never rides in it.
+typedef PasswordCheck = ({bool userOk, bool ownerOk, Uint8List? fileKey});
+
+/// One password check: the C++ core of the runner first when its
+/// symbols resolve ( the desktop path Olivier mandates ), the pure
+/// Dart twin otherwise. Both answer the same bytes, pinned by the test
+/// suite on the R4/R5/R6 vectors.
+PasswordCheck checkPasswordOf(EncryptInfo e, String pw) {
+  final native = nativeCheckPassword();
+  if (native != null) {
+    final r = native(e.scheme.index, e.r, e.lengthBytes, e.p,
+        e.encryptMetadata, e.u, e.o, e.ue, e.oe, e.id0, utf8.encode(pw));
+    if (r != null) {
+      return (userOk: r.userOk, ownerOk: r.ownerOk, fileKey: r.fileKey);
+    }
+  }
+  return checkPasswordOfDart(e, pw);
+}
+
+/// The pure Dart twin of [checkPasswordOf].
+PasswordCheck checkPasswordOfDart(EncryptInfo e, String pw) {
+  final userOk = validateUserPasswordDart(e, pw);
+  final ownerOk = userOk ? false : validateOwnerPasswordDart(e, pw);
+  if (!userOk && !ownerOk) {
+    return (userOk: false, ownerOk: false, fileKey: null);
+  }
+  return (
+    userOk: userOk,
+    ownerOk: ownerOk,
+    fileKey: _fileKeyOfOpened(e, pw, userOk),
+  );
+}
+
+/// True when [pw] is the user password of [e] ( native ?? Dart ).
+bool validateUserPassword(EncryptInfo e, String pw) =>
+    checkPasswordOf(e, pw).userOk;
+
+/// True when [pw] is the owner password of [e] ( native ?? Dart ).
+bool validateOwnerPassword(EncryptInfo e, String pw) =>
+    checkPasswordOf(e, pw).ownerOk;
+
+/// The file key when [pw] opens [e] ( user or owner side ), null
+/// otherwise ( native ?? Dart ). Never returns the password.
+Uint8List? fileKeyOf(EncryptInfo e, String pw) =>
+    checkPasswordOf(e, pw).fileKey;
 
 /* ---------------------------------------------------------------- *
  *  The permissions ( /P and the /Perms proof ).                    *
@@ -557,7 +605,7 @@ List<String> deniedPermissionKeys(int p) => [
 /// 'T' or 'F' ) and the 'adb' mark ( bytes 9-11 ). Null when the
 /// entry is absent or does not carry the mark ( a producer that
 /// wrote it wrong ): the declared /P then answers alone.
-({int p, bool encryptMetadata})? permsOf(EncryptInfo e, Uint8List fileKey) {
+({int p, bool encryptMetadata})? permsOfDart(EncryptInfo e, Uint8List fileKey) {
   if (e.perms.length < 16) return null;
   final d = cryptPrimitives.aesCbcDecrypt(
       fileKey, List.filled(16, 0), e.perms.sublist(0, 16));
@@ -577,6 +625,18 @@ List<String> deniedPermissionKeys(int p) => [
   if (p >= 0x80000000) p -= 0x100000000;
   return (p: p, encryptMetadata: d[8] == 0x54);
 }
+/// The /Perms proof: the C++ core first when its symbols resolve,
+/// the pure Dart twin otherwise.
+({int p, bool encryptMetadata})? permsOf(EncryptInfo e, Uint8List fileKey) {
+  if (e.perms.length < 16) return null;
+  final native = nativeDecryptPerms();
+  if (native != null) {
+    final r = native(fileKey, e.perms);
+    if (r != null) return (p: r.p, encryptMetadata: r.encryptMetadata);
+  }
+  return permsOfDart(e, fileKey);
+}
+
 
 /* ---------------------------------------------------------------- *
  *  The report the worker answers ( never the password ).            *
