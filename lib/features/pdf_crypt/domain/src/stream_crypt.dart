@@ -54,7 +54,10 @@ Uint8List objectKeyOfDart(
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
       final n = e.lengthBytes;
-      final keep = n + 5 > 16 ? 16 : n + 5;
+      /* lot 376: clamp keep to 1..16 like pdfcObjectKey ( C++ ) */
+      var keep = n + 5;
+      if (keep > 16) keep = 16;
+      if (keep < 1) keep = 1;
       return Uint8List.fromList(cryptPrimitives.md5(input).sublist(0, keep));
     default:
       return Uint8List.fromList(fileKey);
@@ -88,6 +91,10 @@ Uint8List? decryptStreamWithKey(
     case CryptScheme.aes256R5:
     case CryptScheme.aes256R6:
     case CryptScheme.aes128:
+      /* lot 376: an object key of a malformed length refuses like aesExpand ( C++ ) instead of throwing in the Aes constructor */
+      if (objKey.length != 16 && objKey.length != 24 && objKey.length != 32) {
+        return null;
+      }
       if (raw.length < 32 || (raw.length - 16) % 16 != 0) return null;
       final iv = raw.sublist(0, 16);
       final d = cryptPrimitives.aesCbcDecrypt(objKey, iv, raw.sublist(16));
@@ -95,6 +102,8 @@ Uint8List? decryptStreamWithKey(
       return _unpad(d);
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
+      /* lot 375: an empty object key refuses ( the C++ twin answers 0 ) */
+      if (objKey.isEmpty) return null;
       return cryptPrimitives.rc4(objKey, raw);
     default:
       return null;
@@ -671,9 +680,9 @@ String? _appendFreshXref(
   final sizeS = lastGroupOutside('/Size', RegExp(r'/Size\s+(\d+)'));
   final info = lastGroupOutside('/Info', RegExp(r'/Info\s+(\d+\s+\d+\s+R)'));
   if (root == null || sizeS == null) return text;
-  final size = int.parse(sizeS);
-  /* lot 372: an absurd /Size would write 20 bytes per entry */
-  if (size > 2000000) return null;
+  final size = int.tryParse(sizeS) ?? -1;
+  /* lot 372: an absurd /Size would write 20 bytes per entry. lot 375: a /Size of 0 ( or an overflowed parse ) would append a degenerate xref, veto it too */
+  if (size < 1 || size > 2000000) return null;
   /* lot 368: the /ID rides as hex strings [<..> <..>] or as literal
      strings (..)(..); lot 372: a literal string parses its escapes
      and nesting, a bare [^)]* truncated an escaped '\)' */
