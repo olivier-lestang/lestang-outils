@@ -12,8 +12,18 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
+import 'dart:ffi' as ffi;
+
+import 'package:ffi/ffi.dart';
+import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart' show rc4;
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart'
-    show nativeObjectKey;
+    show nativeDecryptStream, nativeDecryptStreamAuto, nativeObjectKey;
+
+/* int pdfc_rc4(key, keylen, in, n, out) */
+typedef _Rc4C = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>);
+typedef _Rc4D = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>);
 
 EncryptInfo encOf(CryptScheme s) => EncryptInfo(
       filter: 'Standard',
@@ -63,6 +73,45 @@ void main() {
       final b = objectKeyOfDart(e, fk, 42, 3);
       expect(a, isNotNull, reason: 'scheme ${s.index} must resolve natively');
       expect(a, b, reason: 'scheme ${s.index}: native != Dart twin');
+    }
+  });
+
+  test('an empty key refuses on the pure Dart twins (lot 375, CI too)', () {
+    expect(rc4(const <int>[], [1, 2, 3]), Uint8List.fromList([0, 0, 0]));
+    final e = encOf(CryptScheme.rc4_128);
+    expect(
+        decryptStreamWithKey(e, Uint8List(0), Uint8List.fromList([1, 2, 3])),
+        isNull);
+  });
+
+  test('a zero key length answers -1 natively, never a SIGFPE (lot 375)', () {
+    if (nativeObjectKey() == null) return; /* the CI runner has no native symbols */
+    final ds = nativeDecryptStream();
+    expect(ds, isNotNull);
+    expect(
+        ds!(CryptScheme.rc4_128.index, Uint8List(0), Uint8List.fromList([1, 2, 3])),
+        isNull,
+        reason: 'pdfc_decrypt_stream with keyLen 0 must answer -1, not crash');
+    final da = nativeDecryptStreamAuto();
+    expect(da, isNotNull);
+    expect(
+        da!(CryptScheme.rc4_128.index, 16, Uint8List(0), 42, 3,
+            Uint8List.fromList([1, 2, 3])),
+        isNull,
+        reason: 'pdfc_decrypt_stream_auto with fkLen 0 must answer -1');
+    /* the raw export itself: pdfc_rc4(keylen=0) -> -1 and the process lives */
+    final lib = ffi.DynamicLibrary.process();
+    final rc4c = lib.lookupFunction<_Rc4C, _Rc4D>('pdfc_rc4');
+    final keyP = malloc<ffi.Uint8>(1);
+    final inP = malloc<ffi.Uint8>(3);
+    final outP = malloc<ffi.Uint8>(3);
+    try {
+      inP.asTypedList(3).setAll(0, [1, 2, 3]);
+      expect(rc4c(keyP, 0, inP, 3, outP), -1);
+    } finally {
+      malloc.free(keyP);
+      malloc.free(inP);
+      malloc.free(outP);
     }
   });
 }

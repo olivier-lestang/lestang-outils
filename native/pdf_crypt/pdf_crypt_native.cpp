@@ -295,6 +295,8 @@ void sha384(const uint8_t *in, size_t n, uint8_t out[48]) {
 
 void rc4Crypt(const uint8_t *key, size_t keylen, const uint8_t *in, size_t n,
               uint8_t *out) {
+  /* lot 375: keylen 0 is a division by zero in the KSA below ( key[i % keylen] ), a SIGFPE that no try/catch can catch: refuse instead */
+  if (keylen == 0) return;
   uint8_t s[256];
   for (int i = 0; i < 256; i++) s[i] = (uint8_t)i;
   int j = 0;
@@ -830,6 +832,7 @@ int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
     return 1;
   }
   if (pdfcSchemeRc4(scheme)) {
+    if (keyLen == 0) return 0; /* lot 375: no key, no answer */
     out.resize(n);
     rc4Crypt(key, keyLen, raw, n, out.data());
     return 1;
@@ -1025,8 +1028,8 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
   long size = atol(sizeS.c_str());
   /* lot 372: an absurd /Size would write 20 bytes per entry; past 2M
      entries the pass vetoes itself, the reader retries with the
-     password */
-  if (size > 2000000) return false;
+     password. lot 375: a /Size of 0 would append a degenerate xref ( the entry loop never runs ), veto it too */
+  if (size < 1 || size > 2000000) return false;
   auto inStream = [&](size_t i) {
     for (const auto &r : regs)
       if (i >= r.first && i < r.second) return true;
@@ -1607,7 +1610,7 @@ PDFC_EXPORT int pdfc_u_2a(const uint8_t pw32[32], const uint8_t *id0,
                           int r, uint8_t out[32], size_t *outLen) {
   try {
 
-    if (!pw32 || !id0 || !key || !out || !outLen) return -1;
+    if (!pw32 || !id0 || !key || !out || !outLen || keyLen == 0) return -1; /* lot 375: keyLen 0 is a SIGFPE in the RC4 KSA */
     pdfcU2a(pw32, id0, id0Len, key, keyLen, r, out, outLen);
     return 0;
 
@@ -1633,7 +1636,7 @@ PDFC_EXPORT int pdfc_decrypt_o(const uint8_t *ok, size_t okLen,
                                uint8_t *out, size_t outCap) {
   try {
 
-    if (!ok || !o || !out) return -1;
+    if (!ok || !o || !out || okLen == 0) return -1; /* lot 375: okLen 0 is a SIGFPE in the RC4 KSA */
     if (outCap < oLen) return -1;
     pdfcDecryptO(ok, okLen, o, oLen, r, out);
     return 0;
@@ -1791,7 +1794,7 @@ PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
                                     size_t *outLen) {
   try {
 
-    if (!key || !raw || !outBuf || !outLen) return -1;
+    if (!key || !raw || !outBuf || !outLen || keyLen == 0) return -1; /* lot 375: a zero key length is a SIGFPE in the RC4 KSA */
     std::vector<uint8_t> out;
     if (!pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) return 1;
     uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
@@ -1815,7 +1818,7 @@ PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
                                          int *fallbackUsed) {
   try {
 
-    if (!fk || !raw || !outBuf || !outLen || !fallbackUsed) return -1;
+    if (!fk || !raw || !outBuf || !outLen || !fallbackUsed || fkLen == 0) return -1; /* lot 375 */
     std::vector<uint8_t> out;
     uint8_t key[32];
     size_t keyLen = 0;

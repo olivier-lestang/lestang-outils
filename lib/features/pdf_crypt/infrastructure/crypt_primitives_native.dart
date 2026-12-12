@@ -108,6 +108,8 @@ class _NativeCryptPrimitives implements CryptPrimitives {
 
   @override
   Uint8List rc4(List<int> key, List<int> data) {
+    /* lot 375: an empty key refuses like the pure twin ( the C++ export answers -1 on keylen 0, a SIGFPE otherwise ) */
+    if (key.isEmpty) return Uint8List(data.length);
     final n = data.length;
     final keyP = malloc<ffi.Uint8>(key.length);
     final inP = malloc<ffi.Uint8>(n == 0 ? 1 : n);

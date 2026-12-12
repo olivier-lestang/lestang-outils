@@ -95,6 +95,8 @@ Uint8List? decryptStreamWithKey(
       return _unpad(d);
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
+      /* lot 375: an empty object key refuses ( the C++ twin answers 0 ) */
+      if (objKey.isEmpty) return null;
       return cryptPrimitives.rc4(objKey, raw);
     default:
       return null;
@@ -671,9 +673,9 @@ String? _appendFreshXref(
   final sizeS = lastGroupOutside('/Size', RegExp(r'/Size\s+(\d+)'));
   final info = lastGroupOutside('/Info', RegExp(r'/Info\s+(\d+\s+\d+\s+R)'));
   if (root == null || sizeS == null) return text;
-  final size = int.parse(sizeS);
-  /* lot 372: an absurd /Size would write 20 bytes per entry */
-  if (size > 2000000) return null;
+  final size = int.tryParse(sizeS) ?? -1;
+  /* lot 372: an absurd /Size would write 20 bytes per entry. lot 375: a /Size of 0 ( or an overflowed parse ) would append a degenerate xref, veto it too */
+  if (size < 1 || size > 2000000) return null;
   /* lot 368: the /ID rides as hex strings [<..> <..>] or as literal
      strings (..)(..); lot 372: a literal string parses its escapes
      and nesting, a bare [^)]* truncated an escaped '\)' */

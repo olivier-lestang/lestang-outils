@@ -9,6 +9,8 @@ import 'dart:typed_data';
 /// RC4: [key] 1 to 256 bytes, [data] any length, returns the
 /// ciphered bytes ( the cipher is symmetric ).
 Uint8List rc4(List<int> key, List<int> data) {
+  /* lot 375: an empty key is a division by zero in the KSA below ( key[i % key.length] ); the C++ twin refuses the same way */
+  if (key.isEmpty) return Uint8List(data.length);
   final s = List<int>.generate(256, (i) => i);
   var j = 0;
   for (var i = 0; i < 256; i++) {
