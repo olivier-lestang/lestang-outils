@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/render_worker/worker_timeouts.dart';
 
 void main() {
-  test('the render requests keep the default minute', () {
-    expect(requestTimeoutOf('render'), const Duration(seconds: 60));
-    expect(requestTimeoutOf('ping'), const Duration(seconds: 60));
-    expect(requestTimeoutOf(''), const Duration(seconds: 60));
+  test('the render requests keep the default seventy seconds', () {
+    expect(requestTimeoutOf('render'), const Duration(seconds: 70));
+    expect(requestTimeoutOf('ping'), const Duration(seconds: 70));
+    expect(requestTimeoutOf(''), const Duration(seconds: 70));
   });
 
   test('the open rides the seventy seconds floor', () {

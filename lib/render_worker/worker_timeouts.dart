@@ -11,8 +11,8 @@
    SPDX-License-Identifier: MIT. */
 
 /// The timeout of the render requests ( lot 206ter ): a mute worker
-/// still gets its minute.
-const Duration kRequestTimeoutDefault = Duration(seconds: 60);
+/// still gets its seventy seconds.
+const Duration kRequestTimeoutDefault = Duration(seconds: 70);
 
 /// The base timeout of the open/crypt requests ( lot 370 ): the C++
 /// whole-file pass walks big buffers, seventy seconds is the floor.
@@ -28,7 +28,7 @@ const Duration kCryptOpenTimeoutCap = Duration(minutes: 10);
 
 /// The timeout of the request [cmd] for a document of [fileBytes]
 /// bytes. The open and its crypt ride the size aware clock, every
-/// other request keeps the default minute. Pure.
+/// other request keeps the default seventy seconds. Pure.
 Duration requestTimeoutOf(String cmd, {int fileBytes = 0}) {
   if (cmd != 'open') return kRequestTimeoutDefault;
   final bytes = fileBytes < 0 ? 0 : fileBytes;

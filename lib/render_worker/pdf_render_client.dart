@@ -615,7 +615,7 @@ class _PdfWorkerShard {
     /* lot 206ter: a call that waits wakes the fast poll at once */
     _schedule();
     /* lot 370: the open/crypt rides its size aware timeout, the
-       other requests keep the minute of lot 206ter */
+       other requests keep the seventy seconds of lot 370 */
     return c.future.timeout(timeout ??
         requestTimeoutOf(r['cmd'] is String ? r['cmd'] as String : ''));
   }
@@ -792,7 +792,7 @@ class _PdfWorkerShard {
     } catch (_) {
       /* lot 206trezecier: a request that dies ( the timeout of a
          slow or dead worker ) lands in the debug log */
-      renderDebugLog('jpeg failed ( timeout of 60 s or dead worker )');
+      renderDebugLog('jpeg failed ( timeout of 70 s or dead worker )');
       return null;
     }
   }
@@ -837,7 +837,7 @@ class _PdfWorkerShard {
     } catch (_) {
       /* lot 206trezecier: a raw request that dies ( the timeout of
          a dead worker ) lands in the debug log */
-      renderDebugLog('raw failed ( timeout of 60 s or dead worker )');
+      renderDebugLog('raw failed ( timeout of 70 s or dead worker )');
       return null;
     }
   }
