@@ -34,7 +34,7 @@ export 'package:lestang_outils/core/file_channel/file_channel.dart';
 
 /// One document opened inside the worker.
 class WorkerDoc {
-  WorkerDoc(this.path, this.pageCount, this.sizes);
+  WorkerDoc(this.path, this.pageCount, this.sizes, {this.crypt});
 
   final String path;
   final int pageCount;
@@ -42,10 +42,16 @@ class WorkerDoc {
   /// The width and height of every page, in points.
   final List<List<double>> sizes;
 
+  /// The crypt report of an encrypted file ( lot 367 ), null when
+  /// the file carries no readable /Encrypt. The password never
+  /// rides the channel, only its verdict.
+  final Map<String, dynamic>? crypt;
+
   Map<String, dynamic> toMap() => {
         'path': path,
         'pages': pageCount,
         'sizes': sizes,
+        'crypt': crypt,
       };
 
   static WorkerDoc? fromMap(Map<String, dynamic> m) {
@@ -61,7 +67,11 @@ class WorkerDoc {
         }
       }
     }
-    return WorkerDoc(path, pages, sizes);
+    final rawCrypt = m['crypt'];
+    return WorkerDoc(path, pages, sizes,
+        crypt: rawCrypt is Map
+            ? Map<String, dynamic>.from(rawCrypt)
+            : null);
   }
 }
 

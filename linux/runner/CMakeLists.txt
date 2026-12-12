@@ -9,6 +9,10 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME}
   "main.cc"
   "my_application.cc"
+  # lot 367: the native cryptography of the crypt panel ( MD5,
+  # SHA-2, RC4, AES-CBC ), linked into the runner and resolved by Dart
+  # on DynamicLibrary.process()
+  "${CMAKE_SOURCE_DIR}/../../native/pdf_crypt/pdf_crypt_native.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

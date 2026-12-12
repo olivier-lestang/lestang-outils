@@ -40,6 +40,7 @@ class PdfEditorViewState {
     required this.isProtected,
     this.isReadOnly = false,
     this.isFreed = false,
+    this.cryptKey = '',
     required this.interfaceLang,
     this.pageSelected = const [],
     this.comments = const [],
@@ -149,6 +150,11 @@ class PdfEditorViewState {
   /// clickable and the reload answers the click.
   final bool isFreed;
 
+  /// Lot 367: the l10n key of the crypt scheme of the open
+  /// document ( '' when the file carries no readable /Encrypt ):
+  /// the lock badge of the status bar translates it.
+  final String cryptKey;
+
   /// The code of the interface language ( fr, en, zh-Hans ... ):
   /// the language segment of the title bar marks it.
   final String interfaceLang;
@@ -188,6 +194,7 @@ class PdfEditorViewState {
     bool? isProtected,
     bool? isReadOnly,
     bool? isFreed,
+    String? cryptKey,
     String? interfaceLang,
   }) {
     return PdfEditorViewState(
@@ -218,6 +225,7 @@ class PdfEditorViewState {
       isProtected: isProtected ?? this.isProtected,
       isReadOnly: isReadOnly ?? this.isReadOnly,
       isFreed: isFreed ?? this.isFreed,
+      cryptKey: cryptKey ?? this.cryptKey,
       interfaceLang: interfaceLang ?? this.interfaceLang,
       pageSelected: pageSelected ?? this.pageSelected,
       comments: comments ?? this.comments,

@@ -12,6 +12,10 @@ add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
   "os_sandbox.cpp"
+  # lot 367: the native cryptography of the crypt panel ( MD5,
+  # SHA-2, RC4, AES-CBC ), linked into the runner and resolved by Dart
+  # on DynamicLibrary.process()
+  "${CMAKE_SOURCE_DIR}/../../native/pdf_crypt/pdf_crypt_native.cpp"
   # lot 281: the jump list of the taskbar, the Windows door of
   # the lestang/taskbar channel
   "taskbar_jump.cpp"
