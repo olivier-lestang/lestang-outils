@@ -54,7 +54,10 @@ Uint8List objectKeyOfDart(
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
       final n = e.lengthBytes;
-      final keep = n + 5 > 16 ? 16 : n + 5;
+      /* lot 376: clamp keep to 1..16 like pdfcObjectKey ( C++ ) */
+      var keep = n + 5;
+      if (keep > 16) keep = 16;
+      if (keep < 1) keep = 1;
       return Uint8List.fromList(cryptPrimitives.md5(input).sublist(0, keep));
     default:
       return Uint8List.fromList(fileKey);
@@ -88,6 +91,10 @@ Uint8List? decryptStreamWithKey(
     case CryptScheme.aes256R5:
     case CryptScheme.aes256R6:
     case CryptScheme.aes128:
+      /* lot 376: an object key of a malformed length refuses like aesExpand ( C++ ) instead of throwing in the Aes constructor */
+      if (objKey.length != 16 && objKey.length != 24 && objKey.length != 32) {
+        return null;
+      }
       if (raw.length < 32 || (raw.length - 16) % 16 != 0) return null;
       final iv = raw.sublist(0, 16);
       final d = cryptPrimitives.aesCbcDecrypt(objKey, iv, raw.sublist(16));

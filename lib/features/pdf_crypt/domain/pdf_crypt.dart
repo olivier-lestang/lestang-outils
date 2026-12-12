@@ -238,6 +238,16 @@ EncryptInfo? parseEncrypt(String skeleton, [Uint8List? id0]) {
   return null;
 }
 
+/// Clamps the file key length of a possibly malformed /Length to the
+/// range the standard handler allows ( lot 376 ): V < 5 keys live in
+/// 5..16 bytes, V5 is always 32. The C++ core clamps the same way.
+int clampLengthBytes(int v, int lengthBytes) {
+  if (v >= 5) return 32;
+  if (lengthBytes < 5) return 5;
+  if (lengthBytes > 16) return 16;
+  return lengthBytes;
+}
+
 EncryptInfo? _encryptInfoOf(Map<String, dynamic> d, Uint8List id0) {
   int asInt(String k, [int def = 0]) => d[k] is int
       ? d[k] as int
@@ -264,8 +274,9 @@ EncryptInfo? _encryptInfoOf(Map<String, dynamic> d, Uint8List id0) {
   }
   if (cfm.isEmpty) cfm = asName('CFM');
   final lengthBits = asInt('Length', v <= 2 ? 40 : 128);
-  final lengthBytes =
-      cfLength > 0 ? cfLength : (v >= 5 ? 32 : lengthBits ~/ 8);
+  /* lot 376: a malformed /Length ( negative or huge ) is clamped here, exactly like the C++ core ( pdfc_check_password bounds n to 5..16 ) : without it the Dart twin threw a RangeError on sublist while the native side refused cleanly */
+  final lengthBytes = clampLengthBytes(
+      v, cfLength > 0 ? cfLength : (v >= 5 ? 32 : lengthBits ~/ 8));
   Uint8List bytes(String k) =>
       d[k] is Uint8List ? d[k] as Uint8List : Uint8List(0);
   final e = EncryptInfo(

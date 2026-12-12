@@ -25,6 +25,25 @@ typedef _Rc4C = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
 typedef _Rc4D = int Function(ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>);
 
+EncryptInfo encOfLen(CryptScheme s, int lengthBytes) => EncryptInfo(
+      filter: 'Standard',
+      v: (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 5 : 2,
+      r: 6,
+      p: -4,
+      lengthBytes: lengthBytes,
+      encryptMetadata: true,
+      cfm: '',
+      stmF: 'StdCF',
+      strF: 'StdCF',
+      u: Uint8List(0),
+      o: Uint8List(0),
+      ue: Uint8List(0),
+      oe: Uint8List(0),
+      perms: Uint8List(0),
+      id0: Uint8List(16),
+      scheme: s,
+    );
+
 EncryptInfo encOf(CryptScheme s) => EncryptInfo(
       filter: 'Standard',
       v: (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 5 : 2,
@@ -113,5 +132,30 @@ void main() {
       malloc.free(inP);
       malloc.free(outP);
     }
+  });
+
+  test('a malformed /Length is clamped like the C++ core (lot 376, CI too)', () {
+    expect(clampLengthBytes(2, 124999999), 16);
+    expect(clampLengthBytes(2, -5), 5);
+    expect(clampLengthBytes(2, 16), 16);
+    expect(clampLengthBytes(2, 5), 5);
+    expect(clampLengthBytes(4, 16), 16);
+    expect(clampLengthBytes(5, 999), 32);
+    /* the object key never leaves 1..16 bytes, no RangeError */
+    final fk = Uint8List.fromList(List<int>.filled(32, 0xAB));
+    for (final lb in [-10, 0, 5, 16, 124999999]) {
+      final e = encOfLen(CryptScheme.rc4_128, lb);
+      final k = objectKeyOfDart(e, fk, 42, 3);
+      expect(k.length >= 1 && k.length <= 16, isTrue, reason: 'lengthBytes=$lb');
+    }
+  });
+
+  test('a malformed AES object key refuses, no ArgumentError (lot 376, CI too)', () {
+    final e = encOfLen(CryptScheme.aes128, 0); /* keep = 5 bytes */
+    final fk = Uint8List.fromList(List<int>.filled(16, 0xAB));
+    final objKey = objectKeyOfDart(e, fk, 42, 3);
+    expect(objKey.length, 5);
+    final raw = Uint8List.fromList(List<int>.filled(48, 0x42));
+    expect(decryptStreamWithKey(e, objKey, raw), isNull);
   });
 }
