@@ -57,7 +57,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
     show scanDocInfo;
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
-    show cryptReportOf;
+    show cryptReportOf, parseEncrypt, fileKeyOf, decryptPdfBytes;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
@@ -237,23 +237,25 @@ Future<void> runPdfWorker(List<String> args) async {
         File(path).writeAsBytesSync(repaired);
         wlog('lot 255: the page types of $path read repaired');
       }
+      /* lot 367: the crypt report rides the open answer, computed
+         on the skeleton BEFORE a decrypted copy rewrites it */
+      Map<String, dynamic>? crypt;
+      String? skel;
+      try {
+        skel = skeletonOf(path);
+        crypt = cryptReportOf(
+            skel, pass is String && pass.isNotEmpty ? pass : null);
+      } catch (_) {
+        crypt = null;
+      }
       try {
         final doc = await PdfDocument.openFile(path,
             passwordProvider: pass is String && pass.isNotEmpty
                 ? createSimplePasswordProvider(pass)
                 : null);
         docs[path] = doc;
-        /* lot 367: the crypt panel rides the open answer: the
-           report of the /Encrypt dictionary computed on the
-           skeleton, the password validates the /U and /O entries
-           but never rides the answer */
-        Map<String, dynamic>? crypt;
-        try {
-          crypt = cryptReportOf(skeletonOf(path),
-              pass is String && pass.isNotEmpty ? pass : null);
-        } catch (_) {
-          crypt = null;
-        }
+        /* the password validates the /U and /O entries of the
+           report but never rides the answer */
         return {
           'ok': true,
           'doc': WorkerDoc(path, doc.pages.length, [
@@ -261,6 +263,36 @@ Future<void> runPdfWorker(List<String> args) async {
             ], crypt: crypt).toMap(),
         };
       } catch (e) {
+        /* lot 367: a chiffré file whose password validates ( or whose
+           user password is empty ) that pdfium still refuses: the
+           sandbox copy is decrypted in place by the crypt panel
+           ( AESV3/AESV2/RC4, the PXC v2 R5 fallback included ) and
+           the open retries on the clear copy. The file of the user
+           never changes, only the sandbox copy walks here. */
+        if (skel != null) {
+          try {
+            final enc = parseEncrypt(skel);
+            final pw = pass is String ? pass : '';
+            final fk = enc == null ? null : fileKeyOf(enc, pw);
+            if (fk != null) {
+              final clear =
+                  decryptPdfBytes(enc, fk, File(path).readAsBytesSync());
+              File(path).writeAsBytesSync(clear);
+              wlog('lot 367: the sandbox copy of $path was decrypted in '
+                  'place ( scheme ${enc.scheme.name} )');
+              final doc = await PdfDocument.openFile(path);
+              docs[path] = doc;
+              return {
+                'ok': true,
+                'doc': WorkerDoc(path, doc.pages.length, [
+                    for (final p in doc.pages) [p.width, p.height],
+                  ], crypt: crypt).toMap(),
+              };
+            }
+          } catch (_) {
+            /* the decrypted retry never masks the original error */
+          }
+        }
         /* lot 353: the refusal answers its reason, a protected
            document alone wears the mask of a password, the
            parent never asks the password of a broken file */
