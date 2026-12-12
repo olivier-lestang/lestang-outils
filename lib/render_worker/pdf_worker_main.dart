@@ -89,10 +89,19 @@ String skeletonOf(String path) {
 
 /// The reason of a refused open: a skeleton that carries its
 /// /Encrypt answers 'password', anything else answers
-/// 'broken', the tests walk the pure answer.
+/// 'broken', the tests walk the pure answer. Lot 373: a
+/// certificate-locked handler ( Adobe.PPKLite / Adobe.PubSec )
+/// answers 'locked', so the UI shows its dedicated message
+/// without the three useless password attempts.
 String openRefusalReasonOf(String skeleton) {
   try {
-    return scanDocInfo(skeleton).encrypted ? 'password' : 'broken';
+    if (!scanDocInfo(skeleton).encrypted) return 'broken';
+    /* lot 373: a certificate-locked file has no password path,
+       the /Filter of its /Encrypt says PPK or PUBSEC */
+    final enc = parseEncrypt(skeleton);
+    final f = enc == null ? '' : enc.filter.toUpperCase();
+    if (f.contains('PPK') || f.contains('PUBSEC')) return 'locked';
+    return 'password';
   } catch (_) {
     return 'broken';
   }
@@ -317,7 +326,8 @@ Future<void> runPdfWorker(List<String> args) async {
         }
         /* lot 353: the refusal answers its reason, a protected
            document alone wears the mask of a password, the
-           parent never asks the password of a broken file */
+           parent never asks the password of a broken file;
+            lot 373: 'locked' for a certificate-locked file */
         var reason = 'broken';
         try {
           reason = openRefusalReasonOf(skeletonOf(path));
