@@ -125,9 +125,18 @@ bool _opensStream(String raw, int k) {
 }
 
 int _objectStart(String raw, int k) {
+  /* the window must START on the digits of the last 'N G obj' before
+     the keyword, the _objRefOf regex reads them from there */
+  final from = k > 2048 ? k - 2048 : 0;
+  final seg = raw.substring(from, k);
+  RegExpMatch? last;
+  for (final m in RegExp(r'\d+\s+\d+\s+obj').allMatches(seg)) {
+    last = m;
+  }
+  if (last != null) return from + last.start;
   final objK = raw.lastIndexOf('obj', k);
-  if (objK >= 0 && k - objK < 4096) return objK + 3;
-  return k > 2048 ? k - 2048 : 0;
+  if (objK >= 0 && k - objK < 4096) return objK;
+  return from;
 }
 
 /// The ( objNum, genNum ) of the object that owns the stream at [k]:
