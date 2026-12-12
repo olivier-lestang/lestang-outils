@@ -461,26 +461,27 @@ void main() {
       final rn = native(
           e.scheme.index, e.lengthBytes, h(fkV3), 12, 0, h(streamV3));
       final rd = decryptStreamAutoDart(e, h(fkV3), 12, 0, h(streamV3));
-      expect(rn, isNotNull);
-      expect(rn!.fallbackUsed, isFalse);
-      expect(hex.encode(rn!.content), plainV3);
-      expect(hex.encode(rn!.content), hex.encode(rd!.content));
+      if (rn == null || rd == null) {
+        fail('the native stream core did not answer');
+      }
+      expect(rn.fallbackUsed, isFalse);
+      expect(hex.encode(rn.content), plainV3);
+      expect(hex.encode(rn.content), hex.encode(rd.content));
       final e2 = info(CryptScheme.aes256R5, 32);
       final rp = native(
           e2.scheme.index, e2.lengthBytes, h(fkPXC), 42, 0, h(streamP));
       final dp = decryptStreamAutoDart(e2, h(fkPXC), 42, 0, h(streamP));
-      expect(rp, isNotNull);
-      expect(rp!.fallbackUsed, isTrue);
-      expect(rp!.fallbackUsed, dp!.fallbackUsed);
-      expect(hex.encode(rp!.content), plainP);
-      expect(hex.encode(rp!.content), hex.encode(dp!.content));
-      expect(
-          hex.encode(
-              nativeKey!(e.scheme.index, e.lengthBytes, h(fkV3), 12, 0)),
-          objKeyV3);
-      expect(
-          hex.encode(nativeKey!(e.scheme.index, e.lengthBytes, h(fkV3), 12, 0)),
-          hex.encode(objectKeyOfDart(e, h(fkV3), 12, 0)));
+      if (rp == null || dp == null) {
+        fail('the native PXC fallback did not answer');
+      }
+      expect(rp.fallbackUsed, isTrue);
+      expect(rp.fallbackUsed, dp.fallbackUsed);
+      expect(hex.encode(rp.content), plainP);
+      expect(hex.encode(rp.content), hex.encode(dp.content));
+      final k1 = nativeKey(e.scheme.index, e.lengthBytes, h(fkV3), 12, 0);
+      if (k1 == null) fail('the native object key did not answer');
+      expect(hex.encode(k1), objKeyV3);
+      expect(hex.encode(k1), hex.encode(objectKeyOfDart(e, h(fkV3), 12, 0)));
     });
   });
 }
