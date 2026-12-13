@@ -368,13 +368,13 @@ class _StrokePiece {
   final Path path;
   const _StrokePiece(this.bounds, this.path);}
 
-/* one transport line of the lane split: its plane points and its lane
-   factor ( in units of the lane step, 0 when no other line shares its
-   geometry ) */
+/* one transport line of the lane split: its plane points and the lane
+   factor of each of its edges ( in units of the lane step, 0 on an
+   edge no other line shares, lot 296 ) */
 class _TransportLane {
   final List<Offset> points;
-  final double factor;
-  const _TransportLane(this.points, this.factor);
+  final List<double> edgeFactors;
+  const _TransportLane(this.points, this.edgeFactors);
 }
 
 /* the projected geometry of a map, built once then reused at every
@@ -608,11 +608,14 @@ class MapPainter extends CustomPainter {
          the merged stroke of the layer stays out */
       if ((map == 'france' || map == 'european-union') &&
           (e.key == 'paris' || e.key == 'city-transports')) {
-        /* lot 293: the segments exactly shared by several lines split
-           into parallel lanes, like the pre-offset tracks of the web
-           site; the lane factor of each feature comes from
-           transport_lanes.dart, the shift itself is applied at draw
-           time because the lane step follows the zoom */
+        /* lots 293 and 296: the stretches shared by several lines
+           split into parallel lanes, like the pre-offset tracks of
+           the web site; the lane factor of each EDGE of each feature
+           comes from transport_lanes.dart ( the base stores a whole
+           line as one polyline, a stretch shared between two
+           stations never owns the same whole geometry ), the shift
+           itself is applied at draw time because the lane step
+           follows the zoom */
         final feats = layer.features;
         final lines = <List<List<double>>>[
           for (final f in feats)
@@ -621,7 +624,8 @@ class MapPainter extends CustomPainter {
                 [f.points[i].toDouble(), f.points[i + 1].toDouble()]
             ]
         ];
-        final factors = laneOffsets(lines, [for (final f in feats) f.label]);
+        final factors =
+            laneEdgeOffsets(lines, [for (final f in feats) f.label]);
         final paths = <Path>[];
         final lanes = <_TransportLane>[];
         for (var i = 0; i < feats.length; i++) {
@@ -1224,9 +1228,18 @@ class MapPainter extends CustomPainter {
         for (var i = 0; i < layer.features.length && i < tinted.length; i++) {
           var path = tinted[i];
           final lane = lanes != null && i < lanes.length ? lanes[i] : null;
-          if (lane != null && lane.factor != 0) {
-            path = lanePath(lane.points, lane.factor, laneStep,
-                close: st.closes);
+          if (lane != null) {
+            var shared = false;
+            for (final f in lane.edgeFactors) {
+              if (f != 0) {
+                shared = true;
+                break;
+              }
+            }
+            if (shared) {
+              path = laneEdgePath(lane.points, lane.edgeFactors, laneStep,
+                  close: st.closes);
+            }
           }
           canvas.drawPath(
               path,
@@ -1986,6 +1999,21 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         }
       }
       _transportLines = lines;
+    }
+    /* lot 296: the stations of the transports arrive one record per
+       line in the source of the base, the same platform travels
+       twice a few ten-thousandths of a degree apart ( Cenon Gare,
+       the trunk of every co-exploited tram ): the painter stacked
+       the transfer ring of one record on the plain dot of the other,
+       the bubble answered one record or the other at random. The
+       records closer than half a thousandth of a degree merge into
+       one, the union of their codes feeds the icon and the pills of
+       the bubble, like the merged stations of the web site */
+    if (widget.map == 'france' || widget.map == 'european-union') {
+      for (final key in ['stations', 'paris-stations']) {
+        final list = pts[key];
+        if (list != null) pts[key] = db.mergeStationPoints(list);
+      }
     }
     /* the bubble of a town reads the population and the status by
        name: the prefecture of a small department carries no population

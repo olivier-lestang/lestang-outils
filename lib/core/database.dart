@@ -425,6 +425,62 @@ Future<List<NamedPoint>> points(String map, String layerName) async {
       .toList();
 }
 
+/* the stations of the transports arrive one record per line in the
+   source of the base ( lot 296 ): the same platform can travel
+   several times, once per line, a few ten-thousandths of a degree
+   apart, and the painter stacked its records on the same pixel ( the
+   transfer ring of one on the plain dot of another, the bubble of
+   the one hiding the bubble of the other ). The points closer than
+   [maxSeparation] ( in the degrees of the base, x already carries
+   the shrink of the projection ) merge into one record: the union
+   of the line codes of their info fields, the name of the richest
+   one ( the earliest on a tie ); the icon and the bubble then read
+   the same codes, like the merged stations of the web site. The
+   platform data itself keeps its duplicates, the merge answers at
+   load time, whatever the age of the embedded base. */
+List<NamedPoint> mergeStationPoints(List<NamedPoint> pts,
+    {double maxSeparation = 0.0005}) {
+  final order = List<int>.generate(pts.length, (i) => i)
+    ..sort((a, b) {
+      final byX = pts[a].x.compareTo(pts[b].x);
+      return byX != 0 ? byX : a - b;
+    });
+  final alive = <int>[];
+  for (final i in order) {
+    final p = pts[i];
+    var hit = -1;
+    var best = maxSeparation * maxSeparation;
+    for (var k = alive.length - 1; k >= 0; k--) {
+      final q = pts[alive[k]];
+      final dx = p.x - q.x;
+      if (dx > maxSeparation) break;
+      final dy = p.y - q.y;
+      final d2 = dx * dx + dy * dy;
+      if (d2 <= best) {
+        best = d2;
+        hit = alive[k];
+      }
+    }
+    if (hit < 0) {
+      alive.add(i);
+      continue;
+    }
+    /* the union of the codes, the name of the richest record */
+    final q = pts[hit];
+    final codes = <String>[];
+    for (final raw in '${q.info},${p.info}'.split(',')) {
+      final c = raw.trim();
+      if (c.isNotEmpty && !codes.contains(c)) codes.add(c);
+    }
+    final info = codes.join(',');
+    final name = p.info.split(',').length > q.info.split(',').length
+        ? p.name
+        : q.name;
+    pts[hit] = NamedPoint(name, q.x, q.y, info);
+  }
+  return [for (final i in alive) pts[i]];
+}
+
 /* the idle trim of the decoded caches ( lot 140 ): only the active
    screen keeps its decoded data, the maps and the languages the user
    left give their layers, their points and their conjugation tables

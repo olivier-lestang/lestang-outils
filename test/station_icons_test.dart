@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/database.dart'
+    show NamedPoint, mergeStationPoints;
 import 'package:lestang_outils/features/maps/station_icons.dart';
 
 void main() {
@@ -25,6 +27,28 @@ void main() {
     // the code stops at the pipe (colour suffix), empty info = no icon
     expect(stationIconKey('m1|#FFBE00', true), 'metro');
     expect(stationIconKey('', true), isNull);
+  });
+
+  test('mergeStationPoints unions the codes of a doubled platform', () {
+    /* Cenon Gare travels twice in the source of the base, once per
+       line, a few ten-thousandths of a degree apart: one merged
+       record, the icon and the bubble read the same codes */
+    final pts = [
+      NamedPoint('Cenon Gare', -0.5343 * 0.69, 44.8559, 'wbdxA,wbdxE'),
+      NamedPoint('Cenon Gare', -0.5345 * 0.69, 44.8559, 'wbdxA'),
+    ];
+    final merged = mergeStationPoints(pts);
+    expect(merged.length, 1);
+    expect(merged.first.info, 'wbdxA,wbdxE');
+    expect(merged.first.name, 'Cenon Gare');
+    /* two platforms far apart keep their own records */
+    final far = [
+      NamedPoint('A', -0.5, 44.8559, 'wbdxA'),
+      NamedPoint('B', -0.4, 44.8559, 'wbdxB'),
+    ];
+    expect(mergeStationPoints(far).length, 2);
+    /* the transfer ring answers the merged codes */
+    expect(stationIconKey(merged.first.info, true), 'tramway-transfer');
   });
 
   test('the icon list holds the 18 svg keys', () {

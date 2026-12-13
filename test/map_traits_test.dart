@@ -16,7 +16,7 @@ import 'package:lestang_outils/features/maps/map_traits.dart';
 import 'package:lestang_outils/features/maps/map_traits.g.dart' show kTraitRules;
 
 import 'package:lestang_outils/features/maps/transport_lanes.dart'
-    show laneOffsets, lanePath;
+    show laneEdgeOffsets, laneEdgePath;
 
 import 'package:lestang_outils/features/maps/union_palette.dart'
     show euPalette, defaultEuTint;
@@ -133,57 +133,75 @@ void main() {
     expect(zst.fill, const Color(0x221C7ED6));
   });
 
-  test('shared transport segments are split into parallel lanes', () {
-    /* two lines sharing exactly the same segment, drawn in both
-       directions: two lane offsets, symmetric around zero */
+  test('shared transport edges are split into parallel lanes', () {
+    /* two lines that share one stretch between two stations, drawn in
+       opposite directions ( the m8 and the m9 between Opera and
+       Bonne Nouvelle ): the shared edges carry symmetric factors,
+       the rest of the line stays plain */
     final a = [
       [0.0, 0.0],
       [0.0, 1.0],
+      [0.0, 2.0],
     ];
     final b = [
+      [5.0, 5.0],
+      [0.0, 2.0],
       [0.0, 1.0],
       [0.0, 0.0],
     ];
-    final offsets = laneOffsets([a, b], ['m1', 'm2']);
+    final offsets = laneEdgeOffsets([a, b], ['m1', 'm2']);
     expect(offsets.length, 2);
-    expect(offsets[0], isNot(equals(offsets[1])));
-    expect(offsets[0] + offsets[1], closeTo(0, 1e-9));
+    expect(offsets[0].length, 2);
+    expect(offsets[0][0], closeTo(-0.5, 1e-9));
+    expect(offsets[0][1], closeTo(-0.5, 1e-9));
+    expect(offsets[1][1], closeTo(0.5, 1e-9));
+    expect(offsets[1][2], closeTo(0.5, 1e-9));
+    expect(offsets[1][0], closeTo(0, 1e-9));
     /* a single line keeps the centre lane */
-    final solo = laneOffsets([a], ['m1']);
-    expect(solo[0], closeTo(0, 1e-9));
-    /* two different segments do not share a lane */
-    final c = [
-      [5.0, 5.0],
-      [6.0, 6.0],
-    ];
-    final mixed = laneOffsets([a, c], ['m1', 'm1']);
-    expect(mixed[0], closeTo(0, 1e-9));
-    expect(mixed[1], closeTo(0, 1e-9));
-    /* three shared segments: ranks -1, 0, +1 by label order */
-    final trio = laneOffsets([a, b, a], ['m2', 'm1', 'm3']);
-    expect(trio[0], closeTo(0, 1e-9));
-    expect(trio[1], closeTo(-1, 1e-9));
-    expect(trio[2], closeTo(1, 1e-9));
+    final solo = laneEdgeOffsets([a], ['m1']);
+    expect(solo[0][0], closeTo(0, 1e-9));
+    /* the features of one line keep the same label ( the '&'
+       segments of the base ): a line never parts from its own
+       track */
+    final mixed = laneEdgeOffsets([a, b], ['m1', 'm1']);
+    expect(mixed[0][0], closeTo(0, 1e-9));
+    expect(mixed[1][1], closeTo(0, 1e-9));
+    /* three labels on one edge: ranks -1, 0, +1 by label order */
+    final trio = laneEdgeOffsets([a, b.sublist(1), a], ['m2', 'm1', 'm3']);
+    expect(trio[0][0], closeTo(0, 1e-9));
+    expect(trio[1][0], closeTo(-1, 1e-9));
+    expect(trio[2][0], closeTo(1, 1e-9));
   });
 
-  test('lanePath shifts a shared segment perpendicularly', () {
-    /* a vertical segment, lane factor 0.5, step 4: the normal points
-       to -x, the shifted segment sits at x = -2 */
-    final p = lanePath(
-        [const Offset(0, 0), const Offset(0, 1)], 0.5, 4.0);
+  test('laneEdgePath shifts a shared stretch perpendicularly', () {
+    /* a vertical stretch, lane factor 0.5, step 4: the normal points
+       to -x, the shifted stretch sits at x = -2 */
+    final p = laneEdgePath(
+        [const Offset(0, 0), const Offset(0, 1)], [0.5], 4.0);
     expect(p.getBounds().center.dx, closeTo(-2, 1e-9));
     expect(p.getBounds().center.dy, closeTo(0.5, 1e-9));
-    /* the canonical point order keeps the lanes consistent whatever
-       the direction the line was drawn in: same factor, same side;
+    /* the canonical edge keeps the lanes consistent whatever the
+       direction the line was drawn in: same factor, same side;
        opposite factor, opposite side */
-    final q = lanePath(
-        [const Offset(0, 1), const Offset(0, 0)], 0.5, 4.0);
+    final q = laneEdgePath(
+        [const Offset(0, 1), const Offset(0, 0)], [0.5], 4.0);
     expect(q.getBounds().center.dx, closeTo(-2, 1e-9));
-    final q2 = lanePath(
-        [const Offset(0, 1), const Offset(0, 0)], -0.5, 4.0);
+    final q2 = laneEdgePath(
+        [const Offset(0, 1), const Offset(0, 0)], [-0.5], 4.0);
     expect(q2.getBounds().center.dx, closeTo(2, 1e-9));
-    /* factor 0 draws the plain polyline */
-    final r = lanePath([const Offset(1, 1), const Offset(2, 2)], 0, 4.0);
+    /* a plain factor draws the plain polyline */
+    final r = laneEdgePath(
+        [const Offset(1, 1), const Offset(2, 2)], [0], 4.0);
     expect(r.getBounds().center.dx, closeTo(1.5, 1e-9));
+    /* the vertex between a shared edge and a plain one takes half
+       the offset: the lane flares smoothly out of the shared
+       stretch */
+    final f = laneEdgePath(
+        [const Offset(0, 0), const Offset(0, 1), const Offset(1, 1)],
+        [0.5, 0],
+        4.0);
+    expect(f.getBounds().left, closeTo(-2, 1e-9));
+    expect(f.getBounds().top, closeTo(0, 1e-9));
+    expect(f.getBounds().right, closeTo(1, 1e-9));
   });
 }
