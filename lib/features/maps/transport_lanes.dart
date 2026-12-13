@@ -23,6 +23,18 @@ class LaneRun {
   final int from, to;
   final double factor;
   const LaneRun(this.from, this.to, this.factor);
+  /* the tests read the runs, two runs of the same stretch and the
+     same lane answer equal whatever their instance */
+  @override
+  bool operator ==(Object other) =>
+      other is LaneRun &&
+      other.from == from &&
+      other.to == to &&
+      other.factor == factor;
+  @override
+  int get hashCode => Object.hash(from, to, factor);
+  @override
+  String toString() => 'LaneRun($from, $to, $factor)';
 }
 
 /* the canonical signature of a two-point segment: the endpoints sort,
