@@ -1493,9 +1493,15 @@ static const uint8_t kPdfPad[32] = {
     0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80,
     0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A};
 
+/* Algorithm 3.2 step (a): the padding string is appended FROM ITS
+   FIRST BYTE. lot 380: the old line read kPdfPad[i], so every password
+   shorter than 32 bytes mixed the pad with its own offset and derived a
+   key no producer writes ( the vectors of the lots 367-379 had been
+   regenerated from this code, so the suite never saw it ). */
 static void pdfcPadPw(const uint8_t *pw, size_t pwLen, uint8_t out[32]) {
+  size_t len = pwLen > 32 ? 32 : pwLen;
   for (int i = 0; i < 32; i++)
-    out[i] = (size_t)i < pwLen ? pw[i] : kPdfPad[i];
+    out[i] = (size_t)i < len ? pw[i] : kPdfPad[i - len];
 }
 
 static void pdfcInt32LE(int32_t p, uint8_t out[4]) {
@@ -1574,18 +1580,21 @@ static void pdfcKey2a(const uint8_t pw32[32], const uint8_t *o, size_t oLen,
                       int32_t p, const uint8_t *id0, size_t id0Len, int r,
                       int n, bool encMeta, uint8_t *out) {
   std::vector<uint8_t> buf(pw32, pw32 + 32);
-  if (r >= 3) {
-    buf.insert(buf.end(), o, o + oLen);
-    uint8_t p4[4];
-    pdfcInt32LE(p, p4);
-    buf.insert(buf.end(), p4, p4 + 4);
-    buf.insert(buf.end(), id0, id0 + id0Len);
-    if (r >= 4 && !encMeta) {
-      buf.push_back(0xFF);
-      buf.push_back(0xFF);
-      buf.push_back(0xFF);
-      buf.push_back(0xFF);
-    }
+  /* lot 380: /O, /P and /ID ride in the hash of EVERY revision, R2
+     included ( algorithm 3.2 step b: the old r >= 3 guard hashed the
+     password alone on R2 and answered a key no file carries ). Only the
+     50 rounds and the FF FF FF FF of a clear metadata are R3/R4. */
+  if (oLen > 32) oLen = 32;
+  buf.insert(buf.end(), o, o + oLen);
+  uint8_t p4[4];
+  pdfcInt32LE(p, p4);
+  buf.insert(buf.end(), p4, p4 + 4);
+  buf.insert(buf.end(), id0, id0 + id0Len);
+  if (r >= 4 && !encMeta) {
+    buf.push_back(0xFF);
+    buf.push_back(0xFF);
+    buf.push_back(0xFF);
+    buf.push_back(0xFF);
   }
   uint8_t d[16];
   md5(buf.data(), buf.size(), d);

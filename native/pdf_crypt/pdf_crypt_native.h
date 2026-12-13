@@ -23,7 +23,11 @@
    the SASLprep form for R6, at most 127 ), the fresh xref of the
    whole-file pass writes 64-bit offsets with the generation clamped to
    0..65535 and vetoes itself rather than write a row past ten digits,
-   the AES-CBC data blocks are wiped like the key schedules, and the
+   the AES-CBC data blocks are wiped like the key schedules, the pad of
+   algorithm 3.2 step (a) is appended FROM THE FIRST BYTE of the
+   padding string ( the old kPdfPad[i] gave every password shorter than
+   32 bytes a key no producer writes ), /O /P and /ID ride in the
+   algorithm 3.2 hash of EVERY revision ( R2 included ), and the
    file key of an AES-256 file is derived with the salts of the
    standard: the /UE key of R6 hashes the U KEY salt alone ( the 48
    byte /U is the udata of the /OE derivation only ) and the /OE key of

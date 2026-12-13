@@ -107,6 +107,41 @@ void main() {
      reference ): /UE hashes the U KEY salt alone with no 48 byte /U,
      /OE hashes the O KEY salt o[40:48]. The lot 369 values came from a
      mirror of the code itself and pinned the two wrong salts. */
+  /* lot 380: the R2 key derivation had NO fixture at all, and it was
+     wrong ( the hash skipped /O, /P and /ID ). These vectors were
+     computed from the algorithms 3.2 / 3 / 4 of the standard with an
+     independent Python pass ( hashlib MD5 + RC4 ), not from this code. */
+  group('R2 ( 40-bit RC4 )', () {
+    final e = info(
+      scheme: CryptScheme.rc4_40,
+      v: 1,
+      r: 2,
+      p: -3392,
+      cfm: 'V2',
+      lengthBytes: 5,
+      u: '2e8b5121f2266eb7fd826570dc64bef705a3a4a6845a46eec10af6249b91b030',
+      o: 'c63252ef6cec9d155b3fd98e1f183d6995709044e08ebe1c6ac676d673d65ae9',
+    );
+
+    test('the user password validates, a wrong one does not', () {
+      expect(validateUserPassword(e, 'user123'), isTrue);
+      expect(validateUserPassword(e, 'wrong'), isFalse);
+    });
+
+    test('the owner password validates', () {
+      expect(validateOwnerPassword(e, 'owner456'), isTrue);
+      expect(validateOwnerPassword(e, 'user123'), isFalse);
+    });
+
+    test('the file key carries 5 bytes, the same on both sides', () {
+      final fkUser = fileKeyOf(e, 'user123');
+      final fkOwner = fileKeyOf(e, 'owner456');
+      expect(hex.encode(fkUser!), '05502ea2c2');
+      expect(hex.encode(fkOwner!), hex.encode(fkUser));
+      expect(fileKeyOf(e, 'wrong'), isNull);
+    });
+  });
+
   group('R4 ( algorithm 2.A )', () {
     final e = info(
       scheme: CryptScheme.aes128,
@@ -115,8 +150,8 @@ void main() {
       p: -3392,
       cfm: 'AESV2',
       lengthBytes: 16,
-      u: 'ba2f0e6b83eb620ad8efa656ccc8e23c00112233445566778899aabbccddeeff',
-      o: 'd1193a47cb705cccdf6e05fa89c6f4e67135a52dad3f4f43feebe37626287fef',
+      u: '5fc5815bad5ebab25d2869d7ea99a47800112233445566778899aabbccddeeff',
+      o: 'ee8e487f033c93f5a3650c8f0dd9df16181d7e5bf5059679346ec108c25cbfee',
     );
 
     test('the user password validates, a wrong one does not', () {
@@ -132,7 +167,7 @@ void main() {
     test('the file key of the user and of the owner match', () {
       final fkUser = fileKeyOf(e, 'user123');
       final fkOwner = fileKeyOf(e, 'owner456');
-      expect(hex.encode(fkUser!), '707010458019885b5df41cfea1e224c8');
+      expect(hex.encode(fkUser!), 'e5d6062d12792a4fb8ba63830cc5b2c2');
       expect(hex.encode(fkOwner!), hex.encode(fkUser));
       expect(fileKeyOf(e, 'wrong'), isNull);
     });
@@ -251,8 +286,8 @@ void main() {
     test('a referenced /Encrypt object parses, /EncryptMetadata survives', () {
       const skel = '66 0 obj\n<< /Filter /Standard /V 4 /R 4 /Length 128 /P -3392 '
           '/EncryptMetadata false /CF << /StdCF << /CFM /AESV2 /Length 16 >> >> '
-          '/O <d1193a47cb705cccdf6e05fa89c6f4e67135a52dad3f4f43feebe37626287fef> '
-          '/U <aacc9ab3efff1ded629e82e745afd12c00112233445566778899aabbccddeeff> >>\nendobj\n'
+          '/O <ee8e487f033c93f5a3650c8f0dd9df16181d7e5bf5059679346ec108c25cbfee> '
+          '/U <8979e605bb8ec0abad6fff8384ce7e8700112233445566778899aabbccddeeff> >>\nendobj\n'
           'trailer << /Encrypt 66 0 R /ID [<0123456789abcdeffedcba9876543210> <00>] >>';
       final e = parseEncrypt(skel);
       expect(e, isNotNull);
@@ -307,8 +342,8 @@ void main() {
       p: -3392,
       cfm: 'AESV2',
       lengthBytes: 16,
-      u: 'ba2f0e6b83eb620ad8efa656ccc8e23c00112233445566778899aabbccddeeff',
-      o: 'd1193a47cb705cccdf6e05fa89c6f4e67135a52dad3f4f43feebe37626287fef',
+      u: '5fc5815bad5ebab25d2869d7ea99a47800112233445566778899aabbccddeeff',
+      o: 'ee8e487f033c93f5a3650c8f0dd9df16181d7e5bf5059679346ec108c25cbfee',
     );
     final r5 = info(
       scheme: CryptScheme.aes256R5,

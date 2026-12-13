@@ -469,11 +469,17 @@ bool isPdfDocEncodable(String s) {
 /// has no PDFDocEncoding form. Such a file was written by a tool that
 /// stored the UTF-8 bytes, so the UTF-8 rides here: a row of '?' would
 /// match no producer at all.
+/// Algorithm 3.2 step (a): the padding string is appended FROM ITS
+/// FIRST BYTE. lot 380: the old line read kPdfPad[i], so every password
+/// shorter than 32 bytes mixed the pad with its own offset and derived
+/// a key no producer writes ( the vectors of the lots 367-379 had been
+/// regenerated from this code, so the suite never saw it ).
 Uint8List _padPw(String pw) {
   final raw = isPdfDocEncodable(pw) ? pdfDocEncode(pw) : utf8.encode(pw);
+  final len = raw.length > 32 ? 32 : raw.length;
   final out = Uint8List(32);
   for (var i = 0; i < 32; i++) {
-    out[i] = i < raw.length ? raw[i] : kPdfPad[i];
+    out[i] = i < len ? raw[i] : kPdfPad[i - len];
   }
   return out;
 }
@@ -509,14 +515,16 @@ List<int> _int32LE(int p) {
 Uint8List _key2A(
     Uint8List pw32, Uint8List o, int p, Uint8List id0, int r, int n,
     bool encryptMetadata) {
-  final input = BytesBuilder(copy: false)..add(pw32);
-  if (r >= 3) {
-    input
-      ..add(o)
-      ..add(_int32LE(p))
-      ..add(id0);
-    if (r >= 4 && !encryptMetadata) input.add([0xFF, 0xFF, 0xFF, 0xFF]);
-  }
+  /* lot 380: /O, /P and /ID ride in the hash of EVERY revision, R2
+     included ( algorithm 3.2 step b: the old r >= 3 guard hashed the
+     password alone on R2 and answered a key no file carries ). Only the
+     50 rounds and the FF FF FF FF of a clear metadata are R3/R4. */
+  final input = BytesBuilder(copy: false)
+    ..add(pw32)
+    ..add(o.length > 32 ? o.sublist(0, 32) : o)
+    ..add(_int32LE(p))
+    ..add(id0);
+  if (r >= 4 && !encryptMetadata) input.add([0xFF, 0xFF, 0xFF, 0xFF]);
   var d = cryptPrimitives.md5(input.toBytes());
   if (r >= 3) {
     for (var i = 0; i < 50; i++) {
