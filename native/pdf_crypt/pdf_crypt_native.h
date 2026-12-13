@@ -43,6 +43,23 @@
    lots 367-380 matched no producer: the reader's fallback on the raw
    file key was the very key an AESV3 stream needed, that is why the
    'PXC v2 R5' trap existed and why the AES-128 streams refused.
+   Lot 382: algorithm 2.B runs its rounds in AES-128-CBC ( key K[0..16),
+   IV K[16..32), ISO 32000-2 7.6.4.4.4 step (b) ) and no longer in
+   AES-256-CBC, which no producer writes and which refused the /U and
+   /O of every real R5/R6 file; the AES-GCM crypt filter of
+   ISO/TS 32003 ( /V 6 /R 7 /CFM /AESV4, the CryptScheme index 8 ) is
+   open, a stream carrying a 12 byte IV at its head and a 16 byte tag at
+   its end with the file key as the object key and no padding; the
+   object key answer carries its real length ( 10 for RC4-40, 16 for
+   AESV2/RC4-128, the file key for AESV3/GCM ) instead of a silent 32;
+   the /Length of a stream is bounded by the room left in the FILE ( the
+   window of pdfcLastDirectLength is the object header, an old clamp
+   made the exact length path dead ); the offsets of the walk are size_t
+   ( long is 32 bits on Windows ); the object header window is 8 KiB and
+   the token bounds of 'N G obj' are checked; pdfc_check_password takes
+   the capacity of the file key buffer; pdfc_decrypt_perms answers -1 on
+   a bad argument and -2 only on a missing 'adb' mark; pdfc_md5 accepts
+   a null input of length 0 as the empty message.
    SPDX-License-Identifier: MIT. */
 #ifndef LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
 #define LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
@@ -56,7 +73,8 @@
 #define PDFC_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 
-/* MD5 of [n] bytes, 16 bytes out. */
+/* MD5 of [n] bytes, 16 bytes out. A null [in] with n 0 is the empty
+   message ( lot 382 ). */
 PDFC_EXPORT int pdfc_md5(const uint8_t *in, size_t n, uint8_t out[16]);
 
 /* SHA-256/384/512 of [n] bytes, 32/48/64 bytes out. */
@@ -90,7 +108,8 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
 /* The whole-file decryption pass ( lot 367 ): walks [inLen] bytes of an
    encrypted PDF and writes a decrypted copy into a malloc'd buffer the
    caller releases with pdfc_free. [scheme] is the CryptScheme index of
-   the Dart enum ( 1 rc4_40, 2 rc4_128, 3 aes128, 4 aes256R5, 5 aes256R6 ),
+   the Dart enum ( 1 rc4_40, 2 rc4_128, 3 aes128, 4 aes256R5, 5 aes256R6,
+   8 aesGcm ),
    pinned by test/pdf_crypt_ffi_contrat_test.dart ( lot 374 ),
    [lengthBytes] is the /Length of the crypt filter in bytes ( the RC4
    object-key derivation ), [encryptMetadata] is 0 when /EncryptMetadata
@@ -123,8 +142,9 @@ PDFC_EXPORT void pdfc_free(void *p);
    when the bytes refuse, pdfc_decrypt_perms -2 when no 'adb' mark
    rides in the decoded block ). */
 
-/* Algorithm 2.B ( the R6 hash ): 32 bytes out. [pwLen] is truncated to
-   127 bytes ( lot 379 ), like the Dart twin and the spec. */
+/* Algorithm 2.B ( the R5/R6/R7 hash, AES-128-CBC since the lot 382 ):
+   32 bytes out. [pwLen] is truncated to 127 bytes ( lot 379 ), like the
+   Dart twin and the spec. */
 PDFC_EXPORT int pdfc_hash_2b(const uint8_t *pw, size_t pwLen,
                              const uint8_t salt[8], const uint8_t *udata,
                              size_t udataLen, uint8_t out[32]);
@@ -161,27 +181,35 @@ PDFC_EXPORT int pdfc_decrypt_o(const uint8_t *ok, size_t okLen,
    ( lot 380 ): 32 padded PDFDocEncoding bytes for R2-R5, the UTF-8 of
    the SASLprep form for R6. This core only pads and truncates, it
    never re-encodes, so a caller that hands the wrong form validates
-   nothing. */
+   nothing. [fileKeyCap] is the capacity of [fileKey]: at least 16 bytes
+   for R2-R4 ( the key is n bytes, 5..16 ), 32 for R5/R6/R7 ( lot 382;
+   the export answers -1 below that instead of writing past the buffer ). */
 PDFC_EXPORT int pdfc_check_password(
     int scheme, int r, int lengthBytes, int32_t p, int encryptMetadata,
     const uint8_t *u, size_t uLen, const uint8_t *o, size_t oLen,
     const uint8_t *ue, size_t ueLen, const uint8_t *oe, size_t oeLen,
     const uint8_t *id0, size_t id0Len, const uint8_t *pw, size_t pwLen,
-    int *userOk, int *ownerOk, uint8_t *fileKey, size_t *fileKeyLen);
+    int *userOk, int *ownerOk, uint8_t *fileKey, size_t *fileKeyLen,
+    size_t fileKeyCap);
 
 /* Algorithm 3.1: the object key of [obj]/[gen] into [out], whose
-   capacity is 32 bytes or more. An AESV3 ( R5/R6 ) file answers its
-   file key untouched ( [fkLen] bytes ), AESV2 hashes
+   capacity is 32 bytes or more; *outLen answers how many of them are
+   the key ( lot 382 ). An AESV3 ( R5/R6 ) or AES-GCM ( V6/R7 ) file
+   answers its file key untouched ( [fkLen] bytes ), AESV2 hashes
    MD5( fk || obj || gen || 'sAlT' ) and the RC4 filters
-   MD5( fk || obj || gen ), both keeping min( n + 5, 16 ) bytes.
-   [fkLen] is 1..32, anything else answers -1 ( lot 381 ). */
+   MD5( fk || obj || gen ), both keeping min( n + 5, 16 ) bytes ( 10 for
+   RC4-40, 16 for AESV2 and RC4-128 ). [fkLen] is 1..32, anything else
+   answers -1 ( lot 381 ). */
 PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
                                 const uint8_t *fk, size_t fkLen, int32_t obj,
-                                int32_t gen, uint8_t *out, size_t outCap);
+                                int32_t gen, uint8_t *out, size_t outCap,
+                                size_t *outLen);
 
 /* One stream: 0 = decrypted into a malloc'd *outBuf ( pdfc_free ),
    1 = the bytes refuse, -1 = bad argument. [keyLen] is 1..32 ( 5..16
-   RC4, 16/32 AES ); beyond it the export answers -1 ( lot 379 ). */
+   RC4, 16/32 AES ); beyond it the export answers -1 ( lot 379 ). The
+   AES-GCM scheme ( 8 ) reads IV 12 || ciphertext || tag 16 and answers
+   1 when the tag does not authenticate ( lot 382 ). */
 PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
                                     size_t keyLen, const uint8_t *raw,
                                     size_t n, uint8_t **outBuf,
@@ -200,7 +228,8 @@ PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
                                          int *fallbackUsed);
 
 /* The /Perms proof: 0 = decoded into *p and *encryptMetadata,
-   -1 = bad argument, -2 = no 'adb' mark. */
+   -1 = bad argument ( [fileKeyLen] not 32, [permsLen] below 16 ),
+   -2 = no 'adb' mark ( lot 382 splits the two causes that shared -2 ). */
 PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
                                    const uint8_t *perms, size_t permsLen,
                                    int32_t *p, int *encryptMetadata);

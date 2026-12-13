@@ -532,6 +532,97 @@ int aesCbc(const AesKey &ak, const uint8_t iv[16], const uint8_t *in, size_t n,
   return 0;
 }
 
+/* lot 382: AES-GCM ( NIST SP 800-38D ), the mode of the /AESV4 crypt
+   filter of ISO/TS 32003. The PDF handler never authenticates
+   associated data ( AAD nil ), so the tag is E( K, IV || 00 00 00 01 )
+   XOR GHASH( C || 00..00 || bitlen( C ) ) and the keystream starts on
+   the counter block IV || 00 00 00 02. [n] is the ciphertext length,
+   the caller keeps the 12 byte IV at the head of the stream and the 16
+   byte tag at its end. */
+void ghashBlock(uint8_t y[16], const uint8_t h[16], const uint8_t blk[16]) {
+  uint8_t x[16];
+  uint8_t z[16];
+  uint8_t v[16];
+  for (int i = 0; i < 16; i++) x[i] = (uint8_t)(y[i] ^ blk[i]);
+  memset(z, 0, 16);
+  memcpy(v, h, 16);
+  for (int i = 0; i < 128; i++) {
+    const int byte = i >> 3;
+    const int bit = 7 - (i & 7);
+    if ((x[byte] >> bit) & 1)
+      for (int k = 0; k < 16; k++) z[k] ^= v[k];
+    const bool lsb = (v[15] & 1) != 0;
+    for (int k = 15; k > 0; k--)
+      v[k] = (uint8_t)((v[k] >> 1) | ((v[k - 1] & 1) << 7));
+    v[0] = (uint8_t)(v[0] >> 1);
+    if (lsb) v[0] ^= 0xE1;
+  }
+  memcpy(y, z, 16);
+}
+
+/* 1 = the tag matches and [out] carries the plaintext, 0 = the tag
+   refuses ( a wrong key, a truncated or tampered stream ). */
+int aesGcmDecrypt(const AesKey &ak, const uint8_t iv[12], const uint8_t *in,
+                  size_t n, const uint8_t *tag, uint8_t *out) {
+  uint8_t h[16];
+  uint8_t zero[16];
+  uint8_t y[16];
+  uint8_t j0[16];
+  uint8_t mask[16];
+  size_t full = n & ~(size_t)15;
+  memset(zero, 0, 16);
+  aesEncryptBlock(ak, zero, h);
+  memcpy(j0, iv, 12);
+  j0[12] = 0;
+  j0[13] = 0;
+  j0[14] = 0;
+  j0[15] = 1;
+  memset(y, 0, 16);
+  for (size_t i = 0; i < full; i += 16) ghashBlock(y, h, in + i);
+  if (n > full) {
+    uint8_t tail[16];
+    memset(tail, 0, 16);
+    memcpy(tail, in + full, n - full);
+    ghashBlock(y, h, tail);
+    pdfcZero(tail, sizeof tail);
+  }
+  {
+    /* the length block: no AAD, then the ciphertext bit length */
+    uint8_t lens[16];
+    memset(lens, 0, 16);
+    storeBE64(lens + 8, (uint64_t)n * 8);
+    ghashBlock(y, h, lens);
+    pdfcZero(lens, sizeof lens);
+  }
+  aesEncryptBlock(ak, j0, mask);
+  for (int i = 0; i < 16; i++) mask[i] = (uint8_t)(mask[i] ^ y[i]);
+  const bool ok = pdfcEqCt(mask, tag, 16) != 0;
+  pdfcZero(mask, sizeof mask);
+  pdfcZero(y, sizeof y);
+  pdfcZero(h, sizeof h);
+  pdfcZero(j0, sizeof j0);
+  if (!ok) return 0;
+  {
+    uint8_t ctr[16];
+    uint8_t ks[16];
+    memcpy(ctr, iv, 12);
+    uint32_t c = 2;
+    for (size_t off = 0; off < n; off += 16) {
+      ctr[12] = (uint8_t)(c >> 24);
+      ctr[13] = (uint8_t)(c >> 16);
+      ctr[14] = (uint8_t)(c >> 8);
+      ctr[15] = (uint8_t)c;
+      aesEncryptBlock(ak, ctr, ks);
+      const size_t take = n - off < 16 ? n - off : 16;
+      for (size_t k = 0; k < take; k++) out[off + k] = (uint8_t)(in[off + k] ^ ks[k]);
+      c++;
+    }
+    pdfcZero(ks, sizeof ks);
+    pdfcZero(ctr, sizeof ctr);
+  }
+  return 1;
+}
+
 } /* namespace */
 
 #include <cstdio>
@@ -599,13 +690,32 @@ bool pdfcMatchObjHeader(const std::string &s, size_t i, size_t end,
   if (w == d1e) return false;
   out->num = (long)pdfcAtoll(s.substr(w, d1e - w));
   out->start = w;
+  /* lot 382: 'obj' must END a token and the number must START one: a
+     '3 0 obj' inside a /Producer string or an 'objective' in a title
+     used to win over the real header of the object */
+  if (i + 3 < end) {
+    const uint8_t nxt = (uint8_t)s[i + 3];
+    if (!pdfcIsWs(nxt) && nxt != '<' && nxt != '[' && nxt != '/' &&
+        nxt != '(' && nxt != '%' && nxt != '>')
+      return false;
+  }
+  if (w > 0) {
+    const uint8_t prv = (uint8_t)s[w - 1];
+    if (!pdfcIsWs(prv) && prv != '>' && prv != ']' && prv != ')' &&
+        prv != '}' && prv != '/')
+      return false;
+  }
   return true;
 }
 
 /* The window of an object starts on the digits of the LAST 'N G obj'
    before the stream keyword at [k]. */
 size_t pdfcObjectStart(const std::string &raw, size_t k) {
-  size_t from = k > 2048 ? k - 2048 : 0;
+  /* lot 382: 8 KiB, not 2 KiB: a long dictionary ( an annotation, a
+     form XObject with a colour space and a font dict ) pushed its own
+     header out of the window, the object read as 0 0 and every stream
+     of the pass vetoed the copy */
+  size_t from = k > 8192 ? k - 8192 : 0;
   bool found = false;
   size_t start = from;
   for (size_t i = from; i + 3 <= k; i++) {
@@ -640,13 +750,15 @@ void pdfcObjRefOf(const std::string &raw, size_t k, long *num, long *gen) {
 
 struct PdfcLen {
   bool found;
-  long value;
+  /* lot 382: the value is a byte count, size_t keeps it exact on a
+     64-bit /Length ( long is 32 bits on Windows ) */
+  size_t value;
   int digits;
 };
 
 /* The LAST direct /Length of the window; an indirect /Length
    ( N G R ) is excluded. */
-PdfcLen pdfcLastDirectLength(const std::string &win) {
+PdfcLen pdfcLastDirectLength(const std::string &win, size_t maxVal) {
   PdfcLen lm;
   lm.found = false;
   lm.value = 0;
@@ -662,10 +774,17 @@ PdfcLen pdfcLastDirectLength(const std::string &win) {
       continue;
     }
     long long v64 = pdfcAtoll(win.substr(de, q - de));
-    /* lot 379: a /Length past the window cannot point inside it */
-    if (v64 > (long long)win.size()) v64 = (long long)win.size();
+    /* lot 379: a /Length past the window cannot point inside it.
+       lot 382: the window is the OBJECT HEADER of a few hundred bytes
+       while the value counts the stream CONTENT, so the bound is the
+       room left in the FILE after the stream EOL [maxVal]. Clamping to
+       win.size() squeezed every real /Length down to the header size,
+       pdfcAtEndstream never landed and the C++ walked the endstream
+       search where the Dart twin used the exact length. */
     if (v64 < 0) v64 = 0;
-    long val = (long)v64;
+    if ((unsigned long long)v64 > (unsigned long long)maxVal)
+      v64 = (long long)maxVal;
+    size_t val = (size_t)v64;
     size_t r = q;
     while (r < win.size() && pdfcIsWs((uint8_t)win[r])) r++;
     size_t d2 = r;
@@ -818,6 +937,11 @@ bool pdfcSchemeAes(int scheme) {
   return scheme == 3 || scheme == 4 || scheme == 5;
 }
 bool pdfcSchemeRc4(int scheme) { return scheme == 1 || scheme == 2; }
+/* lot 382: /V 6 /R 7 /CFM /AESV4 ( ISO/TS 32003 ): AES-256-GCM. The
+   password algorithms are the R6 ones, the file key is the object key
+   like an AESV3 file, a stream carries a 12 byte IV at its head and a
+   16 byte tag at its end, no padding and no per-object derivation. */
+bool pdfcSchemeGcm(int scheme) { return scheme == 8; }
 
 /* The object key of algorithm 3.1: an AESV3 ( R5/R6 ) file answers its
    FILE KEY untouched, V4 AESV2 and the RC4 filters hash MD5 of the file
@@ -830,7 +954,9 @@ bool pdfcSchemeRc4(int scheme) { return scheme == 1 || scheme == 2; }
 void pdfcObjectKey(int scheme, int lengthBytes, const uint8_t *fk,
                    size_t fkLen, long obj, long gen, uint8_t *out,
                    size_t *outLen) {
-  if (scheme == 4 || scheme == 5) {
+  /* lot 382: an AES-GCM ( V6/R7 ) file answers its file key like an
+     AESV3 one, the crypt filter derives no per-object key */
+  if (scheme == 4 || scheme == 5 || scheme == 8) {
     size_t n = fkLen > 32 ? 32 : fkLen;
     memcpy(out, fk, n);
     *outLen = n;
@@ -851,9 +977,12 @@ void pdfcObjectKey(int scheme, int lengthBytes, const uint8_t *fk,
   }
   uint8_t h[16];
   md5(in.data(), in.size(), h);
-  int keep = lengthBytes + 5;
-  if (keep > 16) keep = 16;
-  if (keep < 1) keep = 1;
+  /* lot 382: the sum is computed in 64 bits, an int overflow is UB and
+     a /Length of INT_MAX wrapped the clamp */
+  long long keepL = (long long)lengthBytes + 5;
+  if (keepL > 16) keepL = 16;
+  if (keepL < 1) keepL = 1;
+  int keep = (int)keepL;
   memcpy(out, h, (size_t)keep);
   pdfcZero(h, sizeof h);
   *outLen = (size_t)keep;
@@ -865,6 +994,30 @@ void pdfcObjectKey(int scheme, int lengthBytes, const uint8_t *fk,
 int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
                       const uint8_t *raw, size_t n,
                       std::vector<uint8_t> &out) {
+  if (pdfcSchemeGcm(scheme)) {
+    /* lot 382: IV 12 bytes || ciphertext || tag 16, no padding, and the
+       tag is the only proof the key is the right one */
+    if (keyLen != 32 || n < 28) return 0;
+    AesKey ak;
+    if (!aesExpand(ak, key, 256)) return 0;
+    std::vector<uint8_t> d(n - 28);
+    int ok = d.empty() ? 1 : 0;
+    if (!d.empty()) {
+      ok = aesGcmDecrypt(ak, raw, raw + 12, d.size(), raw + n - 16, d.data());
+    } else {
+      /* an empty content still carries a tag over nothing */
+      uint8_t none[1] = {0};
+      ok = aesGcmDecrypt(ak, raw, none, 0, raw + n - 16, none);
+    }
+    pdfcZero(&ak, sizeof ak);
+    if (!ok) {
+      if (!d.empty()) pdfcZero(d.data(), d.size());
+      return 0;
+    }
+    out.assign(d.begin(), d.end());
+    if (!d.empty()) pdfcZero(d.data(), d.size());
+    return 1;
+  }
   if (pdfcSchemeAes(scheme)) {
     if (n < 32 || (n - 16) % 16 != 0) return 0;
     AesKey ak;
@@ -943,13 +1096,14 @@ static void pdfcStreamRegions(
       continue;
     }
     size_t ws = pdfcObjectStart(raw, k);
-    PdfcLen lm = pdfcLastDirectLength(raw.substr(ws, k - ws));
+    PdfcLen lm = pdfcLastDirectLength(raw.substr(ws, k - ws), raw.size() - a);
     size_t contentEnd;
     if (lm.found) {
-      long cand = (long)a + lm.value;
-      if (cand >= 0 && (size_t)cand <= raw.size() &&
-          pdfcAtEndstream(raw, (size_t)cand)) {
-        contentEnd = (size_t)cand;
+      /* lot 382: lm.value is bounded by raw.size() - a, the sum cannot
+         wrap ( the old long was 32 bits on Windows ) */
+      size_t cand = a + lm.value;
+      if (cand <= raw.size() && pdfcAtEndstream(raw, cand)) {
+        contentEnd = cand;
       } else {
         size_t w = raw.find("endstream", a);
         if (w == std::string::npos) break;
@@ -1342,17 +1496,16 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
     }
     size_t ws = pdfcObjectStart(raw, k);
     std::string window = raw.substr(ws, k - ws);
-    PdfcLen lm = pdfcLastDirectLength(window);
+    PdfcLen lm = pdfcLastDirectLength(window, raw.size() - a);
     bool isMeta =
         !encryptMetadata && window.find("/Metadata") != std::string::npos;
     size_t contentEnd = 0;
     bool lenUsable = false;
     if (lm.found && hadEol) {
       lenUsable = true;
-      long cand = (long)a + lm.value;
-      if (cand >= 0 && (size_t)cand <= raw.size() &&
-          pdfcAtEndstream(raw, (size_t)cand)) {
-        contentEnd = (size_t)cand;
+      size_t cand = a + lm.value;
+      if (cand <= raw.size() && pdfcAtEndstream(raw, cand)) {
+        contentEnd = cand;
       } else {
         size_t w = raw.find("endstream", a);
         if (w == std::string::npos) {
@@ -1386,7 +1539,9 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
     /* lot 368: a /CFM /None ( or /StmF /Identity ) routes the streams
        through a PLAIN crypt filter: like an empty stream, copied
        verbatim, never a veto */
-    if (streamsArePlain || clen == 0 || (pdfcSchemeAes(scheme) && clen < 32)) {
+    if (streamsArePlain || clen == 0 ||
+        (pdfcSchemeAes(scheme) && clen < 32) ||
+        (pdfcSchemeGcm(scheme) && clen < 28)) {
       /* an empty stream ( or too short for an AES one ) is plain:
          copied verbatim, it never vetoes the whole file */
       out += pdfcBlankEncrypt(raw.substr(pos, contentEnd - pos));
@@ -1516,11 +1671,18 @@ static void pdfcInt32LE(int32_t p, uint8_t out[4]) {
   out[3] = (uint8_t)((v >> 24) & 0xFF);
 }
 
-/* Algorithm 2.B ( R6 ): SHA-256 of P || S || U, then at least 64
-   rounds of AES-256-CBC over ( P || K || U ) repeated 64 times,
-   rehashed through SHA-256/384/512 on the sum of the first 16 bytes
-   of the output; the loop stops when the last byte of E is small
-   enough. 32 bytes out. */
+/* Algorithm 2.B ( R5, R6 and R7 ): SHA-256 of P || S || U, then at
+   least 64 rounds of AES-128-CBC over ( P || K || U ) repeated 64
+   times ( the key is K[0..16), the IV K[16..32) ), rehashed through
+   SHA-256/384/512 on the sum of the first 16 bytes of the output; the
+   loop stops when the last byte of E is small enough. 32 bytes out.
+   lot 382: the rounds ran in AES-256-CBC with the 32 bytes of K as the
+   key, which no producer writes ( ISO 32000-2 7.6.4.4.4 step (b), the
+   qpdf reading of the same clause ). Every /U and /O of a real R5/R6
+   file refused, fileKeyOf answered null and the panel said 'invalid
+   password' on a file pdfium then opened by itself. The fixtures had
+   been regenerated FROM this code, so the suite stayed green: the /U
+   frozen in test/pdf_crypt_test.dart is the AES-128 one. */
 static void pdfcHash2b(const uint8_t *pw, size_t pwLen,
                        const uint8_t salt[8], const uint8_t *udata,
                        size_t udataLen, uint8_t out[32]) {
@@ -1529,661 +1691,3 @@ static void pdfcHash2b(const uint8_t *pw, size_t pwLen,
   if (pwLen > 127) pwLen = 127;
   std::vector<uint8_t> buf;
   buf.insert(buf.end(), pw, pw + pwLen);
-  buf.insert(buf.end(), salt, salt + 8);
-  if (udataLen > 0) buf.insert(buf.end(), udata, udata + udataLen);
-  uint8_t k[32];
-  sha256(buf.data(), buf.size(), k);
-  std::vector<uint8_t> k1;
-  std::vector<uint8_t> e;
-  for (int round = 1;; round++) {
-    k1.clear();
-    for (int i = 0; i < 64; i++) {
-      k1.insert(k1.end(), pw, pw + pwLen);
-      k1.insert(k1.end(), k, k + 32);
-      if (udataLen > 0) k1.insert(k1.end(), udata, udata + udataLen);
-    }
-    AesKey ak;
-    aesExpand(ak, k, 256);
-    uint8_t iv[16];
-    memcpy(iv, k + 16, 16);
-    e.assign(k1.size(), 0);
-    aesCbc(ak, iv, k1.data(), k1.size(), e.data(), true);
-    int sum = 0;
-    for (int i = 0; i < 16; i++) sum += e[i];
-    uint8_t full[64];
-    if (sum % 3 == 0) {
-      sha256(e.data(), e.size(), k);
-    } else if (sum % 3 == 1) {
-      sha384(e.data(), e.size(), full);
-      memcpy(k, full, 32);
-    } else {
-      sha512(e.data(), e.size(), full);
-      memcpy(k, full, 32);
-    }
-    /* lot 379: the threshold is compared as an int, like the Dart twin
-       and the spec: the old (uint8_t) cast wrapped at round 288 and a
-       hash that reached it could spin forever */
-    if (round >= 64 && (int)e[e.size() - 1] <= round - 32) {
-      memcpy(out, k, 32);
-      pdfcZero(&ak, sizeof ak);
-      pdfcZero(k, sizeof k);
-      pdfcZero(full, sizeof full);
-      pdfcZero(iv, sizeof iv);
-      if (!buf.empty()) pdfcZero(buf.data(), buf.size());
-      if (!k1.empty()) pdfcZero(k1.data(), k1.size());
-      if (!e.empty()) pdfcZero(e.data(), e.size());
-      return;
-    }
-  }
-}
-
-/* Algorithm 3.2 ( R2-R4 ): MD5 of the padded password, then /O, /P,
-   /ID and ( R4 with the metadata off ) four 0xFF, 50 rounds of MD5
-   keeping the first [n] bytes. [out] receives [n] bytes, n in 5..16. */
-static void pdfcKey2a(const uint8_t pw32[32], const uint8_t *o, size_t oLen,
-                      int32_t p, const uint8_t *id0, size_t id0Len, int r,
-                      int n, bool encMeta, uint8_t *out) {
-  std::vector<uint8_t> buf(pw32, pw32 + 32);
-  /* lot 380: /O, /P and /ID ride in the hash of EVERY revision, R2
-     included ( algorithm 3.2 step b: the old r >= 3 guard hashed the
-     password alone on R2 and answered a key no file carries ). Only the
-     50 rounds and the FF FF FF FF of a clear metadata are R3/R4. */
-  if (oLen > 32) oLen = 32;
-  buf.insert(buf.end(), o, o + oLen);
-  uint8_t p4[4];
-  pdfcInt32LE(p, p4);
-  buf.insert(buf.end(), p4, p4 + 4);
-  buf.insert(buf.end(), id0, id0 + id0Len);
-  if (r >= 4 && !encMeta) {
-    buf.push_back(0xFF);
-    buf.push_back(0xFF);
-    buf.push_back(0xFF);
-    buf.push_back(0xFF);
-  }
-  uint8_t d[16];
-  md5(buf.data(), buf.size(), d);
-  if (r >= 3)
-    for (int i = 0; i < 50; i++) {
-      uint8_t t[16];
-      md5(d, (size_t)n, t);
-      memcpy(d, t, 16);
-      pdfcZero(t, sizeof t);
-    }
-  memcpy(out, d, (size_t)n);
-  pdfcZero(d, sizeof d);
-  if (!buf.empty()) pdfcZero(buf.data(), buf.size());
-}
-
-/* Algorithm 2.A: the /U proof, 32 bytes for R2, 16 for R3/R4. */
-static void pdfcU2a(const uint8_t pw32[32], const uint8_t *id0,
-                    size_t id0Len, const uint8_t *key, size_t keyLen, int r,
-                    uint8_t out[32], size_t *outLen) {
-  (void)pw32;
-  /* lot 378: ki[16] below is filled on keyLen bytes: clamp it like
-     pdfc_check_password clamps n to 5..16, so no caller can write past
-     the stack buffer */
-  if (keyLen > 16) keyLen = 16;
-  if (r == 2) {
-    rc4Crypt(key, keyLen, kPdfPad, 32, out);
-    *outLen = 32;
-    return;
-  }
-  std::vector<uint8_t> x(kPdfPad, kPdfPad + 32);
-  x.insert(x.end(), id0, id0 + id0Len);
-  uint8_t d[16];
-  md5(x.data(), x.size(), d);
-  uint8_t cur[16];
-  memcpy(cur, d, 16);
-  for (int i = 0; i < 20; i++) {
-    uint8_t ki[16];
-    for (size_t j = 0; j < keyLen; j++) ki[j] = (uint8_t)(key[j] ^ (uint8_t)i);
-    uint8_t t[16];
-    rc4Crypt(ki, keyLen, cur, 16, t);
-    memcpy(cur, t, 16);
-    pdfcZero(ki, sizeof ki);
-    pdfcZero(t, sizeof t);
-  }
-  memcpy(out, cur, 16);
-  pdfcZero(cur, sizeof cur);
-  pdfcZero(d, sizeof d);
-  if (!x.empty()) pdfcZero(x.data(), x.size());
-  *outLen = 16;
-}
-
-/* Algorithm 3.3 ( R2-R4 ): the owner key from the padded owner
-   password, 50 rounds of MD5 keeping the first [n] bytes. */
-static void pdfcOwnerKey2a(const uint8_t pw32[32], int r, int n,
-                            uint8_t *out) {
-  uint8_t d[16];
-  md5(pw32, 32, d);
-  if (r >= 3)
-    for (int i = 0; i < 50; i++) {
-      uint8_t t[16];
-      md5(d, (size_t)n, t);
-      memcpy(d, t, 16);
-      pdfcZero(t, sizeof t);
-    }
-  memcpy(out, d, (size_t)n);
-  pdfcZero(d, sizeof d);
-}
-
-/* Algorithms 3.4/3.5: decrypt /O ( the user password, 32 bytes ), 20
-   RC4 rounds with the owner key xored by the round index. */
-static void pdfcDecryptO(const uint8_t *ok, size_t okLen, const uint8_t *o,
-                         size_t oLen, int r, uint8_t *out) {
-  /* lot 378: same clamp, ki[16] below is filled on okLen bytes */
-  if (okLen > 16) okLen = 16;
-  if (r == 2) {
-    rc4Crypt(ok, okLen, o, oLen, out);
-    return;
-  }
-  std::vector<uint8_t> d(o, o + oLen);
-  for (int i = 19; i >= 0; i--) {
-    uint8_t ki[16];
-    for (size_t j = 0; j < okLen; j++) ki[j] = (uint8_t)(ok[j] ^ (uint8_t)i);
-    std::vector<uint8_t> t(d.size());
-    rc4Crypt(ki, okLen, d.data(), d.size(), t.data());
-    d.swap(t);
-    pdfcZero(ki, sizeof ki);
-    if (!t.empty()) pdfcZero(t.data(), t.size());
-  }
-  memcpy(out, d.data(), oLen);
-  if (!d.empty()) pdfcZero(d.data(), d.size());
-}
-
-} /* namespace */
-
-/* Algorithm 2.B alone ( the R6 hash ), 32 bytes out. */
-PDFC_EXPORT int pdfc_hash_2b(const uint8_t *pw, size_t pwLen,
-                             const uint8_t salt[8], const uint8_t *udata,
-                             size_t udataLen, uint8_t out[32]) {
-  try {
-
-    if (!pw || !salt || !out) return -1;
-    if (udataLen > 0 && !udata) return -1;
-    /* lot 379: the spec truncates the password to 127 bytes */
-    pdfcHash2b(pw, pwLen > 127 ? 127 : pwLen, salt, udata, udataLen, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-/* Algorithm 3.2 alone ( R2-R4 ), [n] bytes of the file key into [out]. */
-PDFC_EXPORT int pdfc_key_2a(const uint8_t pw32[32], const uint8_t *o,
-                            size_t oLen, int32_t p, const uint8_t *id0,
-                            size_t id0Len, int r, int n, int encryptMetadata,
-                            uint8_t *out, size_t outCap) {
-  try {
-
-    if (!pw32 || !o || !id0 || !out) return -1;
-    if (n < 5 || n > 16 || outCap < (size_t)n) return -1;
-    pdfcKey2a(pw32, o, oLen, p, id0, id0Len, r, n, encryptMetadata != 0, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-/* Algorithm 2.A alone: the /U proof ( 32 bytes R2, 16 bytes R3/R4 ). */
-PDFC_EXPORT int pdfc_u_2a(const uint8_t pw32[32], const uint8_t *id0,
-                          size_t id0Len, const uint8_t *key, size_t keyLen,
-                          int r, uint8_t out[32], size_t *outLen) {
-  try {
-
-    if (!pw32 || !id0 || !key || !out || !outLen) return -1;
-    /* lot 375: keyLen 0 is a SIGFPE in the RC4 KSA; lot 378: keyLen > 16 would overflow ki[16] in pdfcU2a */
-    if (keyLen == 0 || keyLen > 16) return -1;
-    pdfcU2a(pw32, id0, id0Len, key, keyLen, r, out, outLen);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-/* Algorithm 3.3 alone: the owner key, [n] bytes into [out]. */
-PDFC_EXPORT int pdfc_owner_key_2a(const uint8_t pw32[32], int r, int n,
-                                  uint8_t *out, size_t outCap) {
-  try {
-
-    if (!pw32 || !out) return -1;
-    if (n < 5 || n > 16 || outCap < (size_t)n) return -1;
-    pdfcOwnerKey2a(pw32, r, n, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-/* Algorithms 3.4/3.5 alone: the decrypted /O, oLen bytes into [out]. */
-PDFC_EXPORT int pdfc_decrypt_o(const uint8_t *ok, size_t okLen,
-                               const uint8_t *o, size_t oLen, int r,
-                               uint8_t *out, size_t outCap) {
-  try {
-
-    if (!ok || !o || !out) return -1;
-    /* lot 375: okLen 0 is a SIGFPE in the RC4 KSA; lot 378: okLen > 16 would overflow ki[16] in pdfcDecryptO */
-    if (okLen == 0 || okLen > 16) return -1;
-    if (outCap < oLen) return -1;
-    pdfcDecryptO(ok, okLen, o, oLen, r, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-/* The whole password check of the standard security handler: *userOk
-   / *ownerOk answer which side [pw] opens, *fileKey / *fileKeyLen
-   answer the file key ( a 0 length when nothing opens ). R2-R4:
-   algorithm 3.2 from the password or from the decrypted /O; R5/R6:
-   AES-256-CBC of /UE or /OE with a zero IV, no unpadding. Returns 0
-   on a well-formed call, -1 on a bad argument. The password never
-   leaves this call. */
-PDFC_EXPORT int pdfc_check_password(
-    int scheme, int r, int lengthBytes, int32_t p, int encryptMetadata,
-    const uint8_t *u, size_t uLen, const uint8_t *o, size_t oLen,
-    const uint8_t *ue, size_t ueLen, const uint8_t *oe, size_t oeLen,
-    const uint8_t *id0, size_t id0Len, const uint8_t *pw, size_t pwLen,
-    int *userOk, int *ownerOk, uint8_t *fileKey, size_t *fileKeyLen) {
-  try {
-
-    if (!u || !o || !id0 || !pw || !userOk || !ownerOk || !fileKey || !fileKeyLen)
-      return -1;
-    *userOk = 0;
-    *ownerOk = 0;
-    *fileKeyLen = 0;
-    if (scheme >= 1 && scheme <= 3) {
-      if (uLen < 32 || oLen < 32) return 0;
-      int n = lengthBytes;
-      if (n < 5) n = 5;
-      if (n > 16) n = 16;
-      bool encMeta = encryptMetadata != 0;
-      uint8_t pw32[32];
-      pdfcPadPw(pw, pwLen, pw32);
-      uint8_t key[16];
-      pdfcKey2a(pw32, o, oLen, p, id0, id0Len, r, n, encMeta, key);
-      uint8_t uu[32];
-      size_t uuLen = 0;
-      pdfcU2a(pw32, id0, id0Len, key, (size_t)n, r, uu, &uuLen);
-      bool user = uuLen <= uLen && pdfcEqCt(uu, u, uuLen);
-      uint8_t ok[16];
-      pdfcOwnerKey2a(pw32, r, n, ok);
-      std::vector<uint8_t> user32(oLen);
-      pdfcDecryptO(ok, (size_t)n, o, oLen, r, user32.data());
-      uint8_t key2[16];
-      pdfcKey2a(user32.data(), o, oLen, p, id0, id0Len, r, n, encMeta, key2);
-      uint8_t uu2[32];
-      size_t uu2Len = 0;
-      pdfcU2a(user32.data(), id0, id0Len, key2, (size_t)n, r, uu2, &uu2Len);
-      bool owner = uu2Len <= uLen && pdfcEqCt(uu2, u, uu2Len);
-      *userOk = user ? 1 : 0;
-      *ownerOk = owner ? 1 : 0;
-      if (user) {
-        memcpy(fileKey, key, (size_t)n);
-        *fileKeyLen = (size_t)n;
-      } else if (owner) {
-        memcpy(fileKey, key2, (size_t)n);
-        *fileKeyLen = (size_t)n;
-      }
-      pdfcZero(pw32, sizeof pw32);
-      pdfcZero(key, sizeof key);
-      pdfcZero(key2, sizeof key2);
-      pdfcZero(ok, sizeof ok);
-      pdfcZero(uu, sizeof uu);
-      pdfcZero(uu2, sizeof uu2);
-      if (!user32.empty()) pdfcZero(user32.data(), user32.size());
-      return 0;
-    }
-    if (scheme == 4 || scheme == 5) {
-      if (uLen < 48 || oLen < 48) return 0;
-      size_t rawLen = pwLen > 127 ? 127 : pwLen;
-      bool user = false;
-      bool owner = false;
-      uint8_t h[32];
-      if (scheme == 4) {
-        std::vector<uint8_t> b;
-        b.insert(b.end(), pw, pw + rawLen);
-        b.insert(b.end(), u + 32, u + 40);
-        sha256(b.data(), b.size(), h);
-        user = pdfcEqCt(h, u, 32);
-        if (!b.empty()) pdfcZero(b.data(), b.size());
-        b.clear();
-        b.insert(b.end(), pw, pw + rawLen);
-        b.insert(b.end(), o + 32, o + 40);
-        b.insert(b.end(), u, u + 48);
-        sha256(b.data(), b.size(), h);
-        owner = pdfcEqCt(h, o, 32);
-        /* lot 380: the buffer of the owner derivation never leaves the
-           password behind */
-        if (!b.empty()) pdfcZero(b.data(), b.size());
-      } else {
-        pdfcHash2b(pw, rawLen, u + 32, nullptr, 0, h);
-        user = pdfcEqCt(h, u, 32);
-        pdfcHash2b(pw, rawLen, o + 32, u, 48, h);
-        owner = pdfcEqCt(h, o, 32);
-      }
-      *userOk = user ? 1 : 0;
-      *ownerOk = owner ? 1 : 0;
-      uint8_t zero[16] = {0};
-      if (user && ue && ueLen >= 32) {
-        uint8_t k[32];
-        if (scheme == 4) {
-          std::vector<uint8_t> b;
-          b.insert(b.end(), pw, pw + rawLen);
-          b.insert(b.end(), u + 40, u + 48);
-          sha256(b.data(), b.size(), k);
-          if (!b.empty()) pdfcZero(b.data(), b.size());
-        } else {
-          /* lot 380: the /UE key hashes the U key salt ALONE, the
-             48 byte /U rides only in the /OE derivation ( algorithm
-             3.8 step 2, the qpdf formula ): hashing it here answered a
-             wrong file key on every R6 file, the whole-file copy then
-             fell back on the reader and the /Perms proof failed */
-          pdfcHash2b(pw, rawLen, u + 40, nullptr, 0, k);
-        }
-        AesKey ak;
-        if (!aesExpand(ak, k, 256)) {
-          /* lot 380: an early exit never leaves the key material */
-          pdfcZero(k, sizeof k);
-          pdfcZero(h, sizeof h);
-          return -1;
-        }
-        uint8_t fk[32];
-        if (aesCbc(ak, zero, ue, 32, fk, false) != 0) return -1;
-        memcpy(fileKey, fk, 32);
-        *fileKeyLen = 32;
-        pdfcZero(fk, sizeof fk);
-        pdfcZero(&ak, sizeof ak);
-        pdfcZero(k, sizeof k);
-      } else if (owner && oe && oeLen >= 32) {
-        uint8_t k[32];
-        if (scheme == 4) {
-          /* lot 380: the /OE key hashes the O KEY salt o[40..48], not
-             the validation salt o[32..40] ( algorithm 3.9 step 2 ):
-             the validation salt answered a wrong file key on every R5
-             file opened with the owner password */
-          std::vector<uint8_t> b;
-          b.insert(b.end(), pw, pw + rawLen);
-          b.insert(b.end(), o + 40, o + 48);
-          b.insert(b.end(), u, u + 48);
-          sha256(b.data(), b.size(), k);
-          if (!b.empty()) pdfcZero(b.data(), b.size());
-        } else {
-          /* R6: the /OE key salt rides at o[40..48], the 48 byte /U
-             is the udata of algorithm 2.B */
-          pdfcHash2b(pw, rawLen, o + 40, u, 48, k);
-        }
-        AesKey ak;
-        if (!aesExpand(ak, k, 256)) {
-          /* lot 380: an early exit never leaves the key material */
-          pdfcZero(k, sizeof k);
-          pdfcZero(h, sizeof h);
-          return -1;
-        }
-        uint8_t fk[32];
-        if (aesCbc(ak, zero, oe, 32, fk, false) != 0) return -1;
-        memcpy(fileKey, fk, 32);
-        *fileKeyLen = 32;
-        pdfcZero(fk, sizeof fk);
-        pdfcZero(&ak, sizeof ak);
-        pdfcZero(k, sizeof k);
-      }
-      pdfcZero(h, sizeof h);
-      return 0;
-    }
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-/* Algorithm 3.1 as an export: the object key of [obj]/[gen] into
-   [out] ( capacity [outCap] >= 32 ), 0 on success, -1 on a bad
-   argument. lot 381: [fkLen] is bounded to 1..32 like the other
-   exports, an AESV3 answer copies the file key as it is. */
-PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
-                                const uint8_t *fk, size_t fkLen, int32_t obj,
-                                int32_t gen, uint8_t *out, size_t outCap) {
-  try {
-
-    if (!fk || !out || outCap < 32) return -1;
-    if (fkLen == 0 || fkLen > 32) return -1;
-    size_t n = 0;
-    pdfcObjectKey(scheme, lengthBytes, fk, fkLen, (long)obj, (long)gen, out, &n);
-    return n > 0 ? 0 : -1;
-
-  } catch (...) { return -1; }
-}
-
-/* One stream: 0 = decrypted into a malloc'd [*outBuf] ( release with
-   pdfc_free ), 1 = the bytes refuse ( length, PKCS#7 padding ),
-   -1 = bad argument. */
-PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
-                                    size_t keyLen, const uint8_t *raw,
-                                    size_t n, uint8_t **outBuf,
-                                    size_t *outLen) {
-  try {
-
-    if (!key || !raw || !outBuf || !outLen) return -1;
-    /* lot 375: keyLen 0 is a SIGFPE in the RC4 KSA; lot 379: the
-       contract is 1..32 ( 5..16 RC4, 16/32 AES ), a longer length
-       would read past the caller's key */
-    if (keyLen == 0 || keyLen > 32) return -1;
-    std::vector<uint8_t> out;
-    if (!pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) return 1;
-    uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
-    if (!buf) return -1;
-    if (!out.empty()) memcpy(buf, out.data(), out.size());
-    *outBuf = buf;
-    *outLen = out.size();
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-/* One stream with the object key derived inside ( algorithm 3.1 ):
-   0 = decrypted, 1 = nothing answered, -1 = bad argument. lot 381:
-   *fallbackUsed stays in the signature for the ABI and always reads 0,
-   the raw file key fallback of the lots 367-380 decrypted with the
-   object key of an AESV3 file, which IS that file key. */
-PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
-                                         const uint8_t *fk, size_t fkLen,
-                                         int32_t obj, int32_t gen,
-                                         const uint8_t *raw, size_t n,
-                                         uint8_t **outBuf, size_t *outLen,
-                                         int *fallbackUsed) {
-  try {
-
-    if (!fk || !raw || !outBuf || !outLen || !fallbackUsed) return -1;
-    /* lot 375: a zero file key length derives nothing; lot 379: the
-       file key never exceeds 32 bytes */
-    if (fkLen == 0 || fkLen > 32) return -1;
-    std::vector<uint8_t> out;
-    uint8_t key[32];
-    size_t keyLen = 0;
-    pdfcObjectKey(scheme, lengthBytes, fk, fkLen, (long)obj, (long)gen, key,
-                  &keyLen);
-    int ok = pdfcDecryptStream(scheme, key, keyLen, raw, n, out);
-    pdfcZero(key, sizeof key);
-    if (!ok) return 1;
-    *fallbackUsed = 0;
-    uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
-    if (!buf) return -1;
-    if (!out.empty()) memcpy(buf, out.data(), out.size());
-    *outBuf = buf;
-    *outLen = out.size();
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-/* The /Perms proof: AES-256-CBC of the 16 bytes with a zero IV, the
-   'adb' mark must ride at 8..10 or 9..11. 0 = decoded into *p and
-   *encryptMetadata, -1 = bad argument, -2 = no 'adb' mark ( the key
-   proves nothing ). */
-PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
-                                   const uint8_t *perms, size_t permsLen,
-                                   int32_t *p, int *encryptMetadata) {
-  try {
-
-    if (!fileKey || !perms || !p || !encryptMetadata) return -1;
-    if (fileKeyLen != 32 || permsLen < 16) return -2;
-    AesKey ak;
-    if (!aesExpand(ak, fileKey, 256)) return -1;
-    uint8_t zero[16] = {0};
-    uint8_t d[16];
-    if (aesCbc(ak, zero, perms, 16, d, false) != 0) return -1;
-    bool hasAdb = false;
-    for (int i = 8; i + 3 <= 16; i++) {
-      if (d[i] == 0x61 && d[i + 1] == 0x64 && d[i + 2] == 0x62) {
-        hasAdb = true;
-        break;
-      }
-    }
-    if (!hasAdb) return -2;
-    uint32_t v = (uint32_t)d[0] | ((uint32_t)d[1] << 8) |
-                 ((uint32_t)d[2] << 16) | ((uint32_t)d[3] << 24);
-    *p = (int32_t)v;
-    *encryptMetadata = d[8] == 0x54 ? 1 : 0;
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_md5(const uint8_t *in, size_t n, uint8_t out[16]) {
-  try {
-
-    if (!in || !out) return -1;
-    md5(in, n, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_sha256(const uint8_t *in, size_t n, uint8_t out[32]) {
-  try {
-
-    if (!in || !out) return -1;
-    sha256(in, n, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_sha384(const uint8_t *in, size_t n, uint8_t out[48]) {
-  try {
-
-    if (!in || !out) return -1;
-    sha384(in, n, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_sha512(const uint8_t *in, size_t n, uint8_t out[64]) {
-  try {
-
-    if (!in || !out) return -1;
-    sha512(in, n, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_rc4(const uint8_t *key, size_t keylen, const uint8_t *in,
-                         size_t n, uint8_t *out) {
-  try {
-
-    if (!key || !in || !out || keylen < 1 || keylen > 256) return -1;
-    rc4Crypt(key, keylen, in, n, out);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_aes_cbc_encrypt(const uint8_t *key, int keybits,
-                                     const uint8_t iv[16], const uint8_t *in,
-                                     size_t n, uint8_t *out) {
-  try {
-
-    if (!key || !iv || !in || !out || n % 16 != 0) return -1;
-    AesKey ak;
-    if (!aesExpand(ak, key, keybits)) return -1;
-    int rc = aesCbc(ak, iv, in, n, out, true);
-    pdfcZero(&ak, sizeof ak);
-    return rc;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_aes_cbc_decrypt(const uint8_t *key, int keybits,
-                                     const uint8_t iv[16], const uint8_t *in,
-                                     size_t n, uint8_t *out) {
-  try {
-
-    if (!key || !iv || !in || !out || n % 16 != 0) return -1;
-    AesKey ak;
-    if (!aesExpand(ak, key, keybits)) return -1;
-    int rc = aesCbc(ak, iv, in, n, out, false);
-    pdfcZero(&ak, sizeof ak);
-    return rc;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_aes_ecb_encrypt_block(const uint8_t *key, int keybits,
-                                           const uint8_t in[16],
-                                           uint8_t out[16]) {
-  try {
-
-    if (!key || !in || !out) return -1;
-    AesKey ak;
-    if (!aesExpand(ak, key, keybits)) return -1;
-    aesEncryptBlock(ak, in, out);
-    pdfcZero(&ak, sizeof ak);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
-                                           const uint8_t in[16],
-                                           uint8_t out[16]) {
-  try {
-
-    if (!key || !in || !out) return -1;
-    AesKey ak;
-    if (!aesExpand(ak, key, keybits)) return -1;
-    aesDecryptBlock(ak, in, out);
-    pdfcZero(&ak, sizeof ak);
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
-                                 const uint8_t *fileKey, size_t fileKeyLen,
-                                 const uint8_t *in, size_t inLen,
-                                 uint8_t **outBuf, size_t *outLen,
-                                 int *allClear) {
-  try {
-
-    if (!fileKey || !in || !outBuf || !outLen || !allClear) return -1;
-    /* lot 379: the file key is 5..16 ( R2-R4 ) or 32 ( R5/R6 ) */
-    if (fileKeyLen == 0 || fileKeyLen > 32 || inLen == 0) return -1;
-    if (scheme < 1 || scheme > 5) return -1;
-    std::string raw((const char *)in, inLen);
-    std::string out;
-    bool clear = false;
-    pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
-                       raw, out, clear);
-    uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
-    if (!buf) return -1;
-    if (!out.empty()) memcpy(buf, out.data(), out.size());
-    *outBuf = buf;
-    *outLen = out.size();
-    *allClear = clear ? 1 : 0;
-    return 0;
-
-  } catch (...) { return -1; }
-}
-
-PDFC_EXPORT void pdfc_free(void *p) {
-  try {
-   free(p); 
-  } catch (...) { return /* void: nothing to answer */; }
-}

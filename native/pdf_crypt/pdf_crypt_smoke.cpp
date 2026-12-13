@@ -12,6 +12,10 @@
    xref, the clamp of a giant generation, the veto of an absurd /Size,
    and the object key of algorithm 3.1 ( the file key itself for AESV3,
    the 'sAlT' salt of AESV2, no salt for RC4 ).
+   Lot 382 adds the two vectors the suite could not see before, because
+   both sides of the app were regenerated from the same code: the /U and
+   /O of algorithm 2.B in AES-128-CBC, and an AES-GCM stream whose
+   plaintext the Dart twin also pins. Both come from outside this file.
    Answers 0 when every check passes, 1 otherwise.
    SPDX-License-Identifier: MIT. */
 #include <cstdio>
@@ -210,6 +214,79 @@ void testHash2bClamp() {
         "algorithm 2.B hashes 200 bytes as their 127 byte head");
 }
 
+/* Algorithm 2.B on a published pair: the /U and /O of the R6 fixture
+   ( test/pdf_crypt_test.dart ) computed OUTSIDE this code from the
+   clause, with AES-128-CBC. The lot 382 fix: AES-256 answered
+   566265ce85461e93bcb58d7c9650ce9677180df5f16084ac0cc61f32b376b378
+   for the first one, so every real R5/R6 file refused its password. */
+void testHash2bVector() {
+  const uint8_t saltU[8] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+  uint8_t h[32];
+  check(pdfc_hash_2b((const uint8_t *)"user123", 7, saltU, nullptr, 0, h) == 0,
+        "pdfc_hash_2b answers 0 on the /U salt");
+  checkHex(h, 32,
+           "290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae1",
+           "algorithm 2.B runs its rounds in AES-128-CBC ( the /U of R6 )");
+  /* the owner side: salt o[32..40], the 48 byte /U as the udata */
+  const uint8_t saltO[8] = {0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8};
+  const std::vector<uint8_t> u = unhex(
+      "290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae1"
+      "00112233445566778899aabbccddeeff");
+  check(pdfc_hash_2b((const uint8_t *)"owner456", 8, saltO, u.data(), u.size(),
+                     h) == 0,
+        "pdfc_hash_2b answers 0 on the /O derivation");
+  checkHex(h, 32,
+           "4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2",
+           "algorithm 2.B hashes the 48 byte /U as the udata of /O");
+}
+
+/* AES-GCM ( /CFM /AESV4, ISO/TS 32003 ): IV 12 || ciphertext || tag 16,
+   the file key as the object key, no padding. The vector was produced
+   OUTSIDE this code ( NIST SP 800-38D GHASH and CTR ), and the Dart
+   twin is pinned on the very same bytes by
+   test/pdf_crypt_stream_test.dart. */
+void testGcm() {
+  uint8_t fk[32];
+  for (int i = 0; i < 32; i++) fk[i] = (uint8_t)i;
+  const std::vector<uint8_t> st = unhex(
+      "0102030405060708090a0b0c"
+      "4d8f36b983b4a0c20a82103362768b456e639596fe1e70acd27f984abef73396a9"
+      "a3d8924ec58df8d58cd98aabaf9d33ead7"
+      "1975f9f3b8c4d69dbb207a182c979ff8");
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  const int rc = pdfc_decrypt_stream(8, fk, 32, st.data(), st.size(), &out,
+                                     &outLen);
+  check(rc == 0, "pdfc_decrypt_stream answers 0 on an AES-GCM stream");
+  if (rc == 0) {
+    checkHex(out, outLen,
+             "48656c6c6f205044462073747265616d2c207468697320697320616e204145"
+             "532d47434d207061676520636f6e74656e7421",
+             "AES-GCM answers the plaintext of the vector");
+    pdfc_free(out);
+  }
+  /* a tampered tag is the only proof the key is right: it must refuse */
+  std::vector<uint8_t> bad = st;
+  bad[bad.size() - 1] ^= 0x01;
+  out = nullptr;
+  outLen = 0;
+  check(pdfc_decrypt_stream(8, fk, 32, bad.data(), bad.size(), &out, &outLen) == 1,
+        "AES-GCM refuses a stream whose tag does not authenticate");
+  if (out != nullptr) pdfc_free(out);
+  /* 28 bytes is the shortest serialized stream, a shorter one refuses */
+  out = nullptr;
+  outLen = 0;
+  check(pdfc_decrypt_stream(8, fk, 32, st.data(), 27, &out, &outLen) == 1,
+        "AES-GCM refuses a stream shorter than IV + tag");
+  /* the object key of an AES-GCM file is the file key itself */
+  uint8_t key[32];
+  size_t keyLen = 0;
+  check(pdfc_object_key(8, 32, fk, 32, 42, 7, key, sizeof key, &keyLen) == 0,
+        "pdfc_object_key answers 0 for AES-GCM");
+  check(keyLen == 32 && std::memcmp(key, fk, 32) == 0,
+        "an AES-GCM object key is the file key itself");
+}
+
 /* A tiny encrypted PDF: one AES-128 stream of 1008 bytes ( IV + 992 of
    ciphertext ) and one object with a giant generation. The pass must
    rewrite /Length at the exact width, append a 20-byte-row xref whose
@@ -220,8 +297,9 @@ void testWholeFile(bool absurdSize) {
   /* the export wants outCap >= 32 whatever the scheme: the AES-128 key
      fills the first 16 bytes of the 32 the buffer offers */
   uint8_t objKey[32] = {0};
-  if (pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey) !=
-      0) {
+  size_t kl = 0;
+  if (pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey,
+                      &kl) != 0) {
     check(false, "pdfc_object_key returns 0");
     return;
   }
@@ -327,16 +405,17 @@ void testWholeFile(bool absurdSize) {
    not. The two MD5 vectors come from the formulas of ISO 32000-2
    computed outside this code ( file key 7070..., object 7, gen 3 ). */
 void testObjectKey() {
+  size_t n = 0;
   uint8_t fk32[32];
   for (int i = 0; i < 32; i++) fk32[i] = (uint8_t)i;
   uint8_t out[32];
   std::memset(out, 0, sizeof out);
-  check(pdfc_object_key(5, 32, fk32, sizeof fk32, 42, 7, out, sizeof out) == 0,
+  check(pdfc_object_key(5, 32, fk32, sizeof fk32, 42, 7, out, sizeof out, &n) == 0,
         "pdfc_object_key answers 0 for AESV3");
   check(std::memcmp(out, fk32, 32) == 0,
         "an AESV3 object key is the file key itself");
   std::memset(out, 0, sizeof out);
-  check(pdfc_object_key(4, 32, fk32, sizeof fk32, 42, 7, out, sizeof out) == 0,
+  check(pdfc_object_key(4, 32, fk32, sizeof fk32, 42, 7, out, sizeof out, &n) == 0,
         "pdfc_object_key answers 0 for R5");
   check(std::memcmp(out, fk32, 32) == 0,
         "an R5 object key is the file key itself");
@@ -344,20 +423,35 @@ void testObjectKey() {
   const uint8_t fk16[16] = {0x70, 0x70, 0x10, 0x45, 0x80, 0x19, 0x88, 0x5B,
                             0x5D, 0xF4, 0x1C, 0xFE, 0xA1, 0xE2, 0x24, 0xC8};
   std::memset(out, 0, sizeof out);
-  check(pdfc_object_key(3, 16, fk16, sizeof fk16, 7, 3, out, sizeof out) == 0,
+  check(pdfc_object_key(3, 16, fk16, sizeof fk16, 7, 3, out, sizeof out, &n) == 0,
         "pdfc_object_key answers 0 for AESV2");
   check(hexOf(out, 16) == "16488bdcff77a9d0582f2ebedf96eb61",
         "an AESV2 object key salts the MD5 with sAlT");
   std::memset(out, 0, sizeof out);
-  check(pdfc_object_key(2, 16, fk16, sizeof fk16, 7, 3, out, sizeof out) == 0,
+  check(pdfc_object_key(2, 16, fk16, sizeof fk16, 7, 3, out, sizeof out, &n) == 0,
         "pdfc_object_key answers 0 for RC4");
   check(hexOf(out, 16) == "a5402672a9afc2aad1578dbb0a9b49e6",
         "an RC4 object key hashes without the sAlT");
   /* lot 381: the bounds of the export, no out of range read */
-  check(pdfc_object_key(3, 16, fk16, 0, 7, 3, out, sizeof out) == -1,
+  check(pdfc_object_key(3, 16, fk16, 0, 7, 3, out, sizeof out, &n) == -1,
         "pdfc_object_key refuses an empty file key");
-  check(pdfc_object_key(3, 16, fk16, 33, 7, 3, out, sizeof out) == -1,
+  check(pdfc_object_key(3, 16, fk16, 33, 7, 3, out, sizeof out, &n) == -1,
         "pdfc_object_key refuses a file key above 32 bytes");
+  /* lot 382: the answer carries its real length, the caller used to
+     read 32 bytes whatever the scheme ( AES-128 decrypted in AES-256
+     with 16 bytes of heap, RC4 with a 32 byte key ) */
+  n = 0;
+  check(pdfc_object_key(3, 16, fk16, sizeof fk16, 7, 3, out, sizeof out, &n) == 0,
+        "pdfc_object_key answers 0 for AESV2 ( length )");
+  check(n == 16, "an AESV2 object key is 16 bytes");
+  n = 0;
+  check(pdfc_object_key(1, 5, fk16, sizeof fk16, 7, 3, out, sizeof out, &n) == 0,
+        "pdfc_object_key answers 0 for RC4-40 ( length )");
+  check(n == 10, "an RC4-40 object key is min( 5 + 5, 16 ) = 10 bytes");
+  n = 0;
+  check(pdfc_object_key(5, 32, fk32, sizeof fk32, 42, 7, out, sizeof out, &n) == 0,
+        "pdfc_object_key answers 0 for AESV3 ( length )");
+  check(n == 32, "an AESV3 object key is 32 bytes");
 }
 
 }  // namespace
@@ -368,7 +462,9 @@ int main() {
   testAes();
   testBounds();
   testHash2bClamp();
+  testHash2bVector();
   testObjectKey();
+  testGcm();
   testWholeFile(false);
   testWholeFile(true);
   if (failures != 0) {
