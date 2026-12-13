@@ -14,8 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import 'package:lestang_outils/core/style.dart'
-import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
     show kFsBody, kFsLabel, kUserTextFallbackFamilies;
+import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
 
 import 'diagnostics_model.dart';
 
