@@ -41,13 +41,16 @@ EncryptInfo info(CryptScheme scheme, int lengthBytes, {bool meta = true}) =>
       scheme: scheme,
     );
 
-/* Vectors of node:crypto: AESV3 fileKey 000102..1f, object 12
-   generation 0, AES-256-CBC ( IV at the head, PKCS#7 ). */
+/* AESV3 fileKey 000102..1f, object 12 generation 0, AES-256-CBC
+   ( IV at the head, PKCS#7 ). lot 381: algorithm 3.1 gives an AESV3
+   file the FILE KEY as the object key, so the ciphertext was
+   regenerated with it ( the lots 367-380 vector came from the
+   SHA-256 of the code, which froze the bug ). */
 const fkV3 =
     '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const streamV3 =
     'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
-    '51e78743194b7cf2ff9f80995bad735794adb864907af76a66c744f437705e0cdc307bc2228d996d3d876418141b5306605f3a22a4472c97519f9d70fb33dca0';
+    '385943a36d4b3eab0c37ad18f684f62b6f4f9a67795831b2ac4876e1057da61f3aee7bd8d33a9a58a085cdbf3bcbba5517fd6a3367d32b61e48b22d51658800a';
 const plainV3 =
     '48656c6c6f205044462073747265616d2c2074686973206973206120736563726574207061676520636f6e74656e7421';
 

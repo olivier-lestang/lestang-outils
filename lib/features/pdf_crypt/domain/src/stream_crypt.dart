@@ -1,10 +1,12 @@
 /* The stream decryption of the crypt panel ( lot 367 ): the
    per-object key of ISO 32000-2 7.6.2 ( algorithm 3.1 ) and the
    AES-CBC / RC4 decryption of one stream, plus the whole-file pass
-   that writes a decrypted copy of a sandbox file. The known trap of
-   the PXC v2 R5 ( Acrobat 9 ): its streams do NOT answer the
-   standard object-key derivation, decryptStreamAuto then falls back
-   on the raw file key ( pinned by a dedicated test ). All the
+   that writes a decrypted copy of a sandbox file. lot 381: the per
+   object key of algorithm 3.1 is the one the standard writes, the FILE
+   KEY untouched for AESV3 ( R5/R6 ) and MD5( fk || obj || gen || 'sAlT' )
+   for AESV2 ; the 'PXC v2 R5' stream that the lots 367-380 believed
+   out of reach of the standard derivation was this very bug, there is
+   no fallback left. All the
    arithmetic stays on bytes and small ints ( objNum < 2^24, genNum
    < 2^16 ), so it is exact on every target: native ints wrap at 2^63
    and the web doubles keep 53 bits, both far above what walks here.
@@ -33,11 +35,12 @@ int _digitsToInt(String? digits) {
   return int.tryParse(digits) ?? _int64Max;
 }
 
-/// The per-object key ( algorithm 3.1 ): AESV3 ( R5/R6 ) hashes
-/// SHA-256 of the file key plus the object number ( 3 bytes LE ) and
-/// the generation number ( 2 bytes LE ), the key is 32 bytes; AESV2
-/// ( R4 ) and RC4 ( R2/R3 ) hash MD5 of the same input and keep
-/// min( n + 5, 16 ) bytes.
+/// The per-object key ( algorithm 3.1 ): an AESV3 ( R5/R6 ) file answers
+/// its FILE KEY untouched ( 32 bytes ), AESV2 ( R4 ) hashes MD5 of the
+/// file key, the object number ( 3 bytes LE ), the generation number
+/// ( 2 bytes LE ) and the four byte salt 'sAlT', the RC4 filters hash
+/// the same input without the salt, both keeping min( n + 5, 16 ) bytes
+/// ( lot 381 ).
 Uint8List objectKeyOf(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum) {
   final native = nativeObjectKey();
@@ -51,23 +54,31 @@ Uint8List objectKeyOf(
 /// The pure Dart twin of [objectKeyOf].
 Uint8List objectKeyOfDart(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum) {
-  final tail = Uint8List(5)
-    ..[0] = objNum & 0xFF
-    ..[1] = (objNum >> 8) & 0xFF
-    ..[2] = (objNum >> 16) & 0xFF
-    ..[3] = genNum & 0xFF
-    ..[4] = (genNum >> 8) & 0xFF;
-  final input = Uint8List(fileKey.length + 5)
-    ..setAll(0, fileKey)
-    ..setAll(fileKey.length, tail);
   switch (e.scheme) {
     case CryptScheme.aes256R5:
     case CryptScheme.aes256R6:
-      return Uint8List.fromList(cryptPrimitives.sha256(input).sublist(0, 32));
+      /* lot 381: algorithm 3.1 lets an AESV3 file use the FILE KEY as
+         the object key, no derivation ( the SHA-256 of the lots 367-380
+         wrote a key no producer writes, every R5/R6 stream refused and
+         the reader fell back on the raw key, which was this very key ) */
+      return Uint8List.fromList(fileKey);
     case CryptScheme.aes128:
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
       final n = e.lengthBytes;
+      final tail = Uint8List(5)
+        ..[0] = objNum & 0xFF
+        ..[1] = (objNum >> 8) & 0xFF
+        ..[2] = (objNum >> 16) & 0xFF
+        ..[3] = genNum & 0xFF
+        ..[4] = (genNum >> 8) & 0xFF;
+      /* lot 381: only the AESV2 crypt filter salts the hash with the
+         four bytes 'sAlT' ( 73 41 6C 54 ), the RC4 filters never did */
+      final salt = e.scheme == CryptScheme.aes128 ? 4 : 0;
+      final input = Uint8List(fileKey.length + 5 + salt)
+        ..setAll(0, fileKey)
+        ..setAll(fileKey.length, tail);
+      if (salt == 4) input.setAll(fileKey.length + 5, _kSalt);
       /* lot 376: clamp keep to 1..16 like pdfcObjectKey ( C++ ) */
       var keep = n + 5;
       if (keep > 16) keep = 16;
@@ -77,6 +88,10 @@ Uint8List objectKeyOfDart(
       return Uint8List.fromList(fileKey);
   }
 }
+
+/// The four bytes algorithm 3.1 appends to the hash of an AESV2 crypt
+/// filter, 'sAlT' ( lot 381 ).
+const List<int> _kSalt = [0x73, 0x41, 0x6C, 0x54];
 
 /// True when [d] ends with a valid PKCS#7 padding ( the AES streams
 /// of the PDF always carry one, even on a multiple of 16 ).
@@ -125,18 +140,18 @@ Uint8List? decryptStreamWithKey(
   }
 }
 
-/// The answer of [decryptStreamAuto]: the decrypted bytes and
-/// whether the PXC fallback ( the raw file key instead of the
-/// derived object key ) answered.
+/// The answer of [decryptStreamAuto]: the decrypted bytes and a flag
+/// kept for the ABI of the C++ export and for the history ( lot 381:
+/// the PXC 'raw file key' fallback is gone, the object key of an AESV3
+/// file IS the file key, so [fallbackUsed] can no longer be true ).
 class DecryptedStream {
   const DecryptedStream(this.content, {required this.fallbackUsed});
   final Uint8List content;
   final bool fallbackUsed;
 }
 
-/// Decrypts one stream of [objNum]/[genNum]: the standard object
-/// key first, and when the padding refuses ( the PXC v2 R5 trap )
-/// the raw file key of an AESV3 file. Null when nothing answers.
+/// Decrypts one stream of [objNum]/[genNum] with the object key of
+/// algorithm 3.1. Null when the bytes do not fit that key.
 DecryptedStream? decryptStreamAuto(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum, Uint8List raw) {
   final native = nativeDecryptStreamAuto();
@@ -150,20 +165,17 @@ DecryptedStream? decryptStreamAuto(
   return decryptStreamAutoDart(e, fileKey, objNum, genNum, raw);
 }
 
-/// The pure Dart twin of [decryptStreamAuto]: the standard object
-/// key first, the raw file key of an AESV3 file as the PXC fallback.
+/// The pure Dart twin of [decryptStreamAuto]: the object key of
+/// algorithm 3.1, nothing else. lot 381: the raw file key fallback of
+/// the lots 367-380 decrypted an AESV3 stream with its own object key
+/// ( the two are one ), so it is gone and [DecryptedStream.fallbackUsed]
+/// can no longer be true.
 DecryptedStream? decryptStreamAutoDart(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum, Uint8List raw) {
   final std = decryptStreamWithKey(
       e, objectKeyOfDart(e, fileKey, objNum, genNum), raw);
-  if (std != null) return DecryptedStream(std, fallbackUsed: false);
-  if (e.scheme == CryptScheme.aes256R5 || e.scheme == CryptScheme.aes256R6) {
-    if (fileKey.length == 32) {
-      final fb = decryptStreamWithKey(e, fileKey, raw);
-      if (fb != null) return DecryptedStream(fb, fallbackUsed: true);
-    }
-  }
-  return null;
+  if (std == null) return null;
+  return DecryptedStream(std, fallbackUsed: false);
 }
 
 /// True for a PDF whitespace byte.

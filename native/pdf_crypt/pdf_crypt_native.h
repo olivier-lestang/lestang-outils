@@ -35,6 +35,14 @@
    ( algorithms 3.8 and 3.9, the qpdf formula; the lot 369 lines pinned
    the two wrong salts on vectors regenerated from the same code, so
    every real file answered a wrong file key ).
+   Lot 381: the object key of algorithm 3.1 is the one the standard
+   writes: an AESV3 ( R5/R6 ) file uses its FILE KEY untouched, AESV2
+   appends the four byte salt 'sAlT' ( 73 41 6C 54 ) before the MD5, the
+   RC4 filters hash without it, and the answer keeps min( n + 5, 16 )
+   bytes. The SHA-256( fk || obj || gen ) and the salt-less MD5 of the
+   lots 367-380 matched no producer: the reader's fallback on the raw
+   file key was the very key an AESV3 stream needed, that is why the
+   'PXC v2 R5' trap existed and why the AES-128 streams refused.
    SPDX-License-Identifier: MIT. */
 #ifndef LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
 #define LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
@@ -161,7 +169,12 @@ PDFC_EXPORT int pdfc_check_password(
     const uint8_t *id0, size_t id0Len, const uint8_t *pw, size_t pwLen,
     int *userOk, int *ownerOk, uint8_t *fileKey, size_t *fileKeyLen);
 
-/* Algorithm 3.1: the object key of [obj]/[gen] into [out]. */
+/* Algorithm 3.1: the object key of [obj]/[gen] into [out], whose
+   capacity is 32 bytes or more. An AESV3 ( R5/R6 ) file answers its
+   file key untouched ( [fkLen] bytes ), AESV2 hashes
+   MD5( fk || obj || gen || 'sAlT' ) and the RC4 filters
+   MD5( fk || obj || gen ), both keeping min( n + 5, 16 ) bytes.
+   [fkLen] is 1..32, anything else answers -1 ( lot 381 ). */
 PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
                                 const uint8_t *fk, size_t fkLen, int32_t obj,
                                 int32_t gen, uint8_t *out, size_t outCap);
@@ -174,10 +187,11 @@ PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
                                     size_t n, uint8_t **outBuf,
                                     size_t *outLen);
 
-/* One stream with the object key derived inside plus the PXC v2 R5
-   fallback on the raw file key: 0 = decrypted ( *fallbackUsed answers
-   which key ), 1 = nothing answered, -1 = bad argument. [fkLen] is
-   1..32 ( lot 379 ). */
+/* One stream with the object key derived inside: 0 = decrypted,
+   1 = nothing answered, -1 = bad argument. [fkLen] is 1..32 ( lot 379 ).
+   *fallbackUsed is written but always 0: the raw file key fallback of
+   the lots 367-380 decrypted an AESV3 stream with its own object key
+   ( lot 381, the parameter stays for the ABI ). */
 PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
                                          const uint8_t *fk, size_t fkLen,
                                          int32_t obj, int32_t gen,

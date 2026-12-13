@@ -1,9 +1,11 @@
 /* The stream decryption tests of the crypt panel ( lot 367 ):
    the per-object key ( algorithm 3.1 ) and the AES-CBC / RC4
    decryption pinned on vectors an independent implementation
-   ( node:crypto ) generated, the PXC v2 R5 fallback pinned on its
-   dedicated vector, and the whole-file decrypted copy. No real
-   password rides here.
+   ( node:crypto ) generated, then REGENERATED at the lot 381 from the
+   formulas of ISO 32000-2 in Python ( the lots 367-380 vectors had been
+   produced from the code they test, so they froze the bug: AESV3 without
+   a derivation, AESV2 without the 'sAlT' salt ), plus the whole-file
+   decrypted copy. No real password rides here.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:typed_data';
@@ -39,29 +41,34 @@ void main() {
   /* Vectors of node:crypto: AESV3 fileKey 000102..1f, object 12
      generation 0, AES-256-CBC( IV at the head, PKCS#7 ). */
   const fkV3 = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
-  const objKeyV3 =
-      '4c996e4025cc549da976089f57a90be6d3b4b8fb8ba0bae680528331c2db5183';
+  /* lot 381: algorithm 3.1 gives an AESV3 file the FILE KEY as the
+     object key, so the vector IS the file key whatever obj and gen say */
+  const objKeyV3 = fkV3;
   const streamV3 =
       'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
-      '51e78743194b7cf2ff9f80995bad735794adb864907af76a66c744f437705e0cdc307bc2228d996d3d876418141b5306605f3a22a4472c97519f9d70fb33dca0';
+      '385943a36d4b3eab0c37ad18f684f62b6f4f9a67795831b2ac4876e1057da61f3aee7bd8d33a9a58a085cdbf3bcbba5517fd6a3367d32b61e48b22d51658800a';
   const plainV3 =
       '48656c6c6f205044462073747265616d2c2074686973206973206120736563726574207061676520636f6e74656e7421';
 
   /* AESV2 ( R4 ) and RC4 ( R3 ): fileKey of the R4 vector, object 7
-     generation 3, object key = MD5( fileKey || obj || gen )[:16]. */
+     generation 3. AESV2 salts the hash with 'sAlT'
+     ( MD5( fk || 07 00 00 || 03 00 || sAlT )[:16], lot 381 ), the RC4
+     filters do not ( MD5( fk || 07 00 00 || 03 00 )[:16] ). */
   const fkV2 = '707010458019885b5df41cfea1e224c8';
-  const objKeyV2 = 'a5402672a9afc2aad1578dbb0a9b49e6';
+  const objKeyV2 = '16488bdcff77a9d0582f2ebedf96eb61';
+  const objKeyRc4 = 'a5402672a9afc2aad1578dbb0a9b49e6';
   const streamV2 =
       'b0b1b2b3b4b5b6b7b8b9babbbcbdbebf'
-      '4f5965a2f31ae5130654a49eb2dfb8860dbe2cff3039a464bc6c7cba3a261f56';
+      'e03415b1e3485ee2d6b17e5cbfa120e1548977477d14502e3343c3be29e40a97';
   const plainV2 = '41455356322073656372657420636f6e74656e742e';
   const streamR =
       '5916e412967b6e1842319954b3eee05c1b4178836be6055938e0e5cd86871da48249ffc6d2';
   const plainR =
       '5243342073656372657420636f6e74656e742c206e6f204956206e6f2070616464696e672e';
 
-  /* The PXC v2 R5 trap: the stream was encrypted with the RAW file
-     key, the standard derivation of object 42 refuses it. */
+  /* The stream the lots 367-380 called the 'PXC v2 R5' trap: it was
+     encrypted with the FILE KEY, which is exactly the object key of
+     algorithm 3.1 for an AESV3 file ( lot 381: no fallback needed ). */
   const fkPXC = 'b28c9d1dc2fd27ff7ccd935de4ff49a45b0c18d95c5fb040c5777a98aed6ae88';
   const streamP =
       'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf'
@@ -70,20 +77,39 @@ void main() {
       '5058432076322066616c6c6261636b20636f6e74656e742c20656e63727970746564207769746820746865207261772066696c65206b65792e';
   /* S7: a stream whose DECRYPTED content spells '/Encrypt 9 0 R' */
   const streamS7 =
-      'a0a1a2a3a4a5a6a7a8a9aaabacadaeaff315279a4428b4e64d7e2a6abbc47457f82c623a948ef7d54945321dd4da72de46987a905b66ef86cbccf936d11189d5';
+      'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
+      '6a70f4d3fe4cd695157ea617d93e40a7e76833aada20cca708663a089f05f0ead07b961163cb38fa2a5449724ba513e6';
   const plainS7 = 'stream keeps /Encrypt 9 0 R inside, pad!';
 
   group('object key ( algorithm 3.1 )', () {
-    test('AESV3 hashes SHA-256 of fileKey || obj || gen', () {
+    test('AESV3 ( R5/R6 ): the object key IS the file key ( lot 381 )', () {
       final e = info(CryptScheme.aes256R6, 32);
-      expect(hex.encode(objectKeyOf(e, h(fkV3), 12, 0)), objKeyV3);
+      final k = objectKeyOf(e, h(fkV3), 12, 0);
+      expect(hex.encode(k), objKeyV3);
+      expect(k.length, 32);
+      /* no derivation: the object and generation numbers change nothing */
+      expect(hex.encode(objectKeyOf(e, h(fkV3), 42, 7)), objKeyV3);
+      expect(hex.encode(objectKeyOfDart(e, h(fkV3), 42, 7)), objKeyV3);
+      final e5 = info(CryptScheme.aes256R5, 32);
+      expect(hex.encode(objectKeyOf(e5, h(fkV3), 12, 0)), objKeyV3);
     });
 
-    test('AESV2 and RC4 hash MD5 and keep min( n+5, 16 ) bytes', () {
+    test('AESV2 salts the MD5 with sAlT, RC4 does not ( lot 381 )', () {
       final e = info(CryptScheme.aes128, 16);
       expect(hex.encode(objectKeyOf(e, h(fkV2), 7, 3)), objKeyV2);
+      expect(hex.encode(objectKeyOfDart(e, h(fkV2), 7, 3)), objKeyV2);
       final r = info(CryptScheme.rc4_128, 16);
-      expect(hex.encode(objectKeyOf(r, h(fkV2), 7, 3)), objKeyV2);
+      expect(hex.encode(objectKeyOf(r, h(fkV2), 7, 3)), objKeyRc4);
+      expect(hex.encode(objectKeyOfDart(r, h(fkV2), 7, 3)), objKeyRc4);
+    });
+
+    test('both keep min( n + 5, 16 ) bytes ( lot 376 )', () {
+      final a = info(CryptScheme.aes128, 16);
+      expect(objectKeyOf(a, h(fkV2), 7, 3).length, 16);
+      /* a /Length of 20 still clamps to 16, a /Length of 5 answers 10 */
+      expect(objectKeyOf(info(CryptScheme.aes128, 20), h(fkV2), 7, 3).length,
+          16);
+      expect(objectKeyOf(info(CryptScheme.rc4_40, 5), h(fkV2), 7, 3).length, 10);
     });
   });
 
@@ -111,16 +137,17 @@ void main() {
       expect(hex.encode(d!.content), plainR);
     });
 
-    test('the PXC v2 R5 trap: the standard key refuses, the fallback answers', () {
+    test('the PXC v2 R5 stream answers the STANDARD key ( lot 381 )', () {
       final e = info(CryptScheme.aes256R5, 32);
-      /* the standard derivation of object 42 does not decrypt */
+      /* the object key of an AESV3 file is the file key, so the vector
+         encrypted with the raw key decrypts with the standard one */
       final std = decryptStreamWithKey(
           e, objectKeyOf(e, h(fkPXC), 42, 0), h(streamP));
-      expect(std, isNull);
-      /* the raw file key does, and the auto pass reports it */
+      expect(std, isNotNull);
+      expect(hex.encode(std!), plainP);
       final d = decryptStreamAuto(e, h(fkPXC), 42, 0, h(streamP));
       expect(d, isNotNull);
-      expect(d!.fallbackUsed, isTrue);
+      expect(d!.fallbackUsed, isFalse);
       expect(hex.encode(d.content), plainP);
     });
   });
@@ -526,9 +553,9 @@ void main() {
           e2.scheme.index, e2.lengthBytes, h(fkPXC), 42, 0, h(streamP));
       final dp = decryptStreamAutoDart(e2, h(fkPXC), 42, 0, h(streamP));
       if (rp == null || dp == null) {
-        fail('the native PXC fallback did not answer');
+        fail('the native AESV3 stream of the PXC vector did not answer');
       }
-      expect(rp.fallbackUsed, isTrue);
+      expect(rp.fallbackUsed, isFalse);
       expect(rp.fallbackUsed, dp.fallbackUsed);
       expect(hex.encode(rp.content), plainP);
       expect(hex.encode(rp.content), hex.encode(dp.content));

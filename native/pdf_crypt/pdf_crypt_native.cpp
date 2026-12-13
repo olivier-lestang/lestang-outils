@@ -547,8 +547,8 @@ namespace {
 /*                                                                   */
 /*  The same pass the Dart twin of stream_crypt.dart runs on the CI  */
 /*  runner: every stream content is decrypted with its object key    */
-/*  ( algorithm 3.1, with the raw-file-key fallback of the PXC trap  */
-/*  ), a direct /Length is rewritten at the same width, the /Encrypt  */
+/*  ( algorithm 3.1, the file key itself for an AESV3 file, 381 ),   */
+/*  a direct /Length is rewritten at the same width, the /Encrypt    */
 /*  entries OUTSIDE the streams are blanked at the same width, and   */
 /*  when an AES stream shrank a fresh xref table + trailer are       */
 /*  appended as an incremental update with the recalculated offsets  */
@@ -819,33 +819,44 @@ bool pdfcSchemeAes(int scheme) {
 }
 bool pdfcSchemeRc4(int scheme) { return scheme == 1 || scheme == 2; }
 
-/* The object key of algorithm 3.1: SHA-256 for AESV3, MD5 keeping
-   min( n + 5, 16 ) bytes for AESV2 / RC4. */
+/* The object key of algorithm 3.1: an AESV3 ( R5/R6 ) file answers its
+   FILE KEY untouched, V4 AESV2 and the RC4 filters hash MD5 of the file
+   key, the object number and the generation number, AESV2 appending the
+   four byte salt 'sAlT' ( 73 41 6C 54 ), and keep min( n + 5, 16 ) bytes.
+   lot 381: the lots 367-380 hashed SHA-256( fk || obj || gen ) for V5
+   and forgot the salt for AESV2, so no stream of a real file decrypted
+   with the key its producer used: the reader fell back on the raw file
+   key, which IS the V5 object key, the 'PXC v2' trap was this bug. */
 void pdfcObjectKey(int scheme, int lengthBytes, const uint8_t *fk,
                    size_t fkLen, long obj, long gen, uint8_t *out,
                    size_t *outLen) {
+  if (scheme == 4 || scheme == 5) {
+    size_t n = fkLen > 32 ? 32 : fkLen;
+    memcpy(out, fk, n);
+    *outLen = n;
+    return;
+  }
   std::vector<uint8_t> in(fk, fk + fkLen);
   in.push_back((uint8_t)(obj & 0xFF));
   in.push_back((uint8_t)((obj >> 8) & 0xFF));
   in.push_back((uint8_t)((obj >> 16) & 0xFF));
   in.push_back((uint8_t)(gen & 0xFF));
   in.push_back((uint8_t)((gen >> 8) & 0xFF));
-  if (scheme == 4 || scheme == 5) {
-    uint8_t h[32];
-    sha256(in.data(), in.size(), h);
-    memcpy(out, h, 32);
-    pdfcZero(h, sizeof h);
-    *outLen = 32;
-  } else {
-    uint8_t h[16];
-    md5(in.data(), in.size(), h);
-    int keep = lengthBytes + 5;
-    if (keep > 16) keep = 16;
-    if (keep < 1) keep = 1;
-    memcpy(out, h, (size_t)keep);
-    pdfcZero(h, sizeof h);
-    *outLen = (size_t)keep;
+  if (scheme == 3) {
+    /* the sAlT of an AESV2 crypt filter, the RC4 filters never carry it */
+    in.push_back(0x73);
+    in.push_back(0x41);
+    in.push_back(0x6C);
+    in.push_back(0x54);
   }
+  uint8_t h[16];
+  md5(in.data(), in.size(), h);
+  int keep = lengthBytes + 5;
+  if (keep > 16) keep = 16;
+  if (keep < 1) keep = 1;
+  memcpy(out, h, (size_t)keep);
+  pdfcZero(h, sizeof h);
+  *outLen = (size_t)keep;
   if (!in.empty()) pdfcZero(in.data(), in.size());
 }
 
@@ -880,26 +891,19 @@ int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
   return 0;
 }
 
-/* The standard object key first, the raw file key as the PXC v2 R5
-   fallback when the padding refuses an AESV3 stream. */
+/* One stream with the object key of algorithm 3.1. lot 381: the raw
+   file key fallback of the lots 367-380 is gone, the object key of an
+   AESV3 file IS the file key, the second attempt would have decrypted
+   with the very same bytes. */
 int pdfcDecryptAuto(int scheme, int lengthBytes, const uint8_t *fk,
                     size_t fkLen, long obj, long gen, const uint8_t *raw,
                     size_t n, std::vector<uint8_t> &out) {
   uint8_t key[32];
   size_t keyLen = 0;
   pdfcObjectKey(scheme, lengthBytes, fk, fkLen, obj, gen, key, &keyLen);
-  if (pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) {
-    pdfcZero(key, sizeof key);
-    return 1;
-  }
-  if ((scheme == 4 || scheme == 5) && fkLen == 32) {
-    if (pdfcDecryptStream(scheme, fk, fkLen, raw, n, out)) {
-      pdfcZero(key, sizeof key);
-      return 1;
-    }
-  }
+  int ok = pdfcDecryptStream(scheme, key, keyLen, raw, n, out);
   pdfcZero(key, sizeof key);
-  return 0;
+  return ok;
 }
 
 struct PdfcRep {
@@ -1929,13 +1933,15 @@ PDFC_EXPORT int pdfc_check_password(
 
 /* Algorithm 3.1 as an export: the object key of [obj]/[gen] into
    [out] ( capacity [outCap] >= 32 ), 0 on success, -1 on a bad
-   argument. */
+   argument. lot 381: [fkLen] is bounded to 1..32 like the other
+   exports, an AESV3 answer copies the file key as it is. */
 PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
                                 const uint8_t *fk, size_t fkLen, int32_t obj,
                                 int32_t gen, uint8_t *out, size_t outCap) {
   try {
 
     if (!fk || !out || outCap < 32) return -1;
+    if (fkLen == 0 || fkLen > 32) return -1;
     size_t n = 0;
     pdfcObjectKey(scheme, lengthBytes, fk, fkLen, (long)obj, (long)gen, out, &n);
     return n > 0 ? 0 : -1;
@@ -1969,9 +1975,11 @@ PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
   } catch (...) { return -1; }
 }
 
-/* One stream with the object key derived inside ( algorithm 3.1 ) and
-   the PXC v2 R5 fallback on the raw file key: 0 = decrypted ( *fallbackUsed
-   answers which key ), 1 = nothing answered, -1 = bad argument. */
+/* One stream with the object key derived inside ( algorithm 3.1 ):
+   0 = decrypted, 1 = nothing answered, -1 = bad argument. lot 381:
+   *fallbackUsed stays in the signature for the ABI and always reads 0,
+   the raw file key fallback of the lots 367-380 decrypted with the
+   object key of an AESV3 file, which IS that file key. */
 PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
                                          const uint8_t *fk, size_t fkLen,
                                          int32_t obj, int32_t gen,
@@ -1989,14 +1997,10 @@ PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
     size_t keyLen = 0;
     pdfcObjectKey(scheme, lengthBytes, fk, fkLen, (long)obj, (long)gen, key,
                   &keyLen);
-    if (pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) {
-      *fallbackUsed = 0;
-    } else if ((scheme == 4 || scheme == 5) && fkLen == 32 &&
-               pdfcDecryptStream(scheme, fk, fkLen, raw, n, out)) {
-      *fallbackUsed = 1;
-    } else {
-      return 1;
-    }
+    int ok = pdfcDecryptStream(scheme, key, keyLen, raw, n, out);
+    pdfcZero(key, sizeof key);
+    if (!ok) return 1;
+    *fallbackUsed = 0;
     uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
     if (!buf) return -1;
     if (!out.empty()) memcpy(buf, out.data(), out.size());
