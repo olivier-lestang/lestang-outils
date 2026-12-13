@@ -1568,8 +1568,10 @@ static void pdfcKey2a(const uint8_t pw32[32], const uint8_t *o, size_t oLen,
       uint8_t t[16];
       md5(d, (size_t)n, t);
       memcpy(d, t, 16);
+      pdfcZero(t, sizeof t);
     }
   memcpy(out, d, (size_t)n);
+  pdfcZero(d, sizeof d);
   if (!buf.empty()) pdfcZero(buf.data(), buf.size());
 }
 
