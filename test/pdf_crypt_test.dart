@@ -246,6 +246,88 @@ void main() {
           h('0011223344556677'), Uint8List(0));
       expect(out.length, 32);
     });
+
+    test('2.B answers the /U of the fixture ( AES-128, lot 382 )', () {
+      /* the rounds are AES-128-CBC, key K[0..16), IV K[16..32): the
+         lot 369-381 code ran AES-256 and answered
+         566265ce85461e93bcb58d7c9650ce9677180df5f16084ac0cc61f32b376b378 */
+      final out = hash2B('user123'.codeUnits,
+          h('0011223344556677'), Uint8List(0));
+      expect(hex.encode(out),
+          '290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae1');
+      /* the owner side hashes the 48 byte /U as the udata of /O */
+      final o = hash2B('owner456'.codeUnits, h('a1a2a3a4a5a6a7a8'),
+          h('290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae1'
+              '00112233445566778899aabbccddeeff'));
+      expect(hex.encode(o),
+          '4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2');
+    });
+  });
+
+  /* lot 382: /V 6 /R 7 /CFM /AESV4 ( ISO/TS 32003 ). The password
+     algorithms are the R6 ones, so the fixture of the R6 group above
+     answers the same /U, /O, /UE, /OE and /Perms: only the stream
+     cipher changes ( AES-GCM, test/pdf_crypt_stream_test.dart ). */
+  group('R7 ( AES-GCM )', () {
+    final e = info(
+      scheme: CryptScheme.aesGcm,
+      v: 6,
+      r: 7,
+      p: -3392,
+      cfm: 'AESV4',
+      lengthBytes: 32,
+      u: '290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff',
+      o: '4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8',
+      ue: '84d50f1ad2f60732fe137d095a2437b26127671fd7d16710c163521a1e00e22d',
+      oe: 'c00c8a503bfc20c78d3b0cc08e340b44ddee6c7a7529b57f835e639d52883582',
+      perms: '4d58b2d6fa8ee714eae7f6f04cf2eba4',
+    );
+
+    test('the scheme reads V6 / AESV4, and nothing else at V6', () {
+      expect(schemeOf(filter: 'Standard', v: 6, r: 7, cfm: 'AESV4'),
+          CryptScheme.aesGcm);
+      expect(schemeOf(filter: 'Standard', v: 6, r: 7, cfm: 'AESV3'),
+          CryptScheme.unknown);
+      expect(schemeOf(filter: 'Standard', v: 6, r: 6, cfm: 'AESV4'),
+          CryptScheme.unknown);
+      expect(cryptLabelKeyOf(CryptScheme.aesGcm), 'pdf-crypt-aes-gcm');
+    });
+
+    test('an /Encrypt dictionary of V6 / R7 / AESV4 parses', () {
+      const skel = '<< /Filter /Standard /V 6 /R 7 /Length 256 /P -3392 '
+          '/CF << /StdCF << /CFM /AESV4 /Length 32 >> >> /StmF /StdCF /StrF /StdCF '
+          '/U <290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff> '
+          '/O <4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8> '
+          '/UE <84d50f1ad2f60732fe137d095a2437b26127671fd7d16710c163521a1e00e22d> '
+          '/OE <c00c8a503bfc20c78d3b0cc08e340b44ddee6c7a7529b57f835e639d52883582> >>';
+      final parsed = parseEncrypt(
+          'trailer << /Encrypt $skel >>', h('0123456789abcdeffedcba9876543210'));
+      expect(parsed, isNotNull);
+      expect(parsed!.scheme, CryptScheme.aesGcm);
+      expect(parsed.r, 7);
+      expect(parsed.cfm, 'AESV4');
+      expect(parsed.lengthBytes, 32);
+      expect(validateUserPassword(parsed, 'user123'), isTrue);
+    });
+
+    test('the user and owner passwords validate with the R6 algorithms', () {
+      expect(validateUserPassword(e, 'user123'), isTrue);
+      expect(validateUserPassword(e, 'wrong'), isFalse);
+      expect(validateOwnerPassword(e, 'owner456'), isTrue);
+      expect(validateOwnerPassword(e, 'user123'), isFalse);
+    });
+
+    test('the file key unwraps /UE and the /Perms proof decodes', () {
+      final fk = fileKeyOf(e, 'user123');
+      expect(fk, isNotNull);
+      expect(hex.encode(fk!),
+          '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f');
+      expect(hex.encode(fileKeyOf(e, 'owner456')!), hex.encode(fk));
+      final pr = permsOf(e, fk);
+      expect(pr, isNotNull);
+      expect(pr!.p, -3392);
+      expect(pr.encryptMetadata, isTrue);
+    });
   });
 
   group('permissions', () {

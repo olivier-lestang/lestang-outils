@@ -2,11 +2,11 @@
    /Encrypt dictionary of the skeleton ( the structural text, the
    streams stay masked ), the scheme it declares, the validation of
    the user and owner passwords ( algorithm 2.A for R2-R4, the simple
-   SHA-256 of the revision 5 of Acrobat 9, algorithm 2.B for R6 ) and
-   the /Perms proof. The app reads the old schemes ( RC4, AES-128 )
-   in read-only mode, the panel says which scheme wears the file and
-   which permissions the /Perms entry proves. No engine, no IO: the
-   worker hands the skeleton over, the test suite feeds strings.
+   SHA-256 of the revision 5 of Acrobat 9, algorithm 2.B for R6 and
+   R7 ) and the /Perms proof. The app reads the old schemes ( RC4,
+   AES-128 ) in read-only mode, the panel says which scheme wears the
+   file and which permissions the /Perms entry proves. No engine, no
+   IO: the worker hands the skeleton over, the test suite feeds strings.
    The password never lands in a returned map or a log. The
    primitives ( MD5, SHA-256/384/512, RC4, AES-CBC ) come from
    infrastructure/crypt_primitives.dart: the C++ core of the runner
@@ -20,7 +20,10 @@ import 'package:convert/convert.dart';
 import '../infrastructure/crypt_primitives.dart';
 import '../infrastructure/crypt_primitives_native.dart';
 
-/// The scheme of one /Encrypt dictionary.
+/// The scheme of one /Encrypt dictionary. The order is the ABI: the C++
+/// core of the runner reads `CryptScheme.index` ( lot 374 ), so a value
+/// is APPENDED, never inserted ( lot 382: aesGcm, the /V 6 /R 7
+/// /CFM /AESV4 of ISO/TS 32003, takes the index 8 ).
 enum CryptScheme {
   none,
   rc4_40,
@@ -30,6 +33,7 @@ enum CryptScheme {
   aes256R6,
   pubSec,
   unknown,
+  aesGcm,
 }
 
 /// The l10n key of the label of one scheme ( the badge and the panel
@@ -43,6 +47,7 @@ String cryptLabelKeyOf(CryptScheme s) => switch (s) {
       CryptScheme.aes256R6 => 'pdf-crypt-aes-256-r6',
       CryptScheme.pubSec => 'pdf-crypt-pubsec',
       CryptScheme.unknown => 'pdf-crypt-unknown',
+      CryptScheme.aesGcm => 'pdf-crypt-aes-gcm',
     };
 
 /// The padding string of the standard security handler ( R2 to R5 ).
@@ -336,6 +341,13 @@ CryptScheme schemeOf({
       };
     case 5:
       return r <= 5 ? CryptScheme.aes256R5 : CryptScheme.aes256R6;
+    /* lot 382: /V 6 is R7 over the AES-GCM crypt filter ( /CFM /AESV4,
+       ISO/TS 32003 ); every other combination stays unknown rather than
+       guessing a cipher the file does not name */
+    case 6:
+      return cfm.toUpperCase() == 'AESV4'
+          ? (r >= 7 ? CryptScheme.aesGcm : CryptScheme.unknown)
+          : CryptScheme.unknown;
     default:
       return CryptScheme.unknown;
   }
@@ -624,7 +636,10 @@ bool validateUserPasswordDart(EncryptInfo e, String pw) {
       final h = cryptPrimitives
           .sha256([...passwordBytesFor(e, pw), ...e.u.sublist(32, 40)]);
       return _eq(h, e.u.sublist(0, 32));
+    /* lot 382: R7 ( AES-GCM ) validates with the very algorithms of R6,
+       2.B on the validation salt u[32:40] */
     case CryptScheme.aes256R6:
+    case CryptScheme.aesGcm:
       final h = hash2B(passwordBytesFor(e, pw), e.u.sublist(32, 40), const []);
       return _eq(h, e.u.sublist(0, 32));
     default:
@@ -657,6 +672,7 @@ bool validateOwnerPasswordDart(EncryptInfo e, String pw) {
       ]);
       return _eq(h, e.o.sublist(0, 32));
     case CryptScheme.aes256R6:
+    case CryptScheme.aesGcm:
       final h = hash2B(
           passwordBytesFor(e, pw), e.o.sublist(32, 40), e.u.sublist(0, 48));
       return _eq(h, e.o.sublist(0, 32));
@@ -707,7 +723,9 @@ Uint8List? _fileKeyOfOpened(EncryptInfo e, String pw, bool userOk) {
             k, List.filled(16, 0), e.oe.sublist(0, 32));
       }
       return null;
+    /* lot 382: R7 unwraps /UE and /OE with the 2.B keys of R6 */
     case CryptScheme.aes256R6:
+    case CryptScheme.aesGcm:
       if (userOk && e.ue.length >= 32) {
         /* lot 380: the /UE key hashes the U KEY salt alone, the 48 byte
            /U rides only in the /OE derivation ( algorithm 3.8 step 2,

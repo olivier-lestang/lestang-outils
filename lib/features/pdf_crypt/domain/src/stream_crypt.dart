@@ -3,10 +3,10 @@
    AES-CBC / RC4 decryption of one stream, plus the whole-file pass
    that writes a decrypted copy of a sandbox file. lot 381: the per
    object key of algorithm 3.1 is the one the standard writes, the FILE
-   KEY untouched for AESV3 ( R5/R6 ) and MD5( fk || obj || gen || 'sAlT' )
-   for AESV2 ; the 'PXC v2 R5' stream that the lots 367-380 believed
-   out of reach of the standard derivation was this very bug, there is
-   no fallback left. All the
+   KEY untouched for AESV3 ( R5/R6 ) and for AES-GCM ( V6/R7, lot 382 )
+   and MD5( fk || obj || gen || 'sAlT' ) for AESV2 ; the 'PXC v2 R5'
+   stream that the lots 367-380 believed out of reach of the standard
+   derivation was this very bug, there is no fallback left. All the
    arithmetic stays on bytes and small ints ( objNum < 2^24, genNum
    < 2^16 ), so it is exact on every target: native ints wrap at 2^63
    and the web doubles keep 53 bits, both far above what walks here.
@@ -20,6 +20,7 @@ import 'dart:typed_data';
 import '../../infrastructure/crypt_primitives.dart';
 import '../../infrastructure/crypt_primitives_native.dart';
 import '../pdf_crypt.dart';
+import 'gcm.dart';
 
 /// The largest 64-bit signed int: the clamp of the C++ `atol` on an
 /// overflowing run of digits ( lot 377 ).
@@ -35,12 +36,12 @@ int _digitsToInt(String? digits) {
   return int.tryParse(digits) ?? _int64Max;
 }
 
-/// The per-object key ( algorithm 3.1 ): an AESV3 ( R5/R6 ) file answers
-/// its FILE KEY untouched ( 32 bytes ), AESV2 ( R4 ) hashes MD5 of the
-/// file key, the object number ( 3 bytes LE ), the generation number
-/// ( 2 bytes LE ) and the four byte salt 'sAlT', the RC4 filters hash
-/// the same input without the salt, both keeping min( n + 5, 16 ) bytes
-/// ( lot 381 ).
+/// The per-object key ( algorithm 3.1 ): an AESV3 ( R5/R6 ) or AES-GCM
+/// ( V6/R7 ) file answers its FILE KEY untouched ( 32 bytes ), AESV2
+/// ( R4 ) hashes MD5 of the file key, the object number ( 3 bytes LE ),
+/// the generation number ( 2 bytes LE ) and the four byte salt 'sAlT',
+/// the RC4 filters hash the same input without the salt, both keeping
+/// min( n + 5, 16 ) bytes ( lot 381 ).
 Uint8List objectKeyOf(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum) {
   final native = nativeObjectKey();
@@ -57,6 +58,9 @@ Uint8List objectKeyOfDart(
   switch (e.scheme) {
     case CryptScheme.aes256R5:
     case CryptScheme.aes256R6:
+    /* lot 382: the AES-GCM crypt filter ( V6/R7 ) derives no per-object
+       key either, the FILE KEY decrypts the stream */
+    case CryptScheme.aesGcm:
       /* lot 381: algorithm 3.1 lets an AESV3 file use the FILE KEY as
          the object key, no derivation ( the SHA-256 of the lots 367-380
          wrote a key no producer writes, every R5/R6 stream refused and
@@ -118,6 +122,14 @@ Uint8List _unpad(Uint8List d) {
 Uint8List? decryptStreamWithKey(
     EncryptInfo e, Uint8List objKey, Uint8List raw) {
   switch (e.scheme) {
+    case CryptScheme.aesGcm:
+      /* lot 382: IV 12 || ciphertext || tag 16, no padding, and the tag
+         is the only proof the key is the right one ( a wrong file key
+         answers null here instead of a silently wrong clear text ) */
+      if (objKey.length != 32) return null;
+      if (raw.length < 28) return null;
+      return aesGcmDecrypt(objKey, raw.sublist(0, 12),
+          raw.sublist(12, raw.length - 16), raw.sublist(raw.length - 16));
     case CryptScheme.aes256R5:
     case CryptScheme.aes256R6:
     case CryptScheme.aes128:
@@ -193,16 +205,19 @@ bool _opensStream(String raw, int k) {
 /// The offset of the "N G obj" header owning the keyword at [k].
 int _objectStart(String raw, int k) {
   /* the window must START on the digits of the last 'N G obj' before
-     the keyword, the _objRefOf regex reads them from there */
-  final from = k > 2048 ? k - 2048 : 0;
+     the keyword, the _objRefOf regex reads them from there.
+     lot 382: 8 KiB, like the C++ core: a long dictionary ( an
+     annotation, a form XObject ) pushed its own header out of the
+     window and the object read as 0 0 */
+  final from = k > 8192 ? k - 8192 : 0;
   final seg = raw.substring(from, k);
   RegExpMatch? last;
-  for (final m in RegExp(r'\d+\s+\d+\s+obj').allMatches(seg)) {
+  for (final m in RegExp(r'\d+\s+\d+\s+obj\b').allMatches(seg)) {
     last = m;
   }
   if (last != null) return from + last.start;
   final objK = raw.lastIndexOf('obj', k);
-  if (objK >= 0 && k - objK < 4096) return objK;
+  if (objK >= 0 && k - objK < 8192) return objK;
   return from;
 }
 
@@ -211,7 +226,7 @@ int _objectStart(String raw, int k) {
 (int, int) _objRefOf(String raw, int k) {
   final window = raw.substring(_objectStart(raw, k), k);
   RegExpMatch? last;
-  for (final m in RegExp(r'(\d+)\s+(\d+)\s+obj').allMatches(window)) {
+  for (final m in RegExp(r'(\d+)\s+(\d+)\s+obj\b').allMatches(window)) {
     last = m;
   }
   if (last == null) return (0, 0);
@@ -237,12 +252,22 @@ bool _atEndstream(String raw, int j) {
   return raw.startsWith('endstream', j);
 }
 
-/// True for the AES schemes ( the stream body needs a full IV plus
-/// whole blocks ).
-bool _isAesScheme(CryptScheme s) =>
-    s == CryptScheme.aes128 ||
-    s == CryptScheme.aes256R5 ||
-    s == CryptScheme.aes256R6;
+/// The shortest serialized stream of one scheme: an AES-CBC stream
+/// needs its 16 byte IV and one full padding block ( 32 bytes ), an
+/// AES-GCM stream its 12 byte IV and its 16 byte tag ( 28 bytes, the
+/// tag authenticates even an empty content ), an RC4 stream nothing.
+int _minStreamBytes(CryptScheme s) {
+  switch (s) {
+    case CryptScheme.aes128:
+    case CryptScheme.aes256R5:
+    case CryptScheme.aes256R6:
+      return 32;
+    case CryptScheme.aesGcm:
+      return 28;
+    default:
+      return 1;
+  }
+}
 
 /// Blanks the /Encrypt entries of one NON-STREAM segment ( same
 /// width ): the trailer carries them, a decrypted stream content is
@@ -628,7 +653,7 @@ DecryptedPdf decryptPdfBytesDart(
        copied verbatim, never a veto */
     if (streamsArePlain ||
         contentLen == 0 ||
-        (_isAesScheme(e.scheme) && contentLen < 32)) {
+        contentLen < _minStreamBytes(e.scheme)) {
       out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
       pos = contentEnd;
       continue;
