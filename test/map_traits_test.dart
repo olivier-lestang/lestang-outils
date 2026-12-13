@@ -16,7 +16,7 @@ import 'package:lestang_outils/features/maps/map_traits.dart';
 import 'package:lestang_outils/features/maps/map_traits.g.dart' show kTraitRules;
 
 import 'package:lestang_outils/features/maps/transport_lanes.dart'
-    show laneOffsets, lanePath;
+    show LaneRun, lanePath, laneRunsOf;
 
 import 'package:lestang_outils/features/maps/union_palette.dart'
     show euPalette, defaultEuTint;
@@ -134,36 +134,59 @@ void main() {
   });
 
   test('shared transport segments are split into parallel lanes', () {
-    /* two lines sharing exactly the same segment, drawn in both
-       directions: two lane offsets, symmetric around zero */
+    /* the branch of Cergy of the lot 296: two lines that share only a
+       stretch of their whole polyline still split there; the runs
+       partition the points of each line, the factor 0 keeps the
+       centre before and after the shared stretch */
     final a = [
       [0.0, 0.0],
       [0.0, 1.0],
+      [0.0, 2.0],
     ];
     final b = [
+      [1.0, 1.0],
       [0.0, 1.0],
-      [0.0, 0.0],
+      [0.0, 2.0],
+      [2.0, 2.0],
     ];
-    final offsets = laneOffsets([a, b], ['m1', 'm2']);
-    expect(offsets.length, 2);
-    expect(offsets[0], isNot(equals(offsets[1])));
-    expect(offsets[0] + offsets[1], closeTo(0, 1e-9));
+    final runs = laneRunsOf([a, b], ['m8|', 'm9|']);
+    expect(runs.length, 2);
+    /* the first line: the lone stretch keeps the centre, the shared
+       one takes the -0.5 lane ( m8 sorts before m9 ) */
+    expect(runs[0].length, 2);
+    expect(runs[0][0], const LaneRun(0, 2, 0));
+    expect(runs[0][1], const LaneRun(1, 3, -0.5));
+    /* the second line shares its middle stretch, drawn reversed it
+       still signs the same: the lone ends keep the centre */
+    expect(runs[1].length, 3);
+    expect(runs[1][0], const LaneRun(0, 2, 0));
+    expect(runs[1][1], const LaneRun(1, 3, 0.5));
+    expect(runs[1][2], const LaneRun(2, 4, 0));
     /* a single line keeps the centre lane */
-    final solo = laneOffsets([a], ['m1']);
-    expect(solo[0], closeTo(0, 1e-9));
-    /* two different segments do not share a lane */
+    final solo = laneRunsOf([a], ['m1|']);
+    expect(solo[0].length, 1);
+    expect(solo[0][0], const LaneRun(0, 3, 0));
+    /* two lines of the same label never offset one another */
     final c = [
       [5.0, 5.0],
       [6.0, 6.0],
     ];
-    final mixed = laneOffsets([a, c], ['m1', 'm1']);
-    expect(mixed[0], closeTo(0, 1e-9));
-    expect(mixed[1], closeTo(0, 1e-9));
-    /* three shared segments: ranks -1, 0, +1 by label order */
-    final trio = laneOffsets([a, b, a], ['m2', 'm1', 'm3']);
-    expect(trio[0], closeTo(0, 1e-9));
-    expect(trio[1], closeTo(-1, 1e-9));
-    expect(trio[2], closeTo(1, 1e-9));
+    final mixed = laneRunsOf([a, c], ['m1|', 'm1|']);
+    expect(mixed[0][0].factor, closeTo(0, 1e-9));
+    expect(mixed[1][0].factor, closeTo(0, 1e-9));
+    /* three lines sharing the same segment: ranks -1, 0, +1 by label
+       order, the middle label keeps the centre of the three lanes */
+    final c2 = [
+      [9.0, 9.0],
+      [0.0, 1.0],
+      [0.0, 2.0],
+      [8.0, 8.0],
+    ];
+    final trio = laneRunsOf([a, b, c2], ['m2|', 'm1|', 'm3|']);
+    expect(trio[0].length, 1);
+    expect(trio[0][0], const LaneRun(0, 3, 0));
+    expect(trio[1][1].factor, closeTo(-1, 1e-9));
+    expect(trio[2][1].factor, closeTo(1, 1e-9));
   });
 
   test('lanePath shifts a shared segment perpendicularly', () {
