@@ -211,8 +211,7 @@ void main() {
       '99999999999999999999999999',
       '%%EOF',
       '',
-    ].join('
-');
+    ].join('\n');
     final bytes = Uint8List.fromList(utf8.encode(pdf));
     expect(() => decryptPdfBytesDart(e, fk, bytes), returnsNormally);
   });
