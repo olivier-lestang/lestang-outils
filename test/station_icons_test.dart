@@ -6,11 +6,13 @@ import 'package:lestang_outils/features/maps/station_icons.dart';
 void main() {
   test('stationIconKey reads the line codes of the info field', () {
     expect(stationIconKey('m1', true), 'metro');
-    expect(stationIconKey('m1,m2', true), 'metro');
+    // two lines of the same family own the transfer ring as well
+    expect(stationIconKey('m1,m2', true), 'metro-transfer');
+    expect(stationIconKey('m1,m2,m3', true), 'metro-transfer');
     expect(stationIconKey('rera', true), 'transilien');
     expect(stationIconKey('xren', true), 'tramway');
     expect(stationIconKey('wroum', true), 'metro');
-    // a station served by two families gets the transfer variant
+    // a station served by two families gets the transfer variant too
     expect(stationIconKey('m1,rA', true), 'metro-transfer');
     expect(stationIconKey('t4,xren', true), 'transilien-transfer');
     // cable and funicular walk under the "others" button, no transfer

@@ -124,7 +124,7 @@ const overseasFrames = <String, Rect>{
 /* European Union: same units as France */
 MapSettings unionSettings(bool light) => MapSettings(
       /* lot 293: same table as the France card; the painter keeps its
-         LOD switch on the membres-* / autres-* keys */
+         LOD switch on the members-* / others-* keys */
       layersFromRules('european-union', light),
       {
         'capitals': PointStyle(
@@ -459,6 +459,8 @@ class MapPainter extends CustomPainter {
   final Map<String, String>
       worldConflicts; // the choices of the disputed borders menu
   final bool worldBorders; // solid border stroke lit or unlit
+  final bool euMembers; // the member states group lit or unlit ( lot 295 )
+  final bool euOthers; // the other states group lit or unlit ( lot 295 )
   final double center; // center meridian, like the dialog of the web
 
   MapPainter(this.map, this.layers, this.points, this.settings,
@@ -472,6 +474,8 @@ class MapPainter extends CustomPainter {
       this.worldEqualEarth = true,
       this.worldConflicts = const <String, String>{},
       this.worldBorders = true,
+      this.euMembers = true,
+      this.euOthers = true,
       this.center = 0})
       : super(repaint: transformation);
 
@@ -492,6 +496,8 @@ class MapPainter extends CustomPainter {
       old.worldTz != worldTz ||
       old.worldEqualEarth != worldEqualEarth ||
       old.worldBorders != worldBorders ||
+      old.euMembers != euMembers ||
+      old.euOthers != euOthers ||
       old.center != center ||
       old.layers.length != layers.length ||
       old.points.length != points.length ||
@@ -555,7 +561,7 @@ class MapPainter extends CustomPainter {
          rings; the three scales of the Union build their tinted
          paths side by side, the painter picks its scale
          ( lot 176 ) */
-      if (map == 'european-union' && e.key.startsWith('membres-')) {
+      if (map == 'european-union' && e.key.startsWith('members-')) {
         /* one pastel tint per member state, like the web */
         geo.tints[e.key] = [
           for (final f in layer.features)
@@ -1102,11 +1108,20 @@ class MapPainter extends CustomPainter {
       if (layer == null) continue;
       final st = e.value;
       if (map == 'european-union' &&
-          (e.key.startsWith('membres-') || e.key.startsWith('autres-')) &&
+          (e.key.startsWith('members-') || e.key.startsWith('others-')) &&
           !e.key.endsWith('-$unionScale')) {
         continue;
       }
-      if (map == 'european-union' && e.key.startsWith('membres-')) {
+      /* lot 295: the country borders stay on the card when their
+         button sleeps: the stroke alone answers the switch at 2.2
+         screen pixels, the tint and the fill of the states never
+         draw without their group */
+      if (map == 'european-union' &&
+          ((e.key.startsWith('members-') && !euMembers) ||
+              (e.key.startsWith('others-') && !euOthers))) {
+        continue;
+      }
+      if (map == 'european-union' && e.key.startsWith('members-')) {
         /* one pastel tint per member state, like the web */
         final tinted = geo.tints[e.key] ?? const <Path>[];
         for (var i = 0; i < layer.features.length && i < tinted.length; i++) {
@@ -1147,11 +1162,30 @@ class MapPainter extends CustomPainter {
       if (layer == null) continue;
       final st = e.value;
       if (map == 'european-union' &&
-          (e.key.startsWith('membres-') || e.key.startsWith('autres-')) &&
+          (e.key.startsWith('members-') || e.key.startsWith('others-')) &&
           !e.key.endsWith('-$unionScale')) {
         continue;
       }
       if (st.color.alpha == 0 && st.width == 0) continue;
+      /* lot 295: the outline of the states stays on the card when
+         their button sleeps: a plain stroke of 2.2 screen pixels,
+         the colour of the rule, no dashes; the tinted drawing of
+         the group lit answers the button as before */
+      if (map == 'european-union' &&
+          ((e.key.startsWith('members-') && !euMembers) ||
+              (e.key.startsWith('others-') && !euOthers))) {
+        final p0 = _visibleStroke(e.key, visible);
+        if (p0 != null) {
+          canvas.drawPath(
+              p0,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..color = st.color
+                ..strokeWidth = 2.2 / zoom
+                ..isAntiAlias = true);
+        }
+        continue;
+      }
       /* lot 293: one gate per stroke, read from the table: the layer
          draws only when the bar reads gateKm or less ( the communes,
          the borrowed French networks and the public transports each
@@ -1665,6 +1699,7 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _transformation = TransformationController();
+  Size? _lastCanvasSize; // the canvas of the last frame ( lot 295 )
   Map<String, db.GeoLayer>? _layers;
   Map<String, List<db.NamedPoint>>? _points;
   DateTime _time = DateTime.now();
@@ -1732,13 +1767,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'stations',
       'paris-stations'
     ],
+    /* lot 295: the road signs left the card, their points never
+       load again */
     'european-union': [
       'capitals',
       'cities',
-      'lgv-stations',
-      'refs-aut',
-      'refs-rn',
-      'refs-rd'
+      'lgv-stations'
     ],
     'world': worldPoints,
   };
@@ -1841,6 +1875,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final pts = <String, List<db.NamedPoint>>{
       for (var i = 0; i < pointNames.length; i++) pointNames[i]: loadedPoints[i]
     };
+    if (widget.map == 'france') {
+      /* lot 295: the precise OSM gel of the world card replaces the
+         coarse line of the embedded base: the drawn track crosses
+         its stations again ( Lorraine TGV sat eight kilometres
+         away from its line ), the bar of the France card gates it
+         as before */
+      layers['lgv'] = await db.layer('world', 'lgv');
+    }
     final groups = await readVisibility(widget.map);
     var style = _worldStyle;
     var center = _worldCenter;
@@ -2694,9 +2736,20 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      click of their chips and the buttons changed nothing */
   Map<String, db.GeoLayer> _painterLayers() {
     final shown = _visibleLayers();
-    if (widget.map != 'world') return shown;
-    final borders = _layers?['borders'];
-    if (borders != null) shown['borders'] = borders;
+    if (widget.map == 'world') {
+      final borders = _layers?['borders'];
+      if (borders != null) shown['borders'] = borders;
+    }
+    /* lot 295: the states of the Union keep their outline when their
+       buttons sleep: the painter draws the plain stroke of 2.2
+       pixels, the tinted group lit draws as before */
+    if (widget.map == 'european-union') {
+      _layers?.forEach((key, layer) {
+        if (key.startsWith('members-') || key.startsWith('others-')) {
+          shown[key] = layer;
+        }
+      });
+    }
     return shown;
   }
 
@@ -2793,6 +2846,34 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       ..translate(c.dx, c.dy)
       ..scale(s)
       ..translate(-c.dx, -c.dy);
+  }
+
+  /* lot 295: the window resized, the fit of the map moved with it:
+     the point of the plane under the eye stays under the eye, the
+     matrix re-anchors on the new fit instead of letting the drawing
+     drift to a corner; the set of the controller waits for the end
+     of the frame, the build never mutates it in flight */
+  void _reanchor(Size oldSize, Size newSize, Rect b) {
+    if (!mounted) return;
+    final oldFit = mapFit(b, oldSize);
+    final newFit = mapFit(b, newSize);
+    final ratio = oldFit.scale / newFit.scale;
+    if (ratio == 1.0 && oldFit.dx == newFit.dx && oldFit.dy == newFit.dy) {
+      return;
+    }
+    final m = _transformation.value;
+    final s0 = m.getMaxScaleOnAxis();
+    final t0 = m.getTranslation();
+    final s1 = (s0 * ratio).clamp(0.8, 200.0);
+    /* screen = s * ( fit * point ) + t: the scale eats the ratio of
+       the two fits, the translation keeps the origin of the plane
+       under the same pixel */
+    final next = Matrix4.identity()
+      ..setEntry(0, 0, s1)
+      ..setEntry(1, 1, s1)
+      ..setEntry(0, 3, s0 * oldFit.dx + t0.x - s1 * newFit.dx)
+      ..setEntry(1, 3, s0 * oldFit.dy + t0.y - s1 * newFit.dy);
+    setState(() => _transformation.value = next);
   }
 
   /* the scale bar and the zoom level, bottom right of the three
@@ -3071,6 +3152,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         child: LayoutBuilder(builder: (context, constraints) {
           final h = constraints.maxWidth /
               (widget.map == 'world' ? (_equalEarth ? eeAspect : 2.0) : 1.6);
+          /* lot 295: a resize of the window changes the fit of the
+             map: the frame ends, then the matrix re-anchors on the
+             new fit so the zoomed view stays under the eye */
+          final canvasSize = Size(constraints.maxWidth, h);
+          final previousSize = _lastCanvasSize;
+          if (previousSize != null &&
+              (previousSize.width != canvasSize.width ||
+                  previousSize.height != canvasSize.height)) {
+            WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _reanchor(previousSize, canvasSize, settings.bounds));
+          }
+          _lastCanvasSize = canvasSize;
           return Stack(children: [
             Positioned.fill(
                 child: ClipRRect(
@@ -3123,6 +3216,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       worldEqualEarth: _equalEarth,
                       worldConflicts: _conflicts,
                       worldBorders: _groups['borders'] ?? true,
+                      euMembers: _groups['members'] ?? true,
+                      euOthers: _groups['others'] ?? true,
                       center: _worldCenter),
                   ),
                   ),

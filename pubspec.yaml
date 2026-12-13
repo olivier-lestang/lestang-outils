@@ -1,7 +1,7 @@
 name: lestang_outils
 description: Lestang Outils, multiplateformes, conjugaisons et cartes au quotidien. MIT.
 publish_to: 'none'
-version: 1.7.26+294
+version: 1.7.26+295
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -67,4 +67,3 @@ flutter:
     - assets/ocr/
     # lot 294: the station icons are vector svg assets, rendered by station_icons.dart
     - tools/maps/station-icons/
-

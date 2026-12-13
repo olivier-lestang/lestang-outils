@@ -81,20 +81,27 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'regions': CardGroup('grp-regions', layers: ['regions']),
     'departments': CardGroup('grp-departments',
         layers: ['departments']),
-    'municipalities': CardGroup('grp-cities', layers: ['municipalities']),
+    /* lot 295: one Cities button holds the outlines of the towns and
+       their names, the two buttons of before melt into one; the
+       lakes answer one button as well, its title tells the detailed
+       level */
+    'cities': CardGroup('grp-cities',
+        layers: ['municipalities'], points: ['cities']),
+    'capitals': CardGroup('grp-capitals', points: ['capitals']),
     'eez': CardGroup('grp-eez', layers: ['eez']),
-    'lakes': CardGroup('grp-lakes', layers: ['lakes']),
-    'fine-lakes': CardGroup('grp-lakes-detailed', layers: ['fine-lakes']),
     'rivers': CardGroup('grp-rivers',
         layers: ['rivers', 'main-rivers', 'fr-rivers']),
+    'fine-lakes': CardGroup('grp-lakes-detailed',
+        layers: ['lakes', 'fine-lakes']),
     /* the French networks join their neighbours ( lot 169 ): the
        autoroutes, the nationales and the departementales of France
        borrow the France card, the borrowed roads wait for the
        approach of the scale like the outlines of the towns */
+    'motorways': CardGroup('grp-motorways', layers: ['fr-motorways']),
+    'national-roads': CardGroup('grp-national-roads',
+        layers: ['fr-national-roads']),
     'departmental-roads': CardGroup('grp-departmental-roads',
         layers: ['raw-neighbour-roads', 'fr-departmental-roads']),
-    'motorways': CardGroup('grp-motorways', layers: ['fr-motorways']),
-    'national-roads': CardGroup('grp-national-roads', layers: ['fr-national-roads']),
     'lgv': CardGroup('grp-high-speed-lines',
         layers: ['lgv'], points: ['lgv-stations']),
     /* the metro of Paris on the Union card: the lines and the
@@ -104,10 +111,6 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'metro': CardGroup('grp-metro',
         layers: ['paris', 'city-transports'],
         points: ['stations', 'paris-stations']),
-    'capitals': CardGroup('grp-capitals', points: ['capitals']),
-    'cities': CardGroup('grp-cities', points: ['cities']),
-    'panonceaux': CardGroup('grp-road-signs',
-        points: ['refs-aut', 'refs-rn', 'refs-rd']),
   },
   'world': {
     'nuit': CardGroup('grp-night'),
@@ -164,7 +167,7 @@ const worldCenters = <WorldCenter>[
    states and the waters first, the roads then, the transports last */
 const cardGroupBreaks = <String, Set<String>>{
   'france': {'eez', 'departmental-roads'},
-  'european-union': {'others', 'regions', 'eez', 'departmental-roads', 'lgv'},
+  'european-union': {'regions', 'motorways', 'lgv'},
   /* the world breaks before its cities: the styles and the border
      stay on the first line, the cities, their clocks, the rivers
      and the high-speed lines take the second one */
@@ -234,12 +237,8 @@ Future<Map<String, bool>> readVisibility(String map) async {
   if (map == 'world' && !p.containsKey('visibilite-world-clocks')) {
     m['horloges'] = false;
   }
-  /* the fine lakes stay off until they are lit: the coarse level shows
-     the great lakes of the Union, the fine one adds the small ones,
-     the weak machines keep their first paint short */
-  if (map == 'european-union' && !p.containsKey('visibilite-european-union-fine-lakes')) {
-    m['fine-lakes'] = false;
-  }
+  /* lot 295: the merged lakes group answers its button alone, the
+     saved off value of the old fine-lakes button keeps its word */
   return m;
 }
 

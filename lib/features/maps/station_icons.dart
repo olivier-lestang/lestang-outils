@@ -61,8 +61,9 @@ const Set<String> _transferTypes = <String>{'metro', 'transilien', 'tramway'};
 /// The icon key of a station from the codes of its lines: the info field,
 /// comma separated, each code stops at the pipe. Priority metro >
 /// transilien > tramway > cable > funicular; a station served by at
-/// least two distinct families gets the transfer variant when its type
-/// owns one. Inside "others", a code starting with 'f' is a funicular,
+/// least two distinct lines gets the transfer variant when its type
+/// owns one ( two families or two lines of the same one: Republique
+/// and Chatelet own the ring as much as a RER crossing ). Inside "others", a code starting with 'f' is a funicular,
 /// the rest walks with the cables. Returns null when there is no code
 /// (the painter then falls back on the plain dot).
 String? stationIconKey(String info, bool light) {
@@ -75,11 +76,13 @@ String? stationIconKey(String info, bool light) {
   };
   String? best;
   final families = <String>{};
+  final codes = <String>{};
   for (final raw in info.split(',')) {
     var code = raw.trim();
     final k = code.indexOf('|');
     if (k >= 0) code = code.substring(0, k);
     if (code.isEmpty) continue;
+    codes.add(code.toLowerCase());
     var family = transportGroupOf(code);
     if (family == 'others') {
       family = code.toLowerCase().startsWith('f') ? 'funicular' : 'cable';
@@ -89,7 +92,7 @@ String? stationIconKey(String info, bool light) {
   }
   if (best == null) return null;
   var key = best;
-  if (families.length >= 2 && _transferTypes.contains(best)) key += '-transfer';
+  if (codes.length >= 2 && _transferTypes.contains(best)) key += '-transfer';
   if (!light) key += '-dark';
   return key;
 }
