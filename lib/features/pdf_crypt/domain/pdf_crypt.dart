@@ -117,6 +117,17 @@ class EncryptInfo {
   /// IS encrypted, only the dictionary could not be read.
   final bool dictResolved;
 
+  /// The byte length /U and /O must carry for [r]: 32 before R5, 48
+  /// from R5 on ( the validation and key salts ride at offsets 32..48 ).
+  int get requiredEntryLength => r >= 5 ? 48 : 32;
+
+  /// True when /U and /O are long enough for [r] ( lot 377 ): the
+  /// R5/R6 paths read them up to offset 48, and the C++ core refuses a
+  /// short entry the same way ( uuLen <= uLen ) instead of reading out
+  /// of bounds.
+  bool get hasWellFormedEntries =>
+      u.length >= requiredEntryLength && o.length >= requiredEntryLength;
+
   Map<String, dynamic> toMap() => {
         'filter': filter,
         'v': v,
@@ -248,6 +259,8 @@ int clampLengthBytes(int v, int lengthBytes) {
   return lengthBytes;
 }
 
+/// Parses one /Encrypt dictionary map into an [EncryptInfo], null
+/// when the map is not a dictionary.
 EncryptInfo? _encryptInfoOf(Map<String, dynamic> d, Uint8List id0) {
   int asInt(String k, [int def = 0]) => d[k] is int
       ? d[k] as int
@@ -328,6 +341,7 @@ CryptScheme schemeOf({
   }
 }
 
+/// The same entry with the detected [CryptScheme] filled in.
 EncryptInfo _withScheme(EncryptInfo e) => EncryptInfo(
       filter: e.filter,
       v: e.v,
@@ -452,6 +466,8 @@ Uint8List _rawPw(String pw) {
   return Uint8List.fromList(raw.length > 127 ? raw.sublist(0, 127) : raw);
 }
 
+/// The 4 little-endian bytes of the 32-bit [p] ( /P rides in the key
+/// derivation ).
 List<int> _int32LE(int p) {
   final v = p & 0xFFFFFFFF;
   return [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
@@ -546,9 +562,11 @@ Uint8List hash2B(List<int> pw, List<int> salt, List<int> udata) {
 }
 
 /// Validates the user password against /U ( algorithm 2.A for R2-R4,
-/// the simple SHA-256 of R5, algorithm 2.B for R6 ).
+/// the simple SHA-256 of R5, algorithm 2.B for R6 ). A /U or /O too
+/// short for the revision refuses here ( lot 377 ), exactly like the
+/// C++ core, instead of throwing a RangeError on the salt reads.
 bool validateUserPasswordDart(EncryptInfo e, String pw) {
-  if (e.u.length < 32) return false;
+  if (!e.hasWellFormedEntries) return false;
   switch (e.scheme) {
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
@@ -573,9 +591,11 @@ bool validateUserPasswordDart(EncryptInfo e, String pw) {
 }
 
 /// Validates the owner password against /O ( the /U entry rides
-/// along as auxiliary data from R5 ).
+/// along as auxiliary data from R5 ). A /U or /O too short for the
+/// revision refuses here ( lot 377 ), like the C++ core, instead of
+/// throwing a RangeError on the salt reads.
 bool validateOwnerPasswordDart(EncryptInfo e, String pw) {
-  if (e.o.length < 32) return false;
+  if (!e.hasWellFormedEntries) return false;
   switch (e.scheme) {
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
@@ -602,9 +622,12 @@ bool validateOwnerPasswordDart(EncryptInfo e, String pw) {
 /// The file encryption key when [pw] validates ( user or owner
 /// password ), null otherwise. Never returns the password.
 /// The file key once [pw] is known to open [e] ( the user side when
-/// [userOk], the owner side otherwise ): pure Dart twin, the wrapper
-/// routes on the C++ core when its symbols resolve.
+/// The file key of an opened file ( the user side when [userOk], the
+/// owner side otherwise ): pure Dart twin, the wrapper routes on the
+/// C++ core when its symbols resolve. A /U or /O too short for the
+/// revision answers null here ( lot 377 ), like the C++ core does.
 Uint8List? _fileKeyOfOpened(EncryptInfo e, String pw, bool userOk) {
+  if (!e.hasWellFormedEntries) return null;
   switch (e.scheme) {
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
@@ -849,6 +872,7 @@ Map<String, dynamic>? cryptReportOf(String skeleton, [String? password]) {
  *  The small dictionary parser of the skeleton.                   *
  * ---------------------------------------------------------------- */
 
+/// True for a PDF whitespace byte.
 bool _isWs(int c) =>
     c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
 
@@ -872,6 +896,7 @@ Map<String, dynamic>? _dictOfObject(String s, String n, String g) {
   return null;
 }
 
+/// True for an ASCII digit.
 bool _isDigit(int c) => c >= 48 && c <= 57;
 
 /// A bounded recursive descent over the skeleton: dictionaries,
@@ -1093,6 +1118,7 @@ class _Parser {
   }
 }
 
+/// True for a PDF delimiter byte.
 bool _isDelim(int c) =>
     _isWs(c) ||
     c == 40 ||
@@ -1104,6 +1130,7 @@ bool _isDelim(int c) =>
     c == 47 ||
     c == 37;
 
+/// Equality of two byte lists, length included ( the password compare ).
 bool _eq(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
