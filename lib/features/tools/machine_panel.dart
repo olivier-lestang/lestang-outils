@@ -20,6 +20,7 @@ import 'package:lestang_outils/core/power.dart';
 import 'package:lestang_outils/core/security_log.dart'
     show securityLogPath;
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/shared/dialogs/dialogs.dart' show showSharedMessage;
 import 'package:lestang_outils/render_worker/render_stats.dart';
 
 /// The machine panel of the settings screen.
@@ -89,25 +90,17 @@ class _MachinePanelState extends State<MachinePanel> {
       }
     }
     if (!mounted) return;
-    await showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-                title: Text(_t('machine-log')),
-                content: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                        maxHeight: 320, minWidth: 280),
-                    child: SingleChildScrollView(
-                        child: SelectableText(
-                            text.isEmpty
-                                ? _t('machine-log-empty')
-                                : text,
-                            style: const TextStyle(
-                                fontSize: kFsLabel)))),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(_t('pdf-default-close'))),
-                ]));
+    await showSharedMessage(
+      context,
+      Translator(widget.language),
+      title: _t('machine-log'),
+      content: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 320, minWidth: 280),
+          child: SingleChildScrollView(
+              child: SelectableText(
+                  text.isEmpty ? _t('machine-log-empty') : text,
+                  style: const TextStyle(fontSize: kFsLabel)))),
+    );
   }
 
   Widget _row(String label, String value) => Padding(

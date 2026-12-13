@@ -18,6 +18,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart' show registerPdfReader;
 import 'package:lestang_outils/core/power.dart' show kEnergySaverPref;
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/shared/dialogs/dialogs.dart' show showSharedMessage;
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 
 import 'machine_panel.dart';
@@ -140,16 +141,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : state == PdfDefaultState.notDefault
             ? t('pdf-default-ko')
             : t('pdf-default-unknown');
-    await showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-                title: Text(t('pdf-default-section')),
-                content: Text(msg),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(t('pdf-default-close'))),
-                ]));
+    await showSharedMessage(
+      context,
+      t,
+      title: t('pdf-default-section'),
+      message: msg,
+    );
   }
 
   /* lot 185: the Run key of the current user carries the command of

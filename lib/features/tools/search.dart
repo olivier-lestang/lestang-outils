@@ -15,6 +15,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:lestang_outils/shared/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/search_bar.dart';
+import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/shared/palette.dart' show kDialogBarrier;
 import 'package:lestang_outils/features/tools/shortcuts.dart' show normalizeUrl;
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/core/url_policy.dart' show schemeAllowed;
@@ -261,6 +263,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _openSettings() async {
     final saved = await showDialog<(List<String>, List<CustomEngine>)?>(
       context: context,
+      barrierColor: kDialogBarrier,
       builder: (context) => _SearchSettingsDialog(
         translator: widget.translator,
         slots: List.of(_slots ?? []),
@@ -482,6 +485,8 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
   Widget build(BuildContext context) {
     final t = widget.translator;
     return AlertDialog(
+      titlePadding: kDialogTitlePadding,
+      contentPadding: kDialogContentPadding,
       title: Text(t('settings-search')),
       content: SizedBox(
         width: 460,

@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import 'package:lestang_outils/core/style.dart'
+import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
     show kFsBody, kFsLabel, kUserTextFallbackFamilies;
 
 import 'diagnostics_model.dart';
@@ -39,6 +40,8 @@ class DiagnosticsDialog extends StatelessWidget {
       debugPrint('lot 224 diagnostics\n${formatDiagnostics(snapshot, t)}');
     }
     return AlertDialog(
+      titlePadding: kDialogTitlePadding,
+      contentPadding: kDialogContentPadding,
       title: Text(t('pdf-diag-title')),
       content: SizedBox(
         width: 480,
