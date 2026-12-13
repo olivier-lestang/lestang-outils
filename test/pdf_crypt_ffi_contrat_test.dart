@@ -34,6 +34,22 @@ typedef _U2aD = int Function(ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, int
 typedef _DecOC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Pointer<ffi.Uint8>, ffi.Size);
 typedef _DecOD = int Function(ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>, int, int, ffi.Pointer<ffi.Uint8>, int);
 
+/* int pdfc_decrypt_stream(scheme, key, keyLen, raw, n, outBuf, outLen) */
+typedef _DecStreamC = ffi.Int32 Function(ffi.Int32, ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>, ffi.Pointer<ffi.UintPtr>);
+typedef _DecStreamD = int Function(int, ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>);
+
+/* int pdfc_hash_2b(pw, pwLen, salt, udata, udataLen, out32) */
+typedef _Hash2bC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>);
+typedef _Hash2bD = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>);
+
 EncryptInfo encOfLen(CryptScheme s, int lengthBytes) => EncryptInfo(
       filter: 'Standard',
       v: (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 5 : 2,
@@ -248,5 +264,48 @@ void main() {
       malloc.free(outP);
       malloc.free(lenP);
     }
+  });
+
+  test('lot 379: keyLen above 32 answers -1, a 200-byte password hashes as its head', () {
+    if (nativeObjectKey() == null) return; /* the CI runner has no native symbols */
+    final lib = ffi.DynamicLibrary.process();
+    final dec =
+        lib.lookupFunction<_DecStreamC, _DecStreamD>('pdfc_decrypt_stream');
+    final h2b = lib.lookupFunction<_Hash2bC, _Hash2bD>('pdfc_hash_2b');
+    final keyP = malloc<ffi.Uint8>(40);
+    final rawP = malloc<ffi.Uint8>(32);
+    final outP = malloc<ffi.Pointer<ffi.Uint8>>();
+    final lenP = malloc<ffi.UintPtr>();
+    final pwP = malloc<ffi.Uint8>(200);
+    final saltP = malloc<ffi.Uint8>(8);
+    final h1 = malloc<ffi.Uint8>(32);
+    final h2 = malloc<ffi.Uint8>(32);
+    try {
+      expect(dec(2, keyP, 33, rawP, 32, outP, lenP), -1,
+          reason: 'keyLen 33 must answer -1, never read past the key');
+      for (var i = 0; i < 200; i++) {
+        pwP[i] = 65;
+      }
+      for (var i = 0; i < 8; i++) {
+        saltP[i] = i;
+      }
+      expect(h2b(pwP, 200, saltP, ffi.nullptr, 0, h1), 0);
+      expect(h2b(pwP, 127, saltP, ffi.nullptr, 0, h2), 0);
+      expect(h1.asTypedList(32), h2.asTypedList(32),
+          reason: 'the 200-byte password must hash as its 127-byte head');
+    } finally {
+      for (final p in [keyP, rawP, pwP, saltP, h1, h2]) {
+        malloc.free(p);
+      }
+      malloc.free(outP);
+      malloc.free(lenP);
+    }
+  });
+
+  test('lot 379: hash2B clamps the password to 127 bytes like the C++ core', () {
+    final salt = Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8]);
+    final long = List<int>.filled(200, 65);
+    final head = List<int>.filled(127, 65);
+    expect(hash2B(long, salt, const []), hash2B(head, salt, const []));
   });
 }

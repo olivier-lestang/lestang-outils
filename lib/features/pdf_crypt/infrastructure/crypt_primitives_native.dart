@@ -6,7 +6,9 @@
    null when a symbol is absent ( the CI runner, the web target ): the
    caller then falls back on the pure Dart twins. No allocation crosses
    the boundary: every call hands its input and output buffers, the
-   malloc of package:ffi carries them.
+   malloc of package:ffi carries them ( lot 379: malloc answers a
+   non-null pointer or throws OutOfMemoryError, so a failed allocation
+   never reaches the C side as a null buffer ).
    SPDX-License-Identifier: MIT. */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data';
