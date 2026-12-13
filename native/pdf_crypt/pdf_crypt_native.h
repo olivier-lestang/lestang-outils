@@ -18,6 +18,19 @@
    ( strtoll, not the 32-bit long of Windows ). RC4 and CBC carry no
    authentication: that weakness is the PDF format's, not the code's,
    the /Perms 'adb' mark is what detects a wrong key.
+   Lot 380: the password bytes are the CALLER's encoding of the
+   revision ( 32 padded PDFDocEncoding bytes for R2-R5, the UTF-8 of
+   the SASLprep form for R6, at most 127 ), the fresh xref of the
+   whole-file pass writes 64-bit offsets with the generation clamped to
+   0..65535 and vetoes itself rather than write a row past ten digits,
+   the AES-CBC data blocks are wiped like the key schedules, and the
+   file key of an AES-256 file is derived with the salts of the
+   standard: the /UE key of R6 hashes the U KEY salt alone ( the 48
+   byte /U is the udata of the /OE derivation only ) and the /OE key of
+   R5 hashes the O KEY salt o[40..48], not the validation salt o[32..40]
+   ( algorithms 3.8 and 3.9, the qpdf formula; the lot 369 lines pinned
+   the two wrong salts on vectors regenerated from the same code, so
+   every real file answered a wrong file key ).
    SPDX-License-Identifier: MIT. */
 #ifndef LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
 #define LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
@@ -131,7 +144,12 @@ PDFC_EXPORT int pdfc_decrypt_o(const uint8_t *ok, size_t okLen,
 
 /* The whole password check: *userOk / *ownerOk answer which side
    [pw] opens, *fileKey / *fileKeyLen answer the file key ( 0 length
-   when nothing opens ). The password never leaves the call. */
+   when nothing opens ). The password never leaves the call. [pw]
+   carries the bytes of the revision, already encoded by the caller
+   ( lot 380 ): 32 padded PDFDocEncoding bytes for R2-R5, the UTF-8 of
+   the SASLprep form for R6. This core only pads and truncates, it
+   never re-encodes, so a caller that hands the wrong form validates
+   nothing. */
 PDFC_EXPORT int pdfc_check_password(
     int scheme, int r, int lengthBytes, int32_t p, int encryptMetadata,
     const uint8_t *u, size_t uLen, const uint8_t *o, size_t oLen,

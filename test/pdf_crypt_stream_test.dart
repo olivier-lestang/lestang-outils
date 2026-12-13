@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
+import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart';
 
 Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
@@ -415,6 +416,59 @@ void main() {
       final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
       expect(r.allStreamsClear, isFalse);
       expect(r.bytes, pdf); /* the ORIGINAL bytes come back */
+    });
+
+    test('S16: a /Length of 1000..1016 keeps its width, a giant /Gen clamps', () {
+      final e = info(CryptScheme.aes256R6, 32);
+      final fk = h(fkV3);
+      final objKey = objectKeyOf(e, fk, 12, 0);
+      final iv = Uint8List.fromList(List<int>.generate(16, (i) => 0xA0 + i));
+      final plain =
+          Uint8List.fromList(List<int>.generate(976, (i) => 65 + (i % 26)));
+      /* PKCS#7 of a full block: 976 + 16 = 992 bytes of ciphertext, so
+         the stream is 16 + 992 = 1008 bytes and /Length wears 4 digits
+         while the decrypted content wears 3 ( the pad of the lot 372
+         rewrite was broken exactly there ) */
+      final ct = cryptPrimitives.aesCbcEncrypt(
+          objKey, iv, [...plain, ...List.filled(16, 16)]);
+      final stream = Uint8List.fromList([...iv, ...ct]);
+      expect(stream.length, 1008);
+      const head = '%PDF-1.7\n'
+          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 1008 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          '4 999999 obj\n<< /Type /X >>\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
+          'startxref\n999\n%%EOF\n';
+      final pdf = Uint8List.fromList(
+          [...latin1.encode(head), ...stream, ...latin1.encode(tail)]);
+      final r = decryptPdfBytesDart(e, fk, pdf);
+      expect(r.allStreamsClear, isTrue);
+      final out = latin1.decode(r.bytes);
+      /* the content reads in the clear */
+      expect(out.contains(latin1.decode(plain)), isTrue);
+      /* the token keeps its 12 bytes: '/Length' + 2 spaces + '976', the
+         lot 372 line wrote '/Length @@{ * pad}976' ( 9 bytes too long ) */
+      expect(out.contains('/Length  976'), isTrue);
+      expect(out.contains('@@'), isFalse);
+      expect(out.contains('/Length 1008'), isFalse);
+      /* one row per object, 20 bytes each, and the row of 12 points at
+         the very header of 12 ( the lot 372 offsets were 9 bytes off ) */
+      final xrefIdx = out.lastIndexOf('\nxref\n') + 1;
+      final rows = RegExp(r'^(\d{10}) (\d{5}) ([nf]) $', multiLine: true)
+          .allMatches(out.substring(xrefIdx))
+          .toList();
+      expect(rows.length, 13);
+      expect(rows[0].group(3), 'f');
+      expect(rows[12].group(1),
+          out.indexOf('12 0 obj').toString().padLeft(10, '0'));
+      expect(rows[12].group(3), 'n');
+      /* the giant generation of object 4 is clamped to 65535 */
+      expect(rows[4].group(2), '65535');
+      expect(rows[4].group(1),
+          out.indexOf('4 999999 obj').toString().padLeft(10, '0'));
+      expect(rows[4].group(3), 'n');
     });
 
     test('S13: a /ID in literal strings survives in the appended trailer', () {

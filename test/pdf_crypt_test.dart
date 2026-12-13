@@ -101,7 +101,12 @@ void main() {
      /Perms were regenerated with the Node mirror of the algorithm ( the
      first Python pass was wrong ): /U R4 carries 32 bytes, only the
      first 16 are computed. The referenced-parser skeleton carries
-     /EncryptMetadata false, so its /U is the meta=false vector. */
+     /EncryptMetadata false, so its /U is the meta=false vector.
+     lot 380: the /UE of R6 and the /OE of R5 were regenerated with the
+     formulas of the standard ( algorithms 3.8 and 3.9, the qpdf
+     reference ): /UE hashes the U KEY salt alone with no 48 byte /U,
+     /OE hashes the O KEY salt o[40:48]. The lot 369 values came from a
+     mirror of the code itself and pinned the two wrong salts. */
   group('R4 ( algorithm 2.A )', () {
     final e = info(
       scheme: CryptScheme.aes128,
@@ -144,7 +149,7 @@ void main() {
       u: '0e405a98d7a45042d907b16e266d36aa0e2ce92f70504a1c28830f341348724caabbccddeeff0011deadbeefcafe0123',
       o: 'e7e5bca7a76f5ed3a4c56680d14e022718b51d800ef8ce09bca35f309752ffdf11223344556677880011223344556677',
       ue: '5defffb043374f34d8d305b4acc6edc07c955c94d88743ce0e5cf2b427c33645',
-      oe: 'c89999e40d2038b0846e15e5d6ee85a475bc13b71e7dbeb78867c8424813e94a',
+      oe: 'f62596023f80f926a979e4e3dc29c4b7033797cc550f0ef182e6e9818f4a41c3',
       perms: '4d58b2d6fa8ee714eae7f6f04cf2eba4',
     );
 
@@ -179,7 +184,7 @@ void main() {
       lengthBytes: 32,
       u: '290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff',
       o: '4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8',
-      ue: '1bc976225b741facd76ac9c526ba6c8f273799dd1c0b6707aa4e6403ad78d0d5',
+      ue: '84d50f1ad2f60732fe137d095a2437b26127671fd7d16710c163521a1e00e22d',
       oe: 'c00c8a503bfc20c78d3b0cc08e340b44ddee6c7a7529b57f835e639d52883582',
       perms: '4d58b2d6fa8ee714eae7f6f04cf2eba4',
     );
@@ -315,7 +320,7 @@ void main() {
       u: '0e405a98d7a45042d907b16e266d36aa0e2ce92f70504a1c28830f341348724caabbccddeeff0011deadbeefcafe0123',
       o: 'e7e5bca7a76f5ed3a4c56680d14e022718b51d800ef8ce09bca35f309752ffdf11223344556677880011223344556677',
       ue: '5defffb043374f34d8d305b4acc6edc07c955c94d88743ce0e5cf2b427c33645',
-      oe: 'c89999e40d2038b0846e15e5d6ee85a475bc13b71e7dbeb78867c8424813e94a',
+      oe: 'f62596023f80f926a979e4e3dc29c4b7033797cc550f0ef182e6e9818f4a41c3',
       perms: '4d58b2d6fa8ee714eae7f6f04cf2eba4',
     );
     final r6 = info(
@@ -327,7 +332,7 @@ void main() {
       lengthBytes: 32,
       u: '290be92f6a8c1c63ab04f127c03f78e2125bc228c8b1c0efdeb132f7b19e1ae100112233445566778899aabbccddeeff',
       o: '4d1eaaaf015fd00512366807cd007a8f0aff49f70ff5ba4a35f5a75df10881a2a1a2a3a4a5a6a7a8b1b2b3b4b5b6b7b8',
-      ue: '1bc976225b741facd76ac9c526ba6c8f273799dd1c0b6707aa4e6403ad78d0d5',
+      ue: '84d50f1ad2f60732fe137d095a2437b26127671fd7d16710c163521a1e00e22d',
       oe: 'c00c8a503bfc20c78d3b0cc08e340b44ddee6c7a7529b57f835e639d52883582',
       perms: '4d58b2d6fa8ee714eae7f6f04cf2eba4',
     );

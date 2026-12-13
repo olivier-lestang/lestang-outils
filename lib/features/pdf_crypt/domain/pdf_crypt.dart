@@ -447,11 +447,30 @@ String saslprepLight(String s) {
   return String.fromCharCodes(out);
 }
 
+/// True when every code point of [s] has a PDFDocEncoding byte
+/// ( ISO 32000-1 Annex D ): ASCII, Latin-1 0xA0-0xFF and the 0x80-0x9F
+/// table. False for everything else, a Cyrillic, Greek, Arabic or CJK
+/// password included, those have no PDFDocEncoding form at all.
+bool isPdfDocEncodable(String s) {
+  for (final ch in s.runes) {
+    if (ch < 0x80) continue;
+    if (ch >= 0xA0 && ch <= 0xFF) continue;
+    if (_kPdfDocHigh.containsKey(ch)) continue;
+    return false;
+  }
+  return true;
+}
+
 /// The password bytes of the old revisions ( R2 to R5 ): the
 /// PDFDocEncoding of the string padded or truncated to 32 bytes with
 /// the padding string ( lot 372: UTF-8 was wrong here ).
+/// lot 380: a password the encoding cannot carry ( Cyrillic, Greek,
+/// Hebrew, Arabic, the CJK ranges, a currency sign outside Annex D )
+/// has no PDFDocEncoding form. Such a file was written by a tool that
+/// stored the UTF-8 bytes, so the UTF-8 rides here: a row of '?' would
+/// match no producer at all.
 Uint8List _padPw(String pw) {
-  final raw = pdfDocEncode(pw);
+  final raw = isPdfDocEncodable(pw) ? pdfDocEncode(pw) : utf8.encode(pw);
   final out = Uint8List(32);
   for (var i = 0; i < 32; i++) {
     out[i] = i < raw.length ? raw[i] : kPdfPad[i];
@@ -459,12 +478,24 @@ Uint8List _padPw(String pw) {
   return out;
 }
 
-/// The password bytes of R6: the UTF-8 of the SASLprep form,
-/// truncated to 127 bytes, never padded.
+/// The password bytes of R5/R6: the UTF-8 of the SASLprep form,
+/// truncated to 127 bytes, never padded ( lot 380: a non-Latin string
+/// carries no combining mark the light pass folds, it rides as its own
+/// UTF-8, a Latin letter with an accent included ).
 Uint8List _rawPw(String pw) {
   final raw = utf8.encode(saslprepLight(pw));
   return Uint8List.fromList(raw.length > 127 ? raw.sublist(0, 127) : raw);
 }
+
+/// The password bytes of [e] ( lot 380 ): the ONE encoding of the
+/// revision, read by the C++ core and by the pure Dart twin alike, so
+/// the two can never hash a different password. R2-R4 answer the 32
+/// padded bytes of [_padPw], R5/R6 the SASLprep UTF-8 of [_rawPw].
+/// Before this the FFI call handed `utf8.encode(pw)` while
+/// the twin read PDFDocEncoding: an accented password validated on the
+/// Dart side only, the desktop answered 'invalid' on a file it opens.
+Uint8List passwordBytesFor(EncryptInfo e, String pw) =>
+    e.r >= 5 ? _rawPw(pw) : _padPw(pw);
 
 /// The 4 little-endian bytes of the 32-bit [p] ( /P rides in the key
 /// derivation ).
@@ -574,7 +605,7 @@ bool validateUserPasswordDart(EncryptInfo e, String pw) {
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
     case CryptScheme.aes128:
-      final pw32 = _padPw(pw);
+      final pw32 = passwordBytesFor(e, pw);
       final key =
           _key2A(pw32, e.o, e.p, e.id0, e.r, e.lengthBytes, e.encryptMetadata);
       final u = _u2A(pw32, e.id0, key, e.r);
@@ -583,10 +614,10 @@ bool validateUserPasswordDart(EncryptInfo e, String pw) {
       return _eq(u, e.u.sublist(0, u.length));
     case CryptScheme.aes256R5:
       final h = cryptPrimitives
-          .sha256([..._rawPw(pw), ...e.u.sublist(32, 40)]);
+          .sha256([...passwordBytesFor(e, pw), ...e.u.sublist(32, 40)]);
       return _eq(h, e.u.sublist(0, 32));
     case CryptScheme.aes256R6:
-      final h = hash2B(_rawPw(pw), e.u.sublist(32, 40), const []);
+      final h = hash2B(passwordBytesFor(e, pw), e.u.sublist(32, 40), const []);
       return _eq(h, e.u.sublist(0, 32));
     default:
       return false;
@@ -603,7 +634,7 @@ bool validateOwnerPasswordDart(EncryptInfo e, String pw) {
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
     case CryptScheme.aes128:
-      final pw32 = _padPw(pw);
+      final pw32 = passwordBytesFor(e, pw);
       final ok = _ownerKey2A(pw32, e.r, e.lengthBytes);
       final user32 = _decryptO(ok, e.o, e.r);
       final key = _key2A(
@@ -611,20 +642,21 @@ bool validateOwnerPasswordDart(EncryptInfo e, String pw) {
       final u = _u2A(user32, e.id0, key, e.r);
       return _eq(u, e.u.sublist(0, u.length));
     case CryptScheme.aes256R5:
-      final h = cryptPrimitives.sha256(
-          [..._rawPw(pw), ...e.o.sublist(32, 40), ...e.u.sublist(0, 48)]);
+      final h = cryptPrimitives.sha256([
+        ...passwordBytesFor(e, pw),
+        ...e.o.sublist(32, 40),
+        ...e.u.sublist(0, 48)
+      ]);
       return _eq(h, e.o.sublist(0, 32));
     case CryptScheme.aes256R6:
-      final h = hash2B(_rawPw(pw), e.o.sublist(32, 40), e.u.sublist(0, 48));
+      final h = hash2B(
+          passwordBytesFor(e, pw), e.o.sublist(32, 40), e.u.sublist(0, 48));
       return _eq(h, e.o.sublist(0, 32));
     default:
       return false;
   }
 }
 
-/// The file encryption key when [pw] validates ( user or owner
-/// password ), null otherwise. Never returns the password.
-/// The file key once [pw] is known to open [e] ( the user side when
 /// The file key of an opened file ( the user side when [userOk], the
 /// owner side otherwise ): pure Dart twin, the wrapper routes on the
 /// C++ core when its symbols resolve. A /U or /O too short for the
@@ -636,10 +668,10 @@ Uint8List? _fileKeyOfOpened(EncryptInfo e, String pw, bool userOk) {
     case CryptScheme.rc4_128:
     case CryptScheme.aes128:
       if (userOk) {
-        return _key2A(_padPw(pw), e.o, e.p, e.id0, e.r, e.lengthBytes,
-            e.encryptMetadata);
+        return _key2A(passwordBytesFor(e, pw), e.o, e.p, e.id0, e.r,
+            e.lengthBytes, e.encryptMetadata);
       }
-      final ok = _ownerKey2A(_padPw(pw), e.r, e.lengthBytes);
+      final ok = _ownerKey2A(passwordBytesFor(e, pw), e.r, e.lengthBytes);
       final user32 = _decryptO(ok, e.o, e.r);
       /* algorithm 3.2 again from the decrypted /O: the file key is
          MD5( user32 || /O || P || /ID [|| FF] ), 50 rounds of R3/R4 */
@@ -648,27 +680,40 @@ Uint8List? _fileKeyOfOpened(EncryptInfo e, String pw, bool userOk) {
     case CryptScheme.aes256R5:
       if (userOk && e.ue.length >= 32) {
         final k = cryptPrimitives
-            .sha256([..._rawPw(pw), ...e.u.sublist(40, 48)]);
+            .sha256([...passwordBytesFor(e, pw), ...e.u.sublist(40, 48)]);
         return cryptPrimitives.aesCbcDecrypt(
             k, List.filled(16, 0), e.ue.sublist(0, 32));
       }
       if (!userOk && e.oe.length >= 32) {
-        /* R5 derives the /OE key from the VALIDATION salt ( o[32:40] ),
-           not the key salt: pinned on the regenerated R5 vector */
-        final k = cryptPrimitives.sha256(
-            [..._rawPw(pw), ...e.o.sublist(32, 40), ...e.u.sublist(0, 48)]);
+        /* lot 380: the /OE key hashes the O KEY salt o[40:48], not the
+           validation salt o[32:40] ( algorithm 3.9 step 2 ): the lot
+           369 line pinned the validation salt on a vector regenerated
+           from the same code, so every real R5 file opened with the
+           owner password answered a wrong file key */
+        final k = cryptPrimitives.sha256([
+          ...passwordBytesFor(e, pw),
+          ...e.o.sublist(40, 48),
+          ...e.u.sublist(0, 48)
+        ]);
         return cryptPrimitives.aesCbcDecrypt(
             k, List.filled(16, 0), e.oe.sublist(0, 32));
       }
       return null;
     case CryptScheme.aes256R6:
       if (userOk && e.ue.length >= 32) {
-        final k = hash2B(_rawPw(pw), e.u.sublist(40, 48), e.u.sublist(0, 48));
+        /* lot 380: the /UE key hashes the U KEY salt alone, the 48 byte
+           /U rides only in the /OE derivation ( algorithm 3.8 step 2,
+           the qpdf formula ): hashing it here answered a wrong file key
+           on every R6 file, the copy fell back on the reader and the
+           /Perms proof failed */
+        final k =
+            hash2B(passwordBytesFor(e, pw), e.u.sublist(40, 48), const []);
         return cryptPrimitives.aesCbcDecrypt(
             k, List.filled(16, 0), e.ue.sublist(0, 32));
       }
       if (!userOk && e.oe.length >= 32) {
-        final k = hash2B(_rawPw(pw), e.o.sublist(40, 48), e.u.sublist(0, 48));
+        final k = hash2B(
+            passwordBytesFor(e, pw), e.o.sublist(40, 48), e.u.sublist(0, 48));
         return cryptPrimitives.aesCbcDecrypt(
             k, List.filled(16, 0), e.oe.sublist(0, 32));
       }
@@ -689,8 +734,13 @@ typedef PasswordCheck = ({bool userOk, bool ownerOk, Uint8List? fileKey});
 PasswordCheck checkPasswordOf(EncryptInfo e, String pw) {
   final native = nativeCheckPassword();
   if (native != null) {
+    /* lot 380: the same bytes as the twin, never the raw UTF-8 of the
+       string ( an accented password read PDFDocEncoding on one side
+       and UTF-8 on the other, so the desktop refused a file the twin
+       opened ) */
     final r = native(e.scheme.index, e.r, e.lengthBytes, e.p,
-        e.encryptMetadata, e.u, e.o, e.ue, e.oe, e.id0, utf8.encode(pw));
+        e.encryptMetadata, e.u, e.o, e.ue, e.oe, e.id0,
+        passwordBytesFor(e, pw));
     if (r != null) {
       return (userOk: r.userOk, ownerOk: r.ownerOk, fileKey: r.fileKey);
     }
