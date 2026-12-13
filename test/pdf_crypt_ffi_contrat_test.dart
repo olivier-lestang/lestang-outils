@@ -17,6 +17,8 @@ import 'dart:ffi' as ffi;
 
 import 'package:ffi/ffi.dart';
 import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart' show rc4;
+import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart'
+    show cryptPrimitives;
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart'
     show nativeDecryptStream, nativeDecryptStreamAuto, nativeObjectKey;
 
@@ -307,5 +309,117 @@ void main() {
     final long = List<int>.filled(200, 65);
     final head = List<int>.filled(127, 65);
     expect(hash2B(long, salt, const []), hash2B(head, salt, const []));
+  });
+
+  /* lot 380: the bytes of a password, one encoding per revision, read
+     by the C++ core and by the Dart twin alike */
+  EncryptInfo rev(int r, CryptScheme s) => EncryptInfo(
+        filter: 'Standard',
+        v: r >= 5 ? 5 : 2,
+        r: r,
+        p: -4,
+        lengthBytes: r >= 5 ? 32 : 16,
+        encryptMetadata: true,
+        cfm: r >= 5 ? 'AESV3' : 'AESV2',
+        stmF: 'StdCF',
+        strF: 'StdCF',
+        u: Uint8List(48),
+        o: Uint8List(48),
+        ue: Uint8List(32),
+        oe: Uint8List(32),
+        perms: Uint8List(16),
+        id0: Uint8List(16),
+        scheme: s,
+      );
+
+  test('lot 380: passwordBytesFor encodes the revision once for both cores', () {
+    final r4 = rev(4, CryptScheme.aes128);
+    final r5 = rev(5, CryptScheme.aes256R5);
+    final r6 = rev(6, CryptScheme.aes256R6);
+
+    /* R4: PDFDocEncoding, the é of 'café' is the single byte 0xE9, the
+       28 bytes after it are the padding string */
+    final cafe4 = passwordBytesFor(r4, 'café');
+    expect(cafe4.length, 32);
+    expect(cafe4.sublist(0, 4), [0x63, 0x61, 0x66, 0xE9]);
+    expect(cafe4.sublist(4), kPdfPad.sublist(0, 28));
+
+    /* R4: Cyrillic has no PDFDocEncoding form at all, the UTF-8 rides
+       ( the producer that wrote such a file stored the UTF-8 bytes ) */
+    final priv = passwordBytesFor(r4, 'Привет');
+    expect(priv.length, 32);
+    expect(priv.sublist(0, 12), utf8.encode('Привет'));
+    expect(priv.sublist(12), kPdfPad.sublist(0, 20));
+
+    /* R5/R6: the UTF-8 of the SASLprep form, never padded */
+    expect(passwordBytesFor(r6, 'café'), utf8.encode('café'));
+    expect(passwordBytesFor(r5, 'café'), utf8.encode('café'));
+    expect(passwordBytesFor(r6, '密码'), utf8.encode('密码'));
+    expect(passwordBytesFor(r6, '密码').length, 6);
+    expect(passwordBytesFor(r6, 'Пароль'), utf8.encode('Пароль'));
+    /* a decomposed é folds to the composed one ( SASLprep, table B.1 ) */
+    expect(passwordBytesFor(r6, 'e\u0301'), [0xC3, 0xA9]);
+
+    expect(isPdfDocEncodable('café'), isTrue);
+    expect(isPdfDocEncodable('€'), isTrue);
+    expect(isPdfDocEncodable('Привет'), isFalse);
+    expect(isPdfDocEncodable('密码'), isFalse);
+  });
+
+  test('lot 380: a non-ASCII password opens an R6 file through both cores', () {
+    final fk = Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+    final e6 = rev(6, CryptScheme.aes256R6);
+    final raw = {
+      for (final pw in ['café', 'Пароль', '密码'])
+        pw: passwordBytesFor(e6, pw)
+    };
+    for (final pw in ['café', 'Пароль', '密码']) {
+      final bytes = raw[pw]!;
+      final uvs = Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8]);
+      final uks = Uint8List.fromList([9, 10, 11, 12, 13, 14, 15, 16]);
+      final ovs = Uint8List.fromList([21, 22, 23, 24, 25, 26, 27, 28]);
+      final oks = Uint8List.fromList([31, 32, 33, 34, 35, 36, 37, 38]);
+      final hu = hash2B(bytes, uvs, const []);
+      final u = Uint8List(48)
+        ..setRange(0, 32, hu)
+        ..setRange(32, 40, uvs)
+        ..setRange(40, 48, uks);
+      final ue = cryptPrimitives.aesCbcEncrypt(
+          hash2B(bytes, uks, const []), List.filled(16, 0), fk);
+      final ho = hash2B(bytes, ovs, u);
+      final o = Uint8List(48)
+        ..setRange(0, 32, ho)
+        ..setRange(32, 40, ovs)
+        ..setRange(40, 48, oks);
+      final oe = cryptPrimitives.aesCbcEncrypt(
+          hash2B(bytes, oks, u), List.filled(16, 0), fk);
+      final e = EncryptInfo(
+        filter: 'Standard',
+        v: 5,
+        r: 6,
+        p: -4,
+        lengthBytes: 32,
+        encryptMetadata: true,
+        cfm: 'AESV3',
+        stmF: 'StdCF',
+        strF: 'StdCF',
+        u: u,
+        o: o,
+        ue: ue,
+        oe: oe,
+        perms: Uint8List(16),
+        id0: Uint8List(16),
+        scheme: CryptScheme.aes256R6,
+      );
+      /* the twin and the C++ core ( when its symbols resolve ) read the
+         SAME bytes: before lot 380 the FFI call handed the raw UTF-8 and
+         the desktop refused a file the twin opened */
+      expect(validateUserPasswordDart(e, pw), isTrue, reason: pw);
+      expect(validateOwnerPasswordDart(e, pw), isTrue, reason: pw);
+      final check = checkPasswordOf(e, pw);
+      expect(check.userOk, isTrue, reason: pw);
+      expect(check.fileKey, fk, reason: pw);
+      expect(validateUserPasswordDart(e, '${pw}x'), isFalse, reason: pw);
+    }
   });
 }

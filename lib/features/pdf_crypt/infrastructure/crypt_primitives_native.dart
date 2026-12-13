@@ -9,6 +9,11 @@
    malloc of package:ffi carries them ( lot 379: malloc answers a
    non-null pointer or throws OutOfMemoryError, so a failed allocation
    never reaches the C side as a null buffer ).
+   lot 380: the password buffer handed to pdfc_check_password is the
+   bytes of the revision, encoded by the domain ( passwordBytesFor ):
+   32 padded PDFDocEncoding bytes for R2-R5, the UTF-8 of the SASLprep
+   form for R6. The core never re-encodes, so this binding must never
+   hand it the raw UTF-8 of the string either.
    SPDX-License-Identifier: MIT. */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data';

@@ -445,8 +445,23 @@ bool _streamsPlain(String raw, [List<(int, int)>? regions]) {
     }
     if (lastH != null) encDict = _dictAt(raw, lastH + head.length);
   } else {
-    final k = _findOutside(raw, '/Encrypt', 0, regs);
-    if (k >= 0) encDict = _dictAt(raw, k + 8);
+    /* lot 380: the LAST inline dictionary wins, like the C++ core ( an
+       incrementally saved file carries a superseded /Encrypt first, and
+       reading it judged the plain streams of the new revision
+       encrypted ) */
+    var k = 0;
+    var lastP = -1;
+    while (true) {
+      final p = _findOutside(raw, '/Encrypt', k, regs);
+      if (p < 0) break;
+      var q = p + 8;
+      while (q < raw.length && _isPdfWs(raw.codeUnitAt(q))) {
+        q++;
+      }
+      if (q < raw.length && raw.codeUnitAt(q) == 0x3C) lastP = p;
+      k = p + 8;
+    }
+    if (lastP >= 0) encDict = _dictAt(raw, lastP + 8);
   }
   if (encDict == null) return false;
   final stmF =
@@ -497,7 +512,11 @@ DecryptedPdf decryptPdfBytes(
 /// the objects after it move: when anything shrank, a fresh xref
 /// table + trailer are appended ( an incremental update ) with the
 /// recalculated offsets, the copy stays a valid PDF instead of relying
-/// on the xref rebuild of the reader. EncryptMetadata false: the
+/// on the xref rebuild of the reader. lot 380: the rewritten /Length
+/// keeps the exact width of the old token ( the digits pad with spaces
+/// after the separator ), the offsets are 64-bit and an offset the ten
+/// digits cannot hold vetoes the pass instead of writing a 21 byte row,
+/// and the generation of the entry is clamped to 0..65535. EncryptMetadata false: the
 /// /Type /Metadata stream is already clear, it is copied verbatim and
 /// never decrypted.
 DecryptedPdf decryptPdfBytesDart(
@@ -629,20 +648,32 @@ DecryptedPdf decryptPdfBytesDart(
     if (dec != null && lenUsable) {
       final oldLen = lenMatch!.group(1)!;
       final newLen = dec.content.length.toString();
-      final pad = oldLen.length - newLen.length;
-      final repl = pad > 0
-          ? '/Length @@{' ' * pad}$newLen'
-          : '/Length $newLen';
+      var headerDelta = 0;
       /* lot 372: rewrite the LAST direct /Length of the header ( the
          one the value was computed from ), at its own position,
-         not the first match of the segment */
+         not the first match of the segment.
+         lot 380: the separator of the token is kept as it lies and the
+         digits keep their exact width ( '/Length  976' for
+         '/Length 1008' ), so the token never changes length. The lot
+         372 line interpolated nothing ( '${' ' * pad}' written between
+         two literals ) and wrote the literal '/Length @@{ 976', nine
+         bytes too long on a /Length of 1000..1016, with a fresh xref
+         pointing nine bytes past every object after it. */
       final absLen = windowStart + lenMatch.start;
       final inHeader = absLen - pos;
       final m2 = RegExp(r'/Length\s+\d+').matchAsPrefix(header, inHeader);
       if (m2 != null) {
+        final tok = header.substring(inHeader, m2.end);
+        final head = tok.substring(0, tok.length - oldLen.length);
+        final digits = newLen.length < oldLen.length
+            ? newLen.padLeft(oldLen.length, ' ')
+            : newLen;
+        final repl = '$head$digits';
+        headerDelta = repl.length - tok.length;
         header = header.replaceRange(inHeader, m2.end, repl);
       }
-      replacements.add((a, end, dec.content.length - contentLen));
+      replacements.add(
+          (a, end, headerDelta + dec.content.length - contentLen));
       out.write(_blankEncryptSeg(header));
       out.write(latin1.decode(dec.content));
     } else {
@@ -794,9 +825,15 @@ String? _appendFreshXref(
       buf.write('0000000000 65535 f \n');
     } else {
       final off = old.$1 + deltaBefore(old.$1);
-      /* lot 372: the real generation rides in the entry */
+      /* lot 380: an offset the ten digits cannot hold vetoes the pass,
+         like the C++ core does, instead of writing a 21 byte row no
+         reader parses */
+      if (off < 0 || off > 9999999999) return null;
+      /* lot 372: the real generation rides in the entry. lot 380: the
+         field carries 0..65535, a malformed header clamped here */
+      final gen = old.$2 < 0 ? 0 : (old.$2 > 65535 ? 65535 : old.$2);
       buf.write('${off.toString().padLeft(10, '0')} '
-          '${old.$2.toString().padLeft(5, '0')} n \n');
+          '${gen.toString().padLeft(5, '0')} n \n');
     }
   }
   buf.write('trailer\n<< /Size $size /Root $root'

@@ -1,0 +1,338 @@
+/* The smoke of the native crypt core ( lot 380 ): the CI job `native`
+   compiles pdf_crypt_native.cpp and links this main, so the C++ of the
+   app is compiled and RUN on every push, not only when a release builds
+   the Windows runner ( the analyze-and-test job never sees a C++ file ).
+   The vectors are the published ones: RFC 1321 for MD5, FIPS 180-4 for
+   the SHA family, FIPS-197 for the AES ECB block, SP 800-38A for the
+   CBC chaining, the RC4 test of the Wikipedia page, all independent of
+   this code. The rest pins the lot 379 and 380 guards: the 127-byte
+   clamp of algorithm 2.B, the 1..32 bounds of the exports, the exact
+   width of the rewritten /Length, the 20-byte rows of the fresh xref,
+   the clamp of a giant generation and the veto of an absurd /Size.
+   Answers 0 when every check passes, 1 otherwise.
+   SPDX-License-Identifier: MIT. */
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "pdf_crypt_native.h"
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char *what) {
+  if (!ok) {
+    std::printf("NOT OK  %s\n", what);
+    failures++;
+  }
+}
+
+std::string hexOf(const uint8_t *p, size_t n) {
+  static const char *d = "0123456789abcdef";
+  std::string s;
+  for (size_t i = 0; i < n; i++) {
+    s.push_back(d[p[i] >> 4]);
+    s.push_back(d[p[i] & 15]);
+  }
+  return s;
+}
+
+void checkHex(const uint8_t *p, size_t n, const char *want, const char *what) {
+  const std::string got = hexOf(p, n);
+  if (got != want) {
+    std::printf("NOT OK  %s\n  got  %s\n  want %s\n", what, got.c_str(), want);
+    failures++;
+  }
+}
+
+std::vector<uint8_t> unhex(const char *s) {
+  std::vector<uint8_t> v;
+  auto val = [](char c) -> int {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return 0;
+  };
+  for (size_t i = 0; s[i] != 0 && s[i + 1] != 0; i += 2) {
+    v.push_back((uint8_t)((val(s[i]) << 4) | val(s[i + 1])));
+  }
+  return v;
+}
+
+/* True when [needle] rides in [hay]. */
+bool has(const std::string &hay, const std::string &needle) {
+  return hay.find(needle) != std::string::npos;
+}
+
+void testHashes() {
+  const char *abc = "abc";
+  const size_t n = 3;
+  uint8_t out[64];
+  if (pdfc_md5((const uint8_t *)abc, n, out) != 0) {
+    check(false, "pdfc_md5 returns 0");
+  } else {
+    checkHex(out, 16, "900150983cd24fb0d6963f7d28e17f72", "MD5(abc)");
+  }
+  if (pdfc_sha256((const uint8_t *)abc, n, out) != 0) {
+    check(false, "pdfc_sha256 returns 0");
+  } else {
+    checkHex(out, 32,
+             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+             "SHA-256(abc)");
+  }
+  if (pdfc_sha384((const uint8_t *)abc, n, out) != 0) {
+    check(false, "pdfc_sha384 returns 0");
+  } else {
+    checkHex(out, 48,
+             "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed"
+             "8086072ba1e7cc2358baeca134c825a7",
+             "SHA-384(abc)");
+  }
+  if (pdfc_sha512((const uint8_t *)abc, n, out) != 0) {
+    check(false, "pdfc_sha512 returns 0");
+  } else {
+    checkHex(out, 64,
+             "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+             "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+             "SHA-512(abc)");
+  }
+}
+
+void testRc4() {
+  const std::vector<uint8_t> key = unhex("4b6579");           /* Key */
+  const std::vector<uint8_t> pt = unhex("506c61696e74657874"); /* Plaintext */
+  std::vector<uint8_t> ct(pt.size());
+  if (pdfc_rc4(key.data(), key.size(), pt.data(), pt.size(),
+               ct.data()) != 0) {
+    check(false, "pdfc_rc4 returns 0");
+    return;
+  }
+  checkHex(ct.data(), ct.size(), "bbf316e8d940af0ad3", "RC4(Key, Plaintext)");
+  std::vector<uint8_t> back(pt.size());
+  if (pdfc_rc4(key.data(), key.size(), ct.data(), ct.size(),
+               back.data()) != 0) {
+    check(false, "pdfc_rc4 decrypts");
+    return;
+  }
+  check(back == pt, "RC4 is its own inverse");
+}
+
+void testAes() {
+  const std::vector<uint8_t> pt = unhex("00112233445566778899aabbccddeeff");
+  uint8_t out[16];
+  const std::vector<uint8_t> k128 = unhex("000102030405060708090a0b0c0d0e0f");
+  if (pdfc_aes_ecb_encrypt_block(k128.data(), 128, pt.data(), out) != 0) {
+    check(false, "pdfc_aes_ecb_encrypt_block returns 0");
+  } else {
+    checkHex(out, 16, "69c4e0d86a7b0430d8cdb78070b4c55a", "AES-128 block");
+  }
+  const std::vector<uint8_t> k256 = unhex(
+      "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
+  if (pdfc_aes_ecb_encrypt_block(k256.data(), 256, pt.data(), out) != 0) {
+    check(false, "pdfc_aes_ecb_encrypt_block 256 returns 0");
+  } else {
+    checkHex(out, 16, "8ea2b7ca516745bfeafc49904b496089", "AES-256 block");
+  }
+  uint8_t back[16];
+  if (pdfc_aes_ecb_decrypt_block(k256.data(), 256, out, back) != 0) {
+    check(false, "pdfc_aes_ecb_decrypt_block returns 0");
+  } else {
+    check(std::memcmp(back, pt.data(), 16) == 0, "AES-256 decrypts its block");
+  }
+  /* SP 800-38A F.2.1: two blocks, the chaining of the second one */
+  const std::vector<uint8_t> k = unhex("2b7e151628aed2a6abf7158809cf4f3c");
+  const std::vector<uint8_t> iv = unhex("000102030405060708090a0b0c0d0e0f");
+  const std::vector<uint8_t> clear = unhex(
+      "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51");
+  std::vector<uint8_t> ct(clear.size());
+  if (pdfc_aes_cbc_encrypt(k.data(), 128, iv.data(), clear.data(), clear.size(),
+                           ct.data()) != 0) {
+    check(false, "pdfc_aes_cbc_encrypt returns 0");
+  } else {
+    checkHex(ct.data(), ct.size(),
+             "7649abac8119b246cee98e9b12e9197d5086cb9b507219ee95db113a917678b2",
+             "AES-128-CBC of SP 800-38A");
+    std::vector<uint8_t> dec(ct.size());
+    if (pdfc_aes_cbc_decrypt(k.data(), 128, iv.data(), ct.data(), ct.size(),
+                             dec.data()) != 0) {
+      check(false, "pdfc_aes_cbc_decrypt returns 0");
+    } else {
+      check(dec == clear, "AES-128-CBC decrypts the vector");
+    }
+  }
+}
+
+void testBounds() {
+  uint8_t key[40];
+  uint8_t raw[32];
+  uint8_t fk[32];
+  std::memset(key, 7, sizeof key);
+  std::memset(raw, 9, sizeof raw);
+  std::memset(fk, 3, sizeof fk);
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int fallback = 0;
+  int allClear = 0;
+  check(pdfc_decrypt_stream(3, key, 33, raw, 16, &out, &outLen) == -1,
+        "pdfc_decrypt_stream answers -1 above a 32 byte key");
+  check(pdfc_decrypt_stream(3, key, 0, raw, 16, &out, &outLen) == -1,
+        "pdfc_decrypt_stream answers -1 on an empty key");
+  check(pdfc_decrypt_stream_auto(3, 16, fk, 33, 1, 0, raw, 32, &out, &outLen,
+                                 &fallback) == -1,
+        "pdfc_decrypt_stream_auto answers -1 above a 32 byte key");
+  check(pdfc_decrypt_pdf(3, 16, 1, fk, 33, raw, sizeof raw, &out, &outLen,
+                         &allClear) == -1,
+        "pdfc_decrypt_pdf answers -1 above a 32 byte key");
+  if (out != nullptr) pdfc_free(out);
+}
+
+/* Algorithm 2.B truncates the password to 127 bytes: a 200 byte string
+   hashes as its own head. */
+void testHash2bClamp() {
+  std::vector<uint8_t> pw(200, 'a');
+  uint8_t salt[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+  uint8_t h1[32];
+  uint8_t h2[32];
+  if (pdfc_hash_2b(pw.data(), pw.size(), salt, salt, 0, h1) != 0) {
+    check(false, "pdfc_hash_2b returns 0");
+    return;
+  }
+  if (pdfc_hash_2b(pw.data(), 127, salt, salt, 0, h2) != 0) {
+    check(false, "pdfc_hash_2b returns 0 on 127 bytes");
+    return;
+  }
+  check(std::memcmp(h1, h2, 32) == 0,
+        "algorithm 2.B hashes 200 bytes as their 127 byte head");
+}
+
+/* A tiny encrypted PDF: one AES-128 stream of 1008 bytes ( IV + 992 of
+   ciphertext ) and one object with a giant generation. The pass must
+   rewrite /Length at the exact width, append a 20-byte-row xref whose
+   offsets are the real ones, and clamp the generation to 65535. */
+void testWholeFile(bool absurdSize) {
+  uint8_t fk[16];
+  for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(i + 1);
+  /* the export wants outCap >= 32 whatever the scheme: the AES-128 key
+     fills the first 16 bytes of the 32 the buffer offers */
+  uint8_t objKey[32] = {0};
+  if (pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey) !=
+      0) {
+    check(false, "pdfc_object_key returns 0");
+    return;
+  }
+  uint8_t iv[16];
+  for (int i = 0; i < 16; i++) iv[i] = (uint8_t)(0xA0 + i);
+  /* 976 clear bytes of 'A' and the full block of PKCS#7 padding */
+  std::vector<uint8_t> padded(976, 0x41);
+  padded.resize(992, 0x10);
+  std::vector<uint8_t> ct(padded.size());
+  if (pdfc_aes_cbc_encrypt(objKey, 128, iv, padded.data(), padded.size(),
+                           ct.data()) != 0) {
+    check(false, "pdfc_aes_cbc_encrypt of the synthetic stream returns 0");
+    return;
+  }
+  std::string raw;
+  raw += "%PDF-1.4\n";
+  raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  raw += "3 0 obj\n<< /Length 1008 >>\nstream\n";
+  raw.append((const char *)iv, 16);
+  raw.append((const char *)ct.data(), ct.size());
+  raw += "\nendstream\nendobj\n";
+  raw += "4 999999 obj\n<< /Type /X >>\nendobj\n";
+  raw += "trailer\n<< /Size ";
+  raw += absurdSize ? "9999999" : "5";
+  raw += " /Root 1 0 R /Encrypt 9 0 R"
+         " /ID [<00112233445566778899aabbccddeeff>"
+         " <00112233445566778899aabbccddeeff>] >>\n";
+  raw += "startxref\n0\n%%EOF\n";
+
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int clear = 0;
+  const int rc = pdfc_decrypt_pdf(3, 16, 1, fk, sizeof fk,
+                                  (const uint8_t *)raw.data(), raw.size(), &out,
+                                  &outLen, &clear);
+  check(rc == 0, "pdfc_decrypt_pdf returns 0");
+  std::string text;
+  if (out != nullptr) text.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free(out);
+  if (rc != 0) return;
+  if (absurdSize) {
+    /* the fresh xref would eat 20 bytes per entry: the pass vetoes
+       itself, the ORIGINAL bytes come back with /Encrypt kept */
+    check(clear == 0, "an absurd /Size vetoes the pass");
+    check(text.size() == raw.size() && text == raw,
+          "the veto answers the original bytes");
+    return;
+  }
+  check(clear == 1, "every stream was cleared");
+  check(has(text, "/Length  976"),
+        "the rewritten /Length keeps the width of the old digits");
+  check(!has(text, "@@"), "no broken token in the copy");
+  check(!has(text, "/Length 1008"), "the old /Length is gone");
+  check(has(text, std::string(976, 'A')), "the decrypted content reads");
+  const size_t sx = text.rfind("startxref\n");
+  check(sx != std::string::npos, "the copy carries a startxref");
+  if (sx == std::string::npos) return;
+  size_t xrefPos = 0;
+  for (size_t i = sx + 10; i < text.size() && text[i] >= '0' && text[i] <= '9';
+       i++) {
+    xrefPos = xrefPos * 10 + (size_t)(text[i] - '0');
+  }
+  check(text.compare(xrefPos, 5, "xref\n") == 0,
+        "startxref points at the new table");
+  const std::string head = "xref\n0 5\n";
+  check(text.compare(xrefPos, head.size(), head) == 0,
+        "the table covers the 5 objects of /Size");
+  const size_t rowsAt = xrefPos + head.size();
+  for (int i = 0; i < 5; i++) {
+    const std::string row = text.substr(rowsAt + (size_t)i * 20, 20);
+    check(row.size() == 20u, "every row is 20 bytes");
+    if (row.size() != 20u) continue;
+    check(row[10] == ' ', "the offset field is 10 digits then a space");
+    check(row[16] == ' ', "the generation field is 5 digits then a space");
+    check(row[18] == ' ' && row[19] == '\n',
+          "the row ends on a space and a newline");
+    if (i == 0) check(row[17] == 'f', "object 0 is free");
+    if (i != 0) check(row[17] == 'n', "a live object wears n");
+  }
+  auto rowOffset = [&](int i) {
+    return text.substr(rowsAt + (size_t)i * 20, 10);
+  };
+  auto pad10 = [](size_t v) {
+    std::string s = std::to_string(v);
+    if (s.size() < 10) s.insert(s.begin(), 10 - s.size(), '0');
+    return s;
+  };
+  const size_t obj3 = text.find("3 0 obj");
+  check(obj3 != std::string::npos, "object 3 rides in the copy");
+  check(rowOffset(3) == pad10(obj3),
+        "the row of object 3 points at its header");
+  const size_t obj4 = text.find("4 999999 obj");
+  check(obj4 != std::string::npos, "object 4 rides in the copy");
+  check(rowOffset(4) == pad10(obj4),
+        "the row of object 4 points at its header");
+  check(text.compare(rowsAt + (size_t)4 * 20 + 11, 5, "65535") == 0,
+        "a giant generation is clamped to 65535");
+}
+
+}  // namespace
+
+int main() {
+  testHashes();
+  testRc4();
+  testAes();
+  testBounds();
+  testHash2bClamp();
+  testWholeFile(false);
+  testWholeFile(true);
+  if (failures != 0) {
+    std::printf("%d smoke check(s) failed\n", failures);
+    return 1;
+  }
+  std::printf("pdf_crypt_native: every smoke check passed\n");
+  return 0;
+}

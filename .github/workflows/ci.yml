@@ -11,9 +11,9 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291 and 311-379
+    # the working branches of the lots 287-291 and 311-380
     # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur]
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref]
   pull_request:
     branches: [main]
 
@@ -93,4 +93,38 @@ jobs:
       - name: Annotate the exception of the second failure
         if: always()
         run: |
-          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+  # lot 380: the C++ core was compiled by NO CI ( analyze and test are
+  # Dart only ), so a syntax error or a broken vector reached the build
+  # of the Windows runner unseen. This job compiles the core with g++
+  # and runs its smoke: the published vectors ( RFC 1321, FIPS 180-4,
+  # FIPS-197, SP 800-38A, RC4 ) and the guards of the lots 379 and 380.
+  # A compilation error or a false check reddens the run.
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compile and run the native crypt core
+        run: |
+          # the run of the shell stops on a false command, the pattern
+          # [cmd] && rc=0 || rc=$? captures the code instead
+          g++ -std=c++17 -O1 -Wall -Wextra \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            native/pdf_crypt/pdf_crypt_smoke.cpp \
+            -o pdfc_smoke > native.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          tail -40 native.txt
+          # the compilation error and the failed check become public
+          # annotations of the run, nobody downloads the logs
+          grep -E 'error|NOT OK|warning:' native.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          {
+            echo "## native smoke"
+            echo '```'
+            cat native.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+

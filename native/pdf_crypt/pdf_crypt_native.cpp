@@ -511,9 +511,12 @@ int aesCbc(const AesKey &ak, const uint8_t iv[16], const uint8_t *in, size_t n,
            uint8_t *out, bool encrypt) {
   if (n % 16 != 0) return -1;
   uint8_t prev[16];
+  /* lot 380: the block rides outside the loop so the last plaintext
+     one leaves the stack with the chain ( the key schedule is wiped
+     by the callers, the data blocks were not ) */
+  uint8_t blk[16];
   memcpy(prev, iv, 16);
   for (size_t i = 0; i + 16 <= n; i += 16) {
-    uint8_t blk[16];
     if (encrypt) {
       for (int k = 0; k < 16; k++) blk[k] = in[i + k] ^ prev[k];
       aesEncryptBlock(ak, blk, out + i);
@@ -524,6 +527,8 @@ int aesCbc(const AesKey &ak, const uint8_t iv[16], const uint8_t *in, size_t n,
       memcpy(prev, in + i, 16);
     }
   }
+  pdfcZero(prev, sizeof prev);
+  pdfcZero(blk, sizeof blk);
   return 0;
 }
 
@@ -1120,10 +1125,20 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
       buf += "0000000000 65535 f \n";
     } else {
       /* lot 372: the real generation of the object rides in the
-         entry ( 00000 was wrong for a gen > 0 object ) */
-      long off = (long)it->second.first + deltaBefore(it->second.first);
-      snprintf(entry, sizeof entry, "%010ld %05ld n \n", off,
-               it->second.second);
+         entry ( 00000 was wrong for a gen > 0 object ).
+         lot 380: the offset is 64-bit ( long is 32 bits on Windows, so
+         a file past 2 GiB went negative and broke the 20 byte rows ),
+         the generation is clamped to the 0..65535 the field carries ( a
+         malformed header wrote a 21 byte row ), and an offset the ten
+         digits cannot hold vetoes the pass instead of writing a table
+         the reader misreads */
+      long long off = (long long)it->second.first +
+                      (long long)deltaBefore(it->second.first);
+      if (off < 0 || off > 9999999999LL) return false;
+      long gen = it->second.second;
+      if (gen < 0) gen = 0;
+      if (gen > 65535) gen = 65535;
+      snprintf(entry, sizeof entry, "%010lld %05ld n \n", off, gen);
       buf += entry;
     }
   }
@@ -1403,24 +1418,35 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
       std::string newLen = std::to_string(content.size());
       /* lot 372: rewrite the LAST direct /Length of the header, the
          same entry the value was computed from ( the first one of
-         the window may be a decoy ) */
+         the window may be a decoy ).
+         lot 380: the separator of the ORIGINAL token is kept as it
+         lies and the digits keep their exact width ( '/Length  976'
+         for '/Length 1008' ), so the token never changes length and
+         the delta of the segment stays the delta of the content. The
+         old line assumed one space and a shorter value: the token
+         grew or shrank by the difference and every offset after it
+         pointed one or two bytes off. */
+      long headerDelta = 0;
       int ldigits = 0;
       size_t hp = pdfcLastDirectLengthPos(header, &ldigits);
-      int pad = (ldigits > 0 ? ldigits : lm.digits) - (int)newLen.size();
-      std::string repl = "/Length ";
-      if (pad > 0) repl.append((size_t)pad, ' ');
-      repl += newLen;
       if (hp != std::string::npos) {
         size_t q = hp + 7;
         while (q < header.size() && pdfcIsWs((uint8_t)header[q])) q++;
         size_t de = q;
         while (q < header.size() && pdfcIsDig((uint8_t)header[q])) q++;
-        if (q > de) header.replace(hp, q - hp, repl);
+        if (q > de) {
+          size_t digits = q - de;
+          std::string repl = header.substr(hp, de - hp);
+          if (newLen.size() < digits) repl.append(digits - newLen.size(), ' ');
+          repl += newLen;
+          headerDelta = (long)repl.size() - (long)(q - hp);
+          header.replace(hp, q - hp, repl);
+        }
       }
       PdfcRep r;
       r.a = a;
       r.end = end;
-      r.delta = (long)content.size() - (long)clen;
+      r.delta = (long)content.size() - (long)clen + headerDelta;
       reps.push_back(r);
       out += pdfcBlankEncrypt(header);
       out.append((const char *)content.data(), content.size());
@@ -1467,9 +1493,15 @@ static const uint8_t kPdfPad[32] = {
     0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80,
     0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A};
 
+/* Algorithm 3.2 step (a): the padding string is appended FROM ITS
+   FIRST BYTE. lot 380: the old line read kPdfPad[i], so every password
+   shorter than 32 bytes mixed the pad with its own offset and derived a
+   key no producer writes ( the vectors of the lots 367-379 had been
+   regenerated from this code, so the suite never saw it ). */
 static void pdfcPadPw(const uint8_t *pw, size_t pwLen, uint8_t out[32]) {
+  size_t len = pwLen > 32 ? 32 : pwLen;
   for (int i = 0; i < 32; i++)
-    out[i] = (size_t)i < pwLen ? pw[i] : kPdfPad[i];
+    out[i] = (size_t)i < len ? pw[i] : kPdfPad[i - len];
 }
 
 static void pdfcInt32LE(int32_t p, uint8_t out[4]) {
@@ -1548,18 +1580,21 @@ static void pdfcKey2a(const uint8_t pw32[32], const uint8_t *o, size_t oLen,
                       int32_t p, const uint8_t *id0, size_t id0Len, int r,
                       int n, bool encMeta, uint8_t *out) {
   std::vector<uint8_t> buf(pw32, pw32 + 32);
-  if (r >= 3) {
-    buf.insert(buf.end(), o, o + oLen);
-    uint8_t p4[4];
-    pdfcInt32LE(p, p4);
-    buf.insert(buf.end(), p4, p4 + 4);
-    buf.insert(buf.end(), id0, id0 + id0Len);
-    if (r >= 4 && !encMeta) {
-      buf.push_back(0xFF);
-      buf.push_back(0xFF);
-      buf.push_back(0xFF);
-      buf.push_back(0xFF);
-    }
+  /* lot 380: /O, /P and /ID ride in the hash of EVERY revision, R2
+     included ( algorithm 3.2 step b: the old r >= 3 guard hashed the
+     password alone on R2 and answered a key no file carries ). Only the
+     50 rounds and the FF FF FF FF of a clear metadata are R3/R4. */
+  if (oLen > 32) oLen = 32;
+  buf.insert(buf.end(), o, o + oLen);
+  uint8_t p4[4];
+  pdfcInt32LE(p, p4);
+  buf.insert(buf.end(), p4, p4 + 4);
+  buf.insert(buf.end(), id0, id0 + id0Len);
+  if (r >= 4 && !encMeta) {
+    buf.push_back(0xFF);
+    buf.push_back(0xFF);
+    buf.push_back(0xFF);
+    buf.push_back(0xFF);
   }
   uint8_t d[16];
   md5(buf.data(), buf.size(), d);
@@ -1809,6 +1844,9 @@ PDFC_EXPORT int pdfc_check_password(
         b.insert(b.end(), u, u + 48);
         sha256(b.data(), b.size(), h);
         owner = pdfcEqCt(h, o, 32);
+        /* lot 380: the buffer of the owner derivation never leaves the
+           password behind */
+        if (!b.empty()) pdfcZero(b.data(), b.size());
       } else {
         pdfcHash2b(pw, rawLen, u + 32, nullptr, 0, h);
         user = pdfcEqCt(h, u, 32);
@@ -1827,10 +1865,20 @@ PDFC_EXPORT int pdfc_check_password(
           sha256(b.data(), b.size(), k);
           if (!b.empty()) pdfcZero(b.data(), b.size());
         } else {
-          pdfcHash2b(pw, rawLen, u + 40, u, 48, k);
+          /* lot 380: the /UE key hashes the U key salt ALONE, the
+             48 byte /U rides only in the /OE derivation ( algorithm
+             3.8 step 2, the qpdf formula ): hashing it here answered a
+             wrong file key on every R6 file, the whole-file copy then
+             fell back on the reader and the /Perms proof failed */
+          pdfcHash2b(pw, rawLen, u + 40, nullptr, 0, k);
         }
         AesKey ak;
-        if (!aesExpand(ak, k, 256)) return -1;
+        if (!aesExpand(ak, k, 256)) {
+          /* lot 380: an early exit never leaves the key material */
+          pdfcZero(k, sizeof k);
+          pdfcZero(h, sizeof h);
+          return -1;
+        }
         uint8_t fk[32];
         if (aesCbc(ak, zero, ue, 32, fk, false) != 0) return -1;
         memcpy(fileKey, fk, 32);
@@ -1841,19 +1889,28 @@ PDFC_EXPORT int pdfc_check_password(
       } else if (owner && oe && oeLen >= 32) {
         uint8_t k[32];
         if (scheme == 4) {
+          /* lot 380: the /OE key hashes the O KEY salt o[40..48], not
+             the validation salt o[32..40] ( algorithm 3.9 step 2 ):
+             the validation salt answered a wrong file key on every R5
+             file opened with the owner password */
           std::vector<uint8_t> b;
           b.insert(b.end(), pw, pw + rawLen);
-          b.insert(b.end(), o + 32, o + 40);
+          b.insert(b.end(), o + 40, o + 48);
           b.insert(b.end(), u, u + 48);
           sha256(b.data(), b.size(), k);
           if (!b.empty()) pdfcZero(b.data(), b.size());
         } else {
-          /* R6: the /OE key salt rides at o[40..48], not the
-             validation salt o[32..40] */
+          /* R6: the /OE key salt rides at o[40..48], the 48 byte /U
+             is the udata of algorithm 2.B */
           pdfcHash2b(pw, rawLen, o + 40, u, 48, k);
         }
         AesKey ak;
-        if (!aesExpand(ak, k, 256)) return -1;
+        if (!aesExpand(ak, k, 256)) {
+          /* lot 380: an early exit never leaves the key material */
+          pdfcZero(k, sizeof k);
+          pdfcZero(h, sizeof h);
+          return -1;
+        }
         uint8_t fk[32];
         if (aesCbc(ak, zero, oe, 32, fk, false) != 0) return -1;
         memcpy(fileKey, fk, 32);
