@@ -2,7 +2,7 @@
    native/pdf_crypt/pdf_crypt_native.cpp, linked into the runner ( see
    windows/runner/CMakeLists.txt and linux/runner/CMakeLists.txt ),
    resolved on DynamicLibrary.process() like the libc calls of
-   pdf_editor_v2/io/file_lock.dart. nativeCryptPrimitives() answers
+   pdf_editor/io/file_lock.dart. nativeCryptPrimitives() answers
    null when a symbol is absent ( the CI runner, the web target ): the
    caller then falls back on the pure Dart twins. No allocation crosses
    the boundary: every call hands its input and output buffers, the

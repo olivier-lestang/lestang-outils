@@ -25,8 +25,8 @@ import 'package:lestang_outils/core/net_gate/net_gate.dart' show runNetWorker;
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/core/frame_time.dart' show frameTimes;
 import 'package:lestang_outils/core/memory.dart';
-import 'package:lestang_outils/views/cards_icons.dart';
-import 'package:lestang_outils/views/panel_icons.dart';
+import 'package:lestang_outils/shared/cards_icons.dart';
+import 'package:lestang_outils/shared/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/prefs_migration.dart';
@@ -36,7 +36,7 @@ import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
         spawnEditorWindow, spawnToolsWindow;
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart';
-import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_worker_main.dart'
+import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_main.dart'
     show runOcrWorker;
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
@@ -50,13 +50,13 @@ import 'package:lestang_outils/features/tools/info.dart';
 import 'package:lestang_outils/features/tools/password.dart';
 import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
-    show PdfEditorV2Screen;
-import 'package:lestang_outils/views/palette_editor.dart'
+import 'package:lestang_outils/pdf_editor/screen.dart'
+    show PdfEditorScreen;
+import 'package:lestang_outils/shared/palette_editor.dart'
     show Palette, editorPalette, kEditorAccentSeed;
-import 'package:lestang_outils/views/palette_tools.dart'
+import 'package:lestang_outils/shared/palette_tools.dart'
     show toolsPalette, kToolsAccentSeed;
-import 'package:lestang_outils/views/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -69,7 +69,7 @@ import 'package:lestang_outils/features/tools/hsk.dart';
 import 'package:lestang_outils/features/tools/weather.dart';
 import 'package:lestang_outils/core/workers.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/views/side_panel.dart';
+import 'package:lestang_outils/shared/side_panel.dart';
 
 /* The window opens at the same logical size on every screen: a
    physical size in the runner would shrink on the dense displays (
@@ -547,11 +547,11 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             ColorScheme.fromSeed(seedColor: Color(seed), brightness: brightness),
         fontFamily: kLatinFont,
         fontFamilyFallback: kFontFallback,
-        dialogTheme: lestangDialogTheme(dark, palette),
-        snackBarTheme: lestangSnackTheme(),
-        bottomSheetTheme: lestangSheetTheme(palette),
-        textButtonTheme: lestangTextButtonTheme(dark, palette),
-        filledButtonTheme: lestangFilledButtonTheme());
+        dialogTheme: sharedDialogTheme(dark, palette),
+        snackBarTheme: sharedSnackTheme(),
+        bottomSheetTheme: sharedSheetTheme(palette),
+        textButtonTheme: sharedTextButtonTheme(dark, palette),
+        filledButtonTheme: sharedFilledButtonTheme());
   }
 
   void _scheduleTrim() {
@@ -986,7 +986,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
          knew it ) */
       return Theme(
         data: light ? _editorLightTheme : _editorDarkTheme,
-        child: PdfEditorV2Screen(translator,
+        child: PdfEditorScreen(translator,
             onOpenTools:
                 (!kIsWeb && !Platform.isIOS) ? _openTools : null,
             onLanguageChanged: _changeLanguage,
@@ -1064,7 +1064,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'pdf':
         return PdfScreen(translator);
       case 'pdf-pages':
-        return PdfEditorV2Screen(translator,
+        return PdfEditorScreen(translator,
             onOpenTools: _openTools,
             onLanguageChanged: _changeLanguage,
             onThemeModeChanged: _changeThemeMode);
