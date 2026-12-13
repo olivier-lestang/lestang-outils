@@ -214,7 +214,9 @@ void testHash2bClamp() {
 void testWholeFile(bool absurdSize) {
   uint8_t fk[16];
   for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(i + 1);
-  uint8_t objKey[16] = {0};
+  /* the export wants outCap >= 32 whatever the scheme: the AES-128 key
+     fills the first 16 bytes of the 32 the buffer offers */
+  uint8_t objKey[32] = {0};
   if (pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey) !=
       0) {
     check(false, "pdfc_object_key returns 0");
