@@ -107,9 +107,24 @@ jobs:
       - uses: actions/checkout@v5
       - name: Compile and run the native crypt core
         run: |
+          # the run of the shell stops on a false command, the pattern
+          # [cmd] && rc=0 || rc=$? captures the code instead
           g++ -std=c++17 -O1 -Wall -Wextra \
             native/pdf_crypt/pdf_crypt_native.cpp \
             native/pdf_crypt/pdf_crypt_smoke.cpp \
-            -o pdfc_smoke
-          ./pdfc_smoke
+            -o pdfc_smoke > native.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          tail -40 native.txt
+          # the compilation error and the failed check become public
+          # annotations of the run, nobody downloads the logs
+          grep -E 'error|NOT OK|warning:' native.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          {
+            echo "## native smoke"
+            echo '```'
+            cat native.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
