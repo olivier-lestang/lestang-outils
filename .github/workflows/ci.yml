@@ -103,11 +103,6 @@ jobs:
   # A compilation error or a false check reddens the run.
   native:
     runs-on: ubuntu-latest
-    # lot 382 ( diagnostic, removed before the merge ): the log of the
-    # core lands as a comment of the pull request
-    permissions:
-      contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@v5
       - name: Compile and run the native crypt core
@@ -135,21 +130,3 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
-      - name: Post the native log on the pull request ( diag )
-        if: always() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          python3 - <<'PY'
-          import json, os, urllib.request
-          txt = open('native.txt', encoding='utf-8', errors='replace').read()[-50000:]
-          body = 'native log ( diag )\n\n```\n' + txt + '\n```'
-          req = urllib.request.Request(
-              'https://api.github.com/repos/' + os.environ['REPO'] + '/issues/' + os.environ['PR'] + '/comments',
-              data=json.dumps({'body': body}).encode(),
-              headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
-                       'Accept': 'application/vnd.github+json'})
-          urllib.request.urlopen(req).read()
-          PY
