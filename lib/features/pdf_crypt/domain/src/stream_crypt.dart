@@ -19,6 +19,20 @@ import '../../infrastructure/crypt_primitives.dart';
 import '../../infrastructure/crypt_primitives_native.dart';
 import '../pdf_crypt.dart';
 
+/// The largest 64-bit signed int: the clamp of the C++ `atol` on an
+/// overflowing run of digits ( lot 377 ).
+const int _int64Max = 0x7FFFFFFFFFFFFFFF;
+
+/// Parses a run of decimal digits the way the C++ core's `atol` does
+/// ( lot 377 ): a value too large for a 64-bit int clamps to [_int64Max]
+/// instead of throwing a FormatException, a missing group reads as 0.
+/// The walk then answers exactly like the native side on malformed
+/// numbers ( a giant /Length, object number or startxref ).
+int _digitsToInt(String? digits) {
+  if (digits == null || digits.isEmpty) return 0;
+  return int.tryParse(digits) ?? _int64Max;
+}
+
 /// The per-object key ( algorithm 3.1 ): AESV3 ( R5/R6 ) hashes
 /// SHA-256 of the file key plus the object number ( 3 bytes LE ) and
 /// the generation number ( 2 bytes LE ), the key is 32 bytes; AESV2
@@ -76,6 +90,7 @@ bool _hasValidPadding(Uint8List d) {
   return true;
 }
 
+/// Removes the PKCS#7 padding of [d], vetted by [_hasValidPadding].
 Uint8List _unpad(Uint8List d) {
   final p = d[d.length - 1];
   return Uint8List.fromList(d.sublist(0, d.length - p));
@@ -151,15 +166,19 @@ DecryptedStream? decryptStreamAutoDart(
   return null;
 }
 
+/// True for a PDF whitespace byte.
 bool _isPdfWs(int c) =>
     c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
 
+/// True when the 'stream' keyword at [k] opens a real stream ( an EOL
+/// follows it, a fake inside a plain string does not ).
 bool _opensStream(String raw, int k) {
   if (k == 0) return true;
   final c = raw.codeUnitAt(k - 1);
   return _isPdfWs(c) || c == 62;
 }
 
+/// The offset of the "N G obj" header owning the keyword at [k].
 int _objectStart(String raw, int k) {
   /* the window must START on the digits of the last 'N G obj' before
      the keyword, the _objRefOf regex reads them from there */
@@ -184,7 +203,7 @@ int _objectStart(String raw, int k) {
     last = m;
   }
   if (last == null) return (0, 0);
-  return (int.parse(last.group(1)!), int.parse(last.group(2)!));
+  return (_digitsToInt(last.group(1)), _digitsToInt(last.group(2)));
 }
 
 /// The answer of [decryptPdfBytes]: the decrypted bytes and whether
@@ -206,6 +225,8 @@ bool _atEndstream(String raw, int j) {
   return raw.startsWith('endstream', j);
 }
 
+/// True for the AES schemes ( the stream body needs a full IV plus
+/// whole blocks ).
 bool _isAesScheme(CryptScheme s) =>
     s == CryptScheme.aes128 ||
     s == CryptScheme.aes256R5 ||
@@ -339,8 +360,9 @@ List<(int, int)> _streamRegions(String raw) {
     }
     int contentEnd;
     if (lenMatch != null) {
-      final cand = a + int.parse(lenMatch.group(1)!);
-      if (cand <= raw.length && _atEndstream(raw, cand)) {
+      final cand = a + _digitsToInt(lenMatch.group(1));
+      /* cand >= a rejects the 64-bit wrap of a giant /Length */
+      if (cand >= a && cand <= raw.length && _atEndstream(raw, cand)) {
         contentEnd = cand;
       } else {
         final w = raw.indexOf('endstream', a);
@@ -410,7 +432,7 @@ bool _streamsPlain(String raw, [List<(int, int)>? regions]) {
     final k = _findOutside(raw, '/Encrypt', p, regs);
     if (k < 0) break;
     final m = RegExp(r'/Encrypt\s+(\d+)\s+\d+\s+R').matchAsPrefix(raw, k);
-    if (m != null) refObj = int.parse(m.group(1)!);
+    if (m != null) refObj = _digitsToInt(m.group(1));
     p = k + 8;
   }
   if (refObj != null) {
@@ -534,8 +556,9 @@ DecryptedPdf decryptPdfBytesDart(
     var lenUsable = false;
     if (lenMatch != null && hadEol) {
       lenUsable = true;
-      final cand = a + int.parse(lenMatch.group(1)!);
-      if (cand <= raw.length && _atEndstream(raw, cand)) {
+      final cand = a + _digitsToInt(lenMatch.group(1));
+      /* cand >= a rejects the 64-bit wrap of a giant /Length */
+      if (cand >= a && cand <= raw.length && _atEndstream(raw, cand)) {
         contentEnd = cand;
       } else {
         /* a real keyword whose /Length lies: fall back on endstream */
@@ -736,8 +759,8 @@ String? _appendFreshXref(
     if (!before) continue;
     /* lot 372: the generation rides too ( 00000 was wrong for a
        gen > 0 object ) */
-    objOld[int.parse(m.group(1)!)] =
-        (i, int.parse(m.group(2)!)); /* le DERNIER gagne */
+    objOld[_digitsToInt(m.group(1))] =
+        (i, _digitsToInt(m.group(2))); /* the last one wins */
   }
   int deltaBefore(int x) {
     var d = 0;
@@ -752,7 +775,7 @@ String? _appendFreshXref(
      trailer is copied too */
   var xrefStmPart = '';
   if (prev != null) {
-    var p = int.parse(prev);
+    var p = _digitsToInt(prev);
     while (p < raw.length && _isPdfWs(raw.codeUnitAt(p))) {
       p++;
     }

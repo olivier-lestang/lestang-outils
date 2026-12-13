@@ -8,6 +8,7 @@
    against the pure Dart twin on every scheme when the symbols resolve
    ( desktop only, early return on the CI runner ).
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -157,5 +158,61 @@ void main() {
     expect(objKey.length, 5);
     final raw = Uint8List.fromList(List<int>.filled(48, 0x42));
     expect(decryptStreamWithKey(e, objKey, raw), isNull);
+  });
+
+  test('a truncated /U or /O in R5/R6 refuses, no RangeError (lot 377, CI too)', () {
+    EncryptInfo r6with(int uLen, int oLen) => EncryptInfo(
+          filter: 'Standard',
+          v: 5,
+          r: 6,
+          p: -4,
+          lengthBytes: 32,
+          encryptMetadata: true,
+          cfm: '',
+          stmF: 'StdCF',
+          strF: 'StdCF',
+          u: Uint8List(uLen),
+          o: Uint8List(oLen),
+          ue: Uint8List(32),
+          oe: Uint8List(32),
+          perms: Uint8List(16),
+          id0: Uint8List(16),
+          scheme: CryptScheme.aes256R6,
+        );
+    for (final n in [0, 31, 32, 40, 47]) {
+      final e = r6with(n, 48);
+      expect(e.hasWellFormedEntries, isFalse, reason: 'u=$n');
+      expect(() => validateUserPasswordDart(e, 'pw'), returnsNormally);
+      expect(validateUserPasswordDart(e, 'pw'), isFalse);
+      expect(() => validateOwnerPasswordDart(e, 'pw'), returnsNormally);
+      expect(validateOwnerPasswordDart(e, 'pw'), isFalse);
+      expect(checkPasswordOfDart(e, 'pw').fileKey, isNull);
+    }
+    final ok = r6with(48, 48);
+    expect(ok.hasWellFormedEntries, isTrue);
+    expect(() => validateUserPasswordDart(ok, 'pw'), returnsNormally);
+    expect(validateUserPasswordDart(ok, 'pw'), isFalse); /* wrong pw, no throw */
+  });
+
+  test('giant decimal numbers clamp like atol, no FormatException (lot 377, CI too)', () {
+    final e = encOf(CryptScheme.rc4_128);
+    final fk = Uint8List.fromList(List<int>.filled(16, 0xAB));
+    final pdf = [
+      '%PDF-1.4',
+      '99999999999999999999 0 obj',
+      '<< /Length 99999999999999999999 >>',
+      'stream',
+      'AAAAAAAAAAAAAAAA',
+      'endstream',
+      'endobj',
+      'trailer',
+      '<< /Size 2 /Root 1 0 R /Encrypt 9 0 R >>',
+      'startxref',
+      '99999999999999999999999999',
+      '%%EOF',
+      '',
+    ].join('\n');
+    final bytes = Uint8List.fromList(utf8.encode(pdf));
+    expect(() => decryptPdfBytesDart(e, fk, bytes), returnsNormally);
   });
 }
