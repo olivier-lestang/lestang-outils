@@ -8,8 +8,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/ocr/ocr_assets.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/ocr_languages_dialog.dart';
+import 'package:lestang_outils/pdf_editor/ocr/ocr_assets.dart';
+import 'package:lestang_outils/pdf_editor/ui/dialogs/ocr_languages_dialog.dart';
 
 void main() {
   test('every pinned pack answers its names and its label', () {

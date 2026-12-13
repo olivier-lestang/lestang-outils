@@ -14,8 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart' show kFsBodyStrong;
-import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/language_menu.dart';
-import 'package:lestang_outils/views/palette_editor.dart';
+import 'package:lestang_outils/pdf_editor/ui/dialogs/language_menu.dart';
+import 'package:lestang_outils/shared/palette_editor.dart';
 
 void main() {
   test('the groups follow the site map', () {
