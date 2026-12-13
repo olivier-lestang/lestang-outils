@@ -18,6 +18,9 @@ import 'package:lestang_outils/core/numerals.dart' show formatClock, formatInt;
 import 'package:lestang_outils/features/maps/departments.dart';
 import 'package:lestang_outils/features/maps/map_settings.dart';
 import 'package:lestang_outils/features/maps/map_styles.dart';
+import 'package:lestang_outils/features/maps/map_traits.dart';
+import 'package:lestang_outils/features/maps/station_icons.dart';
+import 'package:lestang_outils/features/maps/transport_lanes.dart';
 import 'package:lestang_outils/features/maps/union_palette.dart';
 import 'package:lestang_outils/features/maps/union_lakes.dart';
 import 'package:lestang_outils/features/maps/france_points.dart';
@@ -65,70 +68,21 @@ String transportBadgeOf(String code) {
 
 /* France metropolis: x = lon * cos(46.245), y = lat */
 MapSettings franceSettings(bool light) => MapSettings(
+      /* lot 293: the strokes of the card come from the single table of
+         tools/maps/map-traits.csv ( generated into map_traits.g.dart
+         by tools/maps/gen_traits.py ), in stacking order */
+      layersFromRules('france', light),
       {
-        /* the neighbouring countries behind the territory, the PATCH230
-           of the web: their own tint under the frame, the map of
-           France draws them first, the layers iterate in this order */
-        'voisins': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
-            fill: light ? const Color(0xffc3ccd9) : const Color(0xff3d4668),
-            closes: true),
-        'departements': StrokeStyle(
-            light ? const Color(0x33000000) : const Color(0x33ffffff), 0.6,
-            closes: true),
-        /* the tint of the country travels with the contour ( lot 153 ):
-           the departments keep their stroke alone, the metropole and
-           Corsica stay green over their own outline, the two
-           translucent fills no longer double their tint where they
-           used to pile */
-        'contour': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2,
-            fill: light ? const Color(0x14669933) : const Color(0x14669933),
-            closes: true),
-        /* the outlines of the regions above the departments of the
-           same tint: the Régions switch lights them, coarser rings
-           over the finer ones; the layer holds open boundary
-           segments, the closing used to draw a straight chord back
-           to the first point and whole lines crossed the regions
-           ( lot 153 ) */
-        'regions': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2),
-        'autoroutes': StrokeStyle(
-            light ? const Color(0xffc92a2a) : const Color(0xffff8787), 1.0),
-        'nationales': StrokeStyle(
-            light ? const Color(0xffe8590c) : const Color(0xffff922b), 0.8),
-        'departementales': StrokeStyle(
-            light ? const Color(0x88a8891c) : const Color(0x88d4b83a), 0.5),
-        /* the outlines of the communes above 10 000 people, the quiet
-           violet of the web ( PATCH234, ueOmLay villes ): the Villes
-           switch lights them, they wait for the approach of the zoom
-           like the departmental roads */
-        'communes': StrokeStyle(
-            light ? const Color(0x8c8660c0) : const Color(0x99ba9ae8), 0.6,
-            closes: true),
-        'fleuves': StrokeStyle(
-            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 1.0),
-        'zee': StrokeStyle(const Color(0x00000000), 0,
-            fill: light ? const Color(0x221c7ed6) : const Color(0x22191970)),
-        'lgv': StrokeStyle(
-            light ? const Color(0xff6741d9) : const Color(0xff9775fa), 1.6,
-            dashes: [4.0, 2.5]),
-        'paris': StrokeStyle(
-            light ? const Color(0xff862e9c) : const Color(0xffe64980), 0.8),
-        'villes-transports': StrokeStyle(
-            light ? const Color(0xff0b7285) : const Color(0xff3bc9db), 0.6),
-      },
-      {
-        'grandes-villes': PointStyle(
+        'big-cities': PointStyle(
             light ? const Color(0xff212529) : const Color(0xfff1f3f5), 2.2,
             minZoom: -1),
-        'chefs-lieux': PointStyle(
+        'prefecture-seats': PointStyle(
             light ? const Color(0xff495057) : const Color(0xffadb5bd), 1.6,
             minZoom: 1.2),
-        'sous-prefectures': PointStyle(
+        'sub-prefectures': PointStyle(
             light ? const Color(0xff495057) : const Color(0xffadb5bd), 1.1,
             minZoom: 2.5),
-        'villes': PointStyle(
+        'cities': PointStyle(
             light ? const Color(0xff495057) : const Color(0xffadb5bd), 1.2,
             minZoom: 2.5),
         'stations': PointStyle(
@@ -142,10 +96,10 @@ MapSettings franceSettings(bool light) => MapSettings(
             minZoom: 5.0),
       },
       {
-        'grandes-villes': -1,
-        'chefs-lieux': 3,
-        'sous-prefectures': 8,
-        'villes': 7,
+        'big-cities': -1,
+        'prefecture-seats': 3,
+        'sub-prefectures': 8,
+        'cities': 7,
       },
       const Rect.fromLTRB(
           (2.30 - 6.0) * 0.6918, 51.85, (2.30 + 6.0) * 0.6918, 41.35),
@@ -169,90 +123,14 @@ const overseasFrames = <String, Rect>{
 
 /* European Union: same units as France */
 MapSettings unionSettings(bool light) => MapSettings(
+      /* lot 293: same table as the France card; the painter keeps its
+         LOD switch on the membres-* / autres-* keys */
+      layersFromRules('european-union', light),
       {
-        /* lot 176: the countries of the Union come from Natural
-           Earth at three scales, one pair of styles per scale;
-           the painter answers the bar of the map, the states keep
-           their tint at every scale, the grey neighbours keep
-           their fill */
-        'membres-110m': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
-            closes: true),
-        'membres-50m': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
-            closes: true),
-        'membres-10m': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
-            closes: true),
-        'autres-110m': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
-            fill: light ? const Color(0x336b705c) : const Color(0x3394a396),
-            closes: true),
-        'autres-50m': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
-            fill: light ? const Color(0x336b705c) : const Color(0x3394a396),
-            closes: true),
-        'autres-10m': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffadb5bd), 0.5,
-            fill: light ? const Color(0x336b705c) : const Color(0x3394a396),
-            closes: true),
-        'zee': StrokeStyle(const Color(0x00000000), 0,
-            fill: light ? const Color(0x221c7ed6) : const Color(0x22191970)),
-        'lacs': StrokeStyle(
-            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.5,
-            fill: light ? const Color(0x331c7ed6) : const Color(0x33a5d8ff),
-            closes: true),
-        'lacs-fins': StrokeStyle(
-            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.4,
-            fill: light ? const Color(0x331c7ed6) : const Color(0x33a5d8ff),
-            closes: true),
-        /* metropolitan France borrowed from the France card ( lot 169
-           ): the same strokes as the France card, the layers draw
-           above the coarse fills of the member states, the contour
-           keeps its green tint and its outline over the member
-           polygon of France */
-        'contour': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2,
-            fill: const Color(0x14669933),
-            closes: true),
-        'regions': StrokeStyle(
-            light ? const Color(0xff495057) : const Color(0xffced4da), 1.2),
-        'departements': StrokeStyle(
-            light ? const Color(0x33000000) : const Color(0x33ffffff), 0.6,
-            closes: true),
-        'communes': StrokeStyle(
-            light ? const Color(0x8c8660c0) : const Color(0x99ba9ae8), 0.6,
-            closes: true),
-        'fr-fleuves': StrokeStyle(
-            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.7),
-        'fr-autoroutes': StrokeStyle(
-            light ? const Color(0xffc92a2a) : const Color(0xffff8787), 1.0),
-        'fr-nationales': StrokeStyle(
-            light ? const Color(0xffe8590c) : const Color(0xffff922b), 0.8),
-        'fr-departementales': StrokeStyle(
-            light ? const Color(0x88a8891c) : const Color(0x88d4b83a), 0.5),
-        'fleuves': StrokeStyle(
-            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 0.7),
-        'grands-fleuves': StrokeStyle(
-            light ? const Color(0xff1971c2) : const Color(0xff74c0fc), 1.0),
-        'routes-voisins-brutes': StrokeStyle(
-            light ? const Color(0x88a8891c) : const Color(0x88d4b83a), 0.5),
-        'lgv': StrokeStyle(
-            light ? const Color(0xff6741d9) : const Color(0xff9775fa), 1.4,
-            dashes: [4.0, 2.5]),
-        /* the metro of Paris borrowed from the France card ( lot
-           152 ): the stroke answers the bare records, every line
-           keeps the colour of its label at the draw */
-        'paris': StrokeStyle(
-            light ? const Color(0xff862e9c) : const Color(0xffe64980), 0.8),
-        'villes-transports': StrokeStyle(
-            light ? const Color(0xff0b7285) : const Color(0xff3bc9db), 0.6),
-      },
-      {
-        'capitales': PointStyle(
+        'capitals': PointStyle(
             light ? const Color(0xffc92a2a) : const Color(0xffff8787), 2.0,
             minZoom: -1),
-        'villes': PointStyle(
+        'cities': PointStyle(
             light ? const Color(0xff212529) : const Color(0xfff1f3f5), 1.2,
             minZoom: 3.0),
         'lgv-stations': PointStyle(
@@ -268,8 +146,8 @@ MapSettings unionSettings(bool light) => MapSettings(
             minZoom: 26.0),
       },
       {
-        'capitales': -1,
-        'villes': 6,
+        'capitals': -1,
+        'cities': 6,
       },
       const Rect.fromLTRB(
           (15.0 - 23.0) * 0.6918, 67.0, (15.0 + 23.0) * 0.6918, 35.0),
@@ -473,7 +351,7 @@ double scaleDistance(double kmPerPx, [double maxWidth = 90]) {
    equator spread over the width of the world; the gates of the
    layers and the labels of the cities read the bar through it */
 double kmPerPixel(String map, Rect bounds, double scale, double zoom) {
-  final kmPerUnit = map == 'monde' ? 111.32 * 360 / bounds.width : 111.32;
+  final kmPerUnit = map == 'world' ? 111.32 * 360 / bounds.width : 111.32;
   return kmPerUnit / (scale * zoom);
 }
 
@@ -490,12 +368,27 @@ class _StrokePiece {
   final Path path;
   const _StrokePiece(this.bounds, this.path);}
 
+/* one transport line of the lane split: its plane points and its lane
+   factor ( in units of the lane step, 0 when no other line shares its
+   geometry ) */
+class _TransportLane {
+  final List<Offset> points;
+  final double factor;
+  const _TransportLane(this.points, this.factor);
+}
+
 /* the projected geometry of a map, built once then reused at every
    frame: the fills, the strokes and the member tints as ready Paths */
 class _MapGeometry {
   final Map<String, Path> fills = <String, Path>{};
   final Map<String, Path> strokes = <String, Path>{};
   final Map<String, List<Path>> tints = <String, List<Path>>{};
+  /* the transport lines that share their exact geometry with another
+     line: their plane points and their lane factor, the painter shifts
+     them perpendicularly at draw time ( the lane step follows the zoom,
+     the geometry cache does not ) */
+  final Map<String, List<_TransportLane>> transportLanes =
+      <String, List<_TransportLane>>{};
   /* the strokes cut in pieces with their bounds, for the culling of
      the off-screen rings at a high zoom */
   final Map<String, List<_StrokePiece>> strokePieces =
@@ -646,7 +539,7 @@ class MapPainter extends CustomPainter {
     if (cached != null && _geometryCacheKey == key) return cached;
 
     final geo = _MapGeometry();
-    final disputed = map == 'monde' ? disputedState(worldConflicts) : null;
+    final disputed = map == 'world' ? disputedState(worldConflicts) : null;
     for (final e in settings.layers.entries) {
       final layer = layers[e.key];
       if (layer == null) continue;
@@ -655,14 +548,14 @@ class MapPainter extends CustomPainter {
          them per visible tile, the huge merged path of the whole
          planet stays out of memory ( lot 133 ). Without tiles.db the
          layer builds as before and the loops below draw it. */
-      if (map == 'monde' && tileStore.active && e.key == 'frontieres') {
+      if (map == 'world' && tileStore.active && e.key == 'borders') {
         continue;
       }
       /* the fill of the layer, closed subpaths of the clipped
          rings; the three scales of the Union build their tinted
          paths side by side, the painter picks its scale
          ( lot 176 ) */
-      if (map == 'union' && e.key.startsWith('membres-')) {
+      if (map == 'european-union' && e.key.startsWith('membres-')) {
         /* one pastel tint per member state, like the web */
         geo.tints[e.key] = [
           for (final f in layer.features)
@@ -674,7 +567,7 @@ class MapPainter extends CustomPainter {
         ];
       } else if (st.fill != null) {
         final p = Path();
-        if (map == 'monde') {
+        if (map == 'world') {
           /* recentering: the ring cut at the seam meridian then comes
              back through the other edge, no more inverted colour
              bands; this is the wmRingClip of the web, ported in
@@ -707,21 +600,43 @@ class MapPainter extends CustomPainter {
          metro of the Union card: one path per feature, the colour of
          each line travels in the label of the base ( m1|#FFBE00 ),
          the merged stroke of the layer stays out */
-      if ((map == 'france' || map == 'union') &&
-          (e.key == 'paris' || e.key == 'villes-transports')) {
-        geo.tints[e.key] = [
-          for (final f in layer.features)
-            () {
-              final p = Path();
-              _addFeatureToPath(p, f, toPlane, close: st.closes);
-              return p;
-            }()
+      if ((map == 'france' || map == 'european-union') &&
+          (e.key == 'paris' || e.key == 'city-transports')) {
+        /* lot 293: the segments exactly shared by several lines split
+           into parallel lanes, like the pre-offset tracks of the web
+           site; the lane factor of each feature comes from
+           transport_lanes.dart, the shift itself is applied at draw
+           time because the lane step follows the zoom */
+        final feats = layer.features;
+        final lines = <List<List<double>>>[
+          for (final f in feats)
+            [
+              for (var i = 0; i + 1 < f.points.length; i += 2)
+                [f.points[i].toDouble(), f.points[i + 1].toDouble()]
+            ]
         ];
+        final factors = laneOffsets(lines, [for (final f in feats) f.label]);
+        final paths = <Path>[];
+        final lanes = <_TransportLane>[];
+        for (var i = 0; i < feats.length; i++) {
+          final f = feats[i];
+          final p = Path();
+          _addFeatureToPath(p, f, toPlane, close: st.closes);
+          paths.add(p);
+          lanes.add(_TransportLane(
+              [
+                for (var j = 0; j + 1 < f.points.length; j += 2)
+                  toPlane(f.points[j].toDouble(), f.points[j + 1].toDouble())
+              ],
+              factors[i]));
+        }
+        geo.tints[e.key] = paths;
+        geo.transportLanes[e.key] = lanes;
         continue;
       }
       final merged = Path();
       final pieces = <_StrokePiece>[];
-      if (map == 'monde') {
+      if (map == 'world') {
         for (final f in layer.features) {
           if (!st.closes) {
             /* lot 156: a river or a high-speed line is an OPEN
@@ -759,7 +674,7 @@ class MapPainter extends CustomPainter {
                 continue;
               }
               if (disputed != null &&
-                  e.key == 'frontieres' &&
+                  e.key == 'borders' &&
                   disputedSkip(disputed.skipBoxes, x1, y1, x2, y2)) {
                 pen = false;
                 continue;
@@ -842,7 +757,7 @@ class MapPainter extends CustomPainter {
      shared by the fallback of the cold tiles */
   void _strokePiece(Path out, List<double> piece,
       Offset Function(double, double) toPlane) {
-    final disputed = map == 'monde' ? disputedState(worldConflicts) : null;
+    final disputed = map == 'world' ? disputedState(worldConflicts) : null;
     final edgeW = center - 180.0, edgeE = center + 180.0;
     var pen = false;
     final n = piece.length ~/ 2;
@@ -972,8 +887,8 @@ class MapPainter extends CustomPainter {
      layer answer for this frame, the canvas clips the overflow */
   void _drawTiledBorders(Canvas canvas, Size size, MapFit fit, Rect visible,
       Offset Function(double, double) toPlane, double zoom) {
-    final layer = layers['frontieres']!;
-    final st = settings.layers['frontieres']!;
+    final layer = layers['borders']!;
+    final st = settings.layers['borders']!;
     final aspect = settings.bounds.width / 2;
     final level = tileLevelFor(zoom, fit.scale, aspect);
     /* the transformed rectangle grows with the zoom ( the whole canvas
@@ -1076,7 +991,7 @@ class MapPainter extends CustomPainter {
      once into the window of the center, then projected */
   Offset _toScreen(
       double x, double y, Offset Function(double, double) toPlane) {
-    if (map != 'monde') return toPlane(x, y);
+    if (map != 'world') return toPlane(x, y);
     final p = _worldPlane(_recentered(x), y);
     return toPlane(p.dx, p.dy);
   }
@@ -1147,7 +1062,7 @@ class MapPainter extends CustomPainter {
        hundred kilometres of bar, the fine ones under three
        hundred; the painter draws the active pair alone, the
        other variants sleep in the cache */
-    final unionScale = map == 'union'
+    final unionScale = map == 'european-union'
         ? (barKm > 800 ? '110m' : (barKm > 300 ? '50m' : '10m'))
         : '';
 
@@ -1158,7 +1073,7 @@ class MapPainter extends CustomPainter {
        of the web, here a plain grey that tells the globe from the
        page ); the outline is drawn at the end of paint, above
        everything */
-    if (map == 'monde') {
+    if (map == 'world') {
       final rect =
           Rect.fromPoints(toPlane(-_aspect, 1), toPlane(_aspect, -1));
       canvas.drawRRect(
@@ -1178,7 +1093,7 @@ class MapPainter extends CustomPainter {
     /* the tiled pass of the world borders: the visible tiles draw their
        own geometry, the cold ones fall back on the raw rings of the
        layer while the store builds them in the background */
-    if (map == 'monde' && tileStore.active && layers.containsKey('frontieres')) {
+    if (map == 'world' && tileStore.active && layers.containsKey('borders')) {
       _drawTiledBorders(canvas, size, fit, visible, toPlane, zoom);
     }
     /* filled outlines first */
@@ -1186,23 +1101,27 @@ class MapPainter extends CustomPainter {
       final layer = layers[e.key];
       if (layer == null) continue;
       final st = e.value;
-      if (map == 'union' &&
+      if (map == 'european-union' &&
           (e.key.startsWith('membres-') || e.key.startsWith('autres-')) &&
           !e.key.endsWith('-$unionScale')) {
         continue;
       }
-      if (map == 'union' && e.key.startsWith('membres-')) {
+      if (map == 'european-union' && e.key.startsWith('membres-')) {
         /* one pastel tint per member state, like the web */
         final tinted = geo.tints[e.key] ?? const <Path>[];
         for (var i = 0; i < layer.features.length && i < tinted.length; i++) {
+          /* lot 293: one pastel tint per member state, forced very
+             light so the names read on it in both themes */
           canvas.drawPath(tinted[i],
-              Paint()..color = euPalette[layer.features[i].label] ?? defaultEuTint);
+              Paint()
+                ..color = veryLight(
+                    euPalette[layer.features[i].label] ?? defaultEuTint));
         }
         continue;
       }
       if (st.fill == null) continue;
       /* the tiled pass above already drew the world borders */
-      if (map == 'monde' && e.key == 'frontieres' && tileStore.active) {
+      if (map == 'world' && e.key == 'borders' && tileStore.active) {
         continue;
       }
       /* the station buildings of the world card draw in their own
@@ -1210,7 +1129,7 @@ class MapPainter extends CustomPainter {
          covers less than a pixel at the scale of the planet, the
          whole net drew its rings as a fine violet dust over the
          continents, the generic passes never touch them */
-      if (map == 'monde' && e.key == 'lgv-gares') {
+      if (map == 'world' && e.key == 'lgv-stations') {
         continue;
       }
       final p = geo.fills[e.key];
@@ -1222,68 +1141,61 @@ class MapPainter extends CustomPainter {
     /* the contested borders chosen in the menu: the solid stroke skips
        the boxes of the taken views, the erased borders come back as
        dotted overlays ( WM_DISPUTED of the web ) */
-    final disputed = map == 'monde' ? disputedState(worldConflicts) : null;
+    final disputed = map == 'world' ? disputedState(worldConflicts) : null;
     for (final e in settings.layers.entries) {
       final layer = layers[e.key];
       if (layer == null) continue;
       final st = e.value;
-      if (map == 'union' &&
+      if (map == 'european-union' &&
           (e.key.startsWith('membres-') || e.key.startsWith('autres-')) &&
           !e.key.endsWith('-$unionScale')) {
         continue;
       }
       if (st.color.alpha == 0 && st.width == 0) continue;
-      /* the communes wait for the approach of the zoom, the threshold
-         of the web ( sc >= 90 pixels per degree ): the outlines of the
-         towns would smother the whole country at rest, the borrowed
-         communes of the Union card follow the same gate */
-      if ((map == 'france' || map == 'union') &&
-          e.key == 'communes' &&
-          scale * zoom < 90) {
-        continue;
-      }
-      /* the French networks of the Union card wait for the approach
-         of the scale ( lot 169 ): above two hundred kilometres of bar
-         the borrowed roads would smother the continent, they draw
-         with the zoom, the rivers answer at every scale */
-      if (map == 'union' &&
-          e.key.startsWith('fr-') &&
-          e.key != 'fr-fleuves' &&
-          barKm > 200) {
-        continue;
-      }
-      /* the public transports wait for the approach of the scale: the
-         lit buttons keep their word under fifteen kilometres of bar,
-         the high-speed lines answer at every scale */
-      if (publicTransportKeys.contains(e.key) && barKm > kTransportScaleKm) {
+      /* lot 293: one gate per stroke, read from the table: the layer
+         draws only when the bar reads gateKm or less ( the communes,
+         the borrowed French networks and the public transports each
+         carry their own gate in the CSV ) */
+      final gate = traitRuleOf(map, e.key)?.gateKm;
+      if (gate != null && barKm > gate) {
         continue;
       }
       /* the station buildings of the world card draw in their own
          pass below ( lot 168, the squares of lot 170 ): the generic
          passes never touch them */
-      if (map == 'monde' && e.key == 'lgv-gares') {
+      if (map == 'world' && e.key == 'lgv-stations') {
         continue;
       }
       /* the tiled pass above already stroked the world borders, the
          switch of the menu was answered there */
-      if (map == 'monde' && e.key == 'frontieres' && tileStore.active) {
+      if (map == 'world' && e.key == 'borders' && tileStore.active) {
         continue;
       }
       /* the land stays when the borders are switched off: only the
          stroke of the country borders follows the switch, the fill of
          the continents comes from the same layer of the database */
-      if (map == 'monde' && e.key == 'frontieres' && !worldBorders) {
+      if (map == 'world' && e.key == 'borders' && !worldBorders) {
         continue;
       }
       /* the transport lines of the France card and the borrowed
          metro of the Union card: every line keeps the colour of its
          label, the stroke of the style answers the bare records */
-      if ((map == 'france' || map == 'union') &&
-          (e.key == 'paris' || e.key == 'villes-transports')) {
+      if ((map == 'france' || map == 'european-union') &&
+          (e.key == 'paris' || e.key == 'city-transports')) {
         final tinted = geo.tints[e.key] ?? const <Path>[];
+        final lanes = geo.transportLanes[e.key];
+        /* the on-screen centre-to-centre step of two lanes: the stroke
+           width plus a gap, counter-scaled by the zoom like the width */
+        final laneStep = (st.width + 2.0) / zoom;
         for (var i = 0; i < layer.features.length && i < tinted.length; i++) {
+          var path = tinted[i];
+          final lane = lanes != null && i < lanes.length ? lanes[i] : null;
+          if (lane != null && lane.factor != 0) {
+            path = lanePath(lane.points, lane.factor, laneStep,
+                close: st.closes);
+          }
           canvas.drawPath(
-              tinted[i],
+              path,
               Paint()
                 ..style = PaintingStyle.stroke
                 ..color = transportColorOf(layer.features[i].label, st.color)
@@ -1317,26 +1229,34 @@ class MapPainter extends CustomPainter {
         }
       }
     }
-    if (map == 'monde') {
+    if (map == 'world') {
       /* the borders erased by a taken view come back as dotted
          overlays, the colour of the ordinary border */
-      if (disputed != null && disputed.dotted.isNotEmpty) {
+      final rContested = traitRuleOf('world', '(decor) disputed');
+      if (disputed != null &&
+          disputed.dotted.isNotEmpty &&
+          rContested != null) {
+        /* lot 293: colour, dot radius and spacing read from the table */
         drawDisputedDotted(
             canvas,
             (lon, lat) => _worldScreen(lon, lat, toPlane),
-            style.border,
+            worldStyleColor(style, rContested.colorStyle ?? 'border'),
             disputed.dotted,
             center,
-            1.0 / zoom);
+            1.0 / zoom,
+            radius: rContested.pointRadius ?? 1.25,
+            spacing: rContested.pointSpacing ?? 4.5);
       }
-      /* equator, tropics and polar circles */
+      /* equator, tropics and polar circles ( lot 293: width and dash
+         patterns read from the table ) */
       if (worldGrid) {
         drawGraticule(
             canvas,
             (lon, lat) => _worldScreen(lon, lat, toPlane),
             style,
             1.0 / zoom,
-            center);
+            center,
+            rule: traitRuleOf('world', '(decor) grid'));
       }
       /* the Natural Earth time zone borders, dashed */
       if (worldTz) {
@@ -1345,7 +1265,8 @@ class MapPainter extends CustomPainter {
             (lon, lat) => _worldScreen(lon, lat, toPlane),
             style,
             center,
-            1.0 / zoom);
+            1.0 / zoom,
+            rule: traitRuleOf('world', '(decor) timezones'));
       }
       /* night zone of the world, in its own file */
       if (worldNight) {
@@ -1358,15 +1279,18 @@ class MapPainter extends CustomPainter {
        whole country their rings weigh less than a pixel, they arrive
        with the zoom instead of painting noise ( lot 133, the rings
        of the Union card, lon/lat degrees ) */
-    if (map == 'france' && barKm <= 200) {
+    final gRule = traitRuleOf('france', '(off-base) guernsey-jersey');
+    if (map == 'france' &&
+        gRule != null &&
+        (gRule.gateKm == null || barKm <= gRule.gateKm!)) {
+      /* lot 293: gate, width and colours read from the table */
+      final gSt = strokeStyleOf(gRule, light);
       final fill = Paint()
-        ..color =
-            light ? const Color(0xffc3ccd9) : const Color(0xff3d4668);
+        ..color = gSt.fill ?? const Color(0xffc3ccd9);
       final stroke = Paint()
         ..style = PaintingStyle.stroke
-        ..color =
-            light ? const Color(0xff495057) : const Color(0xffadb5bd)
-        ..strokeWidth = 0.5 * inverseScale
+        ..color = gSt.color
+        ..strokeWidth = gSt.width * inverseScale
         ..isAntiAlias = true;
       for (final ring in guernseyRings) {
         _drawIslandRing(canvas, ring, toPlane, fill, stroke);
@@ -1383,19 +1307,23 @@ class MapPainter extends CustomPainter {
        outline draws as a square of five screen pixels, the footprint
        of a building stays legible at every zoom and the true outline
        takes over when the ring itself grows */
-    if (map == 'monde' && barKm <= 100) {
-      final st = settings.layers['lgv-gares'];
-      final layer = layers['lgv-gares'];
+    final gareRule = traitRuleOf('world', 'lgv-stations');
+    if (map == 'world' &&
+        gareRule != null &&
+        (gareRule.gateKm == null || barKm <= gareRule.gateKm!)) {
+      final st = settings.layers['lgv-stations'];
+      final layer = layers['lgv-stations'];
       if (st != null && layer != null) {
         const square = 5.0;
         const readable = 7.0;
         final fill = st.fill == null
             ? null
             : (Paint()..color = st.fill!);
+        /* lot 293: the rim of the square reads widthAlt of the table */
         final squareStroke = Paint()
           ..style = PaintingStyle.stroke
           ..color = st.color
-          ..strokeWidth = 1.0 * inverseScale
+          ..strokeWidth = (gareRule.widthAlt ?? 1.0) * inverseScale
           ..isAntiAlias = true;
         final ringStroke = Paint()
           ..style = PaintingStyle.stroke
@@ -1475,6 +1403,10 @@ class MapPainter extends CustomPainter {
         continue;
       }
       final paint = Paint()..color = st.color;
+      /* the station points of the transports draw as icons, at the same
+         distance as their lines; the dot stays as a fallback while the
+         PNG is not decoded yet */
+      final useIcons = stationIconPointKeys.contains(e.key);
       for (final pt in list) {
         final pos = _toScreen(pt.x, pt.y, toPlane);
         if (pos.dx < -60 ||
@@ -1483,6 +1415,16 @@ class MapPainter extends CustomPainter {
             pos.dy > size.height + 60) {
           continue;
         }
+        if (useIcons) {
+          final key = e.key == 'lgv-stations'
+              ? lgvStationIconKey(light)
+              : stationIconKey(pt.info, light);
+          if (key != null &&
+              drawStationIcon(
+                  canvas, key, pos, stationIconSizePx * 0.5 * inverseScale)) {
+            continue;
+          }
+        }
         canvas.drawCircle(pos, st.radius * inverseScale, paint);
       }
       final labelZoom = settings.labelsMinZoom[e.key];
@@ -1490,7 +1432,7 @@ class MapPainter extends CustomPainter {
          less on the cards of the countries, the bubble of the pointer
          answers the rest; the world keeps the zoom of the web */
       if (labelZoom != null &&
-          (map == 'monde'
+          (map == 'world'
               ? zoom >= labelZoom
               : barKm <= kCityLabelScaleKm)) {
         for (final pt in list) {
@@ -1502,7 +1444,7 @@ class MapPainter extends CustomPainter {
       }
     }
     /* road shields of the Union at high zooms */
-    if (map == 'union' && zoom > 15) {
+    if (map == 'european-union' && zoom > 15) {
       final shields = <String, List<Color>>{
         'refs-aut': [const Color(0xffd0141a), Colors.white],
         'refs-rn': [const Color(0xffd0141a), Colors.white],
@@ -1520,7 +1462,7 @@ class MapPainter extends CustomPainter {
       }
     }
     /* the subsolar spot, above the cities, under the outline */
-    if (map == 'monde' && worldSun) {
+    if (map == 'world' && worldSun) {
       drawSunSpot(
           canvas,
           (lon, lat) => _worldScreen(lon, lat, toPlane),
@@ -1530,7 +1472,7 @@ class MapPainter extends CustomPainter {
     }
     /* the sublunar spot follows its sun ( lot 160 ), the pale dot
        beside the yellow one, the same slider drives both */
-    if (map == 'monde' && worldMoon) {
+    if (map == 'world' && worldMoon) {
       drawMoonSpot(
           canvas,
           (lon, lat) => _worldScreen(lon, lat, toPlane),
@@ -1542,13 +1484,14 @@ class MapPainter extends CustomPainter {
        the world map and tells it from the screen background; the
        rulers of the globe live in their own painter over the edges
        of the window ( lot 153 ), this one draws the map alone */
-    if (map == 'monde') {
+    if (map == 'world') {
       worldOutline(
           canvas,
           Rect.fromPoints(
               toPlane(-_aspect, 1), toPlane(_aspect, -1)),
           1.0 / zoom,
-          style);
+          style,
+          rule: traitRuleOf('world', '(decor) outline'));
     }
   }
 
@@ -1751,53 +1694,53 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   static const _layerNames = <String, List<String>>{
     'france': [
-      'voisins',
-      'departements',
-      'contour',
+      'neighbours',
+      'departments',
+      'outline',
       'regions',
-      'zee',
-      'fleuves',
-      'departementales',
-      'communes',
-      'nationales',
-      'autoroutes',
+      'eez',
+      'rivers',
+      'departmental-roads',
+      'municipalities',
+      'national-roads',
+      'motorways',
       'lgv',
       'paris',
-      'villes-transports'
+      'city-transports'
     ],
-    'union': [
-      'autres-110m',
-      'autres-50m',
-      'autres-10m',
-      'membres-110m',
-      'membres-50m',
-      'membres-10m',
-      'zee',
-      'fleuves',
-      'grands-fleuves',
-      'routes-voisins-brutes',
+    'european-union': [
+      'others-110m',
+      'others-50m',
+      'others-10m',
+      'members-110m',
+      'members-50m',
+      'members-10m',
+      'eez',
+      'rivers',
+      'main-rivers',
+      'raw-neighbour-roads',
       'lgv'
     ],
-    'monde': worldLayers,
+    'world': worldLayers,
   };
   static const _pointNames = <String, List<String>>{
     'france': [
-      'grandes-villes',
-      'chefs-lieux',
-      'villes',
+      'big-cities',
+      'prefecture-seats',
+      'cities',
       'lgv-stations',
       'stations',
       'paris-stations'
     ],
-    'union': [
-      'capitales',
-      'villes',
+    'european-union': [
+      'capitals',
+      'cities',
       'lgv-stations',
       'refs-aut',
       'refs-rn',
       'refs-rd'
     ],
-    'monde': worldPoints,
+    'world': worldPoints,
   };
 
   @override
@@ -1827,7 +1770,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void _armMinute() {
     _ticker?.cancel();
     _ticker = null;
-    if (widget.map != 'monde' || _pinnedTime) return;
+    if (widget.map != 'world' || _pinnedTime) return;
     final needed = (_groups['nuit'] ?? true) ||
         (_groups['soleil'] ?? true) ||
         (_groups['lune'] ?? true) ||
@@ -1865,7 +1808,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      minimized, inactive only means the window lost the focus */
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (widget.map != 'monde') return;
+    if (widget.map != 'world') return;
     final asleep = state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused;
     if (asleep) {
@@ -1880,6 +1823,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _load() async {
+    /* the station icons decode once, side by side with the layers */
+    await ensureStationIcons();
     /* every layer and every point group loads at once: the decodings
        run side by side in their isolates instead of waiting for one
        another, the map opens several times faster and the CPU goes
@@ -1901,7 +1846,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     var center = _worldCenter;
     var hiddenCities = _hiddenCities;
     var conflicts = _conflicts;
-    if (widget.map == 'monde') {
+    if (widget.map == 'world') {
       style = await readWorldStyle();
       center = await readWorldCenter();
       hiddenCities = await readHiddenCities();
@@ -1909,7 +1854,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       /* the marked cities of the world come from the web list
          ( WM_CITYLIST, 500 cities ), not from the database: the layer
          of the base held the European list by mistake */
-      pts['villes'] = (worldCities.toList()
+      pts['cities'] = (worldCities.toList()
             ..sort((a, b) {
               final byCountry = a.country.compareTo(b.country);
               if (byCountry != 0) return byCountry;
@@ -1924,42 +1869,42 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
          every click of their chips and no river answered outside
          of the continent */
     }
-    if (widget.map == 'union') {
+    if (widget.map == 'european-union') {
       /* metropolitan France joins its neighbours ( lot 169 ): the
          outline, the regions, the departments and the towns borrow
          the France card of the embedded base, the geometry draws
          once for both cards, the keys of the styles above answer
          the borrowed layers, the French networks borrow the card
          as well and wait for the approach of the scale */
-      layers['contour'] = await db.layer('france', 'contour');
+      layers['outline'] = await db.layer('france', 'outline');
       layers['regions'] = await db.layer('france', 'regions');
-      layers['departements'] = await db.layer('france', 'departements');
-      layers['communes'] = await db.layer('france', 'communes');
-      layers['fr-fleuves'] = await db.layer('france', 'fleuves');
-      layers['fr-autoroutes'] = await db.layer('france', 'autoroutes');
-      layers['fr-nationales'] = await db.layer('france', 'nationales');
-      layers['fr-departementales'] =
-          await db.layer('france', 'departementales');
+      layers['departments'] = await db.layer('france', 'departments');
+      layers['municipalities'] = await db.layer('france', 'municipalities');
+      layers['fr-rivers'] = await db.layer('france', 'rivers');
+      layers['fr-motorways'] = await db.layer('france', 'motorways');
+      layers['fr-national-roads'] = await db.layer('france', 'national-roads');
+      layers['fr-departmental-roads'] =
+          await db.layer('france', 'departmental-roads');
       /* the Metro button borrows the lines and the stations of the
          France card of the embedded base ( lot 152 ): the geometry
          draws once for both cards, the bar of the scale gates the
          display like on the France card */
       layers['paris'] = await db.layer('france', 'paris');
-      layers['villes-transports'] =
-          await db.layer('france', 'villes-transports');
+      layers['city-transports'] =
+          await db.layer('france', 'city-transports');
       pts['stations'] = await db.points('france', 'stations');
       pts['paris-stations'] = await db.points('france', 'paris-stations');
       /* the lakes and the Channel Islands travel as Dart constants
          ( union_lakes.dart ), the embedded base holds the geometry of
          the web: two levels of detail answer the two switches of the
          dialog, Guernsey and Jersey join the neighbouring countries */
-      layers['lacs'] = db.GeoLayer(plainFeatures(unionLakesStr));
-      layers['lacs-fins'] =
+      layers['lakes'] = db.GeoLayer(plainFeatures(unionLakesStr));
+      layers['fine-lakes'] =
           db.GeoLayer(plainFeatures(unionLakesFineStr));
       /* Guernsey and Jersey join the three scales of the grey
          neighbours ( lot 176 ): the tap of the finger reads the
          fine one */
-      for (final scale in ['autres-110m', 'autres-50m', 'autres-10m']) {
+      for (final scale in ['others-110m', 'others-50m', 'others-10m']) {
         final others = layers[scale];
         if (others == null) continue;
         final enriched = [...others.features];
@@ -1976,15 +1921,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       /* the sub-prefectures travel as a Dart constant
          ( france_points.dart ), the embedded base holds the
          prefectures only */
-      pts['sous-prefectures'] = plainPoints(franceSubPrefsStr);
+      pts['sub-prefectures'] = plainPoints(franceSubPrefsStr);
     }
-    if (widget.map == 'france' || widget.map == 'union') {
+    if (widget.map == 'france' || widget.map == 'european-union') {
       /* the colour and the badge of every transport line, read once
          from the labels of the two line layers: the codes of the
          stations ( the info field, comma separated ) find their pill
          here, a line without a badge derives it from its code */
       final lines = <String, ({Color color, String badge})>{};
-      for (final key in ['paris', 'villes-transports']) {
+      for (final key in ['paris', 'city-transports']) {
         final layer = layers[key];
         if (layer == null) continue;
         for (final f in layer.features) {
@@ -2006,18 +1951,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
        prefecture too, the plainest point still tells it */
     _townPops = {
       for (final v in [
-        ...(pts['villes'] ?? const <db.NamedPoint>[]),
-        ...(pts['grandes-villes'] ?? const <db.NamedPoint>[])
+        ...(pts['cities'] ?? const <db.NamedPoint>[]),
+        ...(pts['big-cities'] ?? const <db.NamedPoint>[])
       ])
         if (v.info.startsWith('pop='))
           v.name: int.tryParse(v.info.substring(4)) ?? 0
     };
     _statusNames = {
-      for (final v in pts['sous-prefectures'] ?? const <db.NamedPoint>[])
+      for (final v in pts['sub-prefectures'] ?? const <db.NamedPoint>[])
         v.name: 'status-sub-prefecture',
-      for (final v in pts['chefs-lieux'] ?? const <db.NamedPoint>[])
+      for (final v in pts['prefecture-seats'] ?? const <db.NamedPoint>[])
         v.name: 'status-prefecture',
-      for (final v in pts['capitales'] ?? const <db.NamedPoint>[])
+      for (final v in pts['capitals'] ?? const <db.NamedPoint>[])
         v.name: 'status-capital',
     };
     /* one town, one dot: the same prefecture sits in two point layers
@@ -2046,18 +1991,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
 
     if (widget.map == 'france') {
-      final big = byName('grandes-villes');
-      final chefs = pts['chefs-lieux'];
+      final big = byName('big-cities');
+      final chefs = pts['prefecture-seats'];
       if (chefs != null) {
-        pts['chefs-lieux'] = [
+        pts['prefecture-seats'] = [
           for (final v in chefs)
             if (!sameTown(big[v.name], v)) v
         ];
       }
-      final pref = byName('chefs-lieux');
-      final towns = pts['villes'];
+      final pref = byName('prefecture-seats');
+      final towns = pts['cities'];
       if (towns != null) {
-        pts['villes'] = [
+        pts['cities'] = [
           for (final v in towns)
             if (!sameTown(big[v.name], v) && !sameTown(pref[v.name], v)) v
         ];
@@ -2202,7 +2147,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
        of the rulers overlay it, the pointer and the paint read the
        plane from the very same rectangle */
     final inverseScale = 1.0 / _transformation.value.getMaxScaleOnAxis();
-    final rulers = widget.map == 'monde' && (_groups['regles'] ?? true);
+    final rulers = widget.map == 'world' && (_groups['regles'] ?? true);
     final fit = mapFit(b, size);
     final scale = fit.scale;
     final px = (scene.dx - fit.dx) / scale;
@@ -2210,7 +2155,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final shown = _visiblePoints();
     /* the stations out of the scale of the transports stay silent:
        the pointer names nothing the map does not show */
-    if (widget.map != 'monde') {
+    if (widget.map != 'world') {
       final barKm = scaleDistance(kmPerPixel(
           widget.map, b, fit.scale,
           _transformation.value.getMaxScaleOnAxis()));
@@ -2219,7 +2164,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             (k, _) => publicTransportKeys.contains(k));
       }
     }
-    if (widget.map == 'monde') {
+    if (widget.map == 'world') {
       /* the hover of a strip reads the coordinate of the map under the
          finger ( lot 153 ): the strips live in screen pixels at the
          edges of the window and never follow the zoom, the map under
@@ -2275,7 +2220,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       } else if (px.abs() > 2 || py.abs() > 1) {
         return null;
       }
-      final cities = shown['villes'] ?? const <db.NamedPoint>[];
+      final cities = shown['cities'] ?? const <db.NamedPoint>[];
       final city = worldCityAt(px, py, cities, 20 * 20 / (scale * scale) * inverseScale * inverseScale,
           _worldCenter,
           equalEarth: _equalEarth);
@@ -2352,7 +2297,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
        Slovakia */
     {
       final layer = _layers?[
-          widget.map == 'france' ? 'departements' : 'membres-10m'];
+          widget.map == 'france' ? 'departments' : 'members-10m'];
       if (layer != null) {
         for (final f in layer.features) {
           if (!f.bounds.contains(Offset(px, py)) ||
@@ -2372,11 +2317,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         }
       }
     }
-    if (text == null && widget.map == 'union') {
+    if (text == null && widget.map == 'european-union') {
       /* the grey neighbours answer in their turn: Guernsey and Jersey
          sit between two members, the island under the finger names
          itself, not the country around */
-      final layer = _layers?['autres-10m'];
+      final layer = _layers?['others-10m'];
       if (layer != null) {
         for (final f in layer.features) {
           if (!f.bounds.contains(Offset(px, py)) ||
@@ -2401,7 +2346,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
        country: the country joins the table under the plan, a second
        tap on it takes it out; a city under the finger keeps its
        bubble, the empty parts stay silent */
-    if (widget.map == 'union' || widget.map == 'monde') {
+    if (widget.map == 'european-union' || widget.map == 'world') {
       final cc = _countryAt(scene, box.size, light);
       if (cc != null) {
         _toggleCountry(cc);
@@ -2425,7 +2370,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final scale = fit.scale;
     final px = (scene.dx - fit.dx) / scale;
     final py = (fit.dy - scene.dy) / scale;
-    if (widget.map == 'union') {
+    if (widget.map == 'european-union') {
       final shown = _visiblePoints();
       for (final list in shown.values) {
         for (final v in list) {
@@ -2438,7 +2383,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           }
         }
       }
-      for (final name in ['membres-10m', 'autres-10m']) {
+      for (final name in ['members-10m', 'others-10m']) {
         final layer = _layers?[name];
         if (layer == null) continue;
         for (final f in layer.features) {
@@ -2464,7 +2409,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           ((inv[0] + _worldCenter + 540) % 360) - 180, inv[1]);
     }
     if (px.abs() > 2 || py.abs() > 1) return null;
-    final cities = _visiblePoints()['villes'] ?? const <db.NamedPoint>[];
+    final cities = _visiblePoints()['cities'] ?? const <db.NamedPoint>[];
     if (worldCityAt(px, py, cities, 20 * 20 / (scale * scale) * inverseScale * inverseScale, _worldCenter,
             equalEarth: false) !=
         null) {
@@ -2478,7 +2423,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      latitude: the frame answers first, the ray casting only runs
      inside it */
   String? _worldCountryAt(double lon, double lat) {
-    final layer = _layers?['pays'];
+    final layer = _layers?['countries'];
     if (layer == null) return null;
     for (final f in layer.features) {
       if (!f.bounds.contains(Offset(lon, lat)) ||
@@ -2625,9 +2570,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      capitals, the prefectures, the sub-prefectures ), the name of the
      town answers for the layers without a status */
   String? _statusOf(String layer, String name) {
-    if (layer == 'capitales') return widget.translator('status-capital');
-    if (layer == 'chefs-lieux') return widget.translator('status-prefecture');
-    if (layer == 'sous-prefectures') {
+    if (layer == 'capitals') return widget.translator('status-capital');
+    if (layer == 'prefecture-seats') return widget.translator('status-prefecture');
+    if (layer == 'sub-prefectures') {
       return widget.translator('status-sub-prefecture');
     }
     final byName = _statusNames[name];
@@ -2705,7 +2650,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   MapSettings _settings(bool light) {
     final r = widget.map == 'france'
         ? franceSettings(light)
-        : widget.map == 'union'
+        : widget.map == 'european-union'
             ? unionSettings(light)
             : worldSettings(light, worldStyles[_worldStyle], _equalEarth);
     if (widget.map == 'france' &&
@@ -2727,8 +2672,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
          layers, the Metro button of the Union card borrows them: a
          line stays only when the family of its code burns among the
          lit groups */
-      if ((widget.map == 'france' || widget.map == 'union') &&
-          (key == 'paris' || key == 'villes-transports')) {
+      if ((widget.map == 'france' || widget.map == 'european-union') &&
+          (key == 'paris' || key == 'city-transports')) {
         final kept = <db.GeoFeature>[
           for (final f in layer.features)
             if (_transportOn(f.label)) f
@@ -2749,9 +2694,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      click of their chips and the buttons changed nothing */
   Map<String, db.GeoLayer> _painterLayers() {
     final shown = _visibleLayers();
-    if (widget.map != 'monde') return shown;
-    final borders = _layers?['frontieres'];
-    if (borders != null) shown['frontieres'] = borders;
+    if (widget.map != 'world') return shown;
+    final borders = _layers?['borders'];
+    if (borders != null) shown['borders'] = borders;
     return shown;
   }
 
@@ -2764,7 +2709,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         transportGroupOf(k < 0 ? label : label.substring(0, k));
     /* the Union card borrows the layers of the France card for its
        Metro button alone: the other families have no button there */
-    if (widget.map == 'union') return family == 'metro';
+    if (widget.map == 'european-union') return family == 'metro';
     return _groups[family] ?? true;
   }
 
@@ -2774,7 +2719,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (!groupVisible(widget.map, key, _groups)) return;
       /* a station stays when one of the families of its lines burns
          ( the Metro button of the Union card keeps the metro ones ) */
-      if ((widget.map == 'france' || widget.map == 'union') &&
+      if ((widget.map == 'france' || widget.map == 'european-union') &&
           (key == 'stations' || key == 'paris-stations')) {
         final kept = <db.NamedPoint>[
           for (final v in list)
@@ -2785,8 +2730,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       }
       m[key] = list;
     });
-    if (widget.map == 'monde' && m.containsKey('villes')) {
-      m['villes'] = m['villes']!
+    if (widget.map == 'world' && m.containsKey('cities')) {
+      m['cities'] = m['cities']!
           .where((v) => !_hiddenCities.contains(v.name))
           .toList();
     }
@@ -2936,7 +2881,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
      widgets rebuilt every minute weighed on the weak machines */
   static const _maxClocks = 50;
   List<Widget> _cityClocks() {
-    final cities = (_visiblePoints()['villes'] ?? const <db.NamedPoint>[])
+    final cities = (_visiblePoints()['cities'] ?? const <db.NamedPoint>[])
         .toList()
       ..sort((a, b) {
         final ra = ((a.x - _worldCenter + 540) % 360) - 180;
@@ -3007,7 +2952,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _settingsButton(),
         ]),
       if (widget.map == 'france') const SizedBox(height: 8),
-      if (widget.map == 'monde') ...[
+      if (widget.map == 'world') ...[
         Row(children: [
           Expanded(
             /* the sun slider says its name ( lot 151 ), the value
@@ -3092,7 +3037,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             ),
           ),
       ],
-      if (widget.map == 'union')
+      if (widget.map == 'european-union')
         /* the buttons of the web above the map: the zoom in, the zoom
            out, the reset of the frame, then the settings; the full
            window button of the web lives in the title bar, the whole
@@ -3125,7 +3070,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       Expanded(
         child: LayoutBuilder(builder: (context, constraints) {
           final h = constraints.maxWidth /
-              (widget.map == 'monde' ? (_equalEarth ? eeAspect : 2.0) : 1.6);
+              (widget.map == 'world' ? (_equalEarth ? eeAspect : 2.0) : 1.6);
           return Stack(children: [
             Positioned.fill(
                 child: ClipRRect(
@@ -3151,7 +3096,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       /* lot 151: the map id monde keeps its historical
                          name, its glossary key reads world */
                       label: widget.translator(
-                          'app-${widget.map == 'monde' ? 'world' : widget.map}'),
+                          'app-${widget.map == 'world' ? 'world' : widget.map}'),
                       image: true,
                       child: CustomPaint(
                   size: Size(constraints.maxWidth, h),
@@ -3177,7 +3122,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       worldTz: _groups['fuseaux'] ?? true,
                       worldEqualEarth: _equalEarth,
                       worldConflicts: _conflicts,
-                      worldBorders: _groups['frontieres'] ?? true,
+                      worldBorders: _groups['borders'] ?? true,
                       center: _worldCenter),
                   ),
                   ),
@@ -3191,7 +3136,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                rectangle of the globe and the first zoom threw them out
                of the frame; they overlay the map in screen pixels and
                never catch the pointer */
-            if (widget.map == 'monde' && (_groups['regles'] ?? true))
+            if (widget.map == 'world' && (_groups['regles'] ?? true))
               Positioned.fill(
                   child: IgnorePointer(
                       child: CustomPaint(
@@ -3216,7 +3161,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       ),
       /* the table of the countries chosen by their clicks, under the
          plan of the cards of the Union and of the world */
-      if ((widget.map == 'union' || widget.map == 'monde') &&
+      if ((widget.map == 'european-union' || widget.map == 'world') &&
           _selectedCountries.isNotEmpty)
         _countryTable(),
     ]);

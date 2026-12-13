@@ -33,6 +33,50 @@ final Map<String, ConjugTables> _conjCache = {};
 final Map<String, GeoLayer> _layerCache = {};
 final Map<String, List<NamedPoint>> _pointCache = {};
 
+/* The code keys of the maps are English ( lot 294 ). The shipped
+   assets/db/geo.db still stores the legacy French keys of its map and
+   layer columns, so a lookup that comes back empty retries once with
+   the legacy pair below; a base rebuilt by tools/build_db.py ( which
+   now writes the English keys ) answers on the first query and the
+   fallback never fires. */
+const Map<String, String> legacyDbMapKeys = {
+  'world': 'monde',
+  'european-union': 'union',
+};
+
+const Map<String, String> legacyDbLayerKeys = {
+  'rivers': 'fleuves',
+  'fr-rivers': 'fleuves',
+  'main-rivers': 'grands-fleuves',
+  'outline': 'contour',
+  'neighbours': 'voisins',
+  'departments': 'departements',
+  'municipalities': 'communes',
+  'motorways': 'autoroutes',
+  'fr-motorways': 'autoroutes',
+  'national-roads': 'nationales',
+  'fr-national-roads': 'nationales',
+  'departmental-roads': 'departementales',
+  'fr-departmental-roads': 'departementales',
+  'raw-neighbour-roads': 'routes-voisins-brutes',
+  'borders': 'frontieres',
+  'countries': 'pays',
+  'members-10m': 'membres-10m',
+  'members-50m': 'membres-50m',
+  'members-110m': 'membres-110m',
+  'others-10m': 'autres-10m',
+  'others-50m': 'autres-50m',
+  'others-110m': 'autres-110m',
+  'eez': 'zee',
+  'lgv-stations': 'lgv-gares',
+  'city-transports': 'villes-transports',
+  'cities': 'villes',
+  'big-cities': 'grandes-villes',
+  'capitals': 'capitales',
+  'prefecture-seats': 'chefs-lieux',
+  'eroute-names': 'noms-eroutes',
+};
+
 /* The version manifest of the bundled databases: one entry per
    database, the content fingerprint the tools stamped in its meta
    table ( tools/db_versions.py writes both ). Loaded once; a bundle
@@ -288,9 +332,20 @@ Future<GeoLayer> layer(String map, String layerName) async {
   final cached = _layerCache[cacheKey];
   if (cached != null) return cached;
   final db = await openAssetDb('geo.db');
-  final rs = db.select(
+  var rs = db.select(
       'SELECT label, n, geom FROM features WHERE map=? AND layer=?',
       [map, layerName]);
+  /* an empty answer retries once with the legacy keys of the shipped
+     base ( lot 294 ): a rebuilt base answers on the first query */
+  if (rs.isEmpty) {
+    final legacyMap = legacyDbMapKeys[map];
+    final legacyLayer = legacyDbLayerKeys[layerName];
+    if (legacyMap != null || legacyLayer != null) {
+      rs = db.select(
+          'SELECT label, n, geom FROM features WHERE map=? AND layer=?',
+          [legacyMap ?? map, legacyLayer ?? layerName]);
+    }
+  }
   if (rs.isEmpty) return _layerCache[cacheKey] = GeoLayer(const []);
   final raw = [
     for (final r in rs)
@@ -314,10 +369,21 @@ Future<List<NamedPoint>> points(String map, String layerName) async {
   final cached = _pointCache[cacheKey];
   if (cached != null) return cached;
   final db = await openAssetDb('geo.db');
-  final rs = db.select(
+  var rs = db.select(
       'SELECT name, x, y, info FROM places WHERE map=? AND layer=? '
       'ORDER BY name',
       [map, layerName]);
+  /* same legacy fallback as layer() ( lot 294 ) */
+  if (rs.isEmpty) {
+    final legacyMap = legacyDbMapKeys[map];
+    final legacyLayer = legacyDbLayerKeys[layerName];
+    if (legacyMap != null || legacyLayer != null) {
+      rs = db.select(
+          'SELECT name, x, y, info FROM places WHERE map=? AND layer=? '
+          'ORDER BY name',
+          [legacyMap ?? map, legacyLayer ?? layerName]);
+    }
+  }
   return _pointCache[cacheKey] = rs
       .map((r) => NamedPoint(r['name'] as String, (r['x'] as num).toDouble(),
           (r['y'] as num).toDouble(), (r['info'] ?? '') as String))

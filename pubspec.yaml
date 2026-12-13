@@ -1,7 +1,7 @@
 name: lestang_outils
 description: Lestang Outils, multiplateformes, conjugaisons et cartes au quotidien. MIT.
 publish_to: 'none'
-version: 1.7.26+292
+version: 1.7.26+294
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -65,4 +65,6 @@ flutter:
     # lot 337: the pinned PP-OCR assets of the OCR button, the onnx
     # weights and the yml dictionaries ride assets/ocr/
     - assets/ocr/
+    # lot 294: the station icons are vector svg assets, rendered by station_icons.dart
+    - tools/maps/station-icons/
 

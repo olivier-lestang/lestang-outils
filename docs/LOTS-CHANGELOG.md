@@ -1,11 +1,42 @@
-# Journal of the lots (261 to 292)
+# Journal of the lots (261 to 294)
 
 The history of the lots of the PDF editor v2, of the toolbox and of
 the finishing passes, as it lived at the end of the README. The
-bullet practice stopped at lot 292 (the later releases are no
+bullet practice stopped at lot 294 (the later releases are no
 longer recorded here one by one); the current state of the editor
 is described in [`PDF-EDITOR.md`](PDF-EDITOR.md).
 
+- **Lot 294: English code keys everywhere, and the station icons become vector assets**: every code identifier is renamed in English (map ids world / european-union / france, database layer keys such as lgv-stations or city-transports, grp-* buttons, prefs), with legacy aliases at the db border (legacyDbMapKeys / legacyDbLayerKeys in lib/core/database.dart, fallbacks in layer(), points() and tile_store.dart) until the embedded base is rebuilt with the English keys by tools/build_db.py; the raw data fields (FR_*, 'pays', raw.json) stay as they are, they are data. The "exact gate (code)" column F of map-traits.csv is the authority over the zoom text of column E (lgv-stations = 165, E and the note aligned); an inconsistency is fixed in the sheet, column F wins. The station icons of the transport layers are now the 18 vector SVGs of tools/maps/station-icons/ (English file names), listed as assets in pubspec.yaml and rendered as vectors by lib/features/maps/station_icons.dart (own reader: circle / rect / path with M L H V C Z, one translate+scale group), so the antialiasing is native at every zoom (every paint carries isAntiAlias, and a vector picture stays crisp at any scale); they appear at the same gates as their lines (stations / paris-stations / city-transports at barKm <= 15, lgv-stations at barKm <= 165) and cable + funicular walk under the "others" button (a code starting with 'f' is a funicular, the rest cable). tools/maps/extract_station_icons.py keeps --import (web gallery to SVGs); its --check now validates the SVG set and runs in CI; the old PNG raster path stays behind --png-out. test/station_icons_test.dart covers the key logic, the reader and the asset loading. pubspec 1.7.26+294. This bullet replaces the "code identifiers stay as they are" sentence of lot 293.
+
+- **Lot 293: one spreadsheet rules every stroke of the three maps**: new
+  tools/maps/map-traits.csv (edited in Excel, an .xlsx is accepted as
+  input) plus tools/maps/gen_traits.py (stdlib only), which validates the
+  table and regenerates the canonical CSV and lib/features/maps/map_traits.g.dart
+  (const kTraitRules, one row per layer: gate in barKm, width, dash
+  pattern, colours, stacking level z, object type). The spreadsheet and
+  the generator are in ENGLISH: the CSV headers are the contract (map,
+  layer (db key), subject, stroke kind, zoom level, exact gate (code),
+  dash pattern, width (screen px), light/dark theme color, light/dark
+  fill, stacking level, stacking (above what), legend button, notes,
+  object type), while the code identifiers stay as they are (map ids,
+  database layer keys, grp-… buttons, style.* fields, euPalette,
+  barKm <= N); an old French-header file is rejected with "unexpected
+  header". The Dart fields follow: TraitRule.subject / .objectType /
+  .strokeKind, and the pseudo-layers are renamed (decor) grid, (decor)
+  timezones, (decor) disputed, (decor) outline, (off-base)
+  guernsey-jersey. franceSettings, unionSettings and worldSettings now
+  build their layers from the table (layersFromRules, in stacking
+  order), the painter reads its zoom gates from it too (traitRuleOf),
+  the world decor (graticule, time zones, disputed borders, outline)
+  takes its width and dash pattern from it, and the country fills are
+  forced very light (veryLight, luminance >= 0.55) in every map and
+  both themes. The public transport lines that share exactly the same
+  segment no longer overlap, like the web site: they split into
+  parallel lanes (new lib/features/maps/transport_lanes.dart,
+  laneOffsets + lanePath, the shift is applied at draw time because
+  the lane step follows the zoom). test/map_traits_test.dart covers the
+  invariants and the lanes, the CI runs gen_traits.py --check.
+  pubspec 1.7.26+293.
 - **Lot 292: antialiasing of the glyph in every entry of the icon**:
   the pipeline of lot 282 only antialiased the rounded square, the
   L was a flat 0/255 (staircase edges visible at 24 px in the task

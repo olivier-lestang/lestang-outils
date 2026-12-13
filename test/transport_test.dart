@@ -27,7 +27,7 @@ void main() {
     expect(transportGroupOf('ra|#EB2132'), 'transilien');
     expect(transportGroupOf('th'), 'transilien');
     /* the cables and the uncles */
-    expect(transportGroupOf('idfC1'), 'autres');
+    expect(transportGroupOf('idfC1'), 'others');
   });
 
   test('normalizeUrl : the scheme walks in, www. joins the two labels',

@@ -1,7 +1,7 @@
 /* The European lakes and the Channel Islands of the Union map, drawn
    from Natural Earth ( public domain ): the coarse level keeps the
-   lakes of the 1:50M sheet ( the "lacs" layer ), the fine level the
-   ones of the 1:10M sheet ( the "lacs-fins" layer ), both simplified
+   lakes of the 1:50M sheet ( the "lakes" layer ), the fine level the
+   ones of the 1:10M sheet ( the "fine-lakes" layer ), both simplified
    with a Douglas-Peucker pass; Guernsey and Jersey join the
    neighbouring countries with their real 1:10M coastlines.
    The points live in the plane of the map, x = lon * cos(46.245 deg),

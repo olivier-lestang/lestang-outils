@@ -30,7 +30,7 @@ const _europeChains = <List<double>>[
   <double>[12.30, 16.05, 12.36, 16.46, 12.18, 17.05, 11.89, 16.75, 11.97, 16.63, 11.87, 16.63, 11.94, 16.51, 11.84, 16.26, 11.92, 16.10, 12.22, 16.03, 12.26, 15.77, 12.30, 16.05]
 ];
 
-/* The three icons of the panel: 'france', 'europe' or 'monde'. The
+/* The three icons of the panel: 'france', 'europe' or 'world'. The
    colour comes from the IconTheme, like every other icon of the
    buttons, so the selected button tints them like the Material
    icons. */
@@ -67,7 +67,7 @@ class _CardIconPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round
       ..color = color;
-    if (name == 'monde') {
+    if (name == 'world') {
       _globe(canvas, paint, size.width / 24);
       return;
     }

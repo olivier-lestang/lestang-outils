@@ -32,8 +32,8 @@ void main() {
   test('the kilometres of a pixel follow the map', () {
     const b = Rect.fromLTRB(0, 51.85, 8.3, 41.35);
     expect(kmPerPixel('france', b, 120, 1), closeTo(111.32 / 120, 1e-9));
-    expect(kmPerPixel('union', b, 60, 2), closeTo(111.32 / 120, 1e-9));
-    expect(kmPerPixel('monde', const Rect.fromLTRB(-1.7, 1, 1.7, -1), 500, 1),
+    expect(kmPerPixel('european-union', b, 60, 2), closeTo(111.32 / 120, 1e-9));
+    expect(kmPerPixel('world', const Rect.fromLTRB(-1.7, 1, 1.7, -1), 500, 1),
         closeTo(111.32 * 360 / 3.4 / 500, 1e-9));
   });
 
@@ -69,67 +69,67 @@ void main() {
      gathered the neighbouring ones under the departmental button */
   test('the groups of the cards line the legend up', () {
     expect(cardGroups['france']!.keys.toList(), [
-      'regions', 'departements', 'villes', 'fleuves', 'zee',
-      'autoroutes', 'nationales', 'departementales',
-      'lgv', 'transilien', 'metro', 'tramway', 'autres',
+      'regions', 'departments', 'cities', 'rivers', 'eez',
+      'motorways', 'national-roads', 'departmental-roads',
+      'lgv', 'transilien', 'metro', 'tramway', 'others',
     ]);
     expect(cardGroups['france']!['regions']!.layers, ['regions']);
     /* the contour of the country left the group of the departments
        ( lot 153 ): the green tint of France and its outlines follow
        the contour alone, a key outside every group stays lit and the
        map keeps its country even when every switch sleeps */
-    expect(cardGroups['france']!['departements']!.layers, ['departements']);
-    expect(groupVisible('france', 'contour',
-        {'regions': false, 'departements': false, 'villes': false}), isTrue);
-    expect(groupVisible('france', 'departements', {'departements': false}),
+    expect(cardGroups['france']!['departments']!.layers, ['departments']);
+    expect(groupVisible('france', 'outline',
+        {'regions': false, 'departments': false, 'cities': false}), isTrue);
+    expect(groupVisible('france', 'departments', {'departments': false}),
         isFalse);
-    expect(cardGroupBreaks['france'], {'zee', 'departementales'});
+    expect(cardGroupBreaks['france'], {'eez', 'departmental-roads'});
     /* the Union card borrowed the groups of metropolitan France
        ( lot 169 ): the regions, the departments and the towns of
        the France card joined the legend, their outlines wait for
        the zoom like on the France card */
-    expect(cardGroups['union']!.keys.toList(), [
-      'membres', 'autres', 'regions', 'departements', 'communes',
-      'zee', 'lacs', 'lacs-fins', 'fleuves', 'departementales',
-      'autoroutes', 'nationales', 'lgv', 'metro',
-      'capitales', 'villes', 'panonceaux',
+    expect(cardGroups['european-union']!.keys.toList(), [
+      'members', 'others', 'regions', 'departments', 'municipalities',
+      'eez', 'lakes', 'fine-lakes', 'rivers', 'departmental-roads',
+      'motorways', 'national-roads', 'lgv', 'metro',
+      'capitals', 'cities', 'panonceaux',
     ]);
     /* the Metro button of the Union card borrows the layers of the
        France card ( lot 152 ), the rivers and the high-speed lines
        of the world live in the base itself ( lot 153 ) and the world
        breaks its legend before its cities */
-    expect(cardGroups['union']!['metro']!.layers,
-        ['paris', 'villes-transports']);
-    expect(cardGroups['union']!['metro']!.points,
+    expect(cardGroups['european-union']!['metro']!.layers,
+        ['paris', 'city-transports']);
+    expect(cardGroups['european-union']!['metro']!.points,
         ['stations', 'paris-stations']);
-    expect(cardGroups['monde']!.keys.toList(), [
+    expect(cardGroups['world']!.keys.toList(), [
       'nuit', 'soleil', 'lune', 'grille', 'fuseaux', 'equal-earth',
-      'frontieres', 'villes', 'horloges', 'fleuves', 'lgv', 'regles',
+      'borders', 'cities', 'horloges', 'rivers', 'lgv', 'regles',
     ]);
     /* the moon travels behind the button of its group, like the
        sun before it ( lot 160 ) */
-    expect(cardGroups['monde']!['lune']!.layers, isEmpty);
-    expect(cardGroups['monde']!['lune']!.points, isEmpty);
-    expect(cardGroups['monde']!['fleuves']!.layers, ['fleuves']);
+    expect(cardGroups['world']!['lune']!.layers, isEmpty);
+    expect(cardGroups['world']!['lune']!.points, isEmpty);
+    expect(cardGroups['world']!['rivers']!.layers, ['rivers']);
     /* the lines and the station buildings travel under one
        button ( lot 159 ), no station point anymore */
-    expect(cardGroups['monde']!['lgv']!.layers,
-        ['lgv', 'lgv-gares']);
-    expect(cardGroups['monde']!['lgv']!.points, isEmpty);
-    expect(cardGroupBreaks['monde'], {'frontieres'});
-    expect(cardGroups['union']!['autres']!.title, 'grp-states');
+    expect(cardGroups['world']!['lgv']!.layers,
+        ['lgv', 'lgv-stations']);
+    expect(cardGroups['world']!['lgv']!.points, isEmpty);
+    expect(cardGroupBreaks['world'], {'borders'});
+    expect(cardGroups['european-union']!['others']!.title, 'grp-states');
     /* the borrowed departmental roads joined the neighbouring ones
        under the same button ( lot 169 ) */
-    expect(cardGroups['union']!['departementales']!.layers,
-        ['routes-voisins-brutes', 'fr-departementales']);
-    expect(cardGroups['union']!['panonceaux']!.points,
+    expect(cardGroups['european-union']!['departmental-roads']!.layers,
+        ['raw-neighbour-roads', 'fr-departmental-roads']);
+    expect(cardGroups['european-union']!['panonceaux']!.points,
         ['refs-aut', 'refs-rn', 'refs-rd']);
-    expect(cardGroups['union']!.containsKey('eroutes'), isFalse);
-    expect(cardGroups['union']!.containsKey('voisins'), isFalse);
+    expect(cardGroups['european-union']!.containsKey('eroutes'), isFalse);
+    expect(cardGroups['european-union']!.containsKey('neighbours'), isFalse);
     /* the borrowed groups of France break their own lines around
        the waters and the roads ( lot 169 ) */
-    expect(cardGroupBreaks['union'],
-        {'autres', 'regions', 'zee', 'departementales', 'lgv'});
+    expect(cardGroupBreaks['european-union'],
+        {'others', 'regions', 'eez', 'departmental-roads', 'lgv'});
   });
 
   /* the lit buttons of the world answer their layers: the lot 152
@@ -137,17 +137,17 @@ void main() {
      changed nothing; the continents stay because the painter alone
      keeps its frontieres layer ( see _painterLayers ) */
   test('the rivers and the lines of the world answer their buttons', () {
-    expect(groupVisible('monde', 'fleuves', {'fleuves': false}), isFalse);
-    expect(groupVisible('monde', 'lgv', {'lgv': false}), isFalse);
-    expect(groupVisible('monde', 'fleuves', {'fleuves': true}), isTrue);
-    expect(groupVisible('monde', 'lgv', const <String, bool>{}), isTrue);
+    expect(groupVisible('world', 'rivers', {'rivers': false}), isFalse);
+    expect(groupVisible('world', 'lgv', {'lgv': false}), isFalse);
+    expect(groupVisible('world', 'rivers', {'rivers': true}), isTrue);
+    expect(groupVisible('world', 'lgv', const <String, bool>{}), isTrue);
     /* the station buildings sleep with the button of their
        lines ( lot 159 ) */
     expect(
-        groupVisible('monde', 'lgv-gares', {'lgv': false}), isFalse);
-    expect(groupVisible('monde', 'lgv-gares', const <String, bool>{}),
+        groupVisible('world', 'lgv-stations', {'lgv': false}), isFalse);
+    expect(groupVisible('world', 'lgv-stations', const <String, bool>{}),
         isTrue);
-    expect(groupVisible('monde', 'frontieres', {'frontieres': false}),
+    expect(groupVisible('world', 'borders', {'borders': false}),
         isFalse);
   });
 

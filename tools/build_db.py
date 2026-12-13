@@ -316,13 +316,13 @@ def principal(brut, dossier):
                 x, y = dx, dy
             pts.append((x / 1000.0 * COS, y / 1000.0))
         if len(pts) > 3:
-            geom('france', 'departements', pts, code)
+            geom('france', 'departments', pts, code)
             anneaux_dept.setdefault(code, []).append(pts)
     region_dept = {}
     for e in brut['FR_DEPTS_STR'].split(';'):
         f = e.split('|')
         if len(f) >= 3:
-            pt('france', 'chefs-lieux', f[1], float(f[2]) * COS, float(f[3]),
+            pt('france', 'prefecture-seats', f[1], float(f[2]) * COS, float(f[3]),
                'code=%s;region=%s' % (f[0], f[4] if len(f) > 4 else ''))
         if len(f) >= 5:
             region_dept[f[0]] = f[4]
@@ -341,7 +341,7 @@ def principal(brut, dossier):
     print('  FR regions dissoutes : %d anneaux' % n)
     n = 0
     for p in dissolution_anneaux(anneaux_dept)['*']:
-        geom('france', 'contour', p)
+        geom('france', 'outline', p)
         n += 1
     print('  FR contour dissous : %d anneaux' % n)
     # le collage des sommets proches d'une bordure de departement :
@@ -359,7 +359,7 @@ def principal(brut, dossier):
                 out.append(q)
                 dernier = q
         return out
-    for couche, cle in [('autoroutes', 'FR_AUT_STR'), ('nationales', 'FR_RN_STR')]:
+    for couche, cle in [('motorways', 'FR_AUT_STR'), ('national-roads', 'FR_RN_STR')]:
         n = 0
         for seg in brut[cle].split(';'):
             p = deltas_seg(seg, 10000.0, COS)
@@ -371,22 +371,22 @@ def principal(brut, dossier):
     for seg in brut['FR_RD_STR'].split(';'):
         p = deltas_seg(seg, 10000.0, COS)
         if len(p) > 1:
-            geom('france', 'departementales', p)
+            geom('france', 'departmental-roads', p)
             n += 1
     print('  FR departementales : %d chaines' % n)
-    for couche, cle, unite in [('fleuves', 'FR_FLV_STR', 1000.0),
-                               ('zee', 'FR_ZEE_STR', 1000.0),
+    for couche, cle, unite in [('rivers', 'FR_FLV_STR', 1000.0),
+                               ('eez', 'FR_ZEE_STR', 1000.0),
                                ('lgv', 'FR_LGV_STR', 1000.0)]:
         for seg in brut[cle].split(';'):
             pts = deltas_seg(seg, unite, COS)
-            if couche == 'fleuves':
+            if couche == 'rivers':
                 pts = colles(pts)  # lot 166 : colle aux bordures proches
             geom('france', couche, pts)
     for e in brut['FR_LGV_STATIONS_STR'].split(';'):
         f = e.split('|')
         if len(f) >= 3:
             pt('france', 'lgv-stations', f[0], float(f[1]) * COS, float(f[2]))
-    for couche, cle in [('villes', 'FR_TOWNS_STR'), ('grandes-villes', 'FR_CITIES_STR')]:
+    for couche, cle in [('cities', 'FR_TOWNS_STR'), ('big-cities', 'FR_CITIES_STR')]:
         for e in brut[cle].split(';'):
             f = e.split('|')
             if len(f) >= 4:
@@ -403,7 +403,7 @@ def principal(brut, dossier):
         p = deltas_seg(e[i + 1:], 1000.0, COS)
         p = colles(p)  # lot 166 : les villes se posent sur les bordures
         if len(p) > 4:
-            geom('france', 'communes', p,
+            geom('france', 'municipalities', p,
                  tete[1] if len(tete) > 1 else tete[0])
 
     def reseaux(chaine, couche, avec_badge):
@@ -422,7 +422,7 @@ def principal(brut, dossier):
         print('  FR %s : %d tracons' % (couche, n))
 
     reseaux(brut['FR_TransportsParis_Str'], 'paris', False)
-    reseaux(brut['FR_TransportsVilles_Str'], 'villes-transports', True)
+    reseaux(brut['FR_TransportsVilles_Str'], 'city-transports', True)
     for couche, cle in [('stations', 'FR_TransportsVilles_Stations_Str'),
                         ('paris-stations', 'FR_TransportsParis_Stations_Str')]:
         for e in brut[cle].split(';'):
@@ -439,7 +439,7 @@ def principal(brut, dossier):
         for e in brut['FR_NAT_STR'].split(';'):
             iso, p = contour_pays(e, joint, COS)
             if iso and len(p) > 2:
-                geom('france', 'voisins', p, iso)
+                geom('france', 'neighbours', p, iso)
                 n += 1
         print('  voisins de la France : %d contours' % n)
 
@@ -454,7 +454,7 @@ def principal(brut, dossier):
     for e in brut['UE_ZEE_STR'].split(';'):
         iso, p = contour_pays(e, joint, COS)
         if iso and len(p) > 2:
-            geom('union', 'zee', p, iso)
+            geom('european-union', 'eez', p, iso)
     # lot 169 : les routes des voisins arrivent d une numerisation a
     # parfois corrompue, des chaines tirees au cordeau sur des
     # centaines de kilometres ( l artefact Luxembourg-Jura de la carte
@@ -475,40 +475,40 @@ def principal(brut, dossier):
                 return None
         return pts
     for couche, cle, unite in [
-            ('fleuves', 'UE_RIVERS_STR', 1000.0),
-            ('grands-fleuves', 'UE_MAJ_STR', 1000.0),
+            ('rivers', 'UE_RIVERS_STR', 1000.0),
+            ('main-rivers', 'UE_MAJ_STR', 1000.0),
             ('eroutes', 'UE_EROADS_STR', 1000.0),
-            ('routes-voisins-brutes', 'FR_NAT_ROADS_STR', 1000.0),
+            ('raw-neighbour-roads', 'FR_NAT_ROADS_STR', 1000.0),
             ('lgv', 'UE_LGV_STR', 10000.0)]:
         for seg in brut[cle].split(';'):
-            if '=' in seg.split(',')[0] and couche == 'routes-voisins-brutes':
+            if '=' in seg.split(',')[0] and couche == 'raw-neighbour-roads':
                 i = seg.find('=')
                 j = seg.find('=', i + 1)
                 corps = seg[j + 1:] if j > i else seg[i + 1:]
                 for morceau in corps.split(';'):
                     p = routes_propres(deltas_seg(morceau, unite, COS))
                     if p:
-                        geom('union', couche, p)
-            elif couche == 'routes-voisins-brutes':
+                        geom('european-union', couche, p)
+            elif couche == 'raw-neighbour-roads':
                 # les chaines nues passent le meme crible
                 p = routes_propres(deltas_seg(seg, unite, COS))
                 if p:
-                    geom('union', couche, p)
+                    geom('european-union', couche, p)
             else:
-                geom('union', couche, deltas_seg(seg, unite, COS))
+                geom('european-union', couche, deltas_seg(seg, unite, COS))
     print('  UE routes voisins epurees : %d chaines tombees' % RoutesPropres)
     for e in brut['UE_LGV_STATIONS_STR'].split(';'):
         f = e.split('|')
         if len(f) >= 3:
-            pt('union', 'lgv-stations', f[0], float(f[1]) * COS, float(f[2]))
-    for couche, cle, mini in [('villes', 'UE_CITIES_STR', 0),
-                              ('capitales', 'UE_CAPS_STR', 0)]:
+            pt('european-union', 'lgv-stations', f[0], float(f[1]) * COS, float(f[2]))
+    for couche, cle, mini in [('cities', 'UE_CITIES_STR', 0),
+                              ('capitals', 'UE_CAPS_STR', 0)]:
         for e in brut[cle].split(';'):
             f = e.split('|')
-            if couche == 'villes' and len(f) >= 4:
-                pt('union', 'villes', f[0], float(f[1]) * COS, float(f[2]), 'pop=' + f[3])
-            elif couche == 'capitales' and len(f) >= 3:
-                pt('union', 'capitales', f[2], float(f[0]) * COS, float(f[1]),
+            if couche == 'cities' and len(f) >= 4:
+                pt('european-union', 'cities', f[0], float(f[1]) * COS, float(f[2]), 'pop=' + f[3])
+            elif couche == 'capitals' and len(f) >= 3:
+                pt('european-union', 'capitals', f[2], float(f[0]) * COS, float(f[1]),
                    'pop=' + (f[5] if len(f) > 5 else ''))
     for cle, couche in [('FR_AUT_REF_STR', 'refs-aut'), ('FR_RN_REF_STR', 'refs-rn'),
                         ('FR_RD_REF_STR', 'refs-rd'), ('UE_ER_REF_STR', 'refs-er')]:
@@ -517,11 +517,11 @@ def principal(brut, dossier):
         for e in brut[cle].split(';'):
             f = e.split('|')
             if f[0].strip().isdigit():
-                pt('union', couche, 'index:' + f[0], 0.0, 0.0, f[1])
+                pt('european-union', couche, 'index:' + f[0], 0.0, 0.0, f[1])
     noms_er = [n for n in brut['UE_ER_NAMES_STR'].split(',') if n]
     for i, n in enumerate(noms_er):
         db.execute('INSERT INTO places VALUES(?,?,?,?,?,?)',
-                   ('union', 'noms-eroutes', n, 0.0, 0.0, str(i)))
+                   ('european-union', 'eroute-names', n, 0.0, 0.0, str(i)))
 
     # ---------------------------------------------- carte du monde
     n = 0
@@ -537,17 +537,17 @@ def principal(brut, dossier):
                 continue
             pts.append((lon, lat))
         if len(pts) > 1:
-            geom('monde', 'frontieres', pts)
+            geom('world', 'borders', pts)
             n += 1
     print('  Monde : %d contours' % n)
     for e in brut['UE_CITIES_STR'].split(';'):
         f = e.split('|')
         if len(f) >= 4 and float(f[3]) > 900000:
-            pt('monde', 'villes', f[0], float(f[1]), float(f[2]), 'pop=' + f[3])
+            pt('world', 'cities', f[0], float(f[1]), float(f[2]), 'pop=' + f[3])
     for e in brut['FR_CITIES_STR'].split(';'):
         f = e.split('|')
         if len(f) >= 4:
-            pt('monde', 'villes', f[0], float(f[1]) / COS, float(f[2]), 'pop=' + f[3])
+            pt('world', 'cities', f[0], float(f[1]) / COS, float(f[2]), 'pop=' + f[3])
 
     # les pays suivent la geo : build_countries ecrit la table countries
     # puis la version de meta ( meme valeur que databaseVersion dans

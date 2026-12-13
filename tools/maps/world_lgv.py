@@ -796,25 +796,25 @@ def ecrire(chemin):
 
     # 1. monde/lgv se reconstruit en entier : les lignes de la
     # France et de l Union en lon/lat ( lot 153 ), puis le monde
-    db.execute("DELETE FROM features WHERE map='monde'"
+    db.execute("DELETE FROM features WHERE map='world'"
                " AND layer='lgv'")
     total_fu = 0
-    for carte in ('france', 'union'):
+    for carte in ('france', 'european-union'):
         for label, n, g in db.execute(
                 "SELECT label, n, geom FROM features WHERE"
                 " map=? AND layer='lgv'", (carte,)):
             pts = en_lalon(debloc(g))
             db.execute("INSERT INTO features(map, layer, label,"
-                        " n, geom) VALUES('monde','lgv',?,?,?)",
+                        " n, geom) VALUES('world','lgv',?,?,?)",
                         (label, len(pts), blob(pts)))
             total_fu += 1
     for l in data['lignes']:
         pts = [(p[0], p[1]) for p in l['pts']]
         db.execute("INSERT INTO features(map, layer, label, n,"
-                    " geom) VALUES('monde','lgv',?,?,?)",
+                    " geom) VALUES('world','lgv',?,?,?)",
                     (l['nom'], len(pts), blob(pts)))
     total = db.execute("SELECT count(*) FROM features WHERE"
-                       " map='monde' AND layer='lgv'").fetchone()[0]
+                       " map='world' AND layer='lgv'").fetchone()[0]
     print('monde/lgv : %d lignes ( dont %d France et Union,'
           ' %d du monde )'
           % (total, total_fu, len(data['lignes'])))
@@ -831,23 +831,23 @@ def ecrire(chemin):
           ' %d bordures, %d carres )'
           % (len(gardees), len(data['gares']), len(anneaux),
              len(carres)))
-    db.execute("DELETE FROM features WHERE map='monde'"
-               " AND layer='lgv-gares'")
+    db.execute("DELETE FROM features WHERE map='world'"
+               " AND layer='lgv-stations'")
     for g in anneaux:
         pts = [(p[0], p[1]) for p in g['pts']]
         db.execute("INSERT INTO features(map, layer, label, n,"
-                    " geom) VALUES('monde','lgv-gares',?,?,?)",
+                    " geom) VALUES('world','lgv-stations',?,?,?)",
                     (g['nom'], len(pts), blob(pts)))
     for g in carres:
         pts = [(p[0], p[1]) for p in carre_de(g['pts'][0][0],
                                               g['pts'][0][1])]
         db.execute("INSERT INTO features(map, layer, label, n,"
-                    " geom) VALUES('monde','lgv-gares',?,?,?)",
+                    " geom) VALUES('world','lgv-stations',?,?,?)",
                     (g['nom'], len(pts), blob(pts)))
     nb = db.execute("SELECT count(*) FROM features WHERE"
-                    " map='monde' AND layer='lgv-gares'"
+                    " map='world' AND layer='lgv-stations'"
                     ).fetchone()[0]
-    partis = db.execute("DELETE FROM places WHERE map='monde'"
+    partis = db.execute("DELETE FROM places WHERE map='world'"
                         " AND layer='lgv-stations'"
                         ).rowcount
     print('monde/lgv-gares : %d bordures et carres, %d points de'

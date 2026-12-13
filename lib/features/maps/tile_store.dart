@@ -1,4 +1,4 @@
-/* The tile store of the world map: the 'frontieres' layer cut in
+/* The tile store of the world map: the 'borders' layer cut in
    geographic tiles by tools/build_tiles.py, loaded per visible tile
    instead of one huge path for the whole planet ( lot 133 ).
 
@@ -272,10 +272,19 @@ class TileStore extends ChangeNotifier {
   List<TileRow> rows(int z, int x, int y) {
     final database = _database;
     if (database == null) return const <TileRow>[];
-    final rs = database.select(
+    var rs = database.select(
         'SELECT kind, n, geom FROM tiles WHERE map=? AND layer=? AND z=?'
         ' AND x=? AND y=?',
-        ['monde', 'frontieres', z, x, y]);
+        ['world', 'borders', z, x, y]);
+    /* the shipped tiles.db stores the legacy keys ( lot 294 ): retry
+       once with them, a rebuilt tiles.db answers on the first query */
+    if (rs.isEmpty) {
+      rs = database.select(
+          'SELECT kind, n, geom FROM tiles WHERE map=? AND layer=? AND z=?'
+          ' AND x=? AND y=?',
+          [db.legacyDbMapKeys['world']!, db.legacyDbLayerKeys['borders']!,
+            z, x, y]);
+    }
     return [
       for (final r in rs)
         decodeTileRow(r['kind'] as String, r['geom'] as Uint8List)

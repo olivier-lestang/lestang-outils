@@ -44,10 +44,10 @@ def fill(path):
         rings.append(data[i:i + 4 + 8 * n])
         i += 4 + 8 * n
     c = sqlite3.connect(path)
-    c.execute("delete from features where map='monde' and layer='frontieres'")
+    c.execute("delete from features where map='world' and layer='borders'")
     c.executemany(
         "insert into features(map, layer, label, n, geom)"
-        " values('monde','frontieres','',?,?)",
+        " values('world','borders','',?,?)",
         [(struct.unpack_from('<i', r, 0)[0], r) for r in rings])
     c.commit()
     c.close()

@@ -42,6 +42,12 @@ jobs:
           tar -xzf onnxruntime-linux-x64-1.32.0.tgz
           echo "OCR_ORT_LIB=$PWD/onnxruntime-linux-x64-1.32.0/lib/libonnxruntime.so" >> "$GITHUB_ENV"
       - run: flutter pub get
+      # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
+      # a stale map_traits.g.dart fails the run before the analyzer
+      - run: python3 tools/maps/gen_traits.py --check
+      # lot 294: the station icons are committed as vector svg assets,
+      # a stale or malformed svg set fails the run before the analyzer
+      - run: python3 tools/maps/extract_station_icons.py --check
       # the style hints ( info ) of the legacy files do not fail the
       # build, the warnings and the errors do. The lot 206undecier
       # publishes the full output of the analyzer in the summary of

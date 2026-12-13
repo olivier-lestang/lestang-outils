@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/features/maps/map_styles.dart';
+import 'package:lestang_outils/features/maps/map_traits.dart';
 import 'package:lestang_outils/features/maps/world_data.dart';
 import 'package:lestang_outils/features/maps/world_projection.dart';
 
@@ -34,9 +35,9 @@ import 'package:lestang_outils/features/maps/world_projection.dart';
    and station areas, the metro and the tram excluded ; a station
    without a building stays on its coloured line, like Lorraine
    TGV on the web ) */
-const worldLayers = <String>['frontieres', 'pays', 'fleuves', 'lgv',
-  'lgv-gares'];
-const worldPoints = <String>['villes'];
+const worldLayers = <String>['borders', 'countries', 'rivers', 'lgv',
+  'lgv-stations'];
+const worldPoints = <String>['cities'];
 
 /* a world map style: gradient background, land, borders, night veil,
    graticule and outline, the WM_STYLES values of the web */
@@ -90,6 +91,29 @@ const worldStyles = <String, WorldStyle>{
       outline: Color(0xff1c2232)),
 };
 
+/* the colour of one field of a world style, the way the stroke table
+   names them ( colorStyle / fillStyle of map_traits.g.dart ) */
+Color worldStyleColor(WorldStyle style, String field) {
+  switch (field) {
+    case 'bgTop':
+      return style.bgTop;
+    case 'bgBottom':
+      return style.bgBottom;
+    case 'land':
+      return style.land;
+    case 'border':
+      return style.border;
+    case 'nightShade':
+      return style.nightShade;
+    case 'grid':
+      return style.grid;
+    case 'outline':
+      return style.outline;
+    default:
+      return style.border;
+  }
+}
+
 /* World: raw lon and lat, projected at draw time in Equal Earth or in
    the equirectangular fallback of the web ( wmER ); the style comes
    from the settings dialog, ocean by default */
@@ -97,32 +121,18 @@ MapSettings worldSettings(bool light, [WorldStyle? style, bool equalEarth = true
   final st = style ?? worldStyles['ocean']!;
   final aspect = equalEarth ? eeAspect : 2.0;
   return MapSettings(
+    /* lot 293: the strokes of the world come from the same table as
+       the other two maps; the colour fields of the table ( border,
+       land ) resolve against the chosen style */
+    layersFromRules('world', light,
+        styleColor: (field) => worldStyleColor(st, field)),
     {
-      'frontieres': StrokeStyle(st.border, 0.4, fill: st.land, closes: true),
-      /* the rivers and the high-speed lines of the world ( lot 153 ):
-         the layers live in the base itself ( monde/fleuves and
-         monde/lgv ), Europe of the Union and of France plus the
-         world of Natural Earth and the drawn lines, one plain colour
-         each, readable over the four styles and over both themes;
-         the high-speed line keeps its dashes of the web */
-      'fleuves': const StrokeStyle(Color(0xff74c0fc), 0.6),
-      'lgv': const StrokeStyle(Color(0xffb197fc), 1.2, dashes: [4.0, 2.5]),
-      /* the outlines of the station buildings ( lot 159 ): the
-         colour of their lines, a faint fill inside and the closing
-         edge of the rings, drawn over the lines like the borders
-         over the land ; a building covers less than a pixel at
-         the scale of the planet, the stations appear on zoom like
-         on the web */
-      'lgv-gares': const StrokeStyle(Color(0xffb197fc), 0.5,
-          fill: Color(0x33b197fc), closes: true),
-    },
-    {
-      'villes': const PointStyle(Color(0xffe03131), 1.8, minZoom: -1),
+      'cities': const PointStyle(Color(0xffe03131), 1.8, minZoom: -1),
     },
     {
       /* the labels only appear on zoom: at the scale of the whole
          world they would pile up, the web shows none */
-      'villes': 3.5,
+      'cities': 3.5,
     },
     Rect.fromLTRB(-aspect, 1, aspect, -1),
   );
@@ -146,16 +156,22 @@ void worldBackground(Canvas canvas, Rect rect, WorldStyle style) {
    rounded like the corners of the map; inverseScale keeps a constant
    on-screen width whatever the zoom */
 void worldOutline(
-    Canvas canvas, Rect rect, double inverseScale, WorldStyle style) {
+    Canvas canvas, Rect rect, double inverseScale, WorldStyle style,
+    {TraitRule? rule}) {
   final rrect = RRect.fromRectAndRadius(
       rect.deflate(1.25 * inverseScale),
       Radius.circular(12 * inverseScale));
+  /* lot 293: the width and the colour read from the table when the
+     row exists */
+  final color = rule != null && rule.colorStyle != null
+      ? worldStyleColor(style, rule.colorStyle!)
+      : style.outline;
   canvas.drawRRect(
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..color = style.outline
-        ..strokeWidth = 2.5 * inverseScale
+        ..color = color
+        ..strokeWidth = (rule?.width ?? 2.5) * inverseScale
         ..isAntiAlias = true);
 }
 
@@ -413,18 +429,26 @@ void _dashed(Canvas canvas, Path path, Paint paint, List<double> pattern,
    longitudes are the same meridian once wrapped, a single chord
    between them would have been zero long and nothing showed */
 void drawGraticule(Canvas canvas, Offset Function(double, double) project,
-    WorldStyle style, double inverseScale, double center) {
-  const lines = <List<Object>>[
+    WorldStyle style, double inverseScale, double center,
+    {TraitRule? rule}) {
+  /* lot 293: the width and the dash patterns read from the table: the
+     tropics take dashes, the polar circles dashes2, the equator stays
+     solid */
+  final dashTropics = rule?.dashes ?? const <double>[5.0, 5.0];
+  final dashPolar = rule?.dashes2 ?? const <double>[2.0, 6.0];
+  final lines = <List<Object>>[
     [0.0, <double>[]],
-    [23.4368, [5.0, 5.0]],
-    [-23.4368, [5.0, 5.0]],
-    [66.5632, [2.0, 6.0]],
-    [-66.5632, [2.0, 6.0]],
+    [23.4368, dashTropics],
+    [-23.4368, dashTropics],
+    [66.5632, dashPolar],
+    [-66.5632, dashPolar],
   ];
   final paint = Paint()
     ..style = PaintingStyle.stroke
-    ..color = style.grid
-    ..strokeWidth = inverseScale
+    ..color = rule != null && rule.colorStyle != null
+        ? worldStyleColor(style, rule.colorStyle!)
+        : style.grid
+    ..strokeWidth = (rule?.width ?? 1.0) * inverseScale
     ..isAntiAlias = true;
   for (final l in lines) {
     final lat = l[0] as double;
@@ -468,16 +492,21 @@ List<List<double>> tzPieces(double center) {
 }
 
 void drawTimeZones(Canvas canvas, Offset Function(double, double) project,
-    WorldStyle style, double center, double inverseScale) {
+    WorldStyle style, double center, double inverseScale,
+    {TraitRule? rule}) {
+  /* lot 293: width, dashes and colour read from the table */
   final paint = Paint()
     ..style = PaintingStyle.stroke
-    ..color = style.grid
-    ..strokeWidth = inverseScale
+    ..color = rule != null && rule.colorStyle != null
+        ? worldStyleColor(style, rule.colorStyle!)
+        : style.grid
+    ..strokeWidth = (rule?.width ?? 1.0) * inverseScale
     ..isAntiAlias = true;
+  final pattern = rule?.dashes ?? const <double>[4.0, 6.0];
   for (final piece in tzPieces(center)) {
     final path = Path();
     strokeClipped(path, piece, center, project);
-    _dashed(canvas, path, paint, const [4.0, 6.0], inverseScale);
+    _dashed(canvas, path, paint, pattern, inverseScale);
   }
 }
 
@@ -637,7 +666,9 @@ bool disputedSkip(List<List<double>> boxes, double x1, double y1,
    stroke at world scale ) */
 void drawDisputedDotted(Canvas canvas, Offset Function(double, double) project,
     Color color, List<List<List<double>>> overlays, double center,
-    double inverseScale) {
+    double inverseScale,
+    {double radius = 1.25, double spacing = 4.5}) {
+  /* lot 293: the radius and the spacing arrive from the table */
   final paint = Paint()..color = color;
   for (final overlay in overlays) {
     final pts = <Offset>[];
@@ -658,7 +689,7 @@ void drawDisputedDotted(Canvas canvas, Offset Function(double, double) project,
       total += (pts[i] - pts[i - 1]).distance;
     }
     if (total <= 0) continue;
-    final count = math.max(1, (total / (4.5 * inverseScale)).floor());
+    final count = math.max(1, (total / (spacing * inverseScale)).floor());
     for (var i = 0; i <= count; i++) {
       var walk = total * i / count, done = 0.0;
       for (var j = 1; j < pts.length; j++) {
@@ -667,7 +698,7 @@ void drawDisputedDotted(Canvas canvas, Offset Function(double, double) project,
           final t = seg == 0 ? 0.0 : (walk - done) / seg;
           canvas.drawCircle(
               Offset.lerp(pts[j - 1], pts[j], t)!,
-              1.25 * inverseScale,
+              radius * inverseScale,
               paint);
           break;
         }

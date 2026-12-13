@@ -585,7 +585,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
   /* the map key kept by the trim: the screens of the maps of France,
      of the union and of the world share the prefix of their key */
   String? _mapOf(String key) =>
-      (key == 'france' || key == 'union' || key == 'monde') ? key : null;
+      (key == 'france' || key == 'european-union' || key == 'world') ? key : null;
 
   /* the language key kept by the trim: the conjugation screens carry
      the language after their prefix */
@@ -601,7 +601,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     final keepLanguage = _languageOf(key);
     db.trimCaches(keepMap: keepMap, keepLanguage: keepLanguage);
     if (keepMap == null) mapsUnloadLabels();
-    if (key != 'monde') tileStore.trim();
+    if (key != 'world') tileStore.trim();
     if (key != 'hsk') {
       hskUnload();
       hanziUnloadStrokes();
@@ -768,9 +768,9 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return translator('app-hsk');
       case 'france':
         return translator('app-france');
-      case 'union':
+      case 'european-union':
         return translator('app-union');
-      case 'monde':
+      case 'world':
         return translator('app-world');
       case 'pdf':
         return translator('app-pdf');
@@ -781,7 +781,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'settings':
         return translator('parameters');
     }
-    return translator(key == 'monde' ? 'world' : key);
+    return translator(key == 'world' ? 'world' : key);
   }
 
   @override
@@ -1021,8 +1021,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'hsk':
         return HskScreen(translator);
       case 'france':
-      case 'union':
-      case 'monde':
+      case 'european-union':
+      case 'world':
         /* the name of the map sits in the bar of the tool zone: only
            the full-screen button stays at the top of the content; the
            Builder hands the push the context of the page, the one of
@@ -1169,9 +1169,9 @@ class SidePanel extends StatelessWidget {
               height: 30, fit: BoxFit.contain),
           'hsk' => chinaFlag(),
           'france' => const CardIcon('france'),
-          'union' => const CardIcon('europe'),
+          'european-union' => const CardIcon('europe'),
           'europe' => const CardIcon('europe'),
-          'monde' => const CardIcon('monde'),
+          'world' => const CardIcon('world'),
           'weather' => const Icon(Icons.wb_sunny),
           'pdf' => pdfIcon(),
           'pdf-pages' => const Icon(Icons.pages),
@@ -1192,8 +1192,8 @@ class SidePanel extends StatelessWidget {
              the court-* keys of the glossary */
           'home' => ('', 'home'),
           'france' => ('france', 'app-france'),
-          'union' => ('europe', 'app-union'),
-          'monde' => ('world', 'app-world'),
+          'european-union' => ('europe', 'app-union'),
+          'world' => ('world', 'app-world'),
           'shortcuts' => ('bookmarks', 'shortcuts'),
           'pdf' => ('short-pdf', 'app-pdf'),
           'pdf-pages' => ('short-organizer', 'app-pdf-pages'),

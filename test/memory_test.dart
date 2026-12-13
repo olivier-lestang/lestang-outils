@@ -90,7 +90,7 @@ void _machine() {
    survives the trim of france but not the trim of nothing */
 Future<void> _trim() async {
   try {
-    final first = await db.layer('france', 'contour');
+    final first = await db.layer('france', 'outline');
     if (first.features.isEmpty) return;
   } catch (_) {
     /* the host has no sqlite3 or no assets, the trim stays untested
@@ -98,11 +98,11 @@ Future<void> _trim() async {
     return;
   }
   db.trimCaches(keepMap: 'france');
-  expect((await db.layer('france', 'contour')).features, isNotEmpty);
-  db.trimCaches(keepMap: 'monde');
-  expect((await db.layer('monde', 'contour')), isNotNull);
+  expect((await db.layer('france', 'outline')).features, isNotEmpty);
+  db.trimCaches(keepMap: 'world');
+  expect((await db.layer('world', 'outline')), isNotNull);
   db.trimCaches();
-  final back = await db.layer('france', 'contour');
+  final back = await db.layer('france', 'outline');
   expect(back.features, isNotEmpty);
   expect(back.features.length, greaterThan(0));
 }

@@ -39,62 +39,62 @@ const cardGroups = <String, Map<String, CardGroup>>{
        green tint of France follow the contour alone, a key outside
        every group stays lit, the map keeps its country even when
        every switch sleeps */
-    'departements': CardGroup('grp-departments',
-        layers: ['departements']),
-    'villes': CardGroup('grp-cities',
-        layers: ['communes'],
-        points: ['grandes-villes', 'chefs-lieux', 'villes',
-            'sous-prefectures']),
-    'fleuves': CardGroup('grp-rivers', layers: ['fleuves']),
-    'zee': CardGroup('grp-eez', layers: ['zee']),
-    'autoroutes': CardGroup('grp-motorways', layers: ['autoroutes']),
-    'nationales': CardGroup('grp-national-roads', layers: ['nationales']),
-    'departementales': CardGroup('grp-departmental-roads',
-        layers: ['departementales']),
+    'departments': CardGroup('grp-departments',
+        layers: ['departments']),
+    'cities': CardGroup('grp-cities',
+        layers: ['municipalities'],
+        points: ['big-cities', 'prefecture-seats', 'cities',
+            'sub-prefectures']),
+    'rivers': CardGroup('grp-rivers', layers: ['rivers']),
+    'eez': CardGroup('grp-eez', layers: ['eez']),
+    'motorways': CardGroup('grp-motorways', layers: ['motorways']),
+    'national-roads': CardGroup('grp-national-roads', layers: ['national-roads']),
+    'departmental-roads': CardGroup('grp-departmental-roads',
+        layers: ['departmental-roads']),
     'lgv': CardGroup('grp-high-speed-lines',
         layers: ['lgv'], points: ['lgv-stations']),
     'transilien': CardGroup('grp-transilien',
-        layers: ['paris', 'villes-transports'],
+        layers: ['paris', 'city-transports'],
         points: ['stations', 'paris-stations']),
     'metro': CardGroup('grp-metro',
-        layers: ['paris', 'villes-transports'],
+        layers: ['paris', 'city-transports'],
         points: ['stations', 'paris-stations']),
     'tramway': CardGroup('grp-tramway',
-        layers: ['paris', 'villes-transports'],
+        layers: ['paris', 'city-transports'],
         points: ['stations', 'paris-stations']),
-    'autres': CardGroup('grp-others',
-        layers: ['paris', 'villes-transports'],
+    'others': CardGroup('grp-others',
+        layers: ['paris', 'city-transports'],
         points: ['stations', 'paris-stations']),
   },
-  'union': {
+  'european-union': {
     /* the states at the three Natural Earth scales ( lot 176 ):
        one button per family, the painter of the card answers the
        bar of the map and draws the scale of the moment */
-    'membres': CardGroup('grp-members',
-        layers: ['membres-110m', 'membres-50m', 'membres-10m']),
-    'autres': CardGroup('grp-states',
-        layers: ['autres-110m', 'autres-50m', 'autres-10m']),
+    'members': CardGroup('grp-members',
+        layers: ['members-110m', 'members-50m', 'members-10m']),
+    'others': CardGroup('grp-states',
+        layers: ['others-110m', 'others-50m', 'others-10m']),
     /* the geometry of metropolitan France borrowed from the France
        card of the embedded base ( lot 169 ): the outlines of the
        regions and of the departments draw over the coarse member
        polygon, the towns wait for the zoom like on the France card */
     'regions': CardGroup('grp-regions', layers: ['regions']),
-    'departements': CardGroup('grp-departments',
-        layers: ['departements']),
-    'communes': CardGroup('grp-cities', layers: ['communes']),
-    'zee': CardGroup('grp-eez', layers: ['zee']),
-    'lacs': CardGroup('grp-lakes', layers: ['lacs']),
-    'lacs-fins': CardGroup('grp-lakes-detailed', layers: ['lacs-fins']),
-    'fleuves': CardGroup('grp-rivers',
-        layers: ['fleuves', 'grands-fleuves', 'fr-fleuves']),
+    'departments': CardGroup('grp-departments',
+        layers: ['departments']),
+    'municipalities': CardGroup('grp-cities', layers: ['municipalities']),
+    'eez': CardGroup('grp-eez', layers: ['eez']),
+    'lakes': CardGroup('grp-lakes', layers: ['lakes']),
+    'fine-lakes': CardGroup('grp-lakes-detailed', layers: ['fine-lakes']),
+    'rivers': CardGroup('grp-rivers',
+        layers: ['rivers', 'main-rivers', 'fr-rivers']),
     /* the French networks join their neighbours ( lot 169 ): the
        autoroutes, the nationales and the departementales of France
        borrow the France card, the borrowed roads wait for the
        approach of the scale like the outlines of the towns */
-    'departementales': CardGroup('grp-departmental-roads',
-        layers: ['routes-voisins-brutes', 'fr-departementales']),
-    'autoroutes': CardGroup('grp-motorways', layers: ['fr-autoroutes']),
-    'nationales': CardGroup('grp-national-roads', layers: ['fr-nationales']),
+    'departmental-roads': CardGroup('grp-departmental-roads',
+        layers: ['raw-neighbour-roads', 'fr-departmental-roads']),
+    'motorways': CardGroup('grp-motorways', layers: ['fr-motorways']),
+    'national-roads': CardGroup('grp-national-roads', layers: ['fr-national-roads']),
     'lgv': CardGroup('grp-high-speed-lines',
         layers: ['lgv'], points: ['lgv-stations']),
     /* the metro of Paris on the Union card: the lines and the
@@ -102,14 +102,14 @@ const cardGroups = <String, Map<String, CardGroup>>{
        the metro family alone answers the button, the bar of the
        scale gates them like on the France card */
     'metro': CardGroup('grp-metro',
-        layers: ['paris', 'villes-transports'],
+        layers: ['paris', 'city-transports'],
         points: ['stations', 'paris-stations']),
-    'capitales': CardGroup('grp-capitals', points: ['capitales']),
-    'villes': CardGroup('grp-cities', points: ['villes']),
+    'capitals': CardGroup('grp-capitals', points: ['capitals']),
+    'cities': CardGroup('grp-cities', points: ['cities']),
     'panonceaux': CardGroup('grp-road-signs',
         points: ['refs-aut', 'refs-rn', 'refs-rd']),
   },
-  'monde': {
+  'world': {
     'nuit': CardGroup('grp-night'),
     'soleil': CardGroup('grp-sun'),
     /* the position of the moon ( lot 160 ): its pale dot answers
@@ -120,18 +120,18 @@ const cardGroups = <String, Map<String, CardGroup>>{
     'grille': CardGroup('grp-grid'),
     'fuseaux': CardGroup('grp-timezones'),
     'equal-earth': CardGroup('grp-equal-earth'),
-    'frontieres': CardGroup('grp-borders', layers: ['frontieres']),
-    'villes': CardGroup('grp-cities', points: ['villes']),
+    'borders': CardGroup('grp-borders', layers: ['borders']),
+    'cities': CardGroup('grp-cities', points: ['cities']),
     'horloges': CardGroup('grp-clocks'),
     /* the rivers and the high-speed lines of the world live in the
        base itself ( lot 153, monde/fleuves and monde/lgv ): the whole
        planet answers their buttons, the layers of the Union kept
        the rivers and the lines inside Europe alone */
-    'fleuves': CardGroup('grp-rivers', layers: ['fleuves']),
+    'rivers': CardGroup('grp-rivers', layers: ['rivers']),
     /* the lines and the station buildings travel together ( lot
        158 ) : one button, the buildings follow their lines */
     'lgv': CardGroup('grp-high-speed-lines',
-        layers: ['lgv', 'lgv-gares']),
+        layers: ['lgv', 'lgv-stations']),
     'regles': CardGroup('grp-rulers'),
   },
 };
@@ -163,12 +163,12 @@ const worldCenters = <WorldCenter>[
 /* the lines after which the chips of the legend go down a line: the
    states and the waters first, the roads then, the transports last */
 const cardGroupBreaks = <String, Set<String>>{
-  'france': {'zee', 'departementales'},
-  'union': {'autres', 'regions', 'zee', 'departementales', 'lgv'},
+  'france': {'eez', 'departmental-roads'},
+  'european-union': {'others', 'regions', 'eez', 'departmental-roads', 'lgv'},
   /* the world breaks before its cities: the styles and the border
      stay on the first line, the cities, their clocks, the rivers
      and the high-speed lines take the second one */
-  'monde': {'frontieres'},
+  'world': {'borders'},
 };
 
 /* the public transports of the cities wait for the approach of the
@@ -177,7 +177,7 @@ const cardGroupBreaks = <String, Set<String>>{
    at every scale ( their keys stay out of the set ) */
 const publicTransportKeys = <String>{
   'paris',
-  'villes-transports',
+  'city-transports',
   'stations',
   'paris-stations',
 };
@@ -216,9 +216,9 @@ String transportGroupOf(String code) {
   if (c.startsWith('m')) return 'metro';
   if (c.startsWith('x')) return c == 'xren' ? 'tramway' : 'metro';
   if (c.startsWith('w')) return c == 'wroum' ? 'metro' : 'tramway';
-  if (c.startsWith('c')) return 'autres';
+  if (c.startsWith('c')) return 'others';
   if (c.startsWith('r') || c.startsWith('t')) return 'transilien';
-  return 'autres';
+  return 'others';
 }
 
 /* the persisted visibilities of a map: one boolean per group, all lit
@@ -231,14 +231,14 @@ Future<Map<String, bool>> readVisibility(String map) async {
   }
   /* the clocks stay off until they are lit: they take room under the
      time slider, the web opens its table on demand */
-  if (map == 'monde' && !p.containsKey('visibilite-monde-horloges')) {
+  if (map == 'world' && !p.containsKey('visibilite-world-clocks')) {
     m['horloges'] = false;
   }
   /* the fine lakes stay off until they are lit: the coarse level shows
      the great lakes of the Union, the fine one adds the small ones,
      the weak machines keep their first paint short */
-  if (map == 'union' && !p.containsKey('visibilite-union-lacs-fins')) {
-    m['lacs-fins'] = false;
+  if (map == 'european-union' && !p.containsKey('visibilite-european-union-fine-lakes')) {
+    m['fine-lakes'] = false;
   }
   return m;
 }
@@ -251,26 +251,26 @@ Future<void> writeVisibility(String map, String group, bool value) async {
 /* the style of the world map, ocean by default */
 Future<String> readWorldStyle() async {
   final p = await SharedPreferences.getInstance();
-  final s = p.getString('style-monde') ?? 'ocean';
+  final s = p.getString('style-world') ?? 'ocean';
   return styleLabels.containsKey(s) ? s : 'ocean';
 }
 
 Future<void> writeWorldStyle(String style) async {
   final p = await SharedPreferences.getInstance();
-  await p.setString('style-monde', style);
+  await p.setString('style-world', style);
 }
 
 /* the center of the world map, Greenwich meridian by default */
 Future<double> readWorldCenter() async {
   final p = await SharedPreferences.getInstance();
-  if (!p.containsKey('centrage-monde')) return 0.0;
-  final v = p.getDouble('centrage-monde') ?? 0.0;
+  if (!p.containsKey('center-world')) return 0.0;
+  final v = p.getDouble('center-world') ?? 0.0;
   return worldCenters.any((c) => c.value == v) ? v : 0.0;
 }
 
 Future<void> writeWorldCenter(double center) async {
   final p = await SharedPreferences.getInstance();
-  await p.setDouble('centrage-monde', center);
+  await p.setDouble('center-world', center);
 }
 
 /* The Equal Earth projection follows the group switch of the dialog
@@ -281,7 +281,7 @@ Future<void> writeWorldCenter(double center) async {
    an empty value stays neutral, everything persists as JSON */
 Future<Map<String, String>> readDisputed() async {
   final p = await SharedPreferences.getInstance();
-  final s = p.getString('conflits-monde');
+  final s = p.getString('conflicts-world');
   if (s == null || s.isEmpty) return <String, String>{};
   try {
     final decoded = jsonDecode(s);
@@ -294,20 +294,20 @@ Future<Map<String, String>> readDisputed() async {
 
 Future<void> writeDisputed(Map<String, String> conflicts) async {
   final p = await SharedPreferences.getInstance();
-  await p.setString('conflits-monde', jsonEncode(conflicts));
+  await p.setString('conflicts-world', jsonEncode(conflicts));
 }
 
 /* the marked cities of the world map: only the hidden ones persist,
    all the others stay displayed */
 Future<Set<String>> readHiddenCities() async {
   final p = await SharedPreferences.getInstance();
-  return (p.getStringList('villes-monde-cachees') ?? const <String>[]).toSet();
+  return (p.getStringList('world-hidden-cities') ?? const <String>[]).toSet();
 }
 
 Future<void> writeHiddenCities(Set<String> hidden) async {
   final p = await SharedPreferences.getInstance();
   await p.setStringList(
-      'villes-monde-cachees', hidden.toList(growable: false)..sort());
+      'world-hidden-cities', hidden.toList(growable: false)..sort());
 }
 
 /* the settings dialog of a map, like on the web: one switch per group
@@ -353,7 +353,7 @@ Future<void> mapSettingsDialog(
                         onChanged?.call(e.key, value);
                       },
                     ),
-                  if (map == 'monde') ...[
+                  if (map == 'world') ...[
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),

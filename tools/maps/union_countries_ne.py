@@ -25,7 +25,7 @@ DB_DEFAUT = os.path.join(ICI, '..', '..', 'assets', 'db', 'geo.db')
 MEMBRES = set('AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU '
               'LV MT NL PL PT RO SE SI SK'.split())
 ECHELLES = ('110m', '50m', '10m')
-ANCIENNES = ('membres', 'autres', 'hors-ue', 'hors-ue-2', 'hors-ue-3')
+ANCIENNES = ('members', 'others', 'hors-ue', 'hors-ue-2', 'hors-ue-3')
 
 
 def charge():
@@ -43,7 +43,7 @@ def fill(path):
     data = charge()
     c = sqlite3.connect(path)
     for couche in ANCIENNES:
-        c.execute("delete from features where map='union' and layer=?",
+        c.execute("delete from features where map='european-union' and layer=?",
                   (couche,))
     i = 0
     total, sommets = 0, 0
@@ -67,7 +67,7 @@ def fill(path):
                              ('autres-' + echelle, autres)):
             c.executemany(
                 "insert into features(map, layer, label, n, geom)"
-                " values('union',?,?,?,?)",
+                " values('european-union',?,?,?,?)",
                 [(couche, r[0], r[1], r[2]) for r in rangs])
             total += len(rangs)
     c.commit()

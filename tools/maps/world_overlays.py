@@ -287,8 +287,8 @@ def remplir(chemin):
     # 1. la route artefact de Lausanne a Luxembourg qui coupait la
     # France : quatorze points entre deux bords de l est du pays
     cible = db.execute(
-        "SELECT rowid, geom FROM features WHERE map='union'"
-        " AND layer='routes-voisins-brutes' AND n=14").fetchall()
+        "SELECT rowid, geom FROM features WHERE map='european-union'"
+        " AND layer='raw-neighbour-roads' AND n=14").fetchall()
     partis = 0
     for rid, g in cible:
         pts = debloc(g)
@@ -307,7 +307,7 @@ def remplir(chemin):
         corse = None
         for label, n, g in db.execute(
                 "SELECT label, n, geom FROM features WHERE"
-                " map='france' AND layer='contour'"):
+                " map='france' AND layer='outline'"):
             pts = debloc(g)
             x0, y0, x1, y1 = boite(pts)
             if 5.5 < x0 and x1 < 6.8 and 41.0 < y0 and y1 < 43.4:
@@ -326,17 +326,17 @@ def remplir(chemin):
     # 3. monde/fleuves : les fleuves de l Union en lon/lat plus les
     # fleuves du monde entier de Natural Earth, l Europe reste a l
     # Union, chaque passage remplace la couche entiere
-    db.execute("DELETE FROM features WHERE map='monde'"
-               " AND layer='fleuves'")
+    db.execute("DELETE FROM features WHERE map='world'"
+               " AND layer='rivers'")
     total = 0
-    for couche in ('fleuves', 'grands-fleuves'):
+    for couche in ('rivers', 'main-rivers'):
         for label, n, g in db.execute(
                 "SELECT label, n, geom FROM features WHERE"
-                " map='union' AND layer=?", (couche,)):
+                " map='european-union' AND layer=?", (couche,)):
             pts = en_lalon(debloc(g))
             db.execute(
                 "INSERT INTO features(map, layer, label, n, geom)"
-                " VALUES('monde', 'fleuves', ?, ?, ?)",
+                " VALUES('world', 'rivers', ?, ?, ?)",
                 (label, len(pts), blob(pts)))
             total += 1
     ne = 0
@@ -345,7 +345,7 @@ def remplir(chemin):
             continue
         db.execute(
             "INSERT INTO features(map, layer, label, n, geom)"
-            " VALUES('monde', 'fleuves', '', ?, ?)",
+            " VALUES('world', 'rivers', '', ?, ?)",
             (len(pts), blob(pts)))
         ne += 1
     print('monde/fleuves : %d lignes ( dont %d Natural Earth )'
@@ -353,22 +353,22 @@ def remplir(chemin):
 
     # 4. monde/lgv : les LGV de la France et de l Union en lon/lat
     # plus les grandes lignes hors d Europe tracees a la main
-    db.execute("DELETE FROM features WHERE map='monde' AND layer='lgv'")
+    db.execute("DELETE FROM features WHERE map='world' AND layer='lgv'")
     total = 0
-    for carte in ('france', 'union'):
+    for carte in ('france', 'european-union'):
         for label, n, g in db.execute(
                 "SELECT label, n, geom FROM features WHERE map=?"
                 " AND layer='lgv'", (carte,)):
             pts = en_lalon(debloc(g))
             db.execute(
                 "INSERT INTO features(map, layer, label, n, geom)"
-                " VALUES('monde', 'lgv', ?, ?, ?)",
+                " VALUES('world', 'lgv', ?, ?, ?)",
                 (label, len(pts), blob(pts)))
             total += 1
     for pts in LGV_MONDE:
         db.execute(
             "INSERT INTO features(map, layer, label, n, geom)"
-            " VALUES('monde', 'lgv', '', ?, ?)",
+            " VALUES('world', 'lgv', '', ?, ?)",
             (len(pts), blob(pts)))
         total += 1
     print('monde/lgv : %d lignes' % total)

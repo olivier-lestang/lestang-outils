@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Construit assets/db/tiles.db : la geometrie monde couchee en tuiles.
 
-Le lot 133 decoupe la couche 'frontieres' de la carte 'monde' en tuiles
+Le lot 133 decoupe la couche 'borders' de la carte 'world' en tuiles
 geographiques, une grille de 2^z sur 2^z par niveau de zoom z = 0..8 :
 
   - chaque anneau est simplifie ( Douglas-Peucker ) a la precision du
@@ -46,8 +46,8 @@ TUILES = os.path.join(ICI, '..', '..', 'assets', 'db', 'tiles.db')
 NIVEAUX = [0.25, 0.20, 0.15, 0.10, 0.06, 0.03, 0.015, 0.008, 0.004]
 
 # la couche decoupee : les frontieres du monde, le cout dominant du rendu
-CARTE = 'monde'
-COUCHE = 'frontieres'
+CARTE = 'world'
+COUCHE = 'borders'
 
 SCHEMA = """
 PRAGMA journal_mode=OFF;

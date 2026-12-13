@@ -37,10 +37,10 @@ def fill(path):
                      struct.pack('<I', count) + data[i:i + 8 * count]))
         i += 8 * count
     c = sqlite3.connect(path)
-    c.execute("delete from features where map='monde' and layer='pays'")
+    c.execute("delete from features where map='world' and layer='countries'")
     c.executemany(
         "insert into features(map, layer, label, n, geom)"
-        " values('monde','pays',?,?,?)",
+        " values('world','countries',?,?,?)",
         rows)
     c.commit()
     c.close()
