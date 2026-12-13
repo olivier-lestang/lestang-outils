@@ -81,6 +81,21 @@ void main() {
       '6a70f4d3fe4cd695157ea617d93e40a7e76833aada20cca708663a089f05f0ead07b961163cb38fa2a5449724ba513e6';
   const plainS7 = 'stream keeps /Encrypt 9 0 R inside, pad!';
 
+  /* lot 382: the AES-GCM vector of the /AESV4 crypt filter ( V6/R7,
+     ISO/TS 32003 ), produced OUTSIDE this code ( NIST SP 800-38D GHASH
+     and CTR, verified on the test cases 3 and 15 of the GCM
+     specification ). File key 000102..1f ( fkV3 ), IV 0102030405060708090a0b0c,
+     the serialized stream being IV || ciphertext || tag with no padding.
+     native/pdf_crypt/pdf_crypt_smoke.cpp pins the very same bytes. */
+  const gcmStream =
+      '0102030405060708090a0b0c'
+      '4d8f36b983b4a0c20a82103362768b456e639596fe1e70acd27f984abef73396a9'
+      'a3d8924ec58df8d58cd98aabaf9d33ead7'
+      '1975f9f3b8c4d69dbb207a182c979ff8';
+  const gcmPlain =
+      '48656c6c6f205044462073747265616d2c207468697320697320616e204145'
+      '532d47434d207061676520636f6e74656e7421';
+
   group('object key ( algorithm 3.1 )', () {
     test('AESV3 ( R5/R6 ): the object key IS the file key ( lot 381 )', () {
       final e = info(CryptScheme.aes256R6, 32);
@@ -101,6 +116,14 @@ void main() {
       final r = info(CryptScheme.rc4_128, 16);
       expect(hex.encode(objectKeyOf(r, h(fkV2), 7, 3)), objKeyRc4);
       expect(hex.encode(objectKeyOfDart(r, h(fkV2), 7, 3)), objKeyRc4);
+    });
+
+    test('AES-GCM ( V6/R7 ): the object key IS the file key ( lot 382 )', () {
+      final e = info(CryptScheme.aesGcm, 32);
+      final k = objectKeyOf(e, h(fkV3), 12, 0);
+      expect(hex.encode(k), fkV3);
+      expect(k.length, 32);
+      expect(hex.encode(objectKeyOfDart(e, h(fkV3), 42, 7)), fkV3);
     });
 
     test('both keep min( n + 5, 16 ) bytes ( lot 376 )', () {
@@ -152,6 +175,36 @@ void main() {
     });
   });
 
+  group('AES-GCM ( lot 382 )', () {
+    test('the tag authenticates and the keystream answers the plaintext', () {
+      final e = info(CryptScheme.aesGcm, 32);
+      final d = decryptStreamAuto(e, h(fkV3), 12, 0, h(gcmStream));
+      expect(d, isNotNull);
+      expect(d!.fallbackUsed, isFalse);
+      expect(hex.encode(d.content), gcmPlain);
+      /* the pure Dart twin agrees with the native core on this vector */
+      final twin = decryptStreamAutoDart(e, h(fkV3), 12, 0, h(gcmStream));
+      expect(twin, isNotNull);
+      expect(hex.encode(twin!.content), gcmPlain);
+    });
+
+    test('a tampered tag, a wrong key and a short stream refuse', () {
+      final e = info(CryptScheme.aesGcm, 32);
+      final badTag = h(gcmStream);
+      badTag[badTag.length - 1] ^= 0x01;
+      expect(decryptStreamAuto(e, h(fkV3), 12, 0, badTag), isNull);
+      final badBody = h(gcmStream);
+      badBody[13] ^= 0x01;
+      expect(decryptStreamAuto(e, h(fkV3), 12, 0, badBody), isNull);
+      final wrongKey = h(fkV3);
+      wrongKey[0] ^= 0x01;
+      expect(decryptStreamAuto(e, wrongKey, 12, 0, h(gcmStream)), isNull);
+      /* 28 bytes is the shortest serialized stream: IV 12 + tag 16 */
+      expect(decryptStreamAuto(e, h(fkV3), 12, 0, h(gcmStream).sublist(0, 27)),
+          isNull);
+    });
+  });
+
   group('whole-file decrypted copy', () {
     test('clears the streams, rewrites /Length, blanks /Encrypt, appends a fresh xref', () {
       final e = info(CryptScheme.aes256R6, 32);
@@ -185,6 +238,34 @@ void main() {
       expect(out.contains('${obj12.toString().padLeft(10, '0')} 00000 n'),
           isTrue);
       final xrefPos = pdf.length - (80 - 48);
+      expect(out.endsWith('startxref\n$xrefPos\n%%EOF\n'), isTrue);
+    });
+
+    test('AES-GCM: the stream reads in the clear, /Length and xref follow',
+        () {
+      final e = info(CryptScheme.aesGcm, 32);
+      const head = '%PDF-1.7\n'
+          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+          '12 0 obj\n<< /Length 78 >>\nstream\n';
+      const tail = '\nendstream\nendobj\n'
+          'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+          '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n';
+      final pdf = Uint8List.fromList([
+        ...latin1.encode(head),
+        ...h(gcmStream),
+        ...latin1.encode(tail),
+      ]);
+      final res = decryptPdfBytes(e, h(fkV3), pdf);
+      final out = latin1.decode(res.bytes);
+      expect(res.allStreamsClear, isTrue);
+      expect(
+          out.contains('Hello PDF stream, this is an AES-GCM page content!'),
+          isTrue);
+      /* 78 bytes of ciphertext answer 50 clear bytes, same digits width */
+      expect(RegExp(r'/Length 50').hasMatch(out), isTrue);
+      expect(out.contains('/Encrypt'), isFalse);
+      /* the stream shrank by 28 bytes: a fresh xref follows */
+      final xrefPos = pdf.length - 28;
       expect(out.endsWith('startxref\n$xrefPos\n%%EOF\n'), isTrue);
     });
 

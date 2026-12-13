@@ -286,8 +286,8 @@ Future<void> runPdfWorker(List<String> args) async {
         /* lot 367: a chiffré file whose password validates ( or whose
            user password is empty ) that pdfium still refuses: the
            sandbox copy is decrypted in place by the crypt panel
-           ( AESV3/AESV2/RC4, the PXC v2 R5 fallback included ) and
-           the open retries on the clear copy. The file of the user
+           ( AESV3/AESV2/RC4, and the AES-GCM of R7 since the lot 382 )
+           and the open retries on the clear copy. The file of the user
            never changes, only the sandbox copy walks here. */
         if (skel != null) {
           try {

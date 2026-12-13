@@ -4,4 +4,5 @@
    domain, tested, no IO.
    SPDX-License-Identifier: MIT. */
 export 'domain/pdf_crypt.dart';
+export 'domain/src/gcm.dart';
 export 'domain/src/stream_crypt.dart';

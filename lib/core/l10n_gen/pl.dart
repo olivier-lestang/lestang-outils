@@ -865,5 +865,6 @@ const Map<String, String> l10nGenPl = {
     'pdf-crypt-p-extract': 'Ekstrahuj (dostępność)',
     'pdf-crypt-p-assemble': 'Składaj dokument',
     'pdf-crypt-p-hqprint': 'Drukuj w wysokiej jakości',
+    'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
 };
 

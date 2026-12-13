@@ -3,10 +3,12 @@
    ciphertext segments, only the /Contents string of each /Sig
    object is encrypted ( with the object key of that object,
    algorithm 3.1; AES-CBC with a ZERO IV for AESV2/V3, RC4 for the
-   old revisions ). This file decrypts those /Contents strings so
-   verifyPdfSignatures reads a parseable CMS while still digesting
-   the untouched original bytes: the /ByteRange entries are not
-   modified, they exclude the /Contents hole by construction.
+   old revisions, AES-GCM with its 12 byte IV and its 16 byte tag for
+   the /AESV4 filter of R7, lot 382 ). This file decrypts those
+   /Contents strings so verifyPdfSignatures reads a parseable CMS
+   while still digesting the untouched original bytes: the /ByteRange
+   entries are not modified, they exclude the /Contents hole by
+   construction.
    Pure and tested. SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 
@@ -16,6 +18,8 @@ import 'package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart'
     show CryptScheme, EncryptInfo;
 import 'package:lestang_outils/features/pdf_crypt/domain/src/aes.dart'
     show Aes;
+import 'package:lestang_outils/features/pdf_crypt/domain/src/gcm.dart'
+    show aesGcmDecrypt;
 import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart'
     show rc4;
 import 'package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart'
@@ -47,6 +51,12 @@ Uint8List? decryptSignatureString(EncryptInfo e, Uint8List fileKey,
       if (raw.isEmpty || raw.length % 16 != 0) return null;
       final d = Aes.cbcDecrypt(key, List.filled(16, 0), raw);
       return _unpadPkcs7(d);
+    case CryptScheme.aesGcm:
+      /* lot 382: the /AESV4 string filter is IV 12 || ciphertext ||
+         tag 16, and the tag is the only proof the key is right */
+      if (raw.length < 28) return null;
+      return aesGcmDecrypt(fileKey, raw.sublist(0, 12),
+          raw.sublist(12, raw.length - 16), raw.sublist(raw.length - 16));
     case CryptScheme.none:
     case CryptScheme.pubSec:
     case CryptScheme.unknown:

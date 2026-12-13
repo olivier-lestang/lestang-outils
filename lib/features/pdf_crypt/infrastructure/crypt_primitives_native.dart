@@ -299,7 +299,7 @@ Uint8List Function(Uint8List pw, Uint8List salt8, Uint8List udata)?
 
 /* int pdfc_check_password( scheme, r, lengthBytes, p, encryptMetadata,
    u, uLen, o, oLen, ue, ueLen, oe, oeLen, id0, id0Len, pw, pwLen,
-   &userOk, &ownerOk, fileKey, &fileKeyLen ) */
+   &userOk, &ownerOk, fileKey, &fileKeyLen, fileKeyCap ) */
 typedef _CheckPwC = ffi.Int32 Function(
     ffi.Int32, ffi.Int32, ffi.Int32, ffi.Int32, ffi.Int32,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
@@ -309,7 +309,7 @@ typedef _CheckPwC = ffi.Int32 Function(
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Int32>, ffi.Pointer<ffi.Int32>,
-    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>);
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>, ffi.UintPtr);
 typedef _CheckPwD = int Function(
     int, int, int, int, int,
     ffi.Pointer<ffi.Uint8>, int,
@@ -319,7 +319,7 @@ typedef _CheckPwD = int Function(
     ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Int32>, ffi.Pointer<ffi.Int32>,
-    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>);
+    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>, int);
 
 /// The answer of one password check of the C++ core: which side the
 /// password opens and the file key when it does. Never the password.
@@ -367,9 +367,12 @@ CheckPasswordFn? nativeCheckPassword() {
       final fkP = malloc<ffi.Uint8>(32);
       final fkLenP = malloc<ffi.UintPtr>();
       try {
+        /* lot 382: the capacity of the file key buffer rides in the
+           call like the other exports ( the core refuses a buffer that
+           cannot hold the 32 bytes of an AES-256 key ) */
         final rc = call(scheme, r, lengthBytes, p, encryptMetadata ? 1 : 0,
             uP, u.length, oP, o.length, ueP, ue.length, oeP, oe.length, id0P,
-            id0.length, pwP, pw.length, userP, ownerP, fkP, fkLenP);
+            id0.length, pwP, pw.length, userP, ownerP, fkP, fkLenP, 32);
         if (rc != 0) return null;
         final n = fkLenP.value;
         return (
@@ -391,15 +394,20 @@ CheckPasswordFn? nativeCheckPassword() {
   }
 }
 
-/* int pdfc_object_key(scheme, lengthBytes, fk, fkLen, obj, gen, out, outCap) */
+/* int pdfc_object_key(scheme, lengthBytes, fk, fkLen, obj, gen, out,
+   outCap, &outLen) */
 typedef _ObjKeyC = ffi.Int32 Function(ffi.Int32, ffi.Int32,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Int32,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr);
+    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.UintPtr>);
 typedef _ObjKeyD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
-    int, ffi.Pointer<ffi.Uint8>, int);
+    int, ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.UintPtr>);
 
-/// Algorithm 3.1 of the C++ core: the object key of one object ( 32
-/// bytes out, the shorter RC4/AESV2 keys sit in the first bytes ).
+/// Algorithm 3.1 of the C++ core: the object key of one object, at its
+/// real length ( lot 382: 10 bytes for RC4-40, 16 for AESV2 and
+/// RC4-128, the 32 bytes of the file key for AESV3 and AES-GCM; the
+/// wrapper used to answer 32 bytes whatever the scheme, so an AES-128
+/// signature string decrypted in AES-256 with 16 bytes of uninitialised
+/// heap and an RC4 one ran with a key twice too long ).
 Uint8List? Function(int scheme, int lengthBytes, Uint8List fileKey,
     int objNum, int genNum)? nativeObjectKey() {
   try {
@@ -407,17 +415,25 @@ Uint8List? Function(int scheme, int lengthBytes, Uint8List fileKey,
     final call = lib.lookupFunction<_ObjKeyC, _ObjKeyD>('pdfc_object_key');
     return (int scheme, int lengthBytes, Uint8List fileKey, int objNum,
         int genNum) {
+      /* lot 382: the core refuses an empty or oversized file key,
+         never let malloc( 0 ) reach asTypedList here */
+      if (fileKey.isEmpty || fileKey.length > 32) return null;
       final fkP = malloc<ffi.Uint8>(fileKey.length);
       final outP = malloc<ffi.Uint8>(32);
+      final lenP = malloc<ffi.UintPtr>();
       try {
         fkP.asTypedList(fileKey.length).setAll(0, fileKey);
-        final rc = call(
-            scheme, lengthBytes, fkP, fileKey.length, objNum, genNum, outP, 32);
+        lenP.value = 0;
+        final rc = call(scheme, lengthBytes, fkP, fileKey.length, objNum,
+            genNum, outP, 32, lenP);
         if (rc != 0) return null;
-        return Uint8List.fromList(outP.asTypedList(32));
+        final n = lenP.value;
+        if (n == 0 || n > 32) return null;
+        return Uint8List.fromList(outP.asTypedList(n));
       } finally {
         malloc.free(fkP);
         malloc.free(outP);
+        malloc.free(lenP);
       }
     };
   } catch (_) {

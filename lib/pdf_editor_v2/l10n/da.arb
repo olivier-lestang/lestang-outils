@@ -386,5 +386,6 @@
   "pdf-crypt-p-fill": "Udfyld formularer",
   "pdf-crypt-p-extract": "Udtræk (tilgængelighed)",
   "pdf-crypt-p-assemble": "Saml dokument",
-  "pdf-crypt-p-hqprint": "Udskriv i høj kvalitet"
+  "pdf-crypt-p-hqprint": "Udskriv i høj kvalitet",
+  "pdf-crypt-aes-gcm": "AES-256 (GCM)"
 }

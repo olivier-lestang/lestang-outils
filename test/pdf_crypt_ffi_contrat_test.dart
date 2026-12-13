@@ -1,6 +1,7 @@
 /* Lot 374: the FFI contract pins. The CryptScheme ordinals are the
    contract with the C++ core ( the .h documents 1 rc4_40, 2 rc4_128,
-   3 aes128, 4 aes256R5, 5 aes256R6 ): inserting a value in the Dart enum
+   3 aes128, 4 aes256R5, 5 aes256R6, 6 pubSec, 7 unknown, 8 aesGcm ): inserting
+   a value in the Dart enum
    shifts every following ordinal and the native side would silently
    decrypt with the wrong scheme ( RC4 has no integrity check, the
    garbage would pass ). The first test pins the ordinals everywhere
@@ -54,8 +55,12 @@ typedef _Hash2bD = int Function(ffi.Pointer<ffi.Uint8>, int,
 
 EncryptInfo encOfLen(CryptScheme s, int lengthBytes) => EncryptInfo(
       filter: 'Standard',
-      v: (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 5 : 2,
-      r: 6,
+      v: s == CryptScheme.aesGcm
+          ? 6
+          : (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6)
+              ? 5
+              : 2,
+      r: s == CryptScheme.aesGcm ? 7 : 6,
       p: -4,
       lengthBytes: lengthBytes,
       encryptMetadata: true,
@@ -73,11 +78,18 @@ EncryptInfo encOfLen(CryptScheme s, int lengthBytes) => EncryptInfo(
 
 EncryptInfo encOf(CryptScheme s) => EncryptInfo(
       filter: 'Standard',
-      v: (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 5 : 2,
-      r: 6,
+      v: s == CryptScheme.aesGcm
+          ? 6
+          : (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6)
+              ? 5
+              : 2,
+      r: s == CryptScheme.aesGcm ? 7 : 6,
       p: -4,
-      lengthBytes:
-          (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 32 : 16,
+      lengthBytes: (s == CryptScheme.aes256R5 ||
+              s == CryptScheme.aes256R6 ||
+              s == CryptScheme.aesGcm)
+          ? 32
+          : 16,
       encryptMetadata: true,
       cfm: '',
       stmF: 'StdCF',
@@ -92,7 +104,7 @@ EncryptInfo encOf(CryptScheme s) => EncryptInfo(
     );
 
 void main() {
-  test('the CryptScheme ordinals pin the C++ contract (1..5)', () {
+  test('the CryptScheme ordinals pin the C++ contract (0..8)', () {
     expect(CryptScheme.none.index, 0);
     expect(CryptScheme.rc4_40.index, 1);
     expect(CryptScheme.rc4_128.index, 2);
@@ -101,6 +113,7 @@ void main() {
     expect(CryptScheme.aes256R6.index, 5);
     expect(CryptScheme.pubSec.index, 6);
     expect(CryptScheme.unknown.index, 7);
+    expect(CryptScheme.aesGcm.index, 8);
   });
 
   test('the native object key matches the Dart twin on every scheme', () {
@@ -113,6 +126,7 @@ void main() {
       CryptScheme.aes128,
       CryptScheme.aes256R5,
       CryptScheme.aes256R6,
+      CryptScheme.aesGcm,
     ]) {
       final e = encOf(s);
       final a = nat(e.scheme.index, e.lengthBytes, fk, 42, 3);
