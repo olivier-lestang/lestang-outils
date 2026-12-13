@@ -1825,6 +1825,7 @@ PDFC_EXPORT int pdfc_check_password(
           b.insert(b.end(), pw, pw + rawLen);
           b.insert(b.end(), u + 40, u + 48);
           sha256(b.data(), b.size(), k);
+          if (!b.empty()) pdfcZero(b.data(), b.size());
         } else {
           pdfcHash2b(pw, rawLen, u + 40, u, 48, k);
         }
@@ -1835,6 +1836,7 @@ PDFC_EXPORT int pdfc_check_password(
         memcpy(fileKey, fk, 32);
         *fileKeyLen = 32;
         pdfcZero(fk, sizeof fk);
+        pdfcZero(&ak, sizeof ak);
         pdfcZero(k, sizeof k);
       } else if (owner && oe && oeLen >= 32) {
         uint8_t k[32];
@@ -1844,6 +1846,7 @@ PDFC_EXPORT int pdfc_check_password(
           b.insert(b.end(), o + 32, o + 40);
           b.insert(b.end(), u, u + 48);
           sha256(b.data(), b.size(), k);
+          if (!b.empty()) pdfcZero(b.data(), b.size());
         } else {
           /* R6: the /OE key salt rides at o[40..48], not the
              validation salt o[32..40] */
@@ -1856,8 +1859,10 @@ PDFC_EXPORT int pdfc_check_password(
         memcpy(fileKey, fk, 32);
         *fileKeyLen = 32;
         pdfcZero(fk, sizeof fk);
+        pdfcZero(&ak, sizeof ak);
         pdfcZero(k, sizeof k);
       }
+      pdfcZero(h, sizeof h);
       return 0;
     }
     return 0;
