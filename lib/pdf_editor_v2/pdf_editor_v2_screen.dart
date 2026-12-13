@@ -89,7 +89,8 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
         recentAdd, recentDecode, recentEncode, recentRemove;
 
 import 'ui/dialogs/file_backstage.dart';
-import 'package:lestang_outils/views/dialogs/lestang_dialogs.dart' show showLestangConfirm;
+import 'package:lestang_outils/views/dialogs/lestang_dialogs.dart'
+    show showLestangConfirm, showLestangPassword;
 import 'ui/dialogs/color_palette_dialog.dart';
 import 'ui/viewer/marks_overlay.dart';
 import 'model/marks_store.dart';
@@ -318,6 +319,13 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
        at the start ( older than a day, the temps another window
        holds stay ), the walk never blocks the boot */
     unawaited(purgeEditTemps());
+    /* lot 383: the pool builds WHILE the start panel paints: the
+       pre-warm of the open only rode the browsing of the picker,
+       a file dropped on the window or walked out of the recents
+       still paid the sandbox spawns between the click and the
+       password box; the screen mounts at the boot of the app, so
+       the workers live long before the first open asks them */
+    unawaited(_ensureClient());
     /* lot 321: the draft timer walks, lot 322 calms the walk to
        five minutes ( the cadence of the market, a heavy file
        never pays the disk twice a minute ), a crash costs
@@ -585,6 +593,14 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
 
   @override
   Future<void> open() async {
+    /* lot 383: the pool builds WHILE the file dialog browses: the
+       first open of a session spent its nine seconds of sandbox
+       spawns ( the ACL, the hardening, three workers ) between the
+       click and the answer, the protected document asked its
+       password only after the dead zone; the pre-warm rides the
+       browsing of the picker, the request leaves the moment the
+       file answers */
+    unawaited(_ensureClient());
     final f = await openFile(acceptedTypeGroups: const [
       XTypeGroup(label: 'PDF', extensions: ['pdf'])
     ]);
@@ -896,46 +912,21 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
      draft says nothing. The offer never blocks the boot, the
      question never asks twice for the same file. */
   /// The password dialog of a protected document ( lot 291 ): the
-  /// password stays in memory, it never lands on disk.
-  Future<String?> _askPassword({bool again = false}) async {
+  /// password stays in memory, it never lands on disk. Lot 383: the
+  /// box of the template replaces the raw SDK one and its STATE owns
+  /// the controller, the dispose walks the unmount of the box after
+  /// its exit animation; the lot 291 box disposed the controller the
+  /// moment the pop future answered, the word still lived inside the
+  /// animating route and the tree crashed at the protected open.
+  Future<String?> _askPassword({bool again = false}) {
     final t = widget.translator;
-    final ctrl = TextEditingController();
-    final r = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (c) => AlertDialog(
-        title: Text(t('pdf-pass-title')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: ctrl,
-              obscureText: true,
-              autofocus: true,
-              onSubmitted: (_) => Navigator.of(c).pop(ctrl.text),
-            ),
-            if (again)
-              Text(t('pdf-pass-error'),
-                  style: const TextStyle(
-                      color: Colors.red, fontSize: 11)),
-            Text(t('pdf-pass-note'),
-                style: const TextStyle(fontSize: 10)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(null),
-            child: Text(t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(ctrl.text),
-            child: Text(t('yes')),
-          ),
-        ],
-      ),
+    return showLestangPassword(
+      context,
+      t,
+      title: t('pdf-pass-title'),
+      error: again ? t('pdf-pass-error') : null,
+      note: t('pdf-pass-note'),
     );
-    ctrl.dispose();
-    return r;
   }
 
   @override
@@ -2292,7 +2283,12 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         signals: _signals,
         actions: this,
         onSelectRibbonTab: (t) => _signals.tab.value = t,
-        onOpenFile: () => setState(() => _backstage = true),
+        /* lot 383: the backstage pre-warms the pool too, a recent
+           walks the open without the file dialog */
+        onOpenFile: () {
+          unawaited(_ensureClient());
+          setState(() => _backstage = true);
+        },
         backstageOpen: _backstage,
         docs: [
           for (final d in _docs)
