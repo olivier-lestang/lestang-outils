@@ -33,6 +33,7 @@ Future<void> showSharedMessage(
   Translator t, {
   required String title,
   String? message,
+  Widget? content,
 }) async {
   await showDialog<void>(
     context: context,
@@ -43,7 +44,7 @@ Future<void> showSharedMessage(
       title: Text(title),
       /* a null message leaves the content out, the title and the
          OK read alone ( the lot 366 rule of the confirm box ) */
-      content: message == null ? null : Text(message),
+      content: content ?? (message == null ? null : Text(message)),
       actions: [
         /* lot 366: the primary action reads the template button,
            the flat red of the mockup ( sharedPrimaryButton ) */
@@ -70,9 +71,11 @@ Future<bool?> showSharedConfirm(
   String? message,
   required String confirm,
   String? cancel,
+  bool barrierDismissible = true,
 }) async {
   return showDialog<bool>(
     context: context,
+    barrierDismissible: barrierDismissible,
     barrierColor: kDialogBarrier,
     builder: (dialog) => AlertDialog(
       titlePadding: kDialogTitlePadding,
