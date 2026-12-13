@@ -289,8 +289,8 @@ void main() {
       for (var i = 0; i < 8; i++) {
         saltP[i] = i;
       }
-      expect(h2b(pwP, 200, saltP, nullptr, 0, h1), 0);
-      expect(h2b(pwP, 127, saltP, nullptr, 0, h2), 0);
+      expect(h2b(pwP, 200, saltP, ffi.nullptr, 0, h1), 0);
+      expect(h2b(pwP, 127, saltP, ffi.nullptr, 0, h2), 0);
       expect(h1.asTypedList(32), h2.asTypedList(32),
           reason: 'the 200-byte password must hash as its 127-byte head');
     } finally {
