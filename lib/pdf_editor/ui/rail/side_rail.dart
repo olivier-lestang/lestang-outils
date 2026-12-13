@@ -1,0 +1,377 @@
+/* Lot 285: the side rail of the editor window, the mockup's
+   sidepanel: a hide button on top, the four panel tabs ( Miniatures,
+   Signets, Commentaires, Caviardage ) and the panel body below.
+   The rail can be hidden, a slim show button then stays on the
+   left edge of the workspace.
+   Lot 327: the rail stretches: a drag handle hugs the boundary
+   with the page area, the width walks between the constants,
+   the thumbnails re-flow into columns as the rail grows.
+   Lot 366: the re-flow of the panels waits for the release of
+   the handle: the frame follows the pointer, the body keeps its
+   width under the drag.
+   SPDX-License-Identifier: MIT. */
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/shared/palette_editor.dart';
+
+/// The four panels of the rail, in the mockup's order.
+enum RailPanel { thumbnails, bookmarks, comments, redact }
+
+/// The key and the icon of a panel tab.
+extension RailPanelSpec on RailPanel {
+  String labelKey(Translator t) {
+    switch (this) {
+      case RailPanel.thumbnails:
+        return 'pdf-v2-panel-thumbnails';
+      case RailPanel.bookmarks:
+        return 'pdf-v2-panel-bookmarks';
+      case RailPanel.comments:
+        return 'pdf-v2-panel-comments';
+      case RailPanel.redact:
+        return 'pdf-v2-panel-redaction';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case RailPanel.thumbnails:
+        return Icons.view_sidebar_outlined;
+      case RailPanel.bookmarks:
+        return Icons.bookmark_outline;
+      case RailPanel.comments:
+        return Icons.chat_bubble_outline;
+      case RailPanel.redact:
+        return Icons.visibility_off_outlined;
+    }
+  }
+}
+
+/// The side rail with its panel tabs and the panel body [child].
+class SideRail extends StatelessWidget {
+  const SideRail({
+    super.key,
+    required this.translator,
+    required this.dark,
+    required this.panel,
+    required this.onPanel,
+    required this.onHide,
+    required this.width,
+    this.inactive = false,
+    required this.child,
+  });
+
+  final Translator translator;
+  final bool dark;
+  final RailPanel panel;
+  final ValueChanged<RailPanel> onPanel;
+  final VoidCallback onHide;
+  final double width;
+
+  /* lot 323: a rail without a document sleeps, its frame reads a
+     step darker ( borderStrong ), the wake keeps the light line */
+  final bool inactive;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = editorPalette(dark);
+    final t = translator;
+    return SizedBox(
+      width: width,
+      /* lot 366: the rail reads a Material, not a Container: the
+         ink of the tabs and of the hide button paints on the
+         nearest Material, the opaque Container of the old road
+         sat ON it and the feedback never showed */
+      child: Material(
+        color: p.chrome,
+        child: Column(children: [
+          SizedBox(
+            height: 30,
+            child: Row(children: [
+              const Spacer(),
+              Tooltip(
+                message: t('pdf-v2-rail-hide'),
+                child: InkWell(
+                  onTap: onHide,
+                  borderRadius: BorderRadius.circular(4),
+                  /* lot 366: the wash of the palette answers the
+                     hover, one step stronger holds the press */
+                  hoverColor: p.hover,
+                  highlightColor: p.borderStrong,
+                  splashColor: Colors.transparent,
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Icon(Icons.chevron_left, size: 15, color: p.muted),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          Container(
+              height: 1, color: inactive ? p.borderStrong : p.border),
+          for (final rp in RailPanel.values)
+            _ptab(p, t, rp, rp == panel),
+          Container(
+              height: 1, color: inactive ? p.borderStrong : p.border),
+          Expanded(child: child),
+        ]),
+      ),
+    );
+  }
+
+  Widget _ptab(Palette p, Translator t, RailPanel rp, bool on) {
+    return InkWell(
+      onTap: () => onPanel(rp),
+      /* lot 366: the tab answers the pointer: the wash of the
+         palette on the hover, one step stronger holds the press,
+         the splash walks out */
+      hoverColor: p.hover,
+      highlightColor: p.borderStrong,
+      splashColor: Colors.transparent,
+      child: Container(
+        color: on ? p.hover : null,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(children: [
+          Icon(rp.icon, size: 15, color: on ? p.accent : p.text2),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(t(rp.labelKey(t)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 11,
+                    color: on ? p.accent : p.text2,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.normal)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The slim button that shows the rail back when it is hidden.
+class RailShowButton extends StatelessWidget {
+  const RailShowButton({
+    super.key,
+    required this.translator,
+    required this.dark,
+    required this.onShow,
+  });
+
+  final Translator translator;
+  final bool dark;
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = editorPalette(dark);
+    return Tooltip(
+      message: translator('pdf-v2-rail-show'),
+      /* lot 366: the Material sits under the button, the ink of
+         the press paints on it above the chrome */
+      child: Material(
+        color: p.chrome,
+        child: InkWell(
+          onTap: onShow,
+          hoverColor: p.hover,
+          highlightColor: p.borderStrong,
+          splashColor: Colors.transparent,
+          child: Container(
+            width: 26,
+            alignment: Alignment.topCenter,
+            padding: const EdgeInsets.only(top: 8),
+            child: Icon(Icons.chevron_right, size: 15, color: p.muted),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The body of a panel that holds nothing yet: the panel icon and
+/// its label, centered.
+class EmptyPanel extends StatelessWidget {
+  const EmptyPanel({
+    super.key,
+    required this.translator,
+    required this.dark,
+    required this.panel,
+  });
+
+  final Translator translator;
+  final bool dark;
+  final RailPanel panel;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = editorPalette(dark);
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(panel.icon, size: 28, color: p.muted),
+        const SizedBox(height: 8),
+        Text(translator(panel.labelKey(translator)),
+            style: TextStyle(fontSize: 11, color: p.muted)),
+      ]),
+    );
+  }
+}
+
+/// Lot 327: the default width of the rail ( the 200 px of the lot
+/// 285 ), the narrowest the panels still read, the widest before
+/// the page area starves.
+const double kRailWidth = 200.0;
+const double kRailMinWidth = 160.0;
+const double kRailMaxWidth = 600.0;
+
+/// Lot 327: the width of the drag handle between the rail and the
+/// page area.
+const double kRailResizeW = 6.0;
+
+/* Lot 327: the width the user chose outlives the widget: hiding
+   and showing the rail rebuilds it, the width stays. */
+double _railWidth = kRailWidth;
+
+/// Lot 327: the rail behind its resize handle: the handle hugs the
+/// boundary with the page area, the drag walks the width between
+/// the constants, a double click walks it home. Lot 366: the
+/// frame follows the pointer live, the body keeps the width the
+/// drag started from ( the thumbnails never re-flow under the
+/// pointer ), the relayout walks once at the release.
+class ResizableSideRail extends StatefulWidget {
+  const ResizableSideRail({
+    super.key,
+    required this.translator,
+    required this.dark,
+    required this.panel,
+    required this.onPanel,
+    required this.onHide,
+    this.inactive = false,
+    required this.child,
+  });
+
+  final Translator translator;
+  final bool dark;
+  final RailPanel panel;
+  final ValueChanged<RailPanel> onPanel;
+  final VoidCallback onHide;
+
+  /* lot 323: a rail without a document sleeps, its frame reads a
+     step darker ( borderStrong ), the wake keeps the light line */
+  final bool inactive;
+  final Widget child;
+
+  @override
+  State<ResizableSideRail> createState() => _ResizableSideRailState();
+}
+
+class _ResizableSideRailState extends State<ResizableSideRail> {
+  double _width = _railWidth;
+  double _widthAtDragStart = 0;
+  double _xAtDragStart = 0;
+  bool _hovering = false;
+
+  /* lot 366: the width the body lays out at: the drag freezes it,
+     the release walks it onto the width of the frame */
+  double _bodyWidth = _railWidth;
+  bool _resizing = false;
+
+  /* The body always walks the same ClipRect, SizedBox and
+     OverflowBox seats, the panel never loses its element between
+     the two roads. The frozen drag hands the panel the width the
+     drag started from ( null hands it the width of the frame ):
+     the thumbnails keep their columns and their sizes under the
+     pointer, the clip stays pinned at the bounds of the frame (
+     the SizedBox.expand owns them ), the relayout walks once at
+     the release. */
+  Widget _body() {
+    final w = _resizing ? _bodyWidth : null;
+    return ClipRect(
+      child: SizedBox.expand(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: w,
+          maxWidth: w,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = editorPalette(widget.dark);
+    /* stretch: the handle hugs the full height of the rail, a
+       zero-height sliver at the side of the page area would
+       never sit under a pointer */
+    return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+      SideRail(
+        translator: widget.translator,
+        dark: widget.dark,
+        panel: widget.panel,
+        onPanel: widget.onPanel,
+        onHide: widget.onHide,
+        width: _width,
+        inactive: widget.inactive,
+        child: _body(),
+      ),
+      MouseRegion(
+        cursor: SystemMouseCursors.resizeLeftRight,
+        onEnter: (_) => setState(() => _hovering = true),
+        onExit: (_) => setState(() => _hovering = false),
+        child: GestureDetector(
+          key: const ValueKey('rail-resize'),
+          behavior: HitTestBehavior.opaque,
+          /* the walk counts from the press, not from the spot the
+             recognizer wakes at: the rail lands under the
+             pointer, the first pixels of the drag never vanish */
+          dragStartBehavior: DragStartBehavior.down,
+          onPanStart: (d) {
+            _widthAtDragStart = _width;
+            _xAtDragStart = d.globalPosition.dx;
+            setState(() => _resizing = true);
+          },
+          onPanUpdate: (d) {
+            final w =
+                (_widthAtDragStart + d.globalPosition.dx - _xAtDragStart)
+                    .clamp(kRailMinWidth, kRailMaxWidth);
+            if (w == _width) return;
+            setState(() {
+              _width = w;
+              _railWidth = w;
+            });
+          },
+          onPanEnd: (_) {
+            setState(() {
+              _resizing = false;
+              _bodyWidth = _width;
+            });
+          },
+          onPanCancel: () {
+            setState(() {
+              _resizing = false;
+              _bodyWidth = _width;
+            });
+          },
+          onDoubleTap: () {
+            setState(() {
+              _width = kRailWidth;
+              _railWidth = kRailWidth;
+              _bodyWidth = kRailWidth;
+            });
+          },
+          child: Container(
+            width: kRailResizeW,
+            color: _hovering
+                ? p.accent.withValues(alpha: 0.35)
+                : Colors.transparent,
+          ),
+        ),
+      ),
+    ]);
+  }
+}
