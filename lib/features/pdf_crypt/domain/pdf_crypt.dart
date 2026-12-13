@@ -535,10 +535,13 @@ Uint8List _decryptO(Uint8List ok, Uint8List o, int r) {
 /// of E alone ), the loop stops once 64 rounds are done and the last
 /// byte of E is at most roundsDone - 32.
 Uint8List hash2B(List<int> pw, List<int> salt, List<int> udata) {
-  var k = cryptPrimitives.sha256([...pw, ...salt, ...udata]);
+  /* lot 379: the spec truncates the password to 127 bytes, like the
+     C++ core; every caller agrees on the same head */
+  final p = pw.length > 127 ? pw.sublist(0, 127) : pw;
+  var k = cryptPrimitives.sha256([...p, ...salt, ...udata]);
   var rounds = 0;
   while (true) {
-    final unit = [...pw, ...k, ...udata];
+    final unit = [...p, ...k, ...udata];
     final k1 = BytesBuilder(copy: false);
     for (var i = 0; i < 64; i++) {
       k1.add(unit);
@@ -1131,10 +1134,13 @@ bool _isDelim(int c) =>
     c == 37;
 
 /// Equality of two byte lists, length included ( the password compare ).
+/// Constant-time equality ( lot 379 ): no early exit, the timing of a
+/// password check never depends on the first byte that differs.
 bool _eq(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
+  var acc = 0;
   for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
+    acc |= a[i] ^ b[i];
   }
-  return true;
+  return acc == 0;
 }

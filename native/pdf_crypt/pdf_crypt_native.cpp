@@ -863,6 +863,7 @@ int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
       if (d[i] != p) return 0;
     out.assign(d.begin(), d.begin() + (dn - p));
     if (!d.empty()) pdfcZero(d.data(), d.size());
+    pdfcZero(&ak, sizeof ak);
     return 1;
   }
   if (pdfcSchemeRc4(scheme)) {
@@ -882,10 +883,17 @@ int pdfcDecryptAuto(int scheme, int lengthBytes, const uint8_t *fk,
   uint8_t key[32];
   size_t keyLen = 0;
   pdfcObjectKey(scheme, lengthBytes, fk, fkLen, obj, gen, key, &keyLen);
-  if (pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) return 1;
-  if ((scheme == 4 || scheme == 5) && fkLen == 32) {
-    if (pdfcDecryptStream(scheme, fk, fkLen, raw, n, out)) return 1;
+  if (pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) {
+    pdfcZero(key, sizeof key);
+    return 1;
   }
+  if ((scheme == 4 || scheme == 5) && fkLen == 32) {
+    if (pdfcDecryptStream(scheme, fk, fkLen, raw, n, out)) {
+      pdfcZero(key, sizeof key);
+      return 1;
+    }
+  }
+  pdfcZero(key, sizeof key);
   return 0;
 }
 
@@ -1521,6 +1529,7 @@ static void pdfcHash2b(const uint8_t *pw, size_t pwLen,
        hash that reached it could spin forever */
     if (round >= 64 && (int)e[e.size() - 1] <= round - 32) {
       memcpy(out, k, 32);
+      pdfcZero(&ak, sizeof ak);
       pdfcZero(k, sizeof k);
       pdfcZero(full, sizeof full);
       pdfcZero(iv, sizeof iv);
@@ -2026,7 +2035,9 @@ PDFC_EXPORT int pdfc_aes_cbc_encrypt(const uint8_t *key, int keybits,
     if (!key || !iv || !in || !out || n % 16 != 0) return -1;
     AesKey ak;
     if (!aesExpand(ak, key, keybits)) return -1;
-    return aesCbc(ak, iv, in, n, out, true);
+    int rc = aesCbc(ak, iv, in, n, out, true);
+    pdfcZero(&ak, sizeof ak);
+    return rc;
 
   } catch (...) { return -1; }
 }
@@ -2039,7 +2050,9 @@ PDFC_EXPORT int pdfc_aes_cbc_decrypt(const uint8_t *key, int keybits,
     if (!key || !iv || !in || !out || n % 16 != 0) return -1;
     AesKey ak;
     if (!aesExpand(ak, key, keybits)) return -1;
-    return aesCbc(ak, iv, in, n, out, false);
+    int rc = aesCbc(ak, iv, in, n, out, false);
+    pdfcZero(&ak, sizeof ak);
+    return rc;
 
   } catch (...) { return -1; }
 }
@@ -2053,6 +2066,7 @@ PDFC_EXPORT int pdfc_aes_ecb_encrypt_block(const uint8_t *key, int keybits,
     AesKey ak;
     if (!aesExpand(ak, key, keybits)) return -1;
     aesEncryptBlock(ak, in, out);
+    pdfcZero(&ak, sizeof ak);
     return 0;
 
   } catch (...) { return -1; }
@@ -2067,6 +2081,7 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
     AesKey ak;
     if (!aesExpand(ak, key, keybits)) return -1;
     aesDecryptBlock(ak, in, out);
+    pdfcZero(&ak, sizeof ak);
     return 0;
 
   } catch (...) { return -1; }
