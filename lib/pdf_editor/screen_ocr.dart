@@ -107,22 +107,15 @@ extension _ScreenOcr on _PdfEditorScreenState {
 
   Future<void> _ocrDialog(String body, {bool selectable = false}) async {
     final t = widget.translator;
-    await showDialog<void>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(t('pdf-ribbon-recognize-text')),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: selectable ? SelectableText(body) : Text(body),
-          ),
+    await showSharedMessage(
+      context,
+      t,
+      title: t('pdf-ribbon-recognize-text'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: selectable ? SelectableText(body) : Text(body),
         ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialog).pop(),
-            child: Text(t('yes')),
-          ),
-        ],
       ),
     );
   }

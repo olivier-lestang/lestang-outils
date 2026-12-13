@@ -753,21 +753,12 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         modified: d.modified,
         marksCount: d.marks.count,
         savedMarks: d.savedMarks)) {
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text(t('pdf-reload-ask')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: Text(t('cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: Text(t('yes')),
-            ),
-          ],
-        ),
+      final go = await showSharedConfirm(
+        context,
+        t,
+        title: t('pdf-reload-ask'),
+        confirm: t('yes'),
+        cancel: t('cancel'),
       );
       if (go != true) return;
     }
@@ -1331,18 +1322,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
      tell it instead of the silent no-op of the old days */
   Future<void> _protectedSaveRefused() async {
     final t = widget.translator;
-    await showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(t('pdf-save-protected-title')),
-        content: Text(t('pdf-save-protected-body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(),
-            child: Text(t('yes')),
-          ),
-        ],
-      ),
+    await showSharedMessage(
+      context,
+      t,
+      title: t('pdf-save-protected-title'),
+      message: t('pdf-save-protected-body'),
     );
   }
 
@@ -1504,34 +1488,24 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   @override
   Future<void> makeDefault() async {
     final t = widget.translator;
-    final go = await showDialog<bool>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-                title: Text(t('pdf-pages-default')),
-                content: Text(t('pdf-pages-default-help')),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.of(dialog).pop(false),
-                      child: Text(t('cancel'))),
-                  FilledButton(
-                      onPressed: () => Navigator.of(dialog).pop(true),
-                      child: Text(t('pdf-pages-default'))),
-                ]));
+    final go = await showSharedConfirm(
+      context,
+      t,
+      title: t('pdf-pages-default'),
+      message: t('pdf-pages-default-help'),
+      confirm: t('pdf-pages-default'),
+      cancel: t('cancel'),
+    );
     if (go != true || !mounted) return;
     final done = await registerPdfReader();
     if (!mounted) return;
-    await showDialog<void>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-                title: Text(t('pdf-pages-default')),
-                content: Text(done
-                    ? t('pdf-pages-default-ok')
-                    : t('pdf-pages-default-failed')),
-                actions: [
-                  FilledButton(
-                      onPressed: () => Navigator.of(dialog).pop(),
-                      child: Text(t('yes'))),
-                ]));
+    await showSharedMessage(
+      context,
+      t,
+      title: t('pdf-pages-default'),
+      message:
+          done ? t('pdf-pages-default-ok') : t('pdf-pages-default-failed'),
+    );
   }
 
   @override
@@ -1708,11 +1682,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     final client = _client;
     final t = widget.translator;
     if (d == null || client == null) return;
-    showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(t('info')),
-        content: FutureBuilder<(Map<String, dynamic>, int)>(
+    showSharedMessage(
+      context,
+      t,
+      title: t('info'),
+      content: FutureBuilder<(Map<String, dynamic>, int)>(
           future: _docFacts(client, d.path),
           builder: (c, snap) {
             final info = snap.data?.$1 ?? const {};
@@ -1746,13 +1720,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
                   child: Text(rows.join('\n'))),
             );
           },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(),
-            child: Text(t('cancel')),
-          ),
-        ],
       ),
     );
   }
@@ -1827,23 +1794,15 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   void showDiagnostics() {
     final d = _doc;
     final t = widget.translator;
-    showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(t('pdf-diag-title')),
-        content: Text(
+    showSharedMessage(
+      context,
+      t,
+      title: t('pdf-diag-title'),
+      message:
           '${d?.name ?? ''}\n'
           '${d?.pageCount ?? 0} p.\n'
           '${d?.sizeLabel ?? ''}\n'
           '${t('pdf-diag-incidents')}: 0',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(),
-            child: Text(t('cancel')),
-          ),
-        ],
-      ),
     );
   }
 

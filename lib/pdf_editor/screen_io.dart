@@ -113,24 +113,14 @@ extension _ScreenIo on _PdfEditorScreenState {
     final draft = draftPathOf(d.path);
     if (await draftExists(draft)) {
       final t = widget.translator;
-      final go = await showDialog<bool>(
-        context: context,
+      final go = await showSharedConfirm(
+        context,
+        t,
+        title: t('pdf-v2-draft-found-title'),
+        message: t('pdf-v2-draft-found-body').replaceFirst('{name}', d.name),
+        confirm: t('pdf-v2-draft-recover'),
+        cancel: t('cancel'),
         barrierDismissible: false,
-        builder: (c) => AlertDialog(
-          title: Text(t('pdf-v2-draft-found-title')),
-          content:
-              Text(t('pdf-v2-draft-found-body').replaceFirst('{name}', d.name)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: Text(t('cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: Text(t('pdf-v2-draft-recover')),
-            ),
-          ],
-        ),
       );
       if (go == true) {
         await _importAnnots(d, from: draft);
@@ -465,17 +455,12 @@ extension _ScreenIo on _PdfEditorScreenState {
     } catch (e) {
       pdfViewLog('v2 save failed: $e');
       if (mounted) {
-        await showDialog<void>(
-            context: context,
-            builder: (dialog) => AlertDialog(
-                    title: Text(widget.translator('pdf-save-failed')),
-                    content: Text(
-                        '${widget.translator('pdf-save-failed-text')}\n\n$e'),
-                    actions: [
-                      FilledButton(
-                          onPressed: () => Navigator.of(dialog).pop(),
-                          child: Text(widget.translator('yes'))),
-                    ]));
+        await showSharedMessage(
+          context,
+          widget.translator,
+          title: widget.translator('pdf-save-failed'),
+          message: '${widget.translator('pdf-save-failed-text')}\n\n$e',
+        );
       }
     } finally {
       /* lot 362: the lock comes back on the file the tab holds,
