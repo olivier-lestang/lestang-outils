@@ -4,7 +4,7 @@
    No engine, no worker, everything runs on the VM.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/dialogs/'
+import 'package:lestang_outils/pdf_editor/ui/dialogs/'
     'print_selection_dialog.dart';
 
 void main() {

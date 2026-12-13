@@ -4,7 +4,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/views/scroll_area.dart';
+import 'package:lestang_outils/shared/scroll_area.dart';
 
 void main() {
   testWidgets('a turn of the wheel glides to its delta', _glide);

@@ -16,14 +16,14 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/model/marks_store.dart';
-import 'package:lestang_outils/pdf_editor_v2/model/pdf_mark_annots.dart';
-import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor/model/marks_store.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_mark_annots.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show readPageOrigins, readPageRotations;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'
     show PdfAnnot, PdfAnnotSubtype;
-import 'package:lestang_outils/pdf_editor_v2/model/pages_assemble.dart'
+import 'package:lestang_outils/pdf_editor/model/pages_assemble.dart'
     show assemblePagesTask;
 import 'package:pdfrx/pdfrx.dart';
 

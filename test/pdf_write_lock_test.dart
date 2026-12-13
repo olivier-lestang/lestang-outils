@@ -7,7 +7,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/io/file_lock.dart';
+import 'package:lestang_outils/pdf_editor/io/file_lock.dart';
 
 void main() {
   test('the lock takes the seat and the readers never wait', () async {

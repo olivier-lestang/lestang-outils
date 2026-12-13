@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lestang_outils/core/l10n.dart';
 
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2.dart';
+import 'package:lestang_outils/pdf_editor/pdf_editor.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];
