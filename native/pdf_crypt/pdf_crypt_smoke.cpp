@@ -214,6 +214,48 @@ void testHash2bClamp() {
         "algorithm 2.B hashes 200 bytes as their 127 byte head");
 }
 
+/* lot 382 ( diagnostic, removed before the merge ): the first rounds of
+   2.B with the exported primitives, printed for the pull request. */
+void testHash2bDiag() {
+  const uint8_t saltU[8] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+  const uint8_t *pw = (const uint8_t *)"user123";
+  const size_t pwLen = 7;
+  std::vector<uint8_t> b(pw, pw + pwLen);
+  b.insert(b.end(), saltU, saltU + 8);
+  uint8_t k[32];
+  pdfc_sha256(b.data(), b.size(), k);
+  fprintf(stderr, "diag k0 %s\n", hexOf(k, 32).c_str());
+  uint8_t ecb[16];
+  pdfc_aes_ecb_encrypt_block(k, 128, k, ecb);
+  fprintf(stderr, "diag ecb128 %s\n", hexOf(ecb, 16).c_str());
+  for (int round = 1; round <= 3; round++) {
+    std::vector<uint8_t> k1;
+    for (int i = 0; i < 64; i++) {
+      k1.insert(k1.end(), pw, pw + pwLen);
+      k1.insert(k1.end(), k, k + 32);
+    }
+    std::vector<uint8_t> e(k1.size());
+    const int rc = pdfc_aes_cbc_encrypt(k, 128, k + 16, k1.data(), k1.size(),
+                                        e.data());
+    int sum = 0;
+    for (int i = 0; i < 16; i++) sum += e[i];
+    fprintf(stderr, "diag r%d rc%d e0 %s eend %s sum3 %d\n", round, rc,
+            hexOf(e.data(), 16).c_str(),
+            hexOf(e.data() + e.size() - 16, 16).c_str(), sum % 3);
+    uint8_t full[64];
+    if (sum % 3 == 0) {
+      pdfc_sha256(e.data(), e.size(), k);
+    } else if (sum % 3 == 1) {
+      pdfc_sha384(e.data(), e.size(), full);
+      memcpy(k, full, 32);
+    } else {
+      pdfc_sha512(e.data(), e.size(), full);
+      memcpy(k, full, 32);
+    }
+    fprintf(stderr, "diag k%d %s\n", round, hexOf(k, 32).c_str());
+  }
+}
+
 /* Algorithm 2.B on a published pair: the /U and /O of the R6 fixture
    ( test/pdf_crypt_test.dart ) computed OUTSIDE this code from the
    clause, with AES-128-CBC. The lot 382 fix: AES-256 answered
@@ -462,6 +504,7 @@ int main() {
   testAes();
   testBounds();
   testHash2bClamp();
+  testHash2bDiag();
   testHash2bVector();
   testObjectKey();
   testGcm();
