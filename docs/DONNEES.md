@@ -33,7 +33,7 @@ python3 tools/build_db.py
 #   python3 tools/migrate_dbs.py
 # ( lit assets/lestang_outils.db, ecrit geo.db et hsk.db ; le
 # glossaire de l interface suit sa propre voie : lib/core/l10n/*.arb
-#   et lib/pdf_editor_v2/l10n/*.arb, puis tools/arb_to_l10n.py )
+#   et lib/pdf_editor/l10n/*.arb, puis tools/arb_to_l10n.py )
 
 # atelier SQL ( lot 107 ) : les neuf bases conjugation_xx.db de
 # assets/db/ SONT l atelier, tables normalisees editables dans un

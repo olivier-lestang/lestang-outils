@@ -14,7 +14,7 @@
    wrote the very same bytes.
    Lot 199: the sources live in two folders, the app keys in
    lib/core/l10n/ and the keys of the PDF editor in
-   lib/pdf_editor_v2/l10n/; each generated glossary merges them, the
+   lib/pdf_editor/l10n/; each generated glossary merges them, the
    app keys first then the editor keys, a duplicate key across the
    two folders stops the run.
    The keys are English words joined by hyphens ( for example
@@ -35,7 +35,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 GEN = os.path.join(HERE, '..', 'lib', 'core', 'l10n_gen')
 ARBS = [os.path.join(HERE, '..', 'lib', 'core', 'l10n'),
-        os.path.join(HERE, '..', 'lib', 'pdf_editor_v2', 'l10n')]
+        os.path.join(HERE, '..', 'lib', 'pdf_editor', 'l10n')]
 LOCALES = ['fr', 'en', 'es', 'pt', 'it', 'de', 'nl', 'da', 'nb', 'sv',
            'fi', 'pl', 'cs', 'el', 'zh-Hans', 'zh-Hant', 'ja']
 

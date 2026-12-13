@@ -34,7 +34,7 @@ The data lives in per-domain embedded SQLite databases, under
 to the application folder on first use. The interface speaks
 seventeen languages (fr, en, es, pt, it, de, el, zh-Hans, zh-Hant,
 ja, pl, cs, nl, da, nb, sv, fi), generated from the ARB files of
-`lib/core/l10n/` and `lib/pdf_editor_v2/l10n/` into
+`lib/core/l10n/` and `lib/pdf_editor/l10n/` into
 `lib/core/l10n_gen/`.
 
 ## Build and run
@@ -97,7 +97,7 @@ the native dialog box is used (`file_selector`).
   default PDF reader on Windows, document information, reading
   (links, history), signature verification (X509, CMS), taskbar
   menu, app integrity, diagnostics.
-- `lib/pdf_editor_v2/`: the full editor (see
+- `lib/pdf_editor/`: the full editor (see
   [`docs/PDF-EDITOR.md`](docs/PDF-EDITOR.md)): the screen and its
   two parts, `ui/` (shell, titlebar, ribbon, tabs, rail, viewer,
   status bar), `model/`, `io/`, `ocr/`, `l10n/`.
@@ -105,7 +105,7 @@ the native dialog box is used (`file_selector`).
   fonts and their licences, the stamping of marks.
 - `lib/render_worker/`: pdfium in a sandboxed process: protocol,
   pool of shards, respawn policy, budgeted LRU tile cache.
-- `lib/views/`: the shared widgets (cards, panels, bars).
+- `lib/shared/`: the shared widgets (cards, panels, bars).
 
 ## Database content
 

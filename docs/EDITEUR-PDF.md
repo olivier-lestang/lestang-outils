@@ -3,7 +3,7 @@
 L'éditeur est un logiciel à part entière dans l'app : sa fenêtre sans
 cadre assemble une barre de titre, un ruban, une bande d'onglets de
 documents, un rail de panneaux latéral, une visionneuse de pages et
-une barre d'état. Il vit dans `lib/pdf_editor_v2/` et s'appuie sur
+une barre d'état. Il vit dans `lib/pdf_editor/` et s'appuie sur
 `lib/pdf_format/` ( l'écriture des annotations ) et
 `lib/render_worker/` ( le rendu pdfium ).
 
@@ -94,9 +94,9 @@ passent par la feuille de partage du système.
 
 ## La structure
 
-- `pdf_editor_v2_screen.dart` : la fenêtre et ses états ; deux parts
-  la délestant ( `pdf_editor_v2_screen_io.dart` : les marches de
-  fichiers et de sauvegarde ; `pdf_editor_v2_screen_ocr.dart` : le
+- `screen.dart` : la fenêtre et ses états ; deux parts
+  la délestant ( `screen_io.dart` : les marches de
+  fichiers et de sauvegarde ; `screen_ocr.dart` : le
   dialogue OCR ).
 - `ui/` : shell, titlebar, ribbon ( un fichier par bouton, modèle
   pur testable sans binding ), doctabs, rail, viewer, statusbar,

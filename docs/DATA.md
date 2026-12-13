@@ -33,7 +33,7 @@ python3 tools/build_db.py
 #   python3 tools/migrate_dbs.py
 # (reads assets/lestang_outils.db, writes geo.db and hsk.db; the
 # interface glossary follows its own path: lib/core/l10n/*.arb
-#   and lib/pdf_editor_v2/l10n/*.arb, then tools/arb_to_l10n.py)
+#   and lib/pdf_editor/l10n/*.arb, then tools/arb_to_l10n.py)
 
 # SQL workshop (lot 107): the nine conjugation_xx.db of
 # assets/db/ ARE the workshop, normalised tables edited in a
