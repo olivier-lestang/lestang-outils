@@ -26,6 +26,14 @@ typedef _Rc4C = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
 typedef _Rc4D = int Function(ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>);
 
+/* int pdfc_u_2a(pw32, id0, id0Len, key, keyLen, r, out, outLen) */
+typedef _U2aC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>);
+typedef _U2aD = int Function(ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>, int, int, ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.UintPtr>);
+
+/* int pdfc_decrypt_o(ok, okLen, o, oLen, r, out, outCap) */
+typedef _DecOC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Pointer<ffi.Uint8>, ffi.Size);
+typedef _DecOD = int Function(ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>, int, int, ffi.Pointer<ffi.Uint8>, int);
+
 EncryptInfo encOfLen(CryptScheme s, int lengthBytes) => EncryptInfo(
       filter: 'Standard',
       v: (s == CryptScheme.aes256R5 || s == CryptScheme.aes256R6) ? 5 : 2,
@@ -215,4 +223,29 @@ void main() {
     final bytes = Uint8List.fromList(utf8.encode(pdf));
     expect(() => decryptPdfBytesDart(e, fk, bytes), returnsNormally);
   });
-}
+
+  test('a key length above 16 answers -1 natively, ki[16] never overflows (lot 378)', () {
+    if (nativeObjectKey() == null) return; /* the CI runner has no native symbols */
+    final lib = ffi.DynamicLibrary.process();
+    final u2a = lib.lookupFunction<_U2aC, _U2aD>('pdfc_u_2a');
+    final decO = lib.lookupFunction<_DecOC, _DecOD>('pdfc_decrypt_o');
+    final pwP = malloc<ffi.Uint8>(32);
+    final idP = malloc<ffi.Uint8>(16);
+    final keyP = malloc<ffi.Uint8>(100);
+    final oP = malloc<ffi.Uint8>(48);
+    final outP = malloc<ffi.Uint8>(32);
+    final lenP = malloc<ffi.UintPtr>();
+    try {
+      expect(u2a(pwP, idP, 16, keyP, 100, 6, outP, lenP), -1,
+          reason: 'pdfc_u_2a keyLen 100 must answer -1, not overflow ki[16]');
+      expect(decO(keyP, 100, oP, 48, 6, outP, 32), -1,
+          reason: 'pdfc_decrypt_o okLen 100 must answer -1, not overflow ki[16]');
+    } finally {
+      malloc.free(pwP);
+      malloc.free(idP);
+      malloc.free(keyP);
+      malloc.free(oP);
+      malloc.free(outP);
+      malloc.free(lenP);
+    }
+  });

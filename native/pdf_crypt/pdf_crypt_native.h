@@ -103,7 +103,10 @@ PDFC_EXPORT int pdfc_key_2a(const uint8_t pw32[32], const uint8_t *o,
                             size_t id0Len, int r, int n, int encryptMetadata,
                             uint8_t *out, size_t outCap);
 
-/* Algorithm 2.A: the /U proof ( 32 bytes R2, 16 bytes R3/R4 ). */
+/* Algorithm 2.A: the /U proof ( 32 bytes R2, 16 bytes R3/R4 ). [keyLen]
+   is 1..16: 0 would SIGFPE the RC4 KSA ( lot 375 ) and above 16 would
+   overflow the internal ki[16] ( lot 378 ); the export answers -1 on
+   both, the process keeps running. */
 PDFC_EXPORT int pdfc_u_2a(const uint8_t pw32[32], const uint8_t *id0,
                           size_t id0Len, const uint8_t *key, size_t keyLen,
                           int r, uint8_t out[32], size_t *outLen);
@@ -112,7 +115,9 @@ PDFC_EXPORT int pdfc_u_2a(const uint8_t pw32[32], const uint8_t *id0,
 PDFC_EXPORT int pdfc_owner_key_2a(const uint8_t pw32[32], int r, int n,
                                   uint8_t *out, size_t outCap);
 
-/* Algorithms 3.4/3.5: the decrypted /O, oLen bytes into [out]. */
+/* Algorithms 3.4/3.5: the decrypted /O, oLen bytes into [out], which
+   must offer [outCap] >= oLen. [okLen] is 1..16 ( same ki[16] bound as
+   pdfc_u_2a, lot 378 ). */
 PDFC_EXPORT int pdfc_decrypt_o(const uint8_t *ok, size_t okLen,
                               const uint8_t *o, size_t oLen, int r,
                               uint8_t *out, size_t outCap);
