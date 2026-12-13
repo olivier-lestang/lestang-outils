@@ -187,7 +187,7 @@ void main() {
     for (final lb in [-10, 0, 5, 16, 124999999]) {
       final e = encOfLen(CryptScheme.rc4_128, lb);
       final k = objectKeyOfDart(e, fk, 42, 3);
-      expect(k.length >= 1 && k.length <= 16, isTrue, reason: 'lengthBytes=$lb');
+      expect(k.isNotEmpty && k.length <= 16, isTrue, reason: 'lengthBytes=$lb');
     }
   });
 

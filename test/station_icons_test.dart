@@ -12,7 +12,7 @@ void main() {
     expect(stationIconKey('wroum', true), 'metro');
     // a station served by two families gets the transfer variant
     expect(stationIconKey('m1,rA', true), 'metro-transfer');
-    expect(stationIconKey('t4,x2', true), 'transilien-transfer');
+    expect(stationIconKey('t4,xren', true), 'transilien-transfer');
     // cable and funicular walk under the "others" button, no transfer
     expect(stationIconKey('c1', true), 'cable');
     expect(stationIconKey('f1', true), 'funicular');
