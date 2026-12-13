@@ -90,8 +90,9 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 
 import 'ui/dialogs/file_backstage.dart';
 import 'package:lestang_outils/shared/dialogs/dialogs.dart'
-    show showPdfEditorComment, showSharedConfirm, showSharedMessage,
-    showPdfEditorPassword;
+    show showSharedConfirm, showSharedMessage;
+import 'ui/dialogs/editor_boxes.dart'
+    show showPdfEditorComment, showPdfEditorPassword;
 import 'ui/dialogs/color_palette_dialog.dart';
 import 'ui/viewer/marks_overlay.dart';
 import 'model/marks_store.dart';
