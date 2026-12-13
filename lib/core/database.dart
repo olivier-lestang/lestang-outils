@@ -77,6 +77,20 @@ const Map<String, String> legacyDbLayerKeys = {
   'eroute-names': 'noms-eroutes',
 };
 
+/* The bundled base of the lot 294 build still carries the plain
+   membres/autres layers of before the lot 176 ( one scale alone ):
+   the members-* and others-* queries answer through this second
+   fallback until the next rebuild writes the three scales
+   ( lot 295 ). */
+const Map<String, String> legacyDbLayerKeysAlt = {
+  'members-10m': 'membres',
+  'members-50m': 'membres',
+  'members-110m': 'membres',
+  'others-10m': 'autres',
+  'others-50m': 'autres',
+  'others-110m': 'autres',
+};
+
 /* The version manifest of the bundled databases: one entry per
    database, the content fingerprint the tools stamped in its meta
    table ( tools/db_versions.py writes both ). Loaded once; a bundle
@@ -346,6 +360,17 @@ Future<GeoLayer> layer(String map, String layerName) async {
           [legacyMap ?? map, legacyLayer ?? layerName]);
     }
   }
+  /* the scales of the lot 176 answer on the plain layers of the
+     older base ( lot 295 ) */
+  if (rs.isEmpty) {
+    final legacyMap = legacyDbMapKeys[map];
+    final legacyLayer = legacyDbLayerKeysAlt[layerName];
+    if (legacyMap != null && legacyLayer != null) {
+      rs = db.select(
+          'SELECT label, n, geom FROM features WHERE map=? AND layer=?',
+          [legacyMap, legacyLayer]);
+    }
+  }
   if (rs.isEmpty) return _layerCache[cacheKey] = GeoLayer(const []);
   final raw = [
     for (final r in rs)
@@ -382,6 +407,16 @@ Future<List<NamedPoint>> points(String map, String layerName) async {
           'SELECT name, x, y, info FROM places WHERE map=? AND layer=? '
           'ORDER BY name',
           [legacyMap ?? map, legacyLayer ?? layerName]);
+    }
+  }
+  if (rs.isEmpty) {
+    final legacyMap = legacyDbMapKeys[map];
+    final legacyLayer = legacyDbLayerKeysAlt[layerName];
+    if (legacyMap != null && legacyLayer != null) {
+      rs = db.select(
+          'SELECT name, x, y, info FROM places WHERE map=? AND layer=? '
+          'ORDER BY name',
+          [legacyMap, legacyLayer]);
     }
   }
   return _pointCache[cacheKey] = rs
