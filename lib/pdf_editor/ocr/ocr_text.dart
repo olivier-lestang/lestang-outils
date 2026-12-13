@@ -1,0 +1,154 @@
+/* Lot 361: the text pipeline of the OCR words. The confidence
+   filter drops the words the recognition doubts ( a doubtful
+   word pollutes the search and the copy more than it helps ),
+   the NFC composition folds the diacritics the dictionaries
+   may emit apart, the line bands sort the words in the reading
+   order ( the flow is the source of truth of the copy in the
+   simple readers, it weighs more than the paragraph
+   regrouping ), and the hyphen at the end of a line stays what
+   the page printed: the reconstitution on copy is risky, the
+   raw text never invents the joint.
+   Pure code, the test suite walks it.
+   SPDX-License-Identifier: MIT. */
+
+import 'ocr_worker_protocol.dart' show OcrWorkerWord;
+
+/// The mean softmax score under which a word never enters the
+/// text. The recognition models answer 0.9+ on a clean print,
+/// the junk of a photo or of a border sits under 0.4: the 0.5
+/// cut keeps the doubtful letters out and the honest ones in.
+const double kOcrMinScore = 0.5;
+
+/// The words that carry enough confidence ( pure, the tests
+/// walk it ).
+List<OcrWorkerWord> ocrKeepConfident(List<OcrWorkerWord> words,
+        [double minScore = kOcrMinScore]) =>
+    [for (final w in words) if (w.score >= minScore) w];
+
+/* The NFC pairs: a base letter + one combining mark fold into
+   the precomposed letter. The table covers the Latin, Greek and
+   Cyrillic sequences the dictionaries of the base pack can
+   emit apart, everything else stays as it came */
+const Map<String, String> _nfcPairs = <String, String>{
+  // Latin, lowercase, the marks of the French and European
+  // prints: grave, acute, circumflex, tilde, diaeresis, ring
+  'a\u0300': 'à', 'a\u0301': 'á', 'a\u0302': 'â',
+  'a\u0303': 'ã', 'a\u0308': 'ä', 'a\u030A': 'å',
+  'e\u0300': 'è', 'e\u0301': 'é', 'e\u0302': 'ê', 'e\u0308': 'ë',
+  'i\u0300': 'ì', 'i\u0301': 'í', 'i\u0302': 'î', 'i\u0308': 'ï',
+  'o\u0300': 'ò', 'o\u0301': 'ó', 'o\u0302': 'ô',
+  'o\u0303': 'õ', 'o\u0308': 'ö',
+  'u\u0300': 'ù', 'u\u0301': 'ú', 'u\u0302': 'û', 'u\u0308': 'ü',
+  'y\u0301': 'ý', 'y\u0308': 'ÿ',
+  'c\u0327': 'ç', 'n\u0303': 'ñ',
+  // Latin, uppercase
+  'A\u0300': 'À', 'A\u0301': 'Á', 'A\u0302': 'Â',
+  'A\u0303': 'Ã', 'A\u0308': 'Ä', 'A\u030A': 'Å',
+  'E\u0300': 'È', 'E\u0301': 'É', 'E\u0302': 'Ê', 'E\u0308': 'Ë',
+  'I\u0300': 'Ì', 'I\u0301': 'Í', 'I\u0302': 'Î', 'I\u0308': 'Ï',
+  'O\u0300': 'Ò', 'O\u0301': 'Ó', 'O\u0302': 'Ô',
+  'O\u0303': 'Õ', 'O\u0308': 'Ö',
+  'U\u0300': 'Ù', 'U\u0301': 'Ú', 'U\u0302': 'Û', 'U\u0308': 'Ü',
+  'Y\u0301': 'Ý', 'C\u0327': 'Ç', 'N\u0303': 'Ñ',
+  // Greek, the tonos and the dialytika of the modern prints
+  '\u03B1\u0301': '\u03AC', '\u03B5\u0301': '\u03AD',
+  '\u03B7\u0301': '\u03AE', '\u03B9\u0301': '\u03AF',
+  '\u03B9\u0308': '\u03CA', '\u03BF\u0301': '\u03CC',
+  '\u03C5\u0301': '\u03CD', '\u03C5\u0308': '\u03CB',
+  '\u03C9\u0301': '\u03CE',
+  '\u0391\u0301': '\u0386', '\u0395\u0301': '\u0388',
+  '\u0397\u0301': '\u0389', '\u0399\u0301': '\u038A',
+  '\u0399\u0308': '\u03AA', '\u039F\u0301': '\u038C',
+  '\u03A5\u0301': '\u038E', '\u03A5\u0308': '\u03AB',
+  '\u03A9\u0301': '\u038F',
+  // Cyrillic, the breve of the short signs and the two yos
+  '\u0438\u0306': '\u0439', '\u0418\u0306': '\u0419',
+  '\u0435\u0308': '\u0451', '\u0415\u0308': '\u0401',
+};
+
+/* The NFC triples: the Greek iota and upsilon with dialytika
+   AND tonos, the only two precomposed letters that carry two
+   marks */
+const Map<String, String> _nfcTriples = <String, String>{
+  '\u03B9\u0308\u0301': '\u0390', // ι + diaeresis + tonos -> ΐ
+  '\u03C5\u0308\u0301': '\u03B0', // υ + diaeresis + tonos -> ΰ
+};
+
+/// The NFC composition of one string: the sequences the table
+/// covers fold, an unknown mark stays beside its letter ( the
+/// walk never throws, never invents a letter ). Pure, the
+/// tests walk it.
+String nfcCompose(String s) {
+  if (s.length < 2) return s;
+  final out = StringBuffer();
+  var i = 0;
+  while (i < s.length) {
+    if (i + 3 <= s.length) {
+      final triple = _nfcTriples[s.substring(i, i + 3)];
+      if (triple != null) {
+        out.write(triple);
+        i += 3;
+        continue;
+      }
+    }
+    if (i + 2 <= s.length) {
+      final pair = _nfcPairs[s.substring(i, i + 2)];
+      if (pair != null) {
+        out.write(pair);
+        i += 2;
+        continue;
+      }
+    }
+    out.write(s[i]);
+    i++;
+  }
+  return out.toString();
+}
+
+/// The line bands of the words of one page: the vertical
+/// centers band the words ( a center further than half of the
+/// taller word of the pair opens a new band ), the words of a
+/// band read left to right. The bands answer the lines of the
+/// print, the flow they carry is the source of truth of the
+/// copy. Pure, the tests walk it.
+List<List<OcrWorkerWord>> ocrLineBands(List<OcrWorkerWord> words) {
+  final sorted = [...words]..sort((a, b) {
+      final ca = a.y + a.h / 2.0;
+      final cb = b.y + b.h / 2.0;
+      if (ca != cb) return ca.compareTo(cb);
+      return a.x.compareTo(b.x);
+    });
+  final bands = <List<OcrWorkerWord>>[];
+  for (final w in sorted) {
+    final c = w.y + w.h / 2.0;
+    if (bands.isNotEmpty) {
+      final head = bands.last.first;
+      final ref = head.y + head.h / 2.0;
+      final tol = (w.h > head.h ? w.h : head.h) / 2.0;
+      if ((c - ref).abs() <= tol) {
+        bands.last.add(w);
+        continue;
+      }
+    }
+    bands.add([w]);
+  }
+  for (final band in bands) {
+    band.sort((a, b) => a.x.compareTo(b.x));
+  }
+  return bands;
+}
+
+/// The text of one page in the reading order: the words the
+/// recognition doubts drop out, the remaining ones read band by
+/// band, one band answers one line. The hyphen at the end of a
+/// line stays: the page printed it, the dehyphenation belongs
+/// to the reader that wants it, the raw text keeps the truth of
+/// the print. Pure, the tests walk it.
+String ocrPageText(List<OcrWorkerWord> words,
+    {double minScore = kOcrMinScore}) {
+  final bands = ocrLineBands(ocrKeepConfident(words, minScore));
+  return [
+    for (final band in bands)
+      [for (final w in band) nfcCompose(w.text)].join(' ')
+  ].join('\n');
+}
