@@ -576,6 +576,8 @@ const Map<String, String> l10nGenCs = {
     'pdf-pass-error': 'Špatné heslo, zkuste to znovu',
     'pdf-pass-note': 'Heslo zůstává v paměti, na disk se nikdy nedostane.',
     'pdf-pass-ok': 'Odemknout',
+    'pdf-pass-final': 'Tři hesla odmítnuta, dokument zůstává zavřený.',
+    'pdf-status-busy': 'Zpracovávání...',
     'pdf-print-selection': 'Strany k tisku',
     'pdf-print-all': 'Vše',
     'pdf-print-none': 'Nic',

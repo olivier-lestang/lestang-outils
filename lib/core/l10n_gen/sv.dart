@@ -576,6 +576,8 @@ const Map<String, String> l10nGenSv = {
     'pdf-pass-error': 'Fel lösenord, försök igen',
     'pdf-pass-note': 'Lösenordet stannar i minnet, det hamnar aldrig på disken.',
     'pdf-pass-ok': 'Lås upp',
+    'pdf-pass-final': 'Tre lösenord avvisade, dokumentet förblir stängt.',
+    'pdf-status-busy': 'Arbetar...',
     'pdf-print-selection': 'Sidor att skriva ut',
     'pdf-print-all': 'Alla',
     'pdf-print-none': 'Inga',

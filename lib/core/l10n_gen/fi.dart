@@ -576,6 +576,8 @@ const Map<String, String> l10nGenFi = {
     'pdf-pass-error': 'Väärä salasana, yritä uudelleen',
     'pdf-pass-note': 'Salasana pysyy muistissa, se ei koskaan päädy levylle.',
     'pdf-pass-ok': 'Avaa lukitus',
+    'pdf-pass-final': 'Kolme salasanaa hylätty, asiakirja pysyy suljettuna.',
+    'pdf-status-busy': 'Työstetään...',
     'pdf-print-selection': 'Tulostettavat sivut',
     'pdf-print-all': 'Kaikki',
     'pdf-print-none': 'Ei mitään',

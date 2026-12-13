@@ -576,6 +576,8 @@ const Map<String, String> l10nGenDe = {
     'pdf-pass-error': 'Falsches Kennwort, bitte erneut versuchen',
     'pdf-pass-note': 'Das Kennwort bleibt im Speicher, es wird nie auf die Festplatte geschrieben.',
     'pdf-pass-ok': 'Entsperren',
+    'pdf-pass-final': 'Drei Kennwörter abgelehnt, das Dokument bleibt geschlossen.',
+    'pdf-status-busy': 'Arbeit läuft...',
     'pdf-print-selection': 'Zu druckende Seiten',
     'pdf-print-all': 'Alle',
     'pdf-print-none': 'Keine',

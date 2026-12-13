@@ -576,6 +576,8 @@ const Map<String, String> l10nGenIt = {
     'pdf-pass-error': 'Password errata, riprova',
     'pdf-pass-note': 'La password resta in memoria, non viene mai scritta sul disco.',
     'pdf-pass-ok': 'Sblocca',
+    'pdf-pass-final': 'Tre password rifiutate, il documento resta chiuso.',
+    'pdf-status-busy': 'Lavorazione in corso...',
     'pdf-print-selection': 'Pagine da stampare',
     'pdf-print-all': 'Tutte',
     'pdf-print-none': 'Nessuna',

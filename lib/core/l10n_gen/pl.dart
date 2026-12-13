@@ -576,6 +576,8 @@ const Map<String, String> l10nGenPl = {
     'pdf-pass-error': 'Błędne hasło, spróbuj ponownie',
     'pdf-pass-note': 'Hasło pozostaje w pamięci, nigdy nie trafia na dysk.',
     'pdf-pass-ok': 'Odblokuj',
+    'pdf-pass-final': 'Trzy hasła odrzucone, dokument pozostaje zamknięty.',
+    'pdf-status-busy': 'Przetwarzanie...',
     'pdf-print-selection': 'Strony do wydruku',
     'pdf-print-all': 'Wszystkie',
     'pdf-print-none': 'Żadne',

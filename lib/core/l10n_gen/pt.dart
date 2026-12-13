@@ -576,6 +576,8 @@ const Map<String, String> l10nGenPt = {
     'pdf-pass-error': 'Palavra-passe incorreta, tente novamente',
     'pdf-pass-note': 'A palavra-passe fica na memória, nunca é escrita no disco.',
     'pdf-pass-ok': 'Desbloquear',
+    'pdf-pass-final': 'Três palavras-passe recusadas, o documento permanece fechado.',
+    'pdf-status-busy': 'A processar...',
     'pdf-print-selection': 'Páginas a imprimir',
     'pdf-print-all': 'Todas',
     'pdf-print-none': 'Nenhuma',

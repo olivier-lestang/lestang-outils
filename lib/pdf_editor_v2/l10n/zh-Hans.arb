@@ -91,6 +91,8 @@
   "pdf-pass-error": "密码错误，请重试",
   "pdf-pass-note": "密码仅保留在内存中，绝不写入磁盘。",
   "pdf-pass-ok": "解锁",
+  "pdf-pass-final": "三个密码均被拒绝，文档保持关闭。",
+  "pdf-status-busy": "正在处理...",
   "pdf-print-selection": "要打印的页面",
   "pdf-print-all": "全部",
   "pdf-print-none": "无",

@@ -576,6 +576,8 @@ const Map<String, String> l10nGenEs = {
     'pdf-pass-error': 'Contraseña incorrecta, inténtelo de nuevo',
     'pdf-pass-note': 'La contraseña permanece en memoria, nunca se escribe en el disco.',
     'pdf-pass-ok': 'Desbloquear',
+    'pdf-pass-final': 'Tres contraseñas rechazadas, el documento permanece cerrado.',
+    'pdf-status-busy': 'Trabajando...',
     'pdf-print-selection': 'Páginas a imprimir',
     'pdf-print-all': 'Todas',
     'pdf-print-none': 'Ninguna',

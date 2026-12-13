@@ -576,6 +576,8 @@ const Map<String, String> l10nGenNb = {
     'pdf-pass-error': 'Feil passord, prøv igjen',
     'pdf-pass-note': 'Passordet blir værende i minnet, det havner aldri på disken.',
     'pdf-pass-ok': 'Lås opp',
+    'pdf-pass-final': 'Tre passord avvist, dokumentet forblir lukket.',
+    'pdf-status-busy': 'Arbeider...',
     'pdf-print-selection': 'Sider som skrives ut',
     'pdf-print-all': 'Alle',
     'pdf-print-none': 'Ingen',

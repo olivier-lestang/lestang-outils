@@ -174,6 +174,38 @@ void main() {
     expect(holder.value, 'owner456');
   });
 
+  /* lot 384: the comment box of the template, the pointer line of
+     the object reads above the words and the OK answers the
+     trimmed words */
+  testWidgets('the comment box answers the trimmed words',
+      (tester) async {
+    final holder = await _boot<String?>(tester, (context) =>
+        showLestangComment(context, t,
+            title: 'Commentaire',
+            info: 'Auteur - 13/12/2026',
+            initial: '  une note  ',
+            hint: 'Vos mots ici'));
+    expect(find.text('Auteur - 13/12/2026'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(holder.value, 'une note');
+  });
+
+  /* lot 384: the refusal box of the open sits without a message,
+     the title and the OK read alone */
+  testWidgets('the message box closes on OK without a message',
+      (tester) async {
+    await _boot<void>(tester, (context) => showLestangMessage(
+          context,
+          t,
+          title: "Le fichier refuse de s'ouvrir.",
+        ));
+    expect(find.text("Le fichier refuse de s'ouvrir."), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text("Le fichier refuse de s'ouvrir."), findsNothing);
+  });
+
   testWidgets('the choice box answers the selected index',
       (tester) async {
     final holder = await _boot<int?>(tester, (context) =>

@@ -576,6 +576,8 @@ const Map<String, String> l10nGenJa = {
     'pdf-pass-error': 'パスワードが違います。もう一度お試しください',
     'pdf-pass-note': 'パスワードはメモリに置かれ、ディスクには書き込まれません。',
     'pdf-pass-ok': 'ロック解除',
+    'pdf-pass-final': '3つのパスワードが拒否されました。ドキュメントは閉じたままです。',
+    'pdf-status-busy': '処理中...',
     'pdf-print-selection': '印刷するページ',
     'pdf-print-all': 'すべて',
     'pdf-print-none': 'なし',

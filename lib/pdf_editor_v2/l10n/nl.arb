@@ -91,6 +91,8 @@
   "pdf-pass-error": "Verkeerd wachtwoord, probeer opnieuw",
   "pdf-pass-note": "Het wachtwoord blijft in het geheugen, het komt nooit op schijf.",
   "pdf-pass-ok": "Ontgrendelen",
+  "pdf-pass-final": "Drie wachtwoorden geweigerd, het document blijft gesloten.",
+  "pdf-status-busy": "Bezig met verwerken...",
   "pdf-print-selection": "Af te drukken pagina's",
   "pdf-print-all": "Alles",
   "pdf-print-none": "Niets",

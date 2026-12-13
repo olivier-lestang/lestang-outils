@@ -576,6 +576,8 @@ const Map<String, String> l10nGenEl = {
     'pdf-pass-error': 'Λάθος κωδικός, ξαναπροσπαθήστε',
     'pdf-pass-note': 'Ο κωδικός μένει στη μνήμη, δεν γράφεται ποτέ στον δίσκο.',
     'pdf-pass-ok': 'Ξεκλείδωμα',
+    'pdf-pass-final': 'Τρία συνθηματικά απορρίφθηκαν, το έγγραφο παραμένει κλειστό.',
+    'pdf-status-busy': 'Επεξεργασία...',
     'pdf-print-selection': 'Σελίδες προς εκτύπωση',
     'pdf-print-all': 'Όλες',
     'pdf-print-none': 'Καμία',

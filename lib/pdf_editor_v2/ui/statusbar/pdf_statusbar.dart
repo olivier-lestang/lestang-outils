@@ -54,6 +54,22 @@ class PdfStatusBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(children: [
+        /* lot 384: the busy wheel of the bar: the ribbon greys
+           its buttons alone during a heavy walk ( an open, a
+           save ), the user read a frozen app; the bar answers
+           with its small wheel and its tooltip word while the
+           walk runs */
+        if (s.busy) ...[
+          Tooltip(
+            message: translator('pdf-status-busy'),
+            child: const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+          _sep(p),
+        ],
         /* lot 298: one status bar for the whole editor, whatever
            the stage holds: with a document the tool chip, the file
            meta and the memory counter walk the left side, without

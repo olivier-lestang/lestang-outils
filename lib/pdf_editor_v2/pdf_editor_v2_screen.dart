@@ -90,7 +90,8 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 
 import 'ui/dialogs/file_backstage.dart';
 import 'package:lestang_outils/views/dialogs/lestang_dialogs.dart'
-    show showLestangConfirm, showLestangPassword;
+    show showLestangComment, showLestangConfirm, showLestangMessage,
+    showLestangPassword;
 import 'ui/dialogs/color_palette_dialog.dart';
 import 'ui/viewer/marks_overlay.dart';
 import 'model/marks_store.dart';
@@ -660,20 +661,20 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       if (wdoc == null) {
         pdfViewLog('open refused by the worker ( $refusal )'
             ': $path');
+        final t = widget.translator;
         if (refusal != 'password') {
-          final t = widget.translator;
-          await showDialog<void>(
-            context: context,
-            builder: (c) => AlertDialog(
-              title: Text(t(openRefusalTitleKey(refusal))),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(c).pop(),
-                  child: Text(t('pdf-default-close')),
-                ),
-              ],
-            ),
-          );
+          /* lot 384: the box of the template replaces the raw SDK
+             one ( the barrier wash and the red button of the
+             mockup ), the title says it all, no message */
+          await showLestangMessage(context, t,
+              title: t(openRefusalTitleKey(refusal)));
+        } else if (tries >= 3) {
+          /* lot 384: three refused words answer their word, the
+             silence of the lot 291 loop never leaves the user
+             alone again */
+          await showLestangMessage(context, t,
+              title: t('pdf-pass-title'),
+              message: t('pdf-pass-final'));
         }
         return;
       }
@@ -799,18 +800,17 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
         pdfViewLog('reload refused by the worker '
             '( $refusal ): ${d.path}');
         if (refusal != 'password') {
-          await showDialog<void>(
-            context: context,
-            builder: (c) => AlertDialog(
-              title: Text(t(openRefusalTitleKey(refusal))),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(c).pop(),
-                  child: Text(t('pdf-default-close')),
-                ),
-              ],
-            ),
-          );
+          /* lot 384: the box of the template replaces the raw SDK
+             one, the title says it all, no message */
+          await showLestangMessage(context, t,
+              title: t(openRefusalTitleKey(refusal)));
+        } else if (tries >= 3) {
+          /* lot 384: three refused words answer their word, the
+             silence of the lot 291 loop never leaves the user
+             alone again */
+          await showLestangMessage(context, t,
+              title: t('pdf-pass-title'),
+              message: t('pdf-pass-final'));
         }
         /* the badge walks back to its read only seat, the probe
            starts again, lot 359: the held handle leaves first
@@ -2687,13 +2687,15 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
   /* lot 347: the double tap of an object opens the comment entry
      ( the rotated text box walks here too, its words never edit
      inline ), the info line of the metadata stays, the words walk
-     into the comments panel of the rail */
+     into the comments panel of the rail. Lot 384: the box of the
+     template replaces the raw SDK one, the controller lives in the
+     state of the box ( the lot 291 box never disposed it ) and the
+     OK action reads the template button, no Material blue. */
   Future<void> _openMarkComment(_V2Doc d) async {
     final t = widget.translator;
     final i = d.marks.selected;
     if (i < 0 || i >= d.marks.marks.length) return;
     final m = d.marks.marks[i];
-    final controller = TextEditingController(text: m.text);
     /* the pointer to the object: the author, the creation and the
        modification dates of the ISO 32000-1 metadata */
     final info = [
@@ -2701,34 +2703,11 @@ class _PdfEditorV2ScreenState extends State<PdfEditorV2Screen>
       if (m.created != null) m.created!,
       if (m.modified != null) m.modified!,
     ].join(' · ');
-    final text = await showDialog<String>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(t('pdf-mark-add-comment')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (info.isNotEmpty)
-            Text(info,
-                style:
-                    TextStyle(fontSize: 11, color: Colors.grey[600])),
-          TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 3,
-            decoration:
-                InputDecoration(hintText: t('pdf-pages-text-placeholder')),
-          ),
-        ]),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(dialog).pop(),
-              child: Text(t('cancel'))),
-          FilledButton(
-              onPressed: () =>
-                  Navigator.of(dialog).pop(controller.text.trim()),
-              child: Text(t('yes'))),
-        ],
-      ),
-    );
+    final text = await showLestangComment(context, t,
+        title: t('pdf-mark-add-comment'),
+        info: info.isEmpty ? null : info,
+        initial: m.text,
+        hint: t('pdf-pages-text-placeholder'));
     if (text == null || !mounted) return;
     d.marks.updateSelectedText(text);
     _notifyMarks();

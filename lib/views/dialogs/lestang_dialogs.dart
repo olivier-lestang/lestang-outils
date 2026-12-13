@@ -25,11 +25,14 @@ import 'dialog_theme.dart';
 
 /// The plain message box: a title, a text and the one OK action of
 /// the mockup, no close cross ( the OK button does the same job ).
+/// Lot 384: the message walks out when the title says it all ( the
+/// refusal box of the open ), the content never wears an empty
+/// text, the chrome keeps its paddings.
 Future<void> showLestangMessage(
   BuildContext context,
   Translator t, {
   required String title,
-  required String message,
+  String? message,
 }) async {
   await showDialog<void>(
     context: context,
@@ -38,7 +41,9 @@ Future<void> showLestangMessage(
       titlePadding: kDialogTitlePadding,
       contentPadding: kDialogContentPadding,
       title: Text(title),
-      content: Text(message),
+      /* a null message leaves the content out, the title and the
+         OK read alone ( the lot 366 rule of the confirm box ) */
+      content: message == null ? null : Text(message),
       actions: [
         /* lot 366: the primary action reads the template button,
            the flat red of the mockup ( lestangPrimaryButton ) */
@@ -329,6 +334,111 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             onPressed: _controller.text.isEmpty
                 ? null
                 : () => Navigator.of(context).pop(_controller.text),
+            child: Text(widget.okLabel),
+          ),
+        ],
+      );
+}
+
+/// The comment box of the mockup: the pointer line of the object (
+/// the author, the dates ) reads above the words, the field grows to
+/// three rows, the OK action answers the trimmed words ( an empty
+/// answer drops the comment ), null when the box closes without an
+/// answer. Lot 384: like every text field box of the template the
+/// STATE owns the controller, the dispose walks the unmount of the
+/// box AFTER its exit animation ( the lot 383 rule of the password
+/// box, the lot 291 comment box leaked its controller for ever ).
+Future<String?> showLestangComment(
+  BuildContext context,
+  Translator t, {
+  required String title,
+  String? info,
+  String initial = '',
+  String? hint,
+}) =>
+    showDialog<String>(
+      context: context,
+      barrierColor: kDialogBarrier,
+      builder: (dialog) => _CommentDialog(
+        title: title,
+        info: info,
+        initial: initial,
+        hint: hint,
+        okLabel: t('ok'),
+        cancelLabel: t('cancel'),
+      ),
+    );
+
+class _CommentDialog extends StatefulWidget {
+  const _CommentDialog({
+    required this.title,
+    required this.info,
+    required this.initial,
+    required this.hint,
+    required this.okLabel,
+    required this.cancelLabel,
+  });
+
+  final String title;
+  final String? info;
+  final String initial;
+  final String? hint;
+  final String okLabel;
+  final String cancelLabel;
+
+  @override
+  State<_CommentDialog> createState() => _CommentDialogState();
+}
+
+class _CommentDialogState extends State<_CommentDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        titlePadding: kDialogTitlePadding,
+        contentPadding: kDialogContentPadding,
+        title: Text(widget.title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.info != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(widget.info!,
+                    style: const TextStyle(
+                        fontSize: 11, color: Colors.grey)),
+              ),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLines: 3,
+              decoration: InputDecoration(hintText: widget.hint),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(widget.cancelLabel),
+          ),
+          /* lot 366: the OK action reads the template button, the
+             empty answer drops the comment of the object */
+          lestangPrimaryButton(
+            onPressed: () =>
+                Navigator.of(context).pop(_controller.text.trim()),
             child: Text(widget.okLabel),
           ),
         ],

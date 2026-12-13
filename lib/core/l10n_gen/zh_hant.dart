@@ -576,6 +576,8 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-pass-error': '密碼錯誤，請重試',
     'pdf-pass-note': '密碼僅保留在記憶體中，絕不寫入磁碟。',
     'pdf-pass-ok': '解鎖',
+    'pdf-pass-final': '三個密碼均被拒絕，文件保持關閉。',
+    'pdf-status-busy': '正在處理...',
     'pdf-print-selection': '要列印的頁面',
     'pdf-print-all': '全部',
     'pdf-print-none': '無',

@@ -91,6 +91,8 @@
   "pdf-pass-error": "Wrong password, try again",
   "pdf-pass-note": "The password stays in memory, it never lands on disk.",
   "pdf-pass-ok": "Unlock",
+  "pdf-pass-final": "Three passwords refused, the document stays closed.",
+  "pdf-status-busy": "Working...",
   "pdf-print-selection": "Pages to print",
   "pdf-print-all": "All",
   "pdf-print-none": "None",

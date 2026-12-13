@@ -576,6 +576,8 @@ const Map<String, String> l10nGenDa = {
     'pdf-pass-error': 'Forkert adgangskode, prøv igen',
     'pdf-pass-note': 'Adgangskoden forbliver i hukommelsen, den lander aldrig på disken.',
     'pdf-pass-ok': 'Lås op',
+    'pdf-pass-final': 'Tre adgangskoder afvist, dokumentet forbliver lukket.',
+    'pdf-status-busy': 'Arbejder...',
     'pdf-print-selection': 'Sider der udskrives',
     'pdf-print-all': 'Alle',
     'pdf-print-none': 'Ingen',
