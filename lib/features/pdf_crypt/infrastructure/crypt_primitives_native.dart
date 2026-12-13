@@ -488,8 +488,9 @@ typedef _DecAutoD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
 typedef DecStreamAutoResult = ({Uint8List content, bool fallbackUsed});
 
 /// One stream decrypted by the C++ core with the object key derived
-/// inside plus the PXC v2 R5 fallback. Null when nothing answers or
-/// the symbol is absent.
+/// inside ( algorithm 3.1; lot 381: no raw file key fallback left, the
+/// flag of the answer always reads false ). Null when nothing answers
+/// or the symbol is absent.
 DecStreamAutoResult? Function(int scheme, int lengthBytes, Uint8List fileKey,
     int objNum, int genNum, Uint8List raw)? nativeDecryptStreamAuto() {
   try {

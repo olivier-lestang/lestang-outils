@@ -1,14 +1,17 @@
-/* The smoke of the native crypt core ( lot 380 ): the CI job `native`
-   compiles pdf_crypt_native.cpp and links this main, so the C++ of the
-   app is compiled and RUN on every push, not only when a release builds
-   the Windows runner ( the analyze-and-test job never sees a C++ file ).
+/* The smoke of the native crypt core ( lots 380 and 381 ): the CI job
+   `native` compiles pdf_crypt_native.cpp and links this main, so the
+   C++ of the app is compiled and RUN on every push, not only when a
+   release builds the Windows runner ( the analyze-and-test job never
+   sees a C++ file ).
    The vectors are the published ones: RFC 1321 for MD5, FIPS 180-4 for
    the SHA family, FIPS-197 for the AES ECB block, SP 800-38A for the
    CBC chaining, the RC4 test of the Wikipedia page, all independent of
-   this code. The rest pins the lot 379 and 380 guards: the 127-byte
-   clamp of algorithm 2.B, the 1..32 bounds of the exports, the exact
-   width of the rewritten /Length, the 20-byte rows of the fresh xref,
-   the clamp of a giant generation and the veto of an absurd /Size.
+   this code. The rest pins the lot 379, 380 and 381 guards: the
+   127-byte clamp of algorithm 2.B, the 1..32 bounds of the exports, the
+   exact width of the rewritten /Length, the 20-byte rows of the fresh
+   xref, the clamp of a giant generation, the veto of an absurd /Size,
+   and the object key of algorithm 3.1 ( the file key itself for AESV3,
+   the 'sAlT' salt of AESV2, no salt for RC4 ).
    Answers 0 when every check passes, 1 otherwise.
    SPDX-License-Identifier: MIT. */
 #include <cstdio>
@@ -319,6 +322,44 @@ void testWholeFile(bool absurdSize) {
         "a giant generation is clamped to 65535");
 }
 
+/* Algorithm 3.1, the lot 381: an AESV3 ( R5/R6 ) file answers its file
+   key untouched, AESV2 salts the MD5 with 'sAlT' and the RC4 filters do
+   not. The two MD5 vectors come from the formulas of ISO 32000-2
+   computed outside this code ( file key 7070..., object 7, gen 3 ). */
+void testObjectKey() {
+  uint8_t fk32[32];
+  for (int i = 0; i < 32; i++) fk32[i] = (uint8_t)i;
+  uint8_t out[32];
+  std::memset(out, 0, sizeof out);
+  check(pdfc_object_key(5, 32, fk32, sizeof fk32, 42, 7, out, sizeof out) == 0,
+        "pdfc_object_key answers 0 for AESV3");
+  check(std::memcmp(out, fk32, 32) == 0,
+        "an AESV3 object key is the file key itself");
+  std::memset(out, 0, sizeof out);
+  check(pdfc_object_key(4, 32, fk32, sizeof fk32, 42, 7, out, sizeof out) == 0,
+        "pdfc_object_key answers 0 for R5");
+  check(std::memcmp(out, fk32, 32) == 0,
+        "an R5 object key is the file key itself");
+
+  const uint8_t fk16[16] = {0x70, 0x70, 0x10, 0x45, 0x80, 0x19, 0x88, 0x5B,
+                            0x5D, 0xF4, 0x1C, 0xFE, 0xA1, 0xE2, 0x24, 0xC8};
+  std::memset(out, 0, sizeof out);
+  check(pdfc_object_key(3, 16, fk16, sizeof fk16, 7, 3, out, sizeof out) == 0,
+        "pdfc_object_key answers 0 for AESV2");
+  check(hexOf(out, 16) == "16488bdcff77a9d0582f2ebedf96eb61",
+        "an AESV2 object key salts the MD5 with sAlT");
+  std::memset(out, 0, sizeof out);
+  check(pdfc_object_key(2, 16, fk16, sizeof fk16, 7, 3, out, sizeof out) == 0,
+        "pdfc_object_key answers 0 for RC4");
+  check(hexOf(out, 16) == "a5402672a9afc2aad1578dbb0a9b49e6",
+        "an RC4 object key hashes without the sAlT");
+  /* lot 381: the bounds of the export, no out of range read */
+  check(pdfc_object_key(3, 16, fk16, 0, 7, 3, out, sizeof out) == -1,
+        "pdfc_object_key refuses an empty file key");
+  check(pdfc_object_key(3, 16, fk16, 33, 7, 3, out, sizeof out) == -1,
+        "pdfc_object_key refuses a file key above 32 bytes");
+}
+
 }  // namespace
 
 int main() {
@@ -327,6 +368,7 @@ int main() {
   testAes();
   testBounds();
   testHash2bClamp();
+  testObjectKey();
   testWholeFile(false);
   testWholeFile(true);
   if (failures != 0) {
