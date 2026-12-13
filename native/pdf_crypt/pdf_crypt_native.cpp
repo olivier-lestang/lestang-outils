@@ -290,6 +290,32 @@ void sha384(const uint8_t *in, size_t n, uint8_t out[48]) {
 }
 
 /* ---------------------------------------------------------------- */
+/*  lot 379: constant-time compare, secret wiping, 64-bit atol.      */
+/* ---------------------------------------------------------------- */
+
+/* Compares [n] bytes without an early exit: the timing of a password
+   check must not depend on the first byte that differs. */
+static bool pdfcEqCt(const uint8_t *a, const uint8_t *b, size_t n) {
+  volatile uint8_t acc = 0;
+  for (size_t i = 0; i < n; i++) acc = (uint8_t)(acc | (a[i] ^ b[i]));
+  return acc == 0;
+}
+
+/* Overwrites [n] bytes of a secret through a volatile pointer: the
+   compiler cannot drop the stores, the key leaves the stack. */
+static void pdfcZero(void *p, size_t n) {
+  volatile uint8_t *q = (volatile uint8_t *)p;
+  while (n--) *q++ = 0;
+}
+
+/* strtoll with the atol silence ( a huge run of digits clamps to
+   LLONG_MAX, the callers bound the result themselves ). lot 379: long
+   is 32 bits on Windows, so atol truncated every offset past 2 GiB. */
+static long long pdfcAtoll(const std::string &v) {
+  return strtoll(v.c_str(), nullptr, 10);
+}
+
+/* ---------------------------------------------------------------- */
 /*  RC4.                                                             */
 /* ---------------------------------------------------------------- */
 
@@ -560,13 +586,13 @@ bool pdfcMatchObjHeader(const std::string &s, size_t i, size_t end,
   size_t d2e = q;
   while (q > 0 && pdfcIsDig((uint8_t)s[q - 1])) q--;
   if (q == d2e) return false;
-  out->gen = atol(s.substr(q, d2e - q).c_str());
+  out->gen = (long)pdfcAtoll(s.substr(q, d2e - q));
   size_t w = q;
   while (w > 0 && pdfcIsWs((uint8_t)s[w - 1])) w--;
   size_t d1e = w;
   while (w > 0 && pdfcIsDig((uint8_t)s[w - 1])) w--;
   if (w == d1e) return false;
-  out->num = atol(s.substr(w, d1e - w).c_str());
+  out->num = (long)pdfcAtoll(s.substr(w, d1e - w));
   out->start = w;
   return true;
 }
@@ -630,7 +656,11 @@ PdfcLen pdfcLastDirectLength(const std::string &win) {
       p += 7;
       continue;
     }
-    long val = atol(win.substr(de, q - de).c_str());
+    long long v64 = pdfcAtoll(win.substr(de, q - de));
+    /* lot 379: a /Length past the window cannot point inside it */
+    if (v64 > (long long)win.size()) v64 = (long long)win.size();
+    if (v64 < 0) v64 = 0;
+    long val = (long)v64;
     size_t r = q;
     while (r < win.size() && pdfcIsWs((uint8_t)win[r])) r++;
     size_t d2 = r;
@@ -799,6 +829,7 @@ void pdfcObjectKey(int scheme, int lengthBytes, const uint8_t *fk,
     uint8_t h[32];
     sha256(in.data(), in.size(), h);
     memcpy(out, h, 32);
+    pdfcZero(h, sizeof h);
     *outLen = 32;
   } else {
     uint8_t h[16];
@@ -807,8 +838,10 @@ void pdfcObjectKey(int scheme, int lengthBytes, const uint8_t *fk,
     if (keep > 16) keep = 16;
     if (keep < 1) keep = 1;
     memcpy(out, h, (size_t)keep);
+    pdfcZero(h, sizeof h);
     *outLen = (size_t)keep;
   }
+  if (!in.empty()) pdfcZero(in.data(), in.size());
 }
 
 /* 1 = decrypted into [out], 0 = the bytes do not fit ( too short, not
@@ -829,6 +862,7 @@ int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
     for (size_t i = dn - p; i < dn; i++)
       if (d[i] != p) return 0;
     out.assign(d.begin(), d.begin() + (dn - p));
+    if (!d.empty()) pdfcZero(d.data(), d.size());
     return 1;
   }
   if (pdfcSchemeRc4(scheme)) {
@@ -1025,11 +1059,14 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
     }
   }
   if (root.empty() || sizeS.empty()) return false;
-  long size = atol(sizeS.c_str());
+  /* lot 379: strtoll, not atol: long is 32 bits on Windows and a huge
+     /Size clamped to 2 GiB there */
+  long long size64 = pdfcAtoll(sizeS);
   /* lot 372: an absurd /Size would write 20 bytes per entry; past 2M
      entries the pass vetoes itself, the reader retries with the
      password. lot 375: a /Size of 0 would append a degenerate xref ( the entry loop never runs ), veto it too */
-  if (size < 1 || size > 2000000) return false;
+  if (size64 < 1 || size64 > 2000000) return false;
+  long size = (long)size64;
   auto inStream = [&](size_t i) {
     for (const auto &r : regs)
       if (i >= r.first && i < r.second) return true;
@@ -1057,7 +1094,8 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
      trailer is copied too */
   std::string xrefStmPart;
   if (!prev.empty()) {
-    size_t pp = (size_t)atol(prev.c_str());
+    long long pp64 = pdfcAtoll(prev);
+    size_t pp = pp64 < 0 ? 0 : (size_t)pp64;
     while (pp < raw.size() && pdfcIsWs((uint8_t)raw[pp])) pp++;
     if (pp < raw.size() && raw.compare(pp, 4, "xref") != 0) xrefStmPart = " /XRefStm " + prev;
   }
@@ -1190,7 +1228,8 @@ bool pdfcStreamsPlain(
           while (r2 < raw.size() && pdfcIsWs((uint8_t)raw[r2])) r2++;
           if (r2 < raw.size() && raw[r2] == 'R') {
             found = true;
-            objNum = (size_t)atol(raw.substr(d, q - d).c_str());
+            long long on = pdfcAtoll(raw.substr(d, q - d));
+            objNum = on < 0 ? 0 : (size_t)on;
           }
         }
       }
@@ -1441,6 +1480,9 @@ static void pdfcInt32LE(int32_t p, uint8_t out[4]) {
 static void pdfcHash2b(const uint8_t *pw, size_t pwLen,
                        const uint8_t salt[8], const uint8_t *udata,
                        size_t udataLen, uint8_t out[32]) {
+  /* lot 379: the spec truncates the password to 127 bytes; the export
+     and the Dart twin clamp the same way, so every caller agrees */
+  if (pwLen > 127) pwLen = 127;
   std::vector<uint8_t> buf;
   buf.insert(buf.end(), pw, pw + pwLen);
   buf.insert(buf.end(), salt, salt + 8);
@@ -1474,8 +1516,17 @@ static void pdfcHash2b(const uint8_t *pw, size_t pwLen,
       sha512(e.data(), e.size(), full);
       memcpy(k, full, 32);
     }
-    if (round >= 64 && e[e.size() - 1] <= (uint8_t)(round - 32)) {
+    /* lot 379: the threshold is compared as an int, like the Dart twin
+       and the spec: the old (uint8_t) cast wrapped at round 288 and a
+       hash that reached it could spin forever */
+    if (round >= 64 && (int)e[e.size() - 1] <= round - 32) {
       memcpy(out, k, 32);
+      pdfcZero(k, sizeof k);
+      pdfcZero(full, sizeof full);
+      pdfcZero(iv, sizeof iv);
+      if (!buf.empty()) pdfcZero(buf.data(), buf.size());
+      if (!k1.empty()) pdfcZero(k1.data(), k1.size());
+      if (!e.empty()) pdfcZero(e.data(), e.size());
       return;
     }
   }
@@ -1510,6 +1561,7 @@ static void pdfcKey2a(const uint8_t pw32[32], const uint8_t *o, size_t oLen,
       memcpy(d, t, 16);
     }
   memcpy(out, d, (size_t)n);
+  if (!buf.empty()) pdfcZero(buf.data(), buf.size());
 }
 
 /* Algorithm 2.A: the /U proof, 32 bytes for R2, 16 for R3/R4. */
@@ -1538,8 +1590,13 @@ static void pdfcU2a(const uint8_t pw32[32], const uint8_t *id0,
     uint8_t t[16];
     rc4Crypt(ki, keyLen, cur, 16, t);
     memcpy(cur, t, 16);
+    pdfcZero(ki, sizeof ki);
+    pdfcZero(t, sizeof t);
   }
   memcpy(out, cur, 16);
+  pdfcZero(cur, sizeof cur);
+  pdfcZero(d, sizeof d);
+  if (!x.empty()) pdfcZero(x.data(), x.size());
   *outLen = 16;
 }
 
@@ -1554,8 +1611,10 @@ static void pdfcOwnerKey2a(const uint8_t pw32[32], int r, int n,
       uint8_t t[16];
       md5(d, (size_t)n, t);
       memcpy(d, t, 16);
+      pdfcZero(t, sizeof t);
     }
   memcpy(out, d, (size_t)n);
+  pdfcZero(d, sizeof d);
 }
 
 /* Algorithms 3.4/3.5: decrypt /O ( the user password, 32 bytes ), 20
@@ -1575,8 +1634,11 @@ static void pdfcDecryptO(const uint8_t *ok, size_t okLen, const uint8_t *o,
     std::vector<uint8_t> t(d.size());
     rc4Crypt(ki, okLen, d.data(), d.size(), t.data());
     d.swap(t);
+    pdfcZero(ki, sizeof ki);
+    if (!t.empty()) pdfcZero(t.data(), t.size());
   }
   memcpy(out, d.data(), oLen);
+  if (!d.empty()) pdfcZero(d.data(), d.size());
 }
 
 } /* namespace */
@@ -1589,7 +1651,8 @@ PDFC_EXPORT int pdfc_hash_2b(const uint8_t *pw, size_t pwLen,
 
     if (!pw || !salt || !out) return -1;
     if (udataLen > 0 && !udata) return -1;
-    pdfcHash2b(pw, pwLen, salt, udata, udataLen, out);
+    /* lot 379: the spec truncates the password to 127 bytes */
+    pdfcHash2b(pw, pwLen > 127 ? 127 : pwLen, salt, udata, udataLen, out);
     return 0;
 
   } catch (...) { return -1; }
@@ -1687,7 +1750,7 @@ PDFC_EXPORT int pdfc_check_password(
       uint8_t uu[32];
       size_t uuLen = 0;
       pdfcU2a(pw32, id0, id0Len, key, (size_t)n, r, uu, &uuLen);
-      bool user = uuLen <= uLen && memcmp(uu, u, uuLen) == 0;
+      bool user = uuLen <= uLen && pdfcEqCt(uu, u, uuLen);
       uint8_t ok[16];
       pdfcOwnerKey2a(pw32, r, n, ok);
       std::vector<uint8_t> user32(oLen);
@@ -1697,7 +1760,7 @@ PDFC_EXPORT int pdfc_check_password(
       uint8_t uu2[32];
       size_t uu2Len = 0;
       pdfcU2a(user32.data(), id0, id0Len, key2, (size_t)n, r, uu2, &uu2Len);
-      bool owner = uu2Len <= uLen && memcmp(uu2, u, uu2Len) == 0;
+      bool owner = uu2Len <= uLen && pdfcEqCt(uu2, u, uu2Len);
       *userOk = user ? 1 : 0;
       *ownerOk = owner ? 1 : 0;
       if (user) {
@@ -1707,6 +1770,13 @@ PDFC_EXPORT int pdfc_check_password(
         memcpy(fileKey, key2, (size_t)n);
         *fileKeyLen = (size_t)n;
       }
+      pdfcZero(pw32, sizeof pw32);
+      pdfcZero(key, sizeof key);
+      pdfcZero(key2, sizeof key2);
+      pdfcZero(ok, sizeof ok);
+      pdfcZero(uu, sizeof uu);
+      pdfcZero(uu2, sizeof uu2);
+      if (!user32.empty()) pdfcZero(user32.data(), user32.size());
       return 0;
     }
     if (scheme == 4 || scheme == 5) {
@@ -1720,18 +1790,19 @@ PDFC_EXPORT int pdfc_check_password(
         b.insert(b.end(), pw, pw + rawLen);
         b.insert(b.end(), u + 32, u + 40);
         sha256(b.data(), b.size(), h);
-        user = memcmp(h, u, 32) == 0;
+        user = pdfcEqCt(h, u, 32);
+        if (!b.empty()) pdfcZero(b.data(), b.size());
         b.clear();
         b.insert(b.end(), pw, pw + rawLen);
         b.insert(b.end(), o + 32, o + 40);
         b.insert(b.end(), u, u + 48);
         sha256(b.data(), b.size(), h);
-        owner = memcmp(h, o, 32) == 0;
+        owner = pdfcEqCt(h, o, 32);
       } else {
         pdfcHash2b(pw, rawLen, u + 32, nullptr, 0, h);
-        user = memcmp(h, u, 32) == 0;
+        user = pdfcEqCt(h, u, 32);
         pdfcHash2b(pw, rawLen, o + 32, u, 48, h);
-        owner = memcmp(h, o, 32) == 0;
+        owner = pdfcEqCt(h, o, 32);
       }
       *userOk = user ? 1 : 0;
       *ownerOk = owner ? 1 : 0;
@@ -1752,6 +1823,8 @@ PDFC_EXPORT int pdfc_check_password(
         if (aesCbc(ak, zero, ue, 32, fk, false) != 0) return -1;
         memcpy(fileKey, fk, 32);
         *fileKeyLen = 32;
+        pdfcZero(fk, sizeof fk);
+        pdfcZero(k, sizeof k);
       } else if (owner && oe && oeLen >= 32) {
         uint8_t k[32];
         if (scheme == 4) {
@@ -1771,6 +1844,8 @@ PDFC_EXPORT int pdfc_check_password(
         if (aesCbc(ak, zero, oe, 32, fk, false) != 0) return -1;
         memcpy(fileKey, fk, 32);
         *fileKeyLen = 32;
+        pdfcZero(fk, sizeof fk);
+        pdfcZero(k, sizeof k);
       }
       return 0;
     }
@@ -1804,7 +1879,11 @@ PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
                                     size_t *outLen) {
   try {
 
-    if (!key || !raw || !outBuf || !outLen || keyLen == 0) return -1; /* lot 375: a zero key length is a SIGFPE in the RC4 KSA */
+    if (!key || !raw || !outBuf || !outLen) return -1;
+    /* lot 375: keyLen 0 is a SIGFPE in the RC4 KSA; lot 379: the
+       contract is 1..32 ( 5..16 RC4, 16/32 AES ), a longer length
+       would read past the caller's key */
+    if (keyLen == 0 || keyLen > 32) return -1;
     std::vector<uint8_t> out;
     if (!pdfcDecryptStream(scheme, key, keyLen, raw, n, out)) return 1;
     uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
@@ -1828,7 +1907,10 @@ PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
                                          int *fallbackUsed) {
   try {
 
-    if (!fk || !raw || !outBuf || !outLen || !fallbackUsed || fkLen == 0) return -1; /* lot 375 */
+    if (!fk || !raw || !outBuf || !outLen || !fallbackUsed) return -1;
+    /* lot 375: a zero file key length derives nothing; lot 379: the
+       file key never exceeds 32 bytes */
+    if (fkLen == 0 || fkLen > 32) return -1;
     std::vector<uint8_t> out;
     uint8_t key[32];
     size_t keyLen = 0;
@@ -1998,16 +2080,17 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
   try {
 
     if (!fileKey || !in || !outBuf || !outLen || !allClear) return -1;
-    if (fileKeyLen == 0 || inLen == 0) return -1;
+    /* lot 379: the file key is 5..16 ( R2-R4 ) or 32 ( R5/R6 ) */
+    if (fileKeyLen == 0 || fileKeyLen > 32 || inLen == 0) return -1;
     if (scheme < 1 || scheme > 5) return -1;
     std::string raw((const char *)in, inLen);
     std::string out;
     bool clear = false;
     pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
                        raw, out, clear);
-    uint8_t *buf = (uint8_t *)malloc(out.size());
+    uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
     if (!buf) return -1;
-    memcpy(buf, out.data(), out.size());
+    if (!out.empty()) memcpy(buf, out.data(), out.size());
     *outBuf = buf;
     *outLen = out.size();
     *allClear = clear ? 1 : 0;

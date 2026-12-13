@@ -13,6 +13,11 @@
    the caller hands the input and the output buffers. Lot 374: every
    export body is wrapped in try/catch(...) answering -1, an exception
    never crosses the C boundary ( it would call std::terminate ).
+   Lot 379: the secret comparisons are constant-time, every derived key
+   is wiped before it leaves the stack, and the number parsing is 64-bit
+   ( strtoll, not the 32-bit long of Windows ). RC4 and CBC carry no
+   authentication: that weakness is the PDF format's, not the code's,
+   the /Perms 'adb' mark is what detects a wrong key.
    SPDX-License-Identifier: MIT. */
 #ifndef LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
 #define LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
@@ -74,7 +79,8 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
    whole-file copy would be inconsistent ), streams routed through
    a /CFM /None or /Identity filter are copied verbatim, and a
    /Length that counts the EOL before endstream is retried without
-   it. Returns 0 on success, -1 on a bad argument. */
+   it. [fileKeyLen] is 1..32 ( lot 379 ). Returns 0 on success, -1 on a
+   bad argument. */
 PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
                                  const uint8_t *fileKey, size_t fileKeyLen,
                                  const uint8_t *in, size_t inLen,
@@ -92,7 +98,8 @@ PDFC_EXPORT void pdfc_free(void *p);
    when the bytes refuse, pdfc_decrypt_perms -2 when no 'adb' mark
    rides in the decoded block ). */
 
-/* Algorithm 2.B ( the R6 hash ): 32 bytes out. */
+/* Algorithm 2.B ( the R6 hash ): 32 bytes out. [pwLen] is truncated to
+   127 bytes ( lot 379 ), like the Dart twin and the spec. */
 PDFC_EXPORT int pdfc_hash_2b(const uint8_t *pw, size_t pwLen,
                              const uint8_t salt[8], const uint8_t *udata,
                              size_t udataLen, uint8_t out[32]);
@@ -138,7 +145,8 @@ PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
                                 int32_t gen, uint8_t *out, size_t outCap);
 
 /* One stream: 0 = decrypted into a malloc'd *outBuf ( pdfc_free ),
-   1 = the bytes refuse, -1 = bad argument. */
+   1 = the bytes refuse, -1 = bad argument. [keyLen] is 1..32 ( 5..16
+   RC4, 16/32 AES ); beyond it the export answers -1 ( lot 379 ). */
 PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
                                     size_t keyLen, const uint8_t *raw,
                                     size_t n, uint8_t **outBuf,
@@ -146,7 +154,8 @@ PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
 
 /* One stream with the object key derived inside plus the PXC v2 R5
    fallback on the raw file key: 0 = decrypted ( *fallbackUsed answers
-   which key ), 1 = nothing answered, -1 = bad argument. */
+   which key ), 1 = nothing answered, -1 = bad argument. [fkLen] is
+   1..32 ( lot 379 ). */
 PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
                                          const uint8_t *fk, size_t fkLen,
                                          int32_t obj, int32_t gen,
