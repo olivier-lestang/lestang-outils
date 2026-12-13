@@ -735,7 +735,10 @@ void pdfcObjRefOf(const std::string &raw, size_t k, long *num, long *gen) {
   size_t ws = pdfcObjectStart(raw, k);
   std::string window = raw.substr(ws, k - ws);
   bool found = false;
-  PdfcObjHeader h;
+  /* lot 382: MSVC C4701, pdfcMatchObjHeader writes the struct only on
+     its success path; the value-initialization is what the 'found'
+     branch already guarantees, zeroed to keep the compiler honest */
+  PdfcObjHeader h = {0, 0, 0};
   for (size_t i = 0; i + 3 <= window.size(); i++) {
     if (pdfcMatchObjHeader(window, i, window.size(), &h)) found = true;
   }
@@ -1427,13 +1430,16 @@ bool pdfcStreamsPlain(
       if (lastH != std::string::npos)
         encDict = pdfcDictAt(raw, lastH + head.size());
     } else {
-      size_t p = 0, lastP = std::string::npos;
-      while ((p = pdfcFindOutside(raw, "/Encrypt", p, regs)) !=
+      /* lot 382: MSVC C4456, an inner 'p' would shadow the scan index
+         of the indirect-reference loop above; this second pass hunts
+         the INLINE /Encrypt dictionary, its cursor is 'ip' */
+      size_t ip = 0, lastP = std::string::npos;
+      while ((ip = pdfcFindOutside(raw, "/Encrypt", ip, regs)) !=
              std::string::npos) {
-        size_t q = p + 8;
+        size_t q = ip + 8;
         while (q < raw.size() && pdfcIsWs((uint8_t)raw[q])) q++;
-        if (q < raw.size() && raw[q] == '<') lastP = p;
-        p += 8;
+        if (q < raw.size() && raw[q] == '<') lastP = ip;
+        ip += 8;
       }
       if (lastP != std::string::npos)
         encDict = pdfcDictAt(raw, lastP + 8);

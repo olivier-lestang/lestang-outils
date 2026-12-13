@@ -150,6 +150,30 @@ void main() {
     expect(holder.value, 'notes.txt');
   });
 
+  /* lot 383: the password box of the template, the obscured field
+     answers its word, OK stays grey while the field sleeps empty
+     and the error line of the retry reads above the note */
+  testWidgets('the password box answers the word and its error line',
+      (tester) async {
+    final holder = await _boot<String?>(tester, (context) =>
+        showLestangPassword(context, t,
+            title: 'Mot de passe du document',
+            error: 'Mot de passe incorrect, essayez encore',
+            note: 'Le mot de passe reste en mémoire.'));
+    expect(find.text('Mot de passe incorrect, essayez encore'),
+        findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mot de passe du document'), findsOneWidget);
+    expect(holder.value, isNull);
+
+    await tester.enterText(find.byType(TextField), 'owner456');
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(holder.value, 'owner456');
+  });
+
   testWidgets('the choice box answers the selected index',
       (tester) async {
     final holder = await _boot<int?>(tester, (context) =>

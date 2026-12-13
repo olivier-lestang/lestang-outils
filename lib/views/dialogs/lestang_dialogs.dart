@@ -223,6 +223,118 @@ class _InputDialogState extends State<_InputDialog> {
       );
 }
 
+/// The password box of the mockup: an obscured field with its error
+/// line of the retry and its privacy note, the OK action answers the
+/// word, null when the box closes without an answer ( the barrier
+/// never dismisses, the Escape key answers the cancel ). Lot 383:
+/// like every text field box of the template the STATE owns the
+/// controller, the dispose walks the unmount of the box AFTER its
+/// exit animation; a controller disposed right after the pop future
+/// still lived inside the animating route and crashed the tree (
+/// the red screen of the protected open, the lot 291 box ).
+Future<String?> showLestangPassword(
+  BuildContext context,
+  Translator t, {
+  required String title,
+  String? error,
+  String? note,
+}) =>
+    showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: kDialogBarrier,
+      builder: (dialog) => _PasswordDialog(
+        title: title,
+        error: error,
+        note: note,
+        okLabel: t('ok'),
+        cancelLabel: t('cancel'),
+      ),
+    );
+
+class _PasswordDialog extends StatefulWidget {
+  const _PasswordDialog({
+    required this.title,
+    required this.error,
+    required this.note,
+    required this.okLabel,
+    required this.cancelLabel,
+  });
+
+  final String title;
+  final String? error;
+  final String? note;
+  final String okLabel;
+  final String cancelLabel;
+
+  @override
+  State<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends State<_PasswordDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        titlePadding: kDialogTitlePadding,
+        contentPadding: kDialogContentPadding,
+        title: Text(widget.title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              obscureText: true,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => Navigator.of(context).pop(_controller.text),
+            ),
+            if (widget.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(widget.error!,
+                    style: const TextStyle(
+                        color: Colors.red, fontSize: 11)),
+              ),
+            if (widget.note != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(widget.note!,
+                    style: const TextStyle(
+                        fontSize: 10, color: Colors.grey)),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(widget.cancelLabel),
+          ),
+          /* lot 366: the OK action reads the template button, an
+             empty word never answers */
+          lestangPrimaryButton(
+            onPressed: _controller.text.isEmpty
+                ? null
+                : () => Navigator.of(context).pop(_controller.text),
+            child: Text(widget.okLabel),
+          ),
+        ],
+      );
+}
+
 /// The single choice box of the mockup: a list of radio rows, the OK
 /// action answers the index, null when the box closes without an
 /// answer.
