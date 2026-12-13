@@ -88,11 +88,12 @@ void main() {
        ( lot 169 ): the regions, the departments and the towns of
        the France card joined the legend, their outlines wait for
        the zoom like on the France card */
+    /* lot 295: the two Cities buttons melt into one, the lakes
+       answer one button as well, the road signs left the card */
     expect(cardGroups['european-union']!.keys.toList(), [
-      'members', 'others', 'regions', 'departments', 'municipalities',
-      'eez', 'lakes', 'fine-lakes', 'rivers', 'departmental-roads',
-      'motorways', 'national-roads', 'lgv', 'metro',
-      'capitals', 'cities', 'panonceaux',
+      'members', 'others', 'regions', 'departments', 'cities',
+      'capitals', 'eez', 'rivers', 'fine-lakes', 'motorways',
+      'national-roads', 'departmental-roads', 'lgv', 'metro',
     ]);
     /* the Metro button of the Union card borrows the layers of the
        France card ( lot 152 ), the rivers and the high-speed lines
@@ -122,14 +123,18 @@ void main() {
        under the same button ( lot 169 ) */
     expect(cardGroups['european-union']!['departmental-roads']!.layers,
         ['raw-neighbour-roads', 'fr-departmental-roads']);
-    expect(cardGroups['european-union']!['panonceaux']!.points,
-        ['refs-aut', 'refs-rn', 'refs-rd']);
+    expect(cardGroups['european-union']!['cities']!.layers,
+        ['municipalities']);
+    expect(cardGroups['european-union']!['cities']!.points, ['cities']);
+    expect(cardGroups['european-union']!['fine-lakes']!.layers,
+        ['lakes', 'fine-lakes']);
+    expect(cardGroups['european-union']!.containsKey('panonceaux'), isFalse);
     expect(cardGroups['european-union']!.containsKey('eroutes'), isFalse);
     expect(cardGroups['european-union']!.containsKey('neighbours'), isFalse);
     /* the borrowed groups of France break their own lines around
        the waters and the roads ( lot 169 ) */
     expect(cardGroupBreaks['european-union'],
-        {'others', 'regions', 'eez', 'departmental-roads', 'lgv'});
+        {'regions', 'motorways', 'lgv'});
   });
 
   /* the lit buttons of the world answer their layers: the lot 152

@@ -64,9 +64,12 @@ const Set<String> _transferTypes = <String>{'metro', 'transilien', 'tramway'};
 /// least two distinct lines gets the transfer variant when its type
 /// owns one ( two families or two lines of the same one: Republique
 /// and Chatelet own the ring as much as a RER crossing ). Inside "others", a code starting with 'f' is a funicular,
-/// the rest walks with the cables. Returns null when there is no code
+/// the rest walks with the cables. When [knownCodes] is given, only
+/// the codes of drawn lines count ( the pills the bubble of the
+/// station shows, lot 296 ): a code no line layer owns never builds
+/// a phantom correspondence. Returns null when there is no code
 /// (the painter then falls back on the plain dot).
-String? stationIconKey(String info, bool light) {
+String? stationIconKey(String info, bool light, {Set<String>? knownCodes}) {
   const rank = <String, int>{
     'metro': 0,
     'transilien': 1,
@@ -82,6 +85,9 @@ String? stationIconKey(String info, bool light) {
     final k = code.indexOf('|');
     if (k >= 0) code = code.substring(0, k);
     if (code.isEmpty) continue;
+    if (knownCodes != null && knownCodes.isNotEmpty && !knownCodes.contains(code)) {
+      continue;
+    }
     codes.add(code.toLowerCase());
     var family = transportGroupOf(code);
     if (family == 'others') {

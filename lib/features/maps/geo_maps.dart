@@ -368,13 +368,13 @@ class _StrokePiece {
   final Path path;
   const _StrokePiece(this.bounds, this.path);}
 
-/* one transport line of the lane split: its plane points and its lane
-   factor ( in units of the lane step, 0 when no other line shares its
-   geometry ) */
+/* one transport line of the lane split ( lot 296 ): its plane points
+   and the runs that partition them, every stretch of the line that
+   another line shares walks its own lane, the rest keeps the centre */
 class _TransportLane {
   final List<Offset> points;
-  final double factor;
-  const _TransportLane(this.points, this.factor);
+  final List<LaneRun> runs;
+  const _TransportLane(this.points, this.runs);
 }
 
 /* the projected geometry of a map, built once then reused at every
@@ -383,10 +383,10 @@ class _MapGeometry {
   final Map<String, Path> fills = <String, Path>{};
   final Map<String, Path> strokes = <String, Path>{};
   final Map<String, List<Path>> tints = <String, List<Path>>{};
-  /* the transport lines that share their exact geometry with another
-     line: their plane points and their lane factor, the painter shifts
-     them perpendicularly at draw time ( the lane step follows the zoom,
-     the geometry cache does not ) */
+  /* the transport lines that share a stretch of their geometry with
+     another line: their plane points and the runs that partition them,
+     the painter shifts the shared runs perpendicularly at draw time
+     ( the lane step follows the zoom, the geometry cache does not ) */
   final Map<String, List<_TransportLane>> transportLanes =
       <String, List<_TransportLane>>{};
   /* the strokes cut in pieces with their bounds, for the culling of
@@ -459,6 +459,8 @@ class MapPainter extends CustomPainter {
   final Map<String, String>
       worldConflicts; // the choices of the disputed borders menu
   final bool worldBorders; // solid border stroke lit or unlit
+  final Set<String>? transportCodes; // the drawn line codes, the icon
+  // of a station counts only the pills its bubble can show ( lot 296 )
   final bool euMembers; // the member states group lit or unlit ( lot 295 )
   final bool euOthers; // the other states group lit or unlit ( lot 295 )
   final double center; // center meridian, like the dialog of the web
@@ -476,6 +478,7 @@ class MapPainter extends CustomPainter {
       this.worldBorders = true,
       this.euMembers = true,
       this.euOthers = true,
+      this.transportCodes,
       this.center = 0})
       : super(repaint: transformation);
 
@@ -498,10 +501,18 @@ class MapPainter extends CustomPainter {
       old.worldBorders != worldBorders ||
       old.euMembers != euMembers ||
       old.euOthers != euOthers ||
+      !_codesEqual(old.transportCodes, transportCodes) ||
       old.center != center ||
       old.layers.length != layers.length ||
       old.points.length != points.length ||
       !_mapEquals(old.worldConflicts, worldConflicts);
+
+  static bool _codesEqual(Set<String>? a, Set<String>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    if (a.length != b.length) return false;
+    return a.containsAll(b);
+  }
 
   static bool _mapEquals(Map<String, String> a, Map<String, String> b) {
     if (a.length != b.length) return false;
@@ -608,11 +619,12 @@ class MapPainter extends CustomPainter {
          the merged stroke of the layer stays out */
       if ((map == 'france' || map == 'european-union') &&
           (e.key == 'paris' || e.key == 'city-transports')) {
-        /* lot 293: the segments exactly shared by several lines split
-           into parallel lanes, like the pre-offset tracks of the web
-           site; the lane factor of each feature comes from
-           transport_lanes.dart, the shift itself is applied at draw
-           time because the lane step follows the zoom */
+        /* lot 293, rewritten per segment in lot 296: the stretches
+           exactly shared by several lines split into parallel lanes,
+           like the pre-offset tracks of the web site; the lane runs
+           of each feature come from transport_lanes.dart, the shift
+           itself is applied at draw time because the lane step
+           follows the zoom */
         final feats = layer.features;
         final lines = <List<List<double>>>[
           for (final f in feats)
@@ -621,7 +633,7 @@ class MapPainter extends CustomPainter {
                 [f.points[i].toDouble(), f.points[i + 1].toDouble()]
             ]
         ];
-        final factors = laneOffsets(lines, [for (final f in feats) f.label]);
+        final laneRuns = laneRunsOf(lines, [for (final f in feats) f.label]);
         final paths = <Path>[];
         final lanes = <_TransportLane>[];
         for (var i = 0; i < feats.length; i++) {
@@ -634,7 +646,7 @@ class MapPainter extends CustomPainter {
                 for (var j = 0; j + 1 < f.points.length; j += 2)
                   toPlane(f.points[j].toDouble(), f.points[j + 1].toDouble())
               ],
-              factors[i]));
+              laneRuns[i]));
         }
         geo.tints[e.key] = paths;
         geo.transportLanes[e.key] = lanes;
@@ -1222,19 +1234,28 @@ class MapPainter extends CustomPainter {
            width plus a gap, counter-scaled by the zoom like the width */
         final laneStep = (st.width + 2.0) / zoom;
         for (var i = 0; i < layer.features.length && i < tinted.length; i++) {
-          var path = tinted[i];
+          final paint = Paint()
+            ..style = PaintingStyle.stroke
+            ..color = transportColorOf(layer.features[i].label, st.color)
+            ..strokeWidth = st.width / zoom
+            ..isAntiAlias = true;
           final lane = lanes != null && i < lanes.length ? lanes[i] : null;
-          if (lane != null && lane.factor != 0) {
-            path = lanePath(lane.points, lane.factor, laneStep,
-                close: st.closes);
+          /* lot 296: the shared stretches alone shift, the rest keeps
+             the centre: the branch of Cergy draws beside its RER,
+             the branch point keeps the two lines together */
+          if (lane != null && lane.runs.any((r) => r.factor != 0)) {
+            for (final r in lane.runs) {
+              canvas.drawPath(
+                  lanePath(lane.points.sublist(r.from, r.to), r.factor,
+                      laneStep,
+                      close: st.closes &&
+                          r.from == 0 &&
+                          r.to == lane.points.length),
+                  paint);
+            }
+            continue;
           }
-          canvas.drawPath(
-              path,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..color = transportColorOf(layer.features[i].label, st.color)
-                ..strokeWidth = st.width / zoom
-                ..isAntiAlias = true);
+          canvas.drawPath(tinted[i], paint);
         }
         continue;
       }
@@ -1452,7 +1473,8 @@ class MapPainter extends CustomPainter {
         if (useIcons) {
           final key = e.key == 'lgv-stations'
               ? lgvStationIconKey(light)
-              : stationIconKey(pt.info, light);
+              : stationIconKey(pt.info, light,
+                  knownCodes: transportCodes);
           if (key != null &&
               drawStationIcon(
                   canvas, key, pos, stationIconSizePx * 0.5 * inverseScale)) {
@@ -3218,6 +3240,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       worldBorders: _groups['borders'] ?? true,
                       euMembers: _groups['members'] ?? true,
                       euOthers: _groups['others'] ?? true,
+                      /* lot 296: the ring of a station answers the pills
+                         its bubble shows, never a code no line owns */
+                      transportCodes: _transportLines.isEmpty
+                          ? null
+                          : _transportLines.keys.toSet(),
                       center: _worldCenter),
                   ),
                   ),

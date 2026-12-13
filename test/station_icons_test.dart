@@ -25,6 +25,18 @@ void main() {
     // the code stops at the pipe (colour suffix), empty info = no icon
     expect(stationIconKey('m1|#FFBE00', true), 'metro');
     expect(stationIconKey('', true), isNull);
+    // lot 296: a code no drawn line owns never counts, the ring
+    // answers the pills the bubble of the station shows ( zz9 is a
+    // phantom cable, the ring without the filter shows the bug )
+    expect(stationIconKey('m1,zz9', true), 'metro-transfer');
+    expect(
+        stationIconKey('m1,zz9', true, knownCodes: {'m1'}), 'metro');
+    expect(stationIconKey('m1,m2', true, knownCodes: {'m1'}), 'metro');
+    expect(
+        stationIconKey('m1,m2', true, knownCodes: {'m1', 'm2'}),
+        'metro-transfer');
+    // an empty known set filters nothing ( the lines still load )
+    expect(stationIconKey('m1,m2', true, knownCodes: {}), 'metro-transfer');
   });
 
   test('the icon list holds the 18 svg keys', () {
