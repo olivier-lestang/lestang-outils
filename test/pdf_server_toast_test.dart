@@ -4,7 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n_gen/fr.dart' as fr;
 import 'package:lestang_outils/core/l10n_gen/en.dart' as en;
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
+import 'package:lestang_outils/pdf_editor/screen.dart'
     show serverBackToastBody;
 
 void main() {

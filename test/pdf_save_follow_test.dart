@@ -3,7 +3,7 @@
    when the old home answered unreachable.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/pdf_editor_v2_screen.dart'
+import 'package:lestang_outils/pdf_editor/screen.dart'
     show isUncPath, strandedFromOf;
 
 void main() {

@@ -3,7 +3,7 @@
 The editor is a full piece of software inside the app: its frameless
 window assembles a title bar, a ribbon, a strip of document tabs, a
 side rail of panels, a page viewer and a status bar. It lives in
-`lib/pdf_editor_v2/` and leans on `lib/pdf_format/` (the writing of
+`lib/pdf_editor/` and leans on `lib/pdf_format/` (the writing of
 the annotations) and `lib/render_worker/` (the pdfium rendering).
 
 ## Opening, locks and read-only
@@ -93,9 +93,9 @@ go through the system share sheet.
 
 ## The structure
 
-- `pdf_editor_v2_screen.dart`: the window and its states; two parts
-  carry the load away (`pdf_editor_v2_screen_io.dart`: the file
-  and save walks; `pdf_editor_v2_screen_ocr.dart`: the OCR dialog).
+- `screen.dart`: the window and its states; two parts
+  carry the load away (`screen_io.dart`: the file
+  and save walks; `screen_ocr.dart`: the OCR dialog).
 - `ui/`: shell, titlebar, ribbon (one file per button, a pure
   model testable without binding), doctabs, rail, viewer,
   statusbar, dialogs.

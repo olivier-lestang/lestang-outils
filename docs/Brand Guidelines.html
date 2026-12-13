@@ -89,7 +89,7 @@
 
   <header class="hero">
     <h1><span class="en">Brand guidelines - Lestang Outils</span><span class="fr">Charte graphique - Lestang Outils</span></h1>
-    <p><span class="en">Two windows, two colour roles: the PDF editor in red, the tools window in blue. Every hexadecimal value lives in one file, <code>lib/views/palette.dart</code>, read everywhere via <code>Color(kXxx)</code>. The colours come in three tiers: brand colors and grayscale in Apple style ( one row per color, its shades on the same row, the key under each swatch ), then a system-colors table ( semantic role, light and dark columns ), then token tables where the key leads and the hex stays in the cell.</span><span class="fr">Deux fenetres, deux roles de couleur : l'editeur de PDF en rouge, la fenetre des outils en bleu. Toutes les valeurs hexadecimales vivent dans un seul fichier, <code>lib/views/palette.dart</code>, lu partout via <code>Color(kXxx)</code>. Les couleurs sont presentees en trois niveaux : couleurs de marque et nuances de gris facon Apple ( une rangee par couleur, ses declinaisons sur la meme rangee, la cle sous chaque pastille ), puis un tableau de couleurs systeme ( role semantique, colonnes clair et sombre ), puis des tableaux de tokens ou la cle mene et le hex reste dans la cellule.</span></p>
+    <p><span class="en">Two windows, two colour roles: the PDF editor in red, the tools window in blue. Every hexadecimal value lives in one file, <code>lib/shared/palette.dart</code>, read everywhere via <code>Color(kXxx)</code>. The colours come in three tiers: brand colors and grayscale in Apple style ( one row per color, its shades on the same row, the key under each swatch ), then a system-colors table ( semantic role, light and dark columns ), then token tables where the key leads and the hex stays in the cell.</span><span class="fr">Deux fenetres, deux roles de couleur : l'editeur de PDF en rouge, la fenetre des outils en bleu. Toutes les valeurs hexadecimales vivent dans un seul fichier, <code>lib/shared/palette.dart</code>, lu partout via <code>Color(kXxx)</code>. Les couleurs sont presentees en trois niveaux : couleurs de marque et nuances de gris facon Apple ( une rangee par couleur, ses declinaisons sur la meme rangee, la cle sous chaque pastille ), puis un tableau de couleurs systeme ( role semantique, colonnes clair et sombre ), puis des tableaux de tokens ou la cle mene et le hex reste dans la cellule.</span></p>
   </header>
 
   <section>
@@ -231,7 +231,7 @@
 
   <section>
     <h2><span class="en">Color tokens</span><span class="fr">Tokens de couleur</span> <span class="tag">Fluent style - <span class="en">the key leads, the hex stays in the cell</span><span class="fr">la cle mene, le hex reste dans la cellule</span></span></h2>
-    <p class="lead"><span class="en">Tables per alias group, like the Fluent color-token pages: first column the key, then the light and dark values with swatch and hex. Every key is a <code>const int</code> of <code>lib/views/palette.dart</code>.</span><span class="fr">Tableaux par groupe d'alias, comme les pages de tokens de Fluent : premiere colonne la cle, puis les valeurs clair et sombre avec pastille et hex. Chaque cle est un <code>const int</code> de <code>lib/views/palette.dart</code>.</span></p>
+    <p class="lead"><span class="en">Tables per alias group, like the Fluent color-token pages: first column the key, then the light and dark values with swatch and hex. Every key is a <code>const int</code> of <code>lib/shared/palette.dart</code>.</span><span class="fr">Tableaux par groupe d'alias, comme les pages de tokens de Fluent : premiere colonne la cle, puis les valeurs clair et sombre avec pastille et hex. Chaque cle est un <code>const int</code> de <code>lib/shared/palette.dart</code>.</span></p>
 
     <h3><span class="en">Brand - editor red</span><span class="fr">Marque - rouge editeur</span></h3>
     <table>
@@ -348,7 +348,7 @@
     </div>
   </section>
 
-  <footer><span class="en">Generated from lib/views/palette.dart and lib/pdf_editor_v2/ui/editor_style.dart. No hardcoded Color(0x...) outside palette.dart and the painted content (maps, flags, icons, annotation swatches). Layout follows the Apple HIG system-color tables and the Fluent color-token tables.</span><span class="fr">Generee depuis lib/views/palette.dart et lib/pdf_editor_v2/ui/editor_style.dart. Aucun Color(0x...) en dur hors de palette.dart et des contenus peints (cartes, drapeaux, icones, pastilles d'annotation). Mise en page inspiree des tableaux de couleurs systeme du HIG d'Apple et des tableaux de tokens de Fluent.</span></footer>
+  <footer><span class="en">Generated from lib/shared/palette.dart and lib/pdf_editor/ui/editor_style.dart. No hardcoded Color(0x...) outside palette.dart and the painted content (maps, flags, icons, annotation swatches). Layout follows the Apple HIG system-color tables and the Fluent color-token tables.</span><span class="fr">Generee depuis lib/shared/palette.dart et lib/pdf_editor/ui/editor_style.dart. Aucun Color(0x...) en dur hors de palette.dart et des contenus peints (cartes, drapeaux, icones, pastilles d'annotation). Mise en page inspiree des tableaux de couleurs systeme du HIG d'Apple et des tableaux de tokens de Fluent.</span></footer>
 </div>
 <script>
   /* optional enhancement only: the toggle itself is pure CSS above, this

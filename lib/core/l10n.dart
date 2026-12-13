@@ -1,7 +1,7 @@
 /* Interface glossary: seventeen languages, the system one is followed.
    The seventeen glossaries live in lib/core/l10n_gen/, one generated
    file per language: they come from the ARB files ( lib/core/l10n/
-   for the app, lib/pdf_editor_v2/l10n/ for the PDF editor, the
+   for the app, lib/pdf_editor/l10n/ for the PDF editor, the
    source of truth of the translations ), tools/arb_to_l10n.py
    regenerates them; the scaffold of this file is hand-written.
    SPDX-License-Identifier: MIT. */

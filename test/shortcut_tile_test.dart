@@ -4,9 +4,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/views/dashed_border.dart';
-import 'package:lestang_outils/views/glass_card.dart';
-import 'package:lestang_outils/views/shortcut_tile.dart';
+import 'package:lestang_outils/shared/dashed_border.dart';
+import 'package:lestang_outils/shared/glass_card.dart';
+import 'package:lestang_outils/shared/shortcut_tile.dart';
 
 void main() {
   testWidgets('the hover of a tile turns its surface to glass',

@@ -37,7 +37,7 @@ Les données vivent dans des bases SQLite embarquées par domaine, sous
 au premier usage dans le dossier de l'application. L'interface parle
 dix-sept langues (fr, en, es, pt, it, de, el, zh-Hans, zh-Hant, ja,
 pl, cs, nl, da, nb, sv, fi), régénérée depuis les fichiers ARB de
-`lib/core/l10n/` et de `lib/pdf_editor_v2/l10n/` vers
+`lib/core/l10n/` et de `lib/pdf_editor/l10n/` vers
 `lib/core/l10n_gen/`.
 
 ## Construire et lancer
@@ -102,7 +102,7 @@ native est utilisée (`file_selector`).
   lecture (liens, historique), vérification de signatures (X509,
   CMS), menu de la barre des taches, intégrité de l'app,
   diagnostics.
-- `lib/pdf_editor_v2/` : l'éditeur complet (voir
+- `lib/pdf_editor/` : l'éditeur complet (voir
   [`docs/PDF-EDITOR.md`](docs/PDF-EDITOR.md)) : l'écran et ses
   deux parts, `ui/` (shell, titlebar, ruban, onglets, rail,
   visionneuse, barre d'état), `model/`, `io/`, `ocr/`, `l10n/`.
@@ -110,7 +110,7 @@ native est utilisée (`file_selector`).
   polices embarquées et leurs licences, le tampon des marques.
 - `lib/render_worker/` : pdfium en processus confiné : protocole,
   pool de shards, politique de respawn, cache de tuiles LRU budgété.
-- `lib/views/` : les widgets partagés (cartes, panneaux, barres).
+- `lib/shared/` : les widgets partagés (cartes, panneaux, barres).
 
 ## Contenu de la base
 

@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:lestang_outils/views/floating_box.dart';
+import 'package:lestang_outils/shared/floating_box.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
 import 'package:lestang_outils/features/maps/world_projection.dart' show sunriseSunset;

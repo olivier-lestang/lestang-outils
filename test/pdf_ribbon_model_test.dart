@@ -8,12 +8,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor_v2/model/pdf_editor_state.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/ribbon_dispatch.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/ribbon_layout.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/ribbon_model.dart';
-import 'package:lestang_outils/pdf_editor_v2/ui/ribbon/ribbon_tab_strip.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_dispatch.dart';
+import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_layout.dart';
+import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_model.dart';
+import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_tab_strip.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];
@@ -206,7 +206,7 @@ Set<String> _frGlossary() {
   final known = <String>{};
   for (final p in [
     'lib/core/l10n/fr.arb',
-    'lib/pdf_editor_v2/l10n/fr.arb',
+    'lib/pdf_editor/l10n/fr.arb',
   ]) {
     final g = jsonDecode(File(p).readAsStringSync()) as Map<String, dynamic>;
     known.addAll(g.keys.where((k) => !k.startsWith('@')));

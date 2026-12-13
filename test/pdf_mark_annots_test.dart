@@ -5,8 +5,8 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor_v2/model/pdf_mark_annots.dart';
-import 'package:lestang_outils/pdf_editor_v2/model/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_mark_annots.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
 
 void main() {
   test('annotRgb splits 0xRRGGBB into the /C array', () {

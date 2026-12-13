@@ -9,8 +9,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/views/dialogs/dialog_theme.dart';
-import 'package:lestang_outils/views/palette_editor.dart';
+import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/shared/palette_editor.dart';
 
 void main() {
   test('the tokens of the template match the mockup', () {
@@ -22,7 +22,7 @@ void main() {
   });
 
   test('the light dialog theme reads the mockup rules', () {
-    final theme = lestangDialogTheme(false, editorPalette(false));
+    final theme = sharedDialogTheme(false, editorPalette(false));
     expect(theme.backgroundColor, Colors.white);
     expect(theme.titleTextStyle!.color, Colors.black);
     expect(theme.titleTextStyle!.fontSize, kFsBodyStrong);
@@ -39,18 +39,18 @@ void main() {
   });
 
   test('the dark dialog theme walks the white text', () {
-    final theme = lestangDialogTheme(true, editorPalette(true));
+    final theme = sharedDialogTheme(true, editorPalette(true));
     expect(theme.backgroundColor, const Color(0xFF232A34));
     expect(theme.titleTextStyle!.color, Colors.white);
     expect(theme.contentTextStyle!.color, Colors.white);
   });
 
   test('the action buttons wear the bold weight', () {
-    final text = lestangTextButtonTheme(false, editorPalette(false))
+    final text = sharedTextButtonTheme(false, editorPalette(false))
         .style!
         .textStyle!
         .resolve(const <WidgetState>{})!;
-    final filled = lestangFilledButtonTheme().style!.textStyle!
+    final filled = sharedFilledButtonTheme().style!.textStyle!
         .resolve(const <WidgetState>{})!;
     expect(text.fontSize, kFsLabel);
     expect(text.fontWeight, FontWeight.w700);
@@ -59,12 +59,12 @@ void main() {
   });
 
   test('the snack and the sheet read the mockup', () {
-    final snack = lestangSnackTheme();
+    final snack = sharedSnackTheme();
     expect(snack.behavior, SnackBarBehavior.floating);
     expect(snack.backgroundColor, const Color(0xFF1F2937));
     expect(snack.contentTextStyle!.color, Colors.white);
     expect(snack.actionTextColor, Colors.white);
-    final sheet = lestangSheetTheme(editorPalette(false));
+    final sheet = sharedSheetTheme(editorPalette(false));
     expect(sheet.backgroundColor, Colors.white);
     expect(sheet.showDragHandle, isTrue);
   });

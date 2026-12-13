@@ -29,11 +29,11 @@ import 'package:lestang_outils/core/browser_import.dart';
 import 'package:lestang_outils/core/favicon.dart';
 import 'package:lestang_outils/core/favicon_trace.dart';
 import 'package:lestang_outils/core/url_policy.dart';
-import 'package:lestang_outils/views/glass_card.dart';
+import 'package:lestang_outils/shared/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/views/floating_box.dart';
-import 'package:lestang_outils/views/scroll_area.dart';
-import 'package:lestang_outils/views/shortcut_tile.dart';
+import 'package:lestang_outils/shared/floating_box.dart';
+import 'package:lestang_outils/shared/scroll_area.dart';
+import 'package:lestang_outils/shared/shortcut_tile.dart';
 import 'package:lestang_outils/core/style.dart';
 
 class Shortcut {
