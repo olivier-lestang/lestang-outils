@@ -865,5 +865,6 @@ const Map<String, String> l10nGenEl = {
     'pdf-crypt-p-extract': 'Εξαγωγή (προσβασιμότητα)',
     'pdf-crypt-p-assemble': 'Συναρμολόγηση εγγράφου',
     'pdf-crypt-p-hqprint': 'Εκτύπωση υψηλής ποιότητας',
+    'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
 };
 

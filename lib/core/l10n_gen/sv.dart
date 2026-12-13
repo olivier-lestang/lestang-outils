@@ -865,5 +865,6 @@ const Map<String, String> l10nGenSv = {
     'pdf-crypt-p-extract': 'Extrahera (tillgänglighet)',
     'pdf-crypt-p-assemble': 'Sätt samman dokument',
     'pdf-crypt-p-hqprint': 'Utskrift i hög kvalitet',
+    'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
 };
 

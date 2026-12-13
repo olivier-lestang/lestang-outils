@@ -865,5 +865,6 @@ const Map<String, String> l10nGenDe = {
     'pdf-crypt-p-extract': 'Extrahieren (Barrierefreiheit)',
     'pdf-crypt-p-assemble': 'Dokument zusammenfügen',
     'pdf-crypt-p-hqprint': 'Druck in hoher Qualität',
+    'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
 };
 

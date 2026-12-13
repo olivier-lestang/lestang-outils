@@ -865,5 +865,6 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-crypt-p-extract': '擷取（無障礙）',
     'pdf-crypt-p-assemble': '組裝文件',
     'pdf-crypt-p-hqprint': '高品質列印',
+    'pdf-crypt-aes-gcm': 'AES-256（GCM）',
 };
 

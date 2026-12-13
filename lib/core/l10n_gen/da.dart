@@ -865,5 +865,6 @@ const Map<String, String> l10nGenDa = {
     'pdf-crypt-p-extract': 'Udtræk (tilgængelighed)',
     'pdf-crypt-p-assemble': 'Saml dokument',
     'pdf-crypt-p-hqprint': 'Udskriv i høj kvalitet',
+    'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
 };
 

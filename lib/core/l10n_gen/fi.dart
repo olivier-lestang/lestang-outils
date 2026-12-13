@@ -865,5 +865,6 @@ const Map<String, String> l10nGenFi = {
     'pdf-crypt-p-extract': 'Poimi (saavutettavuus)',
     'pdf-crypt-p-assemble': 'Kokoa asiakirja',
     'pdf-crypt-p-hqprint': 'Korkealaatuinen tulostus',
+    'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
 };
 
