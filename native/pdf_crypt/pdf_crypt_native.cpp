@@ -1517,6 +1517,10 @@ static void pdfcU2a(const uint8_t pw32[32], const uint8_t *id0,
                     size_t id0Len, const uint8_t *key, size_t keyLen, int r,
                     uint8_t out[32], size_t *outLen) {
   (void)pw32;
+  /* lot 378: ki[16] below is filled on keyLen bytes: clamp it like
+     pdfc_check_password clamps n to 5..16, so no caller can write past
+     the stack buffer */
+  if (keyLen > 16) keyLen = 16;
   if (r == 2) {
     rc4Crypt(key, keyLen, kPdfPad, 32, out);
     *outLen = 32;
@@ -1558,6 +1562,8 @@ static void pdfcOwnerKey2a(const uint8_t pw32[32], int r, int n,
    RC4 rounds with the owner key xored by the round index. */
 static void pdfcDecryptO(const uint8_t *ok, size_t okLen, const uint8_t *o,
                          size_t oLen, int r, uint8_t *out) {
+  /* lot 378: same clamp, ki[16] below is filled on okLen bytes */
+  if (okLen > 16) okLen = 16;
   if (r == 2) {
     rc4Crypt(ok, okLen, o, oLen, out);
     return;
@@ -1610,7 +1616,9 @@ PDFC_EXPORT int pdfc_u_2a(const uint8_t pw32[32], const uint8_t *id0,
                           int r, uint8_t out[32], size_t *outLen) {
   try {
 
-    if (!pw32 || !id0 || !key || !out || !outLen || keyLen == 0) return -1; /* lot 375: keyLen 0 is a SIGFPE in the RC4 KSA */
+    if (!pw32 || !id0 || !key || !out || !outLen) return -1;
+    /* lot 375: keyLen 0 is a SIGFPE in the RC4 KSA; lot 378: keyLen > 16 would overflow ki[16] in pdfcU2a */
+    if (keyLen == 0 || keyLen > 16) return -1;
     pdfcU2a(pw32, id0, id0Len, key, keyLen, r, out, outLen);
     return 0;
 
@@ -1636,7 +1644,9 @@ PDFC_EXPORT int pdfc_decrypt_o(const uint8_t *ok, size_t okLen,
                                uint8_t *out, size_t outCap) {
   try {
 
-    if (!ok || !o || !out || okLen == 0) return -1; /* lot 375: okLen 0 is a SIGFPE in the RC4 KSA */
+    if (!ok || !o || !out) return -1;
+    /* lot 375: okLen 0 is a SIGFPE in the RC4 KSA; lot 378: okLen > 16 would overflow ki[16] in pdfcDecryptO */
+    if (okLen == 0 || okLen > 16) return -1;
     if (outCap < oLen) return -1;
     pdfcDecryptO(ok, okLen, o, oLen, r, out);
     return 0;
