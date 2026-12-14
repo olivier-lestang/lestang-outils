@@ -9,7 +9,10 @@
    the frames between the moves. The drag starts at the center
    of the box of the word: the edge reads the glyphs it finds,
    the assert walks the words the drag crossed, never the
-   letters the start edge kept.
+   letters the start edge kept. The platform override rides
+   per test and unsets before the invariant of the binding, the
+   double tap of the stand-in holds the single taps of the
+   blank: every tap pumps past its window before its assert.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart'
@@ -89,12 +92,21 @@ Future<void> _drag(WidgetTester tester, Offset from,
   await tester.pumpAndSettle();
 }
 
+/* The double tap of the stand-in holds the single taps: the
+   arena answers after its window, every tap pumps past it */
+Future<void> _tap(WidgetTester tester, Offset at) async {
+  await tester.tapAt(at, kind: PointerDeviceKind.mouse);
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  setUpAll(() {
+  /* the invariant of the binding wants every debug variable
+     unset after each test: the override rides per test and
+     drops before the verification */
+  setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-  });
-  tearDownAll(() {
-    debugDefaultTargetPlatformOverride = null;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
   });
 
   testWidgets('the bare layer answers the mouse drag',
@@ -151,17 +163,14 @@ void main() {
     await tester.pumpAndSettle();
     /* the tap on the blank falls through the gate of the words:
        the marks overlay keeps its tap */
-    await tester.tapAt(const Offset(60, 60),
-        kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
+    await _tap(tester, const Offset(60, 60));
     expect(markTaps, hasLength(1),
         reason: 'the blank of the page answers the marks, '
             'taps: $markTaps');
     /* the tap on a word claims the layer: the marks never see
        it, the drag from the word sweeps the text */
     final word = tester.getCenter(find.text('Facture'));
-    await tester.tapAt(word, kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
+    await _tap(tester, word);
     expect(markTaps, hasLength(1),
         reason: 'the words claim their boxes, the marks keep '
             'the blank, taps: $markTaps');
@@ -187,8 +196,7 @@ void main() {
     /* the mark of the reader covers the word: its tap answers
        the mark, the drag never sweeps the text under it */
     final word = tester.getCenter(find.text('Facture'));
-    await tester.tapAt(word, kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
+    await _tap(tester, word);
     expect(markTaps, hasLength(1),
         reason: 'the mark answers before the word it covers, '
             'taps: $markTaps');
@@ -236,8 +244,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     final word = tester.getCenter(find.text('Facture'));
-    await tester.tapAt(word, kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
+    await _tap(tester, word);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
