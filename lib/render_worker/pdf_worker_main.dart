@@ -62,7 +62,9 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
         cryptReportOf,
         parseEncrypt,
         fileKeyOf,
-        decryptPdfBytes;
+        decryptPdfBytes,
+        cryptDebugCompare,
+        cryptDebugLog;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
@@ -195,6 +197,20 @@ Future<void> runPdfWorker(List<String> args) async {
   }
 
   wlog('worker up token=$token');
+  /* lot 404: in a DEBUG build the cipher pass confronts the two copies it
+     can produce ( the C++ core of the runner and the Dart twin ) and logs
+     the first offset that differs. The lot 391 compared the REFUSALS
+     alone: a file the core cleared with its own reading ( a row of the
+     fresh table pointing elsewhere, a stream taken for metadata ) went out
+     unseen and the twin's suite never saw it. A release build leaves the
+     flag false and pays no second pass. */
+  var cryptDebugBuild = false;
+  assert(() {
+    cryptDebugBuild = true;
+    return true;
+  }());
+  cryptDebugCompare = cryptDebugBuild;
+  cryptDebugLog = cryptDebugBuild ? wlog : null;
   /* lot 206dixseptier: the init of pdfium rides the log too, a hang
      or a throw of the native loader reads here */
   await pdfrxFlutterInitialize();
