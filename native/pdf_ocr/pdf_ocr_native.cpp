@@ -417,7 +417,7 @@ int pdfo_prep_det(const unsigned char* rgb, int w, int h,
   const int pW = (rw + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
   const int pH = (rh + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
   if (pw) *pw = pW;
-  if (ph) *pH = pH;
+  if (ph) *ph = pH;
   if (ratio) *ratio = r;
   const int need = 3 * pW * pH;
   if (!out) return need;

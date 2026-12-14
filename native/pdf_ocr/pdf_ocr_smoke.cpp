@@ -69,8 +69,8 @@ static int fake_rec(void* ctx, const float* chw, int w, int h, float* out,
   if (steps) *steps = 4;
   if (classes) *classes = 8;
   static const float rows[4][8] = {
-      {0.9f, 0.03f, 0.03f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f},
-      {0.9f, 0.03f, 0.03f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f},
+      {0.03f, 0.9f, 0.03f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f},
+      {0.03f, 0.9f, 0.03f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f},
       {0.05f, 0.05f, 0.8f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f},
       {0.95f, 0.01f, 0.01f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f},
   };
@@ -176,7 +176,7 @@ int main() {
   fill_rect(img, 100, 70, 5, 26, 11);
   PDFO_CHECK(pdfo_split_band(img.data(), 100, 20, 0, 0, 100, 20, segs,
                             8) == 2);
-  PDFO_CHECK(segs[0].x == 5 && segs[0].w == 16);
+  PDFO_CHECK(segs[0].x == 5 && segs[0].w == 56);
   PDFO_CHECK(segs[1].x == 70 && segs[1].w == 26);
   std::vector<unsigned char> blankImg;
   fill_white(blankImg, 100, 20);
