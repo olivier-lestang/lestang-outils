@@ -189,7 +189,8 @@ void main() {
     expect(text, contains('Lestang'),
         reason: 'the words of the page read $text');
     /* lot 399: the digits of the small line read as digits, not as
-       quotes: the word crops ride their ink band now */
+       quotes: the dictionary strips the yml quotes of its digit
+       entries, the raw parser rode the decode */
     expect(text, contains('001870'),
         reason: 'the digits of the small line read $text '
             'words [$wordDump] det [$detDump]');

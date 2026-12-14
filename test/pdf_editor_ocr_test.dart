@@ -144,6 +144,18 @@ void main() {
     expect(ctcGreedyDecode([1, 4], loadRecDict(yml)), 'a ');
   });
 
+  test('the yml quotes of the dictionary strip from the entries '
+      '( lot 399 )', () {
+    /* the yml quotes its digits and punctuation ( a plain 0
+       reads as a number to YAML ) and doubles the quote inside:
+       the raw parser rode the decode, every digit read wrapped
+       in quotes while the bare letters decoded fine */
+    const yml = "PostProcess:\n  character_dict:\n  - a\n  - '0'\n"
+        "  - '1'\r\n  - ''''\n  - '!'\n  - /\nNext:\n  x: 1";
+    expect(parseOcrYmlDict(yml), ['a', '0', '1', "'", '!', '/']);
+    expect(ctcGreedyDecode([2, 3, 4, 5], loadRecDict(yml)), "01'!");
+  });
+
   test('the engine recognizes a page with a fake runner ( lot 335 )',
       () async {
     /* lot 398: the 64 x 64 page of the lot 335 grew to 960 x 960
