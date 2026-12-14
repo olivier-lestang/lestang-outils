@@ -44,7 +44,7 @@ void main() {
     final rec = await File(ocrBaseRecFile.asset).readAsBytes();
     expect(ocrSha256Of(rec), ocrBaseRecFile.sha256);
     final dict =
-        loadRecDict(await File(ocrBaseDictFile.asset).readAsBytes());
+        loadRecDict(await File(ocrBaseDictFile.asset).readAsString());
     expect(dict.length, ocrBaseDictChars + 1);
     OcrOnnxRunner runner;
     try {
