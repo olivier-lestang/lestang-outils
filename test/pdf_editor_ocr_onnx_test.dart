@@ -42,10 +42,10 @@ img.Image _widePage() {
   final page = img.Image(width: 2480, height: 3508);
   img.fill(page, color: img.ColorRgb8(255, 255, 255));
   img.drawString(page, 'Lestang Outils bonjour le monde',
-      font: img.arial64, x: 140, y: 400, color: img.ColorRgb8(0, 0, 0));
+      font: img.arial48, x: 140, y: 400, color: img.ColorRgb8(0, 0, 0));
   img.drawString(page,
       'Lestang Outils bonjour le monde de la reconnaissance',
-      font: img.arial64, x: 100, y: 900, color: img.ColorRgb8(0, 0, 0));
+      font: img.arial48, x: 100, y: 900, color: img.ColorRgb8(0, 0, 0));
   img.drawString(page, 'facture 368 19 001870 du 12/01/2019',
       font: img.arial48, x: 100, y: 1400, color: img.ColorRgb8(0, 0, 0));
   return page;
