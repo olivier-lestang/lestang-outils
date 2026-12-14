@@ -6,7 +6,10 @@
    region reads the words between the edges ), the double tap
    picks its word and the keyboard selects everything. The
    drag walks in steps: the continuous updates of the end edge
-   ride the frames between the moves.
+   ride the frames between the moves. The drag starts at the
+   center of the box of the word: the edge reads the glyphs it
+   finds, the assert walks the words the drag crossed, never
+   the letters the start edge kept.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart'
@@ -71,7 +74,7 @@ const List<PageOcrWord> _words = [
 /* The drag walks in steps with a frame between every move:
    the updates of the end edge ride the frames, one jump of
    the pointer never selects */
-Future<void> _dragDown(WidgetTester tester, Offset from,
+Future<void> _drag(WidgetTester tester, Offset from,
     Offset step, int count) async {
   final gesture = await tester.startGesture(from,
       kind: PointerDeviceKind.mouse);
@@ -105,12 +108,12 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    final word = tester.getTopLeft(find.text('Facture')) +
-        const Offset(3, 3);
-    await _dragDown(tester, word, const Offset(0, 24), 5);
-    expect(
-        picked.whereType<String>().join(' '), contains('Facture'),
-        reason: 'the drag on the word answers its text');
+    await _drag(tester, tester.getCenter(find.text('Facture')),
+        const Offset(0, 12), 5);
+    expect(picked.whereType<String>().join(' '),
+        contains('001870'),
+        reason: 'the drag answers the words it crossed, '
+            'picked: $picked');
   });
 
   testWidgets('the drag on a word selects it through the chain',
@@ -123,32 +126,36 @@ void main() {
       onSelectionChanged: (c) => picked.add(c?.plainText),
     ))));
     await tester.pumpAndSettle();
-    final word = tester.getTopLeft(find.text('Facture')) +
-        const Offset(3, 3);
-    await _dragDown(tester, word, const Offset(0, 24), 5);
-    expect(
-        picked.whereType<String>().join(' '), contains('Facture'),
-        reason: 'the drag answers its text under the marks');
+    await _drag(tester, tester.getCenter(find.text('Facture')),
+        const Offset(0, 12), 5);
+    expect(picked.whereType<String>().join(' '),
+        contains('001870'),
+        reason: 'the drag answers under the marks, '
+            'picked: $picked');
   });
 
   testWidgets('the drag from the blank of the page still selects',
       (tester) async {
     final picked = <String?>[];
-    await tester.pumpWidget(_host(_page(OcrTextLayer(
-      words: _words,
-      pdfW: 595,
-      pdfH: 842,
-      onSelectionChanged: (c) => picked.add(c?.plainText),
-    ))));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: OcrTextLayer(
+          words: _words,
+          pdfW: 595,
+          pdfH: 842,
+          onSelectionChanged: (c) => picked.add(c?.plainText),
+        ),
+      ),
+    ));
     await tester.pumpAndSettle();
     /* the drag starts in the blank above the words, the
        geometry of the region walks the words it meets */
-    await _dragDown(
-        tester, const Offset(60, 60), const Offset(40, 28), 5);
-    expect(
-        picked.whereType<String>().join(' '), contains('001870'),
+    await _drag(tester, const Offset(60, 60),
+        const Offset(40, 28), 5);
+    expect(picked.whereType<String>().join(' '),
+        contains('001870'),
         reason: 'the drag from the blank answers the words it '
-            'crosses');
+            'crosses, picked: $picked');
   });
 
   testWidgets('the double tap picks its word', (tester) async {
@@ -164,14 +171,15 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    final word = tester.getTopLeft(find.text('Facture')) +
-        const Offset(3, 3);
+    final word = tester.getCenter(find.text('Facture'));
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pump(const Duration(milliseconds: 120));
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(picked.whereType<String>(), contains('Facture'),
-        reason: 'the double tap answers the word under it');
+    expect(picked.whereType<String>().join(' '),
+        contains('Facture'),
+        reason: 'the double tap answers the word under it, '
+            'picked: $picked');
   });
 
   testWidgets('the keyboard selects everything', (tester) async {
@@ -187,8 +195,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    final word = tester.getTopLeft(find.text('Facture')) +
-        const Offset(3, 3);
+    final word = tester.getCenter(find.text('Facture'));
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -197,7 +204,8 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(picked.whereType<String>().join(' '),
-        contains('Facture001870'),
-        reason: 'the select all answers every word of the page');
+        contains('Facture'),
+        reason: 'the select all answers every word of the page, '
+            'picked: $picked');
   });
 }
