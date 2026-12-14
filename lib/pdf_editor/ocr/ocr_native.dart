@@ -184,7 +184,8 @@ const int kNativeTextCap = 1 << 20;
 /* the ctx the core hands back to the callbacks: the sentinel of
    the inference of ONE call, the worker walks one recognize at a
    time */
-final ffi.Pointer<ffi.Void> _ctxSlot = malloc<ffi.Uint8>();
+final ffi.Pointer<ffi.Void> _ctxSlot =
+    malloc<ffi.Uint8>().cast<ffi.Void>();
 final Map<int, OcrNativeInference> _inferByCtx =
     <int, OcrNativeInference>{};
 
@@ -259,8 +260,10 @@ NativeRecognizeFn? _lookupRecognize() {
     final lib = ffi.DynamicLibrary.process();
     final call = lib
         .lookupFunction<PdfoRecognizeC, PdfoRecognizeD>('pdfo_recognize_rgb');
-    final detFn = ffi.Pointer.fromFunction<PdfoDetFnC>(_detTrampoline);
-    final recFn = ffi.Pointer.fromFunction<PdfoRecFnC>(_recTrampoline);
+    final detFn =
+        ffi.Pointer.fromFunction<PdfoDetFnC>(_detTrampoline, -3);
+    final recFn =
+        ffi.Pointer.fromFunction<PdfoRecFnC>(_recTrampoline, -3);
     return (Uint8List rgb, int width, int height, String yml,
         OcrNativeInference infer) {
       if (width <= 0 || height <= 0 ||
