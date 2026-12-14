@@ -25,6 +25,7 @@ import 'package:image/image.dart' show decodeJpg;
 import 'ocr_assets.dart';
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
+import 'ocr_native.dart' show nativeRecognizeWords;
 import 'ocr_onnx.dart';
 import 'ocr_worker_protocol.dart';
 
@@ -124,7 +125,8 @@ Future<void> runOcrWorker(List<String> args) async {
       wlog('engine refused: $engineError');
       return {'ok': false, 'error': engineError!};
     }
-    final dict = loadRecDict(utf8.decode(yml));
+    final ymlText = utf8.decode(yml);
+    final dict = loadRecDict(ymlText);
     final dictChars = pack?.dictChars ?? ocrBaseDictChars;
     if (dict.length != dictChars + 1) {
       engineError = 'the dictionary answers ${dict.length} '
@@ -132,10 +134,16 @@ Future<void> runOcrWorker(List<String> args) async {
       wlog('engine refused: $engineError');
       return {'ok': false, 'error': engineError!};
     }
+    if (nativeRecognizeWords() == null) {
+      engineError = 'the native OCR core never resolved, the runner '
+          'of the desktop links it';
+      wlog('engine refused: $engineError');
+      return {'ok': false, 'error': engineError!};
+    }
     try {
       final runner = OcrOnnxRunner.open(
           detModel: det, recModel: rec, recClasses: dict.length + 1);
-      engine = OcrEngine(runner: runner, dict: dict);
+      engine = OcrEngine(infer: runner, yml: ymlText);
     } catch (e) {
       /* the onnxruntime that never opens answers here, the
          message rides the error of the start */

@@ -12,7 +12,12 @@ add_executable(${BINARY_NAME}
   # lot 367: the native cryptography of the crypt panel ( MD5,
   # SHA-2, RC4, AES-CBC ), linked into the runner and resolved by Dart
   # on DynamicLibrary.process()
-  "${CMAKE_SOURCE_DIR}/../../native/pdf_crypt/pdf_crypt_native.cpp"
+  # lot 403: the crypt line of the lot 367 pointed one folder
+  # too high ( ../../native ), the linux runner never built, the
+  # windows twin always carried the right ../native
+  "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
+  # lot 403: the native OCR core, same walk as the crypt
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_native.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

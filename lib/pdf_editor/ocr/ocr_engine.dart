@@ -1,30 +1,35 @@
-/* Lot 335: the OCR engine of the editor, the pure Dart pipeline
-   around the two PP-OCRv6 small models: the detection feeds the
-   boxes, the recognition feeds the CTC decode. The model runner
-   ( the ONNX runtime ) lands with the lot 335b, until then the
-   engine answers modelsReady false and never fakes a word.
+/* Lot 403: the OCR engine of the editor. The pipeline of the
+   lots 335-399 ( the det prep, the det post, the band splitter,
+   the rec prep, the argmax, the CTC greedy decode ) lives in the
+   C++ core of the lot 402 now: the engine hands the page, the
+   yml dictionary and the inference callbacks to the FFI binding
+   of ocr_native.dart, the pure Dart twins and their tests are
+   gone, the native smoke of the CI audits every piece.
    SPDX-License-Identifier: MIT. */
-import 'dart:typed_data';
+import 'dart:typed_data' show Uint8List;
 
-import 'package:image/image.dart';
+import 'package:image/image.dart' show Image;
 
-import 'ocr_ctc.dart';
-import 'ocr_det_post.dart';
-import 'ocr_image_prep.dart';
+import 'ocr_native.dart';
 
-/// The logits of one recognition batch, row major
-/// [steps][classes].
-typedef RecLogits = ({Float32List data, int steps, int classes});
+/// One detected text box, in the coordinates of the page.
+class DetBox {
+  DetBox(this.x, this.y, this.w, this.h, this.score);
 
-/// The two models behind one interface: the lot 335b injects the
-/// ONNX runtime, the tests inject a fake.
-abstract class OcrModelRunner {
-  /// The probability map of the detection model, row major
-  /// [h][w] with the geometry of [input].
-  Future<Float32List> runDet(PrepInput input);
+  /// The left edge.
+  final int x;
 
-  /// The logits of the recognition model over the crop of [input].
-  Future<RecLogits> runRec(PrepInput input);
+  /// The top edge.
+  final int y;
+
+  /// The width.
+  final int w;
+
+  /// The height.
+  final int h;
+
+  /// The mean confidence of the words of the box.
+  final double score;
 }
 
 /// One recognized word, its box in the coordinates of the page.
@@ -34,8 +39,7 @@ class OcrWord {
   /// The decoded text.
   final String text;
 
-  /// The mean confidence of the steps ( probabilities or
-  /// logits, the stepConfidence of the lot 397 ).
+  /// The mean confidence of the steps.
   final double score;
 
   /// The box in the original page coordinates.
@@ -46,78 +50,57 @@ class OcrWord {
 class OcrPageResult {
   OcrPageResult({required this.modelsReady, required this.words});
 
-  /// False until the models and the dictionary are bundled.
+  /// True once the core answered, false never: the engine builds
+  /// only when the native core resolves.
   final bool modelsReady;
 
   /// The recognized words, reading order.
   final List<OcrWord> words;
 }
 
-/// The pipeline: prep, detection, boxes, crops, recognition, CTC.
+/// The OCR of one page: the pixels and the yml walk the native
+/// core, the onnxruntime answers its two callbacks.
 class OcrEngine {
-  OcrEngine({this.runner, this.dict});
+  OcrEngine({required this.infer, required this.yml});
 
-  /// The model runner, null until the lot 335b.
-  final OcrModelRunner? runner;
+  /// The synchronous inference of the two models.
+  final OcrNativeInference infer;
 
-  /// The character dictionary, null until the lot 335b.
-  final List<String>? dict;
+  /// The yml config of the recognition model, the dictionary the
+  /// core decodes with.
+  final String yml;
 
-  /// True when the runner and the dictionary both answer.
-  bool get modelsReady =>
-      runner != null && dict != null && dict!.isNotEmpty;
+  /// True when the native core of the runner resolves.
+  bool get coreReady => nativeRecognizeWords() != null;
 
-  /// Recognizes the text of one page image.
-  Future<OcrPageResult> recognize(Image page) async {
-    final r = runner;
-    final d = dict;
-    if (r == null || d == null || d.isEmpty) {
-      return OcrPageResult(modelsReady: false, words: const []);
+  /// Recognizes the text of one page image. Throws when the
+  /// native core never resolved: the worker refuses its build
+  /// first, a silent empty page never walks.
+  Future<OcrPageResult> recognize(Image page) {
+    final native = nativeRecognizeWords();
+    if (native == null) {
+      throw StateError('the native OCR core never resolved, the '
+          'runner of the desktop links it');
     }
-    final det = prepDetInput(page);
-    final prob = await r.runDet(det);
-    final boxes = boxesFromProbMap(prob, det.width, det.height);
-    final words = <OcrWord>[];
-    for (final b in boxes) {
-      final ox = (b.x / det.ratio).round();
-      final oy = (b.y / det.ratio).round();
-      final ow = (b.w / det.ratio).round();
-      final oh = (b.h / det.ratio).round();
-      /* lot 398: the band the detector marks covers the core of
-         the glyphs, the unclip of a wide box grows the height
-         barely ( the CI measured a 39 px crop for 48 px glyphs ):
-         without a margin the recognition reads half letters and
-         decodes charpie. The crop grows by 40 % of the band
-         height above and below, 30 % on the sides */
-      final padY = (oh * 0.4).round();
-      final padX = (oh * 0.3).round();
-      final px = ox - padX;
-      final py = oy - padY;
-      final crop =
-          cropRect(page, px, py, ow + 2 * padX, oh + 2 * padY);
-      /* lot 398: the head only knows the ratio of its training
-         ( 320 over 48 ): the crop answers its words and every
-         word walks the head at its native ratio */
-      for (final seg in splitCropWords(crop)) {
-        final rec = prepRecInput(seg.image);
-        final logits = await r.runRec(rec);
-        final idx =
-            argmaxPerStep(logits.data, logits.steps, logits.classes);
-        final text = ctcGreedyDecode(idx, d);
-        if (text.isEmpty) continue;
-        var sum = 0.0;
-        for (var s = 0; s < logits.steps; s++) {
-          final row = Float32List.sublistView(
-              logits.data, s * logits.classes, (s + 1) * logits.classes);
-          sum += stepConfidence(row, logits.classes);
-        }
-        words.add(OcrWord(
-            text,
-            sum / logits.steps,
-            DetBox(px + seg.x, py + seg.y, seg.image.width, seg.image.height,
-                b.score)));
+    final w = page.width;
+    final h = page.height;
+    final rgb = Uint8List(w * h * 3);
+    var i = 0;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final p = page.getPixel(x, y);
+        rgb[i++] = p.r.toInt();
+        rgb[i++] = p.g.toInt();
+        rgb[i++] = p.b.toInt();
       }
     }
-    return OcrPageResult(modelsReady: true, words: words);
+    final words = native(rgb, w, h, yml, infer);
+    return Future.value(OcrPageResult(
+        modelsReady: true,
+        words: [
+          for (final nw in words)
+            OcrWord(nw.text, nw.score,
+                DetBox(nw.x, nw.y, nw.w, nw.h, nw.score)),
+        ]));
   }
 }
