@@ -226,3 +226,68 @@ List<int> ocrPagesToWalk(List<bool> sel, int currentPage) {
   if (out.isNotEmpty) return out;
   return <int>[currentPage < 1 ? 1 : currentPage];
 }
+
+/// One OCR word placed on its page: the text the recognition
+/// read, its box in the points of the page ( lot 400 ).
+class PageOcrWord {
+  const PageOcrWord(this.text, this.x, this.y, this.w, this.h);
+
+  /// The NFC composed text of the word.
+  final String text;
+
+  /// The left edge of the box, in points of the page.
+  final double x;
+
+  /// The top edge of the box, in points of the page.
+  final double y;
+
+  /// The width of the box, in points of the page.
+  final double w;
+
+  /// The height of the box, in points of the page.
+  final double h;
+}
+
+/// Maps one word read on a render of [pxPerPt] pixels per point
+/// back to the points of its page, its text folded by the NFC
+/// composition ( pure, the tests walk it ).
+PageOcrWord ocrWordToPage(OcrWorkerWord w, double pxPerPt) =>
+    PageOcrWord(nfcCompose(w.text), w.x / pxPerPt, w.y / pxPerPt,
+        w.w / pxPerPt, w.h / pxPerPt);
+
+/// One word of the selectable layer of a page: the page word and
+/// the box it rides in the pixels of the view ( lot 400 ).
+class OcrLayerWord {
+  const OcrLayerWord(this.word, this.left, this.top, this.width,
+      this.height, this.fontSize);
+
+  final PageOcrWord word;
+
+  /// The box of the word, in pixels of the page view.
+  final double left;
+  final double top;
+  final double width;
+  final double height;
+
+  /// The size of the invisible glyphs, the height of the
+  /// printed line they answer.
+  final double fontSize;
+}
+
+/// Places the words of a page in the box of its view: the boxes
+/// of the points scale to the pixels of the view, an empty page
+/// or an empty box answers nothing ( pure, the tests walk it ).
+List<OcrLayerWord> ocrLayerPositions(List<PageOcrWord> words,
+    double boxW, double boxH, double pdfW, double pdfH) {
+  if (words.isEmpty || pdfW <= 0 || pdfH <= 0 || boxW <= 0 ||
+      boxH <= 0) {
+    return const [];
+  }
+  final sx = boxW / pdfW;
+  final sy = boxH / pdfH;
+  return [
+    for (final w in words)
+      OcrLayerWord(w, w.x * sx, w.y * sy, w.w * sx, w.h * sy,
+          w.h * sy * 0.72)
+  ];
+}
