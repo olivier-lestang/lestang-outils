@@ -44,6 +44,12 @@ img.Image _widePage() {
   img.drawString(page,
       'Lestang Outils bonjour le monde de la reconnaissance',
       font: img.arial48, x: 100, y: 700, color: img.ColorRgb8(0, 0, 0));
+  /* lot 399: a small line with digits, the geometry of a real scan
+     ( ~24 px glyphs on the 216 dpi page ): the engine crop used to
+     dilute them to ~22 px of the 48 px frame and the head read the
+     digits as quotes */
+  img.drawString(page, 'facture 368 19 001870 du 12/01/2019',
+      font: img.arial24, x: 100, y: 1100, color: img.ColorRgb8(0, 0, 0));
   return page;
 }
 
@@ -183,6 +189,10 @@ void main() {
         reason: 'words [$wordDump] det [$detDump]');
     expect(text, contains('Lestang'),
         reason: 'the words of the page read $text');
+    /* lot 399: the digits of the small line read as digits, not as
+       quotes: the word crops ride their ink band now */
+    expect(text, contains('001870'),
+        reason: 'the digits of the small line read $text');
     /* the two long lines answer their words, not two charpie
        crops: the first draft fed the whole ~1400 px line to the
        head and the CI read "uu mmmmmmm" of clean arial glyphs */

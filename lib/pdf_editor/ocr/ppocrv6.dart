@@ -69,6 +69,13 @@ const ppocrv6RecGapRatio = 0.18;
 /// bound: the JPEG noise of a gap between two words stays above.
 const ppocrv6RecInkThreshold = 160;
 
+/// The margin kept around the ink band when a word crop is cut on
+/// its glyphs, this ratio of the band height. The lot 399: the engine
+/// crop used to ride the whole det band plus 40 %, the glyphs of a
+/// real scan landed at ~23 px of the 48 px frame and the digits read
+/// as quotes; cut on the ink, they fill ~36 px of the frame.
+const ppocrv6RecInkMarginRatio = 0.15;
+
 /// The ImageNet statistics both models expect, applied in the
 /// BGR order of the DecodeImage of the yml configs ( the first
 /// channel reads the blue plane ).

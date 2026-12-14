@@ -209,6 +209,11 @@ void main() {
     expect(words.length, 2);
     expect(words[0].x, 10);
     expect(words[0].image.width, 51);
+    /* lot 399: the word rides its ink band ( 21 px ) plus the margin
+       ceil(21 * 0.15) = 4 on each side: 29 px tall, y = 16, not the
+       60 px of the engine crop */
+    expect(words[0].y, 16);
+    expect(words[0].image.height, 29);
     expect(words[1].x, 120);
     expect(words[1].image.width, 51);
   });
@@ -235,5 +240,21 @@ void main() {
     final white = img.Image(width: 100, height: 60);
     img.fill(white, color: img.ColorRgb8(255, 255, 255));
     expect(splitCropWords(white), isEmpty);
+  });
+
+  test('a word crop rides its ink band plus the margin, not the whole '
+      'crop ( lot 399 )', () {
+    final crop = img.Image(width: 200, height: 60);
+    img.fill(crop, color: img.ColorRgb8(255, 255, 255));
+    for (var x = 10; x <= 60; x++) {
+      for (var y = 20; y <= 40; y++) {
+        crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+      }
+    }
+    final words = splitCropWords(crop);
+    expect(words.length, 1);
+    expect(words[0].image.width, 51);
+    expect(words[0].y, 16);
+    expect(words[0].image.height, 29);
   });
 }
