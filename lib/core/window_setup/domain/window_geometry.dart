@@ -130,3 +130,11 @@ SavedWindowGeometry? decodeWindowGeometry(String? text) {
   return SavedWindowGeometry(
       Rect.fromLTWH(v[0], v[1], v[2], v[3]), flag);
 }
+
+/// The plain shape a maximized session keeps as its base: the shape
+/// the user left before the maximize. A missing text, or a text that
+/// already walks maximized, answers null ( lot 394 ): the maximized
+/// rect used to become the base itself, a shape the restore of the
+/// next boot gave back instead of the plain window of the user.
+Rect? windowPlainBase(SavedWindowGeometry? prev) =>
+    prev == null || prev.maximized ? null : prev.rect;

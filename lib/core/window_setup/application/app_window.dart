@@ -17,6 +17,7 @@ import 'package:screen_retriever/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
 
+import '../../design_log.dart';
 import '../domain/window_geometry.dart';
 
 /// The key of the saved geometry in the preferences of the app.
@@ -92,6 +93,19 @@ Future<void> prepareAppWindow({required String title}) async {
     useSaved = fits && windowReachable(saved.rect, areas);
   }
   final restored = useSaved ? saved : null;
+  /* lot 394: the boot tells what the stored text answered, the
+     report of a window smaller than the one the user left reads
+     here: the saved rect, the one kept, the template, the areas */
+  designDebugLog('window boot: saved ' +
+      (saved == null
+          ? 'none'
+          : saved.rect.toString() + (saved.maximized ? ' max' : ' plain')) +
+      ', kept ' +
+      (restored == null ? 'none' : restored.rect.toString()) +
+      ', template ' +
+      size.toString() +
+      ', areas ' +
+      areas.length.toString());
   final options = WindowOptions(
       /* the native title of the window: without it the runner shows
          the name of the generated project, the MaterialApp title
@@ -152,6 +166,12 @@ class _WindowGuard {
          plain shape at once, and the place of the next session
          keeps the shape the user left before the full screen */
       if (await windowManager.isFullScreen()) return;
+      /* lot 394: a minimized window reports the wild place of the
+         task bar ( the -32000 of Windows ), the net used to clamp
+         that place and store it: the next boot read a text no title
+         band could reach, fell back to the template, and the window
+         appeared smaller than the one the user had left */
+      if (await windowManager.isMinimized()) return;
       final areas = await _workAreas();
       final pos = await windowManager.getPosition();
       final size = await windowManager.getSize();
@@ -178,9 +198,12 @@ class _WindowGuard {
       String text;
       if (maximized) {
         final prefs = await SharedPreferences.getInstance();
-        final prev =
-            decodeWindowGeometry(prefs.getString(kWindowGeometryPrefKey));
-        final base = prev != null && !prev.maximized ? prev.rect : rect;
+        final base = windowPlainBase(
+            decodeWindowGeometry(prefs.getString(kWindowGeometryPrefKey)));
+        /* lot 394: a session that never left a plain shape keeps
+           the stored text as it is, the maximized rect of the
+           moment never becomes the shape of the next boot */
+        if (base == null) return;
         text = encodeWindowGeometry(base, maximized: true);
       } else {
         text = encodeWindowGeometry(rect, maximized: false);
