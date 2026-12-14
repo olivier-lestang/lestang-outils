@@ -10,9 +10,12 @@
    of the box of the word: the edge reads the glyphs it finds,
    the assert walks the words the drag crossed, never the
    letters the start edge kept. The platform override rides
-   per test and unsets before the invariant of the binding, the
-   double tap of the stand-in holds the single taps of the
-   blank: every tap pumps past its window before its assert.
+   inside the body of every test: the postTest of the binding
+   registers its teardown before the body runs and the teardowns
+   answer in the reverse order, an override dropped by the
+   setUp lands after the invariant. The double tap of the
+   stand-in holds the single taps of the blank: every tap pumps
+   past its window before its assert.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart'
@@ -100,17 +103,19 @@ Future<void> _tap(WidgetTester tester, Offset at) async {
   await tester.pumpAndSettle();
 }
 
-void main() {
-  /* the invariant of the binding wants every debug variable
-     unset after each test: the override rides per test and
-     drops before the verification */
-  setUp(() {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-  });
+/* The invariant of the binding wants every debug variable
+   unset when the test ends: the override rides inside the
+   body, its teardown registers after the postTest of the
+   binding and answers before it */
+void _platformWindows() {
+  debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+  addTearDown(() => debugDefaultTargetPlatformOverride = null);
+}
 
+void main() {
   testWidgets('the bare layer answers the mouse drag',
       (tester) async {
+    _platformWindows();
     final picked = <String?>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -133,6 +138,7 @@ void main() {
 
   testWidgets('the drag on a word selects it through the chain',
       (tester) async {
+    _platformWindows();
     final picked = <String?>[];
     final markTaps = <Offset>[];
     await tester.pumpWidget(_host(_page(OcrTextLayer(
@@ -152,6 +158,7 @@ void main() {
 
   testWidgets('the blank of the page answers the marks',
       (tester) async {
+    _platformWindows();
     final picked = <String?>[];
     final markTaps = <Offset>[];
     await tester.pumpWidget(_host(_page(OcrTextLayer(
@@ -183,6 +190,7 @@ void main() {
 
   testWidgets('a word under a mark answers the mark',
       (tester) async {
+    _platformWindows();
     final picked = <String?>[];
     final markTaps = <Offset>[];
     await tester.pumpWidget(_host(_page(OcrTextLayer(
@@ -207,6 +215,7 @@ void main() {
   });
 
   testWidgets('the double tap picks its word', (tester) async {
+    _platformWindows();
     final picked = <String?>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -231,6 +240,7 @@ void main() {
   });
 
   testWidgets('the keyboard selects everything', (tester) async {
+    _platformWindows();
     final picked = <String?>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
