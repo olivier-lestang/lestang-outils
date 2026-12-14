@@ -32,6 +32,21 @@ img.Image _textPage() {
   return page;
 }
 
+/* lot 398: an A4 at 216 dpi, the geometry of the real scans: the
+   prep folds it to 1120 x 1568 ( the old bound of 960 starved
+   the detector ) and the long line walks the recognition head
+   past the old 320 bound, the squashed crops read charpie */
+img.Image _widePage() {
+  final page = img.Image(width: 1785, height: 2526);
+  img.fill(page, color: img.ColorRgb8(255, 255, 255));
+  img.drawString(page, 'Lestang Outils bonjour le monde',
+      font: img.arial48, x: 140, y: 300, color: img.ColorRgb8(0, 0, 0));
+  img.drawString(page,
+      'Lestang Outils bonjour le monde de la reconnaissance',
+      font: img.arial48, x: 100, y: 700, color: img.ColorRgb8(0, 0, 0));
+  return page;
+}
+
 void main() {
   test('the pinned models run on the onnxruntime ( lot 338 )',
       () async {
@@ -103,5 +118,47 @@ void main() {
     }
     expect(best, greaterThan(0.5),
         reason: 'the best word of the page scores $best only');
+  });
+
+  test('the A4 at 216 dpi walks the 1568 bound and the long line '
+      'keeps its width ( lot 398 )', () async {
+    final det = await File(ocrDetFile.asset).readAsBytes();
+    final rec = await File(ocrBaseRecFile.asset).readAsBytes();
+    final dict =
+        loadRecDict(await File(ocrBaseDictFile.asset).readAsString());
+    OcrOnnxRunner runner;
+    try {
+      runner = OcrOnnxRunner.open(
+          detModel: det, recModel: rec, recClasses: ocrBaseDictChars + 2);
+    } catch (e) {
+      fail('the onnxruntime never opened or the models never loaded '
+          '( $e )');
+    }
+    addTearDown(runner.close);
+    final page = _widePage();
+    final prep = prepDetInput(page);
+    /* the page folds to 1120 x 1568: the pinned export must take
+       the geometry, the old smoke never walked past 960 */
+    expect(prep.width, 1120);
+    expect(prep.height, 1568);
+    final engine = OcrEngine(runner: runner, dict: dict);
+    final res = await engine.recognize(page);
+    expect(res.modelsReady, isTrue);
+    expect(res.words, isNotEmpty,
+        reason: 'the detection missed the wide page');
+    final text = res.words.map((w) => w.text).join(' ');
+    expect(text, contains('monde'),
+        reason: 'the words of the page read $text');
+    /* the long line spans ~1400 px of the page: its crop walks the
+       head past the old 320 bound and must read real text at
+       confidence, a squashed crop decodes charpie under the 0.5
+       floor of the lot 397 */
+    final wide = res.words.where((w) => w.box.w > 1000).toList();
+    expect(wide, isNotEmpty,
+        reason: 'the long line never answered a wide box: $text');
+    expect(wide.first.text.length, greaterThan(30),
+        reason: 'the wide crop read ${wide.first.text}');
+    expect(wide.first.score, greaterThan(0.5),
+        reason: 'the wide crop scored ${wide.first.score}');
   });
 }
