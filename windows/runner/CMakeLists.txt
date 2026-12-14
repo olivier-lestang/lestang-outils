@@ -16,6 +16,12 @@ add_executable(${BINARY_NAME} WIN32
   # SHA-2, RC4, AES-CBC ), linked into the runner and resolved by Dart
   # on DynamicLibrary.process()
   "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
+  # lot 403: the native OCR core ( the det prep, the det post, the
+  # band splitter, the rec prep, the argmax, the CTC decode ),
+  # linked into the runner and resolved by Dart on
+  # DynamicLibrary.process(), the onnxruntime rides the two
+  # callbacks the core calls mid-pipeline
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_native.cpp"
   # lot 281: the jump list of the taskbar, the Windows door of
   # the lestang/taskbar channel
   "taskbar_jump.cpp"

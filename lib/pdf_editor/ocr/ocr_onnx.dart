@@ -5,16 +5,18 @@
    recognition head picks its ctc output by name and its classes
    must answer the dictionary: the blank + the characters + the
    space. The worker process of the next lots keeps this runner to
-   itself, one thread and no network. SPDX-License-Identifier: MIT. */
+   itself, one thread and no network. Lot 403: the sessions answer
+   the synchronous inference of the native core, the Dart pipeline
+   is gone. SPDX-License-Identifier: MIT. */
 import 'dart:typed_data' show Float32List, Uint8List;
 
-import 'ocr_engine.dart';
-import 'ocr_image_prep.dart';
+import 'ocr_native.dart';
 import 'ocr_ort.dart';
 
-/// The OcrModelRunner of a machine with the onnxruntime: the tests
-/// of the lot 338 exercise it, the worker of the next lots owns it.
-class OcrOnnxRunner implements OcrModelRunner {
+/// The OcrNativeInference of a machine with the onnxruntime ( lot
+/// 403 ): the native core calls the sessions through its two
+/// callbacks, the worker owns the runner.
+class OcrOnnxRunner implements OcrNativeInference {
   OcrOnnxRunner._(this._ort, this._det, this._rec, this._detHead,
       this._recHead, this._recClasses);
 
@@ -68,26 +70,23 @@ class OcrOnnxRunner implements OcrModelRunner {
   }
 
   @override
-  Future<Float32List> runDet(PrepInput input) async {
-    final out = _det.run(
-        input.data, [1, 3, input.height, input.width], [_detHead]);
+  Float32List detSync(Float32List chw, int w, int h) {
+    final out = _det.run(chw, [1, 3, h, w], [_detHead]);
     final dims = out[0].dims;
     if (dims.length != 4 ||
         dims[0] != 1 ||
         dims[1] != 1 ||
-        dims[2] != input.height ||
-        dims[3] != input.width) {
+        dims[2] != h ||
+        dims[3] != w) {
       throw StateError('the detection map answers ${dims.join(' x ')}, '
-          'the input wanted 1 x 1 x ${input.height} x '
-          '${input.width}');
+          'the input wanted 1 x 1 x $h x $w');
     }
     return out[0].data;
   }
 
   @override
-  Future<RecLogits> runRec(PrepInput input) async {
-    final out = _rec.run(
-        input.data, [1, 3, input.height, input.width], [_recHead]);
+  RecOut recSync(Float32List chw, int w, int h) {
+    final out = _rec.run(chw, [1, 3, h, w], [_recHead]);
     final dims = out[0].dims;
     int steps, classes;
     if (dims.length == 3) {
