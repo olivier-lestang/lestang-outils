@@ -4,7 +4,8 @@
    marks overlay ride above the words, the selection still
    answers. The drag starts on a word and in the blank of the
    page: the geometry of the region reads the words between
-   the edges wherever the drag begins.
+   the edges wherever the drag begins. The bare test walks
+   the layer alone: it tells which link of the chain fails.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart'
@@ -72,6 +73,33 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  testWidgets('the bare layer answers the mouse drag',
+      (tester) async {
+    final picked = <String?>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: OcrTextLayer(
+          words: _words,
+          pdfW: 595,
+          pdfH: 842,
+          onSelectionChanged: (c) => picked.add(c?.plainText),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Facture')),
+        kind: PointerDeviceKind.mouse);
+    await gesture.moveBy(const Offset(0, 60));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(
+        picked.whereType<String>().any((t) => t.contains('Facture')),
+        isTrue,
+        reason: 'bare: the drag on the word answers its text, '
+            'picked: $picked');
+  });
+
   testWidgets('the mouse drag on a word selects it through the chain',
       (tester) async {
     final picked = <String?>[];
@@ -91,7 +119,8 @@ void main() {
     expect(
         picked.whereType<String>().any((t) => t.contains('Facture')),
         isTrue,
-        reason: 'the drag on the word answers its text');
+        reason: 'chain: the drag on the word answers its text, '
+            'picked: $picked');
   });
 
   testWidgets('the drag from the blank of the page still selects',
@@ -114,6 +143,7 @@ void main() {
     expect(
         picked.whereType<String>().any((t) => t.contains('001870')),
         isTrue,
-        reason: 'the drag from the blank answers the words it crosses');
+        reason: 'blank: the drag from the blank answers the words '
+            'it crosses, picked: $picked');
   });
 }
