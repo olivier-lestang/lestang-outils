@@ -49,6 +49,48 @@ typedef _AesD = int Function(ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Uint8>);
 
+/* lot 389: the buffers of ONE FFI call, taken here and released by
+   [free]. The closures below used to malloc their buffers BEFORE the
+   try that frees them: an OutOfMemoryError on the second allocation
+   leaked the first one for the life of the process ( a huge /Length
+   turns the allocation of a stream buffer into exactly that case on a
+   memory-tight target ). Every allocation now rides inside the try and
+   a failure frees the head of the list. */
+class _FfiBuffers {
+  final List<ffi.Pointer<ffi.Void>> _taken = <ffi.Pointer<ffi.Void>>[];
+
+  ffi.Pointer<ffi.Uint8> bytes(int n) {
+    final p = malloc<ffi.Uint8>(n > 0 ? n : 1);
+    _taken.add(p.cast<ffi.Void>());
+    return p;
+  }
+
+  ffi.Pointer<ffi.Pointer<ffi.Uint8>> outBytes() {
+    final p = malloc<ffi.Pointer<ffi.Uint8>>();
+    _taken.add(p.cast<ffi.Void>());
+    return p;
+  }
+
+  ffi.Pointer<ffi.UintPtr> outSize() {
+    final p = malloc<ffi.UintPtr>();
+    _taken.add(p.cast<ffi.Void>());
+    return p;
+  }
+
+  ffi.Pointer<ffi.Int32> outInt() {
+    final p = malloc<ffi.Int32>();
+    _taken.add(p.cast<ffi.Void>());
+    return p;
+  }
+
+  void free() {
+    for (final p in _taken) {
+      malloc.free(p);
+    }
+    _taken.clear();
+  }
+}
+
 /// Resolves the C++ core on the process library. Null when the
 /// symbols are absent: the pure Dart twins then answer.
 CryptPrimitives? nativeCryptPrimitives() {
@@ -88,16 +130,16 @@ class _NativeCryptPrimitives implements CryptPrimitives {
 
   static Uint8List _hash(_HashD f, List<int> data, int outLen) {
     final n = data.length;
-    final inP = malloc<ffi.Uint8>(n == 0 ? 1 : n);
-    final outP = malloc<ffi.Uint8>(outLen);
+    final bufs = _FfiBuffers();
     try {
+      final inP = bufs.bytes(n);
+      final outP = bufs.bytes(outLen);
       inP.asTypedList(n).setAll(0, data);
       final rc = f(inP, n, outP);
       if (rc != 0) throw StateError('pdfc hash failed (rc=$rc)');
       return Uint8List.fromList(outP.asTypedList(outLen));
     } finally {
-      malloc.free(inP);
-      malloc.free(outP);
+      bufs.free();
     }
   }
 
@@ -118,19 +160,18 @@ class _NativeCryptPrimitives implements CryptPrimitives {
     /* lot 375: an empty key refuses like the pure twin ( the C++ export answers -1 on keylen 0, a SIGFPE otherwise ) */
     if (key.isEmpty) return Uint8List(data.length);
     final n = data.length;
-    final keyP = malloc<ffi.Uint8>(key.length);
-    final inP = malloc<ffi.Uint8>(n == 0 ? 1 : n);
-    final outP = malloc<ffi.Uint8>(n == 0 ? 1 : n);
+    final bufs = _FfiBuffers();
     try {
+      final keyP = bufs.bytes(key.length);
+      final inP = bufs.bytes(n);
+      final outP = bufs.bytes(n);
       keyP.asTypedList(key.length).setAll(0, key);
       inP.asTypedList(n).setAll(0, data);
       final rc = _rc4(keyP, key.length, inP, n, outP);
       if (rc != 0) throw StateError('pdfc rc4 failed (rc=$rc)');
       return Uint8List.fromList(outP.asTypedList(n));
     } finally {
-      malloc.free(keyP);
-      malloc.free(inP);
-      malloc.free(outP);
+      bufs.free();
     }
   }
 
@@ -140,11 +181,12 @@ class _NativeCryptPrimitives implements CryptPrimitives {
       throw ArgumentError('AES-CBC data must be a multiple of 16 bytes');
     }
     final n = data.length;
-    final keyP = malloc<ffi.Uint8>(key.length);
-    final ivP = malloc<ffi.Uint8>(16);
-    final inP = malloc<ffi.Uint8>(n == 0 ? 1 : n);
-    final outP = malloc<ffi.Uint8>(n == 0 ? 1 : n);
+    final bufs = _FfiBuffers();
     try {
+      final keyP = bufs.bytes(key.length);
+      final ivP = bufs.bytes(16);
+      final inP = bufs.bytes(n);
+      final outP = bufs.bytes(n);
       keyP.asTypedList(key.length).setAll(0, key);
       ivP.asTypedList(16).setAll(0, iv);
       inP.asTypedList(n).setAll(0, data);
@@ -152,10 +194,7 @@ class _NativeCryptPrimitives implements CryptPrimitives {
       if (rc != 0) throw StateError('pdfc aes failed (rc=$rc)');
       return Uint8List.fromList(outP.asTypedList(n));
     } finally {
-      malloc.free(keyP);
-      malloc.free(ivP);
-      malloc.free(inP);
-      malloc.free(outP);
+      bufs.free();
     }
   }
 
@@ -214,12 +253,13 @@ PdfcDecryptFn? nativeDecryptPdf() {
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
     return (int scheme, int lengthBytes, bool encryptMetadata,
         Uint8List fileKey, Uint8List bytes) {
-      final fkP = malloc<ffi.Uint8>(fileKey.length);
-      final inP = malloc<ffi.Uint8>(bytes.length);
-      final outP = malloc<ffi.Pointer<ffi.Uint8>>();
-      final lenP = malloc<ffi.UintPtr>();
-      final clearP = malloc<ffi.Int32>();
+      final bufs = _FfiBuffers();
       try {
+        final fkP = bufs.bytes(fileKey.length);
+        final inP = bufs.bytes(bytes.length);
+        final outP = bufs.outBytes();
+        final lenP = bufs.outSize();
+        final clearP = bufs.outInt();
         fkP.asTypedList(fileKey.length).setAll(0, fileKey);
         inP.asTypedList(bytes.length).setAll(0, bytes);
         final rc = call(
@@ -236,11 +276,7 @@ PdfcDecryptFn? nativeDecryptPdf() {
           free(p.cast<ffi.Void>());
         }
       } finally {
-        malloc.free(fkP);
-        malloc.free(inP);
-        malloc.free(outP);
-        malloc.free(lenP);
-        malloc.free(clearP);
+        bufs.free();
       }
     };
   } catch (_) {
@@ -274,11 +310,12 @@ Uint8List Function(Uint8List pw, Uint8List salt8, Uint8List udata)?
     final lib = ffi.DynamicLibrary.process();
     final call = lib.lookupFunction<_Hash2bC, _Hash2bD>('pdfc_hash_2b');
     return (Uint8List pw, Uint8List salt8, Uint8List udata) {
-      final pwP = malloc<ffi.Uint8>(pw.isEmpty ? 1 : pw.length);
-      final saltP = malloc<ffi.Uint8>(8);
-      final uP = malloc<ffi.Uint8>(udata.isEmpty ? 1 : udata.length);
-      final outP = malloc<ffi.Uint8>(32);
+      final bufs = _FfiBuffers();
       try {
+        final pwP = bufs.bytes(pw.length);
+        final saltP = bufs.bytes(8);
+        final uP = bufs.bytes(udata.length);
+        final outP = bufs.bytes(32);
         pwP.asTypedList(pw.length).setAll(0, pw);
         saltP.asTypedList(8).setAll(0, salt8);
         uP.asTypedList(udata.length).setAll(0, udata);
@@ -286,10 +323,7 @@ Uint8List Function(Uint8List pw, Uint8List salt8, Uint8List udata)?
         if (rc != 0) throw StateError('pdfc_hash_2b refused');
         return Uint8List.fromList(outP.asTypedList(32));
       } finally {
-        malloc.free(pwP);
-        malloc.free(saltP);
-        malloc.free(uP);
-        malloc.free(outP);
+        bufs.free();
       }
     };
   } catch (_) {
@@ -351,22 +385,23 @@ CheckPasswordFn? nativeCheckPassword() {
     return (int scheme, int r, int lengthBytes, int p, bool encryptMetadata,
         Uint8List u, Uint8List o, Uint8List ue, Uint8List oe, Uint8List id0,
         Uint8List pw) {
-      ffi.Pointer<ffi.Uint8> put(List<int> b) {
-        final q = malloc<ffi.Uint8>(b.isEmpty ? 1 : b.length);
-        q.asTypedList(b.length).setAll(0, b);
-        return q;
-      }
-      final uP = put(u);
-      final oP = put(o);
-      final ueP = put(ue);
-      final oeP = put(oe);
-      final id0P = put(id0);
-      final pwP = put(pw);
-      final userP = malloc<ffi.Int32>();
-      final ownerP = malloc<ffi.Int32>();
-      final fkP = malloc<ffi.Uint8>(32);
-      final fkLenP = malloc<ffi.UintPtr>();
+      final bufs = _FfiBuffers();
       try {
+        ffi.Pointer<ffi.Uint8> put(List<int> b) {
+          final q = bufs.bytes(b.length);
+          q.asTypedList(b.length).setAll(0, b);
+          return q;
+        }
+        final uP = put(u);
+        final oP = put(o);
+        final ueP = put(ue);
+        final oeP = put(oe);
+        final id0P = put(id0);
+        final pwP = put(pw);
+        final userP = bufs.outInt();
+        final ownerP = bufs.outInt();
+        final fkP = bufs.bytes(32);
+        final fkLenP = bufs.outSize();
         /* lot 382: the capacity of the file key buffer rides in the
            call like the other exports ( the core refuses a buffer that
            cannot hold the 32 bytes of an AES-256 key ) */
@@ -381,12 +416,7 @@ CheckPasswordFn? nativeCheckPassword() {
           fileKey: n == 0 ? null : Uint8List.fromList(fkP.asTypedList(n)),
         );
       } finally {
-        for (final q in [uP, oP, ueP, oeP, id0P, pwP, fkP]) {
-          malloc.free(q);
-        }
-        malloc.free(userP);
-        malloc.free(ownerP);
-        malloc.free(fkLenP);
+        bufs.free();
       }
     };
   } catch (_) {
@@ -418,10 +448,11 @@ Uint8List? Function(int scheme, int lengthBytes, Uint8List fileKey,
       /* lot 382: the core refuses an empty or oversized file key,
          never let malloc( 0 ) reach asTypedList here */
       if (fileKey.isEmpty || fileKey.length > 32) return null;
-      final fkP = malloc<ffi.Uint8>(fileKey.length);
-      final outP = malloc<ffi.Uint8>(32);
-      final lenP = malloc<ffi.UintPtr>();
+      final bufs = _FfiBuffers();
       try {
+        final fkP = bufs.bytes(fileKey.length);
+        final outP = bufs.bytes(32);
+        final lenP = bufs.outSize();
         fkP.asTypedList(fileKey.length).setAll(0, fileKey);
         lenP.value = 0;
         final rc = call(scheme, lengthBytes, fkP, fileKey.length, objNum,
@@ -431,9 +462,7 @@ Uint8List? Function(int scheme, int lengthBytes, Uint8List fileKey,
         if (n == 0 || n > 32) return null;
         return Uint8List.fromList(outP.asTypedList(n));
       } finally {
-        malloc.free(fkP);
-        malloc.free(outP);
-        malloc.free(lenP);
+        bufs.free();
       }
     };
   } catch (_) {
@@ -459,11 +488,12 @@ Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
         lib.lookupFunction<_DecStreamC, _DecStreamD>('pdfc_decrypt_stream');
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
     return (int scheme, Uint8List key, Uint8List raw) {
-      final keyP = malloc<ffi.Uint8>(key.length);
-      final inP = malloc<ffi.Uint8>(raw.isEmpty ? 1 : raw.length);
-      final outP = malloc<ffi.Pointer<ffi.Uint8>>();
-      final lenP = malloc<ffi.UintPtr>();
+      final bufs = _FfiBuffers();
       try {
+        final keyP = bufs.bytes(key.length);
+        final inP = bufs.bytes(raw.length);
+        final outP = bufs.outBytes();
+        final lenP = bufs.outSize();
         keyP.asTypedList(key.length).setAll(0, key);
         inP.asTypedList(raw.length).setAll(0, raw);
         final rc =
@@ -478,10 +508,7 @@ Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
           free(p.cast<ffi.Void>());
         }
       } finally {
-        malloc.free(keyP);
-        malloc.free(inP);
-        malloc.free(outP);
-        malloc.free(lenP);
+        bufs.free();
       }
     };
   } catch (_) {
@@ -516,12 +543,13 @@ DecStreamAutoResult? Function(int scheme, int lengthBytes, Uint8List fileKey,
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
     return (int scheme, int lengthBytes, Uint8List fileKey, int objNum,
         int genNum, Uint8List raw) {
-      final fkP = malloc<ffi.Uint8>(fileKey.length);
-      final inP = malloc<ffi.Uint8>(raw.isEmpty ? 1 : raw.length);
-      final outP = malloc<ffi.Pointer<ffi.Uint8>>();
-      final lenP = malloc<ffi.UintPtr>();
-      final fbP = malloc<ffi.Int32>();
+      final bufs = _FfiBuffers();
       try {
+        final fkP = bufs.bytes(fileKey.length);
+        final inP = bufs.bytes(raw.length);
+        final outP = bufs.outBytes();
+        final lenP = bufs.outSize();
+        final fbP = bufs.outInt();
         fkP.asTypedList(fileKey.length).setAll(0, fileKey);
         inP.asTypedList(raw.length).setAll(0, raw);
         final rc = call(scheme, lengthBytes, fkP, fileKey.length, objNum,
@@ -537,11 +565,7 @@ DecStreamAutoResult? Function(int scheme, int lengthBytes, Uint8List fileKey,
           free(p.cast<ffi.Void>());
         }
       } finally {
-        malloc.free(fkP);
-        malloc.free(inP);
-        malloc.free(outP);
-        malloc.free(lenP);
-        malloc.free(fbP);
+        bufs.free();
       }
     };
   } catch (_) {
@@ -566,11 +590,12 @@ typedef _PermsD = int Function(ffi.Pointer<ffi.Uint8>, int,
     final call =
         lib.lookupFunction<_PermsC, _PermsD>('pdfc_decrypt_perms');
     return (Uint8List fileKey, Uint8List perms) {
-      final fkP = malloc<ffi.Uint8>(fileKey.length);
-      final pP = malloc<ffi.Uint8>(perms.isEmpty ? 1 : perms.length);
-      final outP = malloc<ffi.Int32>();
-      final metaP = malloc<ffi.Int32>();
+      final bufs = _FfiBuffers();
       try {
+        final fkP = bufs.bytes(fileKey.length);
+        final pP = bufs.bytes(perms.length);
+        final outP = bufs.outInt();
+        final metaP = bufs.outInt();
         fkP.asTypedList(fileKey.length).setAll(0, fileKey);
         pP.asTypedList(perms.length).setAll(0, perms);
         final rc =
@@ -578,10 +603,7 @@ typedef _PermsD = int Function(ffi.Pointer<ffi.Uint8>, int,
         if (rc != 0) return null;
         return (p: outP.value, encryptMetadata: metaP.value != 0);
       } finally {
-        malloc.free(fkP);
-        malloc.free(pP);
-        malloc.free(outP);
-        malloc.free(metaP);
+        bufs.free();
       }
     };
   } catch (_) {

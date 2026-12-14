@@ -403,12 +403,21 @@ List<(int, int)> _streamRegions(String raw) {
         contentEnd = cand;
       } else {
         final w = raw.indexOf('endstream', a);
-        if (w < 0) break;
+        if (w < 0) {
+          /* lot 389: without its endstream the stream runs to the end of
+             the file; registering it keeps the structural scans out of
+             the binary that follows instead of leaving them free */
+          regs.add((a, raw.length));
+          break;
+        }
         contentEnd = w;
       }
     } else {
       final w = raw.indexOf('endstream', a);
-      if (w < 0) break;
+      if (w < 0) {
+        regs.add((a, raw.length));
+        break;
+      }
       contentEnd = w;
     }
     regs.add((a, contentEnd));
@@ -620,6 +629,10 @@ DecryptedPdf decryptPdfBytesDart(
         /* a real keyword whose /Length lies: fall back on endstream */
         final word = raw.indexOf('endstream', a);
         if (word < 0) {
+          /* lot 389: the rest of the file still holds this stream's
+             CIPHERTEXT; copying it and answering a clear pass handed
+             the reader a file full of garbage */
+          allClear = false;
           out.write(_blankEncryptSeg(raw.substring(pos)));
           pos = raw.length;
           break;
@@ -630,6 +643,8 @@ DecryptedPdf decryptPdfBytesDart(
       /* a real stream whose /Length is indirect: kept as it lies */
       final word = raw.indexOf('endstream', a);
       if (word < 0) {
+        /* lot 389: the same ciphertext left behind as above */
+        allClear = false;
         out.write(_blankEncryptSeg(raw.substring(pos)));
         pos = raw.length;
         break;
@@ -723,9 +738,13 @@ DecryptedPdf decryptPdfBytesDart(
     return DecryptedPdf(bytes, allStreamsClear: false);
   }
   var text = out.toString();
-  /* the AES streams shrank: the objects moved, append a fresh xref */
-  final totalDelta = replacements.fold<int>(0, (s, r) => s + r.$3);
-  if (totalDelta != 0) {
+  /* lot 389: the criterion is 'an object moved', not 'the deltas do not
+     cancel'. The sum is the wrong question: a copy whose tokens grew
+     while its contents shrank by the same amount adds to 0, every offset
+     past the first replacement then points elsewhere, and the copy goes
+     out without a table. */
+  final moved = replacements.any((r) => r.$3 != 0);
+  if (moved) {
     /* lot 372: null = absurd /Size, the pass vetoes itself */
     final fresh = _appendFreshXref(raw, text, replacements, regions);
     if (fresh == null) {

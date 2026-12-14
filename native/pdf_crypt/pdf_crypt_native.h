@@ -123,7 +123,14 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
    whole-file copy would be inconsistent ), streams routed through
    a /CFM /None or /Identity filter are copied verbatim, and a
    /Length that counts the EOL before endstream is retried without
-   it. [fileKeyLen] is 1..32 ( lot 379 ). Returns 0 on success, -1 on a
+   it. lot 389: /Length is matched as a whole name, so the /Length1,
+   /Length2 and /Length3 of a Type1 font stream are left alone ( the old
+   scan read '/Length 8 /Length1 50' as 1 and rewrote the font key into
+   '/Length8' ), a stream without its endstream is never claimed clear,
+   and a fresh xref is appended as soon as ONE object moved instead of
+   when the deltas add up to a non-zero total ( two streams of +16 and
+   -16 cancelled and the copy went out without a table ).
+   [fileKeyLen] is 1..32 ( lot 379 ). Returns 0 on success, -1 on a
    bad argument. */
 PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
                                  const uint8_t *fileKey, size_t fileKeyLen,
@@ -209,7 +216,16 @@ PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
    1 = the bytes refuse, -1 = bad argument. [keyLen] is 1..32 ( 5..16
    RC4, 16/32 AES ); beyond it the export answers -1 ( lot 379 ). The
    AES-GCM scheme ( 8 ) reads IV 12 || ciphertext || tag 16 and answers
-   1 when the tag does not authenticate ( lot 382 ). */
+   1 when the tag does not authenticate ( lot 382 ).
+   lot 389, the limits of that AES-GCM: the IV is EXACTLY 12 bytes
+   ( J0 = IV || 0x00000001, the only length the PDF crypt filter writes;
+   the 8 byte construction of SP 800-38D is not implemented and such a
+   stream is refused, never decrypted under a wrong J0 ), the counter
+   starts at 2 on 32 bits so a stream past 2^32 - 2 blocks ( about
+   64 GiB ) would repeat the keystream, a size the 2 GiB /Length cap of
+   a PDF rules out, and there is NO associated data: the tag
+   authenticates the ciphertext alone, which is what a producer
+   writes. */
 PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
                                     size_t keyLen, const uint8_t *raw,
                                     size_t n, uint8_t **outBuf,
