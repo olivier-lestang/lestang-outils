@@ -95,7 +95,7 @@ void main() {
           argmaxPerStep(logits.data, logits.steps, logits.classes),
           dict);
       walk.write(' [${box.x},${box.y} ${box.w}x${box.h} '
-          '${box.score.toStringAsFixed(2)} "' + t + ']');
+          '${box.score.toStringAsFixed(2)} "$t]');
       if (text.isEmpty) text = t;
     }
     expect(text, isNotEmpty,
