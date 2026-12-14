@@ -100,8 +100,18 @@ void main() {
     /* the arial glyphs are real text: the decode answers words */
     final idx = argmaxPerStep(logits.data, logits.steps, logits.classes);
     final text = ctcGreedyDecode(idx, dict);
-    expect(text, isNotEmpty,
-        reason: 'the recognition head decoded nothing of the crop');
+    /* lot 398: the failure dumps the geometry the CI saw, the
+       annotations are the only readable channel of the runner */
+    final detDump = boxes
+        .map((b) =>
+            '${b.x},${b.y} ${b.w}x${b.h} s${b.score.toStringAsFixed(2)}')
+        .join(' | ');
+    expect(
+        text,
+        isNotEmpty,
+        reason: 'prep ${prep.width}x${prep.height} crop '
+            '${crop.width}x${crop.height} rec ${recIn.width}x'
+            '${recIn.height} boxes [$detDump] decoded "$text"');
     /* the engine end to end on the real models */
     final engine = OcrEngine(runner: runner, dict: dict);
     final res = await engine.recognize(page);
@@ -141,14 +151,31 @@ void main() {
        the geometry, the old smoke never walked past 960 */
     expect(prep.width, 1120);
     expect(prep.height, 1568);
+    /* lot 398: the det boxes of the folded page, the failure
+       dumps them and every decoded word, the annotations are the
+       only readable channel of the runner */
+    final prob = await runner.runDet(prep);
+    final dets = boxesFromProbMap(prob, prep.width, prep.height);
+    final detDump = dets
+        .take(14)
+        .map((b) =>
+            '${b.x},${b.y} ${b.w}x${b.h} s${b.score.toStringAsFixed(2)}')
+        .join(' | ');
     final engine = OcrEngine(runner: runner, dict: dict);
     final res = await engine.recognize(page);
     expect(res.modelsReady, isTrue);
     expect(res.words, isNotEmpty,
-        reason: 'the detection missed the wide page');
+        reason: 'the detection missed the wide page: [$detDump]');
     final text = res.words.map((w) => w.text).join(' ');
-    expect(text, contains('monde'),
-        reason: 'the words of the page read $text');
+    final wordDump = res.words
+        .map((w) =>
+            '"${w.text}" ${w.box.w}x${w.box.h} +${w.box.x},${w.box.y} '
+            's${w.score.toStringAsFixed(2)}')
+        .join(' | ');
+    expect(
+        text,
+        contains('monde'),
+        reason: 'words [$wordDump] det [$detDump]');
     expect(text, contains('Lestang'),
         reason: 'the words of the page read $text');
     /* the two long lines answer their words, not two charpie
