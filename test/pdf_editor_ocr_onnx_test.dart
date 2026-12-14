@@ -86,12 +86,17 @@ void main() {
     /* the first box maps back to the page, its crop walks the
        recognition head */
     final box = boxes[0];
+    final bx = (box.x / prep.ratio).round();
+    final by = (box.y / prep.ratio).round();
+    final bw = (box.w / prep.ratio).round();
+    final bh = (box.h / prep.ratio).round();
+    /* lot 398: the same margin the engine grows around the band,
+       the raw map box clips the glyphs ( the CI measured 40 px of
+       crop for 48 px glyphs ) and the head reads half letters */
+    final padY = (bh * 0.4).round();
+    final padX = (bh * 0.3).round();
     final crop = cropRect(
-        page,
-        (box.x / prep.ratio).round(),
-        (box.y / prep.ratio).round(),
-        (box.w / prep.ratio).round(),
-        (box.h / prep.ratio).round());
+        page, bx - padX, by - padY, bw + 2 * padX, bh + 2 * padY);
     final recIn = prepRecInput(crop);
     final logits = await runner.runRec(recIn);
     expect(logits.steps, greaterThan(0));

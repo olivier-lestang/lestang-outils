@@ -83,12 +83,21 @@ class OcrEngine {
       final oy = (b.y / det.ratio).round();
       final ow = (b.w / det.ratio).round();
       final oh = (b.h / det.ratio).round();
-      final crop = cropRect(page, ox, oy, ow, oh);
+      /* lot 398: the band the detector marks covers the core of
+         the glyphs, the unclip of a wide box grows the height
+         barely ( the CI measured a 39 px crop for 48 px glyphs ):
+         without a margin the recognition reads half letters and
+         decodes charpie. The crop grows by 40 % of the band
+         height above and below, 30 % on the sides */
+      final padY = (oh * 0.4).round();
+      final padX = (oh * 0.3).round();
+      final px = ox - padX;
+      final py = oy - padY;
+      final crop =
+          cropRect(page, px, py, ow + 2 * padX, oh + 2 * padY);
       /* lot 398: the head only knows the ratio of its training
-         ( 320 over 48 ): the first draft fed the whole wide line
-         and the CI read "uu mmmmmmm" of clean arial glyphs, the
-         crop now answers its words and every word walks the head
-         at its native ratio */
+         ( 320 over 48 ): the crop answers its words and every
+         word walks the head at its native ratio */
       for (final seg in splitCropWords(crop)) {
         final rec = prepRecInput(seg.image);
         final logits = await r.runRec(rec);
@@ -105,7 +114,7 @@ class OcrEngine {
         words.add(OcrWord(
             text,
             sum / logits.steps,
-            DetBox(ox + seg.x, oy, seg.image.width, seg.image.height,
+            DetBox(px + seg.x, py, seg.image.width, seg.image.height,
                 b.score)));
       }
     }

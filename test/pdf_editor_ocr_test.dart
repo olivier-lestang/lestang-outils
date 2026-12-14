@@ -215,9 +215,9 @@ void main() {
         crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
       }
     }
-    /* the letter spacing of the word: 4 px under the 8 px gap
-       bound of a 60 px crop, the word stays whole */
-    for (var x = 90; x <= 93; x++) {
+    /* the letter spacing of the word: 3 px under the 4 px gap
+       bound of its 21 px glyph band, the word stays whole */
+    for (var x = 90; x <= 92; x++) {
       for (var y = 20; y <= 40; y++) {
         crop.setPixel(x, y, img.ColorRgb8(255, 255, 255));
       }

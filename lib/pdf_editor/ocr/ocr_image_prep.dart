@@ -126,11 +126,11 @@ class CropWord {
 
 /// Splits [crop] at the white gaps between the words: the column
 /// profile of the ink, the gaps wider than [gapRatio] of the
-/// height of the crop cut, every word answers its image and its
-/// place. A crop without a gap answers one word, a white crop
-/// answers none. The lot 398: the recognition head only knows
-/// the ratio of its training ( 320 over 48 ), a whole line fed
-/// wide read charpie on the CI.
+/// height of the GLYPH BAND of the crop cut, every word answers
+/// its image and its place. A crop without a gap answers one
+/// word, a white crop answers none. The lot 398: the recognition
+/// head only knows the ratio of its training ( 320 over 48 ), a
+/// whole line fed wide read charpie on the CI.
 List<CropWord> splitCropWords(Image crop,
     {double gapRatio = ppocrv6RecGapRatio,
     int inkThreshold = ppocrv6RecInkThreshold}) {
@@ -138,18 +138,26 @@ List<CropWord> splitCropWords(Image crop,
   final h = crop.height;
   if (w <= 0 || h <= 0) return const [];
   final ink = Uint8List(w);
-  for (var x = 0; x < w; x++) {
-    for (var y = 0; y < h; y++) {
+  var inkTop = -1;
+  var inkBottom = -1;
+  for (var y = 0; y < h; y++) {
+    var rowInk = false;
+    for (var x = 0; x < w; x++) {
       final p = crop.getPixel(x, y);
       if (p.r < inkThreshold ||
           p.g < inkThreshold ||
           p.b < inkThreshold) {
         ink[x] = 1;
-        break;
+        rowInk = true;
       }
     }
+    if (rowInk) {
+      if (inkTop < 0) inkTop = y;
+      inkBottom = y;
+    }
   }
-  var gap = (h * gapRatio).ceil();
+  if (inkTop < 0) return const [];
+  var gap = ((inkBottom - inkTop + 1) * gapRatio).ceil();
   if (gap < 1) gap = 1;
   final out = <CropWord>[];
   var start = -1;

@@ -56,11 +56,13 @@ const ppocrv6RecHeight = 48;
 const ppocrv6RecMaxWidth = 320;
 
 /// A white gap cuts the line crop between two words when its
-/// width reaches this ratio of the height of the crop. The crop
-/// wears the unclip margin ( around 1.7 times the line height ):
-/// a word space of a quarter of an em sits above the bound, the
-/// kerning inside a word never reaches it.
-const ppocrv6RecGapRatio = 0.12;
+/// width reaches this ratio of the height of the GLYPH BAND of
+/// the crop ( the inked rows, not the padded height ). The CI
+/// dumps of the lot 398 tuned it: the letter gaps of arial48 at
+/// 48 px reach 8 px, its word space walks at 12, the band
+/// answers 55, the bound lands at 10, the margin holds on both
+/// sides for the body text of the real scans too.
+const ppocrv6RecGapRatio = 0.18;
 
 /// A pixel counts ink when its darkest channel walks under this
 /// bound: the JPEG noise of a gap between two words stays above.
