@@ -430,6 +430,15 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
     _custom = List.of(widget.custom);
   }
 
+  /* the two fields of the custom engine form die with the box, a
+     leaked controller keeps its listeners and its text alive */
+  @override
+  void dispose() {
+    _name.dispose();
+    _url.dispose();
+    super.dispose();
+  }
+
   SearchEngine? _find(String? id) {
     if (id == null) return null;
     for (final m in engines) {
