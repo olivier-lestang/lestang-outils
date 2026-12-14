@@ -7,6 +7,8 @@
    the edges wherever the drag begins.
    SPDX-License-Identifier: MIT. */
 
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
