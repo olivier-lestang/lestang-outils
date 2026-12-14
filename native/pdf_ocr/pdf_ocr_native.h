@@ -1,0 +1,117 @@
+/* Lot 402: the C API of the native OCR core, the contract the
+   Dart worker and the smoke both pin. The core walks the whole
+   pure pipeline of the lots 335-399 ( the det prep, the det
+   post, the band splitter, the rec prep, the argmax, the CTC
+   greedy decode and the yml dictionary ) and the ONNX inference
+   rides the two callbacks: the core answers deterministic fakes
+   in the native smoke, the app injects the onnxruntime sessions.
+   SPDX-License-Identifier: MIT. */
+#ifndef PDF_OCR_NATIVE_H
+#define PDF_OCR_NATIVE_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* One detected text box, in the coordinates of the probability
+   map, grown by the unclip. */
+typedef struct PdfoBox {
+  int x;
+  int y;
+  int w;
+  int h;
+  double score;
+} PdfoBox;
+
+/* One recognized word: the box in the coordinates of the page
+   and the bytes of the text inside the text buffer. */
+typedef struct PdfoWord {
+  int x;
+  int y;
+  int w;
+  int h;
+  double score;
+  int textOff;
+  int textLen;
+} PdfoWord;
+
+/* The detection inference: reads the normalized CHW BGR input
+   ( 3 * w * h floats ), answers the probability map of the SAME
+   w and h, row major. Returns 0 on success. */
+typedef int (*PdfoDetFn)(void* ctx, const float* chw, int w, int h,
+                        float* out, int outCap, int* outW, int* outH);
+
+/* The recognition inference: reads the normalized CHW BGR frame
+   ( 3 * 48 * 320 floats ), answers the logits row major
+   [ steps ][ classes ]. Returns 0 on success. */
+typedef int (*PdfoRecFn)(void* ctx, const float* chw, int w, int h,
+                        float* out, int outCap, int* steps, int* classes);
+
+/* The raw entries of the character_dict section of a PaddleOCR
+   yml config, the trailing space of use_space_char stays out (
+   the decode adds it the way loadRecDict walks ). */
+int pdfo_dict_size(const char* yml);
+int pdfo_dict_entry(const char* yml, int i, char* out, int cap);
+
+/* The greedy CTC decode over the dictionary of the yml: the
+   repeats collapse, the blank ( class 0 ) drops, the class c
+   reads entry c - 1, the trailing space closes the dict, a class
+   out of the dictionary drops. */
+int pdfo_ctc_decode(const int* idx, int n, const char* yml,
+                    char* out, int cap);
+
+/* The confidence of one step of the recognition head: a row of
+   probabilities keeps its max, a row of raw logits reads its
+   softmax ( the double softmax of the lot 397 never rides ). */
+double pdfo_step_confidence(const float* row, int classes);
+
+/* The connected components of the binarized map answer their
+   boxes: threshold, flood fill, per component mean score, the
+   small ones drop, the survivors grow by the unclip and land in
+   reading order. */
+int pdfo_boxes_from_map(const float* map, int mw, int mh,
+                        PdfoBox* out, int cap);
+
+/* Splits a crop at the white gaps between its words: the column
+   profile of the ink, the gaps wider than 18 % of the height of
+   the glyph band cut, the words pack into chunks of bounded
+   aspect. The segments answer their rect in the coordinates of
+   the image, full height of the crop. */
+int pdfo_split_band(const unsigned char* rgb, int w, int h,
+                    int cx, int cy, int cw, int ch,
+                    PdfoBox* segs, int cap);
+
+/* The detection input: the longer side shrinks under 1568 (
+   never grows ), the result pads to a multiple of 32, the
+   normalization walks the ImageNet statistics in the BGR order,
+   the padded pixels stay black. */
+int pdfo_prep_det(const unsigned char* rgb, int w, int h,
+                  float* out, int cap, int* pw, int* ph, double* ratio);
+
+/* The recognition frame: the chunk lands on the height 48 at
+   its natural ratio ( the width clamps under 320 ), the rest of
+   the frame pads black, same normalization. */
+int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
+                  int cx, int cy, int cw, int ch,
+                  float* out, int cap, int* recW);
+
+/* The whole pipeline: prep, detection, boxes, crops, bands,
+   recognition, CTC. The words answer their boxes in the
+   coordinates of the page and their bytes inside the text
+   buffer. */
+int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
+                       const char* yml,
+                       PdfoDetFn det, void* detCtx,
+                       PdfoRecFn rec, void* recCtx,
+                       PdfoWord* words, int wordsCap,
+                       char* textBuf, int textCap,
+                       int* wordsNeeded, int* textNeeded);
+
+/* Every buffer API walks the same contract: a null buffer
+   answers the needed count ( the query ), a short cap answers
+   -1, a bad argument answers -2, the success answers the count
+   it wrote. */
+#ifdef __cplusplus
+}
+#endif
+#endif
