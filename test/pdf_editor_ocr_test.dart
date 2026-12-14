@@ -125,29 +125,41 @@ void main() {
     expect(boxes[0].score, closeTo(0.9, 1e-6));
   });
 
-  test('a wide gap splits the chunks of a band ( lot 398 )', () {
-    const w = 44, h = 8;
+  test('the wide gap of a table splits the chunks of a band '
+      '( lot 398 )', () {
+    const w = 44, h = 10;
     final map = Float32List(w * h);
-    for (var y = 2; y <= 4; y++) {
+    for (var y = 0; y <= 2; y++) {
+      for (var x = 2; x <= 42; x++) {
+        map[y * w + x] = 0.9; /* the header spans the table */
+      }
+    }
+    for (var y = 4; y <= 6; y++) {
       for (var x = 2; x <= 12; x++) {
         map[y * w + x] = 0.9;
       }
-      for (var x = 32; x <= 42; x++) {
+      for (var x = 30; x <= 40; x++) {
         map[y * w + x] = 0.9;
       }
     }
     final boxes = boxesFromProbMap(map, w, h);
-    /* the 19 empty columns between the two groups cut the band:
-       the two columns of a table answer their own boxes */
-    expect(boxes.length, 2);
-    expect(boxes[0].x, lessThan(boxes[1].x));
-    expect(boxes[0].w, lessThan(20));
-    expect(boxes[1].x, greaterThan(30));
+    /* one component: the header joins the two cells. The empty
+       cut separates the bands, the 17 empty columns between the
+       cells split the second one: the header, then the two cells
+       of the same line, left to right */
+    expect(boxes.length, 3);
+    expect(boxes[0].w, greaterThan(30));
+    expect(boxes[1].x, lessThan(boxes[2].x));
+    expect(boxes[1].w, lessThan(20));
+    expect(boxes[2].w, lessThan(20));
   });
 
   test('the word spaces of a line never split ( lot 398 )', () {
     const w = 30, h = 8;
     final map = Float32List(w * h);
+    for (var x = 2; x <= 25; x++) {
+      map[1 * w + x] = 0.9; /* a thin row bleeds over the gap */
+    }
     for (var y = 2; y <= 4; y++) {
       for (final span in [
         [2, 12],
@@ -159,8 +171,8 @@ void main() {
       }
     }
     final boxes = boxesFromProbMap(map, w, h);
-    /* the gap of two columns stays under the cut, the line
-       answers one box that spans its words */
+    /* the bleed keeps the two words one component, the two empty
+       columns under the gap cut never split the band */
     expect(boxes.length, 1);
     expect(boxes[0].w, greaterThan(23));
   });

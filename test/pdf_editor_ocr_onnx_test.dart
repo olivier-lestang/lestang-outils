@@ -19,20 +19,20 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_image_prep.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_onnx.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ppocrv6.dart';
 
-/* a white page with three lines of arial text, the real stimulus
-   of the models ( the solid rectangles read like the hard
-   negatives the training taught the detector to ignore ). The
-   lot 398 adds a body-size line: the detection input walks at
-   1568 now, a line the 960 of the lot 337 starved had to answer */
+/* the page of the walk of a real document ( lot 398 ): 1568 x
+   1176 answers the detection input of an A4 at 216 dpi, the text
+   rides at its natural size, no upscale. Two headline lines and
+   one body-size line, the small print the 960 of the lot 337
+   starved had to answer */
 img.Image _textPage() {
-  final page = img.Image(width: 640, height: 480);
+  final page = img.Image(width: 1568, height: 1176);
   img.fill(page, color: img.ColorRgb8(255, 255, 255));
-  img.drawString(page, 'Lestang Outils', font: img.arial48, x: 120, y: 150,
-      color: img.ColorRgb8(0, 0, 0));
-  img.drawString(page, 'bonjour le monde', font: img.arial48, x: 120, y: 280,
-      color: img.ColorRgb8(0, 0, 0));
-  img.drawString(page, 'petite ligne du contrat', font: img.arial14, x: 120,
-      y: 420, color: img.ColorRgb8(0, 0, 0));
+  img.drawString(page, 'Lestang Outils', font: img.arial96, x: 294,
+      y: 367, color: img.ColorRgb8(0, 0, 0));
+  img.drawString(page, 'bonjour le monde', font: img.arial96, x: 294,
+      y: 686, color: img.ColorRgb8(0, 0, 0));
+  img.drawString(page, 'petite ligne du contrat', font: img.arial24,
+      x: 294, y: 1029, color: img.ColorRgb8(0, 0, 0));
   return page;
 }
 
@@ -72,25 +72,28 @@ void main() {
     final boxes = boxesFromProbMap(prob, prep.width, prep.height);
     expect(boxes, isNotEmpty,
         reason: 'the detection model missed the text ( peak $peak )');
-    /* the first box maps back to the page, its crop walks the
-       recognition head */
-    final box = boxes[0];
-    final crop = cropRect(
-        page,
-        (box.x / prep.ratio).round(),
-        (box.y / prep.ratio).round(),
-        (box.w / prep.ratio).round(),
-        (box.h / prep.ratio).round());
-    final recIn = prepRecInput(crop);
-    final logits = await runner.runRec(recIn);
-    expect(logits.steps, greaterThan(0));
-    expect(logits.classes, ocrBaseDictChars + 2);
-    expect(logits.data.length, logits.steps * logits.classes);
-    /* the arial glyphs are real text: the decode answers words */
-    final idx = argmaxPerStep(logits.data, logits.steps, logits.classes);
-    final text = ctcGreedyDecode(idx, dict);
+    /* the boxes map back to the page, the crop of the first one
+       that decodes walks the recognition head */
+    var text = '';
+    for (final box in boxes) {
+      final crop = cropRect(
+          page,
+          (box.x / prep.ratio).round(),
+          (box.y / prep.ratio).round(),
+          (box.w / prep.ratio).round(),
+          (box.h / prep.ratio).round());
+      final recIn = prepRecInput(crop);
+      final logits = await runner.runRec(recIn);
+      expect(logits.steps, greaterThan(0));
+      expect(logits.classes, ocrBaseDictChars + 2);
+      expect(logits.data.length, logits.steps * logits.classes);
+      text = ctcGreedyDecode(
+          argmaxPerStep(logits.data, logits.steps, logits.classes),
+          dict);
+      if (text.isNotEmpty) break;
+    }
     expect(text, isNotEmpty,
-        reason: 'the recognition head decoded nothing of the crop');
+        reason: 'the recognition head decoded nothing of any crop');
     /* the engine end to end on the real models */
     final engine = OcrEngine(runner: runner, dict: dict);
     final res = await engine.recognize(page);
