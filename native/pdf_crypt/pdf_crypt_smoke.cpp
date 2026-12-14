@@ -16,6 +16,9 @@
    both sides of the app were regenerated from the same code: the /U and
    /O of algorithm 2.B in AES-128-CBC, and an AES-GCM stream whose
    plaintext the Dart twin also pins. Both come from outside this file.
+   Lot 389 pins the /Length name boundary: the '/Length 8 /Length1 50'
+   dictionary of a Type1 font stream must come back with its three keys
+   intact.
    Answers 0 when every check passes, 1 otherwise.
    SPDX-License-Identifier: MIT. */
 #include <cstdio>
@@ -457,6 +460,58 @@ void testObjectKey() {
   check(n == 32, "an AESV3 object key is 32 bytes");
 }
 
+/* lot 389: '/Length 8 /Length1 50' in one dictionary. The scan used to
+   read the LAST occurrence of the bare text, '/Length1', take its 1 as
+   the stream length, then rewrite that very key: the font dictionary of
+   the copy came back as '/Length8 50'. The three keys must survive, the
+   8 content bytes must come out clear. Before the fix this case fails
+   on both checks. */
+void testLengthNames() {
+  uint8_t fk[16];
+  for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(0x10 + i);
+  uint8_t objKey[32] = {0};
+  size_t kl = 0;
+  if (pdfc_object_key(2, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey,
+                      &kl) != 0) {
+    check(false, "pdfc_object_key returns 0 for RC4-128");
+    return;
+  }
+  const std::string plain = "ABCDEFGH";
+  std::vector<uint8_t> ct(plain.size());
+  if (pdfc_rc4(objKey, kl, (const uint8_t *)plain.data(), plain.size(),
+               ct.data()) != 0) {
+    check(false, "pdfc_rc4 of the synthetic stream returns 0");
+    return;
+  }
+  std::string raw;
+  raw += "%PDF-1.4\n";
+  raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  raw += "3 0 obj\n<< /Length 8 /Length1 50 /Length2 40 /Length3 30"
+         " /Filter /Standard >>\nstream\n";
+  raw.append((const char *)ct.data(), ct.size());
+  raw += "\nendstream\nendobj\n";
+  raw += "trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R >>\n";
+  raw += "startxref\n0\n%%EOF\n";
+
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int clearFlag = 0;
+  const int rc = pdfc_decrypt_pdf(2, 16, 1, fk, sizeof fk,
+                                  (const uint8_t *)raw.data(), raw.size(), &out,
+                                  &outLen, &clearFlag);
+  check(rc == 0, "pdfc_decrypt_pdf returns 0 on a Type1 stream");
+  std::string text;
+  if (out != nullptr) text.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free(out);
+  if (rc != 0) return;
+  check(clearFlag == 1, "the Type1 stream is cleared");
+  check(has(text, "/Length 8 /Length1 50 /Length2 40 /Length3 30"),
+        "the /Length1 /Length2 /Length3 keys survive the pass");
+  check(!has(text, "/Length8"), "no /Length key was renamed");
+  check(has(text, plain), "the 8 content bytes come out clear");
+}
+
 }  // namespace
 
 int main() {
@@ -468,6 +523,7 @@ int main() {
   testHash2bVector();
   testObjectKey();
   testGcm();
+  testLengthNames();
   testWholeFile(false);
   testWholeFile(true);
   if (failures != 0) {

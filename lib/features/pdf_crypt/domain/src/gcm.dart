@@ -4,6 +4,16 @@
    generated per object and a 16 byte tag, no padding, no per-object
    derivation and no associated data. The byte layout of a stream is
    IV ( 12 ) | ciphertext | tag ( 16 ).
+   lot 389, the limits of the mode as this app runs it. The IV is 12
+   bytes and nothing else ( J0 = IV || 0x00000001 ), which is the only
+   length the crypt filter writes: an 8 byte IV would need the GHASH
+   construction of SP 800-38D and is refused here ( null ) instead of
+   decrypted under a wrong J0. The counter starts at 2 and rides on 32
+   bits, so one stream past 2^32 - 2 blocks ( about 64 GiB ) would
+   repeat the keystream, a size no PDF reaches under the 2 GiB /Length
+   cap of the format, so the wrap is documented, not detected. There is
+   no AAD, which is correct: the PDF crypt filter authenticates the
+   ciphertext alone.
    Only the decryption the panel needs is here: the GHASH of NIST
    SP 800-38D ( no AAD, so the length block carries the bit length of
    the ciphertext alone ), the CTR keystream on the AES of aes.dart, and
