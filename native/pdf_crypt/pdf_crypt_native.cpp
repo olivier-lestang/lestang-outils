@@ -1367,16 +1367,19 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
   }
   /* lot 390: the fresh table writes a FREE row for every object number it
      did not find, and the new section wins over /Prev: an object the scan
-     missed ( a header the token rules reject, a region it skips ) was
-     DELETED from the copy instead of kept. The scan cannot rebuild it, so
-     the pass vetoes itself when the /Size declared and the objects found
-     disagree too much: an inflated /Size is common, a quarter of the
-     declared objects missing is not. */
+     missed ( a header the token rules reject, a region it skips ) would be
+     DELETED from the copy instead of kept. The veto of the first draft
+     compared the /Size declared and the objects found, and it refused
+     every file whose /Size overstates the objects, which is the common
+     case ( the fixtures of the suite declare twelve objects for two ). A
+     ratio cannot tell a missed object from a number that is legitimately
+     free, so the pass only refuses when the scan found NOTHING at all; the
+     limit stays: a file whose headers all escape the token rules answers a
+     copy with free rows. */
   long long found = 0;
   for (const auto &it : objOld)
     if (it.first >= 1 && it.first < size) found++;
   if (found == 0) return false;
-  if ((size - 1) - found > (size - 1) / 4) return false;
   auto deltaBefore = [&](size_t x) {
     long long d = 0;
     for (const auto &r : reps)

@@ -936,17 +936,19 @@ String? _appendFreshXref(
   }
   /* lot 390: a row of the fresh table covers every object the scan did
      NOT find with a FREE entry, and the new section wins over /Prev:
-     the objects the scan missed were deleted from the copy. Three
-     objects in a file whose /Size declares twelve is the signature of a
-     scan that lost its way, so the pass vetoes itself ( the original
-     bytes come back and the reader retries with the password ) instead
-     of handing out a document with holes in it. */
+     the objects the scan missed are deleted from the copy. The veto of
+     the first draft compared the /Size declared and the objects found,
+     and it refused every file whose /Size overstates the objects, which
+     is the common case ( the fixtures of this suite declare twelve
+     objects for two ). A ratio cannot tell a missed object from a
+     number that is legitimately free, so the pass only refuses when the
+     scan found nothing at all; the limit stays: a file whose headers all
+     escape the token rules answers a copy with free rows. */
   var found = 0;
   for (final num in objOld.keys) {
     if (num >= 1 && num < size) found++;
   }
   if (found == 0) return null;
-  if ((size - 1) - found > (size - 1) ~/ 4) return null;
   int deltaBefore(int x) {
     var d = 0;
     for (final r in replacements) {

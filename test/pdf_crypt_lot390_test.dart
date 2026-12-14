@@ -2,11 +2,11 @@
    header of the Dart twin ( a '/Producer (12 0 obj)' used to own the
    stream of object 3, the object key came out of object 12 and an RC4
    stream decoded to garbage that no padding test can catch ), the
-   coverage of the fresh xref ( a /Size the scan does not honour used to
-   DELETE objects from the copy ), the RC4 object key bounds of both
-   cores, the /U /O bound and the wipes of the password bytes. The native
-   twin pins the same decoy, the same veto and the same bound in
-   native/pdf_crypt/pdf_crypt_smoke.cpp.
+   coverage of the fresh xref ( a /Size past the objects of the file used
+   to veto every pass: it now keeps every object it found ), the RC4
+   object key bounds of both cores, the /U /O bound and the wipes of the
+   password bytes. The native twin pins the same decoy, the same table
+   and the same bound in native/pdf_crypt/pdf_crypt_smoke.cpp.
    No real password rides here: the file key is a fixed vector.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
@@ -94,7 +94,7 @@ void main() {
     expect(out, contains('(12 0 obj)'));
   });
 
-  test('a /Size the file does not honour vetoes the whole-file pass', () {
+  test('a /Size past the objects of the file keeps every object found', () {
     final e = _aes();
     final fk = _fk(16);
     final iv = Uint8List.fromList(List<int>.generate(16, (int i) => 0xA0 + i));
@@ -104,7 +104,9 @@ void main() {
     final ct = cryptPrimitives.aesCbcEncrypt(objectKeyOfDart(e, fk, 3, 0), iv, padded);
     /* the declared /Length is the ciphertext ( 32 ), the clear text is 8
        bytes: the copy moves, so the fresh table is written, and it
-       declares twelve objects for the three the file carries */
+       declares twelve objects for the three the file carries. The veto
+       of the first draft refused such a file, which is the common case:
+       the three objects found keep a used row. */
     final pdf = StringBuffer()
       ..write('%PDF-1.4\n')
       ..write('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')
@@ -117,10 +119,15 @@ void main() {
       ..write('startxref\n0\n%%EOF\n');
     final bytes = Uint8List.fromList(latin1.encode(pdf.toString()));
     final res = decryptPdfBytesDart(e, fk, bytes);
-    /* the pass vetoes itself instead of writing a table that deletes the
-       nine objects the scan never saw */
-    expect(res.allStreamsClear, isFalse);
-    expect(res.bytes, equals(bytes));
+    final out = latin1.decode(res.bytes);
+    expect(res.allStreamsClear, isTrue);
+    expect(out, isNot(equals(pdf.toString())));
+    /* the fresh table covers the /Size declared, the gaps are free rows */
+    expect(out, contains('xref\n0 12\n'));
+    expect(out, contains('65535 f'));
+    /* the three objects of the file keep a used row */
+    expect(out, contains(' n \n'));
+    expect(out, contains('A' * 8));
   });
 
   test('an RC4 object key stays within 5 and 16 bytes', () {
@@ -143,12 +150,26 @@ void main() {
     expect(validateOwnerPasswordDart(wide, 'x'), isFalse);
   });
 
-  test('the password bytes are zeroed by the check', () {
+  test('a password buffer of the caller survives a check', () {
     final e = _rc4();
     final b = passwordBytesFor(e, 'secret');
     expect(b.any((int v) => v != 0), isTrue);
-    /* the wrong password answers false, the padded bytes leave anyway */
+    /* the check derives its own copies, the buffer of the caller is not
+       one of them: the test of the lot 380 builds an /U from such a
+       buffer and reads it after a check ( the automatic wipe of the
+       first draft zeroed it under its own feet ) */
     expect(validateUserPasswordDart(e, 'secret'), isFalse);
+    expect(b.any((int v) => v != 0), isTrue);
+  });
+
+  test('the wipe covers the buffers of one entry point', () {
+    final e = _rc4();
+    late Uint8List b;
+    withPasswordScope(() {
+      b = passwordBytesFor(e, 'secret');
+      expect(b.any((int v) => v != 0), isTrue);
+    });
+    /* the scope is over: the padded bytes left with it */
     expect(b.every((int v) => v == 0), isTrue);
   });
 

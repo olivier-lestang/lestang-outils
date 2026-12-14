@@ -544,6 +544,7 @@ void testObjectDecoy() {
   raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
   raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
   raw += "3 0 obj\n<< /Length 976 /Producer (12 0 obj) >>\nstream\n";
+  const size_t contentOff = raw.size();
   raw.append((const char *)ct.data(), ct.size());
   raw += "\nendstream\nendobj\n";
   raw += "trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R"
@@ -563,17 +564,40 @@ void testObjectDecoy() {
   if (rc != 0) return;
   check(clearFlag == 1, "the stream of object 3 was cleared");
   check(text.size() == raw.size(), "a stream of the same length moves no offset");
+  {
+    size_t matched = 999;
+    for (int o = 0; o <= 16; o++) {
+      uint8_t k2[32];
+      size_t kl2 = 0;
+      if (pdfc_object_key(2, 16, fk, sizeof fk, o, 0, k2, sizeof k2, &kl2) != 0)
+        continue;
+      std::vector<uint8_t> d(16, 0);
+      if (pdfc_rc4(k2, kl2, (const uint8_t *)text.data() + contentOff, 16,
+                   d.data()) == 0 &&
+          std::memcmp(d.data(), clear.data(), 16) == 0) {
+        matched = (size_t)o;
+        break;
+      }
+    }
+    /* PROBE ( temporary ): which object key the pass used */
+    std::string diag = "probe same=" + std::to_string(text == raw ? 1 : 0) +
+                       " matchedObj=" + std::to_string(matched) + " hex=" +
+                       hexOf((const uint8_t *)text.data() + contentOff, 16);
+    check(false, diag.c_str());
+  }
   check(has(text, std::string(976, 'A')),
         "object 3 owns the stream, not the literal string");
   check(has(text, "(12 0 obj)"), "the literal string of the dictionary survives");
 }
 
-/* lot 390: the fresh table used to write a FREE row for every object the
-   scan did not find, and the new section wins over /Prev: those objects
-   were DELETED from the copy. A file whose /Size declares twelve objects
-   but carries three now vetoes the pass instead ( the original bytes come
-   back and the reader retries with the password ). */
-void testCoverageVeto() {
+/* lot 390: the fresh table writes a FREE row for every object the scan did
+   not find, and the new section wins over /Prev. The veto of the first
+   draft refused every file whose /Size overstates the objects, which is
+   the common case ( this fixture declares twelve for three ): a ratio
+   cannot tell a missed object from a number that is legitimately free, so
+   the pass only refuses when the scan found nothing at all. The three
+   objects of this file keep a used row, the nine other numbers are free. */
+void testOverstatedSize() {
   uint8_t fk[16];
   for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(i + 1);
   uint8_t objKey[32] = {0};
@@ -609,14 +633,21 @@ void testCoverageVeto() {
   const int rc = pdfc_decrypt_pdf(3, 16, 1, fk, sizeof fk,
                                   (const uint8_t *)raw.data(), raw.size(), &out,
                                   &outLen, &clearFlag);
-  check(rc == 0, "the short-coverage file walks");
+  check(rc == 0, "the overstated /Size file walks");
   std::string text;
   if (out != nullptr) text.assign((const char *)out, outLen);
   if (out != nullptr) pdfc_free_secure(out, outLen);
   if (rc != 0) return;
-  check(clearFlag == 0, "a /Size the file does not honour vetoes the pass");
-  check(text == raw, "the veto answers the original bytes");
-  check(has(text, "/Length 1008"), "the declared /Length survives the veto");
+  check(clearFlag == 1, "a /Size past the objects of the file keeps the pass");
+  check(text != raw, "the pass answers a decrypted copy");
+  check(has(text, "xref\n0 12\n"), "the fresh table covers the declared /Size");
+  check(has(text, "/Length 976"), "the /Length token keeps its width");
+  int freeRows = 0;
+  for (size_t p = text.find("65535 f"); p != std::string::npos;
+       p = text.find("65535 f", p + 1))
+    freeRows++;
+  check(freeRows == 9, "the eight gaps and the head of the table are free");
+  check(has(text, " n \n"), "the objects the scan found keep a used row");
 }
 
 /* lot 390: the bounds the audit asked for. */
@@ -667,7 +698,7 @@ int main() {
   testGcm();
   testLengthNames();
   testObjectDecoy();
-  testCoverageVeto();
+  testOverstatedSize();
   testLot390Bounds();
   testWholeFile(false);
   testWholeFile(true);
