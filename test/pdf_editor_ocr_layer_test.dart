@@ -1,8 +1,12 @@
 /* Lot 401: the drag of the mouse walks the words of the OCR
-   layer. One test, four probes: the words registered as
-   selectables ( the MouseRegion of the registration ), the
-   drag, the double tap, the select all of the keyboard. The
-   reason says which probe fails.
+   layer through the chain of the viewer: the wrapper of the
+   page keeps its tap, the translucent gestures of the marks
+   overlay ride above the words, the selection answers on a
+   word and from the blank of the page ( the geometry of the
+   region reads the words between the edges ), the double tap
+   picks its word and the keyboard selects everything. The
+   drag walks in steps: the continuous updates of the end edge
+   ride the frames between the moves.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart'
@@ -16,10 +20,68 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show PageOcrWord;
 import 'package:lestang_outils/pdf_editor/ui/viewer/ocr_text_layer.dart';
 
+/* The stand-in of the marks overlay: the translucent detector
+   of the real overlay, its tap and its double tap, no pan
+   when the select tool walks without a selected mark */
+Widget _marksStandIn() => MouseRegion(
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTapUp: (_) {},
+        onDoubleTap: () {},
+        child: const SizedBox.expand(),
+      ),
+    );
+
+/* The page of the viewer: the wrapper keeps its tap, the
+   bitmap, the OCR layer and the marks overlay ride the stack
+   the screen builds */
+Widget _page(OcrTextLayer layer) => GestureDetector(
+      onTap: () {},
+      child: Container(
+        width: 595 * 1.2,
+        height: 842 * 1.2,
+        decoration: const BoxDecoration(color: Colors.white),
+        child: ClipRect(
+          child: RepaintBoundary(
+            child: Stack(children: [
+              const Positioned.fill(
+                  child: ColoredBox(color: Colors.white)),
+              Positioned.fill(child: layer),
+              Positioned.fill(child: _marksStandIn()),
+            ]),
+          ),
+        ),
+      ),
+    );
+
+Widget _host(Widget page) => MaterialApp(
+      home: Scaffold(
+        body: ListView.builder(
+          itemCount: 1,
+          itemBuilder: (context, i) => Center(child: page),
+        ),
+      ),
+    );
+
 const List<PageOcrWord> _words = [
   PageOcrWord('Facture', 100, 100, 120, 12),
   PageOcrWord('001870', 100, 130, 80, 12),
 ];
+
+/* The drag walks in steps with a frame between every move:
+   the updates of the end edge ride the frames, one jump of
+   the pointer never selects */
+Future<void> _dragDown(WidgetTester tester, Offset from,
+    Offset step, int count) async {
+  final gesture = await tester.startGesture(from,
+      kind: PointerDeviceKind.mouse);
+  for (var i = 0; i < count; i++) {
+    await gesture.moveBy(step);
+    await tester.pump();
+  }
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUpAll(() {
@@ -29,7 +91,7 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('the probes of the selection of the layer',
+  testWidgets('the bare layer answers the mouse drag',
       (tester) async {
     final picked = <String?>[];
     await tester.pumpWidget(MaterialApp(
@@ -43,36 +105,90 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    /* a registered Text wraps itself in a MouseRegion with the
-       beam of the text: its presence tells the words ride the
-       registrar of the region */
-    final registered = find
-        .descendant(
-            of: find.text('Facture'),
-            matching: find.byType(MouseRegion))
-        .evaluate()
-        .isNotEmpty;
-    final word = tester.getCenter(find.text('Facture'));
-    /* the drag */
-    var gesture = await tester.startGesture(word,
-        kind: PointerDeviceKind.mouse);
-    for (var i = 0; i < 5; i++) {
-      await gesture.moveBy(const Offset(0, 12));
-      await tester.pump();
-    }
-    await gesture.up();
+    final word = tester.getTopLeft(find.text('Facture')) +
+        const Offset(3, 3);
+    await _dragDown(tester, word, const Offset(0, 24), 5);
+    expect(
+        picked.whereType<String>().join(' '), contains('Facture'),
+        reason: 'the drag on the word answers its text');
+  });
+
+  testWidgets('the drag on a word selects it through the chain',
+      (tester) async {
+    final picked = <String?>[];
+    await tester.pumpWidget(_host(_page(OcrTextLayer(
+      words: _words,
+      pdfW: 595,
+      pdfH: 842,
+      onSelectionChanged: (c) => picked.add(c?.plainText),
+    ))));
     await tester.pumpAndSettle();
-    final dragged = [...picked];
-    /* the double tap selects the word at its position */
-    picked.clear();
+    final word = tester.getTopLeft(find.text('Facture')) +
+        const Offset(3, 3);
+    await _dragDown(tester, word, const Offset(0, 24), 5);
+    expect(
+        picked.whereType<String>().join(' '), contains('Facture'),
+        reason: 'the drag answers its text under the marks');
+  });
+
+  testWidgets('the drag from the blank of the page still selects',
+      (tester) async {
+    final picked = <String?>[];
+    await tester.pumpWidget(_host(_page(OcrTextLayer(
+      words: _words,
+      pdfW: 595,
+      pdfH: 842,
+      onSelectionChanged: (c) => picked.add(c?.plainText),
+    ))));
+    await tester.pumpAndSettle();
+    /* the drag starts in the blank above the words, the
+       geometry of the region walks the words it meets */
+    await _dragDown(
+        tester, const Offset(60, 60), const Offset(40, 28), 5);
+    expect(
+        picked.whereType<String>().join(' '), contains('001870'),
+        reason: 'the drag from the blank answers the words it '
+            'crosses');
+  });
+
+  testWidgets('the double tap picks its word', (tester) async {
+    final picked = <String?>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: OcrTextLayer(
+          words: _words,
+          pdfW: 595,
+          pdfH: 842,
+          onSelectionChanged: (c) => picked.add(c?.plainText),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final word = tester.getTopLeft(find.text('Facture')) +
+        const Offset(3, 3);
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pump(const Duration(milliseconds: 120));
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    final tapped = [...picked];
-    /* the keyboard selects everything once the region holds the
-       focus */
-    picked.clear();
+    expect(picked.whereType<String>(), contains('Facture'),
+        reason: 'the double tap answers the word under it');
+  });
+
+  testWidgets('the keyboard selects everything', (tester) async {
+    final picked = <String?>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: OcrTextLayer(
+          words: _words,
+          pdfW: 595,
+          pdfH: 842,
+          onSelectionChanged: (c) => picked.add(c?.plainText),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final word = tester.getTopLeft(find.text('Facture')) +
+        const Offset(3, 3);
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -80,9 +196,8 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    final keyed = [...picked];
-    expect(false, isTrue,
-        reason: 'registered: $registered, drag: $dragged, '
-            'double tap: $tapped, ctrl a: $keyed');
+    expect(picked.whereType<String>().join(' '),
+        contains('Facture001870'),
+        reason: 'the select all answers every word of the page');
   });
 }

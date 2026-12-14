@@ -101,13 +101,6 @@ jobs:
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
-      # lot 401: the probes of the layer test answer their own
-      # annotation, the reason of the expect never stays behind the
-      # window of the exception
-      - name: Annotate the probes of the layer test
-        if: always()
-        run: |
-          grep -A4 'registered:' test.txt | head -6 | while IFS= read -r l; do echo "::error ::$l"; done || true
 
   # lot 380: the C++ core was compiled by NO CI ( analyze and test are
   # Dart only ), so a syntax error or a broken vector reached the build
