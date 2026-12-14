@@ -87,8 +87,11 @@ PrepInput prepRecInput(Image crop,
       _clampInt((crop.width * height / crop.height).round(), 1, maxWidth);
   /* lot 392: bilinear, the same resize as the detection input:
      the nearest sheared the glyphs of every scanned crop */
+  /* lot 399: cubic, not bilinear: the crop of a small line can
+     stretch ~2x to the frame, the bilinear blurred the strokes and
+     the head read the gaps between the digits as quote strokes */
   final resized = copyResize(crop,
-      width: w, height: height, interpolation: Interpolation.linear);
+      width: w, height: height, interpolation: Interpolation.cubic);
   /* lot 398: the pinned export answers the frame of its
      training ( the CI read charpie of every crop the head had
      to stretch or squash: "wd" of a clean "Outils" at its

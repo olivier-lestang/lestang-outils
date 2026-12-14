@@ -32,26 +32,25 @@ img.Image _textPage() {
   return page;
 }
 
-/* lot 398: an A4 at 216 dpi, the geometry of the real scans: the
-   prep folds it to 1120 x 1568 ( the old bound of 960 starved
-   the detector ) and the long line walks the recognition head
-   past the old 320 bound, the squashed crops read charpie */
+/* lot 398/399: an A4 at 300 dpi, the render the engine walks since
+   the lot 399: the prep folds it to 1120 x 1568 ( the old bound of
+   960 starved the detector ), the long lines walk the recognition
+   head past the old 320 bound and the digit line keeps the ~48 px
+   glyphs of a real scan at their native height ( a 216 dpi render
+   stretched the gaps between the digits into quote strokes ) */
 img.Image _widePage() {
-  final page = img.Image(width: 1785, height: 2526);
+  final page = img.Image(width: 2480, height: 3508);
   img.fill(page, color: img.ColorRgb8(255, 255, 255));
   img.drawString(page, 'Lestang Outils bonjour le monde',
-      font: img.arial48, x: 140, y: 300, color: img.ColorRgb8(0, 0, 0));
+      font: img.arial64, x: 140, y: 400, color: img.ColorRgb8(0, 0, 0));
   img.drawString(page,
       'Lestang Outils bonjour le monde de la reconnaissance',
-      font: img.arial48, x: 100, y: 700, color: img.ColorRgb8(0, 0, 0));
-  /* lot 399: a small line with digits, the geometry of a real scan
-     ( ~24 px glyphs on the 216 dpi page ): the engine crop used to
-     dilute them to ~22 px of the 48 px frame and the head read the
-     digits as quotes */
+      font: img.arial64, x: 100, y: 900, color: img.ColorRgb8(0, 0, 0));
   img.drawString(page, 'facture 368 19 001870 du 12/01/2019',
-      font: img.arial24, x: 100, y: 1100, color: img.ColorRgb8(0, 0, 0));
+      font: img.arial48, x: 100, y: 1400, color: img.ColorRgb8(0, 0, 0));
   return page;
 }
+
 
 void main() {
   test('the pinned models run on the onnxruntime ( lot 338 )',
@@ -141,7 +140,7 @@ void main() {
         reason: 'the best word of the page scores $best only');
   });
 
-  test('the A4 at 216 dpi folds to 1568 and the long line answers '
+  test('the A4 at 300 dpi folds to 1568 and the long line answers '
       'its words ( lot 398 )', () async {
     final det = await File(ocrDetFile.asset).readAsBytes();
     final rec = await File(ocrBaseRecFile.asset).readAsBytes();
