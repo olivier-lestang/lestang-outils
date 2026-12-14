@@ -138,3 +138,11 @@ SavedWindowGeometry? decodeWindowGeometry(String? text) {
 /// next boot gave back instead of the plain window of the user.
 Rect? windowPlainBase(SavedWindowGeometry? prev) =>
     prev == null || prev.maximized ? null : prev.rect;
+
+/// True when the shape of a saved window can boot and be stored: the
+/// app never shows a window under [kWindowMinSize], so a smaller
+/// shape is the residue of an iconic window ( lot 395: Windows
+/// reports a minimized window as 160 x 28 ) or of a transient read,
+/// never the window the user left.
+bool windowShapeUsable(Rect rect, {Size min = kWindowMinSize}) =>
+    rect.width >= min.width && rect.height >= min.height;

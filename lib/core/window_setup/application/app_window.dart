@@ -90,22 +90,23 @@ Future<void> prepareAppWindow({required String title}) async {
     final wa = areas.first;
     final fits =
         saved.rect.width <= wa.width && saved.rect.height <= wa.height;
-    useSaved = fits && windowReachable(saved.rect, areas);
+    /* lot 395: Windows reports a minimized window as 160 x 28, the
+       net of the lot 323 stored that shape, the boot kept it and the
+       window appeared at its minimum instead of the shape the user
+       had left: a stored shape under the minimum never boots */
+    useSaved = fits &&
+        windowShapeUsable(saved.rect) &&
+        windowReachable(saved.rect, areas);
   }
   final restored = useSaved ? saved : null;
   /* lot 394: the boot tells what the stored text answered, the
      report of a window smaller than the one the user left reads
      here: the saved rect, the one kept, the template, the areas */
-  designDebugLog('window boot: saved ' +
-      (saved == null
-          ? 'none'
-          : saved.rect.toString() + (saved.maximized ? ' max' : ' plain')) +
-      ', kept ' +
-      (restored == null ? 'none' : restored.rect.toString()) +
-      ', template ' +
-      size.toString() +
-      ', areas ' +
-      areas.length.toString());
+  final savedWord = saved != null && saved.maximized ? ' max' : ' plain';
+  final savedText = saved == null ? 'none' : '${saved.rect}$savedWord';
+  final keptText = restored == null ? 'none' : '${restored.rect}';
+  designDebugLog('window boot: saved $savedText, kept $keptText, '
+      'template ${size.width}x${size.height}, areas ${areas.length}');
   final options = WindowOptions(
       /* the native title of the window: without it the runner shows
          the name of the generated project, the MaterialApp title
@@ -176,6 +177,10 @@ class _WindowGuard {
       final pos = await windowManager.getPosition();
       final size = await windowManager.getSize();
       var rect = Rect.fromLTWH(pos.dx, pos.dy, size.width, size.height);
+      /* lot 395: an iconic window of Windows measures 160 x 28, a
+         shape under the minimum of the app never describes the
+         window the user left: the net keeps its hands off it */
+      if (!windowShapeUsable(rect)) return;
       /* lot 366: the net never moves a maximized window either:
          the frameless maximize reports a rect that climbs over
          the work area, the clamp of the guard answered a restore

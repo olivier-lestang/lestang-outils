@@ -31,30 +31,38 @@ String ortLibraryName() {
 }
 
 /// The candidate paths of the shared library, the most reliable
-/// first: the pinned path of OCR_ORT_LIB, then the folder of the
-/// running executable ( the confined child of the OCR reads its own
-/// folder and nothing above it ), then the working folder ( the
-/// tests and the runs of the repository ).
+/// first: the folder of the running executable ( the confined child
+/// of the OCR reads its own folder, the per build copy of the bundle
+/// that the launcher lays inside its container profile ), then the
+/// path pinned by OCR_ORT_LIB, then the working folder ( the tests
+/// and the runs of the repository ).
 ///
 /// Lot 393: the bare name alone resolved against the working folder,
 /// a copy the child of the Windows AppContainer cannot read: the
 /// loader answered "error code 5" and the engine never built, so the
 /// OCR of the desktop never worked once.
+/// Lot 395: the pin of OCR_ORT_LIB carries an ABSOLUTE path, and the
+/// folders of the exe and of the run joined that path to their own:
+/// the copy that sits beside the exe was never probed and the worker
+/// kept refusing. The folders now join the bare FILE NAME, the pin
+/// walks as the absolute path it is.
 List<String> ortLibraryCandidates() {
-  final name = ortLibraryName();
   final sep = Platform.pathSeparator;
+  final file = ortLibraryName().split(sep).last;
   final out = <String>[];
   void add(String dir) {
     if (dir.isEmpty) return;
-    final p = dir.endsWith(sep) ? dir + name : dir + sep + name;
+    final p = dir.endsWith(sep) ? '$dir$file' : '$dir$sep$file';
     if (!out.contains(p)) out.add(p);
   }
 
-  final pinned = Platform.environment['OCR_ORT_LIB'];
-  if (pinned != null && pinned.isNotEmpty) out.add(pinned);
   final exe = Platform.resolvedExecutable;
   final cut = exe.lastIndexOf(sep);
   if (cut > 0) add(exe.substring(0, cut));
+  final pinned = Platform.environment['OCR_ORT_LIB'];
+  if (pinned != null && pinned.isNotEmpty && !out.contains(pinned)) {
+    out.add(pinned);
+  }
   try {
     add(Directory.current.path);
   } on Object {
@@ -63,6 +71,10 @@ List<String> ortLibraryCandidates() {
   return out;
 }
 
+/// The first line of a refusal: the stack belongs to the log of the
+/// run alone.
+String ortFirstLine(Object error) => error.toString().split('\n').first;
+
 /// Opens the library of the OCR: the first candidate present wins,
 /// the bare name walks last ( the folders of the system ), the
 /// refusal names every path it tried.
@@ -70,22 +82,23 @@ ffi.DynamicLibrary openOrtLibrary() {
   final tried = <String>[];
   for (final p in ortLibraryCandidates()) {
     if (!File(p).existsSync()) {
-      tried.add(p + ' ( absent )');
+      tried.add('$p ( absent )');
       continue;
     }
     try {
       return ffi.DynamicLibrary.open(p);
     } on Object catch (e) {
-      tried.add(p + ' ( ' + e.toString().split('\n').first + ' )');
+      tried.add('$p ( ${ortFirstLine(e)} )');
     }
   }
   final name = ortLibraryName();
   try {
     return ffi.DynamicLibrary.open(name);
   } on Object catch (e) {
-    tried.add(name + ' ( ' + e.toString().split('\n').first + ' )');
+    tried.add('$name ( ${ortFirstLine(e)} )');
   }
-  throw StateError('the onnxruntime never loaded, tried: ' + tried.join(' ; '));
+  final story = tried.join(' ; ');
+  throw StateError('the onnxruntime never loaded, tried: $story');
 }
 
 /* the c strings of the runtime walk the utf8 of dart:convert,
