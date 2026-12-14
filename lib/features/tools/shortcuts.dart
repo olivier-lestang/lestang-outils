@@ -32,6 +32,8 @@ import 'package:lestang_outils/core/url_policy.dart';
 import 'package:lestang_outils/shared/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/floating_box.dart';
+import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/shared/palette.dart' show kDialogBarrier;
 import 'package:lestang_outils/shared/scroll_area.dart';
 import 'package:lestang_outils/shared/shortcut_tile.dart';
 import 'package:lestang_outils/core/style.dart';
@@ -240,84 +242,41 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
 
   Future<void> _edit([int? index]) async {
     final t = widget.translator;
-    final name = TextEditingController();
-    final url = TextEditingController();
-    final urlFocus = FocusNode();
-    var noIcon = false;
-    if (index != null && _list != null && index < _list!.length) {
-      name.text = _list![index].name;
-      url.text = _list![index].url;
-      noIcon = _list![index].noIcon;
-    }
-    /* a scheme the web refuses shows its message from the first
-       paint: the old records bent by the silent repair tell their
-       story at the opening of the box */
-    var bad = nonWebSchemeOf(url.text) != null;
-    /* the Enter key walks the fields of the site: the first one hands
-       the focus to the second, the second one closes the box and
-       saves, the same way as the save button */
-    final ok = await showDialog<bool>(
+    final initial =
+        (index != null && _list != null && index < _list!.length)
+            ? _list![index]
+            : null;
+    /* lot 387: the fields live in the state of the dialog itself, the
+       controllers and the focus node die with it once the exit
+       animation has finished ( the raw box never disposed them ) */
+    final res = await showDialog<({bool ok, String name, String url, bool noIcon})>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialog) => AlertDialog(
-        title:
-            Text(index == null ? t('add') : t('edit')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: name,
-            autofocus: true,
-            decoration: InputDecoration(labelText: t('name')),
-            onSubmitted: (_) => urlFocus.requestFocus(),
-          ),
-          TextField(
-            controller: url,
-            focusNode: urlFocus,
-            decoration: InputDecoration(
-                labelText: t('address'),
-                errorText: bad ? t('web-links') : null),
-            onChanged: (v) =>
-                setDialog(() => bad = nonWebSchemeOf(v) != null),
-            onSubmitted: (v) {
-              if (nonWebSchemeOf(v) != null) return;
-              Navigator.pop(context, true);
-            },
-          ),
-          /* the wall of darty answers a placeholder icon: the visitor
-             that prefers the initial of its gradient unticks the
-             favicon here */
-          OptionCheckbox(
-            label: t('without-favicon'),
-            value: noIcon,
-            onChanged: (v) => setDialog(() => noIcon = v),
-          ),
-        ]),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(t('cancel'))),
-          FilledButton(
-              onPressed: bad
-                  ? null
-                  : () => Navigator.pop(context, true),
-              child: Text(t('save'))),
-        ],
-      ),
+      barrierColor: kDialogBarrier,
+      builder: (context) => _ShortcutEditDialog(
+        t: t,
+        title: index == null ? t('add') : t('edit'),
+        name: initial?.name ?? '',
+        url: initial?.url ?? '',
+        noIcon: initial?.noIcon ?? false,
       ),
     );
-    if (ok != true) return;
+    if (res == null || !res.ok) return;
+    final name = res.name;
+    final url = res.url;
+    final noIcon = res.noIcon;
     {
       /* the belt under the message: a scheme the web refuses never
          reaches the record, even when the box closed around it */
-      if (nonWebSchemeOf(url.text) != null) return;
+      if (nonWebSchemeOf(url) != null) return;
       /* the address repairs itself here: the scheme and the www. join
          before the record meets the disk */
-      final u = normalizeUrl(url.text);
+      final u = normalizeUrl(url);
       if (u.isEmpty) return;
       /* a shortcut without a name borrows the one of its site ( lot
          157 ): the page walks its redirects first ( leboncoin answers
          on leboncoin.fr ), the walls and the error pages stay silent
          and the host without its www. answers instead */
-      var title = name.text.trim().replaceAll(RegExp(r'[\t\n\r]'), ' ');
+      var title = name.trim().replaceAll(RegExp(r'[\t\n\r]'), ' ');
       if (title.isEmpty) {
         final fetched = await widget.icons?.pageTitleOf(u);
         if (fetched != null && fetched.trim().isNotEmpty) {
@@ -866,6 +825,105 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
         if (_moveSource >= 0) return;
         _edit();
       },
+    );
+  }
+}
+
+/* lot 387: the edit box of a shortcut as its own stateful dialog: the
+   controllers and the focus node live in the State and die with it
+   once the exit animation has finished ( the raw box leaked them ). */
+class _ShortcutEditDialog extends StatefulWidget {
+  const _ShortcutEditDialog({
+    required this.t,
+    required this.title,
+    required this.name,
+    required this.url,
+    required this.noIcon,
+  });
+  final Translator t;
+  final String title;
+  final String name;
+  final String url;
+  final bool noIcon;
+  @override
+  State<_ShortcutEditDialog> createState() => _ShortcutEditDialogState();
+}
+
+class _ShortcutEditDialogState extends State<_ShortcutEditDialog> {
+  late final _name = TextEditingController(text: widget.name);
+  late final _url = TextEditingController(text: widget.url);
+  late final _urlFocus = FocusNode();
+  var _noIcon = false;
+  var _bad = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _noIcon = widget.noIcon;
+    /* a scheme the web refuses shows its message from the first
+       paint: the old records bent by the silent repair tell their
+       story at the opening of the box */
+    _bad = nonWebSchemeOf(_url.text) != null;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _url.dispose();
+    _urlFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    /* the Enter key walks the fields of the site: the first one hands
+       the focus to the second, the second one closes the box and
+       saves, the same way as the save button */
+    return AlertDialog(
+      titlePadding: kDialogTitlePadding,
+      contentPadding: kDialogContentPadding,
+      title: Text(widget.title),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          controller: _name,
+          autofocus: true,
+          decoration: InputDecoration(labelText: t('name')),
+          onSubmitted: (_) => _urlFocus.requestFocus(),
+        ),
+        TextField(
+          controller: _url,
+          focusNode: _urlFocus,
+          decoration: InputDecoration(
+              labelText: t('address'),
+              errorText: _bad ? t('web-links') : null),
+          onChanged: (v) => setState(() => _bad = nonWebSchemeOf(v) != null),
+          onSubmitted: (v) {
+            if (nonWebSchemeOf(v) != null) return;
+            Navigator.pop(context,
+                (ok: true, name: _name.text, url: _url.text, noIcon: _noIcon));
+          },
+        ),
+        /* the wall of darty answers a placeholder icon: the visitor
+           that prefers the initial of its gradient unticks the
+           favicon here */
+        OptionCheckbox(
+          label: t('without-favicon'),
+          value: _noIcon,
+          onChanged: (v) => setState(() => _noIcon = v),
+        ),
+      ]),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: Text(t('cancel'))),
+        FilledButton(
+            onPressed: _bad
+                ? null
+                : () => Navigator.pop(context,
+                    (ok: true, name: _name.text, url: _url.text, noIcon: _noIcon)),
+            child: Text(t('save'))),
+      ],
     );
   }
 }

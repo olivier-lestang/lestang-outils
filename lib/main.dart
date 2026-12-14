@@ -57,6 +57,7 @@ import 'package:lestang_outils/shared/palette_editor.dart'
 import 'package:lestang_outils/shared/palette_tools.dart'
     show toolsPalette, kToolsAccentSeed;
 import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/shared/dialogs/dialogs.dart' show showSharedConfirm, showSharedConfirm3;
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';
@@ -371,21 +372,16 @@ Future<void> _checkIntegrityAtStartup() async {
       lang = prefs.getString('langue') ?? systemLanguage();
     } catch (_) {}
     final translator = Translator(lang);
-    await showDialog<void>(
-        context: ctx,
-        barrierDismissible: false,
-        builder: (dialog) => AlertDialog(
-              title: Text(translator('pdf-integrity-title')),
-              content: Text(translator('pdf-integrity-alert')),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.of(dialog).pop(),
-                    child: Text(translator('pdf-integrity-continue'))),
-                FilledButton(
-                    onPressed: () => exit(0),
-                    child: Text(translator('pdf-integrity-quit'))),
-              ],
-            ));
+    final quit = await showSharedConfirm(
+      ctx,
+      translator,
+      title: translator('pdf-integrity-title'),
+      message: translator('pdf-integrity-alert'),
+      confirm: translator('pdf-integrity-quit'),
+      cancel: translator('pdf-integrity-continue'),
+      barrierDismissible: false,
+    );
+    if (quit == true) exit(0);
   } catch (_) {
     /* a broken check never blocks the start */
   }
@@ -730,23 +726,24 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     final ctx = _navigatorKey.currentContext;
     if (ctx == null) return true;
     final translator = Translator(_language);
-    final choice = await showDialog<String>(
-        context: ctx,
-        builder: (dialog) => AlertDialog(
-              title: Text(translator('pdf-pages-quit-title')),
-              content: Text(translator('pdf-pages-quit-body')),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.of(dialog).pop('cancel'),
-                    child: Text(translator('cancel'))),
-                TextButton(
-                    onPressed: () => Navigator.of(dialog).pop('discard'),
-                    child: Text(translator('pdf-pages-without-saving'))),
-                FilledButton(
-                    onPressed: () => Navigator.of(dialog).pop('save'),
-                    child: Text(translator('save'))),
-              ],
-            ));
+    final picked = await showSharedConfirm3(
+      ctx,
+      translator,
+      title: translator('pdf-pages-quit-title'),
+      message: translator('pdf-pages-quit-body'),
+      labels: [
+        translator('cancel'),
+        translator('pdf-pages-without-saving'),
+        translator('save'),
+      ],
+    );
+    final choice = picked == 2
+        ? 'save'
+        : picked == 1
+            ? 'discard'
+            : picked == 0
+                ? 'cancel'
+                : null;
     if (choice == 'save') {
       final c = Completer<bool>();
       pdfSaveCompleter = c;
@@ -1409,24 +1406,24 @@ class _WindowCloseGuard extends WindowListener {
           lang = prefs.getString('langue') ?? systemLanguage();
         } catch (_) {}
         final translator = Translator(lang);
-        final choice = await showDialog<String>(
-            context: ctx,
-            builder: (dialog) => AlertDialog(
-                  title: Text(translator('pdf-pages-quit-title')),
-                  content: Text(translator('pdf-pages-quit-body')),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.of(dialog).pop('cancel'),
-                        child: Text(translator('cancel'))),
-                    TextButton(
-                        onPressed: () => Navigator.of(dialog).pop('discard'),
-                        child:
-                            Text(translator('pdf-pages-without-saving'))),
-                    FilledButton(
-                        onPressed: () => Navigator.of(dialog).pop('save'),
-                        child: Text(translator('save'))),
-                  ],
-                ));
+        final picked = await showSharedConfirm3(
+          ctx,
+          translator,
+          title: translator('pdf-pages-quit-title'),
+          message: translator('pdf-pages-quit-body'),
+          labels: [
+            translator('cancel'),
+            translator('pdf-pages-without-saving'),
+            translator('save'),
+          ],
+        );
+        final choice = picked == 2
+            ? 'save'
+            : picked == 1
+                ? 'discard'
+                : picked == 0
+                    ? 'cancel'
+                    : null;
         if (choice == 'save') {
           final c = Completer<bool>();
           pdfSaveCompleter = c;
