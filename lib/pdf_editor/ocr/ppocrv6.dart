@@ -17,8 +17,11 @@ const ppocrv6RecAsset = 'assets/ocr/ppocrv6_small_rec.onnx';
 const ppocrv6DictAsset = 'assets/ocr/ppocrv6_small_rec.yml';
 
 /// The detection input: the longer side shrinks to this bound,
-/// the aspect is kept ( the DetResizeForTest default ).
-const ppocrv6DetMaxSide = 960;
+/// the aspect is kept ( the DetResizeForTest default ). The lot
+/// 398 lifts it from 960 to 1568: a 216 dpi A4 page kept its
+/// body text at ~12 px in the input and the detector answered
+/// three boxes of headlines on the contract annexe.
+const ppocrv6DetMaxSide = 1568;
 
 /// The detection input is padded to a multiple of this, the
 /// stride of the backbone.
@@ -43,9 +46,28 @@ const ppocrv6DetMinSide = 3;
 /// image_shape of the rec yml.
 const ppocrv6RecHeight = 48;
 
-/// The recognition input: the width never walks past this bound,
-/// the image_shape of the rec yml.
+/// The recognition frame: the width the head answers, the
+/// image_shape of the rec yml. The lot 398 keeps the 320 of the
+/// yml: the first draft lifted it to 2304 and the CI falsified
+/// the wide bet ( a clean arial line of ~1400 px read
+/// "uu mmmmmmm" ), the head answers the frame of its training.
+/// The crop lands at its natural ratio inside the frame and the
+/// rest pads white, the wide lines answer their words through
+/// the splitter of this lot.
 const ppocrv6RecMaxWidth = 320;
+
+/// A white gap cuts the line crop between two words when its
+/// width reaches this ratio of the height of the GLYPH BAND of
+/// the crop ( the inked rows, not the padded height ). The CI
+/// dumps of the lot 398 tuned it: the letter gaps of arial48 at
+/// 48 px reach 8 px, its word space walks at 12, the band
+/// answers 55, the bound lands at 10, the margin holds on both
+/// sides for the body text of the real scans too.
+const ppocrv6RecGapRatio = 0.18;
+
+/// A pixel counts ink when its darkest channel walks under this
+/// bound: the JPEG noise of a gap between two words stays above.
+const ppocrv6RecInkThreshold = 160;
 
 /// The ImageNet statistics both models expect, applied in the
 /// BGR order of the DecodeImage of the yml configs ( the first

@@ -40,7 +40,12 @@ PrepInput prepDetInput(Image image,
     {int maxSide = ppocrv6DetMaxSide, int multiple = ppocrv6DetMultiple}) {
   final ow = image.width;
   final oh = image.height;
-  final ratio = (ow >= oh ? maxSide / ow : maxSide / oh);
+  /* lot 398: the DetResizeForTest of the reference never grows a
+     page: a side under the bound keeps its pixels, a 96 dpi page
+     must not blow up to the 1568 of the bound ( three times
+     the work of the detector for no new ink ) */
+  var ratio = (ow >= oh ? maxSide / ow : maxSide / oh);
+  if (ratio > 1.0) ratio = 1.0;
   final rw = _clampInt((ow * ratio).round(), 1, maxSide);
   final rh = _clampInt((oh * ratio).round(), 1, maxSide);
   /* lot 392: bilinear, the resize the reference preprocess walks
@@ -71,9 +76,11 @@ PrepInput prepDetInput(Image image,
   return PrepInput(data, pw, ph, ratio);
 }
 
-/// Resizes [crop] to the recognition input: the height lands on
-/// [height], the width keeps the aspect and never walks past
-/// [maxWidth]. Same normalization as the detection input.
+/// Resizes [crop] to the recognition frame: the height lands on
+/// [height], the width keeps the aspect up to [maxWidth] and the
+/// rest of the frame pads white, the way the reference pads its
+/// batches to the widest crop of the batch. Same normalization
+/// as the detection input.
 PrepInput prepRecInput(Image crop,
     {int height = ppocrv6RecHeight, int maxWidth = ppocrv6RecMaxWidth}) {
   final w =
@@ -82,20 +89,32 @@ PrepInput prepRecInput(Image crop,
      the nearest sheared the glyphs of every scanned crop */
   final resized = copyResize(crop,
       width: w, height: height, interpolation: Interpolation.linear);
-  final plane = w * height;
+  /* lot 398: the pinned export answers the frame of its
+     training ( the CI read charpie of every crop the head had
+     to stretch or squash: "wd" of a clean "Outils" at its
+     native ratio, "" of a whole line at 214 px ): a crop
+     narrower than the frame rides at its natural ratio and the
+     rest pads white, a crop wider than the frame folds to it */
+  final plane = maxWidth * height;
   final data = Float32List(3 * plane);
   for (var y = 0; y < height; y++) {
-    for (var x = 0; x < w; x++) {
-      final p = resized.getPixel(x, y);
-      final i = y * w + x;
-      data[i] = (p.b.toDouble() / 255.0 - ppocrv6Mean[0]) / ppocrv6Std[0];
+    for (var x = 0; x < maxWidth; x++) {
+      var r = 0.0, g = 0.0, b = 0.0;
+      if (x < w) {
+        final p = resized.getPixel(x, y);
+        r = p.r.toDouble();
+        g = p.g.toDouble();
+        b = p.b.toDouble();
+      }
+      final i = y * maxWidth + x;
+      data[i] = (b / 255.0 - ppocrv6Mean[0]) / ppocrv6Std[0];
       data[plane + i] =
-          (p.g.toDouble() / 255.0 - ppocrv6Mean[1]) / ppocrv6Std[1];
+          (g / 255.0 - ppocrv6Mean[1]) / ppocrv6Std[1];
       data[2 * plane + i] =
-          (p.r.toDouble() / 255.0 - ppocrv6Mean[2]) / ppocrv6Std[2];
+          (r / 255.0 - ppocrv6Mean[2]) / ppocrv6Std[2];
     }
   }
-  return PrepInput(data, w, height, 1.0);
+  return PrepInput(data, maxWidth, height, 1.0);
 }
 
 /// Crops [src] to the rectangle, clamped to the image bounds.
@@ -105,4 +124,81 @@ Image cropRect(Image src, int x, int y, int w, int h) {
   final w0 = _clampInt(w, 1, src.width - x0);
   final h0 = _clampInt(h, 1, src.height - y0);
   return copyCrop(src, x: x0, y: y0, width: w0, height: h0);
+}
+
+/// One word of a line crop: the image of the word and its left
+/// edge in the coordinates of the crop.
+class CropWord {
+  CropWord(this.image, this.x);
+
+  /// The pixels of the word, the height of the crop.
+  final Image image;
+
+  /// The left edge of the word in the crop.
+  final int x;
+}
+
+/// Splits [crop] at the white gaps between the words: the column
+/// profile of the ink, the gaps wider than [gapRatio] of the
+/// height of the GLYPH BAND of the crop cut, every word answers
+/// its image and its place. A crop without a gap answers one
+/// word, a white crop answers none. The lot 398: the recognition
+/// head only knows the ratio of its training ( 320 over 48 ), a
+/// whole line fed wide read charpie on the CI.
+List<CropWord> splitCropWords(Image crop,
+    {double gapRatio = ppocrv6RecGapRatio,
+    int inkThreshold = ppocrv6RecInkThreshold}) {
+  final w = crop.width;
+  final h = crop.height;
+  if (w <= 0 || h <= 0) return const [];
+  final ink = Uint8List(w);
+  var inkTop = -1;
+  var inkBottom = -1;
+  for (var y = 0; y < h; y++) {
+    var rowInk = false;
+    for (var x = 0; x < w; x++) {
+      final p = crop.getPixel(x, y);
+      if (p.r < inkThreshold ||
+          p.g < inkThreshold ||
+          p.b < inkThreshold) {
+        ink[x] = 1;
+        rowInk = true;
+      }
+    }
+    if (rowInk) {
+      if (inkTop < 0) inkTop = y;
+      inkBottom = y;
+    }
+  }
+  if (inkTop < 0) return const [];
+  var gap = ((inkBottom - inkTop + 1) * gapRatio).ceil();
+  if (gap < 1) gap = 1;
+  final out = <CropWord>[];
+  var start = -1;
+  var lastInk = -1;
+  for (var x = 0; x < w; x++) {
+    if (ink[x] == 1) {
+      if (start < 0) start = x;
+      lastInk = x;
+    } else if (start >= 0 && x - lastInk >= gap) {
+      /* the white run since the last ink reached the bound: the
+         word ends after the last inked column */
+      out.add(CropWord(
+          copyCrop(crop,
+              x: start,
+              y: 0,
+              width: lastInk - start + 1,
+              height: h),
+          start));
+      start = -1;
+      lastInk = -1;
+    }
+  }
+  if (start >= 0) {
+    out.add(CropWord(
+        copyCrop(crop,
+            x: start, y: 0, width: lastInk - start + 1, height: h),
+        start));
+  }
+  return out;
 }
