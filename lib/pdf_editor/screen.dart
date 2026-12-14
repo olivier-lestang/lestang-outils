@@ -52,8 +52,8 @@ import 'package:lestang_outils/pdf_editor/ui/dialogs/ocr_languages_dialog.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart'
     show OcrWorkerWord;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
-    show ocrEndKey, ocrKeepConfident, ocrPagesToWalk, ocrPageText,
-    ocrWalkEnd;
+    show PageOcrWord, ocrEndKey, ocrKeepConfident, ocrPagesToWalk,
+    ocrPageText, ocrWalkEnd, ocrWordToPage;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show readPageOrigins, readPageRotations, readSignaturesRaw,
         saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
@@ -110,6 +110,7 @@ import 'ui/shell/pdf_editor_shell.dart';
 import 'ui/titlebar/pdf_titlebar.dart' show kDesktopWindow;
 import 'ui/viewer/pdf_viewer.dart';
 import 'ui/viewer/rendered_page.dart';
+import 'ui/viewer/ocr_text_layer.dart';
 
 part 'screen_ocr.dart';
 part 'screen_io.dart';
@@ -184,6 +185,12 @@ class _EditorDoc {
 
   /// The selection flag of every page tile ( lot 288 ).
   List<bool> sel;
+
+  /// Lot 400: the OCR words of the pages the recognition walked,
+  /// their boxes in the points of the page: the selectable text
+  /// layer of the viewer reads them where the page printed them.
+  final Map<int, List<PageOcrWord>> ocrWords =
+      <int, List<PageOcrWord>>{};
 }
 
 /* Lot 311: the temp files of the page walks answer by their
@@ -2485,6 +2492,16 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     return RepaintBoundary(
         child: Stack(children: [
       rendered,
+      /* lot 400: the words of the OCR ride an invisible
+         selectable layer UNDER the marks: the drag sweeps the
+         text of the page, the tap and the double tap of the
+         marks keep their marks, the pan of an armed tool keeps
+         its drawing */
+      Positioned.fill(
+          child: OcrTextLayer(
+              words: d.ocrWords[page] ?? const [],
+              pdfW: size[0],
+              pdfH: size[1])),
       Positioned.fill(child: MarksOverlay(
         page: page,
         pdfW: size[0],

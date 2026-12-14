@@ -81,4 +81,44 @@ void main() {
     expect(ocrPageText([]), '');
     expect(ocrPageText([_w('x', 0.1, 0, 0)]), '');
   });
+
+  test('the words of a render map back to the points of the page '
+      '( lot 400 )', () {
+    /* the render walks at 300 dpi, 300 pixels every 72 points:
+       the boxes walk back, the text folds by the NFC
+       composition */
+    final w = ocrWordToPage(
+        _w('facture', 0.99, 1250, 1500, 50, 100),
+        300 / 72);
+    expect(w.text, 'facture');
+    expect(w.x, closeTo(300.0, 1e-9));
+    expect(w.y, closeTo(360.0, 1e-9));
+    expect(w.w, closeTo(24.0, 1e-9));
+    expect(w.h, closeTo(12.0, 1e-9));
+    expect(ocrWordToPage(_w('e\u0301', 0.9, 0, 0), 300 / 72).text,
+        'é');
+  });
+
+  test('the layer places the words at the scale of the view '
+      '( lot 400 )', () {
+    final words = [
+      const PageOcrWord('bonjour', 100, 200, 150, 20),
+      const PageOcrWord('monde', 260, 200, 80, 20),
+    ];
+    /* the view doubles the points of the page, the boxes follow
+       and the glyphs ride 72 % of the height of their box */
+    final placed = ocrLayerPositions(words, 1190, 1684, 595, 842);
+    expect(placed.length, 2);
+    expect(placed[0].word.text, 'bonjour');
+    expect(placed[0].left, closeTo(200, 1e-9));
+    expect(placed[0].top, closeTo(400, 1e-9));
+    expect(placed[0].width, closeTo(300, 1e-9));
+    expect(placed[0].height, closeTo(40, 1e-9));
+    expect(placed[0].fontSize, closeTo(28.8, 1e-9));
+    expect(placed[1].left, closeTo(520, 1e-9));
+    expect(placed[1].width, closeTo(160, 1e-9));
+    /* an empty page or an empty box answers nothing */
+    expect(ocrLayerPositions([], 1190, 1684, 595, 842), isEmpty);
+    expect(ocrLayerPositions(words, 0, 0, 595, 842), isEmpty);
+  });
 }

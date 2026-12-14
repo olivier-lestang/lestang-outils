@@ -44,7 +44,15 @@ extension _ScreenOcr on _PdfEditorScreenState {
          like the longest of the two lines, not their sum. The
          order of the answers follows the order of the pages, a
          page without its render never asks the pool */
-      final answers = <Future<List<OcrWorkerWord>?>>[];
+      /* lot 400: the render walks at 300 dpi ( 300 pixels every
+         72 points ), the boxes of the words come back in the
+         pixels of that render and map back to the points of
+         the page */
+      const pxPerPt = 300 / 72;
+      /* lot 400: every answer keeps its page, the words ride the
+         document at their boxes once the walk ends */
+      final answers =
+          <MapEntry<int, Future<List<OcrWorkerWord>?>>>[];
       for (final p in pages) {
         /* lot 397: 216 dpi, not 144: the glyphs of a scan answer the
    recognition head at their native height, the crops the 48
@@ -54,7 +62,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
    a scan keeps its native pixels, the det boxes land near the
    48 px of the rec frame and the resize never stretches the gaps
    between the glyphs into quote strokes */
-final jpeg = await client.renderJpeg(d.path, p, 300 / 72);
+final jpeg = await client.renderJpeg(d.path, p, pxPerPt);
         if (jpeg == null) {
           /* lot 392: a page the render never answered means the
              models were never asked of it ( a copy absent from
@@ -66,7 +74,7 @@ final jpeg = await client.renderJpeg(d.path, p, 300 / 72);
           continue;
         }
         rendered++;
-        answers.add(ocr.recognize(jpeg).then((words) {
+        answers.add(MapEntry(p, ocr.recognize(jpeg).then((words) {
           if (words == null || words.isEmpty) return words;
           /* lot 397: the scores of the page tell the story of the
              cut: a clean print answers 0.9+, a crop the head
@@ -88,21 +96,32 @@ final jpeg = await client.renderJpeg(d.path, p, 300 / 72);
               'mean ${(sum / words.length).toStringAsFixed(3)} '
               'max ${top.score.toStringAsFixed(3)}, best "$peek"');
           return words;
-        }));
+        })));
       }
-      final done = await Future.wait(answers);
-      for (final words in done) {
+      final done = await Future.wait(
+          [for (final a in answers) a.value]);
+      for (var i = 0; i < done.length; i++) {
+        final words = done[i];
         if (words == null) {
           failed = true;
           break;
         }
+        /* lot 400: the kept words of the page ride the document
+           at their boxes, a fresh walk replaces the layer of
+           the page whatever it read */
+        final kept = ocrKeepConfident(words);
+        final placed = <PageOcrWord>[];
+        for (final w in kept) {
+          final pw = ocrWordToPage(w, pxPerPt);
+          if (pw.text.isNotEmpty) placed.add(pw);
+        }
+        d.ocrWords[answers[i].key] = placed;
         if (words.isEmpty) continue;
         /* lot 361: the words walk the text pipeline before the
            dialog shows them: the confidence filter drops the
            doubtful ones, the NFC composition folds the split
            diacritics, the line bands read the flow */
         wordsFound += words.length;
-        final kept = ocrKeepConfident(words);
         wordsKept += kept.length;
         if (kept.length != words.length) {
           pdfViewLog('v2 ocr page: '
