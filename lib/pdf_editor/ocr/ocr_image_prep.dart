@@ -99,7 +99,7 @@ PrepInput prepRecInput(Image crop,
   final data = Float32List(3 * plane);
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < maxWidth; x++) {
-      var r = 255.0, g = 255.0, b = 255.0;
+      var r = 0.0, g = 0.0, b = 0.0;
       if (x < w) {
         final p = resized.getPixel(x, y);
         r = p.r.toDouble();
