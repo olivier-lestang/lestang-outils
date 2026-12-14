@@ -210,10 +210,10 @@ void main() {
     expect(words[0].x, 10);
     expect(words[0].image.width, 51);
     /* lot 399: the word rides its ink band ( 21 px ) plus the margin
-       ceil(21 * 0.15) = 4 on each side: 29 px tall, y = 16, not the
+       ceil(21 * 0.05) = 2 on each side: 25 px tall, y = 18, not the
        60 px of the engine crop */
-    expect(words[0].y, 16);
-    expect(words[0].image.height, 29);
+    expect(words[0].y, 18);
+    expect(words[0].image.height, 25);
     expect(words[1].x, 120);
     expect(words[1].image.width, 51);
   });
@@ -254,8 +254,8 @@ void main() {
     final words = splitCropWords(crop);
     expect(words.length, 1);
     expect(words[0].image.width, 51);
-    expect(words[0].y, 16);
-    expect(words[0].image.height, 29);
+    expect(words[0].y, 18);
+    expect(words[0].image.height, 25);
   });
 
   test('every word rides its own ink band, not the band of the '
@@ -277,10 +277,10 @@ void main() {
     }
     final words = splitCropWords(crop);
     expect(words.length, 2);
-    expect(words[0].y, 16);
-    expect(words[0].image.height, 29);
+    expect(words[0].y, 18);
+    expect(words[0].image.height, 25);
     expect(words[1].x, 120);
-    expect(words[1].y, 28);
-    expect(words[1].image.height, 15);
+    expect(words[1].y, 29);
+    expect(words[1].image.height, 13);
   });
 }

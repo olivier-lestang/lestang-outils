@@ -180,12 +180,11 @@ List<CropWord> splitCropWords(Image crop,
   final out = <CropWord>[];
   var start = -1;
   var lastInk = -1;
-  /* lot 399: every word rides ITS OWN ink band plus a margin,
+  /* lot 399: every word rides ITS OWN ink band plus a thin margin,
      not the band of the whole crop nor the engine crop ( the det
-     band + 40 % ): the ascenders of a neighbour used to dilute the
-     digits of a word to ~25 px of the 48 px frame and the head
-     read them as quotes, cut on the ink of the word itself they
-     fill ~35 px of the frame */
+     band + 40 % ): the fill of the 48 px frame only depends on the
+     margin ratio ( ~77 % at 0.15, ~91 % at 0.05 ), and the digits
+     read as quotes under ~40 px of the frame */
   void emitWord() {
     if (start < 0) return;
     var top = -1;

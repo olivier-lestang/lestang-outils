@@ -192,7 +192,8 @@ void main() {
     /* lot 399: the digits of the small line read as digits, not as
        quotes: the word crops ride their ink band now */
     expect(text, contains('001870'),
-        reason: 'the digits of the small line read $text');
+        reason: 'the digits of the small line read $text '
+            'words [$wordDump] det [$detDump]');
     /* the two long lines answer their words, not two charpie
        crops: the first draft fed the whole ~1400 px line to the
        head and the CI read "uu mmmmmmm" of clean arial glyphs */
