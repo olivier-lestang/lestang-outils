@@ -140,6 +140,11 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
 /* Releases a buffer pdfc_decrypt_pdf malloc'd. */
 PDFC_EXPORT void pdfc_free(void *p);
 
+/* Lot 390: releases a buffer pdfc_decrypt_pdf malloc'd of [n] bytes and
+   zeroes it first: the answer is a decrypted document, not free for the
+   next allocation of the process to read. */
+PDFC_EXPORT void pdfc_free_secure(void *p, size_t n);
+
 /* Lot 369: the standard security handler as C exports, so the
    Dart side runs the whole password check inside the C++ core of the
    runner ( native ?? Dart ). Same scheme index as pdfc_decrypt_pdf.
@@ -214,7 +219,9 @@ PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
 
 /* One stream: 0 = decrypted into a malloc'd *outBuf ( pdfc_free ),
    1 = the bytes refuse, -1 = bad argument. [keyLen] is 1..32 ( 5..16
-   RC4, 16/32 AES ); beyond it the export answers -1 ( lot 379 ). The
+   RC4, 16/32 AES ); beyond it the export answers -1 ( lot 379 ), and an
+   RC4 key of 1..4 bytes answers 1 ( lot 390: a malformed call, algorithm
+   3.1 never derives fewer than 5 bytes ). The
    AES-GCM scheme ( 8 ) reads IV 12 || ciphertext || tag 16 and answers
    1 when the tag does not authenticate ( lot 382 ).
    lot 389, the limits of that AES-GCM: the IV is EXACTLY 12 bytes

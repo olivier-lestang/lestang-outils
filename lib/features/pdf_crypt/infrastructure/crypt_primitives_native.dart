@@ -14,6 +14,11 @@
    32 padded PDFDocEncoding bytes for R2-R5, the UTF-8 of the SASLprep
    form for R6. The core never re-encodes, so this binding must never
    hand it the raw UTF-8 of the string either.
+   lot 390: every buffer this file takes is zeroed before it goes back
+   to the allocator, and a decrypted document leaves through
+   pdfc_free_secure: the answer of a pass is a secret, not free for the
+   process to read. The four resolvers are memoized, they walked the
+   symbol table of the process on every single call.
    SPDX-License-Identifier: MIT. */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data';
@@ -58,36 +63,59 @@ typedef _AesD = int Function(ffi.Pointer<ffi.Uint8>, int,
    a failure frees the head of the list. */
 class _FfiBuffers {
   final List<ffi.Pointer<ffi.Void>> _taken = <ffi.Pointer<ffi.Void>>[];
+  /* lot 390: the byte length of each buffer, so that releasing one can
+     zero it first. A freed block kept the password, the file key or the
+     clear text of a stream until something else took it. */
+  final List<int> _sizes = <int>[];
 
   ffi.Pointer<ffi.Uint8> bytes(int n) {
-    final p = malloc<ffi.Uint8>(n > 0 ? n : 1);
+    final size = n > 0 ? n : 1;
+    final p = malloc<ffi.Uint8>(size);
     _taken.add(p.cast<ffi.Void>());
+    _sizes.add(size);
     return p;
   }
 
-  ffi.Pointer<ffi.Pointer<ffi.Uint8>> outBytes() {
-    final p = malloc<ffi.Pointer<ffi.Uint8>>();
+  ffi.Pointer<ffi.Pointer<ffi.Uint8>> outBytes() => _take(
+      malloc<ffi.Pointer<ffi.Uint8>>(), ffi.sizeOf<ffi.Pointer<ffi.Uint8>>());
+
+  ffi.Pointer<ffi.UintPtr> outSize() =>
+      _take(malloc<ffi.UintPtr>(), ffi.sizeOf<ffi.UintPtr>());
+
+  ffi.Pointer<ffi.Int32> outInt() =>
+      _take(malloc<ffi.Int32>(), ffi.sizeOf<ffi.Int32>());
+
+  ffi.Pointer<T> _take<T extends ffi.NativeType>(ffi.Pointer<T> p, int size) {
     _taken.add(p.cast<ffi.Void>());
+    _sizes.add(size);
     return p;
   }
 
-  ffi.Pointer<ffi.UintPtr> outSize() {
-    final p = malloc<ffi.UintPtr>();
-    _taken.add(p.cast<ffi.Void>());
-    return p;
-  }
-
-  ffi.Pointer<ffi.Int32> outInt() {
-    final p = malloc<ffi.Int32>();
-    _taken.add(p.cast<ffi.Void>());
-    return p;
+  /* lot 390: hand ONE buffer back before [free] would: the copy of a
+     500 MB file has no business waiting for the answer to be copied. */
+  void release(ffi.Pointer<ffi.Uint8> p) {
+    final v = p.cast<ffi.Void>();
+    final i = _taken.indexOf(v);
+    if (i < 0) return;
+    _zeroAndFree(v, _sizes[i]);
+    _taken.removeAt(i);
+    _sizes.removeAt(i);
   }
 
   void free() {
-    for (final p in _taken) {
-      malloc.free(p);
+    for (var i = 0; i < _taken.length; i++) {
+      _zeroAndFree(_taken[i], _sizes[i]);
     }
     _taken.clear();
+    _sizes.clear();
+  }
+
+  void _zeroAndFree(ffi.Pointer<ffi.Void> p, int size) {
+    /* lot 390: the wipe goes through the native pointer the allocator is
+       about to take back, not through a Dart field of a dead object ( the
+       optimizer is free to drop that store ) */
+    p.cast<ffi.Uint8>().asTypedList(size).fillRange(0, size, 0);
+    malloc.free(p);
   }
 }
 
@@ -234,6 +262,9 @@ typedef _DecryptPdfD = int Function(
     ffi.Pointer<ffi.Int32>);
 typedef _FreeC = ffi.Void Function(ffi.Pointer<ffi.Void>);
 typedef _FreeD = void Function(ffi.Pointer<ffi.Void>);
+/* lot 390: void pdfc_free_secure(void* p, size_t n) */
+typedef _FreeSecureC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.UintPtr);
+typedef _FreeSecureD = void Function(ffi.Pointer<ffi.Void>, int);
 
 /// The answer of the native whole-file pass.
 typedef PdfcDecryptResult = ({Uint8List bytes, bool allClear});
@@ -245,12 +276,38 @@ typedef PdfcDecryptResult = ({Uint8List bytes, bool allClear});
 typedef PdfcDecryptFn = PdfcDecryptResult? Function(int scheme,
     int lengthBytes, bool encryptMetadata, Uint8List fileKey, Uint8List bytes);
 
+/* lot 390: the resolution, kept. A whole-file pass looked the symbols up
+   again on every call, and a stream pass one per stream. */
+PdfcDecryptFn? _decryptPdfCache;
+bool _decryptPdfDone = false;
+
 PdfcDecryptFn? nativeDecryptPdf() {
+  if (!_decryptPdfDone) {
+    _decryptPdfDone = true;
+    _decryptPdfCache = _lookupDecryptPdf();
+  }
+  return _decryptPdfCache;
+}
+
+PdfcDecryptFn? _lookupDecryptPdf() {
   try {
     final lib = ffi.DynamicLibrary.process();
     final call =
         lib.lookupFunction<_DecryptPdfC, _DecryptPdfD>('pdfc_decrypt_pdf');
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
+    /* lot 390: the answer of a pass is a decrypted document. The core
+       hands it malloc'd and the binding released it with a bare free:
+       the clear text stayed readable in the block until the next
+       allocation took it. pdfc_free_secure zeroes, then releases; a
+       binary that predates the symbol still walks with the plain free
+       rather than turning every pass into the Dart twin. */
+    _FreeSecureD? freeSecure;
+    try {
+      freeSecure =
+          lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    } catch (_) {
+      freeSecure = null;
+    }
     return (int scheme, int lengthBytes, bool encryptMetadata,
         Uint8List fileKey, Uint8List bytes) {
       final bufs = _FfiBuffers();
@@ -262,18 +319,32 @@ PdfcDecryptFn? nativeDecryptPdf() {
         final clearP = bufs.outInt();
         fkP.asTypedList(fileKey.length).setAll(0, fileKey);
         inP.asTypedList(bytes.length).setAll(0, bytes);
+        /* lot 390: a core that fails before writing its answer must not
+           leave an uninitialised address for the copy below */
+        outP.value = ffi.nullptr;
+        lenP.value = 0;
+        clearP.value = 0;
         final rc = call(
             scheme, lengthBytes, encryptMetadata ? 1 : 0, fkP, fileKey.length,
             inP, bytes.length, outP, lenP, clearP);
+        /* lot 390: the copy of the ciphertext has done its work, it goes
+           back zeroed NOW: a 500 MB document used to hold two copies of
+           itself until the end of the call */
+        bufs.release(inP);
         if (rc != 0) return null;
         final n = lenP.value;
         final p = outP.value;
+        if (p == ffi.nullptr) return null;
         try {
           final data = Uint8List.fromList(p.asTypedList(n));
           return (bytes: data, allClear: clearP.value != 0);
         } finally {
           /* lot 374: the malloc'd buffer leaves even when the copy throws */
-          free(p.cast<ffi.Void>());
+          if (freeSecure != null) {
+            freeSecure(p.cast<ffi.Void>(), n);
+          } else {
+            free(p.cast<ffi.Void>());
+          }
         }
       } finally {
         bufs.free();
@@ -295,41 +366,12 @@ PdfcDecryptFn? nativeDecryptPdf() {
     except the malloc'd stream buffers, released inside with
     pdfc_free. */
 
-/* int pdfc_hash_2b(pw, pwLen, salt8, udata, udataLen, out32) */
-typedef _Hash2bC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Uint8>);
-typedef _Hash2bD = int Function(ffi.Pointer<ffi.Uint8>, int,
-    ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>, int,
-    ffi.Pointer<ffi.Uint8>);
-
-/// Algorithm 2.B ( the R6 hash ) of the C++ core, 32 bytes out.
-Uint8List Function(Uint8List pw, Uint8List salt8, Uint8List udata)?
-    nativeHash2b() {
-  try {
-    final lib = ffi.DynamicLibrary.process();
-    final call = lib.lookupFunction<_Hash2bC, _Hash2bD>('pdfc_hash_2b');
-    return (Uint8List pw, Uint8List salt8, Uint8List udata) {
-      final bufs = _FfiBuffers();
-      try {
-        final pwP = bufs.bytes(pw.length);
-        final saltP = bufs.bytes(8);
-        final uP = bufs.bytes(udata.length);
-        final outP = bufs.bytes(32);
-        pwP.asTypedList(pw.length).setAll(0, pw);
-        saltP.asTypedList(8).setAll(0, salt8);
-        uP.asTypedList(udata.length).setAll(0, udata);
-        final rc = call(pwP, pw.length, saltP, uP, udata.length, outP);
-        if (rc != 0) throw StateError('pdfc_hash_2b refused');
-        return Uint8List.fromList(outP.asTypedList(32));
-      } finally {
-        bufs.free();
-      }
-    };
-  } catch (_) {
-    return null;
-  }
-}
+/* lot 390: the binding of pdfc_hash_2b is gone. Nothing ever resolved
+   it: the R6/R7 hash walks through cryptPrimitives.sha256 behind the
+   CryptPrimitives interface, and a resolver no caller asks for is a
+   second path that can drift from the one the tests pin. When the core
+   does need the native 2.B, the closure comes back with its first
+   caller, not before. */
 
 /* int pdfc_check_password( scheme, r, lengthBytes, p, encryptMetadata,
    u, uLen, o, oLen, ue, ueLen, oe, oeLen, id0, id0Len, pw, pwLen,
@@ -377,7 +419,18 @@ typedef CheckPasswordFn = CheckPasswordResult? Function(
 /// /UE /OE unwrap ), as a closure over the resolved symbol. Null when
 /// the symbol is absent ( the CI runner, the web target ): the Dart
 /// twin then walks.
+CheckPasswordFn? _checkPasswordCache;
+bool _checkPasswordDone = false;
+
 CheckPasswordFn? nativeCheckPassword() {
+  if (!_checkPasswordDone) {
+    _checkPasswordDone = true;
+    _checkPasswordCache = _lookupCheckPassword();
+  }
+  return _checkPasswordCache;
+}
+
+CheckPasswordFn? _lookupCheckPassword() {
   try {
     final lib = ffi.DynamicLibrary.process();
     final call =
@@ -438,8 +491,21 @@ typedef _ObjKeyD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
 /// wrapper used to answer 32 bytes whatever the scheme, so an AES-128
 /// signature string decrypted in AES-256 with 16 bytes of uninitialised
 /// heap and an RC4 one ran with a key twice too long ).
-Uint8List? Function(int scheme, int lengthBytes, Uint8List fileKey,
-    int objNum, int genNum)? nativeObjectKey() {
+typedef ObjectKeyFn = Uint8List? Function(
+    int scheme, int lengthBytes, Uint8List fileKey, int objNum, int genNum);
+
+ObjectKeyFn? _objectKeyCache;
+bool _objectKeyDone = false;
+
+ObjectKeyFn? nativeObjectKey() {
+  if (!_objectKeyDone) {
+    _objectKeyDone = true;
+    _objectKeyCache = _lookupObjectKey();
+  }
+  return _objectKeyCache;
+}
+
+ObjectKeyFn? _lookupObjectKey() {
   try {
     final lib = ffi.DynamicLibrary.process();
     final call = lib.lookupFunction<_ObjKeyC, _ObjKeyD>('pdfc_object_key');
@@ -496,11 +562,14 @@ Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
         final lenP = bufs.outSize();
         keyP.asTypedList(key.length).setAll(0, key);
         inP.asTypedList(raw.length).setAll(0, raw);
+        outP.value = ffi.nullptr;
+        lenP.value = 0;
         final rc =
             call(scheme, keyP, key.length, inP, raw.length, outP, lenP);
         if (rc != 0) return null; /* 1 refuses, -1 bad args */
         final n = lenP.value;
         final p = outP.value;
+        if (p == ffi.nullptr) return null;
         try {
           return Uint8List.fromList(p.asTypedList(n));
         } finally {
@@ -534,8 +603,21 @@ typedef DecStreamAutoResult = ({Uint8List content, bool fallbackUsed});
 /// inside ( algorithm 3.1; lot 381: no raw file key fallback left, the
 /// flag of the answer always reads false ). Null when nothing answers
 /// or the symbol is absent.
-DecStreamAutoResult? Function(int scheme, int lengthBytes, Uint8List fileKey,
-    int objNum, int genNum, Uint8List raw)? nativeDecryptStreamAuto() {
+typedef DecStreamAutoFn = DecStreamAutoResult? Function(int scheme,
+    int lengthBytes, Uint8List fileKey, int objNum, int genNum, Uint8List raw);
+
+DecStreamAutoFn? _decStreamAutoCache;
+bool _decStreamAutoDone = false;
+
+DecStreamAutoFn? nativeDecryptStreamAuto() {
+  if (!_decStreamAutoDone) {
+    _decStreamAutoDone = true;
+    _decStreamAutoCache = _lookupDecryptStreamAuto();
+  }
+  return _decStreamAutoCache;
+}
+
+DecStreamAutoFn? _lookupDecryptStreamAuto() {
   try {
     final lib = ffi.DynamicLibrary.process();
     final call = lib.lookupFunction<_DecAutoC, _DecAutoD>(
@@ -552,11 +634,15 @@ DecStreamAutoResult? Function(int scheme, int lengthBytes, Uint8List fileKey,
         final fbP = bufs.outInt();
         fkP.asTypedList(fileKey.length).setAll(0, fileKey);
         inP.asTypedList(raw.length).setAll(0, raw);
+        outP.value = ffi.nullptr;
+        lenP.value = 0;
+        fbP.value = 0;
         final rc = call(scheme, lengthBytes, fkP, fileKey.length, objNum,
             genNum, inP, raw.length, outP, lenP, fbP);
         if (rc != 0) return null; /* 1 nothing answered, -1 bad args */
         final n = lenP.value;
         final p = outP.value;
+        if (p == ffi.nullptr) return null;
         try {
           final data = Uint8List.fromList(p.asTypedList(n));
           return (content: data, fallbackUsed: fbP.value != 0);

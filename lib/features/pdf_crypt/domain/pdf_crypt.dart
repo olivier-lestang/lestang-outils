@@ -19,6 +19,7 @@ import 'package:convert/convert.dart';
 
 import '../infrastructure/crypt_primitives.dart';
 import '../infrastructure/crypt_primitives_native.dart';
+import 'src/wipe_bytes.dart';
 
 /// The scheme of one /Encrypt dictionary. The order is the ABI: the C++
 /// core of the runner reads `CryptScheme.index` ( lot 374 ), so a value
@@ -126,12 +127,22 @@ class EncryptInfo {
   /// from R5 on ( the validation and key salts ride at offsets 32..48 ).
   int get requiredEntryLength => r >= 5 ? 48 : 32;
 
+  /// The longest /U or /O either side reads ( lot 390 ): the derivation
+  /// walks the entry it is handed and a malformed file may declare a
+  /// gigabyte. 4096 bytes is one hundred times the 48 of the
+  /// specification, so no real file pays for the bound.
+  static const int maxEntryLength = 4096;
+
   /// True when /U and /O are long enough for [r] ( lot 377 ): the
   /// R5/R6 paths read them up to offset 48, and the C++ core refuses a
   /// short entry the same way ( uuLen <= uLen ) instead of reading out
-  /// of bounds.
+  /// of bounds. lot 390: and short enough for the bound of the core (
+  /// uLen or oLen past 4096 answers 0 there ).
   bool get hasWellFormedEntries =>
-      u.length >= requiredEntryLength && o.length >= requiredEntryLength;
+      u.length >= requiredEntryLength &&
+      o.length >= requiredEntryLength &&
+      u.length <= maxEntryLength &&
+      o.length <= maxEntryLength;
 
   Map<String, dynamic> toMap() => {
         'filter': filter,
@@ -521,8 +532,47 @@ Uint8List _rawPw(String pw) {
 /// Before this the FFI call handed `utf8.encode(pw)` while
 /// the twin read PDFDocEncoding: an accented password validated on the
 /// Dart side only, the desktop answered 'invalid' on a file it opens.
-Uint8List passwordBytesFor(EncryptInfo e, String pw) =>
-    e.r >= 5 ? _rawPw(pw) : _padPw(pw);
+Uint8List passwordBytesFor(EncryptInfo e, String pw) {
+  final b = e.r >= 5 ? _rawPw(pw) : _padPw(pw);
+  /* lot 390: a buffer asked for INSIDE a check is kept until that check
+     ends, then zeroed. One asked for by anybody else belongs to its
+     caller: the test of the lot 380 builds an /U from such a buffer and
+     reads it after a check, the automatic wipe of the first draft zeroed
+     it under its own feet. */
+  if (_pwScope > 0) _pwScratch.add(b);
+  return b;
+}
+
+/// The password buffers the RUNNING entry point asked for ( lot 390 ).
+final List<Uint8List> _pwScratch = <Uint8List>[];
+
+/// How many password entry points run right now ( lot 390 ): a check
+/// that calls another check never wipes the buffers of its caller.
+int _pwScope = 0;
+
+/// Runs [body] as one password entry point: the buffers
+/// [passwordBytesFor] answers inside it are zeroed on the way out,
+/// whatever the body answers and an exception included ( lot 390 ).
+/// The buffer of a caller that stands outside stays its own.
+T withPasswordScope<T>(T Function() body) {
+  _pwScope++;
+  try {
+    return body();
+  } finally {
+    _pwScope--;
+    if (_pwScope == 0) wipePasswordScratch();
+  }
+}
+
+/// Wipes every password buffer the running entry point asked for and
+/// forgets them ( lot 390 ). Idempotent, and called by
+/// [withPasswordScope] alone.
+void wipePasswordScratch() {
+  for (final b in _pwScratch) {
+    wipeBytes(b);
+  }
+  _pwScratch.clear();
+}
 
 /// The 4 little-endian bytes of the 32-bit [p] ( /P rides in the key
 /// derivation ).
@@ -628,7 +678,11 @@ Uint8List hash2B(List<int> pw, List<int> salt, List<int> udata) {
 /// the simple SHA-256 of R5, algorithm 2.B for R6 ). A /U or /O too
 /// short for the revision refuses here ( lot 377 ), exactly like the
 /// C++ core, instead of throwing a RangeError on the salt reads.
-bool validateUserPasswordDart(EncryptInfo e, String pw) {
+bool validateUserPasswordDart(EncryptInfo e, String pw) =>
+    /* lot 390: the password bytes are zeroed however the check ends */
+    withPasswordScope(() => _validateUser(e, pw));
+
+bool _validateUser(EncryptInfo e, String pw) {
   if (!e.hasWellFormedEntries) return false;
   switch (e.scheme) {
     case CryptScheme.rc4_40:
@@ -660,7 +714,11 @@ bool validateUserPasswordDart(EncryptInfo e, String pw) {
 /// along as auxiliary data from R5 ). A /U or /O too short for the
 /// revision refuses here ( lot 377 ), like the C++ core, instead of
 /// throwing a RangeError on the salt reads.
-bool validateOwnerPasswordDart(EncryptInfo e, String pw) {
+bool validateOwnerPasswordDart(EncryptInfo e, String pw) =>
+    /* lot 390: the same wipe as the user side */
+    withPasswordScope(() => _validateOwner(e, pw));
+
+bool _validateOwner(EncryptInfo e, String pw) {
   if (!e.hasWellFormedEntries) return false;
   switch (e.scheme) {
     case CryptScheme.rc4_40:
@@ -766,25 +824,39 @@ typedef PasswordCheck = ({bool userOk, bool ownerOk, Uint8List? fileKey});
 /// symbols resolve ( the desktop path Olivier mandates ), the pure
 /// Dart twin otherwise. Both answer the same bytes, pinned by the test
 /// suite on the R4/R5/R6 vectors.
-PasswordCheck checkPasswordOf(EncryptInfo e, String pw) {
+PasswordCheck checkPasswordOf(EncryptInfo e, String pw) =>
+    /* lot 390: the password bytes and the keys derived from them are
+       zeroed however the check ends, an exception included ( a thrown
+       binding used to leave the padded password in a malloc'd block ) */
+    withPasswordScope(() => _checkPasswordOf(e, pw));
+
+PasswordCheck _checkPasswordOf(EncryptInfo e, String pw) {
   final native = nativeCheckPassword();
   if (native != null) {
-    /* lot 380: the same bytes as the twin, never the raw UTF-8 of the
-       string ( an accented password read PDFDocEncoding on one side
-       and UTF-8 on the other, so the desktop refused a file the twin
-       opened ) */
-    final r = native(e.scheme.index, e.r, e.lengthBytes, e.p,
-        e.encryptMetadata, e.u, e.o, e.ue, e.oe, e.id0,
-        passwordBytesFor(e, pw));
-    if (r != null) {
-      return (userOk: r.userOk, ownerOk: r.ownerOk, fileKey: r.fileKey);
+    try {
+      /* lot 380: the same bytes as the twin, never the raw UTF-8 of the
+         string ( an accented password read PDFDocEncoding on one side
+         and UTF-8 on the other, so the desktop refused a file the twin
+         opened ) */
+      final r = native(e.scheme.index, e.r, e.lengthBytes, e.p,
+          e.encryptMetadata, e.u, e.o, e.ue, e.oe, e.id0,
+          passwordBytesFor(e, pw));
+      if (r != null) {
+        return (userOk: r.userOk, ownerOk: r.ownerOk, fileKey: r.fileKey);
+      }
+    } catch (_) {
+      /* lot 390: a binding that throws falls back on the twin, the
+         audit of the lot found no guard around these closures at all */
     }
   }
   return checkPasswordOfDart(e, pw);
 }
 
 /// The pure Dart twin of [checkPasswordOf].
-PasswordCheck checkPasswordOfDart(EncryptInfo e, String pw) {
+PasswordCheck checkPasswordOfDart(EncryptInfo e, String pw) =>
+    withPasswordScope(() => _checkPasswordDart(e, pw));
+
+PasswordCheck _checkPasswordDart(EncryptInfo e, String pw) {
   final userOk = validateUserPasswordDart(e, pw);
   final ownerOk = userOk ? false : validateOwnerPasswordDart(e, pw);
   if (!userOk && !ownerOk) {

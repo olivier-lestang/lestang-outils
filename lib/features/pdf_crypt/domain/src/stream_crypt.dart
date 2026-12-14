@@ -144,8 +144,13 @@ Uint8List? decryptStreamWithKey(
       return _unpad(d);
     case CryptScheme.rc4_40:
     case CryptScheme.rc4_128:
-      /* lot 375: an empty object key refuses ( the C++ twin answers 0 ) */
-      if (objKey.isEmpty) return null;
+      /* lot 375: an empty object key refuses ( the C++ twin answers 0 ).
+         lot 390: so does a key of 1..4 bytes or of more than 16: the
+         native core answers 1 on that call, this twin ran the KSA with
+         whatever length it was handed, so the two sides disagreed on a
+         file whose object key came out short ( lot 389 made pdfc_rc4
+         refuse the same keys, this is the other half ) */
+      if (objKey.length < 5 || objKey.length > 16) return null;
       return cryptPrimitives.rc4(objKey, raw);
     default:
       return null;
@@ -168,10 +173,17 @@ DecryptedStream? decryptStreamAuto(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum, Uint8List raw) {
   final native = nativeDecryptStreamAuto();
   if (native != null) {
-    final r = native(
-        e.scheme.index, e.lengthBytes, fileKey, objNum, genNum, raw);
-    if (r != null) {
-      return DecryptedStream(r.content, fallbackUsed: r.fallbackUsed);
+    /* lot 390: a binding that throws never takes the stream down with
+       it: the twin below answers the same bytes, exactly like the
+       whole-file pass already did ( decryptPdfBytes ) */
+    try {
+      final r = native(
+          e.scheme.index, e.lengthBytes, fileKey, objNum, genNum, raw);
+      if (r != null) {
+        return DecryptedStream(r.content, fallbackUsed: r.fallbackUsed);
+      }
+    } catch (_) {
+      /* a native failure never masks the bytes: the twin walks */
     }
   }
   return decryptStreamAutoDart(e, fileKey, objNum, genNum, raw);
@@ -194,6 +206,30 @@ DecryptedStream? decryptStreamAutoDart(
 bool _isPdfWs(int c) =>
     c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
 
+/// True for a decimal digit ( '0'..'9' ), the only byte an object number
+/// or a generation number is made of ( lot 390: the \d of a RegExp also
+/// reads a Unicode digit of a Latin-1 string, the native core never
+/// does ).
+bool _isPdfDigit(int c) => c >= 48 && c <= 57;
+
+/// True when the byte [c] may follow the 'obj' keyword: whitespace or
+/// one of < [ / ( % >, the delimiters pdfcMatchObjHeader accepts.
+bool _objEndsToken(int c) =>
+    _isPdfWs(c) ||
+    c == 60 ||
+    c == 91 ||
+    c == 47 ||
+    c == 40 ||
+    c == 37 ||
+    c == 62;
+
+/// True when the object number may start after the byte [c]: whitespace
+/// or one of > ] ) } /. A letter or a digit on its left means the run
+/// belongs to a longer token ( '/Producer (12 0 obj)' ), never to a
+/// header.
+bool _objStartsToken(int c) =>
+    _isPdfWs(c) || c == 62 || c == 93 || c == 41 || c == 125 || c == 47;
+
 /// True when the 'stream' keyword at [k] opens a real stream ( an EOL
 /// follows it, a fake inside a plain string does not ).
 bool _opensStream(String raw, int k) {
@@ -202,21 +238,65 @@ bool _opensStream(String raw, int k) {
   return _isPdfWs(c) || c == 62;
 }
 
+/// The header 'N G obj' whose keyword ends at [i] ( its 'o' ), read
+/// backwards from there: null when no header token ends at [i]. lot
+/// 390: the twin of pdfcMatchObjHeader. It replaces the
+/// \d+\s+\d+\s+obj\b regex, which read a header glued to the letter
+/// on its left, or written inside a string: a '/Producer (12 0 obj)'
+/// made object 12 the owner of the stream, the object key came out of
+/// the wrong object and an RC4 stream decoded to silent garbage ( no
+/// padding test can catch it, RC4 carries no integrity check ).
+({int num, int gen, int start})? _objHeaderAt(String raw, int i, int end) {
+  if (i + 3 > end || !raw.startsWith('obj', i)) return null;
+  var q = i;
+  while (q > 0 && _isPdfWs(raw.codeUnitAt(q - 1))) {
+    q--;
+  }
+  final genEnd = q;
+  while (q > 0 && _isPdfDigit(raw.codeUnitAt(q - 1))) {
+    q--;
+  }
+  if (q == genEnd) return null;
+  final gen = _digitsToInt(raw.substring(q, genEnd));
+  var w = q;
+  while (w > 0 && _isPdfWs(raw.codeUnitAt(w - 1))) {
+    w--;
+  }
+  final numEnd = w;
+  while (w > 0 && _isPdfDigit(raw.codeUnitAt(w - 1))) {
+    w--;
+  }
+  if (w == numEnd) return null;
+  final num = _digitsToInt(raw.substring(w, numEnd));
+  if (i + 3 < end && !_objEndsToken(raw.codeUnitAt(i + 3))) return null;
+  if (w > 0 && !_objStartsToken(raw.codeUnitAt(w - 1))) return null;
+  return (num: num, gen: gen, start: w);
+}
+
 /// The offset of the "N G obj" header owning the keyword at [k].
 int _objectStart(String raw, int k) {
   /* the window must START on the digits of the last 'N G obj' before
-     the keyword, the _objRefOf regex reads them from there.
+     the keyword, the header scan reads them from there.
      lot 382: 8 KiB, like the C++ core: a long dictionary ( an
      annotation, a form XObject ) pushed its own header out of the
-     window and the object read as 0 0 */
+     window and the object read as 0 0.
+     lot 390: the occurrences of the keyword, from the last one back,
+     and the token rules of the core on each ( a plain regex over the
+     whole window cost a scan of 8 KiB per stream ) */
   final from = k > 8192 ? k - 8192 : 0;
-  final seg = raw.substring(from, k);
-  RegExpMatch? last;
-  for (final m in RegExp(r'\d+\s+\d+\s+obj\b').allMatches(seg)) {
-    last = m;
+  var o = k >= 3 ? k - 3 : 0;
+  while (true) {
+    if (o < from) break;
+    final i = raw.lastIndexOf('obj', o);
+    if (i < 0) break;
+    final h = _objHeaderAt(raw, i, k);
+    if (h != null) return h.start;
+    if (i == 0) break;
+    o = i - 1;
   }
-  if (last != null) return from + last.start;
-  final objK = raw.lastIndexOf('obj', k);
+  final objK = k > 0 ? raw.lastIndexOf('obj', k - 1) : -1;
+  /* lot 390: the same 8 KiB window as the search above ( the two cores
+     used to disagree on this fallback, 4 KiB in the C++ core ) */
   if (objK >= 0 && k - objK < 8192) return objK;
   return from;
 }
@@ -224,13 +304,17 @@ int _objectStart(String raw, int k) {
 /// The ( objNum, genNum ) of the object that owns the stream at [k]:
 /// the LAST 'N G obj' of the window before the keyword.
 (int, int) _objRefOf(String raw, int k) {
-  final window = raw.substring(_objectStart(raw, k), k);
-  RegExpMatch? last;
-  for (final m in RegExp(r'(\d+)\s+(\d+)\s+obj\b').allMatches(window)) {
-    last = m;
+  final start = _objectStart(raw, k);
+  var o = k >= 3 ? k - 3 : 0;
+  while (o >= 0) {
+    final i = raw.lastIndexOf('obj', o);
+    if (i < 0 || i < start) break;
+    final h = _objHeaderAt(raw, i, k);
+    if (h != null) return (h.num, h.gen);
+    if (i == 0) break;
+    o = i - 1;
   }
-  if (last == null) return (0, 0);
-  return (_digitsToInt(last.group(1)), _digitsToInt(last.group(2)));
+  return (0, 0);
 }
 
 /// The answer of [decryptPdfBytes]: the decrypted bytes and whether
@@ -840,15 +924,31 @@ String? _appendFreshXref(
       .allMatches(raw)) {
     final i = m.start;
     if (inStream(i)) continue;
-    final before = i == 0 ||
-        _isPdfWs(raw.codeUnitAt(i - 1)) ||
-        raw.codeUnitAt(i - 1) == 62;
-    if (!before) continue;
+    /* lot 390: the same left boundary as the core ( > ] ) } / and the
+       whitespace, not just '>' ): a 'N G obj' glued to a letter is the
+       text of a string or of a longer token, and a row written from it
+       pointed an object at the middle of a dictionary */
+    if (i > 0 && !_objStartsToken(raw.codeUnitAt(i - 1))) continue;
     /* lot 372: the generation rides too ( 00000 was wrong for a
        gen > 0 object ) */
     objOld[_digitsToInt(m.group(1))] =
         (i, _digitsToInt(m.group(2))); /* the last one wins */
   }
+  /* lot 390: a row of the fresh table covers every object the scan did
+     NOT find with a FREE entry, and the new section wins over /Prev:
+     the objects the scan missed are deleted from the copy. The veto of
+     the first draft compared the /Size declared and the objects found,
+     and it refused every file whose /Size overstates the objects, which
+     is the common case ( the fixtures of this suite declare twelve
+     objects for two ). A ratio cannot tell a missed object from a
+     number that is legitimately free, so the pass only refuses when the
+     scan found nothing at all; the limit stays: a file whose headers all
+     escape the token rules answers a copy with free rows. */
+  var found = 0;
+  for (final num in objOld.keys) {
+    if (num >= 1 && num < size) found++;
+  }
+  if (found == 0) return null;
   int deltaBefore(int x) {
     var d = 0;
     for (final r in replacements) {
