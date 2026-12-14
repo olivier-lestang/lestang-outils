@@ -322,9 +322,23 @@ int _objectStart(String raw, int k) {
 /// bytes come back untouched with allStreamsClear false: /Encrypt
 /// stays and the caller lets pdfium retry with the password.
 class DecryptedPdf {
-  const DecryptedPdf(this.bytes, {required this.allStreamsClear});
+  const DecryptedPdf(this.bytes,
+      {required this.allStreamsClear, this.engine = 'dart'});
   final Uint8List bytes;
   final bool allStreamsClear;
+
+  /// lot 391: which pass wrote [bytes]. 'native' ( the C++ core answered a
+  /// clear copy ), 'dart' ( the twin alone: the CI runner, the web target,
+  /// or a core that threw ), 'native+dart' ( the core refused AND the twin
+  /// refused too: the two agree, the file really resists ) and
+  /// 'dart-after-native-veto' ( the core refused, the twin cleared: a
+  /// NATIVE bug, which the old path could not see at all, the refusal left
+  /// no trace and the reader simply retried with the password ).
+  final String engine;
+
+  @override
+  String toString() => 'DecryptedPdf($engine, clear: $allStreamsClear, '
+      '${bytes.length} bytes)';
 }
 
 /// True when skipping the PDF whitespace from [j] lands on the
@@ -612,15 +626,59 @@ bool _streamsPlain(String raw, [List<(int, int)>? regions]) {
 DecryptedPdf decryptPdfBytes(
     EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
   final native = nativeDecryptPdf();
-  if (native != null) {
+  if (native == null) return decryptPdfBytesDart(e, fileKey, bytes);
+  return decryptPdfBytesWith(
+      (EncryptInfo en, Uint8List fk, Uint8List b) => native(
+          en.scheme.index, en.lengthBytes, en.encryptMetadata, fk, b),
+      e,
+      fileKey,
+      bytes);
+}
+
+/// One whole-file pass of the native core, seen from this file: the record
+/// the C++ export answers, or null when it refused to walk.
+typedef NativePdfPass = ({Uint8List bytes, bool allClear})? Function(
+    EncryptInfo e, Uint8List fileKey, Uint8List bytes);
+
+/// The largest document the pass walks TWICE ( the native attempt, then the
+/// Dart twin that checks the verdict ): past this ceiling the refusal is
+/// taken as it comes, two passes at once would cost more memory than the
+/// pass saves.
+const int _kCrossCheckMax = 64 * 1024 * 1024;
+
+/// The whole-file pass with its native attempt injected: [decryptPdfBytes]
+/// hands the C++ export, the tests hand a fake core. lot 391: a native
+/// refusal is now CHECKED against the Dart twin, the reference of the
+/// desktop ( the twin ran alone before the lot 367 and the CI runs it on
+/// every test ). A core that refuses a file the twin clears is a native
+/// bug, and the answer that clears wins: the reader gets its document and
+/// the log of the worker names the divergence.
+DecryptedPdf decryptPdfBytesWith(
+    NativePdfPass? pass, EncryptInfo e, Uint8List fileKey, Uint8List bytes) {
+  if (pass != null) {
+    ({Uint8List bytes, bool allClear})? r;
     try {
-      final r = native(e.scheme.index, e.lengthBytes, e.encryptMetadata,
-          fileKey, bytes);
-      if (r != null) {
-        return DecryptedPdf(r.bytes, allStreamsClear: r.allClear);
-      }
+      r = pass(e, fileKey, bytes);
     } catch (_) {
       /* a native failure never masks the file: the Dart twin walks */
+      r = null;
+    }
+    if (r != null) {
+      if (r.allClear) {
+        return DecryptedPdf(r.bytes, allStreamsClear: true, engine: 'native');
+      }
+      if (bytes.length <= _kCrossCheckMax) {
+        final d = decryptPdfBytesDart(e, fileKey, bytes);
+        if (d.allStreamsClear) {
+          return DecryptedPdf(d.bytes,
+              allStreamsClear: true, engine: 'dart-after-native-veto');
+        }
+        /* the two passes agree on the refusal: the caller's own bytes go
+           back, the copy the core made leaves at once */
+        return DecryptedPdf(bytes,
+            allStreamsClear: false, engine: 'native+dart');
+      }
+      return DecryptedPdf(bytes, allStreamsClear: false, engine: 'native');
     }
   }
   return decryptPdfBytesDart(e, fileKey, bytes);
@@ -663,7 +721,32 @@ DecryptedPdf decryptPdfBytesDart(
     return DecryptedPdf(bytes, allStreamsClear: false);
   }
   final streamsArePlain = _streamsPlain(raw, regions);
-  final out = StringBuffer();
+  /* lot 391: the copy is built as BYTES, one buffer for the whole pass.
+     The old walk wrote segments into a StringBuffer, stringified it and
+     encoded the whole document again, and every segment went through a
+     substring plus a blanking copy: five copies of a document at the peak
+     ( the input, the String, the buffer, the string of the buffer, the
+     encoded bytes ). Now: the untouched segments are the INPUT bytes
+     themselves, the decrypted streams are the vectors the twin already
+     returned, and takeBytes() hands the one buffer over. */
+  final out = BytesBuilder(copy: false);
+  /* the next '/Encrypt' of the file, advanced as the segments go by: one
+     indexOf PER SEGMENT would walk the rest of the document every time ( a
+     five thousand stream file rescanned itself five thousand times ) */
+  var encNext = raw.indexOf('/Encrypt');
+  /* Writes the NON-STREAM segment [from,to[ of [raw]: verbatim when it
+     holds no /Encrypt at all ( the common case ), blanked copy otherwise */
+  void writeSeg(int from, int to) {
+    if (from >= to) return;
+    while (encNext >= 0 && encNext < from) {
+      encNext = raw.indexOf('/Encrypt', encNext + 8);
+    }
+    if (encNext < 0 || encNext >= to) {
+      out.add(Uint8List.sublistView(bytes, from, to));
+      return;
+    }
+    out.add(latin1.encode(_blankEncryptSeg(raw.substring(from, to))));
+  }
   /* ( content start, content end, delta ) of each replaced stream */
   final replacements = <(int, int, int)>[];
   var allClear = true;
@@ -671,11 +754,11 @@ DecryptedPdf decryptPdfBytesDart(
   while (true) {
     final k = raw.indexOf('stream', pos);
     if (k < 0) {
-      out.write(_blankEncryptSeg(raw.substring(pos)));
+      writeSeg(pos, raw.length);
       break;
     }
     if (!_opensStream(raw, k)) {
-      out.write(_blankEncryptSeg(raw.substring(pos, k + 6)));
+      writeSeg(pos, k + 6);
       pos = k + 6;
       continue;
     }
@@ -717,7 +800,7 @@ DecryptedPdf decryptPdfBytesDart(
              CIPHERTEXT; copying it and answering a clear pass handed
              the reader a file full of garbage */
           allClear = false;
-          out.write(_blankEncryptSeg(raw.substring(pos)));
+          writeSeg(pos, raw.length);
           pos = raw.length;
           break;
         }
@@ -729,7 +812,7 @@ DecryptedPdf decryptPdfBytesDart(
       if (word < 0) {
         /* lot 389: the same ciphertext left behind as above */
         allClear = false;
-        out.write(_blankEncryptSeg(raw.substring(pos)));
+        writeSeg(pos, raw.length);
         pos = raw.length;
         break;
       }
@@ -737,12 +820,12 @@ DecryptedPdf decryptPdfBytesDart(
       allClear = false;
     } else {
       /* a fake 'stream' inside a plain string: not a keyword */
-      out.write(_blankEncryptSeg(raw.substring(pos, k + 6)));
+      writeSeg(pos, k + 6);
       pos = k + 6;
       continue;
     }
     if (isMetadata) {
-      out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
+      writeSeg(pos, contentEnd);
       pos = contentEnd;
       continue;
     }
@@ -753,7 +836,7 @@ DecryptedPdf decryptPdfBytesDart(
     if (streamsArePlain ||
         contentLen == 0 ||
         contentLen < _minStreamBytes(e.scheme)) {
-      out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
+      writeSeg(pos, contentEnd);
       pos = contentEnd;
       continue;
     }
@@ -810,18 +893,17 @@ DecryptedPdf decryptPdfBytesDart(
       }
       replacements.add(
           (a, end, headerDelta + dec.content.length - contentLen));
-      out.write(_blankEncryptSeg(header));
-      out.write(latin1.decode(dec.content));
+      out.add(latin1.encode(_blankEncryptSeg(header)));
+      out.add(dec.content);
     } else {
       if (lenUsable) allClear = false;
-      out.write(_blankEncryptSeg(raw.substring(pos, contentEnd)));
+      writeSeg(pos, contentEnd);
     }
     pos = end;
   }
   if (!allClear) {
     return DecryptedPdf(bytes, allStreamsClear: false);
   }
-  var text = out.toString();
   /* lot 389: the criterion is 'an object moved', not 'the deltas do not
      cancel'. The sum is the wrong question: a copy whose tokens grew
      while its contents shrank by the same amount adds to 0, every offset
@@ -829,15 +911,13 @@ DecryptedPdf decryptPdfBytesDart(
      out without a table. */
   final moved = replacements.any((r) => r.$3 != 0);
   if (moved) {
-    /* lot 372: null = absurd /Size, the pass vetoes itself */
-    final fresh = _appendFreshXref(raw, text, replacements, regions);
-    if (fresh == null) {
+    /* lot 372: false = absurd /Size ( or an offset the ten digits cannot
+       hold ), the pass vetoes itself and nothing was written */
+    if (!_appendFreshXref(raw, out, replacements, regions)) {
       return DecryptedPdf(bytes, allStreamsClear: false);
     }
-    text = fresh;
   }
-  return DecryptedPdf(Uint8List.fromList(latin1.encode(text)),
-      allStreamsClear: true);
+  return DecryptedPdf(out.takeBytes(), allStreamsClear: true);
 }
 
 /// Appends an incremental update: a new classic xref table covering
@@ -845,14 +925,16 @@ DecryptedPdf decryptPdfBytesDart(
 /// generation of each object ), a trailer without /Encrypt but WITH
 /// the /Info of the last revision, a new startxref and %%EOF.
 /// lot 372: every structural scan skips the stream contents [regions];
-/// returns null when the /Size is absurd ( 20 bytes per entry past
-/// 2M entries ): the caller vetoes the pass and the reader retries
-/// with the password. Returns [text] unchanged when the /Root or
-/// /Size of the last revision cannot be found ( the reader then
-/// rebuilds the xref itself ).
-String? _appendFreshXref(
-    String raw, String text, List<(int, int, int)> replacements,
-    List<(int, int)> regions) {
+/// returns false when the /Size is absurd ( 20 bytes per entry past
+/// 2M entries ) or an offset the ten digits cannot hold: the caller vetoes
+/// the pass and the reader retries with the password. Returns true and
+/// appends NOTHING when the /Root or /Size of the last revision cannot be
+/// found ( the reader then rebuilds the xref itself ).
+/// lot 391: the table is appended to the builder of the walk, the document
+/// is never stringified a second time, and nothing is appended before the
+/// last veto point.
+bool _appendFreshXref(String raw, BytesBuilder out,
+    List<(int, int, int)> replacements, List<(int, int)> regions) {
   /* lot 372: the last match OUTSIDE the stream regions */
   String? lastGroupOutside(String start, RegExp re) {
     Match? last;
@@ -873,10 +955,10 @@ String? _appendFreshXref(
   final root = lastGroupOutside('/Root', RegExp(r'/Root\s+(\d+\s+\d+\s+R)'));
   final sizeS = lastGroupOutside('/Size', RegExp(r'/Size\s+(\d+)'));
   final info = lastGroupOutside('/Info', RegExp(r'/Info\s+(\d+\s+\d+\s+R)'));
-  if (root == null || sizeS == null) return text;
+  if (root == null || sizeS == null) return true;
   final size = int.tryParse(sizeS) ?? -1;
   /* lot 372: an absurd /Size would write 20 bytes per entry. lot 375: a /Size of 0 ( or an overflowed parse ) would append a degenerate xref, veto it too */
-  if (size < 1 || size > 2000000) return null;
+  if (size < 1 || size > 2000000) return false;
   /* lot 368: the /ID rides as hex strings [<..> <..>] or as literal
      strings (..)(..); lot 372: a literal string parses its escapes
      and nesting, a bare [^)]* truncated an escaped '\)' */
@@ -948,13 +1030,30 @@ String? _appendFreshXref(
   for (final num in objOld.keys) {
     if (num >= 1 && num < size) found++;
   }
-  if (found == 0) return null;
+  if (found == 0) return false;
+  /* lot 391: the cumulative deltas, computed ONCE. The old probe walked
+     every replacement for every object of the table ( a 100 000 object file
+     with 50 000 streams spent five billion steps in it ). The walk appends
+     its replacements in increasing start, so a binary search answers the
+     sum of the deltas of the streams that begin before [x]. */
+  final repStarts = <int>[];
+  final repCum = <int>[0];
+  for (final r in replacements) {
+    repStarts.add(r.$1);
+    repCum.add(repCum.last + r.$3);
+  }
   int deltaBefore(int x) {
-    var d = 0;
-    for (final r in replacements) {
-      if (r.$1 < x) d += r.$3;
+    var lo = 0;
+    var hi = repStarts.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (repStarts[mid] < x) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
-    return d;
+    return repCum[lo];
   }
   /* when the previous revision is an xref STREAM ( not a classic
      table ), the new trailer carries /XRefStm so the hybrid readers
@@ -971,8 +1070,8 @@ String? _appendFreshXref(
   if (xrefStmPart.isEmpty && xrefStmS != null) {
     xrefStmPart = ' /XRefStm $xrefStmS';
   }
-  final buf = StringBuffer(text);
-  final xrefPos = text.length;
+  final buf = StringBuffer();
+  final xrefPos = out.length;
   buf.write('xref\n0 $size\n');
   buf.write('0000000000 65535 f \n');
   for (var i = 1; i < size; i++) {
@@ -984,7 +1083,7 @@ String? _appendFreshXref(
       /* lot 380: an offset the ten digits cannot hold vetoes the pass,
          like the C++ core does, instead of writing a 21 byte row no
          reader parses */
-      if (off < 0 || off > 9999999999) return null;
+      if (off < 0 || off > 9999999999) return false;
       /* lot 372: the real generation rides in the entry. lot 380: the
          field carries 0..65535, a malformed header clamped here */
       final gen = old.$2 < 0 ? 0 : (old.$2 > 65535 ? 65535 : old.$2);
@@ -999,5 +1098,7 @@ String? _appendFreshXref(
       '${prev != null ? ' /Prev $prev' : ''}'
       '$xrefStmPart >>\n');
   buf.write('startxref\n$xrefPos\n%%EOF\n');
-  return buf.toString();
+  final tail = buf.toString();
+  out.add(latin1.encode(tail));
+  return true;
 }
