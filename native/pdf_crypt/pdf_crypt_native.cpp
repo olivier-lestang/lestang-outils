@@ -715,14 +715,13 @@ bool pdfcMatchObjHeader(const std::string &s, size_t i, size_t end,
   size_t d2e = q;
   while (q > 0 && pdfcIsDig((uint8_t)s[q - 1])) q--;
   if (q == d2e) return false;
-  out->gen = pdfcAtollRange(s, q, d2e - q);
+  const long long gen = pdfcAtollRange(s, q, d2e - q);
   size_t w = q;
   while (w > 0 && pdfcIsWs((uint8_t)s[w - 1])) w--;
   size_t d1e = w;
   while (w > 0 && pdfcIsDig((uint8_t)s[w - 1])) w--;
   if (w == d1e) return false;
-  out->num = pdfcAtollRange(s, w, d1e - w);
-  out->start = w;
+  const long long num = pdfcAtollRange(s, w, d1e - w);
   /* lot 382: 'obj' must END a token and the number must START one: a
      '3 0 obj' inside a /Producer string or an 'objective' in a title
      used to win over the real header of the object */
@@ -738,6 +737,18 @@ bool pdfcMatchObjHeader(const std::string &s, size_t i, size_t end,
         prv != '}' && prv != '/')
       return false;
   }
+  /* lot 390: [out] is written on the SUCCESS path only. The first draft
+     filled it before the two boundary checks, so a REJECTED candidate
+     still overwrote the struct of its caller: pdfcObjRefOf keeps one
+     struct for the whole window, accepted the real '3 0 obj', then the
+     decoy '(12 0 obj)' of the /Producer string failed the check AFTER
+     writing num = 12, and the stream decrypted with the key of object
+     12 ( RC4 carries no integrity check, the copy went out as silent
+     garbage ). The Dart twin builds a fresh record per candidate, so
+     only the C++ side read the poisoned struct. */
+  out->num = num;
+  out->gen = gen;
+  out->start = w;
   return true;
 }
 
