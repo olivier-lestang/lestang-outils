@@ -26,6 +26,7 @@ Future<String?> showPdfEditorPassword(
   BuildContext context,
   Translator t, {
   required String title,
+  String? message,
   String? error,
   String? note,
 }) =>
@@ -35,9 +36,10 @@ Future<String?> showPdfEditorPassword(
       barrierColor: kDialogBarrier,
       builder: (dialog) => _PasswordDialog(
         title: title,
+        message: message,
         error: error,
         note: note,
-        okLabel: t('ok'),
+        okLabel: t('pdf-pass-ok'),
         cancelLabel: t('cancel'),
       ),
     );
@@ -45,6 +47,7 @@ Future<String?> showPdfEditorPassword(
 class _PasswordDialog extends StatefulWidget {
   const _PasswordDialog({
     required this.title,
+    required this.message,
     required this.error,
     required this.note,
     required this.okLabel,
@@ -52,6 +55,10 @@ class _PasswordDialog extends StatefulWidget {
   });
 
   final String title;
+
+  /// Lot 386: the protected line under the title ( the croquis of
+  /// the 12/14 ), the box asks the word of the protected document.
+  final String? message;
   final String? error;
   final String? note;
   final String okLabel;
@@ -63,6 +70,10 @@ class _PasswordDialog extends StatefulWidget {
 
 class _PasswordDialogState extends State<_PasswordDialog> {
   late final TextEditingController _controller;
+
+  /* lot 386: the eye of the croquis walks the mask of the word
+     away and back, the field keeps its seat and its words */
+  bool _show = false;
 
   @override
   void initState() {
@@ -85,12 +96,32 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            /* lot 386: the protected line of the croquis answers
+               under the title */
+            if (widget.message != null) Text(widget.message!),
+            if (widget.message != null)
+              const SizedBox(height: kDialogGapTitle),
             TextField(
               controller: _controller,
               autofocus: true,
-              obscureText: true,
+              obscureText: !_show,
               onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => Navigator.of(context).pop(_controller.text),
+              onSubmitted: (_) {
+                /* an empty word never answers ( the lot 366 rule
+                   of the OK action ) */
+                if (_controller.text.isEmpty) return;
+                Navigator.of(context).pop(_controller.text);
+              },
+              decoration: InputDecoration(
+                suffixIcon: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 18,
+                  icon: Icon(_show
+                      ? Icons.visibility_off
+                      : Icons.visibility),
+                  onPressed: () => setState(() => _show = !_show),
+                ),
+              ),
             ),
             if (widget.error != null)
               Padding(
