@@ -106,19 +106,3 @@ Image cropRect(Image src, int x, int y, int w, int h) {
   final h0 = _clampInt(h, 1, src.height - y0);
   return copyCrop(src, x: x0, y: y0, width: w0, height: h0);
 }
-/// Lot 398: crops [src] to the rectangle grown by [padRatio] of
-/// the height of the box on every side, clamped to the bounds.
-/// The recognition head reads a line that breathes: the boxes of
-/// the detector cover the shrunk core of the glyphs ( the DB
-/// training shrinks the text of its ground truth ) and a crop
-/// edge to edge beheads the ascenders, the head decodes charpie.
-Image cropRectPadded(Image src, int x, int y, int w, int h,
-    {double padRatio = ppocrv6RecPadRatio}) {
-  final pad = (h * padRatio).round();
-  final x0 = (x - pad).clamp(0, src.width - 1);
-  final y0 = (y - pad).clamp(0, src.height - 1);
-  final x1 = (x + w + pad).clamp(1, src.width);
-  final y1 = (y + h + pad).clamp(1, src.height);
-  return cropRect(src, x0, y0, x1 - x0, y1 - y0);
-}
-

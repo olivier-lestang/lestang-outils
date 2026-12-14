@@ -29,18 +29,22 @@ class DetBox {
   final double score;
 }
 
-/// Expands the box by unclipRatio * area / perimeter, the
-/// rectangle walk of the Vatti offset, and clamps it to the map.
+/// Expands the box by unclipRatio * area / perimeter on EVERY
+/// side, the pyclipper semantics of the DBPostProcess of the
+/// reference, and clamps it to the map. The d / 2 of the lot 335
+/// halved the offset: the boxes left the ascenders and the ends
+/// of their lines on the page, the recognition head read charpie
+/// ( the walk of the lot 398 ).
 DetBox unclipBox(DetBox b, int mapW, int mapH,
     {double unclipRatio = ppocrv6DetUnclipRatio}) {
   final area = b.w * b.h;
   final perimeter = 2 * (b.w + b.h);
   if (perimeter <= 0) return b;
   final d = area * unclipRatio / perimeter;
-  final x = (b.x - d / 2).floor().clamp(0, mapW - 1);
-  final y = (b.y - d / 2).floor().clamp(0, mapH - 1);
-  final x2 = (b.x + b.w + d / 2).ceil().clamp(1, mapW);
-  final y2 = (b.y + b.h + d / 2).ceil().clamp(1, mapH);
+  final x = (b.x - d).floor().clamp(0, mapW - 1);
+  final y = (b.y - d).floor().clamp(0, mapH - 1);
+  final x2 = (b.x + b.w + d).ceil().clamp(1, mapW);
+  final y2 = (b.y + b.h + d).ceil().clamp(1, mapH);
   return DetBox(x, y, x2 - x, y2 - y, b.score);
 }
 
@@ -204,9 +208,13 @@ List<DetBox> sortReadingOrder(List<DetBox> boxes) {
   for (final b in sorted) {
     var placed = false;
     for (final line in lines) {
+      /* lot 398: the unclipped boxes overlap their neighbours, a
+         line groups by the CENTER of the box, the top edge of a
+         tall box never joins the line above */
       final ly = line.first.y;
       final lh = line.first.h;
-      if (b.y < ly + lh && b.y + b.h > ly) {
+      final cy = b.y + b.h / 2;
+      if (cy >= ly && cy <= ly + lh) {
         line.add(b);
         placed = true;
         break;

@@ -79,8 +79,7 @@ void main() {
     for (final box in boxes) {
       if (seen >= 24) break;
       seen++;
-      /* lot 398: the crop breathes around its box */
-      final crop = cropRectPadded(
+      final crop = cropRect(
           page,
           (box.x / prep.ratio).round(),
           (box.y / prep.ratio).round(),

@@ -83,9 +83,7 @@ class OcrEngine {
       final oy = (b.y / det.ratio).round();
       final ow = (b.w / det.ratio).round();
       final oh = (b.h / det.ratio).round();
-      /* lot 398: the crop breathes around its box, the head
-         keeps its ascenders and its descenders */
-      final crop = cropRectPadded(page, ox, oy, ow, oh);
+      final crop = cropRect(page, ox, oy, ow, oh);
       final rec = prepRecInput(crop);
       final logits = await r.runRec(rec);
       final idx = argmaxPerStep(logits.data, logits.steps, logits.classes);
