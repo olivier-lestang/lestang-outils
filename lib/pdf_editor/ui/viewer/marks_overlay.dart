@@ -76,6 +76,7 @@ class MarksOverlay extends StatefulWidget {
     this.multi = const {},
     this.onToggleSelect,
     this.textEditing = false,
+    this.textSelect = false,
     this.onStyleText,
   });
 
@@ -138,6 +139,10 @@ class MarksOverlay extends StatefulWidget {
   /// inline: the box carries its caret, Enter or a click away
   /// commits.
   final bool textEditing;
+
+  /// Lot 401: the page carries the words of the OCR, the select
+  /// tool wears the beam of the text over the stage.
+  final bool textSelect;
 
   /// Lot 316: the glossary of the tooltips of the format bar.
   final Translator translator;
@@ -340,6 +345,11 @@ class _MarksOverlayState extends State<MarksOverlay> {
     if (_draws) return SystemMouseCursors.cell;
     if (widget.tool == 'select' && _hoverHit) {
       return SystemMouseCursors.move;
+    }
+    /* lot 401: the beam of the text tells the reader the page
+       carries the words of the OCR, the drag sweeps them */
+    if (widget.tool == 'select' && widget.textSelect) {
+      return SystemMouseCursors.text;
     }
     return SystemMouseCursors.basic;
   }

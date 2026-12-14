@@ -21,6 +21,7 @@ class OcrTextLayer extends StatelessWidget {
     required this.words,
     required this.pdfW,
     required this.pdfH,
+    this.onSelectionChanged,
   });
 
   /// The OCR words of the page, their boxes in points.
@@ -32,6 +33,10 @@ class OcrTextLayer extends StatelessWidget {
   /// The height of the page in points.
   final double pdfH;
 
+  /// Lot 401: the content the reader swept over the words of the
+  /// page, the tests of the layer walk it.
+  final ValueChanged<SelectedContent?>? onSelectionChanged;
+
   @override
   Widget build(BuildContext context) {
     if (words.isEmpty) return const SizedBox.shrink();
@@ -42,6 +47,7 @@ class OcrTextLayer extends StatelessWidget {
       /* the words ride the reading order of the recognition, the
          selection follows the flow of the page */
       return SelectionArea(
+        onSelectionChanged: onSelectionChanged,
         child: Stack(
           children: [
             for (final p in placed)

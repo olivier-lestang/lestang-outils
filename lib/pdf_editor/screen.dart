@@ -2507,6 +2507,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         pdfW: size[0],
         pdfH: size[1],
         tool: _signals.tool.value,
+        /* lot 401: the beam of the text answers the pages that carry
+           the words of the OCR, the reader sees the drag coming */
+        textSelect: _signals.tool.value == 'select' &&
+            (d.ocrWords[page]?.isNotEmpty ?? false),
         marks: d.marks.ofPage(page),
         selected: d.marks.selectedOnPage(page),
         multi: d.marks.multiOnPage(page),
