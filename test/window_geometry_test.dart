@@ -112,4 +112,12 @@ void main() {
     expect(decodeWindowGeometry('1,2,300,-4,0'), isNull);
     expect(decodeWindowGeometry('1,2,300,4,9'), isNotNull);
   });
+
+  test('the base of a maximized session is the plain shape it left', () {
+    const plain = Rect.fromLTWH(10, 20, 1280, 720);
+    const full = Rect.fromLTWH(0, 0, 1920, 1080);
+    expect(windowPlainBase(null), isNull);
+    expect(windowPlainBase(const SavedWindowGeometry(full, true)), isNull);
+    expect(windowPlainBase(const SavedWindowGeometry(plain, false)), plain);
+  });
 }
