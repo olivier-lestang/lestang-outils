@@ -771,7 +771,10 @@ size_t pdfcObjectStart(const std::string &raw, size_t k) {
   }
   if (found) return start;
   size_t objK = k > 0 ? raw.rfind("obj", k - 1) : std::string::npos;
-  if (objK != std::string::npos && k - objK < 4096) return objK;
+  /* lot 390: the same 8 KiB window as the search above ( the two cores
+     used to disagree on the fallback, 4 KiB here against 8 KiB in the
+     Dart _objectStart ) */
+  if (objK != std::string::npos && k - objK < 8192) return objK;
   return from;
 }
 
@@ -1129,7 +1132,11 @@ int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
     return ok ? 1 : 0;
   }
   if (pdfcSchemeRc4(scheme)) {
-    if (keyLen == 0) return 0; /* lot 375: no key, no answer */
+    /* lot 390: the standard handler keys hold 5 to 16 bytes ( algorithm
+       3.1 keeps min( n + 5, 16 ) of a 5..16 byte file key ); a shorter or
+       longer key only comes from a malformed call, and rc4Crypt would run
+       it against the whole stream */
+    if (keyLen < 5 || keyLen > 16) return 0;
     out.resize(n);
     rc4Crypt(key, keyLen, raw, n, out.data());
     return 1;
@@ -1156,7 +1163,9 @@ int pdfcDecryptAuto(int scheme, int lengthBytes, const uint8_t *fk,
 struct PdfcRep {
   size_t a;
   size_t end;
-  long delta;
+  /* lot 390: long long, like every other offset of the pass ( long is 32
+     bits on Windows, so a stream past 2 GiB truncated its delta ) */
+  long long delta;
 };
 
 /* lot 372: the [from..to[ regions of the stream CONTENTS of [raw]
@@ -1356,8 +1365,20 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
     if (!before) continue;
     objOld[h.num] = {h.start, h.gen}; /* the LAST header wins */
   }
+  /* lot 390: the fresh table writes a FREE row for every object number it
+     did not find, and the new section wins over /Prev: an object the scan
+     missed ( a header the token rules reject, a region it skips ) was
+     DELETED from the copy instead of kept. The scan cannot rebuild it, so
+     the pass vetoes itself when the /Size declared and the objects found
+     disagree too much: an inflated /Size is common, a quarter of the
+     declared objects missing is not. */
+  long long found = 0;
+  for (const auto &it : objOld)
+    if (it.first >= 1 && it.first < size) found++;
+  if (found == 0) return false;
+  if ((size - 1) - found > (size - 1) / 4) return false;
   auto deltaBefore = [&](size_t x) {
-    long d = 0;
+    long long d = 0;
     for (const auto &r : reps)
       if (r.a < x) d += r.delta;
     return d;
@@ -1478,8 +1499,11 @@ bool pdfcStreamsPlain(
     const std::string &raw,
     const std::vector<std::pair<size_t, size_t>> &regs) {
   std::string encDict;
+  /* lot 390: a whole PDF name, like every other scan of the file ( a
+     /CFM must not match /CFMxxx, a /StmF not /StmFxxx ): pdfcKeyPos
+     carries the rule, the bare find used to answer the prefix */
   auto nameOf = [](const std::string &s, const std::string &key) {
-    size_t p = s.find(key);
+    size_t p = pdfcKeyPos(s, key);
     if (p == std::string::npos) return std::string();
     size_t q = p + key.size();
     while (q < s.size() && pdfcIsWs((uint8_t)s[q])) q++;
@@ -1706,7 +1730,7 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
          old line assumed one space and a shorter value: the token
          grew or shrank by the difference and every offset after it
          pointed one or two bytes off. */
-      long headerDelta = 0;
+      long long headerDelta = 0;
       int ldigits = 0;
       size_t hp = pdfcLastDirectLengthPos(header, &ldigits);
       if (hp != std::string::npos) {
@@ -1719,14 +1743,14 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
           std::string repl = header.substr(hp, de - hp);
           if (newLen.size() < digits) repl.append(digits - newLen.size(), ' ');
           repl += newLen;
-          headerDelta = (long)repl.size() - (long)(q - hp);
+          headerDelta = (long long)repl.size() - (long long)(q - hp);
           header.replace(hp, q - hp, repl);
         }
       }
       PdfcRep r;
       r.a = a;
       r.end = end;
-      r.delta = (long)content.size() - (long)clen + headerDelta;
+      r.delta = (long long)content.size() - (long long)clen + headerDelta;
       reps.push_back(r);
       out += pdfcBlankEncrypt(header);
       /* lot 389: an empty decrypted stream has a null data() and
@@ -2100,7 +2124,10 @@ PDFC_EXPORT int pdfc_check_password(
          like every other export does, the memcpy below writes n bytes
          ( 5..16 ) into it */
       if (fileKeyCap < 16) return -1;
-      if (uLen < 32 || oLen < 32) return 0;
+      /* lot 390: an absurd entry is refused before any allocation ( the
+         owner path below holds a vector of oLen bytes and runs twenty RC4
+         rounds over it, once per password attempt ) */
+      if (uLen < 32 || oLen < 32 || uLen > 4096 || oLen > 4096) return 0;
       int n = lengthBytes;
       if (n < 5) n = 5;
       if (n > 16) n = 16;
@@ -2147,7 +2174,7 @@ PDFC_EXPORT int pdfc_check_password(
     if (scheme == 4 || scheme == 5 || scheme == 8) {
       /* lot 382: the file key of an AES-256 file is 32 bytes */
       if (fileKeyCap < 32) return -1;
-      if (uLen < 48 || oLen < 48) return 0;
+      if (uLen < 48 || oLen < 48 || uLen > 4096 || oLen > 4096) return 0;
       size_t rawLen = pwLen > 127 ? 127 : pwLen;
       bool user = false;
       bool owner = false;
@@ -2201,7 +2228,14 @@ PDFC_EXPORT int pdfc_check_password(
           return -1;
         }
         uint8_t fk[32];
-        if (aesCbc(ak, zero, ue, 32, fk, false) != 0) return -1;
+        if (aesCbc(ak, zero, ue, 32, fk, false) != 0) {
+          /* lot 390: a refusal leaves no round key and no key salt */
+          pdfcZero(fk, sizeof fk);
+          pdfcZero(&ak, sizeof ak);
+          pdfcZero(k, sizeof k);
+          pdfcZero(h, sizeof h);
+          return -1;
+        }
         memcpy(fileKey, fk, 32);
         *fileKeyLen = 32;
         pdfcZero(fk, sizeof fk);
@@ -2233,7 +2267,14 @@ PDFC_EXPORT int pdfc_check_password(
           return -1;
         }
         uint8_t fk[32];
-        if (aesCbc(ak, zero, oe, 32, fk, false) != 0) return -1;
+        if (aesCbc(ak, zero, oe, 32, fk, false) != 0) {
+          /* lot 390: a refusal leaves no round key and no key salt */
+          pdfcZero(fk, sizeof fk);
+          pdfcZero(&ak, sizeof ak);
+          pdfcZero(k, sizeof k);
+          pdfcZero(h, sizeof h);
+          return -1;
+        }
         memcpy(fileKey, fk, 32);
         *fileKeyLen = 32;
         pdfcZero(fk, sizeof fk);
@@ -2356,7 +2397,15 @@ PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
     if (!aesExpand(ak, fileKey, 256)) return -1;
     uint8_t zero[16] = {0};
     uint8_t d[16];
-    if (aesCbc(ak, zero, perms, 16, d, false) != 0) return -1;
+    /* lot 390: one exit per cause, and every one of them wipes the round
+       keys and the decoded block ( the two early returns used to leave the
+       AES-256 schedule of the file key on the stack ) */
+    const bool decoded = aesCbc(ak, zero, perms, 16, d, false) == 0;
+    pdfcZero(&ak, sizeof ak);
+    if (!decoded) {
+      pdfcZero(d, sizeof d);
+      return -1;
+    }
     bool hasAdb = false;
     for (int i = 8; i + 3 <= 16; i++) {
       if (d[i] == 0x61 && d[i + 1] == 0x64 && d[i + 2] == 0x62) {
@@ -2364,11 +2413,15 @@ PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
         break;
       }
     }
-    if (!hasAdb) return -2;
+    if (!hasAdb) {
+      pdfcZero(d, sizeof d);
+      return -2;
+    }
     uint32_t v = (uint32_t)d[0] | ((uint32_t)d[1] << 8) |
                  ((uint32_t)d[2] << 16) | ((uint32_t)d[3] << 24);
     *p = (int32_t)v;
     *encryptMetadata = d[8] == 0x54 ? 1 : 0;
+    pdfcZero(d, sizeof d);
     return 0;
 
   } catch (...) { return -1; }
@@ -2390,7 +2443,10 @@ PDFC_EXPORT int pdfc_md5(const uint8_t *in, size_t n, uint8_t out[16]) {
 PDFC_EXPORT int pdfc_sha256(const uint8_t *in, size_t n, uint8_t out[32]) {
   try {
 
-    if (!in || !out) return -1;
+    /* lot 390: a null [in] of length 0 is the EMPTY message, like
+       pdfc_md5: the Dart twins hash an empty list, the two sides used to
+       document two contracts */
+    if (!out || (!in && n > 0)) return -1;
     sha256(in, n, out);
     return 0;
 
@@ -2400,7 +2456,10 @@ PDFC_EXPORT int pdfc_sha256(const uint8_t *in, size_t n, uint8_t out[32]) {
 PDFC_EXPORT int pdfc_sha384(const uint8_t *in, size_t n, uint8_t out[48]) {
   try {
 
-    if (!in || !out) return -1;
+    /* lot 390: a null [in] of length 0 is the EMPTY message, like
+       pdfc_md5: the Dart twins hash an empty list, the two sides used to
+       document two contracts */
+    if (!out || (!in && n > 0)) return -1;
     sha384(in, n, out);
     return 0;
 
@@ -2410,7 +2469,10 @@ PDFC_EXPORT int pdfc_sha384(const uint8_t *in, size_t n, uint8_t out[48]) {
 PDFC_EXPORT int pdfc_sha512(const uint8_t *in, size_t n, uint8_t out[64]) {
   try {
 
-    if (!in || !out) return -1;
+    /* lot 390: a null [in] of length 0 is the EMPTY message, like
+       pdfc_md5: the Dart twins hash an empty list, the two sides used to
+       document two contracts */
+    if (!out || (!in && n > 0)) return -1;
     sha512(in, n, out);
     return 0;
 
@@ -2505,9 +2567,16 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
     bool clear = false;
     pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
                        raw, out, clear);
+    /* lot 390: the ciphertext copy leaves the heap before the answer is
+       allocated, the decrypted copy right after the memcpy: the peak of a
+       pass drops by one whole file */
+    if (!raw.empty()) pdfcZero(&raw[0], raw.size());
+    std::string().swap(raw);
     uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
     if (!buf) return -1;
     if (!out.empty()) memcpy(buf, out.data(), out.size());
+    if (!out.empty()) pdfcZero(&out[0], out.size());
+    std::string().swap(out);
     *outBuf = buf;
     *outLen = out.size();
     *allClear = clear ? 1 : 0;
@@ -2519,5 +2588,17 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
 PDFC_EXPORT void pdfc_free(void *p) {
   try {
    free(p); 
+  } catch (...) { return /* void: nothing to answer */; }
+}
+
+/* lot 390: the answer of pdfc_decrypt_pdf is a decrypted document and the
+   caller knows its length: the buffer leaves zeroed instead of free for the
+   next allocation of the process to read. pdfc_free stays for the callers
+   that only hold the pointer ( the bytes of one stream ). */
+PDFC_EXPORT void pdfc_free_secure(void *p, size_t n) {
+  try {
+    if (!p) return;
+    pdfcZero(p, n);
+    free(p);
   } catch (...) { return /* void: nothing to answer */; }
 }
