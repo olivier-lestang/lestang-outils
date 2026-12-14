@@ -143,4 +143,22 @@ void main() {
     expect(res.modelsReady, isFalse);
     expect(res.words, isEmpty);
   });
+
+  test('a row of probabilities keeps its max, a row of logits '
+      'takes the softmax ( lot 397 )', () {
+    const classes = 5;
+    final probs = Float32List(classes);
+    probs[0] = 0.02;
+    probs[1] = 0.9;
+    probs[2] = 0.02;
+    probs[3] = 0.03;
+    probs[4] = 0.03;
+    expect(stepConfidence(probs, classes), closeTo(0.9, 1e-6));
+    /* the softmax of a row that was already normalized answers a
+       hundredth: the bug of the lot 335 */
+    expect(maxSoftmax(probs, classes), lessThan(0.45));
+    final logits = Float32List(classes);
+    logits[1] = 12.0;
+    expect(stepConfidence(logits, classes), greaterThan(0.99));
+  });
 }

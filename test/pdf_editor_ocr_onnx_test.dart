@@ -93,5 +93,15 @@ void main() {
     expect(res.modelsReady, isTrue);
     expect(res.words, isNotEmpty,
         reason: 'the engine found no word of the page');
+    /* lot 397: the scores of the walk tell the cut: a clean print
+       answers 0.9+, junk decodes under the 0.5 floor. The smoke
+       never read the scores before, a pipeline that decodes
+       garbage walked green */
+    var best = res.words.first.score;
+    for (final w in res.words) {
+      if (w.score > best) best = w.score;
+    }
+    expect(best, greaterThan(0.5),
+        reason: 'the best word of the page scores $best only');
   });
 }

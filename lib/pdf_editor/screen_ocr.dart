@@ -29,7 +29,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
     final t = widget.translator;
     final pages = ocrPagesToWalk(d.sel, d.currentPage);
     pdfViewLog('v2 ocr start: ${pages.length} page(s) of ${d.pageCount}, '
-        'tiles ${_tilesSelected(d)}');
+        'tiles ${_tilesSelected(d)}, pack ${_ocrPackId ?? 'socle'}');
     _rerender(() => _busy = true);
     var failed = false;
     var rendered = 0;
@@ -46,7 +46,11 @@ extension _ScreenOcr on _PdfEditorScreenState {
          page without its render never asks the pool */
       final answers = <Future<List<OcrWorkerWord>?>>[];
       for (final p in pages) {
-        final jpeg = await client.renderJpeg(d.path, p, 2.0);
+        /* lot 397: 216 dpi, not 144: the glyphs of a scan answer the
+   recognition head at their native height, the crops the 48
+   pixels of the input want, instead of a doubled blur that
+   drops every word under the confidence floor */
+final jpeg = await client.renderJpeg(d.path, p, 3.0);
         if (jpeg == null) {
           /* lot 392: a page the render never answered means the
              models were never asked of it ( a copy absent from
@@ -59,9 +63,26 @@ extension _ScreenOcr on _PdfEditorScreenState {
         }
         rendered++;
         answers.add(ocr.recognize(jpeg).then((words) {
-          if (words != null && words.isNotEmpty) {
-            pdfViewLog('v2 ocr page $p: ${words.length} words');
+          if (words == null || words.isEmpty) return words;
+          /* lot 397: the scores of the page tell the story of the
+             cut: a clean print answers 0.9+, a crop the head
+             reads through a blur answers 0.3 to 0.5, junk sits
+             near zero, and the best word names which of the three
+             walked */
+          var sum = 0.0;
+          var low = words.first.score;
+          var top = words.first;
+          for (final w in words) {
+            sum += w.score;
+            if (w.score < low) low = w.score;
+            if (w.score > top.score) top = w;
           }
+          var peek = top.text;
+          if (peek.length > 24) peek = peek.substring(0, 24);
+          pdfViewLog('v2 ocr page $p: ${words.length} words, score '
+              'min ${low.toStringAsFixed(3)} '
+              'mean ${(sum / words.length).toStringAsFixed(3)} '
+              'max ${top.score.toStringAsFixed(3)}, best "$peek"');
           return words;
         }));
       }
