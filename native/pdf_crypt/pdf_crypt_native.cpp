@@ -1453,7 +1453,11 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
      object, small ) and one append hands it over: when the room the walk
      already took covers it, not a byte is reallocated. */
   const size_t xrefPos = text.size();
+  /* the rows the table will carry ( 1..Size-1 ), the very set the entry
+     loop writes: an object numbered past /Size never got a row and never
+     vetoed, before or after this lot */
   for (const auto &it : objOld) {
+    if (it.first < 1 || it.first >= size) continue;
     const long long off =
         (long long)it.second.first + (long long)deltaBefore(it.second.first);
     if (off < 0 || off > 9999999999LL) return false;
@@ -1476,9 +1480,8 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
          malformed header wrote a 21 byte row ), and an offset the ten
          digits cannot hold vetoes the pass instead of writing a table
          the reader misreads */
-      long long off = (long long)it->second.first +
-                      (long long)deltaBefore(it->second.first);
-      if (off < 0 || off > 9999999999LL) return false;
+      const long long off = (long long)it->second.first +
+                            (long long)deltaBefore(it->second.first);
       long long gen = it->second.second;
       if (gen < 0) gen = 0;
       if (gen > 65535) gen = 65535;

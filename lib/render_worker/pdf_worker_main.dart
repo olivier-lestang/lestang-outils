@@ -299,8 +299,13 @@ Future<void> runPdfWorker(List<String> args) async {
             final pw = pass is String ? pass : '';
             final fk = enc == null ? null : fileKeyOf(enc, pw);
             if (enc != null && fk != null) {
-              final res =
-                  decryptPdfBytes(enc, fk, File(path).readAsBytesSync());
+              /* lot 391: ONE read of the sandbox copy. The bytes served the
+                 pass, and the signature state ( which needs the CIPHERTEXT )
+                 read the same file a second time: a second copy of the
+                 document sat in the heap while the decrypted one went
+                 back to the disk. */
+              final orig = File(path).readAsBytesSync();
+              final res = decryptPdfBytes(enc, fk, orig);
               /* all or nothing: only a copy whose every stream was
                  cleared is written back and reopened without the
                  password; otherwise pdfium already refused with the
@@ -310,10 +315,11 @@ Future<void> runPdfWorker(List<String> args) async {
                    in-place rewrite, the signatures of an encrypted
                    file verify on it ( the /Contents strings get
                    decrypted at verify time, see verify_encrypted ) */
-                encState[path] = (enc, fk, File(path).readAsBytesSync());
+                /* lot 391: [orig] IS the ciphertext, not a third read */
+                encState[path] = (enc, fk, orig);
                 File(path).writeAsBytesSync(res.bytes);
                 wlog('lot 367: the sandbox copy of $path was decrypted in '
-                    'place ( scheme ${enc.scheme.name} )');
+                    'place ( scheme ${enc.scheme.name}, ${res.engine} )');
                 final doc = await PdfDocument.openFile(path);
                 docs[path] = doc;
                 return {
@@ -322,6 +328,12 @@ Future<void> runPdfWorker(List<String> args) async {
                       for (final p in doc.pages) [p.width, p.height],
                     ], crypt: crypt).toMap(),
                 };
+              } else if (res.engine != 'native') {
+                /* lot 391: 'native+dart' is a file that really resists ( the
+                   core refused AND the twin refused ), 'dart' a core that
+                   threw or answered nothing: the trace the old path lost,
+                   where a native bug and a hostile file read the same. */
+                wlog('lot 391: the pass refused $path ( ${res.engine} )');
               }
             }
           } catch (_) {
