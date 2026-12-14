@@ -12,7 +12,8 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SelectedContent;
+import 'package:flutter/rendering.dart'
+    show BoxHitTestResult, RenderProxyBox, SelectedContent;
 
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show PageOcrWord, ocrLayerPositions;
@@ -109,7 +110,6 @@ class OcrTextLayer extends StatelessWidget {
    answering the marks overlay. */
 class _WordHitGate extends SingleChildRenderObjectWidget {
   const _WordHitGate({
-    super.key,
     required this.rects,
     required this.blocked,
     super.child,
@@ -128,7 +128,7 @@ class _WordHitGate extends SingleChildRenderObjectWidget {
 
   @override
   void updateRenderObject(
-      BuildContext context, _RenderWordHitGate renderObject) {
+      BuildContext context, covariant _RenderWordHitGate renderObject) {
     renderObject
       ..rects = rects
       ..blocked = blocked;
@@ -140,6 +140,10 @@ class _RenderWordHitGate extends RenderProxyBox {
 
   List<Rect> _rects;
   List<Rect> _blocked;
+
+  set rects(List<Rect> value) => _rects = value;
+
+  set blocked(List<Rect> value) => _blocked = value;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
