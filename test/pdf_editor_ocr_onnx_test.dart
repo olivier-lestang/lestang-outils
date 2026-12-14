@@ -60,8 +60,6 @@ void main() {
     final prep = prepDetInput(page);
     final prob = await runner.runDet(prep);
     expect(prob.length, prep.width * prep.height);
-    /* the peak of the map rides the annotations on a flat answer:
-       the model must see the text */
     var peak = 0.0;
     for (final v in prob) {
       if (v > peak) peak = v;
@@ -72,10 +70,15 @@ void main() {
     final boxes = boxesFromProbMap(prob, prep.width, prep.height);
     expect(boxes, isNotEmpty,
         reason: 'the detection model missed the text ( peak $peak )');
-    /* the boxes map back to the page, the crop of the first one
-       that decodes walks the recognition head */
+    /* lot 398: the walk of every box tells the story of the page,
+       its rectangle, its score and what the recognition read of
+       it ( the diagnostics of the walk of the new geometry ) */
+    final walk = StringBuffer();
     var text = '';
+    var seen = 0;
     for (final box in boxes) {
+      if (seen >= 24) break;
+      seen++;
       final crop = cropRect(
           page,
           (box.x / prep.ratio).round(),
@@ -87,32 +90,37 @@ void main() {
       expect(logits.steps, greaterThan(0));
       expect(logits.classes, ocrBaseDictChars + 2);
       expect(logits.data.length, logits.steps * logits.classes);
-      text = ctcGreedyDecode(
+      final t = ctcGreedyDecode(
           argmaxPerStep(logits.data, logits.steps, logits.classes),
           dict);
-      if (text.isNotEmpty) break;
+      walk.write(' [${box.x},${box.y} ${box.w}x${box.h} '
+          '${box.score.toStringAsFixed(2)} "' + t + '"]');
+      if (text.isEmpty) text = t;
     }
     expect(text, isNotEmpty,
-        reason: 'the recognition head decoded nothing of any crop');
+        reason: 'the recognition head decoded nothing of any crop, '
+        'the walk reads:$walk');
     /* the engine end to end on the real models */
     final engine = OcrEngine(runner: runner, dict: dict);
     final res = await engine.recognize(page);
     expect(res.modelsReady, isTrue);
     expect(res.words, isNotEmpty,
-        reason: 'the engine found no word of the page');
+        reason: 'the engine found no word of the page, the walk '
+        'reads:$walk');
     /* lot 398: the three lines of the page answer their words, the
        small print among them */
     expect(res.words.length, greaterThanOrEqualTo(3),
-        reason: 'the lines of the page answered too few words');
+        reason: 'the lines of the page answered too few words '
+        '(${res.words.length} of ${boxes.length} boxes), the walk '
+        'reads:$walk');
     /* lot 397: the scores of the walk tell the cut: a clean print
-       answers 0.9+, junk decodes under the 0.5 floor. The smoke
-       never read the scores before, a pipeline that decodes
-       garbage walked green */
+       answers 0.9+, junk decodes under the 0.5 floor */
     var best = res.words.first.score;
     for (final w in res.words) {
       if (w.score > best) best = w.score;
     }
     expect(best, greaterThan(0.5),
-        reason: 'the best word of the page scores $best only');
+        reason: 'the best word of the page scores $best only, the '
+        'walk reads:$walk');
   });
 }
