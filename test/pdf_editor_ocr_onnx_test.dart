@@ -33,24 +33,44 @@ img.Image _textPage() {
       y: 640, color: img.ColorRgb8(0, 0, 0));
   img.drawString(page, 'petite ligne du contrat', font: img.arial24,
       x: 294, y: 950, color: img.ColorRgb8(0, 0, 0));
-  return page;
+  return _softened(page);
+}
+
+/* lot 398: the scan rides soft edges, the bitmap fonts answer
+   hard 1-bit glyphs and the head reads the antialiased lines of
+   the real documents: the resample round trip softens the page
+   like a scan */
+img.Image _softened(img.Image page) {
+  final up = img.copyResize(page,
+      width: page.width * 3,
+      height: page.height * 3,
+      interpolation: img.Interpolation.linear);
+  return img.copyResize(up,
+      width: page.width,
+      height: page.height,
+      interpolation: img.Interpolation.average);
 }
 
 /* lot 398: the head answers a clean line alone, three sizes of
-   font, the crop trimmed to its ink: the diagnostics of the walk
-   of the geometry, it rides the reasons when a step reddens */
+   font, direct and softened: the diagnostics of the geometry, it
+   rides the reasons when a step reddens */
 Future<String> _sweep(OcrOnnxRunner runner, List<String> dict) async {
   final out = StringBuffer();
   for (final f in [img.arial14, img.arial24, img.arial48]) {
-    final page = img.Image(width: 900, height: 140);
-    img.fill(page, color: img.ColorRgb8(255, 255, 255));
-    img.drawString(page, 'bonjour le monde', font: f, x: 30, y: 30,
-        color: img.ColorRgb8(0, 0, 0));
-    final line = trimToInk(page);
-    final logits = await runner.runRec(prepRecInput(line));
-    final t = ctcGreedyDecode(
-        argmaxPerStep(logits.data, logits.steps, logits.classes), dict);
-    out.write(' [${line.width}x${line.height} "$t]');
+    for (final soft in [false, true]) {
+      var page = img.Image(width: 900, height: 140);
+      img.fill(page, color: img.ColorRgb8(255, 255, 255));
+      img.drawString(page, 'bonjour le monde', font: f, x: 30, y: 30,
+          color: img.ColorRgb8(0, 0, 0));
+      if (soft) page = _softened(page);
+      final line = trimToInk(page);
+      final logits = await runner.runRec(prepRecInput(line));
+      final t = ctcGreedyDecode(
+          argmaxPerStep(logits.data, logits.steps, logits.classes), dict);
+      out.write(' [${line.width}x${line.height} ');
+      out.write(soft ? 'soft "' : 'direct "');
+      out.write('$t]');
+    }
   }
   return out.toString();
 }
@@ -98,12 +118,12 @@ void main() {
     for (final box in boxes) {
       if (seen >= 24) break;
       seen++;
-      final crop = cropRect(
-          page,
-          (box.x / prep.ratio).round(),
-          (box.y / prep.ratio).round(),
-          (box.w / prep.ratio).round(),
-          (box.h / prep.ratio).round());
+      final crop = trimToInk(cropRect(
+        page,
+        (box.x / prep.ratio).round(),
+        (box.y / prep.ratio).round(),
+        (box.w / prep.ratio).round(),
+        (box.h / prep.ratio).round()));
       final recIn = prepRecInput(crop);
       final logits = await runner.runRec(recIn);
       expect(logits.steps, greaterThan(0));
@@ -118,8 +138,8 @@ void main() {
     }
     expect(text, isNotEmpty,
         reason: 'the recognition head decoded nothing of any crop, '
-        'the walk reads:$walk, the head alone reads:' +
-            await _sweep(runner, dict));
+        'the walk reads:$walk, the head alone '
+        'reads:${await _sweep(runner, dict)}');
     /* the engine end to end on the real models */
     final engine = OcrEngine(runner: runner, dict: dict);
     final res = await engine.recognize(page);
@@ -132,8 +152,8 @@ void main() {
     expect(res.words.length, greaterThanOrEqualTo(3),
         reason: 'the lines of the page answered too few words '
         '(${res.words.length} of ${boxes.length} boxes), the walk '
-        'reads:$walk, the head alone reads:' +
-            await _sweep(runner, dict));
+        'reads:$walk, the head alone reads:'
+        '${await _sweep(runner, dict)}');
     /* lot 397: the scores of the walk tell the cut: a clean print
        answers 0.9+, junk decodes under the 0.5 floor */
     var best = res.words.first.score;
