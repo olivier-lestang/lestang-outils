@@ -54,9 +54,9 @@ void main() {
     /* the double tap selects the word at its position: it tells
        whether the words registered as selectables at all */
     picked.clear();
-    await tester.tap(word, kind: PointerDeviceKind.mouse);
+    await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pump(const Duration(milliseconds: 120));
-    await tester.tap(word, kind: PointerDeviceKind.mouse);
+    await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(false, isTrue,
         reason: 'drag picked: $dragged, '
