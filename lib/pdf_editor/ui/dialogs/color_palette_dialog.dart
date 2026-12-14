@@ -2,10 +2,14 @@
    wheel: the fixed swatches of the editor answer the border
    and the fill, the dialog hands the tapped one back as the
    0xAARRGGBB the marks wear.
+   Lot 388: the box walks to its own widget and reads the chrome of
+   the mockup ( the barrier wash, the title and content paddings ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/shared/palette.dart';
 
 /// The swatches of the palette ( the house colours of the
 /// marks ).
@@ -21,34 +25,54 @@ Future<int?> showColorPalette(
     BuildContext context, Translator t, String title) {
   return showDialog<int>(
     context: context,
-    builder: (c) => AlertDialog(
-      title: Text(title),
-      content: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (var i = 0; i < kPaletteColors.length; i++)
-            InkWell(
-              key: ValueKey('swatch$i'),
-              onTap: () => Navigator.of(c).pop(kPaletteColors[i]),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Color(kPaletteColors[i]),
-                  border: Border.all(color: Colors.black26),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(c).pop(),
-          child: Text(t('cancel')),
-        ),
-      ],
+    barrierColor: kDialogBarrier,
+    builder: (c) => _ColorPaletteDialog(
+      title: title,
+      cancelLabel: t('cancel'),
     ),
   );
+}
+
+/// The swatch box of the palette, dressed in the chrome of the
+/// mockup.
+class _ColorPaletteDialog extends StatelessWidget {
+  final String title;
+  final String cancelLabel;
+  const _ColorPaletteDialog({
+    required this.title,
+    required this.cancelLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        titlePadding: kDialogTitlePadding,
+        contentPadding: kDialogContentPadding,
+        title: Text(title),
+        content: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (var i = 0; i < kPaletteColors.length; i++)
+              InkWell(
+                key: ValueKey('swatch$i'),
+                onTap: () => Navigator.of(context).pop(kPaletteColors[i]),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Color(kPaletteColors[i]),
+                    border: Border.all(color: Colors.black26),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(cancelLabel),
+          ),
+        ],
+      );
 }

@@ -546,72 +546,78 @@ Future<void> worldCitiesDialog(BuildContext context,
   for (final cc in countries) {
     byCountry[cc]!.sort((a, b) => a.name.compareTo(b.name));
   }
-  await showFloatingBox<void>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-          builder: (context, setSheet) => SafeArea(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                    child: Text(t('dlg-marked-cities'),
-                        style: Theme.of(context).textTheme.titleMedium),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                        '${cities.length - hiddenNow.length} ${t('dlg-on')} ${cities.length}'),
-                  ),
-                  /* the filter reads the names of the cities and the
-                     names of their countries, the shared glass bar
-                     of the application keeps the quiet border inside
-                     the sheet */
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: SearchBarTemplate(
-                      controller: q,
-                      glow: false,
-                      hint: t('dlg-filter'),
-                      onChanged: (_) => setSheet(() {}),
+  try {
+    await showFloatingBox<void>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+            builder: (context, setSheet) => SafeArea(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                      child: Text(t('dlg-marked-cities'),
+                          style: Theme.of(context).textTheme.titleMedium),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(children: [
-                      TextButton(
-                          onPressed: () {
-                            hiddenNow = <String>{};
-                            onChange(<String>{});
-                            setSheet(() {});
-                          },
-                          child: Text(t('dlg-show-all'))),
-                      TextButton(
-                          onPressed: () {
-                            hiddenNow = cities
-                                .map((v) => v.name)
-                                .toSet();
-                            onChange({...hiddenNow});
-                            setSheet(() {});
-                          },
-                          child: Text(t('dlg-none'))),
-                    ]),
-                  ),
-                  /* the rows of the list: a country header then its
-                     cities, only the filtered ones; the builder keeps
-                     the box smooth, five hundred tiles never build at
-                     once */
-                  Flexible(
-                      child: _cityRows(context, cities, countries,
-                          byCountry, cname, q.text, hiddenNow, (checked, n) {
-                        if (checked ?? true) {
-                          hiddenNow.remove(n);
-                        } else {
-                          hiddenNow.add(n);
-                        }
-                        onChange({...hiddenNow});
-                        setSheet(() {});
-                      })),
-                ]),
-              )));
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Text(
+                          '${cities.length - hiddenNow.length} ${t('dlg-on')} ${cities.length}'),
+                    ),
+                    /* the filter reads the names of the cities and the
+                       names of their countries, the shared glass bar
+                       of the application keeps the quiet border inside
+                       the sheet */
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: SearchBarTemplate(
+                        controller: q,
+                        glow: false,
+                        hint: t('dlg-filter'),
+                        onChanged: (_) => setSheet(() {}),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(children: [
+                        TextButton(
+                            onPressed: () {
+                              hiddenNow = <String>{};
+                              onChange(<String>{});
+                              setSheet(() {});
+                            },
+                            child: Text(t('dlg-show-all'))),
+                        TextButton(
+                            onPressed: () {
+                              hiddenNow = cities
+                                  .map((v) => v.name)
+                                  .toSet();
+                              onChange({...hiddenNow});
+                              setSheet(() {});
+                            },
+                            child: Text(t('dlg-none'))),
+                      ]),
+                    ),
+                    /* the rows of the list: a country header then its
+                       cities, only the filtered ones; the builder keeps
+                       the box smooth, five hundred tiles never build at
+                       once */
+                    Flexible(
+                        child: _cityRows(context, cities, countries,
+                            byCountry, cname, q.text, hiddenNow, (checked, n) {
+                          if (checked ?? true) {
+                            hiddenNow.remove(n);
+                          } else {
+                            hiddenNow.add(n);
+                          }
+                          onChange({...hiddenNow});
+                          setSheet(() {});
+                        })),
+                  ]),
+                )));
+  } finally {
+    /* lot 388: the filter controller dies with the route, it never
+       outlives the box */
+    q.dispose();
+  }
 }
 
 /* the virtualized rows of the cities: the header of every country

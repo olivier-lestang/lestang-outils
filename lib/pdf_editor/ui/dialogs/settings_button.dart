@@ -2,12 +2,16 @@
    the two settings the editor owns today ( the Windows default
    viewer, the tools window where the full settings live ); the
    backstage stays open under the dialog, the deep settings screen
-   needs the shell of the tools and stays there. */
-// SPDX-License-Identifier: MIT.
+   needs the shell of the tools and stays there.
+   Lot 388: the box walks to its own widget and reads the chrome of
+   the mockup ( the barrier wash, the title and content paddings ).
+   SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/shared/palette.dart';
 import 'entry_button.dart';
 import '../../model/pdf_editor_actions.dart';
 import '../../model/pdf_editor_state.dart';
@@ -22,7 +26,28 @@ Widget buildSettingsButton(BuildContext context, Translator t,
     pdfViewLog('settings dialog');
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      barrierColor: kDialogBarrier,
+      builder: (context) => _EditorSettingsDialog(t: t, s: s, a: a),
+    );
+  });
+}
+
+/// The settings box of the backstage: the two entries of the editor
+/// and the note, dressed in the chrome of the mockup.
+class _EditorSettingsDialog extends StatelessWidget {
+  final Translator t;
+  final PdfEditorViewState s;
+  final PdfEditorActions a;
+  const _EditorSettingsDialog({
+    required this.t,
+    required this.s,
+    required this.a,
+  });
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        titlePadding: kDialogTitlePadding,
+        contentPadding: kDialogContentPadding,
         title: Text(t('parameters')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -56,7 +81,5 @@ Widget buildSettingsButton(BuildContext context, Translator t,
             child: Text(t('pdf-file-back')),
           ),
         ],
-      ),
-    );
-  });
+      );
 }
