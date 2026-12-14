@@ -11,6 +11,8 @@
    SPDX-License-Identifier: MIT. */
 #include "pdf_crypt_native.h"
 
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <string>
@@ -961,48 +963,62 @@ static size_t pdfcLitStringEnd(const std::string &s, size_t q) {
   return std::string::npos;
 }
 
-/* Blanks the /Encrypt entries of one NON-STREAM segment, same width:
-   the trailer carries them, a decrypted stream content is never
-   touched even when it spells '/Encrypt 9 0 R'. */
-std::string pdfcBlankEncrypt(std::string seg) {
-  size_t p = 0;
-  while ((p = seg.find("/Encrypt", p)) != std::string::npos) {
-    size_t q = p + 8;
-    while (q < seg.size() && pdfcIsWs((uint8_t)seg[q])) q++;
+/* Blanks the /Encrypt entries of one NON-STREAM segment [from,to[ of
+   [raw], same width, and APPENDS it to [dst]: the trailer carries the
+   entries, a decrypted stream content is never touched even when it
+   spells '/Encrypt 9 0 R'.
+   lot 391: this function used to take a std::string BY VALUE and return
+   another one, and every caller handed it a substr: three copies of the
+   segment per call, and on a veto path ( the stream that runs to the end
+   of the file ) three copies of the WHOLE REST of the document, twice
+   over while the append grew the output. The walk now writes its
+   segments straight into the output, no temporary survives the call.
+   The rules of the token are unchanged: an indirect reference
+   '/Encrypt N G R', an inline dictionary with BALANCED angle brackets
+   ( lot 372: /CF << /StdCF << ... >> ... >> , the first ">>" truncated
+   the blanking and left a fragment of the dictionary alive ), anything
+   else copied verbatim. */
+void pdfcBlankEncryptInto(const std::string &raw, size_t from, size_t to,
+                          std::string &dst) {
+  size_t p = from;
+  while (p < to) {
+    size_t hit = raw.find("/Encrypt", p);
+    /* the keyword must lie ENTIRELY inside the segment: a token that
+       straddles its end belongs to the next one ( the old code could not
+       see it either, its search was bounded by the segment ) */
+    if (hit == std::string::npos || hit + 8 > to) break;
+    size_t q = hit + 8;
+    while (q < to && pdfcIsWs((uint8_t)raw[q])) q++;
     size_t d = q;
-    while (q < seg.size() && pdfcIsDig((uint8_t)seg[q])) q++;
-    size_t end = std::string::npos;
-    bool hit = false;
+    while (q < to && pdfcIsDig((uint8_t)raw[q])) q++;
+    size_t end = 0;
+    bool hitRef = false;
     if (q > d) {
       size_t r = q;
-      while (r < seg.size() && pdfcIsWs((uint8_t)seg[r])) r++;
+      while (r < to && pdfcIsWs((uint8_t)raw[r])) r++;
       size_t d2 = r;
-      while (r < seg.size() && pdfcIsDig((uint8_t)seg[r])) r++;
+      while (r < to && pdfcIsDig((uint8_t)raw[r])) r++;
       if (r > d2) {
         size_t r2 = r;
-        while (r2 < seg.size() && pdfcIsWs((uint8_t)seg[r2])) r2++;
-        if (r2 < seg.size() && seg[r2] == 'R') {
+        while (r2 < to && pdfcIsWs((uint8_t)raw[r2])) r2++;
+        if (r2 < to && raw[r2] == 'R') {
           end = r2 + 1;
-          hit = true;
+          hitRef = true;
         }
       }
     }
-    if (!hit) {
-      size_t r = p + 8;
-      while (r < seg.size() && pdfcIsWs((uint8_t)seg[r])) r++;
-      if (r + 1 < seg.size() && seg[r] == '<' && seg[r + 1] == '<') {
-        /* lot 372: an inline /Encrypt dictionary balances its angle
-           brackets ( /CF << /StdCF << ... >> ... >> ), the first ">>"
-           would truncate the blanking and leave a fragment of the
-           dictionary alive in the trailer */
+    if (!hitRef) {
+      size_t r = hit + 8;
+      while (r < to && pdfcIsWs((uint8_t)raw[r])) r++;
+      if (r + 1 < to && raw[r] == '<' && raw[r + 1] == '<') {
         int depth = 0;
         size_t j = r;
         bool closed = false;
-        while (j + 1 < seg.size()) {
-          if (seg[j] == '<' && seg[j + 1] == '<') {
+        while (j + 1 < to) {
+          if (raw[j] == '<' && raw[j + 1] == '<') {
             depth++;
             j += 2;
-          } else if (seg[j] == '>' && seg[j + 1] == '>') {
+          } else if (raw[j] == '>' && raw[j + 1] == '>') {
             depth--;
             j += 2;
             if (depth == 0) {
@@ -1015,18 +1031,21 @@ std::string pdfcBlankEncrypt(std::string seg) {
         }
         if (closed) {
           end = j;
-          hit = true;
+          hitRef = true;
         }
       }
     }
-    if (hit) {
-      for (size_t i = p; i < end; i++) seg[i] = ' ';
+    if (hitRef) {
+      if (hit > p) dst.append(raw, p, hit - p);
+      dst.append(end - hit, ' ');
       p = end;
     } else {
-      p += 8;
+      /* nothing to blank here: the bytes run through, keyword included */
+      dst.append(raw, p, hit + 8 - p);
+      p = hit + 8;
     }
   }
-  return seg;
+  if (to > p) dst.append(raw, p, to - p);
 }
 
 bool pdfcSchemeAes(int scheme) {
@@ -1391,11 +1410,26 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
   for (const auto &it : objOld)
     if (it.first >= 1 && it.first < size) found++;
   if (found == 0) return false;
+  /* lot 391: the cumulative deltas, computed ONCE. The old probe walked
+     every replacement for every object of the table ( a 100 000 object
+     file with 50 000 streams spent five billion steps in it ). The walk
+     appends its replacements in increasing [a], so the starts are sorted
+     and a lower_bound answers the sum of the deltas of the streams that
+     begin before [x]. */
+  std::vector<size_t> repStarts;
+  std::vector<long long> repCum;
+  repStarts.reserve(reps.size());
+  repCum.reserve(reps.size() + 1);
+  repCum.push_back(0);
+  for (const auto &r : reps) {
+    repStarts.push_back(r.a);
+    repCum.push_back(repCum.back() + r.delta);
+  }
   auto deltaBefore = [&](size_t x) {
-    long long d = 0;
-    for (const auto &r : reps)
-      if (r.a < x) d += r.delta;
-    return d;
+    const size_t i = (size_t)(std::lower_bound(repStarts.begin(),
+                                               repStarts.end(), x) -
+                              repStarts.begin());
+    return repCum[i];
   };
   /* when the previous revision is an xref STREAM ( not a classic
      table ) the new trailer carries /XRefStm so the hybrid readers
@@ -1410,20 +1444,29 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
   }
   if (xrefStmPart.empty() && !xrefStm.empty())
     xrefStmPart = " /XRefStm " + xrefStm;
-  size_t xrefPos = text.size();
-  /* lot 389: one copy of the file, sized once ( the entry loop appended
-     20 bytes per object with a reallocation each time ), and a swap on
-     the way out instead of a second full copy */
-  std::string buf;
-  buf.reserve(text.size() + 64 + (size_t)size * 20);
-  buf.assign(text);
-  buf += "xref\n0 " + sizeS + "\n";
-  buf += "0000000000 65535 f \n";
+  /* lot 391: the offsets are validated BEFORE a byte is written ( the old
+     draft answered false in the middle of the entry loop, the caller's
+     buffer half built ), and the table is appended to [text] IN PLACE:
+     the lot 389 version assigned a COPY of the whole document into a
+     second string, so the peak of a pass held two full copies of the
+     file until the swap. The tail is built apart ( twenty bytes per
+     object, small ) and one append hands it over: when the room the walk
+     already took covers it, not a byte is reallocated. */
+  const size_t xrefPos = text.size();
+  for (const auto &it : objOld) {
+    const long long off =
+        (long long)it.second.first + (long long)deltaBefore(it.second.first);
+    if (off < 0 || off > 9999999999LL) return false;
+  }
+  std::string tail;
+  tail.reserve(128 + (size_t)size * 20);
+  tail += "xref\n0 " + sizeS + "\n";
+  tail += "0000000000 65535 f \n";
   char entry[32];
   for (long long i = 1; i < size; i++) {
     auto it = objOld.find(i);
     if (it == objOld.end()) {
-      buf += "0000000000 65535 f \n";
+      tail += "0000000000 65535 f \n";
     } else {
       /* lot 372: the real generation of the object rides in the
          entry ( 00000 was wrong for a gen > 0 object ).
@@ -1440,21 +1483,24 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
       if (gen < 0) gen = 0;
       if (gen > 65535) gen = 65535;
       snprintf(entry, sizeof entry, "%010lld %05lld n \n", off, gen);
-      buf += entry;
+      tail += entry;
     }
   }
-  buf += "trailer\n<< /Size " + sizeS + " /Root " + root;
+  tail += "trailer\n<< /Size " + sizeS + " /Root " + root;
   /* lot 372: the /Info of the last revision rides too, the fresh
      trailer must not drop the metadata pointer */
-  if (!info.empty()) buf += " /Info " + info;
-  if (!id.empty()) buf += " /ID " + id;
-  if (!prev.empty()) buf += " /Prev " + prev;
-  buf += xrefStmPart;
-  buf += " >>\n";
+  if (!info.empty()) tail += " /Info " + info;
+  if (!id.empty()) tail += " /ID " + id;
+  if (!prev.empty()) tail += " /Prev " + prev;
+  tail += xrefStmPart;
+  tail += " >>\n";
   char sx[48];
   snprintf(sx, sizeof sx, "startxref\n%zu\n%%%%EOF\n", xrefPos);
-  buf += sx;
-  text.swap(buf); /* lot 389: no second full copy of the file */
+  tail += sx;
+  if (text.capacity() < text.size() + tail.size()) {
+    text.reserve(text.size() + tail.size() + 64);
+  }
+  text += tail;
   return true;
 }
 
@@ -1626,15 +1672,20 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
     return;
   }
   bool streamsArePlain = pdfcStreamsPlain(raw, regs);
+  /* lot 391: one plaintext buffer for the whole walk, its room reused by
+     every stream and its bytes wiped after each one: the old declaration
+     allocated ( and freed, UNSSCRUBBED ) a fresh vector per stream, on
+     top of the buffer pdfcDecryptStream allocates for itself */
+  std::vector<uint8_t> content;
   size_t pos = 0;
   while (true) {
     size_t k = raw.find("stream", pos);
     if (k == std::string::npos) {
-      out += pdfcBlankEncrypt(raw.substr(pos));
+      pdfcBlankEncryptInto(raw, pos, raw.size(), out);
       break;
     }
     if (!pdfcOpensStream(raw, k)) {
-      out += pdfcBlankEncrypt(raw.substr(pos, k + 6 - pos));
+      pdfcBlankEncryptInto(raw, pos, k + 6, out);
       pos = k + 6;
       continue;
     }
@@ -1667,7 +1718,7 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
              CIPHERTEXT; copying it and answering a clear pass handed
              the reader a file full of garbage */
           allClear = false;
-          out += pdfcBlankEncrypt(raw.substr(pos));
+          pdfcBlankEncryptInto(raw, pos, raw.size(), out);
           pos = raw.size();
           break;
         }
@@ -1677,7 +1728,7 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
       size_t w = raw.find("endstream", a);
       if (w == std::string::npos) {
         allClear = false;
-        out += pdfcBlankEncrypt(raw.substr(pos));
+        pdfcBlankEncryptInto(raw, pos, raw.size(), out);
         pos = raw.size();
         break;
       }
@@ -1685,12 +1736,12 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
       allClear = false;
     } else {
       /* a fake 'stream' inside a plain string: not a keyword */
-      out += pdfcBlankEncrypt(raw.substr(pos, k + 6 - pos));
+      pdfcBlankEncryptInto(raw, pos, k + 6, out);
       pos = k + 6;
       continue;
     }
     if (isMeta) {
-      out += pdfcBlankEncrypt(raw.substr(pos, contentEnd - pos));
+      pdfcBlankEncryptInto(raw, pos, contentEnd, out);
       pos = contentEnd;
       continue;
     }
@@ -1703,14 +1754,13 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
         (pdfcSchemeGcm(scheme) && clen < 28)) {
       /* an empty stream ( or too short for an AES one ) is plain:
          copied verbatim, it never vetoes the whole file */
-      out += pdfcBlankEncrypt(raw.substr(pos, contentEnd - pos));
+      pdfcBlankEncryptInto(raw, pos, contentEnd, out);
       pos = contentEnd;
       continue;
     }
     std::string header = raw.substr(pos, a - pos);
     long long obj, gen;
     pdfcObjRefOf(raw, k, &obj, &gen);
-    std::vector<uint8_t> content;
     size_t end = contentEnd;
     int ok = pdfcDecryptAuto(scheme, lengthBytes, fk, fkLen, obj, gen,
                              (const uint8_t *)raw.data() + a, clen, content);
@@ -1766,14 +1816,21 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
       r.end = end;
       r.delta = (long long)content.size() - (long long)clen + headerDelta;
       reps.push_back(r);
-      out += pdfcBlankEncrypt(header);
+      pdfcBlankEncryptInto(header, 0, header.size(), out);
       /* lot 389: an empty decrypted stream has a null data() and
          append( nullptr, 0 ) is undefined behaviour */
       if (!content.empty())
         out.append((const char *)content.data(), content.size());
     } else {
       if (lenUsable) allClear = false;
-      out += pdfcBlankEncrypt(raw.substr(pos, contentEnd - pos));
+      pdfcBlankEncryptInto(raw, pos, contentEnd, out);
+    }
+    /* lot 391: the plaintext of this stream leaves the buffer before the
+       next one takes its room, and the room itself STAYS: the biggest
+       stream of the file allocates once, not once per stream */
+    if (!content.empty()) {
+      pdfcZero(content.data(), content.size());
+      content.clear();
     }
     pos = end;
   }
