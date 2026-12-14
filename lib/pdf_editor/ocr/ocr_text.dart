@@ -152,3 +152,59 @@ String ocrPageText(List<OcrWorkerWord> words,
       [for (final w in band) nfcCompose(w.text)].join(' ')
   ].join('\n');
 }
+
+/// The end of one walk of the OCR over the pages the user asked
+/// for: the screen answers one dialog per end, the debug log
+/// names it ( lot 392 ).
+enum OcrWalkEnd {
+  /// At least one page answered its text, the dialog shows it.
+  text,
+
+  /// No page of the walk could be rendered: the models were
+  /// never asked, no recognition was attempted.
+  neverAsked,
+
+  /// Every page walked, the models read no word at all.
+  nothing,
+
+  /// The models read words, the confidence cut kept none of
+  /// them: the recognition answered, what it read is doubtful.
+  doubtful,
+}
+
+/// The end of one walk, read on its counts: [rendered] pages of
+/// [pages] answered their image, the models read [wordsFound]
+/// words, the confidence cut kept [wordsKept], [pagesWithText]
+/// pages carry a text. Pure, the tests walk it.
+OcrWalkEnd ocrWalkEnd({
+  required int pages,
+  required int rendered,
+  required int wordsFound,
+  required int wordsKept,
+  required int pagesWithText,
+}) {
+  if (pagesWithText > 0) return OcrWalkEnd.text;
+  if (pages <= 0 || rendered <= 0) return OcrWalkEnd.neverAsked;
+  if (wordsFound <= 0) return OcrWalkEnd.nothing;
+  return OcrWalkEnd.doubtful;
+}
+
+/// The translation key of the dialog one end answers, null when
+/// the walk answers the text itself. The two keys of the
+/// glossary: the walk that did not complete never wears the
+/// words of a document without text ( lot 392 ). Pure, the
+/// tests walk it.
+String? ocrEndKey(OcrWalkEnd end) {
+  switch (end) {
+    case OcrWalkEnd.text:
+      return null;
+    /* the models were never asked, or the words they read all
+       fell under the confidence floor: the recognition did not
+       deliver, the document never said it carries no text */
+    case OcrWalkEnd.neverAsked:
+    case OcrWalkEnd.doubtful:
+      return 'pdf-ocr-failed';
+    case OcrWalkEnd.nothing:
+      return 'pdf-ocr-none';
+  }
+}

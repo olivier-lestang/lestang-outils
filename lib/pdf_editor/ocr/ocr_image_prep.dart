@@ -43,8 +43,12 @@ PrepInput prepDetInput(Image image,
   final ratio = (ow >= oh ? maxSide / ow : maxSide / oh);
   final rw = _clampInt((ow * ratio).round(), 1, maxSide);
   final rh = _clampInt((oh * ratio).round(), 1, maxSide);
+  /* lot 392: bilinear, the resize the reference preprocess walks
+     ( the cv2 default of the DetResizeForTest of the ymls ): the
+     nearest of the lot 335 dropped three pixels of every four on
+     a 300 dpi scan, the stems the detector reads thinned out */
   final resized = copyResize(image,
-      width: rw, height: rh, interpolation: Interpolation.nearest);
+      width: rw, height: rh, interpolation: Interpolation.linear);
   final pw = (rw + multiple - 1) ~/ multiple * multiple;
   final ph = (rh + multiple - 1) ~/ multiple * multiple;
   final data = Float32List(3 * pw * ph);
@@ -74,8 +78,10 @@ PrepInput prepRecInput(Image crop,
     {int height = ppocrv6RecHeight, int maxWidth = ppocrv6RecMaxWidth}) {
   final w =
       _clampInt((crop.width * height / crop.height).round(), 1, maxWidth);
+  /* lot 392: bilinear, the same resize as the detection input:
+     the nearest sheared the glyphs of every scanned crop */
   final resized = copyResize(crop,
-      width: w, height: height, interpolation: Interpolation.nearest);
+      width: w, height: height, interpolation: Interpolation.linear);
   final plane = w * height;
   final data = Float32List(3 * plane);
   for (var y = 0; y < height; y++) {
