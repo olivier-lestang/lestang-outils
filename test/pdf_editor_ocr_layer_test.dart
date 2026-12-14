@@ -1,13 +1,15 @@
 /* Lot 401: the drag of the mouse walks the words of the OCR
-   layer. The bare test walks the layer alone, the chain test
-   walks the real stack of the viewer with the counters of the
-   taps: the reasons tell which link fails.
+   layer. One test, four probes: the words registered as
+   selectables ( the MouseRegion of the registration ), the
+   drag, the double tap, the select all of the keyboard. The
+   reason says which probe fails.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
@@ -27,7 +29,7 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('the bare layer answers the mouse drag',
+  testWidgets('the probes of the selection of the layer',
       (tester) async {
     final picked = <String?>[];
     await tester.pumpWidget(MaterialApp(
@@ -41,8 +43,18 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    /* a registered Text wraps itself in a MouseRegion with the
+       beam of the text: its presence tells the words ride the
+       registrar of the region */
+    final registered = find
+        .descendant(
+            of: find.text('Facture'),
+            matching: find.byType(MouseRegion))
+        .evaluate()
+        .isNotEmpty;
     final word = tester.getCenter(find.text('Facture'));
-    final gesture = await tester.startGesture(word,
+    /* the drag */
+    var gesture = await tester.startGesture(word,
         kind: PointerDeviceKind.mouse);
     for (var i = 0; i < 5; i++) {
       await gesture.moveBy(const Offset(0, 12));
@@ -51,79 +63,26 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     final dragged = [...picked];
-    /* the double tap selects the word at its position: it tells
-       whether the words registered as selectables at all */
+    /* the double tap selects the word at its position */
     picked.clear();
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pump(const Duration(milliseconds: 120));
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(false, isTrue,
-        reason: 'drag picked: $dragged, '
-            'double tap picked: $picked');
-  });
-
-  testWidgets('the chain of the viewer answers the mouse drag',
-      (tester) async {
-    final picked = <String?>[];
-    var wrapperTap = 0;
-    var marksTap = 0;
-    var marksDouble = 0;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: ListView.builder(
-          itemCount: 1,
-          itemBuilder: (context, i) => Center(
-            child: GestureDetector(
-              onTap: () => wrapperTap++,
-              child: Container(
-                width: 595 * 1.2,
-                height: 842 * 1.2,
-                decoration:
-                    const BoxDecoration(color: Colors.white),
-                child: ClipRect(
-                  child: RepaintBoundary(
-                    child: Stack(children: [
-                      const Positioned.fill(
-                          child: ColoredBox(color: Colors.white)),
-                      Positioned.fill(
-                          child: OcrTextLayer(
-                        words: _words,
-                        pdfW: 595,
-                        pdfH: 842,
-                        onSelectionChanged:
-                            (c) => picked.add(c?.plainText),
-                      )),
-                      Positioned.fill(
-                          child: MouseRegion(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTapUp: (_) => marksTap++,
-                          onDoubleTap: () => marksDouble++,
-                          child: const SizedBox.expand(),
-                        ),
-                      )),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ));
+    final tapped = [...picked];
+    /* the keyboard selects everything once the region holds the
+       focus */
+    picked.clear();
+    await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    final word = tester.getCenter(find.text('Facture'));
-    final gesture = await tester.startGesture(word,
-        kind: PointerDeviceKind.mouse);
-    for (var i = 0; i < 5; i++) {
-      await gesture.moveBy(const Offset(0, 12));
-      await tester.pump();
-    }
-    await gesture.up();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
+    final keyed = [...picked];
     expect(false, isTrue,
-        reason: 'picked: $picked, wrapperTap: $wrapperTap, '
-            'marksTap: $marksTap, marksDouble: $marksDouble');
+        reason: 'registered: $registered, drag: $dragged, '
+            'double tap: $tapped, ctrl a: $keyed');
   });
 }
