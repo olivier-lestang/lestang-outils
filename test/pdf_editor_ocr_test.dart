@@ -144,6 +144,18 @@ void main() {
     expect(ctcGreedyDecode([1, 4], loadRecDict(yml)), 'a ');
   });
 
+  test('the yml quotes of the dictionary strip from the entries '
+      '( lot 399 )', () {
+    /* the yml quotes its digits and punctuation ( a plain 0
+       reads as a number to YAML ) and doubles the quote inside:
+       the raw parser rode the decode, every digit read wrapped
+       in quotes while the bare letters decoded fine */
+    const yml = "PostProcess:\n  character_dict:\n  - a\n  - '0'\n"
+        "  - '1'\r\n  - ''''\n  - '!'\n  - /\nNext:\n  x: 1";
+    expect(parseOcrYmlDict(yml), ['a', '0', '1', "'", '!', '/']);
+    expect(ctcGreedyDecode([2, 3, 4, 5], loadRecDict(yml)), "01'!");
+  });
+
   test('the engine recognizes a page with a fake runner ( lot 335 )',
       () async {
     /* lot 398: the 64 x 64 page of the lot 335 grew to 960 x 960
@@ -209,6 +221,10 @@ void main() {
     expect(words.length, 2);
     expect(words[0].x, 10);
     expect(words[0].image.width, 51);
+    /* lot 399 fix: the word crop rides the full height of the line
+       crop, the vertical scale of the training */
+    expect(words[0].y, 0);
+    expect(words[0].image.height, 60);
     expect(words[1].x, 120);
     expect(words[1].image.width, 51);
   });
@@ -235,5 +251,74 @@ void main() {
     final white = img.Image(width: 100, height: 60);
     img.fill(white, color: img.ColorRgb8(255, 255, 255));
     expect(splitCropWords(white), isEmpty);
+  });
+
+  test('a word crop rides the full height of the line crop '
+      '( lot 399 fix )', () {
+    final crop = img.Image(width: 200, height: 60);
+    img.fill(crop, color: img.ColorRgb8(255, 255, 255));
+    for (var x = 10; x <= 60; x++) {
+      for (var y = 20; y <= 40; y++) {
+        crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+      }
+    }
+    final words = splitCropWords(crop);
+    expect(words.length, 1);
+    expect(words[0].image.width, 51);
+    expect(words[0].y, 0);
+    expect(words[0].image.height, 60);
+  });
+
+  test('every word crop rides the full line height, whatever the '
+      'band of its neighbour ( lot 399 fix )', () {
+    final crop = img.Image(width: 200, height: 60);
+    img.fill(crop, color: img.ColorRgb8(255, 255, 255));
+    /* a tall word, its band is 21 px */
+    for (var x = 10; x <= 60; x++) {
+      for (var y = 20; y <= 40; y++) {
+        crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+      }
+    }
+    /* a short word of digits under a tall neighbour */
+    for (var x = 120; x <= 150; x++) {
+      for (var y = 30; y <= 40; y++) {
+        crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+      }
+    }
+    final words = splitCropWords(crop);
+    expect(words.length, 2);
+    expect(words[0].y, 0);
+    expect(words[0].image.height, 60);
+    expect(words[1].x, 120);
+    expect(words[1].y, 0);
+    expect(words[1].image.height, 60);
+  });
+
+  test('the words pack into chunks of bounded aspect ( lot 399 )',
+      () {
+    final crop = img.Image(width: 200, height: 60);
+    img.fill(crop, color: img.ColorRgb8(255, 255, 255));
+    void ink(int x0, int x1) {
+      for (var x = x0; x <= x1; x++) {
+        for (var y = 30; y <= 40; y++) {
+          crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+        }
+      }
+    }
+
+    ink(10, 29);
+    ink(36, 55);
+    ink(62, 81);
+    /* three digit words of 20 px, the band is 11 px, the chunk
+       bound is 5.5 * 11 = 60 px: the first two pack ( 46 px ),
+       the third opens a new chunk */
+    final words = splitCropWords(crop);
+    expect(words.length, 2);
+    expect(words[0].x, 10);
+    expect(words[0].image.width, 46);
+    expect(words[0].y, 0);
+    expect(words[0].image.height, 60);
+    expect(words[1].x, 62);
+    expect(words[1].image.width, 20);
   });
 }

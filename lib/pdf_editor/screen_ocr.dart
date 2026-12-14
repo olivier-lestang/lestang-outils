@@ -49,8 +49,12 @@ extension _ScreenOcr on _PdfEditorScreenState {
         /* lot 397: 216 dpi, not 144: the glyphs of a scan answer the
    recognition head at their native height, the crops the 48
    pixels of the input want, instead of a doubled blur that
-   drops every word under the confidence floor */
-final jpeg = await client.renderJpeg(d.path, p, 3.0);
+   drops every word under the confidence floor. Lot 399: 300 dpi,
+   the top of the 200-300 dpi the doc recommends for the PDFs:
+   a scan keeps its native pixels, the det boxes land near the
+   48 px of the rec frame and the resize never stretches the gaps
+   between the glyphs into quote strokes */
+final jpeg = await client.renderJpeg(d.path, p, 300 / 72);
         if (jpeg == null) {
           /* lot 392: a page the render never answered means the
              models were never asked of it ( a copy absent from

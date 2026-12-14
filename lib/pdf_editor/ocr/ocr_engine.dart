@@ -114,7 +114,7 @@ class OcrEngine {
         words.add(OcrWord(
             text,
             sum / logits.steps,
-            DetBox(px + seg.x, py, seg.image.width, seg.image.height,
+            DetBox(px + seg.x, py + seg.y, seg.image.width, seg.image.height,
                 b.score)));
       }
     }

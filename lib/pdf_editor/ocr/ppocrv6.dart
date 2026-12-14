@@ -69,6 +69,15 @@ const ppocrv6RecGapRatio = 0.18;
 /// bound: the JPEG noise of a gap between two words stays above.
 const ppocrv6RecInkThreshold = 160;
 
+
+/// The words of a line crop pack into recognition chunks of at
+/// most this ratio of the glyph band wide, so a chunk keeps an
+/// aspect under the 320/48 frame of the head ( 6.67 ). The lot 399:
+/// a lone digit group of aspect ~2 read as quotes at score 1.0 while
+/// the letters of the same crop read fine, the chunks keep the
+/// multi-word shape of the training snippets.
+const ppocrv6RecChunkRatio = 5.5;
+
 /// The ImageNet statistics both models expect, applied in the
 /// BGR order of the DecodeImage of the yml configs ( the first
 /// channel reads the blue plane ).

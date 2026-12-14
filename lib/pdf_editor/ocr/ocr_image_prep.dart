@@ -85,8 +85,10 @@ PrepInput prepRecInput(Image crop,
     {int height = ppocrv6RecHeight, int maxWidth = ppocrv6RecMaxWidth}) {
   final w =
       _clampInt((crop.width * height / crop.height).round(), 1, maxWidth);
-  /* lot 392: bilinear, the same resize as the detection input:
-     the nearest sheared the glyphs of every scanned crop */
+  /* lot 392/399: bilinear, the INTER_LINEAR of the cv2 reference:
+     the nearest sheared the glyphs of every scanned crop, and the
+     cubic tried by the lot 399 rang dark strokes into the white gaps
+     between the glyphs ( the CI read every gap as a quote or an l ) */
   final resized = copyResize(crop,
       width: w, height: height, interpolation: Interpolation.linear);
   /* lot 398: the pinned export answers the frame of its
@@ -129,13 +131,16 @@ Image cropRect(Image src, int x, int y, int w, int h) {
 /// One word of a line crop: the image of the word and its left
 /// edge in the coordinates of the crop.
 class CropWord {
-  CropWord(this.image, this.x);
+  CropWord(this.image, this.x, this.y);
 
-  /// The pixels of the word, the height of the crop.
+  /// The pixels of the word, cut over the full height of the line crop.
   final Image image;
 
   /// The left edge of the word in the crop.
   final int x;
+
+  /// The top edge of the word in the crop.
+  final int y;
 }
 
 /// Splits [crop] at the white gaps between the words: the column
@@ -145,6 +150,9 @@ class CropWord {
 /// word, a white crop answers none. The lot 398: the recognition
 /// head only knows the ratio of its training ( 320 over 48 ), a
 /// whole line fed wide read charpie on the CI.
+/// The lot 399: the words pack into chunks of aspect under
+/// [ppocrv6RecChunkRatio] of the band, a lone word crop read as
+/// quotes.
 List<CropWord> splitCropWords(Image crop,
     {double gapRatio = ppocrv6RecGapRatio,
     int inkThreshold = ppocrv6RecInkThreshold}) {
@@ -173,32 +181,60 @@ List<CropWord> splitCropWords(Image crop,
   if (inkTop < 0) return const [];
   var gap = ((inkBottom - inkTop + 1) * gapRatio).ceil();
   if (gap < 1) gap = 1;
-  final out = <CropWord>[];
-  var start = -1;
-  var lastInk = -1;
+  /* the word runs of the crop */
+  final runStart = <int>[];
+  final runEnd = <int>[];
+  var s = -1;
+  var last = -1;
   for (var x = 0; x < w; x++) {
     if (ink[x] == 1) {
-      if (start < 0) start = x;
-      lastInk = x;
-    } else if (start >= 0 && x - lastInk >= gap) {
+      if (s < 0) s = x;
+      last = x;
+    } else if (s >= 0 && x - last >= gap) {
       /* the white run since the last ink reached the bound: the
          word ends after the last inked column */
-      out.add(CropWord(
-          copyCrop(crop,
-              x: start,
-              y: 0,
-              width: lastInk - start + 1,
-              height: h),
-          start));
-      start = -1;
-      lastInk = -1;
+      runStart.add(s);
+      runEnd.add(last);
+      s = -1;
+      last = -1;
     }
   }
-  if (start >= 0) {
-    out.add(CropWord(
-        copyCrop(crop,
-            x: start, y: 0, width: lastInk - start + 1, height: h),
-        start));
+  if (s >= 0) {
+    runStart.add(s);
+    runEnd.add(last);
   }
+  if (runStart.isEmpty) return const [];
+  /* lot 399: the words pack into chunks of bounded aspect. A lone
+     word crop ( a digit group of aspect ~2 ) read as quotes at
+     score 1.0 on the CI while the letters of the same crop read
+     fine: the head was trained on line snippets of aspect ~5 (
+     the MultiScaleSampler of the yml ), the chunks keep that
+     shape and never fold past the 320/48 frame of the head */
+  final maxChunk =
+      (ppocrv6RecChunkRatio * (inkBottom - inkTop + 1)).floor();
+  final out = <CropWord>[];
+  var chunkFirst = 0;
+  for (var i = 0; i < runStart.length; i++) {
+    if (i + 1 < runStart.length &&
+        runEnd[i + 1] - runStart[chunkFirst] + 1 > maxChunk) {
+      out.add(_cutChunk(crop, runStart[chunkFirst], runEnd[i]));
+      chunkFirst = i + 1;
+    }
+  }
+  out.add(_cutChunk(crop, runStart[chunkFirst], runEnd.last));
   return out;
+}
+
+/// Cuts [crop] over the columns [x0..x1], full height: one
+/// recognition chunk of a line.
+CropWord _cutChunk(Image crop, int x0, int x1) {
+  /* lot 399 fix: the chunk rides the full height of the line crop,
+     not its tight ink band: the reference resizes the whole line box
+     to the 48 px of its frame and the glyphs keep the vertical scale
+     of the training ( a digit band cut tight stretched the digits to
+     the full frame and the head read the gaps between them as
+     quotes ) */
+  return CropWord(
+      copyCrop(crop, x: x0, y: 0, width: x1 - x0 + 1, height: crop.height),
+      x0, 0);
 }
