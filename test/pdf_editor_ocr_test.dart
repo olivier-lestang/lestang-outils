@@ -179,6 +179,22 @@ void main() {
     expect(boxes[0].w, greaterThan(23));
   });
 
+  test('the crop trims to its ink ( lot 398 )', () {
+    final src = _solid(100, 60, 255, 255, 255);
+    /* black ink in the middle, margins everywhere */
+    for (var y = 20; y <= 40; y++) {
+      for (var x = 30; x <= 60; x++) {
+        src.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+      }
+    }
+    final t = trimToInk(src);
+    expect(t.width, 31);
+    expect(t.height, 21);
+    /* a crop without ink answers itself */
+    final blank = trimToInk(_solid(40, 30, 255, 255, 255));
+    expect(blank.width, 40);
+  });
+
   test('the CTC decode collapses the repeats and drops the blank '
       '( lot 335 )', () {
     const dict = ['a', 'b', 'c'];

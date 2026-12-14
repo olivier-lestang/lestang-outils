@@ -36,6 +36,25 @@ img.Image _textPage() {
   return page;
 }
 
+/* lot 398: the head answers a clean line alone, three sizes of
+   font, the crop trimmed to its ink: the diagnostics of the walk
+   of the geometry, it rides the reasons when a step reddens */
+Future<String> _sweep(OcrOnnxRunner runner, List<String> dict) async {
+  final out = StringBuffer();
+  for (final f in [img.arial14, img.arial24, img.arial48]) {
+    final page = img.Image(width: 900, height: 140);
+    img.fill(page, color: img.ColorRgb8(255, 255, 255));
+    img.drawString(page, 'bonjour le monde', font: f, x: 30, y: 30,
+        color: img.ColorRgb8(0, 0, 0));
+    final line = trimToInk(page);
+    final logits = await runner.runRec(prepRecInput(line));
+    final t = ctcGreedyDecode(
+        argmaxPerStep(logits.data, logits.steps, logits.classes), dict);
+    out.write(' [${line.width}x${line.height} "$t]');
+  }
+  return out.toString();
+}
+
 void main() {
   test('the pinned models run on the onnxruntime ( lot 338 )',
       () async {
@@ -99,7 +118,8 @@ void main() {
     }
     expect(text, isNotEmpty,
         reason: 'the recognition head decoded nothing of any crop, '
-        'the walk reads:$walk');
+        'the walk reads:$walk, the head alone reads:' +
+            await _sweep(runner, dict));
     /* the engine end to end on the real models */
     final engine = OcrEngine(runner: runner, dict: dict);
     final res = await engine.recognize(page);
@@ -112,7 +132,8 @@ void main() {
     expect(res.words.length, greaterThanOrEqualTo(3),
         reason: 'the lines of the page answered too few words '
         '(${res.words.length} of ${boxes.length} boxes), the walk '
-        'reads:$walk');
+        'reads:$walk, the head alone reads:' +
+            await _sweep(runner, dict));
     /* lot 397: the scores of the walk tell the cut: a clean print
        answers 0.9+, junk decodes under the 0.5 floor */
     var best = res.words.first.score;

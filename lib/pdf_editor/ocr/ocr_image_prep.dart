@@ -106,3 +106,29 @@ Image cropRect(Image src, int x, int y, int w, int h) {
   final h0 = _clampInt(h, 1, src.height - y0);
   return copyCrop(src, x: x0, y: y0, width: w0, height: h0);
 }
+
+/// Lot 398: trims [crop] to the bounds of its ink ( a channel
+/// under [ink] ) grown by [padRatio] of the trimmed height on
+/// every side. The recognition head reads a line that fills its
+/// 48 px input: the crops of the detector carry the margins of
+/// the unclip, the text rode at 80 % of the height and the head
+/// answered charpie. A crop without ink answers itself, the head
+/// decodes its blank.
+Image trimToInk(Image crop, {int ink = 128, double padRatio = 0.02}) {
+  var minX = crop.width, minY = crop.height, maxX = 0, maxY = 0;
+  for (var y = 0; y < crop.height; y++) {
+    for (var x = 0; x < crop.width; x++) {
+      final p = crop.getPixel(x, y);
+      if (p.r < ink || p.g < ink || p.b < ink) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < minX) return crop;
+  final pad = ((maxY - minY + 1) * padRatio).round();
+  return cropRect(crop, minX - pad, minY - pad,
+      maxX - minX + 1 + 2 * pad, maxY - minY + 1 + 2 * pad);
+}
