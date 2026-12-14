@@ -283,4 +283,32 @@ void main() {
     expect(words[1].y, 29);
     expect(words[1].image.height, 13);
   });
+
+  test('the words pack into chunks of bounded aspect ( lot 399 )',
+      () {
+    final crop = img.Image(width: 200, height: 60);
+    img.fill(crop, color: img.ColorRgb8(255, 255, 255));
+    void ink(int x0, int x1) {
+      for (var x = x0; x <= x1; x++) {
+        for (var y = 30; y <= 40; y++) {
+          crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+        }
+      }
+    }
+
+    ink(10, 29);
+    ink(36, 55);
+    ink(62, 81);
+    /* three digit words of 20 px, the band is 11 px, the chunk
+       bound is 5.5 * 11 = 60 px: the first two pack ( 46 px ),
+       the third opens a new chunk */
+    final words = splitCropWords(crop);
+    expect(words.length, 2);
+    expect(words[0].x, 10);
+    expect(words[0].image.width, 46);
+    expect(words[0].y, 29);
+    expect(words[0].image.height, 13);
+    expect(words[1].x, 62);
+    expect(words[1].image.width, 20);
+  });
 }

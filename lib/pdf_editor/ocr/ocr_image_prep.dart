@@ -148,6 +148,9 @@ class CropWord {
 /// word, a white crop answers none. The lot 398: the recognition
 /// head only knows the ratio of its training ( 320 over 48 ), a
 /// whole line fed wide read charpie on the CI.
+/// The lot 399: the words pack into chunks of aspect under
+/// [ppocrv6RecChunkRatio] of the band, a lone word crop read as
+/// quotes.
 List<CropWord> splitCropWords(Image crop,
     {double gapRatio = ppocrv6RecGapRatio,
     int inkThreshold = ppocrv6RecInkThreshold,
@@ -177,54 +180,79 @@ List<CropWord> splitCropWords(Image crop,
   if (inkTop < 0) return const [];
   var gap = ((inkBottom - inkTop + 1) * gapRatio).ceil();
   if (gap < 1) gap = 1;
-  final out = <CropWord>[];
-  var start = -1;
-  var lastInk = -1;
-  /* lot 399: every word rides ITS OWN ink band plus a thin margin,
-     not the band of the whole crop nor the engine crop ( the det
-     band + 40 % ): the fill of the 48 px frame only depends on the
-     margin ratio ( ~77 % at 0.15, ~91 % at 0.05 ), and the digits
-     read as quotes under ~40 px of the frame */
-  void emitWord() {
-    if (start < 0) return;
-    var top = -1;
-    var bottom = -1;
-    for (var x = start; x <= lastInk; x++) {
-      for (var y = 0; y < h; y++) {
-        final p = crop.getPixel(x, y);
-        if (p.r < inkThreshold ||
-            p.g < inkThreshold ||
-            p.b < inkThreshold) {
-          if (top < 0 || y < top) top = y;
-          if (y > bottom) bottom = y;
-        }
-      }
-    }
-    if (top >= 0) {
-      final margin = ((bottom - top + 1) * inkMarginRatio).ceil();
-      final y0 = (top - margin).clamp(0, h - 1);
-      final y1 = (bottom + 1 + margin).clamp(y0 + 1, h);
-      out.add(CropWord(
-          copyCrop(crop,
-              x: start,
-              y: y0,
-              width: lastInk - start + 1,
-              height: y1 - y0),
-          start, y0));
-    }
-    start = -1;
-    lastInk = -1;
-  }
+  /* the word runs of the crop */
+  final runStart = <int>[];
+  final runEnd = <int>[];
+  var s = -1;
+  var last = -1;
   for (var x = 0; x < w; x++) {
     if (ink[x] == 1) {
-      if (start < 0) start = x;
-      lastInk = x;
-    } else if (start >= 0 && x - lastInk >= gap) {
+      if (s < 0) s = x;
+      last = x;
+    } else if (s >= 0 && x - last >= gap) {
       /* the white run since the last ink reached the bound: the
          word ends after the last inked column */
-      emitWord();
+      runStart.add(s);
+      runEnd.add(last);
+      s = -1;
+      last = -1;
     }
   }
-  if (start >= 0) emitWord();
+  if (s >= 0) {
+    runStart.add(s);
+    runEnd.add(last);
+  }
+  if (runStart.isEmpty) return const [];
+  /* lot 399: the words pack into chunks of bounded aspect. A lone
+     word crop ( a digit group of aspect ~2 ) read as quotes at
+     score 1.0 on the CI while the letters of the same crop read
+     fine: the head was trained on line snippets of aspect ~5 (
+     the MultiScaleSampler of the yml ), the chunks keep that
+     shape and never fold past the 320/48 frame of the head */
+  final maxChunk =
+      (ppocrv6RecChunkRatio * (inkBottom - inkTop + 1)).floor();
+  final out = <CropWord>[];
+  var chunkFirst = 0;
+  for (var i = 0; i < runStart.length; i++) {
+    if (i + 1 < runStart.length &&
+        runEnd[i + 1] - runStart[chunkFirst] + 1 > maxChunk) {
+      out.add(_cutChunk(crop, runStart[chunkFirst], runEnd[i],
+          inkThreshold, inkMarginRatio));
+      chunkFirst = i + 1;
+    }
+  }
+  out.add(_cutChunk(crop, runStart[chunkFirst], runEnd.last,
+      inkThreshold, inkMarginRatio));
   return out;
+}
+
+/// Cuts [crop] over the columns [x0..x1] on the ink band of those
+/// columns plus the margin: one recognition chunk of a line.
+CropWord _cutChunk(Image crop, int x0, int x1, int inkThreshold,
+    double inkMarginRatio) {
+  final h = crop.height;
+  var top = -1;
+  var bottom = -1;
+  for (var x = x0; x <= x1; x++) {
+    for (var y = 0; y < h; y++) {
+      final p = crop.getPixel(x, y);
+      if (p.r < inkThreshold ||
+          p.g < inkThreshold ||
+          p.b < inkThreshold) {
+        if (top < 0 || y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+  }
+  if (top < 0) {
+    return CropWord(
+        copyCrop(crop, x: x0, y: 0, width: x1 - x0 + 1, height: h),
+        x0, 0);
+  }
+  final margin = ((bottom - top + 1) * inkMarginRatio).ceil();
+  final y0 = (top - margin).clamp(0, h - 1);
+  final y1 = (bottom + 1 + margin).clamp(y0 + 1, h);
+  return CropWord(
+      copyCrop(crop, x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0),
+      x0, y0);
 }

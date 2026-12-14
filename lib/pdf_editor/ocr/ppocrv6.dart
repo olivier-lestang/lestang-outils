@@ -78,6 +78,14 @@ const ppocrv6RecInkThreshold = 160;
 /// dpi: ~77 % at 0.15, ~91 % at 0.05 ).
 const ppocrv6RecInkMarginRatio = 0.05;
 
+/// The words of a line crop pack into recognition chunks of at
+/// most this ratio of the glyph band wide, so a chunk keeps an
+/// aspect under the 320/48 frame of the head ( 6.67 ). The lot 399:
+/// a lone digit group of aspect ~2 read as quotes at score 1.0 while
+/// the letters of the same crop read fine, the chunks keep the
+/// multi-word shape of the training snippets.
+const ppocrv6RecChunkRatio = 5.5;
+
 /// The ImageNet statistics both models expect, applied in the
 /// BGR order of the DecodeImage of the yml configs ( the first
 /// channel reads the blue plane ).
