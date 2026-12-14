@@ -1,15 +1,15 @@
 /* Lot 401: the drag of the mouse walks the words of the OCR
-   layer through the chain of the viewer: the wrapper of the
-   page keeps its tap, the translucent gestures of the marks
-   overlay ride above the words, the selection answers on a
-   word and from the blank of the page ( the geometry of the
-   region reads the words between the edges ), the double tap
-   picks its word and the keyboard selects everything. The
-   drag walks in steps: the continuous updates of the end edge
-   ride the frames between the moves. The drag starts at the
-   center of the box of the word: the edge reads the glyphs it
-   finds, the assert walks the words the drag crossed, never
-   the letters the start edge kept.
+   layer through the chain of the viewer: the gate of the layer
+   claims the boxes of the words alone, the translucent gestures
+   of the marks overlay ride under the words and keep the taps
+   and the double taps of the blank, the selection answers on a
+   word, a word under a mark answers the mark, the double tap
+   picks its word and the keyboard selects everything. The drag
+   walks in steps: the continuous updates of the end edge ride
+   the frames between the moves. The drag starts at the center
+   of the box of the word: the edge reads the glyphs it finds,
+   the assert walks the words the drag crossed, never the
+   letters the start edge kept.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart'
@@ -24,21 +24,22 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
 import 'package:lestang_outils/pdf_editor/ui/viewer/ocr_text_layer.dart';
 
 /* The stand-in of the marks overlay: the translucent detector
-   of the real overlay, its tap and its double tap, no pan
-   when the select tool walks without a selected mark */
-Widget _marksStandIn() => MouseRegion(
+   of the real overlay, its taps recorded, no pan when the
+   select tool walks without a selected mark */
+Widget _marksStandIn(List<Offset> taps) => MouseRegion(
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onTapUp: (_) {},
+        onTapUp: (d) => taps.add(d.localPosition),
         onDoubleTap: () {},
         child: const SizedBox.expand(),
       ),
     );
 
 /* The page of the viewer: the wrapper keeps its tap, the
-   bitmap, the OCR layer and the marks overlay ride the stack
-   the screen builds */
-Widget _page(OcrTextLayer layer) => GestureDetector(
+   bitmap, the marks overlay and the OCR layer ride the stack
+   the screen builds: lot 401 walks the words ABOVE the marks,
+   the gate of the layer claims their boxes alone */
+Widget _page(OcrTextLayer layer, List<Offset> markTaps) => GestureDetector(
       onTap: () {},
       child: Container(
         width: 595 * 1.2,
@@ -49,8 +50,10 @@ Widget _page(OcrTextLayer layer) => GestureDetector(
             child: Stack(children: [
               const Positioned.fill(
                   child: ColoredBox(color: Colors.white)),
-              Positioned.fill(child: layer),
-              Positioned.fill(child: _marksStandIn()),
+              Positioned.fill(child: _marksStandIn(markTaps)),
+              Positioned.fill(
+                  child: IgnorePointer(
+                      ignoring: false, child: layer)),
             ]),
           ),
         ),
@@ -119,43 +122,80 @@ void main() {
   testWidgets('the drag on a word selects it through the chain',
       (tester) async {
     final picked = <String?>[];
+    final markTaps = <Offset>[];
     await tester.pumpWidget(_host(_page(OcrTextLayer(
       words: _words,
       pdfW: 595,
       pdfH: 842,
       onSelectionChanged: (c) => picked.add(c?.plainText),
-    ))));
+    ), markTaps)));
     await tester.pumpAndSettle();
     await _drag(tester, tester.getCenter(find.text('Facture')),
         const Offset(0, 12), 5);
     expect(picked.whereType<String>().join(' '),
         contains('001870'),
-        reason: 'the drag answers under the marks, '
+        reason: 'the drag answers above the marks, '
             'picked: $picked');
   });
 
-  testWidgets('the drag from the blank of the page still selects',
+  testWidgets('the blank of the page answers the marks',
       (tester) async {
     final picked = <String?>[];
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: OcrTextLayer(
-          words: _words,
-          pdfW: 595,
-          pdfH: 842,
-          onSelectionChanged: (c) => picked.add(c?.plainText),
-        ),
-      ),
-    ));
+    final markTaps = <Offset>[];
+    await tester.pumpWidget(_host(_page(OcrTextLayer(
+      words: _words,
+      pdfW: 595,
+      pdfH: 842,
+      onSelectionChanged: (c) => picked.add(c?.plainText),
+    ), markTaps)));
     await tester.pumpAndSettle();
-    /* the drag starts in the blank above the words, the
-       geometry of the region walks the words it meets */
-    await _drag(tester, const Offset(60, 60),
-        const Offset(40, 28), 5);
+    /* the tap on the blank falls through the gate of the words:
+       the marks overlay keeps its tap */
+    await tester.tapAt(const Offset(60, 60),
+        kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(markTaps, hasLength(1),
+        reason: 'the blank of the page answers the marks, '
+            'taps: $markTaps');
+    /* the tap on a word claims the layer: the marks never see
+       it, the drag from the word sweeps the text */
+    final word = tester.getCenter(find.text('Facture'));
+    await tester.tapAt(word, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(markTaps, hasLength(1),
+        reason: 'the words claim their boxes, the marks keep '
+            'the blank, taps: $markTaps');
+    await _drag(tester, word, const Offset(0, 12), 5);
     expect(picked.whereType<String>().join(' '),
         contains('001870'),
-        reason: 'the drag from the blank answers the words it '
-            'crosses, picked: $picked');
+        reason: 'the drag from the word answers the words it '
+            'crossed, picked: $picked');
+  });
+
+  testWidgets('a word under a mark answers the mark',
+      (tester) async {
+    final picked = <String?>[];
+    final markTaps = <Offset>[];
+    await tester.pumpWidget(_host(_page(OcrTextLayer(
+      words: _words,
+      marks: const [Rect.fromLTWH(90, 95, 140, 20)],
+      pdfW: 595,
+      pdfH: 842,
+      onSelectionChanged: (c) => picked.add(c?.plainText),
+    ), markTaps)));
+    await tester.pumpAndSettle();
+    /* the mark of the reader covers the word: its tap answers
+       the mark, the drag never sweeps the text under it */
+    final word = tester.getCenter(find.text('Facture'));
+    await tester.tapAt(word, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(markTaps, hasLength(1),
+        reason: 'the mark answers before the word it covers, '
+            'taps: $markTaps');
+    await _drag(tester, word, const Offset(0, 12), 5);
+    expect(picked.whereType<String>().join(' '), isEmpty,
+        reason: 'the word under the mark never selects, '
+            'picked: $picked');
   });
 
   testWidgets('the double tap picks its word', (tester) async {
