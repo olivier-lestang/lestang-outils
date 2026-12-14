@@ -57,7 +57,7 @@ void main() {
     expect(prep.ratio, closeTo(0.64, 1e-9));
     expect(prep.data.length, 3 * 64 * 32);
     /* a white pixel normalizes to ( 1 - mean ) / std, per channel */
-    expect(prep.data[0], closeTo((0.0 - 0.485) / 0.229, 1e-4));
+    expect(prep.data[0], closeTo((1.0 - 0.485) / 0.229, 1e-4));
     expect(prep.data[64 * 32], closeTo((1.0 - 0.456) / 0.224, 1e-4));
     expect(prep.data[2 * 64 * 32], closeTo((1.0 - 0.406) / 0.225, 1e-4));
   });
@@ -91,7 +91,7 @@ void main() {
     expect(rec.data.length, 3 * 320 * 48);
     /* the pixel past the natural width reads the dark pad */
     expect(rec.data[48 * 320 - 1],
-        closeTo((1.0 - 0.485) / 0.229, 1e-4));
+        closeTo((0.0 - 0.485) / 0.229, 1e-4));
     final wide = prepRecInput(_solid(2000, 40, 0, 0, 0),
         height: 48, maxWidth: 320);
     expect(wide.width, 320);
