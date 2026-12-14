@@ -177,17 +177,45 @@ List<CropWord> splitCropWords(Image crop,
   if (inkTop < 0) return const [];
   var gap = ((inkBottom - inkTop + 1) * gapRatio).ceil();
   if (gap < 1) gap = 1;
-  /* lot 399: the word rides its ink band plus a margin, not the
-     whole engine crop ( the det band + 40 % ): the glyphs of a real
-     scan landed at ~23 px of the 48 px frame and the digits read as
-     quotes, cut on the ink they fill ~36 px */
-  final margin = ((inkBottom - inkTop + 1) * inkMarginRatio).ceil();
-  final top = (inkTop - margin).clamp(0, h - 1);
-  final bottom = (inkBottom + 1 + margin).clamp(top + 1, h);
-  final wh = bottom - top;
   final out = <CropWord>[];
   var start = -1;
   var lastInk = -1;
+  /* lot 399: every word rides ITS OWN ink band plus a margin,
+     not the band of the whole crop nor the engine crop ( the det
+     band + 40 % ): the ascenders of a neighbour used to dilute the
+     digits of a word to ~25 px of the 48 px frame and the head
+     read them as quotes, cut on the ink of the word itself they
+     fill ~35 px of the frame */
+  void emitWord() {
+    if (start < 0) return;
+    var top = -1;
+    var bottom = -1;
+    for (var x = start; x <= lastInk; x++) {
+      for (var y = 0; y < h; y++) {
+        final p = crop.getPixel(x, y);
+        if (p.r < inkThreshold ||
+            p.g < inkThreshold ||
+            p.b < inkThreshold) {
+          if (top < 0 || y < top) top = y;
+          if (y > bottom) bottom = y;
+        }
+      }
+    }
+    if (top >= 0) {
+      final margin = ((bottom - top + 1) * inkMarginRatio).ceil();
+      final y0 = (top - margin).clamp(0, h - 1);
+      final y1 = (bottom + 1 + margin).clamp(y0 + 1, h);
+      out.add(CropWord(
+          copyCrop(crop,
+              x: start,
+              y: y0,
+              width: lastInk - start + 1,
+              height: y1 - y0),
+          start, y0));
+    }
+    start = -1;
+    lastInk = -1;
+  }
   for (var x = 0; x < w; x++) {
     if (ink[x] == 1) {
       if (start < 0) start = x;
@@ -195,22 +223,9 @@ List<CropWord> splitCropWords(Image crop,
     } else if (start >= 0 && x - lastInk >= gap) {
       /* the white run since the last ink reached the bound: the
          word ends after the last inked column */
-      out.add(CropWord(
-          copyCrop(crop,
-              x: start,
-              y: top,
-              width: lastInk - start + 1,
-              height: wh),
-          start, top));
-      start = -1;
-      lastInk = -1;
+      emitWord();
     }
   }
-  if (start >= 0) {
-    out.add(CropWord(
-        copyCrop(crop,
-            x: start, y: top, width: lastInk - start + 1, height: wh),
-        start, top));
-  }
+  if (start >= 0) emitWord();
   return out;
 }

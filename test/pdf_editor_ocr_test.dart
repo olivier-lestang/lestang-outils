@@ -257,4 +257,30 @@ void main() {
     expect(words[0].y, 16);
     expect(words[0].image.height, 29);
   });
+
+  test('every word rides its own ink band, not the band of the '
+      'whole crop ( lot 399 )', () {
+    final crop = img.Image(width: 200, height: 60);
+    img.fill(crop, color: img.ColorRgb8(255, 255, 255));
+    /* a tall word, its band is 21 px */
+    for (var x = 10; x <= 60; x++) {
+      for (var y = 20; y <= 40; y++) {
+        crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+      }
+    }
+    /* a short word of digits, its own band is 11 px: the old cut
+       gave it the 21 px band of the neighbour ( y 16, height 29 ) */
+    for (var x = 120; x <= 150; x++) {
+      for (var y = 30; y <= 40; y++) {
+        crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+      }
+    }
+    final words = splitCropWords(crop);
+    expect(words.length, 2);
+    expect(words[0].y, 16);
+    expect(words[0].image.height, 29);
+    expect(words[1].x, 120);
+    expect(words[1].y, 28);
+    expect(words[1].image.height, 15);
+  });
 }
