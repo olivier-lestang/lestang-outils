@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/pdf_editor/ocr/ocr_ort.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart';
 
 void main() {
@@ -74,6 +75,29 @@ void main() {
     for (final k in ['pdf-ocr-failed', 'pdf-ocr-none']) {
       expect(g.containsKey(k), isTrue,
           reason: 'the glossary misses the key $k');
+    }
+  });
+
+  test('a walk without a tile selection reads the current page', () {
+    expect(ocrPagesToWalk(List<bool>.filled(4, false), 3), [3]);
+  });
+
+  test('a walk reads the tiles the user selected', () {
+    expect(ocrPagesToWalk(const [true, false, true, false], 2), [1, 3]);
+  });
+
+  test('a walk of a document without a selection reads a page', () {
+    expect(ocrPagesToWalk(const [], 1), [1]);
+    expect(ocrPagesToWalk(const [], 0), [1]);
+  });
+
+  test('every candidate of the onnxruntime ends with the library name',
+      () {
+    final name = ortLibraryName();
+    final paths = ortLibraryCandidates();
+    expect(paths, isNotEmpty);
+    for (final p in paths) {
+      expect(p == name || p.endsWith(name), isTrue, reason: p);
     }
   });
 }

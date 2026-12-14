@@ -8,7 +8,7 @@
    entry sits beside its create. SPDX-License-Identifier: MIT. */
 import 'dart:convert' show utf8;
 import 'dart:ffi' as ffi;
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:typed_data' show Float32List, Uint8List;
 
 import 'package:ffi/ffi.dart' show malloc;
@@ -28,6 +28,64 @@ String ortLibraryName() {
   if (Platform.isWindows) return 'onnxruntime.dll';
   if (Platform.isMacOS) return 'libonnxruntime.dylib';
   return 'libonnxruntime.so';
+}
+
+/// The candidate paths of the shared library, the most reliable
+/// first: the pinned path of OCR_ORT_LIB, then the folder of the
+/// running executable ( the confined child of the OCR reads its own
+/// folder and nothing above it ), then the working folder ( the
+/// tests and the runs of the repository ).
+///
+/// Lot 393: the bare name alone resolved against the working folder,
+/// a copy the child of the Windows AppContainer cannot read: the
+/// loader answered "error code 5" and the engine never built, so the
+/// OCR of the desktop never worked once.
+List<String> ortLibraryCandidates() {
+  final name = ortLibraryName();
+  final sep = Platform.pathSeparator;
+  final out = <String>[];
+  void add(String dir) {
+    if (dir.isEmpty) return;
+    final p = dir.endsWith(sep) ? dir + name : dir + sep + name;
+    if (!out.contains(p)) out.add(p);
+  }
+
+  final pinned = Platform.environment['OCR_ORT_LIB'];
+  if (pinned != null && pinned.isNotEmpty) out.add(pinned);
+  final exe = Platform.resolvedExecutable;
+  final cut = exe.lastIndexOf(sep);
+  if (cut > 0) add(exe.substring(0, cut));
+  try {
+    add(Directory.current.path);
+  } on Object {
+    /* a vanished working folder answers nothing */
+  }
+  return out;
+}
+
+/// Opens the library of the OCR: the first candidate present wins,
+/// the bare name walks last ( the folders of the system ), the
+/// refusal names every path it tried.
+ffi.DynamicLibrary openOrtLibrary() {
+  final tried = <String>[];
+  for (final p in ortLibraryCandidates()) {
+    if (!File(p).existsSync()) {
+      tried.add(p + ' ( absent )');
+      continue;
+    }
+    try {
+      return ffi.DynamicLibrary.open(p);
+    } on Object catch (e) {
+      tried.add(p + ' ( ' + e.toString().split('\n').first + ' )');
+    }
+  }
+  final name = ortLibraryName();
+  try {
+    return ffi.DynamicLibrary.open(name);
+  } on Object catch (e) {
+    tried.add(name + ' ( ' + e.toString().split('\n').first + ' )');
+  }
+  throw StateError('the onnxruntime never loaded, tried: ' + tried.join(' ; '));
 }
 
 /* the c strings of the runtime walk the utf8 of dart:convert,
@@ -216,7 +274,7 @@ class OcrOrt {
   /// Opens the shared library of the platform and answers the API
   /// 21 table with one environment inside, the telemetry off.
   factory OcrOrt.open() {
-    final lib = ffi.DynamicLibrary.open(ortLibraryName());
+    final lib = openOrtLibrary();
     final base = lib
         .lookupFunction<
             ffi.Pointer<ffi.Void> Function(),
