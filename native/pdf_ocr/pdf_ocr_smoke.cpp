@@ -1,0 +1,285 @@
+/* Lot 402: the native smoke of the OCR core, the audit Olivier
+   asked for: every piece of the pipeline answers a deterministic
+   check, the inference rides fakes, the CI compiles and runs
+   this file in seconds where the ONNX smoke of the Dart suite
+   cost minutes. A failed check prints NOT OK and the job fails.
+   SPDX-License-Identifier: MIT. */
+#include "pdf_ocr_native.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+static int g_fails = 0;
+
+#define PDFO_CHECK(cond) \
+  do {\
+    if (!(cond)) {\
+      std::printf("NOT OK %d: %s\n", __LINE__, #cond);\
+      g_fails++;\
+    }\
+  } while (0)
+
+static void pdfo_check_near(int line, double got, double want,
+                            const char* what) {
+  if (std::fabs(got - want) > 1e-3) {
+    std::printf("NOT OK %d: %s %f != %f\n", line, what, got, want);
+    g_fails++;
+  }
+}
+
+/* ---- the fakes of the inference ---- */
+
+struct FakeDet {
+  int bx, by, bw, bh;
+  int badDims;
+};
+
+static int fake_det(void* ctx, const float* chw, int w, int h, float* out,
+                    int outCap, int* outW, int* outH) {
+  (void)chw;
+  FakeDet* c = (FakeDet*)ctx;
+  if (outCap < w * h) return 100;
+  if (c->badDims) {
+    if (outW) *outW = w - 1;
+    if (outH) *outH = h;
+    return 0;
+  }
+  if (outW) *outW = w;
+  if (outH) *outH = h;
+  for (int i = 0; i < w * h; i++) out[i] = 0.0f;
+  for (int y = c->by; y < c->by + c->bh && y < h; y++) {
+    for (int x = c->bx; x < c->bx + c->bw && x < w; x++) {
+      out[y * w + x] = 0.9f;
+    }
+  }
+  return 0;
+}
+
+/* the fake head answers 4 steps of 8 classes: H ( twice, the
+   collapse ), i, then the blank */
+static int fake_rec(void* ctx, const float* chw, int w, int h, float* out,
+                    int outCap, int* steps, int* classes) {
+  (void)ctx;
+  (void)chw;
+  (void)w;
+  (void)h;
+  if (outCap < 4 * 8) return 100;
+  if (steps) *steps = 4;
+  if (classes) *classes = 8;
+  static const float rows[4][8] = {
+      {0.9f, 0.03f, 0.03f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f},
+      {0.9f, 0.03f, 0.03f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f},
+      {0.05f, 0.05f, 0.8f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f},
+      {0.95f, 0.01f, 0.01f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f},
+  };
+  for (int s = 0; s < 4; s++) {
+    for (int c = 0; c < 8; c++) out[s * 8 + c] = rows[s][c];
+  }
+  return 0;
+}
+
+/* ---- the helpers of the images ---- */
+
+static void fill_white(std::vector<unsigned char>& rgb, int w, int h) {
+  rgb.assign((size_t)w * h * 3, 255);
+}
+
+static void fill_rect(std::vector<unsigned char>& rgb, int w, int x0,
+                      int y0, int rw, int rh) {
+  for (int y = y0; y < y0 + rh; y++) {
+    for (int x = x0; x < x0 + rw; x++) {
+      unsigned char* p = &rgb[((size_t)y * w + x) * 3];
+      p[0] = 0;
+      p[1] = 0;
+      p[2] = 0;
+    }
+  }
+}
+
+int main() {
+  /* the dictionary of the yml: the quotes of the digits strip,
+     the doubled quote of the entry folds */
+  static const char* kYmlDigits = R"(PostProcess:
+  character_dict:
+  - '0'
+  - '1'
+  - A
+  - 'it''s'
+)";
+  PDFO_CHECK(pdfo_dict_size(kYmlDigits) == 4);
+  char entry[32];
+  PDFO_CHECK(pdfo_dict_entry(kYmlDigits, 0, entry, (int)sizeof(entry)) == 1);
+  PDFO_CHECK(std::strcmp(entry, "0") == 0);
+  PDFO_CHECK(pdfo_dict_entry(kYmlDigits, 3, entry, (int)sizeof(entry)) == 4);
+  PDFO_CHECK(std::strcmp(entry, "it's") == 0);
+  PDFO_CHECK(pdfo_dict_entry(kYmlDigits, 1, nullptr, 0) == 1);
+  PDFO_CHECK(pdfo_dict_entry(kYmlDigits, 9, entry, (int)sizeof(entry)) == -2);
+  PDFO_CHECK(pdfo_dict_size("") == 0);
+
+  /* the greedy CTC: the repeats collapse, the blank drops, the
+     trailing space closes the dict, a class out of range drops */
+  static const char* kYmlHi = R"(PostProcess:
+  character_dict:
+  - H
+  - i
+)";
+  const int idx[7] = {1, 1, 0, 2, 3, 99, 0};
+  char text[64];
+  PDFO_CHECK(pdfo_ctc_decode(idx, 7, kYmlHi, text, (int)sizeof(text)) == 3);
+  PDFO_CHECK(std::strcmp(text, "Hi ") == 0);
+  PDFO_CHECK(pdfo_ctc_decode(idx, 7, kYmlHi, nullptr, 0) == 3);
+  PDFO_CHECK(pdfo_ctc_decode(idx, 7, kYmlHi, text, 3) == -1);
+
+  /* the confidence of a step: a row of probabilities keeps its
+     max, a row of raw logits reads its softmax */
+  const float probs[3] = {0.9f, 0.05f, 0.05f};
+  pdfo_check_near(__LINE__, pdfo_step_confidence(probs, 3), 0.9,
+                  "probability row");
+  const float logitsRow[3] = {2.0f, 1.0f, 0.0f};
+  pdfo_check_near(__LINE__, pdfo_step_confidence(logitsRow, 3),
+                  1.0 / (1.0 + std::exp(-1.0) + std::exp(-2.0)),
+                  "logit row");
+
+  /* the boxes of a probability map: the component answers its
+     unclipped box, two components answer the reading order */
+  std::vector<float> map((size_t)32 * 32, 0.0f);
+  for (int y = 10; y < 14; y++) {
+    for (int x = 5; x < 15; x++) map[(size_t)y * 32 + x] = 0.9f;
+  }
+  for (int y = 20; y < 24; y++) {
+    for (int x = 5; x < 15; x++) map[(size_t)y * 32 + x] = 0.9f;
+  }
+  PDFO_CHECK(pdfo_boxes_from_map(map.data(), 32, 32, nullptr, 0) == 2);
+  PdfoBox boxes[4];
+  PDFO_CHECK(pdfo_boxes_from_map(map.data(), 32, 32, boxes, 4) == 2);
+  PDFO_CHECK(boxes[0].x == 4 && boxes[0].y == 9 && boxes[0].w == 12 &&
+             boxes[0].h == 6);
+  pdfo_check_near(__LINE__, boxes[0].score, 0.9, "component score");
+  PDFO_CHECK(boxes[1].y == 19);
+  PDFO_CHECK(pdfo_boxes_from_map(map.data(), 32, 32, boxes, 1) == -1);
+
+  /* the band splitter: the near words pack into one chunk, the
+     far words answer two, a white crop answers none */
+  std::vector<unsigned char> img;
+  fill_white(img, 100, 20);
+  fill_rect(img, 100, 5, 5, 16, 11);
+  fill_rect(img, 100, 40, 5, 21, 11);
+  PdfoBox segs[8];
+  PDFO_CHECK(pdfo_split_band(img.data(), 100, 20, 0, 0, 100, 20, nullptr,
+                            0) == 1);
+  PDFO_CHECK(pdfo_split_band(img.data(), 100, 20, 0, 0, 100, 20, segs,
+                            8) == 1);
+  PDFO_CHECK(segs[0].x == 5 && segs[0].w == 56 && segs[0].h == 20 &&
+             segs[0].y == 0);
+  fill_rect(img, 100, 70, 5, 26, 11);
+  PDFO_CHECK(pdfo_split_band(img.data(), 100, 20, 0, 0, 100, 20, segs,
+                            8) == 2);
+  PDFO_CHECK(segs[0].x == 5 && segs[0].w == 16);
+  PDFO_CHECK(segs[1].x == 70 && segs[1].w == 26);
+  std::vector<unsigned char> blankImg;
+  fill_white(blankImg, 100, 20);
+  PDFO_CHECK(pdfo_split_band(blankImg.data(), 100, 20, 0, 0, 100, 20, segs,
+                            8) == 0);
+
+  /* the recognition frame: the crop lands at its natural ratio,
+     the rest of the frame pads black, the normalization walks
+     the BGR order of the ImageNet statistics */
+  std::vector<unsigned char> half((size_t)96 * 24 * 3, 255);
+  fill_rect(half, 96, 0, 0, 48, 24);
+  std::vector<float> frame((size_t)3 * 320 * 48);
+  int recW = 0;
+  PDFO_CHECK(pdfo_prep_rec(half.data(), 96, 24, 0, 0, 96, 24, nullptr, 0,
+                          &recW) == (int)frame.size());
+  PDFO_CHECK(recW == 192);
+  PDFO_CHECK(pdfo_prep_rec(half.data(), 96, 24, 0, 0, 96, 24,
+                           frame.data(), (int)frame.size(),
+                           &recW) == (int)frame.size());
+  const size_t plane = (size_t)320 * 48;
+  pdfo_check_near(__LINE__, frame[0], (0.0 - 0.485) / 0.229,
+                  "black blue channel");
+  pdfo_check_near(__LINE__, frame[plane], (0.0 - 0.456) / 0.224,
+                  "black green channel");
+  pdfo_check_near(__LINE__, frame[2 * plane],
+                  (0.0 - 0.406) / 0.225, "black red channel");
+  pdfo_check_near(__LINE__, frame[191],
+                  (1.0 - 0.485) / 0.229, "white blue channel");
+  pdfo_check_near(__LINE__, frame[250], (0.0 - 0.485) / 0.229,
+                  "padded blue channel");
+
+  /* the detection input: the page never grows, the result pads
+     to the multiple of 32, the padded pixels stay black */
+  std::vector<unsigned char> page((size_t)100 * 40 * 3, 255);
+  int pW = 0, pH = 0;
+  double ratio = 0.0;
+  PDFO_CHECK(pdfo_prep_det(page.data(), 100, 40, nullptr, 0, &pW, &pH,
+                           &ratio) == 3 * 128 * 64);
+  std::vector<float> detIn((size_t)3 * 128 * 64);
+  PDFO_CHECK(pdfo_prep_det(page.data(), 100, 40, detIn.data(),
+                           (int)detIn.size(), &pW, &pH,
+                           &ratio) == (int)detIn.size());
+  PDFO_CHECK(pW == 128 && pH == 64);
+  pdfo_check_near(__LINE__, ratio, 1.0, "detection ratio");
+  pdfo_check_near(__LINE__, detIn[0], (1.0 - 0.485) / 0.229,
+                  "white blue channel");
+  const size_t detPlane = (size_t)128 * 64;
+  pdfo_check_near(__LINE__, detIn[10 * 128 + 110],
+                  (0.0 - 0.485) / 0.229, "padded blue channel");
+  pdfo_check_near(__LINE__, detIn[detPlane], (1.0 - 0.456) / 0.224,
+                  "white green channel");
+
+  /* the whole pipeline over the fakes: one box answers one word,
+     the box lands where the page printed it */
+  std::vector<unsigned char> doc((size_t)200 * 60 * 3, 255);
+  fill_rect(doc, 200, 50, 20, 81, 21);
+  FakeDet det;
+  det.bx = 50;
+  det.by = 20;
+  det.bw = 81;
+  det.bh = 21;
+  det.badDims = 0;
+  PdfoWord words[8];
+  char wordText[256];
+  int wordsNeeded = 0, textNeeded = 0;
+  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 200, 60, kYmlHi, fake_det, &det,
+                                fake_rec, nullptr, nullptr, 0, nullptr, 0,
+                                &wordsNeeded, &textNeeded) == -1);
+  PDFO_CHECK(wordsNeeded == 1 && textNeeded == 2);
+  const int got = pdfo_recognize_rgb(doc.data(), 200, 60, kYmlHi, fake_det,
+                                     &det, fake_rec, nullptr, words, 8,
+                                     wordText, (int)sizeof(wordText),
+                                     &wordsNeeded, &textNeeded);
+  PDFO_CHECK(got == 1);
+  if (got == 1) {
+    PDFO_CHECK(words[0].textLen == 2 && words[0].textOff == 0);
+    PDFO_CHECK(wordText[0] == 'H' && wordText[1] == 'i');
+    pdfo_check_near(__LINE__, words[0].score, 0.8875, "word score");
+    PDFO_CHECK(words[0].x == 50 && words[0].y == 1);
+    PDFO_CHECK(words[0].w == 81 && words[0].h == 59);
+  }
+
+  /* the refusals: the bad arguments and the broken contracts of
+     the callbacks answer their codes */
+  PDFO_CHECK(pdfo_recognize_rgb(nullptr, 200, 60, kYmlHi, fake_det, &det,
+                                fake_rec, nullptr, words, 8, wordText,
+                                (int)sizeof(wordText), &wordsNeeded,
+                                &textNeeded) == -2);
+  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 200, 60, "", fake_det, &det,
+                                fake_rec, nullptr, words, 8, wordText,
+                                (int)sizeof(wordText), &wordsNeeded,
+                                &textNeeded) == -5);
+  det.badDims = 1;
+  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 200, 60, kYmlHi, fake_det, &det,
+                                fake_rec, nullptr, words, 8, wordText,
+                                (int)sizeof(wordText), &wordsNeeded,
+                                &textNeeded) == -3);
+  det.badDims = 0;
+
+  if (g_fails == 0) {
+    std::puts("pdfocr smoke OK");
+    return 0;
+  }
+  std::printf("pdfocr smoke NOT OK: %d failures\n", g_fails);
+  return 1;
+}

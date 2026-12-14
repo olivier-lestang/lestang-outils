@@ -1,0 +1,621 @@
+/* Lot 402: the native OCR core, the C++ twin of the pure Dart
+   pipeline of the lots 335-399. The Dart twins stay the walking
+   code of the app until the FFI lot retires them, this core
+   answers the audit: the native smoke walks every piece with
+   deterministic fakes, the CI compiles and runs it in seconds,
+   the slow ONNX smoke leaves the Dart suite. The inference rides
+   the two callbacks, the core never links onnxruntime.
+   SPDX-License-Identifier: MIT. */
+#include "pdf_ocr_native.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+/* the constants of ppocrv6.dart, the yml configs of the pinned
+   PP-OCRv6 small models */
+const int kDetMaxSide = 1568;
+const int kDetMultiple = 32;
+const double kDetThreshold = 0.2;
+const double kDetBoxThreshold = 0.45;
+const double kDetUnclipRatio = 1.4;
+const int kDetMinSide = 3;
+const int kRecHeight = 48;
+const int kRecMaxWidth = 320;
+const double kRecGapRatio = 0.18;
+const int kRecInkThreshold = 160;
+const double kRecChunkRatio = 5.5;
+/* the ImageNet statistics, the BGR order of the DecodeImage */
+const double kMean[3] = {0.485, 0.456, 0.406};
+const double kStd[3] = {0.229, 0.224, 0.225};
+
+/* the caps the recognition callback answers under */
+const int kRecStepsCap = 128;
+const int kRecClassesCap = 20000;
+
+int clampInt(int v, int lo, int hi) {
+  return v < lo ? lo : (v > hi ? hi : v);
+}
+
+/* Dart .round(): half away from zero */
+int dartRound(double v) {
+  return (int)std::lround(v);
+}
+
+/* The raw entries of the character_dict section, the quotes of
+   the yml strip and the doubled quotes fold the way YAML reads
+   them ( the lot 399: the raw parser read every digit wrapped in
+   quotes ). */
+std::vector<std::string> parseDict(const char* yml) {
+  std::vector<std::string> out;
+  if (!yml) return out;
+  bool inDict = false;
+  const char* p = yml;
+  while (*p) {
+    const char* nl = std::strchr(p, 10);
+    size_t len = nl ? (size_t)(nl - p) : std::strlen(p);
+    if (len > 0 && p[len - 1] == 13) len--;
+    const std::string line(p, len);
+    if (inDict) {
+      if (line.rfind("  - ", 0) == 0) {
+        std::string c = line.substr(4);
+        if (c.length() >= 2 && c.front() == 39 && c.back() == 39) {
+          c = c.substr(1, c.length() - 2);
+          std::string folded;
+          for (size_t i = 0; i < c.length(); i++) {
+            if (c[i] == 39 && i + 1 < c.length() && c[i + 1] == 39) {
+              folded += (char)39;
+              i++;
+            } else {
+              folded += c[i];
+            }
+          }
+          c = folded;
+        }
+        out.push_back(c);
+      } else if (!line.empty()) {
+        break;
+      }
+      if (!nl) break;
+      p = nl + 1;
+      continue;
+    }
+    if (line == "  character_dict:") inDict = true;
+    if (!nl) break;
+    p = nl + 1;
+  }
+  return out;
+}
+
+/* The dictionary a recognition head decodes with: the yml
+   characters, then the trailing space of use_space_char. */
+std::vector<std::string> loadRecDict(const char* yml) {
+  std::vector<std::string> dict = parseDict(yml);
+  dict.push_back(" ");
+  return dict;
+}
+
+/* The bilinear sample of one pixel of the RGB image, the
+   INTER_LINEAR of the cv2 reference. */
+void sampleBilinear(const unsigned char* rgb, int w, int h,
+                    double sx, double sy,
+                    double& r, double& g, double& b) {
+  if (sx < 0.0) sx = 0.0;
+  if (sy < 0.0) sy = 0.0;
+  if (sx > (double)(w - 1)) sx = (double)(w - 1);
+  if (sy > (double)(h - 1)) sy = (double)(h - 1);
+  const int x0 = (int)std::floor(sx);
+  const int y0 = (int)std::floor(sy);
+  const int x1 = (x0 + 1 < w) ? x0 + 1 : x0;
+  const int y1 = (y0 + 1 < h) ? y0 + 1 : y0;
+  const double fx = sx - x0;
+  const double fy = sy - y0;
+  const unsigned char* p00 = rgb + (((size_t)y0 * w + x0) * 3);
+  const unsigned char* p10 = rgb + (((size_t)y0 * w + x1) * 3);
+  const unsigned char* p01 = rgb + (((size_t)y1 * w + x0) * 3);
+  const unsigned char* p11 = rgb + (((size_t)y1 * w + x1) * 3);
+  const double w00 = (1 - fx) * (1 - fy);
+  const double w10 = fx * (1 - fy);
+  const double w01 = (1 - fx) * fy;
+  const double w11 = fx * fy;
+  r = p00[0] * w00 + p10[0] * w10 + p01[0] * w01 + p11[0] * w11;
+  g = p00[1] * w00 + p10[1] * w10 + p01[1] * w01 + p11[1] * w11;
+  b = p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11;
+}
+
+/* The normalization of one pixel, channel first, the BGR order
+   of the DecodeImage of the yml configs. */
+void normalizePixel(double r, double g, double b,
+                    float* out, size_t plane, size_t i) {
+  out[i] = (float)((b / 255.0 - kMean[0]) / kStd[0]);
+  out[plane + i] = (float)((g / 255.0 - kMean[1]) / kStd[1]);
+  out[2 * plane + i] = (float)((r / 255.0 - kMean[2]) / kStd[2]);
+}
+
+/* Expands the box by unclipRatio * area / perimeter, the
+   rectangle walk of the Vatti offset, clamped to the map. */
+PdfoBox unclipBox(const PdfoBox& b, int mapW, int mapH) {
+  const double area = (double)b.w * b.h;
+  const double perimeter = 2.0 * (b.w + b.h);
+  if (perimeter <= 0.0) return b;
+  const double d = area * kDetUnclipRatio / perimeter;
+  const int x = clampInt((int)std::floor(b.x - d / 2), 0, mapW - 1);
+  const int y = clampInt((int)std::floor(b.y - d / 2), 0, mapH - 1);
+  const int x2 = clampInt((int)std::ceil(b.x + b.w + d / 2), 1, mapW);
+  const int y2 = clampInt((int)std::ceil(b.y + b.h + d / 2), 1, mapH);
+  PdfoBox out;
+  out.x = x;
+  out.y = y;
+  out.w = x2 - x;
+  out.h = y2 - y;
+  out.score = b.score;
+  return out;
+}
+
+/* Groups the boxes into lines by vertical overlap, the lines top
+   to bottom, the boxes of a line left to right. */
+void sortReadingOrder(std::vector<PdfoBox>& boxes) {
+  std::stable_sort(boxes.begin(), boxes.end(),
+                   [](const PdfoBox& a, const PdfoBox& b) {
+                     return a.y != b.y ? a.y < b.y : a.x < b.x;
+                   });
+  std::vector<std::vector<PdfoBox>> lines;
+  for (const PdfoBox& b : boxes) {
+    bool placed = false;
+    for (std::vector<PdfoBox>& line : lines) {
+      const int ly = line.front().y;
+      const int lh = line.front().h;
+      if (b.y < ly + lh && b.y + b.h > ly) {
+        line.push_back(b);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) lines.push_back(std::vector<PdfoBox>(1, b));
+  }
+  std::stable_sort(lines.begin(), lines.end(),
+                   [](const std::vector<PdfoBox>& a,
+                      const std::vector<PdfoBox>& b) {
+                     return a.front().y < b.front().y;
+                   });
+  std::vector<PdfoBox> out;
+  for (std::vector<PdfoBox>& line : lines) {
+    std::stable_sort(line.begin(), line.end(),
+                     [](const PdfoBox& a, const PdfoBox& b) {
+                       return a.x < b.x;
+                     });
+    out.insert(out.end(), line.begin(), line.end());
+  }
+  boxes.swap(out);
+}
+
+}  // namespace
+
+int pdfo_dict_size(const char* yml) {
+  return (int)parseDict(yml).size();
+}
+
+int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
+  if (!yml || i < 0) return -2;
+  const std::vector<std::string> dict = parseDict(yml);
+  if (i >= (int)dict.size()) return -2;
+  const std::string& e = dict[(size_t)i];
+  if (!out) return (int)e.size();
+  if (cap < (int)e.size() + 1) return -1;
+  std::memcpy(out, e.data(), e.size());
+  out[e.size()] = 0;
+  return (int)e.size();
+}
+
+int pdfo_ctc_decode(const int* idx, int n, const char* yml,
+                    char* out, int cap) {
+  if (!idx || n < 0 || !yml) return -2;
+  const std::vector<std::string> dict = loadRecDict(yml);
+  std::string buf;
+  int prev = -1;
+  for (int s = 0; s < n; s++) {
+    const int c = idx[s];
+    if (c == prev) continue;
+    prev = c;
+    if (c == 0) continue;
+    if (c >= 1 && c <= (int)dict.size()) {
+      buf += dict[(size_t)(c - 1)];
+    }
+  }
+  if (!out) return (int)buf.size();
+  if (cap < (int)buf.size() + 1) return -1;
+  std::memcpy(out, buf.data(), buf.size());
+  out[buf.size()] = 0;
+  return (int)buf.size();
+}
+
+double pdfo_step_confidence(const float* row, int classes) {
+  if (!row || classes <= 0) return 0.0;
+  double maxV = row[0];
+  double sum = 0.0;
+  for (int c = 0; c < classes; c++) {
+    const double v = row[c];
+    sum += v;
+    if (v > maxV) maxV = v;
+  }
+  if (sum > 0.5 && sum < 1.5) {
+    if (maxV < 0.0) return 0.0;
+    if (maxV > 1.0) return 1.0;
+    return maxV;
+  }
+  double esum = 0.0;
+  for (int c = 0; c < classes; c++) {
+    esum += std::exp((double)row[c] - maxV);
+  }
+  return 1.0 / esum;
+}
+
+int pdfo_boxes_from_map(const float* map, int mw, int mh,
+                        PdfoBox* out, int cap) {
+  if (!map || mw <= 0 || mh <= 0) return -2;
+  std::vector<char> seen((size_t)mw * mh, 0);
+  std::vector<PdfoBox> boxes;
+  std::vector<int> stack;
+  for (int y0 = 0; y0 < mh; y0++) {
+    for (int x0 = 0; x0 < mw; x0++) {
+      const int s0 = y0 * mw + x0;
+      if (seen[s0] || map[s0] < kDetThreshold) continue;
+      stack.clear();
+      stack.push_back(s0);
+      seen[s0] = 1;
+      int minX = x0, maxX = x0, minY = y0, maxY = y0;
+      double count = 0.0;
+      double sum = 0.0;
+      while (!stack.empty()) {
+        const int s = stack.back();
+        stack.pop_back();
+        const int x = s % mw;
+        const int y = s / mw;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        count += 1.0;
+        sum += map[s];
+        if (x > 0 && !seen[s - 1] && map[s - 1] >= kDetThreshold) {
+          seen[s - 1] = 1;
+          stack.push_back(s - 1);
+        }
+        if (x < mw - 1 && !seen[s + 1] && map[s + 1] >= kDetThreshold) {
+          seen[s + 1] = 1;
+          stack.push_back(s + 1);
+        }
+        if (y > 0 && !seen[s - mw] && map[s - mw] >= kDetThreshold) {
+          seen[s - mw] = 1;
+          stack.push_back(s - mw);
+        }
+        if (y < mh - 1 && !seen[s + mw] && map[s + mw] >= kDetThreshold) {
+          seen[s + mw] = 1;
+          stack.push_back(s + mw);
+        }
+      }
+      const int bw = maxX - minX + 1;
+      const int bh = maxY - minY + 1;
+      if (bw < kDetMinSide || bh < kDetMinSide) continue;
+      const double score = sum / count;
+      if (score < kDetBoxThreshold) continue;
+      PdfoBox raw;
+      raw.x = minX;
+      raw.y = minY;
+      raw.w = bw;
+      raw.h = bh;
+      raw.score = score;
+      boxes.push_back(unclipBox(raw, mw, mh));
+    }
+  }
+  sortReadingOrder(boxes);
+  if (!out) return (int)boxes.size();
+  if (cap < (int)boxes.size()) return -1;
+  if (!boxes.empty()) {
+    std::memcpy(out, boxes.data(), boxes.size() * sizeof(PdfoBox));
+  }
+  return (int)boxes.size();
+}
+
+int pdfo_split_band(const unsigned char* rgb, int w, int h,
+                    int cx, int cy, int cw, int ch,
+                    PdfoBox* segs, int cap) {
+  if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
+  /* the crop rect, clamped the way cropRect walks */
+  const int x0 = clampInt(cx, 0, w - 1);
+  const int y0 = clampInt(cy, 0, h - 1);
+  const int w0 = clampInt(cw, 1, w - x0);
+  const int h0 = clampInt(ch, 1, h - y0);
+  /* the column profile of the ink and the glyph band */
+  std::vector<char> ink((size_t)w0, 0);
+  int inkTop = -1;
+  int inkBottom = -1;
+  for (int y = 0; y < h0; y++) {
+    bool rowInk = false;
+    for (int x = 0; x < w0; x++) {
+      const unsigned char* p =
+          rgb + (((size_t)(y0 + y) * w + (x0 + x)) * 3);
+      if (p[0] < kRecInkThreshold || p[1] < kRecInkThreshold ||
+          p[2] < kRecInkThreshold) {
+        ink[(size_t)x] = 1;
+        rowInk = true;
+      }
+    }
+    if (rowInk) {
+      if (inkTop < 0) inkTop = y;
+      inkBottom = y;
+    }
+  }
+  if (inkTop < 0) return 0;
+  int gap = (int)std::ceil((inkBottom - inkTop + 1) * kRecGapRatio);
+  if (gap < 1) gap = 1;
+  /* the word runs of the crop */
+  std::vector<int> runStart;
+  std::vector<int> runEnd;
+  int s = -1;
+  int last = -1;
+  for (int x = 0; x < w0; x++) {
+    if (ink[(size_t)x]) {
+      if (s < 0) s = x;
+      last = x;
+    } else if (s >= 0 && x - last >= gap) {
+      runStart.push_back(s);
+      runEnd.push_back(last);
+      s = -1;
+      last = -1;
+    }
+  }
+  if (s >= 0) {
+    runStart.push_back(s);
+    runEnd.push_back(last);
+  }
+  if (runStart.empty()) return 0;
+  /* the words pack into chunks of bounded aspect, a lone word
+     crop read as quotes at score 1.0 ( the lot 399 ) */
+  const int maxChunk =
+      (int)std::floor(kRecChunkRatio * (inkBottom - inkTop + 1));
+  std::vector<std::pair<int, int>> chunks;
+  int chunkFirst = 0;
+  for (int i = 0; i < (int)runStart.size(); i++) {
+    if (i + 1 < (int)runStart.size() &&
+        runEnd[(size_t)i + 1] - runStart[(size_t)chunkFirst] + 1 >
+            maxChunk) {
+      chunks.push_back(std::make_pair(runStart[(size_t)chunkFirst],
+                                     runEnd[(size_t)i]));
+      chunkFirst = i + 1;
+    }
+  }
+  chunks.push_back(std::make_pair(runStart[(size_t)chunkFirst],
+                                  runEnd.back()));
+  if (!segs) return (int)chunks.size();
+  if (cap < (int)chunks.size()) return -1;
+  for (int i = 0; i < (int)chunks.size(); i++) {
+    /* the chunk rides the full height of the line crop, not its
+       tight ink band ( the lot 399 fix ) */
+    segs[i].x = x0 + chunks[(size_t)i].first;
+    segs[i].y = y0;
+    segs[i].w = chunks[(size_t)i].second - chunks[(size_t)i].first + 1;
+    segs[i].h = h0;
+    segs[i].score = 0.0;
+  }
+  return (int)chunks.size();
+}
+
+int pdfo_prep_det(const unsigned char* rgb, int w, int h,
+                  float* out, int cap, int* pw, int* ph, double* ratio) {
+  if (!rgb || w <= 0 || h <= 0) return -2;
+  /* the DetResizeForTest never grows a page ( the lot 398 ) */
+  double r = (w >= h) ? (double)kDetMaxSide / w : (double)kDetMaxSide / h;
+  if (r > 1.0) r = 1.0;
+  const int rw = clampInt(dartRound(w * r), 1, kDetMaxSide);
+  const int rh = clampInt(dartRound(h * r), 1, kDetMaxSide);
+  const int pW = (rw + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
+  const int pH = (rh + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
+  if (pw) *pw = pW;
+  if (ph) *pH = pH;
+  if (ratio) *ratio = r;
+  const int need = 3 * pW * pH;
+  if (!out) return need;
+  if (cap < need) return -1;
+  const size_t plane = (size_t)pW * pH;
+  for (int y = 0; y < pH; y++) {
+    for (int x = 0; x < pW; x++) {
+      double rr = 0.0, gg = 0.0, bb = 0.0;
+      if (x < rw && y < rh) {
+        sampleBilinear(rgb, w, h,
+                       (x + 0.5) * (double)w / rw - 0.5,
+                       (y + 0.5) * (double)h / rh - 0.5, rr, gg, bb);
+      }
+      normalizePixel(rr, gg, bb, out, plane, (size_t)y * pW + x);
+    }
+  }
+  return need;
+}
+
+int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
+                  int cx, int cy, int cw, int ch,
+                  float* out, int cap, int* recW) {
+  if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
+  const int x0 = clampInt(cx, 0, w - 1);
+  const int y0 = clampInt(cy, 0, h - 1);
+  const int w0 = clampInt(cw, 1, w - x0);
+  const int h0 = clampInt(ch, 1, h - y0);
+  /* the crop lands at its natural ratio inside the frame, the
+     rest pads black ( the lot 398: the head answers the frame of
+     its training ) */
+  const int rec = clampInt(dartRound((double)w0 * kRecHeight / h0), 1,
+                           kRecMaxWidth);
+  if (recW) *recW = rec;
+  const int need = 3 * kRecMaxWidth * kRecHeight;
+  if (!out) return need;
+  if (cap < need) return -1;
+  const size_t plane = (size_t)kRecMaxWidth * kRecHeight;
+  for (int y = 0; y < kRecHeight; y++) {
+    for (int x = 0; x < kRecMaxWidth; x++) {
+      double rr = 0.0, gg = 0.0, bb = 0.0;
+      if (x < rec) {
+        sampleBilinear(rgb, w, h,
+                       x0 + (x + 0.5) * (double)w0 / rec - 0.5,
+                       y0 + (y + 0.5) * (double)h0 / kRecHeight - 0.5,
+                       rr, gg, bb);
+      }
+      normalizePixel(rr, gg, bb, out, plane, (size_t)y * kRecMaxWidth + x);
+    }
+  }
+  return need;
+}
+
+int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
+                       const char* yml,
+                       PdfoDetFn det, void* detCtx,
+                       PdfoRecFn rec, void* recCtx,
+                       PdfoWord* words, int wordsCap,
+                       char* textBuf, int textCap,
+                       int* wordsNeeded, int* textNeeded) {
+  if (wordsNeeded) *wordsNeeded = 0;
+  if (textNeeded) *textNeeded = 0;
+  if (!rgb || w <= 0 || h <= 0 || !yml || !det || !rec) return -2;
+  const std::vector<std::string> dict = loadRecDict(yml);
+  if (dict.size() <= 1) return -5;
+  /* the detection input and its probability map */
+  int pW = 0;
+  int pH = 0;
+  double ratio = 1.0;
+  const int detNeed = pdfo_prep_det(rgb, w, h, nullptr, 0, &pW, &pH, &ratio);
+  if (detNeed <= 0) return -2;
+  std::vector<float> detIn((size_t)detNeed);
+  if (pdfo_prep_det(rgb, w, h, detIn.data(), (int)detIn.size(), &pW, &pH,
+                   &ratio) != detNeed) {
+    return -2;
+  }
+  std::vector<float> prob((size_t)pW * pH);
+  int mW = 0;
+  int mH = 0;
+  if (det(detCtx, detIn.data(), pW, pH, prob.data(), (int)prob.size(), &mW,
+          &mH) != 0 ||
+      mW != pW || mH != pH) {
+    return -3;
+  }
+  const int boxNeed = pdfo_boxes_from_map(prob.data(), pW, pH, nullptr, 0);
+  if (boxNeed < 0) return -2;
+  std::vector<PdfoBox> boxes((size_t)boxNeed);
+  if (boxNeed > 0 &&
+      pdfo_boxes_from_map(prob.data(), pW, pH, boxes.data(), boxNeed) !=
+          boxNeed) {
+    return -2;
+  }
+  /* every box answers its words */
+  std::vector<PdfoWord> outWords;
+  std::string text;
+  std::vector<float> recFrame((size_t)3 * kRecMaxWidth * kRecHeight);
+  std::vector<float> logits((size_t)kRecStepsCap * kRecClassesCap);
+  std::vector<int> idx;
+  for (const PdfoBox& b : boxes) {
+    const int ox = dartRound(b.x / ratio);
+    const int oy = dartRound(b.y / ratio);
+    const int ow = dartRound(b.w / ratio);
+    const int oh = dartRound(b.h / ratio);
+    /* the band of the detector covers the core of the glyphs,
+       the crop grows by 40 % of the band above and below, 30 %
+       on the sides ( the lot 398 ) */
+    const int padY = dartRound(oh * 0.4);
+    const int padX = dartRound(oh * 0.3);
+    const int px = ox - padX;
+    const int py = oy - padY;
+    const int cx = clampInt(px, 0, w - 1);
+    const int cy = clampInt(py, 0, h - 1);
+    const int cw = clampInt(ow + 2 * padX, 1, w - cx);
+    const int chh = clampInt(oh + 2 * padY, 1, h - cy);
+    const int segNeed =
+        pdfo_split_band(rgb, w, h, cx, cy, cw, chh, nullptr, 0);
+    if (segNeed < 0) return -2;
+    if (segNeed == 0) continue;
+    std::vector<PdfoBox> segs((size_t)segNeed);
+    if (pdfo_split_band(rgb, w, h, cx, cy, cw, chh, segs.data(),
+                        segNeed) != segNeed) {
+      return -2;
+    }
+    for (const PdfoBox& seg : segs) {
+      int recW = 0;
+      if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h, nullptr, 0,
+                       &recW) <= 0) {
+        return -2;
+      }
+      if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
+                        recFrame.data(), (int)recFrame.size(),
+                        &recW) <= 0) {
+        return -2;
+      }
+      int steps = 0;
+      int classes = 0;
+      if (rec(recCtx, recFrame.data(), kRecMaxWidth, kRecHeight,
+              logits.data(), (int)logits.size(), &steps,
+              &classes) != 0 ||
+          steps <= 0 || classes <= 0 || steps > kRecStepsCap ||
+          classes > kRecClassesCap) {
+        return -4;
+      }
+      /* the argmax of every step */
+      idx.assign((size_t)steps, 0);
+      for (int st = 0; st < steps; st++) {
+        const float* row = &logits[(size_t)st * classes];
+        int best = 0;
+        float bestV = row[0];
+        for (int c = 1; c < classes; c++) {
+          const float v = row[c];
+          if (v > bestV) {
+            bestV = v;
+            best = c;
+          }
+        }
+        idx[(size_t)st] = best;
+      }
+      /* the greedy CTC over the dictionary */
+      std::string word;
+      int prev = -1;
+      for (int st = 0; st < steps; st++) {
+        const int c = idx[(size_t)st];
+        if (c == prev) continue;
+        prev = c;
+        if (c == 0) continue;
+        if (c >= 1 && c <= (int)dict.size()) {
+          word += dict[(size_t)(c - 1)];
+        }
+      }
+      if (word.empty()) continue;
+      double sum = 0.0;
+      for (int st = 0; st < steps; st++) {
+        sum += pdfo_step_confidence(&logits[(size_t)st * classes], classes);
+      }
+      PdfoWord wordOut;
+      wordOut.x = px + (seg.x - cx);
+      wordOut.y = py + (seg.y - cy);
+      wordOut.w = seg.w;
+      wordOut.h = seg.h;
+      wordOut.score = sum / steps;
+      wordOut.textOff = (int)text.size();
+      wordOut.textLen = (int)word.size();
+      text += word;
+      outWords.push_back(wordOut);
+    }
+  }
+  if (wordsNeeded) *wordsNeeded = (int)outWords.size();
+  if (textNeeded) *textNeeded = (int)text.size();
+  if (!words || wordsCap < (int)outWords.size() || !textBuf ||
+      textCap < (int)text.size()) {
+    return -1;
+  }
+  if (!outWords.empty()) {
+    std::memcpy(words, outWords.data(),
+                outWords.size() * sizeof(PdfoWord));
+  }
+  if (!text.empty()) {
+    std::memcpy(textBuf, text.data(), text.size());
+  }
+  return (int)outWords.size();
+}
