@@ -19,9 +19,14 @@
    Lot 389 pins the /Length name boundary: the '/Length 8 /Length1 50'
    dictionary of a Type1 font stream must come back with its three keys
    intact.
+   Lot 390 pins the decoy header ( a '/Producer (12 0 obj)' never owns
+   the stream of object 3 ), the coverage veto of the fresh table ( a
+   /Size the scan does not honour used to delete objects ), the 5..16
+   bound of an RC4 key and the empty message of the SHA family.
    Answers 0 when every check passes, 1 otherwise.
    SPDX-License-Identifier: MIT. */
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -633,16 +638,20 @@ void testLot390Bounds() {
                              0x9a, 0xfb, 0xf4, 0xc8, 0x99, 0x6f, 0xb9, 0x24,
                              0x27, 0xae, 0x41, 0xe4, 0x64, 0x9b, 0x93, 0x4c,
                              0xa4, 0x95, 0x99, 0x1b, 0x78, 0x52, 0xb8, 0x55};
-  check(memcmp(d, empty, 32) == 0, "SHA-256 of the empty message is the published one");
+  check(std::memcmp(d, empty, 32) == 0,
+        "SHA-256 of the empty message is the published one");
   check(pdfc_sha512(nullptr, 0, d) == 0,
         "pdfc_sha512 accepts the empty message");
-  /* the secure free of a decrypted document leaves the heap zeroed */
-  uint8_t *p = (uint8_t *)malloc(16);
+  /* the secure free of a decrypted document: the wipe happens inside the
+     call, the block is useless after it ( the smoke only proves that the
+     export walks and answers, the zeroing itself is not readable ) */
+  uint8_t *p = (uint8_t *)std::malloc(16);
+  check(p != nullptr, "the buffer of the secure free is allocated");
   if (p != nullptr) {
-    memset(p, 0x5A, 16);
+    std::memset(p, 0x5A, 16);
     pdfc_free_secure(p, 16);
-    check(true, "pdfc_free_secure releases a document");
   }
+  pdfc_free_secure(nullptr, 0);
 }
 
 }  // namespace
