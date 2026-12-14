@@ -36,6 +36,9 @@ extension _ScreenOcr on _PdfEditorScreenState {
     ];
     _rerender(() => _busy = true);
     var failed = false;
+    var rendered = 0;
+    var wordsFound = 0;
+    var wordsKept = 0;
     final texts = <String>[];
     try {
       /* lot 341: the render worker cooks one page at a time, the
@@ -48,7 +51,17 @@ extension _ScreenOcr on _PdfEditorScreenState {
       final answers = <Future<List<OcrWorkerWord>?>>[];
       for (final p in pages) {
         final jpeg = await client.renderJpeg(d.path, p, 2.0);
-        if (jpeg == null) continue;
+        if (jpeg == null) {
+          /* lot 392: a page the render never answered means the
+             models were never asked of it ( a copy absent from
+             the pool, a shard that died, a page the worker
+             refused ): the walk counts the refusal, the dialog
+             reads a walk that did not complete, never a
+             document without text */
+          pdfViewLog('v2 ocr page $p: no render, the models never asked');
+          continue;
+        }
+        rendered++;
         answers.add(ocr.recognize(jpeg).then((words) {
           if (words != null && words.isNotEmpty) {
             pdfViewLog('v2 ocr page $p: ${words.length} words');
@@ -67,7 +80,9 @@ extension _ScreenOcr on _PdfEditorScreenState {
            dialog shows them: the confidence filter drops the
            doubtful ones, the NFC composition folds the split
            diacritics, the line bands read the flow */
+        wordsFound += words.length;
         final kept = ocrKeepConfident(words);
+        wordsKept += kept.length;
         if (kept.length != words.length) {
           pdfViewLog('v2 ocr page: '
               '${words.length - kept.length} low score dropped');
@@ -81,13 +96,25 @@ extension _ScreenOcr on _PdfEditorScreenState {
     } finally {
       if (mounted) _rerender(() => _busy = false);
     }
+    /* lot 392: the counts of the walk tell its story, the dialog
+       answers it instead of one message for the three of them */
+    final end = ocrWalkEnd(
+        pages: pages.length,
+        rendered: rendered,
+        wordsFound: wordsFound,
+        wordsKept: wordsKept,
+        pagesWithText: texts.length);
+    pdfViewLog('v2 ocr end ($end): $rendered/${pages.length} pages '
+        'rendered, $wordsFound words read, $wordsKept kept, '
+        '${texts.length} pages of text, failed $failed');
     if (!mounted) return;
     if (failed) {
       await _ocrDialog(t('pdf-ocr-failed'));
       return;
     }
-    if (texts.isEmpty) {
-      await _ocrDialog(t('pdf-ocr-none'));
+    final key = ocrEndKey(end);
+    if (key != null) {
+      await _ocrDialog(t(key));
       return;
     }
     await _ocrDialog(texts.join('\n\n'), selectable: true);

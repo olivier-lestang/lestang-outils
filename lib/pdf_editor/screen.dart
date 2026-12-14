@@ -52,7 +52,7 @@ import 'package:lestang_outils/pdf_editor/ui/dialogs/ocr_languages_dialog.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart'
     show OcrWorkerWord;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
-    show ocrKeepConfident, ocrPageText;
+    show ocrEndKey, ocrKeepConfident, ocrPageText, ocrWalkEnd;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show readPageOrigins, readPageRotations, readSignaturesRaw,
         saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
