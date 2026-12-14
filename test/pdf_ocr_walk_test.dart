@@ -91,13 +91,17 @@ void main() {
     expect(ocrPagesToWalk(const [], 0), [1]);
   });
 
-  test('every candidate of the onnxruntime ends with the library name',
-      () {
-    final name = ortLibraryName();
+  test('every candidate of the onnxruntime answers the library file', () {
+    final sep = Platform.pathSeparator;
+    final file = ortLibraryName().split(sep).last;
     final paths = ortLibraryCandidates();
     expect(paths, isNotEmpty);
     for (final p in paths) {
-      expect(p == name || p.endsWith(name), isTrue, reason: p);
+      expect(p.endsWith(file), isTrue, reason: p);
     }
+    /* the folder of the exe walks first, the pin of the CI follows */
+    final exeDir = Platform.resolvedExecutable.split(sep).toList()
+      ..removeLast();
+    expect(paths.first, startsWith(exeDir.join(sep)));
   });
 }

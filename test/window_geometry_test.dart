@@ -120,4 +120,11 @@ void main() {
     expect(windowPlainBase(const SavedWindowGeometry(full, true)), isNull);
     expect(windowPlainBase(const SavedWindowGeometry(plain, false)), plain);
   });
+
+  test('a stored shape under the minimum never boots', () {
+    expect(windowShapeUsable(const Rect.fromLTWH(0, 0, 160, 28)), isFalse);
+    expect(windowShapeUsable(const Rect.fromLTWH(0, 0, 699, 1113)), isFalse);
+    expect(windowShapeUsable(const Rect.fromLTWH(0, 0, 720, 560)), isTrue);
+    expect(windowShapeUsable(const Rect.fromLTWH(0, 0, 1680, 1113)), isTrue);
+  });
 }
