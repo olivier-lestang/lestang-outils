@@ -283,12 +283,16 @@ Future<void> runPdfWorker(List<String> args) async {
             ], crypt: crypt).toMap(),
         };
       } catch (e) {
-        /* lot 367: a chiffré file whose password validates ( or whose
+        /* lot 367: an encrypted file whose password validates ( or whose
            user password is empty ) that pdfium still refuses: the
-           sandbox copy is decrypted in place by the crypt panel
-           ( AESV3/AESV2/RC4, and the AES-GCM of R7 since the lot 382 )
-           and the open retries on the clear copy. The file of the user
-           never changes, only the sandbox copy walks here. */
+           sandbox copy is decrypted in place by the crypt panel and the
+           open retries on the clear copy. The file of the user never
+           changes, only the sandbox copy walks here. lot 390: the list
+           of schemes the note used to carry is gone, and rightly so: no
+           scheme reads differently here, every stream of every one of
+           them goes through the per-object key of algorithm 3.1 since
+           the lot 381 ( the reading that kept an AES-256 file out of
+           the derivation is dead, so it has no branch to describe ). */
         if (skel != null) {
           try {
             final enc = parseEncrypt(skel);
