@@ -2492,21 +2492,33 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     return RepaintBoundary(
         child: Stack(children: [
       rendered,
-      /* lot 400: the words of the OCR ride an invisible
-         selectable layer UNDER the marks: the drag sweeps the
-         text of the page, the tap and the double tap of the
-         marks keep their marks, the pan of an armed tool keeps
-         its drawing */
+      /* lot 401: the words of the OCR ride ABOVE the marks:
+         the stack stops at the first child that claims, the
+         translucent gestures of the marks starve a layer
+         riding below, the gate of the layer claims the boxes
+         of the words alone, an armed tool or the inline
+         editor ignores the words */
       Positioned.fill(
-          child: OcrTextLayer(
-              words: d.ocrWords[page] ?? const [],
-              pdfW: size[0],
-              pdfH: size[1])),
+          child: IgnorePointer(
+              ignoring: _signals.tool.value != 'select' ||
+                  _signals.editingText.value,
+              child: OcrTextLayer(
+                  words: d.ocrWords[page] ?? const [],
+                  marks: [
+                    for (final m in d.marks.ofPage(page))
+                      Rect.fromLTWH(m.x, m.y, m.w, m.h),
+                  ],
+                  pdfW: size[0],
+                  pdfH: size[1]))),
       Positioned.fill(child: MarksOverlay(
         page: page,
         pdfW: size[0],
         pdfH: size[1],
         tool: _signals.tool.value,
+        /* lot 401: the beam of the text answers the pages that carry
+           the words of the OCR, the reader sees the drag coming */
+        textSelect: _signals.tool.value == 'select' &&
+            (d.ocrWords[page]?.isNotEmpty ?? false),
         marks: d.marks.ofPage(page),
         selected: d.marks.selectedOnPage(page),
         multi: d.marks.multiOnPage(page),
@@ -2603,6 +2615,24 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         },
         onAddComment: () => _openMarkComment(d),
       )),
+      /* lot 401: the words of the OCR ride ABOVE the marks:
+         the stack stops at the first child that claims, the
+         translucent gestures of the marks starve a layer
+         riding below, the gate of the layer claims the boxes
+         of the words alone, an armed tool or the inline
+         editor ignores the words */
+      Positioned.fill(
+          child: IgnorePointer(
+              ignoring: _signals.tool.value != 'select' ||
+                  _signals.editingText.value,
+              child: OcrTextLayer(
+                  words: d.ocrWords[page] ?? const [],
+                  marks: [
+                    for (final m in d.marks.ofPage(page))
+                      Rect.fromLTWH(m.x, m.y, m.w, m.h),
+                  ],
+                  pdfW: size[0],
+                  pdfH: size[1]))),
     ]));
   }
 
