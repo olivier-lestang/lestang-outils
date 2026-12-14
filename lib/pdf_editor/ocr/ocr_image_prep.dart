@@ -111,3 +111,72 @@ Image cropRect(Image src, int x, int y, int w, int h) {
   final h0 = _clampInt(h, 1, src.height - y0);
   return copyCrop(src, x: x0, y: y0, width: w0, height: h0);
 }
+
+/// One word of a line crop: the image of the word and its left
+/// edge in the coordinates of the crop.
+class CropWord {
+  CropWord(this.image, this.x);
+
+  /// The pixels of the word, the height of the crop.
+  final Image image;
+
+  /// The left edge of the word in the crop.
+  final int x;
+}
+
+/// Splits [crop] at the white gaps between the words: the column
+/// profile of the ink, the gaps wider than [gapRatio] of the
+/// height of the crop cut, every word answers its image and its
+/// place. A crop without a gap answers one word, a white crop
+/// answers none. The lot 398: the recognition head only knows
+/// the ratio of its training ( 320 over 48 ), a whole line fed
+/// wide read charpie on the CI.
+List<CropWord> splitCropWords(Image crop,
+    {double gapRatio = ppocrv6RecGapRatio,
+    int inkThreshold = ppocrv6RecInkThreshold}) {
+  final w = crop.width;
+  final h = crop.height;
+  if (w <= 0 || h <= 0) return const [];
+  final ink = Uint8List(w);
+  for (var x = 0; x < w; x++) {
+    for (var y = 0; y < h; y++) {
+      final p = crop.getPixel(x, y);
+      if (p.r < inkThreshold ||
+          p.g < inkThreshold ||
+          p.b < inkThreshold) {
+        ink[x] = 1;
+        break;
+      }
+    }
+  }
+  var gap = (h * gapRatio).ceil();
+  if (gap < 1) gap = 1;
+  final out = <CropWord>[];
+  var start = -1;
+  var lastInk = -1;
+  for (var x = 0; x < w; x++) {
+    if (ink[x] == 1) {
+      if (start < 0) start = x;
+      lastInk = x;
+    } else if (start >= 0 && x - lastInk >= gap) {
+      /* the white run since the last ink reached the bound: the
+         word ends after the last inked column */
+      out.add(CropWord(
+          copyCrop(crop,
+              x: start,
+              y: 0,
+              width: lastInk - start + 1,
+              height: h),
+          start));
+      start = -1;
+      lastInk = -1;
+    }
+  }
+  if (start >= 0) {
+    out.add(CropWord(
+        copyCrop(crop,
+            x: start, y: 0, width: lastInk - start + 1, height: h),
+        start));
+  }
+  return out;
+}

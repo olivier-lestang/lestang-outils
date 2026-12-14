@@ -120,8 +120,8 @@ void main() {
         reason: 'the best word of the page scores $best only');
   });
 
-  test('the A4 at 216 dpi walks the 1568 bound and the long line '
-      'keeps its width ( lot 398 )', () async {
+  test('the A4 at 216 dpi folds to 1568 and the long line answers '
+      'its words ( lot 398 )', () async {
     final det = await File(ocrDetFile.asset).readAsBytes();
     final rec = await File(ocrBaseRecFile.asset).readAsBytes();
     final dict =
@@ -149,16 +149,21 @@ void main() {
     final text = res.words.map((w) => w.text).join(' ');
     expect(text, contains('monde'),
         reason: 'the words of the page read $text');
-    /* the long line spans ~1400 px of the page: its crop walks the
-       head past the old 320 bound and must read real text at
-       confidence, a squashed crop decodes charpie under the 0.5
-       floor of the lot 397 */
-    final wide = res.words.where((w) => w.box.w > 1000).toList();
-    expect(wide, isNotEmpty,
-        reason: 'the long line never answered a wide box: $text');
-    expect(wide.first.text.length, greaterThan(30),
-        reason: 'the wide crop read ${wide.first.text}');
-    expect(wide.first.score, greaterThan(0.5),
-        reason: 'the wide crop scored ${wide.first.score}');
+    expect(text, contains('Lestang'),
+        reason: 'the words of the page read $text');
+    /* the two long lines answer their words, not two charpie
+       crops: the first draft fed the whole ~1400 px line to the
+       head and the CI read "uu mmmmmmm" of clean arial glyphs */
+    expect(res.words.length, greaterThan(4),
+        reason: 'the lines answered ${res.words.length} words '
+        'only: $text');
+    /* the words read at their native ratio, the best one decodes
+       above the 0.5 floor of the lot 397 */
+    var best = 0.0;
+    for (final w in res.words) {
+      if (w.score > best) best = w.score;
+    }
+    expect(best, greaterThan(0.5),
+        reason: 'the best word of the page scored $best');
   });
 }

@@ -47,11 +47,24 @@ const ppocrv6DetMinSide = 3;
 const ppocrv6RecHeight = 48;
 
 /// The recognition input: the width keeps the aspect up to this
-/// bound. The lot 398 lifts it from 320 ( the image_shape of
-/// the rec yml ): a 216 dpi line folded to 320 px was squashed
-/// three to one and the head read charpie. The export answers a
-/// dynamic width, the smoke of the lot 398 walks it wide.
-const ppocrv6RecMaxWidth = 2304;
+/// bound, the image_shape of the rec yml. The lot 398 keeps the
+/// 320 of the yml: the first draft lifted it to 2304 and the CI
+/// falsified the wide bet ( a clean arial line of ~1400 px at 48
+/// high read "uu mmmmmmm" ), the head only knows the 320/48 ratio
+/// of its training. The wide lines answer their words through
+/// the splitter of this lot instead.
+const ppocrv6RecMaxWidth = 320;
+
+/// A white gap cuts the line crop between two words when its
+/// width reaches this ratio of the height of the crop. The crop
+/// wears the unclip margin ( around 1.7 times the line height ):
+/// a word space of a quarter of an em sits above the bound, the
+/// kerning inside a word never reaches it.
+const ppocrv6RecGapRatio = 0.12;
+
+/// A pixel counts ink when its darkest channel walks under this
+/// bound: the JPEG noise of a gap between two words stays above.
+const ppocrv6RecInkThreshold = 160;
 
 /// The ImageNet statistics both models expect, applied in the
 /// BGR order of the DecodeImage of the yml configs ( the first

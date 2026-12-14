@@ -72,10 +72,10 @@ void main() {
     expect(big.width, 1120);
     expect(big.height, 1568);
     expect(big.ratio, closeTo(1568 / 2526, 1e-9));
-    /* the recognition keeps the aspect under the new bound and
-       stops at it beyond */
-    expect(prepRecInput(_solid(1000, 50, 0, 0, 0)).width, 960);
-    expect(prepRecInput(_solid(2400, 40, 0, 0, 0)).width, 2304);
+    /* the recognition keeps the 320 of its training shape, the
+       wide lines answer their words through the splitter */
+    expect(prepRecInput(_solid(1000, 50, 0, 0, 0)).width, 320);
+    expect(prepRecInput(_solid(2400, 40, 0, 0, 0)).width, 320);
   });
 
   test('the recognition prep keeps the aspect and the bound '
@@ -139,7 +139,11 @@ void main() {
 
   test('the engine recognizes a page with a fake runner ( lot 335 )',
       () async {
-    final page = _solid(64, 64, 0, 0, 0);
+    /* lot 398: the 64 x 64 page of the lot 335 grew to 960 x 960
+       under the old prep ( the fake paints at 100..199 and its
+       prob map died at 4096 on the CI ), the ratio cap keeps the
+       320 x 320 and the paint stays inside */
+    final page = _solid(320, 320, 0, 0, 0);
     final engine =
         OcrEngine(runner: _FakeRunner(), dict: const ['h', 'i']);
     expect(engine.modelsReady, isTrue);
@@ -176,5 +180,53 @@ void main() {
     final logits = Float32List(classes);
     logits[1] = 12.0;
     expect(stepConfidence(logits, classes), greaterThan(0.99));
+  });
+
+  test('the line crop answers its words at its gaps ( lot 398 )',
+      () {
+    /* two words of ink separated by a wide white gap, the height
+       rides the unclip margin of a real crop */
+    final crop = img.Image(width: 200, height: 60);
+    img.fill(crop, color: img.ColorRgb8(255, 255, 255));
+    void ink(int x0, int x1) {
+      for (var x = x0; x <= x1; x++) {
+        for (var y = 20; y <= 40; y++) {
+          crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+        }
+      }
+    }
+
+    ink(10, 60);
+    ink(120, 170);
+    final words = splitCropWords(crop);
+    expect(words.length, 2);
+    expect(words[0].x, 10);
+    expect(words[0].image.width, 51);
+    expect(words[1].x, 120);
+    expect(words[1].image.width, 51);
+  });
+
+  test('a narrow gap never cuts and a white crop answers nothing '
+      '( lot 398 )', () {
+    final crop = img.Image(width: 200, height: 60);
+    img.fill(crop, color: img.ColorRgb8(255, 255, 255));
+    for (var x = 10; x <= 170; x++) {
+      for (var y = 20; y <= 40; y++) {
+        crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
+      }
+    }
+    /* the letter spacing of the word: 4 px under the 8 px gap
+       bound of a 60 px crop, the word stays whole */
+    for (var x = 90; x <= 93; x++) {
+      for (var y = 20; y <= 40; y++) {
+        crop.setPixel(x, y, img.ColorRgb8(255, 255, 255));
+      }
+    }
+    final words = splitCropWords(crop);
+    expect(words.length, 1);
+    expect(words[0].image.width, 161);
+    final white = img.Image(width: 100, height: 60);
+    img.fill(white, color: img.ColorRgb8(255, 255, 255));
+    expect(splitCropWords(white), isEmpty);
   });
 }

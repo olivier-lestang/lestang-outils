@@ -84,19 +84,30 @@ class OcrEngine {
       final ow = (b.w / det.ratio).round();
       final oh = (b.h / det.ratio).round();
       final crop = cropRect(page, ox, oy, ow, oh);
-      final rec = prepRecInput(crop);
-      final logits = await r.runRec(rec);
-      final idx = argmaxPerStep(logits.data, logits.steps, logits.classes);
-      final text = ctcGreedyDecode(idx, d);
-      if (text.isEmpty) continue;
-      var sum = 0.0;
-      for (var s = 0; s < logits.steps; s++) {
-        final row = Float32List.sublistView(
-            logits.data, s * logits.classes, (s + 1) * logits.classes);
-        sum += stepConfidence(row, logits.classes);
+      /* lot 398: the head only knows the ratio of its training
+         ( 320 over 48 ): the first draft fed the whole wide line
+         and the CI read "uu mmmmmmm" of clean arial glyphs, the
+         crop now answers its words and every word walks the head
+         at its native ratio */
+      for (final seg in splitCropWords(crop)) {
+        final rec = prepRecInput(seg.image);
+        final logits = await r.runRec(rec);
+        final idx =
+            argmaxPerStep(logits.data, logits.steps, logits.classes);
+        final text = ctcGreedyDecode(idx, d);
+        if (text.isEmpty) continue;
+        var sum = 0.0;
+        for (var s = 0; s < logits.steps; s++) {
+          final row = Float32List.sublistView(
+              logits.data, s * logits.classes, (s + 1) * logits.classes);
+          sum += stepConfidence(row, logits.classes);
+        }
+        words.add(OcrWord(
+            text,
+            sum / logits.steps,
+            DetBox(ox + seg.x, oy, seg.image.width, seg.image.height,
+                b.score)));
       }
-      words.add(OcrWord(
-          text, sum / logits.steps, DetBox(ox, oy, ow, oh, b.score)));
     }
     return OcrPageResult(modelsReady: true, words: words);
   }
