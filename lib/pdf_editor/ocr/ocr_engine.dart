@@ -34,7 +34,8 @@ class OcrWord {
   /// The decoded text.
   final String text;
 
-  /// The mean softmax confidence of the steps.
+  /// The mean confidence of the steps ( probabilities or
+  /// logits, the stepConfidence of the lot 397 ).
   final double score;
 
   /// The box in the original page coordinates.
@@ -92,7 +93,7 @@ class OcrEngine {
       for (var s = 0; s < logits.steps; s++) {
         final row = Float32List.sublistView(
             logits.data, s * logits.classes, (s + 1) * logits.classes);
-        sum += maxSoftmax(row, logits.classes);
+        sum += stepConfidence(row, logits.classes);
       }
       words.add(OcrWord(
           text, sum / logits.steps, DetBox(ox, oy, ow, oh, b.score)));
