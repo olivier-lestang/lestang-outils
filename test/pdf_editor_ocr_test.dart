@@ -209,11 +209,10 @@ void main() {
     expect(words.length, 2);
     expect(words[0].x, 10);
     expect(words[0].image.width, 51);
-    /* lot 399: the word rides its ink band ( 21 px ) plus the margin
-       ceil(21 * 0.05) = 2 on each side: 25 px tall, y = 18, not the
-       60 px of the engine crop */
-    expect(words[0].y, 18);
-    expect(words[0].image.height, 25);
+    /* lot 399 fix: the word crop rides the full height of the line
+       crop, the vertical scale of the training */
+    expect(words[0].y, 0);
+    expect(words[0].image.height, 60);
     expect(words[1].x, 120);
     expect(words[1].image.width, 51);
   });
@@ -242,8 +241,8 @@ void main() {
     expect(splitCropWords(white), isEmpty);
   });
 
-  test('a word crop rides its ink band plus the margin, not the whole '
-      'crop ( lot 399 )', () {
+  test('a word crop rides the full height of the line crop '
+      '( lot 399 fix )', () {
     final crop = img.Image(width: 200, height: 60);
     img.fill(crop, color: img.ColorRgb8(255, 255, 255));
     for (var x = 10; x <= 60; x++) {
@@ -254,12 +253,12 @@ void main() {
     final words = splitCropWords(crop);
     expect(words.length, 1);
     expect(words[0].image.width, 51);
-    expect(words[0].y, 18);
-    expect(words[0].image.height, 25);
+    expect(words[0].y, 0);
+    expect(words[0].image.height, 60);
   });
 
-  test('every word rides its own ink band, not the band of the '
-      'whole crop ( lot 399 )', () {
+  test('every word crop rides the full line height, whatever the '
+      'band of its neighbour ( lot 399 fix )', () {
     final crop = img.Image(width: 200, height: 60);
     img.fill(crop, color: img.ColorRgb8(255, 255, 255));
     /* a tall word, its band is 21 px */
@@ -268,8 +267,7 @@ void main() {
         crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
       }
     }
-    /* a short word of digits, its own band is 11 px: the old cut
-       gave it the 21 px band of the neighbour ( y 16, height 29 ) */
+    /* a short word of digits under a tall neighbour */
     for (var x = 120; x <= 150; x++) {
       for (var y = 30; y <= 40; y++) {
         crop.setPixel(x, y, img.ColorRgb8(0, 0, 0));
@@ -277,11 +275,11 @@ void main() {
     }
     final words = splitCropWords(crop);
     expect(words.length, 2);
-    expect(words[0].y, 18);
-    expect(words[0].image.height, 25);
+    expect(words[0].y, 0);
+    expect(words[0].image.height, 60);
     expect(words[1].x, 120);
-    expect(words[1].y, 29);
-    expect(words[1].image.height, 13);
+    expect(words[1].y, 0);
+    expect(words[1].image.height, 60);
   });
 
   test('the words pack into chunks of bounded aspect ( lot 399 )',
@@ -306,8 +304,8 @@ void main() {
     expect(words.length, 2);
     expect(words[0].x, 10);
     expect(words[0].image.width, 46);
-    expect(words[0].y, 29);
-    expect(words[0].image.height, 13);
+    expect(words[0].y, 0);
+    expect(words[0].image.height, 60);
     expect(words[1].x, 62);
     expect(words[1].image.width, 20);
   });

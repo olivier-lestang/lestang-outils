@@ -85,13 +85,12 @@ PrepInput prepRecInput(Image crop,
     {int height = ppocrv6RecHeight, int maxWidth = ppocrv6RecMaxWidth}) {
   final w =
       _clampInt((crop.width * height / crop.height).round(), 1, maxWidth);
-  /* lot 392: bilinear, the same resize as the detection input:
-     the nearest sheared the glyphs of every scanned crop */
-  /* lot 399: cubic, not bilinear: the crop of a small line can
-     stretch ~2x to the frame, the bilinear blurred the strokes and
-     the head read the gaps between the digits as quote strokes */
+  /* lot 392/399: bilinear, the INTER_LINEAR of the cv2 reference:
+     the nearest sheared the glyphs of every scanned crop, and the
+     cubic tried by the lot 399 rang dark strokes into the white gaps
+     between the glyphs ( the CI read every gap as a quote or an l ) */
   final resized = copyResize(crop,
-      width: w, height: height, interpolation: Interpolation.cubic);
+      width: w, height: height, interpolation: Interpolation.linear);
   /* lot 398: the pinned export answers the frame of its
      training ( the CI read charpie of every crop the head had
      to stretch or squash: "wd" of a clean "Outils" at its
@@ -134,7 +133,7 @@ Image cropRect(Image src, int x, int y, int w, int h) {
 class CropWord {
   CropWord(this.image, this.x, this.y);
 
-  /// The pixels of the word, cut on its ink band plus a margin.
+  /// The pixels of the word, cut over the full height of the line crop.
   final Image image;
 
   /// The left edge of the word in the crop.
@@ -156,8 +155,7 @@ class CropWord {
 /// quotes.
 List<CropWord> splitCropWords(Image crop,
     {double gapRatio = ppocrv6RecGapRatio,
-    int inkThreshold = ppocrv6RecInkThreshold,
-    double inkMarginRatio = ppocrv6RecInkMarginRatio}) {
+    int inkThreshold = ppocrv6RecInkThreshold}) {
   final w = crop.width;
   final h = crop.height;
   if (w <= 0 || h <= 0) return const [];
@@ -219,43 +217,24 @@ List<CropWord> splitCropWords(Image crop,
   for (var i = 0; i < runStart.length; i++) {
     if (i + 1 < runStart.length &&
         runEnd[i + 1] - runStart[chunkFirst] + 1 > maxChunk) {
-      out.add(_cutChunk(crop, runStart[chunkFirst], runEnd[i],
-          inkThreshold, inkMarginRatio));
+      out.add(_cutChunk(crop, runStart[chunkFirst], runEnd[i]));
       chunkFirst = i + 1;
     }
   }
-  out.add(_cutChunk(crop, runStart[chunkFirst], runEnd.last,
-      inkThreshold, inkMarginRatio));
+  out.add(_cutChunk(crop, runStart[chunkFirst], runEnd.last));
   return out;
 }
 
-/// Cuts [crop] over the columns [x0..x1] on the ink band of those
-/// columns plus the margin: one recognition chunk of a line.
-CropWord _cutChunk(Image crop, int x0, int x1, int inkThreshold,
-    double inkMarginRatio) {
-  final h = crop.height;
-  var top = -1;
-  var bottom = -1;
-  for (var x = x0; x <= x1; x++) {
-    for (var y = 0; y < h; y++) {
-      final p = crop.getPixel(x, y);
-      if (p.r < inkThreshold ||
-          p.g < inkThreshold ||
-          p.b < inkThreshold) {
-        if (top < 0 || y < top) top = y;
-        if (y > bottom) bottom = y;
-      }
-    }
-  }
-  if (top < 0) {
-    return CropWord(
-        copyCrop(crop, x: x0, y: 0, width: x1 - x0 + 1, height: h),
-        x0, 0);
-  }
-  final margin = ((bottom - top + 1) * inkMarginRatio).ceil();
-  final y0 = (top - margin).clamp(0, h - 1);
-  final y1 = (bottom + 1 + margin).clamp(y0 + 1, h);
+/// Cuts [crop] over the columns [x0..x1], full height: one
+/// recognition chunk of a line.
+CropWord _cutChunk(Image crop, int x0, int x1) {
+  /* lot 399 fix: the chunk rides the full height of the line crop,
+     not its tight ink band: the reference resizes the whole line box
+     to the 48 px of its frame and the glyphs keep the vertical scale
+     of the training ( a digit band cut tight stretched the digits to
+     the full frame and the head read the gaps between them as
+     quotes ) */
   return CropWord(
-      copyCrop(crop, x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0),
-      x0, y0);
+      copyCrop(crop, x: x0, y: 0, width: x1 - x0 + 1, height: crop.height),
+      x0, 0);
 }
