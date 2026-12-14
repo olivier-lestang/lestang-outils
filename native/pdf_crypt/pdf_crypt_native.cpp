@@ -2572,13 +2572,17 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
        pass drops by one whole file */
     if (!raw.empty()) pdfcZero(&raw[0], raw.size());
     std::string().swap(raw);
-    uint8_t *buf = (uint8_t *)malloc(out.size() > 0 ? out.size() : 1);
+    /* the length is read BEFORE the buffer is released: the swap of the
+       first draft emptied out and every pass answered an empty document
+       ( 0 bytes, rc 0 ), which the smoke of the lot walks on */
+    const size_t n = out.size();
+    uint8_t *buf = (uint8_t *)malloc(n > 0 ? n : 1);
     if (!buf) return -1;
-    if (!out.empty()) memcpy(buf, out.data(), out.size());
-    if (!out.empty()) pdfcZero(&out[0], out.size());
+    if (n > 0) memcpy(buf, out.data(), n);
+    if (n > 0) pdfcZero(&out[0], n);
     std::string().swap(out);
     *outBuf = buf;
-    *outLen = out.size();
+    *outLen = n;
     *allClear = clear ? 1 : 0;
     return 0;
 
