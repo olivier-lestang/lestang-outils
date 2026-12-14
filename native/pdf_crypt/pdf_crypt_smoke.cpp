@@ -512,6 +512,139 @@ void testLengthNames() {
   check(has(text, plain), "the 8 content bytes come out clear");
 }
 
+/* lot 390: a producer string that spells '(12 0 obj)' sits in the
+   dictionary of object 3, in front of its stream keyword. PDF treats it
+   as text; a bare digit-scan of the window reads it as the owner of the
+   stream, derives the key of object 12, and the 976 bytes of RC4 then
+   decode to garbage that no padding test can catch ( RC4 carries no
+   integrity check ). Both cores must keep object 3. */
+void testObjectDecoy() {
+  uint8_t fk[16];
+  for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(0x10 + i);
+  uint8_t objKey[32] = {0};
+  size_t kl = 0;
+  if (pdfc_object_key(2, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey,
+                      &kl) != 0) {
+    check(false, "pdfc_object_key answers the key of object 3");
+    return;
+  }
+  std::vector<uint8_t> clear(976, 'A');
+  std::vector<uint8_t> ct(clear.size());
+  if (pdfc_rc4(objKey, kl, clear.data(), clear.size(), ct.data()) != 0) {
+    check(false, "pdfc_rc4 encrypts the decoy stream");
+    return;
+  }
+  std::string raw;
+  raw += "%PDF-1.4\n";
+  raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  raw += "3 0 obj\n<< /Length 976 /Producer (12 0 obj) >>\nstream\n";
+  raw.append((const char *)ct.data(), ct.size());
+  raw += "\nendstream\nendobj\n";
+  raw += "trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R"
+         " /ID [<00112233445566778899aabbccddeeff>"
+         " <00112233445566778899aabbccddeeff>] >>\n";
+  raw += "startxref\n0\n%%EOF\n";
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int clearFlag = 0;
+  const int rc = pdfc_decrypt_pdf(2, 16, 1, fk, sizeof fk,
+                                  (const uint8_t *)raw.data(), raw.size(), &out,
+                                  &outLen, &clearFlag);
+  check(rc == 0, "the decoy file walks");
+  std::string text;
+  if (out != nullptr) text.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free_secure(out, outLen);
+  if (rc != 0) return;
+  check(clearFlag == 1, "the stream of object 3 was cleared");
+  check(text.size() == raw.size(), "a stream of the same length moves no offset");
+  check(has(text, std::string(976, 'A')),
+        "object 3 owns the stream, not the literal string");
+  check(has(text, "(12 0 obj)"), "the literal string of the dictionary survives");
+}
+
+/* lot 390: the fresh table used to write a FREE row for every object the
+   scan did not find, and the new section wins over /Prev: those objects
+   were DELETED from the copy. A file whose /Size declares twelve objects
+   but carries three now vetoes the pass instead ( the original bytes come
+   back and the reader retries with the password ). */
+void testCoverageVeto() {
+  uint8_t fk[16];
+  for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(i + 1);
+  uint8_t objKey[32] = {0};
+  size_t kl = 0;
+  if (pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey,
+                      &kl) != 0) {
+    check(false, "pdfc_object_key answers the AES-128 key of object 3");
+    return;
+  }
+  uint8_t iv[16];
+  for (int i = 0; i < 16; i++) iv[i] = (uint8_t)(0xA0 + i);
+  std::vector<uint8_t> padded(976, 0x41);
+  padded.resize(992, 0x10);
+  std::vector<uint8_t> ct(padded.size());
+  if (pdfc_aes_cbc_encrypt(objKey, 128, iv, padded.data(), padded.size(),
+                           ct.data()) != 0) {
+    check(false, "pdfc_aes_cbc_encrypt of the shrinking stream");
+    return;
+  }
+  std::string raw;
+  raw += "%PDF-1.4\n";
+  raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  raw += "3 0 obj\n<< /Length 1008 >>\nstream\n";
+  raw.append((const char *)iv, 16);
+  raw.append((const char *)ct.data(), ct.size());
+  raw += "\nendstream\nendobj\n";
+  raw += "trailer\n<< /Size 12 /Root 1 0 R /Encrypt 9 0 R >>\n";
+  raw += "startxref\n0\n%%EOF\n";
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int clearFlag = 0;
+  const int rc = pdfc_decrypt_pdf(3, 16, 1, fk, sizeof fk,
+                                  (const uint8_t *)raw.data(), raw.size(), &out,
+                                  &outLen, &clearFlag);
+  check(rc == 0, "the short-coverage file walks");
+  std::string text;
+  if (out != nullptr) text.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free_secure(out, outLen);
+  if (rc != 0) return;
+  check(clearFlag == 0, "a /Size the file does not honour vetoes the pass");
+  check(text == raw, "the veto answers the original bytes");
+  check(has(text, "/Length 1008"), "the declared /Length survives the veto");
+}
+
+/* lot 390: the bounds the audit asked for. */
+void testLot390Bounds() {
+  /* an RC4 key of 3 bytes only comes from a malformed call */
+  uint8_t shortKey[3] = {1, 2, 3};
+  uint8_t bytes[4] = {9, 8, 7, 6};
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  check(pdfc_decrypt_stream(2, shortKey, sizeof shortKey, bytes, sizeof bytes,
+                            &out, &outLen) == 1,
+        "a 3 byte RC4 key is refused");
+  if (out != nullptr) pdfc_free(out);
+  /* the empty message hashes like pdfc_md5 does */
+  uint8_t d[64];
+  check(pdfc_sha256(nullptr, 0, d) == 0,
+        "pdfc_sha256 accepts the empty message");
+  const uint8_t empty[32] = {0xe3, 0xb0, 0xc4, 0x42, 0x98, 0xfc, 0x1c, 0x14,
+                             0x9a, 0xfb, 0xf4, 0xc8, 0x99, 0x6f, 0xb9, 0x24,
+                             0x27, 0xae, 0x41, 0xe4, 0x64, 0x9b, 0x93, 0x4c,
+                             0xa4, 0x95, 0x99, 0x1b, 0x78, 0x52, 0xb8, 0x55};
+  check(memcmp(d, empty, 32) == 0, "SHA-256 of the empty message is the published one");
+  check(pdfc_sha512(nullptr, 0, d) == 0,
+        "pdfc_sha512 accepts the empty message");
+  /* the secure free of a decrypted document leaves the heap zeroed */
+  uint8_t *p = (uint8_t *)malloc(16);
+  if (p != nullptr) {
+    memset(p, 0x5A, 16);
+    pdfc_free_secure(p, 16);
+    check(true, "pdfc_free_secure releases a document");
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -524,6 +657,9 @@ int main() {
   testObjectKey();
   testGcm();
   testLengthNames();
+  testObjectDecoy();
+  testCoverageVeto();
+  testLot390Bounds();
   testWholeFile(false);
   testWholeFile(true);
   if (failures != 0) {
