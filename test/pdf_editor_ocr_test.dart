@@ -62,6 +62,22 @@ void main() {
     expect(prep.data[2 * 64 * 32], closeTo((1.0 - 0.406) / 0.225, 1e-4));
   });
 
+  test('the detection prep never grows a small page and folds a '
+      'big one to the bound ( lot 398 )', () {
+    final small = prepDetInput(_solid(100, 50, 255, 255, 255));
+    expect(small.ratio, 1.0);
+    expect(small.width, 128);
+    expect(small.height, 64);
+    final big = prepDetInput(_solid(1785, 2526, 255, 255, 255));
+    expect(big.width, 1120);
+    expect(big.height, 1568);
+    expect(big.ratio, closeTo(1568 / 2526, 1e-9));
+    /* the recognition keeps the aspect under the new bound and
+       stops at it beyond */
+    expect(prepRecInput(_solid(1000, 50, 0, 0, 0)).width, 960);
+    expect(prepRecInput(_solid(2400, 40, 0, 0, 0)).width, 2304);
+  });
+
   test('the recognition prep keeps the aspect and the bound '
       '( lot 335 )', () {
     final rec = prepRecInput(_solid(200, 40, 0, 0, 0),
