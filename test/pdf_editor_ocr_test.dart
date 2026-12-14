@@ -177,6 +177,20 @@ void main() {
     expect(boxes[0].w, greaterThan(23));
   });
 
+  test('the recognition crop breathes around its box ( lot 398 )',
+      () {
+    final src = _solid(100, 60, 0, 0, 0);
+    /* a box in the middle grows by half its height on every side */
+    final c = cropRectPadded(src, 40, 20, 20, 10, padRatio: 0.5);
+    expect(c.width, 30);
+    expect(c.height, 20);
+    /* a box at the corner never walks out of the page, the crop
+       keeps what the page answers */
+    final edge = cropRectPadded(src, 0, 0, 20, 10, padRatio: 0.5);
+    expect(edge.width, 25);
+    expect(edge.height, 15);
+  });
+
   test('the CTC decode collapses the repeats and drops the blank '
       '( lot 335 )', () {
     const dict = ['a', 'b', 'c'];

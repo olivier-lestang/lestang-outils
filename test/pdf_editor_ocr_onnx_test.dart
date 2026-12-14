@@ -79,7 +79,8 @@ void main() {
     for (final box in boxes) {
       if (seen >= 24) break;
       seen++;
-      final crop = cropRect(
+      /* lot 398: the crop breathes around its box */
+      final crop = cropRectPadded(
           page,
           (box.x / prep.ratio).round(),
           (box.y / prep.ratio).round(),
@@ -94,7 +95,7 @@ void main() {
           argmaxPerStep(logits.data, logits.steps, logits.classes),
           dict);
       walk.write(' [${box.x},${box.y} ${box.w}x${box.h} '
-          '${box.score.toStringAsFixed(2)} "' + t + '"]');
+          '${box.score.toStringAsFixed(2)} "' + t + ']');
       if (text.isEmpty) text = t;
     }
     expect(text, isNotEmpty,

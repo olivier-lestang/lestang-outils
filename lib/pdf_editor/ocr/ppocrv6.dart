@@ -68,6 +68,15 @@ const ppocrv6RecHeight = 48;
 /// ratio.
 const ppocrv6RecMaxWidth = 1280;
 
+/// Lot 398: the recognition crop grows by this fraction of the
+/// height of its box on every side, clamped to the page. The
+/// boxes of the detector cover the shrunk core of the glyphs (
+/// the DB training shrinks the text of its ground truth ) and
+/// the unclip of the yml regrows them short: a crop edge to edge
+/// beheads the ascenders and the head reads charpie. The
+/// reference feeds crops that breathe.
+const ppocrv6RecPadRatio = 0.35;
+
 /// The ImageNet statistics both models expect, applied in the
 /// BGR order of the DecodeImage of the yml configs ( the first
 /// channel reads the blue plane ).
