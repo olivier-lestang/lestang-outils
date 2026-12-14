@@ -10,7 +10,7 @@
    buries the app in the void.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
-import 'dart:ui' show Offset, Rect, Size;
+import 'dart:ui' show Offset, PlatformDispatcher, Rect, Size;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:screen_retriever/legacy.dart';
@@ -105,8 +105,13 @@ Future<void> prepareAppWindow({required String title}) async {
   final savedWord = saved != null && saved.maximized ? ' max' : ' plain';
   final savedText = saved == null ? 'none' : '${saved.rect}$savedWord';
   final keptText = restored == null ? 'none' : '${restored.rect}';
+  final areaText = areas.isEmpty ? 'none' : areas.first.toString();
   designDebugLog('window boot: saved $savedText, kept $keptText, '
-      'template ${size.width}x${size.height}, areas ${areas.length}');
+      'template ${size.width}x${size.height}, areas ${areas.length}, '
+      'first $areaText');
+  /* lot 396: the shape the boot asks for, the probe below answers
+     what the window manager and the engine truly got */
+  final asked = restored == null ? size : restored.rect.size;
   final options = WindowOptions(
       /* the native title of the window: without it the runner shows
          the name of the generated project, the MaterialApp title
@@ -133,6 +138,25 @@ Future<void> prepareAppWindow({required String title}) async {
         /* the platform answers plain: the window still shows */
       }
     }
+    /* lot 396: the truth of the show, one second later. The window
+       manager answers its own size and place, the engine answers
+       the surface it truly paints: the two numbers name the frame
+       of the platform, and a window that comes back smaller than
+       the one the user left reads here. Debug runs alone. */
+    unawaited(Future<void>.delayed(const Duration(seconds: 1), () async {
+      try {
+        final got = await windowManager.getSize();
+        final where = await windowManager.getPosition();
+        final views = PlatformDispatcher.instance.views;
+        final surface = views.isEmpty ? null : views.first.physicalSize;
+        final ratio = views.isEmpty ? 0.0 : views.first.devicePixelRatio;
+        designDebugLog('window frame: asked ${asked.width}x${asked.height}, '
+            'manager ${got.width}x${got.height} at ${where.dx},${where.dy}, '
+            'surface ${surface?.width}x${surface?.height} at $ratio');
+      } catch (_) {
+        /* the probe never breaks the boot */
+      }
+    }));
     _WindowGuard.start();
   });
 }
@@ -180,7 +204,11 @@ class _WindowGuard {
       /* lot 395: an iconic window of Windows measures 160 x 28, a
          shape under the minimum of the app never describes the
          window the user left: the net keeps its hands off it */
-      if (!windowShapeUsable(rect)) return;
+      if (!windowShapeUsable(rect)) {
+        designDebugLog('window net: ${rect.width.round()}x'
+            '${rect.height.round()} under the minimum, nothing stored');
+        return;
+      }
       /* lot 366: the net never moves a maximized window either:
          the frameless maximize reports a rect that climbs over
          the work area, the clamp of the guard answered a restore
@@ -215,6 +243,7 @@ class _WindowGuard {
       }
       if (text != _lastSaved) {
         _lastSaved = text;
+        designDebugLog('window store: $text');
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(kWindowGeometryPrefKey, text);
       }
