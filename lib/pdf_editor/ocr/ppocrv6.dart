@@ -17,8 +17,11 @@ const ppocrv6RecAsset = 'assets/ocr/ppocrv6_small_rec.onnx';
 const ppocrv6DictAsset = 'assets/ocr/ppocrv6_small_rec.yml';
 
 /// The detection input: the longer side shrinks to this bound,
-/// the aspect is kept ( the DetResizeForTest default ).
-const ppocrv6DetMaxSide = 960;
+/// the aspect is kept ( the DetResizeForTest default ). The lot
+/// 398 lifts it from 960 to 1568: a 216 dpi A4 page kept its
+/// body text at ~12 px in the input and the detector answered
+/// three boxes of headlines on the contract annexe.
+const ppocrv6DetMaxSide = 1568;
 
 /// The detection input is padded to a multiple of this, the
 /// stride of the backbone.
@@ -43,9 +46,12 @@ const ppocrv6DetMinSide = 3;
 /// image_shape of the rec yml.
 const ppocrv6RecHeight = 48;
 
-/// The recognition input: the width never walks past this bound,
-/// the image_shape of the rec yml.
-const ppocrv6RecMaxWidth = 320;
+/// The recognition input: the width keeps the aspect up to this
+/// bound. The lot 398 lifts it from 320 ( the image_shape of
+/// the rec yml ): a 216 dpi line folded to 320 px was squashed
+/// three to one and the head read charpie. The export answers a
+/// dynamic width, the smoke of the lot 398 walks it wide.
+const ppocrv6RecMaxWidth = 2304;
 
 /// The ImageNet statistics both models expect, applied in the
 /// BGR order of the DecodeImage of the yml configs ( the first
