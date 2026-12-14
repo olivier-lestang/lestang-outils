@@ -13,7 +13,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
 import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart';
-import 'package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart';
 
 /* RC4-128 ( /V 2 /R 3, /CFM /V2 ): the object key is
    MD5( fk || obj || gen ) truncated to min( 16 + 5, 16 ) bytes. */
