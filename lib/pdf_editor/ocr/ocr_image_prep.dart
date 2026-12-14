@@ -76,9 +76,11 @@ PrepInput prepDetInput(Image image,
   return PrepInput(data, pw, ph, ratio);
 }
 
-/// Resizes [crop] to the recognition input: the height lands on
-/// [height], the width keeps the aspect and never walks past
-/// [maxWidth]. Same normalization as the detection input.
+/// Resizes [crop] to the recognition frame: the height lands on
+/// [height], the width keeps the aspect up to [maxWidth] and the
+/// rest of the frame pads white, the way the reference pads its
+/// batches to the widest crop of the batch. Same normalization
+/// as the detection input.
 PrepInput prepRecInput(Image crop,
     {int height = ppocrv6RecHeight, int maxWidth = ppocrv6RecMaxWidth}) {
   final w =
@@ -87,20 +89,32 @@ PrepInput prepRecInput(Image crop,
      the nearest sheared the glyphs of every scanned crop */
   final resized = copyResize(crop,
       width: w, height: height, interpolation: Interpolation.linear);
-  final plane = w * height;
+  /* lot 398: the pinned export answers the frame of its
+     training ( the CI read charpie of every crop the head had
+     to stretch or squash: "wd" of a clean "Outils" at its
+     native ratio, "" of a whole line at 214 px ): a crop
+     narrower than the frame rides at its natural ratio and the
+     rest pads white, a crop wider than the frame folds to it */
+  final plane = maxWidth * height;
   final data = Float32List(3 * plane);
   for (var y = 0; y < height; y++) {
-    for (var x = 0; x < w; x++) {
-      final p = resized.getPixel(x, y);
-      final i = y * w + x;
-      data[i] = (p.b.toDouble() / 255.0 - ppocrv6Mean[0]) / ppocrv6Std[0];
+    for (var x = 0; x < maxWidth; x++) {
+      var r = 1.0, g = 1.0, b = 1.0;
+      if (x < w) {
+        final p = resized.getPixel(x, y);
+        r = p.r.toDouble();
+        g = p.g.toDouble();
+        b = p.b.toDouble();
+      }
+      final i = y * maxWidth + x;
+      data[i] = (b / 255.0 - ppocrv6Mean[0]) / ppocrv6Std[0];
       data[plane + i] =
-          (p.g.toDouble() / 255.0 - ppocrv6Mean[1]) / ppocrv6Std[1];
+          (g / 255.0 - ppocrv6Mean[1]) / ppocrv6Std[1];
       data[2 * plane + i] =
-          (p.r.toDouble() / 255.0 - ppocrv6Mean[2]) / ppocrv6Std[2];
+          (r / 255.0 - ppocrv6Mean[2]) / ppocrv6Std[2];
     }
   }
-  return PrepInput(data, w, height, 1.0);
+  return PrepInput(data, maxWidth, height, 1.0);
 }
 
 /// Crops [src] to the rectangle, clamped to the image bounds.

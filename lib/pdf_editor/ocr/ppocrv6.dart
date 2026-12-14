@@ -46,13 +46,14 @@ const ppocrv6DetMinSide = 3;
 /// image_shape of the rec yml.
 const ppocrv6RecHeight = 48;
 
-/// The recognition input: the width keeps the aspect up to this
-/// bound, the image_shape of the rec yml. The lot 398 keeps the
-/// 320 of the yml: the first draft lifted it to 2304 and the CI
-/// falsified the wide bet ( a clean arial line of ~1400 px at 48
-/// high read "uu mmmmmmm" ), the head only knows the 320/48 ratio
-/// of its training. The wide lines answer their words through
-/// the splitter of this lot instead.
+/// The recognition frame: the width the head answers, the
+/// image_shape of the rec yml. The lot 398 keeps the 320 of the
+/// yml: the first draft lifted it to 2304 and the CI falsified
+/// the wide bet ( a clean arial line of ~1400 px read
+/// "uu mmmmmmm" ), the head answers the frame of its training.
+/// The crop lands at its natural ratio inside the frame and the
+/// rest pads white, the wide lines answer their words through
+/// the splitter of this lot.
 const ppocrv6RecMaxWidth = 320;
 
 /// A white gap cuts the line crop between two words when its

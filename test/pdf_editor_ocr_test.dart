@@ -78,13 +78,20 @@ void main() {
     expect(prepRecInput(_solid(2400, 40, 0, 0, 0)).width, 320);
   });
 
-  test('the recognition prep keeps the aspect and the bound '
-      '( lot 335 )', () {
+  test('the recognition prep answers the frame of the head and '
+      'the narrow crops pad white ( lot 398 )', () {
     final rec = prepRecInput(_solid(200, 40, 0, 0, 0),
         height: 48, maxWidth: 320);
     expect(rec.height, 48);
-    expect(rec.width, 240);
-    expect(rec.data.length, 3 * 240 * 48);
+    /* the crop answers the frame the head knows ( 320 of the
+       yml ): the natural 240 px ride at their ratio, the rest
+       of the frame pads white, the way the reference pads its
+       batches */
+    expect(rec.width, 320);
+    expect(rec.data.length, 3 * 320 * 48);
+    /* the pixel past the natural width reads the white */
+    expect(rec.data[48 * 320 - 1],
+        closeTo((1.0 - 0.485) / 0.229, 1e-4));
     final wide = prepRecInput(_solid(2000, 40, 0, 0, 0),
         height: 48, maxWidth: 320);
     expect(wide.width, 320);
