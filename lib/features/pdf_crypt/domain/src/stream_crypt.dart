@@ -1031,12 +1031,29 @@ bool _appendFreshXref(String raw, BytesBuilder out,
     if (num >= 1 && num < size) found++;
   }
   if (found == 0) return false;
+  /* lot 391: the cumulative deltas, computed ONCE. The old probe walked
+     every replacement for every object of the table ( a 100 000 object file
+     with 50 000 streams spent five billion steps in it ). The walk appends
+     its replacements in increasing start, so a binary search answers the
+     sum of the deltas of the streams that begin before [x]. */
+  final repStarts = <int>[];
+  final repCum = <int>[0];
+  for (final r in replacements) {
+    repStarts.add(r.$1);
+    repCum.add(repCum.last + r.$3);
+  }
   int deltaBefore(int x) {
-    var d = 0;
-    for (final r in replacements) {
-      if (r.$1 < x) d += r.$3;
+    var lo = 0;
+    var hi = repStarts.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (repStarts[mid] < x) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
-    return d;
+    return repCum[lo];
   }
   /* when the previous revision is an xref STREAM ( not a classic
      table ), the new trailer carries /XRefStm so the hybrid readers
