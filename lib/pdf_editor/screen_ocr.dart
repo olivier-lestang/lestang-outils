@@ -27,13 +27,9 @@ extension _ScreenOcr on _PdfEditorScreenState {
     if (client == null) return;
     final ocr = _ensureOcr();
     final t = widget.translator;
-    final pages = <int>[
-      if (_tilesSelected(d))
-        for (var i = 0; i < d.sel.length; i++)
-          if (d.sel[i]) i + 1
-      else
-        d.currentPage,
-    ];
+    final pages = ocrPagesToWalk(d.sel, d.currentPage);
+    pdfViewLog('v2 ocr start: ${pages.length} page(s) of ${d.pageCount}, '
+        'tiles ${_tilesSelected(d)}');
     _rerender(() => _busy = true);
     var failed = false;
     var rendered = 0;

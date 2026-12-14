@@ -89,6 +89,15 @@ if(PLUGIN_BUNDLED_LIBRARIES)
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+# Lot 393: the child of the OCR runs inside the AppContainer of the
+# runner, it reads the folder of the executable and nothing of the
+# repository above. The onnxruntime.dll of the project root rides
+# beside the exe, the loader of the child finds it there.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../onnxruntime.dll")
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../onnxruntime.dll"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
 
 # Copy the native assets provided by the hook/build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")

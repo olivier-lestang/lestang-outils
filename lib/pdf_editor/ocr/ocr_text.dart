@@ -208,3 +208,21 @@ String? ocrEndKey(OcrWalkEnd end) {
       return 'pdf-ocr-none';
   }
 }
+
+/// The pages one walk of the OCR reads: every selected tile, the
+/// current page alone when no tile is selected.
+///
+/// Lot 393: the screen built that list in one collection-if whose
+/// `else` bound to the INNER if ( the dangling else of the
+/// language ). A walk without a tile selection, the ordinary case,
+/// carried no page at all: nothing rendered, the models never
+/// asked, "Aucun texte n'a pas abouti" answered on the spot. The
+/// pure function kills the trap, the test walks it.
+List<int> ocrPagesToWalk(List<bool> sel, int currentPage) {
+  final out = <int>[];
+  for (var i = 0; i < sel.length; i++) {
+    if (sel[i]) out.add(i + 1);
+  }
+  if (out.isNotEmpty) return out;
+  return <int>[currentPage < 1 ? 1 : currentPage];
+}
