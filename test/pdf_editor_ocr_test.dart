@@ -72,6 +72,9 @@ void main() {
     final wide = prepRecInput(_solid(2000, 40, 0, 0, 0),
         height: 48, maxWidth: 320);
     expect(wide.width, 320);
+    /* lot 398: the default bound follows the lines of a page, a
+       50 to 1 crop keeps its ratio at 48 px */
+    expect(prepRecInput(_solid(2000, 40, 0, 0, 0)).width, 1280);
   });
 
   test('the probability map answers its boxes in reading order '
@@ -98,6 +101,70 @@ void main() {
     expect(boxes[0].score, closeTo(0.9, 1e-6));
   });
 
+  test('one component answers one box per text line ( lot 398 )', () {
+    const w = 24, h = 12;
+    final map = Float32List(w * h);
+    void fill(int y0, int y1, int x0, int x1) {
+      for (var y = y0; y <= y1; y++) {
+        for (var x = x0; x <= x1; x++) {
+          map[y * w + x] = 0.9;
+        }
+      }
+    }
+    fill(2, 4, 2, 20);
+    for (var y = 5; y <= 6; y++) {
+      map[y * w + 2] = 0.9; /* a stem joins the two lines */
+    }
+    fill(7, 9, 2, 20);
+    final boxes = boxesFromProbMap(map, w, h);
+    /* the stem answers one pixel a row, the thin cut never glues
+       the two lines into one box */
+    expect(boxes.length, 2);
+    expect(boxes[0].y, lessThan(boxes[1].y));
+    expect(boxes[0].y + boxes[0].h, lessThanOrEqualTo(boxes[1].y));
+    expect(boxes[0].score, closeTo(0.9, 1e-6));
+  });
+
+  test('a wide gap splits the chunks of a band ( lot 398 )', () {
+    const w = 44, h = 8;
+    final map = Float32List(w * h);
+    for (var y = 2; y <= 4; y++) {
+      for (var x = 2; x <= 12; x++) {
+        map[y * w + x] = 0.9;
+      }
+      for (var x = 32; x <= 42; x++) {
+        map[y * w + x] = 0.9;
+      }
+    }
+    final boxes = boxesFromProbMap(map, w, h);
+    /* the 19 empty columns between the two groups cut the band:
+       the two columns of a table answer their own boxes */
+    expect(boxes.length, 2);
+    expect(boxes[0].x, lessThan(boxes[1].x));
+    expect(boxes[0].w, lessThan(20));
+    expect(boxes[1].x, greaterThan(30));
+  });
+
+  test('the word spaces of a line never split ( lot 398 )', () {
+    const w = 30, h = 8;
+    final map = Float32List(w * h);
+    for (var y = 2; y <= 4; y++) {
+      for (final span in [
+        [2, 12],
+        [15, 25]
+      ]) {
+        for (var x = span[0]; x <= span[1]; x++) {
+          map[y * w + x] = 0.9;
+        }
+      }
+    }
+    final boxes = boxesFromProbMap(map, w, h);
+    /* the gap of two columns stays under the cut, the line
+       answers one box that spans its words */
+    expect(boxes.length, 1);
+    expect(boxes[0].w, greaterThan(23));
+  });
+
   test('the CTC decode collapses the repeats and drops the blank '
       '( lot 335 )', () {
     const dict = ['a', 'b', 'c'];
@@ -121,8 +188,7 @@ void main() {
     expect(ctcGreedyDecode([1, 4], loadRecDict(yml)), 'a ');
   });
 
-  test('the engine recognizes a page with a fake runner ( lot 335 )',
-      () async {
+  test('the engine recognizes a page with a fake runner ( lot 335 )', () async {
     final page = _solid(64, 64, 0, 0, 0);
     final engine =
         OcrEngine(runner: _FakeRunner(), dict: const ['h', 'i']);
@@ -135,8 +201,7 @@ void main() {
     expect(res.words[0].box.w, greaterThan(0));
   });
 
-  test('without models the engine answers honestly ( lot 335 )',
-      () async {
+  test('without models the engine answers honestly ( lot 335 )', () async {
     final engine = OcrEngine(runner: null, dict: const ['h']);
     expect(engine.modelsReady, isFalse);
     final res = await engine.recognize(_solid(32, 32, 0, 0, 0));

@@ -19,9 +19,11 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_image_prep.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_onnx.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ppocrv6.dart';
 
-/* a white page with two lines of arial text, the real stimulus of
-   the models ( the solid rectangles read like the hard negatives
-   the training taught the detector to ignore ) */
+/* a white page with three lines of arial text, the real stimulus
+   of the models ( the solid rectangles read like the hard
+   negatives the training taught the detector to ignore ). The
+   lot 398 adds a body-size line: the detection input walks at
+   1568 now, a line the 960 of the lot 337 starved had to answer */
 img.Image _textPage() {
   final page = img.Image(width: 640, height: 480);
   img.fill(page, color: img.ColorRgb8(255, 255, 255));
@@ -29,6 +31,8 @@ img.Image _textPage() {
       color: img.ColorRgb8(0, 0, 0));
   img.drawString(page, 'bonjour le monde', font: img.arial48, x: 120, y: 280,
       color: img.ColorRgb8(0, 0, 0));
+  img.drawString(page, 'petite ligne du contrat', font: img.arial14, x: 120,
+      y: 420, color: img.ColorRgb8(0, 0, 0));
   return page;
 }
 
@@ -40,7 +44,7 @@ void main() {
     final rec = await File(ocrBaseRecFile.asset).readAsBytes();
     expect(ocrSha256Of(rec), ocrBaseRecFile.sha256);
     final dict =
-        loadRecDict(await File(ocrBaseDictFile.asset).readAsString());
+        loadRecDict(await File(ocrBaseDictFile.asset).readAsBytes());
     expect(dict.length, ocrBaseDictChars + 1);
     OcrOnnxRunner runner;
     try {
@@ -93,6 +97,10 @@ void main() {
     expect(res.modelsReady, isTrue);
     expect(res.words, isNotEmpty,
         reason: 'the engine found no word of the page');
+    /* lot 398: the three lines of the page answer their words, the
+       small print among them */
+    expect(res.words.length, greaterThanOrEqualTo(3),
+        reason: 'the lines of the page answered too few words');
     /* lot 397: the scores of the walk tell the cut: a clean print
        answers 0.9+, junk decodes under the 0.5 floor. The smoke
        never read the scores before, a pipeline that decodes
