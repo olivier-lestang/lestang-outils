@@ -40,7 +40,12 @@ PrepInput prepDetInput(Image image,
     {int maxSide = ppocrv6DetMaxSide, int multiple = ppocrv6DetMultiple}) {
   final ow = image.width;
   final oh = image.height;
-  final ratio = (ow >= oh ? maxSide / ow : maxSide / oh);
+  /* lot 398: the DetResizeForTest of the reference never grows a
+     page: a side under the bound keeps its pixels, a 96 dpi page
+     must not blow up to the 1568 of the bound ( three times
+     the work of the detector for no new ink ) */
+  var ratio = (ow >= oh ? maxSide / ow : maxSide / oh);
+  if (ratio > 1.0) ratio = 1.0;
   final rw = _clampInt((ow * ratio).round(), 1, maxSide);
   final rh = _clampInt((oh * ratio).round(), 1, maxSide);
   /* lot 392: bilinear, the resize the reference preprocess walks
