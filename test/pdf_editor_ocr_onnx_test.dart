@@ -21,18 +21,18 @@ import 'package:lestang_outils/pdf_editor/ocr/ppocrv6.dart';
 
 /* the page of the walk of a real document ( lot 398 ): 1568 x
    1176 answers the detection input of an A4 at 216 dpi, the text
-   rides at its natural size, no upscale. Two headline lines and
-   one body-size line, the small print the 960 of the lot 337
-   starved had to answer */
+   rides at its natural size, no upscale. Two headline lines in
+   arial48 and one body-size line in arial24, the small print the
+   960 of the lot 337 starved had to answer */
 img.Image _textPage() {
   final page = img.Image(width: 1568, height: 1176);
   img.fill(page, color: img.ColorRgb8(255, 255, 255));
-  img.drawString(page, 'Lestang Outils', font: img.arial96, x: 294,
-      y: 367, color: img.ColorRgb8(0, 0, 0));
-  img.drawString(page, 'bonjour le monde', font: img.arial96, x: 294,
-      y: 686, color: img.ColorRgb8(0, 0, 0));
+  img.drawString(page, 'Lestang Outils', font: img.arial48, x: 294,
+      y: 380, color: img.ColorRgb8(0, 0, 0));
+  img.drawString(page, 'bonjour le monde', font: img.arial48, x: 294,
+      y: 640, color: img.ColorRgb8(0, 0, 0));
   img.drawString(page, 'petite ligne du contrat', font: img.arial24,
-      x: 294, y: 1029, color: img.ColorRgb8(0, 0, 0));
+      x: 294, y: 950, color: img.ColorRgb8(0, 0, 0));
   return page;
 }
 
