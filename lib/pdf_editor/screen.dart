@@ -916,6 +916,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       context,
       t,
       title: t('pdf-pass-title'),
+      /* lot 386: the protected line of the croquis answers under
+         the title */
+      message: t('pdf-pass-protected'),
       error: again ? t('pdf-pass-error') : null,
       note: t('pdf-pass-note'),
     );

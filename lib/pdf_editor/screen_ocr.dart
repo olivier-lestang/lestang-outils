@@ -95,13 +95,17 @@ extension _ScreenOcr on _PdfEditorScreenState {
 
 
   Future<void> _ocrLanguages() async {
-    await showDialog<void>(
+    final run = await showDialog<bool>(
       context: context,
       builder: (dialog) => OcrLanguagesDialog(
-          translator: widget.translator.call,
+          translator: widget.translator,
           initialPackId: _ocrPackId,
           onPackChanged: _setOcrPack),
     );
+    /* the run button ( and the Enter key, lot 386 ) pops a true:
+       the recognition walks the moment the box closes, a close
+       without a run answers nothing */
+    if (run == true) await _runOcr();
   }
 
 

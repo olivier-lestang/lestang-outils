@@ -153,8 +153,10 @@ void main() {
   });
 
   /* lot 383: the password box of the template, the obscured field
-     answers its word, OK stays grey while the field sleeps empty
-     and the error line of the retry reads above the note */
+     answers its word, the action stays grey while the field sleeps
+     empty and the error line of the retry reads above the note.
+     Lot 386: the open verb of the croquis wears the action and the
+     eye walks the mask away, the word stays in its seat */
   testWidgets('the password box answers the word and its error line',
       (tester) async {
     final holder = await _boot<String?>(tester, (context) =>
@@ -164,14 +166,27 @@ void main() {
             note: 'Le mot de passe reste en mémoire.'));
     expect(find.text('Mot de passe incorrect, essayez encore'),
         findsOneWidget);
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('Ouvrir'));
     await tester.pumpAndSettle();
     expect(find.text('Mot de passe du document'), findsOneWidget);
     expect(holder.value, isNull);
 
+    /* lot 386: the eye walks the mask away and back, the field
+       keeps its word in its seat */
+    await tester.tap(find.byIcon(Icons.visibility));
+    await tester.pump();
+    expect(
+        tester.widget<TextField>(find.byType(TextField)).obscureText,
+        isFalse);
+    await tester.tap(find.byIcon(Icons.visibility_off));
+    await tester.pump();
+    expect(
+        tester.widget<TextField>(find.byType(TextField)).obscureText,
+        isTrue);
+
     await tester.enterText(find.byType(TextField), 'owner456');
     await tester.pump();
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('Ouvrir'));
     await tester.pumpAndSettle();
     expect(holder.value, 'owner456');
   });

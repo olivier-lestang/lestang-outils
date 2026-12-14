@@ -1,24 +1,35 @@
-/* Lot 349: the dialog of the languages of the recognition. The
-   pure tables answer every pack ( its label, the language keys
-   of its headline codes ), the list sorts in the display
-   language, the widget walks the base pack then the pack of
-   the tap and the row mirrors under RTL ( the croquis of the
-   10/12 ). Pure Dart and one widget, no engine.
+/* Lot 386: the model choice of the recognition, the croquis of
+   the 12/14. The pure tables answer every pack ( its label, its
+   complete language list ), the open seats the language of the
+   user, the glossaries of the seventeen languages read the new
+   names, the run action sleeps half a second, the columns never
+   mirror under rtl and the Enter key runs the recognition.
+   Pure Dart and one widget, no engine.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_assets.dart';
 import 'package:lestang_outils/pdf_editor/ui/dialogs/ocr_languages_dialog.dart';
 
 void main() {
-  test('every pinned pack answers its names and its label', () {
+  test('every pinned pack answers its label and its languages', () {
     expect(ocrBaseLangKeys, hasLength(50));
     expect(ocrBaseLangKeys.toSet(), hasLength(50));
     for (final p in ocrPacks) {
       expect(ocrPackLabelKeyOf, contains(p.id));
-      for (final c in p.langs) {
-        expect(ocrPackLangKeyOf, contains(c));
+      final langs = ocrPackLangKeysOf[p.id]!;
+      expect(langs, isNotEmpty);
+      expect(langs.toSet(), hasLength(langs.length));
+      /* the single language families wear their name alone, the
+         script families print their languages complete */
+      if (const ['korean', 'greek', 'thai', 'tamil', 'telugu']
+          .contains(p.id)) {
+        expect(langs, hasLength(1));
+      } else {
+        expect(langs.length, greaterThan(1));
       }
     }
   });
@@ -33,69 +44,158 @@ void main() {
         ['aa of afrikaans', 'zz of welsh']);
   });
 
-  testWidgets(
-      'the dialog walks the base pack then the pack of the tap',
-      (tester) async {
-    await tester.pumpWidget(
-        MaterialApp(home: OcrLanguagesDialog(translator: (k) => k)));
-    /* the base pack owns the strip: its fifty names show, the
-       korean pack waits among the buttons */
-    expect(find.text('pdf-ocr-pack-base'), findsOneWidget);
-    expect(find.text('lang-afrikaans'), findsOneWidget);
-    expect(find.text('lang-korean'), findsOneWidget);
-    /* the row reads LTR: the base pack sits left of the packs */
-    final base = tester.getTopLeft(find.text('pdf-ocr-pack-base'));
-    final korean = tester.getTopLeft(find.text('lang-korean'));
-    expect(base.dx < korean.dx, isTrue);
-    /* the tap of a pack answers its own languages */
-    await tester.tap(find.text('lang-korean'));
-    await tester.pump();
-    expect(find.text('lang-korean'), findsWidgets);
-    expect(find.text('lang-afrikaans'), findsNothing);
+  test('the open seats the pack of the language of the user', () {
+    /* the french user seats the socle, its fifty read him */
+    expect(ocrAutoPick('fr', ocrPacks), -1);
+    /* the greek user seats the greek pack, the socle reads none
+       of him */
+    expect(ocrAutoPick('el', ocrPacks),
+        ocrPacks.indexWhere((p) => p.id == 'greek'));
+    /* an unknown language seats nothing */
+    expect(ocrAutoPick('xx', ocrPacks), isNull);
+    /* every interface language seats a model */
+    for (final lang in uiLanguages) {
+      expect(ocrAutoPick(lang, ocrPacks), isNotNull,
+          reason: '$lang seats no model');
+    }
   });
 
-  testWidgets('the row mirrors under rtl', (tester) async {
+  test('the glossaries read the languages of the packs', () {
+    /* every language key of the dialog walks the seventeen
+       glossaries, a missing name would print its raw key */
+    for (final lang in uiLanguages) {
+      final t = Translator(lang);
+      for (final k in ocrBaseLangKeys) {
+        expect(t.t('lang-$k'), isNot('lang-$k'),
+            reason: '$lang misses lang-$k');
+      }
+      for (final langs in ocrPackLangKeysOf.values) {
+        for (final k in langs) {
+          expect(t.t('lang-$k'), isNot('lang-$k'),
+              reason: '$lang misses lang-$k');
+        }
+      }
+      expect(t.t('pdf-ocr-model-title'), isNot('pdf-ocr-model-title'));
+      expect(t.t('pdf-ocr-model-base'), isNot('pdf-ocr-model-base'));
+      expect(t.t('pdf-ocr-model-families'), isNot('pdf-ocr-model-families'));
+      expect(t.t('pdf-ocr-run'), isNot('pdf-ocr-run'));
+      expect(t.t('pdf-ocr-script-arabic'), isNot('pdf-ocr-script-arabic'));
+      expect(t.t('pdf-pass-protected'), isNot('pdf-pass-protected'));
+    }
+  });
+
+  testWidgets('the open seats the socle of the french user',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: OcrLanguagesDialog(translator: Translator('fr'))));
+    expect(find.text("Choisissez votre modèle d'OCR"), findsOneWidget);
+    /* the fifty names show, the name of the user sits on top */
+    expect(find.text('Français'), findsOneWidget);
+    expect(find.text('Afrikaans'), findsOneWidget);
+    /* the family buttons print their languages complete, the
+       arabic family wears its script, never its language. The
+       test font paints every glyph a square, the cyrillic block
+       fills the frame above: the arabic seat travels into view
+       before it answers ( the scrollable of the families sits
+       second of the two ) */
+    final arabic =
+        find.textContaining('Écriture arabe', findRichText: true);
+    await tester.scrollUntilVisible(
+      arabic,
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump();
+    expect(arabic, findsOneWidget);
+    /* the run button sleeps while the ring sleeps */
+    var run = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(run.onPressed, isNull);
+    await tester.pump(const Duration(milliseconds: 500));
+    run = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(run.onPressed, isNotNull);
+  });
+
+  testWidgets(
+      'a second tap walks the pick out, the engine keeps its truth',
+      (tester) async {
+    final picks = <String?>[];
+    await tester.pumpWidget(MaterialApp(
+        home: OcrLanguagesDialog(
+            translator: Translator('fr'), onPackChanged: picks.add)));
+    await tester.pump(const Duration(milliseconds: 600));
+    /* the tap of the arabic family seats its pick, the pool of
+       the caller dies on it ( the lot 350 ): the test font walks
+       tall, the seat travels into view before the tap */
+    final arabic =
+        find.textContaining('Écriture arabe', findRichText: true);
+    await tester.scrollUntilVisible(
+      arabic,
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump();
+    await tester.tap(arabic);
+    await tester.pump();
+    expect(picks, ['arabic']);
+    /* the second tap walks the pick out: nothing rides to the
+       engine and the run button sleeps */
+    await tester.tap(arabic);
+    await tester.pump();
+    expect(picks, ['arabic']);
+    expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull);
+    /* the tap of a family seats its pick again */
+    await tester.tap(arabic);
+    await tester.pump();
+    expect(picks, ['arabic', 'arabic']);
+  });
+
+  testWidgets('the columns never mirror under rtl', (tester) async {
     await tester.pumpWidget(MaterialApp(
         home: Directionality(
             textDirection: TextDirection.rtl,
-            child: OcrLanguagesDialog(translator: (k) => k))));
-    /* the mirror of the croquis: the base pack sits RIGHT of
-       the installed packs in the rtl reading */
-    final base = tester.getTopLeft(find.text('pdf-ocr-pack-base'));
-    final korean = tester.getTopLeft(find.text('lang-korean'));
-    expect(base.dx > korean.dx, isTrue);
+            child: OcrLanguagesDialog(translator: Translator('fr')))));
+    /* the croquis of the 12/14: the socle sits physically left
+       of the families, the rtl reading never mirrors them */
+    final base =
+        tester.getTopLeft(find.text('Modèle automatique de 50 langues'));
+    final fam =
+        tester.getTopLeft(find.text("Modèle par famille d'écriture"));
+    expect(base.dx < fam.dx, isTrue);
+  });
+
+  testWidgets('the Enter key runs the recognition', (tester) async {
+    bool? run;
+    await tester.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (context) => TextButton(
+                onPressed: () async {
+                  run = await showDialog<bool>(
+                    context: context,
+                    builder: (dialog) => OcrLanguagesDialog(
+                        translator: Translator('fr')),
+                  );
+                },
+                child: const Text('open')))));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    /* the run button sleeps: the Enter key answers nothing */
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(run, isNull);
+    /* half a second later the ring and the red wake, the Enter
+       key runs the recognition */
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(run, isTrue);
   });
 
   test('ocrPackNamed answers the pinned pack of its id', () {
     expect(ocrPackNamed('korean')?.id, 'korean');
     expect(ocrPackNamed('cyrillic')?.langs, contains('ru'));
     expect(ocrPackNamed('nope'), isNull);
-  });
-
-  testWidgets('the dialog seats on the pack of the session',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-        home: OcrLanguagesDialog(
-            translator: (k) => k, initialPackId: 'korean')));
-    /* the korean pack owns the strip: its names show, the fifty
-       languages of the socle wait for their own button */
-    expect(find.text('lang-korean'), findsWidgets);
-    expect(find.text('lang-afrikaans'), findsNothing);
-  });
-
-  testWidgets('the pick rides onPackChanged', (tester) async {
-    final picks = <String?>[];
-    await tester.pumpWidget(MaterialApp(
-        home: OcrLanguagesDialog(
-            translator: (k) => k, onPackChanged: picks.add)));
-    /* the tap of the socle answers a null pick */
-    await tester.tap(find.text('pdf-ocr-pack-base'));
-    await tester.pump();
-    expect(picks, [null]);
-    /* the tap of a pack answers its id, the pool of the caller
-       dies on it ( the lot 350 ) */
-    await tester.tap(find.text('lang-greek'));
-    await tester.pump();
-    expect(picks, [null, 'greek']);
   });
 }
