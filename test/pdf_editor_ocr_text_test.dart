@@ -111,6 +111,14 @@ void main() {
     expect(placed.length, 2);
     expect(placed[0].word.text, 'bonjour');
     expect(placed[0].left, closeTo(200, 1e-9));
-    expect(placed[0].top, closeTo(400, e-9));
+    expect(placed[0].top, closeTo(400, 1e-9));
+    expect(placed[0].width, closeTo(300, 1e-9));
+    expect(placed[0].height, closeTo(40, 1e-9));
+    expect(placed[0].fontSize, closeTo(28.8, 1e-9));
+    expect(placed[1].left, closeTo(520, 1e-9));
+    expect(placed[1].width, closeTo(160, 1e-9));
+    /* an empty page or an empty box answers nothing */
+    expect(ocrLayerPositions([], 1190, 1684, 595, 842), isEmpty);
+    expect(ocrLayerPositions(words, 0, 0, 595, 842), isEmpty);
   });
 }
