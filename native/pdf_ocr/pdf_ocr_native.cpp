@@ -55,6 +55,13 @@ const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
 const int kRecInkThreshold = 160;
 const double kRecChunkRatio = 5.5;
+/* lot 428: the gap that makes two COLUMNS of a line, twice the height
+   of the line. A word space stays under half of it ( kRecGapRatio
+   cuts a word at 18 % ), a table cell of the invoice sits a hundred
+   pixels from its neighbour where the line stands twenty five high.
+   The chunks then answer one frame per cell, where the older packing
+   read a whole table row through a single frame and lost the cells. */
+const double kRecColGapRatio = 2.0;
 /* the ImageNet statistics of the DETECTION head, the BGR order of
    the DecodeImage; the recognition head walks its own -1..1 scale
    ( normalizeRecPixel, lot 423 ) */
@@ -488,22 +495,28 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
     /* the words pack into chunks of bounded aspect, a lone word
        crop read as quotes at score 1.0 ( the lot 399 ) */
     const int maxChunk = (int)std::floor(kRecChunkRatio * bandH);
-    int chunkFirst = 0;
-    for (int r = 0; r < (int)runStart.size(); r++) {
-      const bool tail = r + 1 >= (int)runStart.size();
-      const bool over =
-          !tail &&
-          runEnd[(size_t)r + 1] - runStart[(size_t)chunkFirst] + 1 > maxChunk;
-      if (!tail && !over) continue;
+    const int columnGap = (int)std::ceil(bandH * kRecColGapRatio);
+    const auto pushChunk = [&](int from, int to) {
       PdfoBox seg;
-      seg.x = x0 + runStart[(size_t)chunkFirst];
+      seg.x = x0 + runStart[(size_t)from];
       seg.y = y0 + top;
-      seg.w = runEnd[(size_t)r] - runStart[(size_t)chunkFirst] + 1;
+      seg.w = runEnd[(size_t)to] - runStart[(size_t)from] + 1;
       seg.h = bottom - top;
       seg.score = 0.0;
       out.push_back(seg);
-      chunkFirst = r + 1;
+    };
+    /* lot 428: a run joins the chunk of its line until the frame would
+       grow past its aspect, or until the gap before it is a COLUMN */
+    int chunkFirst = 0;
+    for (int r = 1; r < (int)runStart.size(); r++) {
+      const int gapBefore = runStart[(size_t)r] - runEnd[(size_t)r - 1];
+      const bool wide =
+          runEnd[(size_t)r] - runStart[(size_t)chunkFirst] + 1 > maxChunk;
+      if (!wide && gapBefore <= columnGap) continue;
+      pushChunk(chunkFirst, r - 1);
+      chunkFirst = r;
     }
+    pushChunk(chunkFirst, (int)runStart.size() - 1);
   }
   if (!segs) return (int)out.size();
   if (cap < (int)out.size()) return -1;

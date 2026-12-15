@@ -199,6 +199,21 @@ int main() {
   PDFO_CHECK(segs[0].x == 5 && segs[0].w == 11 && segs[1].x == 5 &&
              segs[1].w == 11);
 
+  /* lot 428: a gap twice the height of the line separates two
+     columns, every cell of a row answers its own frame */
+  std::vector<unsigned char> row;
+  fill_white(row, 200, 20);
+  fill_rect(row, 200, 5, 5, 20, 10);
+  fill_rect(row, 200, 95, 5, 20, 10);
+  PDFO_CHECK(pdfo_split_band(row.data(), 200, 20, 0, 0, 200, 20, nullptr,
+                             0) == 2);
+  PDFO_CHECK(pdfo_split_band(row.data(), 200, 20, 0, 0, 200, 20, segs,
+                             8) == 2);
+  PDFO_CHECK(segs[0].x == 5 && segs[0].w == 20 && segs[0].y == 0 &&
+             segs[0].h == 20);
+  PDFO_CHECK(segs[1].x == 95 && segs[1].w == 20);
+
+
   /* the recognition frame: the crop lands at its natural ratio,
      the rest of the frame pads black, the normalization walks
      the BGR order of the -1..1 scale of the rec yml ( lot 423:
