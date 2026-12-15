@@ -286,8 +286,14 @@ jobs:
           # and the recognition dies on the first click ( the export
           # library of the runner carried 81 pdfc_* names and no pdfo_*,
           # three design logs said the same line on the 15/12 ). The
-          # mingw link of the core as a DLL, then objdump, prove that
-          # PDFO_EXPORT lands the nine names in the table.
+          # mingw link of the core as a DLL, then objdump, keep the nine
+          # names VISIBLE here. It is a GUARD, not the proof: mingw
+          # exports the C names of a -shared link with OR without the
+          # macro ( the job stayed green on a core without PDFO_EXPORT,
+          # measured on the lot 423 branch ). The proof of the macro is
+          # the MSVC job below: cl builds the core as a DLL and dumpbin
+          # reads its export table, the compiler the runner of Windows
+          # really uses.
           if [ "$rc" -eq 0 ]; then
             x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX \
               native/pdf_ocr/pdf_ocr_native.cpp \
@@ -413,6 +419,38 @@ jobs:
           pdfc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           type native-msvc.txt
+      # lot 421: the compiler that hit the bug is MSVC, and it compiled
+      # nothing of this core until now. cl builds the smoke with /W4 ( the
+      # warnings mingw never shows ) and RUNS it, then builds the core as
+      # a DLL and READS its export table: DynamicLibrary.process() answers
+      # only what dumpbin lists, a symbol the linker keeps inside the image
+      # answers null and the whole recognition dies on the first click.
+      - name: Compile and run the OCR core with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
+            native\pdf_ocr\pdf_ocr_native.cpp ^
+            native\pdf_ocr\pdf_ocr_smoke.cpp /Fe:pdfo_smoke.exe > native-msvc-ocr.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfo_smoke.exe >> native-msvc-ocr.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc-ocr.txt
+      - name: Prove the export table of the OCR core with dumpbin
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
+            native\pdf_ocr\pdf_ocr_native.cpp /Fe:pdfo_check.dll > pdfo-export.txt 2>&1
+          if errorlevel 1 exit /b 1
+          dumpbin /exports pdfo_check.dll >> pdfo-export.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type pdfo-export.txt
+          for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb) do @(
+            findstr /C:"%%S" pdfo-export.txt > nul || (
+              echo ::error::the OCR core exports no %%S, DynamicLibrary.process() would answer null
+              exit /b 1
+            )
+          )
+          echo the nine exports of the OCR core answer the export table of the DLL
       - name: Publish the tail of the smoke
         if: always()
         shell: bash
