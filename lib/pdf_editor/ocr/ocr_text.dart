@@ -281,10 +281,10 @@ class OcrLayerWord {
 /// "L'ensemblesera" and glued the lines into one, the space of
 /// the print lived in no character at all. The separator is a
 /// character of the span now: a space after every word, a newline
-/// after the last word of each printed line ( the bands of
-/// [ocrLineBands], read on the placed boxes ). The text is
-/// trimmed first, a space the recognition already emitted never
-/// doubles. Pure, the tests walk it.
+/// after the last word of each printed line ( read on the placed
+/// boxes, the rule of [ocrLineBands] ). The text is trimmed first,
+/// a space the recognition already emitted never doubles. Pure,
+/// the tests walk it.
 List<String> ocrLayerStrings(List<OcrLayerWord> placed) {
   final out = <String>[];
   for (var i = 0; i < placed.length; i++) {

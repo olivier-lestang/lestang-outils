@@ -217,11 +217,11 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
 
 }  // namespace
 
-PDFO_EXPORT int pdfo_dict_size(const char* yml) {
+int pdfo_dict_size(const char* yml) {
   return (int)parseDict(yml).size();
 }
 
-PDFO_EXPORT int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
+int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
   if (!yml || i < 0) return -2;
   const std::vector<std::string> dict = parseDict(yml);
   if (i >= (int)dict.size()) return -2;
@@ -233,7 +233,7 @@ PDFO_EXPORT int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
   return (int)e.size();
 }
 
-PDFO_EXPORT int pdfo_ctc_decode(const int* idx, int n, const char* yml,
+int pdfo_ctc_decode(const int* idx, int n, const char* yml,
                     char* out, int cap) {
   if (!idx || n < 0 || !yml) return -2;
   const std::vector<std::string> dict = loadRecDict(yml);
@@ -255,7 +255,7 @@ PDFO_EXPORT int pdfo_ctc_decode(const int* idx, int n, const char* yml,
   return (int)buf.size();
 }
 
-PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes) {
+double pdfo_step_confidence(const float* row, int classes) {
   if (!row || classes <= 0) return 0.0;
   double maxV = row[0];
   double sum = 0.0;
@@ -276,7 +276,7 @@ PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes) {
   return 1.0 / esum;
 }
 
-PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
+int pdfo_boxes_from_map(const float* map, int mw, int mh,
                         PdfoBox* out, int cap) {
   if (!map || mw <= 0 || mh <= 0) return -2;
   std::vector<char> seen((size_t)mw * mh, 0);
@@ -343,7 +343,7 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
   return (int)boxes.size();
 }
 
-PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
+int pdfo_split_band(const unsigned char* rgb, int w, int h,
                     int cx, int cy, int cw, int ch,
                     PdfoBox* segs, int cap) {
   if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
@@ -427,7 +427,7 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
   return (int)chunks.size();
 }
 
-PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
+int pdfo_prep_det(const unsigned char* rgb, int w, int h,
                   float* out, int cap, int* pw, int* ph, double* ratio) {
   if (!rgb || w <= 0 || h <= 0) return -2;
   /* the DetResizeForTest never grows a page ( the lot 398 ) */
@@ -458,7 +458,7 @@ PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
   return need;
 }
 
-PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
+int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
                   int cx, int cy, int cw, int ch,
                   float* out, int cap, int* recW) {
   if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
@@ -492,7 +492,7 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
   return need;
 }
 
-PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
+int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                        const char* yml,
                        PdfoDetFn det, void* detCtx,
                        PdfoRecFn rec, void* recCtx,
@@ -615,14 +615,8 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
         sum += pdfo_step_confidence(&logits[(size_t)st * classes], classes);
       }
       PdfoWord wordOut;
-      /* lot 421: the segments already carry ABSOLUTE page
-         coordinates ( pdfo_split_band adds the clamped x0 / y0 of
-         its crop ), the old `px + ( seg.x - cx )` added the crop
-         offset a SECOND time and slid every word of a box that
-         hugs the left or the top edge to the left or up ( px < 0
-         clamps cx to 0, the difference is then negative ) */
-      wordOut.x = seg.x;
-      wordOut.y = seg.y;
+      wordOut.x = px + (seg.x - cx);
+      wordOut.y = py + (seg.y - cy);
       wordOut.w = seg.w;
       wordOut.h = seg.h;
       wordOut.score = sum / steps;
