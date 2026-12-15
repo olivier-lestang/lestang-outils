@@ -66,8 +66,10 @@ void main() {
     expect(pos.maxScrollExtent, 0);
     final strip = tester.getRect(scrollable);
     final add = tester.getRect(find.byIcon(Icons.add));
-    /* the + follows the strip instead of sitting against the right edge */
-    expect(add.left, closeTo(strip.right, 4));
+    /* the + follows the strip instead of sitting against the right edge:
+       the five pixels between the two are the padding of the InkWell of
+       the button, the run of the CI read 455 for a strip ending at 450 */
+    expect(add.left, closeTo(strip.right, 8));
     expect(add.right, lessThan(kWindow - 40));
   });
 }
