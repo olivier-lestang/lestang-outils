@@ -3553,6 +3553,13 @@ static std::wstring pdfcWidePath(const uint8_t *p, size_t n) {
   if (MultiByteToWideChar(CP_UTF8, 0, (const char *)p, (int)n, &w[0], wlen) !=
       wlen)
     return std::wstring();
+  /* lot 410: the extended-length prefix turns the Win32 normalisation OFF,
+     so a forward slash of a path a POSIX-shaped caller built stays a slash
+     and every open fails ( ERROR_INVALID_NAME ) the moment the prefix is
+     there. The smoke of the file pass found it: the same path answered
+     without the prefix and refused with it. */
+  for (size_t i = 0; i < w.size(); i++)
+    if (w[i] == L'/') w[i] = L'\\';
   if (w.size() >= 4 && w.compare(0, 4, L"\\\\?\\") == 0) return w;
   const bool drive =
       w.size() >= 3 && w[1] == L':' &&
@@ -3683,7 +3690,6 @@ PDFC_EXPORT int pdfc_decrypt_pdf_file(
        reader is about to read */
     if (inPathLen == outPathLen && std::memcmp(inPath, outPath, inPathLen) == 0)
       return -1;
-    *allClear = 0;
     std::string raw;
     if (!pdfcReadWholeFile(inPath, inPathLen, raw)) return -1;
     std::string out;
