@@ -59,10 +59,18 @@ int pickShard({
 /// of it, the tile cache keeps the answers of the pages the
 /// user walks to.
 List<int> prefetchNeighbours(int page, int pageCount) {
-  if (pageCount <= 1) return const [];
+  /* lot 415: the pages of the protocol are 1..pageCount, and the
+     bounds of this function were read as if the first page were 0:
+     "page - 1 >= 0" let page 0 through, the worker answered
+     "doc.pages[-1]" and threw a RangeError, and "page + 1 < pageCount"
+     hid the LAST page behind the same off-by-one. The log of the
+     15/12 carries 55 "jpeg refused: RangeError ... -1" for it, and
+     the neighbour of the first page was never prefetched on a
+     two-page file ( 2 < 2 is false ). */
+  if (pageCount <= 1 || page < 1) return const [];
   final out = <int>[];
-  if (page + 1 < pageCount) out.add(page + 1);
-  if (page - 1 >= 0) out.add(page - 1);
+  if (page + 1 <= pageCount) out.add(page + 1);
+  if (page - 1 >= 1) out.add(page - 1);
   return out;
 }
 
