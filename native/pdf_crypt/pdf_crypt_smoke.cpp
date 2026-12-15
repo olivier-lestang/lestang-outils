@@ -1126,6 +1126,227 @@ void testLot390Bounds() {
   pdfc_free_secure(nullptr, 0);
 }
 
+/* lot 411: the SESSION, the file key never in Dart. The fixture builds a
+   real R4 /Encrypt dictionary with the exports of the handler ( /O, the
+   file key, /U ), so the whole password check walks against a
+   construction this test can verify, and the two uses of the handle ( the
+   file pass of the lot 405, one stream of the lot 372 ) answer exactly
+   what the exports that TAKE the key answer. */
+void testSession() {
+  /* the padding string of ISO 32000-2, algorithm 2: the core pads a short
+     password itself, this test needs the padded form to build /O and /U */
+  const uint8_t pad[32] = {0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41,
+                           0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
+                           0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80,
+                           0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A};
+  auto padPw = [&](const char *pw, uint8_t out[32]) {
+    const size_t n = std::strlen(pw);
+    const size_t k = n < 32 ? n : 32;
+    std::memcpy(out, pw, k);
+    for (size_t i = k; i < 32; i++) out[i] = pad[i - k];
+  };
+  uint8_t upw[32];
+  uint8_t opw[32];
+  padPw("secret", upw);
+  padPw("owner", opw);
+  const uint8_t id0[16] = {0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37,
+                           0x38, 0x39, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66};
+  const int32_t p4 = -4;
+  /* /O is the FULL 32 bytes of the padded user password under the owner
+     key of algorithm 3.3, never the 16 bytes of that key alone: the owner
+     side of the check decrypts /O and reads the user password back from
+     all 32 bytes, so a /O padded with uninitialised bytes opens nothing
+     ( the run of the first draft answered exactly that ) */
+  uint8_t ok[16];
+  check(pdfc_owner_key_2a(opw, 4, 16, ok, sizeof ok) == 0,
+        "session: the owner key of algorithm 3.3");
+  /* the GENERATION side of /O ( R3/R4 ): the padded user password, RC4 by
+     the owner key xored with the round index, ascending, twenty rounds.
+     Algorithm 3.5 ( pdfc_decrypt_o ) walks them back down, so a /O built
+     with a single RC4 opens nothing past R2 */
+  uint8_t O[32];
+  std::memcpy(O, upw, sizeof O);
+  for (int round = 0; round < 20; round++) {
+    uint8_t ki[16];
+    for (size_t j = 0; j < sizeof ki; j++)
+      ki[j] = (uint8_t)(ok[j] ^ (uint8_t)round);
+    uint8_t t[32];
+    check(pdfc_rc4(ki, sizeof ki, O, sizeof O, t) == 0,
+          "session: a round of /O answers 0");
+    std::memcpy(O, t, sizeof t);
+    std::memset(ki, 0, sizeof ki);
+    std::memset(t, 0, sizeof t);
+  }
+  /* the owner side of the check must read the user password back */
+  uint8_t back[32];
+  check(pdfc_decrypt_o(ok, sizeof ok, O, sizeof O, 4, back, sizeof back) == 0 &&
+            std::memcmp(back, upw, sizeof upw) == 0,
+        "session: /O hands the user password back ( algorithms 3.4/3.5 )");
+  std::memset(back, 0, sizeof back);
+  uint8_t fk[16];
+  check(pdfc_key_2a(upw, O, sizeof O, p4, id0, sizeof id0, 4, 16, 1, fk,
+                    sizeof fk) == 0,
+        "session: the file key of algorithm 3.2");
+  uint8_t U[32];
+  size_t uLen = 0;
+  check(pdfc_u_2a(upw, id0, sizeof id0, fk, sizeof fk, 4, U, &uLen) == 0 &&
+            uLen == 16,
+        "session: /U of algorithm 2.A");
+  /* a real /U of R3/R4 is 32 bytes: the 16 bytes of the proof and 16 bytes
+     of arbitrary padding the reader never looks at ( the check of the core
+     refuses a /U under 32 bytes, lot 390 ) */
+  for (size_t i = uLen; i < sizeof U; i++) U[i] = 0xAA;
+  const size_t uEntryLen = sizeof U;
+  /* the wrong string first: nothing opens, no handle, no side reported */
+  int userOk = 1;
+  int ownerOk = 1;
+  check(pdfc_session_open(3, 4, 16, p4, 1, U, uEntryLen, O, sizeof O, nullptr, 0,
+                          nullptr, 0, id0, sizeof id0, (const uint8_t *)"wrong",
+                          5, &userOk, &ownerOk) == 0,
+        "session: a wrong password answers no handle");
+  check(userOk == 0 && ownerOk == 0,
+        "session: a wrong password reports neither side");
+  /* the user password handed RAW: the core pads it ( pdfcPadPw ), so the
+     caller never has to */
+  const uint64_t sh = pdfc_session_open(
+      3, 4, 16, p4, 1, U, uEntryLen, O, sizeof O, nullptr, 0, nullptr, 0, id0,
+      sizeof id0, (const uint8_t *)"secret", 6, &userOk, &ownerOk);
+  check(sh != 0, "session: the user password opens a handle");
+  check(userOk == 1 && ownerOk == 0,
+        "session: the user password reports userOk alone");
+  /* the same password ALREADY padded by the caller ( what the Dart
+     passwordBytesFor hands ): one handle, the same key */
+  const uint64_t sh2 =
+      pdfc_session_open(3, 4, 16, p4, 1, U, uEntryLen, O, sizeof O, nullptr, 0,
+                        nullptr, 0, id0, sizeof id0, upw, sizeof upw, &userOk,
+                        &ownerOk);
+  check(sh2 != 0 && userOk == 1,
+        "session: the padded password opens the same session");
+  const uint64_t oh = pdfc_session_open(
+      3, 4, 16, p4, 1, U, uEntryLen, O, sizeof O, nullptr, 0, nullptr, 0, id0,
+      sizeof id0, (const uint8_t *)"owner", 5, &userOk, &ownerOk);
+  check(oh != 0 && ownerOk == 1 && userOk == 0,
+        "session: the owner password opens the owner side");
+  /* a scheme no walk decrypts would only carry a key nobody can use */
+  check(pdfc_session_open(6, 4, 16, p4, 1, U, uEntryLen, O, sizeof O, nullptr, 0,
+                          nullptr, 0, id0, sizeof id0,
+                          (const uint8_t *)"secret", 6, &userOk,
+                          &ownerOk) == 0,
+        "session: an unknown scheme opens nothing");
+  /* one stream: 64 clear bytes plus a full block of PKCS#7 padding, under
+     the object key of algorithm 3.1 of object 3 ( derived by the core ) */
+  uint8_t objKey[32] = {0};
+  size_t kl = 0;
+  check(pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey,
+                        &kl) == 0,
+        "session: the object key of the fixture");
+  uint8_t iv[16];
+  for (int i = 0; i < 16; i++) iv[i] = (uint8_t)(0xB0 + i);
+  std::vector<uint8_t> padded(64, 0x44);
+  padded.resize(80, 0x10);
+  std::vector<uint8_t> ct(padded.size());
+  check(pdfc_aes_cbc_encrypt(objKey, 128, iv, padded.data(), padded.size(),
+                             ct.data()) == 0,
+        "session: the stream of the fixture encrypts");
+  std::vector<uint8_t> payload(iv, iv + 16);
+  payload.insert(payload.end(), ct.begin(), ct.end());
+  uint8_t *outBuf = nullptr;
+  size_t outLen = 0;
+  int fallbackUsed = 1;
+  int rc = pdfc_session_decrypt_stream(sh, 3, 0, payload.data(),
+                                       payload.size(), &outBuf, &outLen,
+                                       &fallbackUsed);
+  check(rc == 0, "session: the stream decrypts through the handle");
+  check(outLen == 64, "session: the padding leaves the 64 clear bytes");
+  check(outBuf != nullptr && outLen == 64 &&
+            std::memcmp(outBuf, std::string(64, 'D').data(), 64) == 0,
+        "session: the stream answers the plaintext");
+  check(fallbackUsed == 0, "session: no fallback is ever claimed");
+  pdfc_free_secure(outBuf, outLen);
+  /* a payload the stream cannot read ( under the 32 bytes of the IV and
+     one block ) refuses instead of answering half a string */
+  outBuf = nullptr;
+  outLen = 0;
+  check(pdfc_session_decrypt_stream(sh, 3, 0, payload.data(), 16, &outBuf,
+                                    &outLen, &fallbackUsed) == 1,
+        "session: a truncated stream answers 1");
+  check(outBuf == nullptr && outLen == 0,
+        "session: a refusal answers no buffer");
+  /* the file pass of the lot 405 through the handle, then the export that
+     takes the key: one document, two exits */
+  auto build = [&]() {
+    std::string raw;
+    raw += "%PDF-1.4\n";
+    raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+    raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+    raw += "3 0 obj\n<< /Producer (session) /Length 96 >>\nstream\n";
+    raw.append((const char *)iv, 16);
+    raw.append((const char *)ct.data(), ct.size());
+    raw += "\nendstream\nendobj\n";
+    raw += "trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R >>\nstartxref\n0\n";
+    raw += "%%EOF\n";
+    return raw;
+  };
+  auto writeFile = [](const std::string &path, const std::string &data) {
+    FILE *f = smokeOpen(path, "wb");
+    if (f == nullptr) return false;
+    const size_t n = std::fwrite(data.data(), 1, data.size(), f);
+    std::fclose(f);
+    return n == data.size();
+  };
+  auto readFile = [](const std::string &path) {
+    std::string out;
+    FILE *f = smokeOpen(path, "rb");
+    if (f == nullptr) return out;
+    char buf[512];
+    size_t n = 0;
+    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+    std::fclose(f);
+    return out;
+  };
+  const std::string dir = smokeTempDir();
+  const std::string inPath = dir + "/pdfc_411_in.pdf";
+  const std::string outPath = dir + "/pdfc_411_out.pdf";
+  const std::string keyedOut = dir + "/pdfc_411_keyed.pdf";
+  check(writeFile(inPath, build()), "session: the file fixture lands");
+  int allClear = 0;
+  rc = pdfc_session_decrypt_file(sh, (const uint8_t *)inPath.data(),
+                                 inPath.size(), (const uint8_t *)outPath.data(),
+                                 outPath.size(), &allClear);
+  check(rc == 0 && allClear == 1, "session: the file pass writes the copy");
+  const std::string viaSession = readFile(outPath);
+  check(has(viaSession, std::string(64, 'D')),
+        "session: the copy holds the plaintext");
+  check(!has(viaSession, "/Encrypt"), "session: the copy blanks /Encrypt");
+  allClear = 0;
+  check(pdfc_decrypt_pdf_file(3, 16, 1, fk, sizeof fk,
+                              (const uint8_t *)inPath.data(), inPath.size(),
+                              (const uint8_t *)keyedOut.data(), keyedOut.size(),
+                              &allClear) == 0 &&
+            allClear == 1,
+        "session: the keyed pass writes its copy");
+  check(readFile(keyedOut) == viaSession,
+        "session: the two exits write the same document");
+  /* the life of a handle: one close, then a clean refusal, never a walk of
+     freed memory */
+  check(pdfc_session_close(sh) == 0, "session: the close answers 0");
+  check(pdfc_session_close(sh) == -3, "session: a second close answers -3");
+  check(pdfc_session_decrypt_file(sh, (const uint8_t *)inPath.data(),
+                                  inPath.size(),
+                                  (const uint8_t *)outPath.data(),
+                                  outPath.size(), &allClear) == -2,
+        "session: a closed handle answers -2 on a file");
+  check(pdfc_session_decrypt_stream(sh, 3, 0, payload.data(), payload.size(),
+                                    &outBuf, &outLen, &fallbackUsed) == -2,
+        "session: a closed handle answers -2 on a stream");
+  check(pdfc_session_close(0) == -3, "session: the handle 0 is unknown");
+  check(pdfc_session_close(sh2) == 0 && pdfc_session_close(oh) == 0,
+        "session: the two other sessions close");
+  smokeRemove(inPath);
+  smokeRemove(outPath);
+  smokeRemove(keyedOut);
+}
+
 }  // namespace
 
 int main() {
@@ -1147,6 +1368,7 @@ int main() {
   testIndirectLength();
   testObjStm();
   testFilePath();
+  testSession();
   if (failures != 0) {
     std::printf("%d smoke check(s) failed\n", failures);
     return 1;

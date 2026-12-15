@@ -31,8 +31,10 @@ void main() {
       .map((RegExpMatch m) => m.group(1)!)
       .toSet();
 
-  test('the header still publishes the 23 exports of the core', () {
-    expect(exported.length, 23, reason: 'a forgotten export is a dead lot');
+  test('the header still publishes the 27 exports of the core', () {
+    /* lot 411: the four exports of the session joined the 23 of the
+       lots 367-410 */
+    expect(exported.length, 27, reason: 'a forgotten export is a dead lot');
   });
 
   test('every export of the header resolves in the shared library', () {

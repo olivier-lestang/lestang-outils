@@ -827,3 +827,270 @@ typedef _PermsD = int Function(ffi.Pointer<ffi.Uint8>, int,
     return null;
   }
 }
+
+/* ---------------------------------------------------------------- */
+/*  Lot 411: the SESSION, the file key never in Dart.                */
+/*  Every export above hands the key BACK to this process ( the      */
+/*  check password answers it, the two passes take it ), so the heap */
+/*  of the Dart isolate carried the secret of the document for the   */
+/*  whole session. The four exports below keep it in the core: this  */
+/*  file hands a password and gets a handle, and the handle names a  */
+/*  key no Dart byte ever holds.                                     */
+/* ---------------------------------------------------------------- */
+
+/* uint64_t pdfc_session_open(scheme, r, lengthBytes, p, encryptMetadata,
+   u, uLen, o, oLen, ue, ueLen, oe, oeLen, id0, id0Len, pw, pwLen,
+   &userOk, &ownerOk) */
+typedef _SessOpenC = ffi.Uint64 Function(
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+typedef _SessOpenD = int Function(
+    int,
+    int,
+    int,
+    int,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+
+/* int pdfc_session_decrypt_file(h, inPath, inPathLen, outPath, outPathLen,
+   &allClear) */
+typedef _SessFileC = ffi.Int32 Function(
+    ffi.Uint64,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Int32>);
+/* lot 411: the handle is an int on the Dart side, like every native
+   integer of a ...D typedef ( the rule of the lot 374 at the head of this
+   file ): ffi.Uint64 only lives in the ...C signature */
+typedef _SessFileD = int Function(int, ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Int32>);
+
+/* int pdfc_session_decrypt_stream(h, obj, gen, raw, n, &outBuf, &outLen,
+   &fallbackUsed) */
+typedef _SessStreamC = ffi.Int32 Function(
+    ffi.Uint64,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>,
+    ffi.Pointer<ffi.Int32>);
+typedef _SessStreamD = int Function(
+    int,
+    int,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>,
+    ffi.Pointer<ffi.Int32>);
+
+/* int pdfc_session_close(h) */
+typedef _SessCloseC = ffi.Int32 Function(ffi.Uint64);
+typedef _SessCloseD = int Function(int);
+
+/// One session of the C++ core, seen from Dart: a handle and the three
+/// calls that use it. The key the handle names never crosses the
+/// boundary, so this object is a name and not a secret: a crash dump of
+/// the isolate carries an integer where the lots before carried the file
+/// key of the document.
+class CryptNativeSession {
+  CryptNativeSession._(this.handle, this._file, this._stream, this._close);
+
+  /// The handle of the core: 0 never reaches an instance, the open
+  /// answers null instead.
+  final int handle;
+
+  final ({bool wrote, bool allClear})? Function(
+      int handle, String inPath, String outPath) _file;
+  final Uint8List? Function(int handle, int obj, int gen, Uint8List raw)
+      _stream;
+  final int Function(int handle) _close;
+
+  bool _closed = false;
+
+  /// The file to file pass of the lot 405 with the key of this session:
+  /// null on a bad argument or an IO failure, [wrote] false on a refusal.
+  ({bool wrote, bool allClear})? decryptFile(String inPath, String outPath) {
+    if (_closed) return null;
+    return _file(handle, inPath, outPath);
+  }
+
+  /// One stream under the object key of algorithm 3.1, derived by the
+  /// core ( the /Contents of a signature ): null when the bytes refuse
+  /// ( the tag of an AES-GCM stream does not authenticate, the PKCS#7
+  /// padding is wrong ) or when the session is closed.
+  Uint8List? decryptStream(int obj, int gen, Uint8List raw) {
+    if (_closed) return null;
+    return _stream(handle, obj, gen, raw);
+  }
+
+  /// Releases the key of the core. Closing twice is a no-op of this side,
+  /// so the [finally] of a caller never has to know whether another path
+  /// already closed the session.
+  void close() {
+    if (_closed || handle == 0) return;
+    _closed = true;
+    _close(handle);
+  }
+}
+
+/// True when the four exports of the session resolve in this process: the
+/// render worker says so once at start, next to `crypt native: true`.
+bool nativeCryptSessionAvailable() {
+  try {
+    final lib = _coreLibrary();
+    return lib.providesSymbol('pdfc_session_open') &&
+        lib.providesSymbol('pdfc_session_decrypt_file') &&
+        lib.providesSymbol('pdfc_session_decrypt_stream') &&
+        lib.providesSymbol('pdfc_session_close');
+  } catch (_) {
+    /* the web target carries no library at all */
+    return false;
+  }
+}
+
+/// Resolves the four exports of the session and opens one: the password
+/// check of the lots 369-382 runs in the core, and the file key it derives
+/// stays there. Null when a symbol is absent ( the CI runner, the web
+/// target, a runner built by the lots before ), when the password opens
+/// nothing, or when the core refused the arguments: the caller then keeps
+/// its Dart twin, exactly like the other closures of this file.
+///
+/// [pw] is the bytes of the revision ( passwordBytesFor ), never the raw
+/// UTF-8 of a String: the core pads and truncates, it never re-encodes.
+CryptNativeSession? nativeCryptSessionOpen(
+    int scheme,
+    int r,
+    int lengthBytes,
+    int p,
+    bool encryptMetadata,
+    Uint8List u,
+    Uint8List o,
+    Uint8List ue,
+    Uint8List oe,
+    Uint8List id0,
+    Uint8List pw) {
+  try {
+    final lib = _coreLibrary();
+    final openCall =
+        lib.lookupFunction<_SessOpenC, _SessOpenD>('pdfc_session_open');
+    final fileCall = lib
+        .lookupFunction<_SessFileC, _SessFileD>('pdfc_session_decrypt_file');
+    final streamCall = lib.lookupFunction<_SessStreamC, _SessStreamD>(
+        'pdfc_session_decrypt_stream');
+    final closeCall =
+        lib.lookupFunction<_SessCloseC, _SessCloseD>('pdfc_session_close');
+    final secureFree =
+        lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    final bufs = _FfiBuffers();
+    try {
+      ffi.Pointer<ffi.Uint8> put(List<int> b) {
+        final q = bufs.bytes(b.length);
+        q.asTypedList(b.length).setAll(0, b);
+        return q;
+      }
+
+      final uP = put(u);
+      final oP = put(o);
+      final ueP = put(ue);
+      final oeP = put(oe);
+      final id0P = put(id0);
+      final pwP = put(pw);
+      final userP = bufs.outInt();
+      final ownerP = bufs.outInt();
+      final h = openCall(scheme, r, lengthBytes, p, encryptMetadata ? 1 : 0,
+          uP, u.length, oP, o.length, ueP, ue.length, oeP, oe.length, id0P,
+          id0.length, pwP, pw.length, userP, ownerP);
+      if (h == 0) return null;
+      return CryptNativeSession._(
+          h,
+          (int handle, String inPath, String outPath) {
+        final b = _FfiBuffers();
+        try {
+          /* the paths travel as UTF-8 bytes, the core converts them to
+             UTF-16 behind the boundary ( pdfcWidePath, lot 410 ) */
+          final inB = utf8.encode(inPath);
+          final outB = utf8.encode(outPath);
+          final inP = b.bytes(inB.length);
+          final outP = b.bytes(outB.length);
+          final clearP = b.outInt();
+          inP.asTypedList(inB.length).setAll(0, inB);
+          outP.asTypedList(outB.length).setAll(0, outB);
+          clearP.value = 0;
+          final rc = fileCall(
+              handle, inP, inB.length, outP, outB.length, clearP);
+          if (rc < 0) return null;
+          return (wrote: rc == 0, allClear: clearP.value != 0);
+        } finally {
+          b.free();
+        }
+      }, (int handle, int obj, int gen, Uint8List raw) {
+        final b = _FfiBuffers();
+        try {
+          final rawP = b.bytes(raw.length);
+          final outP = b.outBytes();
+          final lenP = b.outSize();
+          final fbP = b.outInt();
+          rawP.asTypedList(raw.length).setAll(0, raw);
+          outP.value = ffi.nullptr;
+          lenP.value = 0;
+          fbP.value = 0;
+          final rc = streamCall(handle, obj, gen, rawP, raw.length, outP,
+              lenP, fbP);
+          if (rc != 0) return null;
+          final p = outP.value;
+          final n = lenP.value;
+          if (p == ffi.nullptr) return null;
+          try {
+            return Uint8List.fromList(p.asTypedList(n));
+          } finally {
+            /* lot 390: a decrypted /Contents is a secret, the buffer
+               leaves zeroed */
+            secureFree(p.cast<ffi.Void>(), n);
+          }
+        } finally {
+          b.free();
+        }
+      }, (int handle) => closeCall(handle));
+    } finally {
+      bufs.free();
+    }
+  } catch (_) {
+    /* a missing symbol, a refused argument: the Dart twin answers */
+    return null;
+  }
+}

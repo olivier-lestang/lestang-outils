@@ -35,6 +35,9 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <map>
+#include <mutex>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -3733,4 +3736,168 @@ PDFC_EXPORT void pdfc_free_secure(void *p, size_t n) {
     pdfcZero(p, n);
     free(p);
   } catch (...) { return /* void: nothing to answer */; }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Lot 411: the session, the file key NEVER in Dart.                 */
+/*  The standard security handler derives the file key from the      */
+/*  password inside the core and KEEPS it there: the caller holds an */
+/*  opaque handle and never a key. The two uses the render worker had */
+/*  of a Dart-held key keep working without one Dart byte of it, the  */
+/*  file to file pass of the lot 405 and the /Contents of a signature */
+/*  of the lot 372, both routed through the handle.                   */
+/* ---------------------------------------------------------------- */
+
+namespace {
+
+/* One open document: the scheme of the walk, the flag of the metadata
+   and the file key. The key lives in a heap block the registry owns and
+   every path that frees the block zeroes it first. */
+struct PdfcSession {
+  int scheme;
+  int lengthBytes;
+  int encryptMetadata;
+  size_t fkLen;
+  uint8_t fk[32];
+};
+
+/* The registry. The handle is a COUNTER, never a pointer: a stale or
+   twice closed handle answers -3 instead of walking freed memory, and a
+   close that races an open cannot hand back a block a running call still
+   reads. Dart isolates are threads of ONE process and two render workers
+   open at the same time, so the map is guarded. */
+std::mutex gSessionLock;
+std::map<uint64_t, PdfcSession *> gSessions;
+uint64_t gSessionNext = 1;
+
+PdfcSession *pdfcSessionFind(uint64_t h) {
+  std::lock_guard<std::mutex> guard(gSessionLock);
+  std::map<uint64_t, PdfcSession *>::iterator it = gSessions.find(h);
+  return it == gSessions.end() ? nullptr : it->second;
+}
+
+}  // namespace
+
+/* Opens a session: the whole password check of pdfc_check_password, and
+   the file key it derives stays HERE. Answers 0 when the password opens
+   nothing, when the arguments are refused or when the allocation fails
+   ( the caller then keeps its Dart twin ), a non-zero handle otherwise.
+   *userOk / *ownerOk say which side opened, like the export of the
+   lot 369. The password buffer is never kept: it dies with the call. */
+PDFC_EXPORT uint64_t pdfc_session_open(
+    int scheme, int r, int lengthBytes, int32_t p, int encryptMetadata,
+    const uint8_t *u, size_t uLen, const uint8_t *o, size_t oLen,
+    const uint8_t *ue, size_t ueLen, const uint8_t *oe, size_t oeLen,
+    const uint8_t *id0, size_t id0Len, const uint8_t *pw, size_t pwLen,
+    int *userOk, int *ownerOk) {
+  try {
+    if (userOk) *userOk = 0;
+    if (ownerOk) *ownerOk = 0;
+    /* a scheme no walk decrypts would only carry a key nobody can use */
+    if (scheme < 1 || (scheme > 5 && scheme != 8)) return 0;
+    uint8_t fk[32];
+    PdfcScrub gFk(fk, sizeof fk);
+    size_t fkLen = 0;
+    int user = 0;
+    int owner = 0;
+    const int rc = pdfc_check_password(
+        scheme, r, lengthBytes, p, encryptMetadata, u, uLen, o, oLen, ue, ueLen,
+        oe, oeLen, id0, id0Len, pw, pwLen, &user, &owner, fk, &fkLen,
+        sizeof fk);
+    if (userOk) *userOk = user;
+    if (ownerOk) *ownerOk = owner;
+    if (rc < 0 || fkLen == 0 || fkLen > sizeof fk) return 0;
+    PdfcSession *s = new (std::nothrow) PdfcSession();
+    if (s == nullptr) return 0;
+    s->scheme = scheme;
+    s->lengthBytes = lengthBytes;
+    s->encryptMetadata = encryptMetadata;
+    s->fkLen = fkLen;
+    memcpy(s->fk, fk, fkLen);
+    uint64_t h = 0;
+    {
+      std::lock_guard<std::mutex> guard(gSessionLock);
+      h = gSessionNext++;
+      gSessions[h] = s;
+    }
+    return h;
+  } catch (...) { return 0; }
+}
+
+/* The file to file pass of the lot 405 with the key of the session: same
+   arguments, same answers ( 0 = the clear copy is written with *allClear
+   = 1, 1 = the pass refused the file and wrote nothing, -1 = the
+   arguments or the disk ), plus -2 for an unknown or closed handle. */
+PDFC_EXPORT int pdfc_session_decrypt_file(uint64_t h, const uint8_t *inPath,
+                                          size_t inPathLen,
+                                          const uint8_t *outPath,
+                                          size_t outPathLen, int *allClear) {
+  try {
+    if (!allClear) return -1;
+    *allClear = 0;
+    PdfcSession *s = pdfcSessionFind(h);
+    if (s == nullptr) return -2;
+    return pdfc_decrypt_pdf_file(s->scheme, s->lengthBytes, s->encryptMetadata,
+                                 s->fk, s->fkLen, inPath, inPathLen, outPath,
+                                 outPathLen, allClear);
+  } catch (...) { return -1; }
+}
+
+/* One stream with the object key of algorithm 3.1 derived from the key of
+   the session ( the /Contents of a signature, a test ): 0 = decrypted
+   into a malloc'd *outBuf the caller releases with pdfc_free, 1 = the
+   bytes refuse ( the tag of an AES-GCM stream does not authenticate, the
+   PKCS#7 padding is wrong ), -1 = a bad argument, -2 = an unknown or
+   closed handle. */
+PDFC_EXPORT int pdfc_session_decrypt_stream(uint64_t h, int32_t obj,
+                                            int32_t gen, const uint8_t *raw,
+                                            size_t n, uint8_t **outBuf,
+                                            size_t *outLen, int *fallbackUsed) {
+  try {
+    if (outBuf) *outBuf = nullptr;
+    if (outLen) *outLen = 0;
+    if (fallbackUsed) *fallbackUsed = 0;
+    if (!raw || !outBuf || !outLen) return -1;
+    PdfcSession *s = pdfcSessionFind(h);
+    if (s == nullptr) return -2;
+    std::vector<uint8_t> out;
+    const int ok = pdfcDecryptAuto(s->scheme, s->lengthBytes, s->fk, s->fkLen,
+                                   (long long)obj, (long long)gen, raw, n, out);
+    if (ok != 1) {
+      if (!out.empty()) pdfcZero(&out[0], out.size());
+      return 1;
+    }
+    uint8_t *buf = (uint8_t *)malloc(out.empty() ? 1 : out.size());
+    if (buf == nullptr) {
+      if (!out.empty()) pdfcZero(&out[0], out.size());
+      return -1;
+    }
+    if (!out.empty()) memcpy(buf, &out[0], out.size());
+    *outBuf = buf;
+    *outLen = out.size();
+    if (!out.empty()) pdfcZero(&out[0], out.size());
+    return 0;
+  } catch (...) { return -1; }
+}
+
+/* Releases a session: the key leaves zeroed. Answers 0, -3 for an unknown
+   or already closed handle ( closing twice is a bug of the caller that
+   never walks freed memory ). */
+PDFC_EXPORT int pdfc_session_close(uint64_t h) {
+  try {
+    PdfcSession *s = nullptr;
+    {
+      std::lock_guard<std::mutex> guard(gSessionLock);
+      std::map<uint64_t, PdfcSession *>::iterator it = gSessions.find(h);
+      if (it == gSessions.end()) return -3;
+      s = it->second;
+      gSessions.erase(it);
+    }
+    if (s != nullptr) {
+      pdfcZero(s->fk, sizeof s->fk);
+      pdfcZero(s, sizeof *s);
+      delete s;
+    }
+    return 0;
+  } catch (...) { return -1; }
 }
