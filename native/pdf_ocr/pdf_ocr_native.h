@@ -97,7 +97,9 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
    into chunks of bounded aspect. The segments answer their rect in
    the coordinates of the image, the rows of their own line for a
    crop the detector merged over two ( lot 427 ), the full height of
-   the crop for a single line. */
+   the crop for a single line. A gap twice the height of the line
+   separates two COLUMNS: every cell of a table row answers its own
+   frame ( lot 428 ). */
 PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
                                int cx, int cy, int cw, int ch,
                                PdfoBox* segs, int cap);
