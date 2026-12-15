@@ -38,6 +38,11 @@ class MarksStore {
   final List<_MarkOp> _redo = [];
   int _selected = -1;
 
+  /* lot 419: the counter of the uids: every mark that seats in
+     the store walks out of here with its own anchor, the thread
+     of an object finds it again whatever the edits did. */
+  int _uidSeq = 0;
+
   /* lot 332: every op the store lands tells the screen, the
      unified history of the document pushes one step per op (
      one gesture, one paste, one edit ). The walks of the store
@@ -74,7 +79,7 @@ class MarksStore {
   /// annotations a third party wrote keep their metadata, nothing
   /// counts as a fresh edit, the selection stays empty ).
   void seedImported(List<PdfMarkModel> ms, List<int> nums) {
-    _marks.addAll(ms);
+    _marks.addAll([for (final m in ms) m.withUid(++_uidSeq)]);
     importedNums.addAll(nums);
     _selected = -1;
   }
@@ -309,6 +314,7 @@ class MarksStore {
     _marks.add(PdfMarkModel(
       type: m.type,
       page: m.page,
+      uid: ++_uidSeq,
       x: m.x,
       y: m.y,
       w: m.w,
@@ -459,6 +465,7 @@ class MarksStore {
     _marks[_selected] = PdfMarkModel(
       type: m.type,
       page: m.page,
+      uid: m.uid,
       x: x,
       y: y,
       w: w,
@@ -509,6 +516,7 @@ class MarksStore {
       align: m.align,
       lineSpacing: m.lineSpacing,
       fillColor: m.fillColor,
+      uid: m.uid,
       rotation: rot,
       runs: m.runs,
       author: m.author,
@@ -533,6 +541,7 @@ class MarksStore {
       w: m.w,
       h: m.h,
       points: m.points,
+      uid: m.uid,
       text: m.text,
       color: m.color,
       fontSize: m.fontSize,
@@ -582,6 +591,7 @@ class MarksStore {
     _marks[_selected] = PdfMarkModel(
       type: m.type,
       page: m.page,
+      uid: m.uid,
       x: m.x,
       y: m.y,
       w: m.w,
@@ -627,6 +637,7 @@ class MarksStore {
     _marks[_selected] = PdfMarkModel(
       type: m.type,
       page: m.page,
+      uid: m.uid,
       x: m.x,
       y: m.y,
       w: m.w,
@@ -753,6 +764,7 @@ class MarksStore {
   static PdfMarkModel _copyOnPage(PdfMarkModel mk, int page) => PdfMarkModel(
         type: mk.type,
         page: page,
+        uid: mk.uid,
         x: mk.x,
         y: mk.y,
         w: mk.w,

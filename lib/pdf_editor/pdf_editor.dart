@@ -17,6 +17,7 @@ export 'ui/ribbon/ribbon_model.dart';
 export 'ui/titlebar/pdf_titlebar.dart';
 export 'ui/statusbar/pdf_statusbar.dart';
 export 'model/marks_store.dart';
+export 'model/comment_threads.dart';
 export 'model/pages_store.dart';
 export 'io/export_tasks.dart';
 export 'ui/rail/bookmarks_panel.dart';
