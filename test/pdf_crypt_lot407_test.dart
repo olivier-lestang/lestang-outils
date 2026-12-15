@@ -42,42 +42,43 @@ EncryptInfo info(CryptScheme scheme, int lengthBytes, {bool meta = true}) =>
       scheme: scheme,
     );
 
+/* AESV3 ( R5/R6 ): the file key IS the object key, IV at the head of the
+   stream, PKCS#7 at its end. 80 bytes: 16 of IV + 64 of ciphertext */
+const _fkV3 = '000102030405060708090a0b0c0d0e0f'
+    '101112131415161718191a1b1c1d1e1f';
+const _streamV3 = 'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
+    '385943a36d4b3eab0c37ad18f684f62b6f4f9a67795831b2ac4876e1057da61f'
+    '3aee7bd8d33a9a58a085cdbf3bcbba5517fd6a3367d32b61e48b22d51658800a';
+const _plainV3 = 'Hello PDF stream, this is a secret page content!';
+
+/* the trailer of every fixture: /Size 13, object 12 holds the integer the
+   /Length reference names */
+const _tail = '\nendstream\nendobj\n'
+    '12 0 obj\n80\nendobj\n'
+    'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
+    '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
+    'startxref\n999\n%%EOF\n';
+
+String _head(String length) => '%PDF-1.7\n'
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+    '3 0 obj\n<< /Type /Page /Producer (indirect) /Length $length >>\n'
+    'stream\n';
+
+Uint8List _build(String length, {String body = _tail}) => Uint8List.fromList([
+      ...latin1.encode(_head(length)),
+      ...h(_streamV3),
+      ...latin1.encode(body),
+    ]);
+
 void main() {
-  /* AESV3 ( R5/R6 ): the file key IS the object key, IV at the head of the
-     stream, PKCS#7 at its end. 80 bytes: 16 of IV + 64 of ciphertext */
-  const fkV3 = '000102030405060708090a0b0c0d0e0f'
-      '101112131415161718191a1b1c1d1e1f';
-  const streamV3 =
-      'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
-      '385943a36d4b3eab0c37ad18f684f62b6f4f9a67795831b2ac4876e1057da61f'
-      '3aee7bd8d33a9a58a085cdbf3bcbba5517fd6a3367d32b61e48b22d51658800a';
-  const plainV3 = 'Hello PDF stream, this is a secret page content!';
-
-  String head(String length) => '%PDF-1.7\n'
-      '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
-      '3 0 obj\n<< /Type /Page /Producer (indirect) /Length $length >>\n'
-      'stream\n';
-  /* object 12 holds the integer the reference names */
-  const tail = '\nendstream\nendobj\n'
-      '12 0 obj\n80\nendobj\n'
-      'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
-      '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
-      'startxref\n999\n%%EOF\n';
-
-  Uint8List build(String length, {String body = tail}) => Uint8List.fromList([
-        ...latin1.encode(head(length)),
-        ...h(streamV3),
-        ...latin1.encode(body),
-      ]);
-
   test('lot 407: /Length 12 0 R is resolved and becomes a direct number',
       () {
-    final pdf = build('12 0 R');
-    final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
+    final pdf = _build('12 0 R');
+    final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
     expect(r.allStreamsClear, isTrue);
     final out = latin1.decode(r.bytes);
     /* the stream IS decrypted */
-    expect(out.contains(plainV3), isTrue);
+    expect(out.contains(_plainV3), isTrue);
     /* the reference is gone, and the token kept its 6 characters: the
        four spared characters pad with spaces after the two digits */
     expect(out.contains('12 0 R'), isFalse);
@@ -100,8 +101,8 @@ void main() {
   });
 
   test('lot 407: a reference the file does not hold keeps the veto', () {
-    final pdf = build('99 0 R');
-    final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
+    final pdf = _build('99 0 R');
+    final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
     expect(r.allStreamsClear, isFalse);
     /* all or nothing: the ORIGINAL bytes come back, /Encrypt and all */
     expect(latin1.decode(r.bytes), latin1.decode(pdf));
@@ -118,19 +119,19 @@ void main() {
         'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
         '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
         'startxref\n999\n%%EOF\n';
-    final pdf = build('12 0 R', body: body);
-    final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
+    final pdf = _build('12 0 R', body: body);
+    final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
     expect(r.allStreamsClear, isTrue);
     final out = latin1.decode(r.bytes);
-    expect(out.contains(plainV3), isTrue);
+    expect(out.contains(_plainV3), isTrue);
     expect(RegExp(r'/Length 64 {5}>>').hasMatch(out), isTrue);
   });
 
   test('lot 407: the public entry point answers what the twin answers', () {
-    final pdf = build('12 0 R');
+    final pdf = _build('12 0 R');
     final e = info(CryptScheme.aes256R6, 32);
-    final twin = decryptPdfBytesDart(e, h(fkV3), pdf);
-    final entry = decryptPdfBytes(e, h(fkV3), pdf);
+    final twin = decryptPdfBytesDart(e, h(_fkV3), pdf);
+    final entry = decryptPdfBytes(e, h(_fkV3), pdf);
     expect(entry.allStreamsClear, twin.allStreamsClear);
     expect(latin1.decode(entry.bytes), latin1.decode(twin.bytes));
   });

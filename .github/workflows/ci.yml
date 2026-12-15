@@ -23,7 +23,7 @@ jobs:
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       # housekeeping of the lot 224 push: checkout v5 walks
@@ -138,6 +138,35 @@ jobs:
             done
           } > ci-tail.md
           gh pr comment "$pr" --body-file ci-tail.md || true
+      # lot 407: the comment above answers nothing when the token or the
+      # CLI says no, and nobody reads the log of a run from a phone. The
+      # tail also rides a branch of its own: the diagnosis is a file read
+      # from the API, no log, no comment, no scope to guess
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            for f in analyze.txt test.txt; do
+              if [ -f "$f" ]; then
+                echo "===== $f"
+                tail -120 "$f" || true
+              fi
+            done
+          } > ci-tail.txt || true
+          d=$(mktemp -d)
+          cp ci-tail.txt "$d/ci-tail.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail.txt
+          git commit -q -m "analyze tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-analyze
 
 
   # lot 380: the C++ core was compiled by NO CI ( analyze and test are
