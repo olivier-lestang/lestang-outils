@@ -153,6 +153,12 @@ ffi.DynamicLibrary _coreLibrary() {
   return _coreOverride = ffi.DynamicLibrary.open(path);
 }
 
+/// The library the core resolves in: the one the CI attaches ( PDFC_LIB )
+/// or the process of the app. A test that binds an export itself walks
+/// through it too, otherwise its own lookup answers null on the runner
+/// while the binding above already resolved.
+ffi.DynamicLibrary cryptCoreLibrary() => _coreLibrary();
+
 CryptPrimitives? nativeCryptPrimitives() {
   try {
     final lib = _coreLibrary();
