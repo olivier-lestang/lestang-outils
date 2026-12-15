@@ -1343,6 +1343,392 @@ int pdfcDecryptAuto(int scheme, int lengthBytes, const uint8_t *fk,
   return ok;
 }
 
+/* ---------------------------------------------------------------- */
+/*  Lot 409: the inflate and the /ObjStm reader of the pass.           */
+/*  A compressed object lives inside an object stream: the fresh       */
+/*  table has to name the stream and the index of the object, and the  */
+/*  walk only knows them once the /ObjStm decodes, which is Flate.     */
+/* ---------------------------------------------------------------- */
+
+/* A little endian bit reader over a deflate stream ( the format packs
+   its codes starting at the low bit of each byte ). */
+struct PdfcBits {
+  const uint8_t *p;
+  size_t n;
+  size_t pos;
+  uint32_t buf;
+  int cnt;
+  bool bad;
+};
+
+/* The low [need] bits of the stream, LSB first. [bad] says the input
+   ran out: the caller then refuses the whole inflate ( a truncated
+   stream must never answer half a document ). */
+static uint32_t pdfcTake(PdfcBits &b, int need) {
+  while (b.cnt < need) {
+    if (b.pos >= b.n) {
+      b.bad = true;
+      return 0;
+    }
+    b.buf |= (uint32_t)b.p[b.pos++] << b.cnt;
+    b.cnt += 8;
+  }
+  const uint32_t v = b.buf & ((1u << need) - 1u);
+  b.buf >>= need;
+  b.cnt -= need;
+  return v;
+}
+
+/* The canonical Huffman table of one block: how many codes of each
+   length, then the symbols in code order ( RFC 1951 3.2.2 ). */
+struct PdfcHuffman {
+  uint16_t count[16];
+  uint16_t sym[288];
+};
+
+static bool pdfcHuffmanBuild(PdfcHuffman &h, const uint8_t *len, int n) {
+  for (int i = 0; i < 16; i++) h.count[i] = 0;
+  for (int i = 0; i < n; i++) {
+    /* a length of 16 or more is not a deflate code, and the count
+       array has sixteen entries: refuse before it writes outside */
+    if (len[i] > 15) return false;
+    h.count[len[i]]++;
+  }
+  if (h.count[0] == n) return true; /* no code at all ( empty table ) */
+  int left = 1;
+  for (int i = 1; i < 16; i++) {
+    left <<= 1;
+    left -= (int)h.count[i];
+    if (left < 0) return false; /* over subscribed, the stream lies */
+  }
+  uint16_t offs[16];
+  offs[1] = 0;
+  for (int i = 1; i < 15; i++) {
+    offs[i + 1] = (uint16_t)(offs[i] + h.count[i]);
+  }
+  for (int i = 0; i < n; i++) {
+    if (len[i] != 0) h.sym[offs[len[i]]++] = (uint16_t)i;
+  }
+  return true;
+}
+
+/* The symbol [b] reads with the table [h], -1 when no code of the
+   table matches ( a corrupt block ). */
+static int pdfcHuffmanDecode(PdfcBits &b, const PdfcHuffman &h) {
+  int code = 0;
+  int first = 0;
+  int index = 0;
+  for (int len = 1; len < 16; len++) {
+    code |= (int)pdfcTake(b, 1);
+    if (b.bad) return -1;
+    const int count = (int)h.count[len];
+    if (code - first < count) return (int)h.sym[index + (code - first)];
+    index += count;
+    first = (first + count) << 1;
+    code <<= 1;
+  }
+  return -1;
+}
+
+/* the length and distance codes of RFC 1951 3.2.5 */
+static const uint16_t pdfcLenBase[29] = {
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51,
+    59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+static const uint8_t pdfcLenExtra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1,
+                                         1, 2, 2, 2, 2, 3, 3, 3, 3, 4,
+                                         4, 4, 4, 5, 5, 5, 5, 0};
+static const uint16_t pdfcDistBase[30] = {
+    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385,
+    513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385,
+    24577};
+static const uint8_t pdfcDistExtra[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4,
+                                          4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9,
+                                          10, 10, 11, 11, 12, 12, 13, 13};
+
+/* the lengths of the fixed Huffman block, RFC 1951 3.2.6 */
+static void pdfcFixedLengths(uint8_t *lens) {
+  int i = 0;
+  for (; i < 144; i++) lens[i] = 8;
+  for (; i < 256; i++) lens[i] = 9;
+  for (; i < 280; i++) lens[i] = 7;
+  for (; i < 288; i++) lens[i] = 8;
+  for (i = 0; i < 30; i++) lens[i + 288] = 5;
+}
+
+/* The clear bytes of a raw deflate stream ( RFC 1951: stored, fixed and
+   dynamic blocks, the 32 KiB sliding window ). [cap] bounds the output:
+   a stream that inflates past it is refused, not truncated. Answers
+   false on anything it cannot read exactly, the caller vetoes. */
+static bool pdfcInflateRaw(const uint8_t *in, size_t n, std::string &out,
+                           size_t cap) {
+  out.clear();
+  PdfcBits b;
+  b.p = in;
+  b.n = n;
+  b.pos = 0;
+  b.buf = 0;
+  b.cnt = 0;
+  b.bad = false;
+  int last = 0;
+  while (!last) {
+    last = (int)pdfcTake(b, 1);
+    const int type = (int)pdfcTake(b, 2);
+    if (b.bad) return false;
+    if (type == 0) {
+      /* stored: the rest of the current byte is skipped, then the
+         length, its complement, and the bytes as they lie */
+      b.buf = 0;
+      b.cnt = 0;
+      if (b.pos + 4 > b.n) return false;
+      const unsigned blen =
+          (unsigned)b.p[b.pos] | ((unsigned)b.p[b.pos + 1] << 8);
+      const unsigned blen2 =
+          (unsigned)b.p[b.pos + 2] | ((unsigned)b.p[b.pos + 3] << 8);
+      b.pos += 4;
+      if ((blen ^ 0xFFFFu) != blen2) return false;
+      if (b.pos + blen > b.n) return false;
+      if (out.size() + blen > cap) return false;
+      out.append((const char *)b.p + b.pos, blen);
+      b.pos += blen;
+      continue;
+    }
+    if (type == 3) return false; /* reserved, a stream that lies */
+    PdfcHuffman lit;
+    PdfcHuffman dist;
+    uint8_t lens[320];
+    if (type == 1) {
+      pdfcFixedLengths(lens);
+      if (!pdfcHuffmanBuild(lit, lens, 288)) return false;
+      if (!pdfcHuffmanBuild(dist, lens + 288, 30)) return false;
+    } else {
+      const int nlen = (int)pdfcTake(b, 5) + 257;
+      const int ndist = (int)pdfcTake(b, 5) + 1;
+      const int ncode = (int)pdfcTake(b, 4) + 4;
+      if (b.bad) return false;
+      if (nlen > 286 || ndist > 30) return false;
+      static const uint8_t order[19] = {16, 17, 18, 0, 8,  7, 9,  6, 10, 5,
+                                        11, 4,  12, 3, 13, 2, 14, 1, 15};
+      uint8_t clen[19];
+      for (int i = 0; i < 19; i++) clen[i] = 0;
+      for (int i = 0; i < ncode; i++) clen[order[i]] = (uint8_t)pdfcTake(b, 3);
+      if (b.bad) return false;
+      PdfcHuffman ch;
+      if (!pdfcHuffmanBuild(ch, clen, 19)) return false;
+      int i = 0;
+      const int total = nlen + ndist;
+      while (i < total) {
+        const int sym = pdfcHuffmanDecode(b, ch);
+        if (sym < 0) return false;
+        if (sym < 16) {
+          lens[i++] = (uint8_t)sym;
+          continue;
+        }
+        int rep = 0;
+        uint8_t val = 0;
+        if (sym == 16) {
+          if (i == 0) return false; /* nothing to repeat */
+          val = lens[i - 1];
+          rep = 3 + (int)pdfcTake(b, 2);
+        } else if (sym == 17) {
+          rep = 3 + (int)pdfcTake(b, 3);
+        } else {
+          rep = 11 + (int)pdfcTake(b, 7);
+        }
+        if (b.bad) return false;
+        if (i + rep > total) return false;
+        while (rep-- > 0) lens[i++] = val;
+      }
+      if (lens[256] == 0) return false; /* no end of block code */
+      if (!pdfcHuffmanBuild(lit, lens, nlen)) return false;
+      if (!pdfcHuffmanBuild(dist, lens + nlen, ndist)) return false;
+    }
+    /* the symbols of the block: literal bytes, then a match of
+       [length] bytes taken [d] bytes back in the output itself */
+    while (true) {
+      const int sym = pdfcHuffmanDecode(b, lit);
+      if (sym < 0) return false;
+      if (sym < 256) {
+        if (out.size() + 1 > cap) return false;
+        out.push_back((char)(unsigned char)sym);
+        continue;
+      }
+      if (sym == 256) break;
+      const int li = sym - 257;
+      if (li >= 29) return false;
+      int len = (int)pdfcLenBase[li];
+      const int lex = (int)pdfcLenExtra[li];
+      if (lex != 0) len += (int)pdfcTake(b, lex);
+      const int ds = pdfcHuffmanDecode(b, dist);
+      if (ds < 0 || ds >= 30) return false;
+      int d = (int)pdfcDistBase[ds];
+      const int dex = (int)pdfcDistExtra[ds];
+      if (dex != 0) d += (int)pdfcTake(b, dex);
+      if (b.bad) return false;
+      if ((size_t)d > out.size()) return false; /* before the start */
+      if (out.size() + (size_t)len > cap) return false;
+      for (int k = 0; k < len; k++) {
+        /* the byte is copied OUT of the buffer first: push_back of a
+           reference into the very string may reallocate it */
+        const char ch = out[out.size() - (size_t)d];
+        out.push_back(ch);
+      }
+    }
+  }
+  if (b.bad) return false;
+  return true;
+}
+
+/* A /FlateDecode stream of a PDF is the zlib data format ( RFC 1950 ):
+   two header bytes, the deflate blocks, then the Adler-32 of the clear
+   bytes. Some producers write the raw deflate instead: the header is
+   recognised and skipped when it is there. The checksum is NOT
+   verified: a wrong Adler costs nothing here, the pass vetoes on what
+   it cannot decode, never on the honesty of a checksum. */
+static bool pdfcInflate(const uint8_t *in, size_t n, std::string &out,
+                        size_t cap) {
+  size_t start = 0;
+  if (n >= 2) {
+    const unsigned b0 = in[0];
+    const unsigned b1 = in[1];
+    if ((b0 & 0x0Fu) == 8u && (((b0 << 8) | b1) % 31u) == 0u) start = 2;
+  }
+  return pdfcInflateRaw(in + start, n - start, out, cap);
+}
+
+/* The position of the whole name [key] in [s] ( '/N' must not match
+   '/Name' ), or npos. */
+static size_t pdfcWholeName(const std::string &s, const std::string &key) {
+  size_t p = 0;
+  while ((p = s.find(key, p)) != std::string::npos) {
+    if (pdfcNameEndsIn(s, s.size(), p + key.size())) return p;
+    p += key.size();
+  }
+  return std::string::npos;
+}
+
+/* The value of the LAST direct integer after [key] in [s] ( a decoy may
+   come first, like every other scan of this file ). */
+static bool pdfcLastIntAfter(const std::string &s, const std::string &key,
+                             long long &out) {
+  bool found = false;
+  size_t p = 0;
+  while (p < s.size()) {
+    const size_t hit = s.find(key, p);
+    if (hit == std::string::npos) break;
+    p = hit + key.size();
+    if (!pdfcNameEndsIn(s, s.size(), p)) continue;
+    size_t q = p;
+    while (q < s.size() && pdfcIsWs((uint8_t)s[q])) q++;
+    const size_t ds = q;
+    while (q < s.size() && pdfcIsDig((uint8_t)s[q])) q++;
+    if (q == ds) continue;
+    out = pdfcAtollRange(s, ds, q - ds);
+    found = true;
+  }
+  return found;
+}
+
+/* Is the stream of the header window [w] an /ObjStm? The PAIR of names
+   (/Type /ObjStm), never the bare word: a /Producer string that spells
+   '/ObjStm' would make the pass read a stream that is not one. */
+static bool pdfcHeaderIsObjStm(const std::string &w) {
+  size_t p = 0;
+  while (p < w.size()) {
+    const size_t hit = w.find("/Type", p);
+    if (hit == std::string::npos) return false;
+    p = hit + 5;
+    if (!pdfcNameEndsIn(w, w.size(), p)) continue;
+    size_t q = p;
+    while (q < w.size() && pdfcIsWs((uint8_t)w[q])) q++;
+    if (q < w.size() && w[q] == '/' && q + 7 <= w.size() &&
+        w.compare(q, 7, "/ObjStm") == 0 &&
+        pdfcNameEndsIn(w, w.size(), q + 7))
+      return true;
+  }
+  return false;
+}
+
+/* The filter chain of an /ObjStm: Flate ( [flate] true ) or no filter
+   at all ( false ). Anything else, a second filter of the array or a
+   /DecodeParms ( a predictor, which the xref streams carry and the
+   object streams do not ) is refused: the caller vetoes the pass
+   instead of reading garbage as object numbers. */
+static bool pdfcObjStmFilter(const std::string &w, bool &flate) {
+  flate = false;
+  const size_t f = pdfcWholeName(w, "/Filter");
+  const bool params = pdfcWholeName(w, "/DecodeParms") != std::string::npos;
+  if (f == std::string::npos) return !params;
+  if (params) return false;
+  size_t q = f + 7;
+  while (q < w.size() && pdfcIsWs((uint8_t)w[q])) q++;
+  bool bracketed = false;
+  if (q < w.size() && w[q] == '[') {
+    bracketed = true;
+    q++;
+    while (q < w.size() && pdfcIsWs((uint8_t)w[q])) q++;
+  }
+  if (q + 12 > w.size() || w.compare(q, 12, "/FlateDecode") != 0) return false;
+  q += 12;
+  while (q < w.size() && pdfcIsWs((uint8_t)w[q])) q++;
+  if (bracketed) {
+    if (q >= w.size() || w[q] != ']') return false;
+    q++;
+    while (q < w.size() && pdfcIsWs((uint8_t)w[q])) q++;
+    if (q < w.size() && w[q] == '/') return false; /* a second filter */
+  }
+  flate = true;
+  return true;
+}
+
+/* The objects an /ObjStm carries, added to [comp] as
+   number -> ( number of the stream, index in the stream ). The decoded
+   data is '/N' pairs 'num offset' up to /First, then the objects; the
+   offsets are relative to /First, and the /Crypt layer runs BEFORE
+   Flate, so they describe the plaintext layout exactly. Answers false
+   on anything it cannot read: the caller vetoes the pass instead of
+   writing a table whose row points nowhere. */
+static bool pdfcCollectObjStm(
+    const std::string &w, long long objNum, const uint8_t *dec,
+    size_t decLen, std::map<long long, std::pair<long long, long long>> &comp) {
+  bool flate = false;
+  if (!pdfcObjStmFilter(w, flate)) return false;
+  long long n = 0;
+  long long first = 0;
+  if (!pdfcLastIntAfter(w, "/N", n)) return false;
+  if (!pdfcLastIntAfter(w, "/First", first)) return false;
+  if (n < 0 || n > 2000000) return false;
+  if (first < 0) return false;
+  std::string plain;
+  if (flate) {
+    /* the decoded objects are smaller than the file: the stream plus a
+       megabyte of slack is the bound of one that inflates sanely */
+    const size_t cap = decLen + (size_t)(1u << 20);
+    if (!pdfcInflate(dec, decLen, plain, cap)) return false;
+  } else {
+    plain.assign((const char *)dec, decLen);
+  }
+  if ((size_t)first > plain.size()) return false;
+  const size_t head = (size_t)first;
+  size_t p = 0;
+  for (long long i = 0; i < n; i++) {
+    while (p < head && pdfcIsWs((uint8_t)plain[p])) p++;
+    const size_t ds = p;
+    while (p < head && pdfcIsDig((uint8_t)plain[p])) p++;
+    if (p == ds) return false;
+    const long long num = pdfcAtollRange(plain, ds, p - ds);
+    while (p < head && pdfcIsWs((uint8_t)plain[p])) p++;
+    const size_t os = p;
+    while (p < head && pdfcIsDig((uint8_t)plain[p])) p++;
+    if (p == os) return false;
+    const long long off = pdfcAtollRange(plain, os, p - os);
+    if (num < 1) return false;
+    if (off < 0 || (size_t)off >= plain.size() - head) return false;
+    if (comp.find(num) != comp.end()) return false; /* two streams claim it */
+    comp[num] = {objNum, i};
+  }
+  return true;
+}
+
 struct PdfcRep {
   size_t a;
   size_t end;
@@ -1467,23 +1853,26 @@ static size_t pdfcFindOutside(
   }
 }
 
-/* Appends the incremental update: a fresh classic xref table over
-   0..Size-1 with the recalculated offsets ( and the real generation
-   of each object ), a trailer without /Encrypt but WITH the /Info
-   of the last revision, a new startxref and %%EOF. Answers false
-   when the /Size is absurd ( the table would eat 20 bytes per entry
-   ): the caller then vetoes the pass, the reader retries with the
-   password. */
-bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
-                         const std::vector<PdfcRep> &reps,
-                         const std::vector<std::pair<size_t, size_t>> &regs) {
-  std::string root, sizeS, id, prev, xrefStm, info;
-  /* lot 372: every structural scan skips the stream contents */
+/* lot 409: the trailer keys of the last revision, read once for the two
+   emitters of the pass ( the classic table and the xref stream that
+   carries the compressed objects ). Every structural scan skips the
+   stream contents [regs]: a binary stream can spell '/Root' by chance. */
+struct PdfcTrailerKeys {
+  std::string root;
+  std::string size;
+  std::string info;
+  std::string id;
+  std::string prev;
+  std::string xrefStm;
+};
+
+static bool pdfcTrailerKeys(const std::string &raw,
+                            const std::vector<std::pair<size_t, size_t>> &regs,
+                            PdfcTrailerKeys &k) {
   auto scanRef = [&](const std::string &needle, std::string &outVal) {
     size_t p = 0;
     bool found = false;
-    while ((p = pdfcFindOutside(raw, needle, p, regs)) !=
-           std::string::npos) {
+    while ((p = pdfcFindOutside(raw, needle, p, regs)) != std::string::npos) {
       size_t q = p + needle.size();
       while (q < raw.size() && pdfcIsWs((uint8_t)raw[q])) q++;
       size_t d1 = q;
@@ -1509,8 +1898,7 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
   auto scanNum = [&](const std::string &needle, std::string &outVal) {
     size_t p = 0;
     bool found = false;
-    while ((p = pdfcFindOutside(raw, needle, p, regs)) !=
-           std::string::npos) {
+    while ((p = pdfcFindOutside(raw, needle, p, regs)) != std::string::npos) {
       size_t q = p + needle.size();
       while (q < raw.size() && pdfcIsWs((uint8_t)raw[q])) q++;
       size_t d = q;
@@ -1523,11 +1911,11 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
     }
     return found;
   };
-  scanRef("/Root", root);
-  scanNum("/Size", sizeS);
-  scanRef("/Info", info);
-  scanNum("startxref", prev);
-  scanNum("/XRefStm", xrefStm);
+  scanRef("/Root", k.root);
+  scanNum("/Size", k.size);
+  scanRef("/Info", k.info);
+  scanNum("startxref", k.prev);
+  scanNum("/XRefStm", k.xrefStm);
   {
     size_t p = 0;
     while ((p = pdfcFindOutside(raw, "/ID", p, regs)) != std::string::npos) {
@@ -1536,60 +1924,83 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
       /* lot 368: the /ID rides as hex strings [<..> <..>] or as
          literal strings (..)(..); lot 372: a literal string parses
          its escapes and nesting, a bare find(')') truncated an
-         escaped '\)' */
+         escaped '\\)' */
       if (q < raw.size() && (raw[q] == '[' || raw[q] == '(')) {
         char open = raw[q];
-        size_t c1 = open == '['
-            ? raw.find(']', q + 1)
-            : pdfcLitStringEnd(raw, q);
+        size_t c1 =
+            open == '[' ? raw.find(']', q + 1) : pdfcLitStringEnd(raw, q);
         if (c1 != std::string::npos) {
           size_t r = c1 + 1;
           while (r < raw.size() && pdfcIsWs((uint8_t)raw[r])) r++;
           if (r < raw.size() && raw[r] == open) {
-            size_t c2 = open == '['
-                ? raw.find(']', r + 1)
-                : pdfcLitStringEnd(raw, r);
-            if (c2 != std::string::npos) id = raw.substr(q, c2 + 1 - q);
+            size_t c2 =
+                open == '[' ? raw.find(']', r + 1) : pdfcLitStringEnd(raw, r);
+            if (c2 != std::string::npos) k.id = raw.substr(q, c2 + 1 - q);
           }
         }
       }
       p += 3;
     }
   }
-  if (root.empty() || sizeS.empty()) return false;
-  /* lot 379: strtoll, not atol: long is 32 bits on Windows and a huge
-     /Size clamped to 2 GiB there */
-  long long size64 = pdfcAtoll(sizeS);
-  /* lot 372: an absurd /Size would write 20 bytes per entry; past 2M
-     entries the pass vetoes itself, the reader retries with the
-     password. lot 375: a /Size of 0 would append a degenerate xref ( the entry loop never runs ), veto it too */
-  if (size64 < 1 || size64 > 2000000) return false;
-  long long size = size64;
-  auto inStream = [&](size_t i) { return pdfcInRegions(i, regs); };
+  return !k.root.empty() && !k.size.empty();
+}
+
+/* lot 409: what both emitters of the pass need from the document: the
+   real /Size, the objects the scan found ( with their offset and their
+   generation ) and the cumulative deltas of the replacements. Read
+   once, shared by the classic table and the xref stream. */
+struct PdfcTablePlan {
+  long long size;
   std::map<long long, std::pair<size_t, long long>> objOld;
+  std::vector<size_t> repStarts;
+  std::vector<long long> repCum;
+  /* lot 391: the sum of the deltas of the streams that begin before
+     [x], by bisection over the sorted starts of the walk */
+  long long deltaBefore(size_t x) const {
+    const size_t i = (size_t)(std::lower_bound(repStarts.begin(),
+                                               repStarts.end(), x) -
+                              repStarts.begin());
+    return repCum[i];
+  }
+};
+
+static bool pdfcTablePlan(const std::string &raw, const std::string &sizeS,
+                          const std::vector<PdfcRep> &reps,
+                          const std::vector<std::pair<size_t, size_t>> &regs,
+                          PdfcTablePlan &p) {
+  /* lot 379: strtoll, not atol: long is 32 bits on Windows and a huge
+     /Size clamped to 2 GiB there.
+     lot 372: an absurd /Size would write 20 bytes per entry; past 2M
+     entries the pass vetoes itself, the reader retries with the
+     password. lot 375: a /Size of 0 would append a degenerate xref ( the
+     entry loop never runs ), veto it too */
+  const long long size64 = pdfcAtoll(sizeS);
+  if (size64 < 1 || size64 > 2000000) return false;
+  p.size = size64;
   for (size_t i = 0; i + 3 <= raw.size(); i++) {
     PdfcObjHeader h;
     if (!pdfcMatchObjHeader(raw, i, raw.size(), &h)) continue;
-    if (inStream(h.start)) continue;
-    bool before = h.start == 0 || pdfcIsWs((uint8_t)raw[h.start - 1]) ||
-                  raw[h.start - 1] == 62;
+    if (pdfcInRegions(h.start, regs)) continue;
+    const bool before = h.start == 0 || pdfcIsWs((uint8_t)raw[h.start - 1]) ||
+                        raw[h.start - 1] == 62;
     if (!before) continue;
-    objOld[h.num] = {h.start, h.gen}; /* the LAST header wins */
+    p.objOld[h.num] = {h.start, h.gen}; /* the LAST header wins */
   }
-  /* lot 390: the fresh table writes a FREE row for every object number it
-     did not find, and the new section wins over /Prev: an object the scan
-     missed ( a header the token rules reject, a region it skips ) would be
-     DELETED from the copy instead of kept. The veto of the first draft
-     compared the /Size declared and the objects found, and it refused
-     every file whose /Size overstates the objects, which is the common
-     case ( the fixtures of the suite declare twelve objects for two ). A
-     ratio cannot tell a missed object from a number that is legitimately
-     free, so the pass only refuses when the scan found NOTHING at all; the
-     limit stays: a file whose headers all escape the token rules answers a
-     copy with free rows. */
+  /* lot 390: the fresh table writes a FREE row for every object number
+     it did not find, and the new section wins over /Prev: an object the
+     scan missed ( a header the token rules reject, a region it skips )
+     would be DELETED from the copy instead of kept. The veto of the
+     first draft compared the /Size declared and the objects found, and
+     it refused every file whose /Size overstates the objects, which is
+     the common case ( the fixtures of the suite declare twelve objects
+     for two ). A ratio cannot tell a missed object from a number that
+     is legitimately free, so the pass only refuses when the scan found
+     NOTHING at all; the limit stays: a file whose headers all escape the
+     token rules answers a copy with free rows. */
   long long found = 0;
-  for (const auto &it : objOld)
-    if (it.first >= 1 && it.first < size) found++;
+  for (const auto &it : p.objOld) {
+    if (it.first >= 1 && it.first < p.size) found++;
+  }
   if (found == 0) return false;
   /* lot 391: the cumulative deltas, computed ONCE. The old probe walked
      every replacement for every object of the table ( a 100 000 object
@@ -1597,21 +2008,40 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
      appends its replacements in increasing [a], so the starts are sorted
      and a lower_bound answers the sum of the deltas of the streams that
      begin before [x]. */
-  std::vector<size_t> repStarts;
-  std::vector<long long> repCum;
-  repStarts.reserve(reps.size());
-  repCum.reserve(reps.size() + 1);
-  repCum.push_back(0);
+  p.repStarts.reserve(reps.size());
+  p.repCum.reserve(reps.size() + 1);
+  p.repCum.push_back(0);
   for (const auto &r : reps) {
-    repStarts.push_back(r.a);
-    repCum.push_back(repCum.back() + r.delta);
+    p.repStarts.push_back(r.a);
+    p.repCum.push_back(p.repCum.back() + r.delta);
   }
-  auto deltaBefore = [&](size_t x) {
-    const size_t i = (size_t)(std::lower_bound(repStarts.begin(),
-                                               repStarts.end(), x) -
-                              repStarts.begin());
-    return repCum[i];
-  };
+  return true;
+}
+
+/* Appends the incremental update: a fresh classic xref table over
+   0..Size-1 with the recalculated offsets ( and the real generation
+   of each object ), a trailer without /Encrypt but WITH the /Info
+   of the last revision, a new startxref and %%EOF. Answers false
+   when the /Size is absurd ( the table would eat 20 bytes per entry
+   ): the caller then vetoes the pass, the reader retries with the
+   password. */
+bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
+                         const std::vector<PdfcRep> &reps,
+                         const std::vector<std::pair<size_t, size_t>> &regs) {
+  PdfcTrailerKeys keys;
+  if (!pdfcTrailerKeys(raw, regs, keys)) return false;
+  const std::string &root = keys.root;
+  const std::string &sizeS = keys.size;
+  const std::string &id = keys.id;
+  const std::string &prev = keys.prev;
+  const std::string &xrefStm = keys.xrefStm;
+  const std::string &info = keys.info;
+  /* lot 409: the plan ( real /Size, objects found, cumulative deltas )
+     is shared with the xref stream emitter below */
+  PdfcTablePlan plan;
+  if (!pdfcTablePlan(raw, sizeS, reps, regs, plan)) return false;
+  const long long size = plan.size;
+  const auto &objOld = plan.objOld;
   /* when the previous revision is an xref STREAM ( not a classic
      table ) the new trailer carries /XRefStm so the hybrid readers
      keep the compressed objects; an original /XRefStm of a hybrid
@@ -1640,7 +2070,7 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
   for (const auto &it : objOld) {
     if (it.first < 1 || it.first >= size) continue;
     const long long off =
-        (long long)it.second.first + (long long)deltaBefore(it.second.first);
+        (long long)it.second.first + (long long)plan.deltaBefore(it.second.first);
     if (off < 0 || off > 9999999999LL) return false;
   }
   std::string tail;
@@ -1662,7 +2092,7 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
          digits cannot hold vetoes the pass instead of writing a table
          the reader misreads */
       const long long off = (long long)it->second.first +
-                            (long long)deltaBefore(it->second.first);
+                            (long long)plan.deltaBefore(it->second.first);
       long long gen = it->second.second;
       if (gen < 0) gen = 0;
       if (gen > 65535) gen = 65535;
@@ -1680,6 +2110,129 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
   tail += " >>\n";
   char sx[48];
   snprintf(sx, sizeof sx, "startxref\n%zu\n%%%%EOF\n", xrefPos);
+  tail += sx;
+  if (text.capacity() < text.size() + tail.size()) {
+    text.reserve(text.size() + tail.size() + 64);
+  }
+  text += tail;
+  return true;
+}
+
+/* lot 409: the fresh table of a file whose objects live in /ObjStm
+   streams. A CLASSIC table cannot describe them: a row says only 'in
+   use at offset N' or 'free', a compressed object has no offset of its
+   own, and the free row the classic emitter writes for every number the
+   scan did not find would DELETE it. Type 2 exists only in a
+   cross-reference STREAM ( /Type /XRef, binary rows, /W widths ): the
+   row ( 2, stream, index ) reads 'this object is the entry [index] of
+   the object stream [stream]'. So the pass appends one, with
+   /W [1 5 3]: one byte of type, five of field 2 ( the offset of a type 1
+   object, the number of the stream of a type 2, the next free object of
+   a type 0 ), three of field 3 ( the generation, the index in the
+   stream, 0 ). The rows keep the rule of the classic table: a number the
+   scan did not find is free. Answers false on anything it cannot
+   describe ( a number past /Size, a number both compressed and top
+   level, an offset past the five bytes of the field ): the caller vetoes
+   the pass and the reader retries with its password. */
+bool pdfcAppendFreshXrefStream(
+    const std::string &raw, std::string &text,
+    const std::vector<PdfcRep> &reps,
+    const std::vector<std::pair<size_t, size_t>> &regs,
+    const std::map<long long, std::pair<long long, long long>> &comp) {
+  if (comp.empty()) return false;
+  PdfcTrailerKeys keys;
+  if (!pdfcTrailerKeys(raw, regs, keys)) return false;
+  PdfcTablePlan plan;
+  if (!pdfcTablePlan(raw, keys.size, reps, regs, plan)) return false;
+  const long long size = plan.size;
+  const long long selfNum = size; /* the first number past the objects */
+  const long long newSize = size + 1;
+  for (const auto &it : comp) {
+    if (it.first < 1 || it.first >= size) return false;
+    if (it.second.first < 1 || it.second.first >= size) return false;
+    if (it.second.second < 0 || it.second.second > 16777215LL) return false;
+    if (plan.objOld.find(it.first) != plan.objOld.end()) return false;
+    if (plan.objOld.find(it.second.first) == plan.objOld.end()) return false;
+  }
+  if ((size_t)newSize > (size_t)-1 / 9) return false;
+  std::string rows;
+  rows.reserve((size_t)newSize * 9);
+  auto put = [](std::string &s, unsigned long long v, int width) {
+    for (int b = width - 1; b >= 0; b--) {
+      s.push_back((char)(unsigned char)((v >> (8 * b)) & 0xFFu));
+    }
+  };
+  /* object 0: the head of the free list, generation 65535 */
+  put(rows, 0, 1);
+  put(rows, 0, 5);
+  put(rows, 65535, 3);
+  for (long long i = 1; i < newSize; i++) {
+    if (i == selfNum) {
+      /* the xref stream itself: its offset is known once the tail is
+         complete, the row is rewritten below */
+      put(rows, 1, 1);
+      put(rows, 0, 5);
+      put(rows, 0, 3);
+      continue;
+    }
+    const auto c = comp.find(i);
+    if (c != comp.end()) {
+      put(rows, 2, 1);
+      put(rows, (unsigned long long)c->second.first, 5);
+      put(rows, (unsigned long long)c->second.second, 3);
+      continue;
+    }
+    const auto o = plan.objOld.find(i);
+    if (o == plan.objOld.end()) {
+      put(rows, 0, 1);
+      put(rows, 0, 5);
+      put(rows, 0, 3);
+      continue;
+    }
+    /* lot 391: the delta of the streams before the object */
+    const long long off =
+        (long long)o->second.first + plan.deltaBefore(o->second.first);
+    if (off < 0 || off > 999999999999LL) return false;
+    long long gen = o->second.second;
+    if (gen < 0) gen = 0;
+    if (gen > 16777215LL) gen = 16777215LL;
+    put(rows, 1, 1);
+    put(rows, (unsigned long long)off, 5);
+    put(rows, (unsigned long long)gen, 3);
+  }
+  /* the header of the stream: everything but its own offset, which its
+     row carries. No /Prev and no /XRefStm: the rows cover 0..Size, a
+     chain to the previous revision would only offer a second, still
+     encrypted answer */
+  /* one line break then the header, always: the walk may end the copy on
+     any byte, and a blank line before an object is legal PDF whitespace
+     ( the Dart twin writes the very same byte, a pass and its twin
+     answer the same document ) */
+  const size_t selfPos = text.size() + 1;
+  if (selfPos > 999999999999ULL) return false;
+  rows[(size_t)selfNum * 9] = (char)1;
+  for (int b = 0; b < 5; b++) {
+    rows[(size_t)selfNum * 9 + 1 + (size_t)b] =
+        (char)(unsigned char)((selfPos >> (8 * (4 - b))) & 0xFFu);
+  }
+  rows[(size_t)selfNum * 9 + 6] = 0;
+  rows[(size_t)selfNum * 9 + 7] = 0;
+  rows[(size_t)selfNum * 9 + 8] = 0;
+  std::string tail;
+  tail += '\n';
+  char head[160];
+  snprintf(head, sizeof head, "%lld 0 obj\n", selfNum);
+  tail += head;
+  tail += "<< /Type /XRef /Size ";
+  tail += std::to_string(newSize);
+  tail += " /W [1 5 3] /Root " + keys.root;
+  if (!keys.info.empty()) tail += " /Info " + keys.info;
+  if (!keys.id.empty()) tail += " /ID " + keys.id;
+  tail += " /Length " + std::to_string(rows.size()) + " >>\nstream\n";
+  tail += rows;
+  tail += "\nendstream\nendobj\n";
+  char sx[64];
+  snprintf(sx, sizeof sx, "startxref\n%zu\n%%%%EOF\n", selfPos);
   tail += sx;
   if (text.capacity() < text.size() + tail.size()) {
     text.reserve(text.size() + tail.size() + 64);
@@ -1846,15 +2399,15 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
      chance ) */
   std::vector<std::pair<size_t, size_t>> regs;
   pdfcStreamRegions(raw, regs);
-  /* lot 368: an object stream ( /Type /ObjStm ) carries its objects
-     with internal offsets that refer to the CIPHERTEXT layout; a
-     whole-file copy would be inconsistent, the reader decrypts
-     such files itself with the password */
-  if (pdfcFindOutside(raw, "/ObjStm", 0, regs) != std::string::npos) {
-    allClear = false;
-    out.assign(raw);
-    return;
-  }
+  /* lot 409: the objects the /ObjStm streams carry, their number, the
+     number of the stream that holds each one and its index in it. A
+     classic table cannot point at them, the fresh table of such a file
+     is an xref STREAM with type 2 rows ( see pdfcAppendFreshXrefStream ).
+     lot 368 vetoed the pass on the FIRST /ObjStm it met; the guard is
+     gone, and what the walk cannot read is what vetoes now ( an unknown
+     filter, a pair table that does not parse, an object stream nobody
+     collected: see the test after the loop ). */
+  std::map<long long, std::pair<long long, long long>> comp;
   bool streamsArePlain = pdfcStreamsPlain(raw, regs);
   /* lot 391: one plaintext buffer for the whole walk, its room reused by
      every stream and its bytes wiped after each one: the old declaration
@@ -1985,6 +2538,20 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
       }
     }
     clen = end - a;
+    if (ok) {
+      /* lot 409: the objects of an /ObjStm, so the fresh table can point
+         at them with type 2 rows. No window copy for the common stream:
+         the name test runs on the raw bytes, the substring is built
+         only when the header window can hold an object stream */
+      const size_t hit = raw.find("/ObjStm", ws);
+      if (hit < k) {
+        const std::string window = raw.substr(ws, k - ws);
+        if (pdfcHeaderIsObjStm(window) &&
+            !pdfcCollectObjStm(window, obj, (const uint8_t *)content.data(),
+                               content.size(), comp))
+          allClear = false;
+      }
+    }
     if (ok && lenUsable) {
       std::string newLen = std::to_string(content.size());
       /* lot 372: rewrite the LAST direct /Length of the header, the
@@ -2058,6 +2625,16 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
     out.assign(raw);
     return;
   }
+  /* lot 409: an /ObjStm the walk did not read ( a plain crypt filter, a
+     filter that is not Flate, a header that does not parse ) would get a
+     FREE row from the fresh table and be deleted from the copy: the
+     whole pass vetoes instead, like lot 368 did */
+  if (comp.empty() && pdfcFindOutside(raw, "/ObjStm", 0, regs) !=
+                           std::string::npos) {
+    allClear = false;
+    out.assign(raw);
+    return;
+  }
   /* lot 389: the criterion is 'an object moved', not 'the deltas do not
      cancel'. A copy whose streams shrank by 16 bytes and whose /Length
      token grew by a byte adds no delta to the other, and the old test
@@ -2070,10 +2647,17 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
   /* lot 372: an absurd /Size vetoes the pass ( the fresh xref would
      eat 20 bytes per entry ), the original bytes come back and the
      reader retries with the password */
-  if (moved && !pdfcAppendFreshXref(raw, out, reps, regs)) {
-    allClear = false;
-    out.assign(raw);
-    return;
+  if (moved) {
+    /* lot 409: a file whose objects are compressed needs the type 2 rows
+       of an xref stream, the classic table would delete them */
+    const bool tableOk =
+        comp.empty() ? pdfcAppendFreshXref(raw, out, reps, regs)
+                     : pdfcAppendFreshXrefStream(raw, out, reps, regs, comp);
+    if (!tableOk) {
+      allClear = false;
+      out.assign(raw);
+      return;
+    }
   }
 }
 

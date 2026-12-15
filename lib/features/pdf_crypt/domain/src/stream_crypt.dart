@@ -801,6 +801,380 @@ bool _headerIsMetadata(String window) => _kTypeMetadata.hasMatch(window);
 /// every stream of the file ).
 final RegExp _kTypeMetadata = RegExp(r'/Type\s*/Metadata\b');
 
+/// lot 409: the compressed objects of an /ObjStm, and the inflate the
+/// pass needs to read them. A /FlateDecode stream of a PDF is the zlib
+/// data format ( RFC 1950: two header bytes, the deflate blocks, then
+/// the Adler-32 of the clear bytes ) around raw deflate ( RFC 1951:
+/// stored, fixed and dynamic Huffman blocks on a 32 KiB sliding
+/// window ). The header is recognised and skipped when it is there, the
+/// checksum is NOT verified: a wrong Adler costs nothing here, the pass
+/// vetoes on what it cannot decode, never on the honesty of a checksum.
+/// The C++ core carries the same code, step for step ( lot 409 keeps the
+/// two twins aligned, a pass and its twin answer the same document ).
+
+/// The little endian bit reader of a deflate stream ( the format packs
+/// its codes starting at the low bit of each byte ).
+class _Bits {
+  _Bits(this.p);
+  final Uint8List p;
+  int pos = 0;
+  int buf = 0;
+  int cnt = 0;
+  bool bad = false;
+}
+
+/// The low [need] bits of the stream, LSB first. [bad] says the input
+/// ran out: the caller then refuses the whole inflate ( a truncated
+/// stream must never answer half a document ).
+int _take(_Bits b, int need) {
+  while (b.cnt < need) {
+    if (b.pos >= b.p.length) {
+      b.bad = true;
+      return 0;
+    }
+    b.buf |= b.p[b.pos++] << b.cnt;
+    b.cnt += 8;
+  }
+  final v = b.buf & ((1 << need) - 1);
+  b.buf >>= need;
+  b.cnt -= need;
+  return v;
+}
+
+/// The canonical Huffman table of one block: how many codes of each
+/// length, then the symbols in code order ( RFC 1951 3.2.2 ).
+class _Huff {
+  _Huff(this.count, this.sym);
+  final List<int> count;
+  final List<int> sym;
+}
+
+_Huff? _huffBuild(List<int> lens) {
+  final count = List<int>.filled(16, 0);
+  for (final l in lens) {
+    /* a length of 16 or more is not a deflate code, and the count array
+       has sixteen entries: refuse before it writes outside */
+    if (l > 15) return null;
+    count[l]++;
+  }
+  final sym = List<int>.filled(lens.length, 0);
+  if (count[0] == lens.length) return _Huff(count, sym); /* no code */
+  var left = 1;
+  for (var i = 1; i < 16; i++) {
+    left <<= 1;
+    left -= count[i];
+    if (left < 0) return null; /* over subscribed, the stream lies */
+  }
+  final offs = List<int>.filled(16, 0);
+  for (var i = 1; i < 15; i++) {
+    offs[i + 1] = offs[i] + count[i];
+  }
+  for (var i = 0; i < lens.length; i++) {
+    final l = lens[i];
+    if (l != 0) {
+      sym[offs[l]] = i;
+      offs[l]++;
+    }
+  }
+  return _Huff(count, sym);
+}
+
+int _huffDecode(_Bits b, _Huff h) {
+  var code = 0;
+  var first = 0;
+  var index = 0;
+  for (var len = 1; len < 16; len++) {
+    code |= _take(b, 1);
+    if (b.bad) return -1;
+    final c = h.count[len];
+    if (code - first < c) return h.sym[index + (code - first)];
+    index += c;
+    first = (first + c) << 1;
+    code <<= 1;
+  }
+  return -1;
+}
+
+/// the length and distance codes of RFC 1951 3.2.5
+const List<int> _lenBase = [
+  3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, //
+  59, 67, 83, 99, 115, 131, 163, 195, 227, 258,
+];
+const List<int> _lenExtra = [
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, //
+  2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+];
+const List<int> _distBase = [
+  1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, //
+  513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385,
+  24577,
+];
+const List<int> _distExtra = [
+  0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, //
+  6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
+];
+
+/// the lengths of the fixed Huffman block, RFC 1951 3.2.6
+List<int> _fixedLengths() {
+  final lens = List<int>.filled(318, 0);
+  var i = 0;
+  for (; i < 144; i++) {
+    lens[i] = 8;
+  }
+  for (; i < 256; i++) {
+    lens[i] = 9;
+  }
+  for (; i < 280; i++) {
+    lens[i] = 7;
+  }
+  for (; i < 288; i++) {
+    lens[i] = 8;
+  }
+  for (i = 0; i < 30; i++) {
+    lens[i + 288] = 5;
+  }
+  return lens;
+}
+
+/// The clear bytes of a raw deflate stream. [cap] bounds the output: a
+/// stream that inflates past it is refused, never truncated. Answers
+/// null on anything it cannot read exactly, the caller vetoes.
+Uint8List? _inflateRaw(Uint8List src, int cap) {
+  final out = <int>[];
+  final b = _Bits(src);
+  var last = 0;
+  while (last == 0) {
+    last = _take(b, 1);
+    final type = _take(b, 2);
+    if (b.bad) return null;
+    if (type == 0) {
+      /* stored: the rest of the current byte is skipped, then the
+         length, its complement, and the bytes as they lie */
+      b.buf = 0;
+      b.cnt = 0;
+      if (b.pos + 4 > b.p.length) return null;
+      final blen = b.p[b.pos] | (b.p[b.pos + 1] << 8);
+      final blen2 = b.p[b.pos + 2] | (b.p[b.pos + 3] << 8);
+      b.pos += 4;
+      if ((blen ^ 0xFFFF) != blen2) return null;
+      if (b.pos + blen > b.p.length) return null;
+      if (out.length + blen > cap) return null;
+      for (var i = 0; i < blen; i++) {
+        out.add(b.p[b.pos + i]);
+      }
+      b.pos += blen;
+      continue;
+    }
+    if (type == 3) return null; /* reserved, a stream that lies */
+    List<int> lens;
+    _Huff lit;
+    _Huff dist;
+    if (type == 1) {
+      lens = _fixedLengths();
+      final l = _huffBuild(lens.sublist(0, 288));
+      final d = _huffBuild(lens.sublist(288, 318));
+      if (l == null || d == null) return null;
+      lit = l;
+      dist = d;
+    } else {
+      final nlen = _take(b, 5) + 257;
+      final ndist = _take(b, 5) + 1;
+      final ncode = _take(b, 4) + 4;
+      if (b.bad) return null;
+      if (nlen > 286 || ndist > 30) return null;
+      const order = [
+        16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15, //
+      ];
+      final clen = List<int>.filled(19, 0);
+      for (var i = 0; i < ncode; i++) {
+        clen[order[i]] = _take(b, 3);
+      }
+      if (b.bad) return null;
+      final ch = _huffBuild(clen);
+      if (ch == null) return null;
+      lens = List<int>.filled(320, 0);
+      var i = 0;
+      final total = nlen + ndist;
+      while (i < total) {
+        final sym = _huffDecode(b, ch);
+        if (sym < 0) return null;
+        if (sym < 16) {
+          lens[i++] = sym;
+          continue;
+        }
+        var rep = 0;
+        var val = 0;
+        if (sym == 16) {
+          if (i == 0) return null; /* nothing to repeat */
+          val = lens[i - 1];
+          rep = 3 + _take(b, 2);
+        } else if (sym == 17) {
+          rep = 3 + _take(b, 3);
+        } else {
+          rep = 11 + _take(b, 7);
+        }
+        if (b.bad) return null;
+        if (i + rep > total) return null;
+        while (rep > 0) {
+          lens[i++] = val;
+          rep--;
+        }
+      }
+      if (lens[256] == 0) return null; /* no end of block code */
+      final l = _huffBuild(lens.sublist(0, nlen));
+      final d = _huffBuild(lens.sublist(nlen, nlen + ndist));
+      if (l == null || d == null) return null;
+      lit = l;
+      dist = d;
+    }
+    /* the symbols of the block: literal bytes, then a match of [len]
+       bytes taken [d] bytes back in the output itself */
+    while (true) {
+      final sym = _huffDecode(b, lit);
+      if (sym < 0) return null;
+      if (sym < 256) {
+        if (out.length + 1 > cap) return null;
+        out.add(sym);
+        continue;
+      }
+      if (sym == 256) break;
+      final li = sym - 257;
+      if (li >= 29) return null;
+      var len = _lenBase[li];
+      final lex = _lenExtra[li];
+      if (lex != 0) len += _take(b, lex);
+      final ds = _huffDecode(b, dist);
+      if (ds < 0 || ds >= 30) return null;
+      var d = _distBase[ds];
+      final dex = _distExtra[ds];
+      if (dex != 0) d += _take(b, dex);
+      if (b.bad) return null;
+      if (d > out.length) return null; /* before the start */
+      if (out.length + len > cap) return null;
+      for (var k = 0; k < len; k++) {
+        out.add(out[out.length - d]);
+      }
+    }
+  }
+  if (b.bad) return null;
+  return Uint8List.fromList(out);
+}
+
+/// [_inflateRaw] behind the zlib envelope ( RFC 1950 ), which the raw
+/// deflate of some producers does not carry.
+Uint8List? _inflate(Uint8List src, int cap) {
+  var start = 0;
+  if (src.length >= 2) {
+    final b0 = src[0];
+    final b1 = src[1];
+    if ((b0 & 0x0F) == 8 && (((b0 << 8) | b1) % 31) == 0) start = 2;
+  }
+  return _inflateRaw(Uint8List.sublistView(src, start), cap);
+}
+
+/// lot 409: is the header [window] the dictionary of an /ObjStm? The
+/// PAIR of names (/Type /ObjStm), never the bare word: a /Producer string
+/// that spells '/ObjStm' would make the pass read a stream that is not
+/// one.
+bool _headerIsObjStm(String window) => _kTypeObjStm.hasMatch(window);
+
+/// The name pair of the rule above ( the walk asks it for the streams
+/// whose window holds the word ).
+final RegExp _kTypeObjStm = RegExp(r'/Type\s*/ObjStm\b');
+
+/// The last integer of the [re] matches of [w] ( a decoy may come first,
+/// like every other scan of this file ).
+int? _lastIntIn(String w, RegExp re) {
+  int? out;
+  for (final m in re.allMatches(w)) {
+    final v = int.tryParse(m.group(1)!);
+    if (v != null) out = v;
+  }
+  return out;
+}
+
+/// The filter chain of an /ObjStm: true for Flate, false for no filter at
+/// all, null for anything this pass cannot undo ( another filter, a
+/// second filter of the array, a /DecodeParms predictor ). The caller
+/// vetoes the whole pass on null instead of reading garbage as object
+/// numbers.
+bool? _objStmFilter(String w) {
+  if (RegExp(r'/DecodeParms(?![A-Za-z0-9_])').hasMatch(w)) return null;
+  final f = RegExp(r'/Filter(?![A-Za-z0-9_])').firstMatch(w);
+  if (f == null) return false;
+  final rest = w.substring(f.end);
+  final m =
+      RegExp(r'\s*(\[\s*)?/FlateDecode(?![A-Za-z0-9_])(\s*\])?').firstMatch(rest);
+  if (m == null) return null;
+  final open = m.group(1) != null;
+  final close = m.group(2) != null;
+  if (open != close) return null; /* a bracket without its twin */
+  if (open && RegExp(r'^\s*/[A-Za-z]').hasMatch(rest.substring(m.end))) {
+    return null; /* a second filter of the array */
+  }
+  return true;
+}
+
+/// lot 409: the objects an /ObjStm carries, added to [comp] as
+/// number -> ( number of the stream, index in the stream ). The decoded
+/// data is [n] pairs 'num offset' up to /First, then the objects; the
+/// offsets are relative to /First, and the /Crypt layer runs BEFORE
+/// Flate, so they describe the plaintext layout exactly. Answers false
+/// on anything it cannot read: the caller vetoes the pass instead of
+/// writing a table whose row points nowhere.
+bool _collectObjStm(
+    String w, int objNum, Uint8List dec, Map<int, (int, int)> comp) {
+  final flate = _objStmFilter(w);
+  if (flate == null) return false;
+  final n = _lastIntIn(w, RegExp(r'/N(?![A-Za-z0-9_])\s+(\d+)'));
+  final first = _lastIntIn(w, RegExp(r'/First(?![A-Za-z0-9_])\s+(\d+)'));
+  if (n == null || first == null) return false;
+  if (n < 0 || n > 2000000) return false;
+  if (first < 0) return false;
+  Uint8List plain;
+  if (flate) {
+    /* the decoded objects are smaller than the file: the stream plus a
+       megabyte of slack is the bound of one that inflates sanely */
+    final d = _inflate(dec, dec.length + (1 << 20));
+    if (d == null) return false;
+    plain = d;
+  } else {
+    plain = dec;
+  }
+  if (first > plain.length) return false;
+  var p = 0;
+  /* the digits of the pair at [p], -1 when there is none ( or when the
+     run is absurd: no object number of a real file is that long ) */
+  int digits() {
+    final from = p;
+    var v = 0;
+    while (p < first && plain[p] >= 0x30 && plain[p] <= 0x39) {
+      v = v * 10 + (plain[p] - 0x30);
+      if (v > 100000000) return -1;
+      p++;
+    }
+    return p == from ? -1 : v;
+  }
+
+  for (var i = 0; i < n; i++) {
+    while (p < first && _isPdfWs(plain[p])) {
+      p++;
+    }
+    final num = digits();
+    if (num < 0) return false;
+    while (p < first && _isPdfWs(plain[p])) {
+      p++;
+    }
+    final off = digits();
+    if (off < 0) return false;
+    if (num < 1) return false;
+    if (off >= plain.length - first) return false;
+    if (comp.containsKey(num)) return false; /* two streams claim it */
+    comp[num] = (objNum, i);
+  }
+  return true;
+}
+
 /// lot 407: the integer of the object a '/Length 12 0 R' names. The
 /// header rule is [_objHeaderAt]'s, not a regex of its own: the two cores
 /// pick the same 'N G obj' ( lot 404 ), the value read is the same. The
@@ -851,13 +1225,15 @@ DecryptedPdf decryptPdfBytesDart(
   /* lot 372: the stream regions first, every structural scan skips
      them ( a binary stream can spell '/ObjStm' by chance ) */
   final regions = _streamRegions(raw);
-  /* lot 368: an object stream ( /Type /ObjStm ) carries its objects
-     with internal offsets that refer to the CIPHERTEXT layout; a
-     whole-file copy would be inconsistent, the reader decrypts such
-     files itself with the password */
-  if (_findOutside(raw, '/ObjStm', 0, regions) >= 0) {
-    return DecryptedPdf(bytes, allStreamsClear: false);
-  }
+  /* lot 409: the objects the /ObjStm streams carry, their number, the
+     number of the stream that holds each one and its index in it. A
+     classic table cannot point at them, the fresh table of such a file
+     is an xref STREAM with type 2 rows ( see _appendFreshXrefStream ).
+     lot 368 vetoed the pass on the FIRST /ObjStm it met; the guard is
+     gone, and what the walk cannot read is what vetoes now ( an unknown
+     filter, a pair table that does not parse, an object stream nobody
+     collected: see the test after the loop ). */
+  final comp = <int, (int, int)>{};
   final streamsArePlain = _streamsPlain(raw, regions);
   /* lot 391: the copy is built as BYTES, one buffer for the whole pass.
      The old walk wrote segments into a StringBuffer, stringified it and
@@ -1027,6 +1403,19 @@ DecryptedPdf decryptPdfBytesDart(
       }
     }
     contentLen = end - a;
+    if (dec != null) {
+      /* lot 409: the objects of an /ObjStm, so the fresh table can point
+         at them with type 2 rows. No window copy for the common stream:
+         the name test runs on the raw text, the walk already holds the
+         window of this stream */
+      final hit = raw.indexOf('/ObjStm', windowStart);
+      if (hit >= 0 && hit < k) {
+        if (_headerIsObjStm(window) &&
+            !_collectObjStm(window, objNum, dec.content, comp)) {
+          allClear = false;
+        }
+      }
+    }
     if (dec != null && lenUsable) {
       final newLen = dec.content.length.toString();
       var headerDelta = 0;
@@ -1092,6 +1481,13 @@ DecryptedPdf decryptPdfBytesDart(
   if (!allClear) {
     return DecryptedPdf(bytes, allStreamsClear: false);
   }
+  /* lot 409: an /ObjStm the walk did not read ( a plain crypt filter, a
+     filter that is not Flate, a header that does not parse ) would get a
+     FREE row from the fresh table and be deleted from the copy: the
+     whole pass vetoes instead, like lot 368 did */
+  if (comp.isEmpty && _findOutside(raw, '/ObjStm', 0, regions) >= 0) {
+    return DecryptedPdf(bytes, allStreamsClear: false);
+  }
   /* lot 389: the criterion is 'an object moved', not 'the deltas do not
      cancel'. The sum is the wrong question: a copy whose tokens grew
      while its contents shrank by the same amount adds to 0, every offset
@@ -1100,29 +1496,26 @@ DecryptedPdf decryptPdfBytesDart(
   final moved = replacements.any((r) => r.$3 != 0);
   if (moved) {
     /* lot 372: false = absurd /Size ( or an offset the ten digits cannot
-       hold ), the pass vetoes itself and nothing was written */
-    if (!_appendFreshXref(raw, out, replacements, regions)) {
+       hold ), the pass vetoes itself and nothing was written.
+       lot 409: a file whose objects are compressed needs the type 2 rows
+       of an xref stream, the classic table would delete them */
+    final tableOk = comp.isEmpty
+        ? _appendFreshXref(raw, out, replacements, regions)
+        : _appendFreshXrefStream(raw, out, replacements, regions, comp);
+    if (!tableOk) {
       return DecryptedPdf(bytes, allStreamsClear: false);
     }
   }
   return DecryptedPdf(out.takeBytes(), allStreamsClear: true);
 }
 
-/// Appends an incremental update: a new classic xref table covering
-/// 0..Size-1 with the recalculated object offsets ( and the real
-/// generation of each object ), a trailer without /Encrypt but WITH
-/// the /Info of the last revision, a new startxref and %%EOF.
-/// lot 372: every structural scan skips the stream contents [regions];
-/// returns false when the /Size is absurd ( 20 bytes per entry past
-/// 2M entries ) or an offset the ten digits cannot hold: the caller vetoes
-/// the pass and the reader retries with the password. Returns true and
-/// appends NOTHING when the /Root or /Size of the last revision cannot be
-/// found ( the reader then rebuilds the xref itself ).
-/// lot 391: the table is appended to the builder of the walk, the document
-/// is never stringified a second time, and nothing is appended before the
-/// last veto point.
-bool _appendFreshXref(String raw, BytesBuilder out,
-    List<(int, int, int)> replacements, List<(int, int)> regions) {
+/// lot 409: the trailer keys of the last revision, read once for the two
+/// emitters of the pass ( the classic table and the xref stream that
+/// carries the compressed objects ). Every structural scan skips the
+/// stream contents [regions]: a binary stream can spell '/Root' by
+/// chance. The C++ core reads the same six keys the same way.
+({String? root, String? size, String? info, String? id, String? prev,
+    String? xrefStm}) _trailerKeys(String raw, List<(int, int)> regions) {
   /* lot 372: the last match OUTSIDE the stream regions */
   String? lastGroupOutside(String start, RegExp re) {
     Match? last;
@@ -1140,13 +1533,10 @@ bool _appendFreshXref(String raw, BytesBuilder out,
     }
     return last?.group(1);
   }
+
   final root = lastGroupOutside('/Root', RegExp(r'/Root\s+(\d+\s+\d+\s+R)'));
-  final sizeS = lastGroupOutside('/Size', RegExp(r'/Size\s+(\d+)'));
+  final size = lastGroupOutside('/Size', RegExp(r'/Size\s+(\d+)'));
   final info = lastGroupOutside('/Info', RegExp(r'/Info\s+(\d+\s+\d+\s+R)'));
-  if (root == null || sizeS == null) return true;
-  final size = int.tryParse(sizeS) ?? -1;
-  /* lot 372: an absurd /Size would write 20 bytes per entry. lot 375: a /Size of 0 ( or an overflowed parse ) would append a degenerate xref, veto it too */
-  if (size < 1 || size > 2000000) return false;
   /* lot 368: the /ID rides as hex strings [<..> <..>] or as literal
      strings (..)(..); lot 372: a literal string parses its escapes
      and nesting, a bare [^)]* truncated an escaped '\)' */
@@ -1160,20 +1550,19 @@ bool _appendFreshXref(String raw, BytesBuilder out,
       while (q < raw.length && _isPdfWs(raw.codeUnitAt(q))) {
         q++;
       }
-      if (q < raw.length && (raw.codeUnitAt(q) == 91 || raw.codeUnitAt(q) == 40)) {
+      if (q < raw.length &&
+          (raw.codeUnitAt(q) == 91 || raw.codeUnitAt(q) == 40)) {
         final open = raw.codeUnitAt(q);
-        final c1 = open == 91
-            ? raw.indexOf(']', q + 1)
-            : _litStringEnd(raw, q);
+        final c1 =
+            open == 91 ? raw.indexOf(']', q + 1) : _litStringEnd(raw, q);
         if (c1 >= 0) {
           var r = c1 + 1;
           while (r < raw.length && _isPdfWs(raw.codeUnitAt(r))) {
             r++;
           }
           if (r < raw.length && raw.codeUnitAt(r) == open) {
-            final c2 = open == 91
-                ? raw.indexOf(']', r + 1)
-                : _litStringEnd(raw, r);
+            final c2 =
+                open == 91 ? raw.indexOf(']', r + 1) : _litStringEnd(raw, r);
             if (c2 >= 0) id = raw.substring(q, c2 + 1);
           }
         }
@@ -1182,8 +1571,40 @@ bool _appendFreshXref(String raw, BytesBuilder out,
     }
   }
   final prev = lastGroupOutside('startxref', RegExp(r'startxref\s+(\d+)'));
-  final xrefStmS =
-      lastGroupOutside('/XRefStm', RegExp(r'/XRefStm\s+(\d+)'));
+  final xrefStm = lastGroupOutside('/XRefStm', RegExp(r'/XRefStm\s+(\d+)'));
+  return (root: root, size: size, info: info, id: id, prev: prev,
+      xrefStm: xrefStm);
+}
+
+/// lot 409: what both emitters of the pass need from the document: the
+/// objects the scan found ( with their offset and their generation ) and
+/// the cumulative deltas of the replacements. Read once, shared by the
+/// classic table and the xref stream.
+class _TablePlan {
+  _TablePlan(this.objOld, this.repStarts, this.repCum);
+
+  final Map<int, (int, int)> objOld;
+  final List<int> repStarts;
+  final List<int> repCum;
+
+  /// lot 391: the sum of the deltas of the streams that begin before [x]
+  int deltaBefore(int x) {
+    var lo = 0;
+    var hi = repStarts.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (repStarts[mid] < x) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return repCum[lo];
+  }
+}
+
+_TablePlan? _tablePlan(String raw, int size,
+    List<(int, int, int)> replacements, List<(int, int)> regions) {
   /* the old offsets of the objects: the LAST 'N G obj' of the file
      wins ( an incrementally saved file carries superseded headers ),
      and a match inside a stream content is skipped */
@@ -1219,7 +1640,7 @@ bool _appendFreshXref(String raw, BytesBuilder out,
   for (final num in objOld.keys) {
     if (num >= 1 && num < size) found++;
   }
-  if (found == 0) return false;
+  if (found == 0) return null;
   /* lot 391: the cumulative deltas, computed ONCE. The old probe walked
      every replacement for every object of the table ( a 100 000 object file
      with 50 000 streams spent five billion steps in it ). The walk appends
@@ -1231,19 +1652,40 @@ bool _appendFreshXref(String raw, BytesBuilder out,
     repStarts.add(r.$1);
     repCum.add(repCum.last + r.$3);
   }
-  int deltaBefore(int x) {
-    var lo = 0;
-    var hi = repStarts.length;
-    while (lo < hi) {
-      final mid = (lo + hi) >> 1;
-      if (repStarts[mid] < x) {
-        lo = mid + 1;
-      } else {
-        hi = mid;
-      }
-    }
-    return repCum[lo];
-  }
+  return _TablePlan(objOld, repStarts, repCum);
+}
+
+/// Appends an incremental update: a new classic xref table covering
+/// 0..Size-1 with the recalculated object offsets ( and the real
+/// generation of each object ), a trailer without /Encrypt but WITH
+/// the /Info of the last revision, a new startxref and %%EOF.
+/// lot 372: every structural scan skips the stream contents [regions];
+/// returns false when the /Size is absurd ( 20 bytes per entry past
+/// 2M entries ) or an offset the ten digits cannot hold: the caller vetoes
+/// the pass and the reader retries with the password. Returns true and
+/// appends NOTHING when the /Root or /Size of the last revision cannot be
+/// found ( the reader then rebuilds the xref itself ).
+/// lot 391: the table is appended to the builder of the walk, the document
+/// is never stringified a second time, and nothing is appended before the
+/// last veto point.
+bool _appendFreshXref(String raw, BytesBuilder out,
+    List<(int, int, int)> replacements, List<(int, int)> regions) {
+  final keys = _trailerKeys(raw, regions);
+  final root = keys.root;
+  final sizeS = keys.size;
+  if (root == null || sizeS == null) return true;
+  final size = int.tryParse(sizeS) ?? -1;
+  /* lot 372: an absurd /Size would write 20 bytes per entry. lot 375: a
+     /Size of 0 ( or an overflowed parse ) would append a degenerate
+     xref, veto it too */
+  if (size < 1 || size > 2000000) return false;
+  final id = keys.id;
+  final prev = keys.prev;
+  final info = keys.info;
+  final xrefStmS = keys.xrefStm;
+  final plan = _tablePlan(raw, size, replacements, regions);
+  if (plan == null) return false;
+  final objOld = plan.objOld;
   /* when the previous revision is an xref STREAM ( not a classic
      table ), the new trailer carries /XRefStm so the hybrid readers
      keep the compressed objects; an original /XRefStm of a hybrid
@@ -1268,7 +1710,7 @@ bool _appendFreshXref(String raw, BytesBuilder out,
     if (old == null) {
       buf.write('0000000000 65535 f \n');
     } else {
-      final off = old.$1 + deltaBefore(old.$1);
+      final off = old.$1 + plan.deltaBefore(old.$1);
       /* lot 380: an offset the ten digits cannot hold vetoes the pass,
          like the C++ core does, instead of writing a 21 byte row no
          reader parses */
@@ -1289,5 +1731,106 @@ bool _appendFreshXref(String raw, BytesBuilder out,
   buf.write('startxref\n$xrefPos\n%%EOF\n');
   final tail = buf.toString();
   out.add(latin1.encode(tail));
+  return true;
+}
+
+/// lot 409: the fresh table of a file whose objects live in /ObjStm
+/// streams. A CLASSIC table cannot describe them: a row says only 'in use
+/// at offset N' or 'free', a compressed object has no offset of its own,
+/// and the free row the classic emitter writes for every number the scan
+/// did not find would DELETE it. Type 2 exists only in a cross-reference
+/// STREAM ( /Type /XRef, binary rows, /W widths ): the row
+/// ( 2, stream, index ) reads 'this object is the entry [index] of the
+/// object stream [stream]'. So the pass appends one, with /W [1 5 3]: one
+/// byte of type, five of field 2 ( the offset of a type 1 object, the
+/// number of the stream of a type 2, the next free object of a type 0 ),
+/// three of field 3 ( the generation, the index in the stream, 0 ). The
+/// rows keep the rule of the classic table: a number the scan did not
+/// find is free. Answers false on anything it cannot describe: the caller
+/// vetoes the pass and the reader keeps its password. The C++ core writes
+/// the very same bytes ( pdfcAppendFreshXrefStream ).
+bool _appendFreshXrefStream(String raw, BytesBuilder out,
+    List<(int, int, int)> replacements, List<(int, int)> regions,
+    Map<int, (int, int)> comp) {
+  if (comp.isEmpty) return false;
+  final keys = _trailerKeys(raw, regions);
+  final root = keys.root;
+  final sizeS = keys.size;
+  if (root == null || sizeS == null) return false;
+  final size = int.tryParse(sizeS) ?? -1;
+  if (size < 1 || size > 2000000) return false;
+  final plan = _tablePlan(raw, size, replacements, regions);
+  if (plan == null) return false;
+  final selfNum = size; /* the first number past the objects */
+  final newSize = size + 1;
+  for (final e in comp.entries) {
+    final (stm, idx) = e.value;
+    if (e.key < 1 || e.key >= size) return false;
+    if (stm < 1 || stm >= size) return false;
+    if (idx < 0 || idx > 16777215) return false;
+    if (plan.objOld.containsKey(e.key)) return false;
+    if (!plan.objOld.containsKey(stm)) return false;
+  }
+  final rows = Uint8List(newSize * 9);
+  void put(int at, int value, int width) {
+    for (var b = 0; b < width; b++) {
+      rows[at + b] = (value >> (8 * (width - 1 - b))) & 0xFF;
+    }
+  }
+
+  /* object 0: the head of the free list, generation 65535 */
+  put(0, 0, 1);
+  put(1, 0, 5);
+  put(6, 65535, 3);
+  for (var i = 1; i < newSize; i++) {
+    final at = i * 9;
+    if (i == selfNum) {
+      /* the xref stream itself: its offset is known once the copy is
+         complete, the row is rewritten below */
+      put(at, 1, 1);
+      put(at + 1, 0, 5);
+      put(at + 6, 0, 3);
+      continue;
+    }
+    final c = comp[i];
+    if (c != null) {
+      put(at, 2, 1);
+      put(at + 1, c.$1, 5);
+      put(at + 6, c.$2, 3);
+      continue;
+    }
+    final old = plan.objOld[i];
+    if (old == null) {
+      put(at, 0, 1);
+      put(at + 1, 0, 5);
+      put(at + 6, 0, 3);
+      continue;
+    }
+    /* lot 391: the delta of the streams before the object */
+    final off = old.$1 + plan.deltaBefore(old.$1);
+    if (off < 0 || off > 999999999999) return false;
+    final gen = old.$2 < 0 ? 0 : (old.$2 > 16777215 ? 16777215 : old.$2);
+    put(at, 1, 1);
+    put(at + 1, off, 5);
+    put(at + 6, gen, 3);
+  }
+  /* one line break then the header, always: the walk may end the copy on
+     any byte, and a blank line before an object is legal PDF whitespace.
+     No /Prev and no /XRefStm: the rows cover 0..Size, a chain to the
+     previous revision would only offer a second, still encrypted answer */
+  final selfPos = out.length + 1;
+  if (selfPos > 999999999999) return false;
+  rows[selfNum * 9] = 1;
+  for (var b = 0; b < 5; b++) {
+    rows[selfNum * 9 + 1 + b] = (selfPos >> (8 * (4 - b))) & 0xFF;
+  }
+  out.add(Uint8List.fromList(const [0x0A]));
+  out.add(latin1.encode('$selfNum 0 obj\n'
+      '<< /Type /XRef /Size $newSize /W [1 5 3] /Root $root'
+      '${keys.info != null ? ' /Info ${keys.info}' : ''}'
+      '${keys.id != null ? ' /ID ${keys.id}' : ''}'
+      ' /Length ${rows.length} >>\nstream\n'));
+  out.add(rows);
+  out.add(latin1.encode('\nendstream\nendobj\nstartxref\n$selfPos\n%%EOF\n'));
   return true;
 }
