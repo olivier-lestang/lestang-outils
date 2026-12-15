@@ -26,6 +26,8 @@ import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart'
 Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
 
 const List<String> _kExports = <String>[
+  /* lot 432: the adopted key opens a session too */
+  'pdfc_session_adopt',
   'pdfc_session_open',
   'pdfc_session_decrypt_file',
   'pdfc_session_decrypt_stream',
@@ -54,7 +56,7 @@ EncryptInfo info() => EncryptInfo(
     );
 
 void main() {
-  test('lot 411: the header publishes the four exports of the session', () {
+  test('lot 411: the header publishes the exports of the session', () {
     final header =
         File('native/pdf_crypt/pdf_crypt_native.h').readAsStringSync();
     for (final String name in _kExports) {
