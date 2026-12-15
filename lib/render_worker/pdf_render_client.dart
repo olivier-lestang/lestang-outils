@@ -1011,7 +1011,14 @@ class _PdfWorkerShard {
    behind a thumbnail; the rail ( pri 2 ) walks the calmest shard
    that holds the document, so the pool of processes answers what
    pdfium alone cannot: one thread per document, several
-   documents and several renders at once. */
+    documents and several renders at once.
+    Lot 418: the shards behind open a document ON DEMAND. They used to
+    open their own copy the moment the front landed the open: three
+    copies of every document on the disk, three parses of pdfium, three
+    crypt reports, for a rail that may never ask a single thumbnail. The
+    shard the routing hands work opens the document itself, with the
+    password the front kept, and the flights of the same document share
+    one open. */
 class PdfRenderClient {
   PdfRenderClient._(this._shards);
 
@@ -1036,6 +1043,12 @@ class PdfRenderClient {
   /// of the lot 225: the memory alone, nothing on the disk ).
   final Set<String> _openPaths = {};
   final Map<String, String> _passwords = {};
+
+  /* lot 418: the lazy opens. The shards behind the front open a
+     document the first time the routing hands them work, and the asks
+     of the same document share one open: the rail sends ten thumbnails
+     at once, the document opens once */
+  final Map<int, Map<String, Future<bool>>> _lazyOpens = {};
 
   /// The tile cache of the pool ( lot 231 ): the tiles of the
   /// pages the user just saw stay in memory, the scroll back
@@ -1285,11 +1298,10 @@ class PdfRenderClient {
   /// of the run read the worker that owns the page on stage.
   SandboxedProcess get process => _shards[_front].process;
 
-  /// Opens a PDF on every shard of the pool: the front answers the
-  /// caller, the shards behind open their own copy in parallel
-  /// for the rail. A background shard that refuses answers
-  /// nothing: the routing reads its documents and the front
-  /// carries the tiles alone until it comes back.
+  /// Opens a PDF on the FRONT shard, which answers the caller ( lot
+  /// 230 ). The shards behind open their own copy on demand ( lot
+  /// 418 ): a shard that refuses answers nothing, the routing skips
+  /// it and the front carries the tiles alone until it comes back.
   Future<WorkerDoc?> open(String path,
       {String? password, void Function(String reason)? onRefused})
       async {
@@ -1310,19 +1322,14 @@ class PdfRenderClient {
     if (password != null && password.isNotEmpty) {
       _passwords[path] = password;
     }
-    for (var i = 1; i < _shards.length; i++) {
-      if (_deadShards.contains(i) ||
-          _gaveUpShards.contains(i)) {
-        continue;
-      }
-      final s = _shards[i];
-      unawaited(s.open(path, password: password).then((w2) {
-        if (w2 == null) {
-          renderDebugLog('pool: shard $i refused the open, the '
-              'front carries the document');
-        }
-      }));
-    }
+    /* lot 418: the shards behind open the document ON DEMAND, not
+       here. The pool used to open its own copy on every shard the moment
+       the front landed the open: three copies of the same file on the
+       disk, three parses of pdfium, three crypt reports per open, for a
+       rail that may never ask a thumbnail. The routing hands a shard its
+       first work, the shard opens the document then, once. */
+    renderDebugLog('pool: ${_shards.length - 1} shard(s) behind, the '
+        'document opens on demand');
     return w;
   }
 
@@ -1341,8 +1348,65 @@ class PdfRenderClient {
           _deadShards.contains(i) || _gaveUpShards.contains(i)
       ],
       pending: [for (final s in _shards) s.pendingCount],
+      /* lot 418: a live shard that does not hold the document may open
+         it on demand, the routing may therefore send it work */
+      able: [
+        for (var i = 0; i < _shards.length; i++)
+          !_deadShards.contains(i) && !_gaveUpShards.contains(i)
+      ],
     );
     return pick >= 0 ? pick : _front;
+  }
+
+  /* lot 418: the lazy open of one shard. A shard that never opened the
+     document holds neither the copy nor the handle, and its render
+     answers null at once ( the guard of renderJpeg ); the routing may
+     still hand it work, so it opens the document first, with the
+     password the front kept ( the stance of the lot 225: the memory
+     alone, nothing on the disk ). One flight per shard and document. */
+  Future<bool> _ensureShardDoc(int i, String path) async {
+    if (i < 0 || i >= _shards.length) return false;
+    final s = _shards[i];
+    if (s.hasDoc(path)) return true;
+    if (_deadShards.contains(i) || _gaveUpShards.contains(i)) {
+      return false;
+    }
+    final byPath =
+        _lazyOpens.putIfAbsent(i, () => <String, Future<bool>>{});
+    final flight = byPath[path];
+    if (flight != null) return flight;
+    final f = s.open(path, password: _passwords[path]).then((w) {
+      if (w == null) {
+        renderDebugLog('pool: shard $i refused the lazy open of the '
+            'document, the front carries the work');
+        return false;
+      }
+      /* the document closed while its open was in the air: the handle
+         leaves at once, an open never outlives its tab */
+      if (!_openPaths.contains(path)) {
+        unawaited(s.closeDoc(path));
+        return false;
+      }
+      renderDebugLog('pool: shard $i opened the document on demand');
+      return true;
+    });
+    byPath[path] = f;
+    unawaited(f.whenComplete(() {
+      if (identical(byPath[path], f)) byPath.remove(path);
+    }));
+    return f;
+  }
+
+  /* lot 418: the shard of one render, its document opened first. A
+     shard that cannot open it ( dead, refused ) leaves the work to the
+     front, which holds the document: a hole in the rail is worse than
+     a tile paid on the front. */
+  Future<_PdfWorkerShard> _shardReady(int i, String path) async {
+    if (await _ensureShardDoc(i, path)) return _shards[i];
+    if (i != _front && await _ensureShardDoc(_front, path)) {
+      return _shards[_front];
+    }
+    return _shards[i];
   }
 
   /// Renders one page to JPEG, the routing of the pool answers
@@ -1384,7 +1448,7 @@ class PdfRenderClient {
       bool annotations = true,
       int pri = 0,
       required String key}) async {
-    final s = _shards[_shardFor(path, pri)];
+    final s = await _shardReady(_shardFor(path, pri), path);
     final t = await s.renderJpeg(path, page, scale * _budgets.dpiScale,
         rotation: rotation, invert: invert, crop: crop,
         annotations: annotations, pri: pri);
@@ -1440,7 +1504,7 @@ class PdfRenderClient {
       {int rotation = 0,
       List<double>? crop,
       int pri = 0}) async {
-    final s = _shards[_shardFor(path, pri)];
+    final s = await _shardReady(_shardFor(path, pri), path);
     final t = await s.renderRaw(path, page, scale,
         rotation: rotation, crop: crop, pri: pri);
     /* lot 232: a giant answer never crosses the channel: the
@@ -1498,6 +1562,11 @@ class PdfRenderClient {
     _openPaths.remove(path);
     _passwords.remove(path);
     _pageCounts.remove(path);
+    /* lot 418: an open in the air lands on a closed document, the
+       open itself drops the handle it just took ( see _ensureShardDoc ) */
+    for (final byPath in _lazyOpens.values) {
+      byPath.remove(path);
+    }
     /* lot 231: the tiles of the document leave with the handle,
        the bytes of the cache stay with the living documents */
     _tiles?.removeWhere((k) => k.startsWith('$path|'));
@@ -1516,6 +1585,7 @@ class PdfRenderClient {
     _tiles?.clear();
     _jpegFlights.clear();
     _rawFlights.clear();
+    _lazyOpens.clear();
     await Future.wait([for (final s in _shards) s.dispose()]);
     AppWorkers.processes -= _shards.length;
     if (AppWorkers.processes < 0) AppWorkers.processes = 0;
@@ -1564,11 +1634,16 @@ class PdfRenderClient {
         _shards[i] = s;
         _deadShards.remove(i);
         renderDebugLog('pool: shard $i respawned');
-        for (final p in _openPaths) {
-          final w = await s.open(p, password: _passwords[p]);
-          if (w == null) {
-            renderDebugLog('pool: shard $i refused the re-open '
-                'of its document');
+        /* lot 418: the front comes back with its documents ( the stage
+           never asks for a document it does not hold ), the shards behind
+           open theirs on demand, the rail pays the open once */
+        if (i == _front) {
+          for (final p in _openPaths) {
+            final w = await s.open(p, password: _passwords[p]);
+            if (w == null) {
+              renderDebugLog('pool: shard $i refused the re-open '
+                  'of its document');
+            }
           }
         }
       } catch (e) {

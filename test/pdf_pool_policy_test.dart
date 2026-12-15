@@ -3,6 +3,8 @@
    of the pool answers the cores of the machine, the routing keeps
    the page on stage on the front shard and spreads the rail on
    the calmest shard that holds the document.
+   Lot 418: a shard that does not hold the document yet serves when
+   the lazy flag says it can open it on demand.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/render_worker/pdf_pool_policy.dart';
@@ -60,6 +62,43 @@ void main() {
         dead: [true, false, false],
         pending: [0, 0, 2]);
     expect(pick, 2);
+  });
+
+  test('a shard without the document serves when it can open it '
+      '( lot 418 )', () {
+    /* the rail has work and the front carries the stage: the cold shard
+       opens the document on demand and serves the thumbnail */
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [true, false, false],
+        dead: [false, false, false],
+        pending: [6, 0, 2],
+        able: [true, true, true]);
+    expect(pick, 1);
+  });
+
+  test('without the lazy flag a cold shard still never serves '
+      '( lot 418 )', () {
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [true, false, false],
+        dead: [false, false, false],
+        pending: [6, 0, 2]);
+    expect(pick, 0);
+  });
+
+  test('a shard that died never serves, even with the lazy flag '
+      '( lot 418 )', () {
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [true, false],
+        dead: [false, true],
+        pending: [0, 0],
+        able: [true, true]);
+    expect(pick, 0);
   });
 
   test('a pool without an eligible shard answers the front', () {
