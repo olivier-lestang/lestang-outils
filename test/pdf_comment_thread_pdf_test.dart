@@ -103,21 +103,28 @@ void main() {
     expect(pdfReviewStateOf(null), isNull);
   });
 
-  test('an empty thread writes no root, a judged thread writes it', () {
+  test('a thread without words writes no root, a reply seats it', () {
     final empty = _thread(root: _msg(1, '   '));
     expect(pdfThreadRootOf(empty), isNull);
+    /* a status alone never writes a ghost annotation: the thread
+       of a composer nobody sent stays out of the file */
     final judged = _thread(root: _msg(1, '', status: PdfReviewState.accepted));
-    final root = pdfThreadRootOf(judged);
+    expect(pdfThreadRootOf(judged), isNull);
+    /* a reply seats the root even when its own words stay empty */
+    final answered = _thread(root: _msg(1, '', replies: [_msg(2, 'Merci')]));
+    final root = pdfThreadRootOf(answered);
     expect(root, isNotNull);
     expect(root!.nm, pdfThreadMessageNm(1, 1));
+    expect(root.state, isNull);
+    expect(root.locked, false);
     /* the words of the markups ride the /Contents of the object,
        the ones of the text box ride the private /LThread ( the
        box IS its own comment ) */
     expect(root.inContents, true);
-    expect(root.state, 'Accepted');
-    expect(root.locked, false);
     final box = pdfThreadRootOf(_thread(kind: PdfThreadKind.textbox));
+    expect(box, isNotNull);
     expect(box!.inContents, false);
+    expect(box.text, 'Bonjour');
   });
 
   test('a reply writes its /IRT and its /RT', () {
