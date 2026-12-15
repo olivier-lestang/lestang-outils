@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show OutlineRow;
+import 'package:lestang_outils/pdf_editor/model/comment_threads.dart'
+    show CommentPanelActions;
 import 'package:lestang_outils/pdf_editor/model/editor_signals.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
@@ -58,6 +60,7 @@ class PdfEditorShell extends StatelessWidget {
     this.outlineRows,
     this.onOutlineGo,
     this.onOpenComment,
+    this.commentActions,
     this.backstage,
   });
 
@@ -91,6 +94,10 @@ class PdfEditorShell extends StatelessWidget {
   /// Lot 320: walks the stage to the page of a comment row and
   /// selects its mark, null when the screen wires nothing.
   final void Function(int page, int mark)? onOpenComment;
+
+  /// Lot 419: the walks of the comment threads of the rail, null
+  /// when the screen wires nothing ( the empty stage ).
+  final CommentPanelActions? commentActions;
   final VoidCallback? onDragWindow;
 
   /// Opens the tools window, null on the platforms without one.
@@ -281,13 +288,17 @@ class PdfEditorShell extends StatelessWidget {
       );
     }
     if (s.railPanel.value == RailPanel.comments) {
-      /* lot 320: the marks of the tab as comment rows, the search
-         of the panel filters them and a tap opens the mark */
-      return CommentsPanel(
+      /* lot 419: the threads of the tab walk in from the digest,
+         the panel owns its filter bar and its composers, the
+         actions bundle walks the store of the screen */
+      final m = s.marks.value;
+      return CommentThreadsPanel(
         dark: dark,
         translator: translator,
-        rows: _live().comments,
-        onOpen: onOpenComment ?? (_, _) {},
+        threads: m.threads,
+        selfAuthor: m.selfAuthor,
+        hasDocument: state.hasDocument,
+        actions: commentActions,
       );
     }
     return EmptyPanel(

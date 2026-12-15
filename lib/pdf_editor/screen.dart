@@ -44,6 +44,9 @@ import 'package:lestang_outils/pdf_editor/model/mark_runs.dart'
     show PdfMarkRun, PdfRunStyleDelta, runsFromMaps;
 import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart'
     show PdfMarkModel, PdfMarkType;
+import 'package:lestang_outils/pdf_editor/model/comment_threads.dart'
+    show CommentPanelActions, CommentThreadsStore, PdfThreadKind,
+        threadKindOfMark;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_pool.dart'
     show OcrWorkerPool;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_client.dart'
@@ -128,7 +131,8 @@ class _EditorDoc {
            marks and the page operations share the list, the
            temps of one tab never leak into another */
         history = DocHistory(
-            onDropTemp: (p) => unawaited(deleteEditTempFile(p)));
+            onDropTemp: (p) => unawaited(deleteEditTempFile(p))),
+        threads = CommentThreadsStore(author: author);
 
   /* lot 288: the path moves when a page operation rebuilds the
      document into a temp file. Lot 326: a save that adopts its
@@ -141,6 +145,10 @@ class _EditorDoc {
   int currentPage;
   bool modified = false;
   final MarksStore marks;
+
+  /// Lot 419: the comment threads of the document, their own
+  /// store the way the marks own theirs.
+  final CommentThreadsStore threads;
   int savedMarks = 0;
 
   /// Lot 332: the unified undo history of the document.
@@ -2028,6 +2036,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     _author = n;
     for (final d in _docs) {
       d.marks.author = n;
+      d.threads.author = n;
     }
     _notifyMarks();
     _authorTimer?.cancel();
@@ -2052,6 +2061,12 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     final selKind = si >= 0 && ms != null && si < ms.length
         ? (ms[si].type == PdfMarkType.typewriter ? 'text' : 'object')
         : 'none';
+    /* lot 419: the threads whose anchor walked away ( the
+         erasure of the object, the undo of its birth ) leave
+         before the digest reads */
+    if (d != null) {
+      d.threads.pruneOrphans([for (final m in d.marks.marks) m.uid]);
+    }
     return EditorMarks(
       count: d?.marks.count ?? 0,
       selKind: selKind,
@@ -2073,6 +2088,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
               color: ms[i].color,
             ),
       ],
+      /* lot 419: the threads of the document and the author of
+         the session walk in */
+      threads: d?.threads.threads ?? const [],
+      selfAuthor: d?.marks.author ?? '',
     );
   }
 
@@ -2314,6 +2333,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           d.marks.selected = mark;
           _notifyMarks();
         },
+        /* lot 419: the comment threads of the rail walk the store
+           of the active document */
+        commentActions: _commentActionsOf(),
         onDragWindow: kDesktopWindow
             ? () => unawaited(windowManager.startDragging())
             : null,
@@ -2628,6 +2650,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           pdfViewLog('v2 text mark committed on page $page');
         },
         onAddComment: () => _openMarkComment(d),
+        /* lot 419: the carriers of a thread open or create theirs,
+           the flow walks the rail on the comments tab */
+        onOpenThread: () => _openThreadOfSelected(d),
       )),
       /* lot 401: the words of the OCR ride ABOVE the marks:
          the stack stops at the first child that claims, the
@@ -2737,7 +2762,102 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     d.marks.updateSelectedText(text);
     _notifyMarks();
     pdfViewLog('v2 mark info edited on page ${m.page}');
-  }}
+  }
+
+  /* lot 419: the double tap of a carrier object ( and the Nouveau
+     commentaire button ) opens the thread the object already owns
+     or births its empty root: the thread inherits the kind, the
+     colour and the page of its object, the words of a highlight
+     ride as its quote, the other kinds seat their pin at the
+     heart of the box. The rail walks on the comments tab, the
+     composer owns the words of the root, the object stays
+     selected. */
+  void _openThreadOfSelected(_EditorDoc d) {
+    final i = d.marks.selected;
+    if (i < 0 || i >= d.marks.marks.length) return;
+    final m = d.marks.marks[i];
+    final kind = threadKindOfMark(m.type);
+    if (kind == null) {
+      unawaited(_openMarkComment(d));
+      return;
+    }
+    final thread = d.threads.openOrCreate(
+      markUid: m.uid,
+      kind: kind,
+      color: m.color,
+      page: m.page,
+      quote: m.text.isEmpty ? null : m.text,
+      pin: kind == PdfThreadKind.highlight
+          ? null
+          : [m.x + m.w / 2, m.y + m.h / 2],
+    );
+    _signals.railPanel.value = RailPanel.comments;
+    _signals.railOn.value = true;
+    _notifyMarks();
+    pdfViewLog(
+        'v2 comment thread ${thread.id} of the ${kind.name} on page ${m.page}');
+  }
+
+  /* lot 419: the bundle of the rail of the ACTIVE document,
+     null on the empty stage ( the tab switch rebuilds the shell
+     and the bundle walks the new document ). */
+  CommentPanelActions? _commentActionsOf() {
+    final d = _doc;
+    return d == null ? null : _commentActions(d);
+  }
+
+  /* lot 419: the bundle the rail calls: every walk lands on the
+     store of its document then the digest rebuilds, the panel
+     stays dumb. */
+  CommentPanelActions _commentActions(_EditorDoc d) =>
+      CommentPanelActions(
+        onNewComment: () => _openThreadOfSelected(d),
+        onLocate: (thread) {
+          final marks = d.marks.marks;
+          for (var i = 0; i < marks.length; i++) {
+            if (marks[i].uid == thread.markUid) {
+              goToPage(marks[i].page);
+              d.marks.selected = i;
+              _notifyMarks();
+              return;
+            }
+          }
+          goToPage(thread.page);
+        },
+        onSendRoot: (id, text) {
+          d.threads.sendRoot(id, text);
+          _notifyMarks();
+        },
+        onCancelRoot: (id) {
+          d.threads.cancelRoot(id);
+          _notifyMarks();
+        },
+        onReply: (id, parentId, text) {
+          d.threads.reply(id, text, messageId: parentId);
+          _notifyMarks();
+        },
+        onEditMessage: (id, messageId, text) {
+          d.threads.editMessage(id, messageId, text);
+          _notifyMarks();
+        },
+        onSetStatus: (id, messageId, state) {
+          d.threads.setStatus(id, messageId, state);
+          _notifyMarks();
+        },
+        onToggleLock: (id, messageId) {
+          d.threads.toggleLock(id, messageId);
+          _notifyMarks();
+        },
+        onToggleMarked: (id, messageId) {
+          d.threads.toggleMarked(id, messageId);
+          _notifyMarks();
+        },
+        onToggleCollapse: (id) {
+          d.threads.toggleCollapse(id);
+          _notifyMarks();
+        },
+      );
+}
 
 /* Lot 298: the glossary key of the name of the tool one mark
    wears, the info dialog reads it as its title. */

@@ -15,6 +15,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lestang_outils/pdf_editor/model/comment_threads.dart'
+    show threadKindOfMark;
 import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:lestang_outils/core/l10n.dart' show Translator;
@@ -70,6 +72,7 @@ class MarksOverlay extends StatefulWidget {
     required this.onRotateSelected,
     required this.onCommitText,
     required this.onAddComment,
+    this.onOpenThread,
     required this.onGestureStart,
     required this.onGestureEnd,
     required this.translator,
@@ -134,6 +137,12 @@ class MarksOverlay extends StatefulWidget {
   /// mark ( the double tap of any object that is not an upright
   /// text box, the words walk into the comments panel ).
   final VoidCallback onAddComment;
+
+  /// Lot 419: opens or creates the comment thread of the selected
+  /// mark ( the double tap of the objects that carry one: the
+  /// highlight, the shapes and the rest ), null when the screen
+  /// wires no thread.
+  final VoidCallback? onOpenThread;
 
   /// Lot 298: true while the selected text mark takes its words
   /// inline: the box carries its caret, Enter or a click away
@@ -874,11 +883,17 @@ class _MarksOverlayState extends State<MarksOverlay> {
     }
     if (hit < 0) return;
     widget.onSelect(hit);
+    final kind = threadKindOfMark(widget.marks[hit].type);
     /* lot 340: the inline editor stays upright, a turned text
-       box opens the info dialog instead */
+       box opens the info dialog instead. Lot 419: the words of
+       the typewriter keep their double tap ( the inline editor
+       owns them ), every other carrier opens or creates its
+       comment thread, the rest keeps the info entry. */
     if (widget.marks[hit].type == PdfMarkType.typewriter &&
         widget.marks[hit].rotation == 0) {
       widget.onEditText();
+    } else if (kind != null && widget.onOpenThread != null) {
+      widget.onOpenThread!();
     } else {
       widget.onAddComment();
     }

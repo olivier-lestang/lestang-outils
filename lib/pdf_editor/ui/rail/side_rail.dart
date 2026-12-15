@@ -229,9 +229,29 @@ const double kRailMaxWidth = 600.0;
 /// page area.
 const double kRailResizeW = 6.0;
 
-/* Lot 327: the width the user chose outlives the widget: hiding
-   and showing the rail rebuilds it, the width stays. */
-double _railWidth = kRailWidth;
+/* Lot 419: the stride every panel opens at, the mockup of the
+   threads wrote it: the thumbnails read their tiles, the bookmarks
+   and the redaction read the outline and the boxes, the comments
+   read the threads with their pills and their composers. */
+double kRailPanelWidth(RailPanel panel) {
+  switch (panel) {
+    case RailPanel.thumbnails:
+      return 220.0;
+    case RailPanel.bookmarks:
+      return 260.0;
+    case RailPanel.comments:
+      return 452.0;
+    case RailPanel.redact:
+      return 260.0;
+  }
+}
+
+/* Lot 419: the width the user chose outlives the widget and rides
+   its panel: hiding and showing the rail rebuilds it, the widths
+   stay, and every panel walks back to its own stride when the
+   tab lands on it again ( the drag of one panel never stretches
+   the others ). */
+final Map<RailPanel, double> _railWidths = {};
 
 /// Lot 327: the rail behind its resize handle: the handle hugs the
 /// boundary with the page area, the drag walks the width between
@@ -267,15 +287,37 @@ class ResizableSideRail extends StatefulWidget {
 }
 
 class _ResizableSideRailState extends State<ResizableSideRail> {
-  double _width = _railWidth;
+  double _width = kRailPanelWidth(RailPanel.thumbnails);
   double _widthAtDragStart = 0;
   double _xAtDragStart = 0;
   bool _hovering = false;
 
   /* lot 366: the width the body lays out at: the drag freezes it,
      the release walks it onto the width of the frame */
-  double _bodyWidth = _railWidth;
+  double _bodyWidth = kRailPanelWidth(RailPanel.thumbnails);
   bool _resizing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _width = _panelWidth(widget.panel);
+    _bodyWidth = _width;
+  }
+
+  /* lot 419: the walk of a tab lands the stride of its panel: the
+     comments open at 452, the thumbnails at 220, the width the
+     drag of another panel chose never leaks in. */
+  @override
+  void didUpdateWidget(ResizableSideRail old) {
+    super.didUpdateWidget(old);
+    if (old.panel != widget.panel) {
+      _width = _panelWidth(widget.panel);
+      _bodyWidth = _width;
+    }
+  }
+
+  double _panelWidth(RailPanel panel) =>
+      _railWidths[panel] ?? kRailPanelWidth(panel);
 
   /* The body always walks the same ClipRect, SizedBox and
      OverflowBox seats, the panel never loses its element between
@@ -342,7 +384,7 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
             if (w == _width) return;
             setState(() {
               _width = w;
-              _railWidth = w;
+              _railWidths[widget.panel] = w;
             });
           },
           onPanEnd: (_) {
@@ -359,9 +401,9 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
           },
           onDoubleTap: () {
             setState(() {
-              _width = kRailWidth;
-              _railWidth = kRailWidth;
-              _bodyWidth = kRailWidth;
+              _width = kRailPanelWidth(widget.panel);
+              _railWidths.remove(widget.panel);
+              _bodyWidth = _width;
             });
           },
           child: Container(
