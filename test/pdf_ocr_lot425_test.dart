@@ -35,7 +35,8 @@ void main() {
         reason: 'the first boundary of a cell is no longer the middle of '
             'the seam its two tiles share');
     expect(core, contains('tileStart(i + 1, n, size);'),
-        reason: 'the second boundary of a cell lost the tile on its 
+        reason: 'the second boundary of a cell lost the tile on its '
+            'right');
             'right');
     expect(core, contains('return seam / 2;'),
         reason: 'the boundary must sit in the middle of the seam, not on '
