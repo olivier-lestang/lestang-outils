@@ -1001,6 +1001,18 @@ Future<void> runPdfWorker(List<String> args) async {
           } catch (_) {
             /* the folder is swept with the session anyway */
           }
+          /* lot 412: the CLEAR copy leaves with the document as well.
+             The parent copies the file again on its next open ( its
+             cache of copies answers a path that no longer exists ), so
+             a sandbox holds no plaintext of a protected document once
+             the tab is closed, and a reload asks its password again
+             instead of reading a copy that lost its /Encrypt. */
+          try {
+            final clear = File(path);
+            if (clear.existsSync()) clear.deleteSync();
+          } catch (_) {
+            /* the folder is swept with the session anyway */
+          }
         }
       }
       doc?.dispose();
