@@ -357,6 +357,8 @@ jobs:
   # the CreateFileW and the ReplaceFile of the clear copy answer there.
   native-msvc:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: ilammy/msvc-dev-cmd@v1
@@ -382,3 +384,27 @@ jobs:
             tail -60 native-msvc.txt 2>/dev/null || true
             echo "```"
           } >> "$GITHUB_STEP_SUMMARY" || true
+      # lot 410: the diagnosis of a red MSVC run rides a branch of its own,
+      # like the other jobs: nobody reads the log of a run from a phone
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== native-msvc.txt"
+            tail -120 native-msvc.txt 2>/dev/null || true
+          } > ci-tail-msvc.txt || true
+          d=$(mktemp -d)
+          cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail-msvc.txt
+          git commit -q -m "msvc tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci-log-msvc
