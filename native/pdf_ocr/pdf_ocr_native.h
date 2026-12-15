@@ -106,6 +106,9 @@ PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
 
 /* The recognition frame: the chunk lands on the height 48 at
    its natural ratio ( the width clamps under 320 ), the rest of
+   the frame pads black. The scale is the one of the REC yml ( a
+   RecResizeImg alone, ( v / 255 - 0.5 ) / 0.5 ), never the
+   ImageNet statistics of the detector ( lot 423 ). */
 PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
                              int cx, int cy, int cw, int ch,
                              float* out, int cap, int* recW);
