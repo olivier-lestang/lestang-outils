@@ -16,7 +16,7 @@ import 'package:flutter/rendering.dart'
     show BoxHitTestResult, RenderProxyBox, SelectedContent;
 
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
-    show PageOcrWord, ocrLayerPositions;
+    show PageOcrWord, ocrLayerPositions, ocrLayerStrings;
 
 /// The invisible selectable words of one page.
 class OcrTextLayer extends StatelessWidget {
@@ -56,6 +56,8 @@ class OcrTextLayer extends StatelessWidget {
       if (placed.isEmpty) return const SizedBox.shrink();
       final sx = c.maxWidth / pdfW;
       final sy = c.maxHeight / pdfH;
+      /* lot 423: the text of every span, its separator included */
+      final texts = ocrLayerStrings(placed);
       /* lot 401: the gate claims the boxes of the words, the
          boxes of the marks ( padded for their grab handles )
          answer the marks overlay riding below */
@@ -70,24 +72,30 @@ class OcrTextLayer extends StatelessWidget {
                 m.width * sx + 16, m.height * sy + 16),
         ],
         /* the words ride the reading order of the recognition, the
-           selection follows the flow of the page */
+           selection follows the flow of the page. Lot 423: every
+           span carries its own separator ( a space, or a newline
+           at the end of a line ), the sweep of the reader
+           concatenates the paragraphs without inventing one, and
+           the copied page answers the spaces and the lines of the
+           print. The separator rides inside the clipped box, it
+           never widens the layout. */
         child: SelectionArea(
           onSelectionChanged: onSelectionChanged,
           child: Stack(
             children: [
-              for (final p in placed)
+              for (var i = 0; i < placed.length; i++)
                 Positioned(
-                  left: p.left,
-                  top: p.top,
-                  width: p.width,
-                  height: p.height,
+                  left: placed[i].left,
+                  top: placed[i].top,
+                  width: placed[i].width,
+                  height: placed[i].height,
                   child: Text(
-                    p.word.text,
+                    texts[i],
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.clip,
                     style: TextStyle(
-                      fontSize: p.fontSize,
+                      fontSize: placed[i].fontSize,
                       height: 1.0,
                       color: Colors.transparent,
                     ),

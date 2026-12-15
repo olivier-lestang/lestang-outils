@@ -185,7 +185,9 @@ int main() {
 
   /* the recognition frame: the crop lands at its natural ratio,
      the rest of the frame pads black, the normalization walks
-     the BGR order of the ImageNet statistics */
+     the BGR order of the -1..1 scale of the rec yml ( lot 423:
+     the RecResizeImg of the head, NOT the ImageNet statistics
+     of the detector ) */
   std::vector<unsigned char> half((size_t)96 * 24 * 3, 255);
   fill_rect(half, 96, 0, 0, 48, 24);
   std::vector<float> frame((size_t)3 * 320 * 48);
@@ -197,16 +199,16 @@ int main() {
                            frame.data(), (int)frame.size(),
                            &recW) == (int)frame.size());
   const size_t plane = (size_t)320 * 48;
-  pdfo_check_near(__LINE__, frame[0], (0.0 - 0.485) / 0.229,
-                  "black blue channel");
-  pdfo_check_near(__LINE__, frame[plane], (0.0 - 0.456) / 0.224,
-                  "black green channel");
-  pdfo_check_near(__LINE__, frame[2 * plane],
-                  (0.0 - 0.406) / 0.225, "black red channel");
-  pdfo_check_near(__LINE__, frame[191],
-                  (1.0 - 0.485) / 0.229, "white blue channel");
-  pdfo_check_near(__LINE__, frame[250], (0.0 - 0.485) / 0.229,
-                  "padded blue channel");
+  pdfo_check_near(__LINE__, frame[0], -1.0, "black blue channel");
+  pdfo_check_near(__LINE__, frame[plane], -1.0, "black green channel");
+  pdfo_check_near(__LINE__, frame[2 * plane], -1.0,
+                  "black red channel");
+  pdfo_check_near(__LINE__, frame[191], 1.0, "white blue channel");
+  pdfo_check_near(__LINE__, frame[plane + 191], 1.0,
+                  "white green channel");
+  pdfo_check_near(__LINE__, frame[2 * plane + 191], 1.0,
+                  "white red channel");
+  pdfo_check_near(__LINE__, frame[250], -1.0, "padded blue channel");
 
   /* the detection input: the page never grows, the result pads
      to the multiple of 32, the padded pixels stay black */

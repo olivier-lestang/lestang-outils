@@ -274,6 +274,44 @@ class OcrLayerWord {
   final double fontSize;
 }
 
+/// The text each word of the layer carries, separator included (
+/// lot 423 ). Every word rides its own transparent `Text`, and the
+/// sweep of the reader concatenates the paragraphs it swept
+/// WITHOUT any separator: the copy of a page read
+/// "L'ensemblesera" and glued the lines into one, the space of
+/// the print lived in no character at all. The separator is a
+/// character of the span now: a space after every word, a newline
+/// after the last word of each printed line ( read on the placed
+/// boxes, the rule of [ocrLineBands] ). The text is trimmed first,
+/// a space the recognition already emitted never doubles. Pure,
+/// the tests walk it.
+List<String> ocrLayerStrings(List<OcrLayerWord> placed) {
+  final out = <String>[];
+  for (var i = 0; i < placed.length; i++) {
+    final a = placed[i];
+    final text = a.word.text.trim();
+    if (text.isEmpty) {
+      out.add('');
+      continue;
+    }
+    var closesLine = true;
+    for (var j = 0; j < placed.length; j++) {
+      if (j == i) continue;
+      final b = placed[j];
+      final ca = a.top + a.height / 2.0;
+      final cb = b.top + b.height / 2.0;
+      final tol = (a.height > b.height ? a.height : b.height) / 2.0;
+      if ((ca - cb).abs() > tol) continue;
+      if (b.left > a.left) {
+        closesLine = false;
+        break;
+      }
+    }
+    out.add(closesLine ? '$text\n' : '$text ');
+  }
+  return out;
+}
+
 /// Places the words of a page in the box of its view: the boxes
 /// of the points scale to the pixels of the view, an empty page
 /// or an empty box answers nothing ( pure, the tests walk it ).

@@ -128,7 +128,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await _drag(tester, tester.getCenter(find.text('Facture')),
+    await _drag(tester, tester.getCenter(find.textContaining('Facture')),
         const Offset(0, 12), 5);
     expect(picked.whereType<String>().join(' '),
         contains('001870'),
@@ -148,7 +148,7 @@ void main() {
       onSelectionChanged: (c) => picked.add(c?.plainText),
     ), markTaps)));
     await tester.pumpAndSettle();
-    await _drag(tester, tester.getCenter(find.text('Facture')),
+    await _drag(tester, tester.getCenter(find.textContaining('Facture')),
         const Offset(0, 12), 5);
     expect(picked.whereType<String>().join(' '),
         contains('001870'),
@@ -176,7 +176,7 @@ void main() {
             'taps: $markTaps');
     /* the tap on a word claims the layer: the marks never see
        it, the drag from the word sweeps the text */
-    final word = tester.getCenter(find.text('Facture'));
+    final word = tester.getCenter(find.textContaining('Facture'));
     await _tap(tester, word);
     expect(markTaps, hasLength(1),
         reason: 'the words claim their boxes, the marks keep '
@@ -203,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     /* the mark of the reader covers the word: its tap answers
        the mark, the drag never sweeps the text under it */
-    final word = tester.getCenter(find.text('Facture'));
+    final word = tester.getCenter(find.textContaining('Facture'));
     await _tap(tester, word);
     expect(markTaps, hasLength(1),
         reason: 'the mark answers before the word it covers, '
@@ -228,7 +228,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    final word = tester.getCenter(find.text('Facture'));
+    final word = tester.getCenter(find.textContaining('Facture'));
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
     await tester.pump(const Duration(milliseconds: 120));
     await tester.tapAt(word, kind: PointerDeviceKind.mouse);
@@ -253,7 +253,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    final word = tester.getCenter(find.text('Facture'));
+    final word = tester.getCenter(find.textContaining('Facture'));
     await _tap(tester, word);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
