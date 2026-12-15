@@ -653,7 +653,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           : await client.open(path, onRefused: note);
       /* lot 291: a protected document asks its password, three
          tries at most */
-      var isProtected = false;
       var tries = 0;
       while (wdoc == null &&
           client != null &&
@@ -665,7 +664,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         tries++;
         wdoc = await client.open(path,
             password: pwd, onRefused: note);
-        isProtected = wdoc != null;
       }
       if (wdoc == null) {
         pdfViewLog('open refused by the worker ( $refusal )'
@@ -687,6 +685,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         }
         return;
       }
+      /* lot 412: the protection of a document is the /Encrypt it
+         carried, not the password typed this once: a file whose user
+         password is empty, and a sandbox copy the worker already
+         decrypted, open without a dialog and still wear their lock ( the
+         lot 291 flag set inside the dialog loop called both "Non
+         protégé" ). */
+      final isProtected = wdoc.crypt != null;
       final i = _docs.indexWhere((d) => d.path == path);
       if (i >= 0) {
         setState(() {
@@ -779,7 +784,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       unawaited(_client?.closeDoc(d.path));
       var refusal = '';
       void note(String reason) => refusal = reason;
-      var isProtected = false;
       var wdoc = client == null
           ? null
           : await client.open(d.path, onRefused: note);
@@ -794,7 +798,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         tries++;
         wdoc = await client.open(d.path,
             password: pwd, onRefused: note);
-        isProtected = wdoc != null;
       }
       if (wdoc == null) {
         pdfViewLog('reload refused by the worker '
@@ -823,6 +826,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         }
         return;
       }
+      /* lot 412: the protection of a document is the /Encrypt it
+         carried, not the password typed this once ( see the open ). */
+      final isProtected = wdoc.crypt != null;
       final bytes = await File(d.path).length();
       /* lot 359: the lock the probe acquired walks to the fresh
          document ( the held handle answers writable, a second
