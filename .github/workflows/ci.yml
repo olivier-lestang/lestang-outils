@@ -447,12 +447,14 @@ jobs:
           dumpbin /exports pdfo_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           type native-msvc.txt
-          for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb) do @(
-            findstr /C:"%%S" native-msvc.txt > nul || (
-              echo ::error::the OCR core exports no %%S, DynamicLibrary.process() would answer null
-              exit /b 1
-            )
+          set MISSING=
+          setlocal enabledelayedexpansion
+          for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          if defined MISSING (
+            echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
+            exit /b 1
           )
+          endlocal
           echo the nine exports of the OCR core answer the export table of the DLL
       - name: Publish the tail of the smoke
         if: always()
