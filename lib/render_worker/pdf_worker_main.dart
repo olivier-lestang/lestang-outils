@@ -69,6 +69,12 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
         nativeCryptResolved;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
+/* lot 408: the ciphertext leftovers of a crashed session live in the
+   working folder, the sweep names a file the domain of the crypt knows
+   and deletes it; the import is direct, the barrel of the feature stays
+   free of dart:io for the web target */
+import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_leftovers.dart'
+    show sweepCipherLeftovers;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
     show pdfSkeleton, scanWindow;
 import 'package:lestang_outils/render_worker/page_type_repair.dart'
@@ -253,6 +259,21 @@ Future<void> runPdfWorker(List<String> args) async {
     exit(1);
   }
   wlog('folders ready');
+  /* lot 408: a ciphertext nobody names holds the encrypted content of a
+     document on the disk for nothing. A crash, a watchdog restart or a
+     session killed by the end of the machine leaves '<path>.cipher' next
+     to the clear copies; the sweep drops them BEFORE the first request,
+     when no state of this run exists to miss them. A document whose own
+     name ends in .cipher loses that copy only, it still opens ( see the
+     comment of crypt_leftovers.dart ). */
+  try {
+    final swept = sweepCipherLeftovers(Directory(workDir));
+    if (swept > 0) {
+      wlog('lot 408: $swept chiffres orphelins effaces du dossier de travail');
+    }
+  } catch (e) {
+    wlog('lot 408: le balayage des chiffres a echoue ( $e )');
+  }
 
   Future<Map<String, dynamic>> handle(Map<String, dynamic> r) async {
     /* lot 229: the version of the channel rides every request, a
