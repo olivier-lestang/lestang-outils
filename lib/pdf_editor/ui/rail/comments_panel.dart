@@ -1,13 +1,19 @@
 /* Lot 419: the comments panel of the rail, the threads of the
    mockup: the Nouveau commentaire button opens the thread of the
-   selected object, the filter bar reads the search, the author,
-   the status and the page of the mockup ( the labels in black,
-   the borders in kGray500 on the light theme ), then 45 px of
-   empty air walk before the list. The threads sit 54 px apart,
-   every thread owns its fold, its pills and its composers ( the
-   widgets of comment_thread_view ), the panel stays dumb: the
-   store of the screen owns every rule, the actions bundle walks
-   the mutations.
+   selected object, the filter bar reads the search, the status, the
+   author and the page of the mockup ( the labels in black, the
+   borders in kGray500 on the light theme ), then 45 px of empty air
+   walk before the list. The threads sit 54 px apart, every thread
+   owns its fold, its pills and its composers ( the widgets of
+   comment_thread_view ), the panel stays dumb: the store of the
+   screen owns every rule, the actions bundle walks the mutations.
+   Lot 421: the metrics of the HTML page, read one by one: the body
+   wears 10 px of air above and below and 8 px on the sides, the
+   Nouveau commentaire button reads 11.5 px weight 700 in a 7 px
+   rounded frame at the right of its row, the search and the three
+   filters stand 24 px tall in 7 px rounded frames, the three
+   filters read Statut, Auteur and Page in that order and the page
+   picks its number in a menu, no field asks to type it.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -51,13 +57,15 @@ class CommentThreadsPanel extends StatefulWidget {
 
 class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
   final _query = TextEditingController();
-  final _page = TextEditingController();
 
   /// The author filter, empty answers all.
   String _author = '';
 
   /// The status filter of the bar.
   PdfThreadStatusFilter _status = PdfThreadStatusFilter.all;
+
+  /// The page filter, zero answers all the pages.
+  int _page = 0;
 
   /// The display flags of the settings wheel ( avatar, lock,
   /// marking, status pill ), shared by every thread.
@@ -66,7 +74,6 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
   @override
   void dispose() {
     _query.dispose();
-    _page.dispose();
     super.dispose();
   }
 
@@ -79,274 +86,310 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
       query: _query.text,
       author: _author,
       status: _status,
-      page: int.tryParse(_page.text.trim()) ?? 0,
+      page: _page,
     );
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
-        child: _newButton(),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-        child: _filterBar(p, t),
-      ),
-      /* lot 419: the mockup walks 45 px of empty air between the
-         filter bar and the threads */
-      const SizedBox(height: 45),
-      Expanded(
-        child: widget.threads.isEmpty
-            ? _empty(p, t('pdf-v2-comments-none'))
-            : filtered.isEmpty
-                ? _empty(p, t('pdf-v2-comments-none-found'))
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: 54),
-                    itemBuilder: (context, i) => CommentThreadView(
-                      key: ValueKey('thread-${filtered[i].id}'),
-                      dark: widget.dark,
-                      translator: t,
-                      thread: filtered[i],
-                      selfAuthor: widget.selfAuthor,
-                      flags: _flags,
-                      actions: widget.actions,
-                      onDisplayFlag: (key, on) => setState(
-                          () => _flags = _flags.withFlag(key, on)),
-                    ),
-                  ),
-      ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+          child: Row(children: [
+            const Spacer(),
+            _newButton(p, t),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+          child: _filterBar(p, t),
+        ),
+        /* lot 419: the mockup walks 45 px of empty air between the
+           filter bar and the threads */
+        const SizedBox(height: 45),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+            child: widget.threads.isEmpty
+                ? _empty(p, t('pdf-v2-comments-none'))
+                : filtered.isEmpty
+                    ? _empty(p, t('pdf-v2-comments-none-found'))
+                    : ListView.builder(
+                        padding: EdgeInsets.zero,
+                        itemCount: filtered.length,
+                        itemBuilder: (context, i) => CommentThreadView(
+                          key: ValueKey('thread-${filtered[i].id}'),
+                          dark: widget.dark,
+                          translator: t,
+                          thread: filtered[i],
+                          selfAuthor: widget.selfAuthor,
+                          flags: _flags,
+                          actions: widget.actions,
+                          onDisplayFlag: (key, on) => setState(
+                              () => _flags = _flags.withFlag(key, on)),
+                        ),
+                      ),
+          ),
+        ),
+      ],
+    );
   }
 
-  Widget _empty(Palette p, String label) => Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.mode_comment_outlined, size: 24, color: p.muted),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(label,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: p.muted)),
-          ),
-        ]),
+  /* the words of the mockup under the filters: 10.5 px on a 17 px
+     line, no pictogram, the block stays at the left edge */
+  Widget _empty(Palette p, String label) => Align(
+        alignment: Alignment.topLeft,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(2, 4, 2, 14),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 10.5, height: 17 / 10.5, color: p.muted)),
+        ),
       );
 
-  /* the Nouveau commentaire button: the thread of the selected
-     object opens or is born, the button sleeps on the empty
-     stage */
-  Widget _newButton() {
-    final p = editorPalette(widget.dark);
-    final t = widget.translator;
+  /* the Nouveau commentaire button: the link of the mockup at the
+     right of its row, the thread of the selected object opens or is
+     born, the button sleeps on the empty stage */
+  Widget _newButton(Palette p, Translator t) {
     final on = widget.hasDocument && widget.actions?.onNewComment != null;
     return InkWell(
       onTap: on ? () => widget.actions?.onNewComment?.call() : null,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(7),
+      hoverColor: p.hover,
       child: Container(
-        height: 28,
-        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-              color: widget.dark ? p.border : kThreadGray500),
+          color: p.chrome,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: threadButtonBorder(widget.dark, p)),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.add_comment_outlined,
-              size: 14,
-              color: on ? p.accent : p.muted),
-          const SizedBox(width: 7),
+          Icon(Icons.mode_comment_outlined,
+              size: 12, color: on ? p.accent : p.muted),
+          const SizedBox(width: 6),
           Text(t('pdf-thread-new'),
               style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: on ? p.text : p.muted)),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  height: 15 / 11.5,
+                  color: on ? threadInk(widget.dark, p) : p.muted)),
         ]),
       ),
     );
   }
 
-  /* the filter bar of the mockup: the search, the author, the
-     status and the page read side by side, the labels sit in
-     black, the borders in kGray500 on the light theme */
+  /* the filter bar of the mockup: the search, then the status, the
+     author and the page, 24 px tall, 5 px apart */
   Widget _filterBar(Palette p, Translator t) {
     return Row(children: [
-      Expanded(
-        child: _field(
-          controller: _query,
-          hint: t('pdf-v2-comments-search'),
-          prefix: Icon(Icons.search, size: 13, color: p.text2),
-        ),
-      ),
-      const SizedBox(width: 6),
-      _authorMenu(p, t),
-      const SizedBox(width: 6),
+      Expanded(child: _searchField(p, t)),
+      const SizedBox(width: 5),
       _statusMenu(p, t),
-      const SizedBox(width: 6),
-      SizedBox(
-        width: 54,
-        child: _field(controller: _page, hint: t('pdf-thread-filter-page')),
-      ),
+      const SizedBox(width: 5),
+      _authorMenu(p, t),
+      const SizedBox(width: 5),
+      _pageMenu(p, t),
     ]);
   }
 
-  Widget _field({
-    required TextEditingController controller,
-    required String hint,
-    Widget? prefix,
-  }) {
-    final p = editorPalette(widget.dark);
-    return TextField(
-      controller: controller,
-      style: TextStyle(fontSize: 11, color: p.text),
-      onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-            horizontal: 7, vertical: 6),
-        hintText: hint,
-        hintStyle: TextStyle(fontSize: 10, color: p.text),
-        prefixIcon: prefix,
-        prefixIconConstraints:
-            const BoxConstraints(minWidth: 22, minHeight: 20),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: BorderSide(
-              color: widget.dark ? p.border : kThreadGray500),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: BorderSide(color: p.accent),
-        ),
+  Widget _searchField(Palette p, Translator t) {
+    return Container(
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: threadInputWash(widget.dark),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: threadButtonBorder(widget.dark, p)),
       ),
-    );
-  }
-
-  /* the author menu: the label reads Auteur, the entries walk
-     the authors of the threads and Tous answers all */
-  Widget _authorMenu(Palette p, Translator t) {
-    final authors = commentThreadAuthors(widget.threads);
-    return PopupMenuButton<String>(
-      onSelected: (v) => setState(() => _author = v),
-      initialValue: _author,
-      color: p.chrome,
-      elevation: 14,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side:
-              BorderSide(color: widget.dark ? p.border : kThreadGray500)),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: '',
-          height: 34,
-          child: Text(t('pdf-thread-filter-all'),
-              style: TextStyle(fontSize: 11, color: p.text)),
-        ),
-        for (final a in authors)
-          PopupMenuItem(
-            value: a,
-            height: 34,
-            child: Text(a,
-                style: TextStyle(fontSize: 11, color: p.text)),
-          ),
-      ],
-      child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-              color: widget.dark ? p.border : kThreadGray500),
-        ),
-        child: Row(children: [
-          Text(_author.isEmpty ? t('pdf-thread-filter-author') : _author,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      child: Row(children: [
+        Icon(Icons.search, size: 11, color: p.muted),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Center(
+            child: TextField(
+              controller: _query,
+              onChanged: (_) => setState(() {}),
               style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: p.text)),
-          const SizedBox(width: 3),
-          Icon(Icons.arrow_drop_down, size: 13, color: p.text2),
-        ]),
-      ),
+                  fontSize: 10.5,
+                  height: 15 / 10.5,
+                  color: threadInk(widget.dark, p)),
+              decoration: InputDecoration(
+                isDense: true,
+                isCollapsed: true,
+                border: InputBorder.none,
+                hintText: t('pdf-v2-comments-search'),
+                hintStyle: TextStyle(fontSize: 10.5, color: p.muted),
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 
-  /* the status menu: the label reads Statut, the entries walk
-     the five review states of the standard and Tous answers all */
+  /* one filter of the bar: the label of the mockup in 10 px weight
+     600, the chevron of the menu at its right, the accent frame
+     while the filter answers */
+  Widget _filterFrame(Palette p, String label, {required bool on}) {
+    return Container(
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: p.chrome,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+            color: on ? p.accent : threadButtonBorder(widget.dark, p)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                height: 15 / 10,
+                color: on ? p.accent : threadInk(widget.dark, p))),
+        const SizedBox(width: 4),
+        Icon(Icons.keyboard_arrow_down_outlined,
+            size: 11, color: on ? p.accent : p.muted),
+      ]),
+    );
+  }
+
+  /* the status menu: the label reads Statut, the entries walk the
+     five review states of the standard and Tous answers all */
   Widget _statusMenu(Palette p, Translator t) {
     Widget labelOf(PdfThreadStatusFilter f) {
-      switch (f) {
-        case PdfThreadStatusFilter.all:
-          return Text(t('pdf-thread-filter-all'),
-              style: TextStyle(fontSize: 11, color: p.text));
-        case PdfThreadStatusFilter.none:
-        case PdfThreadStatusFilter.accepted:
-        case PdfThreadStatusFilter.rejected:
-        case PdfThreadStatusFilter.cancelled:
-        case PdfThreadStatusFilter.completed:
-          return Row(children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                  color: f == PdfThreadStatusFilter.all
-                      ? p.text2
-                      : threadStateDot(_stateOf(f)),
-                  shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text(
-                f == PdfThreadStatusFilter.none
-                    ? t('pdf-thread-status-none')
-                    : t(pdfReviewStateKey(_stateOf(f))),
-                style: TextStyle(fontSize: 11, color: p.text)),
-          ]);
+      if (f == PdfThreadStatusFilter.all) {
+        return Text(t('pdf-thread-filter-all'),
+            style: TextStyle(fontSize: 10.5, color: p.text));
       }
+      final s = _stateOf(f);
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+              color: threadStateDot(s), shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(t(pdfReviewStateKey(s)),
+            style: TextStyle(fontSize: 10.5, color: p.text)),
+      ]);
     }
 
+    final label = _status == PdfThreadStatusFilter.all
+        ? t('pdf-thread-status')
+        : _status == PdfThreadStatusFilter.none
+            ? t('pdf-thread-status-none')
+            : t(pdfReviewStateKey(_stateOf(_status)));
     return PopupMenuButton<PdfThreadStatusFilter>(
+      tooltip: t('pdf-thread-status'),
       onSelected: (v) => setState(() => _status = v),
       initialValue: _status,
       color: p.chrome,
       elevation: 14,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(),
+      position: PopupMenuPosition.under,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side:
-              BorderSide(color: widget.dark ? p.border : kThreadGray500)),
+          side: BorderSide(color: threadButtonBorder(widget.dark, p))),
       itemBuilder: (_) => [
         for (final f in PdfThreadStatusFilter.values)
           PopupMenuItem(
             value: f,
-            height: 34,
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: labelOf(f),
           ),
       ],
-      child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-              color: widget.dark ? p.border : kThreadGray500),
+      child: _filterFrame(p, label,
+          on: _status != PdfThreadStatusFilter.all),
+    );
+  }
+
+  /* the author menu: the label reads Auteur, the entries walk the
+     authors of the threads and Tous answers all */
+  Widget _authorMenu(Palette p, Translator t) {
+    final authors = commentThreadAuthors(widget.threads);
+    return PopupMenuButton<String>(
+      tooltip: t('pdf-thread-filter-author'),
+      onSelected: (v) => setState(() => _author = v),
+      initialValue: _author,
+      color: p.chrome,
+      elevation: 14,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(),
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: threadButtonBorder(widget.dark, p))),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: '',
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(t('pdf-thread-filter-all'),
+              style: TextStyle(fontSize: 10.5, color: p.text)),
         ),
-        child: Row(children: [
-          Text(
-              _status == PdfThreadStatusFilter.all
-                  ? t('pdf-thread-status')
-                  : _status == PdfThreadStatusFilter.none
-                      ? t('pdf-thread-status-none')
-                      : t(pdfReviewStateKey(_stateOf(_status))),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: p.text)),
-          const SizedBox(width: 3),
-          Icon(Icons.arrow_drop_down, size: 13, color: p.text2),
-        ]),
-      ),
+        for (final a in authors)
+          PopupMenuItem(
+            value: a,
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(a,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10.5, color: p.text)),
+          ),
+      ],
+      child: _filterFrame(
+          p, _author.isEmpty ? t('pdf-thread-filter-author') : _author,
+          on: _author.isNotEmpty),
+    );
+  }
+
+  /* the page menu: the label reads Page, the entries walk the pages
+     the threads live on and Tous answers all of them */
+  Widget _pageMenu(Palette p, Translator t) {
+    final pages = <int>{
+      for (final th in widget.threads) th.page,
+    }.toList()
+      ..sort();
+    return PopupMenuButton<int>(
+      tooltip: t('pdf-thread-filter-page'),
+      onSelected: (v) => setState(() => _page = v),
+      initialValue: _page,
+      color: p.chrome,
+      elevation: 14,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(),
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: threadButtonBorder(widget.dark, p))),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 0,
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(t('pdf-thread-filter-all'),
+              style: TextStyle(fontSize: 10.5, color: p.text)),
+        ),
+        for (final n in pages)
+          PopupMenuItem(
+            value: n,
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text('${t('pdf-thread-filter-page')} $n',
+                style: TextStyle(fontSize: 10.5, color: p.text)),
+          ),
+      ],
+      child: _filterFrame(
+          p,
+          _page == 0
+              ? t('pdf-thread-filter-page')
+              : '${t('pdf-thread-filter-page')} $_page',
+          on: _page != 0),
     );
   }
 }

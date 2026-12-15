@@ -19,6 +19,11 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 /// The four panels of the rail, in the mockup's order.
 enum RailPanel { thumbnails, bookmarks, comments, redact }
 
+/// Lot 421: the wash the body of the rail paints behind its panel
+/// ( the kGray100 of the charte in the light theme, the chrome of
+/// the dark one ), the bodies themselves stay transparent.
+Color railBodyWash(bool dark, Palette p) => dark ? p.chrome : p.strip;
+
 /// The key and the icon of a panel tab.
 extension RailPanelSpec on RailPanel {
   String labelKey(Translator t) {
@@ -88,7 +93,7 @@ class SideRail extends StatelessWidget {
         color: p.chrome,
         child: Column(children: [
           SizedBox(
-            height: 30,
+            height: 26,
             child: Row(children: [
               const Spacer(),
               Tooltip(
@@ -102,8 +107,15 @@ class SideRail extends StatelessWidget {
                   highlightColor: p.borderStrong,
                   splashColor: Colors.transparent,
                   child: Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: Icon(Icons.chevron_left, size: 15, color: p.muted),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.chevron_left, size: 13, color: p.muted),
+                      const SizedBox(width: 4),
+                      Text(t('pdf-v2-rail-hide'),
+                          maxLines: 1,
+                          style: TextStyle(fontSize: 10, color: p.muted)),
+                    ]),
                   ),
                 ),
               ),
@@ -111,41 +123,59 @@ class SideRail extends StatelessWidget {
           ),
           Container(
               height: 1, color: inactive ? p.borderStrong : p.border),
-          for (final rp in RailPanel.values)
-            _ptab(p, t, rp, rp == panel),
+          /* lot 421: the four tabs ride one row, the way of the
+             mockup: the pictogram on top of its label, the active
+             tab under the accent rule of two pixels */
           Container(
-              height: 1, color: inactive ? p.borderStrong : p.border),
-          Expanded(child: child),
+            padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
+            decoration: BoxDecoration(
+              color: p.chrome,
+              border: Border(
+                  bottom: BorderSide(
+                      color: inactive ? p.borderStrong : p.border)),
+            ),
+            child: Row(children: [
+              for (final rp in RailPanel.values) _ptab(p, t, rp, rp == panel),
+            ]),
+          ),
+          Expanded(
+            child: ColoredBox(color: railBodyWash(dark, p), child: child),
+          ),
         ]),
       ),
     );
   }
 
   Widget _ptab(Palette p, Translator t, RailPanel rp, bool on) {
-    return InkWell(
-      onTap: () => onPanel(rp),
-      /* lot 366: the tab answers the pointer: the wash of the
-         palette on the hover, one step stronger holds the press,
-         the splash walks out */
-      hoverColor: p.hover,
-      highlightColor: p.borderStrong,
-      splashColor: Colors.transparent,
-      child: Container(
-        color: on ? p.hover : null,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(children: [
-          Icon(rp.icon, size: 15, color: on ? p.accent : p.text2),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(t(rp.labelKey(t)),
+    return Expanded(
+      child: InkWell(
+        onTap: () => onPanel(rp),
+        /* lot 366: the tab answers the pointer: the wash of the
+           palette on the hover, one step stronger holds the press,
+           the splash walks out */
+        hoverColor: p.hover,
+        highlightColor: p.borderStrong,
+        splashColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(1, 5, 1, 6),
+          decoration: BoxDecoration(
+            border: Border(
+                bottom: BorderSide(
+                    color: on ? p.accent : Colors.transparent, width: 2)),
+          ),
+          child: Column(children: [
+            Icon(rp.icon, size: 15, color: on ? p.accent : p.muted),
+            const SizedBox(height: 2),
+            Text(t(rp.labelKey(t)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 11,
-                    color: on ? p.accent : p.text2,
+                    fontSize: 9.5,
+                    height: 12 / 9.5,
+                    color: on ? p.accent : p.muted,
                     fontWeight: on ? FontWeight.w600 : FontWeight.normal)),
-          ),
-        ]),
+          ]),
+        ),
       ),
     );
   }
