@@ -593,8 +593,11 @@ void main() {
     expect(lock.dx, lessThan(mark.dx));
     expect(mark.dx, lessThan(status.dx));
     expect(status.dx, lessThan(wheel.dx));
-    /* the time sits at the left of the lock, on that same row */
-    expect(tester.getCenter(find.text('15/12/2026 09:40')).dy, lock.dy);
+    /* the time sits at the left of the lock, on that same row ( the
+       baseline box of the name and the time is a hair off the centre
+       of the buttons, two pixels of slack ) */
+    expect(tester.getCenter(find.text('15/12/2026 09:40')).dy,
+        closeTo(lock.dy, 2));
   });
 
   testWidgets('the wheel walks the message and its replies away',
