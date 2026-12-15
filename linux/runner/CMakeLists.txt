@@ -33,3 +33,10 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
+
+# lot 410: the exports of the core ( PDFC_EXPORT = extern "C" with the
+# default visibility ) only reach the DYNAMIC symbol table of an
+# executable when the link exports it. Without this line
+# DynamicLibrary.process() answers null on Linux, the whole core is dead
+# code and the app decrypts with the Dart twin, silently.
+set_target_properties(${BINARY_NAME} PROPERTIES ENABLE_EXPORTS ON)

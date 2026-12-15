@@ -60,6 +60,13 @@
    the capacity of the file key buffer; pdfc_decrypt_perms answers -1 on
    a bad argument and -2 only on a missing 'adb' mark; pdfc_md5 accepts
    a null input of length 0 as the empty message.
+      lot 410: every export that answers through a pointer writes zero
+   there before its first check ( *outBuf = nullptr, *outLen = 0,
+   *allClear = 0, *userOk = 0, *fallbackUsed = 0 ), so a caller never
+   reads its own stack through a refusal or a throw. pdfc_free_secure
+   wipes [n] bytes: [n] is EXACTLY the length the answer carried ( the
+   buffer of pdfc_decrypt_pdf, the *outLen of a stream ), never the
+   capacity of the caller.
    SPDX-License-Identifier: MIT. */
 #ifndef LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
 #define LESTANG_OUTILS_PDF_CRYPT_NATIVE_H

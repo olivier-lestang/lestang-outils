@@ -60,6 +60,10 @@ target_link_libraries(${BINARY_NAME} PRIVATE "userenv.lib" "onecoreuap.lib")
 # lot 212: the identity of the standalone editor window, its
 # property store and its relaunch ride the propsys of the shell
 target_link_libraries(${BINARY_NAME} PRIVATE "propsys.lib")
+# lot 410: the exports of the core reach the export table of this
+# executable through __declspec(dllexport) ( the PDFC_EXPORT of the
+# header ), which is what DynamicLibrary.process() reads on Windows: the
+# Linux twin of this file needs ENABLE_EXPORTS, the MSVC link does not.
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

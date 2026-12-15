@@ -19,9 +19,14 @@
    pdfc_free_secure: the answer of a pass is a secret, not free for the
    process to read. The four resolvers are memoized, they walked the
    symbol table of the process on every single call.
+      lot 410: the CI builds this same core as a SHARED library ( the
+   runner links it into its own executable, where no test can reach
+   it ) and hands the path in PDFC_LIB, so the typedefs below meet
+   the real symbols on a Linux runner. Unset in the app.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:ffi' as ffi;
+import 'dart:io' as io;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -122,9 +127,35 @@ class _FfiBuffers {
 
 /// Resolves the C++ core on the process library. Null when the
 /// symbols are absent: the pure Dart twins then answer.
+/* Lot 410: the shared library the CI hands, when it hands one. The
+   runner links the core into its own executable: no test of the Dart
+   suite can reach those symbols, so the CI compiles the same
+   native/pdf_crypt/pdf_crypt_native.cpp as libpdfc.so and exports
+   PDFC_LIB. Every resolution below walks through _coreLibrary(), the
+   memoized lookups included, so the typedefs of this file meet the
+   real symbols on the runner. Unset in the app, where the process
+   carries the core. */
+ffi.DynamicLibrary? _coreOverride;
+String? _corePath;
+
+/// Attaches [lib] as the core of every following resolution ( the CI
+/// of the lot 410 ). Call it before the first resolution: the lookups
+/// below are memoized for the life of the process.
+void attachCryptCoreLibrary(ffi.DynamicLibrary? lib) {
+  _coreOverride = lib;
+}
+
+ffi.DynamicLibrary _coreLibrary() {
+  final attached = _coreOverride;
+  if (attached != null) return attached;
+  final path = _corePath ??= io.Platform.environment['PDFC_LIB'] ?? '';
+  if (path.isEmpty) return ffi.DynamicLibrary.process();
+  return _coreOverride = ffi.DynamicLibrary.open(path);
+}
+
 CryptPrimitives? nativeCryptPrimitives() {
   try {
-    final lib = ffi.DynamicLibrary.process();
+    final lib = _coreLibrary();
     final md5 =
         lib.lookupFunction<_HashC, _HashD>('pdfc_md5');
     final sha256 =
@@ -292,7 +323,7 @@ PdfcDecryptFn? nativeDecryptPdf() {
 
 PdfcDecryptFn? _lookupDecryptPdf() {
   try {
-    final lib = ffi.DynamicLibrary.process();
+    final lib = _coreLibrary();
     final call =
         lib.lookupFunction<_DecryptPdfC, _DecryptPdfD>('pdfc_decrypt_pdf');
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
@@ -414,7 +445,7 @@ PdfcDecryptFileFn? nativeDecryptPdfFile() {
 
 PdfcDecryptFileFn? _lookupDecryptPdfFile() {
   try {
-    final lib = ffi.DynamicLibrary.process();
+    final lib = _coreLibrary();
     final call = lib.lookupFunction<_DecryptFileC, _DecryptFileD>(
         'pdfc_decrypt_pdf_file');
     return (int scheme, int lengthBytes, bool encryptMetadata,
@@ -526,7 +557,7 @@ CheckPasswordFn? nativeCheckPassword() {
 
 CheckPasswordFn? _lookupCheckPassword() {
   try {
-    final lib = ffi.DynamicLibrary.process();
+    final lib = _coreLibrary();
     final call =
         lib.lookupFunction<_CheckPwC, _CheckPwD>('pdfc_check_password');
     return (int scheme, int r, int lengthBytes, int p, bool encryptMetadata,
@@ -601,7 +632,7 @@ ObjectKeyFn? nativeObjectKey() {
 
 ObjectKeyFn? _lookupObjectKey() {
   try {
-    final lib = ffi.DynamicLibrary.process();
+    final lib = _coreLibrary();
     final call = lib.lookupFunction<_ObjKeyC, _ObjKeyD>('pdfc_object_key');
     return (int scheme, int lengthBytes, Uint8List fileKey, int objNum,
         int genNum) {
@@ -643,7 +674,7 @@ typedef _DecStreamD = int Function(int, ffi.Pointer<ffi.Uint8>, int,
 Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
     nativeDecryptStream() {
   try {
-    final lib = ffi.DynamicLibrary.process();
+    final lib = _coreLibrary();
     final call =
         lib.lookupFunction<_DecStreamC, _DecStreamD>('pdfc_decrypt_stream');
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
@@ -713,7 +744,7 @@ DecStreamAutoFn? nativeDecryptStreamAuto() {
 
 DecStreamAutoFn? _lookupDecryptStreamAuto() {
   try {
-    final lib = ffi.DynamicLibrary.process();
+    final lib = _coreLibrary();
     final call = lib.lookupFunction<_DecAutoC, _DecAutoD>(
         'pdfc_decrypt_stream_auto');
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
@@ -766,7 +797,7 @@ typedef _PermsD = int Function(ffi.Pointer<ffi.Uint8>, int,
 ({int p, bool encryptMetadata})? Function(Uint8List fileKey,
     Uint8List perms)? nativeDecryptPerms() {
   try {
-    final lib = ffi.DynamicLibrary.process();
+    final lib = _coreLibrary();
     final call =
         lib.lookupFunction<_PermsC, _PermsD>('pdfc_decrypt_perms');
     return (Uint8List fileKey, Uint8List perms) {
