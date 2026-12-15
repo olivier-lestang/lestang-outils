@@ -1475,7 +1475,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           builder: (c) => PdfPrintSelectionDialog(
             translator: t.call,
             pageCount: d.pageCount,
-            thumbnail: (i) => client.renderJpeg(path, i + 1, 0.25),
+            thumbnail: (i) =>
+                client.renderJpeg(path, i + 1, 0.25, pri: 2),
           ),
         );
         if (selection == null || selection.isEmpty) return;
@@ -2466,6 +2467,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           path: d.path,
           page: page,
           scale: 0.5,
+          /* lot 429: the rail rides at pri 2, the routing sends
+             the thumbnail behind the page on stage */
+          pri: 2,
           cache: _pageCache),
       Positioned.fill(child: _thumbMarksOf(page, size)),
     ]);
