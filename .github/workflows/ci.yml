@@ -13,7 +13,7 @@ on:
   push:
     # the working branches of the lots 287-291 and 311-385
     # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin]
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows]
   pull_request:
     branches: [main]
 
@@ -156,6 +156,18 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v5
+      # lot 406: the runner of Windows compiles the two cores with MSVC
+      # /W4 /WX, and no job of this file ever touched that half of the
+      # sources: the #if defined(_WIN32) code path ( the UTF-16 paths of
+      # the lot 405, the CreateFileW of the crypt ) was compiled by
+      # NOTHING between two `flutter run -d windows` of the user. The
+      # cross compiler of mingw compiles it here, on Linux, with the
+      # Windows headers and the Windows ABI: -c only, the objects are
+      # thrown away, the point is that the compiler READS the branch.
+      - name: Install the Windows cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64
       - name: Compile and run the native crypt core
         run: |
           # the run of the shell stops on a false command, the pattern
@@ -178,6 +190,21 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ./pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 406: the same two cores, with _WIN32 defined, the Windows
+          # headers of mingw and -DNOMINMAX ( the definition the runner
+          # hangs on the target ). No link, no run: a syntax error, a type
+          # error or a missing Windows declaration in the Windows-only
+          # code reddens the job here instead of the machine of the user.
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_crypt/pdf_crypt_native.cpp \
+              -o pdfc_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_native.cpp \
+              -o pdfo_win.o >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           tail -40 native.txt
           # the compilation error and the failed check become public

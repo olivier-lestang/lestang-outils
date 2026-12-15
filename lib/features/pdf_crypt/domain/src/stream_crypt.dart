@@ -654,6 +654,13 @@ DecryptedPdf decryptPdfBytes(
       bytes);
 }
 
+/// lot 406: is the C++ core of the runner resolved in THIS process? The
+/// whole crypt panel answers `native ?? Dart`, so a symbol that never
+/// resolved ( the core not linked, an export renamed ) costs the pass its
+/// whole speed budget and nothing says so: the app looks slow, not broken.
+/// The render worker logs this once at start, next to `pdfium ready`.
+bool nativeCryptResolved() => nativeDecryptPdf() != null;
+
 /// lot 405: the whole-file pass FILE TO FILE, when the native export of the
 /// core resolves ( the desktop runner ). The caller hands the path of the
 /// ciphertext and the path of the copy it wants: nothing crosses the
