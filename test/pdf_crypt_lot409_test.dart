@@ -87,7 +87,7 @@ void main() {
        of its own, and the /ObjStm keeps its compressed bytes */
     expect(out.contains('/Encrypt'), isFalse);
     expect(out.contains('6 0 obj'), isFalse);
-    expect(out.contains('/Length 48'), isTrue);
+    expect(out.contains('/Length 38'), isTrue);
     final hx = out.indexOf('/Type /XRef');
     expect(hx, greaterThan(0));
     final at = out.indexOf('stream\n', hx) + 7;

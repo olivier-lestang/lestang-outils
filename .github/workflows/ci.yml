@@ -181,9 +181,11 @@ jobs:
     runs-on: ubuntu-latest
     # lot 405: the tail of a red run lands in a comment of the pull
     # request ( see the last step ): the token of the run needs the
-    # comments of the pull request
+    # comments of the pull request. lot 409: and the branch ci-log-native
+    # of the last step needs the WRITE of the contents ( a read-only token
+    # refused the push of the lot 409, the comment above answered alone )
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@v5

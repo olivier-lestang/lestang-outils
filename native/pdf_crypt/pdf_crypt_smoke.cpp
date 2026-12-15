@@ -642,9 +642,10 @@ void testObjStm() {
   check(!has(text, "/Encrypt"), "objstm: the /Encrypt of the trailer left");
   check(!has(text, "6 0 obj"),
         "objstm: a compressed object has no header of its own");
-  /* the three streams decrypted: '38 + 10' and '46 + 2' padding bytes,
-     the compressed bytes themselves stay what the reader inflates */
-  check(has(text, "/Length 48"),
+  /* the three streams decrypted: the PKCS#7 padding is gone ( 38 and 46
+     compressed bytes ), the compressed bytes themselves stay what the
+     reader inflates */
+  check(has(text, "/Length 38"),
         "objstm: the decrypted stream keeps its compressed bytes");
   const size_t hx = text.find("/Type /XRef");
   size_t st = hx == std::string::npos ? std::string::npos
