@@ -19,7 +19,19 @@ extension _ScreenIo on _PdfEditorScreenState {
       final origins = await compute(readPageOrigins, src);
       final seats =
           await compute(importAnnotsTask, (src, d.sizes, rots, origins));
-      if (seats.isEmpty || !mounted) return;
+      /* lot 420: the threads the file carries ( the words of the
+         markups, the /IRT of their replies, the sticky notes of the
+         other editors ), read in the same opening */
+      final notes = <PdfSeatNote>[];
+      final raw = await compute(readThreadNotesTask, src);
+      for (final m in raw) {
+        final n = PdfSeatNote.fromMap(m);
+        if (n != null) notes.add(n);
+      }
+      /* lot 420: a file whose only annotations are the sticky notes
+         of another editor carries no mark and still opens with its
+         threads, the pin of the note seats them */
+      if ((seats.isEmpty && notes.isEmpty) || !mounted) return;
       _rerender(() {
         final ms = <PdfMarkModel>[];
         final nums = <int>[];
@@ -63,7 +75,16 @@ extension _ScreenIo on _PdfEditorScreenState {
           ));
           nums.add(s['n'] as int);
         }
-        d.marks.seedImported(ms, nums);
+        final uids = d.marks.seedImported(ms, nums);
+        /* lot 420: the seats of the annotations seat the marks ( the
+           thread of an object follows it ), the roots without a
+           markup ( the sticky notes of another editor ) answer -1 */
+        final seatUids = <int, int>{};
+        for (var i = 0; i < nums.length && i < uids.length; i++) {
+          seatUids[nums[i]] = uids[i];
+        }
+        d.threads.restore(threadsFromSeatNotes(notes,
+            markUids: seatUids, origins: origins));
         _notifyMarks();
         /* lot 332: the seeded state answers the unified history:
            the base walks onto it while no op landed, the import
@@ -315,7 +336,15 @@ extension _ScreenIo on _PdfEditorScreenState {
 
 
   Future<Uint8List?> _annotatedBytes(_EditorDoc d) async {
-    if (d.marks.count == 0) return null;
+    /* lot 420: the comments of the tab write themselves in the file
+       with its marks, the empty roots of a composer that was never
+       sent alone stay out ( a ghost annotation never lands ), and a
+       tab that holds only threads still saves them */
+    final threads = [
+      for (final t in d.threads.threads)
+        if (threadWorthSaving(t)) t,
+    ];
+    if (d.marks.count == 0 && threads.isEmpty) return null;
     final src = await File(d.path).readAsBytes();
     /* lot 302: the /Rotate of every page of the file on disk, the
        annotations write themselves in the unrotated user space.
@@ -331,7 +360,10 @@ extension _ScreenIo on _PdfEditorScreenState {
            readers show it */
         subjectOf: (type) => widget.translator(markToolKey(type)),
         rotations: rots,
-        origins: origins);
+        origins: origins,
+        /* lot 420: the roots and the replies of the comments ride
+           the same update, /IRT chains the messages */
+        threads: threads);
     if (annots.isEmpty) return null;
     /* lot 311: the idempotent save, the task reads every seat of
        the source itself and drops them all before the marks

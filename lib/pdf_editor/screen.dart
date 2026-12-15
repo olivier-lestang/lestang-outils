@@ -37,6 +37,8 @@ import 'package:lestang_outils/pdf_editor/model/pdf_annot_meta.dart'
     show annotAuthor, pdfAnnotDateTz;
 import 'package:lestang_outils/pdf_editor/model/pdf_mark_annots.dart'
     show annotsFromMarks, importAnnotsTask;
+import 'package:lestang_outils/pdf_editor/model/comment_thread_annots.dart'
+    show readThreadNotesTask, threadsFromSeatNotes, threadWorthSaving;
 import 'package:lestang_outils/pdf_editor/model/mark_defaults.dart'
     show MarkDefaults, kMarkDefaultsPrefKey, markDefaultsDecode,
         markDefaultsEncode;
@@ -66,7 +68,7 @@ import 'package:lestang_outils/pdf_editor/model/signature_status.dart'
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
     show PdfFontException, PdfTtfFont, PdfTextEncoder, pdfCp1252;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'
-    show PdfAnnot;
+    show PdfAnnot, PdfSeatNote;
 import 'package:lestang_outils/pdf_editor/ui/dialogs/'
     'print_selection_dialog.dart'
     show PdfPrintSelectionDialog;
@@ -2809,8 +2811,17 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   /* lot 419: the bundle the rail calls: every walk lands on the
      store of its document then the digest rebuilds, the panel
      stays dumb. */
-  CommentPanelActions _commentActions(_EditorDoc d) =>
-      CommentPanelActions(
+  CommentPanelActions _commentActions(_EditorDoc d) {
+    /* lot 420: the words, the states, the locks and the markings
+       of the threads live in the FILE now, a walk leaves the tab
+       unsaved; the fold alone never does ( it stays in the
+       session, no reader has a word for it ) */
+    void changed() {
+      d.modified = true;
+      _notifyMarks();
+    }
+
+    return CommentPanelActions(
         onNewComment: () => _openThreadOfSelected(d),
         onLocate: (thread) {
           final marks = d.marks.marks;
@@ -2825,38 +2836,34 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           goToPage(thread.page);
         },
         onSendRoot: (id, text) {
-          d.threads.sendRoot(id, text);
-          _notifyMarks();
+          if (d.threads.sendRoot(id, text)) changed();
         },
         onCancelRoot: (id) {
           d.threads.cancelRoot(id);
           _notifyMarks();
         },
         onReply: (id, parentId, text) {
-          d.threads.reply(id, text, messageId: parentId);
-          _notifyMarks();
+          if (d.threads.reply(id, text, messageId: parentId) != null) {
+            changed();
+          }
         },
         onEditMessage: (id, messageId, text) {
-          d.threads.editMessage(id, messageId, text);
-          _notifyMarks();
+          if (d.threads.editMessage(id, messageId, text)) changed();
         },
         onSetStatus: (id, messageId, state) {
-          d.threads.setStatus(id, messageId, state);
-          _notifyMarks();
+          if (d.threads.setStatus(id, messageId, state)) changed();
         },
         onToggleLock: (id, messageId) {
-          d.threads.toggleLock(id, messageId);
-          _notifyMarks();
+          if (d.threads.toggleLock(id, messageId)) changed();
         },
         onToggleMarked: (id, messageId) {
-          d.threads.toggleMarked(id, messageId);
-          _notifyMarks();
+          if (d.threads.toggleMarked(id, messageId)) changed();
         },
         onToggleCollapse: (id) {
           d.threads.toggleCollapse(id);
           _notifyMarks();
-        },
-      );
+        });
+  }
 }
 
 /* Lot 298: the glossary key of the name of the tool one mark

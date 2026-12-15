@@ -11,6 +11,9 @@ import 'dart:typed_data';
 
 import 'pdf_annot_meta.dart';
 import 'mark_runs.dart';
+import 'package:lestang_outils/pdf_editor/model/comment_threads.dart' show
+    PdfCommentThread;
+import 'package:lestang_outils/pdf_editor/model/comment_thread_annots.dart';
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show readAnnotSeats;
@@ -122,6 +125,7 @@ PdfAnnot annotFromMark(
   String? subject,
   int rotate = 0,
   List<double> origin = const [0, 0],
+  PdfCommentThread? thread,
 }) {
   /* Lot 302: the page wears /Rotate: the mark lives in the turned
      display ( the frame the overlay draws on, pdfium already
@@ -147,14 +151,16 @@ PdfAnnot annotFromMark(
         pageH: userH,
         meta: meta,
         subject: subject,
-        origin: origin);
+        origin: origin,
+        thread: thread);
   }
   return _annotFromMark(m,
       pageW: pageW,
       pageH: pageH,
       meta: meta,
       subject: subject,
-      origin: origin);
+      origin: origin,
+      thread: thread);
 }
 
 PdfAnnot _annotFromMark(
@@ -164,6 +170,7 @@ PdfAnnot _annotFromMark(
   AnnotMeta? meta,
   String? subject,
   List<double> origin = const [0, 0],
+  PdfCommentThread? thread,
 }) {
   final mt = meta ?? annotMeta();
   final color = annotRgb(m.color);
@@ -206,17 +213,26 @@ PdfAnnot _annotFromMark(
     List<double>? line,
     List<String>? lineEnds,
   }) {
+    /* lot 420: the root message of a thread rides the annotation of
+       its object ( the standard /Contents, /T, the dates, the
+       review state and the lock, the private /LThread ), the words
+       of a text box keep their own /Contents and the thread keeps
+       its own in the private root */
+    final root = thread == null ? null : pdfThreadRootOf(thread);
     return PdfAnnot(
       subtype: st,
       page: m.page,
       rect: rectOverride ?? rect,
-      contents: contents,
+      /* the words of the thread root win over the words the mark
+         carried while the panel writes into /Contents ( an edited
+         comment lands in the file, a stale copy never answers ) */
+      contents: root != null && root.inContents ? root.text : contents,
       author: m.author != null && m.author!.isNotEmpty
           ? m.author
           : (mt.author.isEmpty ? null : mt.author),
       modified: m.modified ?? mt.modified,
       created: m.created ?? mt.created,
-      nm: newAnnotNm(),
+      nm: root?.nm ?? newAnnotNm(),
       subj: subject,
       richContents: m.type == PdfMarkType.typewriter &&
               (m.text.isNotEmpty || m.runs.isNotEmpty)
@@ -242,7 +258,14 @@ PdfAnnot _annotFromMark(
               ? 'LineArrow'
               : null),
       color: color,
-      flags: 4,
+      flags: 4 | (root != null && root.locked ? 128 : 0),
+      stateModel: root == null || root.state == null ? null : kPdfReviewStateModel,
+      state: root?.state,
+      hasThread: root != null,
+      threadRoot: root != null && !root.inContents && root.text.isNotEmpty
+          ? root.text
+          : null,
+      threadMarked: root?.marked ?? false,
       rotation: turned ? m.rotation : 0,
       /* lot 351: the opacity of the mark rides as /CA, a full
          paint answers null ( the readers keep their default ) */
@@ -329,8 +352,18 @@ PdfMarkModel? markFromAnnot(PdfAnnot a,
   /* lot 352: the state annots of the review ( /Marked,
      /Accepted ... ) never become marks: no parasite object on
      the page, they stay third party and the save keeps them
-     alive */
-  if (a.stateModel != null) return null;
+     alive. Lot 420: the STATES of a real markup stay on their
+     markup ( a highlight judged in Acrobat is a highlight, the
+     thread of its comments reads its /State ), only the bare
+     /Text state annots stay out */
+  if (a.stateModel != null && a.subtype == PdfAnnotSubtype.text) {
+    return null;
+  }
+  /* lot 420: a reply of a thread ( /IRT and /RT, ISO 32000-1,
+     12.5.6.2 ) is a message of its thread, never an object of the
+     page: the panel shows it inside the thread, the save writes
+     it back from there, the stage never draws it twice */
+  if (a.replyType != null) return null;
   /* Lot 302: the page wears /Rotate: the raw walk below reads the
      annotation in the unrotated user space, the quarter turn of
      [rotate] brings the result into the display frame of the
@@ -498,13 +531,19 @@ List<PdfAnnot> annotsFromMarks(
   String Function(PdfMarkType)? subjectOf,
   List<int>? rotations,
   List<List<double>>? origins,
+  List<PdfCommentThread> threads = const [],
 }) {
   final meta = annotMeta(author: author, now: now);
+  final byUid = <int, PdfCommentThread>{
+    for (final t in threads)
+      if (t.markUid >= 0) t.markUid: t,
+  };
   final out = <PdfAnnot>[];
   for (final m in marks) {
     final i = m.page - 1;
     if (i < 0 || i >= sizes.length || sizes[i].length < 2) continue;
-    out.add(annotFromMark(m,
+    final t = byUid[m.uid];
+    final a = annotFromMark(m,
         pageW: sizes[i][0],
         pageH: sizes[i][1],
         meta: meta,
@@ -515,7 +554,34 @@ List<PdfAnnot> annotsFromMarks(
         rotate: rotations != null && i < rotations.length ? rotations[i] : 0,
         origin: origins != null && i < origins.length
             ? origins[i]
-            : const [0, 0]));
+            : const [0, 0],
+        thread: t);
+    out.add(a);
+    /* lot 420: the replies of the thread follow the object they
+       answer, their /IRT walks back to its object number at the
+       write ( the names of the update resolve it ) */
+    if (t != null && threadWorthSaving(t)) {
+      out.addAll(pdfThreadReplyAnnots(t,
+          rect: a.rect, subject: subjectOf?.call(m.type)));
+    }
+  }
+  /* lot 420: the threads that own no object of the page ( the
+     sticky notes another editor wrote ) write their own /Text
+     annotation at their pin */
+  for (final t in threads) {
+    if (t.markUid >= 0 || !threadWorthSaving(t)) continue;
+    final i = t.page - 1;
+    if (i < 0 || i >= sizes.length || sizes[i].length < 2) continue;
+    final origin = origins != null && i < origins.length
+        ? origins[i]
+        : const <double>[0, 0];
+    final pin = t.pin ?? const <double>[0, 0];
+    out.addAll(pdfNoteThreadAnnots(t,
+        rect: [
+          pin[0] + (origin.isNotEmpty ? origin[0] : 0.0),
+          pin[1] + (origin.length > 1 ? origin[1] : 0.0),
+        ],
+        subject: null));
   }
   return out;
 }

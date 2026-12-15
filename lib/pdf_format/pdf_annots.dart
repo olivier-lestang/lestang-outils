@@ -185,6 +185,22 @@ class PdfAnnot {
   final String? stateModel;
   final String? state;
 
+  /* lot 420: the comment threads of the file. /IRT points at the
+     object of the parent message ( ISO 32000-1, 12.5.6.2 ), /RT
+     names the relation ( R for a reply, Group for a bundle ),
+     /StateModel and /State carry the review state of one message
+     ( 12.5.6.5 ), and the private /LThread marks the annotation
+     that carries the ROOT of a thread: its words when the
+     /Contents slot already holds the words of its object ( a text
+     box, whose own text IS its comment ), and its marking. The
+     other editors ignore /LThread and read the standard keys, the
+     round trip of the app reads both. */
+  final String? parentNm;
+  final String? replyType;
+  final bool hasThread;
+  final String? threadRoot;
+  final bool threadMarked;
+
   const PdfAnnot({
     required this.subtype,
     required this.page,
@@ -214,6 +230,11 @@ class PdfAnnot {
     this.rotation = 0,
     this.stateModel,
     this.state,
+    this.parentNm,
+    this.replyType,
+    this.hasThread = false,
+    this.threadRoot,
+    this.threadMarked = false,
   });
 
   /// The JSON map of the annotation ( the session of the editor,
@@ -247,6 +268,11 @@ class PdfAnnot {
         'rotation': rotation,
         'stateModel': stateModel,
         'state': state,
+        'parentNm': parentNm,
+        'rt': replyType,
+        'hasThread': hasThread,
+        'troot': threadRoot,
+        'tmarked': threadMarked,
       };
 
   /// The annotation back from its map, null when the subtype or the
@@ -354,6 +380,11 @@ class PdfAnnot {
           m['rotation'] is num ? _normDeg(m['rotation'] as num) : 0,
       stateModel: m['stateModel'] is String ? m['stateModel'] as String : null,
       state: m['state'] is String ? m['state'] as String : null,
+      parentNm: m['parentNm'] is String ? m['parentNm'] as String : null,
+      replyType: m['rt'] is String ? m['rt'] as String : null,
+      hasThread: m['hasThread'] == true,
+      threadRoot: m['troot'] is String ? m['troot'] as String : null,
+      threadMarked: m['tmarked'] == true,
     );
   }
 }
@@ -435,6 +466,17 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
   final created = d['CreationDate'];
   final nm = d['NM'];
   final subj = d['Subj'];
+  /* lot 420: the root of a thread tells its words ( when the
+     /Contents slot already holds the words of its object ) and
+     its marking through the private /LThread the save writes */
+  final lthread = d['LThread'];
+  final isRoot = lthread is Map<String, dynamic>;
+  final Map<String, dynamic> rootDict =
+      isRoot ? lthread : const <String, dynamic>{};
+  String? threadRoot;
+  if (rootDict['Root'] is String) {
+    threadRoot = pdfDecodedTextString(rootDict['Root'] as String);
+  }
   return PdfAnnot(
     subtype: st,
     page: page,
@@ -475,6 +517,12 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
        along, the markFromAnnot refuses them */
     stateModel: pdfNameOf(d['StateModel'])?.replaceFirst('/', ''),
     state: pdfNameOf(d['State'])?.replaceFirst('/', ''),
+    /* lot 420: the relation of a reply and the private root of a
+       thread ride along, the editor rebuilds its threads on them */
+    replyType: pdfNameOf(d['RT']),
+    hasThread: isRoot,
+    threadRoot: threadRoot,
+    threadMarked: rootDict['Marked'] == true,
   );
 }
 
@@ -680,7 +728,7 @@ String pdfWinAnsiString(String s) {
 /// under its object number ): the names with their slash, the
 /// strings as literals, the appearance and the page as references.
 String annotObjectToPdf(PdfAnnot a,
-    {required int pageNum, int? apNum}) {
+    {required int pageNum, int? apNum, int? irtNum}) {
   final r = a.rect;
   final l = r[0] < r[2] ? r[0] : r[2];
   final b = r[1] < r[3] ? r[1] : r[3];
@@ -719,6 +767,30 @@ String annotObjectToPdf(PdfAnnot a,
   }
   if (a.subj != null && a.subj!.isNotEmpty) {
     buf.write(' /Subj ${pdfMetadataString(a.subj!)}');
+  }
+  /* lot 420: a reply points at the object of its parent through
+     /IRT and names the relation with /RT ( R, ISO 32000-1,
+     12.5.6.2 ), the review state of one message rides as the
+     standard pair /StateModel /Review and /State ( 12.5.6.5 ),
+     and the root of a thread tells the app which annotation it is
+     through the private /LThread ( the other editors ignore it,
+     the standard keys carry the meaning they read ) */
+  if (irtNum != null) {
+    buf.write(' /IRT $irtNum 0 R /RT /${a.replyType ?? 'R'}');
+  }
+  if (a.stateModel != null && a.stateModel!.isNotEmpty) {
+    buf.write(' /StateModel /${a.stateModel}');
+    if (a.state != null && a.state!.isNotEmpty) {
+      buf.write(' /State /${a.state}');
+    }
+  }
+  if (a.hasThread) {
+    buf.write(' /LThread <<');
+    if (a.threadRoot != null && a.threadRoot!.isNotEmpty) {
+      buf.write(' /Root ${pdfMetadataString(a.threadRoot!)}');
+    }
+    if (a.threadMarked) buf.write(' /Marked true');
+    buf.write(' >>');
   }
   if (a.richContents != null && a.richContents!.isNotEmpty) {
     buf.write(' /RC ${pdfMetadataString(a.richContents!)}');
@@ -1320,4 +1392,161 @@ String _gidsHex(List<int> gids) {
   }
   out.write('>');
   return out.toString();
+}
+
+/* Lot 420: one seat of a /Annots array as the comment threads of
+   the file read it. The message carries its words, its author, its
+   dates, its review state and its parent ( /IRT, ISO 32000-1,
+   12.5.6.2 ); the roots of the threads carry the private /LThread
+   of the save. The reader of the opening fills these plain facts
+   ( readSeatNotes, in the stamper ), the model assembles its
+   trees from them, pure and tested. */
+class PdfSeatNote {
+  const PdfSeatNote({
+    required this.seat,
+    required this.page,
+    required this.subtype,
+    required this.rect,
+    this.parent,
+    this.contents = '',
+    this.author = '',
+    this.created = '',
+    this.modified = '',
+    this.nm,
+    this.color,
+    this.stateModel,
+    this.state,
+    this.locked = false,
+    this.marked = false,
+    this.hasThread = false,
+    this.threadRoot,
+    this.replyType,
+  });
+
+  /// The object number of the annotation in the file.
+  final int seat;
+
+  /// The 1-based page of the annotation ( the order of the pages ).
+  final int page;
+
+  /// The /Subtype name ( Highlight, Text, FreeText, Square ... ).
+  final String subtype;
+
+  /// The /Rect [ left bottom right top ] in the user space.
+  final List<double> rect;
+
+  /// The object number of the annotation this message answers
+  /// ( /IRT ), null for a root.
+  final int? parent;
+
+  /// The /Contents of the message.
+  final String contents;
+
+  /// The /T author of the message.
+  final String author;
+
+  /// The /CreationDate of the message.
+  final String created;
+
+  /// The /M modification date of the message.
+  final String modified;
+
+  /// The /NM unique name of the annotation.
+  final String? nm;
+
+  /// The /C colour of the annotation, null when it carries none.
+  final List<double>? color;
+
+  /// The /StateModel of the review ( Review, Marked ).
+  final String? stateModel;
+
+  /// The /State of the review ( None, Accepted ... Marked ).
+  final String? state;
+
+  /// The Locked flag of /F ( bit 8, ISO 32000-1, table 165 ).
+  final bool locked;
+
+  /// The private /LThread /Marked of the roots of the save.
+  final bool marked;
+
+  /// True when the annotation carries the private /LThread of the
+  /// roots ( a thread without words still answers its thread ).
+  final bool hasThread;
+
+  /// The private /LThread /Root of a root whose /Contents already
+  /// holds the words of its object ( a text box ).
+  final String? threadRoot;
+
+  /// The /RT relation of a reply ( R ).
+  final String? replyType;
+
+  /// The map of the seat for the voyage of the isolate of the
+  /// opening ( the readers of the threads rebuild it ).
+  Map<String, dynamic> toMap() => {
+        's': seat,
+        'p': page,
+        'st': subtype,
+        'r': rect,
+        'pa': parent,
+        'c': contents,
+        'a': author,
+        'cr': created,
+        'mo': modified,
+        'nm': nm,
+        'col': color,
+        'sm': stateModel,
+        'sx': state,
+        'lk': locked,
+        'mk': marked,
+        'th': hasThread,
+        'tr': threadRoot,
+        'rt': replyType,
+      };
+
+  /// The seat back from its map, null when the shape is broken.
+  static PdfSeatNote? fromMap(Map<String, dynamic> m) {
+    final seat = m['s'];
+    final page = m['p'];
+    final sub = m['st'];
+    final rawRect = m['r'];
+    if (seat is! int || page is! int || sub is! String) return null;
+    if (rawRect is! List || rawRect.length != 4) return null;
+    final rect = <double>[];
+    for (final x in rawRect) {
+      if (x is! num) return null;
+      rect.add(x.toDouble());
+    }
+    List<double>? nums(dynamic raw) {
+      if (raw is! List) return null;
+      final out = <double>[];
+      for (final x in raw) {
+        if (x is! num) return null;
+        out.add(x.toDouble());
+      }
+      return out;
+    }
+
+    String str(String k) => m[k] is String ? m[k] as String : '';
+    final pa = m['pa'];
+    return PdfSeatNote(
+      seat: seat,
+      page: page,
+      subtype: sub,
+      rect: rect,
+      parent: pa is int ? pa : null,
+      contents: str('c'),
+      author: str('a'),
+      created: str('cr'),
+      modified: str('mo'),
+      nm: m['nm'] is String ? m['nm'] as String : null,
+      color: nums(m['col']),
+      stateModel: m['sm'] is String ? m['sm'] as String : null,
+      state: m['sx'] is String ? m['sx'] as String : null,
+      locked: m['lk'] == true,
+      marked: m['mk'] == true,
+      hasThread: m['th'] == true,
+      threadRoot: m['tr'] is String ? m['tr'] as String : null,
+      replyType: m['rt'] is String ? m['rt'] as String : null,
+    );
+  }
 }

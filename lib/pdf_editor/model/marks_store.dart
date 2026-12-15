@@ -78,10 +78,19 @@ class MarksStore {
   /// Lot 298: seeds the marks the import read from the file ( the
   /// annotations a third party wrote keep their metadata, nothing
   /// counts as a fresh edit, the selection stays empty ).
-  void seedImported(List<PdfMarkModel> ms, List<int> nums) {
-    _marks.addAll([for (final m in ms) m.withUid(++_uidSeq)]);
+  /// Lot 420: the uids the import gave the marks answer the
+  /// threads of the file ( a seat of the /Annots array seats the
+  /// thread of its object ).
+  List<int> seedImported(List<PdfMarkModel> ms, List<int> nums) {
+    final uids = <int>[];
+    for (final m in ms) {
+      final uid = ++_uidSeq;
+      uids.add(uid);
+      _marks.add(m.withUid(uid));
+    }
     importedNums.addAll(nums);
     _selected = -1;
+    return uids;
   }
 
   /// Every mark, oldest first.

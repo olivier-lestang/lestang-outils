@@ -1174,6 +1174,61 @@ List<MapEntry<int, PdfAnnot>> readAnnotSeats(Uint8List src) {
   return out;
 }
 
+/* Lot 420: the seats of the /Annots arrays as the comment threads
+   of the file read them: the object number of every annotation,
+   its page, the words and the metadata of one message, its review
+   state and the object of the message it answers ( /IRT ). Every
+   markup walks, the ones the editor never wrote included: a file
+   commented in Acrobat or PDF-XChange opens with its threads. */
+List<PdfSeatNote> readSeatNotes(Uint8List src) {
+  final pdf = _Pdf.parse(src);
+  final pages = pdf._pageNumbers();
+  final out = <PdfSeatNote>[];
+  for (var i = 0; i < pages.length; i++) {
+    final dict = pdf.pageDict(i + 1);
+    final raw = dict['Annots'];
+    final List<dynamic> seats;
+    if (raw is PdfStampRef) {
+      final o = pdf.object(raw.num);
+      seats = o is List ? o : const [];
+    } else if (raw is List) {
+      seats = raw;
+    } else {
+      continue;
+    }
+    for (final e in seats) {
+      if (e is! PdfStampRef) continue;
+      final o = pdf.object(e.num);
+      if (o is! Map<String, dynamic>) continue;
+      final a = annotFromParsedDict(o, page: i + 1);
+      if (a == null) continue;
+      final irt = o['IRT'];
+      final flags = o['F'];
+      out.add(PdfSeatNote(
+        seat: e.num,
+        page: i + 1,
+        subtype: pdfAnnotSubtypeName(a.subtype),
+        rect: a.rect,
+        parent: irt is PdfStampRef ? irt.num : null,
+        contents: a.contents,
+        author: a.author ?? '',
+        created: a.created ?? '',
+        modified: a.modified ?? '',
+        nm: a.nm,
+        color: a.color,
+        stateModel: a.stateModel,
+        state: a.state,
+        locked: flags is num && (flags.toInt() & 128) != 0,
+        marked: a.threadMarked,
+        hasThread: a.hasThread,
+        threadRoot: a.threadRoot,
+        replyType: a.replyType,
+      ));
+    }
+  }
+  return out;
+}
+
 /* Lot 302: the /Rotate of every page of the file, 1-based, the
    inheritance of the pages tree applied: the screen and the save
    both compose the marks with the quarter turn the viewer applies,
@@ -1308,7 +1363,27 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
   final redefs = <int, Map<String, dynamic>>{};
   final annotObjs = <int, String>{};
   final apObjs = <int, String>{};
-  for (final page in touched) {
+  /* lot 420: the numbers of every annotation of the update come
+     first ( the reply points at the object of its parent through
+     /IRT, the parent answers its unique name /NM ): one pass of
+     numbering, then the bodies, the cross reference walking the
+     numbers in order */
+  final ordered = touched.toList()..sort();
+  final nmNums = <String, int>{};
+  final pageAnnots = <int, List<int>>{};
+  for (final page in ordered) {
+    final nums = <int>[];
+    for (final a in byPage[page] ?? const <PdfAnnot>[]) {
+      final annotNum = next++;
+      /* the appearance of the annotation ( the link carries none ) */
+      if (a.subtype != PdfAnnotSubtype.link) next++;
+      nums.add(annotNum);
+      final nm = a.nm;
+      if (nm != null && nm.isNotEmpty) nmNums[nm] = annotNum;
+    }
+    pageAnnots[page] = nums;
+  }
+  for (final page in ordered) {
     final pageNum = pages[page - 1];
     final dict = Map<String, dynamic>.from(pdf.pageDict(page));
     final raw = dict['Annots'];
@@ -1325,18 +1400,26 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
       for (final e in seats)
         if (e is PdfStampRef && !remove.contains(e.num)) e,
     ];
-    for (final a in byPage[page] ?? const <PdfAnnot>[]) {
-      final annotNum = next++;
-      final apNum =
-          a.subtype == PdfAnnotSubtype.link ? null : next++;
+    final adds = byPage[page] ?? const <PdfAnnot>[];
+    final nums = pageAnnots[page] ?? const <int>[];
+    for (var i = 0; i < adds.length && i < nums.length; i++) {
+      final a = adds[i];
+      final annotNum = nums[i];
+      final apNum = a.subtype == PdfAnnotSubtype.link ? null : annotNum + 1;
       if (apNum != null) {
         /* lot 313: the wide runs reference the embedded fonts,
            the resources of the appearance point at the shared
            objects of the save */
         apObjs[apNum] = buildAppearanceObject(a, fontNums: fontNums);
       }
-      annotObjs[annotNum] =
-          annotObjectToPdf(a, pageNum: pageNum, apNum: apNum);
+      /* lot 420: the object of the parent of a reply, resolved by
+         the unique name /NM the update just numbered ( a name the
+         update does not carry answers no /IRT, the reply stays a
+         root and the readers show it alone ) */
+      final pnm = a.parentNm;
+      final irt = pnm == null || pnm.isEmpty ? null : nmNums[pnm];
+      annotObjs[annotNum] = annotObjectToPdf(a,
+          pageNum: pageNum, apNum: apNum, irtNum: irt);
       seats.add(PdfStampRef(annotNum, 0));
     }
     dict['Annots'] = seats;

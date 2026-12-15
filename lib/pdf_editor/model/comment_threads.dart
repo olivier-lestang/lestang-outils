@@ -156,7 +156,10 @@ class PdfCommentThread {
   final int id;
 
   /// The uid of the anchored mark: one object owns at most one
-  /// thread, the uid rides the mark through every edit.
+  /// thread, the uid rides the mark through every edit. Lot 420:
+  /// -1 for a thread that owns no object of the page ( the sticky
+  /// note another editor wrote, which the file carries as a /Text
+  /// annotation of its own ), the pin then seats it.
   final int markUid;
 
   /// The kind of the anchored object, the header wears its label.
@@ -609,10 +612,45 @@ class CommentThreadsStore {
   int pruneOrphans(Iterable<int> liveMarkUids) {
     final live = liveMarkUids.toSet();
     final before = _threads.length;
-    _threads.removeWhere((t) => !live.contains(t.markUid));
+    /* lot 420: the threads without an object of the page ( the
+       notes of another editor, markUid -1 ) never lose their
+       anchor, their seat is the annotation of the file */
+    _threads.removeWhere((t) => t.markUid >= 0 && !live.contains(t.markUid));
     final gone = before - _threads.length;
     if (gone > 0) _bump();
     return gone;
+  }
+
+  /// Seats the threads the file carried at its opening ( lot 420 ):
+  /// the store numbers them the way it numbers its own, the replies
+  /// keep the nesting the file wrote, nothing bumps twice.
+  void restore(List<PdfCommentThread> imported) {
+    if (imported.isEmpty) return;
+    PdfCommentMessage renumber(PdfCommentMessage m) => PdfCommentMessage(
+          id: ++_msgSeq,
+          author: m.author,
+          created: m.created,
+          modified: m.modified,
+          text: m.text,
+          status: m.status,
+          locked: m.locked,
+          marked: m.marked,
+          replies: [for (final r in m.replies) renumber(r)],
+        );
+    for (final t in imported) {
+      _threads.add(PdfCommentThread(
+        id: ++_threadSeq,
+        markUid: t.markUid,
+        kind: t.kind,
+        color: t.color,
+        page: t.page,
+        quote: t.quote,
+        pin: t.pin,
+        collapsed: t.collapsed,
+        root: renumber(t.root),
+      ));
+    }
+    _bump();
   }
 
   int _index(int threadId) {
