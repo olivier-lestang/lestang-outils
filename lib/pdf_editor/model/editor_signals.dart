@@ -11,6 +11,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart';
+import 'comment_threads.dart' show PdfCommentThread;
 import '../ui/rail/comment_row.dart';
 import '../ui/rail/side_rail.dart';
 import '../ui/ribbon/ribbon_model.dart';
@@ -27,12 +28,22 @@ class EditorMarks {
     this.canRedo = false,
     this.comments = const [],
     this.selKind = 'none',
+    this.threads = const [],
+    this.selfAuthor = '',
   });
 
   final int count;
   final bool canUndo;
   final bool canRedo;
   final List<PdfCommentRow> comments;
+
+  /// Lot 419: the comment threads of the active document, oldest
+  /// first, the comments panel of the rail reads them.
+  final List<PdfCommentThread> threads;
+
+  /// Lot 419: the author of the session, their own words open on
+  /// a tap inside the threads.
+  final String selfAuthor;
 
   /// Lot 347: the kind of the selected mark the Format tab reads (
   /// 'none' when the stage holds no selection, 'object' for a

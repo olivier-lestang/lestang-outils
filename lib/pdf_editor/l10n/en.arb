@@ -395,5 +395,59 @@
   "pdf-crypt-p-extract": "Extract (accessibility)",
   "pdf-crypt-p-assemble": "Assemble document",
   "pdf-crypt-p-hqprint": "High-quality print",
-  "pdf-crypt-aes-gcm": "AES-256 (GCM)"
+  "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-thread-new": "New comment",
+  "pdf-thread-reply": "Reply",
+  "pdf-thread-save": "Save",
+  "pdf-thread-cancel": "Cancel",
+  "pdf-thread-status": "Status",
+  "pdf-thread-status-none": "To review",
+  "pdf-thread-status-accepted": "Accepted",
+  "pdf-thread-status-rejected": "Rejected",
+  "pdf-thread-status-cancelled": "Cancelled",
+  "pdf-thread-status-completed": "Completed",
+  "pdf-thread-filter-author": "Author",
+  "pdf-thread-filter-page": "Page",
+  "pdf-thread-filter-all": "All",
+  "pdf-thread-meta-one": "Page {page} · 1 message",
+  "@pdf-thread-meta-one": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-meta-many": "Page {page} · {n} messages",
+  "@pdf-thread-meta-many": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        },
+        "n": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-compose-hint": "Write a comment…",
+  "pdf-thread-reply-hint": "Reply…",
+  "pdf-thread-lock": "Lock",
+  "pdf-thread-unlock": "Unlock",
+  "pdf-thread-locked": "Locked",
+  "pdf-thread-lock-column": "Locking",
+  "pdf-thread-mark": "Mark",
+  "pdf-thread-unmark": "Clear the marking",
+  "pdf-thread-marked": "Marked",
+  "pdf-thread-mark-column": "Marking",
+  "pdf-thread-settings-avatar": "Avatar",
+  "pdf-thread-settings": "Settings",
+  "pdf-thread-kind-note": "Note",
+  "pdf-thread-kind-textbox": "Text box",
+  "pdf-thread-edited": "edited on {date}",
+  "@pdf-thread-edited": {
+    "placeholders": {
+        "date": {
+          "type": "String"
+        }
+    }
+  }
 }

@@ -395,5 +395,59 @@
   "pdf-crypt-p-extract": "抽出（アクセシビリティ）",
   "pdf-crypt-p-assemble": "ドキュメントを結合",
   "pdf-crypt-p-hqprint": "高品質で印刷",
-  "pdf-crypt-aes-gcm": "AES-256（GCM）"
+  "pdf-crypt-aes-gcm": "AES-256（GCM）",
+  "pdf-thread-new": "新規コメント",
+  "pdf-thread-reply": "返信",
+  "pdf-thread-save": "保存",
+  "pdf-thread-cancel": "キャンセル",
+  "pdf-thread-status": "ステータス",
+  "pdf-thread-status-none": "要確認",
+  "pdf-thread-status-accepted": "承認済み",
+  "pdf-thread-status-rejected": "拒否済み",
+  "pdf-thread-status-cancelled": "取り消し済み",
+  "pdf-thread-status-completed": "完了",
+  "pdf-thread-filter-author": "作成者",
+  "pdf-thread-filter-page": "ページ",
+  "pdf-thread-filter-all": "すべて",
+  "pdf-thread-meta-one": "{page} ページ · 1 件のコメント",
+  "@pdf-thread-meta-one": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-meta-many": "{page} ページ · {n} 件のコメント",
+  "@pdf-thread-meta-many": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        },
+        "n": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-compose-hint": "コメントを書く…",
+  "pdf-thread-reply-hint": "返信…",
+  "pdf-thread-lock": "ロック",
+  "pdf-thread-unlock": "ロック解除",
+  "pdf-thread-locked": "ロック済み",
+  "pdf-thread-lock-column": "ロック",
+  "pdf-thread-mark": "マーク",
+  "pdf-thread-unmark": "マークを外す",
+  "pdf-thread-marked": "マーク済み",
+  "pdf-thread-mark-column": "マーク",
+  "pdf-thread-settings-avatar": "アバター",
+  "pdf-thread-settings": "設定",
+  "pdf-thread-kind-note": "メモ",
+  "pdf-thread-kind-textbox": "テキストボックス",
+  "pdf-thread-edited": "{date} に編集",
+  "@pdf-thread-edited": {
+    "placeholders": {
+        "date": {
+          "type": "String"
+        }
+    }
+  }
 }

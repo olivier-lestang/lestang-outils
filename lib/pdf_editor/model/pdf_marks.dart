@@ -286,6 +286,14 @@ class PdfMarkModel {
      change. */
   final List<PdfMarkRun> runs;
 
+  /* lot 419: the uid of the mark, the anchor of its comment
+     thread: the store stamps it at the birth ( every road that
+     seats a mark on the stage walks through it ), the copies
+     carry it so the thread follows its object through the edits,
+     the moves and the page turns; -1 answers a mark that never
+     sat in a store. The uid never walks into the file. */
+  final int uid;
+
   const PdfMarkModel({
     required this.type,
     required this.page,
@@ -307,6 +315,7 @@ class PdfMarkModel {
     this.created,
     this.modified,
     this.runs = const [],
+    this.uid = -1,
   });
 
   PdfMarkModel withBox({
@@ -339,6 +348,7 @@ class PdfMarkModel {
         created: created,
         modified: modified,
         runs: runs,
+        uid: uid,
       );
 
   /* lot 347: the frozen criteria of the Définir par défaut ride a
@@ -376,6 +386,7 @@ class PdfMarkModel {
         created: created,
         modified: modified ?? this.modified,
         runs: runs,
+        uid: uid,
       );
 
   PdfMarkModel moved(double dx, double dy) => withBox(
@@ -453,6 +464,34 @@ class PdfMarkModel {
         created: created,
         modified: modified,
         runs: List.of(runs),
+        uid: uid,
+      );
+
+  /* lot 419: the copy that only walks the uid: the store stamps
+     the marks the import read from a file ( they never sat in a
+     store ), the rest of the mark stays as it read. */
+  PdfMarkModel withUid(int uid) => PdfMarkModel(
+        type: type,
+        page: page,
+        x: x,
+        y: y,
+        w: w,
+        h: h,
+        points: points,
+        text: text,
+        color: color,
+        fontSize: fontSize,
+        dashed: dashed,
+        opacity: opacity,
+        align: align,
+        lineSpacing: lineSpacing,
+        fillColor: fillColor,
+        rotation: rotation,
+        author: author,
+        created: created,
+        modified: modified,
+        runs: runs,
+        uid: uid,
       );
 }
 
@@ -515,6 +554,7 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     created: m.created,
     modified: m.modified,
     runs: m.runs,
+    uid: m.uid,
   );
 }
 
@@ -896,6 +936,7 @@ PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
     created: m.created,
     modified: m.modified,
     runs: m.runs,
+    uid: m.uid,
   );
 }
 

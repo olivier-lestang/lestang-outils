@@ -395,5 +395,59 @@
   "pdf-crypt-p-extract": "Poimi (saavutettavuus)",
   "pdf-crypt-p-assemble": "Kokoa asiakirja",
   "pdf-crypt-p-hqprint": "Korkealaatuinen tulostus",
-  "pdf-crypt-aes-gcm": "AES-256 (GCM)"
+  "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-thread-new": "Uusi kommentti",
+  "pdf-thread-reply": "Vastaa",
+  "pdf-thread-save": "Tallenna",
+  "pdf-thread-cancel": "Peruuta",
+  "pdf-thread-status": "Tila",
+  "pdf-thread-status-none": "Tarkastettavana",
+  "pdf-thread-status-accepted": "Hyväksytty",
+  "pdf-thread-status-rejected": "Hylätty",
+  "pdf-thread-status-cancelled": "Peruutettu",
+  "pdf-thread-status-completed": "Valmis",
+  "pdf-thread-filter-author": "Tekijä",
+  "pdf-thread-filter-page": "Sivu",
+  "pdf-thread-filter-all": "Kaikki",
+  "pdf-thread-meta-one": "Sivu {page} · 1 viesti",
+  "@pdf-thread-meta-one": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-meta-many": "Sivu {page} · {n} viestiä",
+  "@pdf-thread-meta-many": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        },
+        "n": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-compose-hint": "Kirjoita kommentti…",
+  "pdf-thread-reply-hint": "Vastaa…",
+  "pdf-thread-lock": "Lukitse",
+  "pdf-thread-unlock": "Avaa lukitus",
+  "pdf-thread-locked": "Lukittu",
+  "pdf-thread-lock-column": "Lukitus",
+  "pdf-thread-mark": "Merkitse",
+  "pdf-thread-unmark": "Poista merkintä",
+  "pdf-thread-marked": "Merkitty",
+  "pdf-thread-mark-column": "Merkintä",
+  "pdf-thread-settings-avatar": "Avatar",
+  "pdf-thread-settings": "Asetukset",
+  "pdf-thread-kind-note": "Muistiinpano",
+  "pdf-thread-kind-textbox": "Tekstiruutu",
+  "pdf-thread-edited": "muokattu {date}",
+  "@pdf-thread-edited": {
+    "placeholders": {
+        "date": {
+          "type": "String"
+        }
+    }
+  }
 }
