@@ -395,5 +395,59 @@
   "pdf-crypt-p-extract": "Extrahovat (přístupnost)",
   "pdf-crypt-p-assemble": "Složit dokument",
   "pdf-crypt-p-hqprint": "Tisk ve vysoké kvalitě",
-  "pdf-crypt-aes-gcm": "AES-256 (GCM)"
+  "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-thread-new": "Nový komentář",
+  "pdf-thread-reply": "Odpovědět",
+  "pdf-thread-save": "Uložit",
+  "pdf-thread-cancel": "Zrušit",
+  "pdf-thread-status": "Stav",
+  "pdf-thread-status-none": "Ke kontrole",
+  "pdf-thread-status-accepted": "Přijato",
+  "pdf-thread-status-rejected": "Zamítnuto",
+  "pdf-thread-status-cancelled": "Zrušeno",
+  "pdf-thread-status-completed": "Dokončeno",
+  "pdf-thread-filter-author": "Autor",
+  "pdf-thread-filter-page": "Strana",
+  "pdf-thread-filter-all": "Vše",
+  "pdf-thread-meta-one": "Strana {page} · 1 zpráva",
+  "@pdf-thread-meta-one": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-meta-many": "Strana {page} · {n} zpráv",
+  "@pdf-thread-meta-many": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        },
+        "n": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-compose-hint": "Napsat komentář…",
+  "pdf-thread-reply-hint": "Odpovědět…",
+  "pdf-thread-lock": "Zamknout",
+  "pdf-thread-unlock": "Odemknout",
+  "pdf-thread-locked": "Zamčeno",
+  "pdf-thread-lock-column": "Zamykání",
+  "pdf-thread-mark": "Označit",
+  "pdf-thread-unmark": "Zrušit označení",
+  "pdf-thread-marked": "Označeno",
+  "pdf-thread-mark-column": "Označení",
+  "pdf-thread-settings-avatar": "Avatar",
+  "pdf-thread-settings": "Nastavení",
+  "pdf-thread-kind-note": "Poznámka",
+  "pdf-thread-kind-textbox": "Textové pole",
+  "pdf-thread-edited": "upraveno {date}",
+  "@pdf-thread-edited": {
+    "placeholders": {
+        "date": {
+          "type": "String"
+        }
+    }
+  }
 }

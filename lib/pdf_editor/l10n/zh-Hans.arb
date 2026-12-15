@@ -395,5 +395,59 @@
   "pdf-crypt-p-extract": "提取（无障碍）",
   "pdf-crypt-p-assemble": "组装文档",
   "pdf-crypt-p-hqprint": "高质量打印",
-  "pdf-crypt-aes-gcm": "AES-256（GCM）"
+  "pdf-crypt-aes-gcm": "AES-256（GCM）",
+  "pdf-thread-new": "新建评论",
+  "pdf-thread-reply": "回复",
+  "pdf-thread-save": "保存",
+  "pdf-thread-cancel": "取消",
+  "pdf-thread-status": "状态",
+  "pdf-thread-status-none": "待审阅",
+  "pdf-thread-status-accepted": "已接受",
+  "pdf-thread-status-rejected": "已拒绝",
+  "pdf-thread-status-cancelled": "已取消",
+  "pdf-thread-status-completed": "已完成",
+  "pdf-thread-filter-author": "作者",
+  "pdf-thread-filter-page": "页面",
+  "pdf-thread-filter-all": "全部",
+  "pdf-thread-meta-one": "第 {page} 页 · 1 条评论",
+  "@pdf-thread-meta-one": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-meta-many": "第 {page} 页 · {n} 条评论",
+  "@pdf-thread-meta-many": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        },
+        "n": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-compose-hint": "写下评论…",
+  "pdf-thread-reply-hint": "回复…",
+  "pdf-thread-lock": "锁定",
+  "pdf-thread-unlock": "解锁",
+  "pdf-thread-locked": "已锁定",
+  "pdf-thread-lock-column": "锁定",
+  "pdf-thread-mark": "标记",
+  "pdf-thread-unmark": "取消标记",
+  "pdf-thread-marked": "已标记",
+  "pdf-thread-mark-column": "标记",
+  "pdf-thread-settings-avatar": "头像",
+  "pdf-thread-settings": "设置",
+  "pdf-thread-kind-note": "便签",
+  "pdf-thread-kind-textbox": "文本框",
+  "pdf-thread-edited": "已于 {date} 修改",
+  "@pdf-thread-edited": {
+    "placeholders": {
+        "date": {
+          "type": "String"
+        }
+    }
+  }
 }
