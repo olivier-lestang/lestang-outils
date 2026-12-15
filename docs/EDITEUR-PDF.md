@@ -58,6 +58,34 @@ pendant le geste.
   dans le remap. Les sessions des marques voyagent avec la
   sauvegarde ( rotation et runs du texte compris ).
 
+## Les fils de commentaires
+
+- Les fils vivent DANS le fichier, comme les écrivent Acrobat,
+  Foxit et PDF-XChange : le message racine voyage sur l'annotation
+  de son objet ( /Contents, /T, /M, /CreationDate, /NM ), chaque
+  réponse est sa propre annotation /Text dont le /IRT pointe l'objet
+  du message qu'elle répond, avec /RT /R ( ISO 32000-1, 12.5.6.2 ).
+  L'arbre s'imbrique à tous les niveaux et tous les lecteurs du
+  métier l'affichent ; /Popup reste dehors, aucun lecteur ne
+  l'exige.
+- Les états de revue sont la paire standard /StateModel /Review et
+  /State ( None, Accepted, Rejected, Cancelled, Completed,
+  ISO 32000-1, 12.5.6.5 ) ; le verrou d'un message passe par le
+  bit 8 de /F ( Locked, table 165 ).
+- Les mots d'une zone de texte gardent leur propre /Contents ( une
+  zone EST son commentaire ), le commentaire de la zone voyage dans
+  la clé privée /LThread de la sauvegarde : /Root porte ses mots,
+  /Marked son marquage. Les autres éditeurs ignorent la clé privée,
+  l'aller-retour de l'app lit les deux.
+- L'ouverture lit les fils qu'un fichier porte déjà : les annotations
+  qui portent des mots ( ou la racine privée ) sont les racines,
+  celles dont le /IRT répond à un siège de la page sont les
+  réponses, une note collante d'un tiers ouvre son propre fil ( elle
+  ne possède aucun objet de la page, son épingle la place ).
+- Une réponse ne devient jamais un objet de la scène, et les
+  commentaires comptent dans l'état « modifié » de l'onglet comme
+  les marques.
+
 ## La sauvegarde
 
 - Toujours « enregistrer sous » : l'app n'écrit jamais sur le

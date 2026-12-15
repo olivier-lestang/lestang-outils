@@ -58,6 +58,32 @@ continuously during the gesture.
   remap. The mark sessions travel with the save (rotation and
   runs of the text included).
 
+## The comment threads
+
+- The threads live INSIDE the file, the way Acrobat, Foxit and
+  PDF-XChange write them: the root message rides the annotation of
+  its object ( /Contents, /T, /M, /CreationDate, /NM ), every reply
+  is its own /Text annotation whose /IRT points at the object of
+  the message it answers, with /RT /R ( ISO 32000-1, 12.5.6.2 ).
+  The tree nests at every level and every reader of the trade shows
+  it; /Popup stays out, no reader needs it.
+- The review states are the standard pair /StateModel /Review and
+  /State ( None, Accepted, Rejected, Cancelled, Completed, ISO
+  32000-1, 12.5.6.5 ); the lock of a message rides bit 8 of /F
+  ( Locked, table 165 ).
+- The words of a text box keep their own /Contents ( a box IS its
+  comment ), the comment of the box rides the private /LThread of
+  the save: /Root carries its words, /Marked its marking. The other
+  editors ignore the private key, the round trip of the app reads
+  both.
+- The opening reads the threads a file already carries: the
+  markups that hold words ( or the private root ) are the roots,
+  the annotations whose /IRT answers a seat of the page are the
+  replies, a sticky note of a third party opens its own thread ( it
+  owns no object of the page, its pin seats it ).
+- A reply never becomes an object of the stage, and the comments
+  count in the unsaved state of the tab the way the marks do.
+
 ## The save
 
 - Always "save as": the app never writes over the file it reads;
