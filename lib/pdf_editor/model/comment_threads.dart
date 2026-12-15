@@ -517,10 +517,12 @@ class CommentThreadsStore {
     final i = _index(threadId);
     if (i < 0) return null;
     final t = _threads[i];
-    var parent = messageId == null ? t.root : t.root.find(messageId);
-    if (parent == null) return null;
+    final seat = messageId == null ? t.root : t.root.find(messageId);
+    if (seat == null) return null;
     /* lot 422: three levels, the answer of a third level message
-       lands on the second one */
+       lands on the second one ( the walk climbs until the seat of
+       the answer holds the second level ) */
+    var parent = seat;
     var level = _depthOf(t.root, parent.id);
     while (level >= kCommentMaxDepth) {
       final up = _parentOf(t.root, parent.id);
