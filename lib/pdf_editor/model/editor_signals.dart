@@ -30,6 +30,7 @@ class EditorMarks {
     this.selKind = 'none',
     this.threads = const [],
     this.selfAuthor = '',
+    this.selUid = -1,
   });
 
   final int count;
@@ -49,6 +50,11 @@ class EditorMarks {
   /// 'none' when the stage holds no selection, 'object' for a
   /// shape, 'text' for the typewriter ).
   final String selKind;
+
+  /// Lot 422: the uid of the selected mark, -1 when the stage holds
+  /// no selection. The comments panel reads it: the thread anchored
+  /// on that object wears the red border of the thread in force.
+  final int selUid;
 }
 
 /// Lot 328: the page selection of the rail at one instant: the

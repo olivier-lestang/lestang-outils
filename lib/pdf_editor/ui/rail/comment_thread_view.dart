@@ -16,11 +16,21 @@
    third level ). The walks of the mockup ( the lock, the marking,
    the review states, the fold, the locate ) call the actions
    bundle, the store behind owns every rule, the view stays dumb.
+   Lot 422: the card rides the shared FramedCard ( the head band
+   follows the arc of the frame, the square corners of the band no
+   longer cut the round ones ), the head of a message holds its
+   avatar, its name, its date and its four buttons on ONE row ( the
+   lock, the marking and the settings as 19 px squares, the status
+   alone as a pill ), the thread in force wears the red of the
+   charte on its frame and on the frames of its replies, a reply
+   keeps 7 px of air from its siblings, and the settings wheel
+   carries the Supprimer of a message and of the replies under it.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
+import 'package:lestang_outils/shared/framed_card.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The gray border of the light theme ( the kGray500 of the
@@ -255,11 +265,24 @@ class CommentThreadView extends StatefulWidget {
     required this.flags,
     this.actions,
     this.onDisplayFlag,
+    this.onFocus,
+    this.current = false,
   });
 
   final bool dark;
   final Translator translator;
   final PdfCommentThread thread;
+
+  /// Lot 422: true while the thread is the one in force ( the object
+  /// on the stage is the one of its anchor, or the user just tapped
+  /// its title ): the frame of the thread and the frames of its
+  /// replies wear the accent of the charte, the red kRedPrimary.
+  final bool current;
+
+  /// Lot 422: a tap on the title of the thread walks here first, the
+  /// panel keeps the thread in force when its anchor is not an
+  /// object of the page ( the note another editor wrote ).
+  final VoidCallback? onFocus;
 
   /// The author of the session: their own words open on a tap.
   final String selfAuthor;
@@ -330,35 +353,33 @@ class _CommentThreadViewState extends State<CommentThreadView> {
   Widget build(BuildContext context) {
     final t = widget.thread;
     final p = editorPalette(widget.dark);
-    return Container(
+    /* lot 422: the card rides the shared module, the head band
+       follows the arc of the frame; the replies of the root are
+       drawn ONCE, by the message of the root ( the double walk of
+       lot 421 mounted every reply twice ) */
+    return FramedCard(
       margin: const EdgeInsets.only(bottom: 54),
-      decoration: BoxDecoration(
-        color: p.chrome,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: threadFrame(widget.dark), width: 3),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _header(p),
-          if (!t.collapsed)
-            Padding(
+      background: p.chrome,
+      frame: widget.current ? p.accent : threadFrame(widget.dark),
+      frameWidth: 3,
+      radius: 8,
+      header: _header(p),
+      headerWash: threadHeadWash(widget.dark),
+      headerBorder: Border(bottom: BorderSide(color: p.border)),
+      child: t.collapsed
+          ? const SizedBox.shrink()
+          : Padding(
               padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (t.root.text.isEmpty)
                     _freshRoot(p)
-                  else ...[
+                  else
                     _message(t.root, 0),
-                    if (t.root.replies.isNotEmpty) _replies(t.root.replies, 1),
-                  ],
                 ],
               ),
             ),
-        ],
-      ),
     );
   }
 
@@ -376,17 +397,17 @@ class _CommentThreadViewState extends State<CommentThreadView> {
         .replaceAll('{page}', '${t.page}')
         .replaceAll('{n}', '${t.messageCount}');
     final ink = threadInk(widget.dark, p);
-    return Container(
-      decoration: BoxDecoration(
-        color: threadHeadWash(widget.dark),
-        border: Border(bottom: BorderSide(color: p.border)),
-      ),
-      child: Row(children: [
+    /* lot 422: the band wears no wash of its own, the shared card
+       paints it under the whole corner of the block */
+    return Row(children: [
         Expanded(
           child: InkWell(
-            onTap: widget.actions?.onLocate == null
+            onTap: widget.actions?.onLocate == null && widget.onFocus == null
                 ? null
-                : () => widget.actions?.onLocate?.call(t),
+                : () {
+                    widget.onFocus?.call();
+                    widget.actions?.onLocate?.call(t);
+                  },
             hoverColor: p.hover,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(9, 6, 4, 6),
@@ -440,8 +461,7 @@ class _CommentThreadViewState extends State<CommentThreadView> {
             ),
           ),
         ),
-      ]),
-    );
+      ]);
   }
 
   /* the composer of a fresh thread: the root stays empty, the
@@ -463,23 +483,33 @@ class _CommentThreadViewState extends State<CommentThreadView> {
     ]);
   }
 
-  /* the head of one message: the avatar, the name and the date on
-     one baseline, then the lock, the marking, the status and the
-     wheel of its root; a tap on the name walks the stage */
+  /* lot 422: the head of one message holds ONE row, the way of the
+     .cmh of the mockup: the avatar, the name and the date, then the
+     four buttons to the right of the time, the lock, the marking
+     and the settings as 19 px squares, the status alone as its
+     pill; a long name gives way ( the row never wraps ) */
   Widget _head(PdfCommentMessage m, Palette p) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 5,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (widget.flags.avatar) _avatar(m.author),
-        _meta(m, p),
-        if (widget.flags.lock) _lockButton(m),
-        if (widget.flags.mark) _markButton(m),
-        if (widget.flags.status) _statusMenu(m),
-        if (m.id == widget.thread.root.id) _settingsWheel(),
+    return Row(children: [
+      if (widget.flags.avatar) ...[
+        _avatar(m.author),
+        const SizedBox(width: 6),
       ],
-    );
+      Flexible(child: _meta(m, p)),
+      if (widget.flags.lock) ...[
+        const SizedBox(width: 4),
+        _lockButton(m),
+      ],
+      if (widget.flags.mark) ...[
+        const SizedBox(width: 4),
+        _markButton(m),
+      ],
+      if (widget.flags.status) ...[
+        const SizedBox(width: 4),
+        _statusMenu(m),
+      ],
+      const SizedBox(width: 4),
+      _settingsWheel(m),
+    ]);
   }
 
   /* the name and the time share one baseline box: the bottom of the
@@ -496,19 +526,23 @@ class _CommentThreadViewState extends State<CommentThreadView> {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(m.author.isEmpty ? '?' : m.author,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: ink)),
+        Flexible(
+          child: Text(m.author.isEmpty ? '?' : m.author,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: ink)),
+        ),
         const SizedBox(width: 6),
         Text(date, style: TextStyle(fontSize: 10, color: ink)),
         if (edited != null) ...[
           const SizedBox(width: 4),
-          Text(edited,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, color: p.muted)),
+          Flexible(
+            child: Text(edited,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10, color: p.muted)),
+          ),
         ],
       ],
     );
@@ -539,11 +573,14 @@ class _CommentThreadViewState extends State<CommentThreadView> {
     final own = m.author == widget.selfAuthor && !m.locked;
     final editing = _editing == m.id;
     final inset = widget.flags.avatar ? 27.0 : 0.0;
-    final frame = depth == 1
-        ? Border.all(color: threadFrame(widget.dark), width: 2)
-        : depth >= 2
-            ? Border.all(color: threadFrame(widget.dark), width: 1)
-            : null;
+    /* lot 422: the replies of the thread in force wear the accent
+       on their frame too, the way of .cthread.cur .cmsg.d1 of the
+       mockup */
+    final frame = depth >= 1
+        ? Border.all(
+            color: widget.current ? p.accent : threadFrame(widget.dark),
+            width: depth == 1 ? 2 : 1)
+        : null;
     return Container(
       margin: EdgeInsets.only(left: depth == 0 ? 0 : 12),
       padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
@@ -581,11 +618,19 @@ class _CommentThreadViewState extends State<CommentThreadView> {
     );
   }
 
+  /* lot 422: the replies of one message keep 7 px of air from each
+     other, the gap of the .creplies of the mockup ( the siblings of
+     lot 421 touched ) */
   Widget _replies(List<PdfCommentMessage> replies, int depth) => Padding(
         padding: const EdgeInsets.only(top: 7),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [for (final r in replies) _message(r, depth)],
+          children: [
+            for (var i = 0; i < replies.length; i++) ...[
+              if (i > 0) const SizedBox(height: 7),
+              _message(replies[i], depth),
+            ],
+          ],
         ),
       );
 
@@ -810,8 +855,8 @@ class _CommentThreadViewState extends State<CommentThreadView> {
         borderRadius: BorderRadius.circular(5),
         hoverColor: p.hover,
         child: Container(
+          width: 19,
           height: 19,
-          padding: const EdgeInsets.symmetric(horizontal: 4),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? (wash ?? p.chrome) : p.chrome,
@@ -819,7 +864,7 @@ class _CommentThreadViewState extends State<CommentThreadView> {
             border: Border.all(color: threadButtonBorder(widget.dark, p)),
           ),
           child: Icon(icon,
-              size: 13,
+              size: 12,
               color: on
                   ? (ink ?? p.accent)
                   : (widget.dark ? p.muted : threadInk(widget.dark, p))),
@@ -978,12 +1023,16 @@ class _CommentThreadViewState extends State<CommentThreadView> {
     );
   }
 
-  /* the settings wheel: the four display toggles of the mockup,
-     the red checkmark tells the state at work, the bare label the
-     stop */
-  Widget _settingsWheel() {
+  /* the settings wheel: the four display toggles of the mockup ( the
+     red checkmark tells the state at work, the bare label the
+     stop ), then the Supprimer of lot 422: it walks the message and
+     every reply under it away, the store owns the rule. The wheel
+     stands on every message, the way of the mockup ( the gear of a
+     head carries the id of its message ). */
+  Widget _settingsWheel(PdfCommentMessage m) {
     final tr = widget.translator;
     final p = editorPalette(widget.dark);
+    final canDelete = widget.actions?.onDeleteMessage != null;
     final entries = <PopupMenuEntry<String>>[
       for (final e in const [
         ('avatar', 'pdf-thread-settings-avatar'),
@@ -1011,6 +1060,23 @@ class _CommentThreadViewState extends State<CommentThreadView> {
                     color: widget.flags.of(e.$1) ? p.text : p.muted)),
           ]),
         ),
+      if (canDelete) ...[
+        const PopupMenuDivider(height: 9),
+        PopupMenuItem(
+          value: 'delete',
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            Icon(Icons.delete_outline, size: 12, color: p.accent),
+            const SizedBox(width: 6),
+            Text(tr('delete'),
+                style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.accent)),
+          ]),
+        ),
+      ],
     ];
     return PopupMenuButton<String>(
       tooltip: tr('pdf-thread-settings'),
@@ -1024,16 +1090,21 @@ class _CommentThreadViewState extends State<CommentThreadView> {
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(color: threadButtonBorder(widget.dark, p))),
       itemBuilder: (_) => entries,
-      onSelected: (key) =>
-          widget.onDisplayFlag?.call(key, !widget.flags.of(key)),
+      onSelected: (key) {
+        if (key == 'delete') {
+          widget.actions?.onDeleteMessage?.call(widget.thread.id, m.id);
+          return;
+        }
+        widget.onDisplayFlag?.call(key, !widget.flags.of(key));
+      },
       child: _wheelSeat(p),
     );
   }
 
   Widget _wheelSeat(Palette p) {
     return Container(
+      width: 19,
       height: 19,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: p.chrome,

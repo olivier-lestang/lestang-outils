@@ -429,12 +429,13 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
               _bodyWidth = _width;
             });
           },
+          /* lot 422: a double click on the handle hides the rail, a
+             tap on the slim button of the left edge shows it back
+             ( the width the drag chose stays, the next show returns
+             to it ) */
           onDoubleTap: () {
-            setState(() {
-              _width = kRailPanelWidth(widget.panel);
-              _railWidths.remove(widget.panel);
-              _bodyWidth = _width;
-            });
+            _railWidths[widget.panel] = _width;
+            widget.onHide();
           },
           child: Container(
             width: kRailResizeW,
