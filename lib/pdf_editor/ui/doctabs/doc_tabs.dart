@@ -159,6 +159,7 @@ class _DocTabsState extends State<DocTabs> {
 /// mockup, the active tab wears the accent bar at its BOTTOM.
 class _DocTab extends StatefulWidget {
   const _DocTab({
+    super.key,
     required this.data,
     required this.active,
     required this.translator,
