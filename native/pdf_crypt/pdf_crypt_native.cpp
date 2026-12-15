@@ -3958,6 +3958,39 @@ std::shared_ptr<PdfcSession> pdfcSessionFind(uint64_t h) {
   return it->second;
 }
 
+/* lot 432: ONE place mints a session from a key, so the password path of
+   the lot 411 ( pdfc_session_open ) and the adopted key of the lot 432
+   cannot drift apart on the bounds, the lock or the registry. Answers 0
+   when an argument is refused or the allocation fails: no handle, no row,
+   nothing to close. */
+uint64_t pdfcSessionMint(int scheme, int lengthBytes, int encryptMetadata,
+                         const uint8_t *fk, size_t fkLen) {
+  if (!fk || fkLen == 0 || fkLen > sizeof(PdfcSession::fk)) return 0;
+  /* a scheme no walk decrypts would only carry a key nobody can use */
+  if (scheme < 1 || (scheme > 5 && scheme != 8)) return 0;
+  std::shared_ptr<PdfcSession> s(new (std::nothrow) PdfcSession());
+  if (!s) return 0;
+  s->scheme = scheme;
+  s->lengthBytes = lengthBytes;
+  s->encryptMetadata = encryptMetadata;
+  s->locked = 0;
+  s->fkLen = fkLen;
+  memcpy(s->fk, fk, fkLen);
+  /* lot 431: the key rides on pages the OS keeps out of a core dump and,
+     where it can, out of the swap ( VirtualLock under Windows, mlock
+     elsewhere, MADV_DONTDUMP on Linux ). A refusal of the OS is not a
+     failure of the open: the destructor wipes the key whatever happened,
+     and the probe of the smoke says what this machine answered. */
+  s->locked = pdfcLockMemory(s->fk, sizeof s->fk) ? 1 : 0;
+  uint64_t h = 0;
+  {
+    std::lock_guard<std::mutex> guard(gSessionLock);
+    h = gSessionNext++;
+    gSessions[h] = s;
+  }
+  return h;
+}
+
 }  // namespace
 
 /* Opens a session: the whole password check of pdfc_check_password, and
@@ -3989,27 +4022,24 @@ PDFC_EXPORT uint64_t pdfc_session_open(
     if (userOk) *userOk = user;
     if (ownerOk) *ownerOk = owner;
     if (rc < 0 || fkLen == 0 || fkLen > sizeof fk) return 0;
-    std::shared_ptr<PdfcSession> s(new (std::nothrow) PdfcSession());
-    if (!s) return 0;
-    s->scheme = scheme;
-    s->lengthBytes = lengthBytes;
-    s->encryptMetadata = encryptMetadata;
-    s->locked = 0;
-    s->fkLen = fkLen;
-    memcpy(s->fk, fk, fkLen);
-    /* lot 431: the key rides on pages the OS keeps out of a core dump and,
-       where it can, out of the swap ( VirtualLock under Windows, mlock
-       elsewhere, MADV_DONTDUMP on Linux ). A refusal of the OS is not a
-       failure of the open: the destructor wipes the key whatever happened,
-       and the probe of the smoke says what this machine answered. */
-    s->locked = pdfcLockMemory(s->fk, sizeof s->fk) ? 1 : 0;
-    uint64_t h = 0;
-    {
-      std::lock_guard<std::mutex> guard(gSessionLock);
-      h = gSessionNext++;
-      gSessions[h] = s;
-    }
-    return h;
+    /* lot 432: the registry, the bounds and the lock live in ONE helper,
+       shared with pdfc_session_adopt: two entries, one way to mint. */
+    return pdfcSessionMint(scheme, lengthBytes, encryptMetadata, fk, fkLen);
+  } catch (...) { return pdfcFail(__func__, (uint64_t)0); }
+}
+
+/* lot 432: opens a session from a file key the caller ALREADY derived ( the
+   check of the lots 369-382 answered it, the worker keeps it for the pass
+   of the lot 405 ). The password path of the lot 411 walked 2.B a second
+   time for a key it had: an opening of a large document paid the whole
+   derivation twice. Same bounds, same lock, same registry and the same
+   wipe as the password path; no verdict to report, so 0 says "refused,
+   keep your Dart twin" and nothing else. */
+PDFC_EXPORT uint64_t pdfc_session_adopt(int scheme, int lengthBytes,
+                                        int encryptMetadata,
+                                        const uint8_t *fk, size_t fkLen) {
+  try {
+    return pdfcSessionMint(scheme, lengthBytes, encryptMetadata, fk, fkLen);
   } catch (...) { return pdfcFail(__func__, (uint64_t)0); }
 }
 
@@ -4103,3 +4133,43 @@ PDFC_EXPORT int pdfc_test_session_locked(uint64_t h) {
   return s ? s->locked : -1;
 }
 #endif
+
+/* lot 432: the inflate of the core, handed to its own fuzz. The reader
+   decodes every /FlateDecode stream of a document it did not write: the
+   walk of zlib is where a crafted stream turns into an overrun, a hang or
+   a clear of the wrong length, and the smoke of the lots before only read
+   streams written by hand, all of them valid. The hook answers the split
+   the pass itself reads ( 0 = decoded, 1 = refused, -1 = a bad argument )
+   and hands back a buffer the caller releases with pdfc_free_secure. It
+   exists only in a build that defines PDFC_TEST_HOOKS: the export table of
+   a release build carries none of it. */
+#if defined(PDFC_TEST_HOOKS)
+PDFC_EXPORT int pdfc_test_inflate(const uint8_t *in, size_t n,
+                                  uint8_t **outBuf, size_t *outLen,
+                                  size_t cap) {
+  try {
+    if (outBuf) *outBuf = nullptr;
+    if (outLen) *outLen = 0;
+    if (!in || !outBuf || !outLen) return -1;
+    std::string plain;
+    if (!pdfcInflate(in, n, plain, cap)) {
+      if (!plain.empty()) pdfcZero(&plain[0], plain.size());
+      return 1;
+    }
+    const size_t size = plain.empty() ? 1 : plain.size();
+    uint8_t *buf = static_cast<uint8_t *>(malloc(size));
+    if (buf == nullptr) {
+      if (!plain.empty()) pdfcZero(&plain[0], plain.size());
+      return -1;
+    }
+    if (!plain.empty()) {
+      memcpy(buf, plain.data(), plain.size());
+      pdfcZero(&plain[0], plain.size());
+    }
+    *outBuf = buf;
+    *outLen = plain.size();
+    return 0;
+  } catch (...) { return pdfcFail(__func__, -1); }
+}
+#endif /* PDFC_TEST_HOOKS */
+

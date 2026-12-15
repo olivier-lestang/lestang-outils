@@ -1036,61 +1036,119 @@ CryptNativeSession? nativeCryptSessionOpen(
           uP, u.length, oP, o.length, ueP, ue.length, oeP, oe.length, id0P,
           id0.length, pwP, pw.length, userP, ownerP);
       if (h == 0) return null;
-      return CryptNativeSession._(
-          h,
-          (int handle, String inPath, String outPath) {
-        final b = _FfiBuffers();
-        try {
-          /* the paths travel as UTF-8 bytes, the core converts them to
-             UTF-16 behind the boundary ( pdfcWidePath, lot 410 ) */
-          final inB = utf8.encode(inPath);
-          final outB = utf8.encode(outPath);
-          final inP = b.bytes(inB.length);
-          final outP = b.bytes(outB.length);
-          final clearP = b.outInt();
-          inP.asTypedList(inB.length).setAll(0, inB);
-          outP.asTypedList(outB.length).setAll(0, outB);
-          clearP.value = 0;
-          final rc = fileCall(
-              handle, inP, inB.length, outP, outB.length, clearP);
-          if (rc < 0) return null;
-          return (wrote: rc == 0, allClear: clearP.value != 0);
-        } finally {
-          b.free();
-        }
-      }, (int handle, int obj, int gen, Uint8List raw) {
-        final b = _FfiBuffers();
-        try {
-          final rawP = b.bytes(raw.length);
-          final outP = b.outBytes();
-          final lenP = b.outSize();
-          final fbP = b.outInt();
-          rawP.asTypedList(raw.length).setAll(0, raw);
-          outP.value = ffi.nullptr;
-          lenP.value = 0;
-          fbP.value = 0;
-          final rc = streamCall(handle, obj, gen, rawP, raw.length, outP,
-              lenP, fbP);
-          if (rc != 0) return null;
-          final p = outP.value;
-          final n = lenP.value;
-          if (p == ffi.nullptr) return null;
-          try {
-            return Uint8List.fromList(p.asTypedList(n));
-          } finally {
-            /* lot 390: a decrypted /Contents is a secret, the buffer
-               leaves zeroed */
-            secureFree(p.cast<ffi.Void>(), n);
-          }
-        } finally {
-          b.free();
-        }
-      }, (int handle) => closeCall(handle));
+      return _sessionFrom(h, fileCall, streamCall, closeCall, secureFree);
     } finally {
       bufs.free();
     }
   } catch (_) {
     /* a missing symbol, a refused argument: the Dart twin answers */
+    return null;
+  }
+}
+
+/// Builds the object around a live handle with the four calls already
+/// resolved: the password open of the lot 411 and the adopted key of the
+/// lot 432 walk THIS body, so an adoption can never drift from an open on
+/// a closure, a buffer or a wipe.
+CryptNativeSession _sessionFrom(
+    int h,
+    _SessFileD fileCall,
+    _SessStreamD streamCall,
+    _SessCloseD closeCall,
+    _FreeSecureD secureFree) {
+  return CryptNativeSession._(
+      h,
+      (int handle, String inPath, String outPath) {
+    final b = _FfiBuffers();
+    try {
+      /* the paths travel as UTF-8 bytes, the core converts them to
+         UTF-16 behind the boundary ( pdfcWidePath, lot 410 ) */
+      final inB = utf8.encode(inPath);
+      final outB = utf8.encode(outPath);
+      final inP = b.bytes(inB.length);
+      final outP = b.bytes(outB.length);
+      final clearP = b.outInt();
+      inP.asTypedList(inB.length).setAll(0, inB);
+      outP.asTypedList(outB.length).setAll(0, outB);
+      clearP.value = 0;
+      final rc = fileCall(
+          handle, inP, inB.length, outP, outB.length, clearP);
+      if (rc < 0) return null;
+      return (wrote: rc == 0, allClear: clearP.value != 0);
+    } finally {
+      b.free();
+    }
+  }, (int handle, int obj, int gen, Uint8List raw) {
+    final b = _FfiBuffers();
+    try {
+      final rawP = b.bytes(raw.length);
+      final outP = b.outBytes();
+      final lenP = b.outSize();
+      final fbP = b.outInt();
+      rawP.asTypedList(raw.length).setAll(0, raw);
+      outP.value = ffi.nullptr;
+      lenP.value = 0;
+      fbP.value = 0;
+      final rc = streamCall(handle, obj, gen, rawP, raw.length, outP,
+          lenP, fbP);
+      if (rc != 0) return null;
+      final p = outP.value;
+      final n = lenP.value;
+      if (p == ffi.nullptr) return null;
+      try {
+        return Uint8List.fromList(p.asTypedList(n));
+      } finally {
+        /* lot 390: a decrypted /Contents is a secret, the buffer
+           leaves zeroed */
+        secureFree(p.cast<ffi.Void>(), n);
+      }
+    } finally {
+      b.free();
+    }
+  }, (int handle) => closeCall(handle));
+}
+
+/* uint64_t pdfc_session_adopt(scheme, lengthBytes, encryptMetadata, fk,
+   fkLen) */
+typedef _SessAdoptC = ffi.Uint64 Function(
+    ffi.Int32, ffi.Int32, ffi.Int32, ffi.Pointer<ffi.Uint8>, ffi.UintPtr);
+typedef _SessAdoptD = int Function(
+    int, int, int, ffi.Pointer<ffi.Uint8>, int);
+
+/// lot 432: one session of the core opened from the FILE KEY the check of
+/// the lots 369-382 already derived, so an opening pays 2.B once instead
+/// of twice. Null when the export is absent ( a runner built by the lots
+/// before ), when the core refused the key, or when it is longer than the
+/// 32 bytes a file key can be: the caller falls back to
+/// [nativeCryptSessionOpen] with the password.
+CryptNativeSession? nativeCryptSessionAdopt(
+    int scheme, int lengthBytes, bool encryptMetadata, Uint8List fk) {
+  if (fk.isEmpty || fk.length > 32) return null;
+  try {
+    final lib = _coreLibrary();
+    final adoptCall =
+        lib.lookupFunction<_SessAdoptC, _SessAdoptD>('pdfc_session_adopt');
+    final fileCall = lib
+        .lookupFunction<_SessFileC, _SessFileD>('pdfc_session_decrypt_file');
+    final streamCall = lib.lookupFunction<_SessStreamC, _SessStreamD>(
+        'pdfc_session_decrypt_stream');
+    final closeCall =
+        lib.lookupFunction<_SessCloseC, _SessCloseD>('pdfc_session_close');
+    final secureFree =
+        lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    final bufs = _FfiBuffers();
+    try {
+      final fkP = bufs.bytes(fk.length);
+      fkP.asTypedList(fk.length).setAll(0, fk);
+      final h = adoptCall(
+          scheme, lengthBytes, encryptMetadata ? 1 : 0, fkP, fk.length);
+      if (h == 0) return null;
+      return _sessionFrom(h, fileCall, streamCall, closeCall, secureFree);
+    } finally {
+      bufs.free();
+    }
+  } catch (_) {
+    /* a missing symbol, a refused key: the password path decides */
     return null;
   }
 }

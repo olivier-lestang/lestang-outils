@@ -315,6 +315,16 @@ PDFC_EXPORT uint64_t pdfc_session_open(
     const uint8_t *id0, size_t id0Len, const uint8_t *pw, size_t pwLen,
     int *userOk, int *ownerOk);
 
+/* Lot 432: the session of the lot 411 opened from a file key the caller
+   ALREADY derived ( the whole check answered it, the worker keeps it for
+   the pass of the lot 405 ). Same bounds, same lock, same registry and
+   the same wipe as the password path: 2.B does not run twice for one
+   opening. 0 when the key or the scheme is refused ( no handle, no row,
+   nothing to close ), a non-zero handle otherwise. */
+PDFC_EXPORT uint64_t pdfc_session_adopt(int scheme, int lengthBytes,
+                                        int encryptMetadata,
+                                        const uint8_t *fk, size_t fkLen);
+
 /* The file to file pass of the lot 405 with the key of [h]: 0 = the
    clear copy is written with *allClear = 1, 1 = the pass refused the
    file and wrote nothing, -1 = a bad argument or the disk, -2 = an
