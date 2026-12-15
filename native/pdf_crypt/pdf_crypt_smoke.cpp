@@ -727,6 +727,24 @@ std::FILE *smokeOpen(const std::string &path, const char *mode) {
 #endif
 }
 
+/* lot 410: the removal walks the same conversion. std::remove takes the
+   bytes of the ANSI code page on Windows, so the test erased one name and
+   read another: the veto check found the clear copy the pass never wrote. */
+int smokeRemove(const std::string &path) {
+#if defined(_WIN32)
+  const int n =
+      MultiByteToWideChar(CP_UTF8, 0, path.data(), (int)path.size(), nullptr, 0);
+  if (n <= 0) return -1;
+  std::wstring w((size_t)n, L'\0');
+  if (MultiByteToWideChar(CP_UTF8, 0, path.data(), (int)path.size(), &w[0],
+                          n) != n)
+    return -1;
+  return _wremove(w.c_str());
+#else
+  return std::remove(path.c_str());
+#endif
+}
+
 /* lot 405: the FILE TO FILE pass, on a real file of the disk ( an accented
    name: the path the Windows conversion has to keep ), the clear copy
    written next to it, a refusal that writes NOTHING, and the bad
@@ -818,7 +836,7 @@ void testFilePath() {
   check(bytesCopy == got, "file path: the two exports write the same document");
   /* a refused pass writes NOTHING ( the caller keeps its ciphertext ) */
   check(writeFile(inPath, build(true)), "file path: the absurd fixture lands");
-  std::remove(outPath.c_str());
+  smokeRemove(outPath);
   allClear = 0;
   rc = pdfc_decrypt_pdf_file(
       3, 16, 1, fk, sizeof fk, (const uint8_t *)inPath.data(), inPath.size(),
@@ -852,8 +870,8 @@ void testFilePath() {
                               (const uint8_t *)outPath.data(), outPath.size(),
                               nullptr) == -1,
         "file path: a null allClear answers -1");
-  std::remove(inPath.c_str());
-  std::remove(outPath.c_str());
+  smokeRemove(inPath);
+  smokeRemove(outPath);
 }
 
 /* Algorithm 3.1, the lot 381: an AESV3 ( R5/R6 ) file answers its file
