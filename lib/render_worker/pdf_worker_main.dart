@@ -668,7 +668,7 @@ Future<void> runPdfWorker(List<String> args) async {
           /* lot 413: the skeleton of this open answers again, the copy
              walked back to its ciphertext carries the same bytes */
           final s = skel;
-          reason = openRefusalReasonOf(s != null ? s : skeletonOf(path));
+          reason = openRefusalReasonOf(s ?? skeletonOf(path));
         } catch (_) {
           /* the reason never masks the error of the open */
         }
