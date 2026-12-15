@@ -64,7 +64,8 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
         fileKeyOf,
         decryptPdfBytes,
         cryptDebugCompare,
-        cryptDebugLog;
+        cryptDebugLog,
+        nativePdfFilePass;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
@@ -221,7 +222,12 @@ Future<void> runPdfWorker(List<String> args) async {
      signatures command can verify the CMS against the ORIGINAL
      ( the /ByteRange digest covers the ciphertext, only the
      /Contents strings are decrypted, see verify_encrypted.dart ) */
-  final encState = <String, (EncryptInfo, Uint8List, Uint8List)>{};
+  /* lot 405: the third field is the PATH of the ciphertext ( the sandbox
+     copy renamed to <path>.cipher before the in-place rewrite ), not its
+     bytes: the signature check of an encrypted file needs the ciphertext,
+     but only at the rare moment it runs, so the worker no longer holds a
+     second whole document in the heap. */
+  final encState = <String, (EncryptInfo, Uint8List, String)>{};
   final inDir = Directory('$workDir/in');
   final outDir = Directory('$workDir/out');
   /* lot 206vingttroisier: a worker that cannot create its folders
@@ -315,41 +321,99 @@ Future<void> runPdfWorker(List<String> args) async {
             final pw = pass is String ? pass : '';
             final fk = enc == null ? null : fileKeyOf(enc, pw);
             if (enc != null && fk != null) {
-              /* lot 391: ONE read of the sandbox copy. The bytes served the
-                 pass, and the signature state ( which needs the CIPHERTEXT )
-                 read the same file a second time: a second copy of the
-                 document sat in the heap while the decrypted one went
-                 back to the disk. */
-              final orig = File(path).readAsBytesSync();
-              final res = decryptPdfBytes(enc, fk, orig);
-              /* all or nothing: only a copy whose every stream was
-                 cleared is written back and reopened without the
-                 password; otherwise pdfium already refused with the
-                 password and the refusal below answers */
-              if (res.allStreamsClear) {
-                /* lot 372: keep the original ciphertext before the
-                   in-place rewrite, the signatures of an encrypted
-                   file verify on it ( the /Contents strings get
-                   decrypted at verify time, see verify_encrypted ) */
-                /* lot 391: [orig] IS the ciphertext, not a third read */
-                encState[path] = (enc, fk, orig);
-                File(path).writeAsBytesSync(res.bytes);
-                wlog('lot 367: the sandbox copy of $path was decrypted in '
-                    'place ( scheme ${enc.scheme.name}, ${res.engine} )');
-                final doc = await PdfDocument.openFile(path);
-                docs[path] = doc;
-                return {
-                  'ok': true,
-                  'doc': WorkerDoc(path, doc.pages.length, [
-                      for (final p in doc.pages) [p.width, p.height],
-                    ], crypt: crypt).toMap(),
-                };
-              } else if (res.engine != 'native') {
-                /* lot 391: 'native+dart' is a file that really resists ( the
-                   core refused AND the twin refused ), 'dart' a core that
-                   threw or answered nothing: the trace the old path lost,
-                   where a native bug and a hostile file read the same. */
-                wlog('lot 391: the pass refused $path ( ${res.engine} )');
+              /* lot 405: the pass works FILE TO FILE when the native export
+                 resolves. The ciphertext is not lost, it moves: the sandbox
+                 copy is RENAMED to <path>.cipher, the core reads it and
+                 writes the clear copy to <path>, and encState keeps the
+                 path for the signature check ( the /ByteRange digest covers
+                 the ciphertext, see verify_encrypted ). Dart never holds the
+                 document, and a 500 MB scan holds two buffers in the core
+                 instead of four. */
+              final cipherPath = '$path.cipher';
+              final filePass = nativePdfFilePass();
+              var done = false;
+              if (filePass != null) {
+                try {
+                  final cipher = File(cipherPath);
+                  if (cipher.existsSync()) cipher.deleteSync();
+                  File(path).renameSync(cipherPath);
+                  final r = filePass(enc, fk, cipherPath, path);
+                  if (r != null && r.wrote && r.allClear) {
+                    encState[path] = (enc, fk, cipherPath);
+                    done = true;
+                    wlog('lot 405: the sandbox copy of $path was decrypted in '
+                        'place, file to file ( scheme ${enc.scheme.name} )');
+                  } else {
+                    /* nothing usable was written: a refusal writes nothing,
+                       a failed write may leave a partial file. The ciphertext
+                       goes back where it came from, the bytes pass below
+                       reads it */
+                    try {
+                      final out = File(path);
+                      if (out.existsSync()) out.deleteSync();
+                      cipher.renameSync(path);
+                    } catch (_) {
+                      /* the bytes pass below answers its own error */
+                    }
+                    if (r != null) {
+                      wlog('lot 405: the file pass refused $path, the bytes '
+                          'pass answers');
+                    }
+                  }
+                } catch (e) {
+                  wlog('lot 405: the file pass failed on $path ( $e )');
+                  try {
+                    final out = File(path);
+                    if (out.existsSync()) out.deleteSync();
+                    File(cipherPath).renameSync(path);
+                  } catch (_) {
+                    /* the bytes pass below answers its own error */
+                  }
+                }
+              }
+              if (!done) {
+                /* lot 391: ONE read of the sandbox copy. The bytes served the
+                   pass, and the signature state ( which needs the CIPHERTEXT )
+                   read the same file a second time: a second copy of the
+                   document sat in the heap while the decrypted one went
+                   back to the disk. */
+                final orig = File(path).readAsBytesSync();
+                final res = decryptPdfBytes(enc, fk, orig);
+                /* all or nothing: only a copy whose every stream was
+                   cleared is written back and reopened without the
+                   password; otherwise pdfium already refused with the
+                   password and the refusal below answers */
+                if (res.allStreamsClear) {
+                  /* lot 372: keep the original ciphertext before the
+                     in-place rewrite, the signatures of an encrypted
+                     file verify on it ( the /Contents strings get
+                     decrypted at verify time, see verify_encrypted ).
+                     lot 405: it lands next to the copy as the file pass
+                     would have left it, so one reader serves both. */
+                  try {
+                    File(cipherPath).writeAsBytesSync(orig, flush: false);
+                    encState[path] = (enc, fk, cipherPath);
+                  } catch (_) {
+                    encState.remove(path);
+                  }
+                  File(path).writeAsBytesSync(res.bytes);
+                  wlog('lot 367: the sandbox copy of $path was decrypted in '
+                      'place ( scheme ${enc.scheme.name}, ${res.engine} )');
+                  final doc = await PdfDocument.openFile(path);
+                  docs[path] = doc;
+                  return {
+                    'ok': true,
+                    'doc': WorkerDoc(path, doc.pages.length, [
+                        for (final p in doc.pages) [p.width, p.height],
+                      ], crypt: crypt).toMap(),
+                  };
+                } else if (res.engine != 'native') {
+                  /* lot 391: 'native+dart' is a file that really resists ( the
+                     core refused AND the twin refused ), 'dart' a core that
+                     threw or answered nothing: the trace the old path lost,
+                     where a native bug and a hostile file read the same. */
+                  wlog('lot 391: the pass refused $path ( ${res.engine} )');
+                }
               }
             }
           } catch (_) {
@@ -629,9 +693,18 @@ Future<void> runPdfWorker(List<String> args) async {
            decrypt only the /Contents strings of the raw list */
         final snap = encState[path];
         if (snap != null) {
-          digestBytes = snap.$3;
-          raw = readSignaturesRaw(digestBytes);
-          raw = decryptSignatureContents(raw, snap.$1, snap.$2);
+          /* lot 405: the ciphertext lives next to the clear copy, it is
+             read HERE, at the rare moment a signature check runs */
+          try {
+            digestBytes = await File(snap.$3).readAsBytes();
+            raw = readSignaturesRaw(digestBytes);
+            raw = decryptSignatureContents(raw, snap.$1, snap.$2);
+          } catch (_) {
+            /* the cipher left with the folder: the digest falls back on the
+               clear copy, the answer of the lots 367-391 */
+            digestBytes = bytes;
+            raw = readSignaturesRaw(bytes);
+          }
         }
         final infos =
             verifyPdfSignatures(digestBytes, raw, trusted: trusted);
@@ -707,7 +780,19 @@ Future<void> runPdfWorker(List<String> args) async {
     if (cmd == 'close') {
       final path = r['path'];
       final doc = path is String ? docs.remove(path) : null;
-      if (path is String) encState.remove(path);
+      if (path is String) {
+        /* lot 405: the ciphertext of a decrypted-in-place copy leaves with
+           the document ( it is a whole second copy on the disk ) */
+        final snap = encState.remove(path);
+        if (snap != null) {
+          try {
+            final cipher = File(snap.$3);
+            if (cipher.existsSync()) cipher.deleteSync();
+          } catch (_) {
+            /* the folder is swept with the session anyway */
+          }
+        }
+      }
       doc?.dispose();
       return {'ok': true};
     }

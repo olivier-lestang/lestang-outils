@@ -137,6 +137,30 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
                                  const uint8_t *in, size_t inLen,
                                  uint8_t **outBuf, size_t *outLen, int *allClear);
 
+/* Lot 405: the same whole-file pass, FILE TO FILE. [inPath] and [outPath]
+   are UTF-8 paths of [inPathLen] and [outPathLen] bytes ( 1..32767, no
+   terminator needed ): the core reads the ciphertext itself, walks it and
+   writes the clear copy to [outPath], truncated. Nothing crosses the
+   boundary but the key and the two paths, so a 500 MB scan holds two
+   buffers ( the file, the copy ) where pdfc_decrypt_pdf held four, and the
+   Dart side holds none.
+   Answers 0 when the copy is written with *allClear = 1, 1 when the pass
+   refuses the file ( the original bytes would come back, so nothing is
+   written and *allClear = 0: the caller keeps its own ciphertext ), -1 on
+   a bad argument ( a null pointer, a path of 0 or more than 32767 bytes,
+   an empty file, the two paths naming the SAME file ) or when the read or
+   the write fails. [outPath] is opened only after the walk answered clear:
+   a refusal never leaves a half written copy behind. Same scheme index and
+   same 1..32 file key bounds as pdfc_decrypt_pdf.
+   Windows: the path is converted from UTF-8 to UTF-16 and opened through
+   CreateFileW with the extended-length prefix ( a UTF-8 fopen breaks on
+   the first accented folder and refuses that prefix ); elsewhere the
+   UTF-8 bytes go to fopen as they are. */
+PDFC_EXPORT int pdfc_decrypt_pdf_file(
+    int scheme, int lengthBytes, int encryptMetadata, const uint8_t *fileKey,
+    size_t fileKeyLen, const uint8_t *inPath, size_t inPathLen,
+    const uint8_t *outPath, size_t outPathLen, int *allClear);
+
 /* Releases a buffer pdfc_decrypt_pdf malloc'd. */
 PDFC_EXPORT void pdfc_free(void *p);
 
