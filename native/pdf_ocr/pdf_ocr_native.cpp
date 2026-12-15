@@ -377,79 +377,140 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
   const int y0 = clampInt(cy, 0, h - 1);
   const int w0 = clampInt(cw, 1, w - x0);
   const int h0 = clampInt(ch, 1, h - y0);
-  /* the column profile of the ink and the glyph band */
-  std::vector<char> ink((size_t)w0, 0);
-  int inkTop = -1;
-  int inkBottom = -1;
+  /* the rows of ink of the crop ( lot 427 ) */
+  std::vector<char> rowInk((size_t)h0, 0);
   for (int y = 0; y < h0; y++) {
-    bool rowInk = false;
     for (int x = 0; x < w0; x++) {
       const unsigned char* p =
           rgb + (((size_t)(y0 + y) * w + (x0 + x)) * 3);
       if (p[0] < kRecInkThreshold || p[1] < kRecInkThreshold ||
           p[2] < kRecInkThreshold) {
-        ink[(size_t)x] = 1;
-        rowInk = true;
+        rowInk[(size_t)y] = 1;
+        break;
       }
     }
-    if (rowInk) {
-      if (inkTop < 0) inkTop = y;
-      inkBottom = y;
-    }
   }
-  if (inkTop < 0) return 0;
-  int gap = (int)std::ceil((inkBottom - inkTop + 1) * kRecGapRatio);
-  if (gap < 1) gap = 1;
-  /* the word runs of the crop */
-  std::vector<int> runStart;
-  std::vector<int> runEnd;
-  int s = -1;
-  int last = -1;
-  for (int x = 0; x < w0; x++) {
-    if (ink[(size_t)x]) {
-      if (s < 0) s = x;
-      last = x;
-    } else if (s >= 0 && x - last >= gap) {
+  /* lot 427: the printed lines of the crop. The detector answers
+     ONE box over two printed lines ( a label and its value on two
+     rows, a small block of the header ), and the head then reads a
+     single frame carrying both: the columns of the two lines are
+     the same columns, the runs cut across them and the chunks
+     alternate. The dialog of the 15/12 at 21h39 read "votre
+     vendeur Votre vendeur conseil est service EST CHRISTELLE C."
+     where the page prints one label per row.
+     The rows of ink cut the crop in lines first. The dot of an i,
+     the accent of a capital, leave a band far thinner than the
+     line under them, a few rows apart: they never cut a line in
+     two. */
+  std::vector<std::pair<int, int>> bands;
+  {
+    int s = -1;
+    for (int y = 0; y <= h0; y++) {
+      const bool inked = y < h0 && rowInk[(size_t)y] != 0;
+      if (inked) {
+        if (s < 0) s = y;
+      } else if (s >= 0) {
+        bands.push_back(std::make_pair(s, y - 1));
+        s = -1;
+      }
+    }
+    if (bands.empty()) return 0;
+    std::vector<std::pair<int, int>> folded;
+    for (size_t i = 0; i < bands.size(); i++) {
+      if (!folded.empty()) {
+        const int prevH = folded.back().second - folded.back().first + 1;
+        const int curH = bands[i].second - bands[i].first + 1;
+        const int gapRows = bands[i].first - folded.back().second - 1;
+        const int tall = prevH > curH ? prevH : curH;
+        const int thin = prevH < curH ? prevH : curH;
+        /* a dot or an accent: a band at most half of its neighbour,
+           closer than one line, or a gap under a quarter of it */
+        const bool near = gapRows < tall;
+        const bool piece = 2 * thin < tall;
+        const bool thinGap = 4 * gapRows < tall;
+        if (near && (piece || thinGap)) {
+          folded.back().second = bands[i].second;
+          continue;
+        }
+      }
+      folded.push_back(bands[i]);
+    }
+    bands.swap(folded);
+  }
+  /* the rows every line owns: the middle of the gap it shares with
+     its neighbour, the whole crop for a single line, so the frame
+     of the lot 399 never moves */
+  std::vector<PdfoBox> out;
+  for (size_t i = 0; i < bands.size(); i++) {
+    const int top =
+        (i == 0) ? 0 : (bands[i - 1].second + 1 + bands[i].first) / 2;
+    const int bottom =
+        (i + 1 == bands.size())
+            ? h0
+            : (bands[i].second + 1 + bands[i + 1].first) / 2;
+    const int bandH = bands[i].second - bands[i].first + 1;
+    if (bottom <= top || bandH <= 0) continue;
+    /* the column profile of THIS line */
+    std::vector<char> ink((size_t)w0, 0);
+    for (int y = top; y < bottom; y++) {
+      for (int x = 0; x < w0; x++) {
+        const unsigned char* p =
+            rgb + (((size_t)(y0 + y) * w + (x0 + x)) * 3);
+        if (p[0] < kRecInkThreshold || p[1] < kRecInkThreshold ||
+            p[2] < kRecInkThreshold) {
+          ink[(size_t)x] = 1;
+        }
+      }
+    }
+    int gap = (int)std::ceil(bandH * kRecGapRatio);
+    if (gap < 1) gap = 1;
+    /* the word runs of this line */
+    std::vector<int> runStart;
+    std::vector<int> runEnd;
+    int s = -1;
+    int last = -1;
+    for (int x = 0; x < w0; x++) {
+      if (ink[(size_t)x]) {
+        if (s < 0) s = x;
+        last = x;
+      } else if (s >= 0 && x - last >= gap) {
+        runStart.push_back(s);
+        runEnd.push_back(last);
+        s = -1;
+        last = -1;
+      }
+    }
+    if (s >= 0) {
       runStart.push_back(s);
       runEnd.push_back(last);
-      s = -1;
-      last = -1;
+    }
+    if (runStart.empty()) continue;
+    /* the words pack into chunks of bounded aspect, a lone word
+       crop read as quotes at score 1.0 ( the lot 399 ) */
+    const int maxChunk = (int)std::floor(kRecChunkRatio * bandH);
+    int chunkFirst = 0;
+    for (int r = 0; r < (int)runStart.size(); r++) {
+      const bool tail = r + 1 >= (int)runStart.size();
+      const bool over =
+          !tail &&
+          runEnd[(size_t)r + 1] - runStart[(size_t)chunkFirst] + 1 > maxChunk;
+      if (!tail && !over) continue;
+      PdfoBox seg;
+      seg.x = x0 + runStart[(size_t)chunkFirst];
+      seg.y = y0 + top;
+      seg.w = runEnd[(size_t)r] - runStart[(size_t)chunkFirst] + 1;
+      seg.h = bottom - top;
+      seg.score = 0.0;
+      out.push_back(seg);
+      chunkFirst = r + 1;
     }
   }
-  if (s >= 0) {
-    runStart.push_back(s);
-    runEnd.push_back(last);
+  if (!segs) return (int)out.size();
+  if (cap < (int)out.size()) return -1;
+  if (!out.empty()) {
+    std::memcpy(segs, out.data(), out.size() * sizeof(PdfoBox));
   }
-  if (runStart.empty()) return 0;
-  /* the words pack into chunks of bounded aspect, a lone word
-     crop read as quotes at score 1.0 ( the lot 399 ) */
-  const int maxChunk =
-      (int)std::floor(kRecChunkRatio * (inkBottom - inkTop + 1));
-  std::vector<std::pair<int, int>> chunks;
-  int chunkFirst = 0;
-  for (int i = 0; i < (int)runStart.size(); i++) {
-    if (i + 1 < (int)runStart.size() &&
-        runEnd[(size_t)i + 1] - runStart[(size_t)chunkFirst] + 1 >
-            maxChunk) {
-      chunks.push_back(std::make_pair(runStart[(size_t)chunkFirst],
-                                     runEnd[(size_t)i]));
-      chunkFirst = i + 1;
-    }
-  }
-  chunks.push_back(std::make_pair(runStart[(size_t)chunkFirst],
-                                  runEnd.back()));
-  if (!segs) return (int)chunks.size();
-  if (cap < (int)chunks.size()) return -1;
-  for (int i = 0; i < (int)chunks.size(); i++) {
-    /* the chunk rides the full height of the line crop, not its
-       tight ink band ( the lot 399 fix ) */
-    segs[i].x = x0 + chunks[(size_t)i].first;
-    segs[i].y = y0;
-    segs[i].w = chunks[(size_t)i].second - chunks[(size_t)i].first + 1;
-    segs[i].h = h0;
-    segs[i].score = 0.0;
-  }
-  return (int)chunks.size();
+  return (int)out.size();
 }
 
 /* lot 424: the preparation of ONE rectangle of the page, the

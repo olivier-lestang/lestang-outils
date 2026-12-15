@@ -183,6 +183,22 @@ int main() {
   PDFO_CHECK(pdfo_split_band(blankImg.data(), 100, 20, 0, 0, 100, 20, segs,
                             8) == 0);
 
+  /* lot 427: a crop the detector merged over two printed lines
+     answers one chunk per line, the rows of the shared gap landing
+     in the middle */
+  std::vector<unsigned char> twoLines;
+  fill_white(twoLines, 100, 40);
+  fill_rect(twoLines, 100, 5, 5, 11, 6);
+  fill_rect(twoLines, 100, 5, 25, 11, 6);
+  PDFO_CHECK(pdfo_split_band(twoLines.data(), 100, 40, 0, 0, 100, 40,
+                             nullptr, 0) == 2);
+  PDFO_CHECK(pdfo_split_band(twoLines.data(), 100, 40, 0, 0, 100, 40, segs,
+                             8) == 2);
+  PDFO_CHECK(segs[0].y == 0 && segs[0].h == 18);
+  PDFO_CHECK(segs[1].y == 18 && segs[1].h == 22);
+  PDFO_CHECK(segs[0].x == 5 && segs[0].w == 11 && segs[1].x == 5 &&
+             segs[1].w == 11);
+
   /* the recognition frame: the crop lands at its natural ratio,
      the rest of the frame pads black, the normalization walks
      the BGR order of the -1..1 scale of the rec yml ( lot 423:

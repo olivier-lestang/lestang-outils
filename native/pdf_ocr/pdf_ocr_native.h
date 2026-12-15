@@ -88,11 +88,16 @@ PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes);
 PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
                                    PdfoBox* out, int cap);
 
-/* Splits a crop at the white gaps between its words: the column
-   profile of the ink, the gaps wider than 18 % of the height of
-   the glyph band cut, the words pack into chunks of bounded
-   aspect. The segments answer their rect in the coordinates of
-   the image, full height of the crop. */
+/* Splits a crop into the printed lines it carries and then at the
+   white gaps between the words of each line: the rows of ink cut
+   the lines, the dot of an i or the accent of a capital sits a few
+   rows above a band twice its height and never cuts a line in two,
+   the column profile of ONE line cuts the words, the gaps wider
+   than 18 % of the height of its glyph band cut, the words pack
+   into chunks of bounded aspect. The segments answer their rect in
+   the coordinates of the image, the rows of their own line for a
+   crop the detector merged over two ( lot 427 ), the full height of
+   the crop for a single line. */
 PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
                                int cx, int cy, int cw, int ch,
                                PdfoBox* segs, int cap);
@@ -120,7 +125,9 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
    detector is cut in tiles that overlap by 96 pixels, each tile
    lands on the model at its own resolution, and every box goes to
    one single owner, the cell of its centre ( lot 424, lot 425 ); two
-   partial answers of one printed line become their union ( lot 426 ). */
+   partial answers of one printed line become their union ( lot 426 ),
+   and a crop that carries two printed lines answers them one after
+   the other ( lot 427 ). */
 PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                                   const char* yml,
                                   PdfoDetFn det, void* detCtx,
