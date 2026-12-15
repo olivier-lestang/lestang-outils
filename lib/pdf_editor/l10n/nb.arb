@@ -395,5 +395,59 @@
   "pdf-crypt-p-extract": "Trekk ut (tilgjengelighet)",
   "pdf-crypt-p-assemble": "Sett sammen dokument",
   "pdf-crypt-p-hqprint": "Utskrift i høy kvalitet",
-  "pdf-crypt-aes-gcm": "AES-256 (GCM)"
+  "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-thread-new": "Ny kommentar",
+  "pdf-thread-reply": "Svar",
+  "pdf-thread-save": "Lagre",
+  "pdf-thread-cancel": "Avbryt",
+  "pdf-thread-status": "Status",
+  "pdf-thread-status-none": "Til gjennomgang",
+  "pdf-thread-status-accepted": "Godkjent",
+  "pdf-thread-status-rejected": "Avvist",
+  "pdf-thread-status-cancelled": "Kansellert",
+  "pdf-thread-status-completed": "Fullført",
+  "pdf-thread-filter-author": "Forfatter",
+  "pdf-thread-filter-page": "Side",
+  "pdf-thread-filter-all": "Alle",
+  "pdf-thread-meta-one": "Side {page} · 1 melding",
+  "@pdf-thread-meta-one": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-meta-many": "Side {page} · {n} meldinger",
+  "@pdf-thread-meta-many": {
+    "placeholders": {
+        "page": {
+          "type": "String"
+        },
+        "n": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-thread-compose-hint": "Skriv en kommentar…",
+  "pdf-thread-reply-hint": "Svar…",
+  "pdf-thread-lock": "Lås",
+  "pdf-thread-unlock": "Lås opp",
+  "pdf-thread-locked": "Låst",
+  "pdf-thread-lock-column": "Låsing",
+  "pdf-thread-mark": "Merk",
+  "pdf-thread-unmark": "Fjern merkingen",
+  "pdf-thread-marked": "Merket",
+  "pdf-thread-mark-column": "Merking",
+  "pdf-thread-settings-avatar": "Avatar",
+  "pdf-thread-settings": "Innstillinger",
+  "pdf-thread-kind-note": "Notat",
+  "pdf-thread-kind-textbox": "Tekstboks",
+  "pdf-thread-edited": "redigert {date}",
+  "@pdf-thread-edited": {
+    "placeholders": {
+        "date": {
+          "type": "String"
+        }
+    }
+  }
 }
