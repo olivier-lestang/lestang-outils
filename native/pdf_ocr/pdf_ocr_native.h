@@ -9,8 +9,24 @@
 #ifndef PDF_OCR_NATIVE_H
 #define PDF_OCR_NATIVE_H
 
-#ifdef __cplusplus
-extern "C" {
+/* Lot 421: the exports of the core walk the PDFO_EXPORT of the crypt
+   core ( native/pdf_crypt/pdf_crypt_native.h ), and for the same
+   reason. extern "C" gives the symbol the C linkage, it never puts it
+   in the export table of an EXECUTABLE: the MSVC link keeps it inside
+   the image, DynamicLibrary.process() ( a GetProcAddress on the main
+   module ) answers null, and the whole recognition dies on the first
+   click. The design log of the 15/12 said it in plain words, three
+   times on three documents: 'the native OCR core never resolved, the
+   runner of the desktop links it', while the export library of the
+   built runner carried 81 pdfc_* names and not one pdfo_*. The
+   visibility clause is the Linux twin of the macro, honoured through
+   the ENABLE_EXPORTS of linux/runner/CMakeLists.txt ( lot 410 ).
+   The native job of the CI proves the table now: it links the core
+   as a mingw DLL and reads the nine names with objdump. */
+#if defined(_WIN32)
+#define PDFO_EXPORT extern "C" __declspec(dllexport)
+#else
+#define PDFO_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 
 /* One detected text box, in the coordinates of the probability
@@ -50,70 +66,64 @@ typedef int (*PdfoRecFn)(void* ctx, const float* chw, int w, int h,
 /* The raw entries of the character_dict section of a PaddleOCR
    yml config, the trailing space of use_space_char stays out (
    the decode adds it the way loadRecDict walks ). */
-int pdfo_dict_size(const char* yml);
-int pdfo_dict_entry(const char* yml, int i, char* out, int cap);
+PDFO_EXPORT int pdfo_dict_size(const char* yml);
+PDFO_EXPORT int pdfo_dict_entry(const char* yml, int i, char* out, int cap);
 
 /* The greedy CTC decode over the dictionary of the yml: the
    repeats collapse, the blank ( class 0 ) drops, the class c
    reads entry c - 1, the trailing space closes the dict, a class
    out of the dictionary drops. */
-int pdfo_ctc_decode(const int* idx, int n, const char* yml,
-                    char* out, int cap);
+PDFO_EXPORT int pdfo_ctc_decode(const int* idx, int n, const char* yml,
+                               char* out, int cap);
 
 /* The confidence of one step of the recognition head: a row of
    probabilities keeps its max, a row of raw logits reads its
    softmax ( the double softmax of the lot 397 never rides ). */
-double pdfo_step_confidence(const float* row, int classes);
+PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes);
 
 /* The connected components of the binarized map answer their
    boxes: threshold, flood fill, per component mean score, the
    small ones drop, the survivors grow by the unclip and land in
    reading order. */
-int pdfo_boxes_from_map(const float* map, int mw, int mh,
-                        PdfoBox* out, int cap);
+PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
+                                   PdfoBox* out, int cap);
 
 /* Splits a crop at the white gaps between its words: the column
    profile of the ink, the gaps wider than 18 % of the height of
    the glyph band cut, the words pack into chunks of bounded
    aspect. The segments answer their rect in the coordinates of
    the image, full height of the crop. */
-int pdfo_split_band(const unsigned char* rgb, int w, int h,
-                    int cx, int cy, int cw, int ch,
-                    PdfoBox* segs, int cap);
+PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
+                               int cx, int cy, int cw, int ch,
+                               PdfoBox* segs, int cap);
 
 /* The detection input: the longer side shrinks under 1568 (
    never grows ), the result pads to a multiple of 32, the
    normalization walks the ImageNet statistics in the BGR order,
    the padded pixels stay black. */
-int pdfo_prep_det(const unsigned char* rgb, int w, int h,
-                  float* out, int cap, int* pw, int* ph, double* ratio);
+PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
+                             float* out, int cap, int* pw, int* ph, double* ratio);
 
 /* The recognition frame: the chunk lands on the height 48 at
    its natural ratio ( the width clamps under 320 ), the rest of
-   the frame pads black. The scale is the one of the REC yml ( a
-   RecResizeImg alone, ( v / 255 - 0.5 ) / 0.5 ), never the
-   ImageNet statistics of the detector ( lot 423 ). */
-int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
-                  int cx, int cy, int cw, int ch,
-                  float* out, int cap, int* recW);
+PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
+                             int cx, int cy, int cw, int ch,
+                             float* out, int cap, int* recW);
 
 /* The whole pipeline: prep, detection, boxes, crops, bands,
    recognition, CTC. The words answer their boxes in the
    coordinates of the page and their bytes inside the text
    buffer. */
-int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
-                       const char* yml,
-                       PdfoDetFn det, void* detCtx,
-                       PdfoRecFn rec, void* recCtx,
-                       PdfoWord* words, int wordsCap,
-                       char* textBuf, int textCap,
-                       int* wordsNeeded, int* textNeeded);
+PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
+                                  const char* yml,
+                                  PdfoDetFn det, void* detCtx,
+                                  PdfoRecFn rec, void* recCtx,
+                                  PdfoWord* words, int wordsCap,
+                                  char* textBuf, int textCap,
+                                  int* wordsNeeded, int* textNeeded);
 
 /* Every buffer API walks the same contract: a null buffer
    answers the needed count ( the query ), a short cap answers
    -1, a bad argument answers -2, the success answers the count
    it wrote. */
-#ifdef __cplusplus
-}
-#endif
 #endif
