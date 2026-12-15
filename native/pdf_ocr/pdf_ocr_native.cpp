@@ -30,7 +30,9 @@ const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
 const int kRecInkThreshold = 160;
 const double kRecChunkRatio = 5.5;
-/* the ImageNet statistics, the BGR order of the DecodeImage */
+/* the ImageNet statistics of the DETECTION head, the BGR order of
+   the DecodeImage; the recognition head walks its own -1..1 scale
+   ( normalizeRecPixel, lot 423 ) */
 const double kMean[3] = {0.485, 0.456, 0.406};
 const double kStd[3] = {0.229, 0.224, 0.225};
 
@@ -128,13 +130,32 @@ void sampleBilinear(const unsigned char* rgb, int w, int h,
   b = p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11;
 }
 
-/* The normalization of one pixel, channel first, the BGR order
-   of the DecodeImage of the yml configs. */
+/* The normalization of one pixel of the DETECTION input, channel
+   first, the BGR order of the DecodeImage of the det yml: its
+   NormalizeImage carries mean 0.485 / 0.456 / 0.406 and std
+   0.229 / 0.224 / 0.225, scale 1/255. */
 void normalizePixel(double r, double g, double b,
                     float* out, size_t plane, size_t i) {
   out[i] = (float)((b / 255.0 - kMean[0]) / kStd[0]);
   out[plane + i] = (float)((g / 255.0 - kMean[1]) / kStd[1]);
   out[2 * plane + i] = (float)((r / 255.0 - kMean[2]) / kStd[2]);
+}
+
+/* The normalization of one pixel of the RECOGNITION frame ( lot
+   423 ). The two models never share their scaling: the det yml
+   carries a NormalizeImage, the rec yml carries a RecResizeImg
+   ALONE, and the resize_norm_img of Paddle walks
+   ( v / 255 - 0.5 ) / 0.5 there, the -1..1 scale of the training
+   of the head, NOT the ImageNet statistics. The old shared
+   normalization read every glyph through a doubled contrast: the
+   head stayed right on the clean words and slipped on the close
+   ones ( "8,33" read "3L0R" ), at a confidence the wrong scale
+   made MORE certain, not less. */
+void normalizeRecPixel(double r, double g, double b,
+                       float* out, size_t plane, size_t i) {
+  out[i] = (float)(b / 127.5 - 1.0);
+  out[plane + i] = (float)(g / 127.5 - 1.0);
+  out[2 * plane + i] = (float)(r / 127.5 - 1.0);
 }
 
 /* Expands the box by unclipRatio * area / perimeter, the
@@ -464,7 +485,8 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
                        y0 + (y + 0.5) * (double)h0 / kRecHeight - 0.5,
                        rr, gg, bb);
       }
-      normalizePixel(rr, gg, bb, out, plane, (size_t)y * kRecMaxWidth + x);
+      normalizeRecPixel(rr, gg, bb, out, plane,
+                        (size_t)y * kRecMaxWidth + x);
     }
   }
   return need;
