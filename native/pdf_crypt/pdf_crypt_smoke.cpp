@@ -559,6 +559,132 @@ void testIndirectLength() {
         "indirect: the direct number is padded to the width of the token");
 }
 
+/* lot 409: an object stream ( /Type /ObjStm ) carries its objects with
+   internal offsets, and a CLASSIC xref cannot point at them: the row of
+   a compressed object has no offset of its own, and the free row the
+   fresh table writes for every number the scan did not find would delete
+   it. The pass appends an xref STREAM with type 2 rows instead. This
+   fixture is three object streams, one per block kind of RFC 1951 ( the
+   dynamic and fixed Huffman blocks and a stored one ), each carrying a
+   single object: '6 0 ' then '/First 4', so the pairs and the decoded
+   objects are the ones a real producer writes. The vectors come from
+   zlib, the encrypted bytes from the same primitives as the fixtures of
+   the lots 404 and 407. */
+void testObjStm() {
+  uint8_t fk[16];
+  for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(i + 1);
+  struct Stm {
+    long long num;     /* the object stream */
+    long long carried; /* the object it holds */
+    const char *zhex;  /* the Flate bytes of '6 0 << /Type /Page .. >>' */
+  };
+  const Stm stms[3] = {
+      {3, 6,
+       "789c33533050b0b151d00fa92c4855d00f484c079345a979250a4640a920053b"
+       "3b00a4e80945"},
+      {4, 7,
+       "780133573050b0b151d00fa92c4855d00f484c079345a979250a4640a920053b"
+       "3b00a50b0946"},
+      {5, 8,
+       "7801012300dcff382030203c3c202f54797065202f50616765202f50617265"
+       "6e74203220302052203e3ea52e0947"},
+  };
+  std::string raw;
+  raw += "%PDF-1.4\n";
+  raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  for (int i = 0; i < 3; i++) {
+    const std::vector<uint8_t> z = unhex(stms[i].zhex);
+    std::vector<uint8_t> padded = z;
+    const size_t pad = 16 - (z.size() % 16);
+    padded.insert(padded.end(), pad, (uint8_t)pad);
+    uint8_t objKey[32] = {0};
+    size_t kl = 0;
+    if (pdfc_object_key(3, 16, fk, sizeof fk, stms[i].num, 0, objKey,
+                        sizeof objKey, &kl) != 0) {
+      check(false, "objstm: pdfc_object_key returns 0");
+      return;
+    }
+    uint8_t iv[16];
+    for (int j = 0; j < 16; j++) iv[j] = (uint8_t)(0xC0 + 16 * i + j);
+    std::vector<uint8_t> ct(padded.size());
+    if (pdfc_aes_cbc_encrypt(objKey, 128, iv, padded.data(), padded.size(),
+                             ct.data()) != 0) {
+      check(false, "objstm: pdfc_aes_cbc_encrypt returns 0");
+      return;
+    }
+    raw += std::to_string(stms[i].num) + " 0 obj\n";
+    raw += "<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ";
+    raw += std::to_string(16 + ct.size()) + " >>\nstream\n";
+    raw.append((const char *)iv, 16);
+    raw.append((const char *)ct.data(), ct.size());
+    raw += "\nendstream\nendobj\n";
+  }
+  raw += "trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R >>\n";
+  raw += "startxref\n0\n%%EOF\n";
+
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int clear = 0;
+  const int rc = pdfc_decrypt_pdf(3, 16, 1, fk, sizeof fk,
+                                  (const uint8_t *)raw.data(), raw.size(), &out,
+                                  &outLen, &clear);
+  std::string text;
+  if (out != nullptr) text.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free(out);
+  check(rc == 0, "objstm: the pass returns 0");
+  check(clear == 1, "objstm: an object stream no longer vetoes the file");
+  check(has(text, "/Type /XRef"), "objstm: the fresh table is an xref stream");
+  check(has(text, "/W [1 5 3]"), "objstm: the xref stream carries /W [1 5 3]");
+  check(has(text, "/Size 14"),
+        "objstm: the xref stream counts the object it adds");
+  check(!has(text, "\nxref\n"), "objstm: no classic table rides the copy");
+  check(!has(text, "/Encrypt"), "objstm: the /Encrypt of the trailer left");
+  check(!has(text, "6 0 obj"),
+        "objstm: a compressed object has no header of its own");
+  /* the three streams decrypted: '38 + 10' and '46 + 2' padding bytes,
+     the compressed bytes themselves stay what the reader inflates */
+  check(has(text, "/Length 48"),
+        "objstm: the decrypted stream keeps its compressed bytes");
+  const size_t hx = text.find("/Type /XRef");
+  size_t st = hx == std::string::npos ? std::string::npos
+                                      : text.find("stream\n", hx);
+  if (st == std::string::npos) {
+    check(false, "objstm: the xref stream carries no data");
+    return;
+  }
+  st += 7;
+  /* 0..13, nine bytes each ( /W [1 5 3] ), big endian */
+  if (text.size() < st + 9 * 14) {
+    check(false, "objstm: the xref stream is shorter than its rows");
+    return;
+  }
+  auto rowType = [&](long long num) {
+    return (unsigned char)text[st + (size_t)num * 9];
+  };
+  auto rowField = [&](long long num, int from) {
+    unsigned long long v = 0;
+    for (int b = from; b < from + (from == 1 ? 5 : 3); b++) {
+      v = (v << 8) | (unsigned char)text[st + (size_t)num * 9 + (size_t)b];
+    }
+    return v;
+  };
+  check(rowType(0) == 0 && rowField(0, 6) == 65535,
+        "objstm: object 0 stays the head of the free list");
+  check(rowType(1) == 1 && rowField(1, 1) == (unsigned long long)text.find("1 0 obj"),
+        "objstm: object 1 keeps its offset");
+  check(rowType(6) == 2 && rowField(6, 1) == 3 && rowField(6, 6) == 0,
+        "objstm: object 6 is the first entry of stream 3");
+  check(rowType(7) == 2 && rowField(7, 1) == 4 && rowField(7, 6) == 0,
+        "objstm: object 7 is the first entry of stream 4");
+  check(rowType(8) == 2 && rowField(8, 1) == 5 && rowField(8, 6) == 0,
+        "objstm: object 8 is the first entry of stream 5");
+  check(rowType(9) == 0, "objstm: the blanked /Encrypt object is free");
+  check(rowType(13) == 1 &&
+            rowField(13, 1) == (unsigned long long)text.find("13 0 obj"),
+        "objstm: the xref stream names its own offset");
+}
+
 /* The folder of the temporary files: TMPDIR on the runner, TEMP in a
    Windows shell, the working folder when neither is set. */
 std::string smokeTempDir() {
@@ -970,6 +1096,7 @@ int main() {
   testWholeFile(true);
   testMetadataDecoy();
   testIndirectLength();
+  testObjStm();
   testFilePath();
   if (failures != 0) {
     std::printf("%d smoke check(s) failed\n", failures);
