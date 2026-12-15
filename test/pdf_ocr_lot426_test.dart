@@ -57,7 +57,8 @@ void main() {
   });
 
   test('the header names the union of a line ( lot 426 )', () {
-    expect(header, contains('two partial answers of'),
+    expect(header,
+        contains('partial answers of one printed line become their union'),
         reason: 'the C API of the core no longer says how a line cut by '
             'two tiles answers once');
     expect(header, contains('one printed line become their union'),
