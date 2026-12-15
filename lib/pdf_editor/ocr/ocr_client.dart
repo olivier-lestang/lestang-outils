@@ -17,6 +17,8 @@ import 'dart:typed_data' show Uint8List;
 import 'package:lestang_outils/core/design_log.dart'
     show designDebugLog;
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart'
+    show markSandboxAlive;
 import 'package:lestang_outils/core/workers.dart' show AppWorkers;
 
 import 'ocr_worker_protocol.dart';
@@ -43,6 +45,8 @@ class OcrWorkerClient implements OcrPoolWorker {
   Timer? _pollTimer;
   Timer? _safety;
   Timer? _watchdog;
+  /// The last beat of the stamp of the live run ( lot 430 ).
+  DateTime? _aliveAt;
   StreamSubscription<FileSystemEvent>? _watch;
   bool _watchOk = false;
   bool _passQueued = false;
@@ -78,6 +82,10 @@ class OcrWorkerClient implements OcrPoolWorker {
     final workDir = await Directory(basePath).createTemp('lestang-ocr-');
     final token = newSessionToken();
     await hardenSandboxDir(workDir.path);
+    /* lot 430: the folder of a live run carries a stamp from its
+       birth, the sweep of the pool tells it from the folder of a run
+       that died ( the lot 417 recipe, word for word ) */
+    markSandboxAlive(workDir.path);
     final profile = SandboxProfile.forCurrent(
         workDir: workDir.path, readDirs: const []);
     final argv = [kOcrWorkerArg, workDir.path, token];
@@ -187,6 +195,14 @@ class OcrWorkerClient implements OcrPoolWorker {
   /* the watchdog of the lot 191: the child must stay inside its
      job, a violation kills it, a quiet death wakes onDied */
   Future<void> _checkConfined() async {
+    /* lot 430: the stamp of the live run, one beat per minute ( the
+       watchdog walks every three seconds ) */
+    final now = DateTime.now();
+    final beat = _aliveAt;
+    if (beat == null || now.difference(beat) >= const Duration(minutes: 1)) {
+      _aliveAt = now;
+      markSandboxAlive(workDir);
+    }
     final pid = process.pid;
     if (pid == null) return; /* spawned through Process.start */
     final r = await checkSpawnedConfined(pid);

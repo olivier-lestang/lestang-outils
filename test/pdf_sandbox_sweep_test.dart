@@ -3,6 +3,8 @@
    of documents, 5.8 GB, left by the runs that were killed.
    Lot 417: the network worker ( lestang-net- ) is the second family,
    14 folders of it were still waiting on the same machine.
+   Lot 430: the OCR worker ( lestang-ocr- ) is the third, 19 folders
+   without a stamp, the oldest from the 11/12.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:io';
@@ -92,6 +94,23 @@ void main() {
     );
     expect(deadNet.existsSync(), isFalse);
     expect(liveNet.existsSync(), isTrue);
+    expect(report.folders, 1);
+  });
+
+  test('the folders of the OCR worker ride the same sweep ( lot 430 )',
+      () async {
+    final now = DateTime(2026, 12, 15, 12, 0, 0);
+    final deadOcr = mk('lestang-ocr-dead');
+    final liveOcr = mk('lestang-ocr-live');
+    final report = await sweepDeadSandboxDirs(
+      basePath: root.path,
+      now: now,
+      signOfLife: (d) => d.path.endsWith('dead')
+          ? now.subtract(const Duration(days: 4))
+          : now.subtract(const Duration(minutes: 2)),
+    );
+    expect(deadOcr.existsSync(), isFalse);
+    expect(liveOcr.existsSync(), isTrue);
     expect(report.folders, 1);
   });
 
