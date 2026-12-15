@@ -26,8 +26,11 @@ int poolSizeFor(int cores) {
 /// stage, and 1, the neighbours of the implicit scrolling ) walk it
 /// even when it carries work, their latency reads the user before
 /// its count. The rail ( [pri] 2 ) walks the calmest shard that
-/// holds the document, the thumbnails render in parallel behind
-/// the stage. A dead shard never serves, and a shard without the
+/// holds the document, and prefers a shard behind the front on a
+/// tie ( lot 429: the front walks first in the loop, an idle front
+/// used to win the equality of the pending count and every
+/// thumbnail landed on the stage ). A dead shard never serves, and
+/// a shard without the
 /// document serves when [able] says it can open that document on
 /// demand ( the lazy flag of the lot 418 ): the shard pays the open
 /// once, then it holds the document like the others. The answer is
@@ -44,6 +47,7 @@ int pickShard({
 }) {
   var best = -1;
   var bestPending = 0;
+  var bestBehind = false;
   for (var i = 0;
       i < hasDoc.length && i < dead.length && i < pending.length;
       i++) {
@@ -55,9 +59,24 @@ int pickShard({
         hasDoc[i] || (able != null && i < able.length && able[i]);
     if (!holds) continue;
     if (pri <= 1 && i == front) return front;
-    if (best < 0 || pending[i] < bestPending) {
+    if (best < 0) {
       best = i;
       bestPending = pending[i];
+      bestBehind = i != front;
+      continue;
+    }
+    if (pending[i] < bestPending) {
+      best = i;
+      bestPending = pending[i];
+      bestBehind = i != front;
+      continue;
+    }
+    /* lot 429: the front walks first in this loop, so an idle front
+       won the equality of the pending count and the rail ( pri 2 )
+       never left the stage. A shard behind takes the tie. */
+    if (pending[i] == bestPending && !bestBehind && i != front) {
+      best = i;
+      bestBehind = true;
     }
   }
   return best;

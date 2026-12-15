@@ -710,9 +710,16 @@ class _PdfWorkerShard {
            tells its error, lot 353: the reason of the worker
            rides along, the parent asks its password dialog
            for a protected document alone */
-        renderDebugLog('open refused: ${r['error']}');
         final reason = r['reason'];
-        onRefused?.call(reason is String ? reason : 'broken');
+        final why = reason is String ? reason : 'broken';
+        /* lot 429: the reason 'password' is a PROBE, not a refusal:
+           the worker answers "the core owns this open, pdfium was not
+           asked" the first time it meets a protected file, and the
+           parent asks its password dialog. The log says so. */
+        renderDebugLog(why == 'password'
+            ? 'open probe: a password is needed ($why)'
+            : 'open refused: ${r['error']}');
+        onRefused?.call(why);
         return null;
       }
       final doc = r['doc'];
@@ -1188,6 +1195,8 @@ class PdfRenderClient {
     ));
     renderDebugLog('pool start: ${shards.length} shard(s) for '
         '${Platform.numberOfProcessors} cores');
+    renderDebugLog('pool: ${shards.length - 1} shard(s) behind, the '
+        'document opens on demand');
     renderDebugLog('machine profile: tier=$tier '
         'ram=${ram ?? 'null'}MB batt=${batt?.level} '
         'battery=$onBattery eco=$eco '
@@ -1327,9 +1336,10 @@ class PdfRenderClient {
        the front landed the open: three copies of the same file on the
        disk, three parses of pdfium, three crypt reports per open, for a
        rail that may never ask a thumbnail. The routing hands a shard its
-       first work, the shard opens the document then, once. */
-    renderDebugLog('pool: ${_shards.length - 1} shard(s) behind, the '
-        'document opens on demand');
+       first work, the shard opens the document then, once.
+       lot 429: the count of the shards says once per pool, at its
+       start, not once per document ( 25 identical lines in one
+       session ). */
     return w;
   }
 

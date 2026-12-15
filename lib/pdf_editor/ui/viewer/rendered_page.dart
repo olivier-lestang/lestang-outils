@@ -7,7 +7,9 @@
    dialog and the exports keep the annotated pages. Lot 342:
    the cache walks the byte budget LRU of the lot 231 now, the
    page the user left first leaves first, the walk of a long
-   document keeps its air.
+   document keeps its air. Lot 429: the caller names the
+   priority of the render ( the rail rides at pri 2, behind the
+   page on stage ).
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 
@@ -25,6 +27,7 @@ class RenderedPage extends StatefulWidget {
     required this.page,
     required this.scale,
     required this.cache,
+    this.pri = 0,
   });
 
   final PdfRenderClient client;
@@ -32,6 +35,11 @@ class RenderedPage extends StatefulWidget {
   final int page;
   final double scale;
   final TileLru cache;
+
+  /// The priority of the render in the pool ( lot 429 ): 0 is the
+  /// page on stage, 1 its neighbours, 2 the rail and the print
+  /// dialog, which render behind the stage.
+  final int pri;
 
   @override
   State<RenderedPage> createState() => _RenderedPageState();
@@ -57,7 +65,7 @@ class _RenderedPageState extends State<RenderedPage> {
     if (hit != null) return Future.value(hit);
     return widget.client
         .renderJpeg(widget.path, widget.page, widget.scale,
-            annotations: false)
+            annotations: false, pri: widget.pri)
         .then((j) {
       if (j != null) widget.cache.put(_key, j);
       return j;

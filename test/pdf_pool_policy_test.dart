@@ -53,6 +53,32 @@ void main() {
     expect(pick, 1);
   });
 
+  test('the rail prefers a shard behind the front on a tie ( lot 429 )',
+      () {
+    /* the front walks first in the loop: with an idle front the
+       equality of the pending count handed it the thumbnail, and the
+       rail never filled behind ( the log of the 15/12 counts zero
+       render at pri 2 ) */
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [true, true, true],
+        dead: [false, false, false],
+        pending: [0, 0, 0]);
+    expect(pick, 1);
+  });
+
+  test('the rail walks the front when the shards behind are gone '
+      '( lot 429 )', () {
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [true, true, true],
+        dead: [false, true, true],
+        pending: [0, 0, 0]);
+    expect(pick, 0);
+  });
+
   test('a dead shard or a shard without the document never serves',
       () {
     final pick = pickShard(
