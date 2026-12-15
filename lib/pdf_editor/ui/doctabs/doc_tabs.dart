@@ -116,7 +116,13 @@ class _DocTabState extends State<_DocTab> {
     final t = widget.translator;
     final d = widget.data;
     final on = widget.active;
-    return MouseRegion(
+    return Tooltip(
+      /* lot 412: the tab shortens the name of the document, the hover
+         answers its WHOLE path ( asked by Olivier on the three files of
+         the 15/12 ) */
+      message: d.path,
+      waitDuration: const Duration(milliseconds: 350),
+      child: MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: InkWell(
@@ -178,6 +184,7 @@ class _DocTabState extends State<_DocTab> {
         ]),
           ),
         ),
-      );
+      ),
+    );
   }
 }

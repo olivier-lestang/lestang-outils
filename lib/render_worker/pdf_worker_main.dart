@@ -124,6 +124,46 @@ String openRefusalReasonOf(String skeleton) {
   }
 }
 
+/// lot 412: true when asking pdfium would only burn the seconds its
+/// authentication stalls on a file it cannot open, an answer our core
+/// already holds. Two cases, and no other:
+///
+///  - a standard /Encrypt our reader resolves whose user password is NOT
+///    empty, with no password supplied: pdfium fails the very same way,
+///    only later, so the refusal rides at once and the dialog of the
+///    password opens with it;
+///  - an AES-GCM file whose password DOES validate: the file pass of the
+///    core opens it, pdfium has no AES-GCM ( ISO/TS 32003 ) and only
+///    stalls before refusing.
+///
+/// A certificate lock, an unresolved /Encrypt, an empty user password and
+/// an unknown scheme keep their attempt of pdfium: the core has nothing
+/// better to say about them.
+bool pdfiumHopeless(Map<String, dynamic>? crypt, String? pass) {
+  if (crypt == null) return false;
+  if (crypt['dictResolved'] == false) return false;
+  if (crypt['certificateLocked'] == true) return false;
+  final scheme = crypt['scheme'];
+  if (scheme is! String || scheme == 'unknown') return false;
+  final pw = pass ?? '';
+  final valid = crypt['userValid'] == true || crypt['ownerValid'] == true;
+  if (!valid) return pw.isEmpty && crypt['userEmpty'] != true;
+  return scheme == 'aesGcm';
+}
+
+/// lot 412: the sentinel that carries an open past the pdfium attempt when
+/// [pdfiumHopeless] already holds the answer. Its text is the error the
+/// refusal reports, the parent never shows it ( the reason of the refusal
+/// is what the box reads ).
+class _PdfiumSkipped implements Exception {
+  const _PdfiumSkipped(this.why);
+
+  final String why;
+
+  @override
+  String toString() => why;
+}
+
 /// The state of a sandbox copy decrypted in place ( the lots 367-411 ):
 /// the /Encrypt entry, the PATH of the ciphertext ( the copy renamed to
 /// `<chemin>.cipher` before the rewrite, read only when a signature check
@@ -134,12 +174,19 @@ String openRefusalReasonOf(String skeleton) {
 /// A runner that carries no session ( the lots before ) fills [fk] as
 /// before and every path keeps working.
 class WorkerEncState {
-  WorkerEncState(this.enc, this.cipherPath, {this.fk, this.session});
+  WorkerEncState(this.enc, this.cipherPath,
+      {this.fk, this.session, this.crypt});
 
   final EncryptInfo enc;
   final String cipherPath;
   final Uint8List? fk;
   final CryptNativeSession? session;
+
+  /// lot 412: the report of the CIPHERTEXT this state came from. The copy
+  /// on the disk carries no /Encrypt any more once the pass rewrote it, so
+  /// its own skeleton answers "unprotected": the report read before the
+  /// rewrite rides every later open of that copy.
+  final Map<String, dynamic>? crypt;
 
   /// Releases the key of the core, when the core holds it.
   void close() {
@@ -351,12 +398,34 @@ Future<void> runPdfWorker(List<String> args) async {
       } catch (_) {
         crypt = null;
       }
+      /* lot 412: the copy of a file this worker already decrypted carries
+         no /Encrypt any more, so its own skeleton answers "unprotected":
+         the report of the ciphertext it came from rides every later open
+         of that copy ( the AES-GCM file of the 15/12 read "Non protégé"
+         on its second open ). */
+      crypt ??= encState[path]?.crypt;
+      /* lot 412: some opens are a dead end pdfium walks anyway, and the
+         walk is slow: 7.2 s for a probe without a password, 5.8 s with
+         the right one, 55 ms on the copy once cleared ( measured on the
+         AES-GCM file of the 15/12 ). [pdfiumHopeless] names them. */
+      final hopeless = pdfiumHopeless(crypt, pass is String ? pass : null);
+      if (hopeless) {
+        wlog('lot 412: pdfium is not asked for $path ( '
+            '${crypt?['scheme']} ), the core answers instead');
+      }
+      final t0 = DateTime.now();
       try {
+        if (hopeless) {
+          throw const _PdfiumSkipped(
+              'the core owns this open, pdfium was not asked');
+        }
         final doc = await PdfDocument.openFile(path,
             passwordProvider: pass is String && pass.isNotEmpty
                 ? createSimplePasswordProvider(pass)
                 : null);
         docs[path] = doc;
+        wlog('lot 412: pdfium answered $path in '
+            '${DateTime.now().difference(t0).inMilliseconds} ms');
         /* the password validates the /U and /O entries of the
            report but never rides the answer */
         return {
@@ -366,6 +435,10 @@ Future<void> runPdfWorker(List<String> args) async {
             ], crypt: crypt).toMap(),
         };
       } catch (e) {
+        if (e is! _PdfiumSkipped) {
+          wlog('lot 412: pdfium refused $path after '
+              '${DateTime.now().difference(t0).inMilliseconds} ms ( $e )');
+        }
         /* lot 367: an encrypted file whose password validates ( or whose
            user password is empty ) that pdfium still refuses: the
            sandbox copy is decrypted in place by the crypt panel and the
@@ -414,8 +487,8 @@ Future<void> runPdfWorker(List<String> args) async {
                       ? core.decryptFile(cipherPath, path)
                       : filePass!(enc, fk!, cipherPath, path);
                   if (r != null && r.wrote && r.allClear) {
-                    encState[path] =
-                        WorkerEncState(enc, cipherPath, session: core);
+                    encState[path] = WorkerEncState(enc, cipherPath,
+                        session: core, crypt: crypt);
                     done = true;
                     wlog('lot 405: the sandbox copy of $path was decrypted in '
                         'place, file to file ( scheme ${enc.scheme.name} )');
@@ -457,6 +530,40 @@ Future<void> runPdfWorker(List<String> args) async {
                  Dart key now, and the next open of that document walks the
                  core again. */
               if (!done) core?.close();
+              /* lot 412: the file pass that WROTE the clear copy answers
+                 HERE. The block of the lot 405 only logged its success and
+                 fell through to the refusal below: the caller saw "no
+                 password" on a copy that was already clear, the tab said
+                 the file was unprotected, and the next open of that same
+                 copy asked nothing at all ( the rewritten copy carries no
+                 /Encrypt any more ). */
+              if (done) {
+                try {
+                  final doc = await PdfDocument.openFile(path);
+                  docs[path] = doc;
+                  return {
+                    'ok': true,
+                    'doc': WorkerDoc(path, doc.pages.length, [
+                        for (final p in doc.pages) [p.width, p.height],
+                      ], crypt: crypt).toMap(),
+                  };
+                } catch (e) {
+                  wlog('lot 412: the clear copy of $path still refuses '
+                      'the open ( $e )');
+                  /* a clear copy pdfium still refuses: the ciphertext
+                     goes back where it came from and the session leaves
+                     with it, so the next open starts from the state this
+                     one started from */
+                  encState.remove(path)?.close();
+                  try {
+                    final out = File(path);
+                    if (out.existsSync()) out.deleteSync();
+                    File(cipherPath).renameSync(path);
+                  } catch (_) {
+                    /* the refusal below answers the error of the open */
+                  }
+                }
+              }
               final bfk = done ? null : (fk ?? fileKeyOf(enc, pw));
               if (!done && bfk != null) {
                 /* lot 391: ONE read of the sandbox copy. The bytes served the
@@ -479,8 +586,8 @@ Future<void> runPdfWorker(List<String> args) async {
                      would have left it, so one reader serves both. */
                   try {
                     File(cipherPath).writeAsBytesSync(orig, flush: false);
-                    encState[path] =
-                        WorkerEncState(enc, cipherPath, fk: bfk);
+                    encState[path] = WorkerEncState(enc, cipherPath,
+                        fk: bfk, crypt: crypt);
                   } catch (_) {
                     encState.remove(path)?.close();
                   }
@@ -891,6 +998,18 @@ Future<void> runPdfWorker(List<String> args) async {
           try {
             final cipher = File(snap.cipherPath);
             if (cipher.existsSync()) cipher.deleteSync();
+          } catch (_) {
+            /* the folder is swept with the session anyway */
+          }
+          /* lot 412: the CLEAR copy leaves with the document as well.
+             The parent copies the file again on its next open ( its
+             cache of copies answers a path that no longer exists ), so
+             a sandbox holds no plaintext of a protected document once
+             the tab is closed, and a reload asks its password again
+             instead of reading a copy that lost its /Encrypt. */
+          try {
+            final clear = File(path);
+            if (clear.existsSync()) clear.deleteSync();
           } catch (_) {
             /* the folder is swept with the session anyway */
           }
