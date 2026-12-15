@@ -20,6 +20,11 @@ on:
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
+    # lot 405: same channel as the native job below, the analyzer and the
+    # tests answer their failure in a comment of the pull request
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       # housekeeping of the lot 224 push: checkout v5 walks
       # node 24, the runner deprecates the node 20 of v4
@@ -104,6 +109,35 @@ jobs:
         if: always()
         run: |
           grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+      # lot 405: the annotation of a step stops at ten lines, and the
+      # reason of a red suite is often below. A red run comments its own
+      # pull request with the tail of the analyzer and the tests
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### analyze-and-test: la fin des sorties'
+            for f in analyze.txt test.txt; do
+              if [ -f "$f" ]; then
+                echo "```  $f"
+                tail -60 "$f"
+                echo '```'
+              fi
+            done
+          } > ci-tail.md
+          gh pr comment "$pr" --body-file ci-tail.md || true
 
 
   # lot 380: the C++ core was compiled by NO CI ( analyze and test are
@@ -114,6 +148,12 @@ jobs:
   # A compilation error or a false check reddens the run.
   native:
     runs-on: ubuntu-latest
+    # lot 405: the tail of a red run lands in a comment of the pull
+    # request ( see the last step ): the token of the run needs the
+    # comments of the pull request
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v5
       - name: Compile and run the native crypt core
@@ -153,3 +193,31 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      # lot 405: the compiler says WHY it refused, and that reason sat in a
+      # log nobody reads from a phone. A red run answers its own pull
+      # request with the tail of the outputs: the diagnosis is one comment
+      # away, the Actions tab is not needed. The step never reddens the run
+      # further ( continue-on-error ): a token without the write leaves an
+      # empty answer without hiding the real failure
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### native: la fin de la sortie'
+            echo '```'
+            tail -60 native.txt 2>/dev/null || true
+            echo '```'
+          } > native-tail.md
+          gh pr comment "$pr" --body-file native-tail.md || true
