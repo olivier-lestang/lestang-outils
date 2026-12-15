@@ -85,8 +85,8 @@ void main() {
   test('lot 404: the real /Type /Metadata stream is still copied verbatim',
       () {
     final e = info(CryptScheme.aes256R6, 32, meta: false);
-    final clearMeta = '<x:xmpmeta>clear metadata, not encrypted</x:xmpmeta>';
-    final head = '%PDF-1.7\n'
+    const clearMeta = '<x:xmpmeta>clear metadata, not encrypted</x:xmpmeta>';
+    const head = '%PDF-1.7\n'
         '1 0 obj\n<< /Type /Catalog /Pages 2 0 R /Metadata 12 0 R >>\n'
         'endobj\n'
         '12 0 obj\n<< /Type /Metadata /Subtype /XML '

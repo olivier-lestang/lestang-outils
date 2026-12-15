@@ -268,7 +268,7 @@ NativeRecognizeFn? _lookupRecognize() {
         OcrNativeInference infer) {
       if (width <= 0 || height <= 0 ||
           rgb.length != width * height * 3) {
-        throw ArgumentError('the page answers ${width}x${height} for '
+        throw ArgumentError('the page answers ${width}x$height for '
             '${rgb.length} rgb bytes');
       }
       final rgbP = malloc<ffi.Uint8>(rgb.length);
