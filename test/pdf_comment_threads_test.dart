@@ -581,10 +581,16 @@ void main() {
       selfAuthor: 'Olivier',
       hasDocument: true,
     )));
-    final lock = tester.getCenter(find.byIcon(Icons.lock_open_outlined));
-    final mark = tester.getCenter(find.byIcon(Icons.check));
-    final status = tester.getCenter(find.text(tr.t('pdf-thread-status')));
-    final wheel = tester.getCenter(find.byIcon(Icons.settings_outlined));
+    /* the filter of the panel speaks Statut too: the walk reads the
+       head of the thread alone */
+    final card = find.byType(CommentThreadView);
+    Finder of(Finder f) => find.descendant(of: card, matching: f);
+    final lock = tester.getCenter(of(find.byIcon(Icons.lock_open_outlined)));
+    final mark = tester.getCenter(of(find.byIcon(Icons.check)));
+    final status =
+        tester.getCenter(of(find.text(tr.t('pdf-thread-status'))));
+    final wheel =
+        tester.getCenter(of(find.byIcon(Icons.settings_outlined)));
     /* lot 422: one row, the buttons to the right of the time, in the
        order of the mockup: lock, marking, status, settings */
     expect(mark.dy, lock.dy);
@@ -598,7 +604,7 @@ void main() {
        of the buttons, two pixels of slack; the date read is the one
        of the root, the composer stamps its own clock ) */
     final date = pdfThreadDateLabel(s.threads.single.root.created);
-    final time = tester.getCenter(find.text(date));
+    final time = tester.getCenter(of(find.text(date)));
     expect(time.dy, closeTo(lock.dy, 2));
     expect(time.dx, lessThan(lock.dx));
   });
