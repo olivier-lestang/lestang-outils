@@ -59,9 +59,10 @@ import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
     show
         EncryptInfo,
-        cryptReportOf,
+        PasswordCheck,
+        cryptReport,
         parseEncrypt,
-        fileKeyOf,
+        checkPasswordOf,
         decryptPdfBytes,
         cryptDebugCompare,
         cryptDebugLog,
@@ -391,10 +392,32 @@ Future<void> runPdfWorker(List<String> args) async {
          on the skeleton BEFORE a decrypted copy rewrites it */
       Map<String, dynamic>? crypt;
       String? skel;
+      /* lot 413: the /Encrypt of the skeleton is parsed ONCE and its
+         password checked ONCE. The report cost four checks ( the user
+         entry twice, the owner entry, then the file key again ) and
+         the refusal below two more, and each of them is a whole
+         algorithm 2.B on an R6 or an AES-GCM file: a second of AES at
+         every open. The report and the paths below share this one. */
+      EncryptInfo? encOpen;
+      PasswordCheck? checkOpen;
+      final pwOpen = pass is String ? pass : '';
+      final tReport = DateTime.now();
       try {
         skel = skeletonOf(path);
-        crypt = cryptReportOf(
-            skel, pass is String && pass.isNotEmpty ? pass : null);
+        encOpen = parseEncrypt(skel);
+        final e = encOpen;
+        if (e != null) {
+          final check = checkPasswordOf(e, pwOpen);
+          checkOpen = check;
+          crypt = cryptReport(e, pwOpen, check);
+          /* lot 368: a signed file answers it; the signature covers
+             the encrypted original, not a decrypted copy */
+          crypt['signed'] = skel.contains('/ByteRange');
+          final schemeRead = crypt['scheme'];
+          wlog('lot 413: the report of $path took '
+              '${DateTime.now().difference(tReport).inMilliseconds} ms '
+              '( $schemeRead, one check )');
+        }
       } catch (_) {
         crypt = null;
       }
@@ -450,9 +473,15 @@ Future<void> runPdfWorker(List<String> args) async {
            the lot 381 ( the reading that kept an AES-256 file out of
            the derivation is dead, so it has no branch to describe ). */
         if (skel != null) {
+          final tCore = DateTime.now();
+          var opens = false;
           try {
-            final enc = parseEncrypt(skel);
-            final pw = pass is String ? pass : '';
+            /* lot 413: the dictionary and the check of the report above
+               answer here, no second parse and no second 2.B */
+            final enc = encOpen;
+            final pw = pwOpen;
+            final check = checkOpen;
+            opens = check != null && (check.userOk || check.ownerOk);
             /* lot 411: the SESSION of the core derives the file key from
                the password and KEEPS it. The isolate holds a handle, never
                a key: the derivation of the lots 369-405 that answered the
@@ -461,10 +490,12 @@ Future<void> runPdfWorker(List<String> args) async {
                A runner that carries no session ( a build of the lots
                before, the CI runner, the web target ) answers null here
                and the worker keeps fileKeyOf, exactly as it did. */
-            final session = enc == null ? null : openCryptSession(enc, pw);
-            final fk = (enc == null || session != null)
-                ? null
-                : fileKeyOf(enc, pw);
+            /* lot 413: a password the check already refused opens no
+               session, the core would walk the very same 2.B to answer
+               null, and the key of the check is the one below */
+            final session =
+                (enc != null && opens) ? openCryptSession(enc, pw) : null;
+            final fk = check?.fileKey;
             if (enc != null && (session != null || fk != null)) {
               /* lot 405: the pass works FILE TO FILE when the native export
                  resolves. The ciphertext is not lost, it moves: the sandbox
@@ -564,7 +595,9 @@ Future<void> runPdfWorker(List<String> args) async {
                   }
                 }
               }
-              final bfk = done ? null : (fk ?? fileKeyOf(enc, pw));
+              /* lot 413: the key of the check, never a second
+                 derivation of the same password */
+              final bfk = done ? null : fk;
               if (!done && bfk != null) {
                 /* lot 391: ONE read of the sandbox copy. The bytes served the
                    pass, and the signature state ( which needs the CIPHERTEXT )
@@ -614,6 +647,9 @@ Future<void> runPdfWorker(List<String> args) async {
           } catch (_) {
             /* the decrypted retry never masks the original error */
           }
+          wlog('lot 413: the core path of $path took '
+              '${DateTime.now().difference(tCore).inMilliseconds} ms '
+              '( ${opens ? 'a session asked' : 'no session asked'} )');
         }
         /* lot 353: the refusal answers its reason, a protected
            document alone wears the mask of a password, the
@@ -621,7 +657,10 @@ Future<void> runPdfWorker(List<String> args) async {
             lot 373: 'locked' for a certificate-locked file */
         var reason = 'broken';
         try {
-          reason = openRefusalReasonOf(skeletonOf(path));
+          /* lot 413: the skeleton of this open answers again, the copy
+             walked back to its ciphertext carries the same bytes */
+          final s = skel;
+          reason = openRefusalReasonOf(s != null ? s : skeletonOf(path));
         } catch (_) {
           /* the reason never masks the error of the open */
         }
