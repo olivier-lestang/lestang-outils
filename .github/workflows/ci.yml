@@ -149,12 +149,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            for f in analyze.txt test.txt; do
-              if [ -f "$f" ]; then
-                echo "===== $f"
-                tail -120 "$f" || true
-              fi
-            done
+            echo "===== analyze.txt ( tail )"
+            tail -40 analyze.txt 2>/dev/null || true
+            echo "===== test.txt ( les suites en echec )"
+            grep -n -B1 -A24 '\[E\]' test.txt 2>/dev/null | head -160 || true
+            echo "===== test.txt ( les lignes Expected / Actual )"
+            grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
+            echo "===== test.txt ( tail )"
+            tail -25 test.txt 2>/dev/null || true
           } > ci-tail.txt || true
           d=$(mktemp -d)
           cp ci-tail.txt "$d/ci-tail.txt"
