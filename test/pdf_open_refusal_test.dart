@@ -24,15 +24,18 @@ void main() {
     expect(openRefusalReasonOf('not a pdf at all'), 'broken');
   });
 
-  test('a certificate-locked handler answers locked ( lot 373 )', () {
+  test('a certificate-locked handler answers certificate ( lot 373, 414 )', () {
+    /* lot 414: 'locked' is the reason of a COPY the system refused, a
+       certificate lock never wore that word twice: the dialog told the
+       user the file was open in another program */
     expect(
         openRefusalReasonOf(
             '/Type /Catalog /Encrypt << /Filter /Adobe.PPKLite /V 5 /R 6 >>'),
-        'locked');
+        'certificate');
     expect(
         openRefusalReasonOf(
             '/Type /Catalog /Encrypt << /Filter /Adobe.PubSec /V 4 /R 4 >>'),
-        'locked');
+        'certificate');
     /* an unresolved /Encrypt reference keeps the password path */
     expect(openRefusalReasonOf('/Type /Catalog /Encrypt 5 0 R'), 'password');
   });
