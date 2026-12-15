@@ -116,7 +116,10 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
 /* The whole pipeline: prep, detection, boxes, crops, bands,
    recognition, CTC. The words answer their boxes in the
    coordinates of the page and their bytes inside the text
-   buffer. */
+   buffer. A page taller or wider than the 1568 pixels of the
+   detector is cut in tiles that overlap by 96 pixels, each tile
+   lands on the model at its own resolution, and a word caught by
+   two tiles answers once ( lot 424 ). */
 PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                                   const char* yml,
                                   PdfoDetFn det, void* detCtx,
