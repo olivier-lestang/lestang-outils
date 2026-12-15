@@ -35,6 +35,15 @@ const int kDetMinSide = 3;
    tileCellStart below: the ten pixel tolerance of the lot 424 never
    matched two answers of a wide line. */
 const int kTileOverlap = 96;
+/* lot 425: the second guard of the seams. The ownership gives every
+   box one tile, but two boxes that straddle the same seam can land in
+   two cells with shifted centres; two boxes that cover half of each
+   other, or one that swallows the other at the same height, are the
+   same ink and answer once. Two words of a line never overlap, two
+   lines never either, so half of the area is a safe line. */
+const double kTileSameIou = 0.50;
+const double kTileSwallow = 0.75;
+const double kTileSameHeight = 1.4;
 const int kRecHeight = 48;
 const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
@@ -534,6 +543,36 @@ int tileCellEnd(int i, int n, int size) {
   return seam / 2;
 }
 
+/* the ink the two boxes share, in pixels of the page */
+long boxIntersection(const PdfoBox& a, const PdfoBox& b) {
+  const long ax2 = (long)a.x + a.w;
+  const long ay2 = (long)a.y + a.h;
+  const long bx2 = (long)b.x + b.w;
+  const long by2 = (long)b.y + b.h;
+  const long ix = (ax2 < bx2 ? ax2 : bx2) - (a.x > b.x ? a.x : b.x);
+  const long iy = (ay2 < by2 ? ay2 : by2) - (a.y > b.y ? a.y : b.y);
+  if (ix <= 0 || iy <= 0) return 0;
+  return ix * iy;
+}
+
+/* the same ink twice: half of the union, or the bigger box swallowing
+   the smaller one at the same height ( a line and one of its words ),
+   never two lines of different heights ( a box the detector merged
+   over two lines must not swallow the lines it covers ) */
+bool sameInk(const PdfoBox& a, const PdfoBox& b) {
+  const long inter = boxIntersection(a, b);
+  if (inter <= 0) return false;
+  const double sa = (double)a.w * a.h;
+  const double sb = (double)b.w * b.h;
+  const double uni = sa + sb - (double)inter;
+  if (uni > 0.0 && (double)inter / uni >= kTileSameIou) return true;
+  const double small = sa < sb ? sa : sb;
+  if (small <= 0.0) return false;
+  const double ratio =
+      a.h > b.h ? (double)a.h / b.h : (double)b.h / a.h;
+  return ratio <= kTileSameHeight && (double)inter / small >= kTileSwallow;
+}
+
 /* the detection of the whole page, tile by tile: every tile lands
    on the detector at its own resolution, its ratio brings the
    boxes back to the pixels of the page ( the space the crops and
@@ -597,7 +636,14 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
         if (cx < cellX0 || cx >= cellX1 || cy < cellY0 || cy >= cellY1) {
           continue;
         }
-        boxes->push_back(page);
+        bool twin = false;
+        for (PdfoBox& kept : *boxes) {
+          if (!sameInk(kept, page)) continue;
+          if (page.score > kept.score) kept = page;
+          twin = true;
+          break;
+        }
+        if (!twin) boxes->push_back(page);
       }
     }
   }
