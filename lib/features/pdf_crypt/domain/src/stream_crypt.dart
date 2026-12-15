@@ -695,6 +695,34 @@ bool nativeCryptResolved() => nativeDecryptPdf() != null;
           outPath);
 }
 
+/// lot 411: an OPEN SESSION of the C++ core, the file key never in Dart.
+/// The password of the revision is encoded here ( [passwordBytesFor] ), the
+/// core runs the whole check of the lots 369-382 and keeps the key: this
+/// side holds a handle, and the two uses the render worker made of a
+/// Dart-held key ( the file pass of the lot 405, the /Contents of a
+/// signature of the lot 372 ) walk through it.
+/// Null when the exports are absent ( the CI runner, the web target, a
+/// runner built by the lots before ), when the password opens nothing, or
+/// when the core refused the arguments: the caller keeps the Dart twin.
+CryptNativeSession? openCryptSession(EncryptInfo e, String pw) {
+  try {
+    /* lot 390: the bytes of the password are a scratch of THIS entry
+       point, zeroed when it answers, the binding's own buffer included */
+    return withPasswordScope(() => nativeCryptSessionOpen(
+        e.scheme.index, e.r, e.lengthBytes, e.p, e.encryptMetadata, e.u, e.o,
+        e.ue, e.oe, e.id0, passwordBytesFor(e, pw)));
+  } catch (_) {
+    /* a binding that throws never masks the twin */
+    return null;
+  }
+}
+
+/// True when the session exports of the core resolve in this process. The
+/// render worker says so once at start, next to `crypt native: true`: a
+/// runner that carries the passes but not the session ( a build of the lots
+/// before ) keeps the key in Dart and the log has to say which one it is.
+bool nativeCryptSessionResolved() => nativeCryptSessionAvailable();
+
 /// One whole-file pass of the native core, seen from this file: the record
 /// the C++ export answers, or null when it refused to walk.
 typedef NativePdfPass = ({Uint8List bytes, bool allClear})? Function(

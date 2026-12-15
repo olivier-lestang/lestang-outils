@@ -288,4 +288,55 @@ PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
                                    const uint8_t *perms, size_t permsLen,
                                    int32_t *p, int *encryptMetadata);
 
+/* Lot 411: the SESSION, the file key never in Dart. The standard
+   security handler derives the file key from the password inside the
+   core and keeps it there: the caller holds a handle and never a key.
+   Every other export hands the key back ( pdfc_check_password,
+   pdfc_decrypt_pdf, pdfc_decrypt_pdf_file ), so the Dart heap carries
+   the secret of the document for the whole session; the two uses the
+   render worker made of it ( the file to file pass of the lot 405, the
+   /Contents of a signature of the lot 372 ) walk through the handle now.
+
+   The handle is a COUNTER, never a pointer: a stale or twice closed
+   handle answers -3 instead of reading freed memory, and two render
+   workers of one process can hold two sessions at once ( the registry
+   of the core is guarded by a mutex ). A session that is never closed
+   leaks its 32 bytes of key until the process dies, and a process dies
+   with its worker.
+
+   pdfc_session_open answers 0 when the password opens nothing, when the
+   arguments are refused or when the allocation fails, and a non-zero
+   handle otherwise; *userOk / *ownerOk say which side opened the file,
+   exactly like pdfc_check_password. The password buffer is never kept. */
+PDFC_EXPORT uint64_t pdfc_session_open(
+    int scheme, int r, int lengthBytes, int32_t p, int encryptMetadata,
+    const uint8_t *u, size_t uLen, const uint8_t *o, size_t oLen,
+    const uint8_t *ue, size_t ueLen, const uint8_t *oe, size_t oeLen,
+    const uint8_t *id0, size_t id0Len, const uint8_t *pw, size_t pwLen,
+    int *userOk, int *ownerOk);
+
+/* The file to file pass of the lot 405 with the key of [h]: 0 = the
+   clear copy is written with *allClear = 1, 1 = the pass refused the
+   file and wrote nothing, -1 = a bad argument or the disk, -2 = an
+   unknown or closed handle ( the same split the streams use ). */
+PDFC_EXPORT int pdfc_session_decrypt_file(uint64_t h, const uint8_t *inPath,
+                                          size_t inPathLen,
+                                          const uint8_t *outPath,
+                                          size_t outPathLen, int *allClear);
+
+/* One stream with the object key of algorithm 3.1 derived from the key
+   of [h]: 0 = decrypted into a malloc'd *outBuf ( pdfc_free ), 1 = the
+   bytes refuse, -1 = a bad argument, -2 = an unknown or closed handle.
+   *fallbackUsed is written but always 0 ( the parameter stays for the
+   shape of pdfc_decrypt_stream_auto ). */
+PDFC_EXPORT int pdfc_session_decrypt_stream(uint64_t h, int32_t obj,
+                                            int32_t gen, const uint8_t *raw,
+                                            size_t n, uint8_t **outBuf,
+                                            size_t *outLen, int *fallbackUsed);
+
+/* Releases [h]: the key leaves zeroed. 0 when it closed, -3 for an
+   unknown or already closed handle ( closing twice is a bug of the
+   caller that never walks freed memory ). */
+PDFC_EXPORT int pdfc_session_close(uint64_t h);
+
 #endif /* LESTANG_OUTILS_PDF_CRYPT_NATIVE_H */

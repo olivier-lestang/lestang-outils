@@ -69,8 +69,15 @@ Uint8List? decryptSignatureString(EncryptInfo e, Uint8List fileKey,
 /// unchanged: pass the ORIGINAL bytes to verifyPdfSignatures together
 /// with this list, it digests the ciphertext segments and parses
 /// the CMS from the decrypted strings.
+///
+/// lot 411: [fileKey] is null when the key lives in the core ( the session
+/// of the render worker ), and [viaCore] then answers the string: the
+/// object key of algorithm 3.1 never crosses the boundary, so this file
+/// never sees a key it does not need. A caller that holds the key keeps
+/// handing it and keeps the twin below.
 List<Map<String, dynamic>> decryptSignatureContents(
-    List<Map<String, dynamic>> rawSigs, EncryptInfo e, Uint8List fileKey) {
+    List<Map<String, dynamic>> rawSigs, EncryptInfo e, Uint8List? fileKey,
+    {Uint8List? Function(int objNum, int genNum, Uint8List raw)? viaCore}) {
   return [
     for (final s in rawSigs)
       {
@@ -82,8 +89,14 @@ List<Map<String, dynamic>> decryptSignatureContents(
             final enc = Uint8List.fromList(hex.decode(hexStr));
             final num = s['num'];
             final gen = s['gen'];
-            final clear = decryptSignatureString(
-                e, fileKey, num is int ? num : 0, gen is int ? gen : 0, enc);
+            final objNum = num is int ? num : 0;
+            final genNum = gen is int ? gen : 0;
+            final key = fileKey;
+            final clear = viaCore != null
+                ? viaCore(objNum, genNum, enc)
+                : (key == null
+                    ? null
+                    : decryptSignatureString(e, key, objNum, genNum, enc));
             return clear == null ? hexStr : hex.encode(clear);
           } catch (_) {
             return hexStr;

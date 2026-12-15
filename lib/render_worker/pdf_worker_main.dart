@@ -66,7 +66,14 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
         cryptDebugCompare,
         cryptDebugLog,
         nativePdfFilePass,
-        nativeCryptResolved;
+        nativeCryptResolved,
+        nativeCryptSessionResolved,
+        openCryptSession;
+/* lot 411: the type of the session, so the state of a decrypted copy can
+   name it. The barrel keeps the domain surface, the worker imports the
+   binding itself: this file is desktop only ( dart:io ). */
+import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart'
+    show CryptNativeSession;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
 /* lot 408: the ciphertext leftovers of a crashed session live in the
@@ -114,6 +121,29 @@ String openRefusalReasonOf(String skeleton) {
     return 'password';
   } catch (_) {
     return 'broken';
+  }
+}
+
+/// The state of a sandbox copy decrypted in place ( the lots 367-411 ):
+/// the /Encrypt entry, the PATH of the ciphertext ( the copy renamed to
+/// <path>.cipher before the rewrite, read only when a signature check
+/// runs ) and the owner of the file key.
+///
+/// lot 411: [session] is the core that holds the key, and [fk] stays null
+/// when it is: the Dart heap carries the name of a key, never the key.
+/// A runner that carries no session ( the lots before ) fills [fk] as
+/// before and every path keeps working.
+class WorkerEncState {
+  WorkerEncState(this.enc, this.cipherPath, {this.fk, this.session});
+
+  final EncryptInfo enc;
+  final String cipherPath;
+  final Uint8List? fk;
+  final CryptNativeSession? session;
+
+  /// Releases the key of the core, when the core holds it.
+  void close() {
+    session?.close();
   }
 }
 
@@ -224,6 +254,10 @@ Future<void> runPdfWorker(List<String> args) async {
      line at start tells which core walks ( the same rule as the OCR
      worker, whose refusal is loud ). */
   wlog('crypt native: ${nativeCryptResolved()}');
+  /* lot 411: the session of the core keeps the file key, so the log says
+     whether this runner carries it. A runner of the lots before answers
+     false here and the worker keeps the key in Dart, as it always did. */
+  wlog('crypt session: ${nativeCryptSessionResolved()}');
   /* lot 206dixseptier: the init of pdfium rides the log too, a hang
      or a throw of the native loader reads here */
   await pdfrxFlutterInitialize();
@@ -239,7 +273,7 @@ Future<void> runPdfWorker(List<String> args) async {
      bytes: the signature check of an encrypted file needs the ciphertext,
      but only at the rare moment it runs, so the worker no longer holds a
      second whole document in the heap. */
-  final encState = <String, (EncryptInfo, Uint8List, String)>{};
+  final encState = <String, WorkerEncState>{};
   final inDir = Directory('$workDir/in');
   final outDir = Directory('$workDir/out');
   /* lot 206vingttroisier: a worker that cannot create its folders
@@ -346,8 +380,19 @@ Future<void> runPdfWorker(List<String> args) async {
           try {
             final enc = parseEncrypt(skel);
             final pw = pass is String ? pass : '';
-            final fk = enc == null ? null : fileKeyOf(enc, pw);
-            if (enc != null && fk != null) {
+            /* lot 411: the SESSION of the core derives the file key from
+               the password and KEEPS it. The isolate holds a handle, never
+               a key: the derivation of the lots 369-405 that answered the
+               key to Dart is now the account of a password, not a secret
+               the heap carries for the whole session.
+               A runner that carries no session ( a build of the lots
+               before, the CI runner, the web target ) answers null here
+               and the worker keeps fileKeyOf, exactly as it did. */
+            final session = enc == null ? null : openCryptSession(enc, pw);
+            final fk = (enc == null || session != null)
+                ? null
+                : fileKeyOf(enc, pw);
+            if (enc != null && (session != null || fk != null)) {
               /* lot 405: the pass works FILE TO FILE when the native export
                  resolves. The ciphertext is not lost, it moves: the sandbox
                  copy is RENAMED to <path>.cipher, the core reads it and
@@ -358,18 +403,26 @@ Future<void> runPdfWorker(List<String> args) async {
                  instead of four. */
               final cipherPath = '$path.cipher';
               final filePass = nativePdfFilePass();
+              final core = session;
               var done = false;
-              if (filePass != null) {
+              if (core != null || (filePass != null && fk != null)) {
                 try {
                   final cipher = File(cipherPath);
                   if (cipher.existsSync()) cipher.deleteSync();
                   File(path).renameSync(cipherPath);
-                  final r = filePass(enc, fk, cipherPath, path);
+                  final r = core != null
+                      ? core.decryptFile(cipherPath, path)
+                      : filePass!(enc, fk!, cipherPath, path);
                   if (r != null && r.wrote && r.allClear) {
-                    encState[path] = (enc, fk, cipherPath);
+                    encState[path] =
+                        WorkerEncState(enc, cipherPath, session: core);
                     done = true;
                     wlog('lot 405: the sandbox copy of $path was decrypted in '
                         'place, file to file ( scheme ${enc.scheme.name} )');
+                    if (core != null) {
+                      wlog('lot 411: the key of $path lives in the core, the '
+                          'Dart heap never held it');
+                    }
                   } else {
                     /* nothing usable was written: a refusal writes nothing,
                        a failed write may leave a partial file. The ciphertext
@@ -398,14 +451,21 @@ Future<void> runPdfWorker(List<String> args) async {
                   }
                 }
               }
-              if (!done) {
+              /* lot 411: a session that could not write the copy leaves at
+                 once, its key with it. The Dart twin below derives the key
+                 it needs, so a refusal is the only path that ever builds a
+                 Dart key now, and the next open of that document walks the
+                 core again. */
+              if (!done) core?.close();
+              final bfk = done ? null : (fk ?? fileKeyOf(enc, pw));
+              if (!done && bfk != null) {
                 /* lot 391: ONE read of the sandbox copy. The bytes served the
                    pass, and the signature state ( which needs the CIPHERTEXT )
                    read the same file a second time: a second copy of the
                    document sat in the heap while the decrypted one went
                    back to the disk. */
                 final orig = File(path).readAsBytesSync();
-                final res = decryptPdfBytes(enc, fk, orig);
+                final res = decryptPdfBytes(enc, bfk, orig);
                 /* all or nothing: only a copy whose every stream was
                    cleared is written back and reopened without the
                    password; otherwise pdfium already refused with the
@@ -419,9 +479,10 @@ Future<void> runPdfWorker(List<String> args) async {
                      would have left it, so one reader serves both. */
                   try {
                     File(cipherPath).writeAsBytesSync(orig, flush: false);
-                    encState[path] = (enc, fk, cipherPath);
+                    encState[path] =
+                        WorkerEncState(enc, cipherPath, fk: bfk);
                   } catch (_) {
-                    encState.remove(path);
+                    encState.remove(path)?.close();
                   }
                   File(path).writeAsBytesSync(res.bytes);
                   wlog('lot 367: the sandbox copy of $path was decrypted in '
@@ -723,9 +784,21 @@ Future<void> runPdfWorker(List<String> args) async {
           /* lot 405: the ciphertext lives next to the clear copy, it is
              read HERE, at the rare moment a signature check runs */
           try {
-            digestBytes = await File(snap.$3).readAsBytes();
+            digestBytes = await File(snap.cipherPath).readAsBytes();
             raw = readSignaturesRaw(digestBytes);
-            raw = decryptSignatureContents(raw, snap.$1, snap.$2);
+            /* lot 411: the key lives in the core when the session of the
+               core wrote the copy, so the object key of every /Contents
+               stays there too: this handler holds the clear strings and
+               never a key */
+            final core = snap.session;
+            final key = snap.fk;
+            if (core != null) {
+              raw = decryptSignatureContents(raw, snap.enc, null,
+                  viaCore: (int objNum, int genNum, Uint8List c) =>
+                      core.decryptStream(objNum, genNum, c));
+            } else if (key != null) {
+              raw = decryptSignatureContents(raw, snap.enc, key);
+            }
           } catch (_) {
             /* the cipher left with the folder: the digest falls back on the
                clear copy, the answer of the lots 367-391 */
@@ -812,8 +885,11 @@ Future<void> runPdfWorker(List<String> args) async {
            the document ( it is a whole second copy on the disk ) */
         final snap = encState.remove(path);
         if (snap != null) {
+          /* lot 411: the key of the core leaves with the document, its
+             zeroed bytes and its registry row with it */
+          snap.close();
           try {
-            final cipher = File(snap.$3);
+            final cipher = File(snap.cipherPath);
             if (cipher.existsSync()) cipher.deleteSync();
           } catch (_) {
             /* the folder is swept with the session anyway */
