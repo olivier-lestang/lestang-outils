@@ -285,8 +285,10 @@ void main() {
     )));
     await tester.pump();
 
-    /* the rail starts at the default width of the lot 285 */
-    expect(tester.getSize(find.byType(SideRail)).width, kRailWidth);
+    /* lot 419: the rail opens at the stride of its panel, the
+       thumbnails read 220 */
+    expect(tester.getSize(find.byType(SideRail)).width,
+        kRailPanelWidth(RailPanel.thumbnails));
     final handle = find.byKey(const ValueKey('rail-resize'));
     final gesture = await tester.startGesture(tester.getCenter(handle),
         kind: PointerDeviceKind.mouse);
@@ -300,7 +302,7 @@ void main() {
     /* the walk counts from the press ( dragStartBehavior.down ):
        the 40 px land whole on the width */
     final w = tester.getSize(find.byType(SideRail)).width;
-    expect(w, allOf(greaterThan(235), lessThan(245)));
+    expect(w, allOf(greaterThan(255), lessThan(265)));
   });
 
   /* lot 366: the drag of the handle follows the pointer, the

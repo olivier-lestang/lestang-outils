@@ -163,7 +163,9 @@ void main() {
     expect(s.reply(t.id, 'des mots', messageId: 99), isNull);
     final root = s.threads.single.root;
     expect(root.count, 3);
-    expect(t.messageCount, 3);
+    /* the store rebuilds its thread, the snapshot of the caller
+       keeps the words it was handed */
+    expect(t.messageCount, 1);
     expect(root.replies.single.id, r1.id);
     expect(root.replies.single.replies.single.id, r2.id);
     expect(r2.status, isNull);
