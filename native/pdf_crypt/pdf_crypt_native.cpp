@@ -8,6 +8,20 @@
    The Dart side resolves the exports on DynamicLibrary.process() and
    falls back on the pure Dart twins when the symbols are absent ( the
    CI runner, the web target ): same algorithms, same test vectors.
+   Lot 405: the whole-file pass also runs FILE TO FILE
+   ( pdfc_decrypt_pdf_file ): the core reads the ciphertext itself and
+   writes the clear copy to a second path, so a 500 MB scan holds two
+   buffers where the bytes export held four, and Dart holds none. The
+   paths are UTF-8; Windows converts them to UTF-16 and opens them through
+   CreateFileW with the long path prefix.
+   Lot 404: the /Metadata stream of an /EncryptMetadata false file is
+   named by the PAIR /Type /Metadata of its own header, not by the bare
+   substring '/Metadata' ( a '/Producer (/Metadata de test)' made the
+   walk copy an ENCRYPTED stream verbatim and declare the pass clear );
+   the header scans read the WINDOW of the object in place instead of a
+   substr of up to 8 KiB per stream, and the stream regions are searched
+   by bisection ( the linear walk compared every region of the file per
+   token ).
    SPDX-License-Identifier: MIT. */
 #include "pdf_crypt_native.h"
 
@@ -17,6 +31,13 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
+
+#if defined(_WIN32)
+/* lot 405: the file-to-file pass opens the paths with CreateFileW, never a
+   UTF-8 fopen: a folder with an accent breaks the byte path, and the
+   extended-length prefix of the sandbox paths is refused by it */
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -834,6 +855,25 @@ static bool pdfcNameEnds(const std::string &s, size_t e) {
   }
 }
 
+/* lot 404: the very boundary of pdfcNameEnds, read inside ONE buffer
+   bound [..to): the /Length and /Type scans of the walk look at a
+   WINDOW of the document in place, they no longer pay a substr of up to
+   8 KiB per stream ( twice over: the regions pass and the walk ). The
+   token must END inside the window: a name that straddles [to] belongs
+   to the next segment, not to this header. */
+static bool pdfcNameEndsIn(const std::string &s, size_t to, size_t e) {
+  if (e >= to || e >= s.size()) return true;
+  const uint8_t c = (uint8_t)s[e];
+  if (pdfcIsWs(c)) return true;
+  switch (c) {
+    case '(': case ')': case '<': case '>': case '[': case ']':
+    case '{': case '}': case '/': case '%':
+      return true;
+    default:
+      return false;
+  }
+}
+
 struct PdfcLen {
   bool found;
   /* lot 382: the value is a byte count, size_t keeps it exact on a
@@ -842,49 +882,57 @@ struct PdfcLen {
   int digits;
 };
 
-/* The LAST direct /Length of the window; an indirect /Length
-   ( N G R ) is excluded. */
-PdfcLen pdfcLastDirectLength(const std::string &win, size_t maxVal) {
+/* The LAST direct /Length of the object header [from, to) of [raw]; an
+   indirect /Length ( N G R ) is excluded.
+   lot 404: the scan reads the WINDOW of the header in place ( the same
+   rules as the former pdfcLastDirectLength, which took a std::string
+   copy of up to 8 KiB per stream, twice: the regions pass and the
+   walk ). */
+PdfcLen pdfcLastDirectLengthIn(const std::string &raw, size_t from,
+                               size_t to, size_t maxVal) {
   PdfcLen lm;
   lm.found = false;
   lm.value = 0;
   lm.digits = 0;
-  size_t p = 0;
-  while ((p = win.find("/Length", p)) != std::string::npos) {
+  if (to > raw.size()) to = raw.size();
+  size_t p = from;
+  while (p < to) {
+    const size_t hit = raw.find("/Length", p);
+    if (hit == std::string::npos || hit + 7 > to) break;
     /* lot 389: '/Length1', '/Length2' and '/Length3' are the keys of a
        Type1 font stream, not a /Length of 1, 2 or 3 */
-    if (!pdfcNameEnds(win, p + 7)) {
-      p += 7;
+    if (!pdfcNameEndsIn(raw, to, hit + 7)) {
+      p = hit + 7;
       continue;
     }
-    size_t q = p + 7;
-    while (q < win.size() && pdfcIsWs((uint8_t)win[q])) q++;
+    size_t q = hit + 7;
+    while (q < to && pdfcIsWs((uint8_t)raw[q])) q++;
     size_t de = q;
-    while (q < win.size() && pdfcIsDig((uint8_t)win[q])) q++;
+    while (q < to && pdfcIsDig((uint8_t)raw[q])) q++;
     if (q == de) {
-      p += 7;
+      p = hit + 7;
       continue;
     }
-    long long v64 = pdfcAtollRange(win, de, q - de);
+    long long v64 = pdfcAtollRange(raw, de, q - de);
     /* lot 379: a /Length past the window cannot point inside it.
        lot 382: the window is the OBJECT HEADER of a few hundred bytes
        while the value counts the stream CONTENT, so the bound is the
        room left in the FILE after the stream EOL [maxVal]. Clamping to
-       win.size() squeezed every real /Length down to the header size,
-       pdfcAtEndstream never landed and the C++ walked the endstream
-       search where the Dart twin used the exact length. */
+       the window size squeezed every real /Length down to the header
+       size, pdfcAtEndstream never landed and the C++ walked the
+       endstream search where the Dart twin used the exact length. */
     if (v64 < 0) v64 = 0;
     if ((unsigned long long)v64 > (unsigned long long)maxVal)
       v64 = (long long)maxVal;
     size_t val = (size_t)v64;
     size_t r = q;
-    while (r < win.size() && pdfcIsWs((uint8_t)win[r])) r++;
+    while (r < to && pdfcIsWs((uint8_t)raw[r])) r++;
     size_t d2 = r;
-    while (r < win.size() && pdfcIsDig((uint8_t)win[r])) r++;
+    while (r < to && pdfcIsDig((uint8_t)raw[r])) r++;
     if (r > d2) {
       size_t r2 = r;
-      while (r2 < win.size() && pdfcIsWs((uint8_t)win[r2])) r2++;
-      if (r2 < win.size() && (win[r2] == 'R' || win[r2] == 'r')) {
+      while (r2 < to && pdfcIsWs((uint8_t)raw[r2])) r2++;
+      if (r2 < to && (raw[r2] == 'R' || raw[r2] == 'r')) {
         p = q; /* indirect reference: not a length */
         continue;
       }
@@ -895,6 +943,32 @@ PdfcLen pdfcLastDirectLength(const std::string &win, size_t maxVal) {
     p = q;
   }
   return lm;
+}
+
+/* lot 404: the /Metadata stream of an /EncryptMetadata false file is
+   named by the PAIR /Type /Metadata of its own object header, never by
+   the bare substring '/Metadata'. The window test of the lots 367-382
+   also matched '/Producer (/Metadata de test)' ( or any dictionary that
+   spells the word ), copied a stream that WAS encrypted verbatim and
+   declared the whole pass clear: the reader opens the copy and draws
+   garbage, with no refusal to fall back on. */
+static bool pdfcHeaderIsMetadata(const std::string &raw, size_t from,
+                                 size_t to) {
+  if (to > raw.size()) to = raw.size();
+  size_t p = from;
+  while (p < to) {
+    const size_t hit = raw.find("/Type", p);
+    if (hit == std::string::npos || hit + 5 > to) return false;
+    if (pdfcNameEndsIn(raw, to, hit + 5)) {
+      size_t q = hit + 5;
+      while (q < to && pdfcIsWs((uint8_t)raw[q])) q++;
+      if (q + 9 <= to && raw.compare(q, 9, "/Metadata") == 0 &&
+          pdfcNameEndsIn(raw, to, q + 9))
+        return true;
+    }
+    p = hit + 5;
+  }
+  return false;
 }
 
 /* lot 372: the position of the LAST direct /Length of [win] ( the
@@ -1229,7 +1303,8 @@ static void pdfcStreamRegions(
       continue;
     }
     size_t ws = pdfcObjectStart(raw, k);
-    PdfcLen lm = pdfcLastDirectLength(raw.substr(ws, k - ws), raw.size() - a);
+    /* lot 404: the header is read IN PLACE, no substr per stream */
+    PdfcLen lm = pdfcLastDirectLengthIn(raw, ws, k, raw.size() - a);
     size_t contentEnd;
     if (lm.found) {
       /* lot 382: lm.value is bounded by raw.size() - a, the sum cannot
@@ -1261,6 +1336,28 @@ static void pdfcStreamRegions(
   }
 }
 
+/* lot 404: is [i] inside one of the stream content regions? The regions
+   come out of pdfcStreamRegions sorted and disjoint, so a binary search
+   answers where the old linear walk compared every region of the file.
+   The structural scans ( /ObjStm, /Encrypt, /Root, /Size, /Info, /ID,
+   /XRefStm, startxref ) called it once per occurrence and the fresh
+   table once per object header: on a 100 000 object file with 50 000
+   streams that was billions of comparisons, all of them for nothing. */
+static bool pdfcInRegions(
+    size_t i, const std::vector<std::pair<size_t, size_t>> &regs) {
+  size_t lo = 0;
+  size_t hi = regs.size();
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+    if (regs[mid].second <= i) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo < regs.size() && i >= regs[lo].first;
+}
+
 /* The next [needle] at or after [from] that lies OUTSIDE the stream
    regions ( lot 372 ). */
 static size_t pdfcFindOutside(
@@ -1270,14 +1367,8 @@ static size_t pdfcFindOutside(
   while (true) {
     size_t k = raw.find(needle, p);
     if (k == std::string::npos) return k;
-    bool inside = false;
-    for (const auto &r : regs) {
-      if (k >= r.first && k < r.second) {
-        inside = true;
-        break;
-      }
-    }
-    if (!inside) return k;
+    /* lot 404: binary search over the sorted regions */
+    if (!pdfcInRegions(k, regs)) return k;
     p = k + needle.size();
   }
 }
@@ -1380,11 +1471,7 @@ bool pdfcAppendFreshXref(const std::string &raw, std::string &text,
      password. lot 375: a /Size of 0 would append a degenerate xref ( the entry loop never runs ), veto it too */
   if (size64 < 1 || size64 > 2000000) return false;
   long long size = size64;
-  auto inStream = [&](size_t i) {
-    for (const auto &r : regs)
-      if (i >= r.first && i < r.second) return true;
-    return false;
-  };
+  auto inStream = [&](size_t i) { return pdfcInRegions(i, regs); };
   std::map<long long, std::pair<size_t, long long>> objOld;
   for (size_t i = 0; i + 3 <= raw.size(); i++) {
     PdfcObjHeader h;
@@ -1703,10 +1790,10 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
       hadEol = true;
     }
     size_t ws = pdfcObjectStart(raw, k);
-    std::string window = raw.substr(ws, k - ws);
-    PdfcLen lm = pdfcLastDirectLength(window, raw.size() - a);
-    bool isMeta =
-        !encryptMetadata && window.find("/Metadata") != std::string::npos;
+    /* lot 404: the header is read IN PLACE ( the /Length scan and the
+       /Type /Metadata test ), the substr of the window is gone */
+    PdfcLen lm = pdfcLastDirectLengthIn(raw, ws, k, raw.size() - a);
+    bool isMeta = !encryptMetadata && pdfcHeaderIsMetadata(raw, ws, k);
     size_t contentEnd = 0;
     bool lenUsable = false;
     if (lm.found && hadEol) {
@@ -2658,6 +2745,180 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
     *outBuf = buf;
     *outLen = n;
     *allClear = clear ? 1 : 0;
+    return 0;
+
+  } catch (...) { return -1; }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Lot 405: the two file helpers of pdfc_decrypt_pdf_file.          */
+/* ---------------------------------------------------------------- */
+
+#if defined(_WIN32)
+/* The UTF-8 path [p] of [n] bytes as a wide path the Windows API opens.
+   The extended-length prefix ( the four character device prefix of Win32 )
+   lifts the 260 character limit and needs a fully qualified path ( a drive
+   letter or a UNC share ): a relative path keeps none, and a path already
+   carrying the prefix is left alone. */
+static std::wstring pdfcWidePath(const uint8_t *p, size_t n) {
+  if (p == nullptr || n == 0 || n > 32767) return std::wstring();
+  const int wlen =
+      MultiByteToWideChar(CP_UTF8, 0, (const char *)p, (int)n, nullptr, 0);
+  if (wlen <= 0) return std::wstring();
+  std::wstring w((size_t)wlen, L'\0');
+  if (MultiByteToWideChar(CP_UTF8, 0, (const char *)p, (int)n, &w[0], wlen) !=
+      wlen)
+    return std::wstring();
+  if (w.size() >= 4 && w.compare(0, 4, L"\\\\?\\") == 0) return w;
+  const bool drive =
+      w.size() >= 3 && w[1] == L':' &&
+      ((w[0] >= L'A' && w[0] <= L'Z') || (w[0] >= L'a' && w[0] <= L'z'));
+  if (drive) return std::wstring(L"\\\\?\\") + w;
+  if (w.size() >= 2 && w[0] == L'\\' && w[1] == L'\\')
+    return std::wstring(L"\\\\?\\UNC\\") + w.substr(2);
+  return w;
+}
+#endif
+
+/* Reads the whole file [path] into [out], false on any failure ( missing
+   file, empty file, an allocation the machine cannot honour ). One read,
+   the size first: the pass never grows the string by the read policy of a
+   half megabyte at a time. */
+static bool pdfcReadWholeFile(const uint8_t *path, size_t n,
+                              std::string &out) {
+  out.clear();
+  if (path == nullptr || n == 0 || n > 32767) return false;
+#if defined(_WIN32)
+  const std::wstring w = pdfcWidePath(path, n);
+  if (w.empty()) return false;
+  HANDLE h = CreateFileW(w.c_str(), GENERIC_READ,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return false;
+  LARGE_INTEGER sz;
+  if (!GetFileSizeEx(h, &sz) || sz.QuadPart <= 0) {
+    CloseHandle(h);
+    return false;
+  }
+  const unsigned long long want = (unsigned long long)sz.QuadPart;
+  if (want > (unsigned long long)((size_t)-1) - 64ull) {
+    CloseHandle(h);
+    return false;
+  }
+  std::string buf;
+  buf.resize((size_t)want);
+  size_t got = 0;
+  while (got < buf.size()) {
+    const size_t left = buf.size() - got;
+    DWORD chunk = (DWORD)(left > (size_t)(1u << 20) ? (size_t)(1u << 20) : left);
+    DWORD rd = 0;
+    if (!ReadFile(h, &buf[got], chunk, &rd, nullptr) || rd == 0) break;
+    got += (size_t)rd;
+  }
+  CloseHandle(h);
+  if (got != buf.size()) return false;
+  out.swap(buf);
+  return true;
+#else
+  const std::string name((const char *)path, n);
+  FILE *f = std::fopen(name.c_str(), "rb");
+  if (f == nullptr) return false;
+  bool ok = false;
+  if (std::fseek(f, 0, SEEK_END) == 0) {
+    const long long size = (long long)std::ftell(f);
+    if (size > 0 && std::fseek(f, 0, SEEK_SET) == 0) {
+      std::string buf;
+      buf.resize((size_t)size);
+      const size_t got = std::fread(&buf[0], 1, (size_t)size, f);
+      if (got == (size_t)size) {
+        out.swap(buf);
+        ok = true;
+      }
+    }
+  }
+  std::fclose(f);
+  return ok;
+#endif
+}
+
+/* Writes [data] to [path], truncating. The file is opened ONLY here, after
+   the walk answered clear: a refused pass leaves no half written copy, and
+   the caller keeps its own ciphertext. */
+static bool pdfcWriteWholeFile(const uint8_t *path, size_t n,
+                               const std::string &data) {
+  if (path == nullptr || n == 0 || n > 32767) return false;
+#if defined(_WIN32)
+  const std::wstring w = pdfcWidePath(path, n);
+  if (w.empty()) return false;
+  HANDLE h = CreateFileW(w.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                         FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return false;
+  size_t done = 0;
+  while (done < data.size()) {
+    const size_t left = data.size() - done;
+    DWORD chunk = (DWORD)(left > (size_t)(1u << 20) ? (size_t)(1u << 20) : left);
+    DWORD wr = 0;
+    if (!WriteFile(h, data.data() + done, chunk, &wr, nullptr) || wr == 0) {
+      CloseHandle(h);
+      return false;
+    }
+    done += (size_t)wr;
+  }
+  CloseHandle(h);
+  return true;
+#else
+  const std::string name((const char *)path, n);
+  FILE *f = std::fopen(name.c_str(), "wb");
+  if (f == nullptr) return false;
+  bool ok = true;
+  if (!data.empty())
+    ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
+  if (std::fclose(f) != 0) ok = false;
+  return ok;
+#endif
+}
+
+PDFC_EXPORT int pdfc_decrypt_pdf_file(
+    int scheme, int lengthBytes, int encryptMetadata, const uint8_t *fileKey,
+    size_t fileKeyLen, const uint8_t *inPath, size_t inPathLen,
+    const uint8_t *outPath, size_t outPathLen, int *allClear) {
+  try {
+
+    if (!fileKey || !inPath || !outPath || !allClear) return -1;
+    /* lot 379: the file key is 5..16 ( R2-R4 ) or 32 ( R5/R6 ) */
+    if (fileKeyLen == 0 || fileKeyLen > 32) return -1;
+    if (inPathLen == 0 || inPathLen > 32767 || outPathLen == 0 ||
+        outPathLen > 32767)
+      return -1;
+    /* lot 382: the AES-GCM scheme ( 8 ) walks the same file */
+    if (scheme < 1 || (scheme > 5 && scheme != 8)) return -1;
+    /* one file cannot be both: the writer would truncate the ciphertext the
+       reader is about to read */
+    if (inPathLen == outPathLen && std::memcmp(inPath, outPath, inPathLen) == 0)
+      return -1;
+    *allClear = 0;
+    std::string raw;
+    if (!pdfcReadWholeFile(inPath, inPathLen, raw)) return -1;
+    std::string out;
+    bool clear = false;
+    pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
+                       raw, out, clear);
+    /* the ciphertext copy leaves the heap before the answer is written: the
+       peak of a 500 MB pass is the file plus the copy, not four buffers */
+    if (!raw.empty()) pdfcZero(&raw[0], raw.size());
+    std::string().swap(raw);
+    if (!clear) {
+      /* a refused pass answered the ORIGINAL bytes: writing them would copy
+         the file the caller already has */
+      if (!out.empty()) pdfcZero(&out[0], out.size());
+      std::string().swap(out);
+      return 1;
+    }
+    const bool wrote = pdfcWriteWholeFile(outPath, outPathLen, out);
+    if (!out.empty()) pdfcZero(&out[0], out.size());
+    std::string().swap(out);
+    if (!wrote) return -1;
+    *allClear = 1;
     return 0;
 
   } catch (...) { return -1; }

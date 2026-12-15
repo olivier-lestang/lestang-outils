@@ -524,14 +524,33 @@ List<(int, int)> _streamRegions(String raw) {
   return regs;
 }
 
+/// lot 404: is [i] inside one of the stream content regions? The regions
+/// come out of [_streamRegions] sorted and disjoint, so a bisection
+/// answers where `regs.any(...)` compared every region of the file, once
+/// per occurrence of a structural token and once per object header of the
+/// fresh table ( billions of comparisons on a 100 000 object file ).
+bool _inRegions(int i, List<(int, int)> regs) {
+  var lo = 0;
+  var hi = regs.length;
+  while (lo < hi) {
+    final mid = lo + ((hi - lo) >> 1);
+    if (regs[mid].$2 <= i) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo < regs.length && i >= regs[lo].$1;
+}
+
 /// The next [needle] at or after [from] that lies OUTSIDE the stream
-/// regions ( lot 372 ).
+/// regions ( lot 372, bisection since the lot 404 ).
 int _findOutside(String raw, String needle, int from, List<(int, int)> regs) {
   var p = from;
   while (true) {
     final k = raw.indexOf(needle, p);
     if (k < 0) return k;
-    if (regs.any((r) => k >= r.$1 && k < r.$2)) {
+    if (_inRegions(k, regs)) {
       p = k + needle.length;
       continue;
     }
@@ -646,6 +665,22 @@ typedef NativePdfPass = ({Uint8List bytes, bool allClear})? Function(
 /// pass saves.
 const int _kCrossCheckMax = 64 * 1024 * 1024;
 
+/// lot 404: confront the two passes when the native core answers a CLEAR
+/// copy, not only when it refuses. The lot 391 compared the REFUSALS
+/// alone, so a core that cleared a file the twin would have walked
+/// differently ( a row of the fresh table pointing elsewhere, a stream the
+/// core skipped as metadata ) went out unseen: the copy opens on the
+/// desktop and the twin's test suite never sees it. A debug build turns
+/// this on ( `cryptDebugCompare = kDebugMode` in the render worker ), a
+/// release build pays nothing: a second pass and a comparison under
+/// [_kCrossCheckMax].
+bool cryptDebugCompare = false;
+
+/// Where the divergences of [cryptDebugCompare] go ( the log of the render
+/// worker, a test list ). Null when nobody listens: the comparison is then
+/// skipped entirely, an unflagged debug build pays no second pass.
+void Function(String message)? cryptDebugLog;
+
 /// The whole-file pass with its native attempt injected: [decryptPdfBytes]
 /// hands the C++ export, the tests hand a fake core. lot 391: a native
 /// refusal is now CHECKED against the Dart twin, the reference of the
@@ -665,6 +700,10 @@ DecryptedPdf decryptPdfBytesWith(
     }
     if (r != null) {
       if (r.allClear) {
+        /* lot 404: the debug confrontation of the two CLEAR copies */
+        if (cryptDebugCompare && bytes.length <= _kCrossCheckMax) {
+          _confrontPasses(e, fileKey, bytes, r.bytes);
+        }
         return DecryptedPdf(r.bytes, allStreamsClear: true, engine: 'native');
       }
       if (bytes.length <= _kCrossCheckMax) {
@@ -683,6 +722,43 @@ DecryptedPdf decryptPdfBytesWith(
   }
   return decryptPdfBytesDart(e, fileKey, bytes);
 }
+
+/// lot 404: the debug confrontation itself. The twin walks the file a
+/// second time and its bytes meet the copy of the core: the FIRST offset
+/// that differs is logged, because a digest would only say that the two
+/// diverge while the offset says where, and that is the half of the answer
+/// an audit needs. A twin that refuses a file the core cleared is logged
+/// too ( the same all-or-nothing rule, read the other way ).
+void _confrontPasses(
+    EncryptInfo e, Uint8List fileKey, Uint8List bytes, Uint8List native) {
+  final log = cryptDebugLog;
+  if (log == null) return;
+  final twin = decryptPdfBytesDart(e, fileKey, bytes);
+  if (!twin.allStreamsClear) {
+    log('crypt: the core cleared ${bytes.length} bytes, the twin refused them');
+    return;
+  }
+  final d = twin.bytes;
+  final n = d.length < native.length ? d.length : native.length;
+  var i = 0;
+  while (i < n && d[i] == native[i]) {
+    i++;
+  }
+  if (i == n && d.length == native.length) return;
+  log('crypt: the two passes diverge at $i '
+      '(twin ${d.length} bytes, core ${native.length} bytes)');
+}
+
+/// lot 404: does the object header [window] name the pair /Type
+/// /Metadata? A bare `contains('/Metadata')` also matched the text of a
+/// plain string, and the walk then skipped a stream that WAS encrypted.
+/// The same rule as the C++ pdfcHeaderIsMetadata: the name must end on a
+/// delimiter or the end of the window.
+bool _headerIsMetadata(String window) => _kTypeMetadata.hasMatch(window);
+
+/// The name pair of the rule above, built once ( the walk asks it for
+/// every stream of the file ).
+final RegExp _kTypeMetadata = RegExp(r'/Type\s*/Metadata\b');
 
 /// The Dart twin of the whole-file pass ( the fallback of the CI
 /// runner and the web target, and the reference the native core is
@@ -782,8 +858,11 @@ DecryptedPdf decryptPdfBytesDart(
         .allMatches(window)) {
       lenMatch = m;
     }
-    final isMetadata =
-        !e.encryptMetadata && window.contains('/Metadata');
+    /* lot 404: /Metadata is a NAME PAIR (/Type /Metadata), never a
+       word: '/Producer (/Metadata de test)' used to make this walk copy
+       an ENCRYPTED stream verbatim and answer a clear pass, the reader
+       opened the copy and drew garbage */
+    final isMetadata = !e.encryptMetadata && _headerIsMetadata(window);
     int contentEnd;
     var lenUsable = false;
     if (lenMatch != null && hadEol) {
@@ -999,22 +1078,23 @@ bool _appendFreshXref(String raw, BytesBuilder out,
   /* the old offsets of the objects: the LAST 'N G obj' of the file
      wins ( an incrementally saved file carries superseded headers ),
      and a match inside a stream content is skipped */
-  bool inStream(int i) =>
-      regions.any((r) => i >= r.$1 && i < r.$2);
   final objOld = <int, (int, int)>{};
-  for (final m in RegExp(r'(\d+)\s+(\d+)\s+obj(?![\w])')
-      .allMatches(raw)) {
-    final i = m.start;
-    if (inStream(i)) continue;
-    /* lot 390: the same left boundary as the core ( > ] ) } / and the
-       whitespace, not just '>' ): a 'N G obj' glued to a letter is the
-       text of a string or of a longer token, and a row written from it
-       pointed an object at the middle of a dictionary */
-    if (i > 0 && !_objStartsToken(raw.codeUnitAt(i - 1))) continue;
-    /* lot 372: the generation rides too ( 00000 was wrong for a
-       gen > 0 object ) */
-    objOld[_digitsToInt(m.group(1))] =
-        (i, _digitsToInt(m.group(2))); /* the last one wins */
+  /* lot 404: the table is filled by the SAME reader as the walk
+     ( _objHeaderAt, the twin of the C++ pdfcMatchObjHeader ) instead of
+     the \d+\s+\d+\s+obj(?!\w) regex of the lot 390. The regex accepted
+     a header the RIGHT boundary of the core rejects: a '/Producer (see)
+     12 0 obj#' later in the file won the row of object 12, and the fresh
+     table pointed object 12 at the middle of a dictionary, while the C++
+     core kept the real header. Two copies of one document, two tables.
+     lot 372: the generation rides too ( 00000 was wrong for a gen > 0
+     object ); the last header of a number wins. */
+  var oi = raw.indexOf('obj');
+  while (oi >= 0) {
+    final h = _objHeaderAt(raw, oi, raw.length);
+    if (h != null && !_inRegions(h.start, regions)) {
+      objOld[h.num] = (h.start, h.gen); /* the last one wins */
+    }
+    oi = raw.indexOf('obj', oi + 3);
   }
   /* lot 390: a row of the fresh table covers every object the scan did
      NOT find with a FREE entry, and the new section wins over /Prev:

@@ -411,6 +411,88 @@ void testWholeFile(bool absurdSize) {
         "a giant generation is clamped to 65535");
 }
 
+/* lot 404: /Metadata is a NAME PAIR, never a word. A dictionary whose
+   /Producer string spells '/Metadata de test' used to turn an ENCRYPTED
+   stream into a clear one ( the copy went out green with the ciphertext
+   in it, no refusal to fall back on ), while a real /Type /Metadata
+   stream of an encryptMetadata false file IS copied verbatim: its
+   content is not a multiple of 16 bytes, so a walk that tries to
+   decrypt it vetoes the whole pass ( clear = 0 ). */
+void testMetadataDecoy() {
+  uint8_t fk[16];
+  for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(i + 1);
+  uint8_t objKey[32] = {0};
+  size_t kl = 0;
+  if (pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey,
+                      &kl) != 0) {
+    check(false, "metadata decoy: pdfc_object_key returns 0");
+    return;
+  }
+  uint8_t iv[16];
+  for (int i = 0; i < 16; i++) iv[i] = (uint8_t)(0xA0 + i);
+  /* 64 clear bytes of 'B' and a full block of PKCS#7 padding */
+  std::vector<uint8_t> padded(64, 0x42);
+  padded.resize(80, 0x10);
+  std::vector<uint8_t> ct(padded.size());
+  if (pdfc_aes_cbc_encrypt(objKey, 128, iv, padded.data(), padded.size(),
+                           ct.data()) != 0) {
+    check(false, "metadata decoy: pdfc_aes_cbc_encrypt returns 0");
+    return;
+  }
+  /* (a) the decoy: an encrypted stream whose dictionary spells the word
+     inside a /Producer string, and no /Type /Metadata anywhere */
+  std::string raw;
+  raw += "%PDF-1.4\n";
+  raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  raw += "3 0 obj\n<< /Producer (/Metadata de test) /Length 96 >>\nstream\n";
+  raw.append((const char *)iv, 16);
+  raw.append((const char *)ct.data(), ct.size());
+  raw += "\nendstream\nendobj\n";
+  raw += "trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R >>\n";
+  raw += "startxref\n0\n%%EOF\n";
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int clear = 0;
+  int rc = pdfc_decrypt_pdf(3, 16, 0, fk, sizeof fk,
+                            (const uint8_t *)raw.data(), raw.size(), &out,
+                            &outLen, &clear);
+  std::string text;
+  if (out != nullptr) text.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free(out);
+  check(rc == 0, "metadata decoy: the pass returns 0");
+  check(clear == 1, "metadata decoy: the pass clears the stream");
+  check(has(text, std::string(64, 'B')),
+        "metadata decoy: a /Producer string that spells /Metadata does not "
+        "hide the stream");
+  /* (b) the real thing: /Type /Metadata of an encryptMetadata false file,
+     copied verbatim even though no filter could decrypt it */
+  const std::string meta = "<x:xmpmeta>clear metadata, not encrypted</x:xmpmeta>";
+  std::string raw2;
+  raw2 += "%PDF-1.4\n";
+  raw2 += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R /Metadata 3 0 R >>\nendobj\n";
+  raw2 += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  raw2 += "3 0 obj\n<< /Type /Metadata /Subtype /XML /Length " +
+          std::to_string(meta.size()) + " >>\nstream\n";
+  raw2 += meta;
+  raw2 += "\nendstream\nendobj\n";
+  raw2 += "trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R >>\n";
+  raw2 += "startxref\n0\n%%EOF\n";
+  out = nullptr;
+  outLen = 0;
+  clear = 0;
+  rc = pdfc_decrypt_pdf(3, 16, 0, fk, sizeof fk,
+                        (const uint8_t *)raw2.data(), raw2.size(), &out,
+                        &outLen, &clear);
+  std::string text2;
+  if (out != nullptr) text2.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free(out);
+  check(rc == 0, "metadata: the pass returns 0");
+  check(clear == 1, "metadata: a clear /Type /Metadata stream never vetoes");
+  check(has(text2, meta),
+        "metadata: the /Type /Metadata stream is copied verbatim");
+}
+
 /* Algorithm 3.1, the lot 381: an AESV3 ( R5/R6 ) file answers its file
    key untouched, AESV2 salts the MD5 with 'sAlT' and the RC4 filters do
    not. The two MD5 vectors come from the formulas of ISO 32000-2
@@ -680,6 +762,7 @@ int main() {
   testLot390Bounds();
   testWholeFile(false);
   testWholeFile(true);
+  testMetadataDecoy();
   if (failures != 0) {
     std::printf("%d smoke check(s) failed\n", failures);
     return 1;

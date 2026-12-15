@@ -13,13 +13,18 @@ on:
   push:
     # the working branches of the lots 287-291 and 311-385
     # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi]
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite]
   pull_request:
     branches: [main]
 
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
+    # lot 405: same channel as the native job below, the analyzer and the
+    # tests answer their failure in a comment of the pull request
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       # housekeeping of the lot 224 push: checkout v5 walks
       # node 24, the runner deprecates the node 20 of v4
@@ -104,6 +109,35 @@ jobs:
         if: always()
         run: |
           grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+      # lot 405: the annotation of a step stops at ten lines, and the
+      # reason of a red suite is often below. A red run comments its own
+      # pull request with the tail of the analyzer and the tests
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### analyze-and-test: la fin des sorties'
+            for f in analyze.txt test.txt; do
+              if [ -f "$f" ]; then
+                echo "```  $f"
+                tail -60 "$f"
+                echo '```'
+              fi
+            done
+          } > ci-tail.md
+          gh pr comment "$pr" --body-file ci-tail.md || true
 
 
   # lot 380: the C++ core was compiled by NO CI ( analyze and test are
@@ -114,6 +148,12 @@ jobs:
   # A compilation error or a false check reddens the run.
   native:
     runs-on: ubuntu-latest
+    # lot 405: the tail of a red run lands in a comment of the pull
+    # request ( see the last step ): the token of the run needs the
+    # comments of the pull request
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v5
       - name: Compile and run the native crypt core
@@ -153,3 +193,31 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      # lot 405: the compiler says WHY it refused, and that reason sat in a
+      # log nobody reads from a phone. A red run answers its own pull
+      # request with the tail of the outputs: the diagnosis is one comment
+      # away, the Actions tab is not needed. The step never reddens the run
+      # further ( continue-on-error ): a token without the write leaves an
+      # empty answer without hiding the real failure
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### native: la fin de la sortie'
+            echo '```'
+            tail -60 native.txt 2>/dev/null || true
+            echo '```'
+          } > native-tail.md
+          gh pr comment "$pr" --body-file native-tail.md || true
