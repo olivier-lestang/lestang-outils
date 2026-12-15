@@ -135,8 +135,14 @@ Future<void> runOcrWorker(List<String> args) async {
       return {'ok': false, 'error': engineError!};
     }
     if (nativeRecognizeWords() == null) {
-      engineError = 'the native OCR core never resolved, the runner '
-          'of the desktop links it';
+      /* lot 421: the message names the CAUSE, not the symptom. A
+         symbol the runner never exported read like a broken document
+         in the three logs of the 15/12, which all said the same
+         line: the core never resolved */
+      engineError = 'the native OCR core never resolved: the runner '
+          'exports no pdfo_recognize_rgb, PDFO_EXPORT is missing from '
+          'native/pdf_ocr/pdf_ocr_native.h ( the desktop runner links '
+          'it, DynamicLibrary.process() reads its export table )';
       wlog('engine refused: $engineError');
       return {'ok': false, 'error': engineError!};
     }
