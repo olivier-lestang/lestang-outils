@@ -21,7 +21,7 @@ class DocTabData {
 }
 
 /// The strip of document tabs above the workspace.
-class DocTabs extends StatelessWidget {
+class DocTabs extends StatefulWidget {
   const DocTabs({
     super.key,
     required this.translator,
@@ -42,9 +42,62 @@ class DocTabs extends StatelessWidget {
   final VoidCallback onAdd;
 
   @override
+  State<DocTabs> createState() => _DocTabsState();
+}
+
+class _DocTabsState extends State<DocTabs> {
+  /* lot 417: one key per open document. The strip uses it to bring the
+     ACTIVE tab into the field of the window: with ten documents open, the
+     tab the user had just opened landed past the right edge, and he had
+     to drag the strip to find the document he was reading. */
+  final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
+
+  /// The document the strip last brought into the field.
+  String? _revealed;
+
+  @override
+  void didUpdateWidget(DocTabs old) {
+    super.didUpdateWidget(old);
+    /* a closed document leaves its key behind, a reopened one takes a
+       fresh seat */
+    _keys.removeWhere((path, _) => !widget.docs.any((d) => d.path == path));
+  }
+
+  GlobalKey _keyOf(String path) =>
+      _keys.putIfAbsent(path, () => GlobalKey(debugLabel: path));
+
+  /// Scrolls the strip so that the active tab sits in the middle of the
+  /// field. Called at the END of the build, once the keys answer, and the
+  /// scroll itself waits for the frame that laid the tabs out.
+  void _revealActive() {
+    final docs = widget.docs;
+    if (widget.active < 0 || widget.active >= docs.length) return;
+    final path = docs[widget.active].path;
+    if (path == _revealed) return;
+    _revealed = path;
+    final key = _keys[path];
+    if (key == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = key.currentContext;
+      if (!mounted || ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final p = editorPalette(dark);
-    final t = translator;
+    final p = editorPalette(widget.dark);
+    final t = widget.translator;
+    final tabs = <Widget>[
+      for (var i = 0; i < widget.docs.length; i++)
+        _dtab(p, t, widget.docs[i], i == widget.active, i),
+    ];
+    _revealActive();
     return Container(
       height: 30,
       color: p.strip,
@@ -66,12 +119,7 @@ class DocTabs extends StatelessWidget {
              frame behind the tabs. */
           Flexible(
             child: _ScrollableTabs(
-              child: Row(
-                children: [
-                  for (var i = 0; i < docs.length; i++)
-                    _dtab(p, t, docs[i], i == active, i),
-                ],
-              ),
+              child: Row(children: tabs),
             ),
           ),
           _add(p, t),
@@ -82,12 +130,13 @@ class DocTabs extends StatelessWidget {
 
   Widget _dtab(Palette p, Translator t, DocTabData d, bool on, int i) {
     return _DocTab(
+      key: _keyOf(d.path),
       data: d,
       active: on,
       translator: t,
       palette: p,
-      onSelect: () => onSelect(i),
-      onClose: () => onClose(i),
+      onSelect: () => widget.onSelect(i),
+      onClose: () => widget.onClose(i),
     );
   }
 
@@ -95,7 +144,7 @@ class DocTabs extends StatelessWidget {
     return Tooltip(
       message: t('pdf-v2-dtab-new'),
       child: InkWell(
-        onTap: onAdd,
+        onTap: widget.onAdd,
         borderRadius: BorderRadius.circular(4),
         child: Padding(
           padding: const EdgeInsets.all(5),

@@ -1,12 +1,14 @@
 /* Lot 416: the sweep of the sandbox, the folders of the runs that
    died. The measurement of the 15/12: 181 folders, 460 clear copies
    of documents, 5.8 GB, left by the runs that were killed.
+   Lot 417: the network worker ( lestang-net- ) is the second family,
+   14 folders of it were still waiting on the same machine.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/render_worker/sandbox_sweep.dart';
+import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart';
 
 void main() {
   late Directory root;
@@ -75,6 +77,22 @@ void main() {
     expect(alive.existsSync(), isTrue);
     expect(report.folders, 0);
     expect(report.kept.length, 1);
+  });
+
+  test('the folders of the network worker ride the same sweep', () async {
+    final now = DateTime(2026, 12, 15, 12, 0, 0);
+    final deadNet = mk('lestang-net-dead');
+    final liveNet = mk('lestang-net-live');
+    final report = await sweepDeadSandboxDirs(
+      basePath: root.path,
+      now: now,
+      signOfLife: (d) => d.path.endsWith('dead')
+          ? now.subtract(const Duration(hours: 3))
+          : now.subtract(const Duration(minutes: 2)),
+    );
+    expect(deadNet.existsSync(), isFalse);
+    expect(liveNet.existsSync(), isTrue);
+    expect(report.folders, 1);
   });
 
   test('the stamp of a live run beats the modification time', () {
