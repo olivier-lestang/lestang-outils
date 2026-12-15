@@ -70,6 +70,8 @@ void main() {
        the five pixels between the two are the padding of the InkWell of
        the button, the run of the CI read 455 for a strip ending at 450 */
     expect(add.left, closeTo(strip.right, 8));
-    expect(add.right, lessThan(kWindow - 40));
+    /* and it wears its padding: 450 + 5 + 15 = 470 out of 500, where
+       a button pinned to the right edge would read 494 */
+    expect(add.right, lessThan(kWindow - 20));
   });
 }
