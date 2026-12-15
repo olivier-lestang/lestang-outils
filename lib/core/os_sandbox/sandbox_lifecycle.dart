@@ -11,6 +11,11 @@
    folders whose last sign of life is old: a live run refreshes an
    "alive" stamp every minute, and the folder of a build that never
    wrote one falls back on its own modification time.
+   Lot 417: the helper leaves the render channel for core/os_sandbox. The
+   network worker opens a working folder the very same way and its client
+   now keeps the same stamp, so one sweep answers for both families and
+   core reads the helper without importing a render file ( 14 folders
+   lestang-net- were still waiting on the machine of the 15/12 ).
    SPDX-License-Identifier: MIT. */
 
 import 'dart:io';
@@ -19,10 +24,12 @@ import 'dart:io';
 const String kSandboxAliveFile = 'alive';
 
 /// The prefixes of the working folders this app opens inside the
-/// container profile. The network worker ( lestang-net- ) keeps its own
-/// rule for now: its folders are small and its client has no watchdog
-/// to carry a stamp.
-const List<String> kSandboxFolderPrefixes = <String>['lestang-render-'];
+/// container profile: the render pool ( lestang-render- ) and the
+/// network worker ( lestang-net-, lot 417 ). Both keep a stamp now.
+const List<String> kSandboxFolderPrefixes = <String>[
+  'lestang-render-',
+  'lestang-net-',
+];
 
 /// The age past which a folder without a fresh stamp belongs to a run
 /// that died. A live run stamps itself every minute, so thirty minutes
@@ -110,7 +117,7 @@ Future<SandboxSweepReport> sweepDeadSandboxDirs({
   try {
     entries = Directory(basePath).listSync(followLinks: false);
   } catch (e) {
-    log?.call('lot 416: the sweep could not read $basePath ( $e )');
+    log?.call('lot 417: the sweep could not read $basePath ( $e )');
     return report;
   }
   final keepPaths = <String>{for (final k in keep) Directory(k).absolute.path};
@@ -153,11 +160,11 @@ Future<SandboxSweepReport> sweepDeadSandboxDirs({
     /* the start of a pool stays smooth: one folder per turn */
     await Future<void>.delayed(Duration.zero);
   }
-  log?.call('lot 416: the sweep of $basePath dropped ${report.folders} '
+  log?.call('lot 417: the sweep of $basePath dropped ${report.folders} '
       'dead folder(s), ${report.files} file(s), ${report.megabytes} MB, '
       'kept ${report.kept.length}');
   for (final f in report.failed) {
-    log?.call('lot 416: the sweep could not drop $f');
+    log?.call('lot 417: the sweep could not drop $f');
   }
   return report;
 }

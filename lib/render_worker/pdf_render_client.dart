@@ -60,6 +60,7 @@ import 'package:lestang_outils/core/machine_profile.dart';
 import 'package:lestang_outils/core/memory.dart'
     show systemMemory, memoryLabel;
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart';
 import 'package:lestang_outils/core/power.dart';
 import 'package:lestang_outils/core/security_log.dart'
     show securityLog;
@@ -72,7 +73,6 @@ import 'pdf_tile_cache.dart';
 import 'pdf_worker_protocol.dart';
 import 'render_stats.dart';
 import 'respawn_policy.dart';
-import 'sandbox_sweep.dart';
 
 import 'worker_timeouts.dart';
 
@@ -1165,7 +1165,9 @@ class PdfRenderClient {
        and the CLEAR copies of the documents of that run inside it ( the
        measurement of the 15/12: 181 folders, 460 copies, 5.8 GB ). The
        folders of the shards that just started are never touched, and a
-       folder with a fresh stamp is a live run of another window. */
+       folder with a fresh stamp is a live run of another window.
+        lot 417: the folders of the network worker ( lestang-net- ) ride
+        the same sweep. */
     unawaited(sweepDeadSandboxDirs(
       basePath: Directory(shards.first.workDir).parent.path,
       keep: {for (final s in shards) s.workDir},

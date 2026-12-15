@@ -21,6 +21,9 @@
    The lot 275 mends a flag: the death of a transport wears
    its infra mark on every path, a dead worker never poisons
    the memo of a host again.
+   The lot 417 stamps the working folder of the worker every minute: a
+   client that dies with the app leaves a lestang-net- folder behind,
+   and the sweep of the next pool reclaims it.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -35,6 +38,7 @@ import '../../file_channel/file_channel.dart';
 import '../../launch_modes.dart' show kNetWorkerArg;
 import '../../memory.dart';
 import '../../os_sandbox/os_sandbox.dart';
+import '../../os_sandbox/sandbox_lifecycle.dart';
 import '../application/net_gate.dart';
 
 class NetWorkerClient implements NetTransport {
@@ -52,6 +56,9 @@ class NetWorkerClient implements NetTransport {
   int _id = 0;
   Timer? _timer;
   Timer? _watchdog;
+  /* lot 417: the last stamp written into the working folder, one beat a
+     minute, so the sweep of the next pool spares a live worker */
+  DateTime? _aliveAt;
   /* lot 206ter: the poll walks with the work, a dead client never
      wakes again */
   bool _fast = false;
@@ -84,6 +91,9 @@ class NetWorkerClient implements NetTransport {
     final workDir = await Directory(basePath).createTemp('lestang-net-');
     final token = newSessionToken();
     await hardenSandboxDir(workDir.path);
+    /* lot 417: the folder wears the stamp of the sweep from its birth ( 14
+       lestang-net- folders were still waiting on the machine of the 15/12 ) */
+    markSandboxAlive(workDir.path);
     final profile = SandboxProfile.forCurrent(
         workDir: workDir.path, readDirs: const [], netAccess: true);
     final proc = await SandboxedProcess.start(
@@ -167,7 +177,21 @@ class NetWorkerClient implements NetTransport {
      its parent ( the lot 204 dropped the low integrity token ),
      the container is the wall, the old integrity rule only guards
      the builds without a container */
+  /// Keeps the stamp of the working folder fresh. The watchdog walks every
+  /// three seconds, the stamp is written once a minute: the sweep of the
+  /// lot 416 reads it, a beat older than thirty minutes is a dead run.
+  void _stamp() {
+    final at = DateTime.now();
+    final last = _aliveAt;
+    if (last != null && at.difference(last) < const Duration(minutes: 1)) {
+      return;
+    }
+    _aliveAt = at;
+    markSandboxAlive(workDir, at: at);
+  }
+
   Future<void> _checkConfined() async {
+    _stamp();
     final pid = process.pid;
     if (pid == null) return; /* spawned through Process.start */
     final r = await checkSpawnedConfined(pid);
