@@ -48,12 +48,17 @@ EncryptInfo r4() => EncryptInfo(
       r: 4,
       p: -3392,
       lengthBytes: 16,
-      encryptMetadata: false,
+      encryptMetadata: true,
       cfm: 'AESV2',
       stmF: 'StdCF',
       strF: 'StdCF',
-      u: h('8979e605bb8ec0abad6fff8384ce7e8700112233445566778899aabbccddeeff'),
+      /* the /U of test/pdf_crypt_test.dart, group R4: user123 opens it */
+      u: h('5fc5815bad5ebab25d2869d7ea99a47800112233445566778899aabbccddeeff'),
       o: h('ee8e487f033c93f5a3650c8f0dd9df16181d7e5bf5059679346ec108c25cbfee'),
+      /* /V 4 carries no key salt, but the field is required */
+      ue: Uint8List(0),
+      oe: Uint8List(0),
+      perms: Uint8List(0),
       id0: h('0123456789abcdeffedcba9876543210'),
       scheme: CryptScheme.aes128,
     );
@@ -112,11 +117,11 @@ void main() {
       final r = cryptReportOf('trailer << /Encrypt '
           '<< /Filter /Standard /V 4 /R 4 /Length 128 /P -3392 '
           '/O <ee8e487f033c93f5a3650c8f0dd9df16181d7e5bf5059679346ec108c25cbfee> '
-          '/U <8979e605bb8ec0abad6fff8384ce7e8700112233445566778899aabbccddeeff> '
+          '/U <5fc5815bad5ebab25d2869d7ea99a47800112233445566778899aabbccddeeff> '
           '/ID [<0123456789abcdeffedcba9876543210> <00>] >> '
           '/ByteRange [0 10 100 90] >>');
+      expect(r, isNotNull);
       expect(r!['signed'], isTrue);
-      expect(r['signed'], isTrue);
       expect(cryptReportOf('trailer << >>'), isNull);
     });
   });
