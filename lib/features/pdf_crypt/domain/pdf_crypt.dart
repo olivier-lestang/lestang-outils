@@ -957,7 +957,11 @@ List<String> deniedPermissionKeys(int p) => [
 /// the scheme, the revision, the declared and effective permissions,
 /// the open mode ( free when the empty user password validates ).
 /// [password] validates the entries, it never appears in the map.
-Map<String, dynamic> cryptReport(EncryptInfo e, [String? password]) {
+/// [check] is the check of [password] a caller already ran ( lot 413 ):
+/// the worker of the render hands its own here and never pays the same
+/// algorithm 2.B twice. Null, the report runs it itself.
+Map<String, dynamic> cryptReport(EncryptInfo e,
+    [String? password, PasswordCheck? check]) {
   /* lot 372: an unresolved /Encrypt reference ( giant file ) proves
      the encryption but carries no dictionary to validate against */
   if (!e.dictResolved) {
@@ -981,9 +985,17 @@ Map<String, dynamic> cryptReport(EncryptInfo e, [String? password]) {
     };
   }
   final pw = password ?? '';
-  final userEmpty = validateUserPassword(e, '');
-  final userValid = userEmpty || validateUserPassword(e, pw);
-  final ownerValid = validateOwnerPassword(e, pw);
+  /* lot 413: ONE check, where the lots 372-412 ran four of them ( the
+     user entry twice, the owner entry, then the file key again ), and
+     each of those is a whole algorithm 2.B on an R6 or an AES-GCM
+     file: a second of AES at every open, for a report the refusal
+     that followed threw away. The empty password still rides when a
+     password does, the free mode of the panel is not the empty
+     string of a retry. */
+  final own = check ?? checkPasswordOf(e, pw);
+  final userEmpty = pw.isEmpty ? own.userOk : validateUserPassword(e, '');
+  final userValid = userEmpty || own.userOk;
+  final ownerValid = own.ownerOk;
   final report = <String, dynamic>{
     'scheme': e.scheme.name,
     'labelKey': cryptLabelKeyOf(e.scheme),
@@ -1001,7 +1013,7 @@ Map<String, dynamic> cryptReport(EncryptInfo e, [String? password]) {
     'userValid': userValid,
     'ownerValid': ownerValid,
   };
-  final fk = fileKeyOf(e, pw);
+  final fk = own.fileKey;
   final pr = fk == null ? null : permsOf(e, fk);
   /* the effective /P rides when the /Perms entry decodes, the
      declared /P answers alone otherwise ( R2-R4, or a password
