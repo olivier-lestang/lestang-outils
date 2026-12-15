@@ -119,7 +119,8 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
    buffer. A page taller or wider than the 1568 pixels of the
    detector is cut in tiles that overlap by 96 pixels, each tile
    lands on the model at its own resolution, and every box goes to
-   one single owner, the cell of its centre ( lot 424, lot 425 ). */
+   one single owner, the cell of its centre ( lot 424, lot 425 ); two
+   partial answers of one printed line become their union ( lot 426 ). */
 PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                                   const char* yml,
                                   PdfoDetFn det, void* detCtx,

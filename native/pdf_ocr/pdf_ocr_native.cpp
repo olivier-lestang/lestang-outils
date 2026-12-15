@@ -44,6 +44,12 @@ const int kTileOverlap = 96;
 const double kTileSameIou = 0.50;
 const double kTileSwallow = 0.75;
 const double kTileSameHeight = 1.4;
+/* lot 426: the share of the smaller height two boxes must have in
+   common to sit on the same printed line ( 70 % ), and the band the
+   union of two partial answers replaces. Two words of a line never
+   overlap, two columns of a row never either, and a box merged over
+   two lines shares only half of the height of one of them. */
+const double kTileBandShare = 0.70;
 const int kRecHeight = 48;
 const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
@@ -573,6 +579,36 @@ bool sameInk(const PdfoBox& a, const PdfoBox& b) {
   return ratio <= kTileSameHeight && (double)inter / small >= kTileSwallow;
 }
 
+/* lot 426: two boxes sit on the same printed line when their
+   vertical bands coincide at 70 % of the smaller height */
+bool sameBand(const PdfoBox& a, const PdfoBox& b) {
+  const int top = a.y > b.y ? a.y : b.y;
+  const int bottom =
+      (a.y + a.h) < (b.y + b.h) ? (a.y + a.h) : (b.y + b.h);
+  const int common = bottom - top;
+  if (common <= 0) return false;
+  const int small = a.h < b.h ? a.h : b.h;
+  if (small <= 0) return false;
+  const double ratio = a.h > b.h ? (double)a.h / b.h : (double)b.h / a.h;
+  if (ratio > kTileSameHeight) return false;
+  return (double)common / small >= kTileBandShare;
+}
+
+/* the rectangle that covers both boxes, the sharper score of the two */
+PdfoBox unionBox(const PdfoBox& a, const PdfoBox& b) {
+  const int x0 = a.x < b.x ? a.x : b.x;
+  const int y0 = a.y < b.y ? a.y : b.y;
+  const int x1 = (a.x + a.w) > (b.x + b.w) ? (a.x + a.w) : (b.x + b.w);
+  const int y1 = (a.y + a.h) > (b.y + b.h) ? (a.y + a.h) : (b.y + b.h);
+  PdfoBox out;
+  out.x = x0;
+  out.y = y0;
+  out.w = x1 - x0;
+  out.h = y1 - y0;
+  out.score = a.score > b.score ? a.score : b.score;
+  return out;
+}
+
 /* the detection of the whole page, tile by tile: every tile lands
    on the detector at its own resolution, its ratio brings the
    boxes back to the pixels of the page ( the space the crops and
@@ -644,6 +680,29 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
           break;
         }
         if (!twin) boxes->push_back(page);
+      }
+    }
+  }
+  /* lot 426: the same printed line answered twice, each tile cutting
+     it at its own place, leaves two PARTIAL boxes whose centres fall
+     in two cells and whose halves cover a third of each other: the
+     cell of a centre and the union of the lot 425 see neither. They
+     overlap, they sit on the same band, so they are one line and
+     their union is the box. The sweep restarts on every merge, the
+     union may catch a box the first pass had left behind. */
+  bool again = true;
+  while (again) {
+    again = false;
+    for (std::vector<PdfoBox>::iterator i = boxes->begin();
+         i != boxes->end() && !again; ++i) {
+      for (std::vector<PdfoBox>::iterator j = i + 1; j != boxes->end();
+           ++j) {
+        if (!sameBand(*i, *j)) continue;
+        if (boxIntersection(*i, *j) <= 0) continue;
+        *i = unionBox(*i, *j);
+        boxes->erase(j);
+        again = true;
+        break;
       }
     }
   }
