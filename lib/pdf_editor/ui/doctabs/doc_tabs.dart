@@ -5,6 +5,7 @@
    workspace, like in the mockup.
    SPDX-License-Identifier: MIT. */
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
@@ -50,8 +51,23 @@ class DocTabs extends StatelessWidget {
       padding: const EdgeInsets.only(left: 6, right: 6),
       child: Row(
         children: [
-          for (var i = 0; i < docs.length; i++)
-            _dtab(p, t, docs[i], i == active, i),
+          /* lot 415: the strip SCROLLS instead of overflowing. A Row of
+             tabs wider than the window painted the yellow and black tape
+             of a RenderFlex overflow ("RIGHT OVERFLOWED BY 640 PIXELS")
+             over the workspace as soon as the sixth document opened, and
+             the tabs past the right edge could not be reached at all.
+             The row has no bound to respect here, the add button keeps
+             its seat on the right. */
+          Expanded(
+            child: _ScrollableTabs(
+              child: Row(
+                children: [
+                  for (var i = 0; i < docs.length; i++)
+                    _dtab(p, t, docs[i], i == active, i),
+                ],
+              ),
+            ),
+          ),
           _add(p, t),
         ],
       ),
@@ -183,6 +199,55 @@ class _DocTabState extends State<_DocTab> {
           ),
         ]),
           ),
+        ),
+      ),
+    );
+  }
+}
+/// lot 415: the scrolling seat of the tab strip. The wheel of a mouse
+/// has no horizontal axis, so its vertical delta walks the strip ( the
+/// tab rows of the browsers read it the same way ), and a drag of the
+/// mouse scrolls it too: a desktop window is not a touch screen.
+class _ScrollableTabs extends StatefulWidget {
+  const _ScrollableTabs({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ScrollableTabs> createState() => _ScrollableTabsState();
+}
+
+class _ScrollableTabsState extends State<_ScrollableTabs> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerSignal: (e) {
+        if (e is! PointerScrollEvent || !_scroll.hasClients) return;
+        final d = e.scrollDelta.dx != 0 ? e.scrollDelta.dx : e.scrollDelta.dy;
+        final max = _scroll.position.maxScrollExtent;
+        _scroll.jumpTo((_scroll.offset + d).clamp(0.0, max).toDouble());
+      },
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: const {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.trackpad,
+            PointerDeviceKind.stylus,
+          },
+        ),
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          child: widget.child,
         ),
       ),
     );

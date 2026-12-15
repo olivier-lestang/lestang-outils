@@ -711,6 +711,16 @@ Future<void> runPdfWorker(List<String> args) async {
       }
       final doc = docs[path];
       if (doc == null) return {'ok': false, 'error': 'not open'};
+      /* lot 415: the page of the protocol is 1..pageCount, the list
+         of pdfrx is 0..pageCount-1: a caller that slips a 0 used to
+         reach "doc.pages[-1]" and answer a stack trace where a
+         refusal belongs ( 55 of them in the log of the 15/12 ) */
+      if (page < 1 || page > doc.pages.length) {
+        return {
+          'ok': false,
+          'error': 'page $page outside 1..${doc.pages.length}',
+        };
+      }
       try {
         final p = doc.pages[page - 1];
         /* the rotation of the tile bakes into the pixels ( lot

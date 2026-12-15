@@ -76,10 +76,15 @@ void main() {
   });
 
   test('the prefetch walks the neighbours of the stage', () {
-    expect(prefetchNeighbours(0, 1), isEmpty);
-    expect(prefetchNeighbours(0, 5), [1]);
-    expect(prefetchNeighbours(4, 5), [3]);
+    /* lot 415: the pages are 1..pageCount. Page 0 used to cross the
+       channel ( the worker answered a RangeError on it ) and the
+       last page used to be excluded as if it were pageCount + 1. */
+    expect(prefetchNeighbours(1, 1), isEmpty);
+    expect(prefetchNeighbours(1, 5), [2]);
+    expect(prefetchNeighbours(1, 2), [2]);
+    expect(prefetchNeighbours(5, 5), [4]);
     expect(prefetchNeighbours(2, 5), [3, 1]);
+    expect(prefetchNeighbours(0, 5), isEmpty);
   });
 
   test('the idle sleep walks after the timeout alone ( lot 245 )', () {
