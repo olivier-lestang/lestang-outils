@@ -5,6 +5,7 @@
    of pdf_render_client.dart feeds the live state of its shards,
    the functions never touch a field of the client.
    Lot 231 adds the pages worth prefetching behind the stage.
+   Lot 418 adds the lazy flag of the shards behind ( able ).
    SPDX-License-Identifier: MIT. */
 
 /// The number of the shards of the pool ( lot 230 ). The front
@@ -26,23 +27,33 @@ int poolSizeFor(int cores) {
 /// even when it carries work, their latency reads the user before
 /// its count. The rail ( [pri] 2 ) walks the calmest shard that
 /// holds the document, the thumbnails render in parallel behind
-/// the stage. A dead shard and a shard without the document never
-/// serve. The answer is -1 when nothing is eligible: the caller
-/// keeps its front shard and lets its render fail, the retries of
-/// the tile road cover the gap of a respawn.
+/// the stage. A dead shard never serves, and a shard without the
+/// document serves when [able] says it can open that document on
+/// demand ( the lazy flag of the lot 418 ): the shard pays the open
+/// once, then it holds the document like the others. The answer is
+/// -1 when nothing is eligible: the caller keeps its front shard
+/// and lets its render fail, the retries of the tile road cover the
+/// gap of a respawn.
 int pickShard({
   required int front,
   required int pri,
   required List<bool> hasDoc,
   required List<bool> dead,
   required List<int> pending,
+  List<bool>? able,
 }) {
   var best = -1;
   var bestPending = 0;
   for (var i = 0;
       i < hasDoc.length && i < dead.length && i < pending.length;
       i++) {
-    if (dead[i] || !hasDoc[i]) continue;
+    if (dead[i]) continue;
+    /* lot 418: a live shard that does not hold the document yet may
+       open it on demand ( able ), it serves then like the one that
+       holds it */
+    final holds =
+        hasDoc[i] || (able != null && i < able.length && able[i]);
+    if (!holds) continue;
     if (pri <= 1 && i == front) return front;
     if (best < 0 || pending[i] < bestPending) {
       best = i;
