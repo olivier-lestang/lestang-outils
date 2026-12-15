@@ -3,7 +3,7 @@
    direct scan excludes 'N G R', and nothing resolved the reference ).
    The value is now read from the object the reference names, and the
    reference token becomes a DIRECT number of the SAME WIDTH after the
-   decryption ( '12 0 R' -> '64    ' ), so no offset of the header moves:
+   decryption ( '12 0 R' -> '48    ' ), so no offset of the header moves:
    the objects after the stream shift by the length delta only, and the
    fresh xref table stays right.
    The rules pinned here are the ones of the C++ smoke
@@ -82,7 +82,11 @@ void main() {
     /* the reference is gone, and the token kept its 6 characters: the
        four spared characters pad with spaces after the two digits */
     expect(out.contains('12 0 R'), isFalse);
-    expect(RegExp(r'/Length 64 {5}>>').hasMatch(out), isTrue);
+    final lt = out.indexOf('/Length ');
+    expect(lt, greaterThan(0));
+    /* the token keeps its 6 characters: the 48 clear bytes of the stream,
+       then the four spaces the reference left free */
+    expect(out.substring(lt + 8, lt + 14), '48    ');
     /* the object that held the value rides untouched, and the /Encrypt
        entry of the trailer is blanked outside the streams */
     expect(out.contains('12 0 obj\n80\nendobj'), isTrue);
@@ -124,7 +128,9 @@ void main() {
     expect(r.allStreamsClear, isTrue);
     final out = latin1.decode(r.bytes);
     expect(out.contains(_plainV3), isTrue);
-    expect(RegExp(r'/Length 64 {5}>>').hasMatch(out), isTrue);
+    final lt = out.indexOf('/Length ');
+    expect(lt, greaterThan(0));
+    expect(out.substring(lt + 8, lt + 14), '48    ');
   });
 
   test('lot 407: the public entry point answers what the twin answers', () {

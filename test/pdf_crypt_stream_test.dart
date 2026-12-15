@@ -293,7 +293,13 @@ void main() {
       expect(out.contains('/Encrypt'), isFalse);
     });
 
-    test('an indirect /Length gives the original bytes back, /Encrypt kept', () {
+    test('an indirect /Length is resolved, the reference becomes a number',
+        () {
+      /* lot 407: this test pinned the OLD rule ( 'the original bytes back,
+         /Encrypt kept' ). The audit listed the refusals that touch real
+         files and an indirect /Length was the first of them: the value is
+         now read from the object the reference names, and the 6 bytes of
+         the reference become a direct number of the SAME width. */
       final e = info(CryptScheme.aes256R6, 32);
       const head = '%PDF-1.7\n'
           '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
@@ -307,12 +313,19 @@ void main() {
         ...latin1.encode(tail),
       ]);
       final res = decryptPdfBytes(e, h(fkV3), pdf);
-      expect(res.allStreamsClear, isFalse);
-      /* all or nothing: the bytes come back untouched, /Encrypt stays */
-      expect(res.bytes.length, pdf.length);
+      expect(res.allStreamsClear, isTrue);
       final out = latin1.decode(res.bytes);
-      expect(out.contains('/Encrypt 9 0 R'), isTrue);
-      expect(out.contains('Hello PDF stream'), isFalse);
+      expect(out.contains('Hello PDF stream, this is a secret page content!'),
+          isTrue);
+      expect(out.contains('/Length 13 0 R'), isFalse);
+      final lt = out.indexOf('/Length ');
+      expect(lt, greaterThan(0));
+      /* '13 0 R' was 6 bytes and '48' keeps 6: the four spared characters
+         pad with spaces, the separator before >> is untouched */
+      expect(out.substring(lt + 8, lt + 14), '48    ');
+      /* the object that held the value is untouched, /Encrypt is blanked */
+      expect(out.contains('13 0 obj\n80\nendobj'), isTrue);
+      expect(out.contains('/Encrypt'), isFalse);
     });
 
     test('EncryptMetadata false: the metadata stream is copied verbatim', () {
