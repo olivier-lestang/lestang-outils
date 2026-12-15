@@ -428,24 +428,27 @@ jobs:
       - name: Compile and run the OCR core with MSVC
         shell: cmd
         run: |
+          echo ===== the OCR core and its smoke, cl /W4 >> native-msvc.txt
           cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
             native\pdf_ocr\pdf_ocr_native.cpp ^
-            native\pdf_ocr\pdf_ocr_smoke.cpp /Fe:pdfo_smoke.exe > native-msvc-ocr.txt 2>&1
+            native\pdf_ocr\pdf_ocr_smoke.cpp /Fe:pdfo_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
-          pdfo_smoke.exe >> native-msvc-ocr.txt 2>&1
+          pdfo_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
-          type native-msvc-ocr.txt
+          type native-msvc.txt
       - name: Prove the export table of the OCR core with dumpbin
         shell: cmd
         run: |
+          echo ===== the OCR core as a DLL, cl /LD >> native-msvc.txt
           cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
-            native\pdf_ocr\pdf_ocr_native.cpp /Fe:pdfo_check.dll > pdfo-export.txt 2>&1
+            native\pdf_ocr\pdf_ocr_native.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
-          dumpbin /exports pdfo_check.dll >> pdfo-export.txt 2>&1
+          echo ===== dumpbin /exports pdfo_check.dll >> native-msvc.txt
+          dumpbin /exports pdfo_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
-          type pdfo-export.txt
+          type native-msvc.txt
           for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb) do @(
-            findstr /C:"%%S" pdfo-export.txt > nul || (
+            findstr /C:"%%S" native-msvc.txt > nul || (
               echo ::error::the OCR core exports no %%S, DynamicLibrary.process() would answer null
               exit /b 1
             )
