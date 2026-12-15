@@ -32,6 +32,15 @@ set(CMAKE_SHARED_LINKER_FLAGS_PROFILE "${CMAKE_SHARED_LINKER_FLAGS_RELEASE}")
 set(CMAKE_C_FLAGS_PROFILE "${CMAKE_C_FLAGS_RELEASE}")
 set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 
+# lot 406: the C++ cores of native/ ( the crypt and the OCR ) are compiled
+# by this project with /W4 /WX, and the CI compiles them with -std=c++17:
+# without this line MSVC would keep its default ( C++14 ) and a C++17
+# construct would go green on the CI and break the Windows build of the
+# user. The two compilers now read the same standard.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
 

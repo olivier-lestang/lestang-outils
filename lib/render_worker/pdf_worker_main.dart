@@ -65,7 +65,8 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
         decryptPdfBytes,
         cryptDebugCompare,
         cryptDebugLog,
-        nativePdfFilePass;
+        nativePdfFilePass,
+        nativeCryptResolved;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
@@ -212,6 +213,11 @@ Future<void> runPdfWorker(List<String> args) async {
   }());
   cryptDebugCompare = cryptDebugBuild;
   cryptDebugLog = cryptDebugBuild ? wlog : null;
+  /* lot 406: the panel answers native ?? Dart, and a symbol that never
+     resolved is INVISIBLE: the app is slower and nobody knows why. One
+     line at start tells which core walks ( the same rule as the OCR
+     worker, whose refusal is loud ). */
+  wlog('crypt native: ${nativeCryptResolved()}');
   /* lot 206dixseptier: the init of pdfium rides the log too, a hang
      or a throw of the native loader reads here */
   await pdfrxFlutterInitialize();
