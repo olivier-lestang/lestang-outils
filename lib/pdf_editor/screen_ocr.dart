@@ -91,7 +91,12 @@ final jpeg = await client.renderJpeg(d.path, p, pxPerPt);
           }
           var peek = top.text;
           if (peek.length > 24) peek = peek.substring(0, 24);
-          pdfViewLog('v2 ocr page $p: ${words.length} words, score '
+          final joined = words.map((w) => w.text).join(' ').trim();
+          final tokens = joined.isEmpty
+              ? 0
+              : joined.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).length;
+          pdfViewLog('v2 ocr page $p: ${words.length} boxes, '
+              '$tokens words, score '
               'min ${low.toStringAsFixed(3)} '
               'mean ${(sum / words.length).toStringAsFixed(3)} '
               'max ${top.score.toStringAsFixed(3)}, best "$peek"');

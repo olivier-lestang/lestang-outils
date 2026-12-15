@@ -9,8 +9,8 @@
    never the problem, the detector never saw the rest of the page.
    This file pins the tiling with no compiler and no model: the
    constants, the rectangle preparation of the detector, the grid of the
-   seams, the single answer of a word caught twice, and the fact that
-   the whole page call still answers what it always did.
+   seams, and the fact that the whole page call still answers what it
+   always did. Which tile OWNS a word is the lot 425, its own file.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -48,16 +48,6 @@ void main() {
     expect(core, contains('if (size <= kDetMaxSide) return 1;'),
         reason: 'a page under the cap must stay one single tile, the path '
             'of the small images and of the smoke never moves');
-  });
-
-  test('a word caught by two tiles answers once ( lot 424 )', () {
-    expect(core,
-        contains('bool sameBox(const PdfoBox& a, const PdfoBox& b) {'),
-        reason: 'the dedupe of the seams is gone, the text layer carries '
-            'every word of a seam twice');
-    expect(core, contains('if (page.score > kept.score) kept = page;'),
-        reason: 'the sharper of the two answers of a seam is no longer '
-            'the one that stays');
   });
 
   test('the pipeline detects tile by tile and reads the page boxes', () {

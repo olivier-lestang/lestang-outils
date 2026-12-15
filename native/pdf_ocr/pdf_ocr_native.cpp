@@ -30,10 +30,20 @@ const int kDetMinSide = 3;
    under kDetMaxSide, so the model read the page at 134 dpi: the
    eight point lines stood ten pixels high and never answered a
    box. The tiles cut the page in pieces that each fit under the
-   cap, the seam both neighbours share keeps a word whole, and
-   the tolerance folds the two answers of a seam into one. */
+   cap, and the seam both neighbours share keeps a word whole. The
+   lot 425 gives every box ONE owner, the cell of its centre, see
+   tileCellStart below: the ten pixel tolerance of the lot 424 never
+   matched two answers of a wide line. */
 const int kTileOverlap = 96;
-const int kTileSamePx = 10;
+/* lot 425: the second guard of the seams. The ownership gives every
+   box one tile, but two boxes that straddle the same seam can land in
+   two cells with shifted centres; two boxes that cover half of each
+   other, or one that swallows the other at the same height, are the
+   same ink and answer once. Two words of a line never overlap, two
+   lines never either, so half of the area is a safe line. */
+const double kTileSameIou = 0.50;
+const double kTileSwallow = 0.75;
+const double kTileSameHeight = 1.4;
 const int kRecHeight = 48;
 const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
@@ -501,24 +511,73 @@ int tileLen(int start, int size) {
   return clampInt(kDetMaxSide, 1, size - start);
 }
 
-/* the same word caught by two tiles answers two boxes that agree
-   on their centre and their size within a few pixels: the sharper
-   score stays, the text layer never carries the word twice */
-bool sameBox(const PdfoBox& a, const PdfoBox& b) {
-  const int ax = a.x + a.w / 2;
-  const int ay = a.y + a.h / 2;
-  const int bx = b.x + b.w / 2;
-  const int by = b.y + b.h / 2;
-  const int tol = kTileSamePx;
-  return ax - bx <= tol && bx - ax <= tol && ay - by <= tol &&
-         by - ay <= tol && a.w - b.w <= tol && b.w - a.w <= tol &&
-         a.h - b.h <= tol && b.h - a.h <= tol;
+/* lot 425: the tiles OVERLAP by design ( 656 pixels on the width of
+   a 300 dpi A4, 598 on its height ), so the words sitting on a seam
+   answer in two or three tiles. The lot 424 tried to spot the twins
+   by their centre and their size within ten pixels: it never matched,
+   because two tiles disagree by tens of pixels on the ends of a wide
+   line while covering 95 % of the same ink, and the page came back
+   with the words of every seam twice ( the dialog of the 15/12 at
+   20h31 reads "RUE RUE ARMAND ARMA NUMES"; 190 boxes on the invoice
+   against 139 before the tiling, 348 on the contract against 228, and
+   348 is 1.53 times 228, which is the share of the page two tiles
+   cover at once ).
+   This fix does not guess: every axis SPLITS the page at the middle
+   of its seams, one cell per tile, half open intervals, the page
+   partitioned. A box belongs to the tile whose cell holds its centre,
+   so a word has exactly one owner and the text layer cannot carry it
+   twice, whatever the two tiles answered. Measured on a 2480 by 3507
+   page: two columns, one boundary at 1240; three rows, the boundaries
+   at 1269 and 2238. */
+int tileCellStart(int i, int n, int size) {
+  if (i <= 0) return 0;
+  const int seam =
+      tileStart(i - 1, n, size) + kDetMaxSide + tileStart(i, n, size);
+  return seam / 2;
+}
+
+int tileCellEnd(int i, int n, int size) {
+  if (i >= n - 1) return size;
+  const int seam =
+      tileStart(i, n, size) + kDetMaxSide + tileStart(i + 1, n, size);
+  return seam / 2;
+}
+
+/* the ink the two boxes share, in pixels of the page */
+long boxIntersection(const PdfoBox& a, const PdfoBox& b) {
+  const long ax2 = (long)a.x + a.w;
+  const long ay2 = (long)a.y + a.h;
+  const long bx2 = (long)b.x + b.w;
+  const long by2 = (long)b.y + b.h;
+  const long ix = (ax2 < bx2 ? ax2 : bx2) - (a.x > b.x ? a.x : b.x);
+  const long iy = (ay2 < by2 ? ay2 : by2) - (a.y > b.y ? a.y : b.y);
+  if (ix <= 0 || iy <= 0) return 0;
+  return ix * iy;
+}
+
+/* the same ink twice: half of the union, or the bigger box swallowing
+   the smaller one at the same height ( a line and one of its words ),
+   never two lines of different heights ( a box the detector merged
+   over two lines must not swallow the lines it covers ) */
+bool sameInk(const PdfoBox& a, const PdfoBox& b) {
+  const long inter = boxIntersection(a, b);
+  if (inter <= 0) return false;
+  const double sa = (double)a.w * a.h;
+  const double sb = (double)b.w * b.h;
+  const double uni = sa + sb - (double)inter;
+  if (uni > 0.0 && (double)inter / uni >= kTileSameIou) return true;
+  const double small = sa < sb ? sa : sb;
+  if (small <= 0.0) return false;
+  const double ratio =
+      a.h > b.h ? (double)a.h / b.h : (double)b.h / a.h;
+  return ratio <= kTileSameHeight && (double)inter / small >= kTileSwallow;
 }
 
 /* the detection of the whole page, tile by tile: every tile lands
    on the detector at its own resolution, its ratio brings the
    boxes back to the pixels of the page ( the space the crops and
-   the bands below have always walked ) */
+   the bands below have always walked ). Every box then goes to the
+   cell of its centre, one owner and never two ( lot 425 ) */
 int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
                void* detCtx, std::vector<PdfoBox>* boxes) {
   const int cols = tileCount(w);
@@ -556,6 +615,14 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
                                              boxNeed) != boxNeed) {
         return -2;
       }
+      /* lot 425: the cell of this tile, the half open rectangle the
+         page gives it; a word belongs to the tile whose cell holds
+         its centre, so a seam answers once whatever the two tiles
+         saw */
+      const int cellX0 = tileCellStart(tx, cols, w);
+      const int cellX1 = tileCellEnd(tx, cols, w);
+      const int cellY0 = tileCellStart(ty, rows, h);
+      const int cellY1 = tileCellEnd(ty, rows, h);
       for (const PdfoBox& b : tileBoxes) {
         PdfoBox page;
         page.x = dartRound(b.x / ratio) + x0;
@@ -564,17 +631,25 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
         page.h = dartRound(b.h / ratio);
         page.score = b.score;
         if (page.w <= 0 || page.h <= 0) continue;
-        bool seen = false;
+        const int cx = page.x + page.w / 2;
+        const int cy = page.y + page.h / 2;
+        if (cx < cellX0 || cx >= cellX1 || cy < cellY0 || cy >= cellY1) {
+          continue;
+        }
+        bool twin = false;
         for (PdfoBox& kept : *boxes) {
-          if (!sameBox(kept, page)) continue;
+          if (!sameInk(kept, page)) continue;
           if (page.score > kept.score) kept = page;
-          seen = true;
+          twin = true;
           break;
         }
-        if (!seen) boxes->push_back(page);
+        if (!twin) boxes->push_back(page);
       }
     }
   }
+  /* the tiles answer tile after tile, the text layer reads the page
+     top to bottom and left to right ( lot 425 ) */
+  sortReadingOrder(*boxes);
   return 0;
 }
 
