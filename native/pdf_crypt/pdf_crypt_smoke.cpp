@@ -600,7 +600,8 @@ void testObjStm() {
     padded.insert(padded.end(), pad, (uint8_t)pad);
     uint8_t objKey[32] = {0};
     size_t kl = 0;
-    if (pdfc_object_key(3, 16, fk, sizeof fk, stms[i].num, 0, objKey,
+    if (pdfc_object_key(3, 16, fk, sizeof fk, (int32_t)stms[i].num, 0,
+                         objKey,
                         sizeof objKey, &kl) != 0) {
       check(false, "objstm: pdfc_object_key returns 0");
       return;

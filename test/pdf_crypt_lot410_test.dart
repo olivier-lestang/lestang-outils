@@ -28,7 +28,7 @@ void main() {
   final header = File('native/pdf_crypt/pdf_crypt_native.h').readAsStringSync();
   final exported = RegExp(r'PDFC_EXPORT[^(]*\b(pdfc_\w+)\s*\(')
       .allMatches(header)
-      .map((final RegExpMatch m) => m.group(1)!)
+      .map((RegExpMatch m) => m.group(1)!)
       .toSet();
 
   test('the header still publishes the 21 exports of the core', () {
@@ -38,8 +38,7 @@ void main() {
   test('every export of the header resolves in the shared library', () {
     final lib = ffi.DynamicLibrary.open(path);
     for (final String name in exported) {
-      expect(() => lib.lookup<ffi.NativeFunction<ffi.Void>>(name),
-          returnsNormally,
+      expect(lib.providesSymbol(name), isTrue,
           reason: '$name: the header publishes it, the library does not');
     }
   });
@@ -50,7 +49,7 @@ void main() {
         .readAsStringSync();
     final looked = RegExp("'pdfc_[a-z0-9_]+'")
         .allMatches(src)
-        .map((final RegExpMatch m) => m.group(0)!.replaceAll("'", ""))
+        .map((RegExpMatch m) => m.group(0)!.replaceAll("'", ""))
         .toSet();
     expect(looked, isNotEmpty, reason: 'the binding resolves no symbol at all');
     for (final String name in looked) {
@@ -64,10 +63,10 @@ void main() {
     final nat = nativeCryptPrimitives();
     expect(nat, isNotNull, reason: 'the library loaded but no symbol resolved');
     final twin = CryptPrimitivesDart();
-    final data = List<int>.generate(200, (final int i) => (i * 7 + 3) & 0xff);
-    final key = List<int>.generate(16, (final int i) => i + 1);
-    final iv = List<int>.generate(16, (final int i) => 16 - i);
-    final block = List<int>.generate(32, (final int i) => (i * 11) & 0xff);
+    final data = List<int>.generate(200, (int i) => (i * 7 + 3) & 0xff);
+    final key = List<int>.generate(16, (int i) => i + 1);
+    final iv = List<int>.generate(16, (int i) => 16 - i);
+    final block = List<int>.generate(32, (int i) => (i * 11) & 0xff);
     final rc4Key = <int>[1, 2, 3, 4, 5];
     expect(nat!.md5(data), twin.md5(data));
     expect(nat.sha256(data), twin.sha256(data));
@@ -82,7 +81,7 @@ void main() {
     final nat = nativeCryptPrimitives()!;
     final digest = nat.md5('abc'.codeUnits);
     expect(digest.length, 16);
-    expect(digest.map((final int b) => b.toRadixString(16).padLeft(2, '0')).join(),
+    expect(digest.map((int b) => b.toRadixString(16).padLeft(2, '0')).join(),
         '900150983cd24fb0d6963f7d28e17f72');
   });
 }
