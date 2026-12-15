@@ -472,6 +472,62 @@ const SBoxes &sboxes() {
   return sb;
 }
 
+/* lot 413: the tables of the block cipher. A column of the state is
+   four lookups of 32 bits here, not four gfMul loops of eight rounds,
+   and a round of the key is one uint32. Algorithm 2.B encrypts
+   ( password || K || udata ) repeated 64 times, 64 times over, at
+   every password check: some twenty thousand blocks per check, and
+   the byte at a time mix of the lots 369-412 spent a second of the
+   debug build on that alone. The tables are built once, at the first
+   block. */
+struct AesTeTables {
+  uint32_t te[4][256];
+};
+
+AesTeTables buildAesTeTables() {
+  AesTeTables t;
+  const SBoxes &sb = buildSBoxes();
+  for (int i = 0; i < 256; i++) {
+    const uint8_t s = sb.s[i];
+    const uint32_t w = ((uint32_t)gfMul(s, 2) << 24) | ((uint32_t)s << 16) |
+                       ((uint32_t)s << 8) | (uint32_t)gfMul(s, 3);
+    t.te[0][i] = w;
+    t.te[1][i] = rotl32(w, 8);
+    t.te[2][i] = rotl32(w, 16);
+    t.te[3][i] = rotl32(w, 24);
+  }
+  return t;
+}
+
+const AesTeTables &teTables() {
+  static const AesTeTables t = buildAesTeTables();
+  return t;
+}
+
+/* lot 413: the factors of the inverse mix, one table each. Decryption
+   keeps its literal walk ( a stream is decrypted once, the check
+   encrypts twenty thousand blocks ) but its column mix stops paying
+   eight GF rounds per byte. */
+struct AesMulTables {
+  uint8_t m9[256], m11[256], m13[256], m14[256];
+};
+
+AesMulTables buildAesMulTables() {
+  AesMulTables m;
+  for (int i = 0; i < 256; i++) {
+    m.m9[i] = gfMul((uint8_t)i, 9);
+    m.m11[i] = gfMul((uint8_t)i, 11);
+    m.m13[i] = gfMul((uint8_t)i, 13);
+    m.m14[i] = gfMul((uint8_t)i, 14);
+  }
+  return m;
+}
+
+const AesMulTables &mulTables() {
+  static const AesMulTables m = buildAesMulTables();
+  return m;
+}
+
 const uint8_t kRcon[12] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20,
                            0x40, 0x80, 0x1B, 0x36, 0x6C, 0xD8};
 
@@ -529,43 +585,98 @@ void invShiftRows(uint8_t s[16]) {
     for (int c = 0; c < 4; c++) s[r + 4 * c] = t[r + 4 * ((c - r + 4) % 4)];
 }
 
-void mixColumns(uint8_t s[16]) {
-  for (int c = 0; c < 4; c++) {
-    const uint8_t a0 = s[0 + 4 * c], a1 = s[1 + 4 * c], a2 = s[2 + 4 * c],
-                  a3 = s[3 + 4 * c];
-    s[0 + 4 * c] = gfMul(a0, 2) ^ gfMul(a1, 3) ^ a2 ^ a3;
-    s[1 + 4 * c] = a0 ^ gfMul(a1, 2) ^ gfMul(a2, 3) ^ a3;
-    s[2 + 4 * c] = a0 ^ a1 ^ gfMul(a2, 2) ^ gfMul(a3, 3);
-    s[3 + 4 * c] = gfMul(a0, 3) ^ a1 ^ a2 ^ gfMul(a3, 2);
-  }
-}
-
+/* lot 413: the same mix, one lookup per factor ( see the tables above ). */
 void invMixColumns(uint8_t s[16]) {
+  const AesMulTables &m = mulTables();
   for (int c = 0; c < 4; c++) {
     const uint8_t a0 = s[0 + 4 * c], a1 = s[1 + 4 * c], a2 = s[2 + 4 * c],
                   a3 = s[3 + 4 * c];
-    s[0 + 4 * c] = gfMul(a0, 14) ^ gfMul(a1, 11) ^ gfMul(a2, 13) ^ gfMul(a3, 9);
-    s[1 + 4 * c] = gfMul(a0, 9) ^ gfMul(a1, 14) ^ gfMul(a2, 11) ^ gfMul(a3, 13);
-    s[2 + 4 * c] = gfMul(a0, 13) ^ gfMul(a1, 9) ^ gfMul(a2, 14) ^ gfMul(a3, 11);
-    s[3 + 4 * c] = gfMul(a0, 11) ^ gfMul(a1, 13) ^ gfMul(a2, 9) ^ gfMul(a3, 14);
+    s[0 + 4 * c] = m.m14[a0] ^ m.m11[a1] ^ m.m13[a2] ^ m.m9[a3];
+    s[1 + 4 * c] = m.m9[a0] ^ m.m14[a1] ^ m.m11[a2] ^ m.m13[a3];
+    s[2 + 4 * c] = m.m13[a0] ^ m.m9[a1] ^ m.m14[a2] ^ m.m11[a3];
+    s[3 + 4 * c] = m.m11[a0] ^ m.m13[a1] ^ m.m9[a2] ^ m.m14[a3];
   }
 }
 
+/* lot 413: the word [i] of the expanded key, the order addRoundKey
+   reads: the bytes w[i][0..3] are the column, most significant first. */
+uint32_t rkWord(const AesKey &ak, int i) {
+  return ((uint32_t)ak.w[i][0] << 24) | ((uint32_t)ak.w[i][1] << 16) |
+         ((uint32_t)ak.w[i][2] << 8) | (uint32_t)ak.w[i][3];
+}
+
+/* lot 413: a round is four lookups, the last round the S-box alone. */
 void aesEncryptBlock(const AesKey &ak, const uint8_t in[16], uint8_t out[16]) {
+  const AesTeTables &t = teTables();
   const SBoxes &sb = sboxes();
-  uint8_t s[16];
-  memcpy(s, in, 16);
-  addRoundKey(s, ak, 0);
+  uint32_t s0 = ((uint32_t)in[0] << 24) | ((uint32_t)in[1] << 16) |
+                ((uint32_t)in[2] << 8) | (uint32_t)in[3];
+  uint32_t s1 = ((uint32_t)in[4] << 24) | ((uint32_t)in[5] << 16) |
+                ((uint32_t)in[6] << 8) | (uint32_t)in[7];
+  uint32_t s2 = ((uint32_t)in[8] << 24) | ((uint32_t)in[9] << 16) |
+                ((uint32_t)in[10] << 8) | (uint32_t)in[11];
+  uint32_t s3 = ((uint32_t)in[12] << 24) | ((uint32_t)in[13] << 16) |
+                ((uint32_t)in[14] << 8) | (uint32_t)in[15];
+  s0 ^= rkWord(ak, 0);
+  s1 ^= rkWord(ak, 1);
+  s2 ^= rkWord(ak, 2);
+  s3 ^= rkWord(ak, 3);
   for (int rnd = 1; rnd < ak.rounds; rnd++) {
-    subBytes(s, sb.s);
-    shiftRows(s);
-    mixColumns(s);
-    addRoundKey(s, ak, rnd);
+    const int r = rnd * 4;
+    const uint32_t t0 = t.te[0][s0 >> 24] ^ t.te[1][(s1 >> 16) & 0xFF] ^
+                        t.te[2][(s2 >> 8) & 0xFF] ^ t.te[3][s3 & 0xFF] ^
+                        rkWord(ak, r);
+    const uint32_t t1 = t.te[0][s1 >> 24] ^ t.te[1][(s2 >> 16) & 0xFF] ^
+                        t.te[2][(s3 >> 8) & 0xFF] ^ t.te[3][s0 & 0xFF] ^
+                        rkWord(ak, r + 1);
+    const uint32_t t2 = t.te[0][s2 >> 24] ^ t.te[1][(s3 >> 16) & 0xFF] ^
+                        t.te[2][(s0 >> 8) & 0xFF] ^ t.te[3][s1 & 0xFF] ^
+                        rkWord(ak, r + 2);
+    const uint32_t t3 = t.te[0][s3 >> 24] ^ t.te[1][(s0 >> 16) & 0xFF] ^
+                        t.te[2][(s1 >> 8) & 0xFF] ^ t.te[3][s2 & 0xFF] ^
+                        rkWord(ak, r + 3);
+    s0 = t0;
+    s1 = t1;
+    s2 = t2;
+    s3 = t3;
   }
-  subBytes(s, sb.s);
-  shiftRows(s);
-  addRoundKey(s, ak, ak.rounds);
-  memcpy(out, s, 16);
+  const int last = ak.rounds * 4;
+  const uint32_t y0 = ((uint32_t)sb.s[s0 >> 24] << 24) |
+                      ((uint32_t)sb.s[(s1 >> 16) & 0xFF] << 16) |
+                      ((uint32_t)sb.s[(s2 >> 8) & 0xFF] << 8) |
+                      (uint32_t)sb.s[s3 & 0xFF];
+  const uint32_t y1 = ((uint32_t)sb.s[s1 >> 24] << 24) |
+                      ((uint32_t)sb.s[(s2 >> 16) & 0xFF] << 16) |
+                      ((uint32_t)sb.s[(s3 >> 8) & 0xFF] << 8) |
+                      (uint32_t)sb.s[s0 & 0xFF];
+  const uint32_t y2 = ((uint32_t)sb.s[s2 >> 24] << 24) |
+                      ((uint32_t)sb.s[(s3 >> 16) & 0xFF] << 16) |
+                      ((uint32_t)sb.s[(s0 >> 8) & 0xFF] << 8) |
+                      (uint32_t)sb.s[s1 & 0xFF];
+  const uint32_t y3 = ((uint32_t)sb.s[s3 >> 24] << 24) |
+                      ((uint32_t)sb.s[(s0 >> 16) & 0xFF] << 16) |
+                      ((uint32_t)sb.s[(s1 >> 8) & 0xFF] << 8) |
+                      (uint32_t)sb.s[s2 & 0xFF];
+  const uint32_t o0 = y0 ^ rkWord(ak, last);
+  const uint32_t o1 = y1 ^ rkWord(ak, last + 1);
+  const uint32_t o2 = y2 ^ rkWord(ak, last + 2);
+  const uint32_t o3 = y3 ^ rkWord(ak, last + 3);
+  out[0] = (uint8_t)(o0 >> 24);
+  out[1] = (uint8_t)(o0 >> 16);
+  out[2] = (uint8_t)(o0 >> 8);
+  out[3] = (uint8_t)o0;
+  out[4] = (uint8_t)(o1 >> 24);
+  out[5] = (uint8_t)(o1 >> 16);
+  out[6] = (uint8_t)(o1 >> 8);
+  out[7] = (uint8_t)o1;
+  out[8] = (uint8_t)(o2 >> 24);
+  out[9] = (uint8_t)(o2 >> 16);
+  out[10] = (uint8_t)(o2 >> 8);
+  out[11] = (uint8_t)o2;
+  out[12] = (uint8_t)(o3 >> 24);
+  out[13] = (uint8_t)(o3 >> 16);
+  out[14] = (uint8_t)(o3 >> 8);
+  out[15] = (uint8_t)o3;
 }
 
 void aesDecryptBlock(const AesKey &ak, const uint8_t in[16], uint8_t out[16]) {
