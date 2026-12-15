@@ -595,9 +595,12 @@ void main() {
     expect(status.dx, lessThan(wheel.dx));
     /* the time sits at the left of the lock, on that same row ( the
        baseline box of the name and the time is a hair off the centre
-       of the buttons, two pixels of slack ) */
-    expect(tester.getCenter(find.text('15/12/2026 09:40')).dy,
-        closeTo(lock.dy, 2));
+       of the buttons, two pixels of slack; the date read is the one
+       of the root, the composer stamps its own clock ) */
+    final date = pdfThreadDateLabel(s.threads.single.root.created);
+    final time = tester.getCenter(find.text(date));
+    expect(time.dy, closeTo(lock.dy, 2));
+    expect(time.dx, lessThan(lock.dx));
   });
 
   testWidgets('the wheel walks the message and its replies away',
