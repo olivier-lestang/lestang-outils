@@ -13,7 +13,7 @@ on:
   push:
     # the working branches of the lots 287-291 and 311-385
     # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream]
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi]
   pull_request:
     branches: [main]
 
@@ -76,6 +76,18 @@ jobs:
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
       - run: |
+          # lot 410: the core as a SHARED library, so the Dart typedefs of
+          # crypt_primitives_native.dart meet the real symbols on the runner
+          # ( the app links the core into its executable, where no test can
+          # reach it ). Every test that used to bail out on the runner (
+          # nativeObjectKey() == null ) now runs natively.
+          g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            -o "$RUNNER_TEMP/libpdfc.so" || {
+            echo "::error::le noyau natif refuse de se construire en librairie partagee"
+            exit 1
+          }
+          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
           flutter test -r expanded > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -200,7 +212,7 @@ jobs:
       - name: Install the Windows cross compiler
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++-mingw-w64-x86-64
+          sudo apt-get install -y g++-mingw-w64-x86-64 g++-mingw-w64-i686
       - name: Compile and run the native crypt core
         run: |
           # the run of the shell stops on a false command, the pattern
@@ -233,6 +245,34 @@ jobs:
             x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
               -c native/pdf_crypt/pdf_crypt_native.cpp \
               -o pdfc_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 410: the same core under ASAN and UBSAN. The buffer walks
+          # of the decryption and the object table read offsets a parser
+          # derives from the file: a red sanitizer is a real overflow, not
+          # a warning. Leaks answer too ( the smoke frees every answer ).
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra \
+              native/pdf_crypt/pdf_crypt_native.cpp \
+              native/pdf_crypt/pdf_crypt_smoke.cpp \
+              -o pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              ./pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 410: the 32 bit ABI never saw a compiler here ( armv7 of
+          # Android, i686 ): size_t and long are half the width there, and
+          # a pointer cast that only compiles in 64 bits reddens this line
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_crypt/pdf_crypt_native.cpp \
+              -o pdfc_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_native.cpp \
+              -o pdfo_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
             x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
@@ -309,3 +349,62 @@ jobs:
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-native
+
+  # lot 410: the half _WIN32 was COMPILED by mingw on Linux and RUN by
+  # nobody. This job builds the same core with MSVC, the compiler the
+  # runner of Windows really uses, with /W4 /WX ( the warnings mingw never
+  # shows ) and RUNS its smoke on a real Windows kernel: the UTF-16 paths,
+  # the CreateFileW and the ReplaceFile of the clear copy answer there.
+  native-msvc:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Compile and run the crypt core with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
+            native\pdf_crypt\pdf_crypt_native.cpp ^
+            native\pdf_crypt\pdf_crypt_smoke.cpp /Fe:pdfc_smoke.exe > native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfc_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+      - name: Publish the tail of the smoke
+        if: always()
+        shell: bash
+        run: |
+          tail -40 native-msvc.txt 2>/dev/null || true
+          grep -E "error|warning|NOT OK" native-msvc.txt 2>/dev/null | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
+          {
+            echo "## native-msvc"
+            echo "```"
+            tail -60 native-msvc.txt 2>/dev/null || true
+            echo "```"
+          } >> "$GITHUB_STEP_SUMMARY" || true
+      # lot 410: the diagnosis of a red MSVC run rides a branch of its own,
+      # like the other jobs: nobody reads the log of a run from a phone
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== native-msvc.txt"
+            tail -120 native-msvc.txt 2>/dev/null || true
+          } > ci-tail-msvc.txt || true
+          d=$(mktemp -d)
+          cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail-msvc.txt
+          git commit -q -m "msvc tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci-log-msvc

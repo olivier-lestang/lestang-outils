@@ -21,7 +21,8 @@ import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart' show rc4;
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart'
     show cryptPrimitives;
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart'
-    show nativeDecryptStream, nativeDecryptStreamAuto, nativeObjectKey;
+    show cryptCoreLibrary, nativeDecryptStream, nativeDecryptStreamAuto,
+    nativeObjectKey;
 
 /* int pdfc_rc4(key, keylen, in, n, out) */
 typedef _Rc4C = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
@@ -160,7 +161,7 @@ void main() {
         isNull,
         reason: 'pdfc_decrypt_stream_auto with fkLen 0 must answer -1');
     /* the raw export itself: pdfc_rc4(keylen=0) -> -1 and the process lives */
-    final lib = ffi.DynamicLibrary.process();
+    final lib = cryptCoreLibrary();
     final rc4c = lib.lookupFunction<_Rc4C, _Rc4D>('pdfc_rc4');
     final keyP = malloc<ffi.Uint8>(1);
     final inP = malloc<ffi.Uint8>(3);
@@ -258,7 +259,7 @@ void main() {
 
   test('a key length above 16 answers -1 natively, ki[16] never overflows (lot 378)', () {
     if (nativeObjectKey() == null) return; /* the CI runner has no native symbols */
-    final lib = ffi.DynamicLibrary.process();
+    final lib = cryptCoreLibrary();
     final u2a = lib.lookupFunction<_U2aC, _U2aD>('pdfc_u_2a');
     final decO = lib.lookupFunction<_DecOC, _DecOD>('pdfc_decrypt_o');
     final pwP = malloc<ffi.Uint8>(32);
@@ -284,7 +285,7 @@ void main() {
 
   test('lot 379: keyLen above 32 answers -1, a 200-byte password hashes as its head', () {
     if (nativeObjectKey() == null) return; /* the CI runner has no native symbols */
-    final lib = ffi.DynamicLibrary.process();
+    final lib = cryptCoreLibrary();
     final dec =
         lib.lookupFunction<_DecStreamC, _DecStreamD>('pdfc_decrypt_stream');
     final h2b = lib.lookupFunction<_Hash2bC, _Hash2bD>('pdfc_hash_2b');
