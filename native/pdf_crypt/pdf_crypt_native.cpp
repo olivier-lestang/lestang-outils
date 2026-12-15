@@ -14,6 +14,12 @@
    buffers where the bytes export held four, and Dart holds none. The
    paths are UTF-8; Windows converts them to UTF-16 and opens them through
    CreateFileW with the long path prefix.
+   Lot 407: an INDIRECT /Length ( '/Length 12 0 R', legal ) is resolved
+   by reading the integer object it names, in the stream regions as well
+   as in the walk, and the reference token becomes a DIRECT number of the
+   same width after the decryption ( the digits pad with spaces ), so no
+   offset of the header moves; a file whose reference cannot be resolved
+   keeps the old veto, all or nothing.
    Lot 404: the /Metadata stream of an /EncryptMetadata false file is
    named by the PAIR /Type /Metadata of its own header, not by the bare
    substring '/Metadata' ( a '/Producer (/Metadata de test)' made the
@@ -971,6 +977,79 @@ static bool pdfcHeaderIsMetadata(const std::string &raw, size_t from,
   return false;
 }
 
+/* lot 407: an INDIRECT /Length ( '/Length 12 0 R' ) is legal, and the
+   walk used to veto the WHOLE file on it ( no direct /Length in the
+   header meant allClear = false, the reader fell back on the password ).
+   Real producers write it, and the value is two steps away: this helper
+   reads the LAST reference of the window, [refStart] and [refEnd] being
+   the exact bytes of the target token ( '12 0 R' ). */
+static bool pdfcIndirectRefIn(const std::string &raw, size_t from, size_t to,
+                              size_t *refStart, size_t *refEnd, long long *num,
+                              long long *gen) {
+  size_t p = from;
+  bool found = false;
+  while (p < to) {
+    const size_t hit = raw.find("/Length", p);
+    if (hit == std::string::npos || hit + 7 > to) break;
+    if (pdfcNameEndsIn(raw, to, hit + 7)) {
+      size_t q = hit + 7;
+      while (q < to && pdfcIsWs((uint8_t)raw[q])) q++;
+      const size_t d1 = q;
+      while (q < to && pdfcIsDig((uint8_t)raw[q])) q++;
+      if (q > d1) {
+        size_t r = q;
+        while (r < to && pdfcIsWs((uint8_t)raw[r])) r++;
+        const size_t d2 = r;
+        while (r < to && pdfcIsDig((uint8_t)raw[r])) r++;
+        if (r > d2) {
+          size_t r3 = r;
+          while (r3 < to && pdfcIsWs((uint8_t)raw[r3])) r3++;
+          if (r3 < to && (raw[r3] == 'R' || raw[r3] == 'r')) {
+            found = true;
+            *refStart = d1;
+            *refEnd = r3 + 1;
+            *num = pdfcAtollRange(raw, d1, q - d1);
+            *gen = pdfcAtollRange(raw, d2, r - d2);
+          }
+        }
+      }
+    }
+    p = hit + 7;
+  }
+  return found;
+}
+
+/* The integer of the object [num] [gen] ( '/Length 12 0 R' ->
+   '12 0 obj 96 endobj' ). The LAST header wins, like the fresh table
+   ( an incremental update may override the length ). */
+static bool pdfcIndirectLengthValue(const std::string &raw, long long num,
+                                    long long gen, size_t *out) {
+  if (num < 0) return false;
+  size_t p = 0;
+  bool found = false;
+  size_t value = 0;
+  while (true) {
+    const size_t i = raw.find("obj", p);
+    if (i == std::string::npos) break;
+    p = i + 3;
+    PdfcObjHeader h;
+    if (!pdfcMatchObjHeader(raw, i, raw.size(), &h)) continue;
+    if (h.num != num || h.gen != gen) continue;
+    size_t q = i + 3;
+    while (q < raw.size() && pdfcIsWs((uint8_t)raw[q])) q++;
+    const size_t de = q;
+    while (q < raw.size() && pdfcIsDig((uint8_t)raw[q])) q++;
+    if (q == de) continue;
+    const long long v = pdfcAtollRange(raw, de, q - de);
+    if (v < 0) continue;
+    found = true;
+    value = (size_t)v;
+  }
+  if (!found) return false;
+  *out = value;
+  return true;
+}
+
 /* lot 372: the position of the LAST direct /Length of [win] ( the
    same rule pdfcLastDirectLength applies to the value ), npos when
    none. The rewrite of the decrypted stream must hit THIS entry,
@@ -1305,6 +1384,21 @@ static void pdfcStreamRegions(
     size_t ws = pdfcObjectStart(raw, k);
     /* lot 404: the header is read IN PLACE, no substr per stream */
     PdfcLen lm = pdfcLastDirectLengthIn(raw, ws, k, raw.size() - a);
+    /* lot 407: an indirect /Length is resolved here too ( the value of the
+       object it names ), a binary stream must not make the region scan
+       read its own 'endstream' bytes */
+    if (!lm.found) {
+      long long rn = 0, rg = 0;
+      size_t rs = 0, re = 0;
+      if (pdfcIndirectRefIn(raw, ws, k, &rs, &re, &rn, &rg)) {
+        size_t v = 0;
+        if (pdfcIndirectLengthValue(raw, rn, rg, &v) && v <= raw.size() - a) {
+          lm.found = true;
+          lm.value = v;
+          lm.digits = 0;
+        }
+      }
+    }
     size_t contentEnd;
     if (lm.found) {
       /* lot 382: lm.value is bounded by raw.size() - a, the sum cannot
@@ -1793,6 +1887,25 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
     /* lot 404: the header is read IN PLACE ( the /Length scan and the
        /Type /Metadata test ), the substr of the window is gone */
     PdfcLen lm = pdfcLastDirectLengthIn(raw, ws, k, raw.size() - a);
+    /* lot 407: an INDIRECT /Length ( '/Length 12 0 R' ) is legal. The walk
+       used to veto the whole file on it. The value is resolved here ( the
+       object it names ), and the reference token is rewritten as a direct
+       number of the SAME width after the decryption, so no offset moves. */
+    bool indirectLen = false;
+    size_t refStart = 0;
+    size_t refEnd = 0;
+    if (!lm.found) {
+      long long rn = 0, rg = 0;
+      if (pdfcIndirectRefIn(raw, ws, k, &refStart, &refEnd, &rn, &rg)) {
+        size_t v = 0;
+        if (pdfcIndirectLengthValue(raw, rn, rg, &v) && v <= raw.size() - a) {
+          lm.found = true;
+          lm.value = v;
+          lm.digits = 0;
+          indirectLen = true;
+        }
+      }
+    }
     bool isMeta = !encryptMetadata && pdfcHeaderIsMetadata(raw, ws, k);
     size_t contentEnd = 0;
     bool lenUsable = false;
@@ -1887,6 +2000,23 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
       long long headerDelta = 0;
       int ldigits = 0;
       size_t hp = pdfcLastDirectLengthPos(header, &ldigits);
+      if (hp == std::string::npos && indirectLen && refEnd > refStart &&
+          refEnd <= pos + header.size() && refStart >= pos) {
+        /* lot 407: the reference becomes a DIRECT number padded with
+           spaces to the exact width of the token ( '12 0 R' -> '64    ' ),
+           so the header keeps its size and the offsets after it stay what
+           the content moved. A value with more digits than the token had
+           room for cannot be written without moving everything: the pass
+           vetoes itself, all or nothing. */
+        const size_t room = refEnd - refStart;
+        if (newLen.size() <= room) {
+          std::string repl = newLen;
+          repl.append(room - repl.size(), ' ');
+          header.replace(refStart - pos, room, repl);
+        } else {
+          allClear = false;
+        }
+      }
       if (hp != std::string::npos) {
         size_t q = hp + 7;
         while (q < header.size() && pdfcIsWs((uint8_t)header[q])) q++;
