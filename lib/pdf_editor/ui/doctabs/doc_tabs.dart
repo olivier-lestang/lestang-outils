@@ -58,7 +58,13 @@ class DocTabs extends StatelessWidget {
              the tabs past the right edge could not be reached at all.
              The row has no bound to respect here, the add button keeps
              its seat on the right. */
-          Expanded(
+          /* lot 416: a LOOSE Flexible, not an Expanded: while the tabs
+             fit, the strip keeps its own width and the + sits right
+             after the LAST tab, where Olivier wants it; when they do
+             not, the strip shrinks to the room left and the + stays
+             against the right edge of the window instead of leaving the
+             frame behind the tabs. */
+          Flexible(
             child: _ScrollableTabs(
               child: Row(
                 children: [

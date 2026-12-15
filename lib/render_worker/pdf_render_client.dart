@@ -72,6 +72,7 @@ import 'pdf_tile_cache.dart';
 import 'pdf_worker_protocol.dart';
 import 'render_stats.dart';
 import 'respawn_policy.dart';
+import 'sandbox_sweep.dart';
 
 import 'worker_timeouts.dart';
 
@@ -167,6 +168,9 @@ class _PdfWorkerShard {
   final String token;
   int _id = 0;
   int _copyId = 0;
+  /* lot 416: the last heartbeat of the sandbox, refreshed by the
+     watchdog once a minute ( the sweep of a later pool reads it ) */
+  DateTime _aliveAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _timer;
   Timer? _watchdog;
 
@@ -255,6 +259,9 @@ class _PdfWorkerShard {
     final basePath = container ?? Directory.systemTemp.path;
     final workDir = await Directory(basePath).createTemp('lestang-render-');
     renderDebugLog('client start: workDir=${workDir.path}');
+  /* lot 416: the stamp of a live run, read by the sweep of the next
+     pool: a folder without a fresh one belongs to a run that died */
+  markSandboxAlive(workDir.path);
     final token = newSessionToken();
     /* lot 191: the working folder is locked to the current user,
        SYSTEM and Administrators before the child starts, a low
@@ -517,6 +524,15 @@ class _PdfWorkerShard {
   /// container must stay low. A violation kills it, fails the
   /// pending calls and wakes onViolation.
   Future<void> _checkConfined() async {
+    /* lot 416: the heartbeat. The watchdog already walks every three
+       seconds ( thirty when the shard sleeps ), the stamp answers to
+       the minute alone: a folder idle for half an hour still reads
+       alive to the sweep of a pool that starts after it */
+    final beat = DateTime.now();
+    if (beat.difference(_aliveAt) >= const Duration(minutes: 1)) {
+      _aliveAt = beat;
+      markSandboxAlive(workDir);
+    }
     final pid = process.pid;
     if (pid == null) return; /* spawned through Process.start */
     final r = await checkSpawnedConfined(pid);
@@ -1144,6 +1160,17 @@ class PdfRenderClient {
     for (var i = 0; i < shards.length; i++) {
       client._wire(shards[i], i);
     }
+    /* lot 416: the folders of the runs that died are swept once, at the
+       start of the pool, in the background: a killed run left its folder
+       and the CLEAR copies of the documents of that run inside it ( the
+       measurement of the 15/12: 181 folders, 460 copies, 5.8 GB ). The
+       folders of the shards that just started are never touched, and a
+       folder with a fresh stamp is a live run of another window. */
+    unawaited(sweepDeadSandboxDirs(
+      basePath: Directory(shards.first.workDir).parent.path,
+      keep: {for (final s in shards) s.workDir},
+      log: renderDebugLog,
+    ));
     renderDebugLog('pool start: ${shards.length} shard(s) for '
         '${Platform.numberOfProcessors} cores');
     renderDebugLog('machine profile: tier=$tier '
