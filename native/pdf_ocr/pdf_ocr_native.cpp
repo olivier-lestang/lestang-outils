@@ -30,7 +30,9 @@ const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
 const int kRecInkThreshold = 160;
 const double kRecChunkRatio = 5.5;
-/* the ImageNet statistics, the BGR order of the DecodeImage */
+/* the ImageNet statistics of the DETECTION head, the BGR order of
+   the DecodeImage; the recognition head walks its own -1..1 scale
+   ( normalizeRecPixel, lot 423 ) */
 const double kMean[3] = {0.485, 0.456, 0.406};
 const double kStd[3] = {0.229, 0.224, 0.225};
 
@@ -128,13 +130,32 @@ void sampleBilinear(const unsigned char* rgb, int w, int h,
   b = p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11;
 }
 
-/* The normalization of one pixel, channel first, the BGR order
-   of the DecodeImage of the yml configs. */
+/* The normalization of one pixel of the DETECTION input, channel
+   first, the BGR order of the DecodeImage of the det yml: its
+   NormalizeImage carries mean 0.485 / 0.456 / 0.406 and std
+   0.229 / 0.224 / 0.225, scale 1/255. */
 void normalizePixel(double r, double g, double b,
                     float* out, size_t plane, size_t i) {
   out[i] = (float)((b / 255.0 - kMean[0]) / kStd[0]);
   out[plane + i] = (float)((g / 255.0 - kMean[1]) / kStd[1]);
   out[2 * plane + i] = (float)((r / 255.0 - kMean[2]) / kStd[2]);
+}
+
+/* The normalization of one pixel of the RECOGNITION frame ( lot
+   423 ). The two models never share their scaling: the det yml
+   carries a NormalizeImage, the rec yml carries a RecResizeImg
+   ALONE, and the resize_norm_img of Paddle walks
+   ( v / 255 - 0.5 ) / 0.5 there, the -1..1 scale of the training
+   of the head, NOT the ImageNet statistics. The old shared
+   normalization read every glyph through a doubled contrast: the
+   head stayed right on the clean words and slipped on the close
+   ones ( "8,33" read "3L0R" ), at a confidence the wrong scale
+   made MORE certain, not less. */
+void normalizeRecPixel(double r, double g, double b,
+                       float* out, size_t plane, size_t i) {
+  out[i] = (float)(b / 127.5 - 1.0);
+  out[plane + i] = (float)(g / 127.5 - 1.0);
+  out[2 * plane + i] = (float)(r / 127.5 - 1.0);
 }
 
 /* Expands the box by unclipRatio * area / perimeter, the
@@ -196,11 +217,11 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
 
 }  // namespace
 
-int pdfo_dict_size(const char* yml) {
+PDFO_EXPORT int pdfo_dict_size(const char* yml) {
   return (int)parseDict(yml).size();
 }
 
-int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
+PDFO_EXPORT int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
   if (!yml || i < 0) return -2;
   const std::vector<std::string> dict = parseDict(yml);
   if (i >= (int)dict.size()) return -2;
@@ -212,7 +233,7 @@ int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
   return (int)e.size();
 }
 
-int pdfo_ctc_decode(const int* idx, int n, const char* yml,
+PDFO_EXPORT int pdfo_ctc_decode(const int* idx, int n, const char* yml,
                     char* out, int cap) {
   if (!idx || n < 0 || !yml) return -2;
   const std::vector<std::string> dict = loadRecDict(yml);
@@ -234,7 +255,7 @@ int pdfo_ctc_decode(const int* idx, int n, const char* yml,
   return (int)buf.size();
 }
 
-double pdfo_step_confidence(const float* row, int classes) {
+PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes) {
   if (!row || classes <= 0) return 0.0;
   double maxV = row[0];
   double sum = 0.0;
@@ -255,7 +276,7 @@ double pdfo_step_confidence(const float* row, int classes) {
   return 1.0 / esum;
 }
 
-int pdfo_boxes_from_map(const float* map, int mw, int mh,
+PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
                         PdfoBox* out, int cap) {
   if (!map || mw <= 0 || mh <= 0) return -2;
   std::vector<char> seen((size_t)mw * mh, 0);
@@ -322,7 +343,7 @@ int pdfo_boxes_from_map(const float* map, int mw, int mh,
   return (int)boxes.size();
 }
 
-int pdfo_split_band(const unsigned char* rgb, int w, int h,
+PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
                     int cx, int cy, int cw, int ch,
                     PdfoBox* segs, int cap) {
   if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
@@ -406,7 +427,7 @@ int pdfo_split_band(const unsigned char* rgb, int w, int h,
   return (int)chunks.size();
 }
 
-int pdfo_prep_det(const unsigned char* rgb, int w, int h,
+PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
                   float* out, int cap, int* pw, int* ph, double* ratio) {
   if (!rgb || w <= 0 || h <= 0) return -2;
   /* the DetResizeForTest never grows a page ( the lot 398 ) */
@@ -437,7 +458,7 @@ int pdfo_prep_det(const unsigned char* rgb, int w, int h,
   return need;
 }
 
-int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
+PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
                   int cx, int cy, int cw, int ch,
                   float* out, int cap, int* recW) {
   if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
@@ -464,13 +485,14 @@ int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
                        y0 + (y + 0.5) * (double)h0 / kRecHeight - 0.5,
                        rr, gg, bb);
       }
-      normalizePixel(rr, gg, bb, out, plane, (size_t)y * kRecMaxWidth + x);
+      normalizeRecPixel(rr, gg, bb, out, plane,
+                        (size_t)y * kRecMaxWidth + x);
     }
   }
   return need;
 }
 
-int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
+PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                        const char* yml,
                        PdfoDetFn det, void* detCtx,
                        PdfoRecFn rec, void* recCtx,
@@ -593,8 +615,14 @@ int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
         sum += pdfo_step_confidence(&logits[(size_t)st * classes], classes);
       }
       PdfoWord wordOut;
-      wordOut.x = px + (seg.x - cx);
-      wordOut.y = py + (seg.y - cy);
+      /* lot 421: the segments already carry ABSOLUTE page
+         coordinates ( pdfo_split_band adds the clamped x0 / y0 of
+         its crop ), the old `px + ( seg.x - cx )` added the crop
+         offset a SECOND time and slid every word of a box that
+         hugs the left or the top edge to the left or up ( px < 0
+         clamps cx to 0, the difference is then negative ) */
+      wordOut.x = seg.x;
+      wordOut.y = seg.y;
       wordOut.w = seg.w;
       wordOut.h = seg.h;
       wordOut.score = sum / steps;

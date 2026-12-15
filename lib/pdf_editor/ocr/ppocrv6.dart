@@ -78,8 +78,21 @@ const ppocrv6RecInkThreshold = 160;
 /// multi-word shape of the training snippets.
 const ppocrv6RecChunkRatio = 5.5;
 
-/// The ImageNet statistics both models expect, applied in the
-/// BGR order of the DecodeImage of the yml configs ( the first
-/// channel reads the blue plane ).
+/// The ImageNet statistics of the DETECTION head, applied in the
+/// BGR order of the DecodeImage of its yml ( the first channel
+/// reads the blue plane, the NormalizeImage of the det config ).
+///
+/// Lot 423: the RECOGNITION head never walks these. Its yml
+/// carries a `RecResizeImg` alone, and Paddle's `resize_norm_img`
+/// scales `( v / 255 - 0.5 ) / 0.5` there, the -1..1 range of the
+/// training. Reading the rec frame through the ImageNet
+/// statistics doubled the contrast of every glyph and made the
+/// wrong answers MORE confident, not less.
 const ppocrv6Mean = [0.485, 0.456, 0.406];
 const ppocrv6Std = [0.229, 0.224, 0.225];
+
+/// The scale of the recognition frame: `v / 127.5 - 1`, the same
+/// `( v / 255 - 0.5 ) / 0.5` of the `RecResizeImg` of the rec yml
+/// ( the native core applies it, the constant stays the contract
+/// the tests of the lot 423 read ).
+const ppocrv6RecScale = 127.5;
