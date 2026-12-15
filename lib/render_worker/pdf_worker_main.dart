@@ -74,7 +74,7 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
    name it. The barrel keeps the domain surface, the worker imports the
    binding itself: this file is desktop only ( dart:io ). */
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart'
-    show CryptNativeSession;
+    show CryptNativeSession, cryptCoreLastError;
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show bgraToJpeg;
 /* lot 408: the ciphertext leftovers of a crashed session live in the
@@ -503,6 +503,13 @@ Future<void> runPdfWorker(List<String> args) async {
                null, and the key of the check is the one below */
             final session =
                 (enc != null && opens) ? openCryptSession(enc, pw) : null;
+            if (opens && session == null) {
+              /* lot 431: the core names the exception it trapped, if any: a
+                 refused argument and a thrown std::string used to read the
+                 same from here */
+              final why = cryptCoreLastError();
+              if (why != null) wlog('crypt core: $why');
+            }
             final fk = check?.fileKey;
             if (enc != null && (session != null || fk != null)) {
               /* lot 405: the pass works FILE TO FILE when the native export

@@ -31,13 +31,17 @@
    SPDX-License-Identifier: MIT. */
 #include "pdf_crypt_native.h"
 
+#include "pdfc_secure.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <new>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -49,6 +53,46 @@
 #endif
 
 namespace {
+
+/* ---------------------------------------------------------------- */
+/*  Lot 431: a refusal says what it was.                             */
+/* ---------------------------------------------------------------- */
+
+/* The message of the last trapped exception of THIS thread: a worker has
+   its own, so two render workers never read each other's. A fixed array,
+   not a std::string: recording inside a catch handler must not allocate,
+   because a throw there would leave the export body and call
+   std::terminate, which is exactly what the catch exists to prevent. */
+thread_local char gLastFailure[160];
+
+/* Copies [where] into the thread message. Never allocates, never throws. */
+void pdfcRecordFailure(const char *where) {
+  static const char kPrefix[] = "C++ exception in ";
+  const char *src =
+      (where != nullptr && where[0] != '\0') ? where : "an export";
+  size_t i = 0;
+  while (kPrefix[i] != '\0' && i < sizeof gLastFailure - 1) {
+    gLastFailure[i] = kPrefix[i];
+    i++;
+  }
+  size_t j = 0;
+  while (src[j] != '\0' && i < sizeof gLastFailure - 1) {
+    gLastFailure[i++] = src[j++];
+  }
+  gLastFailure[i] = '\0';
+}
+
+/* Answers [code] to the export that caught an exception, naming the
+   export in the thread message. The catch used to answer a bare -1: a
+   refused argument and a std::out_of_range read the same from Dart, and
+   the log of a protected document could not say which one refused it.
+   A template, so the three shapes of return ( int, void, uint64_t )
+   share one call. */
+template <typename T>
+T pdfcFail(const char *where, T code) {
+  pdfcRecordFailure(where);
+  return code;
+}
 
 /* ---------------------------------------------------------------- */
 /*  Small helpers: loads/stores and rotations.                       */
@@ -3038,6 +3082,19 @@ static void pdfcDecryptO(const uint8_t *ok, size_t okLen, const uint8_t *o,
 
 } /* namespace */
 
+/* Lot 431: the reason of the last trapped exception of this thread, or
+   null when nothing threw since the last clear. The message names the
+   export, never an argument: a path or a password has no business in a
+   log. */
+PDFC_EXPORT const char *pdfc_last_error(void) {
+  return gLastFailure[0] == '\0' ? nullptr : gLastFailure;
+}
+
+/* Forgets the message of this thread. */
+PDFC_EXPORT void pdfc_last_error_clear(void) {
+  gLastFailure[0] = '\0';
+}
+
 /* Algorithm 2.B alone ( the R6 hash ), 32 bytes out. */
 PDFC_EXPORT int pdfc_hash_2b(const uint8_t *pw, size_t pwLen,
                              const uint8_t salt[8], const uint8_t *udata,
@@ -3050,7 +3107,7 @@ PDFC_EXPORT int pdfc_hash_2b(const uint8_t *pw, size_t pwLen,
     pdfcHash2b(pw, pwLen > 127 ? 127 : pwLen, salt, udata, udataLen, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* Algorithm 3.2 alone ( R2-R4 ), [n] bytes of the file key into [out]. */
@@ -3065,7 +3122,7 @@ PDFC_EXPORT int pdfc_key_2a(const uint8_t pw32[32], const uint8_t *o,
     pdfcKey2a(pw32, o, oLen, p, id0, id0Len, r, n, encryptMetadata != 0, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* Algorithm 2.A alone: the /U proof ( 32 bytes R2, 16 bytes R3/R4 ). */
@@ -3083,7 +3140,7 @@ PDFC_EXPORT int pdfc_u_2a(const uint8_t pw32[32], const uint8_t *id0,
     pdfcU2a(pw32, id0, id0Len, key, keyLen, r, out, outLen);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* Algorithm 3.3 alone: the owner key, [n] bytes into [out]. */
@@ -3096,7 +3153,7 @@ PDFC_EXPORT int pdfc_owner_key_2a(const uint8_t pw32[32], int r, int n,
     pdfcOwnerKey2a(pw32, r, n, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* Algorithms 3.4/3.5 alone: the decrypted /O, oLen bytes into [out]. */
@@ -3112,7 +3169,7 @@ PDFC_EXPORT int pdfc_decrypt_o(const uint8_t *ok, size_t okLen,
     pdfcDecryptO(ok, okLen, o, oLen, r, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* The whole password check of the standard security handler: *userOk
@@ -3321,7 +3378,7 @@ PDFC_EXPORT int pdfc_check_password(
     }
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* Algorithm 3.1 as an export: the object key of [obj]/[gen] into
@@ -3351,7 +3408,7 @@ PDFC_EXPORT int pdfc_object_key(int scheme, int lengthBytes,
     *outLen = n;
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* One stream: 0 = decrypted into a malloc'd [*outBuf] ( release with
@@ -3381,7 +3438,7 @@ PDFC_EXPORT int pdfc_decrypt_stream(int scheme, const uint8_t *key,
     *outLen = out.size();
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* One stream with the object key derived inside ( algorithm 3.1 ):
@@ -3422,7 +3479,7 @@ PDFC_EXPORT int pdfc_decrypt_stream_auto(int scheme, int lengthBytes,
     *outLen = out.size();
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* The /Perms proof: AES-256-CBC of the 16 bytes with a zero IV, the
@@ -3475,7 +3532,7 @@ PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
     pdfcZero(d, sizeof d);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_md5(const uint8_t *in, size_t n, uint8_t out[16]) {
@@ -3488,7 +3545,7 @@ PDFC_EXPORT int pdfc_md5(const uint8_t *in, size_t n, uint8_t out[16]) {
     md5(in, n, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_sha256(const uint8_t *in, size_t n, uint8_t out[32]) {
@@ -3501,7 +3558,7 @@ PDFC_EXPORT int pdfc_sha256(const uint8_t *in, size_t n, uint8_t out[32]) {
     sha256(in, n, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_sha384(const uint8_t *in, size_t n, uint8_t out[48]) {
@@ -3514,7 +3571,7 @@ PDFC_EXPORT int pdfc_sha384(const uint8_t *in, size_t n, uint8_t out[48]) {
     sha384(in, n, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_sha512(const uint8_t *in, size_t n, uint8_t out[64]) {
@@ -3527,7 +3584,7 @@ PDFC_EXPORT int pdfc_sha512(const uint8_t *in, size_t n, uint8_t out[64]) {
     sha512(in, n, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_rc4(const uint8_t *key, size_t keylen, const uint8_t *in,
@@ -3538,7 +3595,7 @@ PDFC_EXPORT int pdfc_rc4(const uint8_t *key, size_t keylen, const uint8_t *in,
     rc4Crypt(key, keylen, in, n, out);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_aes_cbc_encrypt(const uint8_t *key, int keybits,
@@ -3553,7 +3610,7 @@ PDFC_EXPORT int pdfc_aes_cbc_encrypt(const uint8_t *key, int keybits,
     pdfcZero(&ak, sizeof ak);
     return rc;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_aes_cbc_decrypt(const uint8_t *key, int keybits,
@@ -3568,7 +3625,7 @@ PDFC_EXPORT int pdfc_aes_cbc_decrypt(const uint8_t *key, int keybits,
     pdfcZero(&ak, sizeof ak);
     return rc;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_aes_ecb_encrypt_block(const uint8_t *key, int keybits,
@@ -3583,7 +3640,7 @@ PDFC_EXPORT int pdfc_aes_ecb_encrypt_block(const uint8_t *key, int keybits,
     pdfcZero(&ak, sizeof ak);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
@@ -3598,7 +3655,7 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
     pdfcZero(&ak, sizeof ak);
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
@@ -3642,7 +3699,7 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
     *allClear = clear ? 1 : 0;
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* ---------------------------------------------------------------- */
@@ -3825,13 +3882,13 @@ PDFC_EXPORT int pdfc_decrypt_pdf_file(
     *allClear = 1;
     return 0;
 
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 PDFC_EXPORT void pdfc_free(void *p) {
   try {
    free(p); 
-  } catch (...) { return /* void: nothing to answer */; }
+  } catch (...) { pdfcRecordFailure(__func__); return; }
 }
 
 /* lot 390: the answer of pdfc_decrypt_pdf is a decrypted document and the
@@ -3843,7 +3900,7 @@ PDFC_EXPORT void pdfc_free_secure(void *p, size_t n) {
     if (!p) return;
     pdfcZero(p, n);
     free(p);
-  } catch (...) { return /* void: nothing to answer */; }
+  } catch (...) { pdfcRecordFailure(__func__); return; }
 }
 
 /* ---------------------------------------------------------------- */
@@ -3865,8 +3922,18 @@ struct PdfcSession {
   int scheme;
   int lengthBytes;
   int encryptMetadata;
+  int locked;
   size_t fkLen;
   uint8_t fk[32];
+
+  /* Lot 431: the destructor is the ONE place that unlocks and wipes the
+     key, whatever path the caller took ( a close, a failed pass, the
+     death of the worker ). A close no longer zeroes a block another
+     thread may still be reading. */
+  ~PdfcSession() {
+    pdfcUnlockMemory(fk, sizeof fk);
+    pdfcZero(fk, sizeof fk);
+  }
 };
 
 /* The registry. The handle is a COUNTER, never a pointer: a stale or
@@ -3875,13 +3942,20 @@ struct PdfcSession {
    reads. Dart isolates are threads of ONE process and two render workers
    open at the same time, so the map is guarded. */
 std::mutex gSessionLock;
-std::map<uint64_t, PdfcSession *> gSessions;
+std::map<uint64_t, std::shared_ptr<PdfcSession>> gSessions;
 uint64_t gSessionNext = 1;
 
-PdfcSession *pdfcSessionFind(uint64_t h) {
+/* lot 431: the find answers a shared_ptr, not the raw pointer it used to.
+   The guard of the map ended before the caller read the key, so a close
+   that ran in between deleted the session under a running pass: two
+   workers are two threads of one process. The session now lives until the
+   last holder lets it go. */
+std::shared_ptr<PdfcSession> pdfcSessionFind(uint64_t h) {
   std::lock_guard<std::mutex> guard(gSessionLock);
-  std::map<uint64_t, PdfcSession *>::iterator it = gSessions.find(h);
-  return it == gSessions.end() ? nullptr : it->second;
+  std::map<uint64_t, std::shared_ptr<PdfcSession>>::iterator it =
+      gSessions.find(h);
+  if (it == gSessions.end()) return std::shared_ptr<PdfcSession>();
+  return it->second;
 }
 
 }  // namespace
@@ -3915,13 +3989,20 @@ PDFC_EXPORT uint64_t pdfc_session_open(
     if (userOk) *userOk = user;
     if (ownerOk) *ownerOk = owner;
     if (rc < 0 || fkLen == 0 || fkLen > sizeof fk) return 0;
-    PdfcSession *s = new (std::nothrow) PdfcSession();
-    if (s == nullptr) return 0;
+    std::shared_ptr<PdfcSession> s(new (std::nothrow) PdfcSession());
+    if (!s) return 0;
     s->scheme = scheme;
     s->lengthBytes = lengthBytes;
     s->encryptMetadata = encryptMetadata;
+    s->locked = 0;
     s->fkLen = fkLen;
     memcpy(s->fk, fk, fkLen);
+    /* lot 431: the key rides on pages the OS keeps out of a core dump and,
+       where it can, out of the swap ( VirtualLock under Windows, mlock
+       elsewhere, MADV_DONTDUMP on Linux ). A refusal of the OS is not a
+       failure of the open: the destructor wipes the key whatever happened,
+       and the probe of the smoke says what this machine answered. */
+    s->locked = pdfcLockMemory(s->fk, sizeof s->fk) ? 1 : 0;
     uint64_t h = 0;
     {
       std::lock_guard<std::mutex> guard(gSessionLock);
@@ -3929,7 +4010,7 @@ PDFC_EXPORT uint64_t pdfc_session_open(
       gSessions[h] = s;
     }
     return h;
-  } catch (...) { return 0; }
+  } catch (...) { return pdfcFail(__func__, (uint64_t)0); }
 }
 
 /* The file to file pass of the lot 405 with the key of the session: same
@@ -3943,12 +4024,12 @@ PDFC_EXPORT int pdfc_session_decrypt_file(uint64_t h, const uint8_t *inPath,
   try {
     if (!allClear) return -1;
     *allClear = 0;
-    PdfcSession *s = pdfcSessionFind(h);
+    std::shared_ptr<PdfcSession> s = pdfcSessionFind(h);
     if (s == nullptr) return -2;
     return pdfc_decrypt_pdf_file(s->scheme, s->lengthBytes, s->encryptMetadata,
                                  s->fk, s->fkLen, inPath, inPathLen, outPath,
                                  outPathLen, allClear);
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* One stream with the object key of algorithm 3.1 derived from the key of
@@ -3966,7 +4047,7 @@ PDFC_EXPORT int pdfc_session_decrypt_stream(uint64_t h, int32_t obj,
     if (outLen) *outLen = 0;
     if (fallbackUsed) *fallbackUsed = 0;
     if (!raw || !outBuf || !outLen) return -1;
-    PdfcSession *s = pdfcSessionFind(h);
+    std::shared_ptr<PdfcSession> s = pdfcSessionFind(h);
     if (s == nullptr) return -2;
     std::vector<uint8_t> out;
     const int ok = pdfcDecryptAuto(s->scheme, s->lengthBytes, s->fk, s->fkLen,
@@ -3985,7 +4066,7 @@ PDFC_EXPORT int pdfc_session_decrypt_stream(uint64_t h, int32_t obj,
     *outLen = out.size();
     if (!out.empty()) pdfcZero(&out[0], out.size());
     return 0;
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
 
 /* Releases a session: the key leaves zeroed. Answers 0, -3 for an unknown
@@ -3993,19 +4074,32 @@ PDFC_EXPORT int pdfc_session_decrypt_stream(uint64_t h, int32_t obj,
    never walks freed memory ). */
 PDFC_EXPORT int pdfc_session_close(uint64_t h) {
   try {
-    PdfcSession *s = nullptr;
-    {
-      std::lock_guard<std::mutex> guard(gSessionLock);
-      std::map<uint64_t, PdfcSession *>::iterator it = gSessions.find(h);
-      if (it == gSessions.end()) return -3;
-      s = it->second;
-      gSessions.erase(it);
-    }
-    if (s != nullptr) {
-      pdfcZero(s->fk, sizeof s->fk);
-      pdfcZero(s, sizeof *s);
-      delete s;
-    }
+    /* lot 431: removing the handle is all a close does. The session leaves
+       with the last holder, and its destructor unlocks and wipes the key: a
+       close that races an in-flight pass can no longer wipe a key that pass
+       is reading. */
+    std::lock_guard<std::mutex> guard(gSessionLock);
+    std::map<uint64_t, std::shared_ptr<PdfcSession>>::iterator it =
+        gSessions.find(h);
+    if (it == gSessions.end()) return -3;
+    gSessions.erase(it);
     return 0;
-  } catch (...) { return -1; }
+  } catch (...) { return pdfcFail(__func__, -1); }
 }
+
+#if defined(PDFC_TEST_HOOKS)
+/* The seams of the smoke ( -DPDFC_TEST_HOOKS, the CI only; no build of the
+   app defines it ): a way to throw on purpose and a way to read the lock
+   of a session, so the message and the locked pages of the lot 431 are
+   PROVEN by the job instead of described in a comment. */
+PDFC_EXPORT int pdfc_test_throw(void) {
+  try {
+    throw std::runtime_error("pdfc_test_throw: the seam");
+  } catch (...) { return pdfcFail(__func__, -1); }
+}
+
+PDFC_EXPORT int pdfc_test_session_locked(uint64_t h) {
+  std::shared_ptr<PdfcSession> s = pdfcSessionFind(h);
+  return s ? s->locked : -1;
+}
+#endif

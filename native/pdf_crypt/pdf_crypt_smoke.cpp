@@ -40,6 +40,13 @@
 
 #include "pdf_crypt_native.h"
 
+#if defined(PDFC_TEST_HOOKS)
+/* lot 431: the two seams the smoke builds for itself, the only code of the
+   core that exists under -DPDFC_TEST_HOOKS */
+extern "C" int pdfc_test_throw(void);
+extern "C" int pdfc_test_session_locked(uint64_t h);
+#endif
+
 namespace {
 
 int failures = 0;
@@ -1329,6 +1336,12 @@ void testSession() {
         "session: the two exits write the same document");
   /* the life of a handle: one close, then a clean refusal, never a walk of
      freed memory */
+#if defined(PDFC_TEST_HOOKS)
+  check(pdfc_test_session_locked(sh) == 1,
+        "session: the key rides on locked pages ( lot 431 )");
+  check(pdfc_test_session_locked(0) == -1,
+        "session: the lock probe refuses an unknown handle");
+#endif
   check(pdfc_session_close(sh) == 0, "session: the close answers 0");
   check(pdfc_session_close(sh) == -3, "session: a second close answers -3");
   check(pdfc_session_decrypt_file(sh, (const uint8_t *)inPath.data(),
@@ -1348,6 +1361,25 @@ void testSession() {
 }
 
 }  // namespace
+
+/* lot 431: the message a trapped exception leaves, and the trace of the
+   clear. Only the CI job that builds the smoke with -DPDFC_TEST_HOOKS runs
+   it: the seam throws on purpose, nothing else can. */
+void testFailureMessage() {
+#if defined(PDFC_TEST_HOOKS)
+  pdfc_last_error_clear();
+  check(pdfc_last_error() == nullptr, "diagnostics: the core starts silent");
+  check(pdfc_test_throw() == -1,
+        "diagnostics: the trapped exception answers -1");
+  const char *msg = pdfc_last_error();
+  check(msg != nullptr &&
+            std::string(msg).find("pdfc_test_throw") != std::string::npos,
+        "diagnostics: the message names the export");
+  pdfc_last_error_clear();
+  check(pdfc_last_error() == nullptr,
+        "diagnostics: the clear leaves no message");
+#endif
+}
 
 int main() {
   testHashes();
@@ -1369,6 +1401,7 @@ int main() {
   testObjStm();
   testFilePath();
   testSession();
+  testFailureMessage();
   if (failures != 0) {
     std::printf("%d smoke check(s) failed\n", failures);
     return 1;
