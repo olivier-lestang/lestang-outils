@@ -83,8 +83,8 @@ void main() {
   testWidgets('lot 412: the tab answers its whole path on hover',
       (tester) async {
     final tr = Translator('fr');
-    const path = r'C:\Users\olivl\Downloads\PDF Tests\PDF Secured\'
-        r'Siemens - Secured - Foxit - ReadOnly - AES-GCM.pdf';
+    const path = r'C:\Users\olivl\Downloads\PDF Tests\PDF Secured'
+        r'\Siemens - Secured - Foxit - ReadOnly - AES-GCM.pdf';
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: DocTabs(
