@@ -717,6 +717,23 @@ CryptNativeSession? openCryptSession(EncryptInfo e, String pw) {
   }
 }
 
+/// lot 432: the session of the lot 411 opened from the FILE KEY the check
+/// of the lots 369-382 already derived ( the `fileKey` of the password
+/// answer ). The password path walked 2.B a second time for a key the
+/// worker already held: on a large document that was a whole second
+/// derivation per opening. Null when the key is missing or the exports of
+/// the core are absent: the caller falls back to [openCryptSession].
+CryptNativeSession? adoptCryptSession(EncryptInfo e, Uint8List? fileKey) {
+  if (fileKey == null || fileKey.isEmpty) return null;
+  try {
+    return nativeCryptSessionAdopt(
+        e.scheme.index, e.lengthBytes, e.encryptMetadata, fileKey);
+  } catch (_) {
+    /* a binding that throws never masks the fallback */
+    return null;
+  }
+}
+
 /// True when the session exports of the core resolve in this process. The
 /// render worker says so once at start, next to `crypt native: true`: a
 /// runner that carries the passes but not the session ( a build of the lots

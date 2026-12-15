@@ -68,6 +68,7 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
         cryptDebugLog,
         nativePdfFilePass,
         nativeCryptResolved,
+        adoptCryptSession,
         nativeCryptSessionResolved,
         openCryptSession;
 /* lot 411: the type of the session, so the state of a decrypted copy can
@@ -501,8 +502,14 @@ Future<void> runPdfWorker(List<String> args) async {
             /* lot 413: a password the check already refused opens no
                session, the core would walk the very same 2.B to answer
                null, and the key of the check is the one below */
-            final session =
-                (enc != null && opens) ? openCryptSession(enc, pw) : null;
+            final fk = check?.fileKey;
+            /* lot 432: the check above emptied the dictionary and walked
+               2.B, so its file key IS the key of the session. Adopting it
+               pays the derivation once; the password stays for a key the
+               check left empty and for a core older than this lot. */
+            final session = (enc != null && opens)
+                ? (adoptCryptSession(enc, fk) ?? openCryptSession(enc, pw))
+                : null;
             if (opens && session == null) {
               /* lot 431: the core names the exception it trapped, if any: a
                  refused argument and a thrown std::string used to read the
@@ -510,7 +517,6 @@ Future<void> runPdfWorker(List<String> args) async {
               final why = cryptCoreLastError();
               if (why != null) wlog('crypt core: $why');
             }
-            final fk = check?.fileKey;
             if (enc != null && (session != null || fk != null)) {
               /* lot 405: the pass works FILE TO FILE when the native export
                  resolves. The ciphertext is not lost, it moves: the sandbox
