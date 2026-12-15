@@ -491,10 +491,14 @@ AesTeTables buildAesTeTables() {
     const uint8_t s = sb.s[i];
     const uint32_t w = ((uint32_t)gfMul(s, 2) << 24) | ((uint32_t)s << 16) |
                        ((uint32_t)s << 8) | (uint32_t)gfMul(s, 3);
+    /* the row masks are ( 2,1,1,3 ) ( 3,2,1,1 ) ( 1,3,2,1 )
+       ( 1,1,3,2 ): a step of the same three bytes, not a shift of
+       the whole word, so the rotate goes the other way round ( a
+       left rotate of 8 carries the mask of row 3 to row 1 ) */
     t.te[0][i] = w;
-    t.te[1][i] = rotl32(w, 8);
+    t.te[1][i] = rotl32(w, 24);
     t.te[2][i] = rotl32(w, 16);
-    t.te[3][i] = rotl32(w, 24);
+    t.te[3][i] = rotl32(w, 8);
   }
   return t;
 }
@@ -569,13 +573,6 @@ void addRoundKey(uint8_t s[16], const AesKey &ak, int rnd) {
 
 void subBytes(uint8_t s[16], const uint8_t *box) {
   for (int i = 0; i < 16; i++) s[i] = box[s[i]];
-}
-
-void shiftRows(uint8_t s[16]) {
-  uint8_t t[16];
-  memcpy(t, s, 16);
-  for (int r = 1; r < 4; r++)
-    for (int c = 0; c < 4; c++) s[r + 4 * c] = t[r + 4 * ((c + r) % 4)];
 }
 
 void invShiftRows(uint8_t s[16]) {
