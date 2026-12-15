@@ -338,6 +338,13 @@ int threadAvatarColor(String author) {
   return seats[sum % seats.length];
 }
 
+/// Lot 422: the deepest level of a thread: the root ( 0 ), its
+/// replies ( 1 ) and the replies of a reply ( 2 ). An answer asked
+/// under a message of the third level lands beside it, the
+/// nesting never goes deeper ( the mockup stops there, the branches
+/// stay readable at 452 px ).
+const int kCommentMaxDepth = 2;
+
 /// The bundle of the walks of the panel: the screen binds the
 /// store of the active document, the panel calls the walks, the
 /// tests record them. Every field answers null when the screen
@@ -354,6 +361,7 @@ class CommentPanelActions {
     this.onToggleLock,
     this.onToggleMarked,
     this.onToggleCollapse,
+    this.onDeleteMessage,
   });
 
   /// Opens or creates the thread of the selected object.
@@ -388,6 +396,10 @@ class CommentPanelActions {
 
   /// Folds and unfolds a thread.
   final void Function(int threadId)? onToggleCollapse;
+
+  /// Lot 422: drops one message and every reply under it; the root
+  /// walks its whole thread away.
+  final void Function(int threadId, int messageId)? onDeleteMessage;
 }
 
 /// The threads of ONE document, the way the marks own their
@@ -493,9 +505,11 @@ class CommentThreadsStore {
   }
 
   /// Answers one message with the words of the reply composer:
-  /// [messageId] seats the reply under any message of the tree,
-  /// a null seats it under the root. The reply nests at every
-  /// level, it is born without a state.
+  /// [messageId] seats the reply under a message of the tree, a
+  /// null seats it under the root. Lot 422: the tree stops at the
+  /// third level ( the root, its replies, the replies of a reply );
+  /// an answer asked under a message of that third level lands BESIDE
+  /// it, on the second level, never one level deeper.
   PdfCommentMessage? reply(int threadId, String text,
       {int? messageId, String? author, DateTime? now}) {
     final words = text.trim();
@@ -503,8 +517,19 @@ class CommentThreadsStore {
     final i = _index(threadId);
     if (i < 0) return null;
     final t = _threads[i];
-    final parent = messageId == null ? t.root : t.root.find(messageId);
-    if (parent == null) return null;
+    final seat = messageId == null ? t.root : t.root.find(messageId);
+    if (seat == null) return null;
+    /* lot 422: three levels, the answer of a third level message
+       lands on the second one ( the walk climbs until the seat of
+       the answer holds the second level ) */
+    var parent = seat;
+    var level = _depthOf(t.root, parent.id);
+    while (level >= kCommentMaxDepth) {
+      final up = _parentOf(t.root, parent.id);
+      if (up == null) break;
+      parent = up;
+      level = _depthOf(t.root, parent.id);
+    }
     final fresh = PdfCommentMessage(
       id: ++_msgSeq,
       author: (author ?? this.author).trim(),
@@ -597,6 +622,25 @@ class CommentThreadsStore {
     _bump();
   }
 
+  /// Lot 422: drops one message and every reply under it. The root
+  /// takes its whole thread away ( a thread without its root is no
+  /// thread ), a reply takes its branch alone. Answers true when
+  /// something walked out.
+  bool removeMessage(int threadId, int messageId) {
+    final i = _index(threadId);
+    if (i < 0) return false;
+    final t = _threads[i];
+    if (t.root.find(messageId) == null) return false;
+    if (t.root.id == messageId) {
+      _threads.removeAt(i);
+      _bump();
+      return true;
+    }
+    _threads[i] = _threadWithRoot(t, _withoutMsg(t.root, messageId));
+    _bump();
+    return true;
+  }
+
   /// Drops the thread anchored on [markUid] ( the object walked
   /// away ).
   void removeThreadOfMark(int markUid) {
@@ -652,6 +696,46 @@ class CommentThreadsStore {
     }
     _bump();
   }
+
+  /// The level of one message inside a branch: the root reads 0, its
+  /// replies 1, the reply of a reply 2. Answers -1 when absent ( the
+  /// store never walks a message it does not own ).
+  static int _depthOf(PdfCommentMessage m, int id, [int level = 0]) {
+    if (m.id == id) return level;
+    for (final r in m.replies) {
+      final hit = _depthOf(r, id, level + 1);
+      if (hit >= 0) return hit;
+    }
+    return -1;
+  }
+
+  /// The message one message answers, null for the root and for a
+  /// message the branch never carried.
+  static PdfCommentMessage? _parentOf(PdfCommentMessage m, int id) {
+    for (final r in m.replies) {
+      if (r.id == id) return m;
+      final hit = _parentOf(r, id);
+      if (hit != null) return hit;
+    }
+    return null;
+  }
+
+  /// The branch without one message and its replies.
+  static PdfCommentMessage _withoutMsg(PdfCommentMessage m, int id) =>
+      PdfCommentMessage(
+        id: m.id,
+        author: m.author,
+        created: m.created,
+        modified: m.modified,
+        text: m.text,
+        status: m.status,
+        locked: m.locked,
+        marked: m.marked,
+        replies: [
+          for (final r in m.replies)
+            if (r.id != id) _withoutMsg(r, id),
+        ],
+      );
 
   int _index(int threadId) {
     for (var i = 0; i < _threads.length; i++) {

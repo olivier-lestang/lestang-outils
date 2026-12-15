@@ -34,6 +34,7 @@ class CommentThreadsPanel extends StatefulWidget {
     required this.selfAuthor,
     required this.hasDocument,
     this.actions,
+    this.selectedUid = -1,
   });
 
   final bool dark;
@@ -50,6 +51,12 @@ class CommentThreadsPanel extends StatefulWidget {
 
   /// The walks of the panel, null when nobody wired them.
   final CommentPanelActions? actions;
+
+  /// Lot 422: the uid of the object selected on the stage, -1 when
+  /// nobody. The thread anchored on it is the thread in force: its
+  /// frame and the frames of its replies wear the red of the charte,
+  /// the way of the .cthread.cur of the mockup.
+  final int selectedUid;
 
   @override
   State<CommentThreadsPanel> createState() => _CommentThreadsPanelState();
@@ -71,9 +78,18 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
   /// marking, status pill ), shared by every thread.
   CommentDisplayFlags _flags = const CommentDisplayFlags();
 
+  /// Lot 422: the thread a tap on its title put in force ( the
+  /// threads without an object of the page, the note another editor
+  /// wrote, answer no uid ), null while nobody tapped.
+  int? _focusId;
+
+  /// Lot 422: the scroll of the list, the bar paints in its gutter.
+  final _scroll = ScrollController();
+
   @override
   void dispose() {
     _query.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -112,19 +128,29 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
                 ? _empty(p, t('pdf-v2-comments-none'))
                 : filtered.isEmpty
                     ? _empty(p, t('pdf-v2-comments-none-found'))
-                    : ListView.builder(
-                        padding: EdgeInsets.zero,
-                        itemCount: filtered.length,
-                        itemBuilder: (context, i) => CommentThreadView(
-                          key: ValueKey('thread-${filtered[i].id}'),
-                          dark: widget.dark,
-                          translator: t,
-                          thread: filtered[i],
-                          selfAuthor: widget.selfAuthor,
-                          flags: _flags,
-                          actions: widget.actions,
-                          onDisplayFlag: (key, on) => setState(
-                              () => _flags = _flags.withFlag(key, on)),
+                    : Scrollbar(
+                        controller: _scroll,
+                        thumbVisibility: true,
+                        thickness: 6,
+                        radius: const Radius.circular(8),
+                        child: ListView.builder(
+                          controller: _scroll,
+                          padding: const EdgeInsets.only(right: 8),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, i) => CommentThreadView(
+                            key: ValueKey('thread-${filtered[i].id}'),
+                            dark: widget.dark,
+                            translator: t,
+                            thread: filtered[i],
+                            selfAuthor: widget.selfAuthor,
+                            flags: _flags,
+                            actions: widget.actions,
+                            current: _isCurrent(filtered[i]),
+                            onFocus: () =>
+                                setState(() => _focusId = filtered[i].id),
+                            onDisplayFlag: (key, on) => setState(
+                                () => _flags = _flags.withFlag(key, on)),
+                          ),
                         ),
                       ),
           ),
@@ -132,6 +158,12 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
       ],
     );
   }
+
+  /// Lot 422: the thread in force: the one whose object sits
+  /// selected on the stage, or the one a tap on its title picked.
+  bool _isCurrent(PdfCommentThread thread) =>
+      _focusId == thread.id ||
+      (thread.markUid >= 0 && thread.markUid == widget.selectedUid);
 
   /* the words of the mockup under the filters: 10.5 px on a 17 px
      line, no pictogram, the block stays at the left edge */

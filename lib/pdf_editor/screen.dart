@@ -2072,6 +2072,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     return EditorMarks(
       count: d?.marks.count ?? 0,
       selKind: selKind,
+      /* lot 422: the uid of the selected object, the comments panel
+         wears the red border on the thread of that anchor */
+      selUid: si >= 0 && ms != null && si < ms.length ? ms[si].uid : -1,
       /* lot 332: the unified history answers the buttons, the
          marks and the page operations walk one list */
       canUndo: d != null && d.history.canUndo,
@@ -2862,6 +2865,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         onToggleCollapse: (id) {
           d.threads.toggleCollapse(id);
           _notifyMarks();
+        },
+        onDeleteMessage: (id, messageId) {
+          if (d.threads.removeMessage(id, messageId)) changed();
         });
   }
 }

@@ -297,6 +297,7 @@ class PdfEditorShell extends StatelessWidget {
         translator: translator,
         threads: m.threads,
         selfAuthor: m.selfAuthor,
+        selectedUid: m.selUid,
         hasDocument: state.hasDocument,
         actions: commentActions,
       );
