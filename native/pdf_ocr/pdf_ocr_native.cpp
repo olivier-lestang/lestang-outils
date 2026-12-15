@@ -25,6 +25,15 @@ const double kDetThreshold = 0.2;
 const double kDetBoxThreshold = 0.45;
 const double kDetUnclipRatio = 1.4;
 const int kDetMinSide = 3;
+/* lot 424: the tiles of the detector. A 300 dpi A4 lands on it
+   2480 by 3507 pixels and pdfo_prep_det shrinks the longer side
+   under kDetMaxSide, so the model read the page at 134 dpi: the
+   eight point lines stood ten pixels high and never answered a
+   box. The tiles cut the page in pieces that each fit under the
+   cap, the seam both neighbours share keeps a word whole, and
+   the tolerance folds the two answers of a seam into one. */
+const int kTileOverlap = 96;
+const int kTileSamePx = 10;
 const int kRecHeight = 48;
 const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
@@ -427,14 +436,20 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
   return (int)chunks.size();
 }
 
-PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
-                  float* out, int cap, int* pw, int* ph, double* ratio) {
-  if (!rgb || w <= 0 || h <= 0) return -2;
+/* lot 424: the preparation of ONE rectangle of the page, the
+   detector reads one tile at a time. The whole page call below
+   answers the same bytes it always did ( the origin 0,0 and the
+   full width and height ), the smoke and the Dart contract of
+   the lot 421 never move. */
+static int prepDetRect(const unsigned char* rgb, int w, int h, int rx,
+                       int ry, int tw, int th, float* out, int cap,
+                       int* pw, int* ph, double* ratio) {
+  if (!rgb || w <= 0 || h <= 0 || tw <= 0 || th <= 0) return -2;
   /* the DetResizeForTest never grows a page ( the lot 398 ) */
-  double r = (w >= h) ? (double)kDetMaxSide / w : (double)kDetMaxSide / h;
+  double r = (tw >= th) ? (double)kDetMaxSide / tw : (double)kDetMaxSide / th;
   if (r > 1.0) r = 1.0;
-  const int rw = clampInt(dartRound(w * r), 1, kDetMaxSide);
-  const int rh = clampInt(dartRound(h * r), 1, kDetMaxSide);
+  const int rw = clampInt(dartRound(tw * r), 1, kDetMaxSide);
+  const int rh = clampInt(dartRound(th * r), 1, kDetMaxSide);
   const int pW = (rw + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
   const int pH = (rh + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
   if (pw) *pw = pW;
@@ -449,13 +464,118 @@ PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
       double rr = 0.0, gg = 0.0, bb = 0.0;
       if (x < rw && y < rh) {
         sampleBilinear(rgb, w, h,
-                       (x + 0.5) * (double)w / rw - 0.5,
-                       (y + 0.5) * (double)h / rh - 0.5, rr, gg, bb);
+                       rx + (x + 0.5) * (double)tw / rw - 0.5,
+                       ry + (y + 0.5) * (double)th / rh - 0.5, rr, gg, bb);
       }
       normalizePixel(rr, gg, bb, out, plane, (size_t)y * pW + x);
     }
   }
   return need;
+}
+
+PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
+                              float* out, int cap, int* pw, int* ph,
+                              double* ratio) {
+  return prepDetRect(rgb, w, h, 0, 0, w, h, out, cap, pw, ph, ratio);
+}
+
+/* lot 424: how many tiles an axis wants: the first one covers the
+   cap, every next one steps back by the seam, so the last one
+   lands on the edge of the page */
+int tileCount(int size) {
+  if (size <= kDetMaxSide) return 1;
+  const int step = kDetMaxSide - kTileOverlap;
+  return (size - kTileOverlap + step - 1) / step;
+}
+
+/* the tiles of an axis share their seams evenly: the first starts
+   at 0, the last ends on the size, the ones between land at their
+   share of what the cap leaves over */
+int tileStart(int i, int n, int size) {
+  if (n <= 1 || size <= kDetMaxSide) return 0;
+  const int s = dartRound((double)i * (size - kDetMaxSide) / (n - 1));
+  return clampInt(s, 0, size - kDetMaxSide);
+}
+
+int tileLen(int start, int size) {
+  return clampInt(kDetMaxSide, 1, size - start);
+}
+
+/* the same word caught by two tiles answers two boxes that agree
+   on their centre and their size within a few pixels: the sharper
+   score stays, the text layer never carries the word twice */
+bool sameBox(const PdfoBox& a, const PdfoBox& b) {
+  const int ax = a.x + a.w / 2;
+  const int ay = a.y + a.h / 2;
+  const int bx = b.x + b.w / 2;
+  const int by = b.y + b.h / 2;
+  const int tol = kTileSamePx;
+  return ax - bx <= tol && bx - ax <= tol && ay - by <= tol &&
+         by - ay <= tol && a.w - b.w <= tol && b.w - a.w <= tol &&
+         a.h - b.h <= tol && b.h - a.h <= tol;
+}
+
+/* the detection of the whole page, tile by tile: every tile lands
+   on the detector at its own resolution, its ratio brings the
+   boxes back to the pixels of the page ( the space the crops and
+   the bands below have always walked ) */
+int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
+               void* detCtx, std::vector<PdfoBox>* boxes) {
+  const int cols = tileCount(w);
+  const int rows = tileCount(h);
+  for (int ty = 0; ty < rows; ty++) {
+    for (int tx = 0; tx < cols; tx++) {
+      const int x0 = tileStart(tx, cols, w);
+      const int y0 = tileStart(ty, rows, h);
+      const int tw = tileLen(x0, w);
+      const int th = tileLen(y0, h);
+      int pW = 0;
+      int pH = 0;
+      double ratio = 1.0;
+      const int detNeed = prepDetRect(rgb, w, h, x0, y0, tw, th, nullptr, 0,
+                                      &pW, &pH, &ratio);
+      if (detNeed <= 0) return -2;
+      std::vector<float> detIn((size_t)detNeed);
+      if (prepDetRect(rgb, w, h, x0, y0, tw, th, detIn.data(), detNeed, &pW,
+                      &pH, &ratio) != detNeed) {
+        return -2;
+      }
+      std::vector<float> prob((size_t)pW * pH);
+      int mW = 0;
+      int mH = 0;
+      if (det(detCtx, detIn.data(), pW, pH, prob.data(), (int)prob.size(),
+              &mW, &mH) != 0 ||
+          mW != pW || mH != pH) {
+        return -3;
+      }
+      const int boxNeed = pdfo_boxes_from_map(prob.data(), pW, pH, nullptr, 0);
+      if (boxNeed < 0) return -2;
+      std::vector<PdfoBox> tileBoxes((size_t)boxNeed);
+      if (boxNeed > 0 && pdfo_boxes_from_map(prob.data(), pW, pH,
+                                             tileBoxes.data(),
+                                             boxNeed) != boxNeed) {
+        return -2;
+      }
+      for (const PdfoBox& b : tileBoxes) {
+        PdfoBox page;
+        page.x = dartRound(b.x / ratio) + x0;
+        page.y = dartRound(b.y / ratio) + y0;
+        page.w = dartRound(b.w / ratio);
+        page.h = dartRound(b.h / ratio);
+        page.score = b.score;
+        if (page.w <= 0 || page.h <= 0) continue;
+        bool seen = false;
+        for (PdfoBox& kept : *boxes) {
+          if (!sameBox(kept, page)) continue;
+          if (page.score > kept.score) kept = page;
+          seen = true;
+          break;
+        }
+        if (!seen) boxes->push_back(page);
+      }
+    }
+  }
+  return 0;
 }
 
 PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
@@ -504,33 +624,11 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
   if (!rgb || w <= 0 || h <= 0 || !yml || !det || !rec) return -2;
   const std::vector<std::string> dict = loadRecDict(yml);
   if (dict.size() <= 1) return -5;
-  /* the detection input and its probability map */
-  int pW = 0;
-  int pH = 0;
-  double ratio = 1.0;
-  const int detNeed = pdfo_prep_det(rgb, w, h, nullptr, 0, &pW, &pH, &ratio);
-  if (detNeed <= 0) return -2;
-  std::vector<float> detIn((size_t)detNeed);
-  if (pdfo_prep_det(rgb, w, h, detIn.data(), (int)detIn.size(), &pW, &pH,
-                   &ratio) != detNeed) {
-    return -2;
-  }
-  std::vector<float> prob((size_t)pW * pH);
-  int mW = 0;
-  int mH = 0;
-  if (det(detCtx, detIn.data(), pW, pH, prob.data(), (int)prob.size(), &mW,
-          &mH) != 0 ||
-      mW != pW || mH != pH) {
-    return -3;
-  }
-  const int boxNeed = pdfo_boxes_from_map(prob.data(), pW, pH, nullptr, 0);
-  if (boxNeed < 0) return -2;
-  std::vector<PdfoBox> boxes((size_t)boxNeed);
-  if (boxNeed > 0 &&
-      pdfo_boxes_from_map(prob.data(), pW, pH, boxes.data(), boxNeed) !=
-          boxNeed) {
-    return -2;
-  }
+  /* lot 424: the detection walks the page in tiles, the boxes
+     come back in the pixels of the page */
+  std::vector<PdfoBox> boxes;
+  const int detEnd = detectPage(rgb, w, h, det, detCtx, &boxes);
+  if (detEnd != 0) return detEnd;
   /* every box answers its words */
   std::vector<PdfoWord> outWords;
   std::string text;
@@ -538,10 +636,10 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
   std::vector<float> logits((size_t)kRecStepsCap * kRecClassesCap);
   std::vector<int> idx;
   for (const PdfoBox& b : boxes) {
-    const int ox = dartRound(b.x / ratio);
-    const int oy = dartRound(b.y / ratio);
-    const int ow = dartRound(b.w / ratio);
-    const int oh = dartRound(b.h / ratio);
+    const int ox = b.x;
+    const int oy = b.y;
+    const int ow = b.w;
+    const int oh = b.h;
     /* the band of the detector covers the core of the glyphs,
        the crop grows by 40 % of the band above and below, 30 %
        on the sides ( the lot 398 ) */
