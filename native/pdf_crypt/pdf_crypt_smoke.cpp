@@ -1152,9 +1152,17 @@ void testSession() {
   const uint8_t id0[16] = {0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37,
                            0x38, 0x39, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66};
   const int32_t p4 = -4;
+  /* /O is the FULL 32 bytes of the padded user password under the owner
+     key of algorithm 3.3, never the 16 bytes of that key alone: the owner
+     side of the check decrypts /O and reads the user password back from
+     all 32 bytes, so a /O padded with uninitialised bytes opens nothing
+     ( the run of the first draft answered exactly that ) */
+  uint8_t ok[16];
+  check(pdfc_owner_key_2a(opw, 4, 16, ok, sizeof ok) == 0,
+        "session: the owner key of algorithm 3.3");
   uint8_t O[32];
-  check(pdfc_owner_key_2a(opw, 4, 16, O, sizeof O) == 0,
-        "session: /O of algorithm 3.3");
+  check(pdfc_rc4(ok, sizeof ok, upw, sizeof upw, O) == 0,
+        "session: /O of algorithms 3.4 and 3.5");
   uint8_t fk[16];
   check(pdfc_key_2a(upw, O, sizeof O, p4, id0, sizeof id0, 4, 16, 1, fk,
                     sizeof fk) == 0,
