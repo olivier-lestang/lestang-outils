@@ -1101,6 +1101,8 @@ class PdfRenderClient {
   /* lot 245: the idle walk of the pool: no document open since
      five minutes and the poll of the answers sleeps */
   Timer? _idleWalk;
+  /// The last sweep of the sandbox folders ( lot 430 ).
+  DateTime? _lastSweep;
   bool _idleSleeping = false;
   DateTime _lastActivity = DateTime.now();
 
@@ -1193,6 +1195,9 @@ class PdfRenderClient {
       keep: {for (final s in shards) s.workDir},
       log: renderDebugLog,
     ));
+    /* lot 430: the sweep of the start counts as the sweep of the hour,
+       the idle walk takes the next one an hour later */
+    client._lastSweep = DateTime.now();
     renderDebugLog('pool start: ${shards.length} shard(s) for '
         '${Platform.numberOfProcessors} cores');
     renderDebugLog('pool: ${shards.length - 1} shard(s) behind, the '
@@ -1245,10 +1250,32 @@ class PdfRenderClient {
     _idleWalk = Timer.periodic(const Duration(seconds: 30), (_) {
       if (_disposed) return;
       _checkIdle();
+      /* lot 430: the sweep is not bound to the start of the pool */
+      _sweepIfDue();
       /* lot 247: the idle pool walks its disk too: the sandbox
          folders that crossed the cap prune their stale answers */
       if (_idleSleeping) unawaited(_diskWalk());
     });
+  }
+
+  /* lot 430: one sweep per hour, riding the idle walk of the lot 245:
+     a session that lasts hours takes the folders of the runs that died
+     meanwhile, so a killed run of this morning leaves without waiting
+     the next start of the app ( and without leaning on its 30 minutes
+     alone ). The folders of the live shards never leave, and the
+     families of the sweep are the ones of kSandboxFolderPrefixes. */
+  void _sweepIfDue() {
+    final now = DateTime.now();
+    final last = _lastSweep;
+    if (last != null && now.difference(last) < const Duration(hours: 1)) {
+      return;
+    }
+    _lastSweep = now;
+    unawaited(sweepDeadSandboxDirs(
+      basePath: Directory(_shards.first.workDir).parent.path,
+      keep: {for (final s in _shards) s.workDir},
+      log: renderDebugLog,
+    ));
   }
 
   /* lot 247: the disk walk of the idle pool: the sandbox folders

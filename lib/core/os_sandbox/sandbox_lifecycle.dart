@@ -16,6 +16,10 @@
    now keeps the same stamp, so one sweep answers for both families and
    core reads the helper without importing a render file ( 14 folders
    lestang-net- were still waiting on the machine of the 15/12 ).
+   Lot 430: the OCR worker ( lestang-ocr- ) is the third family. Its
+   client has the very shape of the network one ( a temp folder, the
+   hardening, a watchdog of three seconds ) and 19 of its folders were
+   waiting, the oldest from the 11/12, without a single stamp.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:io';
@@ -25,10 +29,12 @@ const String kSandboxAliveFile = 'alive';
 
 /// The prefixes of the working folders this app opens inside the
 /// container profile: the render pool ( lestang-render- ) and the
-/// network worker ( lestang-net-, lot 417 ). Both keep a stamp now.
+/// network worker ( lestang-net-, lot 417 ) and the OCR worker (
+/// lestang-ocr-, lot 430 ). Every one of them keeps a stamp now.
 const List<String> kSandboxFolderPrefixes = <String>[
   'lestang-render-',
   'lestang-net-',
+  'lestang-ocr-',
 ];
 
 /// The age past which a folder without a fresh stamp belongs to a run
