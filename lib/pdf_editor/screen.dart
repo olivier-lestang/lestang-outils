@@ -672,9 +672,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         if (refusal != 'password') {
           /* lot 384: the box of the template replaces the raw SDK
              one ( the barrier wash and the red button of the
-             mockup ), the title says it all, no message */
+             mockup ), the title says it all, no message.
+             lot 414: the certificate lock is the one that owns a
+             cause, it rides under the statement */
+          final cause = openRefusalMessageKey(refusal);
           await showSharedMessage(context, t,
-              title: t(openRefusalTitleKey(refusal)));
+              title: t(openRefusalTitleKey(refusal)),
+              message: cause == null ? null : t(cause));
         } else if (tries >= 3) {
           /* lot 384: three refused words answer their word, the
              silence of the lot 291 loop never leaves the user
@@ -804,9 +808,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
             '( $refusal ): ${d.path}');
         if (refusal != 'password') {
           /* lot 384: the box of the template replaces the raw SDK
-             one, the title says it all, no message */
+             one, the title says it all, no message.
+             lot 414: the certificate lock is the one that owns a
+             cause, it rides under the statement */
+          final cause = openRefusalMessageKey(refusal);
           await showSharedMessage(context, t,
-              title: t(openRefusalTitleKey(refusal)));
+              title: t(openRefusalTitleKey(refusal)),
+              message: cause == null ? null : t(cause));
         } else if (tries >= 3) {
           /* lot 384: three refused words answer their word, the
              silence of the lot 291 loop never leaves the user
@@ -2773,10 +2781,24 @@ String openRefusalTitleKey(String refusal) {
       return 'pdf-open-denied';
     case 'unreachable':
       return 'pdf-open-unreachable';
+    /* lot 414: a certificate lock is a refusals of ours, the statement
+       of the box says so and the cause rides under it ( the certificate
+       scheme of the crypt panel, one key of the seventeen glossaries ) */
+    case 'certificate':
+      return 'pdf-open-refused';
     default:
       return 'pdf-open-refused';
   }
 }
+
+/* Lot 414: the cause a refusal of the OPEN owns, under the statement
+   of the box. A certificate-encrypted file ( Adobe.PubSec, the
+   /Recipients of a PKCS#7 envelope ) has no password at all: the
+   reader needs the private key of its recipient, which no password
+   dialog ever asks. Null for every other reason, the box keeps its
+   single statement ( lot 384 ). */
+String? openRefusalMessageKey(String refusal) =>
+    refusal == 'certificate' ? 'pdf-crypt-pubsec' : null;
 
 /* lot 355: the polite cadence of the probe of a read only
    document: ten seconds on the local disk, sixty on a network

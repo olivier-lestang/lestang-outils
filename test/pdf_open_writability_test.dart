@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/screen.dart'
-    show openRefusalTitleKey, probeDelayOf;
+    show openRefusalMessageKey, openRefusalTitleKey, probeDelayOf;
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/file_meta.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
@@ -56,6 +56,12 @@ void main() {
     expect(openRefusalTitleKey('unreachable'), 'pdf-open-unreachable');
     expect(openRefusalTitleKey('copy'), 'pdf-open-refused');
     expect(openRefusalTitleKey('password'), 'pdf-open-refused');
+    /* lot 414: a certificate lock says its own name, never the sharing
+       violation of another program */
+    expect(openRefusalTitleKey('certificate'), 'pdf-open-refused');
+    expect(openRefusalMessageKey('certificate'), 'pdf-crypt-pubsec');
+    expect(openRefusalMessageKey('locked'), isNull);
+    expect(openRefusalMessageKey('password'), isNull);
   });
 
   test('a living file answers writable, a gone file answers no',

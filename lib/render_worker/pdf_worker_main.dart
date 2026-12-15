@@ -109,16 +109,24 @@ String skeletonOf(String path) {
 /// /Encrypt answers 'password', anything else answers
 /// 'broken', the tests walk the pure answer. Lot 373: a
 /// certificate-locked handler ( Adobe.PPKLite / Adobe.PubSec )
-/// answers 'locked', so the UI shows its dedicated message
+/// has no password path, so the UI shows its own message
 /// without the three useless password attempts.
+/// Lot 414: that reason is 'certificate', not 'locked': 'locked' is
+/// the reason of a COPY the system refused ( the sharing violation of
+/// lot 354, code 32 ), and the two walked the same dialog title. A
+/// certificate file therefore told the user it was "open in another
+/// program", which the log of the 15/12 shows three times
+/// ( design-debug.log: open refused by the worker ( locked ) on the
+/// Siemens Adobe Certificate files ).
 String openRefusalReasonOf(String skeleton) {
   try {
     if (!scanDocInfo(skeleton).encrypted) return 'broken';
     /* lot 373: a certificate-locked file has no password path,
-       the /Filter of its /Encrypt says PPK or PUBSEC */
+       the /Filter of its /Encrypt says PPK or PUBSEC, lot 414:
+       the reason is the certificate, never the sharing lock */
     final enc = parseEncrypt(skeleton);
     final f = enc == null ? '' : enc.filter.toUpperCase();
-    if (f.contains('PPK') || f.contains('PUBSEC')) return 'locked';
+    if (f.contains('PPK') || f.contains('PUBSEC')) return 'certificate';
     return 'password';
   } catch (_) {
     return 'broken';
