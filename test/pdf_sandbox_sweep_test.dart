@@ -23,7 +23,7 @@ void main() {
     final sep = Platform.pathSeparator;
     final d = Directory('${root.path}$sep$name')
       ..createSync(recursive: true);
-    final f = File('${d.path}$sep files$sep doc-1.pdf'.replaceAll(' ', ''));
+    final f = File('${d.path}${sep}files${sep}doc-1.pdf');
     f.parent.createSync(recursive: true);
     f.writeAsBytesSync(List<int>.filled(1024, 7));
     return d;
