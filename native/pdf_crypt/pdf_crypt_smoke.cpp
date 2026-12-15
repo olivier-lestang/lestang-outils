@@ -493,6 +493,72 @@ void testMetadataDecoy() {
         "metadata: the /Type /Metadata stream is copied verbatim");
 }
 
+/* lot 407: an INDIRECT /Length ( '/Length 12 0 R' ) is legal, and the
+   walk used to veto the WHOLE file on it ( no direct /Length in the
+   header meant allClear = false ). The value is resolved two steps away,
+   the stream decrypts, and the reference token becomes a DIRECT number
+   padded to its exact width, so the header keeps its size and every
+   offset after it stays what the content moved. */
+void testIndirectLength() {
+  uint8_t fk[16];
+  for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(i + 1);
+  uint8_t objKey[32] = {0};
+  size_t kl = 0;
+  if (pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey,
+                      &kl) != 0) {
+    check(false, "indirect: pdfc_object_key returns 0");
+    return;
+  }
+  uint8_t iv[16];
+  for (int i = 0; i < 16; i++) iv[i] = (uint8_t)(0xB0 + i);
+  /* 64 clear bytes of 'I' and a full block of PKCS#7 padding */
+  std::vector<uint8_t> padded(64, 0x49);
+  padded.resize(80, 0x10);
+  std::vector<uint8_t> ct(padded.size());
+  if (pdfc_aes_cbc_encrypt(objKey, 128, iv, padded.data(), padded.size(),
+                           ct.data()) != 0) {
+    check(false, "indirect: pdfc_aes_cbc_encrypt returns 0");
+    return;
+  }
+  std::string raw;
+  raw += "%PDF-1.4\n";
+  raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  raw += "3 0 obj\n<< /Producer (indirect) /Length 12 0 R >>\nstream\n";
+  raw.append((const char *)iv, 16);
+  raw.append((const char *)ct.data(), ct.size());
+  raw += "\nendstream\nendobj\n";
+  /* the integer object the reference names, AFTER the stream */
+  raw += "12 0 obj\n96\nendobj\n";
+  raw += "trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R >>\n";
+  raw += "startxref\n0\n%%EOF\n";
+
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int clear = 0;
+  const int rc = pdfc_decrypt_pdf(3, 16, 1, fk, sizeof fk,
+                                  (const uint8_t *)raw.data(), raw.size(), &out,
+                                  &outLen, &clear);
+  std::string text;
+  if (out != nullptr) text.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free(out);
+  check(rc == 0, "indirect: the pass returns 0");
+  check(clear == 1, "indirect: an indirect /Length no longer vetoes the file");
+  check(has(text, std::string(64, 'I')),
+        "indirect: the stream of an indirect /Length is decrypted");
+  check(!has(text, "/Length 12 0 R"),
+        "indirect: the reference left the header");
+  check(has(text, "/Length 64"),
+        "indirect: the header carries the new length as a direct number");
+  check(has(text, "12 0 obj"),
+        "indirect: the object the reference named still rides the copy");
+  /* the token kept its WIDTH: '12 0 R' ( six bytes ) -> '64' plus four
+     spaces, so nothing after the header moved but the content */
+  const size_t lp = text.find("/Length 64");
+  check(lp != std::string::npos && text.compare(lp + 8, 6, "64    ") == 0,
+        "indirect: the direct number is padded to the width of the token");
+}
+
 /* The folder of the temporary files: TMPDIR on the runner, TEMP in a
    Windows shell, the working folder when neither is set. */
 std::string smokeTempDir() {
@@ -903,6 +969,7 @@ int main() {
   testWholeFile(false);
   testWholeFile(true);
   testMetadataDecoy();
+  testIndirectLength();
   testFilePath();
   if (failures != 0) {
     std::printf("%d smoke check(s) failed\n", failures);

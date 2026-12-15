@@ -493,9 +493,25 @@ List<(int, int)> _streamRegions(String raw) {
         .allMatches(window)) {
       lenMatch = m;
     }
+    /* lot 407: an indirect /Length is resolved here too ( the value of
+       the object it names ), a binary stream must not make the region
+       scan read its own 'endstream' bytes */
+    var lenValue = lenMatch != null ? _digitsToInt(lenMatch.group(1)) : -1;
+    if (lenMatch == null) {
+      RegExpMatch? ref;
+      for (final m
+          in RegExp(r'/Length\s+(\d+)\s+(\d+)\s+R').allMatches(window)) {
+        ref = m;
+      }
+      if (ref != null) {
+        final v = _indirectLengthValue(
+            raw, _digitsToInt(ref.group(1)!), _digitsToInt(ref.group(2)!));
+        if (v != null && v <= raw.length - a) lenValue = v;
+      }
+    }
     int contentEnd;
-    if (lenMatch != null) {
-      final cand = a + _digitsToInt(lenMatch.group(1));
+    if (lenValue >= 0) {
+      final cand = a + lenValue;
       /* cand >= a rejects the 64-bit wrap of a giant /Length */
       if (cand >= a && cand <= raw.length && _atEndstream(raw, cand)) {
         contentEnd = cand;
@@ -785,6 +801,27 @@ bool _headerIsMetadata(String window) => _kTypeMetadata.hasMatch(window);
 /// every stream of the file ).
 final RegExp _kTypeMetadata = RegExp(r'/Type\s*/Metadata\b');
 
+/// lot 407: the integer of the object a '/Length 12 0 R' names. The
+/// header rule is [_objHeaderAt]'s, not a regex of its own: the two cores
+/// pick the same 'N G obj' ( lot 404 ), the value read is the same. The
+/// LAST header wins, like the fresh table ( an incremental update may
+/// override the length ).
+int? _indirectLengthValue(String raw, int wantNum, int wantGen) {
+  var p = 0;
+  int? value;
+  while (true) {
+    final i = raw.indexOf('obj', p);
+    if (i < 0) break;
+    p = i + 3;
+    final h = _objHeaderAt(raw, i, raw.length);
+    if (h == null || h.num != wantNum || h.gen != wantGen) continue;
+    final m = RegExp(r'\s*(\d+)').matchAsPrefix(raw, i + 3);
+    if (m == null) continue;
+    value = _digitsToInt(m.group(1)!);
+  }
+  return value;
+}
+
 /// The Dart twin of the whole-file pass ( the fallback of the CI
 /// runner and the web target, and the reference the native core is
 /// compared against on the desktop ). The rules of the walk: a
@@ -883,6 +920,27 @@ DecryptedPdf decryptPdfBytesDart(
         .allMatches(window)) {
       lenMatch = m;
     }
+    /* lot 407: an INDIRECT /Length ( '/Length 12 0 R' ) is legal, and the
+       walk vetoed the WHOLE file on it. The value is resolved here ( the
+       integer object it names ) and the reference token becomes a direct
+       number of the SAME width after the decryption, so no offset moves. */
+    RegExpMatch? lenRef;
+    var indirectLen = false;
+    var indirectValue = 0;
+    if (lenMatch == null) {
+      for (final m
+          in RegExp(r'/Length\s+(\d+)\s+(\d+)\s+R').allMatches(window)) {
+        lenRef = m;
+      }
+      if (lenRef != null && a <= raw.length) {
+        final v = _indirectLengthValue(
+            raw, _digitsToInt(lenRef.group(1)!), _digitsToInt(lenRef.group(2)!));
+        if (v != null && v <= raw.length - a) {
+          indirectLen = true;
+          indirectValue = v;
+        }
+      }
+    }
     /* lot 404: /Metadata is a NAME PAIR (/Type /Metadata), never a
        word: '/Producer (/Metadata de test)' used to make this walk copy
        an ENCRYPTED stream verbatim and answer a clear pass, the reader
@@ -890,9 +948,10 @@ DecryptedPdf decryptPdfBytesDart(
     final isMetadata = !e.encryptMetadata && _headerIsMetadata(window);
     int contentEnd;
     var lenUsable = false;
-    if (lenMatch != null && hadEol) {
+    if ((lenMatch != null || indirectLen) && hadEol) {
       lenUsable = true;
-      final cand = a + _digitsToInt(lenMatch.group(1));
+      final cand =
+          a + (lenMatch != null ? _digitsToInt(lenMatch.group(1)) : indirectValue);
       /* cand >= a rejects the 64-bit wrap of a giant /Length */
       if (cand >= a && cand <= raw.length && _atEndstream(raw, cand)) {
         contentEnd = cand;
@@ -969,31 +1028,56 @@ DecryptedPdf decryptPdfBytesDart(
     }
     contentLen = end - a;
     if (dec != null && lenUsable) {
-      final oldLen = lenMatch!.group(1)!;
       final newLen = dec.content.length.toString();
       var headerDelta = 0;
-      /* lot 372: rewrite the LAST direct /Length of the header ( the
-         one the value was computed from ), at its own position,
-         not the first match of the segment.
-         lot 380: the separator of the token is kept as it lies and the
-         digits keep their exact width ( '/Length  976' for
-         '/Length 1008' ), so the token never changes length. The lot
-         372 line interpolated nothing ( '${' ' * pad}' written between
-         two literals ) and wrote the literal '/Length @@{ 976', nine
-         bytes too long on a /Length of 1000..1016, with a fresh xref
-         pointing nine bytes past every object after it. */
-      final absLen = windowStart + lenMatch.start;
-      final inHeader = absLen - pos;
-      final m2 = RegExp(r'/Length\s+\d+').matchAsPrefix(header, inHeader);
-      if (m2 != null) {
-        final tok = header.substring(inHeader, m2.end);
-        final head = tok.substring(0, tok.length - oldLen.length);
-        final digits = newLen.length < oldLen.length
-            ? newLen.padLeft(oldLen.length, ' ')
-            : newLen;
-        final repl = '$head$digits';
-        headerDelta = repl.length - tok.length;
-        header = header.replaceRange(inHeader, m2.end, repl);
+      if (lenMatch == null && lenRef != null && indirectLen) {
+        /* lot 407: the reference becomes a DIRECT number padded with
+           spaces to the exact width of the token ( '12 0 R' -> '64    ' ),
+           so the header keeps its size and the offsets after it stay what
+           the content moved. A value with more digits than the token had
+           room for cannot be written without moving everything: the pass
+           vetoes itself, all or nothing. */
+        final t = lenRef.group(0)!;
+        var i = 7;
+        while (i < t.length && _isPdfWs(t.codeUnitAt(i))) {
+          i++;
+        }
+        final tokenLen = t.length - i;
+        final at = windowStart + lenRef.start + i - pos;
+        if (at >= 0 && at + tokenLen <= header.length) {
+          if (newLen.length <= tokenLen) {
+            header = header.replaceRange(
+                at, at + tokenLen, newLen.padRight(tokenLen, ' '));
+          } else {
+            allClear = false;
+          }
+        }
+      }
+      if (lenMatch != null) {
+        final oldLen = lenMatch.group(1)!;
+        /* lot 372: rewrite the LAST direct /Length of the header ( the
+           one the value was computed from ), at its own position,
+           not the first match of the segment.
+           lot 380: the separator of the token is kept as it lies and the
+           digits keep their exact width ( '/Length  976' for
+           '/Length 1008' ), so the token never changes length. The lot
+           372 line interpolated nothing ( '${' ' * pad}' written between
+           two literals ) and wrote the literal '/Length @@{ 976', nine
+           bytes too long on a /Length of 1000..1016, with a fresh xref
+           pointing nine bytes past every object after it. */
+        final absLen = windowStart + lenMatch.start;
+        final inHeader = absLen - pos;
+        final m2 = RegExp(r'/Length\s+\d+').matchAsPrefix(header, inHeader);
+        if (m2 != null) {
+          final tok = header.substring(inHeader, m2.end);
+          final head = tok.substring(0, tok.length - oldLen.length);
+          final digits = newLen.length < oldLen.length
+              ? newLen.padLeft(oldLen.length, ' ')
+              : newLen;
+          final repl = '$head$digits';
+          headerDelta = repl.length - tok.length;
+          header = header.replaceRange(inHeader, m2.end, repl);
+        }
       }
       replacements.add(
           (a, end, headerDelta + dec.content.length - contentLen));
