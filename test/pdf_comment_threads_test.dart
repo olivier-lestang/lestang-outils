@@ -53,9 +53,10 @@ void main() {
     expect(commentSearchFold('Café'), 'cafe');
     expect(commentSearchFold('e\u0301cole'), 'ecole');
     expect(commentSearchFold(' ÀÉÎÖÜ'), ' aeiou');
-    /* the ae, the eth, the thorn and the sharp s stay whole */
+    /* the ae, the eth, the thorn and the sharp s stay whole, the
+       o with a stroke folds to its letter */
     expect(commentSearchFold('Ætre'), 'ætre');
-    expect(commentSearchFold('Øre'), 'øre');
+    expect(commentSearchFold('Øre'), 'ore');
     expect(commentSearchFold('Straße'), 'straße');
     expect(commentSearchFold('你好'), '你好');
   });

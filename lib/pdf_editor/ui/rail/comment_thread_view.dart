@@ -204,7 +204,6 @@ class _CommentThreadViewState extends State<CommentThreadView> {
   @override
   Widget build(BuildContext context) {
     final t = widget.thread;
-    final p = editorPalette(widget.dark);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _header(),
       if (!t.collapsed) ...[
@@ -294,7 +293,6 @@ class _CommentThreadViewState extends State<CommentThreadView> {
   Widget _freshRoot() {
     final t = widget.thread;
     final tr = widget.translator;
-    final p = editorPalette(widget.dark);
     return Padding(
       padding: const EdgeInsets.only(left: 4),
       child: Column(
@@ -652,7 +650,7 @@ class _CommentThreadViewState extends State<CommentThreadView> {
     final p = editorPalette(widget.dark);
     return Tooltip(
       message: tooltip,
-      wait: const Duration(milliseconds: 500),
+      waitDuration: const Duration(milliseconds: 500),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(4),

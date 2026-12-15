@@ -101,7 +101,7 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) =>
+                    separatorBuilder: (_, _) =>
                         const SizedBox(height: 54),
                     itemBuilder: (context, i) => CommentThreadView(
                       key: ValueKey('thread-${filtered[i].id}'),

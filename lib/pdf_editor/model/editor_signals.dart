@@ -11,7 +11,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/foundation.dart';
-import 'comment_threads.dart' show CommentPanelActions, PdfCommentThread;
+import 'comment_threads.dart' show PdfCommentThread;
 import '../ui/rail/comment_row.dart';
 import '../ui/rail/side_rail.dart';
 import '../ui/ribbon/ribbon_model.dart';
