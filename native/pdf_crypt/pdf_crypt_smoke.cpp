@@ -1160,9 +1160,29 @@ void testSession() {
   uint8_t ok[16];
   check(pdfc_owner_key_2a(opw, 4, 16, ok, sizeof ok) == 0,
         "session: the owner key of algorithm 3.3");
+  /* the GENERATION side of /O ( R3/R4 ): the padded user password, RC4 by
+     the owner key xored with the round index, ascending, twenty rounds.
+     Algorithm 3.5 ( pdfc_decrypt_o ) walks them back down, so a /O built
+     with a single RC4 opens nothing past R2 */
   uint8_t O[32];
-  check(pdfc_rc4(ok, sizeof ok, upw, sizeof upw, O) == 0,
-        "session: /O of algorithms 3.4 and 3.5");
+  std::memcpy(O, upw, sizeof O);
+  for (int round = 0; round < 20; round++) {
+    uint8_t ki[16];
+    for (size_t j = 0; j < sizeof ki; j++)
+      ki[j] = (uint8_t)(ok[j] ^ (uint8_t)round);
+    uint8_t t[32];
+    check(pdfc_rc4(ki, sizeof ki, O, sizeof O, t) == 0,
+          "session: a round of /O answers 0");
+    std::memcpy(O, t, sizeof t);
+    std::memset(ki, 0, sizeof ki);
+    std::memset(t, 0, sizeof t);
+  }
+  /* the owner side of the check must read the user password back */
+  uint8_t back[32];
+  check(pdfc_decrypt_o(ok, sizeof ok, O, sizeof O, 4, back, sizeof back) == 0 &&
+            std::memcmp(back, upw, sizeof upw) == 0,
+        "session: /O hands the user password back ( algorithms 3.4/3.5 )");
+  std::memset(back, 0, sizeof back);
   uint8_t fk[16];
   check(pdfc_key_2a(upw, O, sizeof O, p4, id0, sizeof id0, 4, 16, 1, fk,
                     sizeof fk) == 0,
