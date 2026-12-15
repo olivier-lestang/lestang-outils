@@ -339,4 +339,20 @@ PDFC_EXPORT int pdfc_session_decrypt_stream(uint64_t h, int32_t obj,
    caller that never walks freed memory ). */
 PDFC_EXPORT int pdfc_session_close(uint64_t h);
 
+/* Lot 431: the session keeps its key on pages the OS locks ( VirtualLock
+   under Windows, mlock elsewhere, MADV_DONTDUMP on Linux when the kernel
+   carries it ), and the destructor of the session is the one place that
+   unlocks and wipes them. The granularity is the page: a 32 byte key
+   locks the page that holds it, which is what a heap allocated session
+   can promise without an arena of its own. A refusal of the OS answers
+   nothing and breaks nothing, the wipe stays.
+
+   pdfc_last_error answers the message of the last exception this THREAD
+   trapped ( null when nothing threw since the clear ), naming the export
+   and never an argument: a path or a password has no business in a log.
+   A refused argument writes no message, so a caller reads it only after a
+   refusal it cannot explain. pdfc_last_error_clear forgets it. */
+PDFC_EXPORT const char *pdfc_last_error(void);
+PDFC_EXPORT void pdfc_last_error_clear(void);
+
 #endif /* LESTANG_OUTILS_PDF_CRYPT_NATIVE_H */

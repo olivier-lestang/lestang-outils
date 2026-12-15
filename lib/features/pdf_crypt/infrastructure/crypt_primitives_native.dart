@@ -1094,3 +1094,50 @@ CryptNativeSession? nativeCryptSessionOpen(
     return null;
   }
 }
+
+/* ---------------------------------------------------------------- */
+/*  Lot 431: the reason of the last trapped exception.                */
+/*  A refused argument and a thrown std::string used to read the same  */
+/*  from here ( one -1 ). The core names the export now, the caller    */
+/*  puts that name in its log and clears the message.                  */
+/* ---------------------------------------------------------------- */
+
+/* const char *pdfc_last_error(void) */
+typedef _LastErrorC = ffi.Pointer<ffi.Uint8> Function();
+typedef _LastErrorD = ffi.Pointer<ffi.Uint8> Function();
+
+/* void pdfc_last_error_clear(void) */
+typedef _LastErrorClearC = ffi.Void Function();
+typedef _LastErrorClearD = void Function();
+
+/// The message of the last exception the core trapped on THIS thread, or
+/// null when nothing threw since the last clear, when the runner carries
+/// no core, or when that core is older than the lot 431. The message
+/// names the export alone, never an argument: a path or a password has no
+/// business in a log. [clear] forgets it once read, so a later refusal of
+/// an argument cannot show a stale reason.
+String? cryptCoreLastError({bool clear = true}) {
+  try {
+    final lib = _coreLibrary();
+    final read =
+        lib.lookupFunction<_LastErrorC, _LastErrorD>('pdfc_last_error');
+    final p = read();
+    if (p == ffi.nullptr) return null;
+    final bytes = <int>[];
+    for (var i = 0; i < 512; i++) {
+      final b = p[i];
+      if (b == 0) break;
+      bytes.add(b);
+    }
+    if (clear) {
+      final forget =
+          lib.lookupFunction<_LastErrorClearC, _LastErrorClearD>(
+              'pdfc_last_error_clear');
+      forget();
+    }
+    return bytes.isEmpty ? null : utf8.decode(bytes, allowMalformed: true);
+  } catch (_) {
+    /* a runner of the lots before, the web target: no message to read */
+    return null;
+  }
+}
