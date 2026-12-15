@@ -20,6 +20,7 @@
    process to read. The four resolvers are memoized, they walked the
    symbol table of the process on every single call.
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:typed_data';
 
@@ -352,6 +353,99 @@ PdfcDecryptFn? _lookupDecryptPdf() {
     };
   } catch (_) {
     /* the CI runner carries no native crypt: the Dart twin walks */
+    return null;
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Lot 405: the whole-file pass FILE TO FILE.                        */
+/* ---------------------------------------------------------------- */
+
+/* int pdfc_decrypt_pdf_file(int scheme, int lengthBytes, int encryptMetadata,
+   const uint8_t* fileKey, size_t fileKeyLen,
+   const uint8_t* inPath, size_t inPathLen,
+   const uint8_t* outPath, size_t outPathLen, int* allClear) */
+typedef _DecryptFileC = ffi.Int32 Function(
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Int32>);
+typedef _DecryptFileD = int Function(
+    int,
+    int,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Int32>);
+
+/// The answer of the file-to-file pass: [wrote] when the clear copy landed
+/// on the disk, [allClear] when every stream was cleared. A refusal writes
+/// nothing, so it answers wrote false and allClear false; a null answer is
+/// a bad argument or an IO failure.
+typedef PdfcDecryptFileResult = ({bool wrote, bool allClear});
+
+/// The file-to-file pass of the C++ core, as a closure over the resolved
+/// symbol. Null when the symbol is absent ( the CI runner, the web target,
+/// a runner built by the lots before ): the caller keeps the bytes pass.
+typedef PdfcDecryptFileFn = PdfcDecryptFileResult? Function(int scheme,
+    int lengthBytes, bool encryptMetadata, Uint8List fileKey, String inPath,
+    String outPath);
+
+PdfcDecryptFileFn? _decryptPdfFileCache;
+bool _decryptPdfFileDone = false;
+
+PdfcDecryptFileFn? nativeDecryptPdfFile() {
+  if (!_decryptPdfFileDone) {
+    _decryptPdfFileDone = true;
+    _decryptPdfFileCache = _lookupDecryptPdfFile();
+  }
+  return _decryptPdfFileCache;
+}
+
+PdfcDecryptFileFn? _lookupDecryptPdfFile() {
+  try {
+    final lib = ffi.DynamicLibrary.process();
+    final call = lib.lookupFunction<_DecryptFileC, _DecryptFileD>(
+        'pdfc_decrypt_pdf_file');
+    return (int scheme, int lengthBytes, bool encryptMetadata,
+        Uint8List fileKey, String inPath, String outPath) {
+      final bufs = _FfiBuffers();
+      try {
+        final fkP = bufs.bytes(fileKey.length);
+        /* the paths travel as UTF-8 bytes: the core opens them itself, the
+           accents of a folder ride as they are ( Windows converts to
+           UTF-16 behind the boundary, see pdfcWidePath ) */
+        final inB = utf8.encode(inPath);
+        final outB = utf8.encode(outPath);
+        final inP = bufs.bytes(inB.length);
+        final outP = bufs.bytes(outB.length);
+        final clearP = bufs.outInt();
+        fkP.asTypedList(fileKey.length).setAll(0, fileKey);
+        inP.asTypedList(inB.length).setAll(0, inB);
+        outP.asTypedList(outB.length).setAll(0, outB);
+        clearP.value = 0;
+        final rc = call(scheme, lengthBytes, encryptMetadata ? 1 : 0, fkP,
+            fileKey.length, inP, inB.length, outP, outB.length, clearP);
+        /* 0 = a copy was written, 1 = the pass refused the file ( nothing
+           was written ), -1 = the arguments or the disk */
+        if (rc < 0) return null;
+        return (wrote: rc == 0, allClear: clearP.value != 0);
+      } finally {
+        bufs.free();
+      }
+    };
+  } catch (_) {
+    /* the CI runner carries no native crypt: the bytes pass answers */
     return null;
   }
 }

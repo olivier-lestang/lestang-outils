@@ -493,6 +493,146 @@ void testMetadataDecoy() {
         "metadata: the /Type /Metadata stream is copied verbatim");
 }
 
+/* The folder of the temporary files: TMPDIR on the runner, TEMP in a
+   Windows shell, the working folder when neither is set. */
+std::string smokeTempDir() {
+  const char *env = std::getenv("TMPDIR");
+  if (env == nullptr || *env == '\0') env = std::getenv("TEMP");
+  if (env == nullptr || *env == '\0') return std::string(".");
+  std::string dir(env);
+  while (dir.size() > 1 && dir.back() == '/') dir.pop_back();
+  return dir;
+}
+
+/* lot 405: the FILE TO FILE pass, on a real file of the disk ( an accented
+   name: the path the Windows conversion has to keep ), the clear copy
+   written next to it, a refusal that writes NOTHING, and the bad
+   arguments. The bytes export and the file export must answer the same
+   document, byte for byte. */
+void testFilePath() {
+  uint8_t fk[16];
+  for (int i = 0; i < 16; i++) fk[i] = (uint8_t)(i + 1);
+  uint8_t objKey[32] = {0};
+  size_t kl = 0;
+  if (pdfc_object_key(3, 16, fk, sizeof fk, 3, 0, objKey, sizeof objKey,
+                      &kl) != 0) {
+    check(false, "file path: pdfc_object_key returns 0");
+    return;
+  }
+  uint8_t iv[16];
+  for (int i = 0; i < 16; i++) iv[i] = (uint8_t)(0xA0 + i);
+  /* 64 clear bytes of 'C' and a full block of PKCS#7 padding */
+  std::vector<uint8_t> padded(64, 0x43);
+  padded.resize(80, 0x10);
+  std::vector<uint8_t> ct(padded.size());
+  if (pdfc_aes_cbc_encrypt(objKey, 128, iv, padded.data(), padded.size(),
+                           ct.data()) != 0) {
+    check(false, "file path: pdfc_aes_cbc_encrypt returns 0");
+    return;
+  }
+  auto build = [&](bool absurdSize) {
+    std::string raw;
+    raw += "%PDF-1.4\n";
+    raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+    raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+    raw += "3 0 obj\n<< /Producer (file to file) /Length 96 >>\nstream\n";
+    raw.append((const char *)iv, 16);
+    raw.append((const char *)ct.data(), ct.size());
+    raw += "\nendstream\nendobj\n";
+    raw += "trailer\n<< /Size ";
+    raw += absurdSize ? "9999999" : "4";
+    raw += " /Root 1 0 R /Encrypt 9 0 R >>\nstartxref\n0\n%%EOF\n";
+    return raw;
+  };
+  auto writeFile = [](const std::string &path, const std::string &data) {
+    FILE *f = std::fopen(path.c_str(), "wb");
+    if (f == nullptr) return false;
+    const size_t n = std::fwrite(data.data(), 1, data.size(), f);
+    std::fclose(f);
+    return n == data.size();
+  };
+  auto readFile = [](const std::string &path, std::string &out) {
+    out.clear();
+    FILE *f = std::fopen(path.c_str(), "rb");
+    if (f == nullptr) return false;
+    char buf[512];
+    size_t n = 0;
+    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+    std::fclose(f);
+    return true;
+  };
+  const std::string dir = smokeTempDir();
+  const std::string inPath = dir + "/pdfc_405_in_" + "\xc3\xa9" + ".pdf";
+  const std::string outPath = dir + "/pdfc_405_out_" + "\xc3\xa9" + ".pdf";
+  const std::string raw = build(false);
+  check(writeFile(inPath, raw), "file path: the fixture lands on the disk");
+  int allClear = 0;
+  int rc = pdfc_decrypt_pdf_file(
+      3, 16, 1, fk, sizeof fk, (const uint8_t *)inPath.data(), inPath.size(),
+      (const uint8_t *)outPath.data(), outPath.size(), &allClear);
+  check(rc == 0, "file path: the pass answers 0");
+  check(allClear == 1, "file path: every stream was cleared");
+  std::string got;
+  const bool read = readFile(outPath, got);
+  check(read, "file path: the clear copy exists");
+  check(has(got, std::string(64, 'C')),
+        "file path: the copy holds the plaintext");
+  check(!has(got, "/Encrypt"), "file path: the /Encrypt entry is blanked");
+  check(has(got, "/Length  64") || has(got, "/Length 64"),
+        "file path: the /Length token follows the plaintext");
+  /* the same document through the bytes export: one document, two calls */
+  uint8_t *bytesOut = nullptr;
+  size_t bytesLen = 0;
+  int bytesClear = 0;
+  const int brc = pdfc_decrypt_pdf(3, 16, 1, fk, sizeof fk,
+                                   (const uint8_t *)raw.data(), raw.size(),
+                                   &bytesOut, &bytesLen, &bytesClear);
+  std::string bytesCopy;
+  if (bytesOut != nullptr) bytesCopy.assign((const char *)bytesOut, bytesLen);
+  if (bytesOut != nullptr) pdfc_free(bytesOut);
+  check(brc == 0, "file path: the bytes pass answers 0");
+  check(bytesClear == 1, "file path: the bytes pass clears the same stream");
+  check(bytesCopy == got, "file path: the two exports write the same document");
+  /* a refused pass writes NOTHING ( the caller keeps its ciphertext ) */
+  check(writeFile(inPath, build(true)), "file path: the absurd fixture lands");
+  std::remove(outPath.c_str());
+  allClear = 0;
+  rc = pdfc_decrypt_pdf_file(
+      3, 16, 1, fk, sizeof fk, (const uint8_t *)inPath.data(), inPath.size(),
+      (const uint8_t *)outPath.data(), outPath.size(), &allClear);
+  check(rc == 1, "file path: a veto answers 1");
+  check(allClear == 0, "file path: a veto answers allClear 0");
+  std::string none;
+  check(!readFile(outPath, none), "file path: a veto writes no output file");
+  /* the arguments */
+  check(pdfc_decrypt_pdf_file(3, 16, 1, fk, sizeof fk, nullptr, inPath.size(),
+                              (const uint8_t *)outPath.data(), outPath.size(),
+                              &allClear) == -1,
+        "file path: a null input path answers -1");
+  check(pdfc_decrypt_pdf_file(3, 16, 1, fk, sizeof fk,
+                              (const uint8_t *)inPath.data(), 0,
+                              (const uint8_t *)outPath.data(), outPath.size(),
+                              &allClear) == -1,
+        "file path: an empty input path answers -1");
+  check(pdfc_decrypt_pdf_file(3, 16, 1, fk, sizeof fk,
+                              (const uint8_t *)inPath.data(), inPath.size(),
+                              (const uint8_t *)inPath.data(), inPath.size(),
+                              &allClear) == -1,
+        "file path: the same path twice answers -1");
+  check(pdfc_decrypt_pdf_file(3, 16, 1, fk, sizeof fk,
+                              (const uint8_t *)dir.data(), dir.size(),
+                              (const uint8_t *)outPath.data(), outPath.size(),
+                              &allClear) == -1,
+        "file path: a directory answers -1");
+  check(pdfc_decrypt_pdf_file(3, 16, 1, fk, sizeof fk,
+                              (const uint8_t *)inPath.data(), inPath.size(),
+                              (const uint8_t *)outPath.data(), outPath.size(),
+                              nullptr) == -1,
+        "file path: a null allClear answers -1");
+  std::remove(inPath.c_str());
+  std::remove(outPath.c_str());
+}
+
 /* Algorithm 3.1, the lot 381: an AESV3 ( R5/R6 ) file answers its file
    key untouched, AESV2 salts the MD5 with 'sAlT' and the RC4 filters do
    not. The two MD5 vectors come from the formulas of ISO 32000-2
@@ -763,6 +903,7 @@ int main() {
   testWholeFile(false);
   testWholeFile(true);
   testMetadataDecoy();
+  testFilePath();
   if (failures != 0) {
     std::printf("%d smoke check(s) failed\n", failures);
     return 1;

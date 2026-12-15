@@ -654,6 +654,24 @@ DecryptedPdf decryptPdfBytes(
       bytes);
 }
 
+/// lot 405: the whole-file pass FILE TO FILE, when the native export of the
+/// core resolves ( the desktop runner ). The caller hands the path of the
+/// ciphertext and the path of the copy it wants: nothing crosses the
+/// boundary but the key and the two paths, so a 500 MB scan never sits in
+/// the Dart heap and the peak of the pass is two buffers in the core ( the
+/// file, the copy ) where [decryptPdfBytes] held four.
+/// Null when the symbol is absent ( the CI runner, the web target, a runner
+/// built by the lots before ): the caller keeps the bytes pass.
+({bool wrote, bool allClear})? Function(
+        EncryptInfo e, Uint8List fileKey, String inPath, String outPath)?
+    nativePdfFilePass() {
+  final f = nativeDecryptPdfFile();
+  if (f == null) return null;
+  return (EncryptInfo e, Uint8List fileKey, String inPath, String outPath) =>
+      f(e.scheme.index, e.lengthBytes, e.encryptMetadata, fileKey, inPath,
+          outPath);
+}
+
 /// One whole-file pass of the native core, seen from this file: the record
 /// the C++ export answers, or null when it refused to walk.
 typedef NativePdfPass = ({Uint8List bytes, bool allClear})? Function(
