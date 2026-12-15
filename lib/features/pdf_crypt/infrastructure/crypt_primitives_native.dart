@@ -891,7 +891,10 @@ typedef _SessFileC = ffi.Int32 Function(
     ffi.Pointer<ffi.Uint8>,
     ffi.UintPtr,
     ffi.Pointer<ffi.Int32>);
-typedef _SessFileD = int Function(ffi.Uint64, ffi.Pointer<ffi.Uint8>, int,
+/* lot 411: the handle is an int on the Dart side, like every native
+   integer of a ...D typedef ( the rule of the lot 374 at the head of this
+   file ): ffi.Uint64 only lives in the ...C signature */
+typedef _SessFileD = int Function(int, ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Int32>);
 
 /* int pdfc_session_decrypt_stream(h, obj, gen, raw, n, &outBuf, &outLen,
@@ -906,7 +909,7 @@ typedef _SessStreamC = ffi.Int32 Function(
     ffi.Pointer<ffi.UintPtr>,
     ffi.Pointer<ffi.Int32>);
 typedef _SessStreamD = int Function(
-    ffi.Uint64,
+    int,
     int,
     int,
     ffi.Pointer<ffi.Uint8>,

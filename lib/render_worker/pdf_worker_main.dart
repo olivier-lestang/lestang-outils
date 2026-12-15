@@ -126,7 +126,7 @@ String openRefusalReasonOf(String skeleton) {
 
 /// The state of a sandbox copy decrypted in place ( the lots 367-411 ):
 /// the /Encrypt entry, the PATH of the ciphertext ( the copy renamed to
-/// <path>.cipher before the rewrite, read only when a signature check
+/// `<chemin>.cipher` before the rewrite, read only when a signature check
 /// runs ) and the owner of the file key.
 ///
 /// lot 411: [session] is the core that holds the key, and [fk] stays null
