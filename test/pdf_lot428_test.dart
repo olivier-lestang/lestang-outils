@@ -200,6 +200,13 @@ void main() {
     expect(step(LogicalKeyboardKey.tab, shift: true), -1);
     /* lot 428: Shift+PageUp and Shift+PageDown left the strip: the
        keys fall back to the pages of the stage */
+    expect(step(LogicalKeyboardKey.pageUp, ctrl: false, shift: true),
+        isNull);
+    expect(step(LogicalKeyboardKey.pageDown, ctrl: false, shift: true),
+        isNull);
+    /* and a Ctrl+Shift+PageUp walks nothing either: the strip answers
+       the two keys of the browsers with Ctrl ALONE, the shift of a
+       selection never steals a tab */
     expect(step(LogicalKeyboardKey.pageUp, shift: true), isNull);
     expect(step(LogicalKeyboardKey.pageDown, shift: true), isNull);
     /* a plain PageUp, and a single open document, walk nothing */
@@ -211,7 +218,7 @@ void main() {
 
   test('a page walk names its step in the chevron of the title bar', () {
     final history = DocHistory();
-    history.base(PageSnapshot(
+    history.base(const PageSnapshot(
       path: '/a.pdf',
       marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
       selection: const [false],
@@ -221,7 +228,7 @@ void main() {
       temp: false,
     ));
     for (final key in [kOpPageDelete, kOpPageRotate, kOpPageMove]) {
-      history.push(PageSnapshot(
+      history.push(const PageSnapshot(
         path: '/a.pdf',
         marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
         selection: const [false],

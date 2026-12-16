@@ -37,7 +37,9 @@ const double kDocTabHeight = kDocTabsHeight - 1;
 /// browsers and of Excel: Ctrl+Tab and Ctrl+Shift+Tab for the next
 /// and the previous tab, Ctrl+PageDown and Ctrl+PageUp the same
 /// way ( the two shortcuts Olivier asked, Shift+PageUp and
-/// Shift+PageDown left the strip ). Null answers a key that walks
+/// Shift+PageDown left the strip, and PageUp/PageDown answer Ctrl
+/// ALONE: a Ctrl+Shift+PageUp walks nothing, the shift never steals
+/// a tab ). Null answers a key that walks
 /// nothing: a plain PageUp still walks the PAGES of the stage, and
 /// a single open document has nowhere to go.
 int? tabStepForKey(
@@ -48,8 +50,8 @@ int? tabStepForKey(
 }) {
   if (docCount < 2) return null;
   if (ctrl && key == LogicalKeyboardKey.tab) return shift ? -1 : 1;
-  if (ctrl && key == LogicalKeyboardKey.pageUp) return -1;
-  if (ctrl && key == LogicalKeyboardKey.pageDown) return 1;
+  if (ctrl && !shift && key == LogicalKeyboardKey.pageUp) return -1;
+  if (ctrl && !shift && key == LogicalKeyboardKey.pageDown) return 1;
   return null;
 }
 
