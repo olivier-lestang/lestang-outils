@@ -13,19 +13,28 @@
        construction, whatever the width of the rail;
      - the field forces its strut and carries its own caret height,
        so an EMPTY but FOCUSED field still blinks its vertical bar;
-     - the line box of the invite and of the words is [lineH] tall, the
-       caller reads the ink-centred height there ( the title bar passes
-       kFsCaption * kInkCenteredHeight, the comments box its 15 px ).
+     - the line box of the invite and of the words reads the
+       ink-centred height of the charter ( kInkCenteredHeight ), the
+       very arithmetic the badges and the fields of the status bar
+       validated: the caps and the digits land on the middle of the
+       frame.
+   Lot 438, two repairs born on the real machine of Olivier: the
+   absolute 15 px line of the comments box sat the ink about one
+   pixel low ( the line reads the height of the charter now ), and
+   the invite kept the FIRST slot of the stack while the words kept
+   the second: when the invite walked out ( the first letter of the
+   user, the focus of the bar that hides it ), Flutter paired the
+   two Positioned.fill slots by their type and rebuilt the words
+   from scratch, the element, the input connection and the caret
+   died with it, the typing stopped at the first letter and the
+   caret of the bar never showed. The slot of the invite never
+   leaves the stack now, the words keep their element, their
+   connection and their focus, whatever the invite does.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
-
-/// The height of the line the invite and the words share.
-/// Lot 437: the comments box reads 15 px on a 10.5 px font, the bar of
-/// the title reads kTitleSearchInk ( the caller passes it ).
-const double kSearchLineDefault = 15.0;
 
 /// The caret of the field: its own height, never the line of a strut
 /// that an empty text answers with nothing.
@@ -48,7 +57,6 @@ class EditorSearchField extends StatefulWidget {
     this.height = 24,
     this.width = double.infinity,
     this.fontSize = 10.5,
-    this.lineH = kSearchLineDefault,
     this.padH = 8,
     this.radius = 7,
     this.iconSize = 11,
@@ -76,7 +84,6 @@ class EditorSearchField extends StatefulWidget {
   final double height;
   final double width;
   final double fontSize;
-  final double lineH;
   final double padH;
   final double radius;
   final double iconSize;
@@ -127,11 +134,12 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
   Widget build(BuildContext context) {
     final showHint = widget.controller.text.isEmpty &&
         !(widget.hideHintOnFocus && _focused);
-    /* the line box IS [lineH] tall for the invite and for the words
-       alike ( the title bar passes kFsCaption * kInkCenteredHeight,
-       the comments box its 15 px on a 10.5 px font ): the two then share
-       the very same box, so their centres are the same by construction */
-    final lineH = widget.lineH / widget.fontSize;
+    /* lot 438: the line box of the invite and of the words reads the
+       ink-centred height of the charter, the arithmetic that lands the
+       caps and the digits on the middle of the frame: the two share the
+       very same box, so their centres are the same by construction */
+    final lineH = kInkCenteredHeight;
+    final lineBox = widget.fontSize * kInkCenteredHeight;
     final lineStyle =
         ts(widget.fontSize, color: widget.ink).copyWith(height: lineH);
     final hintStyle =
@@ -154,24 +162,30 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
               alignment: Alignment.center,
               child: SizedBox(
                 width: double.infinity,
-                height: widget.lineH,
+                height: lineBox,
                 child: Stack(children: [
-                  if (showHint)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: LayoutBuilder(
-                          builder: (ctx, c) => Align(
-                            alignment: Alignment.centerLeft,
-                            child: FitText(
-                              text: widget.hint,
-                              style: hintStyle,
-                              maxWidth: c.maxWidth,
-                              textAlign: TextAlign.left,
-                            ),
-                          ),
-                        ),
-                      ),
+                  /* lot 438: the invite keeps its slot forever, an
+                     empty box rides under the words when it walks
+                     out: the words never change slot, their element,
+                     their input connection and their caret survive
+                     the first letter and the focus of the bar */
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: showHint
+                          ? LayoutBuilder(
+                              builder: (ctx, c) => Align(
+                                alignment: Alignment.centerLeft,
+                                child: FitText(
+                                  text: widget.hint,
+                                  style: hintStyle,
+                                  maxWidth: c.maxWidth,
+                                  textAlign: TextAlign.left,
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
+                  ),
                   Positioned.fill(
                     child: TextField(
                       controller: widget.controller,

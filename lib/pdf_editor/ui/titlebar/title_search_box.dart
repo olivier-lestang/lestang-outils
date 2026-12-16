@@ -8,6 +8,12 @@
    strut is forced, and the invite and the words share the line of
    the ink, so the hint is centred in the frame by construction and
    the caret blinks as soon as the box is active.
+   Lot 438: the caret of the box never showed on the machine of
+   Olivier: the focus hid the invite and the swap of the stack ( see
+   search_field.dart ) ate the words with it. The shared field keeps
+   its slots stable now, the caret blinks in the empty focused box,
+   and the line of the words reads the ink-centred height of the
+   charter ( the field computes it, the bar passes no line anymore ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -23,12 +29,8 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 /// The height of the field; the bar centres it on its own height.
 const double kTitleSearchHeight = 24;
 
-/// The line box of the words and of the invite, the height that puts
-/// their CAPS on the middle of the frame ( see kInkCenteredHeight ).
-const double kTitleSearchInk = kFsCaption * kInkCenteredHeight;
-
-/// The height of the caret of the box, 12 px inside the line of
-/// kTitleSearchInk: the blink never rides out of the frame.
+/// The height of the caret of the box, 12 px inside the line of the
+/// field: the blink never rides out of the frame.
 const double kTitleSearchCaret = 12;
 
 /// The width of that caret.
@@ -104,7 +106,6 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
       height: kTitleSearchHeight,
       width: widget.width,
       fontSize: kFsCaption,
-      lineH: kTitleSearchInk,
       tail: widget.tail,
       caretH: kTitleSearchCaret,
       caretColor: p.text,
