@@ -122,10 +122,12 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
                                int cx, int cy, int cw, int ch,
                                PdfoBox* segs, int cap);
 
-/* The detection input: the longer side shrinks under 1568 (
-   never grows ), the result pads to a multiple of 32, the
-   normalization walks the ImageNet statistics in the BGR order,
-   the padded pixels stay black. */
+/* The detection input: the longer side shrinks under the 1568 of
+   the cap, and a page whose SHORTER side stands under the 736 of
+   the reference grows up to it, the limit_side_len of the det yml,
+   never past the 4000 of its max_side_limit ( lot 445 ). The result
+   pads to a multiple of 32, the normalization walks the ImageNet
+   statistics in the BGR order, the padded pixels stay black. */
 PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
                              float* out, int cap, int* pw, int* ph, double* ratio);
 

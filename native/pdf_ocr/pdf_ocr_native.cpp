@@ -31,6 +31,15 @@ const int kDetMinSide = 3;
    few thousand: the walk stops on the 3000th, the way the reference
    cuts its contour list. */
 const int kDetMaxCandidates = 3000;
+/* lot 445: the resize of the reference, the DetResizeForTest of the
+   det yml with the null of the yml ( limit_side_len 736 of the
+   limit_type min, max_side_limit 4000 ): the SHORTER side of a page
+   never stands under 736 pixels, the longer never grows past 4000.
+   A photo of a page, a scan at 100 dpi, a capture of a window all
+   land under the 736 and the eight point lines of the print came
+   back as ten pixels of blur that no box covered. */
+const int kDetMinSideLen = 736;
+const int kDetLongLimit = 4000;
 /* lot 424: the tiles of the detector. A 300 dpi A4 lands on it
    2480 by 3507 pixels and pdfo_prep_det shrinks the longer side
    under kDetMaxSide, so the model read the page at 134 dpi: the
@@ -619,11 +628,33 @@ static int prepDetRect(const unsigned char* rgb, int w, int h, int rx,
                        int ry, int tw, int th, float* out, int cap,
                        int* pw, int* ph, double* ratio) {
   if (!rgb || w <= 0 || h <= 0 || tw <= 0 || th <= 0) return -2;
-  /* the DetResizeForTest never grows a page ( the lot 398 ) */
+  /* the DetResizeForTest never shrinks past the cap ( the lot 398 ) */
   double r = (tw >= th) ? (double)kDetMaxSide / tw : (double)kDetMaxSide / th;
   if (r > 1.0) r = 1.0;
-  const int rw = clampInt(dartRound(tw * r), 1, kDetMaxSide);
-  const int rh = clampInt(dartRound(th * r), 1, kDetMaxSide);
+  /* lot 445: the other half of the DetResizeForTest, the one that
+     GROWS. The reference scales a page whose shorter side stands
+     under the 736 of its limit_side_len ( the limit_type min of the
+     yml ) and never past the 4000 of its max_side_limit, so a photo
+     of a page at 600 by 800 pixels, a scan at 100 dpi, read the
+     glyphs at the size the head of the detector was trained for.
+     The page that passes the 1568 of the cap keeps its resolution
+     and its tiles ( lot 424 ) : the reference would SHRINK it to
+     the 736, which loses more than it gains, and the tiles of this
+     core already read the small print a 300 dpi page carries. */
+  if (tw == w && th == h) {
+    const int shortSide = tw < th ? tw : th;
+    const int longSide = tw < th ? th : tw;
+    if (shortSide < kDetMinSideLen) {
+      double grow = (double)kDetMinSideLen / shortSide;
+      if ((double)longSide * grow > (double)kDetLongLimit) {
+        grow = (double)kDetLongLimit / longSide;
+      }
+      if (grow > 1.0 && grow > r) r = grow;
+    }
+  }
+  const int sideCap = r > 1.0 ? kDetLongLimit : kDetMaxSide;
+  const int rw = clampInt(dartRound(tw * r), 1, sideCap);
+  const int rh = clampInt(dartRound(th * r), 1, sideCap);
   const int pW = (rw + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
   const int pH = (rh + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
   if (pw) *pw = pW;

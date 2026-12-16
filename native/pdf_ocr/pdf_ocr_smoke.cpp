@@ -306,31 +306,34 @@ int main() {
                            nullptr, 0, &recW) == 3 * 2048 * 48);
   PDFO_CHECK(recW == 2048);
 
-  /* the detection input: the page never grows, the result pads
-     to the multiple of 32, the padded pixels stay black */
+  /* the detection input: the shorter side of a small page grows to
+     the 736 of the reference ( lot 445 ), the result pads to the
+     multiple of 32, the padded pixels stay black */
   std::vector<unsigned char> page((size_t)100 * 40 * 3, 255);
   int pW = 0, pH = 0;
   double ratio = 0.0;
   PDFO_CHECK(pdfo_prep_det(page.data(), 100, 40, nullptr, 0, &pW, &pH,
-                           &ratio) == 3 * 128 * 64);
-  std::vector<float> detIn((size_t)3 * 128 * 64);
+                           &ratio) == 3 * 1856 * 736);
+  std::vector<float> detIn((size_t)3 * 1856 * 736);
   PDFO_CHECK(pdfo_prep_det(page.data(), 100, 40, detIn.data(),
                            (int)detIn.size(), &pW, &pH,
                            &ratio) == (int)detIn.size());
-  PDFO_CHECK(pW == 128 && pH == 64);
-  pdfo_check_near(__LINE__, ratio, 1.0, "detection ratio");
+  PDFO_CHECK(pW == 1856 && pH == 736);
+  pdfo_check_near(__LINE__, ratio, 18.4, "detection ratio");
   pdfo_check_near(__LINE__, detIn[0], (1.0 - 0.485) / 0.229,
                   "white blue channel");
-  const size_t detPlane = (size_t)128 * 64;
-  pdfo_check_near(__LINE__, detIn[10 * 128 + 110],
+  const size_t detPlane = (size_t)1856 * 736;
+  pdfo_check_near(__LINE__, detIn[(size_t)10 * 1856 + 1845],
                   (0.0 - 0.485) / 0.229, "padded blue channel");
   pdfo_check_near(__LINE__, detIn[detPlane], (1.0 - 0.456) / 0.224,
                   "white green channel");
 
   /* the whole pipeline over the fakes: one box answers one word,
-     the box lands where the page printed it */
-  std::vector<unsigned char> doc((size_t)200 * 60 * 3, 255);
-  fill_rect(doc, 200, 50, 20, 81, 21);
+     the box lands where the page printed it. lot 445: the page
+     keeps its pixels ( its shorter side passes the 736 of the
+     reference ), so the box of the fake names the box of the page */
+  std::vector<unsigned char> doc((size_t)1200 * 800 * 3, 255);
+  fill_rect(doc, 1200, 50, 20, 81, 21);
   FakeDet det;
   det.bx = 50;
   det.by = 20;
@@ -340,11 +343,11 @@ int main() {
   PdfoWord words[8];
   char wordText[256];
   int wordsNeeded = 0, textNeeded = 0;
-  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 200, 60, kYmlHi, fake_det, &det,
+  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 1200, 800, kYmlHi, fake_det, &det,
                                 fake_rec, nullptr, nullptr, 0, nullptr, 0,
                                 &wordsNeeded, &textNeeded) == -1);
   PDFO_CHECK(wordsNeeded == 1 && textNeeded == 2);
-  const int got = pdfo_recognize_rgb(doc.data(), 200, 60, kYmlHi, fake_det,
+  const int got = pdfo_recognize_rgb(doc.data(), 1200, 800, kYmlHi, fake_det,
                                      &det, fake_rec, nullptr, words, 8,
                                      wordText, (int)sizeof(wordText),
                                      &wordsNeeded, &textNeeded);
@@ -365,12 +368,12 @@ int main() {
      the pinned 320 of the lot 402 ) answers the same page, the
      splitter cutting the line again at the width of its frame */
   PDFO_CHECK(pdfo_rec_max_width() == 2048);
-  std::vector<unsigned char> wideDoc((size_t)600 * 40 * 3, 255);
-  fill_rect(wideDoc, 600, 20, 10, 560, 20);
+  std::vector<unsigned char> wideDoc((size_t)1568 * 800 * 3, 255);
+  fill_rect(wideDoc, 1568, 20, 10, 1520, 20);
   FakeDet wideDet;
   wideDet.bx = 20;
   wideDet.by = 10;
-  wideDet.bw = 560;
+  wideDet.bw = 1520;
   wideDet.bh = 20;
   wideDet.badDims = 0;
   FakeRec narrow;
@@ -378,13 +381,13 @@ int main() {
   wordsNeeded = 0;
   textNeeded = 0;
   const int wideGot = pdfo_recognize_rgb(
-      wideDoc.data(), 600, 40, kYmlHi, fake_det, &wideDet, fake_rec,
+      wideDoc.data(), 1568, 800, kYmlHi, fake_det, &wideDet, fake_rec,
       &narrow, words, 8, wordText, (int)sizeof(wordText), &wordsNeeded,
       &textNeeded);
   PDFO_CHECK(wideGot == 1);
   PDFO_CHECK(pdfo_rec_max_width() == 320);
   if (wideGot == 1) {
-    PDFO_CHECK(words[0].w == 560);
+    PDFO_CHECK(words[0].w == 1520);
     PDFO_CHECK(wordText[0] == 'H' && wordText[1] == 'i');
   }
   pdfo_set_rec_max_width(0);
@@ -395,7 +398,7 @@ int main() {
   FakeRec dead;
   dead.maxW = 1;
   PDFO_CHECK(pdfo_recognize_rgb(
-                 wideDoc.data(), 600, 40, kYmlHi, fake_det, &wideDet,
+                 wideDoc.data(), 1568, 800, kYmlHi, fake_det, &wideDet,
                  fake_rec, &dead, words, 8, wordText,
                  (int)sizeof(wordText), &wordsNeeded, &textNeeded) == 0);
   PDFO_CHECK(wordsNeeded == 0 && textNeeded == 0);
@@ -407,12 +410,12 @@ int main() {
                                 fake_rec, nullptr, words, 8, wordText,
                                 (int)sizeof(wordText), &wordsNeeded,
                                 &textNeeded) == -2);
-  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 200, 60, "", fake_det, &det,
+  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 1200, 800, "", fake_det, &det,
                                 fake_rec, nullptr, words, 8, wordText,
                                 (int)sizeof(wordText), &wordsNeeded,
                                 &textNeeded) == -5);
   det.badDims = 1;
-  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 200, 60, kYmlHi, fake_det, &det,
+  PDFO_CHECK(pdfo_recognize_rgb(doc.data(), 1200, 800, kYmlHi, fake_det, &det,
                                 fake_rec, nullptr, words, 8, wordText,
                                 (int)sizeof(wordText), &wordsNeeded,
                                 &textNeeded) == -3);
