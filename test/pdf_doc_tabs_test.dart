@@ -4,12 +4,16 @@
    Lot 417: the strip brings the ACTIVE tab into the field.
    Lot 424: the frame of a tab follows the WHOLE tab, its four edges
    and its four sides, it never sits inside the padding.
+   Lot 425: the strip measures 34 px, every tab wears the kGray500
+   frame alone ( the active one too ), none wears a line along its
+   bottom and they all stand on the bottom border of the strip.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart';
+import 'package:lestang_outils/shared/palette_editor.dart';
 
 const double kWindow = 500;
 
@@ -111,5 +115,49 @@ void main() {
     expect(frame.left, closeTo(strip.left + 6, 0.5));
     final text = tester.getRect(name);
     expect(frame.width - text.width, greaterThan(14));
+  });
+
+  testWidgets('the strip measures 34 and its tabs stand on its floor',
+      (tester) async {
+    await _pumpStrip(tester, 2);
+    expect(tester.takeException(), isNull);
+    final strip = tester.getRect(find.byType(DocTabs));
+    expect(strip.height, kDocTabsHeight);
+    expect(kDocTabsHeight, 34);
+
+    final name = find.text('contrat-de-location-1.pdf');
+    final frame = tester.getRect(
+        find.ancestor(of: name, matching: find.byType(CustomPaint)).first);
+    /* lot 425: the tab reaches the bottom border of the strip, its
+       own bottom edge is the top of that one pixel line */
+    expect(frame.top, strip.top);
+    expect(frame.bottom, closeTo(strip.bottom - 1, 0.5));
+  });
+
+  testWidgets('every tab wears the kGray500 frame, none a bottom line',
+      (tester) async {
+    await _pumpStrip(tester, 2, active: 0);
+    expect(tester.takeException(), isNull);
+
+    Color frameOf(String label) {
+      final paint = tester
+          .widget<CustomPaint>(find
+              .ancestor(of: find.text(label), matching: find.byType(CustomPaint))
+              .first)
+          .painter;
+      return (paint as dynamic).color as Color;
+    }
+
+    /* lot 425: the active tab wears the very same frame as the
+       others, its seat and its weight alone tell it */
+    expect(frameOf('contrat-de-location-1.pdf'), kGray500);
+    expect(frameOf('contrat-de-location-2.pdf'), kGray500);
+
+    /* the accent bar of the bottom left with the red frame */
+    final accent = editorPalette(true).accent;
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is Container && w.color == accent),
+        findsNothing);
   });
 }

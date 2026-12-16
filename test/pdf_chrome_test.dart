@@ -201,7 +201,7 @@ Future<void> _wide(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('the title bar wears the app, the doc name and the QAT',
+  testWidgets('the title bar wears the logo, the doc name and the QAT',
       (tester) async {
     final tr = Translator('fr');
     final a = _FakeActions();
@@ -214,7 +214,9 @@ void main() {
       actions: a,
     )));
 
-    expect(find.text(tr.t('pdf-tb-app')), findsOneWidget);
+    /* lot 425: the words of the app left the bar, the logo alone
+       speaks it ( the window title and the help carry the name ) */
+    expect(find.text(tr.t('pdf-tb-app')), findsNothing);
     expect(find.text('rapport-284.pdf'), findsOneWidget);
     /* the modified badge shows while the document holds changes */
     expect(find.text(tr.t('pdf-tb-modified')), findsOneWidget);
