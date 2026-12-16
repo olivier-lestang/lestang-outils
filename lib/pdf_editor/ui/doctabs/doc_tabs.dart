@@ -7,12 +7,13 @@
    the same line on its three other sides and none on its bottom.
    Lot 424: the frame of a tab follows the WHOLE tab ( the top,
    the two sides down to the floor of the strip ).
-   Lot 425: the strip grows to 34 px, EVERY tab wears the kGray500
-   frame alone ( the active one too, Olivier asked the same ink for
+   Lot 425: the strip grows to 34 px ( every tab wears the kGray500
+   frame alone, the active one too, Olivier asked the same ink for
    the two ), no tab wears a line along its bottom, and the tabs
    stand on the bottom border of the strip. The names walk the
    shared module of the long labels ( FitText ), the same one the
-   title bar reads.
+   title bar reads. Lot 426 brings the strip back to 28 px, the
+   row of the browsers.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
@@ -21,12 +22,13 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
-/// Lot 425: the height of the strip of document tabs ( 34 px ) and
-/// the height of one tab. The Border of the strip owns the last
-/// pixel of the strip, the tabs stand on that line, so a tab
-/// measures one pixel less than the strip and its own bottom edge
-/// IS the bottom border of the strip.
-const double kDocTabsHeight = 34;
+/// Lot 425: the height of the strip of document tabs ( 34 px, the
+/// lot 426 brought it to 28, the row of the browsers ) and the
+/// height of one tab. The Border of the strip owns the last pixel
+/// of the strip, the tabs stand on that line, so a tab measures
+/// one pixel less than the strip and its own bottom edge IS the
+/// bottom border of the strip.
+const double kDocTabsHeight = 28;
 const double kDocTabHeight = kDocTabsHeight - 1;
 
 /// One open document of the strip.

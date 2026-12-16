@@ -30,6 +30,20 @@ const Color kBlack900 = Color(0xFF000000);
 /// active tab of the ribbon.
 const Color kGray0 = Color(0xFFFFFFFF);
 
+/// Lot 426: the kBlack33 of the charte ( 0x33000000 ), the wash
+/// behind the pages of the stage. A translucent black, not a grey:
+/// the canvas takes the tone of the surface under it, the sheet of
+/// the page reads above whatever the theme paints there.
+const Color kBlack33 = Color(0x33000000);
+
+/// Lot 426: the kGray100 of the charte ( #ECEEF2 ), the ground of
+/// the fields of the status bar.
+const Color kGray100 = Color(0xFFECEEF2);
+
+/// Lot 426: the kGray400 of the charte ( #9CA3AF ), the frame of
+/// those fields.
+const Color kGray400 = Color(0xFF9CA3AF);
+
 /// The palette of the editor window, light then dark.
 Palette editorPalette(bool dark) => dark
     ? paletteBase(
@@ -38,6 +52,8 @@ Palette editorPalette(bool dark) => dark
         accentHover: const Color(0xFFFF6B8A),
         accentSoft: const Color(0xFF4A2833),
         accentBorder: const Color(0xFF6D4050),
+        /* lot 426: the wash behind the pages */
+        canvas: kBlack33,
       )
     : paletteBase(
         false,
@@ -45,4 +61,6 @@ Palette editorPalette(bool dark) => dark
         accentHover: const Color(0xFFA9102E),
         accentSoft: const Color(0xFFFDEEF2),
         accentBorder: const Color(0xFFF2CCD5),
+        /* lot 426: the wash behind the pages */
+        canvas: kBlack33,
       );

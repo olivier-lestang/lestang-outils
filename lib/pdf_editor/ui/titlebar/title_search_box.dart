@@ -19,7 +19,11 @@ import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The height of the field; the bar centres it on its own height.
-const double kTitleSearchHeight = 28;
+/// Lot 426: 24 px, not 28: the box read too tall in its bar of 40
+/// ( Olivier saw it riding low whatever the centring of the words
+/// inside it ). The line of 11 px plus its frame sits on the
+/// middle of the 24, the row of the bar centres the box.
+const double kTitleSearchHeight = 24;
 
 /// The search box of the title bar.
 class TitleSearchBox extends StatelessWidget {
@@ -49,9 +53,11 @@ class TitleSearchBox extends StatelessWidget {
           isDense: true,
           hintText: translator('pdf-tb-search'),
           hintStyle: ts(kFsCaption, color: palette.muted),
-          prefixIcon: Icon(Icons.search, size: 15, color: palette.muted),
+          /* lot 426: the seat of the glyph follows the height of
+             the box, it never pushes the line down */
+          prefixIcon: Icon(Icons.search, size: 14, color: palette.muted),
           prefixIconConstraints:
-              const BoxConstraints(minWidth: 26, minHeight: 26),
+              const BoxConstraints(minWidth: 22, minHeight: 22),
           /* no vertical padding: the centre alignment owns it */
           contentPadding: const EdgeInsets.only(left: 2, right: 8),
           border: OutlineInputBorder(

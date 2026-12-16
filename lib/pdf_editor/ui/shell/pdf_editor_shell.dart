@@ -152,6 +152,10 @@ class PdfEditorShell extends StatelessWidget {
            two stacks and walk n steps at once */
         undoDepth: live.undoDepth,
         redoDepth: live.redoDepth,
+        /* lot 426: the wording of the two stacks, the list of the
+           chevrons names its steps with it */
+        undoLabels: s.marks.value.undoLabels,
+        redoLabels: s.marks.value.redoLabels,
         onUndoSteps: onUndoSteps,
         onRedoSteps: onRedoSteps,
       );
@@ -278,6 +282,13 @@ class PdfEditorShell extends StatelessWidget {
       marksCount: marks.count,
       canUndo: marks.canUndo,
       canRedo: marks.canRedo,
+      /* lot 426: the depth of the two stacks of the history follows
+         the digest of the marks, never the snapshot of the screen:
+         the chevron of the undo wakes the moment a walk lands, the
+         old road kept the count of the last rebuild and the click
+         fell on a sleeping chevron */
+      undoDepth: marks.undoLabels.length,
+      redoDepth: marks.redoLabels.length,
     );
   }
 

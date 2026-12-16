@@ -842,7 +842,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       /* lot 332: the state of the open lands as the base of the
          unified history, every op the marks store lands pushes
          its step after itself */
-      doc.marks.onOp = () => doc.history.push(_stepOf(doc));
+      doc.marks.onOp =
+          () => doc.history.push(_stepOf(doc), label: doc.marks.lastOp);
       doc.history.base(_stepOf(doc));
       setState(() {
         _docs.add(doc);
@@ -968,7 +969,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       fresh.currentPage =
           d.currentPage.clamp(1, wdoc.pageCount);
       fresh.marks.onOp = () =>
-          fresh.history.push(_stepOf(fresh));
+          fresh.history.push(_stepOf(fresh), label: fresh.marks.lastOp);
       fresh.history.base(_stepOf(fresh));
       if (mounted) {
         setState(() {
@@ -1106,11 +1107,24 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       _signals.railOn.value = !_signals.railOn.value;
 
   @override
-  void goToPage(int page) {
+  void goToPage(int page) => _showVisiblePage(page);
+
+  /* lot 426: the ONE door of the page on stage. The rail ( the
+     thumbnail in force ) and the status bar ( the number of its
+     field ) read the signal this function writes, so the two never
+     answer two pages. The walk to a page of the rail, of the field,
+     of the outline and of the search calls goToPage, the scroll of
+     the viewer calls this function straight: whichever road the
+     user takes, the seat of the document and the two readers move
+     together. No setState here: the zones of the shell subscribe to
+     the signal, a scroll of the stage never rebuilds the window. */
+  void _showVisiblePage(int page) {
     final d = _doc;
     if (d == null || d.pageCount <= 0) return;
-    d.currentPage = page.clamp(1, d.pageCount);
-    _signals.page.value = d.currentPage;
+    final p = page.clamp(1, d.pageCount);
+    if (_signals.page.value == p) return;
+    d.currentPage = p;
+    _signals.page.value = p;
   }
 
   @override
@@ -2082,7 +2096,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   void undoMark() {
     final d = _doc;
     if (d == null || _busy || !d.history.canUndo) return;
-    final snap = d.history.undo(_stepOf(d));
+    final snap =
+        d.history.undo(_stepOf(d), label: d.history.topUndoLabel);
     if (snap == null) return;
     if (snap.path != d.path) {
       unawaited(_restorePageStep(d, snap));
@@ -2212,6 +2227,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
          the session walk in */
       threads: d?.threads.threads ?? const [],
       selfAuthor: d?.marks.author ?? '',
+      /* lot 426: the wording of the two stacks of the history, the
+         list of the chevrons of the title bar reads it ( the depth
+         of each stack answers the length of its list ) */
+      undoLabels: d?.history.undoLabels ?? const [],
+      redoLabels: d?.history.redoLabels ?? const [],
     );
   }
 
@@ -2558,6 +2578,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
             pageCount: state.pageCount,
             currentPage: s.page.value,
             onPage: goToPage,
+            /* lot 426: the scroll of the stage tells the window
+               which page it shows, the rail and the status bar
+               follow the ONE door of the page */
+            onVisiblePage: _showVisiblePage,
             pageOf: _pageOf,
             onOpen: open,
             onPinchSettle: setZoomPercent,

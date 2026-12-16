@@ -76,12 +76,16 @@ class Palette {
 
 /// The neutral surfaces of both windows in one brightness ( read
 /// from the HTML mockup ), the accent family walks the role.
+/// [canvas] overrides the wash behind the pages of a window ( lot
+/// 426: the PDF editor walks the translucent black of the charte,
+/// the tools window keeps the plain grey of its screens ).
 Palette paletteBase(
   bool dark, {
   required Color accent,
   required Color accentHover,
   required Color accentSoft,
   required Color accentBorder,
+  Color? canvas,
 }) =>
     dark
         ? Palette(
@@ -97,7 +101,7 @@ Palette paletteBase(
             chrome: const Color(0xFF232A34),
             strip: const Color(0xFF1B2129),
             hover: const Color(0xFF2D3743),
-            canvas: const Color(0xFF525659),
+            canvas: canvas ?? const Color(0xFF525659),
             ink: const Color(0xFFDFE4EA),
           )
         : Palette(
@@ -116,7 +120,7 @@ Palette paletteBase(
                #F5F6F8, the hover follows to stay readable on them */
             strip: const Color(0xFFECEEF2),
             hover: const Color(0xFFE2E6EC),
-            canvas: const Color(0xFF525659),
+            canvas: canvas ?? const Color(0xFF525659),
             /* lot 425: the kBlack900 of the charte */
             ink: const Color(0xFF000000),
           );

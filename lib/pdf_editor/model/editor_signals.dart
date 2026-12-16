@@ -31,12 +31,23 @@ class EditorMarks {
     this.threads = const [],
     this.selfAuthor = '',
     this.selUid = -1,
+    this.undoLabels = const [],
+    this.redoLabels = const [],
   });
 
   final int count;
   final bool canUndo;
   final bool canRedo;
   final List<PdfCommentRow> comments;
+
+  /// Lot 426: the wording of the steps the history can walk back,
+  /// newest LAST ( the list of the chevrons reads the stack
+  /// reversed ), and the wording of the steps of the redo branch.
+  /// The depth of each stack answers the length of its list: the
+  /// two follow the digest, so a chevron wakes the moment a walk
+  /// lands, without waiting for a rebuild of the screen.
+  final List<String> undoLabels;
+  final List<String> redoLabels;
 
   /// Lot 419: the comment threads of the active document, oldest
   /// first, the comments panel of the rail reads them.

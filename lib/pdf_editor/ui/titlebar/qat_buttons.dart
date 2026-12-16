@@ -121,6 +121,8 @@ class QatButtons extends StatefulWidget {
     required this.canRedo,
     this.undoDepth = 0,
     this.redoDepth = 0,
+    this.undoLabels = const [],
+    this.redoLabels = const [],
     this.onUndoSteps,
     this.onRedoSteps,
     this.dark = false,
@@ -136,6 +138,15 @@ class QatButtons extends StatefulWidget {
   /// list the chevron opens ( 0 when the screen wires nothing ).
   final int undoDepth;
   final int redoDepth;
+
+  /// Lot 426: the wording of every step, newest last, as the
+  /// glossary KEY of the command ( the store of the marks names
+  /// its walks ). The list of the chevron translates them at the
+  /// display, so a window that walks to another language reads
+  /// its history in that language; a step the store never named
+  /// keeps the word of the button and its rank.
+  final List<String> undoLabels;
+  final List<String> redoLabels;
 
   /// Lot 425: walks [n] steps back or forward at once. Null leaves
   /// the chevrons asleep ( the previews, the tests that only read
@@ -156,16 +167,24 @@ class _QatButtonsState extends State<QatButtons> {
   final GlobalKey _undoAnchor = GlobalKey(debugLabel: 'qat-undo');
   final GlobalKey _redoAnchor = GlobalKey(debugLabel: 'qat-redo');
 
-  void _open(BuildContext context, GlobalKey anchor, String label,
-      int steps, ValueChanged<int>? pick) {
+  void _open(BuildContext context, GlobalKey anchor, String word,
+      List<String> labels, int steps, ValueChanged<int>? pick) {
     if (pick == null || steps < 1) return;
+    /* lot 426: the rows read the wording of the steps, the NEWEST
+       first ( the list of Word and of Excel ); a step the store
+       never named answers the empty string and the panel falls
+       back to the word of the button and its rank */
+    final rows = <String>[
+      for (var i = 0; i < steps; i++)
+        i < labels.length ? labels[labels.length - 1 - i] : '',
+    ];
     showQatHistoryMenu(
       context: context,
       anchor: anchor,
       palette: widget.palette,
       dark: widget.dark,
-      label: label,
-      steps: steps,
+      fallback: word,
+      rows: rows,
       onPick: pick,
     );
   }
@@ -177,6 +196,15 @@ class _QatButtonsState extends State<QatButtons> {
     final p = widget.palette;
     final undoDepth = widget.onUndoSteps == null ? 0 : widget.undoDepth;
     final redoDepth = widget.onRedoSteps == null ? 0 : widget.redoDepth;
+    /* lot 426: the wording of the steps in the language of the
+       window, the empty key answers nothing and the panel falls
+       back on the word of the button */
+    final undoRows = <String>[
+      for (final k in widget.undoLabels) k.isEmpty ? '' : t(k),
+    ];
+    final redoRows = <String>[
+      for (final k in widget.redoLabels) k.isEmpty ? '' : t(k),
+    ];
     return Row(mainAxisSize: MainAxisSize.min, children: [
       QatButton(
           icon: Icons.folder_open_outlined,
@@ -209,8 +237,8 @@ class _QatButtonsState extends State<QatButtons> {
           palette: p,
           tooltip: t('pdf-undo'),
           enabled: widget.canUndo && undoDepth > 0,
-          onTap: () => _open(context, _undoAnchor, t('pdf-undo'), undoDepth,
-              widget.onUndoSteps)),
+          onTap: () => _open(context, _undoAnchor, t('pdf-undo'), undoRows,
+              undoDepth, widget.onUndoSteps)),
       QatButton(
           icon: Icons.redo,
           tooltip: t('pdf-redo'),
@@ -222,8 +250,8 @@ class _QatButtonsState extends State<QatButtons> {
           palette: p,
           tooltip: t('pdf-redo'),
           enabled: widget.canRedo && redoDepth > 0,
-          onTap: () => _open(context, _redoAnchor, t('pdf-redo'), redoDepth,
-              widget.onRedoSteps)),
+          onTap: () => _open(context, _redoAnchor, t('pdf-redo'), redoRows,
+              redoDepth, widget.onRedoSteps)),
     ]);
   }
 }
