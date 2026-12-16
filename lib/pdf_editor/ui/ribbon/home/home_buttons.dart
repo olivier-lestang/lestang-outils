@@ -2,28 +2,11 @@
    334: the one file per button folds into this single
    declaration per tab, the assembler next door gathers the
    categories, the specs keep their names and their ids stay on
-   the wire. */
-// SPDX-License-Identifier: MIT.
+   the wire. Lot 424: b_undo and b_redo left the tab with the
+   history, the title bar alone carries it now.
+   SPDX-License-Identifier: MIT. */
 
 import '../ribbon_model.dart';
-
-/// The spec of the b_undo ribbon button ( lot 318: the undo
-/// wears its own glossary entry, the cancel key never
-/// translated it right ).
-const homeUndo = RibbonButtonSpec(
-  id: 'b_undo',
-  icon: 'undo',
-  labelKey: 'pdf-undo',
-  kind: RibbonButtonKind.stack,
-);
-
-/// The spec of the b_redo ribbon button.
-const homeRedo = RibbonButtonSpec(
-  id: 'b_redo',
-  icon: 'redo',
-  labelKey: 'pdf-redo',
-  kind: RibbonButtonKind.stack,
-);
 
 /// The spec of the b_cut ribbon button.
 const homeCut = RibbonButtonSpec(

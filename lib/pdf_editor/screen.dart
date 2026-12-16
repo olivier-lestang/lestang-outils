@@ -248,6 +248,31 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   final List<_EditorDoc> _docs = [];
   int _active = -1;
 
+  /// Lot 424: the digits of the Ctrl+1 to Ctrl+9 walk, both rows of
+  /// the keyboard ( the top row and the pad ).
+  static const List<LogicalKeyboardKey> _docSlotKeys = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+    LogicalKeyboardKey.digit9,
+  ];
+  static const List<LogicalKeyboardKey> _docPadSlotKeys = [
+    LogicalKeyboardKey.numpad1,
+    LogicalKeyboardKey.numpad2,
+    LogicalKeyboardKey.numpad3,
+    LogicalKeyboardKey.numpad4,
+    LogicalKeyboardKey.numpad5,
+    LogicalKeyboardKey.numpad6,
+    LogicalKeyboardKey.numpad7,
+    LogicalKeyboardKey.numpad8,
+    LogicalKeyboardKey.numpad9,
+  ];
+
   bool _backstage = false;
   bool _busy = false;
   String _themeMode = 'system';
@@ -396,6 +421,28 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       final many = _docs.length > 1;
       if (ctrl && e.logicalKey == LogicalKeyboardKey.f1) {
         _signals.ribbonOpen.value = !_signals.ribbonOpen.value;
+        _signals.ribbonTransient.value = false;
+        return true;
+      }
+      /* lot 424: the keys of every desktop editor. Ctrl+W closes the
+         tab, Ctrl+Shift+S saves under another name, Ctrl+P prints
+         and Ctrl+1 to Ctrl+9 jump straight to the tab of that rank
+         ( the browsers and Word answer them the same way ). */
+      if (ctrl && e.logicalKey == LogicalKeyboardKey.keyW) {
+        if (_doc != null) unawaited(closeDocument());
+        return true;
+      }
+      if (ctrl && shift && e.logicalKey == LogicalKeyboardKey.keyS) {
+        if (_doc != null) unawaited(saveAs());
+        return true;
+      }
+      if (ctrl && e.logicalKey == LogicalKeyboardKey.keyP) {
+        if (_doc != null) unawaited(printDocument());
+        return true;
+      }
+      final slot = _docSlotOf(e.logicalKey);
+      if (ctrl && slot != null && slot <= _docs.length) {
+        _selectDoc(slot - 1);
         return true;
       }
       if (many && ctrl && e.logicalKey == LogicalKeyboardKey.tab) {
@@ -410,6 +457,15 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         _stepDoc(1);
         return true;
       }
+    }
+    /* lot 424: the first Escape folds a ribbon that came for one
+       visit, the gesture of Word, before it touches the stage */
+    if (!_signals.editingText.value &&
+        e.logicalKey == LogicalKeyboardKey.escape &&
+        _signals.ribbonTransient.value) {
+      _signals.ribbonOpen.value = false;
+      _signals.ribbonTransient.value = false;
+      return true;
     }
     final d = _doc;
     if (d == null) return false;
@@ -2150,10 +2206,25 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     final from = _active < 0 ? 0 : _active;
     final n = _docs.length;
     final next = ((from + delta) % n + n) % n;
-    if (next == _active) return;
-    setState(() => _active = next);
+    _selectDoc(next);
+  }
+
+  /* lot 424: Ctrl+1 to Ctrl+9 walk straight to the tab of that
+     rank, the keys of the browsers and of Word. */
+  void _selectDoc(int i) {
+    if (i < 0 || i >= _docs.length || i == _active) return;
+    setState(() => _active = i);
     _signals.editingText.value = false;
     _syncFromDoc();
+  }
+
+  /// The rank of a Ctrl+digit shortcut, 1..9, null for another key.
+  int? _docSlotOf(LogicalKeyboardKey key) {
+    final i = _docSlotKeys.indexOf(key);
+    if (i >= 0) return i + 1;
+    final j = _docPadSlotKeys.indexOf(key);
+    if (j >= 0) return j + 1;
+    return null;
   }
 
   /* lot 328: after a lifecycle walk ( an open, a close, a page
@@ -2359,11 +2430,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
             )
         ],
         activeDoc: _active,
-        onSelectDoc: (i) {
-          setState(() => _active = i);
-          _signals.editingText.value = false;
-          _syncFromDoc();
-        },
+        onSelectDoc: _selectDoc,
         onCloseDoc: (i) => unawaited(_closeDocAt(i)),
         onAddDoc: open,
         onSelectPanel: (p) => _signals.railPanel.value = p,

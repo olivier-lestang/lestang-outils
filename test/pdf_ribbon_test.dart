@@ -325,11 +325,12 @@ void main() {
       fileOpen: false,
     )));
 
-    /* lot 334: the undo button of the stack rides the door now,
-       the command table of the screen answers it */
-    await tester.tap(find.text(tr.t('pdf-undo')));
+    /* lot 334: the clipboard rides the door, the command table of the
+       screen answers it. Lot 424: the undo pair left this tab, the
+       title bar alone carries the history now */
+    await tester.tap(find.text(tr.t('pdf-ribbon-cut')));
     await tester.pump();
-    expect(a.calls, contains('runCommand:b_undo'));
+    expect(a.calls, contains('runCommand:b_cut'));
 
     /* rotate left travels the same single door */
     await tester.tap(find.text(tr.t('pdf-ribbon-rotate-left')));
@@ -346,7 +347,7 @@ void main() {
     await tester.pumpWidget(_host(PdfRibbon(
       translator: tr,
       dark: false,
-      state: _state(marksCount: 0, canUndo: false),
+      state: _state(marksCount: 0, formatVisible: false),
       actions: a,
       tab: PdfRibbonTab.home,
       onSelectTab: (_) {},
@@ -354,9 +355,29 @@ void main() {
       fileOpen: false,
     )));
 
-    await tester.tap(find.text(tr.t('pdf-undo')));
+    /* lot 424: the history pair left the tab for the title bar, the
+       comments of the selection sleep while the format zone stays
+       shut, the tap answers nothing */
+    await tester.tap(find.text(tr.t('pdf-ribbon-select-comments')));
     await tester.pump();
-    expect(a.calls, isNot(contains('runCommand:b_undo')));
+    expect(a.calls, isNot(contains('runCommand:b_selectComments')));
+
+    /* the same button answers once the zone shows */
+    await tester.pumpWidget(_host(PdfRibbon(
+      translator: tr,
+      dark: false,
+      state: _state(formatVisible: true),
+      actions: a,
+      tab: PdfRibbonTab.home,
+      onSelectTab: (_) {},
+      onOpenFile: () {},
+      fileOpen: false,
+    )));
+    await tester.pump();
+
+    await tester.tap(find.text(tr.t('pdf-ribbon-select-comments')));
+    await tester.pump();
+    expect(a.calls, contains('runCommand:b_selectComments'));
   });
 
   testWidgets('the Convert strip wears the exports', (tester) async {

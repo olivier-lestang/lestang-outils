@@ -140,22 +140,53 @@ class PdfEditorShell extends StatelessWidget {
           onOpenTools: onOpenTools,
         ));
     final body = Column(children: [
-      _zone([s.tab, s.tool, s.marks, s.selection, s.searchOn, s.ribbonOpen],
-          () => PdfRibbon(
-                translator: translator,
-                dark: dark,
-                state: _live(),
-                actions: actions,
-                tab: s.tab.value,
-                onSelectTab: onSelectRibbonTab,
-                onOpenFile: onOpenFile,
-                fileOpen: backstageOpen,
-                /* lot 423: the fold of the strip, the double click of
-                   a tab and the Deplier button answer it */
-                open: s.ribbonOpen.value,
-                onToggle: () =>
-                    s.ribbonOpen.value = !s.ribbonOpen.value,
-              )),
+      _zone([
+        s.tab,
+        s.tool,
+        s.marks,
+        s.selection,
+        s.searchOn,
+        s.ribbonOpen,
+        s.ribbonTransient
+      ], () => PdfRibbon(
+            translator: translator,
+            dark: dark,
+            state: _live(),
+            actions: actions,
+            tab: s.tab.value,
+            /* lot 424: the tab answers the screen FIRST, then the
+               fold. A folded ribbon unfolds for one visit on a single
+               click ( the gesture of Word ), a ribbon that came for
+               one visit folds when the same tab answers again, and a
+               click on another tab keeps it up on that tab. */
+            onSelectTab: (tab) {
+              final same = tab == s.tab.value;
+              onSelectRibbonTab(tab);
+              if (!s.ribbonOpen.value) {
+                s.ribbonOpen.value = true;
+                s.ribbonTransient.value = true;
+              } else if (s.ribbonTransient.value && same) {
+                s.ribbonOpen.value = false;
+                s.ribbonTransient.value = false;
+              }
+            },
+            onOpenFile: onOpenFile,
+            fileOpen: backstageOpen,
+            /* lot 423: the fold of the strip, the double click of a
+               tab and the Deplier button answer it. Lot 424: that
+               walk PINS the ribbon, a click in the body of a ribbon
+               that came for one visit folds it back. */
+            open: s.ribbonOpen.value,
+            transient: s.ribbonTransient.value,
+            onToggle: () {
+              s.ribbonOpen.value = !s.ribbonOpen.value;
+              s.ribbonTransient.value = false;
+            },
+            onFold: () {
+              s.ribbonOpen.value = false;
+              s.ribbonTransient.value = false;
+            },
+          )),
       DocTabs(
         translator: translator,
         dark: dark,
