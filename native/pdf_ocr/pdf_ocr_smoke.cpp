@@ -148,6 +148,23 @@ int main() {
                   1.0 / (1.0 + std::exp(-1.0) + std::exp(-2.0)),
                   "logit row");
 
+  /* lot 443: the confidence of a line reads the characters the
+     CTC keeps, the repeat and the blank out */
+  const float line[4][3] = {
+      {0.9f, 0.05f, 0.05f},
+      {0.9f, 0.05f, 0.05f},
+      {0.2f, 0.7f, 0.1f},
+      {0.1f, 0.1f, 0.8f},
+  };
+  const int kept[4] = {1, 1, 2, 0};
+  pdfo_check_near(__LINE__, pdfo_line_confidence(kept, 4, &line[0][0], 3),
+                  0.8, "line confidence");
+  const int blanks[2] = {0, 0};
+  pdfo_check_near(__LINE__, pdfo_line_confidence(blanks, 2, &line[0][0], 3),
+                  0.0, "no kept step");
+  pdfo_check_near(__LINE__, pdfo_line_confidence(kept, 0, &line[0][0], 3),
+                  0.0, "no step");
+
   /* the boxes of a probability map: the component answers its
      unclipped box, two components answer the reading order */
   std::vector<float> map((size_t)32 * 32, 0.0f);
@@ -306,7 +323,9 @@ int main() {
   if (got == 1) {
     PDFO_CHECK(words[0].textLen == 2 && words[0].textOff == 0);
     PDFO_CHECK(wordText[0] == 'H' && wordText[1] == 'i');
-    pdfo_check_near(__LINE__, words[0].score, 0.8875, "word score");
+    /* lot 443: the score of the line keeps the max of the steps
+       the CTC kept ( 0.9 and 0.8 ), never the blank at 0.95 */
+    pdfo_check_near(__LINE__, words[0].score, 0.85, "word score");
     PDFO_CHECK(words[0].x == 50 && words[0].y == 14);
     PDFO_CHECK(words[0].w == 81 && words[0].h == 33);
   }

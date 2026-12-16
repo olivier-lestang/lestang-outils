@@ -31,6 +31,7 @@ const List<String> _exports = <String>[
   'pdfo_recognize_rgb',
   'pdfo_set_rec_max_width',
   'pdfo_rec_max_width',
+  'pdfo_line_confidence',
 ];
 
 /// The names prefixed by the export macro of [src]: the regex walks
@@ -85,11 +86,11 @@ void main() {
             'internal, the runner then exports $bare for nothing');
   });
 
-  test('the C API keeps its eleven names ( lot 421 )', () {
+  test('the C API keeps its twelve names ( lot 421 )', () {
     /* every name is a contract: the Dart binding looks up
-       pdfo_recognize_rgb, the smoke calls the other ten. A rename
+       pdfo_recognize_rgb, the smoke calls the other eleven. A rename
        without its callers is a dead lot, the count is the alarm. */
-    expect(_exports.length, 11);
+    expect(_exports.length, 12);
     expect(_exportedIn(header).length, _exports.length);
   });
 }
