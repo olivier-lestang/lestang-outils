@@ -4,7 +4,10 @@
    Lot 417: the strip brings the ACTIVE tab into the field.
    Lot 424: the frame of a tab follows the WHOLE tab, its four edges
    and its four sides, it never sits inside the padding.
-   Lot 425: the strip measures 34 px, every tab wears the kGray500
+   Lot 426: the strip measures 28 px, the row of the browsers, and
+   its tabs 27 ( the last pixel of the strip is its own bottom
+   line ).
+   Lot 425: every tab wears the kGray500
    frame alone ( the active one too ), none wears a line along its
    bottom and they all stand on the bottom border of the strip.
    The name of a tab walks the shared module of the long labels now
@@ -136,13 +139,14 @@ void main() {
     expect(frame.width - label.width, greaterThan(14));
   });
 
-  testWidgets('the strip measures 34 and its tabs stand on its floor',
+  testWidgets('the strip measures 28 and its tabs stand on its floor',
       (tester) async {
     await _pumpStrip(tester, 2);
     expect(tester.takeException(), isNull);
     final strip = tester.getRect(find.byType(DocTabs));
     expect(strip.height, kDocTabsHeight);
-    expect(kDocTabsHeight, 34);
+    expect(kDocTabsHeight, 28);
+    expect(kDocTabHeight, 27);
 
     final frame = tester.getRect(_frameOf(1));
     /* lot 425: the tab reaches the bottom border of the strip, its
