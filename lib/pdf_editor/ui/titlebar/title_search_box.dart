@@ -176,6 +176,11 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
                 child: Align(
                   alignment: Alignment.center,
                   child: SizedBox(
+                    /* the WIDTH is explicit: a Stack whose children are
+                       all positioned sizes itself to the smallest of its
+                       constraints, and the invite would measure a box of
+                       0 px wide ( the module then answers its marker ). */
+                    width: double.infinity,
                     height: kTitleSearchLine,
                     child: Stack(
                       children: [

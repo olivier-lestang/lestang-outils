@@ -246,6 +246,10 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
           child: Align(
             alignment: Alignment.center,
             child: SizedBox(
+              /* the same explicit width as the box of the bar: a Stack of
+                 positioned children alone answers the smallest of its
+                 constraints, the invite then measured a box of 0 px */
+              width: double.infinity,
               height: 15,
               child: Stack(children: [
                 if (showHint)
@@ -533,6 +537,8 @@ class _CommentsPanelState extends State<CommentsPanel> {
               child: Align(
                 alignment: Alignment.center,
                 child: SizedBox(
+                  /* the same explicit width as the box of the bar */
+                  width: double.infinity,
                   height: 15,
                   child: Stack(children: [
                     if (_query.text.isEmpty)
