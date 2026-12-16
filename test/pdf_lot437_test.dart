@@ -12,6 +12,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderBox, RenderEditable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
@@ -149,10 +150,17 @@ void main() {
             (c.decoration! as BoxDecoration).border != null);
     final deco = frame.decoration! as BoxDecoration;
     expect((deco.border! as Border).top.color, border);
-    /* the invite and the words share one line box */
-    final hint = tester.getRect(find.text('Rechercher dans les commentaires'));
-    final words = tester.getRect(find.byType(EditableText));
-    expect((hint.center.dy - words.center.dy).abs(), lessThan(0.5));
+    /* lot 441: the invite rides inside the field: the hint and the
+       words share the very baseline of the editable */
+    final hintBox = tester.renderObject<RenderBox>(
+        find.text('Rechercher dans les commentaires'));
+    final editable =
+        tester.renderObject<RenderEditable>(find.byType(EditableText));
+    double base(RenderBox b) => b
+        .localToGlobal(
+            Offset(0, b.getDistanceToBaseline(TextBaseline.alphabetic)!))
+        .dy;
+    expect((base(hintBox) - base(editable)).abs(), lessThan(0.5));
     final field = tester.widget<TextField>(find.byType(TextField));
     /* lot 440: the words ride the very path of the invite, no strut
        sits their baseline low */
@@ -201,13 +209,21 @@ void main() {
             (c.decoration! as BoxDecoration).border != null);
     final deco = frame.decoration! as BoxDecoration;
     expect((deco.border! as Border).top.color, threadButtonBorder(false, p));
-    /* the invite is centred in the frame, the words share its line */
+    /* lot 441: the invite rides inside the field: the words centre in
+       the frame, the hint shares their very baseline */
     final box = tester.getRect(find.byType(TitleSearchBox));
     expect(box.height, kTitleSearchHeight);
-    final hint = tester.getRect(find.text('Rechercher dans le document'));
-    expect((hint.center.dy - box.center.dy).abs(), lessThan(0.5));
     final words = tester.getRect(find.byType(EditableText));
     expect((words.center.dy - box.center.dy).abs(), lessThan(0.5));
+    final hintBox = tester.renderObject<RenderBox>(
+        find.text('Rechercher dans le document'));
+    final editable =
+        tester.renderObject<RenderEditable>(find.byType(EditableText));
+    double base(RenderBox b) => b
+        .localToGlobal(
+            Offset(0, b.getDistanceToBaseline(TextBaseline.alphabetic)!))
+        .dy;
+    expect((base(hintBox) - base(editable)).abs(), lessThan(0.5));
     /* the caret of the empty active box reads its own height */
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.cursorHeight, kTitleSearchCaret);

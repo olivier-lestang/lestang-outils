@@ -6,9 +6,14 @@
    lands. Lot 440: the status field rides the bare line box of its
    style ( no strut, no shift ), the search field measures the way
    the invite does.
+   Lot 441: the invite of the search field rides INSIDE the field
+   ( InputDecoration.hintText ): the overlay of the measured shifts
+   walks out, the decorator sits the hint on the very baseline of
+   the words.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderBox, RenderEditable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart';
@@ -56,8 +61,8 @@ void main() {
     expect(tf.strutStyle, isNull);
   });
 
-  testWidgets('the shared search field carries the measured shifts of '
-      'its invite and of its words', (tester) async {
+  testWidgets('the invite of the search field rides inside the field, '
+      'the words and it share one baseline', (tester) async {
     final ctl = TextEditingController();
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -71,18 +76,29 @@ void main() {
                       border: Colors.grey,
                       ink: Colors.black,
                       muted: Colors.grey))))));
-    /* the invite and the words each read their own transform */
+    /* lot 441: the overlay of the measured shifts walks out, the
+       invite lives in the decoration of the field itself */
     expect(
         find.descendant(
             of: find.byType(EditorSearchField),
             matching: find.byType(Transform)),
-        findsWidgets);
-    final style =
-        ts(10.5, color: Colors.black).copyWith(height: kInkCenteredHeight);
-    /* lot 440: the words measure the very way the invite does */
-    final shift = inkCenterShift('1', style, null);
-    final box = tester.getRect(find.byType(EditorSearchField));
+        findsNothing);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration?.hintText, 'Rechercher dans les commentaires');
+    /* the hint and the words share the very baseline of the editable:
+       the InputDecorator of the framework sits them together */
+    final hintBox = tester.renderObject<RenderBox>(
+        find.text('Rechercher dans les commentaires'));
+    final editable =
+        tester.renderObject<RenderEditable>(find.byType(EditableText));
+    double base(RenderBox b) => b
+        .localToGlobal(
+            Offset(0, b.getDistanceToBaseline(TextBaseline.alphabetic)!))
+        .dy;
+    expect((base(hintBox) - base(editable)).abs(), lessThan(0.5));
+    /* the line box of the words keeps the middle of the frame */
+    final frame = tester.getRect(find.byType(EditorSearchField));
     final words = tester.getRect(find.byType(EditableText));
-    expect((words.center.dy - shift - box.center.dy).abs(), lessThan(0.5));
+    expect((words.center.dy - frame.center.dy).abs(), lessThan(0.5));
   });
 }

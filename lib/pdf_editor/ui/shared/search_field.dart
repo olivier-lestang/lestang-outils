@@ -8,11 +8,12 @@
    comments panel:
      - a fixed height frame, the magnifier at the left, the field
        takes the rest;
-     - the invite ( hint ) and the words of the user share ONE line
-       box of an explicit height, so both read the same centre, by
-       construction, whatever the width of the rail;
-     - the field forces its strut and carries its own caret height,
-       so an EMPTY but FOCUSED field still blinks its vertical bar;
+     - the invite ( hint ) and the words of the user answer ONE
+       renderer ( lot 441 ): the invite rides INSIDE the field, the
+       two sit on the very baseline of the very same editable,
+       whatever the width of the rail;
+     - the field carries its own caret height, so an EMPTY but
+       FOCUSED field still blinks its vertical bar;
      - the line box of the invite and of the words reads the
        ink-centred height of the charter ( kInkCenteredHeight ), the
        very arithmetic the badges and the fields of the status bar
@@ -27,33 +28,49 @@
    two Positioned.fill slots by their type and rebuilt the words
    from scratch, the element, the input connection and the caret
    died with it, the typing stopped at the first letter and the
-   caret of the bar never showed. The slot of the invite never
-   leaves the stack now, the words keep their element, their
-   connection and their focus, whatever the invite does.
+   caret of the bar never showed.
    Lot 439: the words still read LOW in every field on the machine of
    Olivier, whatever the arithmetic of the strut promised: the field
-   stops trusting the line box and MEASURES the ink of its words (
+   stopped trusting the line box and MEASURED the ink of its words (
    the tight boxes of the glyphs, shared/ink_center.dart ), the
-   measured shift puts the ink on the middle of the frame, a seat
-   already centred answers zero.
-   Lot 440: the DIAG of the machine told the last truth: the invite (
-   a bare Text ) sat right and the words ( a strut-forced TextField )
-   sat low under the very same measured shift, the strut was the only
-   road that parted them. The strut walks out: the words render
-   through the very line box of their style, the invite and the words
-   share their baseline by construction, the measured shift carries
-   them together.
+   measured shift put the ink on the middle of the frame.
+   Lot 440: the strut walked out ( the DIAG of the machine told that
+   the invite and the words never sat together whatever the shared
+   measured shift ), the words rendered through the very line box of
+   their style.
+   Lot 441: the truth the source of the framework tells: a Text and a
+   TextField are TWO renderers and they never promise the same
+   baseline ( flutter/flutter#184240, still open ). The overlay of
+   the lots 437-440 asked two engines to agree on their own, the
+   machine of Olivier answered no four times, no measured shift
+   could ever join them. The overlay walks out: the invite rides
+   INSIDE the field now ( InputDecoration.hintText ), the
+   InputDecorator of the framework sits the hint on the very
+   alphabetic baseline of the input ( baselineLayout in its source ),
+   the invite and the words cannot part any more, whatever the engine
+   does with the line boxes. The fit of the invite keeps its road (
+   fitText measures under the exact style, the invite shrinks a
+   little or loses its letters with the three points ), the seat
+   keeps the line box of the charter centred in the frame, and the
+   DIAG reads the REAL render of the machine: the caret of the
+   editable itself, never a proxy paragraph that lied twice.
    SPDX-License-Identifier: MIT. */
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show RenderBox, RenderEditable, RenderObject;
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
-import 'package:lestang_outils/shared/ink_center.dart';
 
 /// The caret of the field: its own height, never the line of a strut
 /// that an empty text answers with nothing.
 const double kSearchCaretDefault = 12.0;
 const double kSearchCaretWidth = 1.6;
+
+/* lot 441: the configurations already told to the debug console (
+   one DIAG line per configuration and run ) */
+final Set<String> _rideTold = {};
 
 /// One framed search field of the editor.
 class EditorSearchField extends StatefulWidget {
@@ -123,6 +140,9 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
   FocusNode? _own;
   bool _focused = false;
 
+  /* lot 441: the seat of the DIAG, the field itself */
+  final GlobalKey _fieldKey = GlobalKey();
+
   FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
 
   @override
@@ -144,25 +164,62 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
     if (mounted) setState(() => _focused = _focus.hasFocus);
   }
 
+  /* lot 441: the numbers of the REAL render, one line per
+     configuration: where the engine of the machine sits the line and
+     the caret of the field, inside the frame. The probe of the lots
+     439-440 measured a bare paragraph that never matched the
+     editable; this one walks the render tree and asks the editable
+     itself. */
+  void _rideDiag() {
+    if (!kDebugMode) return;
+    if (!_rideTold.add('fs' + widget.fontSize.toString())) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final fieldBox = context.findRenderObject();
+      final seat = _fieldKey.currentContext?.findRenderObject();
+      if (fieldBox is! RenderBox || seat is! RenderObject) return;
+      RenderEditable? editable;
+      void walk(RenderObject o) {
+        if (editable != null) return;
+        if (o is RenderEditable) {
+          editable = o;
+          return;
+        }
+        o.visitChildren(walk);
+      }
+      walk(seat);
+      final e = editable;
+      if (e == null) return;
+      final top = e.localToGlobal(Offset.zero, ancestor: fieldBox).dy;
+      final caret = e.getLocalRectForCaret(const TextPosition(offset: 0));
+      final caretTop =
+          e.localToGlobal(caret.topLeft, ancestor: fieldBox).dy;
+      debugPrint('DIAG ride fs=' + widget.fontSize.toString() +
+          ' fieldH=' + fieldBox.size.height.toStringAsFixed(1) +
+          ' lineTop=' + top.toStringAsFixed(2) +
+          ' caret=' + caretTop.toStringAsFixed(2) + '..' +
+          (caretTop + caret.height).toStringAsFixed(2));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final showHint = widget.controller.text.isEmpty &&
         !(widget.hideHintOnFocus && _focused);
     /* lot 438: the line box of the invite and of the words reads the
        ink-centred height of the charter, the arithmetic that lands the
-       caps and the digits on the middle of the frame: the two share the
-       very same box, so their centres are the same by construction */
+       caps and the digits on the middle of the frame */
     const lineH = kInkCenteredHeight;
     final lineBox = widget.fontSize * kInkCenteredHeight;
     final lineStyle =
         ts(widget.fontSize, color: widget.ink).copyWith(height: lineH);
-    final hintStyle =
+    final hintBase =
         ts(widget.fontSize, color: widget.muted).copyWith(height: lineH);
-    /* lot 440: NO strut: the words ride the very path of the invite (
-       the engine sits the baseline of a forced strut lower than the
-       baseline of a bare style, the DIAG of the machine of Olivier
-       told it ), the two share the line box of the style, their
-       baselines are the same by construction */
+    _rideDiag();
+    /* lot 441: NO overlay any more, NO strut, NO measured shift: the
+       invite rides inside the field, the InputDecorator of the
+       framework sits it on the very alphabetic baseline of the input,
+       the words and the invite cannot part */
     final field = SizedBox(
       width: widget.width == double.infinity ? null : widget.width,
       height: widget.height,
@@ -179,73 +236,48 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
           Expanded(
             child: Align(
               alignment: Alignment.center,
-              child: SizedBox(
-                width: double.infinity,
-                height: lineBox,
-                child: Stack(children: [
-                  /* lot 438: the invite keeps its slot forever, an
-                     empty box rides under the words when it walks
-                     out: the words never change slot, their element,
-                     their input connection and their caret survive
-                     the first letter and the focus of the bar */
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      /* lot 439: the invite measures its own ink ( a
-                         plain Text carries no strut, the probe walks
-                         bare ), the shift puts it on the middle of
-                         the frame on the machine of the user */
-                      child: Transform.translate(
-                        offset: Offset(
-                            0,
-                            showHint
-                                ? inkCenterShift(widget.hint, hintStyle, null)
-                                : 0),
-                        child: showHint
-                            ? LayoutBuilder(
-                                builder: (ctx, c) => Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FitText(
-                                    text: widget.hint,
-                                    style: hintStyle,
-                                    maxWidth: c.maxWidth,
-                                    textAlign: TextAlign.left,
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
+              child: LayoutBuilder(
+                builder: (ctx, c) {
+                  /* lot 441: the invite keeps its fit: the whole
+                     sentence when it fits, a little shrunk when it
+                     almost fits, the three points when it does not */
+                  final ambient = MediaQuery.textScalerOf(ctx);
+                  final fit = fitText(widget.hint, hintBase, c.maxWidth,
+                      scaler: ambient);
+                  final hintStyle = fit.scale >= 1
+                      ? hintBase
+                      : hintBase.copyWith(
+                          fontSize: widget.fontSize * fit.scale);
+                  return SizedBox(
+                    width: c.maxWidth,
+                    height: lineBox,
+                    child: TextField(
+                      key: _fieldKey,
+                      controller: widget.controller,
+                      focusNode: _focus,
+                      style: lineStyle,
+                      textAlign: TextAlign.left,
+                      textAlignVertical: TextAlignVertical.center,
+                      cursorHeight: widget.caretH,
+                      cursorWidth: kSearchCaretWidth,
+                      cursorRadius: const Radius.circular(1),
+                      cursorColor: widget.caretColor ?? widget.ink,
+                      /* lot 441: the invite walks INTO the field: the
+                         InputDecorator sits it on the very baseline of
+                         the input; the bar of the title hides it by
+                         taking the hint away the moment the focus
+                         walks in */
+                      decoration: InputDecoration(
+                        isCollapsed: true,
+                        border: InputBorder.none,
+                        hintText: showHint ? fit.text : null,
+                        hintStyle: hintStyle,
                       ),
+                      onChanged: widget.onChanged,
+                      onSubmitted: widget.onSubmitted,
                     ),
-                  ),
-                  Positioned.fill(
-                    /* lot 440: the words measure their ink the very way
-                       the invite does ( a bare style, no strut ), the
-                       shift carries them together, their baselines
-                       stay the same whatever the words say */
-                    child: Transform.translate(
-                      offset: Offset(
-                          0,
-                          inkCenterShift(
-                              widget.controller.text, lineStyle, null)),
-                      child: TextField(
-                        controller: widget.controller,
-                        focusNode: _focus,
-                        style: lineStyle,
-                        textAlign: TextAlign.left,
-                        textAlignVertical: TextAlignVertical.center,
-                        cursorHeight: widget.caretH,
-                        cursorWidth: kSearchCaretWidth,
-                        cursorRadius: const Radius.circular(1),
-                        cursorColor: widget.caretColor ?? widget.ink,
-                        decoration: const InputDecoration(
-                          isCollapsed: true,
-                          border: InputBorder.none,
-                        ),
-                        onChanged: widget.onChanged,
-                        onSubmitted: widget.onSubmitted,
-                      ),
-                    ),
-                  ),
-                ]),
+                  );
+                },
               ),
             ),
           ),
