@@ -155,7 +155,9 @@ void main() {
     expect((hint.center.dy - words.center.dy).abs(), lessThan(0.5));
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.strutStyle?.forceStrutHeight, isTrue);
-    expect(field.style?.height, kInkCenteredHeight);
+    /* the line box of the words is the [lineH] of the frame */
+    expect(field.style?.height, closeTo(kSearchLineDefault / 10.5, 0.001));
+    expect(field.strutStyle?.height, closeTo(kSearchLineDefault / 10.5, 0.001));
     expect(field.cursorHeight, kSearchCaretDefault);
     expect(field.cursorHeight, greaterThan(0));
     /* a tap on the frame wakes the field: the caret blinks in an

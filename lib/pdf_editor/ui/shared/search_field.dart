@@ -13,8 +13,9 @@
        construction, whatever the width of the rail;
      - the field forces its strut and carries its own caret height,
        so an EMPTY but FOCUSED field still blinks its vertical bar;
-     - the line of the words carries kInkCenteredHeight, the ink of
-       the letters sits on the middle of the frame.
+     - the line box of the invite and of the words is [lineH] tall, the
+       caller reads the ink-centred height there ( the title bar passes
+       kFsCaption * kInkCenteredHeight, the comments box its 15 px ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -126,10 +127,15 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
   Widget build(BuildContext context) {
     final showHint = widget.controller.text.isEmpty &&
         !(widget.hideHintOnFocus && _focused);
-    final lineStyle = ts(widget.fontSize, color: widget.ink)
-        .copyWith(height: kInkCenteredHeight);
-    final hintStyle = ts(widget.fontSize, color: widget.muted)
-        .copyWith(height: kInkCenteredHeight);
+    /* the line box IS [lineH] tall for the invite and for the words
+       alike ( the title bar passes kFsCaption * kInkCenteredHeight,
+       the comments box its 15 px on a 10.5 px font ): the two then share
+       the very same box, so their centres are the same by construction */
+    final lineH = widget.lineH / widget.fontSize;
+    final lineStyle =
+        ts(widget.fontSize, color: widget.ink).copyWith(height: lineH);
+    final hintStyle =
+        ts(widget.fontSize, color: widget.muted).copyWith(height: lineH);
     final field = SizedBox(
       width: widget.width == double.infinity ? null : widget.width,
       height: widget.height,
@@ -179,7 +185,7 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
                       cursorColor: widget.caretColor ?? widget.ink,
                       strutStyle: StrutStyle(
                         fontSize: widget.fontSize,
-                        height: kInkCenteredHeight,
+                        height: lineH,
                         forceStrutHeight: true,
                       ),
                       decoration: const InputDecoration(
