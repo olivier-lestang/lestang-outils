@@ -76,6 +76,8 @@ double inkCenterShift(String text, TextStyle style, StrutStyle? strut) {
       debugPrint('DIAG ink fs=$fontSize h=$height '
           'strut=${strut != null} text="$words" '
           'line=${paragraph.height.toStringAsFixed(2)} '
+          'ink=${boxes.isEmpty ? 0 : boxes.first.top.toStringAsFixed(2)}..'
+          '${boxes.isEmpty ? 0 : boxes.first.bottom.toStringAsFixed(2)} '
           'shift=${raw.toStringAsFixed(2)}');
     }
   }
