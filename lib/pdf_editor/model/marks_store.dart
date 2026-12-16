@@ -59,6 +59,39 @@ const String kOpOpacity = 'pdf-ribbon-opacity';
 const String kOpAlign = 'pdf-group-align';
 const String kOpSpacing = 'pdf-ribbon-line-spacing';
 
+/* Lot 428: the wording of the PAGE walks of the rail. They never
+   land on the stack of the marks, they land on the unified history
+   of the document ( DocHistory ), and the old road pushed them
+   with no label at all: every page operation read "Annuler 2" in
+   the chevron of the title bar, the exact complaint Olivier made
+   twice ( he had copied and pasted PAGES from the rail, the steps
+   of the marks answered their own words, those of the pages
+   answered nothing ). The keys are the ones the ribbon already
+   wears, the glossary translates them like the others. */
+
+/// The wording of the drop of the selected pages ( "Supprimer la
+/// page" ).
+const String kOpPageDelete = 'pdf-ribbon-delete-page';
+
+/// The wording of a quarter turn of the selected pages ( "Pivoter" ).
+const String kOpPageRotate = 'pdf-pages-rotate';
+
+/// The wording of the drag that moves a page ( "Déplacer" ).
+const String kOpPageMove = 'pdf-ribbon-move-page';
+
+/// The wording of a copy of a page, of a duplicate of the selection
+/// ( "Dupliquer" ).
+const String kOpPageDuplicate = 'pdf-ribbon-duplicate-page';
+
+/// The wording of the extraction of the selected pages ( "Extraire" ).
+const String kOpPageExtract = 'pdf-ribbon-extract-pages';
+
+/// The wording of an inserted blank page ( "Page blanche" ).
+const String kOpPageBlank = 'pdf-pages-blank-page';
+
+/// The wording of an inserted document ( "Insérer un PDF" ).
+const String kOpPageInsert = 'pdf-pages-insert-pdf';
+
 /// The store of the marks of one document.
 class MarksStore {
   MarksStore({this.author = ''});

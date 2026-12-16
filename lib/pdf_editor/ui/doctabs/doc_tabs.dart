@@ -18,6 +18,7 @@
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
@@ -31,6 +32,26 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 /// the strip.
 const double kDocTabsHeight = 29;
 const double kDocTabHeight = kDocTabsHeight - 1;
+
+/// Lot 428: the step the keys of the tabs answer, the walk of the
+/// browsers and of Excel: Ctrl+Tab and Ctrl+Shift+Tab for the next
+/// and the previous tab, Ctrl+PageDown and Ctrl+PageUp the same
+/// way ( the two shortcuts Olivier asked, Shift+PageUp and
+/// Shift+PageDown left the strip ). Null answers a key that walks
+/// nothing: a plain PageUp still walks the PAGES of the stage, and
+/// a single open document has nowhere to go.
+int? tabStepForKey(
+  LogicalKeyboardKey key, {
+  required bool ctrl,
+  required bool shift,
+  required int docCount,
+}) {
+  if (docCount < 2) return null;
+  if (ctrl && key == LogicalKeyboardKey.tab) return shift ? -1 : 1;
+  if (ctrl && key == LogicalKeyboardKey.pageUp) return -1;
+  if (ctrl && key == LogicalKeyboardKey.pageDown) return 1;
+  return null;
+}
 
 /// One open document of the strip.
 @immutable
@@ -244,62 +265,74 @@ class _DocTabState extends State<_DocTab> {
                Olivier saw. */
             child: CustomPaint(
               /* lot 425: one frame for every tab, the kGray500 of the
-                 charte, the active one told by its seat and its
-                 weight, never by a second colour */
+                 charte; lot 428: the active tab is told by its SEAT
+                 alone, never by a weight or a second colour */
               painter: const _TabFramePainter(color: kGray500),
               child: Column(children: [
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Center(
-                      child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              /* lot 425: the shared module of the long
-                                 names, the same one the title bar uses */
-                              child: LayoutBuilder(
-                                builder: (ctx, c) => FitText(
-                                  text: d.name,
-                                  maxWidth: c.maxWidth,
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: on ? p.text : p.text2,
-                                      fontWeight: on
-                                          ? FontWeight.w600
-                                          : FontWeight.normal),
-                                ),
-                              ),
+                    /* lot 428: the name starts on the LEFT edge of the
+                       tab and the cross ends on the RIGHT one, the two
+                       seats of the browsers and of Excel. The old road
+                       centred a shrinking row, so a short name read in
+                       the middle of the tab and the cross walked with
+                       it. */
+                    child: Row(children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          /* lot 425: the shared module of the long
+                             names, the same one the title bar uses */
+                          child: LayoutBuilder(
+                            builder: (ctx, c) => FitText(
+                              text: d.name,
+                              maxWidth: c.maxWidth,
+                              textAlign: TextAlign.left,
+                              /* lot 428: ONE style for every tab of the
+                                 strip. The active tab changed the weight
+                                 of its words, the fit of the long names
+                                 answered a hair smaller and the name
+                                 JUMPED when the user walked to another
+                                 tab ( Olivier saw the words change size ).
+                                 The ink is the black of the charte, the
+                                 black of the running words of the ribbon
+                                 ( kBlack900 in the light theme, the near
+                                 white of the dark one ). */
+                              style: TextStyle(
+                                  fontSize: 11, color: p.ink),
                             ),
-                            if (d.modified) ...[
-                              const SizedBox(width: 5),
-                              Container(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 4),
-                                decoration: BoxDecoration(
-                                  color: p.accentSoft,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                                child: Text(t('pdf-v2-badge-modified'),
-                                    style: TextStyle(
-                                        fontSize: 9, color: p.accent)),
-                              ),
-                            ],
-                            const SizedBox(width: 4),
-                            InkWell(
-                              onTap: widget.onClose,
-                              borderRadius: BorderRadius.circular(3),
-                              child: Padding(
-                                padding: const EdgeInsets.all(2),
-                                child: Tooltip(
-                                  message: t('pdf-v2-dtab-close'),
-                                  child: Icon(Icons.close,
-                                      size: 12, color: p.muted),
-                                ),
-                              ),
-                            ),
-                          ]),
-                    ),
+                          ),
+                        ),
+                      ),
+                      if (d.modified) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: p.accentSoft,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Text(t('pdf-v2-badge-modified'),
+                              style: TextStyle(
+                                  fontSize: 9, color: p.accent)),
+                        ),
+                      ],
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: widget.onClose,
+                        borderRadius: BorderRadius.circular(3),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Tooltip(
+                            message: t('pdf-v2-dtab-close'),
+                            child: Icon(Icons.close,
+                                size: 12, color: p.muted),
+                          ),
+                        ),
+                      ),
+                    ]),
                   ),
                 ),
               ]),
