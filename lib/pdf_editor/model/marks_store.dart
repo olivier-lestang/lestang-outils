@@ -274,9 +274,31 @@ class MarksStore {
         return kOpDelete;
       case _MarkOpKind.batch:
         return op.kids.isEmpty ? '' : _labelOfOp(op.kids.first);
-      default:
-        return '';
+      case _MarkOpKind.change:
+        return _labelOfChange(op.before, op.after);
     }
+  }
+
+  /* lot 427: the wording of a CHANGE the caller never named, read
+     on the two sides of the edit: the words, the ink, the fill, the
+     size, the turn, the wash, the alignment, the leading, and the
+     MOVED BODY of everything else. The old road answered nothing
+     for a change, so a walk the store did not describe landed an
+     nameless step and the list of the chevrons fell back to its
+     count ( the "Annuler 2" Olivier kept reading ). A change that
+     moves the body is the gesture of the stage: it reads as the
+     move. */
+  String _labelOfChange(PdfMarkModel? a, PdfMarkModel? b) {
+    if (a == null || b == null) return kOpMove;
+    if (a.text != b.text) return kOpText;
+    if (a.color != b.color) return kOpColor;
+    if (a.fillColor != b.fillColor) return kOpFill;
+    if (a.fontSize != b.fontSize) return kOpText;
+    if (a.rotation != b.rotation) return kOpRotate;
+    if (a.opacity != b.opacity) return kOpOpacity;
+    if (a.align != b.align) return kOpAlign;
+    if (a.lineSpacing != b.lineSpacing) return kOpSpacing;
+    return kOpMove;
   }
 
   /// Lot 321: the depth of the undo and redo stacks, the draft

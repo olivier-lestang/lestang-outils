@@ -1,10 +1,10 @@
 /* Lot 426: the eight asks of Olivier, one test per walk.
    The page the stage really shows ( the greatest ratio of itself on
    screen, the scroll telling the window which page it reads ), the
-   frame of the thumbnails that clips its bitmap instead of letting
-   the square corners bite the round ink, the history that NAMES its
-   steps ( the chevron of the title bar lists "Mettre en gras" and
-   no longer "Annuler 3" ), the strip of the file tabs at 28 px, the
+   history that NAMES its steps ( the chevron of the title bar lists
+   "Mettre en gras" and no longer "Annuler 3" ), the strip of the
+   file tabs ( 28 px at the lot 426, 29 at the lot 427, the frame of
+   the thumbnails lost its round corners with the shared module ), the
    wash of the charte behind the pages and their shadow, the marker
    of the shortened names ( three points, never a lone dot ), the
    fields of the status bar of the charte and the search box of the
@@ -32,7 +32,6 @@ import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart'
 import 'package:lestang_outils/pdf_editor/ui/viewer/pdf_viewer.dart'
     show PdfViewer, kPageShadow;
 import 'package:lestang_outils/shared/palette_editor.dart';
-import 'package:lestang_outils/shared/rounded_frame.dart';
 import 'package:lestang_outils/shared/visible_page.dart';
 
 class _FakeActions implements PdfEditorActions {
@@ -255,62 +254,11 @@ void main() {
     expect(find.text('${tr.t('pdf-undo')} 2'), findsOneWidget);
   });
 
-  /* ------------------------------------------ the rounded gabarit */
-
-  testWidgets('the frame of a thumbnail clips its bitmap inside the border',
-      (tester) async {
-    await tester.pumpWidget(_host(Center(
-      child: SizedBox(
-        width: 60,
-        height: 40,
-        child: RoundedFrame(
-          radius: 6,
-          border: const Color(0xFF6B7280),
-          background: Colors.white,
-          child: Container(color: const Color(0xFFFF0000)),
-        ),
-      ),
-    )));
-
-    final clip = tester.widget<ClipRRect>(find.descendant(
-        of: find.byType(RoundedFrame), matching: find.byType(ClipRRect)));
-    /* the inner edge: the radius of the frame minus its border, so
-       the ink of the frame survives at every corner */
-    expect(clip.borderRadius, BorderRadius.circular(5));
-
-    /* the OUTER box of the frame walks first: the child of the
-       clip is a Container too */
-    final box = tester.widget<Container>(find
-        .descendant(
-            of: find.byType(RoundedFrame), matching: find.byType(Container))
-        .first);
-    final deco = box.decoration! as BoxDecoration;
-    expect(deco.borderRadius, BorderRadius.circular(6));
-    expect(deco.color, Colors.white);
-    expect(deco.border, isNotNull);
-  });
-
-  testWidgets('a frameless frame clips on its own radius', (tester) async {
-    await tester.pumpWidget(_host(Center(
-      child: SizedBox(
-        width: 40,
-        height: 40,
-        child: RoundedFrame(
-          radius: 3,
-          child: Container(color: const Color(0xFF00FF00)),
-        ),
-      ),
-    )));
-    final clip = tester.widget<ClipRRect>(find.descendant(
-        of: find.byType(RoundedFrame), matching: find.byType(ClipRRect)));
-    expect(clip.borderRadius, BorderRadius.circular(3));
-  });
-
   /* ------------------------------------------------- the charte */
 
-  test('the strip of the file tabs reads 28 px, its tabs 27', () {
-    expect(kDocTabsHeight, 28);
-    expect(kDocTabHeight, 27);
+  test('the strip of the file tabs reads 29 px, its tabs 28', () {
+    expect(kDocTabsHeight, 29);
+    expect(kDocTabHeight, 28);
   });
 
   test('the tokens of the charte answer the values Olivier asked', () {

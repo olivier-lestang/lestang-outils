@@ -188,6 +188,15 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
        platform does. The old road ( textAlignVertical inside a
        decorated InputDecorator ) sat the digits one to two
        pixels low on Windows. */
+    /* lot 427: the digits walk the WHOLE width of the box. The old
+       road handed the field to an Align: the loose constraints let
+       the editable shrink-wrap its words, the decorator sat that
+       small box on the left of the field and textAlign had no room
+       left to centre anything, so a one digit page read at the left
+       of its frame ( Olivier saw it twice ). The seat below is a
+       TIGHT width, the width of the box minus its two pixels of
+       frame: the editable spans it and the centre of the words is
+       the centre of the field, whatever the number of digits. */
     return Container(
       width: widget.width,
       height: kStatusFieldH,
@@ -197,26 +206,30 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: _focused ? p.accent : kGray400),
       ),
-      child: TextField(
-        controller: _controller,
-        focusNode: _focus,
-        textAlign: TextAlign.center,
-        style: style,
-        /* the strut pins the line of the editable to the very
-           metrics of the words beside it: the digits read the
-           same baseline as the labels of the bar, whatever the
-           font of the platform does with the leading */
-        strutStyle: StrutStyle.fromTextStyle(style,
-            forceStrutHeight: true),
-        /* a collapsed input owns no padding and no decorator: the
-           shell above owns the geometry. Lot 366: border none keeps
-           the InputDecorator from drawing its underline under the
-           digits ( it covers the enabled and the focused states ) */
-        decoration: const InputDecoration(
-            isCollapsed: true, border: InputBorder.none),
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        onSubmitted: (_) => _focus.unfocus(),
+      child: SizedBox(
+        width: widget.width - 2,
+        child: TextField(
+          controller: _controller,
+          focusNode: _focus,
+          textAlign: TextAlign.center,
+          textAlignVertical: TextAlignVertical.center,
+          style: style,
+          /* the strut pins the line of the editable to the very
+             metrics of the words beside it: the digits read the
+             same baseline as the labels of the bar, whatever the
+             font of the platform does with the leading */
+          strutStyle: StrutStyle.fromTextStyle(style,
+              forceStrutHeight: true),
+          /* a collapsed input owns no padding and no decorator: the
+             shell above owns the geometry. Lot 366: border none keeps
+             the InputDecorator from drawing its underline under the
+             digits ( it covers the enabled and the focused states ) */
+          decoration: const InputDecoration(
+              isCollapsed: true, border: InputBorder.none),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onSubmitted: (_) => _focus.unfocus(),
+        ),
       ),
     );
   }

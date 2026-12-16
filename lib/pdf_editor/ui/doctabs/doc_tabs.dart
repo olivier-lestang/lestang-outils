@@ -23,12 +23,13 @@ import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// Lot 425: the height of the strip of document tabs ( 34 px, the
-/// lot 426 brought it to 28, the row of the browsers ) and the
-/// height of one tab. The Border of the strip owns the last pixel
-/// of the strip, the tabs stand on that line, so a tab measures
-/// one pixel less than the strip and its own bottom edge IS the
-/// bottom border of the strip.
-const double kDocTabsHeight = 28;
+/// lot 426 brought it to 28, the lot 427 to 29: the row of the
+/// browsers, the pixel Olivier asked back ) and the height of one
+/// tab. The Border of the strip owns the last pixel of the strip,
+/// the tabs stand on that line, so a tab measures one pixel less
+/// than the strip and its own bottom edge IS the bottom border of
+/// the strip.
+const double kDocTabsHeight = 29;
 const double kDocTabHeight = kDocTabsHeight - 1;
 
 /// One open document of the strip.

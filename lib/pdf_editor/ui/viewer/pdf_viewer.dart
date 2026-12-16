@@ -415,7 +415,17 @@ class _PdfViewerState extends State<PdfViewer> {
      draft remembered reads first, the list never opens on page 1 ),
      the animations of a navigation keep their travel and stay
      quiet: the frames of the way never write the page of the
-     window, the end of the travel answers once. */
+     window, the end of the travel answers once.
+     Lot 427: the page asked must READ first once the travel lands,
+     not merely touch the window. The old seat stopped as soon as
+     the page showed a sliver: the page above it kept the greatest
+     slice of itself on screen, the report of the scroll named that
+     page back, and the field of the bar, the vignette and the frame
+     of the rail walked away from the tile the user had just
+     clicked ( Olivier saw two pages framed at once, the one he
+     chose and the one the stage still read ). The travel seats the
+     top of the page on the top of the window, the gesture of every
+     reader, clamped to the end of the list. */
   void _revealPage(int page, {bool animate = true}) {
     if (!_vertical.hasClients) return;
     final scale = widget.zoomPercent / 100.0;
@@ -424,11 +434,13 @@ class _PdfViewerState extends State<PdfViewer> {
       top += _tileH(p, scale);
     }
     final pos = _vertical.position;
-    final bottom = top + _tileH(page, scale);
-    if (top >= pos.pixels && bottom <= pos.pixels + pos.viewportDimension) {
-      return; /* the page already sits on screen */
-    }
     final target = top.clamp(0.0, pos.maxScrollExtent);
+    if ((pos.pixels - target).abs() < 0.5) {
+      /* the page already reads at the top of the window: the report
+         of the scroll keeps its name, the list stays quiet */
+      _reported = page;
+      return;
+    }
     if (!animate) {
       _vertical.jumpTo(target);
       _reported = page;
