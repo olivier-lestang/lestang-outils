@@ -261,10 +261,19 @@ void main() {
             .descendant(
                 of: find.byType(PdfViewer), matching: find.byType(ListView))
             .first);
+    final pos = tester
+        .state<ScrollableState>(find
+            .descendant(
+                of: find.byType(PdfViewer),
+                matching: find.byType(Scrollable))
+            .first)
+        .position;
     expect(
         find.byKey(const ValueKey('p3')),
         findsOneWidget,
-        reason: 'seat $seat first $first items ${list.itemCount}');
+        reason: 'seat $seat first $first '
+            'items ${list.childrenDelegate.estimatedChildCount} '
+            'view ${pos.viewportDimension} max ${pos.maxScrollExtent}');
     /* the rail lists three thumbnails ( the page field of the
        status bar shows the current page, so 2 and 3 are unique );
        the full width tiles of lot 295 stand far taller than the
