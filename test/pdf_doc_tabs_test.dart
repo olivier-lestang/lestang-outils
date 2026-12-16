@@ -7,6 +7,8 @@
    Lot 426: the strip measures 28 px, the row of the browsers, and
    its tabs 27 ( the last pixel of the strip is its own bottom
    line ).
+   Lot 427: Olivier asked the pixel back, the strip reads 29 and
+   its tabs 28, the last row still the border of the strip.
    Lot 425: every tab wears the kGray500
    frame alone ( the active one too ), none wears a line along its
    bottom and they all stand on the bottom border of the strip.
@@ -139,14 +141,14 @@ void main() {
     expect(frame.width - label.width, greaterThan(14));
   });
 
-  testWidgets('the strip measures 28 and its tabs stand on its floor',
+  testWidgets('the strip measures 29 and its tabs stand on its floor',
       (tester) async {
     await _pumpStrip(tester, 2);
     expect(tester.takeException(), isNull);
     final strip = tester.getRect(find.byType(DocTabs));
     expect(strip.height, kDocTabsHeight);
-    expect(kDocTabsHeight, 28);
-    expect(kDocTabHeight, 27);
+    expect(kDocTabsHeight, 29);
+    expect(kDocTabHeight, 28);
 
     final frame = tester.getRect(_frameOf(1));
     /* lot 425: the tab reaches the bottom border of the strip, its

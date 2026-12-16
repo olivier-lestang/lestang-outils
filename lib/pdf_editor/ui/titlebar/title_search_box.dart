@@ -9,6 +9,18 @@
    and the eye read a field riding low: the field reads a centre
    alignment, no vertical padding, and a prefix icon held in its
    own 26 px seat, so nothing pushes the line down.
+   Lot 427: the box owns its own row. The decorated InputDecorator
+   of the old road kept its own idea of the line ( its padding, its
+   prefix seat, its dense minimum ) and the glyphs of the magnifier
+   and of the hint rode high inside the 24 px seat whatever the
+   height asked; Olivier saw the box riding high three lots in a
+   row. The box is now a plain frame ( a BoxDecoration ) around a
+   Row of three children, the glyph, the words and the tail: the
+   Row CENTRES them on its own cross axis, so the seat of the words
+   IS the middle of the box, and the field of the bar centres the
+   box. The field inside is collapsed ( no padding, no decoration )
+   like the digits of the status bar, and it takes the rest of the
+   row.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -21,8 +33,8 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 /// The height of the field; the bar centres it on its own height.
 /// Lot 426: 24 px, not 28: the box read too tall in its bar of 40
 /// ( Olivier saw it riding low whatever the centring of the words
-/// inside it ). The line of 11 px plus its frame sits on the
-/// middle of the 24, the row of the bar centres the box.
+/// inside it ). Lot 427: the words ride the middle of that 24 by
+/// construction, the Row of the box centres them.
 const double kTitleSearchHeight = 24;
 
 /// The search box of the title bar.
@@ -42,42 +54,52 @@ class TitleSearchBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return SizedBox(
       width: width,
       height: kTitleSearchHeight,
-      child: TextField(
-        style: ts(kFsCaption, color: palette.text),
-        /* lot 425: the line of the field on the middle of the box */
-        textAlignVertical: TextAlignVertical.center,
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: translator('pdf-tb-search'),
-          hintStyle: ts(kFsCaption, color: palette.muted),
-          /* lot 426: the seat of the glyph follows the height of
-             the box, it never pushes the line down */
-          prefixIcon: Icon(Icons.search, size: 14, color: palette.muted),
-          prefixIconConstraints:
-              const BoxConstraints(minWidth: 22, minHeight: 22),
-          /* no vertical padding: the centre alignment owns it */
-          contentPadding: const EdgeInsets.only(left: 2, right: 8),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: palette.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: palette.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: palette.accent),
-          ),
-        ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           pdfViewLog('title search box tapped');
           actions.toggleSearch();
         },
-        onSubmitted: (_) => actions.toggleSearch(),
+        child: DecoratedBox(
+          /* lot 427: the frame of the box, drawn by the box itself:
+             the field inside wears no decoration at all */
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: p.border),
+          ),
+          child: Row(children: [
+            const SizedBox(width: 6),
+            Icon(Icons.search, size: 14, color: p.muted),
+            const SizedBox(width: 4),
+            /* the words take the rest of the row, the centre of the
+               row centres them on the middle of the box */
+            Expanded(
+              child: TextField(
+                style: ts(kFsCaption, color: p.text),
+                /* lot 427: a collapsed input owns no padding and no
+                   decorator: the Row above owns the geometry, exactly
+                   the way the digits of the status bar read it */
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: translator('pdf-tb-search'),
+                  hintStyle: ts(kFsCaption, color: p.muted),
+                ),
+                textAlignVertical: TextAlignVertical.center,
+                onTap: () {
+                  pdfViewLog('title search box tapped');
+                  actions.toggleSearch();
+                },
+                onSubmitted: (_) => actions.toggleSearch(),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ]),
+        ),
       ),
     );
   }
