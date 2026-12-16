@@ -383,6 +383,33 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       unawaited(open());
       return true;
     }
+    /* lot 423: the walk between the open documents, the keys of
+       the browsers: Ctrl+Tab and Ctrl+Shift+Tab for the next and
+       the previous tab, Shift+PageUp and Shift+PageDown as well.
+       The fold of the ribbon owns Ctrl+F1. They answer whatever
+       the stage holds, the strip of the file tabs lives above the
+       document. */
+    if (!_signals.editingText.value) {
+      final ctrl = HardwareKeyboard.instance.isControlPressed;
+      final shift = HardwareKeyboard.instance.isShiftPressed;
+      final many = _docs.length > 1;
+      if (ctrl && e.logicalKey == LogicalKeyboardKey.f1) {
+        _signals.ribbonOpen.value = !_signals.ribbonOpen.value;
+        return true;
+      }
+      if (many && ctrl && e.logicalKey == LogicalKeyboardKey.tab) {
+        _stepDoc(shift ? -1 : 1);
+        return true;
+      }
+      if (many && shift && e.logicalKey == LogicalKeyboardKey.pageUp) {
+        _stepDoc(-1);
+        return true;
+      }
+      if (many && shift && e.logicalKey == LogicalKeyboardKey.pageDown) {
+        _stepDoc(1);
+        return true;
+      }
+    }
     final d = _doc;
     if (d == null) return false;
     if (e.logicalKey == LogicalKeyboardKey.escape) {
@@ -2111,6 +2138,21 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       flags: d?.sel ?? const [],
       count: d == null ? 0 : selectedCountOf(d.sel),
     );
+  }
+
+  /* lot 423: the walk between the open documents ( Ctrl+Tab,
+     Ctrl+Shift+Tab, Shift+PageUp, Shift+PageDown ). The strip
+     turns around: the last tab hands to the first, like the tabs
+     of a browser. */
+  void _stepDoc(int delta) {
+    if (_docs.length < 2) return;
+    final from = _active < 0 ? 0 : _active;
+    final n = _docs.length;
+    final next = ((from + delta) % n + n) % n;
+    if (next == _active) return;
+    setState(() => _active = next);
+    _signals.editingText.value = false;
+    _syncFromDoc();
   }
 
   /* lot 328: after a lifecycle walk ( an open, a close, a page

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'file_meta.dart';
 import 'fit_buttons.dart';
@@ -60,13 +61,10 @@ class PdfStatusBar extends StatelessWidget {
            with its small wheel and its tooltip word while the
            walk runs */
         if (s.busy) ...[
+          /* lot 423: the wheel of the mockup, one gabarit */
           Tooltip(
             message: translator('pdf-status-busy'),
-            child: const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            child: MockSpinner(color: p.accent),
           ),
           _sep(p),
         ],
@@ -135,6 +133,7 @@ class PdfStatusBar extends StatelessWidget {
             palette: p,
             actions: actions,
             zoomPercent: s.zoomPercent,
+            dark: dark,
           ),
           _sep(p),
           FitButtons(translator: translator, palette: p, actions: actions),

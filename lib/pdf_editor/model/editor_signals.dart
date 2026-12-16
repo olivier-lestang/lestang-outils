@@ -83,6 +83,7 @@ class EditorSignals {
     bool searchOn = false,
     bool editingText = false,
     PdfRibbonTab tab = PdfRibbonTab.home,
+    bool ribbonOpen = true,
     EditorMarks marks = const EditorMarks(),
     EditorSelection selection = const EditorSelection(),
   })  : zoom = ValueNotifier<double>(zoom),
@@ -94,6 +95,7 @@ class EditorSignals {
         searchOn = ValueNotifier<bool>(searchOn),
         editingText = ValueNotifier<bool>(editingText),
         tab = ValueNotifier<PdfRibbonTab>(tab),
+        ribbonOpen = ValueNotifier<bool>(ribbonOpen),
         marks = ValueNotifier<EditorMarks>(marks),
         selection = ValueNotifier<EditorSelection>(selection);
 
@@ -124,6 +126,11 @@ class EditorSignals {
   /// The ribbon tab the strip wears.
   final ValueNotifier<PdfRibbonTab> tab;
 
+  /// Lot 423: true while the strip under the tabs shows, false when
+  /// the ribbon is folded ( the double click of a tab folds it, the
+  /// Deplier button and the double click unfold it ).
+  final ValueNotifier<bool> ribbonOpen;
+
   /// The digest of the marks store.
   final ValueNotifier<EditorMarks> marks;
 
@@ -142,6 +149,7 @@ class EditorSignals {
     searchOn.dispose();
     editingText.dispose();
     tab.dispose();
+    ribbonOpen.dispose();
     marks.dispose();
     selection.dispose();
   }

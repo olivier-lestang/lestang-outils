@@ -1,7 +1,8 @@
 /* Lot 283: the Organize tab, the mockup's organize strip: the
-   protection lock, the page sextet, the rotate, split, merge,
-   the bookmarks pair. The buttons live in one declaration file next to this
-   assembler ( lot 334 ). SPDX-License-Identifier: MIT. */
+   page sextet, the rotate, split, merge, the bookmarks pair. Lot
+   423: the protection lock moved to the Protect tab. The buttons
+   live in one declaration file next to this assembler ( lot 334 ).
+   SPDX-License-Identifier: MIT. */
 
 import '../ribbon_model.dart';
 import 'organize_buttons.dart';
@@ -10,10 +11,6 @@ import 'organize_buttons.dart';
 RibbonTabSpec organizeTabSpec() => const RibbonTabSpec(
       tab: PdfRibbonTab.organize,
       categories: [
-        RibbonCategorySpec(
-            labelKey: 'pdf-group-protect',
-            priority: 6,
-            buttons: [organizePassword]),
         RibbonCategorySpec(
             labelKey: 'pdf-group-pages',
             priority: 5,

@@ -64,6 +64,7 @@ class SideRail extends StatelessWidget {
     required this.onHide,
     required this.width,
     this.inactive = false,
+    this.duration = kRailAnimation,
     required this.child,
   });
 
@@ -74,6 +75,12 @@ class SideRail extends StatelessWidget {
   final VoidCallback onHide;
   final double width;
 
+  /// Lot 423: the walk of the frame when the width changes ( a
+  /// panel that opens wider, a rail that comes back at the width
+  /// the user chose ). Zero while the handle is dragged: the
+  /// frame then follows the pointer, it never trails behind.
+  final Duration duration;
+
   /* lot 323: a rail without a document sleeps, its frame reads a
      step darker ( borderStrong ), the wake keeps the light line */
   final bool inactive;
@@ -83,7 +90,12 @@ class SideRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = editorPalette(dark);
     final t = translator;
-    return SizedBox(
+    /* lot 423: the widening and the narrowing of the rail walk,
+       an abrupt jump of 230 px between two panels read as a
+       glitch: the frame follows an ease out of 180 ms */
+    return AnimatedContainer(
+      duration: duration,
+      curve: Curves.easeOutCubic,
       width: width,
       /* lot 366: the rail reads a Material, not a Container: the
          ink of the tabs and of the hide button paints on the
@@ -255,6 +267,9 @@ const double kRailWidth = 200.0;
 const double kRailMinWidth = 160.0;
 const double kRailMaxWidth = 600.0;
 
+/// Lot 423: the walk of the rail frame when its width changes.
+const Duration kRailAnimation = Duration(milliseconds: 180);
+
 /// Lot 327: the width of the drag handle between the rail and the
 /// page area.
 const double kRailResizeW = 6.0;
@@ -388,6 +403,9 @@ class _ResizableSideRailState extends State<ResizableSideRail> {
         onPanel: widget.onPanel,
         onHide: widget.onHide,
         width: _width,
+        /* lot 423: no walk under the drag, the frame is glued to
+           the pointer */
+        duration: _resizing ? Duration.zero : kRailAnimation,
         inactive: widget.inactive,
         child: _body(),
       ),

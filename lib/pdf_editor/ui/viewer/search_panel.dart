@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The search bar overlaid on the stage when the search is open.
@@ -86,11 +87,8 @@ class _SearchPanelState extends State<SearchPanel> {
               if (_busy)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: p.accent)),
+                  /* lot 423: the wheel of the mockup, one gabarit */
+                  child: MockSpinner(color: p.accent),
                 ),
               IconButton(
                 icon: Icon(Icons.close, size: 16, color: p.muted),
