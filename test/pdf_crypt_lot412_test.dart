@@ -107,8 +107,11 @@ void main() {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
-    await mouse.moveTo(tester.getCenter(
-        find.text('Siemens - Secured - Foxit - ReadOnly.pdf')));
+    /* lot 425: the tab walks the shared module of the long labels, so
+       its name loses a few letters when the tab is narrow: the hover
+       reads the seat of the whole tab ( its tooltip ), never the
+       letters that are left of the name */
+    await mouse.moveTo(tester.getCenter(find.byTooltip(path)));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text(path), findsOneWidget);
