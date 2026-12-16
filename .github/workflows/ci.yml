@@ -11,9 +11,9 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291 and 311-446
+    # the working branches of the lots 287-291 and 311-447
     # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard]
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau]
   pull_request:
     branches: [main]
 
@@ -291,6 +291,24 @@ jobs:
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
               ./pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
           fi
+          # lot 447: the profile of the core, a harness that measures
+          # every primitive through the public exports only ( no new
+          # export, the count of the lot 410 test stays 31 ). It prints
+          # a table in native.txt and profile.txt, and profile.txt
+          # rides the ci-log-native branch below, success included: a
+          # number nobody can read is a number nobody uses.
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O2 -Wall -Wextra \
+              native/pdf_crypt/pdf_crypt_native.cpp \
+              native/pdf_crypt/pdfc_profile.cpp \
+              -o pdfc_profile >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ./pdfc_profile > profile.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ -f profile.txt ]; then
+            cat profile.txt >> native.txt
+          fi
           # lot 410: the 32 bit ABI never saw a compiler here ( armv7 of
           # Android, i686 ): size_t and long are half the width there, and
           # a pointer cast that only compiles in 64 bits reddens this line
@@ -308,6 +326,12 @@ jobs:
             x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
               -c native/pdf_ocr/pdf_ocr_native.cpp \
               -o pdfo_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 447: the profile harness reads the Windows branch too
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_crypt/pdfc_profile.cpp \
+              -o pdfc_profile_win.o >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 421: compiling is not exporting. The whole OCR reads its
           # C API through DynamicLibrary.process(), a GetProcAddress on
@@ -427,6 +451,28 @@ jobs:
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-native
 
+      # lot 447: the profile table rides the ci-log branch on SUCCESS
+      # too, when it exists: the numbers are the deliverable of the lot,
+      # not a failure diagnosis
+      - name: Publish the profile on the ci-log branch
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f profile.txt ] || exit 0
+          d=$(mktemp -d)
+          cp profile.txt "$d/profile.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add profile.txt
+          git commit -q -m "profile of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-native
+
   # lot 410: the half _WIN32 was COMPILED by mingw on Linux and RUN by
   # nobody. This job builds the same core with MSVC, the compiler the
   # runner of Windows really uses, with /W4 /WX ( the warnings mingw never
@@ -449,6 +495,19 @@ jobs:
           pdfc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           type native-msvc.txt
+      # lot 447: the same profile on a Windows kernel, the machine shape
+      # the 4.8 Mo/s of the lot 435 was measured on
+      - name: Compile and run the profile of the crypt core with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
+            native\\pdf_crypt\\pdf_crypt_native.cpp ^
+            native\\pdf_crypt\\pdfc_profile.cpp /Fe:pdfc_profile.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfc_profile.exe > profile-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type profile-msvc.txt >> native-msvc.txt
+          type profile-msvc.txt
       # lot 421: the compiler that hit the bug is MSVC, and it compiled
       # nothing of this core until now. cl builds the smoke with /W4 ( the
       # warnings mingw never shows ) and RUNS it, then builds the core as
@@ -519,6 +578,28 @@ jobs:
           git config user.name ci
           git add ci-tail-msvc.txt
           git commit -q -m "msvc tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci-log-msvc
+
+      # lot 447: the Windows profile table rides its ci-log branch on
+      # success too, when it exists
+      - name: Publish the profile on the ci-log branch
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f profile-msvc.txt ] || exit 0
+          d=$(mktemp -d)
+          cp profile-msvc.txt "$d/profile-msvc.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add profile-msvc.txt
+          git commit -q -m "msvc profile of run $GITHUB_RUN_ID"
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             HEAD:refs/heads/ci-log-msvc
