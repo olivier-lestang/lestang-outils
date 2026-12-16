@@ -2,6 +2,8 @@
    Lot 416: the + that opens a document follows the last tab, and it
    stays inside the window when the tabs pass the right edge.
    Lot 417: the strip brings the ACTIVE tab into the field.
+   Lot 424: the frame of a tab follows the WHOLE tab, its four edges
+   and its four sides, it never sits inside the padding.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -91,5 +93,23 @@ void main() {
     /* and it wears its padding: 450 + 5 + 15 = 470 out of 500, where
        a button pinned to the right edge would read 494 */
     expect(add.right, lessThan(kWindow - 20));
+  });
+
+  testWidgets('the frame of a tab follows the whole tab', (tester) async {
+    await _pumpStrip(tester, 2);
+    expect(tester.takeException(), isNull);
+
+    final name = find.text('contrat-de-location-1.pdf');
+    final frame = tester.getRect(
+        find.ancestor(of: name, matching: find.byType(CustomPaint)).first);
+    final strip = tester.getRect(find.byType(DocTabs));
+
+    /* lot 424: the tab fills the strip from its top edge, the frame
+       reads the height of the tab and no inset eats its sides */
+    expect(frame.height, kDocTabHeight);
+    expect(frame.top, strip.top);
+    expect(frame.left, closeTo(strip.left + 6, 0.5));
+    final text = tester.getRect(name);
+    expect(frame.width - text.width, greaterThan(14));
   });
 }

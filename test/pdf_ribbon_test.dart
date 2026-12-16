@@ -325,11 +325,12 @@ void main() {
       fileOpen: false,
     )));
 
-    /* lot 334: the undo button of the stack rides the door now,
-       the command table of the screen answers it */
-    await tester.tap(find.text(tr.t('pdf-undo')));
+    /* lot 334: the clipboard rides the door, the command table of the
+       screen answers it. Lot 424: the undo pair left this tab, the
+       title bar alone carries the history now */
+    await tester.tap(find.text(tr.t('pdf-ribbon-cut')));
     await tester.pump();
-    expect(a.calls, contains('runCommand:b_undo'));
+    expect(a.calls, contains('runCommand:b_cut'));
 
     /* rotate left travels the same single door */
     await tester.tap(find.text(tr.t('pdf-ribbon-rotate-left')));
