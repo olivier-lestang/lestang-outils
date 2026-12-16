@@ -742,10 +742,17 @@ Future<void> runPdfWorker(List<String> args) async {
           }
           /* lot 434: only a core path that answered NOTHING reaches
              this line; the ones that answer measure themselves in
-             answerOpen, before their return */
-          wlog('lot 413: the core path of $path answered nothing in '
-              '${DateTime.now().difference(tCore).inMilliseconds} ms '
-              '( ${opens ? 'a session asked' : 'no session asked'} )');
+             answerOpen, before their return.
+             lot 435: and only when a session was asked. A probe without
+             a password opens no session and walks none of the three
+             paths, so the line announced "answered nothing" on every
+             probe of every protected document, which reads like a
+             refusal of the core where nothing was ever asked of it (
+             the log of the 16/12 carried one per document, 0 ms ). */
+          if (opens) {
+            wlog('lot 413: the core path of $path answered nothing in '
+                '${DateTime.now().difference(tCore).inMilliseconds} ms');
+          }
         }
         /* lot 353: the refusal answers its reason, a protected
            document alone wears the mask of a password, the
