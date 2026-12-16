@@ -1,7 +1,10 @@
-/* Lot 283: the Home tab, the mockup's home strip: the undo/redo
-   stack, the clipboard, the tools, the annotate trio, the page
-   quartet. The buttons live in one declaration file next to this
-   assembler ( lot 334 ).
+/* Lot 283: the Home tab, the mockup's home strip: the clipboard,
+   the tools, the annotate trio, the page quartet. The buttons live
+   in one declaration file next to this assembler ( lot 334 ).
+   Lot 424: the undo and redo pair left the tab, Olivier wants the
+   history in the title bar alone ( the quick access row wears it,
+   right of the print, the seat Word and Excel give it ), never
+   twice in two places.
    SPDX-License-Identifier: MIT. */
 
 import '../ribbon_model.dart';
@@ -12,8 +15,6 @@ import 'home_buttons.dart';
 RibbonTabSpec homeTabSpec() => const RibbonTabSpec(
       tab: PdfRibbonTab.home,
       categories: [
-        RibbonCategorySpec(
-            priority: 5, buttons: [homeUndo, homeRedo]),
         RibbonCategorySpec(
             labelKey: 'pdf-group-clipboard',
             priority: 3,

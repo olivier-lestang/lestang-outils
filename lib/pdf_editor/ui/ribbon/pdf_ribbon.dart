@@ -5,7 +5,13 @@
    of every category, and the level changes are logged in
    design-debug.log ( debug runs alone ). The strip is a
    StatefulWidget only to remember the last levels for the log.
+   Lot 423: the strip folds on a double click of a tab or on the
+   Deplier button, 180 ms in both walks. Lot 424: a strip that a
+   SINGLE click of a tab opened folds at the next click of its
+   body, the gesture of Word.
    SPDX-License-Identifier: MIT. */
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
@@ -33,6 +39,8 @@ class PdfRibbon extends StatefulWidget {
     required this.fileOpen,
     this.open = true,
     this.onToggle,
+    this.transient = false,
+    this.onFold,
   });
 
   final Translator translator;
@@ -58,6 +66,16 @@ class PdfRibbon extends StatefulWidget {
   /// Deplier button of the strip ). Null leaves the strip always
   /// open, the previews and the tests read it that way.
   final VoidCallback? onToggle;
+
+  /// Lot 424: the strip showed on a SINGLE click of a tab, so it
+  /// folds at the next click of its body: the gesture of Word, the
+  /// ribbon comes for one visit.
+  final bool transient;
+
+  /// Lot 424: folds the strip once the click that just answered has
+  /// done its work. Null leaves the strip alone ( the tests, the
+  /// previews ).
+  final VoidCallback? onFold;
 
   @override
   State<PdfRibbon> createState() => _PdfRibbonState();
@@ -104,6 +122,17 @@ class _PdfRibbonState extends State<PdfRibbon> {
         },
       ),
     );
+    final body = widget.transient
+        ? Listener(
+            onPointerUp: (_) {
+              final fold = widget.onFold;
+              if (fold == null) return;
+              pdfViewLog('ribbon folds after its click');
+              scheduleMicrotask(fold);
+            },
+            child: strip,
+          )
+        : strip;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -120,12 +149,15 @@ class _PdfRibbonState extends State<PdfRibbon> {
           onToggle: widget.onToggle,
         ),
         /* lot 423: the fold of the strip, 180 ms in both walks, the
-           tabs never jump: the strip slides under its own row */
+           tabs never jump: the strip slides under its own row. Lot
+           424: a strip that a single click opened folds at the next
+           click of its body, the microtask lets the command of the
+           button answer first. */
         AnimatedSize(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
-          child: widget.open ? strip : const SizedBox(height: 0),
+          child: widget.open ? body : const SizedBox(height: 0),
         ),
       ],
     );

@@ -5,12 +5,22 @@
    like in the mockup. Lot 423: the pdf icon left the tabs, the
    strip wears a kGray500 line along its bottom, every tab wears
    the same line on its three other sides and none on its bottom.
+   Lot 424: the frame of a tab follows the WHOLE tab ( the top,
+   the two sides down to the floor of the strip ), the active tab
+   wears it in the accent, the others in kGray500.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+
+/// Lot 424: the height of the strip of document tabs and the
+/// height of one tab. The Border of the strip owns the last pixel
+/// of the strip, the tabs stand on that line, so a tab measures
+/// one pixel less than the strip.
+const double kDocTabsHeight = 30;
+const double kDocTabHeight = kDocTabsHeight - 1;
 
 /// One open document of the strip.
 @immutable
@@ -101,7 +111,7 @@ class _DocTabsState extends State<DocTabs> {
     ];
     _revealActive();
     return Container(
-      height: 30,
+      height: kDocTabsHeight,
       /* lot 423: the floor of the strip, the kGray500 line the tabs
          stand on */
       decoration: BoxDecoration(
@@ -202,69 +212,91 @@ class _DocTabState extends State<_DocTab> {
       message: d.path,
       waitDuration: const Duration(milliseconds: 350),
       child: MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: InkWell(
-        onTap: widget.onSelect,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 220),
-          margin: const EdgeInsets.only(right: 2, top: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: on ? p.chrome : _hover ? p.accentSoft : null,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(6)),
-          ),
-          /* lot 423: the kGray500 frame walks the top and the two
-             sides, the bottom stays bare: the strip's own line
-             closes it */
-          child: CustomPaint(
-            painter: const _TabFramePainter(color: kGray500),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-            /* lot 423: the pdf icon left the document tabs */
-            Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-              child: Text(d.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 11,
-                      color: on ? p.text : p.text2,
-                      fontWeight: on ? FontWeight.w600 : FontWeight.normal)),
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: InkWell(
+          onTap: widget.onSelect,
+          child: Container(
+            height: kDocTabHeight,
+            constraints: const BoxConstraints(maxWidth: 220),
+            margin: const EdgeInsets.only(right: 2),
+            decoration: BoxDecoration(
+              color: on ? p.chrome : _hover ? p.accentSoft : null,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(6)),
             ),
-            if (d.modified) ...[
-              const SizedBox(width: 5),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: p.accentSoft,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(t('pdf-v2-badge-modified'),
-                    style: TextStyle(fontSize: 9, color: p.accent)),
+            /* lot 424: the frame walks the WHOLE tab now: the top, the
+               two sides down to the floor of the strip, the bottom left
+               to the strip's own line. It used to live inside the
+               padding of the tab, 8 px in from the sides and 3 px down
+               from the top, so the tab poked out of its own frame: what
+               Olivier saw. The active tab wears the accent, the others
+               the kGray500 of the mockup. */
+            child: CustomPaint(
+              painter: _TabFramePainter(
+                color: on ? p.accent : kGray500,
+                width: on ? 2 : 1,
               ),
-            ],
-            const SizedBox(width: 4),
-            InkWell(
-              onTap: widget.onClose,
-              borderRadius: BorderRadius.circular(3),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: Tooltip(
-                  message: t('pdf-v2-dtab-close'),
-                  child: Icon(Icons.close, size: 12, color: p.muted),
+              child: Column(children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Center(
+                      child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(d.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: on ? p.text : p.text2,
+                                      fontWeight: on
+                                          ? FontWeight.w600
+                                          : FontWeight.normal)),
+                            ),
+                            if (d.modified) ...[
+                              const SizedBox(width: 5),
+                              Container(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                decoration: BoxDecoration(
+                                  color: p.accentSoft,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                                child: Text(t('pdf-v2-badge-modified'),
+                                    style: TextStyle(
+                                        fontSize: 9, color: p.accent)),
+                              ),
+                            ],
+                            const SizedBox(width: 4),
+                            InkWell(
+                              onTap: widget.onClose,
+                              borderRadius: BorderRadius.circular(3),
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: Tooltip(
+                                  message: t('pdf-v2-dtab-close'),
+                                  child: Icon(Icons.close,
+                                      size: 12, color: p.muted),
+                                ),
+                              ),
+                            ),
+                          ]),
+                    ),
+                  ),
                 ),
-              ),
+                /* lot 294: the accent bar of the active tab sits at the
+                   BOTTOM of the tab, like the mockup. Lot 424: it spans
+                   the whole width of the tab, the two corners of the
+                   frame answer it. */
+                Container(
+                  height: 2,
+                  color: on ? p.accent : Colors.transparent,
+                ),
+              ]),
             ),
-          ]),
-          /* lot 294: the accent bar of the active tab sits at the
-             BOTTOM of the tab, like the mockup */
-          Container(
-            height: 2,
-            color: on ? p.accent : Colors.transparent,
-          ),
-        ]),
-          ),
           ),
         ),
       ),
@@ -272,21 +304,29 @@ class _DocTabState extends State<_DocTab> {
   }
 }
 
-/// Lot 423: the frame of a document tab: the top and the two sides
-/// of the mockup in kGray500, the bottom left bare. A Border of
-/// BoxDecoration cannot walk with a borderRadius, Flutter asserts
-/// on that mix, so the path draws the three sides alone.
+/// Lot 423, lot 424: the frame of a document tab, the top and the
+/// two sides of the mockup down to the floor of the strip, the
+/// bottom left bare ( the strip's own line closes the shape ). A
+/// Border of BoxDecoration cannot walk with a borderRadius, Flutter
+/// asserts on that mix, so the path draws the three sides alone.
+/// The stroke follows the WHOLE tab: no inset, it starts on the
+/// bottom edge of the tab and ends on the other one, so the frame
+/// and the tab share their four edges.
 class _TabFramePainter extends CustomPainter {
-  const _TabFramePainter({required this.color});
+  const _TabFramePainter({required this.color, this.width = 1});
 
   final Color color;
+
+  /// The stroke of the frame: 1 px on the grey tabs, 2 px on the
+  /// accent of the active one.
+  final double width;
 
   /// The radius of the two top corners of a tab ( the mockup: 6 ).
   static const double radius = 6;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const half = 0.5;
+    final half = width / 2;
     const r = radius;
     final w = size.width - half;
     final h = size.height;
@@ -301,14 +341,16 @@ class _TabFramePainter extends CustomPainter {
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
+        ..strokeWidth = width
         ..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_TabFramePainter old) => old.color != color;
+  bool shouldRepaint(_TabFramePainter old) =>
+      old.color != color || old.width != width;
 }
+
 /// lot 415: the scrolling seat of the tab strip. The wheel of a mouse
 /// has no horizontal axis, so its vertical delta walks the strip ( the
 /// tab rows of the browsers read it the same way ), and a drag of the

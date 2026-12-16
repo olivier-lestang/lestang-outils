@@ -94,8 +94,10 @@ class PdfTitleBar extends StatelessWidget {
               canRedo: s.canRedo,
             ),
           ),
-          DocNameBadge(translator: t, palette: p, state: s),
-          const Expanded(child: SizedBox.shrink()),
+          /* lot 424: the name of the document takes the room the
+             bar lends it, its own right inset keeps the 45 px the
+             frame of the search box asks ( DocNameBadge ) */
+          Expanded(child: DocNameBadge(translator: t, palette: p, state: s)),
           TitleBarSeat(
             child: TitleSearchBox(translator: t, palette: p, actions: a),
           ),

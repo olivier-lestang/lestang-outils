@@ -4,8 +4,10 @@
    The active tab wears the accent frame on its four sides ( lot
    423 ). A double click on any tab folds the strip, the Expand
    button sits at the right end of the row while the strip is
-   folded and leaves the scene once it is open. The taps are
-   logged in design-debug.log, debug runs alone.
+   folded and leaves the scene once it is open; lot 424 centres it
+   on the middle of the tabs and drops its chevron, the word alone
+   says what it does. The taps are logged in design-debug.log,
+   debug runs alone.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -15,6 +17,13 @@ import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'ribbon_model.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'ribbon_style.dart';
+
+/// Lot 424: the height of the Expand button ( the size of the Reply
+/// button of the comment threads ) and the inset that puts its
+/// middle on the middle of the tabs: the row hangs on the bottom of
+/// the strip, the tabs stand 31 px high, the button 19.
+const double kRibbonExpandHeight = 19;
+const double _expandInset = (kRibbonTabHeight - kRibbonExpandHeight) / 2;
 
 /// The row of tabs above the strip.
 class RibbonTabStrip extends StatelessWidget {
@@ -80,7 +89,12 @@ class RibbonTabStrip extends StatelessWidget {
              only while the strip is folded */
           if (collapsed) ...[
             const SizedBox(width: 8),
-            _expand(context, p),
+            /* lot 424: the button rides the middle of the tabs, not
+               their floor */
+            Padding(
+              padding: const EdgeInsets.only(bottom: _expandInset),
+              child: _expand(context, p),
+            ),
           ],
         ],
       ),
@@ -99,33 +113,29 @@ class RibbonTabStrip extends StatelessWidget {
 
   /// Lot 423: the Expand button, the size and the frame of the
   /// Reply button of the comment threads ( 19 px, 10 px w600, a
-  /// kGray500 frame, radius 5 ), the chevron points to the strip
-  /// that comes back under the row.
+  /// kGray500 frame, radius 5 ). Lot 424: the chevron left, the
+  /// word alone, and the hover of the button answers like the other
+  /// buttons of the bar.
   Widget _expand(BuildContext context, Palette p) {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: InkWell(
         onTap: onToggle,
         borderRadius: BorderRadius.circular(5),
+        hoverColor: p.hover,
         child: Container(
-          height: 19,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          height: kRibbonExpandHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: p.chrome,
             borderRadius: BorderRadius.circular(5),
             border: Border.all(color: kGray500, width: 1),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                translator('pdf-ribbon-expand'),
-                style: tsScaled(context, 10,
-                    weight: FontWeight.w600, color: p.text2),
-              ),
-              const SizedBox(width: 3),
-              Icon(Icons.expand_more, size: 11, color: p.text2),
-            ],
+          child: Text(
+            translator('pdf-ribbon-expand'),
+            style: tsScaled(context, 10,
+                weight: FontWeight.w600, color: p.text2),
           ),
         ),
       ),
