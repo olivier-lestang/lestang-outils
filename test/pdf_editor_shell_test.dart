@@ -16,7 +16,6 @@ import 'package:lestang_outils/pdf_editor/ui/rail/side_rail.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/thumbnails_panel.dart';
 import 'package:lestang_outils/pdf_editor/ui/shell/pdf_editor_shell.dart';
 import 'package:lestang_outils/pdf_editor/ui/shell/stage_shadow.dart';
-import 'package:lestang_outils/pdf_editor/ui/titlebar/pdf_titlebar.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/pdf_viewer.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 

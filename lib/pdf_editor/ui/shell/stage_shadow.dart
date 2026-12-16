@@ -37,7 +37,6 @@ class StageShadow extends StatelessWidget {
   Widget build(BuildContext context) {
     final edge = Colors.black
         .withValues(alpha: dark ? _kEdgeAlphaDark : _kEdgeAlphaLight);
-    final clear = edge.withValues(alpha: 0);
     final wash = Colors.black
         .withValues(alpha: dark ? _kWashAlphaDark : _kWashAlphaLight);
     final fade = wash.withValues(alpha: 0);
