@@ -58,8 +58,11 @@ typedef int (*PdfoDetFn)(void* ctx, const float* chw, int w, int h,
                         float* out, int outCap, int* outW, int* outH);
 
 /* The recognition inference: reads the normalized CHW BGR frame
-   ( 3 * 48 * 320 floats ), answers the logits row major
-   [ steps ][ classes ]. Returns 0 on success. */
+   ( 3 * 48 * w floats, the natural width of the printed line, lot
+   442 ), answers the logits row major [ steps ][ classes ]. A
+   non-zero refuses the frame: a refusal of a frame wider than 320
+   drops the whole process on the frames of the lot 402 ( see
+   pdfo_set_rec_max_width ). Returns 0 on success. */
 typedef int (*PdfoRecFn)(void* ctx, const float* chw, int w, int h,
                         float* out, int outCap, int* steps, int* classes);
 
@@ -94,8 +97,10 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
    rows above a band twice its height and never cuts a line in two,
    the column profile of ONE line cuts the words, the gaps wider
    than 18 % of the height of its glyph band cut, the words pack
-   into chunks of bounded aspect. The segments answer their rect in
-   the coordinates of the image, the rows of their own line for a
+   into chunks bounded by the width of a frame of the head ( lot
+   442: the natural width of the line, so one segment per printed
+   line and per cell of a table ). The segments answer their rect
+   in the coordinates of the image, the rows of their own line for
    crop the detector merged over two ( lot 427 ), the full height of
    the crop for a single line. A gap twice the height of the line
    separates two COLUMNS: every cell of a table row answers its own
@@ -111,14 +116,23 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
 PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
                              float* out, int cap, int* pw, int* ph, double* ratio);
 
-/* The recognition frame: the chunk lands on the height 48 at
-   its natural ratio ( the width clamps under 320 ), the rest of
-   the frame pads black. The scale is the one of the REC yml ( a
-   RecResizeImg alone, ( v / 255 - 0.5 ) / 0.5 ), never the
-   ImageNet statistics of the detector ( lot 423 ). */
+/* The recognition frame: the chunk lands on the height 48 at its
+   natural ratio, the frame IS the line ( lot 442 ), its width the
+   one the ratio asks for under the cap of pdfo_set_rec_max_width
+   and never a column of black padding. The scale is the one of
+   the REC yml ( a RecResizeImg alone, ( v / 255 - 0.5 ) / 0.5 ),
+   never the ImageNet statistics of the detector ( lot 423 ). */
 PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
                              int cx, int cy, int cw, int ch,
                              float* out, int cap, int* recW);
+
+/* lot 442: the widest frame the head of this process accepted. The
+   default is the cap of the core, 0 restores it; the core drops it
+   to 320 by itself when a callback refuses a wider frame, so the
+   app never calls the setter unless it knows its model takes less
+   than the cap. */
+PDFO_EXPORT void pdfo_set_rec_max_width(int w);
+PDFO_EXPORT int pdfo_rec_max_width(void);
 
 /* The whole pipeline: prep, detection, boxes, crops, bands,
    recognition, CTC. The words answer their boxes in the
@@ -129,7 +143,9 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
    one single owner, the cell of its centre ( lot 424, lot 425 ); two
    partial answers of one printed line become their union ( lot 426 ),
    and a crop that carries two printed lines answers them one after
-   the other ( lot 427 ). */
+   the other ( lot 427 ). The crop of a box IS the box, the unclip
+   already carries the margin of its polygon ( lot 442 ), and a crop
+   the head refuses costs its words, never the page. */
 PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                                   const char* yml,
                                   PdfoDetFn det, void* detCtx,
