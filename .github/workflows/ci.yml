@@ -164,7 +164,12 @@ jobs:
             echo "===== analyze.txt ( tail )"
             tail -40 analyze.txt 2>/dev/null || true
             echo "===== test.txt ( les suites en echec )"
-            grep -n -B1 -A24 '\[E\]' test.txt 2>/dev/null | head -160 || true
+            # lot 430: the exception of a widget test prints ABOVE its
+            # [E] line, one line of context lost it ( the run 49821344469
+            # read "Test failed. See exception logs above" and the
+            # exception sat outside the window ). Thirty lines above, the
+            # stack stays below.
+            grep -n -B30 -A24 '\[E\]' test.txt 2>/dev/null | head -320 || true
             echo "===== test.txt ( les lignes Expected / Actual )"
             grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
             echo "===== test.txt ( tail )"
