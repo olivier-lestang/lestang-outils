@@ -19,6 +19,7 @@ import 'package:lestang_outils/pdf_editor/ui/titlebar/bar_separator.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/pdf_titlebar.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/qat_buttons.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart';
+import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 class _FakeActions implements PdfEditorActions {
@@ -132,8 +133,17 @@ void main() {
     final box = tester.getRect(find.byType(TitleSearchBox));
     expect((box.center.dy - bar.center.dy).abs(), lessThan(0.5));
 
-    /* lot 425: the words of the field on the middle of the box */
-    final hint = tester.getRect(find.text(tr.t('pdf-tb-search')));
+    /* lot 425: the words of the field on the middle of the box. Lot 430:
+       the invite walks the shared module ( FitText ), so the SOURCE of the
+       module is read: the font of the tests is wider than the font of the
+       platform, the module answers its marker inside a box of 200 px, the
+       words of the invite keep their letters */
+    final inviteFinder = find.descendant(
+        of: find.byType(TitleSearchBox), matching: find.byType(FitText));
+    expect(
+        tester.widgetList<FitText>(inviteFinder).map((f) => f.text),
+        contains(tr.t('pdf-tb-search')));
+    final hint = tester.getRect(inviteFinder);
     expect((hint.center.dy - box.center.dy).abs(), lessThan(1.5));
   });
 

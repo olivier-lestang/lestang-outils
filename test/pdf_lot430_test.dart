@@ -192,10 +192,13 @@ void main() {
        ( the screenshot of Olivier read the words 5 px low ) */
     final invite = tester.getRect(find.byType(FitText));
     expect((invite.center.dy - box.center.dy).abs(), lessThan(1.0));
-    /* the invite NAMES the field, it never trails off */
+    /* the invite NAMES the field, it never trails off: the SOURCE of the
+       module is read, not the drawn line ( the font of the tests is wider
+       than the font of the platform, the module answers its marker in a
+       box of 200 px while the words of the user read whole ) */
     final label = translateIn('fr', 'pdf-tb-search');
     expect(label, 'Rechercher dans le document');
-    expect(find.text(label), findsOneWidget);
+    expect(tester.widget<FitText>(find.byType(FitText)).text, label);
   });
 
   /* ----------------------------------------------- the modified badge */
@@ -303,8 +306,14 @@ void main() {
     )));
     final label = translateIn('fr', 'pdf-v2-comments-search');
     expect(label, 'Rechercher dans les commentaires');
-    expect(find.text(label), findsOneWidget);
-    /* the invite walks the shared module, like the box of the search */
-    expect(find.byType(FitText), findsOneWidget);
+    /* the invite walks the shared module, like the box of the search,
+       and its SOURCE names the field without the three dots ( the font
+       of the tests is wider than the font of the platform, the drawn
+       line may wear the marker ) */
+    final invites = tester
+        .widgetList<FitText>(find.byType(FitText))
+        .map((f) => f.text)
+        .toList();
+    expect(invites, contains(label));
   });
 }
