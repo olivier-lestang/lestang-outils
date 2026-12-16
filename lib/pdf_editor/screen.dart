@@ -423,14 +423,15 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     }
     /* lot 423: the walk between the open documents, the keys of
        the browsers: Ctrl+Tab and Ctrl+Shift+Tab for the next and
-       the previous tab, Shift+PageUp and Shift+PageDown as well.
+       the previous tab. Lot 428: Ctrl+PageDown and Ctrl+PageUp walk
+       the same way ( the shortcut of Chrome and of Excel ), Shift+
+       PageUp and Shift+PageDown left the strip.
        The fold of the ribbon owns Ctrl+F1. They answer whatever
        the stage holds, the strip of the file tabs lives above the
        document. */
     if (!_signals.editingText.value) {
       final ctrl = HardwareKeyboard.instance.isControlPressed;
       final shift = HardwareKeyboard.instance.isShiftPressed;
-      final many = _docs.length > 1;
       if (ctrl && e.logicalKey == LogicalKeyboardKey.f1) {
         _signals.ribbonOpen.value = !_signals.ribbonOpen.value;
         _signals.ribbonTransient.value = false;
@@ -457,16 +458,23 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         _selectDoc(slot - 1);
         return true;
       }
-      if (many && ctrl && e.logicalKey == LogicalKeyboardKey.tab) {
-        _stepDoc(shift ? -1 : 1);
+      /* lot 428: the keys of the tabs are the ones of the browsers
+         and of Excel, Ctrl+Tab and Ctrl+Shift+Tab for the next and
+         the previous tab, Ctrl+PageDown and Ctrl+PageUp the same
+         way. Shift+PageUp and Shift+PageDown left the strip: they
+         read as a page walk to every other reader. The answer lives
+         in tabStepForKey, a pure function the tests walk. */
+      final step = tabStepForKey(e.logicalKey,
+          ctrl: ctrl, shift: shift, docCount: _docs.length);
+      if (step != null) {
+        _stepDoc(step);
         return true;
       }
-      if (many && shift && e.logicalKey == LogicalKeyboardKey.pageUp) {
-        _stepDoc(-1);
-        return true;
-      }
-      if (many && shift && e.logicalKey == LogicalKeyboardKey.pageDown) {
-        _stepDoc(1);
+      if (ctrl &&
+          (e.logicalKey == LogicalKeyboardKey.pageUp ||
+              e.logicalKey == LogicalKeyboardKey.pageDown)) {
+        /* the keys of the tabs never fall through to the pages of
+           the stage: one open document answers nothing */
         return true;
       }
     }
@@ -644,7 +652,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       if (clip.isEmpty) return;
       final plan =
           pastePagesOf(identityPlan(d.pageCount), clip, d.sel);
-      unawaited(_applyPlan(plan));
+      unawaited(_applyPlan(plan, label: kOpPaste));
       return;
     }
     if (_markClip == null) return;
@@ -1444,7 +1452,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     final d = _doc;
     if (d == null || _busy) return;
     unawaited(_applyPlan(
-        rotatePlan(identityPlan(d.pageCount), d.sel, d.currentPage, delta)));
+        rotatePlan(identityPlan(d.pageCount), d.sel, d.currentPage, delta),
+        label: kOpPageRotate));
   }
 
   void _deleteSelectedPages() {
@@ -1452,13 +1461,14 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     if (d == null || _busy) return;
     final plan = deletePlan(identityPlan(d.pageCount), d.sel);
     if (plan.length == d.pageCount) return;
-    unawaited(_applyPlan(plan));
+    unawaited(_applyPlan(plan, label: kOpPageDelete));
   }
 
   void _duplicateSelectedPages() {
     final d = _doc;
     if (d == null || _busy) return;
-    unawaited(_applyPlan(duplicatePlan(identityPlan(d.pageCount), d.sel)));
+    unawaited(_applyPlan(duplicatePlan(identityPlan(d.pageCount), d.sel),
+        label: kOpPageDuplicate));
   }
 
   /* lot 355: the honest no of the protected files: the save, the
@@ -1718,7 +1728,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     if (from < 1 || from > d.pageCount || to < 1 || to > d.pageCount) {
       return;
     }
-    unawaited(_applyPlan(copyPagePlan(identityPlan(d.pageCount), from, to)));
+    unawaited(_applyPlan(copyPagePlan(identityPlan(d.pageCount), from, to),
+        label: kOpPageDuplicate));
   }
 
   /* lot 300: the drag of a thumbnail tile moves the page: the
@@ -1728,14 +1739,16 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     final d = _doc;
     if (d == null || _busy) return;
     if (from < 1 || from > d.pageCount || to < 1 || to > d.pageCount) return;
-    unawaited(_applyPlan(movePlan(identityPlan(d.pageCount), from, to)));
+    unawaited(_applyPlan(movePlan(identityPlan(d.pageCount), from, to),
+        label: kOpPageMove));
   }
 
   @override
   Future<void> insertBlank() async {
     final d = _doc;
     if (d == null || _busy) return;
-    await _applyPlan(insertBlankPlan(identityPlan(d.pageCount), d.sel));
+    await _applyPlan(insertBlankPlan(identityPlan(d.pageCount), d.sel),
+        label: kOpPageBlank);
   }
 
   @override
@@ -1749,7 +1762,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     final bytes = await File(f.path).readAsBytes();
     await _applyPlan(
         insertDocPlan(identityPlan(d.pageCount), d.sel, 1),
-        extraSrcs: [bytes]);
+        extraSrcs: [bytes],
+        label: kOpPageInsert);
   }
 
   /* lot 290: the search bar overlays the stage, the outline lives
@@ -2248,7 +2262,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   }
 
   /* lot 423: the walk between the open documents ( Ctrl+Tab,
-     Ctrl+Shift+Tab, Shift+PageUp, Shift+PageDown ). The strip
+     Ctrl+Shift+Tab; lot 428: Ctrl+PageUp, Ctrl+PageDown ). The strip
      turns around: the last tab hands to the first, like the tabs
      of a browser. */
   void _stepDoc(int delta) {

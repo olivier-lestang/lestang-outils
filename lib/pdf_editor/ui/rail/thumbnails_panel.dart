@@ -364,6 +364,16 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
     final on = page == widget.currentPage;
     final sel = i < (widget.pageSelected?.length ?? 0) &&
         (widget.pageSelected?[i] ?? false);
+    /* lot 428: a LONE selected tile drops on one plain click. The
+       rail of the other readers answers the gesture the same way (
+       the page the user just marked leaves on the second click, a
+       Ctrl click was the only door of the old road, which Olivier
+       found heavy for a single tile ). Two tiles or more keep the
+       plain click of the walk: the user that selected a span means
+       the stage, not the drop. */
+    final loneSelection = sel &&
+        widget.onToggleSelect != null &&
+        (widget.pageSelected?.where((s) => s).length ?? 0) == 1;
     final dragging = _dragFrom == page;
     /* lot 366: the blue bar of the drop answers the seat, the
        target border of the old road walked out */
@@ -457,6 +467,9 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
         onTap: () {
           if (HardwareKeyboard.instance.isControlPressed &&
               widget.onToggleSelect != null) {
+            widget.onToggleSelect!(page);
+          } else if (loneSelection) {
+            /* lot 428: the one selected tile drops on a plain click */
             widget.onToggleSelect!(page);
           } else if (HardwareKeyboard.instance.isShiftPressed &&
               widget.onRangeSelect != null) {

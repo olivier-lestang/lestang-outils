@@ -155,8 +155,15 @@ extension _ScreenIo on _PdfEditorScreenState {
   }
 
 
+  /* Lot 428: [label] is the wording of the walk, the glossary key of
+     the command the user just asked ( a paste, a drop, a turn, a
+     move ). The unified history lands it with the state, so the
+     chevron of the title bar names the step instead of counting it:
+     the old road pushed every page walk with no label at all and the
+     list read "Annuler 2" whatever the user had done ( Olivier saw
+     it on a copy and paste of pages ). */
   Future<void> _applyPlan(List<PageRef> plan,
-      {List<Uint8List>? extraSrcs}) async {
+      {List<Uint8List>? extraSrcs, String label = ''}) async {
     final d = _doc;
     if (d == null || _busy) return;
     if (plan.isEmpty) {
@@ -228,7 +235,7 @@ extension _ScreenIo on _PdfEditorScreenState {
       /* lot 332: the state AFTER the plan lands as one step of
          the unified history, the file and the marks ride
          together, a refused or failed plan never lands a step */
-      d.history.push(_stepOf(d));
+      d.history.push(_stepOf(d), label: label);
     } catch (e) {
       pdfViewLog('v2 page op failed: $e');
     } finally {
