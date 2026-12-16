@@ -239,6 +239,10 @@ void main() {
 
   testWidgets('Format shows when the state says so, a tab tap is reported',
       (tester) async {
+    /* lot 423: the row reads Affichage and Protéger now, nine tabs at
+       the test font overflow the 800 px of the default window and the
+       tap of Organiser fell out of the viewport: the walk widens it */
+    await _wide(tester);
     final tr = Translator('fr');
     final a = _FakeActions();
     var picked = PdfRibbonTab.home;
