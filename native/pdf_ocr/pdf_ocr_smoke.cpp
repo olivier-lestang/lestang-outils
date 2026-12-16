@@ -366,7 +366,9 @@ int main() {
 
   /* lot 442: a head that refuses the natural width of the line (
      the pinned 320 of the lot 402 ) answers the same page, the
-     splitter cutting the line again at the width of its frame */
+     splitter cutting the line again at the width of its frame, and
+     the width of the process comes back when the page ends ( lot
+     446 ) */
   PDFO_CHECK(pdfo_rec_max_width() == 2048);
   std::vector<unsigned char> wideDoc((size_t)1568 * 800 * 3, 255);
   fill_rect(wideDoc, 1568, 20, 10, 1520, 20);
@@ -385,11 +387,17 @@ int main() {
       &narrow, words, 8, wordText, (int)sizeof(wordText), &wordsNeeded,
       &textNeeded);
   PDFO_CHECK(wideGot == 1);
-  PDFO_CHECK(pdfo_rec_max_width() == 320);
+  PDFO_CHECK(pdfo_rec_max_width() == 2048);
   if (wideGot == 1) {
     PDFO_CHECK(words[0].w == 1520);
     PDFO_CHECK(wordText[0] == 'H' && wordText[1] == 'i');
   }
+  /* lot 446: the frame of the process comes back to its cap when
+     the page ends, whatever the page asked for */
+  int recapW = 0;
+  PDFO_CHECK(pdfo_prep_rec(doc.data(), 1200, 800, 50, 20, 81, 21, nullptr, 0,
+                           &recapW) == 3 * 185 * 48);
+  PDFO_CHECK(recapW == 185);
   pdfo_set_rec_max_width(0);
   PDFO_CHECK(pdfo_rec_max_width() == 2048);
 

@@ -118,6 +118,20 @@ void setRecFrameCap(int w) {
   gRecMaxWidth = (w <= 0) ? kRecFrameCap : clampInt(w, 1, kRecFrameCap);
 }
 
+/* lot 446: the fallback of a frame stays inside ONE page. The lot
+   442 dropped the whole process to the 320 of the lot 402 when a
+   head refused a wider frame, and the drop outlived the page: one
+   wide table of a scan read every page after it squeezed into 320
+   columns, a scan of a hundred pages read the last ninety nine
+   through a frame three times too narrow. The guard hands the
+   width of the process back when pdfo_recognize_rgb returns,
+   whatever it returns. */
+struct RecCapGuard {
+  int saved;
+  RecCapGuard() : saved(gRecMaxWidth) {}
+  ~RecCapGuard() { gRecMaxWidth = saved; }
+};
+
 /* Dart .round(): half away from zero */
 int dartRound(double v) {
   return (int)std::lround(v);
@@ -947,6 +961,9 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
   if (!rgb || w <= 0 || h <= 0 || !yml || !det || !rec) return -2;
   const std::vector<std::string> dict = loadRecDict(yml);
   if (dict.size() <= 1) return -5;
+  /* lot 446: a fallback of the frame never outlives the page */
+  const RecCapGuard recCapGuard;
+  (void)recCapGuard;
   /* lot 424: the detection walks the page in tiles, the boxes
      come back in the pixels of the page */
   std::vector<PdfoBox> boxes;

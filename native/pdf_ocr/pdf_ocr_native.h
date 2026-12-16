@@ -143,9 +143,10 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
 
 /* lot 442: the widest frame the head of this process accepted. The
    default is the cap of the core, 0 restores it; the core drops it
-   to 320 by itself when a callback refuses a wider frame, so the
-   app never calls the setter unless it knows its model takes less
-   than the cap. */
+   to 320 by itself for a page whose frame a callback refuses, and
+   hands the width of the process back when that page ends ( lot
+   446 ), so the app never calls the setter unless it knows its
+   model takes less than the cap. */
 PDFO_EXPORT void pdfo_set_rec_max_width(int w);
 PDFO_EXPORT int pdfo_rec_max_width(void);
 
@@ -160,7 +161,8 @@ PDFO_EXPORT int pdfo_rec_max_width(void);
    and a crop that carries two printed lines answers them one after
    the other ( lot 427 ). The crop of a box IS the box, the unclip
    already carries the margin of its polygon ( lot 442 ), and a crop
-   the head refuses costs its words, never the page. */
+   the head refuses costs its words, never the page, and never the
+   frame of the pages that follow ( lot 446 ). */
 PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                                   const char* yml,
                                   PdfoDetFn det, void* detCtx,
