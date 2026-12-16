@@ -180,7 +180,8 @@ class _DocTabsState extends State<DocTabs> {
 }
 
 /// One document tab ( lot 294 ): the hover tints the tab like the
-/// mockup, the active tab wears the accent bar at its BOTTOM.
+/// mockup. Lot 425: the active tab wears the seat of the window and a
+/// bolder name, it no longer wears a bar along its bottom.
 class _DocTab extends StatefulWidget {
   const _DocTab({
     super.key,
@@ -237,8 +238,7 @@ class _DocTabState extends State<_DocTab> {
                to the strip's own line. It used to live inside the
                padding of the tab, 8 px in from the sides and 3 px down
                from the top, so the tab poked out of its own frame: what
-               Olivier saw. The active tab wears the accent, the others
-               the kGray500 of the mockup. */
+               Olivier saw. */
             child: CustomPaint(
               /* lot 425: one frame for every tab, the kGray500 of the
                  charte, the active one told by its seat and its
