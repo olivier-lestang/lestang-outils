@@ -168,73 +168,73 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
               const SizedBox(width: 4),
               Expanded(
                 /* lot 430: the invite and the words of the user share ONE
-                   line box of kTitleSearchLine: the frame centres that
-                   box, the box centres both of them, so the invite can
-                   never ride off the middle of the frame again ( the
-                   screenshot of Olivier read it 5 px low, the strip of
-                   the lot 425 measured 8 px ). */
-                child: Align(
-                  alignment: Alignment.center,
-                  child: SizedBox(
-                    /* the WIDTH is explicit: a Stack whose children are
-                       all positioned sizes itself to the smallest of its
-                       constraints, and the invite would measure a box of
-                       0 px wide ( the module then answers its marker ). */
-                    width: double.infinity,
-                    height: kTitleSearchLine,
-                    child: Stack(
-                      children: [
-                        if (showHint)
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: LayoutBuilder(
-                                builder: (ctx, c) => Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FitText(
-                                    text: t('pdf-tb-search'),
-                                    style: ts(kFsCaption, color: p.muted),
-                                    maxWidth: c.maxWidth,
-                                    textAlign: TextAlign.left,
-                                  ),
+                   line, the very line of the frame. The line is a box of
+                   kTitleSearchLine whose width and height are EXPLICIT: a
+                   stack whose children are all positioned answers the
+                   smallest of its constraints, so the old road ( a bare
+                   stack under a loose height ) measured a box 0 px wide
+                   and the module answered its marker alone, the invite
+                   invisible in the bar ( the run of the lot read ZERO
+                   widget of "Rechercher dans le document" ). The invite
+                   and the field fill that box, so both sit on the middle
+                   of the frame by construction ( Olivier read the words
+                   5 px low in his screenshot ). */
+                child: SizedBox(
+                  width: double.infinity,
+                  height: kTitleSearchLine,
+                  child: Stack(
+                    children: [
+                      if (showHint)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: LayoutBuilder(
+                              builder: (ctx, c) => Align(
+                                alignment: Alignment.centerLeft,
+                                child: FitText(
+                                  text: t('pdf-tb-search'),
+                                  style: ts(kFsCaption, color: p.muted),
+                                  maxWidth: c.maxWidth,
+                                  textAlign: TextAlign.left,
                                 ),
                               ),
                             ),
                           ),
-                        /* the words of the user on the SAME line box as
-                           the invite, and the field above the invite: a
-                           tap of the line wakes the field */
-                        Positioned.fill(
-                          child: TextField(
-                            controller: _ctrl,
-                            focusNode: _focus,
-                            style: ts(kFsCaption, color: p.text),
-                            textAlign: TextAlign.left,
-                            textAlignVertical: TextAlignVertical.center,
-                            /* the strut pins the line to kTitleSearchLine:
-                               the leading of the platform never moves the
-                               words off the middle of the frame */
-                            strutStyle: const StrutStyle(
-                              fontSize: kFsCaption,
-                              height: kTitleSearchLine / kFsCaption,
-                              forceStrutHeight: true,
-                            ),
-                            decoration: const InputDecoration(
-                              isCollapsed: true,
-                              border: InputBorder.none,
-                            ),
-                            onChanged: widget.onChanged,
-                            /* lot 430: Enter walks the hits ( Shift walks
-                               back, the screen reads the modifier ); a
-                               box that stands alone keeps the gesture of
-                               the old road and opens the search */
-                            onSubmitted: (_) =>
-                                (widget.onSubmitted ??
-                                        widget.actions.toggleSearch)
-                                    .call(),
-                          ),
                         ),
-                      ],
-                    ),
+                      /* the words of the user on the SAME line as the
+                         invite, and the field above the invite: a tap of
+                         the line wakes the field */
+                      Positioned.fill(
+                        child: TextField(
+                          controller: _ctrl,
+                          focusNode: _focus,
+                          style: ts(kFsCaption, color: p.text),
+                          textAlign: TextAlign.left,
+                          /* the line of the field on the middle of the
+                             frame, the invite reads the same centre */
+                          textAlignVertical: TextAlignVertical.center,
+                          /* the strut pins the line to kTitleSearchLine:
+                             the leading of the platform never moves the
+                             words off the middle of the frame */
+                          strutStyle: const StrutStyle(
+                            fontSize: kFsCaption,
+                            height: kTitleSearchLine / kFsCaption,
+                            forceStrutHeight: true,
+                          ),
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                          ),
+                          onChanged: widget.onChanged,
+                          /* lot 430: Enter walks the hits ( Shift walks
+                             back, the screen reads the modifier ); a box
+                             that stands alone keeps the gesture of the old
+                             road and opens the search */
+                          onSubmitted: (_) => (widget.onSubmitted ??
+                                  widget.actions.toggleSearch)
+                              .call(),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
