@@ -14,6 +14,10 @@ import 'palette.dart';
 
 export 'palette.dart';
 
+/// Lot 423: the kGray500 of the charte ( #6B7280 ), the frame of
+/// the file tabs and of the small buttons of the ribbon strip.
+const Color kGray500 = Color(0xFF6B7280);
+
 /// The palette of the editor window, light then dark.
 Palette editorPalette(bool dark) => dark
     ? paletteBase(

@@ -1,8 +1,10 @@
 /* Lot 285: the document tab strip of the editor window, the
-   mockup's dtabs row: one tab per open document ( pdf icon, name,
-   modified badge, close cross ) and a plus button that opens a
-   new document. The strip sits between the ribbon and the
-   workspace, like in the mockup.
+   mockup's dtabs row: one tab per open document ( name, modified
+   badge, close cross ) and a plus button that opens a new
+   document. The strip sits between the ribbon and the workspace,
+   like in the mockup. Lot 423: the pdf icon left the tabs, the
+   strip wears a kGray500 line along its bottom, every tab wears
+   the same line on its three other sides and none on its bottom.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
@@ -100,7 +102,12 @@ class _DocTabsState extends State<DocTabs> {
     _revealActive();
     return Container(
       height: 30,
-      color: p.strip,
+      /* lot 423: the floor of the strip, the kGray500 line the tabs
+         stand on */
+      decoration: BoxDecoration(
+        color: p.strip,
+        border: const Border(bottom: BorderSide(color: kGray500)),
+      ),
       padding: const EdgeInsets.only(left: 6, right: 6),
       child: Row(
         children: [
@@ -205,14 +212,17 @@ class _DocTabState extends State<_DocTab> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: on ? p.chrome : _hover ? p.accentSoft : null,
-            border: Border.all(color: p.border),
             borderRadius:
                 const BorderRadius.vertical(top: Radius.circular(6)),
           ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          /* lot 423: the kGray500 frame walks the top and the two
+             sides, the bottom stays bare: the strip's own line
+             closes it */
+          child: CustomPaint(
+            painter: const _TabFramePainter(color: kGray500),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            /* lot 423: the pdf icon left the document tabs */
             Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.picture_as_pdf, size: 13, color: p.accent),
-            const SizedBox(width: 6),
             Flexible(
               child: Text(d.name,
                   maxLines: 1,
@@ -255,10 +265,49 @@ class _DocTabState extends State<_DocTab> {
           ),
         ]),
           ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Lot 423: the frame of a document tab: the top and the two sides
+/// of the mockup in kGray500, the bottom left bare. A Border of
+/// BoxDecoration cannot walk with a borderRadius, Flutter asserts
+/// on that mix, so the path draws the three sides alone.
+class _TabFramePainter extends CustomPainter {
+  const _TabFramePainter({required this.color});
+
+  final Color color;
+
+  /// The radius of the two top corners of a tab ( the mockup: 6 ).
+  static const double radius = 6;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const half = 0.5;
+    const r = radius;
+    final w = size.width - half;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(half, h)
+      ..lineTo(half, r)
+      ..quadraticBezierTo(half, half, r, half)
+      ..lineTo(w - r, half)
+      ..quadraticBezierTo(w, half, w, r)
+      ..lineTo(w, h);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TabFramePainter old) => old.color != color;
 }
 /// lot 415: the scrolling seat of the tab strip. The wheel of a mouse
 /// has no horizontal axis, so its vertical delta walks the strip ( the

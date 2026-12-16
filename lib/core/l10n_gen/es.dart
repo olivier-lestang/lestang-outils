@@ -778,6 +778,7 @@ const Map<String, String> l10nGenEs = {
     'pdf-ribbon-replace': 'Reemplazar',
     'pdf-ribbon-rulers': 'Reglas',
     'pdf-ribbon-focus': 'Enfoque',
+    'pdf-ribbon-expand': 'Expandir',
     'pdf-ribbon-single-page': 'Página única',
     'pdf-ribbon-two-pages': 'Dos páginas',
     'pdf-ribbon-continuous': 'Continuo',

@@ -778,6 +778,7 @@ const Map<String, String> l10nGenFi = {
     'pdf-ribbon-replace': 'Korvaa',
     'pdf-ribbon-rulers': 'Viivaimet',
     'pdf-ribbon-focus': 'Kohdista',
+    'pdf-ribbon-expand': 'Laajenna',
     'pdf-ribbon-single-page': 'Yksi sivu',
     'pdf-ribbon-two-pages': 'Kaksi sivua',
     'pdf-ribbon-continuous': 'Jatkuva',

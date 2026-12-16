@@ -778,6 +778,7 @@ const Map<String, String> l10nGenJa = {
     'pdf-ribbon-replace': '置換',
     'pdf-ribbon-rulers': 'ルーラー',
     'pdf-ribbon-focus': 'フォーカス',
+    'pdf-ribbon-expand': '展開',
     'pdf-ribbon-single-page': '単一ページ',
     'pdf-ribbon-two-pages': '見開きページ',
     'pdf-ribbon-continuous': '連続スクロール',

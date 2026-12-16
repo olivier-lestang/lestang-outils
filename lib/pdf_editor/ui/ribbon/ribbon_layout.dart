@@ -8,6 +8,7 @@ import 'home/home_tab.dart';
 import 'insert/insert_tab.dart';
 import 'comment/comment_tab.dart';
 import 'view/view_tab.dart';
+import 'protect/protect_tab.dart';
 import 'organize/organize_tab.dart';
 import 'convert/convert_tab.dart';
 import 'format/format_tab.dart';
@@ -21,6 +22,7 @@ List<RibbonTabSpec> ribbonLayout(String formatSelKind) => [
       insertTabSpec(),
       commentTabSpec(),
       viewTabSpec(),
+      protectTabSpec(),
       organizeTabSpec(),
       convertTabSpec(),
       formatTabSpec(formatSelKind),

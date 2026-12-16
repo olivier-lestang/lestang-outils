@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/shared/glass_card.dart' show glassFill, glassBorder;
@@ -125,7 +126,7 @@ class _ConjugationScreenState extends State<ConjugationScreen> {
   Widget build(BuildContext context) {
     final t = widget.translator;
     if (tables == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: MockSpinner(size: 28));
     }
     final j = tables!;
     /* the header ( language name, search bar, suggestions ) stays

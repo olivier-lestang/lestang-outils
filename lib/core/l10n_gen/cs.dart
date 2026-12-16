@@ -778,6 +778,7 @@ const Map<String, String> l10nGenCs = {
     'pdf-ribbon-replace': 'Nahradit',
     'pdf-ribbon-rulers': 'Pravítka',
     'pdf-ribbon-focus': 'Zaostření',
+    'pdf-ribbon-expand': 'Rozbalit',
     'pdf-ribbon-single-page': 'Jedna strana',
     'pdf-ribbon-two-pages': 'Dvě strany',
     'pdf-ribbon-continuous': 'Průběžné',

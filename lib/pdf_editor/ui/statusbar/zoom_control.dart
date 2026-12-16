@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
+import 'package:lestang_outils/shared/mock_slider.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'number_field.dart';
 
@@ -42,12 +43,16 @@ class ZoomControl extends StatelessWidget {
     required this.palette,
     required this.actions,
     required this.zoomPercent,
+    this.dark = false,
   });
 
   final Translator translator;
   final Palette palette;
   final PdfEditorActions actions;
   final double zoomPercent;
+
+  /// Lot 423: the dark chrome, the slider reads its own track.
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
@@ -57,19 +62,21 @@ class ZoomControl extends StatelessWidget {
         pdfViewLog('zoom out');
         actions.zoomDelta(-25);
       }),
-      SizedBox(
-        width: 110,
-        child: Slider(
-          value: zoomPercent.clamp(kZoomMin, kZoomMax),
-          min: kZoomMin,
-          max: kZoomMax,
-          divisions: 15,
-          onChanged: (v) => actions.setZoomPercent(v),
-          onChangeEnd: (v) {
-            pdfViewLog('zoom slider: ${v.round()}%');
-            actions.setZoomPercent(v);
-          },
-        ),
+      /* lot 423: the slider of the mockup ( 104 px, a 4 px track,
+         a 16 px thumb, steps of five ) instead of the Material
+         one, one gabarit for the whole app */
+      MockSlider(
+        value: zoomPercent,
+        min: kZoomMin,
+        max: kZoomMax,
+        divisions: 75,
+        dark: dark,
+        accent: palette.accent,
+        onChanged: (v) => actions.setZoomPercent(v),
+        onChangeEnd: (v) {
+          pdfViewLog('zoom slider: ${v.round()}%');
+          actions.setZoomPercent(v);
+        },
       ),
       _zoomBtn(Icons.zoom_in, t('pdf-nav-zoom-in'), () {
         pdfViewLog('zoom in');

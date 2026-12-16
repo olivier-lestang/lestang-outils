@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/shared/floating_box.dart';
 import 'package:lestang_outils/features/chinese/hsk_data.dart';
 import 'package:lestang_outils/features/chinese/speech.dart';
@@ -142,7 +143,7 @@ class _HskScreenState extends State<HskScreen>
     /* the screen waits for the tables of the database, then says how
        to fill them when the base is too old to carry the Chinese */
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: MockSpinner(size: 28));
     }
     if (!_ready) {
       return Center(child: Text(t('hsk-without-base')));

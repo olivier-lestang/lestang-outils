@@ -96,7 +96,8 @@ class _FileBackstageState extends State<FileBackstage> {
   Widget _navRail(Translator t, PdfEditorViewState s, PdfEditorActions a,
       void Function() close, void Function(BsSection) pick) {
     Widget item(IconData icon, String label, VoidCallback onTap,
-        {bool active = false, bool enabled = true, double? height}) {
+        {bool active = false, bool enabled = true, bool bold = false,
+        double? height}) {
       /* lot 366: a fixed height seats the words in the middle of
          the row ( the back button of the top ), the free rows keep
          their vertical padding */
@@ -126,7 +127,9 @@ class _FileBackstageState extends State<FileBackstage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: ts(kFsBody,
-                        weight: active ? FontWeight.w600 : FontWeight.normal,
+                        weight: active || bold
+                            ? FontWeight.w600
+                            : FontWeight.normal,
                         color: enabled ? Colors.white : Colors.white54))),
           ]),
         ),
@@ -141,15 +144,15 @@ class _FileBackstageState extends State<FileBackstage> {
       child: Material(
         color: kBackstageNavColor,
         child: ListView(children: [
-        /* lot 366: the back button reads the seat of the File tab:
-           the title bar stays visible over the backstage now, the
-           tab sits at the bottom of the strip ( 36 ), its center
-           walks at 36 - 31 / 2; the button of one tab height under
-           the same offset sits its own center on the very pixel */
+        /* lot 366: the back button reads the seat of the File tab,
+           the title bar stays visible over the backstage */
         const SizedBox(
             height: kRibbonTabStripHeight - kRibbonTabHeight),
-        item(Icons.arrow_back, t('pdf-bs-back'), close,
-            height: kRibbonTabHeight),
+        /* lot 423: the back button reads the SAME row as the
+           sections under it ( the free padding of the item, not the
+           height of a tab ): it stood 14 px shorter than its
+           neighbours, everything under it walks down with it */
+        item(Icons.arrow_back, t('pdf-bs-back'), close, bold: true),
         const SizedBox(height: 30),
         item(Icons.note_add_outlined, t('pdf-bs-new'), () {
           pdfViewLog('backstage: new document');

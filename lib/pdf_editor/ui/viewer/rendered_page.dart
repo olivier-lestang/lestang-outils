@@ -14,6 +14,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient;
 import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
@@ -79,11 +80,8 @@ class _RenderedPageState extends State<RenderedPage> {
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const Center(
-              child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2)));
+          /* lot 423: the wheel of the mockup, one gabarit */
+          return const Center(child: MockSpinner(size: 24));
         }
         final j = snap.data;
         if (j == null) {

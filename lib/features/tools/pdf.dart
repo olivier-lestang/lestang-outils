@@ -16,6 +16,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/core/backup.dart';
 import 'package:lestang_outils/shared/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
@@ -140,10 +141,7 @@ class _PdfScreenState extends State<PdfScreen> {
           label: Text(t('pdf-choose')),
         ),
         if (_busy)
-          const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2)),
+          const MockSpinner(size: 18),
       ]),
       if (_busy) ...[
         const SizedBox(height: 10),

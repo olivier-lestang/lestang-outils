@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/shared/floating_box.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/net_gate/net_gate.dart' show netGate;
@@ -1676,11 +1677,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
             const SizedBox(height: 6),
             if (reading == null && err == null)
               const Padding(
-                  padding: EdgeInsets.all(10),
-                  child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2)))
+                  padding: EdgeInsets.all(10), child: MockSpinner(size: 18))
             else if (err != null)
               SelectableText(err,
                   style: const TextStyle(color: Colors.red, fontSize: kFsLabel))
@@ -1868,7 +1865,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
   Widget build(BuildContext context) {
     final t = widget.translator;
     if (_cities == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: MockSpinner(size: 28));
     }
     final screen = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [

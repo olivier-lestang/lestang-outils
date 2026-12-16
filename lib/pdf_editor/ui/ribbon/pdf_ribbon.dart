@@ -31,6 +31,8 @@ class PdfRibbon extends StatefulWidget {
     required this.onSelectTab,
     required this.onOpenFile,
     required this.fileOpen,
+    this.open = true,
+    this.onToggle,
   });
 
   final Translator translator;
@@ -48,6 +50,15 @@ class PdfRibbon extends StatefulWidget {
   /// True while the backstage covers the stage.
   final bool fileOpen;
 
+  /// Lot 423: true while the strip under the tabs shows, false when
+  /// the ribbon is folded.
+  final bool open;
+
+  /// Lot 423: the walk of the fold ( the double click of a tab, the
+  /// Deplier button of the strip ). Null leaves the strip always
+  /// open, the previews and the tests read it that way.
+  final VoidCallback? onToggle;
+
   @override
   State<PdfRibbon> createState() => _PdfRibbonState();
 }
@@ -62,6 +73,37 @@ class _PdfRibbonState extends State<PdfRibbon> {
        selected mark, the state of the zone stays fresh with the
        marks digest */
     final spec = tabSpecOf(widget.tab, widget.state.formatSelKind);
+    /* lot 294: no fixed height, the categories wrap on the next row
+       when the window narrows, like the mockup */
+    final strip = Container(
+      constraints: const BoxConstraints(minHeight: kRibbonHeight),
+      decoration: BoxDecoration(
+        color: p.chrome,
+        border: Border(bottom: BorderSide(color: p.borderStrong)),
+      ),
+      padding: const EdgeInsets.fromLTRB(6, 3, 6, 0),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final modes =
+              computeCategoryModes(constraints.maxWidth, spec.categories);
+          _logModes(modes);
+          return Wrap(
+            children: [
+              for (var i = 0; i < spec.categories.length; i++)
+                RibbonCategoryWidget(
+                  category: spec.categories[i],
+                  mode: modes[i],
+                  last: i == spec.categories.length - 1,
+                  translator: widget.translator,
+                  palette: p,
+                  state: widget.state,
+                  actions: widget.actions,
+                ),
+            ],
+          );
+        },
+      ),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,37 +116,16 @@ class _PdfRibbonState extends State<PdfRibbon> {
           fileOpen: widget.fileOpen,
           onSelectTab: widget.onSelectTab,
           onOpenFile: widget.onOpenFile,
+          collapsed: !widget.open,
+          onToggle: widget.onToggle,
         ),
-        Container(
-          /* lot 294: no fixed height, the categories wrap on the
-             next row when the window narrows, like the mockup */
-          constraints: const BoxConstraints(minHeight: kRibbonHeight),
-          decoration: BoxDecoration(
-            color: p.chrome,
-            border: Border(bottom: BorderSide(color: p.borderStrong)),
-          ),
-          padding: const EdgeInsets.fromLTRB(6, 3, 6, 0),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final modes =
-                  computeCategoryModes(constraints.maxWidth, spec.categories);
-              _logModes(modes);
-              return Wrap(
-                children: [
-                  for (var i = 0; i < spec.categories.length; i++)
-                    RibbonCategoryWidget(
-                      category: spec.categories[i],
-                      mode: modes[i],
-                      last: i == spec.categories.length - 1,
-                      translator: widget.translator,
-                      palette: p,
-                      state: widget.state,
-                      actions: widget.actions,
-                    ),
-                ],
-              );
-            },
-          ),
+        /* lot 423: the fold of the strip, 180 ms in both walks, the
+           tabs never jump: the strip slides under its own row */
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: widget.open ? strip : const SizedBox(height: 0),
         ),
       ],
     );

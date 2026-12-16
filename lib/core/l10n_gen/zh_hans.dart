@@ -778,6 +778,7 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-ribbon-replace': '替换',
     'pdf-ribbon-rulers': '标尺',
     'pdf-ribbon-focus': '聚焦',
+    'pdf-ribbon-expand': '展开',
     'pdf-ribbon-single-page': '单页',
     'pdf-ribbon-two-pages': '双页',
     'pdf-ribbon-continuous': '连续滚动',

@@ -7,12 +7,8 @@
 
 import '../ribbon_model.dart';
 
-/// The spec of the b_password ribbon button.
-const organizePassword = RibbonButtonSpec(
-  id: 'b_password',
-  icon: 'lock',
-  labelKey: 'pdf-ribbon-password',
-);
+/* lot 423: the b_password button moved to the Protect tab,
+   see ribbon/protect/protect_buttons.dart. */
 
 /// The spec of the b_insertPage ribbon button.
 const organizeInsertPage = RibbonButtonSpec(

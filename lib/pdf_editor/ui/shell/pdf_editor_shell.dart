@@ -140,7 +140,7 @@ class PdfEditorShell extends StatelessWidget {
           onOpenTools: onOpenTools,
         ));
     final body = Column(children: [
-      _zone([s.tab, s.tool, s.marks, s.selection, s.searchOn],
+      _zone([s.tab, s.tool, s.marks, s.selection, s.searchOn, s.ribbonOpen],
           () => PdfRibbon(
                 translator: translator,
                 dark: dark,
@@ -150,6 +150,11 @@ class PdfEditorShell extends StatelessWidget {
                 onSelectTab: onSelectRibbonTab,
                 onOpenFile: onOpenFile,
                 fileOpen: backstageOpen,
+                /* lot 423: the fold of the strip, the double click of
+                   a tab and the Deplier button answer it */
+                open: s.ribbonOpen.value,
+                onToggle: () =>
+                    s.ribbonOpen.value = !s.ribbonOpen.value,
               )),
       DocTabs(
         translator: translator,

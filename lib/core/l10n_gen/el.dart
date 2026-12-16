@@ -778,6 +778,7 @@ const Map<String, String> l10nGenEl = {
     'pdf-ribbon-replace': 'Αντικατάσταση',
     'pdf-ribbon-rulers': 'Χάρακες',
     'pdf-ribbon-focus': 'Εστίαση',
+    'pdf-ribbon-expand': 'Ανάπτυξη',
     'pdf-ribbon-single-page': 'Μία σελίδα',
     'pdf-ribbon-two-pages': 'Δύο σελίδες',
     'pdf-ribbon-continuous': 'Συνεχές',

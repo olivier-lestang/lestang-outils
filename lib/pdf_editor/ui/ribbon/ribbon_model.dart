@@ -8,7 +8,19 @@
    SPDX-License-Identifier: MIT. */
 
 /// The tabs that own a strip ( File opens the backstage instead ).
-enum PdfRibbonTab { home, insert, comment, view, organize, convert, format }
+/// Lot 423: Protect joins the row after View ( renamed Display ),
+/// it owns the protection category and the password button, both
+/// taken from the Organize tab.
+enum PdfRibbonTab {
+  home,
+  insert,
+  comment,
+  view,
+  protect,
+  organize,
+  convert,
+  format
+}
 
 /// How a button draws inside its category.
 enum RibbonButtonKind {
