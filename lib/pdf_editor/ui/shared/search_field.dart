@@ -30,11 +30,18 @@
    caret of the bar never showed. The slot of the invite never
    leaves the stack now, the words keep their element, their
    connection and their focus, whatever the invite does.
+   Lot 439: the words still read LOW in every field on the machine of
+   Olivier, whatever the arithmetic of the strut promised: the field
+   stops trusting the line box and MEASURES the ink of its words (
+   the tight boxes of the glyphs, shared/ink_center.dart ), the
+   measured shift puts the ink on the middle of the frame, a seat
+   already centred answers zero.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
+import 'package:lestang_outils/shared/ink_center.dart';
 
 /// The caret of the field: its own height, never the line of a strut
 /// that an empty text answers with nothing.
@@ -138,12 +145,19 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
        ink-centred height of the charter, the arithmetic that lands the
        caps and the digits on the middle of the frame: the two share the
        very same box, so their centres are the same by construction */
-    final lineH = kInkCenteredHeight;
+    const lineH = kInkCenteredHeight;
     final lineBox = widget.fontSize * kInkCenteredHeight;
     final lineStyle =
         ts(widget.fontSize, color: widget.ink).copyWith(height: lineH);
     final hintStyle =
         ts(widget.fontSize, color: widget.muted).copyWith(height: lineH);
+    /* lot 439: the strut of the field, the one the measured shift of
+       the words reads */
+    final strut = StrutStyle(
+      fontSize: widget.fontSize,
+      height: lineH,
+      forceStrutHeight: true,
+    );
     final field = SizedBox(
       width: widget.width == double.infinity ? null : widget.width,
       height: widget.height,
@@ -171,43 +185,60 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
                      the first letter and the focus of the bar */
                   Positioned.fill(
                     child: IgnorePointer(
-                      child: showHint
-                          ? LayoutBuilder(
-                              builder: (ctx, c) => Align(
-                                alignment: Alignment.centerLeft,
-                                child: FitText(
-                                  text: widget.hint,
-                                  style: hintStyle,
-                                  maxWidth: c.maxWidth,
-                                  textAlign: TextAlign.left,
+                      /* lot 439: the invite measures its own ink ( a
+                         plain Text carries no strut, the probe walks
+                         bare ), the shift puts it on the middle of
+                         the frame on the machine of the user */
+                      child: Transform.translate(
+                        offset: Offset(
+                            0,
+                            showHint
+                                ? inkCenterShift(widget.hint, hintStyle, null)
+                                : 0),
+                        child: showHint
+                            ? LayoutBuilder(
+                                builder: (ctx, c) => Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FitText(
+                                    text: widget.hint,
+                                    style: hintStyle,
+                                    maxWidth: c.maxWidth,
+                                    textAlign: TextAlign.left,
+                                  ),
                                 ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                   Positioned.fill(
-                    child: TextField(
-                      controller: widget.controller,
-                      focusNode: _focus,
-                      style: lineStyle,
-                      textAlign: TextAlign.left,
-                      textAlignVertical: TextAlignVertical.center,
-                      cursorHeight: widget.caretH,
-                      cursorWidth: kSearchCaretWidth,
-                      cursorRadius: const Radius.circular(1),
-                      cursorColor: widget.caretColor ?? widget.ink,
-                      strutStyle: StrutStyle(
-                        fontSize: widget.fontSize,
-                        height: lineH,
-                        forceStrutHeight: true,
+                    /* lot 439: the words measure their own ink under
+                       the very strut of the field, the shift puts it
+                       on the middle of the frame whatever the engine
+                       did with the line box */
+                    child: Transform.translate(
+                      offset: Offset(
+                          0,
+                          inkCenterShift(
+                              widget.controller.text, lineStyle, strut)),
+                      child: TextField(
+                        controller: widget.controller,
+                        focusNode: _focus,
+                        style: lineStyle,
+                        textAlign: TextAlign.left,
+                        textAlignVertical: TextAlignVertical.center,
+                        cursorHeight: widget.caretH,
+                        cursorWidth: kSearchCaretWidth,
+                        cursorRadius: const Radius.circular(1),
+                        cursorColor: widget.caretColor ?? widget.ink,
+                        strutStyle: strut,
+                        decoration: const InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                        ),
+                        onChanged: widget.onChanged,
+                        onSubmitted: widget.onSubmitted,
                       ),
-                      decoration: const InputDecoration(
-                        isCollapsed: true,
-                        border: InputBorder.none,
-                      ),
-                      onChanged: widget.onChanged,
-                      onSubmitted: widget.onSubmitted,
                     ),
                   ),
                 ]),

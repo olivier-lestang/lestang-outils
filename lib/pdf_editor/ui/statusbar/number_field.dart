@@ -7,11 +7,16 @@
    mockup back, the bar keeps its 45 ), the frame is CENTRED in the
    bar and the digits are centred in the frame, horizontally and
    vertically, by construction ( see the build ).
+   Lot 439: the construction centred the LINE BOX, the machine of
+   Olivier kept reading the digits LOW: the field measures the INK of
+   its words now ( shared/ink_center.dart ) and lifts them the whole
+   pixels the engine really left them low.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/shared/ink_center.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The height of every field of the status bar. Lot 295 read 38,
@@ -200,6 +205,13 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
        the whole em box read one pixel low, Olivier counted it ) */
     final digits = ts(kFsCaption, weight: FontWeight.w600, color: kBlack900)
         .copyWith(height: kInkCenteredHeight);
+    /* lot 439: the strut of the field, the very one the measured
+       shift of the ink reads */
+    const strut = StrutStyle(
+      fontSize: kFsCaption,
+      height: kInkCenteredHeight,
+      forceStrutHeight: true,
+    );
     /* lot 366: the frame and the centering split their jobs. The
        shell draws the border, the box and its center; the field
        inside keeps a collapsed input ( one line, no padding, no
@@ -241,11 +253,20 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
              the frame: the centre of the words is the centre of the
              frame on both axes by construction, whatever the padding
              of a decoration or the leading of the platform */
-          child: TextField(
-            controller: _controller,
-            focusNode: _focus,
-            textAlign: TextAlign.center,
-            textAlignVertical: TextAlignVertical.center,
+          /* lot 439: the seats centre the LINE BOX, the machine places
+             the ink inside it where it places it: the measured shift
+             lifts the words the whole pixels the engine really left
+             them low ( the arithmetic of the strut never matched the
+             machine of Olivier ), a seat already centred answers
+             zero and nothing moves */
+          child: Transform.translate(
+            offset:
+                Offset(0, inkCenterShift(_controller.text, digits, strut)),
+            child: TextField(
+              controller: _controller,
+              focusNode: _focus,
+              textAlign: TextAlign.center,
+              textAlignVertical: TextAlignVertical.center,
             /* Lot 436: the digits walk the box of their INK alone. The
                strut of the old road forced a line of the whole font
                ( ascent, leading, descent ): the box of the field was
@@ -258,28 +279,25 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
                undo the arithmetic: the box of the line IS the box that
                puts the caps on the middle, and textAlign does the same
                work on the horizontal axis. */
-            style: digits,
-            /* lot 437: the strut of the field is forced on the very
-               metrics of the digits, so the line of an EMPTY field
-               exists and the caret blinks, and the line box is the
-               one that puts the caps on the middle */
-            strutStyle: const StrutStyle(
-              fontSize: kFsCaption,
-              height: kInkCenteredHeight,
-              forceStrutHeight: true,
-            ),
-            cursorColor: kBlack900,
-            cursorWidth: kStatusCaretWidth,
-            cursorHeight: kStatusCaret,
+              style: digits,
+              /* lot 437: the strut of the field is forced on the very
+                 metrics of the digits, so the line of an EMPTY field
+                 exists and the caret blinks, and the line box is the
+                 one that puts the caps on the middle */
+              strutStyle: strut,
+              cursorColor: kBlack900,
+              cursorWidth: kStatusCaretWidth,
+              cursorHeight: kStatusCaret,
             /* a collapsed input owns no padding and no decorator: the
                shell above owns the geometry. Lot 366: border none keeps
                the InputDecorator from drawing its underline under the
                digits ( it covers the enabled and the focused states ) */
-            decoration: const InputDecoration(
-                isCollapsed: true, border: InputBorder.none),
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onSubmitted: (_) => _focus.unfocus(),
+              decoration: const InputDecoration(
+                  isCollapsed: true, border: InputBorder.none),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onSubmitted: (_) => _focus.unfocus(),
+            ),
           ),
         ),
       ),
