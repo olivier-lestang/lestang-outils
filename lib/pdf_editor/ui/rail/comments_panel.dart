@@ -238,44 +238,52 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
         const SizedBox(width: 5),
         Expanded(
           /* lot 430: the invite of the field walks the shared module
-             of the long labels ( FitText ) on a pinned line box, so it
-             is centred in the frame by construction and it narrows its
-             words instead of overflowing a narrow rail. The invite lost
-             its three dots: a text the user did not type does not trail
-             off, it NAMES the field. */
-          child: Stack(children: [
-            if (showHint)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: LayoutBuilder(
-                      builder: (ctx, c) => FitText(
-                        text: t('pdf-v2-comments-search'),
-                        style: TextStyle(fontSize: 10.5, color: p.muted),
-                        maxWidth: c.maxWidth,
+             of the long labels ( FitText ) on the very line box of the
+             field, so it is centred in the frame by construction and it
+             narrows its words instead of overflowing a narrow rail. The
+             invite lost its three dots: a text the user did not type
+             does not trail off, it NAMES the field. */
+          child: Align(
+            alignment: Alignment.center,
+            child: SizedBox(
+              height: 15,
+              child: Stack(children: [
+                if (showHint)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: LayoutBuilder(
+                        builder: (ctx, c) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: FitText(
+                            text: t('pdf-v2-comments-search'),
+                            style: TextStyle(fontSize: 10.5, color: p.muted),
+                            maxWidth: c.maxWidth,
+                          ),
+                        ),
                       ),
                     ),
                   ),
+                Positioned.fill(
+                  child: TextField(
+                    controller: _query,
+                    onChanged: (_) => setState(() {}),
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        height: 15 / 10.5,
+                        color: threadInk(widget.dark, p)),
+                    strutStyle: const StrutStyle(
+                        fontSize: 10.5,
+                        height: 15 / 10.5,
+                        forceStrutHeight: true),
+                    decoration: const InputDecoration(
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                    ),
+                  ),
                 ),
-              ),
-            Center(
-              child: TextField(
-                controller: _query,
-                onChanged: (_) => setState(() {}),
-                style: TextStyle(
-                    fontSize: 10.5,
-                    height: 15 / 10.5,
-                    color: threadInk(widget.dark, p)),
-                strutStyle: const StrutStyle(
-                    fontSize: 10.5, height: 15 / 10.5, forceStrutHeight: true),
-                decoration: const InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                ),
-              ),
+              ]),
             ),
-          ]),
+          ),
         ),
       ]),
     );
@@ -508,41 +516,65 @@ class _CommentsPanelState extends State<CommentsPanel> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-        /* lot 430: the same invite as the threads panel, the shared
-           module and no three dots */
-        child: Row(children: [
-          Icon(Icons.search, size: 15, color: p.muted),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Stack(children: [
-              if (_query.text.isEmpty)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: LayoutBuilder(
-                        builder: (ctx, c) => FitText(
-                          text: t('pdf-v2-comments-search'),
-                          style: TextStyle(fontSize: 12, color: p.muted),
-                          maxWidth: c.maxWidth,
+        /* lot 430: the same framed box of 24 px as the threads panel,
+           the same invite of the shared module, no three dots */
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: threadInputWash(widget.dark),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: threadButtonBorder(widget.dark, p)),
+          ),
+          child: Row(children: [
+            Icon(Icons.search, size: 11, color: p.muted),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Align(
+                alignment: Alignment.center,
+                child: SizedBox(
+                  height: 15,
+                  child: Stack(children: [
+                    if (_query.text.isEmpty)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: LayoutBuilder(
+                            builder: (ctx, c) => Align(
+                              alignment: Alignment.centerLeft,
+                              child: FitText(
+                                text: t('pdf-v2-comments-search'),
+                                style:
+                                    TextStyle(fontSize: 10.5, color: p.muted),
+                                maxWidth: c.maxWidth,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
+                    Positioned.fill(
+                      child: TextField(
+                        controller: _query,
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            height: 15 / 10.5,
+                            color: threadInk(widget.dark, p)),
+                        strutStyle: const StrutStyle(
+                            fontSize: 10.5,
+                            height: 15 / 10.5,
+                            forceStrutHeight: true),
+                        decoration: const InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
                     ),
-                  ),
-                ),
-              Center(
-                child: TextField(
-                  controller: _query,
-                  decoration: const InputDecoration(
-                    isCollapsed: true,
-                    border: InputBorder.none,
-                  ),
-                  onChanged: (_) => setState(() {}),
+                  ]),
                 ),
               ),
-            ]),
-          ),
-        ]),
+            ),
+          ]),
+        ),
       ),
       Expanded(
         child: rows.isEmpty

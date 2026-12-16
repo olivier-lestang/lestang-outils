@@ -167,61 +167,70 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
               Icon(Icons.search, size: 14, color: p.muted),
               const SizedBox(width: 4),
               Expanded(
-                child: Stack(
-                  children: [
-                    if (showHint)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: LayoutBuilder(
-                              builder: (ctx, c) => FitText(
-                                text: t('pdf-tb-search'),
-                                style: ts(kFsCaption, color: p.muted),
-                                maxWidth: c.maxWidth,
-                                textAlign: TextAlign.left,
+                /* lot 430: the invite and the words of the user share ONE
+                   line box of kTitleSearchLine: the frame centres that
+                   box, the box centres both of them, so the invite can
+                   never ride off the middle of the frame again ( the
+                   screenshot of Olivier read it 5 px low, the strip of
+                   the lot 425 measured 8 px ). */
+                child: Align(
+                  alignment: Alignment.center,
+                  child: SizedBox(
+                    height: kTitleSearchLine,
+                    child: Stack(
+                      children: [
+                        if (showHint)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: LayoutBuilder(
+                                builder: (ctx, c) => Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FitText(
+                                    text: t('pdf-tb-search'),
+                                    style: ts(kFsCaption, color: p.muted),
+                                    maxWidth: c.maxWidth,
+                                    textAlign: TextAlign.left,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                    /* the words of the user on the SAME line box as the
-                       invite: the frame centres this box, the box
-                       centres its line */
-                    Align(
-                      alignment: Alignment.center,
-                      child: SizedBox(
-                        height: kTitleSearchLine,
-                        child: TextField(
-                          controller: _ctrl,
-                          focusNode: _focus,
-                          style: ts(kFsCaption, color: p.text),
-                          textAlign: TextAlign.left,
-                          textAlignVertical: TextAlignVertical.center,
-                          /* the strut pins the line to kTitleSearchLine:
-                             the leading of the platform never moves the
-                             words off the middle of the frame */
-                          strutStyle: const StrutStyle(
-                            fontSize: kFsCaption,
-                            height: kTitleSearchLine / kFsCaption,
-                            forceStrutHeight: true,
+                        /* the words of the user on the SAME line box as
+                           the invite, and the field above the invite: a
+                           tap of the line wakes the field */
+                        Positioned.fill(
+                          child: TextField(
+                            controller: _ctrl,
+                            focusNode: _focus,
+                            style: ts(kFsCaption, color: p.text),
+                            textAlign: TextAlign.left,
+                            textAlignVertical: TextAlignVertical.center,
+                            /* the strut pins the line to kTitleSearchLine:
+                               the leading of the platform never moves the
+                               words off the middle of the frame */
+                            strutStyle: const StrutStyle(
+                              fontSize: kFsCaption,
+                              height: kTitleSearchLine / kFsCaption,
+                              forceStrutHeight: true,
+                            ),
+                            decoration: const InputDecoration(
+                              isCollapsed: true,
+                              border: InputBorder.none,
+                            ),
+                            onChanged: widget.onChanged,
+                            /* lot 430: Enter walks the hits ( Shift walks
+                               back, the screen reads the modifier ); a
+                               box that stands alone keeps the gesture of
+                               the old road and opens the search */
+                            onSubmitted: (_) =>
+                                (widget.onSubmitted ??
+                                        widget.actions.toggleSearch)
+                                    .call(),
                           ),
-                          decoration: const InputDecoration(
-                            isCollapsed: true,
-                            border: InputBorder.none,
-                          ),
-                          onChanged: widget.onChanged,
-                          /* lot 430: Enter walks the hits ( Shift walks
-                             back, the screen reads the modifier ); a
-                             box that stands alone keeps the gesture of
-                             the old road and opens the search */
-                          onSubmitted: (_) => (widget.onSubmitted ??
-                                  widget.actions.toggleSearch)
-                              .call(),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               if (widget.tail.isNotEmpty) ...[

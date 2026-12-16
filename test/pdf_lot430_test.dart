@@ -182,10 +182,12 @@ void main() {
     final bar = tester.getRect(find.byKey(const ValueKey('bar')));
     final box = tester.getRect(find.byType(TitleSearchBox));
     expect(box.height, kTitleSearchHeight);
-    /* the bar of 40 centres the frame, 8 px above and 8 below */
+    /* the bar of 40 centres the frame: ( 40 - 24 ) / 2 = 8 px above
+       and 8 below, the two seats of the air of the frame */
     expect((box.center.dy - bar.center.dy).abs(), lessThan(0.5));
-    expect((box.top - bar.top).abs(), lessThan(0.5));
-    expect((bar.bottom - box.bottom).abs(), lessThan(0.5));
+    expect(box.top - bar.top, closeTo((40 - kTitleSearchHeight) / 2, 0.5));
+    expect(bar.bottom - box.bottom,
+        closeTo((40 - kTitleSearchHeight) / 2, 0.5));
     /* the invite rides the shared module and the middle of the frame
        ( the screenshot of Olivier read the words 5 px low ) */
     final invite = tester.getRect(find.byType(FitText));
@@ -221,8 +223,10 @@ void main() {
     final bar = tester.getRect(find.byKey(const ValueKey('bar')));
     final name = tester.getRect(find.text('rapport.pdf'));
     final badge = tester.getRect(find.text(translateIn('fr', 'pdf-tb-modified')));
-    /* the 6 px of air of the cluster, whatever the room of the bar */
-    expect(badge.left - name.right, closeTo(6, 0.6));
+    /* 12 px from the name to its first letter: the 6 px of air of the
+       cluster plus the 6 px of padding of the pastille ( the box of the
+       badge starts at 6, its words at 12 ), whatever the room of the bar */
+    expect(badge.left - name.right, closeTo(12, 0.6));
     /* the room the search box keeps in front of the name stays the
        last word of the cluster, the badge never crosses it */
     expect(bar.right - badge.right, greaterThan(kDocNameGap));
