@@ -339,6 +339,31 @@ PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes) {
   return 1.0 / esum;
 }
 
+/* lot 443: the confidence of a LINE, the rule of rec_postprocess:
+   the mean of the max of the steps the CTC KEEPS, the repeats of
+   the greedy path and the blank out. The mean over EVERY step of
+   the lot 397 read 0.98 on a line the head had read wrong: the
+   blank and the repeated step carry the highest probabilities of
+   the row and drowned the characters that decide the text, so the
+   filter at 0.5 of the Dart side never dropped anything. */
+PDFO_EXPORT double pdfo_line_confidence(const int* idx, int n,
+                                        const float* logits, int classes) {
+  if (!idx || n <= 0 || !logits || classes <= 0) return 0.0;
+  double sum = 0.0;
+  int kept = 0;
+  int prev = -1;
+  for (int s = 0; s < n; s++) {
+    const int c = idx[s];
+    if (c == prev) continue;
+    prev = c;
+    if (c == 0) continue;
+    sum += pdfo_step_confidence(&logits[(size_t)s * classes], classes);
+    kept++;
+  }
+  if (kept <= 0) return 0.0;
+  return sum / kept;
+}
+
 PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
                         PdfoBox* out, int cap) {
   if (!map || mw <= 0 || mh <= 0) return -2;
@@ -969,10 +994,6 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
           }
         }
         if (word.empty()) continue;
-        double sum = 0.0;
-        for (int st = 0; st < steps; st++) {
-          sum += pdfo_step_confidence(&logits[(size_t)st * classes], classes);
-        }
         PdfoWord wordOut;
         /* lot 421: the segments already carry ABSOLUTE page
            coordinates ( pdfo_split_band adds the clamped x0 / y0 of
@@ -984,7 +1005,10 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
         wordOut.y = seg.y;
         wordOut.w = seg.w;
         wordOut.h = seg.h;
-        wordOut.score = sum / steps;
+        /* lot 443: the score of the line reads the characters the
+           CTC kept, never the blanks between them */
+        wordOut.score =
+            pdfo_line_confidence(idx.data(), steps, logits.data(), classes);
         wordOut.textOff = (int)text.size();
         wordOut.textLen = (int)word.size();
         text += word;

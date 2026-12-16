@@ -84,6 +84,16 @@ PDFO_EXPORT int pdfo_ctc_decode(const int* idx, int n, const char* yml,
    softmax ( the double softmax of the lot 397 never rides ). */
 PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes);
 
+/* lot 443: the confidence of one LINE of the recognition head, the
+   rule of rec_postprocess: the mean of the max probability of the
+   steps the CTC KEEPS ( the repeats of the greedy path collapse,
+   the blank drops ). The mean over EVERY step of the lot 397 read
+   0.98 on a line the head had read wrong, because the blanks and
+   the repeats carry the highest probabilities of the row. The
+   exports pdfo_recognize_rgb fills the score of a word with it. */
+PDFO_EXPORT double pdfo_line_confidence(const int* idx, int n,
+                                        const float* logits, int classes);
+
 /* The connected components of the binarized map answer their
    boxes: threshold, flood fill, per component mean score, the
    small ones drop, the survivors grow by the unclip and land in
