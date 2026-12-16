@@ -13,7 +13,6 @@ import 'package:lestang_outils/pdf_editor/model/editor_signals.dart';
 import 'package:lestang_outils/pdf_editor/pdf_editor.dart';
 import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
-import 'package:lestang_outils/pdf_editor/ui/titlebar/pdf_titlebar.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/side_rail.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/thumbnails_panel.dart';
 import 'package:lestang_outils/pdf_editor/ui/shell/pdf_editor_shell.dart';

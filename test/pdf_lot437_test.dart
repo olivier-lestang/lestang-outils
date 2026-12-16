@@ -344,7 +344,7 @@ void main() {
 
   testWidgets('the shadow band of the stage reads at a glance and ignores '
       'the pointer', (tester) async {
-    await tester.pumpWidget(_host(Align(
+    await tester.pumpWidget(_host(const Align(
       alignment: Alignment.topLeft,
       child: const SizedBox(
         width: 400,
@@ -361,7 +361,7 @@ void main() {
     final deco = tester.widget<DecoratedBox>(find.descendant(
         of: find.byType(StageShadow), matching: find.byType(DecoratedBox)));
     final gradient =
-        (deco.decoration! as BoxDecoration).gradient! as LinearGradient;
+        (deco.decoration as BoxDecoration).gradient! as LinearGradient;
     expect(gradient.colors.first.alpha, greaterThanOrEqualTo(0.2));
     expect(gradient.colors.last.alpha, 0);
     final line = tester.widget<ColoredBox>(find.descendant(

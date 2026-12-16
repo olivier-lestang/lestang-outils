@@ -220,8 +220,8 @@ void main() {
     final history = DocHistory();
     history.base(const PageSnapshot(
       path: '/a.pdf',
-      marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
-      selection: const [false],
+      marks: [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
+      selection: [false],
       currentPage: 1,
       savedMarks: 0,
       modified: false,
@@ -230,8 +230,8 @@ void main() {
     for (final key in [kOpPageDelete, kOpPageRotate, kOpPageMove]) {
       history.push(const PageSnapshot(
         path: '/a.pdf',
-        marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
-        selection: const [false],
+        marks: [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
+        selection: [false],
         currentPage: 1,
         savedMarks: 0,
         modified: true,
