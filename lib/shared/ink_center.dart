@@ -17,7 +17,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'dart:ui' as ui show BoxHeightStyle, ParagraphBuilder,
-    ParagraphConstraints, ParagraphStyle, TextDirection, TextBox, TextStyle;
+    ParagraphConstraints, ParagraphStyle, TextDirection, TextStyle;
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart' show StrutStyle, TextStyle;
