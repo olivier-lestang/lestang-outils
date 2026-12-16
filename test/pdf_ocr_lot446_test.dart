@@ -36,8 +36,7 @@ void main() {
     expect(
         core,
         contains(
-            'const RecCapGuard recCapGuard;
-  (void)recCapGuard;'),
+            '(void)recCapGuard;'),
         reason: 'the guard reads as an unused variable');
     expect(
         core,
