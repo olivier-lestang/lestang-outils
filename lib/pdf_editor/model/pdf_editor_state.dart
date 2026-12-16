@@ -21,6 +21,8 @@ class PdfEditorViewState {
     required this.marksCount,
     this.canUndo = false,
     this.canRedo = false,
+    this.undoDepth = 0,
+    this.redoDepth = 0,
     required this.recentPaths,
     required this.canMakeDefault,
     required this.searchOpen,
@@ -81,6 +83,14 @@ class PdfEditorViewState {
 
   /// Lot 318: true while the redo stacks hold a step.
   final bool canRedo;
+
+  /// Lot 425: how many steps the undo stack holds ( the base of the
+  /// open excluded ): the length of the list the chevron of the
+  /// title bar opens, 0 while the history sleeps.
+  final int undoDepth;
+
+  /// Lot 425: how many steps the redo branch holds.
+  final int redoDepth;
 
   /// The recent documents, the newest first ( full paths ).
   final List<String> recentPaths;
@@ -185,6 +195,8 @@ class PdfEditorViewState {
     int? marksCount,
     bool? canUndo,
     bool? canRedo,
+    int? undoDepth,
+    int? redoDepth,
     List<String>? recentPaths,
     bool? canMakeDefault,
     bool? searchOpen,
@@ -218,6 +230,8 @@ class PdfEditorViewState {
       marksCount: marksCount ?? this.marksCount,
       canUndo: canUndo ?? this.canUndo,
       canRedo: canRedo ?? this.canRedo,
+      undoDepth: undoDepth ?? this.undoDepth,
+      redoDepth: redoDepth ?? this.redoDepth,
       recentPaths: recentPaths ?? this.recentPaths,
       canMakeDefault: canMakeDefault ?? this.canMakeDefault,
       searchOpen: searchOpen ?? this.searchOpen,

@@ -33,9 +33,12 @@ Future<String> readLanguage() async {
 Future<AppThemeMode> readTheme() async {
   final p = await SharedPreferences.getInstance();
   final v = p.getString('theme') ?? 'systeme';
-  return v == 'clair'
+  /* lot 425: the two vocabularies of the theme read here too ( the
+     editor wrote light / dark / system before the wiring of this
+     lot ), the file keeps the words of the preferences */
+  return v == 'clair' || v == 'light'
       ? AppThemeMode.light
-      : v == 'sombre'
+      : v == 'sombre' || v == 'dark'
           ? AppThemeMode.dark
           : AppThemeMode.system;
 }

@@ -464,18 +464,38 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     if (mounted) setState(() => _language = l);
   }
 
+  /* Lot 425: the two vocabularies of the theme meet here. The
+     settings screen speaks the words of the preferences ( clair,
+     sombre, systeme ), the editor speaks the words of the theme (
+     light, dark, system ) and used to write them in the file: the
+     reader looked for clair and sombre, found neither, and the
+     window stayed on the theme of the system whatever the button
+     said. One mode now reads BOTH, the file keeps the words of the
+     preferences, and the whole app rebuilds in it. */
   Future<void> _changeThemeMode(String mode) async {
+    final saved = mode == 'light' || mode == 'clair'
+        ? 'clair'
+        : mode == 'dark' || mode == 'sombre'
+            ? 'sombre'
+            : 'systeme';
+    final theme = saved == 'clair'
+        ? AppThemeMode.light
+        : saved == 'sombre'
+            ? AppThemeMode.dark
+            : AppThemeMode.system;
     final p = await SharedPreferences.getInstance();
-    await p.setString('theme', mode);
+    await p.setString('theme', saved);
     if (!mounted) return;
-    setState(() {
-      _theme = mode == 'clair'
-          ? AppThemeMode.light
-          : mode == 'sombre'
-              ? AppThemeMode.dark
-              : AppThemeMode.system;
-    });
+    setState(() => _theme = theme);
   }
+
+  /* Lot 425: the mode the editor window was built with, its theme
+     button walks to the next one. */
+  String _modeOf(AppThemeMode t) => t == AppThemeMode.light
+      ? 'light'
+      : t == AppThemeMode.dark
+          ? 'dark'
+          : 'system';
 
   String _language = 'fr';
   AppThemeMode _theme = AppThemeMode.system;
@@ -987,7 +1007,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             onOpenTools:
                 (!kIsWeb && !Platform.isIOS) ? _openTools : null,
             onLanguageChanged: _changeLanguage,
-            onThemeModeChanged: _changeThemeMode));
+            onThemeModeChanged: _changeThemeMode,
+            initialThemeMode: _modeOf(_theme)));
     }
     final key = cardKeys[_page];
     /* lot 194: a card of a category that is not installed shows
@@ -1064,7 +1085,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return PdfEditorScreen(translator,
             onOpenTools: _openTools,
             onLanguageChanged: _changeLanguage,
-            onThemeModeChanged: _changeThemeMode);
+            onThemeModeChanged: _changeThemeMode,
+            initialThemeMode: _modeOf(_theme));
       case 'search':
         return SearchScreen(translator);
       case 'shortcuts':
