@@ -286,14 +286,13 @@ class _DocTabState extends State<_DocTab> {
                        width, up to the room the cross and the badge
                        leave. */
                     child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                      Flexible(
-                        fit: FlexFit.loose,
-                        child:
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          fit: FlexFit.loose,
                           /* lot 425: the shared module of the long
                              names, the same one the title bar uses */
-                          LayoutBuilder(
+                          child: LayoutBuilder(
                             builder: (ctx, c) => FitText(
                               text: d.name,
                               maxWidth: c.maxWidth,
@@ -312,35 +311,36 @@ class _DocTabState extends State<_DocTab> {
                                   fontSize: 11, color: p.ink),
                             ),
                           ),
-                      ),
-                      if (d.modified) ...[
-                        const SizedBox(width: 5),
-                        Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            color: p.accentSoft,
-                            borderRadius: BorderRadius.circular(3),
+                        ),
+                        if (d.modified) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: p.accentSoft,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: Text(t('pdf-v2-badge-modified'),
+                                style: TextStyle(
+                                    fontSize: 9, color: p.accent)),
                           ),
-                          child: Text(t('pdf-v2-badge-modified'),
-                              style: TextStyle(
-                                  fontSize: 9, color: p.accent)),
+                        ],
+                        const SizedBox(width: 4),
+                        InkWell(
+                          onTap: widget.onClose,
+                          borderRadius: BorderRadius.circular(3),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Tooltip(
+                              message: t('pdf-v2-dtab-close'),
+                              child: Icon(Icons.close,
+                                  size: 12, color: p.muted),
+                            ),
+                          ),
                         ),
                       ],
-                      const SizedBox(width: 4),
-                      InkWell(
-                        onTap: widget.onClose,
-                        borderRadius: BorderRadius.circular(3),
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: Tooltip(
-                            message: t('pdf-v2-dtab-close'),
-                            child: Icon(Icons.close,
-                                size: 12, color: p.muted),
-                          ),
-                        ),
-                      ),
-                    ]),
+                    ),
                   ),
                 ),
               ]),
