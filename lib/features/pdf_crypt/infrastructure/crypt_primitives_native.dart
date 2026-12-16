@@ -1153,6 +1153,71 @@ CryptNativeSession? nativeCryptSessionAdopt(
   }
 }
 
+/* int pdfc_session_decrypt_pdf(h, inPath, inPathLen, &outBuf, &outLen,
+   &allClear) */
+typedef _SessPdfC = ffi.Int32 Function(
+    ffi.Uint64,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.UintPtr,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>,
+    ffi.Pointer<ffi.Int32>);
+typedef _SessPdfD = int Function(
+    int,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>,
+    ffi.Pointer<ffi.Int32>);
+
+/// lot 433: the WHOLE document in memory, decrypted with the key of a live
+/// session, the ciphertext read by the core. Null when the export is absent
+/// ( a core older than this lot ), when the handle is unknown or closed,
+/// when the file cannot be read or when the pass refuses it: the caller
+/// then keeps its file pass.
+///
+/// [bytes] is a copy of the core's buffer, which this call wipes and frees
+/// before it answers: the clear text lives in exactly one [Uint8List] and
+/// in no file.
+({Uint8List bytes, bool allClear})? nativeCryptSessionClearBytes(
+    int handle, String inPath) {
+  try {
+    final lib = _coreLibrary();
+    final call =
+        lib.lookupFunction<_SessPdfC, _SessPdfD>('pdfc_session_decrypt_pdf');
+    final freeSecure =
+        lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    final inB = utf8.encode(inPath);
+    final bufs = _FfiBuffers();
+    try {
+      final inP = bufs.bytes(inB.length);
+      inP.asTypedList(inB.length).setAll(0, inB);
+      final outP = bufs.outBytes();
+      final lenP = bufs.outSize();
+      final clearP = bufs.outInt();
+      outP.value = ffi.nullptr;
+      lenP.value = 0;
+      clearP.value = 0;
+      final rc = call(handle, inP, inB.length, outP, lenP, clearP);
+      final buf = outP.value;
+      final len = lenP.value;
+      /* a refusal allocates nothing: no pointer to free, no buffer to
+         wipe */
+      if (buf == ffi.nullptr) return null;
+      final bytes = Uint8List(len);
+      if (len > 0) bytes.setAll(0, buf.asTypedList(len));
+      freeSecure(buf.cast<ffi.Void>(), len);
+      if (rc != 0) return null;
+      return (bytes: bytes, allClear: clearP.value != 0);
+    } finally {
+      bufs.free();
+    }
+  } catch (_) {
+    /* a missing symbol, a refused file: the file pass answers */
+    return null;
+  }
+}
+
 /* ---------------------------------------------------------------- */
 /*  Lot 431: the reason of the last trapped exception.                */
 /*  A refused argument and a thrown std::string used to read the same  */

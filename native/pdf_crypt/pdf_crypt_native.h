@@ -325,6 +325,17 @@ PDFC_EXPORT uint64_t pdfc_session_adopt(int scheme, int lengthBytes,
                                         int encryptMetadata,
                                         const uint8_t *fk, size_t fkLen);
 
+/* Lot 433: the whole document in memory, the ciphertext read by PATH and
+   the key of [h]. 0 = decrypted into a malloc'd *outBuf the caller
+   releases with pdfc_free_secure ( which wipes it ), 1 = the pass refused
+   the file, -1 = a bad argument, an unreadable file or no memory, -2 = an
+   unknown or closed handle. The worker feeds pdfium from that buffer and
+   writes no clear copy: this is the entry the clear at rest debt of the
+   lots 411 and 412 was waiting for. */
+PDFC_EXPORT int pdfc_session_decrypt_pdf(uint64_t h, const uint8_t *inPath,
+                                         size_t inPathLen, uint8_t **outBuf,
+                                         size_t *outLen, int *allClear);
+
 /* The file to file pass of the lot 405 with the key of [h]: 0 = the
    clear copy is written with *allClear = 1, 1 = the pass refused the
    file and wrote nothing, -1 = a bad argument or the disk, -2 = an
