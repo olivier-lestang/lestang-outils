@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/editor_shortcuts.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
@@ -322,16 +323,21 @@ class _DocTabState extends State<_DocTab> {
                         ),
                         if (d.modified) ...[
                           const SizedBox(width: 5),
-                          Container(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: p.accentSoft,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: Text(t('pdf-v2-badge-modified'),
-                                style: TextStyle(
-                                    fontSize: 9, color: p.accent)),
+                          /* lot 437: the tab shows the COMPACT badge, one
+                             letter when the script carries a case ( the
+                             M of Modifie ), a bullet otherwise, the full
+                             word stays in the tooltip; the pill walks the
+                             shared badge module */
+                          InkBadge(
+                            label: t('pdf-v2-badge-modified'),
+                            short: badgeShortLabel(t('pdf-v2-badge-modified')),
+                            tone: kRedPrimary,
+                            fill: p.accentSoft,
+                            ink: p.accent,
+                            height: 15,
+                            fontSize: 9,
+                            padH: 4,
+                            radius: 3,
                           ),
                         ],
                         const SizedBox(width: 4),

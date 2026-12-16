@@ -12,6 +12,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/editor_signals.dart';
 import 'package:lestang_outils/pdf_editor/pdf_editor.dart';
 import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/side_rail.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/thumbnails_panel.dart';
 import 'package:lestang_outils/pdf_editor/ui/shell/pdf_editor_shell.dart';
@@ -243,13 +244,17 @@ void main() {
 
     /* the title bar badge and the document tab both wear the name */
     expect(find.text('contrat.pdf'), findsWidgets);
-    /* the glossary reads Modifie twice now ( the tab badge and the
-       title bar chip share the French text ), so the badge of the
-       document tab is scoped to DocTabs */
+    /* lot 437: the tab badge shows the compact letter M, the full word
+       Modifie stays in the tooltip; the title bar chip still wears
+       the whole word */
+    final tabBadge = tester.widget<InkBadge>(find.descendant(
+        of: find.byType(DocTabs), matching: find.byType(InkBadge)));
+    expect(tabBadge.short, 'M');
+    expect(tabBadge.label, tr.t('pdf-v2-badge-modified'));
     expect(
         find.descendant(
-            of: find.byType(DocTabs),
-            matching: find.text(tr.t('pdf-v2-badge-modified'))),
+            of: find.byType(PdfTitleBar),
+            matching: find.text(tr.t('pdf-tb-modified'))),
         findsOneWidget);
     /* the status bar reads Page 1 sur 3 through the glossary */
     expect(find.textContaining('sur 3'), findsOneWidget);

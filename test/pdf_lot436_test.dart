@@ -123,9 +123,10 @@ void main() {
     expect(label, findsOneWidget);
     final text = tester.widget<Text>(label);
     /* the words read 10 px ( kFsMicro, the micro step of the charte )
-       and bold, on a line whose caps sit on the middle of the pastille */
+       and semibold 600, on a line whose caps sit on the middle of the
+       pastille */
     expect(text.style?.fontSize, kFsMicro);
-    expect(text.style?.fontWeight, FontWeight.w700);
+    expect(text.style?.fontWeight, FontWeight.w600);
     expect(text.style?.height, kInkCenteredHeight);
     final box = tester
         .widgetList<Container>(find.descendant(
@@ -133,7 +134,9 @@ void main() {
         .firstWhere((c) =>
             c.decoration is BoxDecoration &&
             (c.decoration! as BoxDecoration).border != null);
-    expect(box.alignment, Alignment.center);
+    final row = tester.widget<Row>(find.descendant(
+        of: find.byWidget(box), matching: find.byType(Row)));
+    expect(row.crossAxisAlignment, CrossAxisAlignment.center);
     final deco = box.decoration! as BoxDecoration;
     expect((deco.border! as Border).top.color, kRedPrimary);
     expect((deco.border! as Border).top.width, 1);
@@ -231,7 +234,7 @@ void main() {
       ),
     )));
     final text = tester.widget<Text>(find.text('Protégé'));
-    expect(text.style?.fontWeight, FontWeight.w700);
+    expect(text.style?.fontWeight, FontWeight.w600);
     expect(text.style?.height, kInkCenteredHeight);
     final box = tester
         .widgetList<Container>(find.descendant(
