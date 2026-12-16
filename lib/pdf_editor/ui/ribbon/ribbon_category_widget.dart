@@ -57,7 +57,14 @@ class RibbonCategoryWidget extends StatelessWidget {
                the row of titles as unaligned ). */
             mainAxisSize: MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            /* the cross axis stays the default one: the row of the
+               ribbon hands its categories an UNBOUNDED width ( the
+               width of a category comes from its tools ), and a column
+               that stretches its children would ask for an infinite
+               one ( the run of lot 436 threw
+               "BoxConstraints forces an infinite width" ). The centre
+               answers the same alignment without the infinity. */
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Flexible(
                 child: Align(

@@ -89,7 +89,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_host(Center(
       child: SizedBox(
-        width: 240,
+        width: 600,
         child: TitleSearchBox(
           translator: Translator('fr'),
           palette: editorPalette(false),
