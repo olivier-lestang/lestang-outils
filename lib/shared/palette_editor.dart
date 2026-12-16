@@ -18,6 +18,18 @@ export 'palette.dart';
 /// the file tabs and of the small buttons of the ribbon strip.
 const Color kGray500 = Color(0xFF6B7280);
 
+/// Lot 425: the kRedPrimary of the charte ( #D21339 ), the fill of
+/// the active tab of the ribbon.
+const Color kRedPrimary = Color(kEditorAccentSeed);
+
+/// Lot 425: the kBlack900 of the charte ( #000000 ), the ink of the
+/// running words of the ribbon.
+const Color kBlack900 = Color(0xFF000000);
+
+/// Lot 425: the kGray0 of the charte ( #FFFFFF ), the words of the
+/// active tab of the ribbon.
+const Color kGray0 = Color(0xFFFFFFFF);
+
 /// The palette of the editor window, light then dark.
 Palette editorPalette(bool dark) => dark
     ? paletteBase(

@@ -6,20 +6,27 @@
    strip wears a kGray500 line along its bottom, every tab wears
    the same line on its three other sides and none on its bottom.
    Lot 424: the frame of a tab follows the WHOLE tab ( the top,
-   the two sides down to the floor of the strip ), the active tab
-   wears it in the accent, the others in kGray500.
+   the two sides down to the floor of the strip ).
+   Lot 425: the strip grows to 34 px, EVERY tab wears the kGray500
+   frame alone ( the active one too, Olivier asked the same ink for
+   the two ), no tab wears a line along its bottom, and the tabs
+   stand on the bottom border of the strip. The names walk the
+   shared module of the long labels ( FitText ), the same one the
+   title bar reads.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
-/// Lot 424: the height of the strip of document tabs and the
-/// height of one tab. The Border of the strip owns the last pixel
-/// of the strip, the tabs stand on that line, so a tab measures
-/// one pixel less than the strip.
-const double kDocTabsHeight = 30;
+/// Lot 425: the height of the strip of document tabs ( 34 px ) and
+/// the height of one tab. The Border of the strip owns the last
+/// pixel of the strip, the tabs stand on that line, so a tab
+/// measures one pixel less than the strip and its own bottom edge
+/// IS the bottom border of the strip.
+const double kDocTabsHeight = 34;
 const double kDocTabHeight = kDocTabsHeight - 1;
 
 /// One open document of the strip.
@@ -233,10 +240,10 @@ class _DocTabState extends State<_DocTab> {
                Olivier saw. The active tab wears the accent, the others
                the kGray500 of the mockup. */
             child: CustomPaint(
-              painter: _TabFramePainter(
-                color: on ? p.accent : kGray500,
-                width: on ? 2 : 1,
-              ),
+              /* lot 425: one frame for every tab, the kGray500 of the
+                 charte, the active one told by its seat and its
+                 weight, never by a second colour */
+              painter: const _TabFramePainter(color: kGray500),
               child: Column(children: [
                 Expanded(
                   child: Padding(
@@ -246,15 +253,20 @@ class _DocTabState extends State<_DocTab> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Flexible(
-                              child: Text(d.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              /* lot 425: the shared module of the long
+                                 names, the same one the title bar uses */
+                              child: LayoutBuilder(
+                                builder: (ctx, c) => FitText(
+                                  text: d.name,
+                                  maxWidth: c.maxWidth,
                                   style: TextStyle(
                                       fontSize: 11,
                                       color: on ? p.text : p.text2,
                                       fontWeight: on
                                           ? FontWeight.w600
-                                          : FontWeight.normal)),
+                                          : FontWeight.normal),
+                                ),
+                              ),
                             ),
                             if (d.modified) ...[
                               const SizedBox(width: 5),
@@ -286,14 +298,6 @@ class _DocTabState extends State<_DocTab> {
                           ]),
                     ),
                   ),
-                ),
-                /* lot 294: the accent bar of the active tab sits at the
-                   BOTTOM of the tab, like the mockup. Lot 424: it spans
-                   the whole width of the tab, the two corners of the
-                   frame answer it. */
-                Container(
-                  height: 2,
-                  color: on ? p.accent : Colors.transparent,
                 ),
               ]),
             ),

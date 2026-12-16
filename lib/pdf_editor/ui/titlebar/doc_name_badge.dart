@@ -5,12 +5,19 @@
    Lot 424: the name takes every pixel the bar can lend it and
    stops 45 px before the frame of the search box ( the seat of
    Word: the name of the document runs until the search field ).
+   Lot 425: the name walks the shared module of the long labels
+   ( lib/shared/fit_text.dart, FitText ): the whole name while it
+   fits, the same name a hair smaller when it overflows a little,
+   the fewest letters lost behind the marker when it overflows a
+   lot. The tab of the document reads the very same module, so the
+   two never answer two different shortenings of one name.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
+import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// Lot 424: the room the search box keeps in front of the name.
@@ -36,12 +43,18 @@ class DocNameBadge extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(left: 10, right: kDocNameGap),
       child: Row(children: [
-        /* lot 424: the text folds before the badge, never after it */
-        Flexible(
-          child: Text(name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ts(kFsBody, color: palette.text2)),
+        /* lot 425: the text folds before the badge, never after it */
+        Expanded(
+          child: LayoutBuilder(
+            builder: (ctx, c) => Align(
+              alignment: Alignment.centerLeft,
+              child: FitText(
+                text: name,
+                style: ts(kFsBody, color: palette.text2),
+                maxWidth: c.maxWidth,
+              ),
+            ),
+          ),
         ),
         if (state.modified) ...[
           const SizedBox(width: 6),

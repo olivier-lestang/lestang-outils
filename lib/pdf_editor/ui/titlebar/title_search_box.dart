@@ -3,6 +3,12 @@
    ( the same road the ribbon's find button walks ). The text the
    user types travels the search of the screen through the action,
    the box itself stays stateless.
+   Lot 425: the words of the field sit on the MIDDLE of the box and
+   the box on the middle of the bar. The old road padded the text
+   6 px top and bottom under a 28 px seat, the content asked for 29
+   and the eye read a field riding low: the field reads a centre
+   alignment, no vertical padding, and a prefix icon held in its
+   own 26 px seat, so nothing pushes the line down.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -11,6 +17,9 @@ import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+
+/// The height of the field; the bar centres it on its own height.
+const double kTitleSearchHeight = 28;
 
 /// The search box of the title bar.
 class TitleSearchBox extends StatelessWidget {
@@ -31,16 +40,20 @@ class TitleSearchBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: width,
-      height: 28,
+      height: kTitleSearchHeight,
       child: TextField(
         style: ts(kFsCaption, color: palette.text),
+        /* lot 425: the line of the field on the middle of the box */
+        textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           isDense: true,
           hintText: translator('pdf-tb-search'),
           hintStyle: ts(kFsCaption, color: palette.muted),
           prefixIcon: Icon(Icons.search, size: 15, color: palette.muted),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          prefixIconConstraints:
+              const BoxConstraints(minWidth: 26, minHeight: 26),
+          /* no vertical padding: the centre alignment owns it */
+          contentPadding: const EdgeInsets.only(left: 2, right: 8),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
             borderSide: BorderSide(color: palette.border),

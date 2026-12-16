@@ -1,8 +1,11 @@
 /* Lot 283: the tab strip of the ribbon, the mockup's underline
    tabs ( no frame ): File first ( it opens the backstage ), then
    the tabs that own a strip, Format only while the state says so.
-   The active tab wears the accent frame on its four sides ( lot
-   423 ). A double click on any tab folds the strip, the Expand
+   Lot 425: the words of every tab ride in 600, the ACTIVE tab
+   wears the kRedPrimary seat of the charte with the kGray0 words
+   and NO frame ( Olivier asked the frame away ), the other tabs
+   keep the black ink of the charte ( kBlack900, or the near-white
+   of the dark chrome ). A double click on any tab folds the strip, the Expand
    button sits at the right end of the row while the strip is
    folded and leaves the scene once it is open; lot 424 centres it
    on the middle of the tabs and drops its chevron, the word alone
@@ -201,24 +204,27 @@ class _StripTabState extends State<_StripTab> {
           height: kRibbonTabHeight,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
+            /* lot 425: the active tab is the red seat of the charte,
+               the others keep the strip and answer the hover */
             color: active
-                ? p.chrome
+                ? kRedPrimary
                 : _hover
                     ? p.accentSoft
                     : null,
-            /* lot 423: the active tab wears the red frame on its
-               four sides, the mockup kept the underline alone */
-            border: Border.all(
-              color: active ? p.accent : Colors.transparent,
-              width: 1.5,
-            ),
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(6)),
+            /* lot 425: no frame at all, the border stays transparent
+               so a tab never changes size when it becomes active */
+            border: Border.all(color: Colors.transparent, width: 1.5),
           ),
           alignment: Alignment.center,
           child: Text(
             widget.label,
+            /* lot 425: the words of the tabs ride in 600, white on
+               the red seat, the black of the charte elsewhere */
             style: tsScaled(context, kFsLabel,
-                weight: active ? FontWeight.w600 : FontWeight.normal,
-                color: active ? p.accent : p.text2),
+                weight: FontWeight.w600,
+                color: active ? kGray0 : p.ink),
           ),
         ),
       ),
