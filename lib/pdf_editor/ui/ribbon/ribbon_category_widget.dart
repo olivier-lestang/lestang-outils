@@ -46,19 +46,42 @@ class RibbonCategoryWidget extends StatelessWidget {
     final content = mode == RibbonCategoryMode.menu
         ? _menuChip(label, p)
         : Column(
-            mainAxisSize: MainAxisSize.min,
+            /* lot 436: the title of the category sits at the BOTTOM of its
+               group, the way the .grp of the mockup reads it ( a column
+               with justify-content: space-between ). The old road stacked
+               the title 3 px under the tools, so a group of tall buttons
+               carried its title lower than a group of compact squares and
+               the strip read a jagged line of titles. The title now spans
+               the width of the group and reads CENTRED, so every category
+               of the strip answers one horizontal alignment ( Olivier read
+               the row of titles as unaligned ). */
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              mode == RibbonCategoryMode.normal
-                  ? _stackedRow()
-                  : _iconGrid(),
-              const SizedBox(height: 3),
-              SizedBox(
-                height: 15,
+              Flexible(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: mode == RibbonCategoryMode.normal
+                      ? _stackedRow()
+                      : _iconGrid(),
+                ),
+              ),
+              /* the label reads on a box of its own height, CENTRED in
+                 it on both axes: the ink of the words sits on the
+                 middle of the band the way the buttons sit on the
+                 middle of theirs, and the band of the label closes the
+                 group at the same place for every category */
+              Container(
+                height: kRibbonLabelHeight,
+                alignment: Alignment.center,
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ts(kFsMicro, color: p.ink),
+                  textAlign: TextAlign.center,
+                  style: ts(kFsMicro, color: p.ink)
+                      .copyWith(height: kInkCenteredHeight),
                 ),
               ),
             ],

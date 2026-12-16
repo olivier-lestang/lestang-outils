@@ -21,6 +21,14 @@
    field. The box also carries the tail of the search ( the rank of
    the hit the stage shows, "2/7" ) and answers its keys: Enter walks
    the hits on, Shift+Enter back, the screen owns the walk.
+   Lot 436: the caret of an EMPTY field ( Olivier tapped the box and
+   saw no vertical bar until a letter arrived ) reads its own height
+   now, kTitleSearchCaret px, instead of the line of a strut that
+   answered nothing on an empty text; the words the user types hug
+   their glyphs ( height 1, no first ascent, no last descent ) so the
+   line of the box is the line of the ink and the centre of the frame
+   is the centre of the words, the way the field of the comments panel
+   reads it.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -46,6 +54,18 @@ const double kTitleSearchHeight = 24;
 /// of that line IS the centre of the frame, whatever the font of the
 /// platform does with its leading.
 const double kTitleSearchLine = 16;
+
+/// Lot 436: the height of the caret of the box. The strut of the line
+/// answers the height of a LINE, and an empty text answered none of it
+/// ( Olivier tapped the box and waited for a bar that never came, it
+/// only showed once a letter was typed ). The caret reads its own
+/// height now: 13 px inside the line of 16, so the blink never rides
+/// out of the frame and never hides behind a clip.
+const double kTitleSearchCaret = 13;
+
+/// Lot 436: the width of that caret, the one of the fields of the
+/// charte, and its round end.
+const double kTitleSearchCaretWidth = 1.6;
 
 /// The search box of the title bar.
 class TitleSearchBox extends StatefulWidget {
@@ -141,6 +161,17 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
     /* lot 430: the invite reads while the field is empty AND asleep:
        a focused field shows its caret, the invite would sit under it */
     final showHint = _ctrl.text.isEmpty && !_focused;
+    /* lot 436: the line of the words, the same store for the invite and
+       for the letters the user types. kInkCenteredHeight gives the line
+       the height that puts its CAPS on the middle of the box ( the
+       descender space of a line of text stays empty under a word, a
+       line centred on its em box reads one pixel low ), the box of
+       kTitleSearchLine centres that line, so the centre of the frame is
+       the centre of the ink the user reads, invite or letters */
+    final lineStyle =
+        ts(kFsCaption, color: p.text).copyWith(height: kInkCenteredHeight);
+    final hintStyle =
+        ts(kFsCaption, color: p.muted).copyWith(height: kInkCenteredHeight);
     return SizedBox(
       width: widget.width,
       height: kTitleSearchHeight,
@@ -183,6 +214,10 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
                   width: double.infinity,
                   height: kTitleSearchLine,
                   child: Stack(
+                    /* lot 436: the ink of the words reads BEYOND the line
+                       box ( an ascender, a descender ), the stack never
+                       shaves it off */
+                    clipBehavior: Clip.none,
                     children: [
                       if (showHint)
                         Positioned.fill(
@@ -192,7 +227,7 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
                                 alignment: Alignment.centerLeft,
                                 child: FitText(
                                   text: t('pdf-tb-search'),
-                                  style: ts(kFsCaption, color: p.muted),
+                                  style: hintStyle,
                                   maxWidth: c.maxWidth,
                                   textAlign: TextAlign.left,
                                 ),
@@ -207,17 +242,37 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
                         child: TextField(
                           controller: _ctrl,
                           focusNode: _focus,
-                          style: ts(kFsCaption, color: p.text),
+                          style: lineStyle,
                           textAlign: TextAlign.left,
                           /* the line of the field on the middle of the
                              frame, the invite reads the same centre */
                           textAlignVertical: TextAlignVertical.center,
-                          /* the strut pins the line to kTitleSearchLine:
-                             the leading of the platform never moves the
-                             words off the middle of the frame */
+                          /* lot 436: the second half of the ask of
+                             Olivier ( the typed text read low ): the
+                             line of the words carries kInkCenteredHeight
+                             ( see the styles above ) and the behaviour
+                             stays the DEFAULT one, the flags that drop
+                             the first ascent undo that arithmetic */
+                          /* lot 436: the caret of an EMPTY field. The strut
+                             of the old road answered the height of a line,
+                             and no line existed while nothing was typed:
+                             the bar only came with the first letter. The
+                             caret carries its own height now, and its
+                             colour is the ink of the words. */
+                          cursorHeight: kTitleSearchCaret,
+                          cursorWidth: kTitleSearchCaretWidth,
+                          cursorRadius: const Radius.circular(1),
+                          cursorColor: p.text,
+                          /* lot 436: the line of an EMPTY field. The
+                             field of the comments panel, the gabarit
+                             Olivier reads as good, forces its strut: the
+                             layout then always owns a line, the caret of
+                             the empty box has a seat and the letters
+                             never move it. The strut reads the very
+                             metrics of the style above. */
                           strutStyle: const StrutStyle(
                             fontSize: kFsCaption,
-                            height: kTitleSearchLine / kFsCaption,
+                            height: kInkCenteredHeight,
                             forceStrutHeight: true,
                           ),
                           decoration: const InputDecoration(

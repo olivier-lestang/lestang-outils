@@ -21,6 +21,19 @@ const double kFsTitle = 20.0; // card titles
 const double kFsScreenTitle = 22.0; // screen title
 const double kFsDisplay = 28.0; // big display ( logo text, glyphs )
 
+/// Lot 436: the line height that sits the CAPS ( and the digits ) of a
+/// single line on the exact middle of its box. A line box is ( ascent
+/// + descent ) tall, but a digit only inks from the baseline up to the
+/// cap height: the descender space below the baseline stays empty, so a
+/// line centred on its em box reads about one pixel LOW ( 0.6 px at
+/// 10 px with Segoe UI, the Latin font of the app ). With this factor
+/// the ascent a digit uses ( 0.811 of the line ) minus half a cap
+/// ( 0.35 em ) lands on the middle of the box, so every field, pill
+/// and badge of the app centres its INK, not only a box. Read it with
+/// the default TextHeightBehavior: the flags that drop the first
+/// ascent would undo the arithmetic.
+const double kInkCenteredHeight = 1.125;
+
 /// The fallback families of the text that carries the content of
 /// the user ( lot 219 ): the metadata of a PDF walks in every
 /// script of the world ( a manual of Shanghai answers its title

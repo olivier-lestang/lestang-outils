@@ -23,6 +23,12 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 /// Lot 424: the room the search box keeps in front of the name.
 const double kDocNameGap = 45;
 
+/// Lot 436: the air between the name and its badge, and the box of the
+/// badge itself ( the words of 10 px, weight 700, centred ).
+const double kDocBadgeGap = 6;
+const double kDocBadgeHeight = 16;
+const double kDocBadgePad = 6;
+
 /// The document name plus the modified badge of the title bar.
 class DocNameBadge extends StatelessWidget {
   const DocNameBadge({
@@ -64,19 +70,36 @@ class DocNameBadge extends StatelessWidget {
             ),
           ),
           if (state.modified) ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: kDocBadgeGap),
             Tooltip(
               message: translator('pdf-tb-modified-tip'),
               child: Container(
+                /* lot 436: the pastille reads a HEIGHT, not a padding: the
+                   box of 16 px is centred in the bar by the row, its words
+                   are centred in the box by the alignment, so the label
+                   never rides high on the line of a font again ( Olivier
+                   read it off the middle of its pastille ). The frame is
+                   the kRedPrimary of the charte, one pixel. */
+                height: kDocBadgeHeight,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    const EdgeInsets.symmetric(horizontal: kDocBadgePad),
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: palette.accentSoft,
                   borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: kRedPrimary),
                 ),
+                /* the ink of the words on the middle of the pastille:
+                   kInkCenteredHeight gives the line the height that puts
+                   its caps on the centre ( a line of the whole em box
+                   reads one pixel low, the descender space of a word is
+                   empty ), so the label never rides high again */
                 child: Text(translator('pdf-tb-modified'),
+                    maxLines: 1,
+                    softWrap: false,
                     style: ts(kFsMicro,
-                        weight: FontWeight.w600, color: palette.accent)),
+                            weight: FontWeight.w700, color: palette.accent)
+                        .copyWith(height: kInkCenteredHeight)),
               ),
             ),
           ],

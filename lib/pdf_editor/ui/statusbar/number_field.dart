@@ -11,6 +11,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The height of every field of the status bar. Lot 295 read 38,
@@ -18,6 +19,13 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 /// the status bar of Edge and of Acrobat ), the bar of 45 keeps the
 /// field on its middle.
 const double kStatusFieldH = 28.0;
+
+/// Lot 436: the caret of the numeric fields, its width and its height.
+/// The fields of the bar read their caret the way the box of the search
+/// does: an explicit height, never the line of a strut that an empty
+/// text leaves at zero.
+const double kStatusCaret = 14;
+const double kStatusCaretWidth = 1.4;
 
 /// The numeric input field of the status bar.
 class StatusNumberField extends StatefulWidget {
@@ -184,7 +192,14 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
        of the field stays light in both themes, so the digits walk
        the black ink of the charte: the light words of the dark
        chrome would vanish on it. */
-    final style = statusText(p).copyWith(color: kBlack900);
+    /* lot 436: the digits read the size of the mockup ( 11.5 px, the
+       .pgval and the .zoomval of the charte ) in semibold, and they
+       carry kInkCenteredHeight: the line box is tall enough for the
+       caps to land on the middle of the frame, the descender space of
+       the font stays under the baseline and pushes nothing ( a line of
+       the whole em box read one pixel low, Olivier counted it ) */
+    final digits = ts(kFsCaption, weight: FontWeight.w600, color: kBlack900)
+        .copyWith(height: kInkCenteredHeight);
     /* lot 366: the frame and the centering split their jobs. The
        shell draws the border, the box and its center; the field
        inside keeps a collapsed input ( one line, no padding, no
@@ -225,13 +240,22 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
             focusNode: _focus,
             textAlign: TextAlign.center,
             textAlignVertical: TextAlignVertical.center,
-            style: style,
-            /* the strut pins the line of the editable to the very
-               metrics of the words beside it: the digits read the
-               same baseline as the labels of the bar, whatever the
-               font of the platform does with the leading */
-            strutStyle:
-                StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+            /* Lot 436: the digits walk the box of their INK alone. The
+               strut of the old road forced a line of the whole font
+               ( ascent, leading, descent ): the box of the field was
+               taller than the digits and its centre sat above their
+               ink, so the numbers read high in their frame however the
+               seats above centred it ( Olivier counted the same defect
+               three times ). The style carries kInkCenteredHeight now
+               ( see the digits above ) and the behaviour stays the
+               DEFAULT one, the flags that drop the first ascent would
+               undo the arithmetic: the box of the line IS the box that
+               puts the caps on the middle, and textAlign does the same
+               work on the horizontal axis. */
+            style: digits,
+            cursorColor: kBlack900,
+            cursorWidth: kStatusCaretWidth,
+            cursorHeight: kStatusCaret,
             /* a collapsed input owns no padding and no decorator: the
                shell above owns the geometry. Lot 366: border none keeps
                the InputDecorator from drawing its underline under the

@@ -18,6 +18,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
@@ -306,14 +307,24 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
         border: Border.all(
             color: on ? p.accent : threadButtonBorder(widget.dark, p)),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
+      /* lot 436: the label of a filter sits on the MIDDLE of its
+         frame, on both axes. The frame is a fixed box of 24 px, the row
+         states the centre of its cross axis, and the line of the words
+         carries kInkCenteredHeight: a line of the whole em box leaves
+         the descender space of the words empty under the baseline and
+         the label reads a hair low, Olivier saw Auteur, Statut and Page
+         ride under the middle of their boxes. */
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
         Text(label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
-                height: 15 / 10,
+                height: kInkCenteredHeight,
                 color: on ? p.accent : threadInk(widget.dark, p))),
         const SizedBox(width: 4),
         Icon(Icons.keyboard_arrow_down_outlined,
