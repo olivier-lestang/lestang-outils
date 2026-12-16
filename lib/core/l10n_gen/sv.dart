@@ -778,6 +778,7 @@ const Map<String, String> l10nGenSv = {
     'pdf-ribbon-replace': 'Ersätt',
     'pdf-ribbon-rulers': 'Linjaler',
     'pdf-ribbon-focus': 'Fokus',
+    'pdf-ribbon-expand': 'Fäll ut',
     'pdf-ribbon-single-page': 'En sida',
     'pdf-ribbon-two-pages': 'Två sidor',
     'pdf-ribbon-continuous': 'Löpande',

@@ -778,6 +778,7 @@ const Map<String, String> l10nGenDa = {
     'pdf-ribbon-replace': 'Erstat',
     'pdf-ribbon-rulers': 'Linealer',
     'pdf-ribbon-focus': 'Fokus',
+    'pdf-ribbon-expand': 'Udfold',
     'pdf-ribbon-single-page': 'Én side',
     'pdf-ribbon-two-pages': 'To sider',
     'pdf-ribbon-continuous': 'Løbende',
