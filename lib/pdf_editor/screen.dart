@@ -15,8 +15,7 @@ import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey,
-        rootBundle;
+    show HardwareKeyboard, KeyEvent, KeyDownEvent, rootBundle;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytesAs;
@@ -102,12 +101,12 @@ import 'ui/dialogs/editor_boxes.dart'
     show showPdfEditorComment, showPdfEditorPassword;
 import 'ui/dialogs/color_palette_dialog.dart';
 import 'ui/viewer/marks_overlay.dart';
+import 'model/editor_shortcuts.dart';
 import 'model/marks_store.dart';
 import 'model/pages_assemble.dart' show assemblePagesTask;
 import 'model/page_undo_stack.dart';
 import 'model/pages_store.dart';
 import 'io/export_tasks.dart';
-import 'ui/viewer/search_panel.dart';
 import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
     show firstFreeNumber, jpegName;
 import 'ui/doctabs/doc_tabs.dart';
@@ -254,30 +253,20 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   final List<_EditorDoc> _docs = [];
   int _active = -1;
 
-  /// Lot 424: the digits of the Ctrl+1 to Ctrl+9 walk, both rows of
-  /// the keyboard ( the top row and the pad ).
-  static const List<LogicalKeyboardKey> _docSlotKeys = [
-    LogicalKeyboardKey.digit1,
-    LogicalKeyboardKey.digit2,
-    LogicalKeyboardKey.digit3,
-    LogicalKeyboardKey.digit4,
-    LogicalKeyboardKey.digit5,
-    LogicalKeyboardKey.digit6,
-    LogicalKeyboardKey.digit7,
-    LogicalKeyboardKey.digit8,
-    LogicalKeyboardKey.digit9,
-  ];
-  static const List<LogicalKeyboardKey> _docPadSlotKeys = [
-    LogicalKeyboardKey.numpad1,
-    LogicalKeyboardKey.numpad2,
-    LogicalKeyboardKey.numpad3,
-    LogicalKeyboardKey.numpad4,
-    LogicalKeyboardKey.numpad5,
-    LogicalKeyboardKey.numpad6,
-    LogicalKeyboardKey.numpad7,
-    LogicalKeyboardKey.numpad8,
-    LogicalKeyboardKey.numpad9,
-  ];
+  /* lot 430: the digits of the Ctrl+1 to Ctrl+9 walk live in the
+     table of the shortcuts ( kDocSlotKeys and kDocPadSlotKeys of
+     model/editor_shortcuts.dart ), the screen reads them through
+     docSlotOf like every other chord of the window. */
+
+  /* lot 430: the search of the document lives in the box of the
+     title bar now ( the bandeau that opened under the strip of the
+     tabs walked out ). The screen owns the pair of the field, the
+     hits of the query and the rank of the hit the stage shows; the
+     box of the bar owns the words and the tail. */
+  final TextEditingController _findCtrl = TextEditingController();
+  final FocusNode _findFocus = FocusNode();
+  List<SearchHit> _findHits = const <SearchHit>[];
+  int _findAt = 0;
 
   bool _backstage = false;
   bool _busy = false;
@@ -373,6 +362,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
        caller, the first tap of the button lands on the next one */
     _themeMode = widget.initialThemeMode;
     HardwareKeyboard.instance.addHandler(_onKey);
+    /* lot 430: the frame of the box of the search glows while the
+       caret sits in it, the signal follows the focus of the field */
+    _findFocus.addListener(_onFindFocus);
     /* lot 317: the orphans a crash left behind walk off the disk
        at the start ( older than a day, the temps another window
        holds stay ), the walk never blocks the boot */
@@ -413,48 +405,105 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
        well, every key down of the editor answers here, the words
        of a text field included */
     pdfViewLog('key down ${e.logicalKey.debugName ?? '?'}');
+    /* lot 430: this handler no longer names a key. The table of the
+       chords ( model/editor_shortcuts.dart ) answers which COMMAND
+       the key carries with the modifiers down at that moment ( the
+       primary modifier of the platform: Ctrl on Windows and Linux,
+       Cmd on the Mac, where Ctrl stays read as well ), and every
+       branch below answers one command. A remap is an edit of that
+       one table, never a walk through this file. */
+    final hw = HardwareKeyboard.instance;
+    final cmd = commandOf(e.logicalKey,
+        ctrl: hw.isControlPressed,
+        shift: hw.isShiftPressed,
+        alt: hw.isAltPressed,
+        meta: hw.isMetaPressed,
+        isMac: editorIsMac);
+    if (cmd == null) return false;
+    final editing = _signals.editingText.value;
+    /* lot 430: the field of the search lives in the title bar, in
+       the very window whose keys this handler reads. While the caret
+       sits in it the field keeps the gestures of a text field ( the
+       arrows, the Suppr, the clipboard, the undo, the two keys of
+       the zoom ) and the screen keeps the commands of the window (
+       Ctrl+O, Ctrl+S, Ctrl+F, the tabs ). Escape leaves the field. */
+    if (_findFocus.hasFocus) {
+      if (cmd == EditorCommand.escape) {
+        _findFocus.unfocus();
+        return true;
+      }
+      if (cmd == EditorCommand.find) {
+        /* Ctrl+F in the field puts the caret on the whole query */
+        _selectAllFind();
+        return true;
+      }
+      if (_findOwnsKey(cmd)) return false;
+    }
     /* lot 323: Ctrl+O answers even an empty stage, the open dialog
        of the start panel walks out */
-    if (!_signals.editingText.value &&
-        HardwareKeyboard.instance.isControlPressed &&
-        e.logicalKey == LogicalKeyboardKey.keyO) {
+    if (!editing && cmd == EditorCommand.openFile) {
       unawaited(open());
       return true;
     }
-    /* lot 423: the walk between the open documents, the keys of
-       the browsers: Ctrl+Tab and Ctrl+Shift+Tab for the next and
-       the previous tab. Lot 428: Ctrl+PageDown and Ctrl+PageUp walk
-       the same way ( the shortcut of Chrome and of Excel ), Shift+
-       PageUp and Shift+PageDown left the strip.
-       The fold of the ribbon owns Ctrl+F1. They answer whatever
-       the stage holds, the strip of the file tabs lives above the
-       document. */
-    if (!_signals.editingText.value) {
-      final ctrl = HardwareKeyboard.instance.isControlPressed;
-      final shift = HardwareKeyboard.instance.isShiftPressed;
-      if (ctrl && e.logicalKey == LogicalKeyboardKey.f1) {
+    if (!editing) {
+      /* lot 424: the keys of every desktop editor. Ctrl+W closes the
+         tab, Ctrl+Shift+S saves under another name and Ctrl+P prints
+         ( the browsers and Word answer them the same way ). */
+      if (cmd == EditorCommand.closeDocument) {
+        if (_doc != null) unawaited(closeDocument());
+        return true;
+      }
+      if (cmd == EditorCommand.saveAs) {
+        if (_doc != null) unawaited(saveAs());
+        return true;
+      }
+      if (cmd == EditorCommand.printDocument) {
+        if (_doc != null) unawaited(printDocument());
+        return true;
+      }
+      if (cmd == EditorCommand.save) {
+        unawaited(save());
+        return true;
+      }
+      /* lot 323 and lot 430: Ctrl+F lands in the field of the search
+         of the title bar, the ONE door of the search ( the bandeau
+         that opened under the strip of the tabs walked out ) */
+      if (cmd == EditorCommand.find) {
+        toggleSearch();
+        return true;
+      }
+      if (cmd == EditorCommand.copy) {
+        _copySelection();
+        return true;
+      }
+      if (cmd == EditorCommand.cut) {
+        _cutSelection();
+        return true;
+      }
+      if (cmd == EditorCommand.paste) {
+        _pasteSelection();
+        return true;
+      }
+      if (cmd == EditorCommand.undo) {
+        undoMark();
+        return true;
+      }
+      if (cmd == EditorCommand.redo) {
+        redoMark();
+        return true;
+      }
+      /* lot 424: the fold of the ribbon owns Ctrl+F1 */
+      if (cmd == EditorCommand.toggleRibbon) {
         _signals.ribbonOpen.value = !_signals.ribbonOpen.value;
         _signals.ribbonTransient.value = false;
         return true;
       }
-      /* lot 424: the keys of every desktop editor. Ctrl+W closes the
-         tab, Ctrl+Shift+S saves under another name, Ctrl+P prints
-         and Ctrl+1 to Ctrl+9 jump straight to the tab of that rank
-         ( the browsers and Word answer them the same way ). */
-      if (ctrl && e.logicalKey == LogicalKeyboardKey.keyW) {
-        if (_doc != null) unawaited(closeDocument());
-        return true;
-      }
-      if (ctrl && shift && e.logicalKey == LogicalKeyboardKey.keyS) {
-        if (_doc != null) unawaited(saveAs());
-        return true;
-      }
-      if (ctrl && e.logicalKey == LogicalKeyboardKey.keyP) {
-        if (_doc != null) unawaited(printDocument());
-        return true;
-      }
-      final slot = _docSlotOf(e.logicalKey);
-      if (ctrl && slot != null && slot <= _docs.length) {
+      /* lot 424: Ctrl+1 to Ctrl+9 jump straight to the tab of that
+         rank, both rows of the keyboard ( the top row and the pad ) */
+      final slot = docSlotOf(e.logicalKey);
+      if ((hw.isControlPressed || hw.isMetaPressed) &&
+          slot != null &&
+          slot <= _docs.length) {
         _selectDoc(slot - 1);
         return true;
       }
@@ -464,24 +513,29 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
          way. Shift+PageUp and Shift+PageDown left the strip: they
          read as a page walk to every other reader. The answer lives
          in tabStepForKey, a pure function the tests walk. */
-      final step = tabStepForKey(e.logicalKey,
-          ctrl: ctrl, shift: shift, docCount: _docs.length);
-      if (step != null) {
-        _stepDoc(step);
-        return true;
-      }
-      if (ctrl &&
-          (e.logicalKey == LogicalKeyboardKey.pageUp ||
-              e.logicalKey == LogicalKeyboardKey.pageDown)) {
+      if (cmd == EditorCommand.nextTab || cmd == EditorCommand.prevTab) {
+        final step = tabStepForKey(e.logicalKey,
+            ctrl: hw.isControlPressed,
+            shift: hw.isShiftPressed,
+            meta: hw.isMetaPressed,
+            docCount: _docs.length);
         /* the keys of the tabs never fall through to the pages of
            the stage: one open document answers nothing */
+        if (step != null) _stepDoc(step);
+        return true;
+      }
+      /* the same guard, kept from the lot 428: a Ctrl+Shift+PageUp
+         carries the loose chord of the page walk, the strip of the
+         tabs answers nothing for it and the stage must not either */
+      if ((hw.isControlPressed || hw.isMetaPressed) &&
+          (cmd == EditorCommand.prevPage || cmd == EditorCommand.nextPage)) {
         return true;
       }
     }
     /* lot 424: the first Escape folds a ribbon that came for one
        visit, the gesture of Word, before it touches the stage */
-    if (!_signals.editingText.value &&
-        e.logicalKey == LogicalKeyboardKey.escape &&
+    if (!editing &&
+        cmd == EditorCommand.escape &&
         _signals.ribbonTransient.value) {
       _signals.ribbonOpen.value = false;
       _signals.ribbonTransient.value = false;
@@ -489,7 +543,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     }
     final d = _doc;
     if (d == null) return false;
-    if (e.logicalKey == LogicalKeyboardKey.escape) {
+    if (cmd == EditorCommand.escape) {
       if (_signals.editingText.value) {
         _signals.editingText.value = false;
         final i = d.marks.selected;
@@ -512,8 +566,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
        doctrine of the lot 299 clipboard: the tiles win over the
        mark of the stage ), the selected pages walk out, the
        selected mark drops alone when no tile is selected */
-    if (e.logicalKey == LogicalKeyboardKey.delete &&
-        !_signals.editingText.value) {
+    if (cmd == EditorCommand.deleteSelection && !editing) {
       if (_tilesSelected(d)) {
         _deleteSelectedPages();
         return true;
@@ -524,76 +577,43 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         return true;
       }
     }
-    /* lot 299: Ctrl+C, Ctrl+X and Ctrl+V. The tiles the rail
-       selected win over the mark of the stage, the paste answers
-       the kind the last copy froze. Lot 311 adds Ctrl+Z and
-       Ctrl+Y, lot 333 answers the Ctrl+Shift+Z of the other
-       hand. Lot 323 adds Ctrl+S and Ctrl+F: the save and
-       the search of the stage. */
-    if (!_signals.editingText.value &&
-        HardwareKeyboard.instance.isControlPressed) {
-      if (e.logicalKey == LogicalKeyboardKey.keyC) {
-        _copySelection();
-        return true;
-      }
-      if (e.logicalKey == LogicalKeyboardKey.keyX) {
-        _cutSelection();
-        return true;
-      }
-      if (e.logicalKey == LogicalKeyboardKey.keyV) {
-        _pasteSelection();
-        return true;
-      }
-      if (e.logicalKey == LogicalKeyboardKey.keyZ) {
-        /* lot 333: Ctrl+Shift+Z answers the redo as well, the
-           other hand of the keyboard rides too */
-        if (HardwareKeyboard.instance.isShiftPressed) {
-          redoMark();
-        } else {
-          undoMark();
-        }
-        return true;
-      }
-      if (e.logicalKey == LogicalKeyboardKey.keyY) {
-        redoMark();
-        return true;
-      }
-      if (e.logicalKey == LogicalKeyboardKey.keyS) {
-        unawaited(save());
-        return true;
-      }
-      if (e.logicalKey == LogicalKeyboardKey.keyF) {
-        toggleSearch();
-        return true;
-      }
-    }
     /* lot 323: the arrows and the page keys walk the pages, the
        plus and the minus answer the zoom of the buttons ( both
        hands answer ), everything sleeps while a text edits */
-    if (!_signals.editingText.value) {
-      if (e.logicalKey == LogicalKeyboardKey.arrowLeft ||
-          e.logicalKey == LogicalKeyboardKey.pageUp) {
+    if (!editing) {
+      if (cmd == EditorCommand.prevPage) {
         stepPage(-1);
         return true;
       }
-      if (e.logicalKey == LogicalKeyboardKey.arrowRight ||
-          e.logicalKey == LogicalKeyboardKey.pageDown) {
+      if (cmd == EditorCommand.nextPage) {
         stepPage(1);
         return true;
       }
-      if (e.logicalKey == LogicalKeyboardKey.equal ||
-          e.logicalKey == LogicalKeyboardKey.numpadAdd) {
+      if (cmd == EditorCommand.zoomIn) {
         zoomDelta(10);
         return true;
       }
-      if (e.logicalKey == LogicalKeyboardKey.minus ||
-          e.logicalKey == LogicalKeyboardKey.numpadSubtract) {
+      if (cmd == EditorCommand.zoomOut) {
         zoomDelta(-10);
         return true;
       }
     }
     return false;
   }
+
+  /// Lot 430: the commands the field of the search answers itself
+  /// while the caret sits in it, the gestures of a text field.
+  bool _findOwnsKey(EditorCommand cmd) =>
+      cmd == EditorCommand.copy ||
+      cmd == EditorCommand.cut ||
+      cmd == EditorCommand.paste ||
+      cmd == EditorCommand.undo ||
+      cmd == EditorCommand.redo ||
+      cmd == EditorCommand.deleteSelection ||
+      cmd == EditorCommand.prevPage ||
+      cmd == EditorCommand.nextPage ||
+      cmd == EditorCommand.zoomIn ||
+      cmd == EditorCommand.zoomOut;
 
   /* lot 299: the copy, the cut and the paste of the selection.
      The rail holds the tiles, the stage the mark: a selection of
@@ -666,6 +686,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _findFocus.removeListener(_onFindFocus);
+    _findFocus.dispose();
+    _findCtrl.dispose();
     _signals.dispose();
     _authorTimer?.cancel();
     _draftTimer?.cancel();
@@ -1766,12 +1789,81 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         label: kOpPageInsert);
   }
 
-  /* lot 290: the search bar overlays the stage, the outline lives
-     in the bookmarks panel of the rail, the history is the File
-     backstage with its recent documents. */
+  /* lot 290: the search of the document, the outline lives in the
+     bookmarks panel of the rail, the history is the File backstage
+     with its recent documents.
+     lot 430: the one door of the search is the box of the title bar.
+     The bandeau that opened under the strip of the tabs walked out
+     with the Ctrl+F of the old road: the command puts the caret in
+     the field of the bar and selects the query it already holds, so
+     a second Ctrl+F starts a new search on the same words. */
   @override
-  void toggleSearch() =>
-      _signals.searchOn.value = !_signals.searchOn.value;
+  void toggleSearch() {
+    _selectAllFind();
+    _findFocus.requestFocus();
+    _signals.searchOn.value = true;
+  }
+
+  /// Lot 430: the whole query of the search under the caret.
+  void _selectAllFind() {
+    if (_findCtrl.text.isEmpty) return;
+    _findCtrl.selection = TextSelection(
+        baseOffset: 0, extentOffset: _findCtrl.text.length);
+  }
+
+  /// Lot 430: the signal of the search follows the caret of the field.
+  void _onFindFocus() {
+    final on = _findFocus.hasFocus;
+    if (_signals.searchOn.value != on) _signals.searchOn.value = on;
+  }
+
+  /// Lot 430: one query of the field, the hits of the answer and the
+  /// stage on the first of them ( the words of a search of one
+  /// letter answer nothing, the walk of the worker would cost more
+  /// than it tells ).
+  Future<void> _findRun(String query) async {
+    final q = query.trim();
+    if (q.length < 2) {
+      if (_findHits.isNotEmpty || _findAt != 0) {
+        setState(() {
+          _findHits = const <SearchHit>[];
+          _findAt = 0;
+        });
+      }
+      return;
+    }
+    final hits = await _search(q);
+    /* the answer of a query the field left behind never lands */
+    if (!mounted || _findCtrl.text.trim() != q) return;
+    setState(() {
+      _findHits = hits;
+      _findAt = 0;
+    });
+    if (hits.isNotEmpty) goToPage(hits.first.page);
+  }
+
+  /// Lot 430: the walk of the hits, Enter walks on and Shift+Enter
+  /// back, the ring of the counts.
+  void _findStep(int delta) {
+    if (_findHits.isEmpty) {
+      unawaited(_findRun(_findCtrl.text));
+      return;
+    }
+    final n = _findHits.length;
+    final at = ((_findAt + delta) % n + n) % n;
+    setState(() => _findAt = at);
+    goToPage(_findHits[at].page);
+  }
+
+  /// Lot 430: Enter in the field of the search.
+  void _findSubmitted() {
+    final back = HardwareKeyboard.instance.isShiftPressed;
+    _findStep(back ? -1 : 1);
+  }
+
+  /// Lot 430: the tail of the box ("2/7"), empty without a hit.
+  String get _findTail =>
+      _findHits.isEmpty ? '' : '${_findAt + 1}/${_findHits.length}';
 
   @override
   void toggleOutline() {
@@ -2282,15 +2374,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     _syncFromDoc();
   }
 
-  /// The rank of a Ctrl+digit shortcut, 1..9, null for another key.
-  int? _docSlotOf(LogicalKeyboardKey key) {
-    final i = _docSlotKeys.indexOf(key);
-    if (i >= 0) return i + 1;
-    final j = _docPadSlotKeys.indexOf(key);
-    if (j >= 0) return j + 1;
-    return null;
-  }
-
   /* lot 328: after a lifecycle walk ( an open, a close, a page
      operation, a tab switch ) the signals read the stores again,
      the zones and the screen stay honest with one another */
@@ -2528,6 +2611,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         /* lot 425: the chevrons of the history of the title bar */
         onUndoSteps: undoSteps,
         onRedoSteps: redoSteps,
+        /* lot 430: the search of the document, the box of the title
+           bar is its ONE door ( Ctrl+F lands in the field ) */
+        findController: _findCtrl,
+        findFocus: _findFocus,
+        findTail: _findTail,
+        onFindChanged: (q) => unawaited(_findRun(q)),
+        onFindSubmitted: _findSubmitted,
         thumbOf: _doc == null ? null : _thumbOf,
         pageSizeOf: _doc == null ? null : _pageSizeOf,
         /* lot 326: the rail selects spans, copies a dragged tile
@@ -2576,7 +2666,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         s.page,
         s.marks,
         s.editingText,
-        s.searchOn,
         s.tool,
       ]),
       builder: (context, _) => Stack(children: [
@@ -2602,19 +2691,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
             pageSizeOf: _doc == null ? null : _pageSizeOf,
           ),
         ),
-        if (s.searchOn.value)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SearchPanel(
-              dark: dark,
-              translator: widget.translator,
-              onSearch: _search,
-              onGo: goToPage,
-              onClose: toggleSearch,
-            ),
-          ),
       ]),
     );
   }

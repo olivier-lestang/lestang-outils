@@ -20,6 +20,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/pdf_editor/model/editor_shortcuts.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
@@ -42,16 +43,23 @@ const double kDocTabHeight = kDocTabsHeight - 1;
 /// a tab ). Null answers a key that walks
 /// nothing: a plain PageUp still walks the PAGES of the stage, and
 /// a single open document has nowhere to go.
+/// Lot 430: the chords themselves live in editor_shortcuts.dart, the
+/// one table of the keyboard of the editor. This function keeps its
+/// name and its signature for the strip and for the tests, it only
+/// reads the table now: a remap of Ctrl+Tab reaches the strip without
+/// a second edit.
 int? tabStepForKey(
   LogicalKeyboardKey key, {
   required bool ctrl,
   required bool shift,
+  bool meta = false,
   required int docCount,
 }) {
   if (docCount < 2) return null;
-  if (ctrl && key == LogicalKeyboardKey.tab) return shift ? -1 : 1;
-  if (ctrl && !shift && key == LogicalKeyboardKey.pageUp) return -1;
-  if (ctrl && !shift && key == LogicalKeyboardKey.pageDown) return 1;
+  final command = commandOf(key,
+      ctrl: ctrl, shift: shift, alt: false, meta: meta, isMac: editorIsMac);
+  if (command == EditorCommand.nextTab) return 1;
+  if (command == EditorCommand.prevTab) return -1;
   return null;
 }
 

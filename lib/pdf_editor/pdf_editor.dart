@@ -21,4 +21,3 @@ export 'model/comment_threads.dart';
 export 'model/pages_store.dart';
 export 'io/export_tasks.dart';
 export 'ui/rail/bookmarks_panel.dart';
-export 'ui/viewer/search_panel.dart';

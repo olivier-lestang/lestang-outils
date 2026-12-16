@@ -29,6 +29,7 @@ import '../ribbon/pdf_ribbon.dart';
 import '../ribbon/ribbon_model.dart';
 import '../statusbar/pdf_statusbar.dart';
 import '../titlebar/pdf_titlebar.dart';
+import 'stage_shadow.dart';
 
 /// The whole editor window, backstage included.
 class PdfEditorShell extends StatelessWidget {
@@ -64,6 +65,11 @@ class PdfEditorShell extends StatelessWidget {
     this.backstage,
     this.onUndoSteps,
     this.onRedoSteps,
+    this.findController,
+    this.findFocus,
+    this.findTail = '',
+    this.onFindChanged,
+    this.onFindSubmitted,
   });
 
   final Translator translator;
@@ -132,6 +138,15 @@ class PdfEditorShell extends StatelessWidget {
   final ValueChanged<int>? onUndoSteps;
   final ValueChanged<int>? onRedoSteps;
 
+  /// Lot 430: the search of the document lives in the box of the
+  /// title bar, the screen lends its pair of the field, the rank of
+  /// the hit the stage shows and the two walks of the query.
+  final TextEditingController? findController;
+  final FocusNode? findFocus;
+  final String findTail;
+  final ValueChanged<String>? onFindChanged;
+  final VoidCallback? onFindSubmitted;
+
   @override
   Widget build(BuildContext context) {
     final s = signals;
@@ -158,6 +173,12 @@ class PdfEditorShell extends StatelessWidget {
         redoLabels: s.marks.value.redoLabels,
         onUndoSteps: onUndoSteps,
         onRedoSteps: onRedoSteps,
+        /* lot 430: the field of the search of the document */
+        findController: findController,
+        findFocus: findFocus,
+        findTail: findTail,
+        onFindChanged: onFindChanged,
+        onFindSubmitted: onFindSubmitted,
       );
     });
     final body = Column(children: [
@@ -220,7 +241,28 @@ class PdfEditorShell extends StatelessWidget {
       Expanded(
         child: Row(children: [
           _railZone(),
-          Expanded(child: viewer),
+          /* lot 436: the stage reads the two shadows of the chrome, in
+             the column of the pages only: the rail keeps its own edge,
+             Olivier asked for the bands to stop at the rail, so the
+             Stack sits INSIDE the Expanded of the viewer, never around
+             the Row. */
+          Expanded(
+            child: Stack(children: [
+              Positioned.fill(child: viewer),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: StageShadow(top: true, dark: dark),
+              ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: StageShadow(top: false, dark: dark),
+              ),
+            ]),
+          ),
         ]),
       ),
       _zone([s.zoom, s.page, s.layout, s.marks, s.selection, s.railOn],

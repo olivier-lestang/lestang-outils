@@ -62,6 +62,11 @@ class PdfTitleBar extends StatelessWidget {
     this.redoLabels = const [],
     this.onUndoSteps,
     this.onRedoSteps,
+    this.findController,
+    this.findFocus,
+    this.findTail = '',
+    this.onFindChanged,
+    this.onFindSubmitted,
   });
 
   final Translator translator;
@@ -91,6 +96,17 @@ class PdfTitleBar extends StatelessWidget {
   final ValueChanged<int>? onUndoSteps;
   final ValueChanged<int>? onRedoSteps;
 
+  /// Lot 430: the search of the document. The box of the bar is its
+  /// ONE door now ( the bandeau of the stage walked out ): the
+  /// screen lends its pair of the field, the rank of the hit
+  /// ( "2/7" ) and the two walks of the query, null when the bar
+  /// only shows the field ( the previews, the tests ).
+  final TextEditingController? findController;
+  final FocusNode? findFocus;
+  final String findTail;
+  final ValueChanged<String>? onFindChanged;
+  final VoidCallback? onFindSubmitted;
+
   @override
   Widget build(BuildContext context) {
     final p = editorPalette(dark);
@@ -104,7 +120,13 @@ class PdfTitleBar extends StatelessWidget {
          paints on the nearest Material, the opaque Container of
          the old road sat ON it and the feedback never showed */
       child: Material(
-        color: p.chrome,
+        /* lot 436: the bar of the title now reads the same tone as the
+           strip of the ribbon tabs ( p.strip ), Olivier read the two
+           bands as one block of chrome above the ribbon and asked for
+           the title bar to answer the colour of the tab strip. The
+           document tabs below keep their own tone, they have to read
+           as the sheet, not as the chrome. */
+        color: p.strip,
         child: Row(children: [
           /* lot 425: the logo alone, the name of the app left the
              bar ( the window title and the help carry it ) */
@@ -139,7 +161,16 @@ class PdfTitleBar extends StatelessWidget {
              frame of the search box asks ( DocNameBadge ) */
           Expanded(child: DocNameBadge(translator: t, palette: p, state: s)),
           TitleBarSeat(
-            child: TitleSearchBox(translator: t, palette: p, actions: a),
+            child: TitleSearchBox(
+              translator: t,
+              palette: p,
+              actions: a,
+              controller: findController,
+              focusNode: findFocus,
+              tail: findTail,
+              onChanged: onFindChanged,
+              onSubmitted: onFindSubmitted,
+            ),
           ),
           const SizedBox(width: 8),
           TitleBarSeat(

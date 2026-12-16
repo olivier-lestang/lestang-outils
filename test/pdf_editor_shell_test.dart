@@ -15,7 +15,9 @@ import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/side_rail.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/thumbnails_panel.dart';
 import 'package:lestang_outils/pdf_editor/ui/shell/pdf_editor_shell.dart';
+import 'package:lestang_outils/pdf_editor/ui/shell/stage_shadow.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/pdf_viewer.dart';
+import 'package:lestang_outils/shared/palette_editor.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];
@@ -251,7 +253,11 @@ void main() {
         findsOneWidget);
     /* the status bar reads Page 1 sur 3 through the glossary */
     expect(find.textContaining('sur 3'), findsOneWidget);
-    /* the continuous viewer lists the three pages */
+    /* the continuous viewer lists the three pages, the ribbon of
+       100 px leaves the stage the room of the three of them ( a
+       group of the ribbon that asked the whole width of the strip
+       wrapped the strip on four rows and pushed the third page
+       out of the lazy list, the trap of lot 436 ) */
     expect(find.byKey(const ValueKey('p1')), findsOneWidget);
     expect(find.byKey(const ValueKey('p3')), findsOneWidget);
     /* the rail lists three thumbnails ( the page field of the
@@ -430,5 +436,68 @@ void main() {
     expect(
         tester.widget<PdfRibbon>(find.byType(PdfRibbon)).state.zoomPercent,
         100);
+  });
+
+  /* lot 436: the stage wears the two shadows of the chrome, and both
+     stop at the rail, the title bar takes the tone of the tab strip */
+  testWidgets('the stage sits between two shadows, the rail outside',
+      (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    await _wide(tester);
+    final s = _state(hasDoc: true);
+    final sig = EditorSignals();
+    const stageKey = ValueKey('stage');
+
+    await tester.pumpWidget(_host(PdfEditorShell(
+      translator: tr,
+      dark: false,
+      state: s,
+      signals: sig,
+      actions: a,
+      onSelectRibbonTab: (_) {},
+      onOpenFile: () {},
+      backstageOpen: false,
+      docs: const [DocTabData('/tmp/contrat.pdf', 'contrat.pdf')],
+      activeDoc: 0,
+      onSelectDoc: (_) {},
+      onCloseDoc: (_) {},
+      onAddDoc: () {},
+      onSelectPanel: (_) {},
+      onToggleRail: a.toggleRail,
+      viewer: const ColoredBox(key: stageKey, color: Colors.grey),
+      onDragWindow: null,
+    )));
+    await tester.pump();
+
+    final bands = find.byType(StageShadow);
+    expect(bands, findsNWidgets(2));
+    expect(tester.widget<StageShadow>(bands.at(0)).top, isTrue);
+    expect(tester.widget<StageShadow>(bands.at(1)).top, isFalse);
+    final stage = tester.getRect(find.byKey(stageKey));
+    final under = tester.getRect(bands.at(0));
+    final above = tester.getRect(bands.at(1));
+    /* the band of the tabs hugs the top of the stage, the band of the
+       status bar hugs its bottom */
+    expect((under.top - stage.top).abs(), lessThan(0.5));
+    expect((above.bottom - stage.bottom).abs(), lessThan(0.5));
+    expect(under.height, kStageShadowHeight);
+    /* the bands cover the page area alone: they start and stop on the
+       very edges of the stage, never over the rail */
+    expect(under.left, closeTo(stage.left, 0.5));
+    expect(under.right, closeTo(stage.right, 0.5));
+    expect(above.left, closeTo(stage.left, 0.5));
+    expect(above.right, closeTo(stage.right, 0.5));
+    /* a band never steals a click of the pages */
+    expect(
+        find.descendant(
+            of: bands.at(0), matching: find.byType(IgnorePointer)),
+        findsOneWidget);
+    /* the bar of the title reads the tone of the strip of the tabs */
+    final bar = tester.widget<Material>(find
+        .descendant(
+            of: find.byType(PdfTitleBar), matching: find.byType(Material))
+        .first);
+    expect(bar.color, editorPalette(false).strip);
   });
 }

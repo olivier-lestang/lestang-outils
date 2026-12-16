@@ -1,17 +1,31 @@
 /* Lot 327: the shared numeric field of the status bar, the
-   gabarit the page and the zoom clusters read: a fixed 38 px box
-   ( the lot 295 geometry ), digits only, centered words, the
-   typed number applies on Enter and on the blur, Escape leaves
-   with the value of the state and never asks the screen
-   anything.
+   gabarit the page and the zoom clusters read: a fixed box,
+   digits only, centered words, the typed number applies on Enter
+   and on the blur, Escape leaves with the value of the state and
+   never asks the screen anything.
+   Lot 430: the box measures 28 px ( Olivier asked the frame of the
+   mockup back, the bar keeps its 45 ), the frame is CENTRED in the
+   bar and the digits are centred in the frame, horizontally and
+   vertically, by construction ( see the build ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
-/// The height of every field of the status bar ( lot 295 ).
-const double kStatusFieldH = 38.0;
+/// The height of every field of the status bar. Lot 295 read 38,
+/// lot 430 brings it to 28: the frame of the mockup ( the fields of
+/// the status bar of Edge and of Acrobat ), the bar of 45 keeps the
+/// field on its middle.
+const double kStatusFieldH = 28.0;
+
+/// Lot 436: the caret of the numeric fields, its width and its height.
+/// The fields of the bar read their caret the way the box of the search
+/// does: an explicit height, never the line of a strut that an empty
+/// text leaves at zero.
+const double kStatusCaret = 14;
+const double kStatusCaretWidth = 1.4;
 
 /// The numeric input field of the status bar.
 class StatusNumberField extends StatefulWidget {
@@ -178,7 +192,14 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
        of the field stays light in both themes, so the digits walk
        the black ink of the charte: the light words of the dark
        chrome would vanish on it. */
-    final style = statusText(p).copyWith(color: kBlack900);
+    /* lot 436: the digits read the size of the mockup ( 11.5 px, the
+       .pgval and the .zoomval of the charte ) in semibold, and they
+       carry kInkCenteredHeight: the line box is tall enough for the
+       caps to land on the middle of the frame, the descender space of
+       the font stays under the baseline and pushes nothing ( a line of
+       the whole em box read one pixel low, Olivier counted it ) */
+    final digits = ts(kFsCaption, weight: FontWeight.w600, color: kBlack900)
+        .copyWith(height: kInkCenteredHeight);
     /* lot 366: the frame and the centering split their jobs. The
        shell draws the border, the box and its center; the field
        inside keeps a collapsed input ( one line, no padding, no
@@ -200,35 +221,51 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
     return Container(
       width: widget.width,
       height: kStatusFieldH,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: kGray100,
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: _focused ? p.accent : kGray400),
       ),
-      child: SizedBox(
-        width: widget.width - 2,
-        child: TextField(
-          controller: _controller,
-          focusNode: _focus,
-          textAlign: TextAlign.center,
-          textAlignVertical: TextAlignVertical.center,
-          style: style,
-          /* the strut pins the line of the editable to the very
-             metrics of the words beside it: the digits read the
-             same baseline as the labels of the bar, whatever the
-             font of the platform does with the leading */
-          strutStyle: StrutStyle.fromTextStyle(style,
-              forceStrutHeight: true),
-          /* a collapsed input owns no padding and no decorator: the
-             shell above owns the geometry. Lot 366: border none keeps
-             the InputDecorator from drawing its underline under the
-             digits ( it covers the enabled and the focused states ) */
-          decoration: const InputDecoration(
-              isCollapsed: true, border: InputBorder.none),
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          onSubmitted: (_) => _focus.unfocus(),
+      /* lot 430: the frame is centred in the bar by the Row of the
+         status bar, the field is centred in the frame by this Center,
+         the digits are centred in the field by textAlign. Each seat
+         answers ONE question, so no padding of a decoration can push
+         the words off the middle again ( Olivier saw them left of
+         their frame, then riding high ). */
+      child: Center(
+        child: SizedBox(
+          width: widget.width - 2,
+          child: TextField(
+            controller: _controller,
+            focusNode: _focus,
+            textAlign: TextAlign.center,
+            textAlignVertical: TextAlignVertical.center,
+            /* Lot 436: the digits walk the box of their INK alone. The
+               strut of the old road forced a line of the whole font
+               ( ascent, leading, descent ): the box of the field was
+               taller than the digits and its centre sat above their
+               ink, so the numbers read high in their frame however the
+               seats above centred it ( Olivier counted the same defect
+               three times ). The style carries kInkCenteredHeight now
+               ( see the digits above ) and the behaviour stays the
+               DEFAULT one, the flags that drop the first ascent would
+               undo the arithmetic: the box of the line IS the box that
+               puts the caps on the middle, and textAlign does the same
+               work on the horizontal axis. */
+            style: digits,
+            cursorColor: kBlack900,
+            cursorWidth: kStatusCaretWidth,
+            cursorHeight: kStatusCaret,
+            /* a collapsed input owns no padding and no decorator: the
+               shell above owns the geometry. Lot 366: border none keeps
+               the InputDecorator from drawing its underline under the
+               digits ( it covers the enabled and the focused states ) */
+            decoration: const InputDecoration(
+                isCollapsed: true, border: InputBorder.none),
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onSubmitted: (_) => _focus.unfocus(),
+          ),
         ),
       ),
     );

@@ -166,7 +166,8 @@ void main() {
     expect(tester.getCenter(find.byType(EditableText)).dx, closeTo(box.dx, 0.01));
     expect(tester.widget<TextField>(find.byType(TextField)).textAlign,
         TextAlign.center);
-    expect(kStatusFieldH, 38);
+    /* lot 430: the frame of the status bar reads 28 px now */
+    expect(kStatusFieldH, 28);
   });
 
   /* ------------------------------------------------ the search box */
