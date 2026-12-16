@@ -84,6 +84,7 @@ class EditorSignals {
     bool editingText = false,
     PdfRibbonTab tab = PdfRibbonTab.home,
     bool ribbonOpen = true,
+    bool ribbonTransient = false,
     EditorMarks marks = const EditorMarks(),
     EditorSelection selection = const EditorSelection(),
   })  : zoom = ValueNotifier<double>(zoom),
@@ -96,6 +97,7 @@ class EditorSignals {
         editingText = ValueNotifier<bool>(editingText),
         tab = ValueNotifier<PdfRibbonTab>(tab),
         ribbonOpen = ValueNotifier<bool>(ribbonOpen),
+        ribbonTransient = ValueNotifier<bool>(ribbonTransient),
         marks = ValueNotifier<EditorMarks>(marks),
         selection = ValueNotifier<EditorSelection>(selection);
 
@@ -131,6 +133,12 @@ class EditorSignals {
   /// Deplier button and the double click unfold it ).
   final ValueNotifier<bool> ribbonOpen;
 
+  /// Lot 424: the strip showed on a SINGLE click of a tab, and it
+  /// walks back down at the next click, the gesture of Word: the
+  /// tab opens the ribbon for one visit, the Deplier button and
+  /// the double click pin it.
+  final ValueNotifier<bool> ribbonTransient;
+
   /// The digest of the marks store.
   final ValueNotifier<EditorMarks> marks;
 
@@ -150,6 +158,7 @@ class EditorSignals {
     editingText.dispose();
     tab.dispose();
     ribbonOpen.dispose();
+    ribbonTransient.dispose();
     marks.dispose();
     selection.dispose();
   }
