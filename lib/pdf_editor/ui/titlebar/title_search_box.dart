@@ -211,7 +211,13 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
                             border: InputBorder.none,
                           ),
                           onChanged: widget.onChanged,
-                          onSubmitted: (_) => widget.onSubmitted?.call(),
+                          /* lot 430: Enter walks the hits ( Shift walks
+                             back, the screen reads the modifier ); a
+                             box that stands alone keeps the gesture of
+                             the old road and opens the search */
+                          onSubmitted: (_) => (widget.onSubmitted ??
+                                  widget.actions.toggleSearch)
+                              .call(),
                         ),
                       ),
                     ),
