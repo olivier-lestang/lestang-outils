@@ -60,9 +60,9 @@ void main() {
     expect(field.style?.height, kInkCenteredHeight);
     expect(field.strutStyle?.height, kInkCenteredHeight);
     expect(field.strutStyle?.forceStrutHeight, isTrue);
-    /* the user taps the box, the caret wakes */
-    await tester.tapAt(
-        tester.getTopLeft(find.byType(TextField)) + const Offset(3, 12));
+    /* the user taps the box itself ( the line is 11.8 px tall,
+       a blind offset rides under it ), the caret wakes */
+    await tester.tap(find.byType(TextField));
     await tester.pump();
     expect(focus.hasFocus, isTrue);
     final wordsBefore = tester.element(find.byType(EditableText));
