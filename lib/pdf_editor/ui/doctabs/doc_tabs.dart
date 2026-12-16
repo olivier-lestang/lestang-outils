@@ -106,7 +106,7 @@ class _DocTabsState extends State<DocTabs> {
          stand on */
       decoration: BoxDecoration(
         color: p.strip,
-        border: Border(bottom: BorderSide(color: kGray500)),
+        border: const Border(bottom: BorderSide(color: kGray500)),
       ),
       padding: const EdgeInsets.only(left: 6, right: 6),
       child: Row(
@@ -277,10 +277,12 @@ class _DocTabState extends State<_DocTab> {
 /// BoxDecoration cannot walk with a borderRadius, Flutter asserts
 /// on that mix, so the path draws the three sides alone.
 class _TabFramePainter extends CustomPainter {
-  const _TabFramePainter({required this.color, this.radius = 6});
+  const _TabFramePainter({required this.color});
 
   final Color color;
-  final double radius;
+
+  /// The radius of the two top corners of a tab ( the mockup: 6 ).
+  static const double radius = 6;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -305,8 +307,7 @@ class _TabFramePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TabFramePainter old) =>
-      old.color != color || old.radius != radius;
+  bool shouldRepaint(_TabFramePainter old) => old.color != color;
 }
 /// lot 415: the scrolling seat of the tab strip. The wheel of a mouse
 /// has no horizontal axis, so its vertical delta walks the strip ( the

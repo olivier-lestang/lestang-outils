@@ -118,16 +118,12 @@ class _ZoomField extends StatefulWidget {
     required this.palette,
     required this.actions,
     required this.zoomPercent,
-    this.dark = false,
   });
 
   final Translator translator;
   final Palette palette;
   final PdfEditorActions actions;
   final double zoomPercent;
-
-  /// Lot 423: the dark chrome, the slider reads its own track.
-  final bool dark;
 
   @override
   State<_ZoomField> createState() => _ZoomFieldState();
