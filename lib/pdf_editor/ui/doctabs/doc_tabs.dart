@@ -277,14 +277,21 @@ class _DocTabState extends State<_DocTab> {
                        seats of the browsers and of Excel. The old road
                        centred a shrinking row, so a short name read in
                        the middle of the tab and the cross walked with
-                       it. */
-                    child: Row(children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
+                       it. The row keeps its MIN size ( a Row that fills
+                       would hand every tab the 220 px of its cap, the
+                       name of a short document floating in the middle )
+                       and the name is a LOOSE flex: it takes its own
+                       width, up to the room the cross and the badge
+                       leave. */
+                    child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                      Flexible(
+                        fit: FlexFit.loose,
+                        child:
                           /* lot 425: the shared module of the long
                              names, the same one the title bar uses */
-                          child: LayoutBuilder(
+                          LayoutBuilder(
                             builder: (ctx, c) => FitText(
                               text: d.name,
                               maxWidth: c.maxWidth,
@@ -303,7 +310,6 @@ class _DocTabState extends State<_DocTab> {
                                   fontSize: 11, color: p.ink),
                             ),
                           ),
-                        ),
                       ),
                       if (d.modified) ...[
                         const SizedBox(width: 5),

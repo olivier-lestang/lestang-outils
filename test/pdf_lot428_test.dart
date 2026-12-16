@@ -161,9 +161,11 @@ void main() {
     /* the cross hugs the RIGHT edge, its own two pixels of padding
        and the eight of the seat keep it off the frame */
     expect(tab.right - cross.right, closeTo(10, 2));
-    /* the two seats are far apart: the name never walks with the
-       cross, the old centred row moved both */
-    expect(cross.left - label.right, greaterThan(20));
+    /* the order of the two seats: the name first, the cross last.
+       The tab hugs its content ( the cap of 220 px never stretches a
+       short name into the middle ) */
+    expect(label.left, lessThan(cross.left));
+    expect(tab.width, lessThanOrEqualTo(220));
   });
 
   testWidgets('every tab wears the same style, the black of the charte',
