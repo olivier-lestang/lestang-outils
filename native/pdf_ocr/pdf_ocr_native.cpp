@@ -25,6 +25,12 @@ const double kDetThreshold = 0.2;
 const double kDetBoxThreshold = 0.45;
 const double kDetUnclipRatio = 1.4;
 const int kDetMinSide = 3;
+/* lot 444: the ceiling of the components of one map, the
+   max_candidates of the det yml. A photo of a page at 300 dpi
+   answers a few hundred components, the speckle of a cheap scan a
+   few thousand: the walk stops on the 3000th, the way the reference
+   cuts its contour list. */
+const int kDetMaxCandidates = 3000;
 /* lot 424: the tiles of the detector. A 300 dpi A4 lands on it
    2480 by 3507 pixels and pdfo_prep_det shrinks the longer side
    under kDetMaxSide, so the model read the page at 134 dpi: the
@@ -217,17 +223,20 @@ void normalizeRecPixel(double r, double g, double b,
   out[2 * plane + i] = (float)(r / 127.5 - 1.0);
 }
 
-/* Expands the box by unclipRatio * area / perimeter, the
-   rectangle walk of the Vatti offset, clamped to the map. */
+/* Expands the box by unclipRatio * area / perimeter, the rectangle
+   walk of the Vatti offset, clamped to the map ( lot 444: the
+   distance d of the reference, ON EACH SIDE, where the lot 402
+   grew the box by half of it and the 40 % of its own crop paid the
+   rest ). */
 PdfoBox unclipBox(const PdfoBox& b, int mapW, int mapH) {
   const double area = (double)b.w * b.h;
   const double perimeter = 2.0 * (b.w + b.h);
   if (perimeter <= 0.0) return b;
   const double d = area * kDetUnclipRatio / perimeter;
-  const int x = clampInt((int)std::floor(b.x - d / 2), 0, mapW - 1);
-  const int y = clampInt((int)std::floor(b.y - d / 2), 0, mapH - 1);
-  const int x2 = clampInt((int)std::ceil(b.x + b.w + d / 2), 1, mapW);
-  const int y2 = clampInt((int)std::ceil(b.y + b.h + d / 2), 1, mapH);
+  const int x = clampInt((int)std::floor(b.x - d), 0, mapW - 1);
+  const int y = clampInt((int)std::floor(b.y - d), 0, mapH - 1);
+  const int x2 = clampInt((int)std::ceil(b.x + b.w + d), 1, mapW);
+  const int y2 = clampInt((int)std::ceil(b.y + b.h + d), 1, mapH);
   PdfoBox out;
   out.x = x;
   out.y = y;
@@ -371,15 +380,15 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
   std::vector<PdfoBox> boxes;
   std::vector<int> stack;
   for (int y0 = 0; y0 < mh; y0++) {
+    if ((int)boxes.size() >= kDetMaxCandidates) break;
     for (int x0 = 0; x0 < mw; x0++) {
       const int s0 = y0 * mw + x0;
       if (seen[s0] || map[s0] < kDetThreshold) continue;
+      if ((int)boxes.size() >= kDetMaxCandidates) break;
       stack.clear();
       stack.push_back(s0);
       seen[s0] = 1;
       int minX = x0, maxX = x0, minY = y0, maxY = y0;
-      double count = 0.0;
-      double sum = 0.0;
       while (!stack.empty()) {
         const int s = stack.back();
         stack.pop_back();
@@ -389,29 +398,42 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
-        count += 1.0;
-        sum += map[s];
-        if (x > 0 && !seen[s - 1] && map[s - 1] >= kDetThreshold) {
-          seen[s - 1] = 1;
-          stack.push_back(s - 1);
-        }
-        if (x < mw - 1 && !seen[s + 1] && map[s + 1] >= kDetThreshold) {
-          seen[s + 1] = 1;
-          stack.push_back(s + 1);
-        }
-        if (y > 0 && !seen[s - mw] && map[s - mw] >= kDetThreshold) {
-          seen[s - mw] = 1;
-          stack.push_back(s - mw);
-        }
-        if (y < mh - 1 && !seen[s + mw] && map[s + mw] >= kDetThreshold) {
-          seen[s + mw] = 1;
-          stack.push_back(s + mw);
+        /* lot 444: the EIGHT neighbours of the pixel, the
+           connectivity of the findContours of OpenCV that the
+           reference walks. Four never join two stems that touch on
+           a corner and the thin glyph of a small size then falls
+           under kDetMinSide, so the box of a whole word never
+           appears. */
+        for (int dy = -1; dy <= 1; dy++) {
+          const int ny = y + dy;
+          if (ny < 0 || ny >= mh) continue;
+          for (int dx = -1; dx <= 1; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            const int nx = x + dx;
+            if (nx < 0 || nx >= mw) continue;
+            const int ns = ny * mw + nx;
+            if (seen[ns] || map[ns] < kDetThreshold) continue;
+            seen[ns] = 1;
+            stack.push_back(ns);
+          }
         }
       }
       const int bw = maxX - minX + 1;
       const int bh = maxY - minY + 1;
       if (bw < kDetMinSide || bh < kDetMinSide) continue;
-      const double score = sum / count;
+      /* lot 444: the score of the box, the box_score_fast of the
+         reference: the mean of the map over the RECTANGLE of the
+         component, never over the pixels it covers. A scribble or
+         a border touches a tenth of its rectangle, the mean falls
+         under kDetBoxThreshold and the box drops, where the mean
+         over the pixels of a component always read 0.9 whatever
+         the shape of the ink. */
+      double boxSum = 0.0;
+      for (int y = minY; y <= maxY; y++) {
+        const float* row = map + (size_t)y * mw;
+        for (int x = minX; x <= maxX; x++) boxSum += row[x];
+      }
+      const double score = boxSum / ((double)bw * (double)bh);
       if (score < kDetBoxThreshold) continue;
       PdfoBox raw;
       raw.x = minX;
