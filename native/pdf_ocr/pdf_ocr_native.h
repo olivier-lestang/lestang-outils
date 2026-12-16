@@ -100,7 +100,7 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
    into chunks bounded by the width of a frame of the head ( lot
    442: the natural width of the line, so one segment per printed
    line and per cell of a table ). The segments answer their rect
-   in the coordinates of the image, the rows of their own line for
+   in the coordinates of the image, the rows of their own line for a
    crop the detector merged over two ( lot 427 ), the full height of
    the crop for a single line. A gap twice the height of the line
    separates two COLUMNS: every cell of a table row answers its own
