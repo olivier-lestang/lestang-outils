@@ -317,20 +317,21 @@ class _DocTabState extends State<_DocTab> {
 /// bottom edge of the tab and ends on the other one, so the frame
 /// and the tab share their four edges.
 class _TabFramePainter extends CustomPainter {
-  const _TabFramePainter({required this.color, this.width = 1});
+  const _TabFramePainter({required this.color});
 
   final Color color;
 
-  /// The stroke of the frame: 1 px on the grey tabs, 2 px on the
-  /// accent of the active one.
-  final double width;
+  /// The stroke of the frame: 1 px, the same grey for every tab
+  /// since lot 425 ( the active one is told by its seat and its
+  /// weight, never by a second colour ).
+  static const double width = 1;
 
   /// The radius of the two top corners of a tab ( the mockup: 6 ).
   static const double radius = 6;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final half = width / 2;
+    const half = width / 2;
     const r = radius;
     final w = size.width - half;
     final h = size.height;
@@ -351,8 +352,7 @@ class _TabFramePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TabFramePainter old) =>
-      old.color != color || old.width != width;
+  bool shouldRepaint(_TabFramePainter old) => old.color != color;
 }
 
 /// lot 415: the scrolling seat of the tab strip. The wheel of a mouse
