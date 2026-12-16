@@ -19,6 +19,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
+import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 import 'comment_row.dart';
@@ -223,6 +224,7 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
   }
 
   Widget _searchField(Palette p, Translator t) {
+    final showHint = _query.text.isEmpty;
     return Container(
       height: 24,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -235,23 +237,45 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
         Icon(Icons.search, size: 11, color: p.muted),
         const SizedBox(width: 5),
         Expanded(
-          child: Center(
-            child: TextField(
-              controller: _query,
-              onChanged: (_) => setState(() {}),
-              style: TextStyle(
-                  fontSize: 10.5,
-                  height: 15 / 10.5,
-                  color: threadInk(widget.dark, p)),
-              decoration: InputDecoration(
-                isDense: true,
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: t('pdf-v2-comments-search'),
-                hintStyle: TextStyle(fontSize: 10.5, color: p.muted),
+          /* lot 430: the invite of the field walks the shared module
+             of the long labels ( FitText ) on a pinned line box, so it
+             is centred in the frame by construction and it narrows its
+             words instead of overflowing a narrow rail. The invite lost
+             its three dots: a text the user did not type does not trail
+             off, it NAMES the field. */
+          child: Stack(children: [
+            if (showHint)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: LayoutBuilder(
+                      builder: (ctx, c) => FitText(
+                        text: t('pdf-v2-comments-search'),
+                        style: TextStyle(fontSize: 10.5, color: p.muted),
+                        maxWidth: c.maxWidth,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Center(
+              child: TextField(
+                controller: _query,
+                onChanged: (_) => setState(() {}),
+                style: TextStyle(
+                    fontSize: 10.5,
+                    height: 15 / 10.5,
+                    color: threadInk(widget.dark, p)),
+                strutStyle: const StrutStyle(
+                    fontSize: 10.5, height: 15 / 10.5, forceStrutHeight: true),
+                decoration: const InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                ),
               ),
             ),
-          ),
+          ]),
         ),
       ]),
     );
@@ -484,15 +508,41 @@ class _CommentsPanelState extends State<CommentsPanel> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-        child: TextField(
-          controller: _query,
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: t('pdf-v2-comments-search'),
-            prefixIcon: Icon(Icons.search, size: 15, color: p.muted),
+        /* lot 430: the same invite as the threads panel, the shared
+           module and no three dots */
+        child: Row(children: [
+          Icon(Icons.search, size: 15, color: p.muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Stack(children: [
+              if (_query.text.isEmpty)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: LayoutBuilder(
+                        builder: (ctx, c) => FitText(
+                          text: t('pdf-v2-comments-search'),
+                          style: TextStyle(fontSize: 12, color: p.muted),
+                          maxWidth: c.maxWidth,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Center(
+                child: TextField(
+                  controller: _query,
+                  decoration: const InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ]),
           ),
-          onChanged: (_) => setState(() {}),
-        ),
+        ]),
       ),
       Expanded(
         child: rows.isEmpty

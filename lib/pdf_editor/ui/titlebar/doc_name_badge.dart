@@ -42,37 +42,46 @@ class DocNameBadge extends StatelessWidget {
     if (name == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(left: 10, right: kDocNameGap),
-      child: Row(children: [
-        /* lot 425: the text folds before the badge, never after it */
-        Expanded(
-          child: LayoutBuilder(
-            builder: (ctx, c) => Align(
-              alignment: Alignment.centerLeft,
-              child: FitText(
+      child: Row(
+        /* lot 430: the cluster HUGS its words. The Expanded of the old
+           road handed the whole bar to the name and pushed the badge to
+           the far right of that seat, so the badge sat at a fixed place
+           in front of the search box whatever the length of the name
+           ( Olivier asked it to follow the name ). The name is a LOOSE
+           flex now: it takes its own width, up to the room the badge
+           leaves, and the badge rides right AFTER it. */
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          /* lot 425: the text folds before the badge, never after it */
+          Flexible(
+            fit: FlexFit.loose,
+            child: LayoutBuilder(
+              builder: (ctx, c) => FitText(
                 text: name,
                 style: ts(kFsBody, color: palette.text2),
                 maxWidth: c.maxWidth,
               ),
             ),
           ),
-        ),
-        if (state.modified) ...[
-          const SizedBox(width: 6),
-          Tooltip(
-            message: translator('pdf-tb-modified-tip'),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: palette.accentSoft,
-                borderRadius: BorderRadius.circular(4),
+          if (state.modified) ...[
+            const SizedBox(width: 6),
+            Tooltip(
+              message: translator('pdf-tb-modified-tip'),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: palette.accentSoft,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(translator('pdf-tb-modified'),
+                    style: ts(kFsMicro,
+                        weight: FontWeight.w600, color: palette.accent)),
               ),
-              child: Text(translator('pdf-tb-modified'),
-                  style: ts(kFsMicro,
-                      weight: FontWeight.w600, color: palette.accent)),
             ),
-          ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }

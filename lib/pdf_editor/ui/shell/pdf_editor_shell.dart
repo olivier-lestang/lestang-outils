@@ -64,6 +64,11 @@ class PdfEditorShell extends StatelessWidget {
     this.backstage,
     this.onUndoSteps,
     this.onRedoSteps,
+    this.findController,
+    this.findFocus,
+    this.findTail = '',
+    this.onFindChanged,
+    this.onFindSubmitted,
   });
 
   final Translator translator;
@@ -132,6 +137,15 @@ class PdfEditorShell extends StatelessWidget {
   final ValueChanged<int>? onUndoSteps;
   final ValueChanged<int>? onRedoSteps;
 
+  /// Lot 430: the search of the document lives in the box of the
+  /// title bar, the screen lends its pair of the field, the rank of
+  /// the hit the stage shows and the two walks of the query.
+  final TextEditingController? findController;
+  final FocusNode? findFocus;
+  final String findTail;
+  final ValueChanged<String>? onFindChanged;
+  final VoidCallback? onFindSubmitted;
+
   @override
   Widget build(BuildContext context) {
     final s = signals;
@@ -158,6 +172,12 @@ class PdfEditorShell extends StatelessWidget {
         redoLabels: s.marks.value.redoLabels,
         onUndoSteps: onUndoSteps,
         onRedoSteps: onRedoSteps,
+        /* lot 430: the field of the search of the document */
+        findController: findController,
+        findFocus: findFocus,
+        findTail: findTail,
+        onFindChanged: onFindChanged,
+        onFindSubmitted: onFindSubmitted,
       );
     });
     final body = Column(children: [

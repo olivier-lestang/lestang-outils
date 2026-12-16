@@ -1,26 +1,26 @@
 /* Lot 284: the search box of the title bar, the mockup's searchbox
-   cluster: one slim field that opens the search bar of the stage
-   ( the same road the ribbon's find button walks ). The text the
-   user types travels the search of the screen through the action,
-   the box itself stays stateless.
+   cluster: one slim field that searches the open document ( lot 430:
+   the bandeau of the stage walked out, the field of the bar is the
+   ONE door of the search, Ctrl+F lands in it ).
    Lot 425: the words of the field sit on the MIDDLE of the box and
    the box on the middle of the bar. The old road padded the text
    6 px top and bottom under a 28 px seat, the content asked for 29
-   and the eye read a field riding low: the field reads a centre
-   alignment, no vertical padding, and a prefix icon held in its
-   own 26 px seat, so nothing pushes the line down.
+   and the eye read a field riding low.
    Lot 427: the box owns its own row. The decorated InputDecorator
    of the old road kept its own idea of the line ( its padding, its
    prefix seat, its dense minimum ) and the glyphs of the magnifier
-   and of the hint rode high inside the 24 px seat whatever the
-   height asked; Olivier saw the box riding high three lots in a
-   row. The box is now a plain frame ( a BoxDecoration ) around a
-   Row of three children, the glyph, the words and the tail: the
-   Row CENTRES them on its own cross axis, so the seat of the words
-   IS the middle of the box, and the field of the bar centres the
-   box. The field inside is collapsed ( no padding, no decoration )
-   like the digits of the status bar, and it takes the rest of the
-   row.
+   and of the hint rode high inside the seat whatever the height
+   asked. The box is a plain frame ( a BoxDecoration ) around a Row
+   of children, the Row CENTRES them on its own cross axis, and the
+   field of the bar centres the box.
+   Lot 430: the hint walks the shared module of the long labels
+   ( FitText ) on a line box this file pins, so the words of the
+   invite are centred in the frame BY CONSTRUCTION and never lose
+   their letters in a narrow window. The invite lost its three dots:
+   a text the user did not type does not trail off, it NAMES the
+   field. The box also carries the tail of the search ( the rank of
+   the hit the stage shows, "2/7" ) and answers its keys: Enter walks
+   the hits on, Shift+Enter back, the screen owns the walk.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -28,23 +28,38 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
+import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The height of the field; the bar centres it on its own height.
 /// Lot 426: 24 px, not 28: the box read too tall in its bar of 40
 /// ( Olivier saw it riding low whatever the centring of the words
-/// inside it ). Lot 427: the words ride the middle of that 24 by
-/// construction, the Row of the box centres them.
+/// inside it ). Lot 430: the frame keeps its 24 px and the words are
+/// centred on it, the measurement of the screenshot of Olivier ( the
+/// frame 8 px above, 8 below, the words 5 px low inside it ) closes
+/// the question for good.
 const double kTitleSearchHeight = 24;
 
+/// Lot 430: the line box of the words of the box. The height is
+/// PINNED ( the strut of the field forces it ) so the words of the
+/// invite and the words the user types share one line, and the centre
+/// of that line IS the centre of the frame, whatever the font of the
+/// platform does with its leading.
+const double kTitleSearchLine = 16;
+
 /// The search box of the title bar.
-class TitleSearchBox extends StatelessWidget {
+class TitleSearchBox extends StatefulWidget {
   const TitleSearchBox({
     super.key,
     required this.translator,
     required this.palette,
     required this.actions,
     this.width = 200,
+    this.controller,
+    this.focusNode,
+    this.tail = '',
+    this.onChanged,
+    this.onSubmitted,
   });
 
   final Translator translator;
@@ -52,53 +67,167 @@ class TitleSearchBox extends StatelessWidget {
   final PdfEditorActions actions;
   final double width;
 
+  /// Lot 430: the controller and the node of the screen when it owns
+  /// the search of the document, null when the box stands alone ( the
+  /// previews, the tests ): the box then builds its own pair and the
+  /// field is a plain field of the bar.
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+
+  /// The words at the tail of the box, the rank of the hit the stage
+  /// shows ( "2/7" ), empty when the search answers nothing.
+  final String tail;
+
+  /// The query of the user, as it is typed.
+  final ValueChanged<String>? onChanged;
+
+  /// Enter ( the screen walks the hits on, Shift walks back ).
+  final VoidCallback? onSubmitted;
+
+  @override
+  State<TitleSearchBox> createState() => _TitleSearchBoxState();
+}
+
+class _TitleSearchBoxState extends State<TitleSearchBox> {
+  TextEditingController? _ownCtrl;
+  FocusNode? _ownFocus;
+  bool _focused = false;
+
+  TextEditingController get _ctrl =>
+      widget.controller ?? (_ownCtrl ??= TextEditingController());
+  FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+    _ctrl.addListener(_onText);
+  }
+
+  @override
+  void didUpdateWidget(covariant TitleSearchBox old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      (old.controller ?? _ownCtrl)?.removeListener(_onText);
+      _ctrl.addListener(_onText);
+    }
+    if (old.focusNode != widget.focusNode) {
+      (old.focusNode ?? _ownFocus)?.removeListener(_onFocus);
+      _focus.addListener(_onFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    (widget.controller ?? _ownCtrl)?.removeListener(_onText);
+    (widget.focusNode ?? _ownFocus)?.removeListener(_onFocus);
+    _ownCtrl?.dispose();
+    _ownFocus?.dispose();
+    super.dispose();
+  }
+
+  void _onFocus() {
+    if (mounted) setState(() => _focused = _focus.hasFocus);
+  }
+
+  void _onText() {
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = palette;
+    final p = widget.palette;
+    final t = widget.translator;
+    /* lot 430: the invite reads while the field is empty AND asleep:
+       a focused field shows its caret, the invite would sit under it */
+    final showHint = _ctrl.text.isEmpty && !_focused;
     return SizedBox(
-      width: width,
+      width: widget.width,
       height: kTitleSearchHeight,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
           pdfViewLog('title search box tapped');
-          actions.toggleSearch();
+          /* the frame around the words is a seat of the field: a tap
+             there lands in the search, the gesture of every bar */
+          widget.actions.toggleSearch();
         },
         child: DecoratedBox(
-          /* lot 427: the frame of the box, drawn by the box itself:
-             the field inside wears no decoration at all */
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6),
             border: Border.all(color: p.border),
           ),
-          child: Row(children: [
-            const SizedBox(width: 6),
-            Icon(Icons.search, size: 14, color: p.muted),
-            const SizedBox(width: 4),
-            /* the words take the rest of the row, the centre of the
-               row centres them on the middle of the box */
-            Expanded(
-              child: TextField(
-                style: ts(kFsCaption, color: p.text),
-                /* lot 427: a collapsed input owns no padding and no
-                   decorator: the Row above owns the geometry, exactly
-                   the way the digits of the status bar read it */
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  hintText: translator('pdf-tb-search'),
-                  hintStyle: ts(kFsCaption, color: p.muted),
+          child: Row(
+            /* lot 430: the explicit centre of the cross axis, the row
+               states the rule it reads ( it was the default before,
+               and a default is what a reader doubts ) */
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const SizedBox(width: 6),
+              Icon(Icons.search, size: 14, color: p.muted),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Stack(
+                  children: [
+                    if (showHint)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: LayoutBuilder(
+                              builder: (ctx, c) => FitText(
+                                text: t('pdf-tb-search'),
+                                style: ts(kFsCaption, color: p.muted),
+                                maxWidth: c.maxWidth,
+                                textAlign: TextAlign.left,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    /* the words of the user on the SAME line box as the
+                       invite: the frame centres this box, the box
+                       centres its line */
+                    Align(
+                      alignment: Alignment.center,
+                      child: SizedBox(
+                        height: kTitleSearchLine,
+                        child: TextField(
+                          controller: _ctrl,
+                          focusNode: _focus,
+                          style: ts(kFsCaption, color: p.text),
+                          textAlign: TextAlign.left,
+                          textAlignVertical: TextAlignVertical.center,
+                          /* the strut pins the line to kTitleSearchLine:
+                             the leading of the platform never moves the
+                             words off the middle of the frame */
+                          strutStyle: StrutStyle(
+                            fontSize: kFsCaption,
+                            height: kTitleSearchLine / kFsCaption,
+                            forceStrutHeight: true,
+                          ),
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                          ),
+                          onChanged: widget.onChanged,
+                          onSubmitted: (_) => widget.onSubmitted?.call(),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                textAlignVertical: TextAlignVertical.center,
-                onTap: () {
-                  pdfViewLog('title search box tapped');
-                  actions.toggleSearch();
-                },
-                onSubmitted: (_) => actions.toggleSearch(),
               ),
-            ),
-            const SizedBox(width: 8),
-          ]),
+              if (widget.tail.isNotEmpty) ...[
+                const SizedBox(width: 4),
+                Text(widget.tail,
+                    style: ts(kFsMicro, color: p.muted),
+                    maxLines: 1,
+                    softWrap: false),
+              ],
+              const SizedBox(width: 8),
+            ],
+          ),
         ),
       ),
     );

@@ -62,6 +62,11 @@ class PdfTitleBar extends StatelessWidget {
     this.redoLabels = const [],
     this.onUndoSteps,
     this.onRedoSteps,
+    this.findController,
+    this.findFocus,
+    this.findTail = '',
+    this.onFindChanged,
+    this.onFindSubmitted,
   });
 
   final Translator translator;
@@ -90,6 +95,17 @@ class PdfTitleBar extends StatelessWidget {
   /// the bar only shows the row ( the previews, the tests ).
   final ValueChanged<int>? onUndoSteps;
   final ValueChanged<int>? onRedoSteps;
+
+  /// Lot 430: the search of the document. The box of the bar is its
+  /// ONE door now ( the bandeau of the stage walked out ): the
+  /// screen lends its pair of the field, the rank of the hit
+  /// ( "2/7" ) and the two walks of the query, null when the bar
+  /// only shows the field ( the previews, the tests ).
+  final TextEditingController? findController;
+  final FocusNode? findFocus;
+  final String findTail;
+  final ValueChanged<String>? onFindChanged;
+  final VoidCallback? onFindSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +155,16 @@ class PdfTitleBar extends StatelessWidget {
              frame of the search box asks ( DocNameBadge ) */
           Expanded(child: DocNameBadge(translator: t, palette: p, state: s)),
           TitleBarSeat(
-            child: TitleSearchBox(translator: t, palette: p, actions: a),
+            child: TitleSearchBox(
+              translator: t,
+              palette: p,
+              actions: a,
+              controller: findController,
+              focusNode: findFocus,
+              tail: findTail,
+              onChanged: onFindChanged,
+              onSubmitted: onFindSubmitted,
+            ),
           ),
           const SizedBox(width: 8),
           TitleBarSeat(
