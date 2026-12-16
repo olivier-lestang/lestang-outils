@@ -253,27 +253,13 @@ void main() {
         findsOneWidget);
     /* the status bar reads Page 1 sur 3 through the glossary */
     expect(find.textContaining('sur 3'), findsOneWidget);
-    /* the continuous viewer lists the three pages */
-    final seat = tester.getRect(find.byType(PdfViewer));
-    final first = tester.getRect(find.byKey(const ValueKey('p1')));
-    final list = tester
-        .widget<ListView>(find
-            .descendant(
-                of: find.byType(PdfViewer), matching: find.byType(ListView))
-            .first);
-    final pos = tester
-        .state<ScrollableState>(find
-            .descendant(
-                of: find.byType(PdfViewer),
-                matching: find.byType(Scrollable))
-            .first)
-        .position;
-    expect(
-        find.byKey(const ValueKey('p3')),
-        findsOneWidget,
-        reason: 'seat $seat first $first '
-            'items ${list.childrenDelegate.estimatedChildCount} '
-            'view ${pos.viewportDimension} max ${pos.maxScrollExtent}');
+    /* the continuous viewer lists the three pages, the ribbon of
+       100 px leaves the stage the room of the three of them ( a
+       group of the ribbon that asked the whole width of the strip
+       wrapped the strip on four rows and pushed the third page
+       out of the lazy list, the trap of lot 436 ) */
+    expect(find.byKey(const ValueKey('p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('p3')), findsOneWidget);
     /* the rail lists three thumbnails ( the page field of the
        status bar shows the current page, so 2 and 3 are unique );
        the full width tiles of lot 295 stand far taller than the
