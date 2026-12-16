@@ -145,7 +145,7 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
        ink-centred height of the charter, the arithmetic that lands the
        caps and the digits on the middle of the frame: the two share the
        very same box, so their centres are the same by construction */
-    final lineH = kInkCenteredHeight;
+    const lineH = kInkCenteredHeight;
     final lineBox = widget.fontSize * kInkCenteredHeight;
     final lineStyle =
         ts(widget.fontSize, color: widget.ink).copyWith(height: lineH);

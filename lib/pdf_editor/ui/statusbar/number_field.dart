@@ -207,7 +207,7 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
         .copyWith(height: kInkCenteredHeight);
     /* lot 439: the strut of the field, the very one the measured
        shift of the ink reads */
-    final strut = const StrutStyle(
+    const strut = StrutStyle(
       fontSize: kFsCaption,
       height: kInkCenteredHeight,
       forceStrutHeight: true,

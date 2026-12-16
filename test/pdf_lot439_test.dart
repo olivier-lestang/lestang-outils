@@ -20,7 +20,7 @@ void main() {
   test('the shift of the ink: whole logical pixels, a sane bound, the '
       'probe of the empty field', () {
     final style = ts(kFsCaption).copyWith(height: kInkCenteredHeight);
-    final strut = const StrutStyle(
+    const strut = StrutStyle(
       fontSize: kFsCaption,
       height: kInkCenteredHeight,
       forceStrutHeight: true,
@@ -52,7 +52,7 @@ void main() {
         findsWidgets);
     final digits =
         ts(kFsCaption, weight: FontWeight.w600).copyWith(height: kInkCenteredHeight);
-    final strut = const StrutStyle(
+    const strut = StrutStyle(
       fontSize: kFsCaption,
       height: kInkCenteredHeight,
       forceStrutHeight: true,
@@ -89,7 +89,7 @@ void main() {
         findsWidgets);
     final style =
         ts(10.5, color: Colors.black).copyWith(height: kInkCenteredHeight);
-    final strut = StrutStyle(
+    const strut = StrutStyle(
       fontSize: 10.5,
       height: kInkCenteredHeight,
       forceStrutHeight: true,
