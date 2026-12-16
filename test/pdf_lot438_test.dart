@@ -70,6 +70,8 @@ void main() {
        element, their connection and their focus */
     await tester.enterText(find.byType(TextField), 'a');
     await tester.pump();
+    /* lot 441: the invite walks out with the fade of the decorator */
+    await tester.pump(const Duration(milliseconds: 500));
     expect(ctl.text, 'a');
     expect(find.text('Rechercher dans les commentaires'), findsNothing);
     expect(tester.element(find.byType(EditableText)), same(wordsBefore));

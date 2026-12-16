@@ -149,10 +149,13 @@ void main() {
             (c.decoration! as BoxDecoration).border != null);
     final deco = frame.decoration! as BoxDecoration;
     expect((deco.border! as Border).top.color, border);
-    /* the invite and the words share one line box */
+    /* lot 441: the invite rides inside the field: the decorator sits
+       the hint on the very baseline of the words, the two boxes read
+       the same top and the same height */
     final hint = tester.getRect(find.text('Rechercher dans les commentaires'));
     final words = tester.getRect(find.byType(EditableText));
-    expect((hint.center.dy - words.center.dy).abs(), lessThan(0.5));
+    expect((hint.top - words.top).abs(), lessThan(0.5));
+    expect((hint.height - words.height).abs(), lessThan(0.5));
     final field = tester.widget<TextField>(find.byType(TextField));
     /* lot 440: the words ride the very path of the invite, no strut
        sits their baseline low */
@@ -201,13 +204,15 @@ void main() {
             (c.decoration! as BoxDecoration).border != null);
     final deco = frame.decoration! as BoxDecoration;
     expect((deco.border! as Border).top.color, threadButtonBorder(false, p));
-    /* the invite is centred in the frame, the words share its line */
+    /* lot 441: the invite rides inside the field: the words centre in
+       the frame, the hint shares their very baseline */
     final box = tester.getRect(find.byType(TitleSearchBox));
     expect(box.height, kTitleSearchHeight);
-    final hint = tester.getRect(find.text('Rechercher dans le document'));
-    expect((hint.center.dy - box.center.dy).abs(), lessThan(0.5));
     final words = tester.getRect(find.byType(EditableText));
     expect((words.center.dy - box.center.dy).abs(), lessThan(0.5));
+    final hint = tester.getRect(find.text('Rechercher dans le document'));
+    expect((hint.top - words.top).abs(), lessThan(0.5));
+    expect((hint.height - words.height).abs(), lessThan(0.5));
     /* the caret of the empty active box reads its own height */
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.cursorHeight, kTitleSearchCaret);

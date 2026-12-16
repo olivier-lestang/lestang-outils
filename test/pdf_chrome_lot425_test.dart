@@ -15,11 +15,12 @@ import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_model.dart';
 import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_tab_strip.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart'
+    show EditorSearchField;
 import 'package:lestang_outils/pdf_editor/ui/titlebar/bar_separator.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/pdf_titlebar.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/qat_buttons.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart';
-import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 class _FakeActions implements PdfEditorActions {
@@ -133,18 +134,26 @@ void main() {
     final box = tester.getRect(find.byType(TitleSearchBox));
     expect((box.center.dy - bar.center.dy).abs(), lessThan(0.5));
 
-    /* lot 425: the words of the field on the middle of the box. Lot 430:
-       the invite walks the shared module ( FitText ), so the SOURCE of the
-       module is read: the font of the tests is wider than the font of the
-       platform, the module answers its marker inside a box of 200 px, the
-       words of the invite keep their letters */
-    final inviteFinder = find.descendant(
-        of: find.byType(TitleSearchBox), matching: find.byType(FitText));
+    /* lot 425: the words of the field on the middle of the box. Lot 441:
+       the invite rides INSIDE the field ( InputDecoration.hintText ),
+       the decorator sits it on the very baseline of the words: the
+       invite renders under the box, the line of the words keeps the
+       middle of the frame */
+    final search = tester.widget<EditorSearchField>(find.descendant(
+        of: find.byType(TitleSearchBox),
+        matching: find.byType(EditorSearchField)));
+    expect(search.hint, tr.t('pdf-tb-search'));
     expect(
-        tester.widgetList<FitText>(inviteFinder).map((f) => f.text),
-        contains(tr.t('pdf-tb-search')));
-    final hint = tester.getRect(inviteFinder);
-    expect((hint.center.dy - box.center.dy).abs(), lessThan(1.5));
+        tester
+            .widget<TextField>(find.descendant(
+                of: find.byType(TitleSearchBox),
+                matching: find.byType(TextField)))
+            .decoration
+            ?.hintText,
+        isNotNull);
+    final words = tester.getRect(find.descendant(
+        of: find.byType(TitleSearchBox), matching: find.byType(EditableText)));
+    expect((words.center.dy - box.center.dy).abs(), lessThan(1.5));
   });
 
   testWidgets('the chevron of the undo opens the steps of the stack',

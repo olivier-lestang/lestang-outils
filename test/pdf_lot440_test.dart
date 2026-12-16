@@ -1,9 +1,10 @@
-/* Lot 440: the words ride the very path of the invite. The suite
-   walks the two fields: the search field sits its words on the very
-   baseline of its invite ( no strut parts them any more, the element
-   of the words survives the letters ), and the digits of the status
-   field sit on the middle of their frame through the bare line box
-   of their style.
+/* Lot 440: the words ride the very path of the invite. Lot 441: the
+   invite rides INSIDE the field ( InputDecoration.hintText ): the
+   suite walks the two fields — the search field sits its words on
+   the very baseline of its invite ( one renderer, no overlay, the
+   element of the words survives the letters ), and the digits of
+   the status field sit on the middle of their frame through the
+   bare line box of their style.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -31,22 +32,35 @@ void main() {
                       border: Colors.grey,
                       ink: Colors.black,
                       muted: Colors.grey))))));
-    /* the words ride the path of the invite: no strut any more */
+    /* lot 441: the invite rides inside the field, no overlay and no
+       strut part the words from it any more */
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.strutStyle, isNull);
     expect(field.style?.height, kInkCenteredHeight);
-    /* the invite sits on the middle of the frame */
-    final box = tester.getRect(find.byType(EditorSearchField));
+    expect(field.decoration?.hintText, 'Rechercher dans les commentaires');
+    /* the invite and the words share the very baseline of the field:
+       the InputDecorator of the framework sits them together, and the
+       baseline of an editable answers the very text painter of a
+       paragraph ( the two boxes read the same top and the same
+       height, their baselines are the same by construction ) */
     final hint = tester.getRect(find.text('Rechercher dans les commentaires'));
-    expect((hint.center.dy - box.center.dy).abs(), lessThan(0.5));
+    final seat = tester.getRect(find.byType(EditableText));
+    expect((hint.top - seat.top).abs(), lessThan(0.5));
+    expect((hint.height - seat.height).abs(), lessThan(0.5));
+    /* the line box of the words centres in the frame */
+    final frame = tester.getRect(find.byType(EditorSearchField));
+    expect((seat.center.dy - frame.center.dy).abs(), lessThan(0.5));
     /* the first letters walk the invite out, the words keep their
        element and sit where the invite sat */
     final wordsBefore = tester.element(find.byType(EditableText));
     await tester.enterText(find.byType(TextField), 'Abg');
     await tester.pump();
+    /* lot 441: the invite walks out with the fade of the decorator */
+    await tester.pump(const Duration(milliseconds: 500));
     expect(tester.element(find.byType(EditableText)), same(wordsBefore));
+    expect(find.text('Rechercher dans les commentaires'), findsNothing);
     final words = tester.getRect(find.byType(EditableText));
-    expect((words.center.dy - hint.center.dy).abs(), lessThan(0.5));
+    expect((words.center.dy - seat.center.dy).abs(), lessThan(0.5));
   });
 
   testWidgets('the digits of the status field sit on the middle of '
