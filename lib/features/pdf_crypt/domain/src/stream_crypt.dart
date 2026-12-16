@@ -734,6 +734,21 @@ CryptNativeSession? adoptCryptSession(EncryptInfo e, Uint8List? fileKey) {
   }
 }
 
+/// lot 433: the whole document in memory, decrypted by the core with the
+/// key of a live session, the ciphertext read by the core. The clear text
+/// goes straight to pdfium: no clear copy is written, so the disk never
+/// carries the document. Null when the export is absent or the pass
+/// refuses it: the caller keeps its file pass and says so in its log.
+({Uint8List bytes, bool allClear})? cryptSessionClearBytes(
+    CryptNativeSession s, String cipherPath) {
+  try {
+    return nativeCryptSessionClearBytes(s.handle, cipherPath);
+  } catch (_) {
+    /* a binding that throws never masks the file pass */
+    return null;
+  }
+}
+
 /// True when the session exports of the core resolve in this process. The
 /// render worker says so once at start, next to `crypt native: true`: a
 /// runner that carries the passes but not the session ( a build of the lots

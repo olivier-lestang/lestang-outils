@@ -3658,6 +3658,43 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
   } catch (...) { return pdfcFail(__func__, -1); }
 }
 
+/* lot 433: one place turns a ciphertext buffer into the answer buffer, so
+   the bytes export of the lot 367 and the memory pass of the lot 433
+   cannot drift apart on the wipe, the allocation or the allClear flag.
+   The input buffer is wiped and released whatever the answer, and so is
+   the decrypted copy once the caller's buffer holds it: the peak of a
+   pass is one whole file, never two. */
+static int pdfcDecryptRaw(int scheme, int lengthBytes, int encryptMetadata,
+                          const uint8_t *fileKey, size_t fileKeyLen,
+                          std::string &raw, uint8_t **outBuf, size_t *outLen,
+                          int *allClear) {
+  *outBuf = nullptr;
+  *outLen = 0;
+  *allClear = 0;
+  std::string out;
+  bool clear = false;
+  pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
+                     raw, out, clear);
+  if (!raw.empty()) pdfcZero(&raw[0], raw.size());
+  std::string().swap(raw);
+  /* the length is read BEFORE the buffer is released: the swap of the
+     first draft emptied out and every pass answered an empty document
+     ( 0 bytes, rc 0 ), which the smoke of the lot walks on */
+  const size_t n = out.size();
+  uint8_t *buf = (uint8_t *)malloc(n > 0 ? n : 1);
+  if (!buf) {
+    if (n > 0) pdfcZero(&out[0], n);
+    return -1;
+  }
+  if (n > 0) memcpy(buf, out.data(), n);
+  if (n > 0) pdfcZero(&out[0], n);
+  std::string().swap(out);
+  *outBuf = buf;
+  *outLen = n;
+  *allClear = clear ? 1 : 0;
+  return 0;
+}
+
 PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
                                  const uint8_t *fileKey, size_t fileKeyLen,
                                  const uint8_t *in, size_t inLen,
@@ -3676,29 +3713,11 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
     /* lot 382: the AES-GCM scheme ( 8 ) walks the same file */
     if (scheme < 1 || (scheme > 5 && scheme != 8)) return -1;
     std::string raw((const char *)in, inLen);
-    std::string out;
-    bool clear = false;
-    pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
-                       raw, out, clear);
-    /* lot 390: the ciphertext copy leaves the heap before the answer is
-       allocated, the decrypted copy right after the memcpy: the peak of a
-       pass drops by one whole file */
-    if (!raw.empty()) pdfcZero(&raw[0], raw.size());
-    std::string().swap(raw);
-    /* the length is read BEFORE the buffer is released: the swap of the
-       first draft emptied out and every pass answered an empty document
-       ( 0 bytes, rc 0 ), which the smoke of the lot walks on */
-    const size_t n = out.size();
-    uint8_t *buf = (uint8_t *)malloc(n > 0 ? n : 1);
-    if (!buf) return -1;
-    if (n > 0) memcpy(buf, out.data(), n);
-    if (n > 0) pdfcZero(&out[0], n);
-    std::string().swap(out);
-    *outBuf = buf;
-    *outLen = n;
-    *allClear = clear ? 1 : 0;
-    return 0;
-
+    /* lot 433: the walk and the answer buffer live in ONE helper, shared
+       with the memory pass of the session: the wipe, the allocation and
+       the allClear flag cannot drift apart between the two entries. */
+    return pdfcDecryptRaw(scheme, lengthBytes, encryptMetadata, fileKey,
+                          fileKeyLen, raw, outBuf, outLen, allClear);
   } catch (...) { return pdfcFail(__func__, -1); }
 }
 
@@ -4059,6 +4078,31 @@ PDFC_EXPORT int pdfc_session_decrypt_file(uint64_t h, const uint8_t *inPath,
     return pdfc_decrypt_pdf_file(s->scheme, s->lengthBytes, s->encryptMetadata,
                                  s->fk, s->fkLen, inPath, inPathLen, outPath,
                                  outPathLen, allClear);
+  } catch (...) { return pdfcFail(__func__, -1); }
+}
+
+/* lot 433: the whole document in memory, the ciphertext read by PATH and
+   the key of the session. 0 = decrypted into a malloc'd *outBuf the caller
+   releases with pdfc_free_secure ( which wipes it ), 1 = the pass refused
+   the file, -1 = a bad argument, an unreadable file or no memory, -2 = an
+   unknown or closed handle. The clear text lives in the caller's buffer and
+   in nothing else: the worker feeds pdfium from it and writes no copy. */
+PDFC_EXPORT int pdfc_session_decrypt_pdf(uint64_t h, const uint8_t *inPath,
+                                         size_t inPathLen, uint8_t **outBuf,
+                                         size_t *outLen, int *allClear) {
+  try {
+    if (outBuf) *outBuf = nullptr;
+    if (outLen) *outLen = 0;
+    if (allClear) *allClear = 0;
+    if (!inPath || !outBuf || !outLen || !allClear) return -1;
+    std::shared_ptr<PdfcSession> s = pdfcSessionFind(h);
+    if (s == nullptr) return -2;
+    std::string raw;
+    /* the ciphertext is read by the core: 500 MB never crosses the Dart
+       heap on the way in, only the clear document on the way out */
+    if (!pdfcReadWholeFile(inPath, inPathLen, raw)) return -1;
+    return pdfcDecryptRaw(s->scheme, s->lengthBytes, s->encryptMetadata,
+                          s->fk, s->fkLen, raw, outBuf, outLen, allClear);
   } catch (...) { return pdfcFail(__func__, -1); }
 }
 

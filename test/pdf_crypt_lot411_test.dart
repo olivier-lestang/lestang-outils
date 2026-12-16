@@ -19,7 +19,8 @@ import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart'
-    show nativeCryptSessionAvailable, nativeCryptSessionOpen;
+    show nativeCryptSessionAvailable, nativeCryptSessionClearBytes,
+    nativeCryptSessionOpen;
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart'
     show decryptSignatureContents;
 
@@ -30,6 +31,7 @@ const List<String> _kExports = <String>[
   'pdfc_session_adopt',
   'pdfc_session_open',
   'pdfc_session_decrypt_file',
+  'pdfc_session_decrypt_pdf',
   'pdfc_session_decrypt_stream',
   'pdfc_session_close',
 ];
@@ -84,6 +86,9 @@ void main() {
        410 ); the app resolves it in its own process and the twins answer
        everywhere else */
     if (path.isEmpty) return;
+    /* lot 433: an unknown handle answers nothing, never a buffer */
+    expect(nativeCryptSessionClearBytes(0, 'x.pdf'), isNull);
+    expect(nativeCryptSessionClearBytes(424242, 'x.pdf'), isNull);
     expect(nativeCryptSessionAvailable(), isTrue,
         reason: 'the shared library of the CI carries the four exports');
     final e = info();

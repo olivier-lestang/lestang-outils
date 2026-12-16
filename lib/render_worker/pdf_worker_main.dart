@@ -64,6 +64,7 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
         parseEncrypt,
         checkPasswordOf,
         decryptPdfBytes,
+        cryptSessionClearBytes,
         cryptDebugCompare,
         cryptDebugLog,
         nativePdfFilePass,
@@ -529,6 +530,65 @@ Future<void> runPdfWorker(List<String> args) async {
               final cipherPath = '$path.cipher';
               final filePass = nativePdfFilePass();
               final core = session;
+              /* lot 433: the CLEAR copy no longer touches the disk when the
+                 core answers it in memory. The ciphertext leaves the path
+                 ( renamed <path>.cipher, kept for the signature check ) and
+                 the clear bytes go straight to pdfium. A core older than
+                 this lot, a refused pass or a pdfium that will not take the
+                 bytes falls through to the file pass below, which logs its
+                 own line: the fallback keeps the document open, never the
+                 promise. */
+              if (core != null) {
+                try {
+                  final cipher = File(cipherPath);
+                  if (cipher.existsSync()) cipher.deleteSync();
+                  File(path).renameSync(cipherPath);
+                  final tMem = DateTime.now();
+                  final clear = cryptSessionClearBytes(core, cipherPath);
+                  if (clear != null && clear.allClear) {
+                    try {
+                      final doc = await PdfDocument.openData(clear.bytes,
+                          sourceName: path);
+                      docs[path] = doc;
+                      encState[path] = WorkerEncState(enc, cipherPath,
+                          session: core, crypt: crypt);
+                      wlog('lot 433: the clear copy of $path stayed in '
+                          'memory ( ${clear.bytes.length} bytes, '
+                          '${DateTime.now().difference(tMem).inMilliseconds} ms, '
+                          'no clear file )');
+                      return {
+                        'ok': true,
+                        'doc': WorkerDoc(path, doc.pages.length, [
+                          for (final p in doc.pages) [p.width, p.height],
+                        ], crypt: crypt).toMap(),
+                      };
+                    } catch (e) {
+                      wlog('lot 433: pdfium refused the clear bytes of '
+                          '$path ( $e ), the file pass answers');
+                    }
+                  } else if (clear != null) {
+                    wlog('lot 433: the memory pass of $path did not clear '
+                        'every stream, the file pass answers');
+                  }
+                  /* the ciphertext goes back where it came from: the file
+                     pass below reads it and writes its own copy */
+                  try {
+                    File(cipherPath).renameSync(path);
+                  } catch (_) {
+                    /* the file pass answers its own error */
+                  }
+                } catch (e) {
+                  wlog('lot 433: the memory pass failed on $path ( $e )');
+                  try {
+                    if (!File(path).existsSync() &&
+                        File(cipherPath).existsSync()) {
+                      File(cipherPath).renameSync(path);
+                    }
+                  } catch (_) {
+                    /* the file pass answers its own error */
+                  }
+                }
+              }
               var done = false;
               if (core != null || (filePass != null && fk != null)) {
                 try {
