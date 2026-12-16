@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
 import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
@@ -71,36 +72,21 @@ class DocNameBadge extends StatelessWidget {
           ),
           if (state.modified) ...[
             const SizedBox(width: kDocBadgeGap),
-            Tooltip(
-              message: translator('pdf-tb-modified-tip'),
-              child: Container(
-                /* lot 436: the pastille reads a HEIGHT, not a padding: the
-                   box of 16 px is centred in the bar by the row, its words
-                   are centred in the box by the alignment, so the label
-                   never rides high on the line of a font again ( Olivier
-                   read it off the middle of its pastille ). The frame is
-                   the kRedPrimary of the charte, one pixel. */
-                height: kDocBadgeHeight,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: kDocBadgePad),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: palette.accentSoft,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: kRedPrimary),
-                ),
-                /* the ink of the words on the middle of the pastille:
-                   kInkCenteredHeight gives the line the height that puts
-                   its caps on the centre ( a line of the whole em box
-                   reads one pixel low, the descender space of a word is
-                   empty ), so the label never rides high again */
-                child: Text(translator('pdf-tb-modified'),
-                    maxLines: 1,
-                    softWrap: false,
-                    style: ts(kFsMicro,
-                            weight: FontWeight.w700, color: palette.accent)
-                        .copyWith(height: kInkCenteredHeight)),
-              ),
+            /* lot 437: the chip of the title bar walks the shared badge
+               module: a fixed height of 16 px, the words centred on
+               both axes, semibold 600, a 1 px frame in the kRedPrimary
+               of the charte, the ink of the letters on the middle of
+               the pill */
+            InkBadge(
+              label: translator('pdf-tb-modified'),
+              tooltip: translator('pdf-tb-modified-tip'),
+              tone: kRedPrimary,
+              fill: palette.accentSoft,
+              ink: palette.accent,
+              height: kDocBadgeHeight,
+              fontSize: kFsMicro,
+              padH: kDocBadgePad,
+              radius: 4,
             ),
           ],
         ],

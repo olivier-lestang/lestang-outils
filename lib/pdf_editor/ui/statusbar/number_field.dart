@@ -235,6 +235,13 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
       child: Center(
         child: SizedBox(
           width: widget.width - 2,
+          /* lot 437: the seat of the field is the WHOLE inner box of
+             the frame ( the width minus its two pixels of border, the
+             height minus its two pixels of frame ): the editable then
+             spans the seat on both axes and the centre of the digits is
+             the centre of the frame by construction, whatever the
+             padding of a decoration or the leading of the platform */
+          height: kStatusFieldH - 2,
           child: TextField(
             controller: _controller,
             focusNode: _focus,
@@ -253,6 +260,15 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
                puts the caps on the middle, and textAlign does the same
                work on the horizontal axis. */
             style: digits,
+            /* lot 437: the strut of the field is forced on the very
+               metrics of the digits, so the line of an EMPTY field
+               exists and the caret blinks, and the line box is the
+               one that puts the caps on the middle */
+            strutStyle: const StrutStyle(
+              fontSize: kFsCaption,
+              height: kInkCenteredHeight,
+              forceStrutHeight: true,
+            ),
             cursorColor: kBlack900,
             cursorWidth: kStatusCaretWidth,
             cursorHeight: kStatusCaret,

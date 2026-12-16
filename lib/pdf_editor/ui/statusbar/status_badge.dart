@@ -1,22 +1,14 @@
 /* Lot 436: one badge of the editor, the pill that carries a short
    state of the document ( protected, read only, freed, signed,
-   certified ) and, since the lot 436, the modified flag of the title
-   bar reads the same geometry. Olivier asked for ONE rule for every
-   badge of the family:
-     - the pill has a FIXED height and reads its content with one
-       Row whose cross axis is centred, so the icon and the words
-       answer the same vertical centre whatever the font of the day
-       ( the old road let the padding and the leading of the text
-       decide, the words rode a hair above the middle );
-     - the words read BOLD ( w700 ) and carry height: 1 with the
-       textHeightBehavior of the glyph box, so the ink of the line,
-       not the em box of the font, sits on the centre;
-     - the pill wears a 1 px frame in the tone of its family, the
-       kRedPrimary for the red family of the document state.
+   certified ). Lot 437: the pill walks the shared badge module
+   ( shared/ink_badge.dart ): ONE rule for every badge of the app,
+   a fixed height, the words centred on both axes, semibold 600 and
+   a 1 px frame in the tone of the family.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The height of a badge of the status bar.
@@ -62,45 +54,19 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = Container(
-      height: kStatusBadgeH,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(4),
-        color: fill ?? tone.withValues(alpha: 0.10),
-        border: Border.all(color: tone),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(icon, size: kStatusIcon, color: palette.text2),
-          const SizedBox(width: 4),
-          /* the words read bold and their line carries the height that
-             puts the CAPS on the middle of the pill: the centre of the
-             pill is the centre of the letters, never the centre of the
-             empty descender space of the em box */
-          Text(
-            label,
-            style: statusText(palette).copyWith(
-              fontWeight: FontWeight.w700,
-              height: kInkCenteredHeight,
-            ),
-          ),
-        ],
-      ),
-    );
-    if (onTap == null) {
-      return tooltip == null ? body : Tooltip(message: tooltip!, child: body);
-    }
-    final button = InkWell(
+    return InkBadge(
+      label: label,
+      tooltip: tooltip,
       onTap: onTap,
-      hoverColor: palette.hover,
-      highlightColor: palette.accent,
-      splashColor: Colors.transparent,
-      borderRadius: BorderRadius.circular(4),
-      child: body,
+      icon: icon,
+      iconSize: kStatusIcon,
+      tone: tone,
+      fill: fill,
+      ink: palette.text2,
+      height: kStatusBadgeH,
+      fontSize: kFsMicro,
+      padH: 6,
+      radius: 4,
     );
-    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }

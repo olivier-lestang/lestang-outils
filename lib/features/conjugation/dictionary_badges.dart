@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n.dart';
 import '../../core/style.dart';
+import '../../pdf_editor/ui/shared/ink_badge.dart';
 import 'engines.dart';
 
 /* One dictionary: the label of its badge, the name that enters the
@@ -89,28 +90,20 @@ class DictionaryBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final discreet = Theme.of(context).colorScheme.onSurface.withOpacity(.55);
-    return Tooltip(
-      message: t('badge-present').replaceAll('{dico}', ref.inSentence),
-      child: Container(
-        height: kBadgeLineHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(.30))),
-        /* lot 436: the pill of a dictionary answers the same rule as
-           every other badge of the app: the words read bold and hold
-           their glyph box, so the centre of the pill is the centre of
-           the letters, not the middle of the em box of the font */
-        child: Text(ref.label,
-            style: TextStyle(
-                fontSize: kFsMicro,
-                fontWeight: FontWeight.w700,
-                height: kInkCenteredHeight,
-                color: discreet)),
-      ),
+    final scheme = Theme.of(context).colorScheme;
+    final discreet = scheme.onSurface.withOpacity(.55);
+    /* lot 437: the pill of a dictionary walks the shared badge module
+       of the app, like every other badge */
+    return InkBadge(
+      label: ref.label,
+      tooltip: t('badge-present').replaceAll('{dico}', ref.inSentence),
+      tone: scheme.onSurface.withOpacity(.30),
+      fill: Colors.transparent,
+      ink: discreet,
+      height: kBadgeLineHeight,
+      fontSize: kFsMicro,
+      padH: 6,
+      radius: 6,
     );
   }
 }

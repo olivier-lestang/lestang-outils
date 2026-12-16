@@ -20,11 +20,11 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
-import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 import 'comment_row.dart';
 import 'comment_thread_view.dart';
+import '../shared/search_field.dart';
 
 /// The comment threads of the current document in the rail.
 class CommentThreadsPanel extends StatefulWidget {
@@ -224,73 +224,19 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
     ]);
   }
 
+  /* lot 437: the search box of the panel walks the ONE search field of
+     the editor ( shared/search_field.dart ), the gabarit this very
+     box was: the same frame, the same line shared by the invite and
+     the words, the same forced strut and caret. */
   Widget _searchField(Palette p, Translator t) {
-    final showHint = _query.text.isEmpty;
-    return Container(
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: threadInputWash(widget.dark),
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: threadButtonBorder(widget.dark, p)),
-      ),
-      child: Row(children: [
-        Icon(Icons.search, size: 11, color: p.muted),
-        const SizedBox(width: 5),
-        Expanded(
-          /* lot 430: the invite of the field walks the shared module
-             of the long labels ( FitText ) on the very line box of the
-             field, so it is centred in the frame by construction and it
-             narrows its words instead of overflowing a narrow rail. The
-             invite lost its three dots: a text the user did not type
-             does not trail off, it NAMES the field. */
-          child: Align(
-            alignment: Alignment.center,
-            child: SizedBox(
-              /* the same explicit width as the box of the bar: a Stack of
-                 positioned children alone answers the smallest of its
-                 constraints, the invite then measured a box of 0 px */
-              width: double.infinity,
-              height: 15,
-              child: Stack(children: [
-                if (showHint)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: LayoutBuilder(
-                        builder: (ctx, c) => Align(
-                          alignment: Alignment.centerLeft,
-                          child: FitText(
-                            text: t('pdf-v2-comments-search'),
-                            style: TextStyle(fontSize: 10.5, color: p.muted),
-                            maxWidth: c.maxWidth,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                Positioned.fill(
-                  child: TextField(
-                    controller: _query,
-                    onChanged: (_) => setState(() {}),
-                    style: TextStyle(
-                        fontSize: 10.5,
-                        height: 15 / 10.5,
-                        color: threadInk(widget.dark, p)),
-                    strutStyle: const StrutStyle(
-                        fontSize: 10.5,
-                        height: 15 / 10.5,
-                        forceStrutHeight: true),
-                    decoration: const InputDecoration(
-                      isCollapsed: true,
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ]),
+    return EditorSearchField(
+      controller: _query,
+      hint: t('pdf-v2-comments-search'),
+      fill: threadInputWash(widget.dark),
+      border: threadButtonBorder(widget.dark, p),
+      ink: threadInk(widget.dark, p),
+      muted: p.muted,
+      onChanged: (_) => setState(() {}),
     );
   }
 
@@ -531,66 +477,15 @@ class _CommentsPanelState extends State<CommentsPanel> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-        /* lot 430: the same framed box of 24 px as the threads panel,
-           the same invite of the shared module, no three dots */
-        child: Container(
-          height: 24,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: threadInputWash(widget.dark),
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: threadButtonBorder(widget.dark, p)),
-          ),
-          child: Row(children: [
-            Icon(Icons.search, size: 11, color: p.muted),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Align(
-                alignment: Alignment.center,
-                child: SizedBox(
-                  /* the same explicit width as the box of the bar */
-                  width: double.infinity,
-                  height: 15,
-                  child: Stack(children: [
-                    if (_query.text.isEmpty)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: LayoutBuilder(
-                            builder: (ctx, c) => Align(
-                              alignment: Alignment.centerLeft,
-                              child: FitText(
-                                text: t('pdf-v2-comments-search'),
-                                style:
-                                    TextStyle(fontSize: 10.5, color: p.muted),
-                                maxWidth: c.maxWidth,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    Positioned.fill(
-                      child: TextField(
-                        controller: _query,
-                        style: TextStyle(
-                            fontSize: 10.5,
-                            height: 15 / 10.5,
-                            color: threadInk(widget.dark, p)),
-                        strutStyle: const StrutStyle(
-                            fontSize: 10.5,
-                            height: 15 / 10.5,
-                            forceStrutHeight: true),
-                        decoration: const InputDecoration(
-                          isCollapsed: true,
-                          border: InputBorder.none,
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-          ]),
+        /* lot 437: the same shared search field as the threads panel */
+        child: EditorSearchField(
+          controller: _query,
+          hint: t('pdf-v2-comments-search'),
+          fill: threadInputWash(widget.dark),
+          border: threadButtonBorder(widget.dark, p),
+          ink: threadInk(widget.dark, p),
+          muted: p.muted,
+          onChanged: (_) => setState(() {}),
         ),
       ),
       Expanded(

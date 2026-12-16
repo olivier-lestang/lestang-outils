@@ -29,9 +29,16 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
 import 'package:lestang_outils/shared/framed_card.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+
+/// Lot 437: the composer of a reply reads a fixed height of five
+/// lines of text.
+const int kComposerLines = 5;
+const double kComposerLineH = 15.0;
 
 /// The gray border of the light theme ( the kGray500 of the
 /// charte ), the border of every small button of the mockup.
@@ -548,19 +555,24 @@ class _CommentThreadViewState extends State<CommentThreadView> {
     );
   }
 
+  /* lot 437: the letters of the avatar sit on the MIDDLE of the
+     circle: a Center owns the box and the line of the words carries
+     kInkCenteredHeight, so the ink of the initials, not the em box
+     of the font, reads the centre */
   Widget _avatar(String author) {
     final c = Color(threadAvatarColor(author));
     return Container(
       width: 21,
       height: 21,
-      alignment: Alignment.center,
       decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-      child: Text(threadInitials(author),
-          style: const TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              height: 12 / 9,
-              color: Colors.white)),
+      child: Center(
+        child: Text(threadInitials(author),
+            style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                height: kInkCenteredHeight,
+                color: Colors.white)),
+      ),
     );
   }
 
@@ -727,22 +739,28 @@ class _CommentThreadViewState extends State<CommentThreadView> {
 
   /* the row under the words: Reply alone, at the inset of the
      words; while the edit is open, Reply keeps the left edge and
-     Save and Cancel stand against the right one */
+     Save and Cancel stand against the right one.
+     Lot 437: while the REPLY composer is open, the Reply button
+     disappears, the field is enough ( the mockup of Acrobat does
+     the same ); it comes back when the composer closes, on the
+     save as on the cancel. */
   Widget _actions(
       PdfCommentMessage m, Palette p, double inset, bool editing) {
     final tr = widget.translator;
+    final replying = _replyTo == m.id;
     return Padding(
       padding: EdgeInsets.only(left: inset),
       child: Row(children: [
-        _smallButton(
-          label: tr('pdf-thread-reply'),
-          icon: Icons.reply,
-          onTap: () {
-            _replyCtl.clear();
-            setState(() => _replyTo = m.id);
-            _replyFocus.requestFocus();
-          },
-        ),
+        if (!replying)
+          _smallButton(
+            label: tr('pdf-thread-reply'),
+            icon: Icons.reply,
+            onTap: () {
+              _replyCtl.clear();
+              setState(() => _replyTo = m.id);
+              _replyFocus.requestFocus();
+            },
+          ),
         if (editing) ...[
           const Spacer(),
           _smallButton(
@@ -975,51 +993,31 @@ class _CommentThreadViewState extends State<CommentThreadView> {
   Widget _statusChip(PdfCommentMessage m) {
     final tr = widget.translator;
     final p = editorPalette(widget.dark);
-    final border = Border.all(color: threadButtonBorder(widget.dark, p));
     if (m.status == null) {
-      return Container(
+      /* lot 437: the bare word Statut walks the shared badge module */
+      return InkBadge(
+        label: tr('pdf-thread-status'),
+        tone: threadButtonBorder(widget.dark, p),
+        fill: p.chrome,
+        ink: threadInk(widget.dark, p),
         height: 19,
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: p.chrome,
-          borderRadius: BorderRadius.circular(5),
-          border: border,
-        ),
-        child: Text(tr('pdf-thread-status'),
-            style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                height: 13 / 10,
-                color: threadInk(widget.dark, p))),
+        fontSize: 10,
+        padH: 7,
+        radius: 5,
       );
     }
     final s = m.status!;
-    return Container(
+    return InkBadge(
+      label: tr(pdfReviewStateKey(s)),
+      tone: threadStateInk(s),
+      fill: threadStateWash(s),
+      ink: threadStateInk(s),
+      icon: threadStateIcon(s),
+      iconSize: 10,
       height: 19,
-      decoration: BoxDecoration(
-        color: p.chrome,
-        borderRadius: BorderRadius.circular(5),
-        border: border,
-      ),
-      child: Container(
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: threadStateWash(s),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(threadStateIcon(s), size: 10, color: threadStateInk(s)),
-          const SizedBox(width: 4),
-          Text(tr(pdfReviewStateKey(s)),
-              style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  height: 13 / 10,
-                  color: threadStateInk(s))),
-        ]),
-      ),
+      fontSize: 10,
+      padH: 8,
+      radius: 4,
     );
   }
 
@@ -1136,31 +1134,40 @@ class _CommentThreadViewState extends State<CommentThreadView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
-            decoration: BoxDecoration(
-              color: threadInputWash(widget.dark),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: threadInputEdge(widget.dark)),
-            ),
-            child: TextField(
-              controller: controller,
-              focusNode: focus,
-              autofocus: autofocus,
-              style: TextStyle(
-                  fontSize: 11.5,
-                  height: 15 / 11.5,
-                  color: threadInk(widget.dark, p)),
-              maxLines: 4,
-              minLines: 1,
-              decoration: InputDecoration(
-                isDense: true,
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: hint,
-                hintStyle: TextStyle(fontSize: 11, color: p.muted),
+          /* lot 437: the composer reads a FIXED height of five lines of
+             text ( 5 x 15 px of line + the 10 px of padding ), it never
+             grows under the fingers, the mockup of Acrobat does the
+             same */
+          SizedBox(
+            height: kComposerLines * kComposerLineH + 10,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
+              decoration: BoxDecoration(
+                color: threadInputWash(widget.dark),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: threadInputEdge(widget.dark)),
               ),
-              onSubmitted: (_) => onSend(),
+              child: TextField(
+                controller: controller,
+                focusNode: focus,
+                autofocus: autofocus,
+                style: TextStyle(
+                    fontSize: 11.5,
+                    height: kComposerLineH / 11.5,
+                    color: threadInk(widget.dark, p)),
+                maxLines: null,
+                minLines: null,
+                expands: true,
+                textAlignVertical: TextAlignVertical.top,
+                decoration: InputDecoration(
+                  isDense: true,
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: hint,
+                  hintStyle: TextStyle(fontSize: 11, color: p.muted),
+                ),
+                onSubmitted: (_) => onSend(),
+              ),
             ),
           ),
           const SizedBox(height: 6),

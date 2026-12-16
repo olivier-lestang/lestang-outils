@@ -16,11 +16,12 @@ import 'package:flutter/material.dart';
 const double kStageShadowHeight = 10.0;
 
 /// The strength of the hairline on the edge of the band, and of the
-/// wash that fades away from it.
-const double _kEdgeAlphaLight = 0.18;
-const double _kEdgeAlphaDark = 0.32;
-const double _kWashAlphaLight = 0.13;
-const double _kWashAlphaDark = 0.26;
+/// wash that fades away from it. Lot 437: the first wash read too
+/// faint on a white page ( 0.13 ), the bands now read at a glance.
+const double _kEdgeAlphaLight = 0.38;
+const double _kEdgeAlphaDark = 0.55;
+const double _kWashAlphaLight = 0.26;
+const double _kWashAlphaDark = 0.42;
 
 /// One shadow band of the stage, [top] reads UNDER the document tabs
 /// ( the wash falls downward ), false reads ABOVE the status bar

@@ -165,6 +165,7 @@ class PdfTitleBar extends StatelessWidget {
               translator: t,
               palette: p,
               actions: a,
+              dark: dark,
               controller: findController,
               focusNode: findFocus,
               tail: findTail,
