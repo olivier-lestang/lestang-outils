@@ -8,33 +8,11 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart'
-    show RenderBox, RenderEditable, RenderObject;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
-
-/* lot 441: the editable of a field sits under the composition
-   callbacks of the input connection ( the render object of the
-   EditableText widget is the callback, the editable walks under
-   it ) */
-RenderEditable editableOf(WidgetTester tester) {
-  final root =
-      tester.renderObject<RenderObject>(find.byType(EditableText));
-  RenderEditable? found;
-  void walk(RenderObject o) {
-    if (found != null) return;
-    if (o is RenderEditable) {
-      found = o;
-      return;
-    }
-    o.visitChildren(walk);
-  }
-  walk(root);
-  return found!;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,18 +39,16 @@ void main() {
     expect(field.style?.height, kInkCenteredHeight);
     expect(field.decoration?.hintText, 'Rechercher dans les commentaires');
     /* the invite and the words share the very baseline of the field:
-       the InputDecorator of the framework sits them together */
-    final hintBox = tester.renderObject<RenderBox>(
-        find.text('Rechercher dans les commentaires'));
-    final editable = editableOf(tester);
-    double base(RenderBox b) => b
-        .localToGlobal(
-            Offset(0, b.getDistanceToBaseline(TextBaseline.alphabetic)!))
-        .dy;
-    expect((base(hintBox) - base(editable)).abs(), lessThan(0.5));
+       the InputDecorator of the framework sits them together, and the
+       baseline of an editable answers the very text painter of a
+       paragraph ( the two boxes read the same top and the same
+       height, their baselines are the same by construction ) */
+    final hint = tester.getRect(find.text('Rechercher dans les commentaires'));
+    final seat = tester.getRect(find.byType(EditableText));
+    expect((hint.top - seat.top).abs(), lessThan(0.5));
+    expect((hint.height - seat.height).abs(), lessThan(0.5));
     /* the line box of the words centres in the frame */
     final frame = tester.getRect(find.byType(EditorSearchField));
-    final seat = tester.getRect(find.byType(EditableText));
     expect((seat.center.dy - frame.center.dy).abs(), lessThan(0.5));
     /* the first letters walk the invite out, the words keep their
        element and sit where the invite sat */

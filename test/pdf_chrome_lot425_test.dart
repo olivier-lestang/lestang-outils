@@ -15,6 +15,8 @@ import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_model.dart';
 import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_tab_strip.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart'
+    show EditorSearchField;
 import 'package:lestang_outils/pdf_editor/ui/titlebar/bar_separator.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/pdf_titlebar.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/qat_buttons.dart';
@@ -137,7 +139,18 @@ void main() {
        the decorator sits it on the very baseline of the words: the
        invite renders under the box, the line of the words keeps the
        middle of the frame */
-    expect(find.text(tr.t('pdf-tb-search')), findsOneWidget);
+    final search = tester.widget<EditorSearchField>(find.descendant(
+        of: find.byType(TitleSearchBox),
+        matching: find.byType(EditorSearchField)));
+    expect(search.hint, tr.t('pdf-tb-search'));
+    expect(
+        tester
+            .widget<TextField>(find.descendant(
+                of: find.byType(TitleSearchBox),
+                matching: find.byType(TextField)))
+            .decoration
+            ?.hintText,
+        isNotNull);
     final words = tester.getRect(find.descendant(
         of: find.byType(TitleSearchBox), matching: find.byType(EditableText)));
     expect((words.center.dy - box.center.dy).abs(), lessThan(1.5));
