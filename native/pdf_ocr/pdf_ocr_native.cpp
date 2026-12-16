@@ -51,10 +51,23 @@ const double kTileSameHeight = 1.4;
    two lines shares only half of the height of one of them. */
 const double kTileBandShare = 0.70;
 const int kRecHeight = 48;
+/* lot 442: the width the head of the lot 402 pinned, and the frame
+   the whole process falls back on when a model refuses a wider
+   one ( see gRecMaxWidth below ). */
 const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
 const int kRecInkThreshold = 160;
-const double kRecChunkRatio = 5.5;
+/* lot 442: the frame of the recognition takes the NATURAL width of
+   the printed line, the way resize_norm_img of Paddle builds it:
+   imgW = kRecHeight * max( w / h ) of the batch, the line never
+   cut. The lot 402 pinned the 320 of its training and packed the
+   words of a line into chunks of bounded aspect, so a table cell
+   read through a frame that carried pieces of its neighbours and a
+   long line read in pieces. The cap below bounds the memory of one
+   frame ( 2048 is forty two times the height of the line, more
+   than any printed line of an A4 page at 600 dpi ), it is not the
+   width of the model. */
+const int kRecFrameCap = 2048;
 /* lot 428: the gap that makes two COLUMNS of a line, twice the height
    of the line. A word space stays under half of it ( kRecGapRatio
    cuts a word at 18 % ), a table cell of the invoice sits a hundred
@@ -68,12 +81,26 @@ const double kRecColGapRatio = 2.0;
 const double kMean[3] = {0.485, 0.456, 0.406};
 const double kStd[3] = {0.229, 0.224, 0.225};
 
-/* the caps the recognition callback answers under */
-const int kRecStepsCap = 128;
+/* the caps the recognition callback answers under ( lot 442: the
+   steps follow the width of the frame, a line of 2048 pixels
+   answers four times the steps of the 320 of the lot 402 ) */
+const int kRecStepsCap = 512;
 const int kRecClassesCap = 20000;
 
 int clampInt(int v, int lo, int hi) {
   return v < lo ? lo : (v > hi ? hi : v);
+}
+
+/* lot 442: the widest frame the head of this process accepted. It
+   starts at the cap; the first answer the callback REFUSES on a
+   frame wider than kRecMaxWidth drops it to kRecMaxWidth, and the
+   splitter cuts the lines again the way the lot 428 did. A model
+   exported on a fixed 320 therefore keeps working, at the price of
+   the frames of the lot 402, and no page answers a refusal. */
+int gRecMaxWidth = kRecFrameCap;
+
+void setRecFrameCap(int w) {
+  gRecMaxWidth = (w <= 0) ? kRecFrameCap : clampInt(w, 1, kRecFrameCap);
 }
 
 /* Dart .round(): half away from zero */
@@ -248,6 +275,10 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
 }
 
 }  // namespace
+
+PDFO_EXPORT void pdfo_set_rec_max_width(int w) { setRecFrameCap(w); }
+
+PDFO_EXPORT int pdfo_rec_max_width(void) { return gRecMaxWidth; }
 
 PDFO_EXPORT int pdfo_dict_size(const char* yml) {
   return (int)parseDict(yml).size();
@@ -492,9 +523,15 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
       runEnd.push_back(last);
     }
     if (runStart.empty()) continue;
-    /* the words pack into chunks of bounded aspect, a lone word
-       crop read as quotes at score 1.0 ( the lot 399 ) */
-    const int maxChunk = (int)std::floor(kRecChunkRatio * bandH);
+    /* lot 442: the chunk of a line reaches the width of a frame of
+       the head, so a printed line answers ONE segment. The word
+       gaps only split again for a head that fell back on the 320
+       of the lot 402 ( gRecMaxWidth ), and the ceiling keeps a
+       lone word crop whole, where the lot 399 read quotes at score
+       1.0. */
+    int maxChunk =
+        (int)std::floor((double)gRecMaxWidth * bandH / kRecHeight);
+    if (maxChunk < 1) maxChunk = 1;
     const int columnGap = (int)std::ceil(bandH * kRecColGapRatio);
     const auto pushChunk = [&](int from, int to) {
       PdfoBox seg;
@@ -794,27 +831,27 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
   const int y0 = clampInt(cy, 0, h - 1);
   const int w0 = clampInt(cw, 1, w - x0);
   const int h0 = clampInt(ch, 1, h - y0);
-  /* the crop lands at its natural ratio inside the frame, the
-     rest pads black ( the lot 398: the head answers the frame of
-     its training ) */
+  /* lot 442: the frame IS the line. The crop lands on the height
+     48 and the frame takes the width the ratio of the crop asks
+     for, so no column of the frame is black padding and the line
+     never reads squeezed ( the lot 398 spread a line of nine
+     hundred pixels over 320 columns ). The cap of gRecMaxWidth
+     bounds the memory of one frame. */
   const int rec = clampInt(dartRound((double)w0 * kRecHeight / h0), 1,
-                           kRecMaxWidth);
+                           gRecMaxWidth);
   if (recW) *recW = rec;
-  const int need = 3 * kRecMaxWidth * kRecHeight;
+  const int need = 3 * rec * kRecHeight;
   if (!out) return need;
   if (cap < need) return -1;
-  const size_t plane = (size_t)kRecMaxWidth * kRecHeight;
+  const size_t plane = (size_t)rec * kRecHeight;
   for (int y = 0; y < kRecHeight; y++) {
-    for (int x = 0; x < kRecMaxWidth; x++) {
+    for (int x = 0; x < rec; x++) {
       double rr = 0.0, gg = 0.0, bb = 0.0;
-      if (x < rec) {
-        sampleBilinear(rgb, w, h,
-                       x0 + (x + 0.5) * (double)w0 / rec - 0.5,
-                       y0 + (y + 0.5) * (double)h0 / kRecHeight - 0.5,
-                       rr, gg, bb);
-      }
-      normalizeRecPixel(rr, gg, bb, out, plane,
-                        (size_t)y * kRecMaxWidth + x);
+      sampleBilinear(rgb, w, h,
+                     x0 + (x + 0.5) * (double)w0 / rec - 0.5,
+                     y0 + (y + 0.5) * (double)h0 / kRecHeight - 0.5,
+                     rr, gg, bb);
+      normalizeRecPixel(rr, gg, bb, out, plane, (size_t)y * rec + x);
     }
   }
   return need;
@@ -840,102 +877,130 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
   /* every box answers its words */
   std::vector<PdfoWord> outWords;
   std::string text;
-  std::vector<float> recFrame((size_t)3 * kRecMaxWidth * kRecHeight);
-  std::vector<float> logits((size_t)kRecStepsCap * kRecClassesCap);
+  std::vector<float> recFrame;
+  std::vector<float> logits;
   std::vector<int> idx;
   for (const PdfoBox& b : boxes) {
-    const int ox = b.x;
-    const int oy = b.y;
-    const int ow = b.w;
-    const int oh = b.h;
-    /* the band of the detector covers the core of the glyphs,
-       the crop grows by 40 % of the band above and below, 30 %
-       on the sides ( the lot 398 ) */
-    const int padY = dartRound(oh * 0.4);
-    const int padX = dartRound(oh * 0.3);
-    const int px = ox - padX;
-    const int py = oy - padY;
-    const int cx = clampInt(px, 0, w - 1);
-    const int cy = clampInt(py, 0, h - 1);
-    const int cw = clampInt(ow + 2 * padX, 1, w - cx);
-    const int chh = clampInt(oh + 2 * padY, 1, h - cy);
-    const int segNeed =
-        pdfo_split_band(rgb, w, h, cx, cy, cw, chh, nullptr, 0);
-    if (segNeed < 0) return -2;
-    if (segNeed == 0) continue;
-    std::vector<PdfoBox> segs((size_t)segNeed);
-    if (pdfo_split_band(rgb, w, h, cx, cy, cw, chh, segs.data(),
-                        segNeed) != segNeed) {
-      return -2;
-    }
-    for (const PdfoBox& seg : segs) {
-      int recW = 0;
-      if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h, nullptr, 0,
-                       &recW) <= 0) {
+    /* lot 442: the unclip of pdfo_boxes_from_map already grew the
+       box by the distance the DB postprocess gives its polygon
+       ( kDetUnclipRatio ), so the crop IS the box. The 40 % above
+       and below and the 30 % on the sides of the lot 398 read the
+       glyphs through a frame twice too tall: the band of a line 21
+       pixels high stood 59 pixels, more white than ink, and the
+       head lost the small characters. */
+    const int cx = clampInt(b.x, 0, w - 1);
+    const int cy = clampInt(b.y, 0, h - 1);
+    const int cw = clampInt(b.w, 1, w - cx);
+    const int chh = clampInt(b.h, 1, h - cy);
+    /* lot 442: a callback that refuses the natural width of the
+       line ( a model exported on a fixed 320 ) answers its old
+       frame from now on. The splitter walks again for this box and
+       the marks drop what the wide attempt had written. */
+    const size_t wordsMark = outWords.size();
+    const size_t textMark = text.size();
+    for (int attempt = 0; attempt < 2; attempt++) {
+      const int segNeed =
+          pdfo_split_band(rgb, w, h, cx, cy, cw, chh, nullptr, 0);
+      if (segNeed < 0) return -2;
+      if (segNeed == 0) break;
+      std::vector<PdfoBox> segs((size_t)segNeed);
+      if (pdfo_split_band(rgb, w, h, cx, cy, cw, chh, segs.data(),
+                          segNeed) != segNeed) {
         return -2;
       }
-      if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
-                        recFrame.data(), (int)recFrame.size(),
-                        &recW) <= 0) {
-        return -2;
-      }
-      int steps = 0;
-      int classes = 0;
-      if (rec(recCtx, recFrame.data(), kRecMaxWidth, kRecHeight,
-              logits.data(), (int)logits.size(), &steps,
-              &classes) != 0 ||
-          steps <= 0 || classes <= 0 || steps > kRecStepsCap ||
-          classes > kRecClassesCap) {
-        return -4;
-      }
-      /* the argmax of every step */
-      idx.assign((size_t)steps, 0);
-      for (int st = 0; st < steps; st++) {
-        const float* row = &logits[(size_t)st * classes];
-        int best = 0;
-        float bestV = row[0];
-        for (int c = 1; c < classes; c++) {
-          const float v = row[c];
-          if (v > bestV) {
-            bestV = v;
-            best = c;
+      bool refused = false;
+      for (const PdfoBox& seg : segs) {
+        int recW = 0;
+        const int frameNeed =
+            pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h, nullptr,
+                          0, &recW);
+        if (frameNeed <= 0) return -2;
+        if ((int)recFrame.size() < frameNeed) {
+          recFrame.resize((size_t)frameNeed);
+        }
+        if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
+                          recFrame.data(), frameNeed, &recW) !=
+            frameNeed) {
+          return -2;
+        }
+        /* the steps a frame of this width can answer: the head
+           divides the width by eight in the common exports, by four
+           at worst, so the cap doubles the worst case and
+           kRecStepsCap bounds the buffer of the logits */
+        const int stepCap = clampInt(recW / 4 + 16, 16, kRecStepsCap);
+        if ((int)logits.size() < stepCap * kRecClassesCap) {
+          logits.resize((size_t)stepCap * (size_t)kRecClassesCap);
+        }
+        int steps = 0;
+        int classes = 0;
+        if (rec(recCtx, recFrame.data(), recW, kRecHeight,
+                logits.data(), (int)logits.size(), &steps,
+                &classes) != 0 ||
+            steps <= 0 || classes <= 0 || steps > stepCap ||
+            classes > kRecClassesCap) {
+          refused = true;
+          break;
+        }
+        /* the argmax of every step */
+        idx.assign((size_t)steps, 0);
+        for (int st = 0; st < steps; st++) {
+          const float* row = &logits[(size_t)st * classes];
+          int best = 0;
+          float bestV = row[0];
+          for (int c = 1; c < classes; c++) {
+            const float v = row[c];
+            if (v > bestV) {
+              bestV = v;
+              best = c;
+            }
+          }
+          idx[(size_t)st] = best;
+        }
+        /* the greedy CTC over the dictionary */
+        std::string word;
+        int prev = -1;
+        for (int st = 0; st < steps; st++) {
+          const int c = idx[(size_t)st];
+          if (c == prev) continue;
+          prev = c;
+          if (c == 0) continue;
+          if (c >= 1 && c <= (int)dict.size()) {
+            word += dict[(size_t)(c - 1)];
           }
         }
-        idx[(size_t)st] = best;
-      }
-      /* the greedy CTC over the dictionary */
-      std::string word;
-      int prev = -1;
-      for (int st = 0; st < steps; st++) {
-        const int c = idx[(size_t)st];
-        if (c == prev) continue;
-        prev = c;
-        if (c == 0) continue;
-        if (c >= 1 && c <= (int)dict.size()) {
-          word += dict[(size_t)(c - 1)];
+        if (word.empty()) continue;
+        double sum = 0.0;
+        for (int st = 0; st < steps; st++) {
+          sum += pdfo_step_confidence(&logits[(size_t)st * classes], classes);
         }
+        PdfoWord wordOut;
+        /* lot 421: the segments already carry ABSOLUTE page
+           coordinates ( pdfo_split_band adds the clamped x0 / y0 of
+           its crop ), the old `px + ( seg.x - cx )` added the crop
+           offset a SECOND time and slid every word of a box that
+           hugs the left or the top edge to the left or up ( px < 0
+           clamps cx to 0, the difference is then negative ) */
+        wordOut.x = seg.x;
+        wordOut.y = seg.y;
+        wordOut.w = seg.w;
+        wordOut.h = seg.h;
+        wordOut.score = sum / steps;
+        wordOut.textOff = (int)text.size();
+        wordOut.textLen = (int)word.size();
+        text += word;
+        outWords.push_back(wordOut);
       }
-      if (word.empty()) continue;
-      double sum = 0.0;
-      for (int st = 0; st < steps; st++) {
-        sum += pdfo_step_confidence(&logits[(size_t)st * classes], classes);
+      if (!refused) break;
+      /* the wide attempt wrote nothing the page keeps */
+      outWords.resize(wordsMark);
+      text.resize(textMark);
+      if (attempt == 0 && gRecMaxWidth > kRecMaxWidth) {
+        setRecFrameCap(kRecMaxWidth);
+        continue;
       }
-      PdfoWord wordOut;
-      /* lot 421: the segments already carry ABSOLUTE page
-         coordinates ( pdfo_split_band adds the clamped x0 / y0 of
-         its crop ), the old `px + ( seg.x - cx )` added the crop
-         offset a SECOND time and slid every word of a box that
-         hugs the left or the top edge to the left or up ( px < 0
-         clamps cx to 0, the difference is then negative ) */
-      wordOut.x = seg.x;
-      wordOut.y = seg.y;
-      wordOut.w = seg.w;
-      wordOut.h = seg.h;
-      wordOut.score = sum / steps;
-      wordOut.textOff = (int)text.size();
-      wordOut.textLen = (int)word.size();
-      text += word;
-      outWords.push_back(wordOut);
+      /* a crop a healthy head still refuses costs its words, never
+         the page */
+      break;
     }
   }
   if (wordsNeeded) *wordsNeeded = (int)outWords.size();

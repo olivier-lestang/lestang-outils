@@ -58,13 +58,19 @@ static int fake_det(void* ctx, const float* chw, int w, int h, float* out,
 }
 
 /* the fake head answers 4 steps of 8 classes: H ( twice, the
-   collapse ), i, then the blank */
+   collapse ), i, then the blank. lot 442: it refuses a frame wider
+   than the maxW of its context, the way a model exported on a fixed
+   320 does. */
+struct FakeRec {
+  int maxW;
+};
+
 static int fake_rec(void* ctx, const float* chw, int w, int h, float* out,
                     int outCap, int* steps, int* classes) {
-  (void)ctx;
+  FakeRec* c = (FakeRec*)ctx;
   (void)chw;
-  (void)w;
   (void)h;
+  if (c && c->maxW > 0 && w > c->maxW) return 4;
   if (outCap < 4 * 8) return 100;
   if (steps) *steps = 4;
   if (classes) *classes = 8;
@@ -160,8 +166,10 @@ int main() {
   PDFO_CHECK(boxes[1].y == 19);
   PDFO_CHECK(pdfo_boxes_from_map(map.data(), 32, 32, boxes, 1) == -1);
 
-  /* the band splitter: the near words pack into one chunk, the
-     far words answer two, a white crop answers none */
+  /* the band splitter: the near words of a line answer ONE chunk,
+     the frame of the head taking the natural width of the line (
+     lot 442 ), a head fallen back on the 320 of the lot 402 splits
+     them again, a white crop answers none */
   std::vector<unsigned char> img;
   fill_white(img, 100, 20);
   fill_rect(img, 100, 5, 5, 16, 11);
@@ -175,9 +183,15 @@ int main() {
              segs[0].y == 0);
   fill_rect(img, 100, 70, 5, 26, 11);
   PDFO_CHECK(pdfo_split_band(img.data(), 100, 20, 0, 0, 100, 20, segs,
+                            8) == 1);
+  PDFO_CHECK(segs[0].x == 5 && segs[0].w == 91);
+  pdfo_set_rec_max_width(320);
+  PDFO_CHECK(pdfo_split_band(img.data(), 100, 20, 0, 0, 100, 20, segs,
                             8) == 2);
   PDFO_CHECK(segs[0].x == 5 && segs[0].w == 56);
   PDFO_CHECK(segs[1].x == 70 && segs[1].w == 26);
+  pdfo_set_rec_max_width(0);
+  PDFO_CHECK(pdfo_rec_max_width() == 2048);
   std::vector<unsigned char> blankImg;
   fill_white(blankImg, 100, 20);
   PDFO_CHECK(pdfo_split_band(blankImg.data(), 100, 20, 0, 0, 100, 20, segs,
@@ -214,22 +228,22 @@ int main() {
   PDFO_CHECK(segs[1].x == 95 && segs[1].w == 20);
 
 
-  /* the recognition frame: the crop lands at its natural ratio,
-     the rest of the frame pads black, the normalization walks
-     the BGR order of the -1..1 scale of the rec yml ( lot 423:
-     the RecResizeImg of the head, NOT the ImageNet statistics
-     of the detector ) */
+  /* the recognition frame: the crop lands at its natural ratio and
+     the frame IS the line ( lot 442 ), never a column of black
+     padding, the normalization walks the BGR order of the -1..1
+     scale of the rec yml ( lot 423: the RecResizeImg of the head,
+     NOT the ImageNet statistics of the detector ) */
   std::vector<unsigned char> half((size_t)96 * 24 * 3, 255);
   fill_rect(half, 96, 0, 0, 48, 24);
-  std::vector<float> frame((size_t)3 * 320 * 48);
   int recW = 0;
-  PDFO_CHECK(pdfo_prep_rec(half.data(), 96, 24, 0, 0, 96, 24, nullptr, 0,
-                          &recW) == (int)frame.size());
+  const int frameNeed =
+      pdfo_prep_rec(half.data(), 96, 24, 0, 0, 96, 24, nullptr, 0, &recW);
   PDFO_CHECK(recW == 192);
+  PDFO_CHECK(frameNeed == 3 * 192 * 48);
+  std::vector<float> frame((size_t)frameNeed);
   PDFO_CHECK(pdfo_prep_rec(half.data(), 96, 24, 0, 0, 96, 24,
-                           frame.data(), (int)frame.size(),
-                           &recW) == (int)frame.size());
-  const size_t plane = (size_t)320 * 48;
+                           frame.data(), frameNeed, &recW) == frameNeed);
+  const size_t plane = (size_t)192 * 48;
   pdfo_check_near(__LINE__, frame[0], -1.0, "black blue channel");
   pdfo_check_near(__LINE__, frame[plane], -1.0, "black green channel");
   pdfo_check_near(__LINE__, frame[2 * plane], -1.0,
@@ -239,7 +253,12 @@ int main() {
                   "white green channel");
   pdfo_check_near(__LINE__, frame[2 * plane + 191], 1.0,
                   "white red channel");
-  pdfo_check_near(__LINE__, frame[250], -1.0, "padded blue channel");
+  /* lot 442: the cap of the frame, a line twenty times wider than
+     high */
+  std::vector<unsigned char> longLine((size_t)4000 * 24 * 3, 255);
+  PDFO_CHECK(pdfo_prep_rec(longLine.data(), 4000, 24, 0, 0, 4000, 24,
+                           nullptr, 0, &recW) == 3 * 2048 * 48);
+  PDFO_CHECK(recW == 2048);
 
   /* the detection input: the page never grows, the result pads
      to the multiple of 32, the padded pixels stay black */
@@ -288,9 +307,49 @@ int main() {
     PDFO_CHECK(words[0].textLen == 2 && words[0].textOff == 0);
     PDFO_CHECK(wordText[0] == 'H' && wordText[1] == 'i');
     pdfo_check_near(__LINE__, words[0].score, 0.8875, "word score");
-    PDFO_CHECK(words[0].x == 50 && words[0].y == 1);
-    PDFO_CHECK(words[0].w == 81 && words[0].h == 59);
+    PDFO_CHECK(words[0].x == 50 && words[0].y == 14);
+    PDFO_CHECK(words[0].w == 81 && words[0].h == 33);
   }
+
+  /* lot 442: a head that refuses the natural width of the line (
+     the pinned 320 of the lot 402 ) answers the same page, the
+     splitter cutting the line again at the width of its frame */
+  PDFO_CHECK(pdfo_rec_max_width() == 2048);
+  std::vector<unsigned char> wideDoc((size_t)600 * 40 * 3, 255);
+  fill_rect(wideDoc, 600, 20, 10, 560, 20);
+  FakeDet wideDet;
+  wideDet.bx = 20;
+  wideDet.by = 10;
+  wideDet.bw = 560;
+  wideDet.bh = 20;
+  wideDet.badDims = 0;
+  FakeRec narrow;
+  narrow.maxW = 320;
+  wordsNeeded = 0;
+  textNeeded = 0;
+  const int wideGot = pdfo_recognize_rgb(
+      wideDoc.data(), 600, 40, kYmlHi, fake_det, &wideDet, fake_rec,
+      &narrow, words, 8, wordText, (int)sizeof(wordText), &wordsNeeded,
+      &textNeeded);
+  PDFO_CHECK(wideGot == 1);
+  PDFO_CHECK(pdfo_rec_max_width() == 320);
+  if (wideGot == 1) {
+    PDFO_CHECK(words[0].w == 560);
+    PDFO_CHECK(wordText[0] == 'H' && wordText[1] == 'i');
+  }
+  pdfo_set_rec_max_width(0);
+  PDFO_CHECK(pdfo_rec_max_width() == 2048);
+
+  /* a head that refuses EVERY frame costs its words, never the page
+     ( the lot 403 died on -4 ) */
+  FakeRec dead;
+  dead.maxW = 1;
+  PDFO_CHECK(pdfo_recognize_rgb(
+                 wideDoc.data(), 600, 40, kYmlHi, fake_det, &wideDet,
+                 fake_rec, &dead, words, 8, wordText,
+                 (int)sizeof(wordText), &wordsNeeded, &textNeeded) == 0);
+  PDFO_CHECK(wordsNeeded == 0 && textNeeded == 0);
+  pdfo_set_rec_max_width(0);
 
   /* the refusals: the bad arguments and the broken contracts of
      the callbacks answer their codes */

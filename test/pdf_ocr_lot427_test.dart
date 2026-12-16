@@ -63,8 +63,8 @@ void main() {
     expect(core, contains('int gap = (int)std::ceil(bandH * kRecGapRatio);'),
         reason: 'the gap of the words reads the height of the whole crop');
     expect(core,
-        contains('const int maxChunk = (int)std::floor(kRecChunkRatio * '
-            'bandH);'),
+        contains('(int)std::floor((double)gRecMaxWidth * bandH / '
+            'kRecHeight);'),
         reason: 'the aspect of a chunk reads the height of the whole crop');
   });
 
