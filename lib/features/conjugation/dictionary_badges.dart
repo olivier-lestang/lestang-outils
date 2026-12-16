@@ -100,8 +100,16 @@ class DictionaryBadge extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
                 color: Theme.of(context).colorScheme.onSurface.withOpacity(.30))),
+        /* lot 436: the pill of a dictionary answers the same rule as
+           every other badge of the app: the words read bold and hold
+           their glyph box, so the centre of the pill is the centre of
+           the letters, not the middle of the em box of the font */
         child: Text(ref.label,
-            style: TextStyle(fontSize: kFsMicro, color: discreet)),
+            style: TextStyle(
+                fontSize: kFsMicro,
+                fontWeight: FontWeight.w700,
+                height: kInkCenteredHeight,
+                color: discreet)),
       ),
     );
   }

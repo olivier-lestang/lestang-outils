@@ -226,10 +226,11 @@ void main() {
     final bar = tester.getRect(find.byKey(const ValueKey('bar')));
     final name = tester.getRect(find.text('rapport.pdf'));
     final badge = tester.getRect(find.text(translateIn('fr', 'pdf-tb-modified')));
-    /* 12 px from the name to its first letter: the 6 px of air of the
-       cluster plus the 6 px of padding of the pastille ( the box of the
-       badge starts at 6, its words at 12 ), whatever the room of the bar */
-    expect(badge.left - name.right, closeTo(12, 0.6));
+    /* 13 px from the name to its first letter: the 6 px of air of the
+       cluster, the 1 px frame of the pastille ( lot 436 ) and its 6 px
+       of padding ( the box of the badge starts at 6, its words at 13 ),
+       whatever the room of the bar */
+    expect(badge.left - name.right, closeTo(13, 0.6));
     /* the room the search box keeps in front of the name stays the
        last word of the cluster, the badge never crosses it */
     expect(bar.right - badge.right, greaterThan(kDocNameGap));

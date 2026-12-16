@@ -29,6 +29,7 @@ import '../ribbon/pdf_ribbon.dart';
 import '../ribbon/ribbon_model.dart';
 import '../statusbar/pdf_statusbar.dart';
 import '../titlebar/pdf_titlebar.dart';
+import 'stage_shadow.dart';
 
 /// The whole editor window, backstage included.
 class PdfEditorShell extends StatelessWidget {
@@ -240,7 +241,28 @@ class PdfEditorShell extends StatelessWidget {
       Expanded(
         child: Row(children: [
           _railZone(),
-          Expanded(child: viewer),
+          /* lot 436: the stage reads the two shadows of the chrome, in
+             the column of the pages only: the rail keeps its own edge,
+             Olivier asked for the bands to stop at the rail, so the
+             Stack sits INSIDE the Expanded of the viewer, never around
+             the Row. */
+          Expanded(
+            child: Stack(children: [
+              Positioned.fill(child: viewer),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: StageShadow(top: true, dark: dark),
+              ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: StageShadow(top: false, dark: dark),
+              ),
+            ]),
+          ),
         ]),
       ),
       _zone([s.zoom, s.page, s.layout, s.marks, s.selection, s.railOn],

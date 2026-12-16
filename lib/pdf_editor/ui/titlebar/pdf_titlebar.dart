@@ -120,7 +120,13 @@ class PdfTitleBar extends StatelessWidget {
          paints on the nearest Material, the opaque Container of
          the old road sat ON it and the feedback never showed */
       child: Material(
-        color: p.chrome,
+        /* lot 436: the bar of the title now reads the same tone as the
+           strip of the ribbon tabs ( p.strip ), Olivier read the two
+           bands as one block of chrome above the ribbon and asked for
+           the title bar to answer the colour of the tab strip. The
+           document tabs below keep their own tone, they have to read
+           as the sheet, not as the chrome. */
+        color: p.strip,
         child: Row(children: [
           /* lot 425: the logo alone, the name of the app left the
              bar ( the window title and the help carry it ) */

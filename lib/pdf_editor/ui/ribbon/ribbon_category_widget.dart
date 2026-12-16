@@ -46,19 +46,60 @@ class RibbonCategoryWidget extends StatelessWidget {
     final content = mode == RibbonCategoryMode.menu
         ? _menuChip(label, p)
         : Column(
-            mainAxisSize: MainAxisSize.min,
+            /* lot 436: the title of the category sits at the BOTTOM of its
+               group, the way the .grp of the mockup reads it ( a column
+               with justify-content: space-between ). The old road stacked
+               the title 3 px under the tools, so a group of tall buttons
+               carried its title lower than a group of compact squares and
+               the strip read a jagged line of titles. The title now reads
+               on its own band at the bottom of the group and sits CENTRED
+               on it, so every category of the strip answers one horizontal
+               alignment ( Olivier read the row of titles as unaligned ). */
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            /* the cross axis stays the default one: the row of the
+               ribbon hands its categories an UNBOUNDED width ( the
+               width of a category comes from its tools ), and a column
+               that stretches its children would ask for an infinite
+               one ( the run of lot 436 threw
+               "BoxConstraints forces an infinite width" ). The centre
+               answers the same alignment without the infinity. */
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              mode == RibbonCategoryMode.normal
-                  ? _stackedRow()
-                  : _iconGrid(),
-              const SizedBox(height: 3),
+              /* lot 436: the tools take the room they need at the TOP
+                 of the group ( the space between of the column pushes
+                 them there ). No Align around them: an Align under
+                 loose constraints expands to the biggest width it is
+                 handed, which is the whole strip of the ribbon, so the
+                 groups each asked for the full width, the wrap put one
+                 group per row and the ribbon grew four rows tall ( the
+                 stage of the run of lot 436 lost 340 px ). */
+              Flexible(
+                fit: FlexFit.loose,
+                child: mode == RibbonCategoryMode.normal
+                    ? _stackedRow()
+                    : _iconGrid(),
+              ),
+              /* the label reads on a band of its own height, CENTRED in
+                 it on both axes: the ink of the words sits on the
+                 middle of the band the way the buttons sit on the
+                 middle of theirs, and the band of the label closes the
+                 group at the same place for every category. The band
+                 keeps the width of its words ( widthFactor 1 ): an
+                 expanded band would widen the group the same way the
+                 Align of the tools did */
               SizedBox(
-                height: 15,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ts(kFsMicro, color: p.ink),
+                height: kRibbonLabelHeight,
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: ts(kFsMicro, color: p.ink)
+                        .copyWith(height: kInkCenteredHeight),
+                  ),
                 ),
               ),
             ],
