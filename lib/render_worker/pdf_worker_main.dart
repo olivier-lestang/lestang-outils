@@ -447,6 +447,27 @@ Future<void> runPdfWorker(List<String> args) async {
             '${crypt?['scheme']} ), the core answers instead');
       }
       final t0 = DateTime.now();
+      /* lot 434: every path that answers an open now answers the same
+         shape, and the measure of the core path ( lot 413 ) rides it.
+         The three paths that walk the core ( the memory pass of the
+         lot 433, the file pass of the lot 405, the bytes pass of the
+         lot 367 ) return early, and the line that measured them sat
+         AFTER their return: on this machine the only durations the log
+         ever carried were the ones of the opens that FAILED. */
+      Map<String, dynamic> answerOpen(
+          PdfDocument doc, DateTime since, String how) {
+        docs[path] = doc;
+        wlog('lot 413: the core path of $path answered in '
+            '${DateTime.now().difference(since).inMilliseconds} ms '
+            '( $how )');
+        return {
+          'ok': true,
+          'doc': WorkerDoc(path, doc.pages.length, [
+            for (final p in doc.pages) [p.width, p.height],
+          ], crypt: crypt).toMap(),
+        };
+      }
+
       try {
         if (hopeless) {
           throw const _PdfiumSkipped(
@@ -545,23 +566,24 @@ Future<void> runPdfWorker(List<String> args) async {
                   File(path).renameSync(cipherPath);
                   final tMem = DateTime.now();
                   final clear = cryptSessionClearBytes(core, cipherPath);
+                  /* lot 434: the core and pdfium are two costs, and the
+                     line below used to add them into one number */
+                  final tDec =
+                      DateTime.now().difference(tMem).inMilliseconds;
                   if (clear != null && clear.allClear) {
+                    final tRead = DateTime.now();
                     try {
                       final doc = await PdfDocument.openData(clear.bytes,
                           sourceName: path);
-                      docs[path] = doc;
                       encState[path] = WorkerEncState(enc, cipherPath,
                           session: core, crypt: crypt);
                       wlog('lot 433: the clear copy of $path stayed in '
                           'memory ( ${clear.bytes.length} bytes, '
-                          '${DateTime.now().difference(tMem).inMilliseconds} ms, '
-                          'no clear file )');
-                      return {
-                        'ok': true,
-                        'doc': WorkerDoc(path, doc.pages.length, [
-                          for (final p in doc.pages) [p.width, p.height],
-                        ], crypt: crypt).toMap(),
-                      };
+                          '${enc.scheme.name}, the core cleared them in '
+                          '$tDec ms, pdfium read them in '
+                          '${DateTime.now().difference(tRead).inMilliseconds} '
+                          'ms, no clear file )');
+                      return answerOpen(doc, tCore, 'memory, no clear file');
                     } catch (e) {
                       wlog('lot 433: pdfium refused the clear bytes of '
                           '$path ( $e ), the file pass answers');
@@ -652,13 +674,8 @@ Future<void> runPdfWorker(List<String> args) async {
               if (done) {
                 try {
                   final doc = await PdfDocument.openFile(path);
-                  docs[path] = doc;
-                  return {
-                    'ok': true,
-                    'doc': WorkerDoc(path, doc.pages.length, [
-                        for (final p in doc.pages) [p.width, p.height],
-                      ], crypt: crypt).toMap(),
-                  };
+                  return answerOpen(
+                      doc, tCore, 'file pass, the copy is clear');
                 } catch (e) {
                   wlog('lot 412: the clear copy of $path still refuses '
                       'the open ( $e )');
@@ -709,13 +726,8 @@ Future<void> runPdfWorker(List<String> args) async {
                   wlog('lot 367: the sandbox copy of $path was decrypted in '
                       'place ( scheme ${enc.scheme.name}, ${res.engine} )');
                   final doc = await PdfDocument.openFile(path);
-                  docs[path] = doc;
-                  return {
-                    'ok': true,
-                    'doc': WorkerDoc(path, doc.pages.length, [
-                        for (final p in doc.pages) [p.width, p.height],
-                      ], crypt: crypt).toMap(),
-                  };
+                  return answerOpen(
+                      doc, tCore, 'bytes pass, the copy is clear');
                 } else if (res.engine != 'native') {
                   /* lot 391: 'native+dart' is a file that really resists ( the
                      core refused AND the twin refused ), 'dart' a core that
@@ -728,7 +740,10 @@ Future<void> runPdfWorker(List<String> args) async {
           } catch (_) {
             /* the decrypted retry never masks the original error */
           }
-          wlog('lot 413: the core path of $path took '
+          /* lot 434: only a core path that answered NOTHING reaches
+             this line; the ones that answer measure themselves in
+             answerOpen, before their return */
+          wlog('lot 413: the core path of $path answered nothing in '
               '${DateTime.now().difference(tCore).inMilliseconds} ms '
               '( ${opens ? 'a session asked' : 'no session asked'} )');
         }
