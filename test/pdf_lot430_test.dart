@@ -18,13 +18,14 @@ import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart' show tabStepForKey;
 import 'package:lestang_outils/pdf_editor/ui/rail/comments_panel.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart'
+    show EditorSearchField;
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart'
     show StatusNumberField, kStatusFieldH;
 import 'package:lestang_outils/pdf_editor/ui/titlebar/doc_name_badge.dart'
     show DocNameBadge, kDocNameGap;
 import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart'
     show TitleSearchBox, kTitleSearchHeight;
-import 'package:lestang_outils/shared/fit_text.dart' show FitText;
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 class _FakeActions implements PdfEditorActions {
@@ -188,17 +189,23 @@ void main() {
     expect(box.top - bar.top, closeTo((40 - kTitleSearchHeight) / 2, 0.5));
     expect(bar.bottom - box.bottom,
         closeTo((40 - kTitleSearchHeight) / 2, 0.5));
-    /* the invite rides the shared module and the middle of the frame
-       ( the screenshot of Olivier read the words 5 px low ) */
-    final invite = tester.getRect(find.byType(FitText));
-    expect((invite.center.dy - box.center.dy).abs(), lessThan(1.0));
-    /* the invite NAMES the field, it never trails off: the SOURCE of the
-       module is read, not the drawn line ( the font of the tests is wider
-       than the font of the platform, the module answers its marker in a
-       box of 200 px while the words of the user read whole ) */
+    /* lot 441: the invite rides INSIDE the field, the decorator sits
+       it on the very baseline of the words, and the line of the words
+       keeps the middle of the frame ( the screenshot of Olivier read
+       the words 5 px low ) */
+    final words = tester.getRect(find.byType(EditableText));
+    expect((words.center.dy - box.center.dy).abs(), lessThan(1.0));
+    /* the invite NAMES the field, it never trails off: the SOURCE of
+       the field is read, not the drawn line ( the font of the tests
+       is wider than the font of the platform, the invite may wear its
+       marker in a narrow box while the words of the user read whole ) */
     final label = translateIn('fr', 'pdf-tb-search');
     expect(label, 'Rechercher dans le document');
-    expect(tester.widget<FitText>(find.byType(FitText)).text, label);
+    expect(
+        tester
+            .widget<EditorSearchField>(find.byType(EditorSearchField))
+            .hint,
+        label);
   });
 
   /* ----------------------------------------------- the modified badge */
@@ -307,14 +314,14 @@ void main() {
     )));
     final label = translateIn('fr', 'pdf-v2-comments-search');
     expect(label, 'Rechercher dans les commentaires');
-    /* the invite walks the shared module, like the box of the search,
-       and its SOURCE names the field without the three dots ( the font
-       of the tests is wider than the font of the platform, the drawn
-       line may wear the marker ) */
-    final invites = tester
-        .widgetList<FitText>(find.byType(FitText))
-        .map((f) => f.text)
-        .toList();
-    expect(invites, contains(label));
+    /* lot 441: the invite rides inside the field, like the box of the
+       search, and the SOURCE of the field names the search without the
+       three dots ( the font of the tests is wider than the font of the
+       platform, the drawn line may wear the marker ) */
+    expect(
+        tester
+            .widget<EditorSearchField>(find.byType(EditorSearchField))
+            .hint,
+        label);
   });
 }

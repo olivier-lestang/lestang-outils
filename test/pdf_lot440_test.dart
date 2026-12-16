@@ -8,12 +8,33 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderBox, RenderEditable;
+import 'package:flutter/rendering.dart'
+    show RenderBox, RenderEditable, RenderObject;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+
+/* lot 441: the editable of a field sits under the composition
+   callbacks of the input connection ( the render object of the
+   EditableText widget is the callback, the editable walks under
+   it ) */
+RenderEditable editableOf(WidgetTester tester) {
+  final root =
+      tester.renderObject<RenderObject>(find.byType(EditableText));
+  RenderEditable? found;
+  void walk(RenderObject o) {
+    if (found != null) return;
+    if (o is RenderEditable) {
+      found = o;
+      return;
+    }
+    o.visitChildren(walk);
+  }
+  walk(root);
+  return found!;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,8 +64,7 @@ void main() {
        the InputDecorator of the framework sits them together */
     final hintBox = tester.renderObject<RenderBox>(
         find.text('Rechercher dans les commentaires'));
-    final editable =
-        tester.renderObject<RenderEditable>(find.byType(EditableText));
+    final editable = editableOf(tester);
     double base(RenderBox b) => b
         .localToGlobal(
             Offset(0, b.getDistanceToBaseline(TextBaseline.alphabetic)!))
