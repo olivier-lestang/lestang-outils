@@ -95,9 +95,12 @@ PDFO_EXPORT double pdfo_line_confidence(const int* idx, int n,
                                         const float* logits, int classes);
 
 /* The connected components of the binarized map answer their
-   boxes: threshold, flood fill, per component mean score, the
-   small ones drop, the survivors grow by the unclip and land in
-   reading order. */
+   boxes: threshold, flood fill over the EIGHT neighbours of the
+   pixel ( lot 444, the findContours of the reference ), the mean of
+   the map over the rectangle of the component ( box_score_fast ),
+   the boxes under box_thresh drop with the small ones, the first
+   max_candidates components answer, the survivors grow by the
+   unclip distance ON EACH SIDE and land in reading order. */
 PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
                                    PdfoBox* out, int cap);
 

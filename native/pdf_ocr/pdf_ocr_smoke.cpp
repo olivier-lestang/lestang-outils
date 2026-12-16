@@ -177,10 +177,39 @@ int main() {
   PDFO_CHECK(pdfo_boxes_from_map(map.data(), 32, 32, nullptr, 0) == 2);
   PdfoBox boxes[4];
   PDFO_CHECK(pdfo_boxes_from_map(map.data(), 32, 32, boxes, 4) == 2);
-  PDFO_CHECK(boxes[0].x == 4 && boxes[0].y == 9 && boxes[0].w == 12 &&
-             boxes[0].h == 6);
+  /* lot 444: the unclip distance d on EACH side, ( 5, 10, 10, 4 )
+     grows to ( 3, 8, 14, 8 ) */
+  PDFO_CHECK(boxes[0].x == 3 && boxes[0].y == 8 && boxes[0].w == 14 &&
+             boxes[0].h == 8);
   pdfo_check_near(__LINE__, boxes[0].score, 0.9, "component score");
-  PDFO_CHECK(boxes[1].y == 19);
+  PDFO_CHECK(boxes[1].y == 18);
+
+  /* lot 444: the EIGHT neighbours join two blocks that touch on a
+     corner, four answered two boxes */
+  std::vector<float> diag((size_t)32 * 32, 0.0f);
+  for (int y = 10; y < 18; y++) {
+    for (int x = 5; x < 15; x++) diag[(size_t)y * 32 + x] = 1.0f;
+  }
+  for (int y = 18; y < 26; y++) {
+    for (int x = 15; x < 25; x++) diag[(size_t)y * 32 + x] = 1.0f;
+  }
+  PDFO_CHECK(pdfo_boxes_from_map(diag.data(), 32, 32, nullptr, 0) == 1);
+  PDFO_CHECK(pdfo_boxes_from_map(diag.data(), 32, 32, boxes, 4) == 1);
+  /* the score reads the RECTANGLE of the component: 160 pixels of
+     ink in 320, the mean over the pixels would read 1.0 */
+  pdfo_check_near(__LINE__, boxes[0].score, 0.5, "rectangle score");
+
+  /* lot 444: max_candidates stops the walk on the 3000th component */
+  std::vector<float> speckle((size_t)400 * 400, 0.0f);
+  for (int cy = 0; cy + 3 < 400; cy += 7) {
+    for (int cx = 0; cx + 3 < 400; cx += 7) {
+      for (int y = cy; y < cy + 3; y++) {
+        for (int x = cx; x < cx + 3; x++) speckle[(size_t)y * 400 + x] = 1.0f;
+      }
+    }
+  }
+  PDFO_CHECK(pdfo_boxes_from_map(speckle.data(), 400, 400, nullptr, 0) ==
+             3000);
   PDFO_CHECK(pdfo_boxes_from_map(map.data(), 32, 32, boxes, 1) == -1);
 
   /* the band splitter: the near words of a line answer ONE chunk,
@@ -326,8 +355,10 @@ int main() {
     /* lot 443: the score of the line keeps the max of the steps
        the CTC kept ( 0.9 and 0.8 ), never the blank at 0.95 */
     pdfo_check_near(__LINE__, words[0].score, 0.85, "word score");
-    PDFO_CHECK(words[0].x == 50 && words[0].y == 14);
-    PDFO_CHECK(words[0].w == 81 && words[0].h == 33);
+    /* lot 444: the unclip distance on each side, the crop IS the
+       box ( 38, 8, 105, 45 ) and the line sits 21 pixels inside */
+    PDFO_CHECK(words[0].x == 50 && words[0].y == 8);
+    PDFO_CHECK(words[0].w == 81 && words[0].h == 45);
   }
 
   /* lot 442: a head that refuses the natural width of the line (
