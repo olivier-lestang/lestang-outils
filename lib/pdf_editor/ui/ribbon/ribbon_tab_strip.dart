@@ -159,6 +159,24 @@ class _StripTab extends StatefulWidget {
 class _StripTabState extends State<_StripTab> {
   bool _hover = false;
 
+  /// Lot 423: the double click is read by hand. A GestureDetector
+  /// that waits for the double tap of the platform holds the FIRST
+  /// tap 300 ms in the arena, and the tabs of a ribbon switch at
+  /// once: the single tap answers here, a second tap inside the
+  /// window folds the strip.
+  DateTime? _lastTap;
+
+  static const _doubleWindow = Duration(milliseconds: 350);
+
+  void _tap() {
+    final now = DateTime.now();
+    final last = _lastTap;
+    final isDouble = last != null && now.difference(last) < _doubleWindow;
+    _lastTap = isDouble ? null : now;
+    widget.onTap();
+    if (isDouble) widget.onDoubleTap?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
@@ -167,8 +185,7 @@ class _StripTabState extends State<_StripTab> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: InkWell(
-        onTap: widget.onTap,
-        onDoubleTap: widget.onDoubleTap,
+        onTap: _tap,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
         child: Container(
           height: kRibbonTabHeight,

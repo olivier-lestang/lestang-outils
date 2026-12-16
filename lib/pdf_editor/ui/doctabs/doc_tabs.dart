@@ -287,7 +287,7 @@ class _TabFramePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const half = 0.5;
-    final r = radius;
+    const r = radius;
     final w = size.width - half;
     final h = size.height;
     final path = Path()

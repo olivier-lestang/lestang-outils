@@ -35,8 +35,11 @@ void main() {
     await tester.drag(find.byType(Slider), const Offset(30, 0));
     await tester.pump();
     expect(calls, isNotEmpty);
+    /* the grid of 5 carries the rounding noise of the divisions, so
+       the walk is measured against the nearest step, not by a modulo */
     for (final v in calls) {
-      expect(v % 5, 0);
+      final step = ((v - 25) / 5).round() * 5 + 25;
+      expect(step, closeTo(v, 1e-6));
     }
   });
 
