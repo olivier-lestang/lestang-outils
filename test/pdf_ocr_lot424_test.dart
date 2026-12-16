@@ -54,7 +54,7 @@ void main() {
     expect(core, contains('detectPage(rgb, w, h, det, detCtx, &boxes)'),
         reason: 'pdfo_recognize_rgb no longer calls the tiled detection, '
             'the whole page lands on the model at 134 dpi again');
-    expect(core, contains('const int ox = b.x;'),
+    expect(core, contains('const int cx = clampInt(b.x, 0, w - 1);'),
         reason: 'the boxes already walk the pixels of the page, dividing '
             'them by a ratio would slide every word of a tile');
     expect(core, isNot(contains('const int ox = dartRound(b.x / ratio);')),
