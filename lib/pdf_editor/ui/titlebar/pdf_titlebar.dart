@@ -58,6 +58,8 @@ class PdfTitleBar extends StatelessWidget {
     this.onOpenTools,
     this.undoDepth = 0,
     this.redoDepth = 0,
+    this.undoLabels = const [],
+    this.redoLabels = const [],
     this.onUndoSteps,
     this.onRedoSteps,
   });
@@ -78,6 +80,11 @@ class PdfTitleBar extends StatelessWidget {
   /// length of the lists the chevrons open.
   final int undoDepth;
   final int redoDepth;
+
+  /// Lot 426: the wording of every step of the two stacks, newest
+  /// last, the list of the chevrons names its rows with it.
+  final List<String> undoLabels;
+  final List<String> redoLabels;
 
   /// Lot 425: walks [n] steps back or forward at once, null when
   /// the bar only shows the row ( the previews, the tests ).
@@ -118,6 +125,9 @@ class PdfTitleBar extends StatelessWidget {
               /* lot 425: the chevrons of the history */
               undoDepth: undoDepth,
               redoDepth: redoDepth,
+              /* lot 426: the wording of the steps of the stacks */
+              undoLabels: undoLabels,
+              redoLabels: redoLabels,
               onUndoSteps: onUndoSteps,
               onRedoSteps: onRedoSteps,
             ),

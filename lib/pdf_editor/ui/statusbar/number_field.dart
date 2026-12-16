@@ -172,7 +172,13 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
-    final style = statusText(p);
+    /* lot 426: the ground and the frame of the charte ( kGray100
+       and kGray400, the accent of the window while the field
+       holds the focus ), the digits centred in the box. The paper
+       of the field stays light in both themes, so the digits walk
+       the black ink of the charte: the light words of the dark
+       chrome would vanish on it. */
+    final style = statusText(p).copyWith(color: kBlack900);
     /* lot 366: the frame and the centering split their jobs. The
        shell draws the border, the box and its center; the field
        inside keeps a collapsed input ( one line, no padding, no
@@ -187,8 +193,9 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
       height: kStatusFieldH,
       alignment: Alignment.center,
       decoration: BoxDecoration(
+        color: kGray100,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: _focused ? p.accent : p.border),
+        border: Border.all(color: _focused ? p.accent : kGray400),
       ),
       child: TextField(
         controller: _controller,

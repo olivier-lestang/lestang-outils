@@ -20,6 +20,45 @@ import 'package:lestang_outils/pdf_editor/model/pages_store.dart'
 /// The color the highlight tool wears.
 const int kHighlightColor = 0xffffff00;
 
+/* Lot 426: the wording of the undoable walks, the glossary keys
+   the list of the history of the title bar translates at the
+   display. The store names its ops alone, the model never paints
+   a word: the keys live here so the next command of the ribbon
+   finds its wording beside the walk that lands it. */
+
+/// The wording of a paste ( "Coller" ).
+const String kOpPaste = 'pdf-ribbon-paste';
+
+/// The wording of a drop, of a cut and of an erasure ( "Supprimer" ).
+const String kOpDelete = 'delete';
+
+/// The wording of a move and of a resize ( "Déplacer" ).
+const String kOpMove = 'move';
+
+/// The wording of an edit of the words of a mark ( "Écrire" ).
+const String kOpText = 'pdf-pages-write';
+
+/// The wording of a birth of an object ( "Annotation" ).
+const String kOpDraw = 'pdf-pages-annotations';
+
+/// The wording of the birth of a text box ( "Zone de texte" ).
+const String kOpTextBox = 'pdf-ribbon-text-box';
+
+/// The wording of the four styles of the run bar.
+const String kOpBold = 'pdf-v2-style-bold';
+const String kOpItalic = 'pdf-v2-style-italic';
+const String kOpUnderline = 'pdf-v2-style-underline';
+const String kOpStrike = 'pdf-v2-style-strike';
+
+/// The wording of a colour, of a fill, of a rotation, of an
+/// opacity, of an alignment and of a line spacing.
+const String kOpColor = 'pdf-v2-style-color';
+const String kOpFill = 'pdf-ribbon-fill-color';
+const String kOpRotate = 'pdf-ribbon-object-rotate';
+const String kOpOpacity = 'pdf-ribbon-opacity';
+const String kOpAlign = 'pdf-group-align';
+const String kOpSpacing = 'pdf-ribbon-line-spacing';
+
 /// The store of the marks of one document.
 class MarksStore {
   MarksStore({this.author = ''});
@@ -35,6 +74,11 @@ class MarksStore {
      Ctrl+Z must land the mark back where the gesture began, not
      shave one pixel off it */
   final List<_MarkOp> _ops = [];
+
+  /* lot 426: the wording of the gesture in force, the walk of the
+     overlay lands it at the release ( a drag reads as a move until
+     the handle of a rotation says otherwise ) */
+  String _gestureOp = kOpMove;
   final List<_MarkOp> _redo = [];
   int _selected = -1;
 
@@ -50,6 +94,12 @@ class MarksStore {
      silent; the store keeps its own stacks for its tests and
      the draft key of the screen. */
   void Function()? onOp;
+
+  /* lot 426: the wording of the walk that landed last, the
+     glossary key the screen hands to the history of the
+     document right after onOp answers ( '' when the walk names
+     nothing, the bar of the title falls back to its own word ) */
+  String lastOp = '';
 
   /* lot 300: the Ctrl selection of the overlay, the global
      indices of every object the Ctrl tap added; the effective
@@ -197,10 +247,36 @@ class MarksStore {
 
   /// Lot 332: one op lands on the undo stack, the redo branch
   /// dies and the listener of the screen hears about it.
-  void _land(_MarkOp op) {
+  ///
+  /// Lot 426: the op also lands its WORDING, the glossary key of
+  /// the command the user just walked ( [kOpBold] and its
+  /// siblings above ), so the history of the document can list
+  /// "Mise en gras" where it used to count its steps. A walk
+  /// that names nothing answers the wording of its kind.
+  void _land(_MarkOp op, [String label = '']) {
     _ops.add(op);
     _redo.clear();
+    lastOp = label.isNotEmpty ? label : _labelOfOp(op);
     onOp?.call();
+  }
+
+  /* lot 426: the wording of an op the caller never named: the
+     kind of the walk tells it, the type of the mark for the
+     births ( a typewriter reads as a text box, a shape as a
+     draw ) */
+  String _labelOfOp(_MarkOp op) {
+    switch (op.kind) {
+      case _MarkOpKind.add:
+        return op.before.type == PdfMarkType.typewriter
+            ? kOpTextBox
+            : kOpDraw;
+      case _MarkOpKind.remove:
+        return kOpDelete;
+      case _MarkOpKind.batch:
+        return op.kids.isEmpty ? '' : _labelOfOp(op.kids.first);
+      default:
+        return '';
+    }
   }
 
   /// Lot 321: the depth of the undo and redo stacks, the draft
@@ -213,6 +289,7 @@ class MarksStore {
      per pixel updates ride without an op and the release pushes
      the whole gesture as one */
   void beginGesture() {
+    _gestureOp = kOpMove;
     final sel = _selection();
     if (sel.isEmpty) return;
     _snapIdxs = List.of(sel);
@@ -232,15 +309,27 @@ class MarksStore {
       kids.add(_MarkOp.change(i, m0s[k], _marks[i]));
     }
     if (kids.isEmpty) return;
-    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
+    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids), _gestureOp);
+  }
+
+  /* lot 426: the wording of an ask of the run bar, the field the
+     ask carries names the command */
+  String _styleOpOf(PdfRunStyleDelta delta) {
+    if (delta.bold != null) return kOpBold;
+    if (delta.italic != null) return kOpItalic;
+    if (delta.underline != null) return kOpUnderline;
+    if (delta.strike != null) return kOpStrike;
+    if (delta.color != null) return kOpColor;
+    if (delta.fontSize != null) return kOpText;
+    return '';
   }
 
   /* lot 298: one op of the undo stack, the change keeps both
      sides of the edit, the add and the remove keep the mark and
      the seat it owned */
-  void _pushChange(int i, PdfMarkModel before) {
+  void _pushChange(int i, PdfMarkModel before, [String label = '']) {
     if (_snapModels.isNotEmpty) return;
-    _land(_MarkOp.change(i, before, _marks[i]));
+    _land(_MarkOp.change(i, before, _marks[i]), label);
   }
 
   /// Lot 299: freezes the selection onto the clipboard; lot 300
@@ -298,7 +387,7 @@ class MarksStore {
       ));
       kids.add(_MarkOp.add(_marks.length - 1, _marks.last));
     }
-    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
+    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids), kOpPaste);
     _selected = _marks.length - 1;
     _multi.clear();
     return true;
@@ -311,7 +400,8 @@ class MarksStore {
   /// Adds a mark, stamps its metadata, selects it, clears redo.
   void add(PdfMarkModel m) {
     _addFresh(m);
-    _land(_MarkOp.add(_marks.length - 1, _marks.last));
+    _land(_MarkOp.add(_marks.length - 1, _marks.last),
+        m.type == PdfMarkType.typewriter ? kOpTextBox : kOpDraw);
     _selected = _marks.length - 1;
     _multi.clear();
   }
@@ -441,7 +531,7 @@ class MarksStore {
   bool eraseAt(double x, double y) {
     for (var i = _marks.length - 1; i >= 0; i--) {
       if (_marks[i].hits(x, y)) {
-        _land(_MarkOp.remove(i, _marks[i]));
+        _land(_MarkOp.remove(i, _marks[i]), kOpDelete);
         _marks.removeAt(i);
         _multi.clear();
         if (_selected >= _marks.length) _selected = -1;
@@ -459,7 +549,7 @@ class MarksStore {
     for (final i in sel) {
       final before = _marks[i];
       _marks[i] = before.moved(dx, dy);
-      _pushChange(i, before);
+      _pushChange(i, before, kOpMove);
     }
     return true;
   }
@@ -494,7 +584,7 @@ class MarksStore {
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
     );
-    _pushChange(_selected, m);
+    _pushChange(_selected, m, kOpMove);
     return true;
   }
 
@@ -509,6 +599,9 @@ class MarksStore {
     final m = _marks[_selected];
     final rot = norm360(degrees);
     if (rot == m.rotation) return false;
+    /* lot 426: the release of the drag lands the wording of the
+       rotation, not the plain move of the gesture */
+    _gestureOp = kOpRotate;
     _marks[_selected] = PdfMarkModel(
       type: m.type,
       page: m.page,
@@ -532,7 +625,7 @@ class MarksStore {
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
     );
-    _pushChange(_selected, m);
+    _pushChange(_selected, m, kOpRotate);
     return true;
   }
 
@@ -565,7 +658,7 @@ class MarksStore {
       modified: pdfAnnotDateTz(DateTime.now()),
       runs: m.runs,
     );
-    _pushChange(_selected, m);
+    _pushChange(_selected, m, kOpOpacity);
     return true;
   }
 
@@ -581,7 +674,7 @@ class MarksStore {
       kids.insert(0, _MarkOp.remove(i, _marks[i]));
       _marks.removeAt(i);
     }
-    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids));
+    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids), kOpDelete);
     _selected = -1;
     _multi.clear();
     return true;
@@ -624,7 +717,7 @@ class MarksStore {
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
     );
-    _pushChange(_selected, m);
+    _pushChange(_selected, m, kOpText);
     return true;
   }
 
@@ -666,7 +759,7 @@ class MarksStore {
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
     );
-    _pushChange(_selected, m);
+    _pushChange(_selected, m, _styleOpOf(delta));
     return true;
   }
 
@@ -679,7 +772,7 @@ class MarksStore {
     if (m.align == align) return false;
     _marks[_selected] = m.styled(
         align: align, modified: pdfAnnotDateTz(DateTime.now()));
-    _pushChange(_selected, m);
+    _pushChange(_selected, m, kOpAlign);
     return true;
   }
 
@@ -694,7 +787,7 @@ class MarksStore {
     if (next == m.lineSpacing) return false;
     _marks[_selected] = m.styled(
         lineSpacing: next, modified: pdfAnnotDateTz(DateTime.now()));
-    _pushChange(_selected, m);
+    _pushChange(_selected, m, kOpSpacing);
     return true;
   }
 
@@ -708,7 +801,7 @@ class MarksStore {
       final before = _marks[i];
       if (before.color == color) continue;
       _marks[i] = before.styled(color: color);
-      _pushChange(i, before);
+      _pushChange(i, before, kOpColor);
       landed = true;
     }
     return landed;
@@ -729,7 +822,7 @@ class MarksStore {
       }
       if (before.fillColor == color) continue;
       _marks[i] = before.styled(fillColor: color);
-      _pushChange(i, before);
+      _pushChange(i, before, kOpFill);
       landed = true;
     }
     return landed;

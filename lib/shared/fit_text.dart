@@ -1,17 +1,31 @@
 /* Fitting of the long labels of the application: a label that
    overflows its box by a few percents shrinks a little instead of
-   losing its letters, the ellipsis only comes for the clearly
-   longer names. The marker of the platform costs more room than
-   the glyphs it eats ( the dots of "Mairie de Par…" read wider
-   than the "is" they replace ), so the measure answers the smallest
-   honest fit: the full text when it fits, the full text shrunk a
-   little when it almost fits, the fewest letters gone with the
-   ellipsis when it does not. Everything measures with TextPainter
-   under the exact style of the rendering, the same font, the same
-   size. First passenger: the labels of the shortcut tiles, the
-   other labels of the app call the helper the same way.
+   losing its letters, the marker only comes for the clearly longer
+   names. The measure answers the smallest honest fit: the full text
+   when it fits, the full text shrunk a little when it almost fits,
+   the fewest letters gone with the marker when it does not.
+   Everything measures with TextPainter under the exact style of the
+   rendering, the same font, the same size. First passenger: the
+   labels of the shortcut tiles, the other labels of the app call the
+   helper the same way.
+   Lot 426: the marker of the module walks as THREE POINTS, not the
+   single glyph of the ellipsis. Olivier read the old marker as a
+   lone dot in a tab of 11 px and in the name of the title bar, the
+   glyph of U+2026 folds its three points into one at those sizes
+   and the eye of the reader stops at the first. The three points
+   sit at the baseline, cost three glyphs of room and read at every
+   size. The drawing also walks TextOverflow.ellipsis: the measure
+   and the layout of a fallback font never agree to the pixel, and
+   the clip of the old road answered NOTHING ( the name vanished
+   without a dot ) where the ellipsis answers the marker of the
+   layout. A box narrower than the marker alone shows the marker,
+   never the void.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
+
+/// The marker of the shortened labels ( lot 426: three points, the
+/// glyph of the ellipsis reads as a lone dot at the small sizes ).
+const String kFitMarker = '...';
 
 /* one measured answer: the text to draw and the scale of its
    text scaler, 1.0 for a text that keeps its size */
@@ -20,6 +34,10 @@ class TextFit {
   final String text;
   final double scale;
   const TextFit(this.text, this.scale);
+
+  /// Lot 426: true when the answer carries the marker ( the label
+  /// lost letters ), false when the whole text answers.
+  bool get shortened => text.endsWith(kFitMarker);
 }
 
 /* the natural width of one string under one style; a broken
@@ -45,12 +63,15 @@ double _measure(String s, TextStyle style, TextScaler scaler) {
 /// longest prefix with [marker] at scale 1.0 when it overflows a
 /// lot. The shrunk scale keeps a hair of room for the rounding of
 /// the layout. The measure runs under [scaler], the ambient scaler
-/// of the rendering when one travels.
+/// of the rendering when one travels. A box too narrow for the
+/// marker alone answers the marker: the reader always sees that
+/// the label goes on.
 TextFit fitText(String text, TextStyle style, double maxWidth,
     {TextScaler scaler = TextScaler.noScaling,
     double minScale = 0.86,
-    String marker = '…'}) {
+    String marker = kFitMarker}) {
   if (text.isEmpty) return const TextFit('', 1);
+  if (maxWidth <= 0) return TextFit(marker, 1);
   final w = _measure(text, style, scaler);
   if (w <= maxWidth) return TextFit(text, 1);
   final scale = (maxWidth / w) * 0.998;
@@ -80,9 +101,9 @@ TextFit fitText(String text, TextStyle style, double maxWidth,
 }
 
 /* the label that fits: the helper measures under the style of the
-   rendering, the answer draws once, clipped on one line */
-/// A one-line label that shrinks a little instead of growing an
-/// ellipsis, [maxWidth] wide at most.
+   rendering, the answer draws once, on one line */
+/// A one-line label that shrinks a little instead of growing a
+/// marker, [maxWidth] wide at most.
 class FitText extends StatelessWidget {
   final String text;
   final TextStyle style;
@@ -101,19 +122,19 @@ class FitText extends StatelessWidget {
        on top of it ( the system of the user keeps its word ) */
     final ambient = MediaQuery.textScalerOf(context);
     final fit = fitText(text, style, maxWidth, scaler: ambient);
-    if (fit.scale >= 1) {
-      return Text(fit.text,
-          maxLines: 1,
-          overflow: TextOverflow.clip,
-          textAlign: textAlign,
-          style: style);
-    }
-    return Text(fit.text,
-        maxLines: 1,
-        overflow: TextOverflow.clip,
-        textAlign: textAlign,
-        textScaler: _Scaled(ambient, fit.scale),
-        style: style);
+    /* lot 426: no soft wrap, the ellipsis of the layout as the last
+       guard: the text of the measure and the text the engine paints
+       never part on a name that ends without a marker, the name
+       shortens in front of the reader whatever the font answers */
+    return Text(
+      fit.text,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      textAlign: textAlign,
+      textScaler: fit.scale >= 1 ? null : _Scaled(ambient, fit.scale),
+      style: style,
+    );
   }
 }
 

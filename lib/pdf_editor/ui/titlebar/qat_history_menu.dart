@@ -1,11 +1,18 @@
 /* Lot 425: the chevron of the history and its list, right of the
    Undo and of the Redo of the title bar, the gesture of Word and
    of Excel ( the small arrow that opens every step the stack
-   holds ). The list names its steps by the number of steps one tap
-   walks back, "Annuler 3" undoing the last three at once: the
-   history of the editor keeps snapshots, not the wording of the
-   command, and a promise the engine cannot hold would be worse
-   than a count it can.
+   holds ).
+   Lot 426: the list NAMES its steps. The history of the document
+   keeps one wording per state ( page_undo_stack.dart ), the store
+   of the marks names every walk it lands ( "Mettre en gras",
+   "Saisie de texte", "Coller" ), and the store hands the
+   glossary key of the command to the step. The bar translates
+   the keys here, so the list reads in the language of the window
+   and a walk to another language renames the whole history. A
+   step that names nothing keeps the count of the lot 425 (
+   "Annuler 3" ), the honest fallback of a walk the engine never
+   described. A tap on a row walks the steps of its rank at once,
+   the newest first, the way Excel lists them.
    The list rides the scrollbar of the gabarit ( MockScrollbar ),
    never the native bar of the platform: the thumb floats in its
    margin, it does not cut the frame of the popup, the very defect
@@ -90,18 +97,22 @@ class _QatChevronState extends State<QatChevron> {
   }
 }
 
-/// Opens the list of the [steps] the stack holds under [anchor].
-/// The answer walks through [onPick] with the number of steps the
-/// user asked for ( 1 for the last one, [steps] for all of them ).
+/// Opens the list of the steps of a stack under [anchor]. [rows]
+/// holds the wording of the steps, the NEWEST first; a row that
+/// names nothing falls back to [fallback] and the rank of its
+/// step ( "Annuler 3" ). The answer walks through [onPick] with
+/// the number of steps the user asked for ( 1 for the last one,
+/// [rows].length for all of them ).
 Future<void> showQatHistoryMenu({
   required BuildContext context,
   required GlobalKey anchor,
   required Palette palette,
   required bool dark,
-  required String label,
-  required int steps,
+  required String fallback,
+  required List<String> rows,
   required ValueChanged<int> onPick,
 }) async {
+  final steps = rows.length;
   if (steps < 1) return;
   final box = anchor.currentContext?.findRenderObject() as RenderBox?;
   if (box == null || !box.hasSize) return;
@@ -120,7 +131,7 @@ Future<void> showQatHistoryMenu({
   final picked = await showGeneralDialog<int>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: label,
+    barrierLabel: fallback,
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 90),
     pageBuilder: (ctx, _, _) => Stack(children: [
@@ -132,8 +143,8 @@ Future<void> showQatHistoryMenu({
         child: _QatHistoryPanel(
           palette: palette,
           dark: dark,
-          label: label,
-          steps: steps,
+          fallback: fallback,
+          rows: rows,
         ),
       ),
     ]),
@@ -149,14 +160,19 @@ class _QatHistoryPanel extends StatefulWidget {
   const _QatHistoryPanel({
     required this.palette,
     required this.dark,
-    required this.label,
-    required this.steps,
+    required this.fallback,
+    required this.rows,
   });
 
   final Palette palette;
   final bool dark;
-  final String label;
-  final int steps;
+
+  /// The word of the button ( "Annuler", "Rétablir" ), the
+  /// fallback of a step that names nothing.
+  final String fallback;
+
+  /// The wording of the steps, the newest first.
+  final List<String> rows;
 
   @override
   State<_QatHistoryPanel> createState() => _QatHistoryPanelState();
@@ -195,15 +211,20 @@ class _QatHistoryPanelState extends State<_QatHistoryPanel> {
             controller: _scroll,
             padding: const EdgeInsets.symmetric(vertical: 4),
             itemExtent: kQatHistoryRow,
-            itemCount: widget.steps,
-            itemBuilder: (ctx, i) => _row(ctx, p, i + 1),
+            itemCount: widget.rows.length,
+            itemBuilder: (ctx, i) => _row(ctx, p, i),
           ),
         ),
       ),
     );
   }
 
-  Widget _row(BuildContext ctx, Palette p, int n) {
+  /* lot 426: one row, the wording of the step or the count of its
+     rank, a tap walks the steps of that rank at once */
+  Widget _row(BuildContext ctx, Palette p, int i) {
+    final n = i + 1;
+    final label = i < widget.rows.length ? widget.rows[i] : '';
+    final words = label.isEmpty ? '${widget.fallback} $n' : label;
     return InkWell(
       onTap: () => Navigator.of(ctx).pop(n),
       hoverColor: p.hover,
@@ -212,7 +233,7 @@ class _QatHistoryPanelState extends State<_QatHistoryPanel> {
         child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            '${widget.label} $n',
+            words,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12, color: p.text),

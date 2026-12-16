@@ -1,6 +1,10 @@
 /* The fitting of the long labels ( lot 154 ): a label that fits
    keeps its size, one that overflows a little shrinks whole, one
-   that overflows a lot loses the fewest letters to the ellipsis.
+   that overflows a lot loses the fewest letters to the marker.
+   Lot 426: the marker walks as THREE POINTS ( kFitMarker ), not the
+   single glyph of the ellipsis that read as one dot in the tabs of
+   the app, so the counting of the glyphs below counts three of
+   them and the cut loses two letters where it used to lose none.
    The tests run under Ahem ( every glyph as wide as the size ), the
    measures stay deterministic.
    SPDX-License-Identifier: MIT. */
@@ -34,15 +38,16 @@ void main() {
     expect(tp.width, lessThan(100));
   });
 
-  testWidgets('a long label loses the fewest letters to the ellipsis',
+  testWidgets('a long label loses the fewest letters to the marker',
       (tester) async {
     /* 12 glyphs of 12 px = 144 px inside 100: the scale would sit at
-       0.69, under the floor, the ellipsis at the full size answers —
-       seven glyphs ( 84 px ) plus the marker ( 12 px ) fit, the
-       eighth ( 96 + 12 ) would not */
+       0.69, under the floor, the marker of the three points at the
+       full size answers — five glyphs ( 60 px ) plus the marker
+       ( 36 px ) fit, the sixth ( 72 + 36 ) would not */
     final fit = fitText('W' * 12, style, 100);
     expect(fit.scale, 1);
-    expect(fit.text, '${'W' * 7}…');
+    expect(fit.shortened, isTrue);
+    expect(fit.text, '${'W' * 5}$kFitMarker');
     final tp = TextPainter(
         text: TextSpan(text: fit.text, style: style),
         textDirection: TextDirection.ltr)
@@ -62,8 +67,10 @@ void main() {
        a whole glyph ( the high half draws nothing alone ) */
     final fit = fitText('aaaaaa😀aaaa', style, 96);
     expect(fit.scale, 1);
-    expect(fit.text.endsWith('…'), true);
-    expect(fit.text.startsWith('aaaaaa'), true);
+    expect(fit.text.endsWith(kFitMarker), true);
+    /* the marker of the three points costs 36 px: the cut stops on
+       the fifth letter, the half of the pair never survives it */
+    expect(fit.text.startsWith('aaaa'), true);
     final cu = fit.text.codeUnits;
     for (var i = 0; i < cu.length; i++) {
       if (cu[i] >= 0xd800 && cu[i] <= 0xdbff) {

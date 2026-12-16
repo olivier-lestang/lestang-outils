@@ -40,6 +40,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+import 'package:lestang_outils/shared/rounded_frame.dart';
 
 /// The guard of an impossibly narrow rail: the tile never reads
 /// a negative width.
@@ -379,35 +380,36 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
           padding: const EdgeInsets.all(kThumbPadding),
           width: tileW,
           child: Column(children: [
-            Container(
+            /* lot 426: the frame of the tile clips its bitmap: the
+               square corners of the page never bite the round ink
+               of the frame ( the shared RoundedFrame of the app ) */
+            SizedBox(
               height: thumbH,
               width: thumbW,
-              decoration: BoxDecoration(
-                color: sel
+              child: RoundedFrame(
+                radius: 4,
+                background: sel
                     ? p.accent.withValues(alpha: 0.22)
                     : on
                         ? p.accentSoft
                         : Colors.transparent,
-                border: Border.all(
-                    color: sel || on ? p.accent : p.border,
-                    width: 1),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Stack(children: [
-                Positioned.fill(
-                  child: widget.thumbOf?.call(page) ??
-                      Center(
-                          child: Icon(Icons.picture_as_pdf,
-                              size: 22, color: p.muted)),
-                ),
-                if (sel)
-                  Positioned(
-                    top: 2,
-                    right: 2,
-                    child:
-                        Icon(Icons.check_circle, size: 16, color: p.accent),
+                border: sel || on ? p.accent : p.border,
+                child: Stack(children: [
+                  Positioned.fill(
+                    child: widget.thumbOf?.call(page) ??
+                        Center(
+                            child: Icon(Icons.picture_as_pdf,
+                                size: 22, color: p.muted)),
                   ),
-              ]),
+                  if (sel)
+                    Positioned(
+                      top: 3,
+                      right: 3,
+                      child: Icon(Icons.check_circle,
+                          size: 16, color: p.accent),
+                    ),
+                ]),
+              ),
             ),
             const SizedBox(height: 3),
             Text('$page',
@@ -483,13 +485,18 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
             ],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            /* lot 426: the copy of the tile wears the same round
+               corners as the tile it left */
             SizedBox(
               height: thumbH,
               width: thumbW,
-              child: widget.thumbOf?.call(page) ??
-                  Center(
-                      child: Icon(Icons.picture_as_pdf,
-                          size: 22, color: p.muted)),
+              child: RoundedFrame(
+                radius: 3,
+                child: widget.thumbOf?.call(page) ??
+                    Center(
+                        child: Icon(Icons.picture_as_pdf,
+                            size: 22, color: p.muted)),
+              ),
             ),
             const SizedBox(height: 3),
             Text('$page',

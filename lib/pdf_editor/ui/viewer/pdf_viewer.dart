@@ -26,6 +26,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+import 'package:lestang_outils/shared/visible_page.dart';
 
 /// Lot 356: the focal correction of one zoom step ( pure, the
 /// tests walk it ): the point at [focal] inside the viewport
@@ -69,6 +70,17 @@ double pinchTarget(double current, double factor,
   return v;
 }
 
+/// Lot 426: the shadow the stage lends every page. Olivier asked
+/// for a strong one: the sheet reads clearly above the canvas of
+/// the workspace, the way the paper of the other readers does.
+const List<BoxShadow> kPageShadow = [
+  BoxShadow(
+      color: Color(0x66000000),
+      blurRadius: 18,
+      spreadRadius: 1,
+      offset: Offset(0, 6)),
+];
+
 /// The base width of an A4 page at zoom 100 %.
 const double kPageBaseWidth = 595.0 * 1.2;
 
@@ -88,6 +100,7 @@ class PdfViewer extends StatefulWidget {
     required this.onPage,
     required this.pageOf,
     required this.onOpen,
+    this.onVisiblePage,
     this.pageSizeOf,
     this.onPinchSettle,
   });
@@ -101,6 +114,16 @@ class PdfViewer extends StatefulWidget {
   final ValueChanged<int> onPage;
   final Widget Function(int page) pageOf;
   final VoidCallback onOpen;
+
+  /// Lot 426: the page the stage really SHOWS, told after every
+  /// travel of the scroll ( the page with the greatest ratio of
+  /// itself on screen, the ties to the first of the spread ). The
+  /// screen walks its ONE door of the page with it, so the
+  /// thumbnail in force and the number of the status bar follow
+  /// the scroll and never stay on the last page the user asked
+  /// for. Null when the caller reads nothing ( the previews, the
+  /// tests of the row ).
+  final ValueChanged<int>? onVisiblePage;
 
   /// The size of a 1-based page in PDF points [ width, height ],
   /// null when the screen has none ( the A4 box answers there ).
@@ -137,15 +160,125 @@ class _PdfViewerState extends State<PdfViewer> {
      moves during the travel */
   bool _pinchArmed = false;
   double? _pinchTarget;
+
+  /* lot 426: the first page of the spread of the two page layout (
+     the seat the caller asked for ), the page this viewer
+     reported last ( the caller sends it back as currentPage, a
+     change that matches it came from here and never moves the
+     spread ), and the quiet of an animation of its own ( the
+     frames of a reveal never write the page, the end of the
+     travel does ) */
+  int _pairStart = 1;
+  int _reported = -1;
+  bool _revealInFlight = false;
   final _pinchBadge =
       ValueNotifier<({double percent, double dx, double dy})?>(null);
 
   @override
+  void initState() {
+    super.initState();
+    _pairStart = widget.currentPage;
+    _reported = widget.currentPage;
+    /* lot 426: every travel of the two scroll zones asks which page
+       the stage shows now */
+    _vertical.addListener(_reportVisible);
+    _horizontal.addListener(_reportVisible);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      /* the seat of the open: a document that came back on page 7
+         reads page 7 in the continuous layout too, without a
+         travel the user never asked for */
+      if (widget.layout == 2) _revealPage(widget.currentPage, animate: false);
+      _reportVisible();
+    });
+  }
+
+  @override
   void dispose() {
     _pinchBadge.dispose();
+    _vertical.removeListener(_reportVisible);
+    _horizontal.removeListener(_reportVisible);
     _vertical.dispose();
     _horizontal.dispose();
     super.dispose();
+  }
+
+  /* lot 426: the width and the height of the stage, the window the
+     scrolls see ( read on the render object of the viewer, the
+     controllers answer the scrolled part of it ) */
+  double get _stageW {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size.width : 1;
+  }
+
+  double get _stageH {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size.height : 1;
+  }
+
+  /* lot 426: the pages the spread holds, in the order of the row:
+     the seat of the caller and its neighbour at the two page
+     layout, the seat alone at the single page one */
+  List<int> _spread() {
+    if (widget.pageCount <= 0) return const [];
+    final a = _pairStart.clamp(1, widget.pageCount);
+    return [a, if (widget.layout == 1 && a + 1 <= widget.pageCount) a + 1];
+  }
+
+  /* lot 426: the rect of every page on the stage, in the frame of
+     the scrolled content ( the same arithmetic the tiles draw
+     with: the 16 px padding of the list, the 16 px gaps, the box
+     of the page times the zoom ) */
+  List<Rect> _pageRects() {
+    final scale = widget.zoomPercent / 100.0;
+    final out = <Rect>[];
+    if (widget.layout == 2) {
+      final w = _stageW;
+      var top = 16.0;
+      for (var p = 1; p <= widget.pageCount; p++) {
+        final h = _boxOf(p)[1] * 1.2 * scale;
+        out.add(Rect.fromLTWH(0, top, w, h));
+        top += h + 16;
+      }
+      return out;
+    }
+    var x = 16.0;
+    for (final p in _spread()) {
+      final box = _boxOf(p);
+      final w = box[0] * 1.2 * scale;
+      final h = box[1] * 1.2 * scale;
+      out.add(Rect.fromLTWH(x, 16, w, h));
+      x += w + 16;
+    }
+    return out;
+  }
+
+  /* lot 426: the window of the stage on that content, the offsets
+     of the two scroll zones and their viewports */
+  Rect _viewport() {
+    final dx = _horizontal.hasClients ? _horizontal.offset : 0.0;
+    final dy = _vertical.hasClients ? _vertical.offset : 0.0;
+    final w = _horizontal.hasClients
+        ? _horizontal.position.viewportDimension
+        : _stageW;
+    final h =
+        _vertical.hasClients ? _vertical.position.viewportDimension : _stageH;
+    return Rect.fromLTWH(dx, dy, w, h);
+  }
+
+  /* lot 426: the ONE answer of the scroll: the page with the
+     greatest ratio of itself on screen. The travel of an animation
+     of the viewer itself stays quiet ( its frames walk every page
+     of the way ), the end of the travel answers once */
+  void _reportVisible() {
+    final cb = widget.onVisiblePage;
+    if (cb == null || widget.pageCount <= 0 || _revealInFlight) return;
+    final i = mostVisiblePage(_pageRects(), _viewport());
+    if (i < 0) return;
+    final page = widget.layout == 2 ? i + 1 : _spread()[i];
+    if (page == _reported) return;
+    _reported = page;
+    cb(page);
   }
 
   /* lot 360: one update of the trackpad pinch. The pan travels
@@ -237,13 +370,31 @@ class _PdfViewerState extends State<PdfViewer> {
   @override
   void didUpdateWidget(PdfViewer old) {
     super.didUpdateWidget(old);
-    if (widget.layout == 2 &&
-        widget.currentPage != old.currentPage &&
-        widget.pageCount > 0 &&
-        _vertical.hasClients) {
-      _revealPage(widget.currentPage);
+    /* lot 426: a change of the page that came from HERE never moves
+       the spread ( the scroll of the stage just told the window
+       which page it shows ); a change of the caller does, and the
+       continuous list brings that page into the field */
+    final fromHere = widget.currentPage == _reported;
+    if (widget.layout != old.layout) {
+      _pairStart = widget.currentPage.clamp(1, _pageCountOr1);
+    } else if (widget.currentPage != old.currentPage && !fromHere) {
+      _pairStart = widget.currentPage.clamp(1, _pageCountOr1);
+      if (widget.layout == 2 && _vertical.hasClients) {
+        _revealPage(widget.currentPage);
+      }
+    }
+    if (old.layout != widget.layout ||
+        old.zoomPercent != widget.zoomPercent ||
+        old.pageCount != widget.pageCount) {
+      /* the page boxes moved under the scroll: the answer walks
+         after the frame that laid them out */
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportVisible();
+      });
     }
   }
+
+  int get _pageCountOr1 => widget.pageCount < 1 ? 1 : widget.pageCount;
 
   /// The size of a 1-based page in PDF points, the A4 box when the
   /// document has none ( lot 293 ).
@@ -260,7 +411,13 @@ class _PdfViewerState extends State<PdfViewer> {
   double _tileH(int page, double scale) =>
       _boxOf(page)[1] * 1.2 * scale + 16;
 
-  void _revealPage(int page) {
+  /* Lot 426: [animate] false seats the open at once ( the page the
+     draft remembered reads first, the list never opens on page 1 ),
+     the animations of a navigation keep their travel and stay
+     quiet: the frames of the way never write the page of the
+     window, the end of the travel answers once. */
+  void _revealPage(int page, {bool animate = true}) {
+    if (!_vertical.hasClients) return;
     final scale = widget.zoomPercent / 100.0;
     var top = 16.0; /* the top padding of the list */
     for (var p = 1; p < page; p++) {
@@ -271,9 +428,21 @@ class _PdfViewerState extends State<PdfViewer> {
     if (top >= pos.pixels && bottom <= pos.pixels + pos.viewportDimension) {
       return; /* the page already sits on screen */
     }
-    _vertical.animateTo(top.clamp(0.0, pos.maxScrollExtent),
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic);
+    final target = top.clamp(0.0, pos.maxScrollExtent);
+    if (!animate) {
+      _vertical.jumpTo(target);
+      _reported = page;
+      return;
+    }
+    _revealInFlight = true;
+    _vertical
+        .animateTo(target,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic)
+        .whenComplete(() {
+      _revealInFlight = false;
+      if (mounted) _reportVisible();
+    });
   }
 
   @override
@@ -385,14 +554,9 @@ class _PdfViewerState extends State<PdfViewer> {
                     width: box[0] * 1.2 * scale,
                     height: box[1] * 1.2 * scale,
                     margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       color: Colors.white,
-                      boxShadow: [
-                        BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.35),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2)),
-                      ],
+                      boxShadow: kPageShadow,
                     ),
                     child: ClipRect(child: widget.pageOf(page)),
                   ),
@@ -403,9 +567,12 @@ class _PdfViewerState extends State<PdfViewer> {
         ),
       );
     }
+    /* lot 426: the pair of the two page layout reads the SEAT of
+       the caller, never the page the scroll just reported: the
+       spread would jump under the wheel */
     final pages = widget.layout == 1
-        ? [widget.currentPage, widget.currentPage + 1]
-        : [widget.currentPage];
+        ? [_pairStart.clamp(1, widget.pageCount), _pairStart + 1]
+        : [_pairStart.clamp(1, widget.pageCount)];
     return ColoredBox(
       color: p.canvas,
       child: Scrollbar(
@@ -434,15 +601,9 @@ class _PdfViewerState extends State<PdfViewer> {
                               width: box[0] * 1.2 * scale,
                               height: box[1] * 1.2 * scale,
                               margin: const EdgeInsets.only(right: 16),
-                              decoration: BoxDecoration(
+                              decoration: const BoxDecoration(
                                 color: Colors.white,
-                                boxShadow: [
-                                  BoxShadow(
-                                      color: Colors.black
-                                          .withValues(alpha: 0.35),
-                                      blurRadius: 6,
-                                      offset: const Offset(0, 2)),
-                                ],
+                                boxShadow: kPageShadow,
                               ),
                               child: ClipRect(child: widget.pageOf(page)),
                             );
