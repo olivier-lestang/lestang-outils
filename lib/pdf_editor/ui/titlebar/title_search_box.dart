@@ -201,7 +201,7 @@ class _TitleSearchBoxState extends State<TitleSearchBox> {
                           /* the strut pins the line to kTitleSearchLine:
                              the leading of the platform never moves the
                              words off the middle of the frame */
-                          strutStyle: StrutStyle(
+                          strutStyle: const StrutStyle(
                             fontSize: kFsCaption,
                             height: kTitleSearchLine / kFsCaption,
                             forceStrutHeight: true,

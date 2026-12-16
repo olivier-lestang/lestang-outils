@@ -132,15 +132,21 @@ void main() {
         EditorCommand.prevTab);
     /* the walk of the strip answers the step, the Shift+PageUp of the
        lot 428 still answers nothing at all */
-    expect(tabStepForKey(LogicalKeyboardKey.pageDown, ctrl: true, docCount: 3),
+    expect(
+        tabStepForKey(LogicalKeyboardKey.pageDown,
+            ctrl: true, shift: false, docCount: 3),
         1);
-    expect(tabStepForKey(LogicalKeyboardKey.pageUp, ctrl: true, docCount: 3),
+    expect(
+        tabStepForKey(LogicalKeyboardKey.pageUp,
+            ctrl: true, shift: false, docCount: 3),
         -1);
     expect(
         tabStepForKey(LogicalKeyboardKey.pageUp,
             ctrl: true, shift: true, docCount: 3),
         isNull);
-    expect(tabStepForKey(LogicalKeyboardKey.pageDown, ctrl: true, docCount: 1),
+    expect(
+        tabStepForKey(LogicalKeyboardKey.pageDown,
+            ctrl: true, shift: false, docCount: 1),
         isNull);
   });
 
