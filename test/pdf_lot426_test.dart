@@ -11,8 +11,6 @@
    title bar back on its 24 px.
    SPDX-License-Identifier: MIT. */
 
-import 'dart:ui' show Rect;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
@@ -280,8 +278,12 @@ void main() {
        the ink of the frame survives at every corner */
     expect(clip.borderRadius, BorderRadius.circular(5));
 
-    final box = tester.widget<Container>(find.descendant(
-        of: find.byType(RoundedFrame), matching: find.byType(Container)));
+    /* the OUTER box of the frame walks first: the child of the
+       clip is a Container too */
+    final box = tester.widget<Container>(find
+        .descendant(
+            of: find.byType(RoundedFrame), matching: find.byType(Container))
+        .first);
     final deco = box.decoration! as BoxDecoration;
     expect(deco.borderRadius, BorderRadius.circular(6));
     expect(deco.color, Colors.white);
