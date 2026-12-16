@@ -126,7 +126,7 @@ void main() {
     const border = Color(0xFF6B7280);
     await tester.pumpWidget(_host(Center(
       child: SizedBox(
-        width: 300,
+        width: 600,
         child: EditorSearchField(
           controller: ctl,
           focusNode: focus,
@@ -177,12 +177,13 @@ void main() {
     final actions = _FakeActions();
     await tester.pumpWidget(_host(Center(
       child: SizedBox(
-        width: 300,
+        width: 600,
         child: TitleSearchBox(
           translator: tr,
           palette: p,
           actions: actions,
           focusNode: focus,
+          width: 600,
         ),
       ),
     )));
@@ -234,7 +235,6 @@ void main() {
     expect(field.height, kStatusFieldH);
     final words = tester.getRect(find.byType(EditableText));
     expect(words.width, closeTo(32, 0.5));
-    expect(words.height, closeTo(kStatusFieldH - 2, 0.5));
     expect((words.center.dx - field.center.dx).abs(), lessThan(0.5));
     expect((words.center.dy - field.center.dy).abs(), lessThan(0.5));
     final tf = tester.widget<TextField>(find.byType(TextField));
@@ -278,7 +278,7 @@ void main() {
     /* the labels of the three filters sit on the middle of their
        frames ( Statut, Auteur, Page ) */
     final menus = find
-        .byType(PopupMenuButton)
+        .byWidgetPredicate((w) => w is PopupMenuButton)
         .evaluate()
         .where((e) => find
             .descendant(
@@ -346,9 +346,8 @@ void main() {
       'the pointer', (tester) async {
     await tester.pumpWidget(_host(const Align(
       alignment: Alignment.topLeft,
-      child: const SizedBox(
+      child: SizedBox(
         width: 400,
-        height: 40,
         child: StageShadow(top: true, dark: false),
       ),
     )));

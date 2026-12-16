@@ -235,13 +235,12 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
       child: Center(
         child: SizedBox(
           width: widget.width - 2,
-          /* lot 437: the seat of the field is the WHOLE inner box of
-             the frame ( the width minus its two pixels of border, the
-             height minus its two pixels of frame ): the editable then
-             spans the seat on both axes and the centre of the digits is
-             the centre of the frame by construction, whatever the
-             padding of a decoration or the leading of the platform */
-          height: kStatusFieldH - 2,
+          /* lot 437: the seat keeps the WHOLE width of the inner box
+             ( the width minus its two pixels of frame ) and the Center
+             above centres the line box of the digits on the height of
+             the frame: the centre of the words is the centre of the
+             frame on both axes by construction, whatever the padding
+             of a decoration or the leading of the platform */
           child: TextField(
             controller: _controller,
             focusNode: _focus,
