@@ -11,12 +11,19 @@
    Olivier kept reading the digits LOW: the field measures the INK of
    its words now ( shared/ink_center.dart ) and lifts them the whole
    pixels the engine really left them low.
+   Lot 440: the DIAG of the machine told the last truth: the invite of
+   the search fields ( a bare Text ) sat right and the words ( a
+   strut-forced TextField ) sat low under the very same measured
+   shift, the strut was the only road that parted them. The strut
+   walks out: the engine scales the ascent of a forced strut by the
+   height ratio and sits its baseline under the middle, the digits
+   ride the BARE line box of their style, the frame centres it and
+   their ink lands on its middle by construction.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/shared/ink_center.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The height of every field of the status bar. Lot 295 read 38,
@@ -205,13 +212,13 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
        the whole em box read one pixel low, Olivier counted it ) */
     final digits = ts(kFsCaption, weight: FontWeight.w600, color: kBlack900)
         .copyWith(height: kInkCenteredHeight);
-    /* lot 439: the strut of the field, the very one the measured
-       shift of the ink reads */
-    const strut = StrutStyle(
-      fontSize: kFsCaption,
-      height: kInkCenteredHeight,
-      forceStrutHeight: true,
-    );
+    /* lot 440: NO strut any more: the engine scales the ascent of a
+       forced strut by the height ratio, the baseline of the digits
+       fell under the middle of their frame on the real machine ( the
+       DIAG told it: same measured shift, the invite of the search
+       fields sat right, the words sat low ). The style alone carries
+       the height, the line box of the digits centres in the frame
+       and their ink lands on its middle by construction. */
     /* lot 366: the frame and the centering split their jobs. The
        shell draws the border, the box and its center; the field
        inside keeps a collapsed input ( one line, no padding, no
@@ -253,20 +260,19 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
              the frame: the centre of the words is the centre of the
              frame on both axes by construction, whatever the padding
              of a decoration or the leading of the platform */
-          /* lot 439: the seats centre the LINE BOX, the machine places
-             the ink inside it where it places it: the measured shift
-             lifts the words the whole pixels the engine really left
-             them low ( the arithmetic of the strut never matched the
-             machine of Olivier ), a seat already centred answers
-             zero and nothing moves */
-          child: Transform.translate(
-            offset:
-                Offset(0, inkCenterShift(_controller.text, digits, strut)),
-            child: TextField(
-              controller: _controller,
-              focusNode: _focus,
-              textAlign: TextAlign.center,
-              textAlignVertical: TextAlignVertical.center,
+          /* lot 440: the digits ride the BARE line box of their style:
+             the strut sat their baseline low ( the engine scales the
+             ascent of a forced strut by the height ratio, the DIAG of
+             the machine of Olivier told it ), the measured shift of
+             the font box centred the empty descent under digits that
+             never descend. The line box centres here, the baseline
+             sits half a cap above its middle, the digits land on the
+             middle of the frame by construction */
+          child: TextField(
+            controller: _controller,
+            focusNode: _focus,
+            textAlign: TextAlign.center,
+            textAlignVertical: TextAlignVertical.center,
             /* Lot 436: the digits walk the box of their INK alone. The
                strut of the old road forced a line of the whole font
                ( ascent, leading, descent ): the box of the field was
@@ -279,25 +285,23 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
                undo the arithmetic: the box of the line IS the box that
                puts the caps on the middle, and textAlign does the same
                work on the horizontal axis. */
-              style: digits,
-              /* lot 437: the strut of the field is forced on the very
-                 metrics of the digits, so the line of an EMPTY field
-                 exists and the caret blinks, and the line box is the
-                 one that puts the caps on the middle */
-              strutStyle: strut,
-              cursorColor: kBlack900,
-              cursorWidth: kStatusCaretWidth,
-              cursorHeight: kStatusCaret,
+            style: digits,
+            /* lot 440: no strut: the line of an EMPTY field exists
+               through the height of the style, the caret blinks, and
+               the words render through the very path of the invite of
+               the search fields */
+            cursorColor: kBlack900,
+            cursorWidth: kStatusCaretWidth,
+            cursorHeight: kStatusCaret,
             /* a collapsed input owns no padding and no decorator: the
                shell above owns the geometry. Lot 366: border none keeps
                the InputDecorator from drawing its underline under the
                digits ( it covers the enabled and the focused states ) */
-              decoration: const InputDecoration(
-                  isCollapsed: true, border: InputBorder.none),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onSubmitted: (_) => _focus.unfocus(),
-            ),
+            decoration: const InputDecoration(
+                isCollapsed: true, border: InputBorder.none),
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onSubmitted: (_) => _focus.unfocus(),
           ),
         ),
       ),

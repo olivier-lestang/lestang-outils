@@ -36,6 +36,13 @@
    the tight boxes of the glyphs, shared/ink_center.dart ), the
    measured shift puts the ink on the middle of the frame, a seat
    already centred answers zero.
+   Lot 440: the DIAG of the machine told the last truth: the invite (
+   a bare Text ) sat right and the words ( a strut-forced TextField )
+   sat low under the very same measured shift, the strut was the only
+   road that parted them. The strut walks out: the words render
+   through the very line box of their style, the invite and the words
+   share their baseline by construction, the measured shift carries
+   them together.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -151,13 +158,11 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
         ts(widget.fontSize, color: widget.ink).copyWith(height: lineH);
     final hintStyle =
         ts(widget.fontSize, color: widget.muted).copyWith(height: lineH);
-    /* lot 439: the strut of the field, the one the measured shift of
-       the words reads */
-    final strut = StrutStyle(
-      fontSize: widget.fontSize,
-      height: lineH,
-      forceStrutHeight: true,
-    );
+    /* lot 440: NO strut: the words ride the very path of the invite (
+       the engine sits the baseline of a forced strut lower than the
+       baseline of a bare style, the DIAG of the machine of Olivier
+       told it ), the two share the line box of the style, their
+       baselines are the same by construction */
     final field = SizedBox(
       width: widget.width == double.infinity ? null : widget.width,
       height: widget.height,
@@ -212,15 +217,15 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
                     ),
                   ),
                   Positioned.fill(
-                    /* lot 439: the words measure their own ink under
-                       the very strut of the field, the shift puts it
-                       on the middle of the frame whatever the engine
-                       did with the line box */
+                    /* lot 440: the words measure their ink the very way
+                       the invite does ( a bare style, no strut ), the
+                       shift carries them together, their baselines
+                       stay the same whatever the words say */
                     child: Transform.translate(
                       offset: Offset(
                           0,
                           inkCenterShift(
-                              widget.controller.text, lineStyle, strut)),
+                              widget.controller.text, lineStyle, null)),
                       child: TextField(
                         controller: widget.controller,
                         focusNode: _focus,
@@ -231,7 +236,6 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
                         cursorWidth: kSearchCaretWidth,
                         cursorRadius: const Radius.circular(1),
                         cursorColor: widget.caretColor ?? widget.ink,
-                        strutStyle: strut,
                         decoration: const InputDecoration(
                           isCollapsed: true,
                           border: InputBorder.none,

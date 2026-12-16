@@ -79,8 +79,9 @@ void main() {
     expect(field.cursorHeight, kTitleSearchCaret);
     expect(field.cursorHeight, greaterThan(0));
     expect(field.cursorWidth, kTitleSearchCaretWidth);
-    /* the strut gives the empty field a line to stand on */
-    expect(field.strutStyle?.forceStrutHeight, isTrue);
+    /* lot 440: the height of the style gives the empty field its
+       line, no strut any more */
+    expect(field.strutStyle, isNull);
     /* the line of the words puts its caps on the middle of the frame */
     expect(field.style?.height, kInkCenteredHeight);
   });
