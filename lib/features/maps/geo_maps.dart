@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/core/countries.dart' show countryName;
 import 'package:lestang_outils/core/l10n.dart' show Translator, populationLabel;
@@ -3025,7 +3026,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (_layers == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: MockSpinner(size: 28));
     }
     final light = Theme.of(context).brightness == Brightness.light;
     final settings = _settings(light);

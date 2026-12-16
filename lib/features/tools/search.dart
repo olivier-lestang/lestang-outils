@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/shared/glass_card.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/search_bar.dart';
@@ -285,7 +286,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final t = widget.translator;
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (_slots == null || _custom == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: MockSpinner(size: 28));
     }
     /* the rows never stay empty: the first engine answers alone */
     if (_slots!.isEmpty) _slots = [_defaultEngine().id];

@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/core/browser_import.dart';
 import 'package:lestang_outils/core/favicon.dart';
@@ -483,7 +484,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_list == null) return const Center(child: CircularProgressIndicator());
+    if (_list == null) return const Center(child: MockSpinner(size: 28));
     final dark = Theme.of(context).brightness == Brightness.dark;
     /* the scrollbar wakes after the frame that grows the list past
        the card ( the thumb stays home while everything fits ) */
@@ -601,11 +602,7 @@ class _ShortcutsScreenState extends State<ShortcutsScreen> {
               TextButton.icon(
                 onPressed: _tracing ? null : _runTrace,
                 icon: _tracing
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2))
+                    ? const MockSpinner(size: 14)
                     : const Icon(Icons.bug_report, size: 16),
                 label: Text(_tracing
                     ? 'trace en cours...'

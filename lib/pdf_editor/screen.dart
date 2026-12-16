@@ -33,6 +33,7 @@ import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
 import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
     show TileLru;
+import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_annot_meta.dart'
     show annotAuthor, pdfAnnotDateTz;
 import 'package:lestang_outils/pdf_editor/model/pdf_mark_annots.dart'
@@ -2559,7 +2560,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     final d = _doc;
     final client = _client;
     if (d == null || client == null) {
-      return const Center(child: CircularProgressIndicator());
+      /* lot 423: the wheel of the mockup, one gabarit */
+      return const Center(child: MockSpinner(size: 28));
     }
     final scale = 1.2 * _signals.zoom.value / 100.0;
     final rendered = RenderedPage(
