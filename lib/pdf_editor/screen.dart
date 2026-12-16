@@ -215,12 +215,18 @@ class PdfEditorScreen extends StatefulWidget {
       {super.key,
       this.onOpenTools,
       this.onLanguageChanged,
-      this.onThemeModeChanged});
+      this.onThemeModeChanged,
+      this.initialThemeMode = 'system'});
 
   final Translator translator;
   final void Function()? onOpenTools;
   final void Function(String lang)? onLanguageChanged;
   final void Function(String mode)? onThemeModeChanged;
+
+  /// Lot 425: the mode the window was built with ( light, dark,
+  /// system ), so the first tap of the theme button walks to the
+  /// NEXT mode of the cycle instead of guessing from a default.
+  final String initialThemeMode;
 
   @override
   State<PdfEditorScreen> createState() => _PdfEditorScreenState();
@@ -275,6 +281,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
 
   bool _backstage = false;
   bool _busy = false;
+
+  /// Lot 425: the theme mode of the window, read from the caller at
+  /// the boot ( light, dark, system ) and walked by the button.
   String _themeMode = 'system';
 
   /* lot 328: the observables of the interaction state, the
@@ -360,6 +369,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   @override
   void initState() {
     super.initState();
+    /* lot 425: the theme mode of the window walks in from the
+       caller, the first tap of the button lands on the next one */
+    _themeMode = widget.initialThemeMode;
     HardwareKeyboard.instance.addHandler(_onKey);
     /* lot 317: the orphans a crash left behind walk off the disk
        at the start ( older than a day, the temps another window
@@ -2080,6 +2092,24 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     pdfViewLog('v2 undo: ${d.marks.count} marks left');
   }
 
+  /* lot 425: the list of the steps of the title bar walks n steps
+     at once. One walk of the history trades one state, so n steps
+     are n walks: the undo of the row answers the last one, the
+     list answers the span ( Word and Excel read their list the
+     same way ). The guard of every walk keeps the run safe while
+     a worker holds the document. */
+  void undoSteps(int steps) {
+    for (var i = 0; i < steps; i++) {
+      undoMark();
+    }
+  }
+
+  void redoSteps(int steps) {
+    for (var i = 0; i < steps; i++) {
+      redoMark();
+    }
+  }
+
   @override
   void redoMark() {
     final d = _doc;
@@ -2356,6 +2386,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       marksCount: marks.count,
       canUndo: marks.canUndo,
       canRedo: marks.canRedo,
+      /* lot 425: the depth of the two stacks of the history, read
+         by the lists of the chevrons of the title bar ( the base of
+         the open never counts as a step ) */
+      undoDepth: d == null ? 0 : (d.history.undoCount - 1).clamp(0, 999).toInt(),
+      redoDepth: d == null ? 0 : d.history.redoCount,
       recentPaths: _recents,
       canMakeDefault: !kIsWeb && Platform.isWindows,
       /* lot 347: a mark under the plain select tool wakes the
@@ -2456,6 +2491,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
             ? () => unawaited(windowManager.startDragging())
             : null,
         onOpenTools: widget.onOpenTools,
+        /* lot 425: the chevrons of the history of the title bar */
+        onUndoSteps: undoSteps,
+        onRedoSteps: redoSteps,
         thumbOf: _doc == null ? null : _thumbOf,
         pageSizeOf: _doc == null ? null : _pageSizeOf,
         /* lot 326: the rail selects spans, copies a dragged tile

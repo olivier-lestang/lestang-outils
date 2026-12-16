@@ -48,6 +48,7 @@ class Palette {
     required this.strip,
     required this.hover,
     required this.canvas,
+    required this.ink,
   });
 
   final Color accent;
@@ -63,6 +64,14 @@ class Palette {
   final Color strip; // tab strip surface
   final Color hover;
   final Color canvas; // workspace behind the document
+
+  /// Lot 425: the ink of the RUNNING words of the ribbon ( the
+  /// labels of the categories and of the buttons that answer ).
+  /// The charte writes kBlack900 #000000 on the light chrome, the
+  /// same black would vanish on the dark one, where the ink walks
+  /// the near-white of the text family. A button that sleeps keeps
+  /// the muted tone, never this ink.
+  final Color ink;
 }
 
 /// The neutral surfaces of both windows in one brightness ( read
@@ -89,6 +98,7 @@ Palette paletteBase(
             strip: const Color(0xFF1B2129),
             hover: const Color(0xFF2D3743),
             canvas: const Color(0xFF525659),
+            ink: const Color(0xFFDFE4EA),
           )
         : Palette(
             accent: accent,
@@ -107,6 +117,8 @@ Palette paletteBase(
             strip: const Color(0xFFECEEF2),
             hover: const Color(0xFFE2E6EC),
             canvas: const Color(0xFF525659),
+            /* lot 425: the kBlack900 of the charte */
+            ink: const Color(0xFF000000),
           );
 
 /* Lot 365: the tokens of the dialog template, the HTML mockup of the

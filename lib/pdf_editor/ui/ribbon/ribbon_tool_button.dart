@@ -2,6 +2,11 @@
    big icon-over-label button with its full-height hover block,
    the slim stacked row of undo/redo, the split button with its
    chevron half, and the icon-only squares of the compact modes.
+   Lot 425: the words of the buttons carry the ink of the charte (
+   kBlack900 in light, the near-white of the dark chrome ), the
+   muted tone is kept for the buttons that SLEEP alone: a greyed
+   "Definir par defaut" says why it does nothing, a black one says
+   it answers.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -282,8 +287,10 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
   /// ( over the label in big mode ).
   Widget _face(Palette p, bool compact,
       double iconSize, bool block) {
+    /* lot 425: the ink of the running words, the muted tone alone
+       for the buttons that sleep */
     final color = widget.enabled
-        ? (widget.selected ? p.accent : p.text2)
+        ? (widget.selected ? p.accent : p.ink)
         : p.muted;
     return InkWell(
       onTap: widget.enabled ? widget.onTap : null,
@@ -365,14 +372,14 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
           child: Row(children: [
             Icon(ribbonIcon(widget.spec.icon),
                 size: 16,
-                color: widget.enabled ? p.text2 : p.muted),
+                color: widget.enabled ? p.ink : p.muted),
             const SizedBox(width: 6),
             Flexible(
               child: Text(widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: ts(kFsCaption,
-                      color: widget.enabled ? p.text2 : p.muted)),
+                      color: widget.enabled ? p.ink : p.muted)),
             ),
           ]),
         ),

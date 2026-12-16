@@ -62,6 +62,8 @@ class PdfEditorShell extends StatelessWidget {
     this.onOpenComment,
     this.commentActions,
     this.backstage,
+    this.onUndoSteps,
+    this.onRedoSteps,
   });
 
   final Translator translator;
@@ -124,6 +126,12 @@ class PdfEditorShell extends StatelessWidget {
   final String? thumbNamespace;
   final Widget? backstage;
 
+  /// Lot 425: walks [n] steps of the history back or forward at
+  /// once, the list of the chevrons of the title bar. Null leaves
+  /// the two chevrons asleep.
+  final ValueChanged<int>? onUndoSteps;
+  final ValueChanged<int>? onRedoSteps;
+
   @override
   Widget build(BuildContext context) {
     final s = signals;
@@ -131,14 +139,23 @@ class PdfEditorShell extends StatelessWidget {
        the backstage of the File menu covers the stage, never the
        bar ( the drag, the maximize and the close stay on the
        road, the user never loses the way home ) */
-    final title = _zone([s.searchOn, s.marks], () => PdfTitleBar(
-          translator: translator,
-          dark: dark,
-          state: _live(),
-          actions: actions,
-          onDragWindow: onDragWindow,
-          onOpenTools: onOpenTools,
-        ));
+    final title = _zone([s.searchOn, s.marks], () {
+      final live = _live();
+      return PdfTitleBar(
+        translator: translator,
+        dark: dark,
+        state: live,
+        actions: actions,
+        onDragWindow: onDragWindow,
+        onOpenTools: onOpenTools,
+        /* lot 425: the chevrons of the history read the depth of the
+           two stacks and walk n steps at once */
+        undoDepth: live.undoDepth,
+        redoDepth: live.redoDepth,
+        onUndoSteps: onUndoSteps,
+        onRedoSteps: onRedoSteps,
+      );
+    });
     final body = Column(children: [
       _zone([
         s.tab,

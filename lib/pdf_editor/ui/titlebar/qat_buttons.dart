@@ -9,6 +9,11 @@
    the hover wash answers the DISABLED buttons too: a greyed undo
    lights up under the pointer like its neighbours, it just does
    nothing, which is what every large editor does.
+   Lot 425: the row reads as three groups, the file commands, then
+   the history split by a separator, then the name of the document
+   behind its own separator, and each half of the history carries
+   the chevron that opens the steps of its stack ( the gesture of
+   Word, Excel and of every large editor ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
@@ -16,11 +21,11 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+import 'bar_separator.dart';
+import 'qat_history_menu.dart';
+import 'qat_style.dart';
 
-/// Lot 424: the width of one quick access button ( the mockup drew
-/// 31, Olivier asked for 45 ) and the height it keeps.
-const double kQatButtonWidth = 45;
-const double kQatButtonHeight = 30;
+export 'qat_style.dart';
 
 /// One icon button of the quick access toolbar.
 class QatButton extends StatefulWidget {
@@ -102,9 +107,11 @@ class _QatButtonState extends State<QatButton> {
   }
 }
 
-/// The quick access row of the title bar ( open, save, print, undo,
-/// redo ): the undo and redo sleep while no mark walks.
-class QatButtons extends StatelessWidget {
+/// The quick access row of the title bar: open, save, print, a
+/// separator, then the history ( undo, redo ) with the chevron that
+/// opens the steps of each stack. The buttons sleep while the
+/// history holds nothing.
+class QatButtons extends StatefulWidget {
   const QatButtons({
     super.key,
     required this.translator,
@@ -112,6 +119,11 @@ class QatButtons extends StatelessWidget {
     required this.actions,
     required this.canUndo,
     required this.canRedo,
+    this.undoDepth = 0,
+    this.redoDepth = 0,
+    this.onUndoSteps,
+    this.onRedoSteps,
+    this.dark = false,
   });
 
   final Translator translator;
@@ -120,43 +132,98 @@ class QatButtons extends StatelessWidget {
   final bool canUndo;
   final bool canRedo;
 
+  /// Lot 425: how many steps each stack holds, the length of the
+  /// list the chevron opens ( 0 when the screen wires nothing ).
+  final int undoDepth;
+  final int redoDepth;
+
+  /// Lot 425: walks [n] steps back or forward at once. Null leaves
+  /// the chevrons asleep ( the previews, the tests that only read
+  /// the row ).
+  final ValueChanged<int>? onUndoSteps;
+  final ValueChanged<int>? onRedoSteps;
+
+  /// Lot 425: the brightness of the window, read by the list of the
+  /// steps ( its thumb, its frame ) and by nothing else here.
+  final bool dark;
+
+  @override
+  State<QatButtons> createState() => _QatButtonsState();
+}
+
+class _QatButtonsState extends State<QatButtons> {
+  /* lot 425: one anchor per chevron, the list opens under it */
+  final GlobalKey _undoAnchor = GlobalKey(debugLabel: 'qat-undo');
+  final GlobalKey _redoAnchor = GlobalKey(debugLabel: 'qat-redo');
+
+  void _open(BuildContext context, GlobalKey anchor, String label,
+      int steps, ValueChanged<int>? pick) {
+    if (pick == null || steps < 1) return;
+    showQatHistoryMenu(
+      context: context,
+      anchor: anchor,
+      palette: widget.palette,
+      dark: widget.dark,
+      label: label,
+      steps: steps,
+      onPick: pick,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = translator;
-    final a = actions;
+    final t = widget.translator;
+    final a = widget.actions;
+    final p = widget.palette;
+    final undoDepth = widget.onUndoSteps == null ? 0 : widget.undoDepth;
+    final redoDepth = widget.onRedoSteps == null ? 0 : widget.redoDepth;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       QatButton(
           icon: Icons.folder_open_outlined,
           tooltip: t('pdf-tb-open'),
-          palette: palette,
+          palette: p,
           onTap: a.open),
       QatButton(
           icon: Icons.save_outlined,
           tooltip: t('pdf-tb-save'),
-          palette: palette,
+          palette: p,
           onTap: a.save),
       QatButton(
           icon: Icons.print_outlined,
           tooltip: t('pdf-tb-print'),
-          palette: palette,
+          palette: p,
           onTap: a.printDocument),
-      /* lot 424: the history sits right of the print, the seat of
-         Word and Excel */
+      /* lot 425: the file commands end here, the history starts */
+      TitleBarSeparator(palette: p),
       QatButton(
           icon: Icons.undo,
           /* lot 318: the undo wears its own glossary entry, the
              cancel key never translated it right ( the readers
              answer Undo ) */
           tooltip: t('pdf-undo'),
-          palette: palette,
-          enabled: canUndo,
+          palette: p,
+          enabled: widget.canUndo,
           onTap: a.undoMark),
+      QatChevron(
+          key: _undoAnchor,
+          palette: p,
+          tooltip: t('pdf-undo'),
+          enabled: widget.canUndo && undoDepth > 0,
+          onTap: () => _open(context, _undoAnchor, t('pdf-undo'), undoDepth,
+              widget.onUndoSteps)),
       QatButton(
           icon: Icons.redo,
           tooltip: t('pdf-redo'),
-          palette: palette,
-          enabled: canRedo,
+          palette: p,
+          enabled: widget.canRedo,
           onTap: a.redoMark),
+      QatChevron(
+          key: _redoAnchor,
+          palette: p,
+          tooltip: t('pdf-redo'),
+          enabled: widget.canRedo && redoDepth > 0,
+          onTap: () => _open(context, _redoAnchor, t('pdf-redo'), redoDepth,
+              widget.onRedoSteps)),
     ]);
   }
 }

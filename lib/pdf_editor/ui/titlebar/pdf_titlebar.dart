@@ -11,6 +11,11 @@
    TitleBarSeat: a drag from a button never moves the window.
    One file per cluster lives next to this assembler. The taps are
    logged in design-debug.log ( debug runs alone ).
+   Lot 425: the words of the app left the bar ( the logo alone
+   speaks it ), the groups of the row wear a separator ( after the
+   logo, between the print and the history, before the name of the
+   document ), and the history lends its two chevrons the steps of
+   its stacks.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:io';
@@ -26,6 +31,7 @@ import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'app_logo.dart';
 import 'bar_seat.dart';
+import 'bar_separator.dart';
 import 'doc_name_badge.dart';
 import 'qat_buttons.dart';
 import 'theme_toggle_button.dart';
@@ -50,6 +56,10 @@ class PdfTitleBar extends StatelessWidget {
     required this.actions,
     this.onDragWindow,
     this.onOpenTools,
+    this.undoDepth = 0,
+    this.redoDepth = 0,
+    this.onUndoSteps,
+    this.onRedoSteps,
   });
 
   final Translator translator;
@@ -63,6 +73,16 @@ class PdfTitleBar extends StatelessWidget {
 
   /// Opens the tools window, null on the platforms without one.
   final VoidCallback? onOpenTools;
+
+  /// Lot 425: the steps the two stacks of the history hold, the
+  /// length of the lists the chevrons open.
+  final int undoDepth;
+  final int redoDepth;
+
+  /// Lot 425: walks [n] steps back or forward at once, null when
+  /// the bar only shows the row ( the previews, the tests ).
+  final ValueChanged<int>? onUndoSteps;
+  final ValueChanged<int>? onRedoSteps;
 
   @override
   Widget build(BuildContext context) {
@@ -79,8 +99,10 @@ class PdfTitleBar extends StatelessWidget {
       child: Material(
         color: p.chrome,
         child: Row(children: [
-          AppLogo(translator: t, palette: p),
-          Container(width: 1, height: 22, color: p.border),
+          /* lot 425: the logo alone, the name of the app left the
+             bar ( the window title and the help carry it ) */
+          const AppLogo(),
+          TitleBarSeparator(palette: p),
           /* lot 366: every interactive cluster reads a seat: a
              drag that starts on a button never moves the window */
           TitleBarSeat(
@@ -88,12 +110,20 @@ class PdfTitleBar extends StatelessWidget {
               translator: t,
               palette: p,
               actions: a,
+              dark: dark,
               /* lot 318: the quick access reads the real stacks, the
                  buttons sleep when the history holds nothing */
               canUndo: s.canUndo,
               canRedo: s.canRedo,
+              /* lot 425: the chevrons of the history */
+              undoDepth: undoDepth,
+              redoDepth: redoDepth,
+              onUndoSteps: onUndoSteps,
+              onRedoSteps: onRedoSteps,
             ),
           ),
+          /* lot 425: the history ends here, the name starts */
+          TitleBarSeparator(palette: p),
           /* lot 424: the name of the document takes the room the
              bar lends it, its own right inset keeps the 45 px the
              frame of the search box asks ( DocNameBadge ) */
