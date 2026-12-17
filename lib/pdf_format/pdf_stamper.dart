@@ -2067,6 +2067,134 @@ List<Map<String, dynamic>> readSignaturesRaw(Uint8List src) {
   return out;
 }
 
+/* lot 472: the certification signature of the file ( ISO 32000-2,
+   12.8.2.2 ). The catalog names it under /Perms /DocMDP, and the
+   dictionary it names carries a /Reference array whose /SigRef of
+   /TransformMethod /DocMDP holds the level in its /TransformParams
+   /P: 1 forbids every change, 2 allows the form fields, the page
+   templates and the signatures, 3 adds the annotations. A producer
+   that writes the transform without the catalog entry still gets
+   read: the level is then the MOST restrictive of the references the
+   signature dictionaries carry, which is what the readers of
+   reference apply when /Perms lies. */
+class PdfDocMdp {
+  const PdfDocMdp(this.p, this.sigNum, this.fromPerms);
+
+  /// 1 no change, 2 the forms and the signatures, 3 the annotations
+  /// too.
+  final int p;
+
+  /// The object number of the signature dictionary, null when the
+  /// catalog named it inline.
+  final int? sigNum;
+
+  /// True when the catalog named it ( /Perms /DocMDP ).
+  final bool fromPerms;
+}
+
+/// The certification of [src], null when the file carries none.
+PdfDocMdp? readDocMdp(Uint8List src) {
+  try {
+    final pdf = _Pdf.parse(src);
+    final root = _resolveDict(pdf, pdf.trailer['Root']);
+    if (root != null) {
+      final perms = _resolveDict(pdf, root['Perms']);
+      final raw = perms == null ? null : perms['DocMDP'];
+      final sig = _resolveDict(pdf, raw);
+      final level = sig == null ? null : _docMdpLevelOf(pdf, sig);
+      if (level != null) {
+        return PdfDocMdp(level, raw is PdfStampRef ? raw.num : null, true);
+      }
+    }
+    /* no catalog entry: the references of the signature dictionaries
+       answer, the most restrictive first ( a certified document that
+       lost its /Perms entry keeps its certification ). The walk reads
+       every object of the file, it only runs when the bytes name the
+       transform at all: a compressed catalog hides the name, and the
+       entry above answered it then */
+    if (!_holdsAscii(src, 'DocMDP')) return null;
+    var best = 0;
+    int? bestNum;
+    for (final num in pdf.xref.keys) {
+      Map<String, dynamic>? o;
+      try {
+        final v = pdf.object(num);
+        o = v is Map<String, dynamic> ? v : null;
+      } catch (_) {
+        o = null;
+      }
+      if (o == null || !o.containsKey('ByteRange')) continue;
+      final level = _docMdpLevelOf(pdf, o);
+      if (level == null) continue;
+      if (best == 0 || level < best) {
+        best = level;
+        bestNum = num;
+      }
+    }
+    return best == 0 ? null : PdfDocMdp(best, bestNum, false);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// True when [b] holds [s] as ASCII, the cheap guard of the walks
+/// that read every object of the file.
+bool _holdsAscii(Uint8List b, String s) {
+  final n = s.codeUnits;
+  outer:
+  for (var i = 0; i + n.length <= b.length; i++) {
+    if (b[i] != n[0]) continue;
+    for (var j = 1; j < n.length; j++) {
+      if (b[i + j] != n[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+/// The dictionary [v] names ( an indirect reference, the body of a
+/// stream object, or the dictionary itself ), null when it names no
+/// dictionary.
+Map<String, dynamic>? _resolveDict(_Pdf pdf, dynamic v) {
+  var x = v;
+  if (x is PdfStampRef) x = pdf.object(x.num);
+  if (x is _StreamObject) x = x.dict;
+  return x is Map<String, dynamic> ? x : null;
+}
+
+/// The /P of the /DocMDP transform of [sig], null when the dictionary
+/// carries none, or a version of the transform this reader does not
+/// know.
+int? _docMdpLevelOf(_Pdf pdf, Map<String, dynamic> sig) {
+  /* a producer may name the /SigRef itself under /Perms /DocMDP
+     instead of the signature dictionary that carries it */
+  if (pdfNameOf(sig['TransformMethod']) == 'DocMDP') {
+    final own = _resolveDict(pdf, sig['TransformParams']);
+    if (own == null) return null;
+    final v = pdfNameOf(own['V']);
+    if (v != null && v != '1.2') return null;
+    final p = own['P'];
+    return p is int && p >= 1 && p <= 3 ? p : null;
+  }
+  final refs = sig['Reference'];
+  if (refs is! List) return null;
+  for (final r in refs) {
+    final ref = _resolveDict(pdf, r);
+    if (ref == null) continue;
+    if (pdfNameOf(ref['TransformMethod']) != 'DocMDP') continue;
+    final params = _resolveDict(pdf, ref['TransformParams']);
+    if (params == null) continue;
+    /* 1.2 is the version of the transform the ISO defines; a later
+       one is never guessed */
+    final v = pdfNameOf(params['V']);
+    if (v != null && v != '1.2') continue;
+    final p = params['P'];
+    if (p is! int || p < 1 || p > 3) continue;
+    return p;
+  }
+  return null;
+}
+
 
 /* Lot 300: the compressed save, the full rewrite Foxit and
    PDF-XChange perform on their own saves. The objects of the
