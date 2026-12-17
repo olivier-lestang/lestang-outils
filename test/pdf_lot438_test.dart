@@ -15,9 +15,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
-import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
@@ -43,7 +42,7 @@ void main() {
     await tester.pumpWidget(_host(Center(
       child: SizedBox(
         width: 600,
-        child: EditorSearchField(
+        child: SearchBarTemplate(
           controller: ctl,
           focusNode: focus,
           hint: 'Rechercher dans les commentaires',
@@ -51,17 +50,21 @@ void main() {
           border: Colors.grey,
           ink: Colors.black,
           muted: Colors.grey,
+          height: 24,
+          width: double.infinity,
+          radius: 7,
+          padH: 8,
+          fontSize: 10.5,
+          icon: Icons.search,
+          iconSize: 11,
         ),
       ),
     )));
-    /* the line of the words reads the ink-centred height of the
-       charter; lot 455: the strut of the lot 439 rides again, the
-       words of the machine of Olivier read low without it */
+    /* lot 456: the words ride the natural line of the bar of the
+       conjugations, no strut, no forced height */
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.style?.height, kInkCenteredHeight);
-    expect(field.strutStyle, isNotNull);
-    expect(field.strutStyle!.forceStrutHeight, isTrue);
-    expect(field.strutStyle!.height, kInkCenteredHeight);
+    expect(field.style?.height, isNull);
+    expect(field.strutStyle, isNull);
     /* the user taps the box itself ( the line is 11.8 px tall,
        a blind offset rides under it ), the caret wakes */
     await tester.tap(find.byType(TextField));

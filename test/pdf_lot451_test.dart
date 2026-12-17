@@ -61,45 +61,44 @@ double _offset(WidgetTester tester, Axis axis) {
 }
 
 void main() {
-  test('the wheel spring settles on its target without overshoot',
+  test('the wheel flywheel travels its whole impulse, no overshoot',
       () {
     var pos = 0.0;
-    var vel = 0.0;
+    var vel = 1200.0; /* one notch of 120 px pours 120/tau */
     const target = 120.0;
     for (var i = 0; i < 600; i++) {
-      final s = wheelSpringStep(pos, vel, target, 1 / 60);
+      final s = wheelGlideStep(pos, vel, 1 / 60);
       pos = s.pos;
       vel = s.vel;
-      /* a critically damped spring never passes the target */
+      /* lot 456: the exact decay never passes the target */
       expect(pos, lessThanOrEqualTo(target + 1e-9));
     }
     expect(pos, closeTo(target, 0.5));
   });
 
-  test('the chained notches accumulate into the moving target', () {
+  test('the chained notches accumulate into the flywheel', () {
     /* two notches of 60 px, the second one 50 ms after the first:
-       the target walks to 120 while the stage travels, the velocity
-       never restarts from zero ( the old per-notch animateTo reset
-       its curve on every notch ), the travel is monotonic and lands
+       each pours 60/tau of speed in the wheel, the speed never
+       restarts from zero ( the old per-notch animateTo reset its
+       curve on every notch ), the travel is monotonic and lands
        on the sum */
     var pos = 0.0;
-    var vel = 0.0;
-    var target = 60.0;
+    var vel = 60.0 / kWheelGlideTau; /* the first notch */
     var last = 0.0;
     for (var i = 0; i < 3; i++) {
-      final s = wheelSpringStep(pos, vel, target, 1 / 60);
+      final s = wheelGlideStep(pos, vel, 1 / 60);
       pos = s.pos;
       vel = s.vel;
       expect(pos, greaterThanOrEqualTo(last - 1e-9));
       last = pos;
     }
     expect(vel, greaterThan(0)); /* the stage is moving */
-    target = 120.0; /* the second notch arrives mid-flight */
+    vel += 60.0 / kWheelGlideTau; /* the second notch mid-flight */
     for (var i = 0; i < 600; i++) {
-      final s = wheelSpringStep(pos, vel, target, 1 / 60);
+      final s = wheelGlideStep(pos, vel, 1 / 60);
       pos = s.pos;
       vel = s.vel;
-      expect(pos, lessThanOrEqualTo(target + 1e-9));
+      expect(pos, lessThanOrEqualTo(120.0 + 1e-9));
       expect(pos, greaterThanOrEqualTo(last - 1e-9));
       last = pos;
     }
@@ -149,13 +148,13 @@ void main() {
     String src(String p) =>
         File(p).readAsStringSync().replaceAll('\r\n', '\n');
 
-    /* the viewer: the spring of the wheel, the deep wheel listener
-       of both layouts, the horizontal scroll of the continuous
-       layout */
+    /* the viewer: the flywheel of the wheel ( lot 456 ), the deep
+       wheel listener of both layouts, the horizontal scroll of the
+       continuous layout */
     final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
-    expect(viewer.contains('kWheelSpringK'), isTrue);
-    expect(viewer.contains('kWheelSpringC'), isTrue);
-    expect(viewer.contains('wheelSpringStep'), isTrue);
+    expect(viewer.contains('kWheelGlideTau'), isTrue);
+    expect(viewer.contains('wheelGlideStep'), isTrue);
+    expect(viewer.contains('kWheelSpringK'), isFalse);
     expect(viewer.contains('Ticker('), isTrue);
     expect(viewer.contains('pointerSignalResolver.register'), isTrue);
     expect(viewer.split('onPointerSignal: _onWheelSignal').length, 3);
@@ -175,9 +174,10 @@ void main() {
     final page = src('lib/pdf_editor/ui/viewer/rendered_page.dart');
     expect(page.contains('imageCache.evict'), isTrue);
 
-    /* the search field takes its natural line height, the Align
-       centres it: no fixed unscaled line box any more */
-    final field = src('lib/pdf_editor/ui/shared/search_field.dart');
+    /* lot 456: the search bar of the conjugations carries the field
+       now ( search_field.dart walked out ): no fixed unscaled line
+       box any more */
+    final field = src('lib/pdf_editor/ui/shared/search_bar.dart');
     expect(field.contains('height: lineBox'), isFalse);
 
     /* the app caps its image cache under the framework default */

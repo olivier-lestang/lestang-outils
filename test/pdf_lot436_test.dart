@@ -73,22 +73,16 @@ void main() {
       ),
     )));
     final field = tester.widget<TextField>(find.byType(TextField));
-    /* the caret reads its own height, never the line of a strut that an
-       empty text answers with nothing ( Olivier tapped an empty box and
-       waited for a bar that only came with the first letter ) */
-    expect(field.cursorHeight, kTitleSearchCaret);
-    expect(field.cursorHeight, greaterThan(0));
-    expect(field.cursorWidth, kTitleSearchCaretWidth);
-    /* lot 455: the strut of the lot 439 rides again: the probe of
-       the 454 read a bare digit and answered zero on the machine
-       of Olivier ( his words read low there ), the strut seats
-       every line on the same forced box, the caret keeps its own
-       cursorHeight and the empty field keeps its bar */
-    expect(field.strutStyle, isNotNull);
-    expect(field.strutStyle!.forceStrutHeight, isTrue);
-    expect(field.strutStyle!.height, kInkCenteredHeight);
-    /* the line of the words puts its caps on the middle of the frame */
-    expect(field.style?.height, kInkCenteredHeight);
+    /* lot 456: the box is the search bar of the conjugations now,
+       the plain field of the verb search: no explicit caret ( the
+       bar of the conjugations never set one and its caret blinks
+       on the machine of Olivier ), no strut, no forced height,
+       the line rides the natural metrics of its font */
+    expect(field.cursorHeight, isNull);
+    expect(field.strutStyle, isNull);
+    expect(field.style?.height, isNull);
+    /* the invite sits on the very line of the words */
+    expect(field.decoration?.hintText, 'Rechercher dans le document');
   });
 
   testWidgets('the invite and the letters share the line of the frame',
@@ -221,7 +215,8 @@ void main() {
     expect(field.textAlign, TextAlign.center);
     expect(field.style?.fontSize, kFsCaption);
     expect(field.style?.fontWeight, FontWeight.w600);
-    expect(field.style?.height, kInkCenteredHeight);
+    /* lot 456: the bar of the conjugations forces no line height */
+    expect(field.style?.height, isNull);
     /* the frame keeps its 28 px, the box of the words keeps its 32 */
     expect(tester.getSize(find.byType(StatusNumberField)).height,
         kStatusFieldH);
