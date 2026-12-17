@@ -156,9 +156,12 @@ void main() {
     expect((hint.top - words.top).abs(), lessThan(0.5));
     expect((hint.height - words.height).abs(), lessThan(0.5));
     final field = tester.widget<TextField>(find.byType(TextField));
-    /* lot 440: the words ride the very path of the invite, no strut
-       sits their baseline low */
-    expect(field.strutStyle, isNull);
+    /* lot 455: the strut of the lot 439 rides again ( the words of
+       the machine of Olivier read low without it ), every line
+       sits on the same forced box */
+    expect(field.strutStyle, isNotNull);
+    expect(field.strutStyle!.forceStrutHeight, isTrue);
+    expect(field.strutStyle!.height, kInkCenteredHeight);
     /* lot 438: the line box of the words reads the ink-centred
        height of the charter */
     expect(field.style?.height, closeTo(kInkCenteredHeight, 0.001));
@@ -215,8 +218,10 @@ void main() {
     /* the caret of the empty active box reads its own height */
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.cursorHeight, kTitleSearchCaret);
-    /* lot 440: no strut on the words of the title search either */
-    expect(field.strutStyle, isNull);
+    /* lot 455: the strut of the 439 rides the title search too, the
+       words of the machine of Olivier read low without it */
+    expect(field.strutStyle, isNotNull);
+    expect(field.strutStyle!.forceStrutHeight, isTrue);
     /* a tap on the frame wakes the search and the field itself */
     await tester.tapAt(
         tester.getTopLeft(find.byType(TitleSearchBox)) + const Offset(3, 12));
@@ -247,8 +252,9 @@ void main() {
     expect((words.center.dx - field.center.dx).abs(), lessThan(0.5));
     expect((words.center.dy - field.center.dy).abs(), lessThan(0.5));
     final tf = tester.widget<TextField>(find.byType(TextField));
-    /* lot 440: the digits ride the bare line box of their style */
-    expect(tf.strutStyle, isNull);
+    /* lot 455: the digits ride the forced strut of the 439 too */
+    expect(tf.strutStyle, isNotNull);
+    expect(tf.strutStyle!.forceStrutHeight, isTrue);
     expect(tf.style?.height, kInkCenteredHeight);
   });
 

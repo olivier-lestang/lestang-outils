@@ -32,10 +32,13 @@ void main() {
                       border: Colors.grey,
                       ink: Colors.black,
                       muted: Colors.grey))))));
-    /* lot 441: the invite rides inside the field, no overlay and no
-       strut part the words from it any more */
+    /* lot 441: the invite rides inside the field, no overlay parts
+       the words from it; lot 455: the strut of the lot 439 rides
+       again, the words of the machine of Olivier read low without
+       it, the invite shares the same forced box */
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.strutStyle, isNull);
+    expect(field.strutStyle, isNotNull);
+    expect(field.strutStyle!.forceStrutHeight, isTrue);
     expect(field.style?.height, kInkCenteredHeight);
     expect(field.decoration?.hintText, 'Rechercher dans les commentaires');
     /* the invite and the words share the very baseline of the field:
@@ -80,7 +83,9 @@ void main() {
     expect((words.center.dx - field.center.dx).abs(), lessThan(0.5));
     expect((words.center.dy - field.center.dy).abs(), lessThan(0.5));
     final tf = tester.widget<TextField>(find.byType(TextField));
-    expect(tf.strutStyle, isNull);
+    /* lot 455: the digits ride the forced strut of the 439 too */
+    expect(tf.strutStyle, isNotNull);
+    expect(tf.strutStyle!.forceStrutHeight, isTrue);
     expect(tf.style?.height, kInkCenteredHeight);
   });
 }
