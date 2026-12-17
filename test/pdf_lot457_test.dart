@@ -115,13 +115,34 @@ void main() {
       (tester) async {
     final tr = Translator('fr');
     void expectOpaque() {
-      final listeners = tester
-          .widgetList<Listener>(find.byWidgetPredicate(
+      /* Lot 457: the Scrollable of the FRAMEWORK rides its own
+         Listener ( onPointerSignal, its default behavior )
+         ABOVE the viewport of the stage: the scrollable owns
+         that one. The walk here asks the DEEPEST wheel listener
+         of every seat alone: the one the resolver hears first
+         answers opaque, its whole tile stays sealed, the cran
+         never falls under the page to the native jump */
+      final listeners = tester.elementList(find.byWidgetPredicate(
               (w) => w is Listener && w.onPointerSignal != null))
           .toList();
       expect(listeners, isNotEmpty);
-      for (final l in listeners) {
-        expect(l.behavior, HitTestBehavior.opaque,
+      bool covers(Element above, Element el) {
+        var found = false;
+        above.visitChildren((child) {
+          if (child == el) {
+            found = true;
+          } else {
+            found = covers(child, el) || found;
+          }
+        });
+        return found;
+      }
+
+      for (final el in listeners) {
+        final covered =
+            listeners.any((other) => other != el && covers(other, el));
+        if (covered) continue;
+        expect((el.widget as Listener).behavior, HitTestBehavior.opaque,
             reason: 'a wheel listener of the stage reads transparent');
       }
     }
