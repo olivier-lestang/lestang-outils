@@ -57,10 +57,7 @@ void main() {
     expect((words.center.dy - field.center.dy).abs(), lessThan(0.5));
     expect((words.center.dx - field.center.dx).abs(), lessThan(0.5));
     final tf = tester.widget<TextField>(find.byType(TextField));
-    /* lot 455: the strut of this very lot rides again, the words of
-       the machine of Olivier read low without it */
-    expect(tf.strutStyle, isNotNull);
-    expect(tf.strutStyle!.forceStrutHeight, isTrue);
+    expect(tf.strutStyle, isNull);
   });
 
   testWidgets('the invite of the search field rides inside the field, '

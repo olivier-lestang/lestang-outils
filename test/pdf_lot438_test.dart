@@ -55,13 +55,11 @@ void main() {
       ),
     )));
     /* the line of the words reads the ink-centred height of the
-       charter; lot 455: the strut of the lot 439 rides again, the
-       words of the machine of Olivier read low without it */
+       charter; lot 440: the words ride the very path of the invite,
+       no strut any more */
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.style?.height, kInkCenteredHeight);
-    expect(field.strutStyle, isNotNull);
-    expect(field.strutStyle!.forceStrutHeight, isTrue);
-    expect(field.strutStyle!.height, kInkCenteredHeight);
+    expect(field.strutStyle, isNull);
     /* the user taps the box itself ( the line is 11.8 px tall,
        a blind offset rides under it ), the caret wakes */
     await tester.tap(find.byType(TextField));
