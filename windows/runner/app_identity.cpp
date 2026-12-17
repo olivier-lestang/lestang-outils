@@ -23,7 +23,11 @@
    roaming folder in the direct file format: the group icon and
    the pin of the editor turn red, the tools keep the blue icon
    compiled into the exe resources ( the window class already
-   wears it ). SPDX-License-Identifier: MIT. */
+   wears it ). The lot 468 writes the AppUserModel ID on the
+   window property store too: the doc of the relaunch keys
+   applies them only under a window level ID, the process level
+   call alone let the taskbar melt the two roles into one default
+   button of the exe. SPDX-License-Identifier: MIT. */
 #include "app_identity.h"
 
 #include <propidl.h>      // PropVariantInit, PropVariantClear
@@ -211,6 +215,19 @@ void DressEditorWindow(HWND window) {
       store == nullptr) {
     return;
   }
+  /* lot 468: the window claims its explicit AppUserModel ID at
+     the WINDOW level too. The lots 212 to 215 rode the process
+     level call alone and the dressing below never wrote the ID
+     here: the documented relaunch keys of this store apply only
+     when the window itself carries System.AppUserModel.ID ( the
+     doc of RelaunchIconResource says the window without it groups
+     as if it were part of its owning process ), and the taskbar
+     of the machine fell back to that default again: ONE blue
+     button of the exe for the two roles, and the jump list of
+     the right click disappeared. The ID is the same string as
+     the process level one, the group, the pin and the jump list
+     of the editor come back apart from the tools */
+  SetProperty(store, PKEY_AppUserModel_ID, kEditorAumid);
   wchar_t exe[1024];
   const DWORD exe_len = ::GetModuleFileNameW(nullptr, exe, 1024);
   if (exe_len > 0 && exe_len < 1024) {
@@ -256,6 +273,13 @@ void DressToolsWindow(HWND window) {
       store == nullptr) {
     return;
   }
+  /* lot 468: the tools window claims its explicit AppUserModel ID
+     at the window level for the same reason as the editor window
+     above: the relaunch keys of this store apply only under a
+     window level ID, the process level call alone let the
+     taskbar melt the two roles into the default button of the
+     exe */
+  SetProperty(store, PKEY_AppUserModel_ID, kToolsAumid);
   wchar_t exe[1024];
   const DWORD exe_len = ::GetModuleFileNameW(nullptr, exe, 1024);
   if (exe_len > 0 && exe_len < 1024) {
