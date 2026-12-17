@@ -327,5 +327,4 @@ ${head.length + object.length + filler.length}
       expect(e.scheme.name, 'aesGcm');
     });
   });
-
 }
