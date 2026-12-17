@@ -18,8 +18,8 @@ import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart' show tabStepForKey;
 import 'package:lestang_outils/pdf_editor/ui/rail/comments_panel.dart';
-import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart'
-    show SearchBarTemplate;
+import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart'
+    show EditorSearchField;
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart'
     show StatusNumberField, kStatusFieldH;
 import 'package:lestang_outils/pdf_editor/ui/titlebar/doc_name_badge.dart'
@@ -203,7 +203,7 @@ void main() {
     expect(label, 'Rechercher dans le document');
     expect(
         tester
-            .widget<SearchBarTemplate>(find.byType(SearchBarTemplate))
+            .widget<EditorSearchField>(find.byType(EditorSearchField))
             .hint,
         label);
   });
@@ -320,7 +320,7 @@ void main() {
        platform, the drawn line may wear the marker ) */
     expect(
         tester
-            .widget<SearchBarTemplate>(find.byType(SearchBarTemplate))
+            .widget<EditorSearchField>(find.byType(EditorSearchField))
             .hint,
         label);
   });

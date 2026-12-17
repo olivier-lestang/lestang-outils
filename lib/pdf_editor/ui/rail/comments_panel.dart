@@ -24,7 +24,7 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 
 import 'comment_row.dart';
 import 'comment_thread_view.dart';
-import '../shared/search_bar.dart';
+import '../shared/search_field.dart';
 
 /// The comment threads of the current document in the rail.
 class CommentThreadsPanel extends StatefulWidget {
@@ -224,25 +224,18 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
     ]);
   }
 
-  /* lot 437: the search box of the panel walks the ONE search field
-     of the editor. Lot 456: the field is the search bar of the
-     conjugations now ( shared/search_bar.dart, the copy of the verb
-     search ), the geometry of the old field stays */
+  /* lot 437: the search box of the panel walks the ONE search field of
+     the editor ( shared/search_field.dart ), the gabarit this very
+     box was: the same frame, the same line shared by the invite and
+     the words, the same forced strut and caret. */
   Widget _searchField(Palette p, Translator t) {
-    return SearchBarTemplate(
+    return EditorSearchField(
       controller: _query,
       hint: t('pdf-v2-comments-search'),
       fill: threadInputWash(widget.dark),
       border: threadButtonBorder(widget.dark, p),
       ink: threadInk(widget.dark, p),
       muted: p.muted,
-      height: 24,
-      width: double.infinity,
-      radius: 7,
-      padH: 8,
-      fontSize: 10.5,
-      icon: Icons.search,
-      iconSize: 11,
       onChanged: (_) => setState(() {}),
     );
   }
@@ -484,22 +477,14 @@ class _CommentsPanelState extends State<CommentsPanel> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-        /* lot 437: the same shared search field as the threads panel,
-           the search bar of the conjugations since the lot 456 */
-        child: SearchBarTemplate(
+        /* lot 437: the same shared search field as the threads panel */
+        child: EditorSearchField(
           controller: _query,
           hint: t('pdf-v2-comments-search'),
           fill: threadInputWash(widget.dark),
           border: threadButtonBorder(widget.dark, p),
           ink: threadInk(widget.dark, p),
           muted: p.muted,
-          height: 24,
-          width: double.infinity,
-          radius: 7,
-          padH: 8,
-          fontSize: 10.5,
-          icon: Icons.search,
-          iconSize: 11,
           onChanged: (_) => setState(() {}),
         ),
       ),
