@@ -172,6 +172,26 @@ double wheelZoomTarget(double current, double factor) =>
 /// every tail equals the target.
 const double kWheelGlideTau = 0.10;
 
+/// Lot 465: the impulse window of the wheel, the recipe of the
+/// browsers ( Chromium above all, ~200 ms there, Olivier asked
+/// for its contract ): a cran never stacks a free speed anymore,
+/// it lands its queue inside the window. The old tail read
+/// tau * ln( queue / settle ): a cran of 100 px landed in ~0.5 s
+/// and a long burst kept gliding ~0.7 s after its last cran, the
+/// pages decoded under a wheel that never knew when to stop.
+const double kWheelFlight = 0.25;
+
+/// Lot 465: the cran reads the window, the percent-based scrolling
+/// of the browsers: the reference cran ( the 100 px notch of the
+/// machine of Olivier ) walks kWheelNotchFrac of the visible
+/// height of the stage, the delta of the OS rides the ratio. The
+/// feel stays the same on the screen of the author, a smaller
+/// window and a deeper zoom walk the same FRACTION of what they
+/// show ( the raw delta crawled at 370 % zoom: the pixels of the
+/// controller are stage pixels, a cran read 27 px on the screen ).
+const double kWheelNotchFrac = 0.10;
+const double kWheelCranRefPx = 100.0;
+
 /// Lot 451: the wheel settles under these bounds ( px and px/s ).
 /// Lot 454: half a pixel and eight px per s. The 0.05 px and
 /// 1 px per s of the lot 451 kept the ticker walking ~400 ms
@@ -191,15 +211,32 @@ const double kWheelSettleVel = 8.0;
 /// reader, the epsilon stays a hundred times shorter ).
 const double kReportStep = 8.0;
 
+/// Lot 465: the tau of the flight that lands its [queue] inside
+/// kWheelFlight ( pure, the tests walk it ): the remaining of the
+/// approach walks e^(-t/tau), the settle bound answers exactly at
+/// the window; a longer queue rides a tighter tau ( the speed per
+/// event is capped by construction, a burst asks the speed of the
+/// hand and never the stacked speed of its whole history ), the
+/// cap of the first day answers a queue already inside the settle
+/// bound: nothing ever rides slower than the 456.
+double flightTauOf(double queue) {
+  if (queue <= kWheelSettlePx) return kWheelGlideTau;
+  final t = kWheelFlight / math.log(queue / kWheelSettlePx);
+  return t < kWheelGlideTau ? t : kWheelGlideTau;
+}
+
 /// Lot 456: one step of the wheel flywheel ( pure, the tests walk
 /// it ): the position integrates the velocity, the velocity decays
-/// by exp( -dt/kWheelGlideTau ). Each slice walks the EXACT
+/// by exp( -dt/tau ). Each slice walks the EXACT
 /// integral of the decayed speed ( v*tau*( 1-e^-h/tau ), an Euler
 /// slice overshot by the slice ratio and the guard had to snap ),
 /// the step is cut in slices of at most 1/120 s ( the lot 453 ): a
 /// long frame walks the decay in slices, never in one leap.
+/// Lot 465: the tau of the decay rides the parameter, the impulse
+/// window sets it at every cran; the cap of the first day answers
+/// the default.
 ({double pos, double vel}) wheelGlideStep(double pos, double vel,
-    [double dt = 0]) {
+    [double dt = 0, double tau = kWheelGlideTau]) {
   if (dt <= 0) return (pos: pos, vel: vel);
   const maxStep = 1 / 120.0;
   final n = (dt / maxStep).ceil();
@@ -207,8 +244,8 @@ const double kReportStep = 8.0;
   var p = pos;
   var v = vel;
   for (var i = 0; i < n; i++) {
-    final k = math.exp(-h / kWheelGlideTau);
-    p += v * kWheelGlideTau * (1 - k);
+    final k = math.exp(-h / tau);
+    p += v * tau * (1 - k);
     v *= k;
   }
   return (pos: p, vel: v);
@@ -354,6 +391,10 @@ class _PdfViewerState extends State<PdfViewer>
   double _wheelVv = 0;
   double _wheelHp = 0;
   double _wheelVp = 0;
+  /* lot 465: the tau of the flight of each axis, the impulse
+     window sets it at every cran */
+  double _wheelHtau = kWheelGlideTau;
+  double _wheelVtau = kWheelGlideTau;
   Ticker? _wheelTicker;
 
   /* lot 453: null until the first tick primed it, the first tick
@@ -672,6 +713,22 @@ class _PdfViewerState extends State<PdfViewer>
       dx += e.scrollDelta.dy;
       dy = 0;
     }
+    /* lot 465: the cran reads the window ( the percent-based
+       scrolling of the browsers ): the delta of the OS rides the
+       ratio of the visible height of the stage, the reference
+       cran keeps the notch of the machine of Olivier whatever the
+       zoom and the size of the window read, the shift trades the
+       axes before the window walks its own cran */
+    if (_horizontal.hasClients) {
+      dx *= _horizontal.position.viewportDimension *
+          kWheelNotchFrac /
+          kWheelCranRefPx;
+    }
+    if (_vertical.hasClients) {
+      dy *= _vertical.position.viewportDimension *
+          kWheelNotchFrac /
+          kWheelCranRefPx;
+    }
     if (dx == 0 && dy == 0) return;
     /* lot 451: the reduced motion of the system keeps the instant
        jump, the wheel otherwise accumulates into the moving target
@@ -694,20 +751,25 @@ class _PdfViewerState extends State<PdfViewer>
       _wheelHp = _wheelHt;
       _wheelVp = _wheelVt;
     }
-    /* lot 456: each cran pours its own dy/tau of speed in the
-       flywheel ( the whole tail of that speed travels dy ), the
-       landing target keeps the accounting for the settle snap */
+    /* lot 465: the cran lands its queue inside the impulse window:
+       the queue sets the tau of its own bounded flight, the speed
+       reads queue/tau ( the stacking of the first flywheel walked
+       out, a burst asks the speed of the hand and never the
+       stacked speed of its whole history ), the landing target
+       keeps the accounting for the settle snap */
     if (dx != 0 && _horizontal.hasClients) {
       final pos = _horizontal.position;
       _wheelHt = (_wheelHt + dx)
           .clamp(pos.minScrollExtent, pos.maxScrollExtent);
-      _wheelHv += dx / kWheelGlideTau;
+      _wheelHtau = flightTauOf((_wheelHt - _wheelHp).abs());
+      _wheelHv = (_wheelHt - _wheelHp) / _wheelHtau;
     }
     if (dy != 0 && _vertical.hasClients) {
       final pos = _vertical.position;
       _wheelVt = (_wheelVt + dy)
           .clamp(pos.minScrollExtent, pos.maxScrollExtent);
-      _wheelVv += dy / kWheelGlideTau;
+      _wheelVtau = flightTauOf((_wheelVt - _wheelVp).abs());
+      _wheelVv = (_wheelVt - _wheelVp) / _wheelVtau;
     }
     /* lot 452: one line per notch, the design log reads the moving
        target of the spring */
@@ -781,7 +843,7 @@ class _PdfViewerState extends State<PdfViewer>
          the float of the sliced decay from walking past the
          landing target */
       final dirV = (_wheelVt - _wheelVp).sign;
-      final s = wheelGlideStep(_wheelVp, _wheelVv, dt);
+      final s = wheelGlideStep(_wheelVp, _wheelVv, dt, _wheelVtau);
       _wheelVv = s.vel;
       var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
       if (dirV != 0 && (_wheelVt - p).sign != dirV) {
@@ -821,7 +883,7 @@ class _PdfViewerState extends State<PdfViewer>
         _wheelHv = 0;
       }
       final dirH = (_wheelHt - _wheelHp).sign;
-      final s = wheelGlideStep(_wheelHp, _wheelHv, dt);
+      final s = wheelGlideStep(_wheelHp, _wheelHv, dt, _wheelHtau);
       _wheelHv = s.vel;
       var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
       if (dirH != 0 && (_wheelHt - p).sign != dirH) {
