@@ -78,6 +78,8 @@
    every tick rebuilt the rects of every page ).
    SPDX-License-Identifier: MIT. */
 
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -141,17 +143,21 @@ const double kWheelZoomStep = 1.1;
 double wheelZoomTarget(double current, double factor) =>
     pinchTarget(current, factor, kZoomMinPercent, kZoomMaxPercent);
 
-/// Lot 451: the stiffness of the wheel spring. Critically damped, a
-/// spring of stiffness k settles in about 4 / sqrt( k ).
-/// Lot 455: 480 settles in ~180 ms and stretches the pulse of one
-/// notch past the spacing of the late notches of a burst ( the
-/// machine spaces its last crans by 60-140 ms under the work of
-/// the tiles: the pulse of the lot 451 read as a stop between
-/// two crans, the softer spring merges them into one glide ).
-const double kWheelSpringK = 480.0;
-
-/// Lot 451: the damping of the wheel spring, critical: c = 2*sqrt(k).
-const double kWheelSpringC = 43.818;
+/// Lot 456: the flywheel of the wheel. The design log of the
+/// machine of Olivier answers the truth: the crans of a burst
+/// land every 25-30 ms and the SPRING tracks its walking target
+/// that tightly ( a ramp of 3300 px/s sits under 1 px behind it ),
+/// the stage advanced by the PULSE of each cran, the hitch rode
+/// the very notch, never the glide between them. The flywheel
+/// trades the target spring for a VELOCITY: each cran pours its
+/// dy/tau of speed in the wheel, the position integrates the
+/// speed and the speed decays by exp( -dt/tau ): a burst rides a
+/// constant speed ( the crans blend ), the last cran walks out
+/// into the logarithmic slowdown Olivier asks for. The exact
+/// landing rides the arithmetic itself: one cran of dy pours
+/// dy/tau of speed whose whole tail travels dy, the seat plus
+/// every tail equals the target.
+const double kWheelGlideTau = 0.10;
 
 /// Lot 451: the wheel settles under these bounds ( px and px/s ).
 /// Lot 454: half a pixel and eight px per s. The 0.05 px and
@@ -172,31 +178,25 @@ const double kWheelSettleVel = 8.0;
 /// reader, the epsilon stays a hundred times shorter ).
 const double kReportStep = 8.0;
 
-/// Lot 451: one step of the wheel spring ( pure, the tests walk it ):
-/// semi-implicit Euler on a critically damped spring, the velocity
-/// carries across the notches ( the target moves, the velocity does
-/// not restart ), the guard keeps the float noise from overshooting.
-({double pos, double vel}) wheelSpringStep(
-    double pos, double vel, double target, double dt) {
+/// Lot 456: one step of the wheel flywheel ( pure, the tests walk
+/// it ): the position integrates the velocity, the velocity decays
+/// by exp( -dt/kWheelGlideTau ). Each slice walks the EXACT
+/// integral of the decayed speed ( v*tau*( 1-e^-h/tau ), an Euler
+/// slice overshot by the slice ratio and the guard had to snap ),
+/// the step is cut in slices of at most 1/120 s ( the lot 453 ): a
+/// long frame walks the decay in slices, never in one leap.
+({double pos, double vel}) wheelGlideStep(double pos, double vel,
+    [double dt = 0]) {
   if (dt <= 0) return (pos: pos, vel: vel);
-  /* lot 453: the step is cut in slices of at most 1/120 s: a frame
-     of 50 ms ( a hiccup of the machine, the first tick of a new
-     gesture ) integrated in one leap overshot the target and the
-     guard snapped it back, the wheel jerked; in slices the spring
-     glides through the very same frame */
   const maxStep = 1 / 120.0;
   final n = (dt / maxStep).ceil();
   final h = dt / n;
-  final dir = (target - pos).sign;
   var p = pos;
   var v = vel;
   for (var i = 0; i < n; i++) {
-    final acc = kWheelSpringK * (target - p) - kWheelSpringC * v;
-    v += acc * h;
-    p += v * h;
-    if (dir != 0 && (target - p).sign != dir) {
-      return (pos: target, vel: 0.0);
-    }
+    final k = math.exp(-h / kWheelGlideTau);
+    p += v * kWheelGlideTau * (1 - k);
+    v *= k;
   }
   return (pos: p, vel: v);
 }
@@ -329,10 +329,11 @@ class _PdfViewerState extends State<PdfViewer>
   Offset? _panLast;
   Offset? _wheelZoomFocal;
 
-  /* lot 451: the wheel spring: the moving target, the velocity
-     and the SEAT of each axis ( lot 455: the spring reads its own
-     seat, the jumpTo of the tick writes it back ), the ticker
-     that walks them, the elapsed of its last tick ( the Ticker
+  /* lot 451: the wheel glide: the landing target, the velocity
+     and the SEAT of each axis ( lot 455: the glide reads its own
+     seat, the jumpTo of the tick writes it back; lot 456: the
+     velocity is the flywheel the crans fill ), the ticker that
+     walks them, the elapsed of its last tick ( the Ticker
      callback reads the time since its start ) */
   double _wheelHt = 0;
   double _wheelVt = 0;
@@ -672,7 +673,7 @@ class _PdfViewerState extends State<PdfViewer>
       return;
     }
     if (!(_wheelTicker?.isActive ?? false)) {
-      /* the spring sleeps: the targets wake on the current offsets */
+      /* the flywheel sleeps: the targets wake on the current offsets */
       _wheelHt = _horizontal.hasClients ? _horizontal.position.pixels : 0;
       _wheelVt = _vertical.hasClients ? _vertical.position.pixels : 0;
       _wheelHv = 0;
@@ -680,15 +681,20 @@ class _PdfViewerState extends State<PdfViewer>
       _wheelHp = _wheelHt;
       _wheelVp = _wheelVt;
     }
+    /* lot 456: each cran pours its own dy/tau of speed in the
+       flywheel ( the whole tail of that speed travels dy ), the
+       landing target keeps the accounting for the settle snap */
     if (dx != 0 && _horizontal.hasClients) {
       final pos = _horizontal.position;
       _wheelHt = (_wheelHt + dx)
           .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      _wheelHv += dx / kWheelGlideTau;
     }
     if (dy != 0 && _vertical.hasClients) {
       final pos = _vertical.position;
       _wheelVt = (_wheelVt + dy)
           .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      _wheelVv += dy / kWheelGlideTau;
     }
     /* lot 452: one line per notch, the design log reads the moving
        target of the spring */
@@ -718,10 +724,11 @@ class _PdfViewerState extends State<PdfViewer>
     }
   }
 
-  /* lot 451: one tick of the wheel spring on both axes: the spring
-     walks the current offset toward the moving target, the clamps
-     kill the velocity at the extents, the settle snaps exactly and
-     stops the ticker ( a sleeping ticker never schedules frames ) */
+  /* lot 451: one tick of the wheel glide on both axes: the flywheel
+     integrates its own speed and decays it ( lot 456 ), the guard
+     and the clamps kill the speed at the extents and at the
+     landing target, the settle snaps exactly and stops the
+     ticker ( a sleeping ticker never schedules frames ) */
   void _wheelTick(Duration elapsed) {
     final last = _wheelLast;
     /* lot 454: the elapsed reads in MICROSECONDS. The desktop
@@ -750,9 +757,17 @@ class _PdfViewerState extends State<PdfViewer>
         _wheelVp = pos.pixels;
         _wheelVv = 0;
       }
-      final s = wheelSpringStep(_wheelVp, _wheelVv, _wheelVt, dt);
+      /* lot 456: the flywheel walks its own speed, the guard keeps
+         the float of the sliced decay from walking past the
+         landing target */
+      final dirV = (_wheelVt - _wheelVp).sign;
+      final s = wheelGlideStep(_wheelVp, _wheelVv, dt);
       _wheelVv = s.vel;
       var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if (dirV != 0 && (_wheelVt - p).sign != dirV) {
+        p = _wheelVt;
+        _wheelVv = 0;
+      }
       if (p <= pos.minScrollExtent || p >= pos.maxScrollExtent) {
         _wheelVv = 0;
       }
@@ -774,9 +789,14 @@ class _PdfViewerState extends State<PdfViewer>
         _wheelHp = pos.pixels;
         _wheelHv = 0;
       }
-      final s = wheelSpringStep(_wheelHp, _wheelHv, _wheelHt, dt);
+      final dirH = (_wheelHt - _wheelHp).sign;
+      final s = wheelGlideStep(_wheelHp, _wheelHv, dt);
       _wheelHv = s.vel;
       var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if (dirH != 0 && (_wheelHt - p).sign != dirH) {
+        p = _wheelHt;
+        _wheelHv = 0;
+      }
       if (p <= pos.minScrollExtent || p >= pos.maxScrollExtent) {
         _wheelHv = 0;
       }

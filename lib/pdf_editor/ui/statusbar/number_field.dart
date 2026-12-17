@@ -14,17 +14,18 @@
    Lot 440: the DIAG of the machine told the last truth: the invite of
    the search fields ( a bare Text ) sat right and the words ( a
    strut-forced TextField ) sat low under the very same measured
-   shift, the strut was the only road that parted them. The strut
-   walks out: the engine scales the ascent of a forced strut by the
-   height ratio and sits its baseline under the middle, the digits
-   ride the BARE line box of their style, the frame centres it and
-   their ink lands on its middle by construction.
+   shift, the strut was the only road that parted them.
+   Lot 456: the box walks the search bar of the CONJUGATIONS (
+   ui/shared/search_bar.dart, the copy of the verb search ): the
+   measured ink of the lots 439-455 walked out, the digits ride
+   the natural line of their font and the row of the bar centres
+   it on the frame.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/shared/box_field.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The height of every field of the status bar. Lot 295 read 38,
@@ -32,13 +33,6 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 /// the status bar of Edge and of Acrobat ), the bar of 45 keeps the
 /// field on its middle.
 const double kStatusFieldH = 28.0;
-
-/// Lot 436: the caret of the numeric fields, its width and its height.
-/// The fields of the bar read their caret the way the box of the search
-/// does: an explicit height, never the line of a strut that an empty
-/// text leaves at zero.
-const double kStatusCaret = 14;
-const double kStatusCaretWidth = 1.4;
 
 /// The numeric input field of the status bar.
 class StatusNumberField extends StatefulWidget {
@@ -193,17 +187,18 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
-    /* lot 453: the box of the field is the shared BoxField ( the
-       framed text box of the app ): the frame ( the accent while
-       the field holds the focus ), the caret, the digits only
-       keyboard, the words centred in the frame ( textAlign on the
-       horizontal, the Align of the box on the vertical ). The
+    /* lot 456: the box of the field is the search bar of the
+       conjugations ( the copy of the verb search ): the frame (
+       the accent while the field holds the focus ), the digits
+       only keyboard, the words centred in the frame ( textAlign on
+       the horizontal, the row of the bar on the vertical ). The
        paper of the field stays light in both themes, the digits
        walk the black ink of the charte: the light words of the
        dark chrome would vanish on it. */
-    return BoxField(
+    return SearchBarTemplate(
       controller: _controller,
       focusNode: _focus,
+      hint: null,
       fill: kGray100,
       border: kGray400,
       focusBorder: p.accent,
@@ -216,9 +211,7 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
       fontSize: kFsCaption,
       weight: FontWeight.w600,
       textAlign: TextAlign.center,
-      caretH: kStatusCaret,
-      caretW: kStatusCaretWidth,
-      caretColor: kBlack900,
+      icon: null,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       onSubmitted: (_) => _focus.unfocus(),
