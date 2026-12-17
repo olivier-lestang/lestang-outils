@@ -15,6 +15,14 @@
    geometry of its boxes ( height, width, radius, padH ), the
    words at the right ( tail ), the digits keyboard, the centred
    digits, the invite that leaves with the focus.
+   Lot 457 adds the last seat of the digits: the measured
+   horizontal centre of the words ( wordShift ). The centred line
+   box of the font reads the bearings of its glyphs, the INK sits
+   a pixel or two left of the middle of the frame on the machine
+   of Olivier ( the tail of the "7" of the page, the " %" of the
+   zoom ): the padding of the bar moves the centring domain of
+   the line, the frame never moves. Zero ( the default ) keeps
+   the recipe of the conjugations untouched.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -58,6 +66,15 @@ class SearchBarTemplate extends StatefulWidget {
   final FontWeight? weight;
   final TextAlign textAlign;
 
+  /// Lot 457: the measured whole-pixel horizontal lift of the
+  /// words ( the numeric fields of the status bar ). The line box
+  /// of the font centres, its INK reads the bearings of the
+  /// glyphs and sits a pixel or two left of the middle of the
+  /// frame; the padding of the bar moves the centring domain of
+  /// the line the whole shift asks. Zero ( the default ) keeps
+  /// the recipe of the conjugations untouched.
+  final double wordShift;
+
   /// The words at the right of the bar ( the rank of the hit ).
   final String? tail;
 
@@ -91,6 +108,7 @@ class SearchBarTemplate extends StatefulWidget {
       this.fontSize = kFsSubhead,
       this.weight,
       this.textAlign = TextAlign.left,
+      this.wordShift = 0,
       this.tail,
       this.keyboardType,
       this.inputFormatters,
@@ -161,7 +179,12 @@ class _SearchBarTemplateState extends State<SearchBarTemplate> {
       duration: const Duration(milliseconds: 200),
       height: widget.height,
       width: widget.width == double.infinity ? null : widget.width,
-      padding: EdgeInsets.symmetric(horizontal: widget.padH),
+      padding: EdgeInsets.symmetric(horizontal: widget.padH)
+          /* lot 457: the measured lift of the words rides the
+             centring domain of the line ( twice the shift on the
+             left alone ), the frame and the recipe of the
+             conjugations never move */
+          .add(EdgeInsets.only(left: widget.wordShift * 2)),
       decoration: BoxDecoration(
         color: widget.fill,
         border: Border.all(
