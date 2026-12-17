@@ -170,6 +170,13 @@ void main() {
             lastActivity: now.subtract(const Duration(minutes: 6)),
             now: now,
             timeout: const Duration(minutes: 10)),
-        isFalse);
+        isFalse)  });
+
+  test('the queue of the tiles keeps the stage in front ( lot 463 )', () {
+    expect(queueIndexFor(const [], 0), 0);
+    expect(queueIndexFor(const [2, 2], 0), 0);
+    expect(queueIndexFor(const [0, 1], 2), 2);
+    expect(queueIndexFor(const [0, 2], 1), 1);
+    expect(queueIndexFor(const [1, 1, 1], 1), 3);
   });
 }
