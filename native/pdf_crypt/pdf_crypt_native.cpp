@@ -45,6 +45,26 @@
 #include <string>
 #include <vector>
 
+/* lot 470: the vector core of AES. The intrinsics of AES-NI only exist
+   inside a function the compiler is allowed to build them for:
+   GCC and Clang take the target attribute of the declaration ( the
+   CI compiles this file without -maes ), MSVC needs no attribute at
+   all but has no vector ABI on 32 bits, so the 32 bit MSVC build keeps
+   the tables. The AArch64 targets ( the iPad, the Android phone )
+   compile none of this. */
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64)
+#define PDFC_AESNI_CODE 1
+#if defined(_MSC_VER)
+#include <intrin.h>
+#include <wmmintrin.h>
+#define PDFC_AESNI_TARGET
+#else
+#include <cpuid.h>
+#include <wmmintrin.h>
+#define PDFC_AESNI_TARGET __attribute__((target("aes,sse2")))
+#endif
+#endif
+
 #if defined(_WIN32)
 /* lot 405: the file-to-file pass opens the paths with CreateFileW, never a
    UTF-8 fopen: a folder with an accent breaks the byte path, and the
@@ -737,9 +757,157 @@ void aesDecryptBlock(const AesKey &ak, const uint8_t in[16], uint8_t out[16]) {
   memcpy(out, s, 16);
 }
 
+/* ---------------------------------------------------------------- */
+/*  Lot 470: the vector core of AES.                                  */
+/*                                                                   */
+/*  The tables above are correct and portable, and they are the WALL */
+/*  of the heavy documents: an AES-256 stream of 173 MB left the     */
+/*  process busy for the two minutes the log of the lot 462 shows.   */
+/*  AES-NI computes a block in the four cycles of one aesenc, and    */
+/*  eight independent chains hide the latency of a round: the        */
+/*  keystream of GCM and the chain of CBC answer ten cycles a block  */
+/*  instead of some thirty.                                          */
+/*                                                                   */
+/*  Two rules of this file hold:                                     */
+/*  - aesExpand stays the ONE key schedule. The words it writes are  */
+/*    already the round keys of FIPS-197, byte for byte, so the      */
+/*    vector core LOADS them ( ak.w[4 * round], sixteen contiguous   */
+/*    bytes ) and never expands a schedule of its own: the tables    */
+/*    remain the definition and the oracle of the vector path.       */
+/*  - the cpuid bit is read at the first call, the variable          */
+/*    PDFC_NO_AESNI=1 forces the tables for a whole run ( the CI     */
+/*    runs the smoke and the profile twice, once per core ).         */
+/* ---------------------------------------------------------------- */
+
+#if defined(PDFC_AESNI_CODE)
+bool pdfcAesNiSupported() {
+#if defined(_MSC_VER)
+  int regs[4];
+  __cpuid(regs, 1);
+  return (regs[2] & (1 << 25)) != 0; /* ECX bit 25, the AES of FIPS-197 */
+#else
+  unsigned int a = 0, b = 0, c = 0, d = 0;
+  if (__get_cpuid(1, &a, &b, &c, &d) == 0) return false;
+  return (c & (1u << 25)) != 0;
+#endif
+}
+
+bool pdfcAesNiEnabled() {
+  static int cached = -1;
+  if (cached < 0) {
+    bool on = pdfcAesNiSupported();
+    const char *off = std::getenv("PDFC_NO_AESNI");
+    if (off != nullptr && *off != '\0' && *off != '0') on = false;
+    cached = on ? 1 : 0;
+  }
+  return cached == 1;
+}
+
+/* The keystream of GCM: the counter of the mode is the last four bytes
+   of the block, big endian, and it wraps at 2^32 ( SP 800-38D ). Eight
+   counters at a time, the bytes stay the source of truth of the
+   increment and the eight chains fill the pipeline of aesenc. */
+PDFC_AESNI_TARGET void aesNiCtrXor(const AesKey &ak, const uint8_t iv[12],
+                                   const uint8_t *in, size_t n, uint8_t *out,
+                                   uint32_t start) {
+  uint8_t ctr[8][16];
+  uint8_t ks[16];
+  __m128i b[8];
+  uint32_t c = start;
+  size_t off = 0;
+  while (off < n) {
+    const size_t take = n - off < 128 ? n - off : 128;
+    const int nb = (int)((take + 15) / 16);
+    for (int k = 0; k < nb; k++) {
+      memcpy(ctr[k], iv, 12);
+      ctr[k][12] = (uint8_t)(c >> 24);
+      ctr[k][13] = (uint8_t)(c >> 16);
+      ctr[k][14] = (uint8_t)(c >> 8);
+      ctr[k][15] = (uint8_t)c;
+      c++;
+    }
+    for (int k = 0; k < nb; k++)
+      b[k] = _mm_loadu_si128((const __m128i *)(const void *)ctr[k]);
+    __m128i rk = _mm_loadu_si128((const __m128i *)(const void *)ak.w);
+    for (int k = 0; k < nb; k++) b[k] = _mm_xor_si128(b[k], rk);
+    for (int r = 1; r < ak.rounds; r++) {
+      rk = _mm_loadu_si128((const __m128i *)(const void *)ak.w[4 * r]);
+      for (int k = 0; k < nb; k++) b[k] = _mm_aesenc_si128(b[k], rk);
+    }
+    rk = _mm_loadu_si128((const __m128i *)(const void *)ak.w[4 * ak.rounds]);
+    for (int k = 0; k < nb; k++) b[k] = _mm_aesenclast_si128(b[k], rk);
+    for (int k = 0; k < nb; k++) {
+      const size_t at = off + (size_t)k * 16;
+      const size_t len = n - at < 16 ? n - at : 16;
+      _mm_storeu_si128((__m128i *)(void *)ks, b[k]);
+      for (size_t j = 0; j < len; j++)
+        out[at + j] = (uint8_t)(in[at + j] ^ ks[j]);
+    }
+    off += take;
+  }
+  pdfcZero(ks, sizeof ks);
+  pdfcZero(ctr, sizeof ctr);
+}
+
+/* The chain of CBC, decryption only: every ciphertext block is known
+   before the loop starts, so four of them walk the four pipelines and
+   the exclusive or of the previous block comes AFTER the inverse
+   cipher ( the definition of the mode ). The encryption side stays on
+   the tables: its chain is serial by construction, a vector block would
+   pay the latency of the ten rounds and win nothing. */
+PDFC_AESNI_TARGET void aesNiCbcDecrypt(const AesKey &ak, const uint8_t iv[16],
+                                       const uint8_t *in, size_t n,
+                                       uint8_t *out) {
+  const __m128i k0 = _mm_loadu_si128((const __m128i *)(const void *)ak.w);
+  const __m128i kLast =
+      _mm_loadu_si128((const __m128i *)(const void *)ak.w[4 * ak.rounds]);
+  __m128i prev = _mm_loadu_si128((const __m128i *)(const void *)iv);
+  __m128i c[4];
+  __m128i p[4];
+  size_t i = 0;
+  for (; i + 64 <= n; i += 64) {
+    for (int k = 0; k < 4; k++)
+      c[k] = _mm_loadu_si128((const __m128i *)(const void *)(in + i + 16 * k));
+    for (int k = 0; k < 4; k++) p[k] = _mm_xor_si128(c[k], kLast);
+    for (int r = ak.rounds - 1; r >= 1; r--) {
+      const __m128i rk = _mm_aesimc_si128(
+          _mm_loadu_si128((const __m128i *)(const void *)ak.w[4 * r]));
+      for (int k = 0; k < 4; k++) p[k] = _mm_aesdec_si128(p[k], rk);
+    }
+    for (int k = 0; k < 4; k++) p[k] = _mm_aesdeclast_si128(p[k], k0);
+    _mm_storeu_si128((__m128i *)(void *)(out + i), _mm_xor_si128(p[0], prev));
+    _mm_storeu_si128((__m128i *)(void *)(out + i + 16),
+                     _mm_xor_si128(p[1], c[0]));
+    _mm_storeu_si128((__m128i *)(void *)(out + i + 32),
+                     _mm_xor_si128(p[2], c[1]));
+    _mm_storeu_si128((__m128i *)(void *)(out + i + 48),
+                     _mm_xor_si128(p[3], c[2]));
+    prev = c[3];
+  }
+  for (; i + 16 <= n; i += 16) {
+    const __m128i cc = _mm_loadu_si128((const __m128i *)(const void *)(in + i));
+    __m128i pp = _mm_xor_si128(cc, kLast);
+    for (int r = ak.rounds - 1; r >= 1; r--)
+      pp = _mm_aesdec_si128(
+          pp, _mm_aesimc_si128(
+                  _mm_loadu_si128((const __m128i *)(const void *)ak.w[4 * r])));
+    pp = _mm_aesdeclast_si128(pp, k0);
+    _mm_storeu_si128((__m128i *)(void *)(out + i), _mm_xor_si128(pp, prev));
+    prev = cc;
+  }
+}
+#endif /* PDFC_AESNI_CODE */
+
+
 int aesCbc(const AesKey &ak, const uint8_t iv[16], const uint8_t *in, size_t n,
            uint8_t *out, bool encrypt) {
   if (n % 16 != 0) return -1;
+#if defined(PDFC_AESNI_CODE)
+  if (!encrypt && pdfcAesNiEnabled()) {
+    aesNiCbcDecrypt(ak, iv, in, n, out);
+    return 0;
+  }
+#endif
   uint8_t prev[16];
   /* lot 380: the block rides outside the loop so the last plaintext
      one leaves the stack with the chain ( the key schedule is wiped
@@ -945,6 +1113,14 @@ int aesGcmDecrypt(const AesKey &ak, const GhashTable &gt, const uint8_t iv[12],
   pdfcZero(y, sizeof y);
   pdfcZero(j0, sizeof j0);
   if (!ok) return 0;
+#if defined(PDFC_AESNI_CODE)
+  if (pdfcAesNiEnabled()) {
+    /* lot 470: the keystream of the vector core, eight counters a
+       turn, the block 2 of the mode as the first of the run */
+    aesNiCtrXor(ak, iv, in, n, out, 2);
+    return 1;
+  }
+#endif
   {
     uint8_t ctr[16];
     uint8_t ks[16];
