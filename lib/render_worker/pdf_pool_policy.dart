@@ -104,6 +104,17 @@ List<int> prefetchNeighbours(int page, int pageCount) {
   return out;
 }
 
+/// The place of an ask in the queue of the tiles ( lot 463 ): the
+/// highest priority leaves first, the order of arrival breaks the
+/// ties inside one priority. [waiting] holds the priorities of the
+/// asks already queued, the answer is the index the newcomer takes.
+int queueIndexFor(List<int> waiting, int pri) {
+  for (var i = 0; i < waiting.length; i++) {
+    if (pri < waiting[i]) return i;
+  }
+  return waiting.length;
+}
+
 /// True when the pool should sleep ( lot 245 ): no document open
 /// and the last activity older than [timeout]. The watch of the
 /// folders and the watchdog of the confinement keep walking on
