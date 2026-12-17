@@ -526,6 +526,7 @@ const Map<String, String> l10nGenDe = {
     'pdf-open-locked': 'Die Datei ist in einem anderen Programm geöffnet.',
     'pdf-open-denied': 'Der Zugriff auf die Datei ist verweigert.',
     'pdf-open-unreachable': 'Die Datei ist auf dem Netzlaufwerk nicht erreichbar.',
+    'pdf-open-slow': 'Die Rendering-Engine hat nicht geantwortet.',
     'pdf-sb-readonly': 'Schreibgeschützt',
     'pdf-sb-freed': 'Bearbeitung verfügbar',
     'pdf-toast-server-back': 'ist auf dem Server wieder erreichbar.',

@@ -526,6 +526,7 @@ const Map<String, String> l10nGenEl = {
     'pdf-open-locked': 'Το αρχείο είναι ανοιχτό σε άλλο πρόγραμμα.',
     'pdf-open-denied': 'Η πρόσβαση στο αρχείο απορρίφθηκε.',
     'pdf-open-unreachable': 'Το αρχείο είναι απρόσιτο στον δίσκο δικτύου.',
+    'pdf-open-slow': 'Η μηχανή απόδοσης δεν απάντησε.',
     'pdf-sb-readonly': 'Μόνο ανάγνωση',
     'pdf-sb-freed': 'Διαθέσιμη επεξεργασία',
     'pdf-toast-server-back': 'είναι ξανά διαθέσιμο στον διακομιστή.',
