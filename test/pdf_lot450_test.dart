@@ -1,0 +1,226 @@
+/* Lot 450: the hand tool rides the stage. The button of the hand
+   arms the hand tool ( the old wire walked the select tool ), the
+   drag of the mouse pans both axes under the hand or the middle
+   button, the wheel glides through the shared smooth scroll
+   instead of the native line jumps, Shift trades the axes, Ctrl +
+   wheel zooms on the point under the pointer, and the touch keeps
+   its native drag with its fling physics.
+   SPDX-License-Identifier: MIT. */
+
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/pdf_editor/ui/viewer/pdf_viewer.dart';
+
+PdfViewer _stage(Translator tr,
+    {int layout = 2,
+    double zoom = 100,
+    String tool = 'select',
+    void Function(double)? onPinch}) =>
+    PdfViewer(
+      translator: tr,
+      dark: false,
+      layout: layout,
+      zoomPercent: zoom,
+      pageCount: 3,
+      currentPage: 1,
+      onPage: (_) {},
+      pageOf: (page) => Container(color: Colors.grey),
+      onOpen: () {},
+      tool: tool,
+      onPinchSettle: onPinch,
+    );
+
+Future<void> _pump(WidgetTester tester, Widget child) async {
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
+  await tester.pumpAndSettle();
+}
+
+/* the offset of the scrollable of one axis of the stage */
+double _offset(WidgetTester tester, Axis axis) {
+  for (final e in find.byType(Scrollable).evaluate()) {
+    if (e is StatefulElement) {
+      final st = e.state;
+      if (st is ScrollableState && st.position.axis == axis) {
+        return st.position.pixels;
+      }
+    }
+  }
+  throw StateError('the stage owns no scrollable on the $axis axis');
+}
+
+void main() {
+  test('the ctrl + wheel target walks one notch inside the bounds', () {
+    expect(wheelZoomTarget(100, kWheelZoomStep), moreOrLessEquals(110));
+    expect(wheelZoomTarget(400, kWheelZoomStep), 400);
+    expect(wheelZoomTarget(25, 1.0 / kWheelZoomStep), 25);
+    expect(
+        wheelZoomTarget(100, 1.0 / kWheelZoomStep), moreOrLessEquals(90.9));
+  });
+
+  testWidgets('the hand drags the stage with the mouse', (tester) async {
+    final tr = Translator('fr');
+    await _pump(tester, _stage(tr, tool: 'hand'));
+    final g = await tester.startGesture(
+        tester.getCenter(find.byType(PdfViewer)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryButton);
+    await tester.pump();
+    await g.moveBy(const Offset(0, -150));
+    await tester.pump();
+    expect(_offset(tester, Axis.vertical), 150);
+    await g.moveBy(const Offset(0, -90));
+    await tester.pump();
+    expect(_offset(tester, Axis.vertical), 240);
+    await g.up();
+    await tester.pump();
+    /* the pan never animates, the stage stays where the hand left it */
+    expect(_offset(tester, Axis.vertical), 240);
+  });
+
+  testWidgets('the middle button pans under every tool', (tester) async {
+    final tr = Translator('fr');
+    await _pump(tester, _stage(tr)); /* the select tool */
+    final g = await tester.startGesture(
+        tester.getCenter(find.byType(PdfViewer)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kMiddleMouseButton);
+    await tester.pump();
+    await g.moveBy(const Offset(0, -100));
+    await tester.pump();
+    expect(_offset(tester, Axis.vertical), 100);
+    await g.up();
+    await tester.pump();
+  });
+
+  testWidgets('the plain tools never pan with the mouse', (tester) async {
+    final tr = Translator('fr');
+    await _pump(tester, _stage(tr)); /* the select tool */
+    final g = await tester.startGesture(
+        tester.getCenter(find.byType(PdfViewer)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryButton);
+    await tester.pump();
+    await g.moveBy(const Offset(0, -200));
+    await tester.pump();
+    expect(_offset(tester, Axis.vertical), 0);
+    await g.up();
+    await tester.pump();
+  });
+
+  testWidgets('the touch keeps its native drag under the hand',
+      (tester) async {
+    final tr = Translator('fr');
+    await _pump(tester, _stage(tr, tool: 'hand'));
+    final g = await tester.startGesture(
+        tester.getCenter(find.byType(PdfViewer)),
+        kind: PointerDeviceKind.touch);
+    await tester.pump();
+    await g.moveBy(const Offset(0, -200));
+    await tester.pump();
+    /* the native drag alone answers ( its slop eats a few pixels
+       of the way ), the hand never doubles the travel */
+    final offset = _offset(tester, Axis.vertical);
+    expect(offset, greaterThan(150));
+    expect(offset, lessThan(220));
+    await g.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the wheel glides instead of jumping', (tester) async {
+    final tr = Translator('fr');
+    await _pump(tester, _stage(tr));
+    await tester.sendEventToBinding(PointerScrollEvent(
+      position: tester.getCenter(find.byType(PdfViewer)),
+      scrollDelta: const Offset(0, 120),
+    ));
+    await tester.pump();
+    /* the glide runs, the offset has not landed yet */
+    expect(_offset(tester, Axis.vertical), lessThan(120));
+    await tester.pumpAndSettle();
+    expect(_offset(tester, Axis.vertical), 120);
+  });
+
+  testWidgets('shift trades the wheel to the horizontal axis',
+      (tester) async {
+    final tr = Translator('fr');
+    await _pump(tester, _stage(tr, layout: 0, zoom: 400));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendEventToBinding(PointerScrollEvent(
+      position: tester.getCenter(find.byType(PdfViewer)),
+      scrollDelta: const Offset(0, 100),
+    ));
+    await tester.pumpAndSettle();
+    expect(_offset(tester, Axis.horizontal), 100);
+    expect(_offset(tester, Axis.vertical), 0);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  });
+
+  testWidgets('ctrl + wheel zooms on the point under the pointer',
+      (tester) async {
+    final tr = Translator('fr');
+    var zoom = 100.0;
+    await _pump(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) => _stage(tr,
+              zoom: zoom, onPinch: (p) => setState(() => zoom = p)),
+        ));
+    final topLeft = tester.getTopLeft(find.byType(PdfViewer));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendEventToBinding(PointerScrollEvent(
+      position: topLeft + const Offset(200, 150),
+      scrollDelta: const Offset(0, -120),
+    ));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(zoom, 110.0);
+    /* ( 0 + 150 ) * 1.1 - 150 = 15: the point under the pointer
+       stayed put on screen */
+    expect(_offset(tester, Axis.vertical), moreOrLessEquals(15));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  });
+
+  test('the sources carry the wiring of the lot', () {
+    String src(String p) =>
+        File(p).readAsStringSync().replaceAll('\r\n', '\n');
+    /* the hand button arms the hand tool, the old wire walked the
+       select tool */
+    final screen = src('lib/pdf_editor/screen.dart');
+    final at = screen.indexOf("case 'b_hand':");
+    expect(at, greaterThanOrEqualTo(0));
+    expect(
+        screen.substring(at, at + 200), contains("_setTool('hand');"));
+    expect(
+        screen.contains(
+            "case 'b_hand':\n      case 'b_select':\n        _setTool('select');"),
+        isFalse);
+    expect(screen.contains('tool: s.tool.value,'), isTrue);
+    /* the viewer: the pan of the hand and the middle button, the
+       deep wheel listener of both layouts, the glide, the shift
+       and the ctrl + wheel zoom */
+    final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+    expect(viewer.contains('kMiddleMouseButton'), isTrue);
+    expect(viewer.contains('SystemMouseCursors.grabbing'), isTrue);
+    expect(viewer.contains('pointerSignalResolver.register'), isTrue);
+    expect(viewer.contains('kWheelAnim, curve: Curves.easeOut'), isTrue);
+    expect(viewer.contains('isShiftPressed'), isTrue);
+    expect(viewer.contains('isControlPressed'), isTrue);
+    expect(viewer.contains('wheelZoomTarget'), isTrue);
+    expect(viewer.split('onPointerSignal: _onWheelSignal').length, 3);
+    /* the marks layer defers its cursor to the hand of the viewer */
+    final overlay = src('lib/pdf_editor/ui/viewer/marks_overlay.dart');
+    expect(
+        overlay.contains("widget.tool == 'hand' ? MouseCursor.defer"),
+        isTrue);
+    /* the hand reads its own label, the freehand is the pencil */
+    final chip = src('lib/pdf_editor/ui/statusbar/tool_chip.dart');
+    expect(chip.contains("'pdf-pages-tool-hand'"), isTrue);
+    final home = src('lib/pdf_editor/ui/ribbon/home/home_buttons.dart');
+    expect(home.contains("'pdf-pages-tool-hand'"), isTrue);
+  });
+}
