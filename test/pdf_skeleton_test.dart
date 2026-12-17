@@ -221,4 +221,111 @@ void main() {
           isNull);
     });
   });
+
+  group('the crypt reference of the lot 461', () {
+    test('the reference answers where the bounded window stops', () {
+      final head = '''
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog >>
+endobj
+'''.codeUnits;
+      final body = List<int>.filled(4096, 32);
+      final trailer = '''
+trailer
+<< /Size 9 /Encrypt 11 0 R /ID [<01> <02>] >>
+startxref
+0
+%%EOF
+'''.codeUnits;
+      final b = [...head, ...body, ...trailer, ...List<int>.filled(512, 32)];
+      /* the window of the lots 250 and 460 stops before the trailer */
+      final window = scanWindow(b, head: head.length, tail: 128);
+      expect(String.fromCharCodes(window).contains('/Encrypt'), isFalse);
+      final at = cryptMarkerOf(b);
+      expect(at, isNotNull);
+      expect(b.length - at!, greaterThan(128));
+      expect(String.fromCharCodes(fragmentAround(b, at))
+          .contains('/Encrypt 11 0 R'), isTrue);
+    });
+
+    test('the decoy of a summary never masks the trailer', () {
+      final decoy = '/Encrypt 3 0 R /EncryptMetadata false'.codeUnits;
+      final b = [
+        ...decoy,
+        ...List<int>.filled(2048, 32),
+        ...'''
+trailer
+<< /Encrypt 11 0 R >>
+%%EOF
+'''.codeUnits,
+        ...List<int>.filled(64, 32),
+      ];
+      final at = cryptMarkerOf(b);
+      expect(at, isNotNull);
+      expect(String.fromCharCodes(fragmentAround(b, at!, around: 24))
+          .contains('/Encrypt 11 0 R'), isTrue);
+      /* the second from the end is the decoy, at the head */
+      expect(cryptMarkerOf(b, nth: 1), 0);
+    });
+
+    test('a name without a reference answers nothing', () {
+      final b = '''
+%PDF-1.7
+<< /Encrypt ( abc ) /EncryptMetadata false >>
+'''.codeUnits;
+      expect(cryptMarkerOf(b), isNull);
+      expect(cryptMarkerOf(const <int>[]), isNull);
+    });
+
+    test('the fragment and the object answer a resolved dictionary', () {
+      final head = '''
+1 0 obj
+<< /Type /Catalog >>
+endobj
+'''.codeUnits;
+      final object = '''
+11 0 obj
+<< /Filter /Standard /V 6 /R 7 /Length 256 /CF << /StdCF << /AuthEvent /DocOpen /Length 32 /CFM /AESV4 >> >> /StmF /StdCF /StrF /StdCF /P -1028 /U <00112233> /O <44556677> >>
+endobj
+'''.codeUnits;
+      final filler = List<int>.filled(20000, 32);
+      final xref = '''
+99 0 obj
+<< /Type /XRef /Size 100 /W [ 1 2 1 ] /Encrypt 11 0 R >>
+stream
+'''.codeUnits;
+      final end = '''
+endstream
+endobj
+startxref
+${head.length + object.length + filler.length}
+%%EOF
+'''.codeUnits;
+      final b = [
+        ...head,
+        ...object,
+        ...filler,
+        ...xref,
+        ...end,
+        ...List<int>.filled(2000, 32),
+      ];
+      final at = cryptMarkerOf(b);
+      expect(at, isNotNull);
+      /* the fragment of the marker never reaches the object at the head */
+      final piece = fragmentAround(b, at!);
+      expect(piece.length, lessThan(object.length + filler.length));
+      final skel = pdfSkeleton(String.fromCharCodes(piece), piece);
+      expect(skel.contains('/Encrypt 11 0 R'), isTrue);
+      final found = encryptObjectSkeleton(b, skel);
+      expect(found, isNotNull);
+      expect(found!.contains('/CFM /AESV4'), isTrue);
+      final nl = String.fromCharCode(10);
+      final e = parseEncrypt('$skel$nl$found');
+      expect(e, isNotNull);
+      expect(e!.dictResolved, isTrue);
+      expect(e.scheme.name, 'aesGcm');
+    });
+  });
+
 }
