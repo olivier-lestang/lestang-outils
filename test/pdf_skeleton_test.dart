@@ -244,8 +244,9 @@ startxref
       expect(String.fromCharCodes(window).contains('/Encrypt'), isFalse);
       final at = cryptMarkerOf(b);
       expect(at, isNotNull);
-      expect(b.length - at!, greaterThan(128));
-      expect(String.fromCharCodes(fragmentAround(b, at))
+      final marker = at!;
+      expect(b.length - marker, greaterThan(128));
+      expect(String.fromCharCodes(fragmentAround(b, marker))
           .contains('/Encrypt 11 0 R'), isTrue);
     });
 
@@ -263,7 +264,8 @@ trailer
       ];
       final at = cryptMarkerOf(b);
       expect(at, isNotNull);
-      expect(String.fromCharCodes(fragmentAround(b, at!, around: 24))
+      final marker = at!;
+      expect(String.fromCharCodes(fragmentAround(b, marker, around: 24))
           .contains('/Encrypt 11 0 R'), isTrue);
       /* the second from the end is the decoy, at the head */
       expect(cryptMarkerOf(b, nth: 1), 0);
