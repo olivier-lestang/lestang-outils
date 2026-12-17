@@ -1077,6 +1077,12 @@ class PdfRenderClient {
   /// ram of the machine, the LRU keeps the newest tiles.
   TileLru? _tiles;
 
+  /* lot 463: the queue of the tiles. At most one ask per shard walks
+     at once and the highest priority leaves first, so the page on
+     stage passes the thumbnails of the rail and the pages a travel
+     crossed instead of queueing behind them */
+  late final _TileQueue _tileQueue = _TileQueue(_shards.length);
+
   /* lot 231: the single flight of the tiles: the scroll asks the
      same page many times inside its debounce, the first flight
      owns the road and the callers behind it share its answer */
@@ -1499,10 +1505,13 @@ class PdfRenderClient {
       bool annotations = true,
       int pri = 0,
       required String key}) async {
-    final s = await _shardReady(_shardFor(path, pri), path);
-    final t = await s.renderJpeg(path, page, scale * _budgets.dpiScale,
-        rotation: rotation, invert: invert, crop: crop,
-        annotations: annotations, pri: pri);
+    /* lot 463: the ask takes its place in the queue of the tiles */
+    final t = await _tileQueue.run<Uint8List?>(pri, () async {
+      final s = await _shardReady(_shardFor(path, pri), path);
+      return s.renderJpeg(path, page, scale * _budgets.dpiScale,
+          rotation: rotation, invert: invert, crop: crop,
+          annotations: annotations, pri: pri);
+    });
     if (t != null) _tiles?.put(key, t);
     /* lot 231: the prefetch walks ONLY behind the page on stage
        ( pri 0, the whole page ): the neighbours ride at pri 1
@@ -1555,9 +1564,11 @@ class PdfRenderClient {
       {int rotation = 0,
       List<double>? crop,
       int pri = 0}) async {
-    final s = await _shardReady(_shardFor(path, pri), path);
-    final t = await s.renderRaw(path, page, scale,
-        rotation: rotation, crop: crop, pri: pri);
+    final t = await _tileQueue.run<PdfRawTile?>(pri, () async {
+      final s = await _shardReady(_shardFor(path, pri), path);
+      return s.renderRaw(path, page, scale,
+          rotation: rotation, crop: crop, pri: pri);
+    });
     /* lot 232: a giant answer never crosses the channel: the
        budget of the protocol caps the pixels, a tile over
        kMaxAnswerPixels answers null and the tile road walks its
@@ -1637,6 +1648,9 @@ class PdfRenderClient {
     _jpegFlights.clear();
     _rawFlights.clear();
     _lazyOpens.clear();
+    /* lot 463: the asks that never ran answer null, a tile of the
+       closed pool never waits on a future nobody completes */
+    _tileQueue.cancelAll();
     await Future.wait([for (final s in _shards) s.dispose()]);
     AppWorkers.processes -= _shards.length;
     if (AppWorkers.processes < 0) AppWorkers.processes = 0;
@@ -1714,5 +1728,82 @@ class PdfRenderClient {
       _respawnWalk?.cancel();
       _respawnWalk = null;
     }
+  }
+}
+
+/* -------------------------------------------------------------- *
+ *  lot 463: the queue of the tiles.                               *
+ * -------------------------------------------------------------- */
+
+/// One ask waiting for a slot of the pool ( lot 463 ): the priority
+/// of its caller, the instant it arrived, the job it runs and the
+/// word that frees its future when the pool leaves first.
+class _TileAsk {
+  _TileAsk(this.pri, this.since, this.start, this.cancel);
+
+  final int pri;
+  final DateTime since;
+  final Future<void> Function() start;
+  final void Function() cancel;
+}
+
+/// The queue of the tiles of the pool ( lot 463 ): at most [max]
+/// asks walk at once, the highest priority leaves first, the order
+/// of arrival breaks the ties. The run of the 17/12 asked 502 tiles
+/// in one minute, the rail and the pages of a zoom together, and
+/// every ask entered the pipe of a shard at once: the page on stage
+/// waited behind all of them ( the log read 2.0 s for the page 37
+/// and 7.2 s for the page 66 of the same travel ). The worker walks
+/// its own pipe in order, no cancel reaches it: the queue orders
+/// what enters that pipe.
+class _TileQueue {
+  _TileQueue(this.max);
+
+  final int max;
+  int _running = 0;
+  int _waitedMs = 0;
+  final List<_TileAsk> _waiting = [];
+
+  /// Runs [job] behind the asks of a higher priority and answers its
+  /// value. The asks that never ran answer null when the pool leaves.
+  Future<T?> run<T>(int pri, Future<T?> Function() job) {
+    final c = Completer<T?>();
+    _waiting.insert(
+        queueIndexFor([for (final a in _waiting) a.pri], pri),
+        _TileAsk(pri, DateTime.now(), () async {
+          try {
+            c.complete(await job());
+          } catch (e, s) {
+            c.completeError(e, s);
+          }
+        }, () {
+          if (!c.isCompleted) c.complete(null);
+        }));
+    _pump();
+    return c.future;
+  }
+
+  void _pump() {
+    while (_running < max && _waiting.isNotEmpty) {
+      final ask = _waiting.removeAt(0);
+      _running++;
+      final wait = DateTime.now().difference(ask.since).inMilliseconds;
+      if (wait >= 1000 && wait >= _waitedMs) {
+        _waitedMs = wait;
+        renderDebugLog('tile queue: an ask of pri ${ask.pri} waited '
+            '$wait ms behind ${_waiting.length} queued');
+      }
+      unawaited(Future<void>.sync(ask.start).whenComplete(() {
+        _running--;
+        _pump();
+      }));
+    }
+  }
+
+  void cancelAll() {
+    for (final a in _waiting) {
+      a.cancel();
+    }
+    _waiting.clear();
   }
 }
