@@ -41,6 +41,23 @@
    BOTH axes: a page wider than the window walks to the right
    instead of being clamped to the width of the list ( the clamp
    stretched the white box and left the bitmap at the top of it ).
+
+   Lot 454: the stage wears the window itself. The grey wash of
+   the canvas walks out ( the pages sit on the blue of the window
+   directly, one layer less under the sheet ), a page narrower
+   than the window reads at its CENTRE ( the old road pinned the
+   scroll content to the left edge ), the vertical scrollbar rides
+   the right edge of the WINDOW ( it rode the right edge of the
+   page column: the column answers the width of the window
+   whenever the pages ask less ), the continuous list keeps its
+   tiles alive two pages beyond the window ( cacheExtent: the
+   bitmap of the next page renders and decodes while it still
+   sits far off screen, the decode hitch that landed on the last
+   notches of every glide walks out ), the spring reads its
+   elapsed in microseconds ( the millisecond truncation shook
+   the step of the ~5 ms frames of the desktop ) and it settles
+   under looser bounds ( the 0.05 px tail of the lot 451 kept
+   the ticker walking ~400 ms after the last notch ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
@@ -115,8 +132,14 @@ const double kWheelSpringK = 720.0;
 const double kWheelSpringC = 53.6656;
 
 /// Lot 451: the wheel settles under these bounds ( px and px/s ).
-const double kWheelSettlePx = 0.05;
-const double kWheelSettleVel = 1.0;
+/// Lot 454: half a pixel and eight px per s. The 0.05 px and
+/// 1 px per s of the lot 451 kept the ticker walking ~400 ms
+/// after the last notch of a burst, the tail of the glide rode
+/// the moment the next page decoded and read as a hitch on the
+/// last notches of every scroll; these bounds stop the stage
+/// ~150 ms sooner, both stay invisible to the eye.
+const double kWheelSettlePx = 0.5;
+const double kWheelSettleVel = 8.0;
 
 /// Lot 451: one step of the wheel spring ( pure, the tests walk it ):
 /// semi-implicit Euler on a critically damped spring, the velocity
@@ -163,6 +186,15 @@ const double kPageBaseWidth = 595.0 * 1.2;
 
 /// The base height of an A4 page at zoom 100 %.
 const double kPageBaseHeight = 842.0 * 1.2;
+
+/// Lot 454: the reach of the continuous list beyond the window,
+/// on both ends of the scroll: about two pages of the A4 box at
+/// 100 %. The default 250 px answered the render ask and the
+/// bitmap decode of a page a couple of notches before it entered
+/// the window, the decode hitch landed on the last notches of
+/// every glide; two pages ahead the bitmap reads warm long
+/// before the window shows it, the glide keeps its air.
+const double kPageCacheExtent = 2400.0;
 
 /// The page area of the workspace.
 class PdfViewer extends StatefulWidget {
@@ -635,9 +667,15 @@ class _PdfViewerState extends State<PdfViewer>
      stops the ticker ( a sleeping ticker never schedules frames ) */
   void _wheelTick(Duration elapsed) {
     final last = _wheelLast;
+    /* lot 454: the elapsed reads in MICROSECONDS. The desktop
+       frames of Windows walk in ~5 ms, the millisecond
+       truncation shook every step of the spring by a fifth of
+       its dt on that rate */
     final dt = last == null
         ? 0.0
-        : ((elapsed - last).inMilliseconds / 1000.0).clamp(0.0, 0.05);
+        : ((elapsed - last).inMicroseconds /
+                Duration.microsecondsPerSecond)
+            .clamp(0.0, 0.05);
     _wheelLast = elapsed;
     _wheelTicks++;
     var settled = true;
@@ -903,30 +941,29 @@ class _PdfViewerState extends State<PdfViewer>
     final p = editorPalette(widget.dark);
     final t = widget.translator;
     if (widget.pageCount <= 0) {
-      return ColoredBox(
-        color: p.canvas,
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SvgPicture.asset('assets/icon/app-icon-editor.svg',
-                width: 44, height: 44),
-            const SizedBox(height: 12),
-            Text(t('pdf-v2-empty-title'),
-                style: ts(kFsTitle, color: p.text)),
-            const SizedBox(height: 6),
-            Text(t('pdf-v2-empty-text'),
-                style: ts(kFsBody, color: p.text2)),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: widget.onOpen,
-              style: FilledButton.styleFrom(
-                backgroundColor: p.accent,
-                foregroundColor: Colors.white,
-              ),
-              icon: const Icon(Icons.folder_open, size: 16),
-              label: Text(t('pdf-v2-empty-button')),
+      /* lot 454: the grey wash of the canvas walks out here too,
+         the empty stage sits on the blue of the window itself */
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SvgPicture.asset('assets/icon/app-icon-editor.svg',
+              width: 44, height: 44),
+          const SizedBox(height: 12),
+          Text(t('pdf-v2-empty-title'),
+              style: ts(kFsTitle, color: p.text)),
+          const SizedBox(height: 6),
+          Text(t('pdf-v2-empty-text'),
+              style: ts(kFsBody, color: p.text2)),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: widget.onOpen,
+            style: FilledButton.styleFrom(
+              backgroundColor: p.accent,
+              foregroundColor: Colors.white,
             ),
-          ]),
-        ),
+            icon: const Icon(Icons.folder_open, size: 16),
+            label: Text(t('pdf-v2-empty-button')),
+          ),
+        ]),
       );
     }
     final scale = widget.zoomPercent / 100.0;
@@ -947,22 +984,36 @@ class _PdfViewerState extends State<PdfViewer>
         final w = _boxOf(pg)[0] * 1.2 * scale + 32;
         if (w > maxW) maxW = w;
       }
-      return ColoredBox(
-        color: p.canvas,
-        child: Scrollbar(
+      /* lot 454: the grey wash of the canvas walks out ( the pages
+         sit on the blue of the window itself ) and the column
+         answers at least the width of the window: a page narrower
+         than the window reads at its CENTRE ( the old road pinned
+         the column to the left edge of the scroll view ) and the
+         vertical scrollbar rides the right edge of the WINDOW (
+         it rode the right edge of the page column before ) */
+      return LayoutBuilder(builder: (context, constraints) {
+        final contentW =
+            maxW > constraints.maxWidth ? maxW : constraints.maxWidth;
+        return Scrollbar(
           controller: _horizontal,
           thumbVisibility: true,
           child: SingleChildScrollView(
             controller: _horizontal,
             scrollDirection: Axis.horizontal,
             child: SizedBox(
-              width: maxW,
+              width: contentW,
               child: Scrollbar(
                 controller: _vertical,
                 thumbVisibility: true,
                 child: ListView.builder(
                   controller: _vertical,
                   padding: const EdgeInsets.symmetric(vertical: 16),
+                  /* lot 454: the tiles stay warm about two pages
+                     beyond the window, the render ask and the
+                     bitmap decode of the next page land while it
+                     still sits far off screen, the hitch of the
+                     last notches of every glide walks out */
+                  cacheExtent: kPageCacheExtent,
                   itemCount: widget.pageCount,
                   itemBuilder: (context, i) {
                     final page = i + 1;
@@ -994,8 +1045,8 @@ class _PdfViewerState extends State<PdfViewer>
               ),
             ),
           ),
-        ),
-      );
+        );
+      });
     }
     /* lot 426: the pair of the two page layout reads the SEAT of
        the caller, never the page the scroll just reported: the
@@ -1003,56 +1054,92 @@ class _PdfViewerState extends State<PdfViewer>
     final pages = widget.layout == 1
         ? [_pairStart.clamp(1, widget.pageCount), _pairStart + 1]
         : [_pairStart.clamp(1, widget.pageCount)];
-    return ColoredBox(
-      color: p.canvas,
-      child: Scrollbar(
+    /* lot 454: the width the spread really asks, the padding of
+       16 on both sides plus every page box and its 16 of side
+       seats ( 8 on each edge of every page: the spread reads
+       symmetric, a single page lands on the exact middle ) */
+    var spreadW = 32.0;
+    for (final page in pages) {
+      if (page > widget.pageCount) continue;
+      spreadW += _boxOf(page)[0] * 1.2 * scale + 16;
+    }
+    /* lot 454: the grey wash of the canvas walks out ( the page
+       sits on the blue of the window itself ) and the column
+       answers at least the width of the window: the page reads at
+       the CENTRE of the screen when it asks less than it ( the
+       old road pinned it to the left edge ) and the vertical
+       scrollbar rides the right edge of the WINDOW */
+    return LayoutBuilder(builder: (context, constraints) {
+      final contentW =
+          spreadW > constraints.maxWidth ? spreadW : constraints.maxWidth;
+      return Scrollbar(
         controller: _horizontal,
         thumbVisibility: true,
         child: SingleChildScrollView(
           controller: _horizontal,
           scrollDirection: Axis.horizontal,
-          child: Scrollbar(
-            controller: _vertical,
-            thumbVisibility: true,
-            child: SingleChildScrollView(
+          child: SizedBox(
+            width: contentW,
+            child: Scrollbar(
               controller: _vertical,
-              /* lot 450: the wheel listener rides inside the
-                 content, above the padding: the deep registration
-                 wins the resolver over the native line jumps */
-              child: Listener(
-                onPointerSignal: _onWheelSignal,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final page in pages)
-                        if (page <= widget.pageCount)
-                          GestureDetector(
-                            onTap: () => widget.onPage(page),
-                            child: () {
-                              final box = _boxOf(page);
-                              return Container(
-                                width: box[0] * 1.2 * scale,
-                                height: box[1] * 1.2 * scale,
-                                margin: const EdgeInsets.only(right: 16),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  boxShadow: kPageShadow,
-                                ),
-                                child: ClipRect(
-                                    child: widget.pageOf(page)),
-                              );
-                            }(),
-                          ),
-                    ],
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _vertical,
+                /* lot 450: the wheel listener rides inside the
+                   content, above the padding: the deep registration
+                   wins the resolver over the native line jumps */
+                child: Listener(
+                  onPointerSignal: _onWheelSignal,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    /* lot 454: the Center sits the spread at the
+                       middle of the window whenever it asks less
+                       than it ( the old road pinned the pages to
+                       the left edge of the scroll ) */
+                    child: Center(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        /* lot 454: the row asks its own width: the
+                           row fills its seat by default and the
+                           pages hug the left edge of the window, the
+                           Center seats the spread at the exact
+                           middle whenever it asks less than it */
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final page in pages)
+                            if (page <= widget.pageCount)
+                              GestureDetector(
+                                onTap: () => widget.onPage(page),
+                                child: () {
+                                  final box = _boxOf(page);
+                                  return Container(
+                                    width: box[0] * 1.2 * scale,
+                                    height: box[1] * 1.2 * scale,
+                                    /* lot 454: 8 on each edge, the
+                                       seat between two pages
+                                       still reads 16 and the
+                                       spread sits symmetric */
+                                    margin: const EdgeInsets
+                                        .symmetric(horizontal: 8),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      boxShadow: kPageShadow,
+                                    ),
+                                    child: ClipRect(
+                                        child: widget.pageOf(page)),
+                                  );
+                                }(),
+                              ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
