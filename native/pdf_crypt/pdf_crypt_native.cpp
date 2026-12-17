@@ -865,7 +865,7 @@ const GhashTable &ghashTableOf(GhashCache &c, const AesKey &ak) {
   uint8_t zero[16];
   memset(zero, 0, 16);
   aesEncryptBlock(ak, zero, h);
-  if (c.ready && pdfcEqCt(c.h, h, 16) != 0) {
+  if (c.ready && pdfcEqCt(c.h, h, 16)) {
     pdfcZero(h, sizeof h);
     return c.table;
   }
@@ -3000,6 +3000,7 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
     if (!tableOk) {
       allClear = false;
       out.assign(raw);
+      ghashCacheClear(gcmTable);
       return;
     }
   }
