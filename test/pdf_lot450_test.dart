@@ -53,6 +53,24 @@ double _offset(WidgetTester tester, Axis axis) {
   throw StateError('the stage owns no scrollable on the $axis axis');
 }
 
+/* lot 465: the cran of the wheel reads the window ( the
+   percent-based scrolling of the browsers ), the tests walk the
+   same ratio the viewer reads */
+double _viewport(WidgetTester tester, Axis axis) {
+  for (final e in find.byType(Scrollable).evaluate()) {
+    if (e is StatefulElement) {
+      final st = e.state;
+      if (st is ScrollableState && st.position.axis == axis) {
+        return st.position.viewportDimension;
+      }
+    }
+  }
+  throw StateError('the stage owns no scrollable on the $axis axis');
+}
+
+double _cran(WidgetTester tester, Axis axis, double delta) =>
+    delta * _viewport(tester, axis) * kWheelNotchFrac / kWheelCranRefPx;
+
 void main() {
   test('the ctrl + wheel target walks one notch inside the bounds', () {
     expect(wheelZoomTarget(100, kWheelZoomStep), closeTo(110, 0.01));
@@ -137,15 +155,18 @@ void main() {
     final tr = Translator('fr');
     await _pump(tester, _stage(tr));
     final base = _offset(tester, Axis.vertical);
+    /* lot 465: the cran reads the window, the 120 of the OS walks
+       the ratio of the visible height of the stage */
+    final cran = _cran(tester, Axis.vertical, 120);
     await tester.sendEventToBinding(PointerScrollEvent(
       position: tester.getCenter(find.byType(PdfViewer)),
       scrollDelta: const Offset(0, 120),
     ));
     await tester.pump();
     /* the glide runs, the offset has not landed yet */
-    expect(_offset(tester, Axis.vertical), lessThan(base + 120));
+    expect(_offset(tester, Axis.vertical), lessThan(base + cran));
     await tester.pumpAndSettle();
-    expect(_offset(tester, Axis.vertical), closeTo(base + 120, 0.5));
+    expect(_offset(tester, Axis.vertical), closeTo(base + cran, 0.5));
   });
 
   testWidgets('shift trades the wheel to the horizontal axis',
@@ -153,12 +174,16 @@ void main() {
     final tr = Translator('fr');
     await _pump(tester, _stage(tr, layout: 0, zoom: 400));
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    /* lot 465: the shift trades the axes before the window walks
+       its own cran, the horizontal travel reads the ratio of the
+       visible width */
+    final cran = _cran(tester, Axis.horizontal, 100);
     await tester.sendEventToBinding(PointerScrollEvent(
       position: tester.getCenter(find.byType(PdfViewer)),
       scrollDelta: const Offset(0, 100),
     ));
     await tester.pumpAndSettle();
-    expect(_offset(tester, Axis.horizontal), closeTo(100, 0.5));
+    expect(_offset(tester, Axis.horizontal), closeTo(cran, 0.5));
     expect(_offset(tester, Axis.vertical), 0);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
   });

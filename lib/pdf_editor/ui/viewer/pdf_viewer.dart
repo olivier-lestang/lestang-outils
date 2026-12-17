@@ -709,11 +709,16 @@ class _PdfViewerState extends State<PdfViewer>
     }
     var dx = e.scrollDelta.dx;
     var dy = e.scrollDelta.dy;
+    if (keyboard.isShiftPressed) {
+      dx += e.scrollDelta.dy;
+      dy = 0;
+    }
     /* lot 465: the cran reads the window ( the percent-based
        scrolling of the browsers ): the delta of the OS rides the
        ratio of the visible height of the stage, the reference
        cran keeps the notch of the machine of Olivier whatever the
-       zoom and the size of the window read */
+       zoom and the size of the window read, the shift trades the
+       axes before the window walks its own cran */
     if (_horizontal.hasClients) {
       dx *= _horizontal.position.viewportDimension *
           kWheelNotchFrac /
@@ -723,10 +728,6 @@ class _PdfViewerState extends State<PdfViewer>
       dy *= _vertical.position.viewportDimension *
           kWheelNotchFrac /
           kWheelCranRefPx;
-    }
-    if (keyboard.isShiftPressed) {
-      dx += e.scrollDelta.dy;
-      dy = 0;
     }
     if (dx == 0 && dy == 0) return;
     /* lot 451: the reduced motion of the system keeps the instant
