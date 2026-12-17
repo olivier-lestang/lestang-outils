@@ -30,6 +30,12 @@
    the vertical probe of the 439 read, never the shared module )
    and hands its whole-pixel answer to the bar: the ink sits on
    the middle of the frame, the sub-pixel answers never move.
+   Lot 458: the answer follows the typing itself. The build
+   alone read the words once, a keystroke kept the seat of its
+   predecessor for the frames the parent never rebuilt ( the
+   digits of one, two, three places never sit the same ): the
+   field listens to its controller and retells the bar at every
+   change of its words.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:ui' as ui show BoxWidthStyle, ParagraphBuilder,
@@ -211,6 +217,10 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
       };
     }
     _focus.addListener(_onFocus);
+    /* lot 458: the words retell their own seat at every
+       keystroke, the measured shift never stays one step behind
+       the words of the machine */
+    _controller.addListener(_onWords);
   }
 
   @override
@@ -221,14 +231,31 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
     if (!_focus.hasFocus && old.value != widget.value) {
       _controller.text = widget.value;
     }
+    /* lot 458: the caller walks its words under another
+       controller ( the zoom rides the node of its panel ), the
+       listener follows the controller it listens to */
+    final oldC = old.controller ?? _ownController;
+    final newC = _controller;
+    if (oldC != newC) {
+      oldC?.removeListener(_onWords);
+      newC.addListener(_onWords);
+    }
   }
 
   @override
   void dispose() {
     _focus.removeListener(_onFocus);
+    _controller.removeListener(_onWords);
     _ownFocus?.dispose();
     _ownController?.dispose();
     super.dispose();
+  }
+
+  /* lot 458: the words walked ( a keystroke, the state, the
+     Escape road ), the field retells its measured seat to the
+     bar */
+  void _onWords() {
+    if (mounted) setState(() {});
   }
 
   /* the blur applies the typed number the way Enter does: the

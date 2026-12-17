@@ -23,6 +23,11 @@
    zoom ): the padding of the bar moves the centring domain of
    the line, the frame never moves. Zero ( the default ) keeps
    the recipe of the conjugations untouched.
+   Lot 458 seats the loupe of the invited fields on the same air
+   each side: the gap after the icon reads padH itself, the air
+   of its left ( the fixed 12 of the first day read 4 px wider
+   than its left on the title bar and on the panel of the
+   comments, both callers ride padH 8 ).
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -196,7 +201,11 @@ class _SearchBarTemplateState extends State<SearchBarTemplate> {
       child: Row(children: [
         if (widget.icon != null) ...[
           Icon(widget.icon, size: widget.iconSize, color: widget.muted),
-          const SizedBox(width: 12),
+          /* lot 458: the air after the loupe reads padH itself,
+             the air of its left, never the fixed 12 of the first
+             day ( the invited fields of the title bar and of the
+             panel of the comments ride 8 each side ) */
+          SizedBox(width: widget.padH),
         ],
         Expanded(child: field),
         if (widget.tail != null && widget.tail!.isNotEmpty) ...[
