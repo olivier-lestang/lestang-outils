@@ -797,6 +797,12 @@ void ghashBlock(uint8_t y[16], const uint8_t h[16], const uint8_t blk[16]) {
    LINEAR in the bits of x, so the table below holds the contribution of
    each nibble at each of the 32 four bit steps: one block becomes 32
    lookups and 32 xors of 16 bytes, no branch, no loop of 128.
+   lot 449: the rows are READ AS WORDS ( two uint64_t per row ), so a
+   block is 64 xors of 64 bits and not 512 xors of one byte. g++
+   vectorised the byte loop of the lot 448 by itself ( 569 Mo/s of
+   GHASH on the runner ) but cl kept it scalar ( 21,9 Mo/s on the
+   Windows runner, 0,7 G octets-xor/s, which is a scalar loop ), and
+   the width of the xor is not something to leave to a compiler.
    The bitwise routine stays the DEFINITION of the first step, its
    sixteen rows are minted by it, so the table can never disagree with the
    routine the smoke vectors pin; a step beyond the first is four of the
@@ -811,7 +817,7 @@ void ghashShift1(uint8_t v[16]) {
 }
 
 struct GhashTable {
-  uint8_t row[32][16][16]; /* [step][nibble][byte] */
+  uint64_t row[32][16][2]; /* [step][nibble][word] */
 };
 
 void buildGhashTable(GhashTable &t, const uint8_t h[16]) {
@@ -824,23 +830,29 @@ void buildGhashTable(GhashTable &t, const uint8_t h[16]) {
     ghashBlock(zero, h, blk);
     memcpy(t.row[0][v], zero, 16);
   }
+  /* the steps beyond the first are four shifts of the same 16 bytes:
+     the buffer is local, the row is written back as words */
   for (int p = 1; p < 32; p++)
     for (int v = 0; v < 16; v++) {
-      memcpy(t.row[p][v], t.row[p - 1][v], 16);
-      for (int s = 0; s < 4; s++) ghashShift1(t.row[p][v]);
+      uint8_t step[16];
+      memcpy(step, t.row[p - 1][v], 16);
+      for (int s = 0; s < 4; s++) ghashShift1(step);
+      memcpy(t.row[p][v], step, 16);
     }
 }
 
 void ghashBlockFast(const GhashTable &t, uint8_t y[16],
                     const uint8_t blk[16]) {
-  uint8_t z[16];
-  memset(z, 0, sizeof z);
+  uint64_t z[2];
+  z[0] = 0;
+  z[1] = 0;
   for (int p = 0; p < 32; p++) {
     const uint8_t b = (uint8_t)(y[p >> 1] ^ blk[p >> 1]);
     const unsigned nib =
         (p & 1) != 0 ? (unsigned)(b & 15u) : (unsigned)(b >> 4);
-    const uint8_t *row = t.row[p][nib];
-    for (int k = 0; k < 16; k++) z[k] ^= row[k];
+    const uint64_t *row = t.row[p][nib];
+    z[0] ^= row[0];
+    z[1] ^= row[1];
   }
   memcpy(y, z, 16);
 }
