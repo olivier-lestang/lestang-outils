@@ -1114,7 +1114,9 @@ class _PdfViewerState extends State<PdfViewer>
                             width: box[0] * 1.2 * scale,
                             height: box[1] * 1.2 * scale,
                             margin: const EdgeInsets.only(bottom: 16),
-                            decoration: const BoxDecoration(
+                            /* lot 455: Border.all is a factory, the
+                               frame never sits inside a const */
+                            decoration: BoxDecoration(
                               color: Colors.white,
                               border: Border.all(color: kPageFrame),
                             ),
@@ -1205,7 +1207,7 @@ class _PdfViewerState extends State<PdfViewer>
                                        spread sits symmetric */
                                     margin: const EdgeInsets
                                         .symmetric(horizontal: 8),
-                                    decoration: const BoxDecoration(
+                                    decoration: BoxDecoration(
                                       color: Colors.white,
                                       border: Border.all(color: kPageFrame),
                                     ),
