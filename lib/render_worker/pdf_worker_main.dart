@@ -110,8 +110,29 @@ import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 /// the dictionary of its xref stream sat before the compressed
 /// entries of that stream, far outside the tail, so no password
 /// dialog ever opened and pdfium was the only reader left.
-String skeletonOf(String path, {void Function(String)? log}) {
-  final all = File(path).readAsBytesSync();
+String skeletonOf(String path, {void Function(String)? log}) =>
+    skeletonOfBytes(File(path).readAsBytesSync(), path: path, log: log);
+
+/// The skeleton of the bytes the caller already holds ( lot 462 ):
+/// the open of a giant file reads its copy once, the repair and the
+/// skeleton share those bytes, and the line of the wrapper names the
+/// cost of the structure alone ( the marker of the lot 461 included ).
+String skeletonOfBytes(List<int> all,
+    {String path = '', void Function(String)? log}) {
+  final tSkel = DateTime.now();
+  final out = _skeletonOfBytes(all, path: path, log: log);
+  log?.call('lot 462: the skeleton of $path took '
+      '${DateTime.now().difference(tSkel).inMilliseconds} ms '
+      '( ${all.length} bytes read, ${out.length} bytes of structure )');
+  return out;
+}
+
+/// The walk itself ( the body of the lots 460 and 461 ): the window
+/// reaches the cross-reference section, the marker counted from the
+/// end answers when the window does not, the object of the reference
+/// reads at its place.
+String _skeletonOfBytes(List<int> all,
+    {String path = '', void Function(String)? log}) {
   final window = scanWindowToXref(all);
   var skel = pdfSkeleton(latin1.decode(window), window);
   var enc = parseEncrypt(skel);
@@ -434,12 +455,21 @@ Future<void> runPdfWorker(List<String> args) async {
          the sandbox rides the repair BEFORE the open, the file of
          the user never changes, and a page that reads right the
          first time asks no retry and no stale cache */
-      final repaired = repairPageTypeStrings(
-          File(path).readAsBytesSync());
+      /* lot 462: the bytes of the copy are read ONCE. The repair and
+         the skeleton walked two reads of the same file: on the 173 MB
+         files of Foxit that is 346 MB through the heap of a child
+         confined to its job, before the parse and the core */
+      final tRead = DateTime.now();
+      var all = File(path).readAsBytesSync();
+      final repaired = repairPageTypeStrings(all);
       if (repaired != null) {
         File(path).writeAsBytesSync(repaired);
+        all = repaired;
         wlog('lot 255: the page types of $path read repaired');
       }
+      wlog('lot 462: the read of $path took '
+          '${DateTime.now().difference(tRead).inMilliseconds} ms '
+          '( ${(all.length / 1048576).toStringAsFixed(1)} MB )');
       /* lot 367: the crypt report rides the open answer, computed
          on the skeleton BEFORE a decrypted copy rewrites it */
       Map<String, dynamic>? crypt;
@@ -455,7 +485,7 @@ Future<void> runPdfWorker(List<String> args) async {
       final pwOpen = pass is String ? pass : '';
       final tReport = DateTime.now();
       try {
-        skel = skeletonOf(path, log: wlog);
+        skel = skeletonOfBytes(all, path: path, log: wlog);
         encOpen = parseEncrypt(skel);
         final e = encOpen;
         if (e != null) {
@@ -607,6 +637,14 @@ Future<void> runPdfWorker(List<String> args) async {
                   if (cipher.existsSync()) cipher.deleteSync();
                   File(path).renameSync(cipherPath);
                   final tMem = DateTime.now();
+                  /* lot 462: the clear of the whole file walked the
+                     core without a word before it: the run of the
+                     17/12 timed out at 87 s on the AES-GCM file of
+                     173 MB and the log could not say where the time
+                     went ( the report of the skeleton took 250 ms ) */
+                  wlog('lot 462: the core clear of $path starts '
+                      '( ${(File(cipherPath).lengthSync() / 1048576)
+                          .toStringAsFixed(1)} MB, ${enc.scheme.name} )');
                   final clear = cryptSessionClearBytes(core, cipherPath);
                   /* lot 434: the core and pdfium are two costs, and the
                      line below used to add them into one number */

@@ -526,6 +526,7 @@ const Map<String, String> l10nGenNb = {
     'pdf-open-locked': 'Filen er åpen i et annet program.',
     'pdf-open-denied': 'Nektet tilgang til filen.',
     'pdf-open-unreachable': 'Filen er utilgjengelig på nettverksdisken.',
+    'pdf-open-slow': 'Renderingsmotoren svarte ikke.',
     'pdf-sb-readonly': 'Skrivebeskyttet',
     'pdf-sb-freed': 'Redigering tilgjengelig',
     'pdf-toast-server-back': 'er igjen tilgjengelig på serveren.',

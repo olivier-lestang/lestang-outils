@@ -526,6 +526,7 @@ const Map<String, String> l10nGenCs = {
     'pdf-open-locked': 'Soubor je otevřený v jiném programu.',
     'pdf-open-denied': 'Přístup k souboru odepřen.',
     'pdf-open-unreachable': 'Soubor je nedosažitelný na síťovém disku.',
+    'pdf-open-slow': 'Vykreslovací modul neodpověděl.',
     'pdf-sb-readonly': 'Jen ke čtení',
     'pdf-sb-freed': 'Úpravy dostupné',
     'pdf-toast-server-back': 'je na serveru opět dostupný.',

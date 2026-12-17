@@ -575,6 +575,7 @@
   "pdf-open-locked": "Filen er åben i et andet program.",
   "pdf-open-denied": "Adgang til filen nægtet.",
   "pdf-open-unreachable": "Filen er utilgængelig på netværksdisken.",
+  "pdf-open-slow": "Renderingsmotoren svarede ikke.",
   "pdf-sb-readonly": "Skrivebeskyttet",
   "pdf-sb-freed": "Redigering tilgængelig",
   "pdf-toast-server-back": "er igen tilgængelig på serveren.",

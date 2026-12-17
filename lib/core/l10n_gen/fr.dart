@@ -526,6 +526,7 @@ const Map<String, String> l10nGenFr = {
     'pdf-open-locked': 'Le fichier est ouvert par un autre logiciel.',
     'pdf-open-denied': 'L’accès au fichier est interdit.',
     'pdf-open-unreachable': 'Le fichier est injoignable sur le disque réseau.',
+    'pdf-open-slow': 'Le moteur de rendu n’a pas répondu.',
     'pdf-sb-readonly': 'Lecture seule',
     'pdf-sb-freed': 'Édition disponible',
     'pdf-toast-server-back': 'est de nouveau accessible sur le serveur.',

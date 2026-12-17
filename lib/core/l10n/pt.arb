@@ -575,6 +575,7 @@
   "pdf-open-locked": "O ficheiro está aberto noutro programa.",
   "pdf-open-denied": "O acesso ao ficheiro está negado.",
   "pdf-open-unreachable": "O ficheiro está inacessível no disco de rede.",
+  "pdf-open-slow": "O motor de renderização não respondeu.",
   "pdf-sb-readonly": "Apenas leitura",
   "pdf-sb-freed": "Edição disponível",
   "pdf-toast-server-back": "está novamente acessível no servidor.",

@@ -650,8 +650,15 @@ class _PdfWorkerShard {
     try {
       final dir = Directory('$workDir/files')..createSync(recursive: true);
       final target = '${dir.path}/doc-${_copyId++}.pdf';
+      final tCopy = DateTime.now();
       File(path).copySync(target);
       _copies[path] = target;
+      /* lot 462: the copy of a giant file is a cost of its own, the
+         run of the 17/12 read a 173 MB file copied blind before the
+         parse and the core: the size and the time answer here */
+      renderDebugLog('copy of the document: '
+          '${(File(target).lengthSync() / 1048576).toStringAsFixed(1)} '
+          'MB in ${DateTime.now().difference(tCopy).inMilliseconds} ms');
       return (target, '');
     } catch (e) {
       /* lot 206quatorzecier: a document the sandbox cannot hold
@@ -742,6 +749,13 @@ class _PdfWorkerShard {
         renderDebugLog('open timeout ( '
             '${requestTimeoutOf('open', fileBytes: openBytes).inSeconds} '
             's ), killing the worker for a respawn');
+        /* lot 462: the shard that dies of a timeout tells the pool,
+           which respawns it on its backoff. Without the word the
+           client kept _dead and every open answered 'dead' at once
+           until the app was restarted ( the run of the 17/12 18:36:
+           the two giant files of Foxit killed the front, then every
+           file, Siemens - Original included, answered dead ) */
+        onDied?.call();
         await _die();
       }
       renderDebugLog('open failed ( timeout or dead worker ): $e');
