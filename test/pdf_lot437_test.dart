@@ -22,7 +22,6 @@ import 'package:lestang_outils/pdf_editor/ui/rail/comment_thread_view.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/comments_panel.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart';
-import 'package:lestang_outils/pdf_editor/ui/shell/stage_shadow.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
@@ -352,30 +351,7 @@ void main() {
   });
 
   /* --------------------------------------------- the stage shadow */
-
-  testWidgets('the shadow band of the stage reads at a glance and ignores '
-      'the pointer', (tester) async {
-    await tester.pumpWidget(_host(const Align(
-      alignment: Alignment.topLeft,
-      child: SizedBox(
-        width: 400,
-        child: StageShadow(top: true, dark: false),
-      ),
-    )));
-    final band = tester.getRect(find.byType(StageShadow));
-    expect(band.height, kStageShadowHeight);
-    expect(
-        find.descendant(
-            of: find.byType(StageShadow), matching: find.byType(IgnorePointer)),
-        findsOneWidget);
-    final deco = tester.widget<DecoratedBox>(find.descendant(
-        of: find.byType(StageShadow), matching: find.byType(DecoratedBox)));
-    final gradient =
-        (deco.decoration as BoxDecoration).gradient! as LinearGradient;
-    expect(gradient.colors.first.alpha, greaterThanOrEqualTo(0.2));
-    expect(gradient.colors.last.alpha, 0);
-    final line = tester.widget<ColoredBox>(find.descendant(
-        of: find.byType(StageShadow), matching: find.byType(ColoredBox)));
-    expect(line.color.alpha, greaterThanOrEqualTo(0.3));
-  });
+  /* lot 455: the band of the stage walked out ( Olivier asked the
+     uniform ground of the window ), the module and its test
+     walked with it */
 }
