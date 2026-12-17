@@ -2108,7 +2108,11 @@ PdfDocMdp? readDocMdp(Uint8List src) {
     }
     /* no catalog entry: the references of the signature dictionaries
        answer, the most restrictive first ( a certified document that
-       lost its /Perms entry keeps its certification ) */
+       lost its /Perms entry keeps its certification ). The walk reads
+       every object of the file, it only runs when the bytes name the
+       transform at all: a compressed catalog hides the name, and the
+       entry above answered it then */
+    if (!_holdsAscii(src, 'DocMDP')) return null;
     var best = 0;
     int? bestNum;
     for (final num in pdf.xref.keys) {
@@ -2133,6 +2137,21 @@ PdfDocMdp? readDocMdp(Uint8List src) {
   }
 }
 
+/// True when [b] holds [s] as ASCII, the cheap guard of the walks
+/// that read every object of the file.
+bool _holdsAscii(Uint8List b, String s) {
+  final n = s.codeUnits;
+  outer:
+  for (var i = 0; i + n.length <= b.length; i++) {
+    if (b[i] != n[0]) continue;
+    for (var j = 1; j < n.length; j++) {
+      if (b[i + j] != n[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
 /// The dictionary [v] names ( an indirect reference, the body of a
 /// stream object, or the dictionary itself ), null when it names no
 /// dictionary.
@@ -2147,6 +2166,16 @@ Map<String, dynamic>? _resolveDict(_Pdf pdf, dynamic v) {
 /// carries none, or a version of the transform this reader does not
 /// know.
 int? _docMdpLevelOf(_Pdf pdf, Map<String, dynamic> sig) {
+  /* a producer may name the /SigRef itself under /Perms /DocMDP
+     instead of the signature dictionary that carries it */
+  if (pdfNameOf(sig['TransformMethod']) == 'DocMDP') {
+    final own = _resolveDict(pdf, sig['TransformParams']);
+    if (own == null) return null;
+    final v = pdfNameOf(own['V']);
+    if (v != null && v != '1.2') return null;
+    final p = own['P'];
+    return p is int && p >= 1 && p <= 3 ? p : null;
+  }
   final refs = sig['Reference'];
   if (refs is! List) return null;
   for (final r in refs) {
