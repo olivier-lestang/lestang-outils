@@ -841,6 +841,41 @@ void buildGhashTable(GhashTable &t, const uint8_t h[16]) {
     }
 }
 
+/* lot 469: h = E_k(0) answers the key alone, so the table of the four
+   bit steps is the same for every stream that carries the same key, and
+   an AESV3 or AES-GCM file gives that key to every stream ( lot 381 ).
+   The build is 16 ghashBlock and 496 ghashShift1 bit by bit: a file of
+   2048 streams paid it 2048 times. The cache keeps the table of the key
+   it holds and rebuilds only when the key changes. */
+struct GhashCache {
+  uint8_t h[16];
+  bool ready;
+  GhashTable table;
+};
+
+void ghashCacheClear(GhashCache &c) {
+  pdfcZero(c.h, sizeof c.h);
+  pdfcZero(&c.table, sizeof c.table);
+  c.ready = false;
+}
+
+/* The table of [ak], built once and kept in [c]. */
+const GhashTable &ghashTableOf(GhashCache &c, const AesKey &ak) {
+  uint8_t h[16];
+  uint8_t zero[16];
+  memset(zero, 0, 16);
+  aesEncryptBlock(ak, zero, h);
+  if (c.ready && pdfcEqCt(c.h, h, 16) != 0) {
+    pdfcZero(h, sizeof h);
+    return c.table;
+  }
+  buildGhashTable(c.table, h);
+  memcpy(c.h, h, 16);
+  pdfcZero(h, sizeof h);
+  c.ready = true;
+  return c.table;
+}
+
 void ghashBlockFast(const GhashTable &t, uint8_t y[16],
                     const uint8_t blk[16]) {
   uint64_t z[2];
@@ -872,20 +907,15 @@ void ghashBlockFast(const GhashTable &t, uint8_t y[16],
    - No AAD. The PDF crypt filter authenticates the ciphertext alone and
      the length block of GHASH carries 0 bits of associated data, which
      is what every producer writes. */
-int aesGcmDecrypt(const AesKey &ak, const uint8_t iv[12], const uint8_t *in,
-                  size_t n, const uint8_t *tag, uint8_t *out) {
-  uint8_t h[16];
-  uint8_t zero[16];
+/* [gt] is the table of the key of [ak] ( lot 469: the caller owns it ).
+   1 = the tag matches and [out] carries the plaintext, 0 = refused. */
+int aesGcmDecrypt(const AesKey &ak, const GhashTable &gt, const uint8_t iv[12],
+                  const uint8_t *in, size_t n, const uint8_t *tag,
+                  uint8_t *out) {
   uint8_t y[16];
   uint8_t j0[16];
   uint8_t mask[16];
-  size_t full = n & ~(size_t)15;
-  memset(zero, 0, 16);
-  aesEncryptBlock(ak, zero, h);
-  /* lot 448: the table of the four bit steps, built once per call
-     ( the sixteen rows of the first step come from ghashBlock ) */
-  GhashTable gt;
-  buildGhashTable(gt, h);
+  const size_t full = n & ~(size_t)15;
   memcpy(j0, iv, 12);
   j0[12] = 0;
   j0[13] = 0;
@@ -913,9 +943,7 @@ int aesGcmDecrypt(const AesKey &ak, const uint8_t iv[12], const uint8_t *in,
   const bool ok = pdfcEqCt(mask, tag, 16) != 0;
   pdfcZero(mask, sizeof mask);
   pdfcZero(y, sizeof y);
-  pdfcZero(h, sizeof h);
   pdfcZero(j0, sizeof j0);
-  pdfcZero(&gt, sizeof gt);
   if (!ok) return 0;
   {
     uint8_t ctr[16];
@@ -936,6 +964,23 @@ int aesGcmDecrypt(const AesKey &ak, const uint8_t iv[12], const uint8_t *in,
     pdfcZero(ctr, sizeof ctr);
   }
   return 1;
+}
+
+/* lot 469: the form for a caller that holds no cache ( one stream, a
+   probe ): the table is built here and wiped before the answer leaves. */
+int aesGcmDecryptOnce(const AesKey &ak, const uint8_t iv[12],
+                      const uint8_t *in, size_t n, const uint8_t *tag,
+                      uint8_t *out) {
+  uint8_t h[16];
+  uint8_t zero[16];
+  memset(zero, 0, 16);
+  aesEncryptBlock(ak, zero, h);
+  GhashTable gt;
+  buildGhashTable(gt, h);
+  const int ok = aesGcmDecrypt(ak, gt, iv, in, n, tag, out);
+  pdfcZero(&gt, sizeof gt);
+  pdfcZero(h, sizeof h);
+  return ok;
 }
 
 } /* namespace */
@@ -1516,21 +1561,30 @@ void pdfcObjectKey(int scheme, int lengthBytes, const uint8_t *fk,
    a block multiple, invalid PKCS#7 padding ). */
 int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
                       const uint8_t *raw, size_t n,
-                      std::vector<uint8_t> &out) {
+                      std::vector<uint8_t> &out,
+                      GhashCache *gcmTable = nullptr) {
   if (pdfcSchemeGcm(scheme)) {
     /* lot 382: IV 12 bytes || ciphertext || tag 16, no padding, and the
        tag is the only proof the key is the right one */
     if (keyLen != 32 || n < 28) return 0;
     AesKey ak;
     if (!aesExpand(ak, key, 256)) return 0;
+    /* lot 469: the caller's cache answers the table of the key, a caller
+       without one pays the build and wipes it */
+    const GhashTable *gt =
+        gcmTable == nullptr ? nullptr : &ghashTableOf(*gcmTable, ak);
     std::vector<uint8_t> d(n - 28);
     int ok = d.empty() ? 1 : 0;
     if (!d.empty()) {
-      ok = aesGcmDecrypt(ak, raw, raw + 12, d.size(), raw + n - 16, d.data());
+      ok = gt != nullptr ? aesGcmDecrypt(ak, *gt, raw, raw + 12, d.size(),
+                                          raw + n - 16, d.data())
+                         : aesGcmDecryptOnce(ak, raw, raw + 12, d.size(),
+                                             raw + n - 16, d.data());
     } else {
       /* an empty content still carries a tag over nothing */
       uint8_t none[1] = {0};
-      ok = aesGcmDecrypt(ak, raw, none, 0, raw + n - 16, none);
+      ok = gt != nullptr ? aesGcmDecrypt(ak, *gt, raw, none, 0, raw + n - 16, none)
+                         : aesGcmDecryptOnce(ak, raw, none, 0, raw + n - 16, none);
     }
     pdfcZero(&ak, sizeof ak);
     if (!ok) {
@@ -1589,11 +1643,12 @@ int pdfcDecryptStream(int scheme, const uint8_t *key, size_t keyLen,
 int pdfcDecryptAuto(int scheme, int lengthBytes, const uint8_t *fk,
                     size_t fkLen, long long obj, long long gen,
                     const uint8_t *raw, size_t n,
-                    std::vector<uint8_t> &out) {
+                    std::vector<uint8_t> &out,
+                    GhashCache *gcmTable = nullptr) {
   uint8_t key[32];
   size_t keyLen = 0;
   pdfcObjectKey(scheme, lengthBytes, fk, fkLen, obj, gen, key, &keyLen);
-  int ok = pdfcDecryptStream(scheme, key, keyLen, raw, n, out);
+  int ok = pdfcDecryptStream(scheme, key, keyLen, raw, n, out, gcmTable);
   pdfcZero(key, sizeof key);
   return ok;
 }
@@ -2232,14 +2287,41 @@ static bool pdfcTablePlan(const std::string &raw, const std::string &sizeS,
   const long long size64 = pdfcAtoll(sizeS);
   if (size64 < 1 || size64 > 2000000) return false;
   p.size = size64;
-  for (size_t i = 0; i + 3 <= raw.size(); i++) {
-    PdfcObjHeader h;
-    if (!pdfcMatchObjHeader(raw, i, raw.size(), &h)) continue;
-    if (pdfcInRegions(h.start, regs)) continue;
-    const bool before = h.start == 0 || pdfcIsWs((uint8_t)raw[h.start - 1]) ||
-                        raw[h.start - 1] == 62;
-    if (!before) continue;
-    p.objOld[h.num] = {h.start, h.gen}; /* the LAST header wins */
+  /* lot 469: an object header can only open on an 'obj', so the scan
+     jumps from one 'obj' to the next instead of asking the matcher at
+     every byte of the file ( 8.4 M calls on 8 MiB, 173 M on 173 MB:
+     the fixed cost the profile blamed ). The window opens 64 bytes
+     before the 'obj', which covers '12 0 obj' many times over, the
+     order stays growing, so the LAST header still wins and the answer
+     is the one of the byte by byte scan. */
+  size_t o = 0;
+  size_t lastSeen = 0;
+  bool seen = false;
+  for (;;) {
+    const size_t objAt = raw.find("obj", o);
+    if (objAt == std::string::npos) break;
+    const size_t winFrom = objAt > 64 ? objAt - 64 : 0;
+    size_t i = winFrom;
+    while (i + 3 <= raw.size()) {
+      PdfcObjHeader h;
+      const bool hit = pdfcMatchObjHeader(raw, i, raw.size(), &h);
+      /* a header an earlier window already read is not read twice, so a
+         redeclaration can never be undone by the header it replaces */
+      if (hit && h.start >= winFrom && (!seen || h.start > lastSeen)) {
+        lastSeen = h.start;
+        seen = true;
+        if (!pdfcInRegions(h.start, regs)) {
+          const bool before =
+              h.start == 0 || pdfcIsWs((uint8_t)raw[h.start - 1]) ||
+              raw[h.start - 1] == 62;
+          if (before) p.objOld[h.num] = {h.start, h.gen}; /* LAST wins */
+        }
+      }
+      const size_t step = hit && h.start >= i ? h.start + 1 : i + 1;
+      if (step > objAt) break;
+      i = step;
+    }
+    o = objAt + 3;
   }
   /* lot 390: the fresh table writes a FREE row for every object number
      it did not find, and the new section wins over /Prev: an object the
@@ -2644,6 +2726,9 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
                         bool &allClear) {
   std::vector<PdfcRep> reps;
   allClear = true;
+  /* lot 469: one table of the GHASH for the whole pass, the key never
+     changes inside a file */
+  GhashCache gcmTable;
   /* lot 389: the copy starts empty ( the walk only appends ) and its
      capacity is taken once, not grown by the growth policy on every
      segment of a 5000 stream file */
@@ -2774,7 +2859,8 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
     pdfcObjRefOf(raw, k, &obj, &gen);
     size_t end = contentEnd;
     int ok = pdfcDecryptAuto(scheme, lengthBytes, fk, fkLen, obj, gen,
-                             (const uint8_t *)raw.data() + a, clen, content);
+                             (const uint8_t *)raw.data() + a, clen, content,
+                             &gcmTable);
     /* lot 368: some producers count the EOL before endstream in the
        /Length: when the decryption refuses, retry without the one or
        two trailing EOL bytes */
@@ -2785,7 +2871,8 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
         uint8_t cu = (uint8_t)raw[ce];
         if (cu != 10 && cu != 13) break;
         if (pdfcDecryptAuto(scheme, lengthBytes, fk, fkLen, obj, gen,
-                            (const uint8_t *)raw.data() + a, ce - a, content)) {
+                            (const uint8_t *)raw.data() + a, ce - a, content,
+                            &gcmTable)) {
           ok = 1;
           end = ce;
           break;
@@ -2878,6 +2965,7 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
   }
   if (!allClear) {
     out.assign(raw);
+    ghashCacheClear(gcmTable);
     return;
   }
   /* lot 409: an /ObjStm the walk did not read ( a plain crypt filter, a
@@ -2888,6 +2976,7 @@ void pdfcDecryptPdfWalk(int scheme, int lengthBytes, int encryptMetadata,
                            std::string::npos) {
     allClear = false;
     out.assign(raw);
+    ghashCacheClear(gcmTable);
     return;
   }
   /* lot 389: the criterion is 'an object moved', not 'the deltas do not
@@ -4017,6 +4106,15 @@ struct PdfcSession {
   size_t fkLen;
   uint8_t fk[32];
 
+  /* lot 469: the table of the GHASH of the key, built once for the
+     session. The streams of an AESV3 file all carry the file key
+     ( lot 381 ), so the table never changes and the 512 bit by bit
+     steps of its build left the fast path. The mutex guards the table,
+     not the key: two threads may decrypt two objects, but they share
+     the one cache. */
+  GhashCache gc;
+  std::mutex gcLock;
+
   /* Lot 431: the destructor is the ONE place that unlocks and wipes the
      key, whatever path the caller took ( a close, a failed pass, the
      death of the worker ). A close no longer zeroes a block another
@@ -4024,6 +4122,7 @@ struct PdfcSession {
   ~PdfcSession() {
     pdfcUnlockMemory(fk, sizeof fk);
     pdfcZero(fk, sizeof fk);
+    ghashCacheClear(gc);
   }
 };
 
@@ -4196,8 +4295,12 @@ PDFC_EXPORT int pdfc_session_decrypt_stream(uint64_t h, int32_t obj,
     std::shared_ptr<PdfcSession> s = pdfcSessionFind(h);
     if (s == nullptr) return -2;
     std::vector<uint8_t> out;
+    /* lot 469: the cache of the session answers the table, the guard keeps
+       two streams from building it at the same time */
+    std::lock_guard<std::mutex> guard(s->gcLock);
     const int ok = pdfcDecryptAuto(s->scheme, s->lengthBytes, s->fk, s->fkLen,
-                                   (long long)obj, (long long)gen, raw, n, out);
+                                   (long long)obj, (long long)gen, raw, n, out,
+                                   &s->gc);
     if (ok != 1) {
       if (!out.empty()) pdfcZero(&out[0], out.size());
       return 1;
