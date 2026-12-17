@@ -18,6 +18,12 @@
    listeners walk OPAQUE now, the rebase abandons its target: every
    cran reaches the flywheel, the decay of the speed alone carries
    the stage, the glide reads the logarithmic tail Olivier asked.
+   Lot 459: the measured seat of the digits walks back out (
+   Olivier asks the geometry of the 456 back, see
+   pdf_lot459_test.dart ), the field never measures the ink of its
+   words again. The SEALED WHEEL of this lot stays: the listeners
+   walk OPAQUE above the stage, the rebase abandons its landing
+   target, the flywheel keeps its glide.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -25,11 +31,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
-import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/pdf_viewer.dart';
-import 'package:lestang_outils/shared/palette_editor.dart';
 
 PdfViewer _stage(Translator tr, {int layout = 2}) => PdfViewer(
       translator: tr,
@@ -50,66 +52,6 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  test('the measured shift of the digits: whole logical pixels, a '
-      'sane bound, the probe of the empty field', () {
-    final s = statusWordShift('27', kFsCaption, FontWeight.w600);
-    expect(s, s.roundToDouble());
-    expect(s.abs(), lessThan(4));
-    /* the empty field probes the glyph the caret rides */
-    expect(statusWordShift('', kFsCaption, FontWeight.w600),
-        statusWordShift('1', kFsCaption, FontWeight.w600));
-    /* the words of the zoom box measure the very same way */
-    final z = statusWordShift('100 %', kFsCaption, FontWeight.w600);
-    expect(z, z.roundToDouble());
-    expect(z.abs(), lessThan(4));
-  });
-
-  testWidgets('the number field hands its measured shift to the bar',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: Center(
-                child: StatusNumberField(
-                    palette: editorPalette(false),
-                    width: 34,
-                    value: '27',
-                    min: 1,
-                    max: 72,
-                    onApply: (_) {})))));
-    final bar = tester.widget<SearchBarTemplate>(find.descendant(
-        of: find.byType(StatusNumberField),
-        matching: find.byType(SearchBarTemplate)));
-    /* lot 457: the bar carries the measured answer of the words on
-       the screen, the line box keeps its centred recipe */
-    expect(bar.wordShift, statusWordShift('27', kFsCaption, FontWeight.w600));
-    expect(bar.textAlign, TextAlign.center);
-    /* the padding of the bar moves the centring domain of the line
-       ( twice the shift on the left alone ), the frame never moves */
-    final container = tester.widget<AnimatedContainer>(find.descendant(
-        of: find.byType(SearchBarTemplate),
-        matching: find.byType(AnimatedContainer)));
-    final pad = container.padding as EdgeInsets;
-    expect(pad.left, bar.wordShift * 2);
-    expect(pad.right, 0);
-
-    /* the zoom box reads its own words, the " %" rides the measure */
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: Center(
-                child: StatusNumberField(
-                    palette: editorPalette(false),
-                    width: 46,
-                    value: '100 %',
-                    min: 10,
-                    max: 800,
-                    onApply: (_) {})))));
-    final zoom = tester.widget<SearchBarTemplate>(find.descendant(
-        of: find.byType(StatusNumberField),
-        matching: find.byType(SearchBarTemplate)));
-    expect(zoom.wordShift,
-        statusWordShift('100 %', kFsCaption, FontWeight.w600));
-  });
 
   testWidgets('the wheel listeners answer opaque over their whole seat',
       (tester) async {
@@ -181,20 +123,23 @@ void main() {
     expect(viewer.contains('kReportStep = 8.0'), isTrue);
     expect(viewer.contains('kPageFrame'), isTrue);
 
-    /* the bar: the recipe of the conjugations untouched, the
-       measured lift rides the padding alone */
+    /* lot 459: the measured lift of the digits walks back out, the
+       bar of the conjugations rides its recipe alone */
     final bar = src('lib/pdf_editor/ui/shared/search_bar.dart');
     expect(bar.contains('class SearchBarTemplate'), isTrue);
-    expect(bar.contains('wordShift'), isTrue);
+    expect(bar.contains('wordShift'), isFalse,
+        reason: 'the measured lift of the 457 still rides the bar');
     expect(bar.contains('strutStyle'), isFalse);
     expect(bar.contains('Transform.translate'), isFalse);
     expect(bar.contains('inkCenterShift'), isFalse);
 
-    /* the number field measures the ink of its words and hands the
-       answer to the bar */
+    /* lot 459: the number field never measures the ink of its
+       words, the digits ride the natural line of their font */
     final number = src('lib/pdf_editor/ui/statusbar/number_field.dart');
-    expect(number.contains('statusWordShift'), isTrue);
-    expect(number.contains('wordShift:'), isTrue);
+    expect(number.contains('statusWordShift'), isFalse,
+        reason: 'the ink probe of the 457 still sits in the field');
+    expect(number.contains('wordShift:'), isFalse,
+        reason: 'the field still hands its measured answer to the bar');
     expect(number.contains('SearchBarTemplate('), isTrue);
     expect(number.contains('digitsOnly'), isTrue);
     expect(File('lib/shared/ink_center.dart').existsSync(), isFalse,

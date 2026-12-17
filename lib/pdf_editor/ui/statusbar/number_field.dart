@@ -20,28 +20,13 @@
    measured ink of the lots 439-455 walked out, the digits ride
    the natural line of their font and the row of the bar centres
    it on the frame.
-   Lot 457: the machine of Olivier read the DIGITS a pixel or two
-   left of the middle of the frame ( the tail of the "7" of the
-   page, the " %" of the zoom read the widest right gap ): the
-   recipe of the conjugations centres the LINE BOX of the font,
-   the ink reads the bearings of its glyphs and never centres by
-   itself. The field measures the HORIZONTAL ink of its own words
-   now ( statusWordShift, the same bare paragraph of the engine
-   the vertical probe of the 439 read, never the shared module )
-   and hands its whole-pixel answer to the bar: the ink sits on
-   the middle of the frame, the sub-pixel answers never move.
-   Lot 458: the answer follows the typing itself. The build
-   alone read the words once, a keystroke kept the seat of its
-   predecessor for the frames the parent never rebuilt ( the
-   digits of one, two, three places never sit the same ): the
-   field listens to its controller and retells the bar at every
-   change of its words.
+   Lot 459: the box walks BACK to the seat of the 456: the
+   measure of the ink of its words ( the 457 ) and the ear that
+   followed the typing ( the 458 ) walk out with their seats,
+   Olivier asks the seat of the 456 back, the digits ride the
+   natural centred line of their font alone.
    SPDX-License-Identifier: MIT. */
 
-import 'dart:ui' as ui show BoxWidthStyle, ParagraphBuilder,
-    ParagraphConstraints, ParagraphStyle, TextDirection, TextStyle;
-
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/style.dart';
@@ -53,67 +38,6 @@ import 'package:lestang_outils/shared/palette_editor.dart';
 /// the status bar of Edge and of Acrobat ), the bar of 45 keeps the
 /// field on its middle.
 const double kStatusFieldH = 28.0;
-
-/* the configurations already told to the debug console ( one DIAG
-   line per configuration and run ) */
-final Set<String> _told = {};
-
-/// Lot 457: the whole-pixel horizontal shift that puts the INK of
-/// [text] on the middle of its line box, measured under
-/// [fontSize] and [weight] the way the engine really lays the
-/// words out. The centred line box of the font carries the
-/// bearings of its glyphs ( the ink sits a pixel or two left on
-/// the machine of Olivier ), a positive answer shifts the words
-/// RIGHT ( the ink read left, the case of the digits of the
-/// status bar ), a negative shifts them left, zero answers a
-/// line whose ink already centres.
-double statusWordShift(String text, double fontSize, FontWeight? weight) {
-  final words = text.isEmpty ? '1' : text;
-  final builder = ui.ParagraphBuilder(ui.ParagraphStyle(
-    textDirection: ui.TextDirection.ltr,
-    fontSize: fontSize,
-    fontWeight: weight,
-  ))
-    ..pushStyle(ui.TextStyle(fontSize: fontSize, fontWeight: weight))
-    ..addText(words);
-  final paragraph = builder.build()
-    ..layout(const ui.ParagraphConstraints(width: 10000));
-  final boxes = paragraph.getBoxesForRange(0, words.length,
-      boxWidthStyle: ui.BoxWidthStyle.tight);
-  /* lot 457: the WIDTH of the paragraph answers the width of its
-     CONSTRAINT ( the probe lays at 10000 ), the line box of the
-     words is the LONGEST LINE of the engine alone: the first
-     push read the constraint and the shift threw the words
-     10000 px wide away from their frame */
-  final lineW = paragraph.longestLine;
-  var raw = 0.0;
-  var left = 0.0;
-  var right = 0.0;
-  if (boxes.isNotEmpty) {
-    left = boxes.first.left;
-    right = boxes.first.right;
-    for (final b in boxes) {
-      if (b.left < left) left = b.left;
-      if (b.right > right) right = b.right;
-    }
-    raw = lineW / 2 - (left + right) / 2;
-  }
-  if (kDebugMode) {
-    final key = 'word|$fontSize|$weight';
-    if (_told.add(key)) {
-      debugPrint('DIAG word shift fs=$fontSize w=$weight '
-          'text="$words" line=${lineW.toStringAsFixed(2)} '
-          'ink=${left.toStringAsFixed(2)}..${right.toStringAsFixed(2)} '
-          'shift=${raw.toStringAsFixed(2)}');
-    }
-  }
-  paragraph.dispose();
-  /* sub-pixel: the line already centres, the glyphs never blur */
-  if (raw.abs() < 0.5) return 0;
-  /* whole logical pixels: the shift stays crisp on the screen of
-     the user ( his scale reads 100 % ) */
-  return raw.roundToDouble();
-}
 
 /// The numeric input field of the status bar.
 class StatusNumberField extends StatefulWidget {
@@ -217,10 +141,6 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
       };
     }
     _focus.addListener(_onFocus);
-    /* lot 458: the words retell their own seat at every
-       keystroke, the measured shift never stays one step behind
-       the words of the machine */
-    _controller.addListener(_onWords);
   }
 
   @override
@@ -231,31 +151,14 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
     if (!_focus.hasFocus && old.value != widget.value) {
       _controller.text = widget.value;
     }
-    /* lot 458: the caller walks its words under another
-       controller ( the zoom rides the node of its panel ), the
-       listener follows the controller it listens to */
-    final oldC = old.controller ?? _ownController;
-    final newC = _controller;
-    if (oldC != newC) {
-      oldC?.removeListener(_onWords);
-      newC.addListener(_onWords);
-    }
   }
 
   @override
   void dispose() {
     _focus.removeListener(_onFocus);
-    _controller.removeListener(_onWords);
     _ownFocus?.dispose();
     _ownController?.dispose();
     super.dispose();
-  }
-
-  /* lot 458: the words walked ( a keystroke, the state, the
-     Escape road ), the field retells its measured seat to the
-     bar */
-  void _onWords() {
-    if (mounted) setState(() {});
   }
 
   /* the blur applies the typed number the way Enter does: the
@@ -313,12 +216,6 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
       fontSize: kFsCaption,
       weight: FontWeight.w600,
       textAlign: TextAlign.center,
-      /* lot 457: the ink of the digits sits on the middle of the
-         frame ( the line box of the font never centres it ), the
-         bar moves the centring domain of the line by the measured
-         answer */
-      wordShift: statusWordShift(
-          _controller.text, kFsCaption, FontWeight.w600),
       icon: null,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
