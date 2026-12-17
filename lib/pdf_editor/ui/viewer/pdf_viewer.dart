@@ -28,16 +28,29 @@
    ScrollBehavior keep the mouse out of dragDevices on purpose:
    the hand tool arms the drag, the plain tools never travel
    the page by accident ).
+
+   Lot 451: the wheel glide becomes a critically damped spring. The
+   docs of the framework answer a wheel notch with an instant jump
+   ( pointerScroll, no animation ) and every ScrollController.animateTo
+   starts a NEW DrivenScrollActivity from the current position with
+   the curve applied from scratch, so the old per-notch easeOut
+   restarted its velocity on every notch and chained notches jerked.
+   The notches now accumulate into a moving target per axis and a
+   Ticker walks a spring ( velocity continuous across the notches,
+   one settle at the end ). The continuous layout also scrolls on
+   BOTH axes: a page wider than the window walks to the right
+   instead of being clamped to the width of the list ( the clamp
+   stretched the white box and left the bitmap at the top of it ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
-import 'package:lestang_outils/shared/scroll_area.dart';
 import 'package:lestang_outils/shared/visible_page.dart';
 
 /// Lot 356: the focal correction of one zoom step ( pure, the
@@ -91,6 +104,36 @@ const double kWheelZoomStep = 1.1;
 /// status bar answer, the same bounds the pinch reads.
 double wheelZoomTarget(double current, double factor) =>
     pinchTarget(current, factor, kZoomMinPercent, kZoomMaxPercent);
+
+/// Lot 451: the stiffness of the wheel spring. Critically damped, a
+/// spring of stiffness k settles in about 4 / sqrt( k ): 720 settles
+/// in ~150 ms, the duration of the old glide of the lot 211/450.
+const double kWheelSpringK = 720.0;
+
+/// Lot 451: the damping of the wheel spring, critical: c = 2*sqrt(k).
+const double kWheelSpringC = 53.6656;
+
+/// Lot 451: the wheel settles under these bounds ( px and px/s ).
+const double kWheelSettlePx = 0.05;
+const double kWheelSettleVel = 1.0;
+
+/// Lot 451: one step of the wheel spring ( pure, the tests walk it ):
+/// semi-implicit Euler on a critically damped spring, the velocity
+/// carries across the notches ( the target moves, the velocity does
+/// not restart ), the guard keeps the float noise from overshooting.
+({double pos, double vel}) wheelSpringStep(
+    double pos, double vel, double target, double dt) {
+  final acc = kWheelSpringK * (target - pos) - kWheelSpringC * vel;
+  final v = vel + acc * dt;
+  var p = pos + v * dt;
+  if (p != target &&
+      (target - pos).sign != 0 &&
+      (target - p).sign != (target - pos).sign) {
+    p = target;
+    return (pos: p, vel: 0.0);
+  }
+  return (pos: p, vel: v);
+}
 
 /// Lot 426: the shadow the stage lends every page. Olivier asked
 /// for a strong one: the sheet reads clearly above the canvas of
@@ -168,7 +211,8 @@ class PdfViewer extends StatefulWidget {
   State<PdfViewer> createState() => _PdfViewerState();
 }
 
-class _PdfViewerState extends State<PdfViewer> {
+class _PdfViewerState extends State<PdfViewer>
+    with SingleTickerProviderStateMixin {
   /* lot 296: the vertical controller serves the continuous list and
      the single page column ( they never live together ), the
      horizontal one serves the side travel of the single mode */
@@ -212,6 +256,16 @@ class _PdfViewerState extends State<PdfViewer> {
   Offset? _panLast;
   Offset? _wheelZoomFocal;
 
+  /* lot 451: the wheel spring: the moving target and the velocity
+     of each axis, the ticker that walks them, the elapsed of its
+     last tick ( the Ticker callback reads the time since its start ) */
+  double _wheelHt = 0;
+  double _wheelVt = 0;
+  double _wheelHv = 0;
+  double _wheelVv = 0;
+  Ticker? _wheelTicker;
+  Duration _wheelLast = Duration.zero;
+
   @override
   void initState() {
     super.initState();
@@ -238,6 +292,7 @@ class _PdfViewerState extends State<PdfViewer> {
     _horizontal.removeListener(_reportVisible);
     _vertical.dispose();
     _horizontal.dispose();
+    _wheelTicker?.dispose();
     super.dispose();
   }
 
@@ -271,11 +326,15 @@ class _PdfViewerState extends State<PdfViewer> {
     final scale = widget.zoomPercent / 100.0;
     final out = <Rect>[];
     if (widget.layout == 2) {
-      final w = _stageW;
+      /* lot 451: the continuous list scrolls on both axes, the page
+         rects read the REAL width of the page ( the seat of the tile
+         inside the list of the width of the widest page + 32 ) */
       var top = 16.0;
       for (var p = 1; p <= widget.pageCount; p++) {
-        final h = _boxOf(p)[1] * 1.2 * scale;
-        out.add(Rect.fromLTWH(0, top, w, h));
+        final box = _boxOf(p);
+        final w = box[0] * 1.2 * scale;
+        final h = box[1] * 1.2 * scale;
+        out.add(Rect.fromLTWH(16, top, w, h));
         top += h + 16;
       }
       return out;
@@ -489,26 +548,108 @@ class _PdfViewerState extends State<PdfViewer> {
       dx += e.scrollDelta.dy;
       dy = 0;
     }
-    _flyAxis(_horizontal, dx);
-    _flyAxis(_vertical, dy);
-  }
-
-  /* one axis of the glide: the target clamps to the extents, the
-     reduced motion of the system keeps the instant jump, a new
-     turn of the wheel retargets the running animation */
-  void _flyAxis(ScrollController controller, double delta) {
-    if (delta == 0 || !controller.hasClients) return;
-    final pos = controller.position;
-    final target = (pos.pixels + delta)
-        .clamp(pos.minScrollExtent, pos.maxScrollExtent);
-    if ((target - pos.pixels).abs() < 0.001) return;
+    if (dx == 0 && dy == 0) return;
+    /* lot 451: the reduced motion of the system keeps the instant
+       jump, the wheel otherwise accumulates into the moving target
+       of the spring ( the velocity carries across the notches, the
+       old per-notch animateTo restarted its curve on every notch
+       and chained notches jerked ) */
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (reduce) {
-      controller.jumpTo(target);
+      _wheelJump(dx, dy);
       return;
     }
-    controller.animateTo(target,
-        duration: kWheelAnim, curve: Curves.easeOut);
+    if (!(_wheelTicker?.isActive ?? false)) {
+      /* the spring sleeps: the targets wake on the current offsets */
+      _wheelHt = _horizontal.hasClients ? _horizontal.position.pixels : 0;
+      _wheelVt = _vertical.hasClients ? _vertical.position.pixels : 0;
+      _wheelHv = 0;
+      _wheelVv = 0;
+    }
+    if (dx != 0 && _horizontal.hasClients) {
+      final pos = _horizontal.position;
+      _wheelHt = (_wheelHt + dx)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    }
+    if (dy != 0 && _vertical.hasClients) {
+      final pos = _vertical.position;
+      _wheelVt = (_wheelVt + dy)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    }
+    final t = _wheelTicker ??= Ticker(_wheelTick);
+    if (!t.isActive) {
+      _wheelLast = Duration.zero;
+      t.start();
+    }
+  }
+
+  /* lot 451: the reduced motion answers the wheel with the instant
+     jump, clamped on both axes */
+  void _wheelJump(double dx, double dy) {
+    if (dx != 0 && _horizontal.hasClients) {
+      final pos = _horizontal.position;
+      _horizontal.jumpTo((pos.pixels + dx)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent));
+    }
+    if (dy != 0 && _vertical.hasClients) {
+      final pos = _vertical.position;
+      _vertical.jumpTo((pos.pixels + dy)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent));
+    }
+  }
+
+  /* lot 451: one tick of the wheel spring on both axes: the spring
+     walks the current offset toward the moving target, the clamps
+     kill the velocity at the extents, the settle snaps exactly and
+     stops the ticker ( a sleeping ticker never schedules frames ) */
+  void _wheelTick(Duration elapsed) {
+    final dt =
+        ((elapsed - _wheelLast).inMilliseconds / 1000.0).clamp(0.0, 0.05);
+    _wheelLast = elapsed;
+    var settled = true;
+    if (_vertical.hasClients) {
+      final pos = _vertical.position;
+      final s = wheelSpringStep(pos.pixels, _wheelVv, _wheelVt, dt);
+      _wheelVv = s.vel;
+      var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if (p <= pos.minScrollExtent || p >= pos.maxScrollExtent) {
+        _wheelVv = 0;
+      }
+      if ((_wheelVt - p).abs() > kWheelSettlePx ||
+          _wheelVv.abs() > kWheelSettleVel) {
+        settled = false;
+      }
+      _vertical.jumpTo(p);
+    }
+    if (_horizontal.hasClients) {
+      final pos = _horizontal.position;
+      final s = wheelSpringStep(pos.pixels, _wheelHv, _wheelHt, dt);
+      _wheelHv = s.vel;
+      var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if (p <= pos.minScrollExtent || p >= pos.maxScrollExtent) {
+        _wheelHv = 0;
+      }
+      if ((_wheelHt - p).abs() > kWheelSettlePx ||
+          _wheelHv.abs() > kWheelSettleVel) {
+        settled = false;
+      }
+      _horizontal.jumpTo(p);
+    }
+    if (settled) {
+      if (_vertical.hasClients) {
+        final pos = _vertical.position;
+        _vertical.jumpTo(
+            _wheelVt.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+        _wheelVv = 0;
+      }
+      if (_horizontal.hasClients) {
+        final pos = _horizontal.position;
+        _horizontal.jumpTo(
+            _wheelHt.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+        _wheelHv = 0;
+      }
+      _wheelTicker?.stop();
+    }
   }
 
   /* the spot of a global point inside the stage ( the viewport of
@@ -748,41 +889,66 @@ class _PdfViewerState extends State<PdfViewer> {
 
     if (widget.layout == 2) {
       /* lot 295: the scrollbars stay visible, the mockup and the
-         classic readers never hide them */
+         classic readers never hide them.
+         Lot 451: the continuous list scrolls on BOTH axes, the way the
+         continuous view of the big readers does: a page wider than
+         the window walks to the right. The list sits in a box of
+         the width of the widest page ( + 32 of side seats ): the
+         old road let the list clamp every tile to the width of the
+         window, the white box kept the full zoomed height and the
+         bitmap of the page ( aspect preserved ) stayed at the top
+         of it, a white band stretched under the content. */
+      var maxW = 32.0;
+      for (var pg = 1; pg <= widget.pageCount; pg++) {
+        final w = _boxOf(pg)[0] * 1.2 * scale + 32;
+        if (w > maxW) maxW = w;
+      }
       return ColoredBox(
         color: p.canvas,
         child: Scrollbar(
-          controller: _vertical,
+          controller: _horizontal,
           thumbVisibility: true,
-          child: ListView.builder(
-            controller: _vertical,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            itemCount: widget.pageCount,
-            itemBuilder: (context, i) {
-              final page = i + 1;
-              final box = _boxOf(page);
-              /* lot 450: the wheel listener rides every tile of
-                 the list, the deep registration wins the resolver
-                 over the native line jumps of the scrollable */
-              return Listener(
-                onPointerSignal: _onWheelSignal,
-                child: Center(
-                  child: GestureDetector(
-                    onTap: () => widget.onPage(page),
-                    child: Container(
-                      width: box[0] * 1.2 * scale,
-                      height: box[1] * 1.2 * scale,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        boxShadow: kPageShadow,
+          child: SingleChildScrollView(
+            controller: _horizontal,
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: maxW,
+              child: Scrollbar(
+                controller: _vertical,
+                thumbVisibility: true,
+                child: ListView.builder(
+                  controller: _vertical,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  itemCount: widget.pageCount,
+                  itemBuilder: (context, i) {
+                    final page = i + 1;
+                    final box = _boxOf(page);
+                    /* lot 450: the wheel listener rides every tile of
+                       the list, the deep registration wins the resolver
+                       over the native line jumps of the scrollable */
+                    return Listener(
+                      onPointerSignal: _onWheelSignal,
+                      child: Center(
+                        child: GestureDetector(
+                          onTap: () => widget.onPage(page),
+                          child: Container(
+                            width: box[0] * 1.2 * scale,
+                            height: box[1] * 1.2 * scale,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              boxShadow: kPageShadow,
+                            ),
+                            child:
+                                ClipRect(child: widget.pageOf(page)),
+                          ),
+                        ),
                       ),
-                      child: ClipRect(child: widget.pageOf(page)),
-                    ),
-                  ),
+                    );
+                  },
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       );
