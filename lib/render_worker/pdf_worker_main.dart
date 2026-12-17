@@ -86,8 +86,8 @@ import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_leftovers.dart'
     show sweepCipherLeftovers;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
-    show encryptObjectSkeleton, pdfSkeleton, scanWindow,
-        scanWindowToXref;
+    show cryptMarkerOf, encryptObjectSkeleton, fragmentAround,
+        kCryptMarkerTries, pdfSkeleton, scanWindow, scanWindowToXref;
 import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeStrings;
 import 'pdf_worker_protocol.dart';
@@ -110,11 +110,33 @@ import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 /// the dictionary of its xref stream sat before the compressed
 /// entries of that stream, far outside the tail, so no password
 /// dialog ever opened and pdfium was the only reader left.
-String skeletonOf(String path) {
+String skeletonOf(String path, {void Function(String)? log}) {
   final all = File(path).readAsBytesSync();
   final window = scanWindowToXref(all);
-  final skel = pdfSkeleton(latin1.decode(window), window);
-  final enc = parseEncrypt(skel);
+  var skel = pdfSkeleton(latin1.decode(window), window);
+  var enc = parseEncrypt(skel);
+  /* lot 461: the crypt reference read where it lies, counted from the
+     end of the file. The windows of the lots 250 and 460 still answered
+     nothing on the 173 MiB files of Foxit: their trailer sits past every
+     bounded read, so the pass climbs the last megabytes by slices, finds
+     the `/Encrypt N G R` marker and reads the few kilobytes around it.
+     The first candidate that parses a dictionary wins, a decoy of a
+     summary never masks the real trailer. */
+  if (enc == null) {
+    for (var nth = 0; nth < kCryptMarkerTries; nth++) {
+      final at = cryptMarkerOf(all, nth: nth);
+      if (at == null) break;
+      final piece = fragmentAround(all, at);
+      final candidate = pdfSkeleton(latin1.decode(piece), piece);
+      final e = parseEncrypt(candidate);
+      if (e == null) continue;
+      skel = candidate;
+      enc = e;
+      log?.call('lot 461: the crypt reference of $path sits '
+          '${all.length - at} bytes before its end ( $nth )');
+      break;
+    }
+  }
   if (enc != null && enc.dictResolved) return skel;
   final object = encryptObjectSkeleton(all, skel);
   return object == null ? skel : '$skel\n$object';
@@ -433,7 +455,7 @@ Future<void> runPdfWorker(List<String> args) async {
       final pwOpen = pass is String ? pass : '';
       final tReport = DateTime.now();
       try {
-        skel = skeletonOf(path);
+        skel = skeletonOf(path, log: wlog);
         encOpen = parseEncrypt(skel);
         final e = encOpen;
         if (e != null) {
@@ -783,7 +805,7 @@ Future<void> runPdfWorker(List<String> args) async {
           /* lot 413: the skeleton of this open answers again, the copy
              walked back to its ciphertext carries the same bytes */
           final s = skel;
-          reason = openRefusalReasonOf(s ?? skeletonOf(path));
+          reason = openRefusalReasonOf(s ?? skeletonOf(path, log: wlog));
         } catch (_) {
           /* the reason never masks the error of the open */
         }

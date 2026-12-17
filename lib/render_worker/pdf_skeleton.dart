@@ -235,3 +235,107 @@ String? encryptObjectSkeleton(List<int> bytes, String skeleton,
     to = from + header.length;
   }
 }
+
+/* -------------------------------------------------------------- *
+ *  lot 461: the crypt reference, read from the end of the file.  *
+ * -------------------------------------------------------------- */
+
+/// The bytes of the name `/Encrypt` ( lot 461 ): the crypt
+/// dictionary of the giant files of Foxit lives where their trailer
+/// names it, and neither the head nor the bounded tail of the lots
+/// 250 and 460 reached that place.
+const List<int> kEncryptMarker = [
+  0x2F,
+  0x45,
+  0x6E,
+  0x63,
+  0x72,
+  0x79,
+  0x70,
+  0x74,
+];
+
+/// The number of crypt references a walk back tries before it stops
+/// ( lot 461 ): the trailer of the file, then the few decoys a
+/// summary or an annotation may carry.
+const int kCryptMarkerTries = 4;
+
+/// The ceiling of a walk back for a crypt reference ( lot 461 ),
+/// counted from the end of the file: a normal file answers on its
+/// first slice, a damaged one never buys a decode of the whole.
+const int kCryptBudgetBytes = 64 * 1024 * 1024;
+
+/// True when the grammar `N G R` follows [i] ( lot 461 ): the name
+/// of a real crypt dictionary rides an indirect reference. The
+/// `/EncryptMetadata` of the modern files carries none, and the six
+/// letters of a sentence never answer two numbers and the R.
+bool _cryptReferenceAt(List<int> bytes, int i) {
+  var k = i;
+  while (k < bytes.length && _isPdfWhitespace(bytes[k])) {
+    k++;
+  }
+  final first = k;
+  while (k < bytes.length && bytes[k] >= 0x30 && bytes[k] <= 0x39) {
+    k++;
+  }
+  if (k == first) return false;
+  while (k < bytes.length && _isPdfWhitespace(bytes[k])) {
+    k++;
+  }
+  final second = k;
+  while (k < bytes.length && bytes[k] >= 0x30 && bytes[k] <= 0x39) {
+    k++;
+  }
+  if (k == second) return false;
+  while (k < bytes.length && _isPdfWhitespace(bytes[k])) {
+    k++;
+  }
+  return k < bytes.length && bytes[k] == 0x52;
+}
+
+/// The offset of the [nth] crypt reference counted from the end of
+/// [bytes] ( lot 461 ), null when [budget] bytes carry none. The
+/// walk climbs the file by slices from its last byte: a normal file
+/// answers on the first slice, and the caller reads the few
+/// kilobytes around the answer, never the whole file.
+int? cryptMarkerOf(List<int> bytes,
+    {int nth = 0,
+    int budget = kCryptBudgetBytes,
+    int slice = 4 * 1024 * 1024}) {
+  final found = <int>[];
+  var to = bytes.length;
+  var spent = 0;
+  while (to > 0 && spent < budget) {
+    final from = to > slice ? to - slice : 0;
+    var at = bytes.indexOf(kEncryptMarker[0], from);
+    while (at >= 0 && at + kEncryptMarker.length <= to) {
+      var same = true;
+      for (var k = 1; k < kEncryptMarker.length; k++) {
+        if (bytes[at + k] != kEncryptMarker[k]) {
+          same = false;
+          break;
+        }
+      }
+      if (same && _cryptReferenceAt(bytes, at + kEncryptMarker.length)) {
+        found.add(at);
+      }
+      at = bytes.indexOf(kEncryptMarker[0], at + 1);
+    }
+    if (found.length > nth) {
+      found.sort();
+      return found[found.length - 1 - nth];
+    }
+    spent += to - from;
+    to = from + kEncryptMarker.length;
+  }
+  return null;
+}
+
+/// The bytes around the crypt reference at [at] ( lot 461 ): wide
+/// enough for a trailer and the dictionary that follows it, small
+/// enough for a file of 173 MiB.
+List<int> fragmentAround(List<int> bytes, int at, {int around = 8192}) {
+  final from = at > around ? at - around : 0;
+  final to = at + around >= bytes.length ? bytes.length : at + around;
+  return bytes.sublist(from, to);
+}
