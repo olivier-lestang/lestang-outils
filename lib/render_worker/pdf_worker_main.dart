@@ -117,8 +117,7 @@ String skeletonOf(String path) {
   final enc = parseEncrypt(skel);
   if (enc != null && enc.dictResolved) return skel;
   final object = encryptObjectSkeleton(all, skel);
-  return object == null ? skel : '$skel
-$object';
+  return object == null ? skel : '$skel\n$object';
 }
 
 /// The reason of a refused open: a skeleton that carries its
