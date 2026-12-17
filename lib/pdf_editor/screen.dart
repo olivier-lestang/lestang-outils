@@ -1695,3 +1695,1549 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   Future<void> openTools() async => widget.onOpenTools?.call();
 
   /* lot 288: the page selection of the thumbnails, one tile per
+     long press, the ribbon walks every tile at once. */
+  @override
+  void toggleSelectAll() {
+    final d = _doc;
+    if (d == null) return;
+    d.sel = toggleAllOf(d.sel);
+    _notifySelection();
+  }
+
+  @override
+  void togglePageSelect(int page) {
+    final d = _doc;
+    if (d == null || page < 1 || page > d.sel.length) return;
+    d.sel = toggleAtOf(d.sel, page - 1);
+    _notifySelection();
+  }
+
+  /* lot 302: the plain tap of a thumbnail tile selects the page
+     and walks it on stage, the walk of Foxit and PDF-XChange: a
+     tap then Ctrl+C ( or the Copier of the ribbon ) carries the
+     page, the operations of the ribbon answer the tapped tile
+     alone. The Ctrl tap keeps the door of the multi-selection.
+     Lot 326: the plain tap anchors the range of the Shift tap. */
+  @override
+  void selectPageTile(int page) {
+    final d = _doc;
+    if (d == null || page < 1 || page > d.pageCount) return;
+    d.currentPage = page;
+    d.sel = [for (var i = 1; i <= d.pageCount; i++) i == page];
+    _selAnchor = page;
+    _signals.page.value = page;
+    _notifySelection();
+  }
+
+  /* lot 326: the Shift tap of a tile selects the whole span that
+     runs from the anchored tile to the tapped one, the group
+     operations of the ribbon answer the span at once; the anchor
+     keeps its seat, a second Shift tap extends or shrinks the
+     span around it */
+  void _selectPageRange(int to) {
+    final d = _doc;
+    if (d == null || to < 1 || to > d.pageCount) return;
+    final from = _selAnchor >= 1 ? _selAnchor : d.currentPage;
+    d.currentPage = to;
+    final lo = from < to ? from : to;
+    final hi = from < to ? to : from;
+    d.sel = [for (var i = 1; i <= d.pageCount; i++) i >= lo && i <= hi];
+    _signals.page.value = to;
+    _notifySelection();
+  }
+
+  /* lot 326: the Ctrl drag of a thumbnail tile copies the page
+     instead of moving it: the plan walks the assembler like the
+     move, the original keeps its seat */
+  void copyPage(int from, int to) {
+    final d = _doc;
+    if (d == null || _busy) return;
+    if (from < 1 || from > d.pageCount || to < 1 || to > d.pageCount) {
+      return;
+    }
+    unawaited(_applyPlan(copyPagePlan(identityPlan(d.pageCount), from, to),
+        label: kOpPageDuplicate));
+  }
+
+  /* lot 300: the drag of a thumbnail tile moves the page: the
+     plan walks the assembler, the stage reloads behind it. */
+  @override
+  void movePage(int from, int to) {
+    final d = _doc;
+    if (d == null || _busy) return;
+    if (from < 1 || from > d.pageCount || to < 1 || to > d.pageCount) return;
+    unawaited(_applyPlan(movePlan(identityPlan(d.pageCount), from, to),
+        label: kOpPageMove));
+  }
+
+  @override
+  Future<void> insertBlank() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    await _applyPlan(insertBlankPlan(identityPlan(d.pageCount), d.sel),
+        label: kOpPageBlank);
+  }
+
+  @override
+  Future<void> insertPdf() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final f = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'PDF', extensions: ['pdf'])
+    ]);
+    if (f == null) return;
+    final bytes = await File(f.path).readAsBytes();
+    await _applyPlan(
+        insertDocPlan(identityPlan(d.pageCount), d.sel, 1),
+        extraSrcs: [bytes],
+        label: kOpPageInsert);
+  }
+
+  /* lot 290: the search of the document, the outline lives in the
+     bookmarks panel of the rail, the history is the File backstage
+     with its recent documents.
+     lot 430: the one door of the search is the box of the title bar.
+     The bandeau that opened under the strip of the tabs walked out
+     with the Ctrl+F of the old road: the command puts the caret in
+     the field of the bar and selects the query it already holds, so
+     a second Ctrl+F starts a new search on the same words. */
+  @override
+  void toggleSearch() {
+    _selectAllFind();
+    _findFocus.requestFocus();
+    _signals.searchOn.value = true;
+  }
+
+  /// Lot 430: the whole query of the search under the caret.
+  void _selectAllFind() {
+    if (_findCtrl.text.isEmpty) return;
+    _findCtrl.selection = TextSelection(
+        baseOffset: 0, extentOffset: _findCtrl.text.length);
+  }
+
+  /// Lot 430: the signal of the search follows the caret of the field.
+  void _onFindFocus() {
+    final on = _findFocus.hasFocus;
+    if (_signals.searchOn.value != on) _signals.searchOn.value = on;
+  }
+
+  /// Lot 430: one query of the field, the hits of the answer and the
+  /// stage on the first of them ( the words of a search of one
+  /// letter answer nothing, the walk of the worker would cost more
+  /// than it tells ).
+  Future<void> _findRun(String query) async {
+    final q = query.trim();
+    if (q.length < 2) {
+      if (_findHits.isNotEmpty || _findAt != 0) {
+        setState(() {
+          _findHits = const <SearchHit>[];
+          _findAt = 0;
+        });
+      }
+      return;
+    }
+    final hits = await _search(q);
+    /* the answer of a query the field left behind never lands */
+    if (!mounted || _findCtrl.text.trim() != q) return;
+    setState(() {
+      _findHits = hits;
+      _findAt = 0;
+    });
+    if (hits.isNotEmpty) goToPage(hits.first.page);
+  }
+
+  /// Lot 430: the walk of the hits, Enter walks on and Shift+Enter
+  /// back, the ring of the counts.
+  void _findStep(int delta) {
+    if (_findHits.isEmpty) {
+      unawaited(_findRun(_findCtrl.text));
+      return;
+    }
+    final n = _findHits.length;
+    final at = ((_findAt + delta) % n + n) % n;
+    setState(() => _findAt = at);
+    goToPage(_findHits[at].page);
+  }
+
+  /// Lot 430: Enter in the field of the search.
+  void _findSubmitted() {
+    final back = HardwareKeyboard.instance.isShiftPressed;
+    _findStep(back ? -1 : 1);
+  }
+
+  /// Lot 430: the tail of the box ("2/7"), empty without a hit.
+  String get _findTail =>
+      _findHits.isEmpty ? '' : '${_findAt + 1}/${_findHits.length}';
+
+  @override
+  void toggleOutline() {
+    if (_signals.railOn.value &&
+        _signals.railPanel.value == RailPanel.bookmarks) {
+      _signals.railOn.value = false;
+      return;
+    }
+    _signals.railPanel.value = RailPanel.bookmarks;
+    _signals.railOn.value = true;
+    unawaited(_loadOutline());
+  }
+
+  /// The outline of the open document, flattened for the rail.
+  Future<void> _loadOutline() async {
+    final d = _doc;
+    final client = _client;
+    if (d == null || client == null) return;
+    try {
+      final nodes = await client.outline(d.path);
+      if (!mounted) return;
+      setState(() => _outline = flattenOutline(nodes));
+    } catch (e) {
+      pdfViewLog('v2 outline failed: $e');
+    }
+  }
+
+  /// One query against the sandbox worker, the hits ride back.
+  Future<List<SearchHit>> _search(String query) async {
+    final d = _doc;
+    final client = _client;
+    if (d == null || client == null) return const [];
+    try {
+      return await client.search(d.path, query);
+    } catch (e) {
+      pdfViewLog('v2 search failed: $e');
+      return const [];
+    }
+  }
+
+  /// One opened file lands at the head of the recents.
+  void _remember(String path) {
+    if (kIsWeb) return;
+    final next = recentAdd(_recents, path);
+    setState(() => _recents = next);
+    unawaited(SharedPreferences.getInstance().then(
+        (sp) => sp.setString(kRecentPrefKey, recentEncode(next))));
+  }
+
+  /// Lot 346: a recent that left the disk walks out of the list ( the
+  /// removal button of the backstage and the gone-file dialog walk
+  /// here ), the removal persists the same way the remember writes.
+  @override
+  void forgetRecent(String path) {
+    if (kIsWeb) return;
+    final next = recentRemove(_recents, path);
+    setState(() => _recents = next);
+    unawaited(SharedPreferences.getInstance().then(
+        (sp) => sp.setString(kRecentPrefKey, recentEncode(next))));
+  }
+
+  @override
+  void showHistory() => setState(() => _backstage = true);
+
+  @override
+  void showDocInfo() {
+    final d = _doc;
+    final client = _client;
+    final t = widget.translator;
+    if (d == null || client == null) return;
+    showSharedMessage(
+      context,
+      t,
+      title: t('info'),
+      content: FutureBuilder<(Map<String, dynamic>, int)>(
+          future: _docFacts(client, d.path),
+          builder: (c, snap) {
+            final info = snap.data?.$1 ?? const {};
+            final sigs = snap.data?.$2 ?? 0;
+            /* lot 367: the raw crypt map never prints as is, its
+               translated rows walk instead */
+            final crypt = d.crypt ?? info['crypt'];
+            final rows = <String>[
+              for (final e in info.entries)
+                if (e.key != 'crypt') '${e.key}: ${e.value}',
+              if (crypt is Map) ..._cryptRows(crypt, t.call),
+              sigs == 0
+                  ? t('pdf-sig-none')
+                  : '${t('pdf-sig-title')}: $sigs',
+              /* lot 371: the explicit status of the document ( the
+                 decision of Olivier, 12/12 ): signed valid or
+                 partial, certified, and the warning of an
+                 encrypted signed file ( its decrypted copy breaks
+                 the ByteRange ) */
+              if (d.sigStatus == 'valid') t('pdf-sig-valid'),
+              if (d.sigStatus == 'partial') t('pdf-sig-partial'),
+              if (d.certified) t('pdf-sig-certified'),
+              if (crypt != null && d.sigStatus != 'none')
+                t('pdf-sig-encrypted-warn'),
+              if (d.sigStatus != 'none' || d.certified)
+                t('pdf-save-incremental'),
+            ];
+            return ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SingleChildScrollView(
+                  child: Text(rows.join('\n'))),
+            );
+          },
+      ),
+    );
+  }
+
+  /// The raw document information and the signature count.
+  Future<(Map<String, dynamic>, int)> _docFacts(
+      PdfRenderClient client, String path) async {
+    final info =
+        await client.docInfoRaw(path) ?? <String, dynamic>{};
+    final sigs = await client.signatures(path);
+    return (info, sigs.length);
+  }
+
+  /// Lot 371: the signature status of [path], read on the ORIGINAL
+  /// bytes ( the raw /ByteRange seats of the skeleton ) crossed with
+  /// the cryptographic verdicts of the worker. The decrypted sandbox
+  /// copy would break the ByteRange of an encrypted signed file.
+  Future<String> _sigFactsOf(PdfRenderClient? client, String path) async {
+    if (client == null) return 'none';
+    try {
+      final src = await File(path).readAsBytes();
+      final rawSigs = readSignaturesRaw(src);
+      final infos = await client.signatures(path);
+      return sigStatusOf(
+          rawSigs, src.length, [for (final i in infos) i.valid]);
+    } catch (_) {
+      return 'none';
+    }
+  }
+
+  /// Lot 367: the l10n key of the crypt scheme of [d], '' when the
+  /// file carries no readable /Encrypt: the lock badge of the status
+  /// bar translates it.
+  String _cryptKeyOf(_EditorDoc? d) {
+    final c = d?.crypt;
+    if (c == null) return '';
+    final k = c['labelKey'];
+    return k is String ? k : '';
+  }
+
+  /// Lot 367: the translated rows of the crypt report of the info
+  /// dialog: the scheme, the revision, the open mode and the granted
+  /// / denied permissions. The password never rides the report.
+  List<String> _cryptRows(
+      Map<dynamic, dynamic> c, String Function(String) t) {
+    final labelKey = c['labelKey'] is String
+        ? c['labelKey'] as String
+        : 'pdf-crypt-unknown';
+    final r = c['r'] is int ? c['r'] as int : 0;
+    final bits = c['lengthBits'] is int ? c['lengthBits'] as int : 0;
+    final openKey = c['userEmpty'] == true
+        ? 'pdf-crypt-open-free'
+        : c['ownerValid'] == true
+            ? 'pdf-crypt-open-owner'
+            : 'pdf-crypt-open-user';
+    String keysOf(dynamic v) => v is List
+        ? [for (final k in v) if (k is String) t(k)].join(', ')
+        : '';
+    return <String>[
+      t('pdf-crypt-title'),
+      '${t(labelKey)} · R$r · $bits ${t('pdf-crypt-bits')}',
+      t(openKey),
+      t('pdf-crypt-perms-title'),
+      if (keysOf(c['permsGranted']).isNotEmpty)
+        '${t('pdf-crypt-granted')}: ${keysOf(c['permsGranted'])}',
+      if (keysOf(c['permsDenied']).isNotEmpty)
+        '${t('pdf-crypt-denied')}: ${keysOf(c['permsDenied'])}',
+    ];
+  }
+
+  @override
+  void showDiagnostics() {
+    final d = _doc;
+    final t = widget.translator;
+    showSharedMessage(
+      context,
+      t,
+      title: t('pdf-diag-title'),
+      message:
+          '${d?.name ?? ''}\n'
+          '${d?.pageCount ?? 0} p.\n'
+          '${d?.sizeLabel ?? ''}\n'
+          '${t('pdf-diag-incidents')}: 0',
+    );
+  }
+
+  /* lot 287: the annotated copy as native annotations with their
+     metadata ( author, dates, appearance ), asked destination. */
+  @override
+  Future<void> exportAnnotated() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    /* lot 355: the protected files answer an honest no, the
+       complete rewrite cannot recalculate the encryption */
+    if (d.isProtected) {
+      await _protectedSaveRefused();
+      return;
+    }
+    final t = widget.translator;
+    final annotated = await _annotatedBytes(d);
+    var bytes = annotated ?? await File(d.path).readAsBytes();
+    /* lot 300: the save compresses the whole file the way Foxit
+       and PDF-XChange do: the objects inside object streams, the
+       cross reference as a filtered xref stream, the incremental
+       history flattened away. The task answers the original bytes
+       when the file resists ( encrypted, broken ), the save then
+       keeps what it read. */
+    /* lot 348: the annotated copy of a PLAIN file rides the
+       complete rewrite of the save: the signature of the lot 324
+       lands first ( in memory ), the rewrite of the lot 300 flattens
+       every layer behind it, one xref stream answers, no /Prev
+       chain, and the second /ID regenerates at every save. Lot 371
+       ( the decision of Olivier, 12/12 ): a SIGNED or CERTIFIED
+       file only accepts the INCREMENTAL save here too, the
+       signature rides the annotated copy unbroken */
+    final dateTz = pdfAnnotDateTz(DateTime.now());
+    final incremental = needsIncrementalSave(d.sigStatus, d.certified);
+    bytes = incremental
+        ? await compute(stampSaveInfoTask, (bytes, dateTz))
+        : await compute(saveRewriteTask, (bytes, dateTz));
+    if (incremental) {
+      pdfViewLog('v2 export annotated incremental ( signed/certified )'
+          ': ${d.path}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(widget.translator('pdf-save-incremental'))));
+      }
+    }
+    final name =
+        '${d.name}-${t('pdf-pages-annotated')}.pdf';
+    await _saveBytes(name, bytes);
+  }
+
+  @override
+  Future<void> exportCompressed() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final t = widget.translator;
+    setState(() => _busy = true);
+    try {
+      final jpegs = await _exportJpegs(d);
+      if (jpegs == null || jpegs.isEmpty) return;
+      final bytes = await compute(compressTask, (jpegs, d.sizes));
+      await _saveBytes(
+          '${d.name}-${t('pdf-pages-compressed')}.pdf', bytes);
+    } catch (e) {
+      pdfViewLog('v2 exportCompressed failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Future<void> exportPdfa() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final jpegs = await _exportJpegs(d);
+      if (jpegs == null || jpegs.isEmpty) return;
+      final bytes = await compute(pdfaTask, (jpegs, d.sizes, d.name));
+      await _saveBytes('${d.name}-PDFA.pdf', bytes);
+    } catch (e) {
+      pdfViewLog('v2 exportPdfa failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Future<void> exportJpeg() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final t = widget.translator;
+    final dir = await getDirectoryPath(
+        confirmButtonText: t('pdf-pages-export-jpeg'));
+    if (dir == null) return;
+    setState(() => _busy = true);
+    try {
+      final jpegs = await _exportJpegs(d);
+      if (jpegs == null || jpegs.isEmpty) return;
+      final taken = <String>{};
+      try {
+        for (final e in Directory(dir).listSync()) {
+          taken.add(e.uri.pathSegments.last);
+        }
+      } catch (_) {
+        /* an empty folder simply starts at 001 */
+      }
+      var n = firstFreeNumber(taken, d.name);
+      for (final jpeg in jpegs) {
+        await File('$dir/${jpegName(d.name, n)}')
+            .writeAsBytes(jpeg, flush: true);
+        n++;
+      }
+    } catch (e) {
+      pdfViewLog('v2 exportJpeg failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /* lot 338 + 339: the OCR walk of the convert tab ( b_ocr ). The
+     tiles the rail selected answer, the page on stage otherwise:
+     every page renders through the pdf worker at 144 dpi and the
+     JPEG bytes walk to the pool of the confined OCR workers, the
+     pinned models and the onnxruntime run inside their sandbox
+     and this process keeps its memory flat. The pages walk
+     CONCURRENT, the pool answers one page per worker, the order
+     of the answer follows the order of the pages. The words land
+     in a dialog, a refusal or a death answers its own line, no
+     word is faked. */
+  /* lot 349: the dialog of the languages the recognition
+     reads ( the croquis of the 10/12 ): the base pack button on
+     one side, the sorted scrollable list of the selected pack
+     in the middle, one button per installed pack on the other
+     side, the row mirrors under RTL. Lot 350: the pick rides
+     to the pool, the next recognize walks the new models. */
+  /* lot 338b: the answer of the walk, one honest line or the
+     recognized text, the words stay selectable for a copy */
+  /* lot 332: the unified walk. The history holds every undoable
+     walk of the document in order ( a mark gesture, a paste, a
+     text edit, a page operation ), the undo trades the current
+     state against the previous entry: a step of another file
+     reopens it, a step of the same file restores the marks in
+     place. */
+  @override
+  void undoMark() {
+    final d = _doc;
+    if (d == null || _busy || !d.history.canUndo) return;
+    final snap =
+        d.history.undo(_stepOf(d), label: d.history.topUndoLabel);
+    if (snap == null) return;
+    if (snap.path != d.path) {
+      unawaited(_restorePageStep(d, snap));
+      return;
+    }
+    setState(() => _restoreInPlace(d, snap));
+    pdfViewLog('v2 undo: ${d.marks.count} marks left');
+  }
+
+  /* lot 425: the list of the steps of the title bar walks n steps
+     at once. One walk of the history trades one state, so n steps
+     are n walks: the undo of the row answers the last one, the
+     list answers the span ( Word and Excel read their list the
+     same way ). The guard of every walk keeps the run safe while
+     a worker holds the document. */
+  void undoSteps(int steps) {
+    for (var i = 0; i < steps; i++) {
+      undoMark();
+    }
+  }
+
+  void redoSteps(int steps) {
+    for (var i = 0; i < steps; i++) {
+      redoMark();
+    }
+  }
+
+  @override
+  void redoMark() {
+    final d = _doc;
+    if (d == null || _busy || !d.history.canRedo) return;
+    final snap = d.history.redo();
+    if (snap == null) return;
+    if (snap.path != d.path) {
+      unawaited(_restorePageStep(d, snap));
+      return;
+    }
+    setState(() => _restoreInPlace(d, snap));
+    pdfViewLog('v2 redo: ${d.marks.count} marks');
+  }
+
+  @override
+  void setDpi(int dpi) {
+    if (dpi >= 36 && dpi <= 600) _dpi = dpi;
+  }
+
+  @override
+  void setQuality(int quality) {
+    if (quality >= 10 && quality <= 100) _quality = quality;
+  }
+
+  /// Lot 295: the author the new annotations carry, the field of
+  /// the General section reads it.
+  @override
+  String get authorName => _author;
+
+  /// Lot 295: the field of the General section sets the author:
+  /// every open document wears it on its next mark, the hover
+  /// shows it, the save writes it as the /T of the annotations (
+  /// ISO 32000-1 ). An empty name walks back to the account of
+  /// the machine, the default the boot reads when the user never
+  /// set one. The preference writes once the typing rests.
+  @override
+  void setAuthor(String name) {
+    var n = name.trim();
+    if (n.isEmpty) n = annotAuthor();
+    if (n == _author) return;
+    _author = n;
+    for (final d in _docs) {
+      d.marks.author = n;
+      d.threads.author = n;
+    }
+    _notifyMarks();
+    _authorTimer?.cancel();
+    _authorTimer = Timer(const Duration(milliseconds: 600), () {
+      unawaited(SharedPreferences.getInstance()
+          .then((sp) => sp.setString('pdf-annot-author', n)));
+    });
+    pdfViewLog('v2 annot author set');
+  }
+
+  /* lot 328: the digests of the observables. After every mutation
+     of a store the screen rebuilds the digest, the zones that
+     watch it rebuild alone, the whole window never pays for a
+     mark that moved one page. */
+  EditorMarks _marksDigest() {
+    final d = _doc;
+    final ms = d?.marks.marks;
+    /* lot 347: the Format categories follow the kind of the
+       selected mark ( the typewriter answers a text, every other
+       object answers an object ), the selection bumps land here */
+    final si = d?.marks.selected ?? -1;
+    final selKind = si >= 0 && ms != null && si < ms.length
+        ? (ms[si].type == PdfMarkType.typewriter ? 'text' : 'object')
+        : 'none';
+    /* lot 419: the threads whose anchor walked away ( the
+         erasure of the object, the undo of its birth ) leave
+         before the digest reads */
+    if (d != null) {
+      d.threads.pruneOrphans([for (final m in d.marks.marks) m.uid]);
+    }
+    return EditorMarks(
+      count: d?.marks.count ?? 0,
+      selKind: selKind,
+      /* lot 422: the uid of the selected object, the comments panel
+         wears the red border on the thread of that anchor */
+      selUid: si >= 0 && ms != null && si < ms.length ? ms[si].uid : -1,
+      /* lot 332: the unified history answers the buttons, the
+         marks and the page operations walk one list */
+      canUndo: d != null && d.history.canUndo,
+      canRedo: d != null && d.history.canRedo,
+      /* lot 320: the marks of the tab walk in as the comment rows
+         of the rail panel, the panel filters them and opens them */
+      comments: [
+        if (ms != null)
+          for (var i = 0; i < ms.length; i++)
+            PdfCommentRow(
+              page: ms[i].page,
+              mark: i,
+              tool: widget.translator(markToolKey(ms[i].type)),
+              author: ms[i].author ?? '',
+              text: ms[i].text,
+              color: ms[i].color,
+            ),
+      ],
+      /* lot 419: the threads of the document and the author of
+         the session walk in */
+      threads: d?.threads.threads ?? const [],
+      selfAuthor: d?.marks.author ?? '',
+      /* lot 426: the wording of the two stacks of the history, the
+         list of the chevrons of the title bar reads it ( the depth
+         of each stack answers the length of its list ) */
+      undoLabels: d?.history.undoLabels ?? const [],
+      redoLabels: d?.history.redoLabels ?? const [],
+    );
+  }
+
+  /// Lot 328: rebuilds the marks digest after a store mutation.
+  void _notifyMarks() => _signals.marks.value = _marksDigest();
+
+  /// Lot 328: rebuilds the page selection digest of the rail.
+  void _notifySelection() {
+    final d = _doc;
+    _signals.selection.value = EditorSelection(
+      flags: d?.sel ?? const [],
+      count: d == null ? 0 : selectedCountOf(d.sel),
+    );
+  }
+
+  /* lot 423: the walk between the open documents ( Ctrl+Tab,
+     Ctrl+Shift+Tab; lot 428: Ctrl+PageUp, Ctrl+PageDown ). The strip
+     turns around: the last tab hands to the first, like the tabs
+     of a browser. */
+  void _stepDoc(int delta) {
+    if (_docs.length < 2) return;
+    final from = _active < 0 ? 0 : _active;
+    final n = _docs.length;
+    final next = ((from + delta) % n + n) % n;
+    _selectDoc(next);
+  }
+
+  /* lot 424: Ctrl+1 to Ctrl+9 walk straight to the tab of that
+     rank, the keys of the browsers and of Word. */
+  void _selectDoc(int i) {
+    if (i < 0 || i >= _docs.length || i == _active) return;
+    setState(() => _active = i);
+    _signals.editingText.value = false;
+    _syncFromDoc();
+  }
+
+  /* lot 328: after a lifecycle walk ( an open, a close, a page
+     operation, a tab switch ) the signals read the stores again,
+     the zones and the screen stay honest with one another */
+  void _syncFromDoc() {
+    final d = _doc;
+    _signals.page.value = d?.currentPage ?? 1;
+    _notifySelection();
+    _notifyMarks();
+    _syncReadOnlyProbe();
+    _syncStrandedProbe();
+  }
+
+  /* lot 355: the probe of a read only document. One polite pass
+     asks the ORIGINAL whether its write came back: ten seconds
+     on the local disk, sixty on a network share ( a UNC path ),
+     each pass is one open and one close, nothing else. The pass
+     that finds the write flips the badge of the status bar, the
+     click of the badge answers the reload. */
+  void _syncReadOnlyProbe() {
+    final d = _doc;
+    final want = !kIsWeb && d != null && d.readOnly && !d.freed;
+    if (!want) {
+      _readOnlyProbe?.cancel();
+      _readOnlyProbe = null;
+      return;
+    }
+    if (_readOnlyProbe != null) return;
+    _readOnlyProbe = Timer.periodic(
+        probeDelayOf(d.path), (_) => _probePass());
+  }
+
+  /* lot 364: the watcher of the homes a save left behind. The
+     tab points its file elsewhere, the network home it left
+     answered unreachable at the save ( strandedFrom ): one
+     polite pass each minute asks only whether the old road
+     answered again, the toast of the come back tells the user,
+     the watcher stops once every tab came home */
+  void _syncStrandedProbe() {
+    final want = !kIsWeb && _docs.any((d) => d.strandedFrom != null);
+    if (!want) {
+      _strandedProbe?.cancel();
+      _strandedProbe = null;
+      return;
+    }
+    if (_strandedProbe != null) return;
+    _strandedProbe = Timer.periodic(const Duration(seconds: 60),
+        (_) => _probeStranded());
+  }
+
+  Future<void> _probeStranded() async {
+    if (_strandedBusy) return;
+    _strandedBusy = true;
+    try {
+      for (final d in List<_EditorDoc>.of(_docs)) {
+        final p = d.strandedFrom;
+        if (p == null) continue;
+        if (await File(p).exists()) {
+          _rerender(() => d.strandedFrom = null);
+          _toastServerBack(pdfFileBaseName(p));
+        }
+      }
+    } finally {
+      _strandedBusy = false;
+      if (mounted) _syncStrandedProbe();
+    }
+  }
+
+  /* lot 364: the toast of the server come back walks the native
+     notifier of the platform, the click shows the window, one
+     toast by file by episode of cut */
+  void _toastServerBack(String name) {
+    try {
+      final n = LocalNotification(
+          title: 'Lestang Outils',
+          body: serverBackToastBody(name, widget.translator.call));
+      n.onClick = () {
+        windowManager.show();
+        windowManager.focus();
+      };
+      unawaited(n.show());
+    } catch (_) {
+      /* a platform that refuses answers the log alone */
+    }
+  }
+
+  Future<void> _probePass() async {
+    final d = _doc;
+    if (d == null || !d.readOnly || d.freed) {
+      _syncReadOnlyProbe();
+      return;
+    }
+    /* lot 359: the pass takes the deny-write handle itself:
+       the file stays ours between the badge and the click of the
+       reload, no writer sneaks in between */
+    final lock = FileWriteLock.acquire(d.path);
+    if (lock == null) return;
+    if (!mounted || d != _doc || !d.readOnly || d.freed) {
+      lock.release();
+      return;
+    }
+    pdfViewLog('read only probe: the write came back');
+    _readOnlyProbe?.cancel();
+    _readOnlyProbe = null;
+    setState(() {
+      d.lock = lock;
+      d.freed = true;
+    });
+  }
+
+  // ------------------------------------------------------ snapshot
+
+  PdfEditorViewState _snapshot(bool dark) {
+    final d = _doc;
+    /* lot 328: the interaction fields read the signals ( the
+       digests answer the marks and the selection ), the lifecycle
+       fields stay with the screen */
+    final marks = _signals.marks.value;
+    final sel = _signals.selection.value;
+    return PdfEditorViewState(
+      busy: _busy,
+      hasDocument: d != null,
+      documentPath: d?.path,
+      pageCount: d?.pageCount ?? 0,
+      selectedCount: sel.count,
+      pageSelected: sel.flags,
+      comments: marks.comments,
+      marksCount: marks.count,
+      canUndo: marks.canUndo,
+      canRedo: marks.canRedo,
+      /* lot 425: the depth of the two stacks of the history, read
+         by the lists of the chevrons of the title bar ( the base of
+         the open never counts as a step ) */
+      undoDepth: d == null ? 0 : (d.history.undoCount - 1).clamp(0, 999).toInt(),
+      redoDepth: d == null ? 0 : d.history.redoCount,
+      recentPaths: _recents,
+      canMakeDefault: !kIsWeb && Platform.isWindows,
+      /* lot 347: a mark under the plain select tool wakes the
+         Format tab too, the categories follow the kind */
+      formatVisible: d != null &&
+          (_signals.tool.value != 'select' ||
+              _signals.marks.value.selKind != 'none'),
+      formatSelKind: _signals.marks.value.selKind,
+      searchOpen: _signals.searchOn.value,
+      outlineOpen: _signals.railOn.value &&
+          _signals.railPanel.value == RailPanel.bookmarks,
+      railOpen: _signals.railOn.value,
+      viewMode: _signals.layout.value,
+      dpi: _dpi,
+      quality: _quality,
+      activeTool: _signals.tool.value,
+      docName: d == null ? null : _docLabel(d.name),
+      modified: d != null && docHasUnsavedChanges(
+            modified: d.modified,
+            marksCount: d.marks.count,
+            savedMarks: d.savedMarks,
+          ),
+      zoomPercent: _signals.zoom.value,
+      currentPage: _signals.page.value,
+      fileSizeLabel: d?.sizeLabel ?? '',
+      isProtected: d?.isProtected ?? false,
+      isReadOnly: d?.readOnly ?? false,
+      isFreed: d != null && d.readOnly && d.freed,
+      cryptKey: _cryptKeyOf(d),
+      sigStatus: d?.sigStatus ?? 'none',
+      certified: d?.certified ?? false,
+      interfaceLang: widget.translator.language,
+    );
+  }
+
+  // -------------------------------------------------------- build
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final state = _snapshot(dark);
+    return LayoutBuilder(builder: (context, c) {
+      _viewW = c.maxWidth;
+      _viewH = c.maxHeight;
+      final shell = PdfEditorShell(
+        translator: widget.translator,
+        dark: dark,
+        state: state,
+        signals: _signals,
+        actions: this,
+        onSelectRibbonTab: (t) => _signals.tab.value = t,
+        /* lot 383: the backstage pre-warms the pool too, a recent
+           walks the open without the file dialog */
+        onOpenFile: () {
+          unawaited(_ensureClient());
+          setState(() => _backstage = true);
+        },
+        backstageOpen: _backstage,
+        docs: [
+          for (final d in _docs)
+            DocTabData(
+              d.path,
+              /* lot 326: the tab shows the extension of the file */
+              _docLabel(d.name),
+              /* lot 319: the tab dot reads the same truth as the
+                 close confirm, marks included */
+              modified: docHasUnsavedChanges(
+                modified: d.modified,
+                marksCount: d.marks.count,
+                savedMarks: d.savedMarks,
+              ),
+            )
+        ],
+        activeDoc: _active,
+        onSelectDoc: _selectDoc,
+        onCloseDoc: (i) => unawaited(_closeDocAt(i)),
+        onAddDoc: open,
+        onSelectPanel: (p) => _signals.railPanel.value = p,
+        onToggleRail: toggleRail,
+        /* lot 325: the click log of the stage lives inside the
+           zone of the viewer ( lot 328 ) */
+        viewer: _viewerZone(state, dark),
+        outlineRows: _outline,
+        onOutlineGo: goToPage,
+        /* lot 320: a comment row walks the stage to its page and
+           selects its mark */
+        onOpenComment: (page, mark) {
+          goToPage(page);
+          final d = _doc;
+          if (d == null) return;
+          d.marks.selected = mark;
+          _notifyMarks();
+        },
+        /* lot 419: the comment threads of the rail walk the store
+           of the active document */
+        commentActions: _commentActionsOf(),
+        onDragWindow: kDesktopWindow
+            ? () => unawaited(windowManager.startDragging())
+            : null,
+        onOpenTools: widget.onOpenTools,
+        /* lot 425: the chevrons of the history of the title bar */
+        onUndoSteps: undoSteps,
+        onRedoSteps: redoSteps,
+        /* lot 430: the search of the document, the box of the title
+           bar is its ONE door ( Ctrl+F lands in the field ) */
+        findController: _findCtrl,
+        findFocus: _findFocus,
+        findTail: _findTail,
+        onFindChanged: (q) => unawaited(_findRun(q)),
+        onFindSubmitted: _findSubmitted,
+        thumbOf: _doc == null ? null : _thumbOf,
+        pageSizeOf: _doc == null ? null : _pageSizeOf,
+        /* lot 326: the rail selects spans, copies a dragged tile
+           and stamps its tiles with the file state */
+        onRangeSelect: _selectPageRange,
+        onCopyPage: copyPage,
+        thumbNamespace: _doc?.path,
+        backstage: FileBackstage(
+          translator: widget.translator,
+          dark: dark,
+          state: state,
+          actions: this,
+          onClose: () => setState(() => _backstage = false),
+        ),
+      );
+
+      /* lot 333: the raw side buttons of the mouse ride the undo
+         and the redo over the whole window ( back walks back,
+         forward walks the traded branch again ), the same answer
+         as the Ctrl+Z and the Ctrl+Y of the keys; a mouse that
+         speaks the keyboard rides the key handler already */
+      return Listener(
+        onPointerDown: (e) {
+          if (_signals.editingText.value) return;
+          final ride = sideRideOf(e.buttons);
+          if (ride < 0) {
+            undoMark();
+          } else if (ride > 0) {
+            redoMark();
+          }
+        },
+        child: shell,
+      );
+    });
+  }
+
+  /* lot 328: the stage zone, the only place of the shell that
+     answers the zoom, the layout and the walk of the pages: the
+     subscriber rebuilds alone, the ribbon never hears about it */
+  Widget _viewerZone(PdfEditorViewState state, bool dark) {
+    final s = _signals;
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        s.zoom,
+        s.layout,
+        s.page,
+        s.marks,
+        s.editingText,
+        s.tool,
+      ]),
+      builder: (context, _) => Stack(children: [
+        Listener(
+          onPointerDown: (e) => pdfViewLog(
+              'pointer down window ${e.position.dx.round()}'
+              ' ${e.position.dy.round()}'),
+          child: PdfViewer(
+            translator: widget.translator,
+            dark: dark,
+            /* lot 450: the viewer follows the active tool, the
+               hand pans the stage with the mouse */
+            tool: s.tool.value,
+            layout: s.layout.value,
+            zoomPercent: s.zoom.value,
+            pageCount: state.pageCount,
+            currentPage: s.page.value,
+            onPage: goToPage,
+            /* lot 426: the scroll of the stage tells the window
+               which page it shows, the rail and the status bar
+               follow the ONE door of the page */
+            onVisiblePage: _showVisiblePage,
+            pageOf: _pageOf,
+            onOpen: open,
+            onPinchSettle: setZoomPercent,
+            pageSizeOf: _doc == null ? null : _pageSizeOf,
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// The real size of a 1-based page in PDF points, the A4 box
+  /// when the document does not tell ( lot 293: the page boxes of
+  /// the viewer and the thumbnails follow it ).
+  List<double> _pageSizeOf(int page) {
+    final d = _doc;
+    if (d != null &&
+        page >= 1 &&
+        page <= d.sizes.length &&
+        d.sizes[page - 1].length >= 2) {
+      return d.sizes[page - 1];
+    }
+    return [595.0, 842.0];
+  }
+
+  /// The thumbnail of a page for the rail, rendered small. Lot
+  /// 295: the tiles fill the rail now, the render walks to 0.5 of
+  /// the page so the wide tiles stay crisp on the hi-dpi screens (
+  /// the rows stay lazy, only the visible tiles ask the worker ).
+  Widget _thumbOf(int page) {
+    final d = _doc;
+    final client = _client;
+    if (d == null || client == null) return const SizedBox.shrink();
+    final size = page >= 1 && page <= d.sizes.length &&
+            d.sizes[page - 1].length >= 2
+        ? d.sizes[page - 1]
+        : [595.0, 842.0];
+    /* lot 326: the vignette tells the story of the page, its
+       marks ride above the bitmap, read only */
+    return Stack(children: [
+      RenderedPage(
+          client: client,
+          path: d.path,
+          page: page,
+          scale: 0.5,
+          /* lot 429: the rail rides at pri 2, the routing sends
+             the thumbnail behind the page on stage */
+          pri: 2,
+          cache: _pageCache),
+      Positioned.fill(child: _thumbMarksOf(page, size)),
+    ]);
+  }
+
+  /* lot 326: the marks of a thumbnail, read only: no handle, no
+     caret, no hover, the painter draws the plain shapes of the
+     page at the scale of the vignette */
+  Widget _thumbMarksOf(int page, List<double> size) {
+    final d = _doc;
+    if (d == null) return const SizedBox.shrink();
+    return IgnorePointer(
+        child: MarksOverlay(
+      page: page,
+      pdfW: size[0],
+      pdfH: size[1],
+      tool: 'select',
+      marks: d.marks.ofPage(page),
+      selected: -1,
+      multi: const {},
+      translator: widget.translator,
+      onAdd: (_) {},
+      onEraseAt: (x, y) {},
+      onSelect: (i) {},
+      onMoveSelected: (dx, dy) {},
+      onTextAt: (x, y, w, h) {},
+      onEditText: () {},
+      onResizeSelected: (x, y, w, h, pts) {},
+      onRotateSelected: (deg) {},
+      onCommitText: (_) {},
+      onAddComment: () {},
+      onGestureStart: () {},
+      onGestureEnd: () {},
+    ));
+  }
+
+  /* lot 326: the title bar and the tab show the extension of the
+     file, the suggestions of the save keep the bare name */
+  String _docLabel(String name) =>
+      name.toLowerCase().endsWith('.pdf') ? name : '$name.pdf';
+
+  /// The rendered page widget, the bytes come from the cache or the
+  /// worker; the marks layer rides above it ( lot 287 ).
+  Widget _pageOf(int page) {
+    final d = _doc;
+    final client = _client;
+    if (d == null || client == null) {
+      /* lot 423: the wheel of the mockup, one gabarit */
+      return const Center(child: MockSpinner(size: 28));
+    }
+    final scale = 1.2 * _signals.zoom.value / 100.0;
+    final rendered = RenderedPage(
+        client: client,
+        path: d.path,
+        page: page,
+        scale: scale,
+        cache: _pageCache);
+    final size = page >= 1 &&
+            page <= d.sizes.length &&
+            d.sizes[page - 1].length >= 2
+        ? d.sizes[page - 1]
+        : [595.0, 842.0];
+    /* lot 325: each page keeps its own raster layer: the hover and
+       the drag of the marks repaint the overlay alone, the page
+       bitmap behind stays cached */
+    return RepaintBoundary(
+        child: Stack(children: [
+      rendered,
+      /* lot 401: the words of the OCR ride ABOVE the marks:
+         the stack stops at the first child that claims, the
+         translucent gestures of the marks starve a layer
+         riding below, the gate of the layer claims the boxes
+         of the words alone, an armed tool or the inline
+         editor ignores the words */
+      Positioned.fill(
+          child: IgnorePointer(
+              ignoring: _signals.tool.value != 'select' ||
+                  _signals.editingText.value,
+              child: OcrTextLayer(
+                  words: d.ocrWords[page] ?? const [],
+                  marks: [
+                    for (final m in d.marks.ofPage(page))
+                      Rect.fromLTWH(m.x, m.y, m.w, m.h),
+                  ],
+                  pdfW: size[0],
+                  pdfH: size[1]))),
+      Positioned.fill(child: MarksOverlay(
+        page: page,
+        pdfW: size[0],
+        pdfH: size[1],
+        tool: _signals.tool.value,
+        /* lot 401: the beam of the text answers the pages that carry
+           the words of the OCR, the reader sees the drag coming */
+        textSelect: _signals.tool.value == 'select' &&
+            (d.ocrWords[page]?.isNotEmpty ?? false),
+        marks: d.marks.ofPage(page),
+        selected: d.marks.selectedOnPage(page),
+        multi: d.marks.multiOnPage(page),
+        /* lot 300: the Ctrl tap toggles the mark in the Ctrl
+           selection, the whole set moves, copies and drops at
+           once */
+        onToggleSelect: (i) {
+          d.marks.toggleMultiOnPage(page, i);
+          _signals.editingText.value = false;
+          _notifyMarks();
+        },
+        textEditing: _signals.editingText.value,
+        translator: widget.translator,
+        onStyleText: (start, end, text, delta) {
+          /* lot 316: the format bar of the inline editor styles
+             the range of the selection, the words and the style
+             land ONE undo op */
+          if (d.marks.styleSelectedText(text, start, end, delta)) {
+            _notifyMarks();
+            pdfViewLog('v2 mark styled on page $page');
+          }
+        },
+        onAdd: (m) {
+          /* lot 347: a shape is born with the frozen criteria of
+             the Définir par défaut, the colour and the dash of the
+             objects walk into the store */
+          d.marks.add(m.styled(
+              color: _markDefaults.color, dashed: _markDefaults.dashed));
+          _notifyMarks();
+          pdfViewLog('v2 mark ${m.type.name} on page $page');
+        },
+        onEraseAt: (x, y) {
+          if (d.marks.eraseAt(x, y)) {
+            _notifyMarks();
+            pdfViewLog('v2 mark erased on page $page');
+          }
+        },
+        onSelect: (i) {
+          d.marks.selectOnPage(page, i);
+          _signals.editingText.value = false;
+          _notifyMarks();
+        },
+        onMoveSelected: (dx, dy) {
+          d.marks.moveSelected(dx, dy);
+          _notifyMarks();
+        },
+        /* lot 298: the text box lands on the page at once, its
+           words walk inline inside its box, the double tap of any
+           other object opens its comment entry ( lot 347 ) */
+        onTextAt: (x, y, w, h) {
+          /* lot 347: the words of a fresh text box wear the frozen
+             colour and size of the Définir par défaut */
+          d.marks.add(PdfMarkModel(
+              type: PdfMarkType.typewriter,
+              page: page,
+              x: x,
+              y: y,
+              w: w,
+              h: h,
+              color: _markDefaults.color,
+              fontSize: _markDefaults.fontSize));
+          _signals.editingText.value = true;
+          _notifyMarks();
+          pdfViewLog('v2 text mark on page $page');
+        },
+        onEditText: () => _signals.editingText.value = true,
+        onResizeSelected: (x, y, w, h, pts) {
+          d.marks.resizeSelected(x, y, w, h, pts);
+          _notifyMarks();
+        },
+        /* lot 340: the rotation handle walks the angle of the
+           selected frame, one undo op per gesture */
+        onRotateSelected: (deg) {
+          d.marks.rotateSelected(deg);
+          _notifyMarks();
+        },
+        /* lot 298: the drag of a move or a grab handle brackets
+           itself, the release pushes one undo op for the whole
+           gesture */
+        onGestureStart: () => d.marks.beginGesture(),
+        onGestureEnd: () {
+          d.marks.endGesture();
+          _notifyMarks();
+        },
+        onCommitText: (text) {
+          _signals.editingText.value = false;
+          if (text.isEmpty) {
+            d.marks.removeSelected();
+          } else {
+            d.marks.updateSelectedText(text);
+          }
+          _notifyMarks();
+          pdfViewLog('v2 text mark committed on page $page');
+        },
+        onAddComment: () => _openMarkComment(d),
+        /* lot 419: the carriers of a thread open or create theirs,
+           the flow walks the rail on the comments tab */
+        onOpenThread: () => _openThreadOfSelected(d),
+      )),
+      /* lot 401: the words of the OCR ride ABOVE the marks:
+         the stack stops at the first child that claims, the
+         translucent gestures of the marks starve a layer
+         riding below, the gate of the layer claims the boxes
+         of the words alone, an armed tool or the inline
+         editor ignores the words */
+      Positioned.fill(
+          child: IgnorePointer(
+              ignoring: _signals.tool.value != 'select' ||
+                  _signals.editingText.value,
+              child: OcrTextLayer(
+                  words: d.ocrWords[page] ?? const [],
+                  marks: [
+                    for (final m in d.marks.ofPage(page))
+                      Rect.fromLTWH(m.x, m.y, m.w, m.h),
+                  ],
+                  pdfW: size[0],
+                  pdfH: size[1]))),
+    ]));
+  }
+
+  /* Lot 287, lot 295, lot 298: the words of a text box walk
+     inline inside its own box ( the caret of the editor, Enter or
+     a click away commits ), the double tap of any other object
+     opens its info dialog: the tool it wears, its author, its
+     dates and its words ride next to the field, the save writes
+     everything back on the mark. */
+  /// Lot 347: the bold and the italic of the Format tab walk the
+  /// words of the selected typewriter as ONE undo op, the flag
+  /// toggles: the whole words wear it or drop it together.
+  /* lot 358: the palette of the border and of the fill: the
+     picked swatch lands on the selection, the store answers
+     one undo op per object the way the move does */
+  Future<void> _pickMarkColor(bool fill) async {
+    final dm = _doc;
+    if (dm == null) return;
+    final t = widget.translator;
+    final picked = await showColorPalette(
+        context,
+        t,
+        t(fill ? 'pdf-ribbon-fill-color' : 'pdf-ribbon-border-color'));
+    if (picked == null || !mounted) return;
+    final landed = fill
+        ? dm.marks.fillSelected(picked)
+        : dm.marks.colorSelected(picked);
+    if (landed) _notifyMarks();
+  }
+
+  void _toggleRunFlag(bool bold) {
+    final d = _doc;
+    final i = d?.marks.selected ?? -1;
+    if (d == null || i < 0 || i >= d.marks.marks.length) return;
+    final m = d.marks.marks[i];
+    if (m.type != PdfMarkType.typewriter || m.text.isEmpty) return;
+    final runs = m.runs.isEmpty ? [PdfMarkRun(text: m.text)] : m.runs;
+    final all = runs.every((r) => bold ? r.bold : r.italic);
+    d.marks.styleSelectedText(
+        m.text,
+        0,
+        m.text.length,
+        bold ? PdfRunStyleDelta(bold: !all) : PdfRunStyleDelta(italic: !all));
+    _notifyMarks();
+    pdfViewLog('v2 mark ${bold ? 'bold' : 'italic'} ${!all}');
+  }
+
+  /// Lot 347: Définir par défaut reads the selected mark and
+  /// freezes its criteria ( the colour, the size of the words, the
+  /// dash ): the next marks are born with them, the freeze walks
+  /// the preferences and lives past the sessions.
+  void _freezeMarkDefaults() {
+    final d = _doc;
+    final i = d?.marks.selected ?? -1;
+    if (d == null || i < 0 || i >= d.marks.marks.length) return;
+    final next = MarkDefaults.ofMark(d.marks.marks[i]);
+    setState(() => _markDefaults = next);
+    unawaited(SharedPreferences.getInstance().then(
+        (sp) => sp.setString(kMarkDefaultsPrefKey, markDefaultsEncode(next))));
+    pdfViewLog('v2 mark defaults frozen: ${markDefaultsEncode(next)}');
+  }
+
+  /* lot 347: the double tap of an object opens the comment entry
+     ( the rotated text box walks here too, its words never edit
+     inline ), the info line of the metadata stays, the words walk
+     into the comments panel of the rail. Lot 384: the box of the
+     template replaces the raw SDK one, the controller lives in the
+     state of the box ( the lot 291 box never disposed it ) and the
+     OK action reads the template button, no Material blue. */
+  Future<void> _openMarkComment(_EditorDoc d) async {
+    final t = widget.translator;
+    final i = d.marks.selected;
+    if (i < 0 || i >= d.marks.marks.length) return;
+    final m = d.marks.marks[i];
+    /* the pointer to the object: the author, the creation and the
+       modification dates of the ISO 32000-1 metadata */
+    final info = [
+      if (m.author != null && m.author!.isNotEmpty) m.author!,
+      if (m.created != null) m.created!,
+      if (m.modified != null) m.modified!,
+    ].join(' · ');
+    final text = await showPdfEditorComment(context, t,
+        title: t('pdf-mark-add-comment'),
+        info: info.isEmpty ? null : info,
+        initial: m.text,
+        hint: t('pdf-pages-text-placeholder'));
+    if (text == null || !mounted) return;
+    d.marks.updateSelectedText(text);
+    _notifyMarks();
+    pdfViewLog('v2 mark info edited on page ${m.page}');
+  }
+
+  /* lot 419: the double tap of a carrier object ( and the Nouveau
+     commentaire button ) opens the thread the object already owns
+     or births its empty root: the thread inherits the kind, the
+     colour and the page of its object, the words of a highlight
+     ride as its quote, the other kinds seat their pin at the
+     heart of the box. The rail walks on the comments tab, the
+     composer owns the words of the root, the object stays
+     selected. */
+  void _openThreadOfSelected(_EditorDoc d) {
+    final i = d.marks.selected;
+    if (i < 0 || i >= d.marks.marks.length) return;
+    final m = d.marks.marks[i];
+    final kind = threadKindOfMark(m.type);
+    if (kind == null) {
+      unawaited(_openMarkComment(d));
+      return;
+    }
+    final thread = d.threads.openOrCreate(
+      markUid: m.uid,
+      kind: kind,
+      color: m.color,
+      page: m.page,
+      quote: m.text.isEmpty ? null : m.text,
+      pin: kind == PdfThreadKind.highlight
+          ? null
+          : [m.x + m.w / 2, m.y + m.h / 2],
+    );
+    _signals.railPanel.value = RailPanel.comments;
+    _signals.railOn.value = true;
+    _notifyMarks();
+    pdfViewLog(
+        'v2 comment thread ${thread.id} of the ${kind.name} on page ${m.page}');
+  }
+
+  /* lot 419: the bundle of the rail of the ACTIVE document,
+     null on the empty stage ( the tab switch rebuilds the shell
+     and the bundle walks the new document ). */
+  CommentPanelActions? _commentActionsOf() {
+    final d = _doc;
+    return d == null ? null : _commentActions(d);
+  }
+
+  /* lot 419: the bundle the rail calls: every walk lands on the
+     store of its document then the digest rebuilds, the panel
+     stays dumb. */
+  CommentPanelActions _commentActions(_EditorDoc d) {
+    /* lot 420: the words, the states, the locks and the markings
+       of the threads live in the FILE now, a walk leaves the tab
+       unsaved; the fold alone never does ( it stays in the
+       session, no reader has a word for it ) */
+    void changed() {
+      d.modified = true;
+      _notifyMarks();
+    }
+
+    return CommentPanelActions(
+        onNewComment: () => _openThreadOfSelected(d),
+        onLocate: (thread) {
+          final marks = d.marks.marks;
+          for (var i = 0; i < marks.length; i++) {
+            if (marks[i].uid == thread.markUid) {
+              goToPage(marks[i].page);
+              d.marks.selected = i;
+              _notifyMarks();
+              return;
+            }
+          }
+          goToPage(thread.page);
+        },
+        onSendRoot: (id, text) {
+          if (d.threads.sendRoot(id, text)) changed();
+        },
+        onCancelRoot: (id) {
+          d.threads.cancelRoot(id);
+          _notifyMarks();
+        },
+        onReply: (id, parentId, text) {
+          if (d.threads.reply(id, text, messageId: parentId) != null) {
+            changed();
+          }
+        },
+        onEditMessage: (id, messageId, text) {
+          if (d.threads.editMessage(id, messageId, text)) changed();
+        },
+        onSetStatus: (id, messageId, state) {
+          if (d.threads.setStatus(id, messageId, state)) changed();
+        },
+        onToggleLock: (id, messageId) {
+          if (d.threads.toggleLock(id, messageId)) changed();
+        },
+        onToggleMarked: (id, messageId) {
+          if (d.threads.toggleMarked(id, messageId)) changed();
+        },
+        onToggleCollapse: (id) {
+          d.threads.toggleCollapse(id);
+          _notifyMarks();
+        },
+        onDeleteMessage: (id, messageId) {
+          if (d.threads.removeMessage(id, messageId)) changed();
+        });
+  }
+}
+
+/* Lot 298: the glossary key of the name of the tool one mark
+   wears, the info dialog reads it as its title. */
+String markToolKey(PdfMarkType type) {
+  switch (type) {
+    case PdfMarkType.typewriter:
+      /* lot 310: the mark answers the typewriter of the readers,
+         the text box key waits for the real zone tool */
+      return 'pdf-ribbon-typewriter';
+    case PdfMarkType.rect:
+      return 'pdf-pages-tool-rectangle';
+    case PdfMarkType.ellipse:
+      return 'pdf-pages-tool-ellipse';
+    case PdfMarkType.line:
+      return 'pdf-pages-tool-line';
+    case PdfMarkType.arrow:
+    case PdfMarkType.arrow2:
+      return 'pdf-pages-tool-arrow';
+    case PdfMarkType.highlight:
+      return 'pdf-pages-tool-highlight';
+    case PdfMarkType.freehand:
+      return 'pdf-ribbon-pencil';
+    case PdfMarkType.redact:
+      return 'pdf-pages-tool-redaction';
+    case PdfMarkType.stamp:
+      return 'pdf-ribbon-stamp';
+    case PdfMarkType.cloud:
+      return 'pdf-tool-cloud';
+    case PdfMarkType.polygon:
+      return 'pdf-tool-polygon';
+  }
+}
+
+/* lot 354: the honest dialog picks its words by the reason of
+   the refusal, the password keeps its own loop above */
+String openRefusalTitleKey(String refusal) {
+  switch (refusal) {
+    case 'locked':
+      return 'pdf-open-locked';
+    case 'denied':
+      return 'pdf-open-denied';
+    case 'unreachable':
+      return 'pdf-open-unreachable';
+    /* lot 414: a certificate lock is a refusals of ours, the statement
+       of the box says so and the cause rides under it ( the certificate
+       scheme of the crypt panel, one key of the seventeen glossaries ) */
+    case 'certificate':
+      return 'pdf-open-refused';
+    default:
+      return 'pdf-open-refused';
+  }
+}
+
+/* Lot 414: the cause a refusal of the OPEN owns, under the statement
+   of the box. A certificate-encrypted file ( Adobe.PubSec, the
+   /Recipients of a PKCS#7 envelope ) has no password at all: the
+   reader needs the private key of its recipient, which no password
+   dialog ever asks. Null for every other reason, the box keeps its
+   single statement ( lot 384 ). */
+String? openRefusalMessageKey(String refusal) =>
+    refusal == 'certificate' ? 'pdf-crypt-pubsec' : null;
+
+/* lot 355: the polite cadence of the probe of a read only
+   document: ten seconds on the local disk, sixty on a network
+   share ( a UNC path ), each pass is one open and one close */
+Duration probeDelayOf(String path) =>
+    isUncPath(path)
+        ? const Duration(seconds: 60)
+        : const Duration(seconds: 10);
+
+/* lot 363: the network home of a path, the UNC road of Windows
+   ( the double backslash or the double slash ) */
+bool isUncPath(String path) =>
+    path.startsWith('\\\\') || path.startsWith('//');
+
+/* lot 363: the memory of the home the tab left behind arms only
+   when the old home answers unreachable: a plain copy elsewhere,
+   a server alive, never arms a watcher */
+String? strandedFromOf(
+        String oldPath, String dest, bool oldReachable) =>
+    !oldReachable && oldPath != dest && isUncPath(oldPath)
+        ? oldPath
+        : null;
+
+/* lot 364: the body of the toast of the server come back: the
+   name of the file walks in front, the translator answers the
+   words of the language of the user */
+String serverBackToastBody(String name, String Function(String) t) =>
+    '$name ${t('pdf-toast-server-back')}';
+
+/// "1,2 Mo" and friends, locale-free ( the status bar shows it raw ).
+String _sizeLabel(int bytes) {
+  if (bytes < 1024) return '$bytes o';
+  if (bytes < 1048576) return '${(bytes / 1024).toStringAsFixed(1)} Ko';
+  return '${(bytes / 1048576).toStringAsFixed(1)} Mo';
+}
