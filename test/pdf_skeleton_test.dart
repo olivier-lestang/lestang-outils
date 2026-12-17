@@ -153,9 +153,9 @@ void main() {
 
   group('the window of the lot 460', () {
     test('the offset of the cross-reference section is read', () {
-      const raw = '1 0 obj\\n<< >>\\nendobj\\n'
-          'xref\\n0 2\\n0000000000 65535 f \\n'
-          'trailer\\n<< /Size 2 >>\\nstartxref\\n9\\n%%EOF\\n';
+      const raw = '1 0 obj\n<< >>\nendobj\n'
+          'xref\n0 2\n0000000000 65535 f \n'
+          'trailer\n<< /Size 2 >>\nstartxref\n9\n%%EOF\n';
       expect(startxrefOf(raw.codeUnits), 9);
     });
 
@@ -165,14 +165,14 @@ void main() {
     });
 
     test('the window reaches the dictionary of an xref stream', () {
-      final head = '1 0 obj\\n<< /Type /Catalog >>\\nendobj\\n'
+      final head = '1 0 obj\n<< /Type /Catalog >>\nendobj\n'
           .codeUnits;
       final body = List<int>.filled(200, 65);
-      final dict = ('9 0 obj\\n<< /Type /XRef /Size 10 /W [ 1 2 1 ] '
-              '/Encrypt 11 0 R >>\\nstream\\n')
+      final dict = ('9 0 obj\n<< /Type /XRef /Size 10 /W [ 1 2 1 ] '
+              '/Encrypt 11 0 R >>\nstream\n')
           .codeUnits;
-      final end = ('endstream\\nendobj\\nstartxref\\n'
-              '${head.length + body.length}\\n%%EOF\\n')
+      final end = ('endstream\nendobj\nstartxref\n'
+              '${head.length + body.length}\n%%EOF\n')
           .codeUnits;
       final b = [...head, ...body, ...dict, ...body, ...end];
       /* the window of the lot 250 stops sixteen bytes before the
@@ -186,28 +186,28 @@ void main() {
     });
 
     test('the object the trailer names is read at its place', () {
-      final head = '1 0 obj\\n<< /Type /Catalog >>\\nendobj\\n'
+      final head = '1 0 obj\n<< /Type /Catalog >>\nendobj\n'
           .codeUnits;
-      final object = ('11 0 obj\\n<< /Filter /Standard /V 6 /R 7 '
+      final object = ('11 0 obj\n<< /Filter /Standard /V 6 /R 7 '
               '/Length 256 /CF << /StdCF << /AuthEvent /DocOpen '
               '/Length 32 /CFM /AESV4 >> >> /StmF /StdCF /StrF '
-              '/StdCF /P -1028 /U <00112233> /O <44556677> >>\\n'
-              'endobj\\n')
+              '/StdCF /P -1028 /U <00112233> /O <44556677> >>\n'
+              'endobj\n')
           .codeUnits;
       final filler = List<int>.filled(300, 32);
-      final xref = ('99 0 obj\\n<< /Type /XRef /Size 100 '
-              '/W [ 1 2 1 ] /Encrypt 11 0 R >>\\nstream\\n')
+      final xref = ('99 0 obj\n<< /Type /XRef /Size 100 '
+              '/W [ 1 2 1 ] /Encrypt 11 0 R >>\nstream\n')
           .codeUnits;
-      final end = ('endstream\\nendobj\\nstartxref\\n'
-              '${head.length + object.length + filler.length}\\n'
-              '%%EOF\\n')
+      final end = ('endstream\nendobj\nstartxref\n'
+              '${head.length + object.length + filler.length}\n'
+              '%%EOF\n')
           .codeUnits;
       final b = [...head, ...object, ...filler, ...xref, ...end];
       const trailer = '99 0 obj << /Type /XRef /Encrypt 11 0 R >>';
       final piece = encryptObjectSkeleton(b, trailer);
       expect(piece, isNotNull);
       expect(piece!.contains('/CFM /AESV4'), isTrue);
-      final e = parseEncrypt('$trailer\\n$piece');
+      final e = parseEncrypt('$trailer\n$piece');
       expect(e, isNotNull);
       expect(e!.dictResolved, isTrue);
       expect(e.cfm, 'AESV4');
@@ -215,7 +215,7 @@ void main() {
     });
 
     test('a trailer with no reference answers no object', () {
-      final b = 'startxref\\n0\\n%%EOF\\n'.codeUnits;
+      final b = 'startxref\n0\n%%EOF\n'.codeUnits;
       expect(
           encryptObjectSkeleton(b, '/Encrypt << /Filter /Standard >>'),
           isNull);
