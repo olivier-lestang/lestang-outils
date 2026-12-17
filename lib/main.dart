@@ -32,6 +32,7 @@ import 'package:lestang_outils/core/pdf_session.dart';
 import 'package:lestang_outils/core/prefs_migration.dart';
 import 'package:lestang_outils/core/prefs_union.dart';
 import 'package:lestang_outils/core/security_log.dart' show securityLog;
+import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
 import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
         spawnEditorWindow, spawnToolsWindow;
@@ -341,6 +342,9 @@ Future<void> main(List<String> args) async {
   if (!kIsWeb) {
     PaintingBinding.instance.imageCache.maximumSizeBytes =
         64 * 1024 * 1024;
+    /* lot 452: the design log reads the cap at startup */
+    designDebugLog('image cache capped at '
+        '${PaintingBinding.instance.imageCache.maximumSizeBytes} bytes');
   }
   runApp(LestangOutilsApp(pdfEditor: editorMode));
 

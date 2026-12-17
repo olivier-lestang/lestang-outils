@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/painting.dart' show PaintingBinding;
+import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient;
@@ -58,10 +59,22 @@ class _RenderedPageState extends State<RenderedPage> {
 
   String get _key => '${widget.path}|${widget.page}|${widget.scale}';
 
+  /* lot 452: the design log carries the file name only, never the
+     folder of the user */
+  String get _name => widget.path.split(RegExp(r'[\\/]')).last;
+
   void _evictProvider() {
     final p = _provider;
     _provider = null;
-    if (p != null) PaintingBinding.instance.imageCache.evict(p);
+    if (p != null) {
+      PaintingBinding.instance.imageCache.evict(p);
+      /* lot 452: the design log reads the eviction and the budget of
+         the image cache left behind */
+      final cache = PaintingBinding.instance.imageCache;
+      pdfViewLog('render evict $_name page=${widget.page} '
+          'scale=${widget.scale} cache=${cache.currentSizeBytes}/'
+          '${cache.maximumSizeBytes}B');
+    }
   }
 
   @override
@@ -84,11 +97,16 @@ class _RenderedPageState extends State<RenderedPage> {
   Future<Uint8List?> _load() {
     final hit = widget.cache.get(_key);
     if (hit != null) return Future.value(hit);
+    /* lot 452: the design log walks the render asks and their bytes */
+    pdfViewLog('render ask $_name page=${widget.page} scale=${widget.scale} '
+        'pri=${widget.pri}');
     return widget.client
         .renderJpeg(widget.path, widget.page, widget.scale,
             annotations: false, pri: widget.pri)
         .then((j) {
       if (j != null) widget.cache.put(_key, j);
+      pdfViewLog('render done $_name page=${widget.page} '
+          'scale=${widget.scale} bytes=${j?.length ?? 0}');
       return j;
     });
   }
@@ -114,6 +132,10 @@ class _RenderedPageState extends State<RenderedPage> {
         _provider = prov;
         if (old != null && !identical(old.bytes, j)) {
           PaintingBinding.instance.imageCache.evict(old);
+          /* lot 452: the bitmap of the previous zoom leaves the cache
+             at once, the design log reads it */
+          pdfViewLog('render evict-old $_name page=${widget.page} '
+              'scale=${widget.scale} bytes=${j.length}');
         }
         return Image(image: prov, fit: BoxFit.fill, gaplessPlayback: true);
       },

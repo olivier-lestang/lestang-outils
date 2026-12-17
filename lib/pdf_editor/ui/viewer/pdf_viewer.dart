@@ -50,6 +50,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'package:lestang_outils/shared/visible_page.dart';
 
@@ -265,6 +266,10 @@ class _PdfViewerState extends State<PdfViewer>
   double _wheelVv = 0;
   Ticker? _wheelTicker;
   Duration _wheelLast = Duration.zero;
+
+  /* lot 452: the ticks since the spring woke, the settle line of the
+     design log counts them */
+  int _wheelTicks = 0;
 
   @override
   void initState() {
@@ -539,6 +544,9 @@ class _PdfViewerState extends State<PdfViewer>
       if (target != widget.zoomPercent && widget.onPinchSettle != null) {
         _wheelZoomFocal = _stageLocal(e.position);
         widget.onPinchSettle!.call(target);
+        /* lot 452: the design log walks the ctrl + wheel zoom */
+        pdfViewLog('viewer wheel ctrl+zoom -> ${target.round()}% '
+            'focal=${_wheelZoomFocal}');
       }
       return;
     }
@@ -556,6 +564,8 @@ class _PdfViewerState extends State<PdfViewer>
        and chained notches jerked ) */
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (reduce) {
+      /* lot 452: the design log walks the reduced motion jump */
+      pdfViewLog('viewer wheel jump dx=$dx dy=$dy (reduced motion)');
       _wheelJump(dx, dy);
       return;
     }
@@ -576,9 +586,15 @@ class _PdfViewerState extends State<PdfViewer>
       _wheelVt = (_wheelVt + dy)
           .clamp(pos.minScrollExtent, pos.maxScrollExtent);
     }
+    /* lot 452: one line per notch, the design log reads the moving
+       target of the spring */
+    pdfViewLog('viewer wheel notch dx=$dx dy=$dy shift='
+        '${keyboard.isShiftPressed} targetH=${_wheelHt.toStringAsFixed(1)} '
+        'targetV=${_wheelVt.toStringAsFixed(1)}');
     final t = _wheelTicker ??= Ticker(_wheelTick);
     if (!t.isActive) {
       _wheelLast = Duration.zero;
+      _wheelTicks = 0;
       t.start();
     }
   }
@@ -606,6 +622,7 @@ class _PdfViewerState extends State<PdfViewer>
     final dt =
         ((elapsed - _wheelLast).inMilliseconds / 1000.0).clamp(0.0, 0.05);
     _wheelLast = elapsed;
+    _wheelTicks++;
     var settled = true;
     if (_vertical.hasClients) {
       final pos = _vertical.position;
@@ -636,6 +653,10 @@ class _PdfViewerState extends State<PdfViewer>
       _horizontal.jumpTo(p);
     }
     if (settled) {
+      /* lot 452: the design log reads the landing of the glide */
+      pdfViewLog('viewer wheel settle ticks=$_wheelTicks '
+          'v=${_vertical.hasClients ? _vertical.position.pixels.toStringAsFixed(1) : '-'} '
+          'h=${_horizontal.hasClients ? _horizontal.position.pixels.toStringAsFixed(1) : '-'}');
       if (_vertical.hasClients) {
         final pos = _vertical.position;
         _vertical.jumpTo(
@@ -668,6 +689,12 @@ class _PdfViewerState extends State<PdfViewer>
   @override
   void didUpdateWidget(PdfViewer old) {
     super.didUpdateWidget(old);
+    /* lot 452: the design log walks every zoom change ( the slider,
+       the field, the ctrl + wheel and the pinch all land here ) */
+    if (old.zoomPercent != widget.zoomPercent) {
+      pdfViewLog('viewer zoom ${old.zoomPercent.round()}% -> '
+          '${widget.zoomPercent.round()}% layout=${widget.layout}');
+    }
     /* lot 426: a change of the page that came from HERE never moves
        the spread ( the scroll of the stage just told the window
        which page it shows ); a change of the caller does, and the
