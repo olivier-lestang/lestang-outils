@@ -58,7 +58,11 @@ void main() {
     expect(openRefusalTitleKey('password'), 'pdf-open-refused');
     /* lot 414: a certificate lock says its own name, never the sharing
        violation of another program */
-    expect(openRefusalTitleKey('certificate'), 'pdf-open-refused');
+    expect(openRefusalTitleKey('certificate'), 'pdf-open-refused');    /* lot 462: a worker that did not answer names the engine, the
+       file keeps its own words for its own faults */
+    expect(openRefusalTitleKey('timeout'), 'pdf-open-slow');
+    expect(openRefusalTitleKey('dead'), 'pdf-open-slow');
+
     expect(openRefusalMessageKey('certificate'), 'pdf-crypt-pubsec');
     expect(openRefusalMessageKey('locked'), isNull);
     expect(openRefusalMessageKey('password'), isNull);
