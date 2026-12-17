@@ -2068,7 +2068,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       return (
         sigStatus:
             sigStatusOf(rawSigs, src.length, [for (final i in infos) i.valid]),
-        docMdp: level,
+        docMdp: level?.p ?? 0,
       );
     } catch (_) {
       return (sigStatus: 'none', docMdp: 0);
