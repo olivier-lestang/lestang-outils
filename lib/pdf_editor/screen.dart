@@ -60,9 +60,12 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show PageOcrWord, ocrEndKey, ocrKeepConfident, ocrPagesToWalk,
     ocrPageText, ocrWalkEnd, ocrWordToPage;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
-    show readPageOrigins, readPageRotations, readSignaturesRaw,
+    show readDocMdp, readPageOrigins, readPageRotations, readSignaturesRaw,
         saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
 
+import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart'
+    show EditorPermissions, editorPermissionsOf, permissionRefusalKeyOf,
+        saveRefusalKeyOf;
 import 'package:lestang_outils/pdf_editor/model/signature_status.dart'
     show needsIncrementalSave, sigStatusOf;
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
@@ -170,9 +173,22 @@ class _EditorDoc {
   /// decrypted sandbox copy breaks the ByteRange.
   String sigStatus = 'none';
 
-  /// Lot 371: true when the file is locked by a certificate (
-  /// Adobe.PubSec / PPKLite ): the crypt report answers it.
+  /// Lot 472: true when the file carries a certification signature
+  /// ( /Perms /DocMDP ). The lot 471 removed the confusion of the
+  /// lot 371: a certificate ENCRYPTION ( Adobe.PubSec / PPKLite ) is
+  /// a lock, not a certification, and only the statement of the
+  /// signature forces the incremental save.
   bool certified = false;
+
+  /// Lot 472: the level of the certification signature ( 0 none,
+  /// 1 no change, 2 the forms and the signatures, 3 the annotations
+  /// too ), ISO 32000-2, 12.8.2.2.
+  int docMdp = 0;
+
+  /// Lot 472: what the document lets the editor do: the /P of its
+  /// /Encrypt ( lifted by the owner password ) and the certification
+  /// that no password lifts. The ribbon and the save read it.
+  EditorPermissions perm = const EditorPermissions.free();
 
   /// Lot 354: the original refuses its write today ( a lock, an
   /// attribute, a permission ), the status bar answers its read
@@ -866,10 +882,19 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       /* lot 371: the signature facts of the open document, read on
          the original bytes; a certified file answers its crypt
          report */
-      doc.sigStatus = await _sigFactsOf(client, path);
-      final cryptReport = wdoc.crypt;
-      doc.certified =
-          cryptReport != null && cryptReport['certificateLocked'] == true;
+      final facts = await _sigFactsOf(client, path);
+      doc.sigStatus = facts.sigStatus;
+      doc.docMdp = facts.docMdp;
+      doc.certified = facts.docMdp != 0;
+      doc.perm = editorPermissionsOf(crypt: doc.crypt, docMdp: facts.docMdp);
+      /* lot 471: a certificate ENCRYPTION is not a certification. The
+         lock badge already names the scheme ( pdf-crypt-pubsec ), and
+         the certified badge is the statement of a /Perms /DocMDP
+         signature ( lot 472 ): an encrypted file that carries none is
+         not certified. The two words answered the one flag, so every
+         file locked by a certificate claimed a certification it never
+         had ( ISO 32000-2, 12.8.2.2: the certification is a signature,
+         the encryption is a lock ). */
       /* lot 332: the state of the open lands as the base of the
          unified history, every op the marks store lands pushes
          its step after itself */
@@ -993,10 +1018,14 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           author: _author);
       /* lot 371: the reloaded document reads its signature facts
          again on the original bytes */
-      fresh.sigStatus = await _sigFactsOf(client, d.path);
-      final cryptReport = wdoc.crypt;
-      fresh.certified =
-          cryptReport != null && cryptReport['certificateLocked'] == true;
+      final facts = await _sigFactsOf(client, d.path);
+      fresh.sigStatus = facts.sigStatus;
+      fresh.docMdp = facts.docMdp;
+      fresh.certified = facts.docMdp != 0;
+      fresh.perm =
+          editorPermissionsOf(crypt: fresh.crypt, docMdp: facts.docMdp);
+      /* lot 471: the reload answered the same confusion as the open, see
+         the certified field of _EditorDoc */
       fresh.currentPage =
           d.currentPage.clamp(1, wdoc.pageCount);
       fresh.marks.onOp = () =>
@@ -1235,6 +1264,24 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   @override
   void runCommand(String command) {
     pdfViewLog('runCommand $command');
+    pdfViewLog('runCommand $command');
+    /* lot 472: the /P of the /Encrypt and the certification of the
+       document refuse HERE, before any state changes: the button
+       stays visible but answers its reason, the way the readers of
+       reference refuse the command instead of losing the work at
+       the save */
+    final perms = _doc?.perm ?? const EditorPermissions.free();
+    final blocked = permissionRefusalKeyOf(perms, command);
+    if (blocked != null) {
+      pdfViewLog('runCommand refused by the permissions ( '
+          '${perms.docMdp} ): $command');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${widget.translator('pdf-crypt-perms-title')}'
+                ' : ${widget.translator(blocked)}')));
+      }
+      return;
+    }
     switch (command) {
       case 'b_hand':
         /* lot 450: the hand button arms the hand tool, the drag
@@ -1541,6 +1588,21 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   Future<void> save() async {
     final d = _doc;
     if (d == null || _busy) return;
+    /* lot 472: a document the /P of its /Encrypt or the /Perms of
+       its certification locks does not write: the reason answers
+       before a single byte is built */
+    final why = saveRefusalKeyOf(d.perm,
+        content: d.modified, marks: d.marks.count != d.savedMarks);
+    if (why != null) {
+      pdfViewLog('save refused by the permissions ( ${d.perm.docMdp} )'
+          ': ${d.path}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${widget.translator('pdf-crypt-perms-title')}'
+                ' : ${widget.translator(why)}')));
+      }
+      return;
+    }
     /* lot 355: the protected files answer an honest no, the
        complete rewrite cannot recalculate the encryption */
     if (d.isProtected) {
@@ -1993,16 +2055,23 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   /// bytes ( the raw /ByteRange seats of the skeleton ) crossed with
   /// the cryptographic verdicts of the worker. The decrypted sandbox
   /// copy would break the ByteRange of an encrypted signed file.
-  Future<String> _sigFactsOf(PdfRenderClient? client, String path) async {
-    if (client == null) return 'none';
+  Future<({String sigStatus, int docMdp})> _sigFactsOf(
+      PdfRenderClient? client, String path) async {
+    if (client == null) return (sigStatus: 'none', docMdp: 0);
     try {
       final src = await File(path).readAsBytes();
       final rawSigs = readSignaturesRaw(src);
+      /* lot 472: the same bytes answer the certification signature
+         ( /Perms /DocMDP ) the gates of the session read */
+      final level = readDocMdp(src);
       final infos = await client.signatures(path);
-      return sigStatusOf(
-          rawSigs, src.length, [for (final i in infos) i.valid]);
+      return (
+        sigStatus:
+            sigStatusOf(rawSigs, src.length, [for (final i in infos) i.valid]),
+        docMdp: level,
+      );
     } catch (_) {
-      return 'none';
+      return (sigStatus: 'none', docMdp: 0);
     }
   }
 
@@ -2068,6 +2137,21 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   Future<void> exportAnnotated() async {
     final d = _doc;
     if (d == null || _busy) return;
+    /* lot 472: a document the /P of its /Encrypt or the /Perms of
+       its certification locks does not write: the reason answers
+       before a single byte is built */
+    final why = saveRefusalKeyOf(d.perm,
+        content: d.modified, marks: d.marks.count != d.savedMarks);
+    if (why != null) {
+      pdfViewLog('save refused by the permissions ( ${d.perm.docMdp} )'
+          ': ${d.path}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${widget.translator('pdf-crypt-perms-title')}'
+                ' : ${widget.translator(why)}')));
+      }
+      return;
+    }
     /* lot 355: the protected files answer an honest no, the
        complete rewrite cannot recalculate the encryption */
     if (d.isProtected) {
@@ -3209,6 +3293,10 @@ String openRefusalTitleKey(String refusal) {
        of the box says so and the cause rides under it ( the certificate
        scheme of the crypt panel, one key of the seventeen glossaries ) */
     case 'certificate':
+    /* lot 471: the scheme of the standard handler the core does not
+       implement is a refusal of OURS, and the cause under the statement
+       is the name of the scheme, never a password the box would ask */
+    case 'unsupported':
       return 'pdf-open-refused';
     default:
       return 'pdf-open-refused';
@@ -3221,8 +3309,13 @@ String openRefusalTitleKey(String refusal) {
    reader needs the private key of its recipient, which no password
    dialog ever asks. Null for every other reason, the box keeps its
    single statement ( lot 384 ). */
-String? openRefusalMessageKey(String refusal) =>
-    refusal == 'certificate' ? 'pdf-crypt-pubsec' : null;
+String? openRefusalMessageKey(String refusal) => switch (refusal) {
+      'certificate' => 'pdf-crypt-pubsec',
+      /* lot 471: /V 4 /CFM /None, /V 3, an unmapped crypt filter: the
+         box names the scheme it cannot read instead of asking a word */
+      'unsupported' => 'pdf-crypt-unknown',
+      _ => null,
+    };
 
 /* lot 355: the polite cadence of the probe of a read only
    document: ten seconds on the local disk, sixty on a network
