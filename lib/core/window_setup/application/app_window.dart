@@ -8,11 +8,23 @@
    band loses every visible square walks back to the nearest edge
    of a work area, so a monitor unplugged without warning never
    buries the app in the void.
+   Lot 466: the boot never wakes a window maximized ( the flag of
+   the last session keeps walking into the store, the plain shape
+   the user left answers alone, nobody ever asked the app to open
+   full screen ), and the reveal waits for the first painted frame:
+   the runner keeps the window hidden ( lot 346 ), the old show()
+   of the ready callback revealed the native window before the
+   engine painted anything, the user read the black of the empty
+   surface then the white of the first light frame ( the flash of
+   the boot, the rectangle Olivier reported ), the reveal now walks
+   behind the post-frame callback and a guard timer keeps a silent
+   engine from hiding the app forever.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:ui' show Offset, PlatformDispatcher, Rect, Size;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:screen_retriever/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
@@ -130,34 +142,44 @@ Future<void> prepareAppWindow({required String title}) async {
         /* the move stays silent: the centered place answers */
       }
     }
-    await windowManager.show();
-    if (r != null && r.maximized) {
-      try {
-        await windowManager.maximize();
-      } catch (_) {
-        /* the platform answers plain: the window still shows */
-      }
+    /* lot 466: the reveal walks behind the first painted frame. The
+       window stays hidden ( lot 346 ) while the engine paints, the
+       post-frame callback answers the first frame with a short breath
+       ( the rasterizer walks one more frame behind a still hidden
+       window ), then the native surface shows a window that already
+       reads the app: no black rectangle, no white flash. The guard
+       timer answers an engine that never paints ( a silent machine
+       still opens the window, two seconds late at worst ). */
+    var revealed = false;
+    Future<void> reveal() async {
+      if (revealed) return;
+      revealed = true;
+      await windowManager.show();
+      _WindowGuard.start();
+      /* lot 396: the truth of the show, one second later. The window
+         manager answers its own size and place, the engine answers
+         the surface it truly paints: the two numbers name the frame
+         of the platform, and a window that comes back smaller than
+         the one the user left reads here. Debug runs alone. */
+      unawaited(Future<void>.delayed(const Duration(seconds: 1), () async {
+        try {
+          final got = await windowManager.getSize();
+          final where = await windowManager.getPosition();
+          final views = PlatformDispatcher.instance.views;
+          final surface = views.isEmpty ? null : views.first.physicalSize;
+          final ratio = views.isEmpty ? 0.0 : views.first.devicePixelRatio;
+          designDebugLog('window frame: asked ${asked.width}x${asked.height}, '
+              'manager ${got.width}x${got.height} at ${where.dx},${where.dy}, '
+              'surface ${surface?.width}x${surface?.height} at $ratio');
+        } catch (_) {
+          /* the probe never breaks the boot */
+        }
+      }));
     }
-    /* lot 396: the truth of the show, one second later. The window
-       manager answers its own size and place, the engine answers
-       the surface it truly paints: the two numbers name the frame
-       of the platform, and a window that comes back smaller than
-       the one the user left reads here. Debug runs alone. */
-    unawaited(Future<void>.delayed(const Duration(seconds: 1), () async {
-      try {
-        final got = await windowManager.getSize();
-        final where = await windowManager.getPosition();
-        final views = PlatformDispatcher.instance.views;
-        final surface = views.isEmpty ? null : views.first.physicalSize;
-        final ratio = views.isEmpty ? 0.0 : views.first.devicePixelRatio;
-        designDebugLog('window frame: asked ${asked.width}x${asked.height}, '
-            'manager ${got.width}x${got.height} at ${where.dx},${where.dy}, '
-            'surface ${surface?.width}x${surface?.height} at $ratio');
-      } catch (_) {
-        /* the probe never breaks the boot */
-      }
-    }));
-    _WindowGuard.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) =>
+        unawaited(Future<void>.delayed(
+            const Duration(milliseconds: 50), reveal)));
+    Timer(const Duration(seconds: 2), () => unawaited(reveal()));
   });
 }
 
