@@ -19,7 +19,7 @@
 
 import 'package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart';
 
-/// The l10n keys of the nine /P permissions, in the order of
+/// The l10n keys of the eight /P permissions, in the order of
 /// [kPermissionBits] ( the panel and the gates share them ).
 const List<String> kPermissionKeys = [
   'pdf-crypt-p-print',
@@ -198,7 +198,7 @@ String? saveRefusalKeyOf(EditorPermissions p,
   return null;
 }
 
-/// The permissions of one slightly open document: the /P bits of the
+/// The permissions of one open document: the /P bits of the
 /// crypt report ( the EFFECTIVE /P, the /Perms proof when it decodes,
 /// lot 367 ), the owner password that lifts them, and the level of
 /// the certification signature.
@@ -241,19 +241,21 @@ EditorPermissions editorPermissionsOf({
   }
   /* the certification is a signature, not a password: it keeps its
      word whatever opened the file ( ISO 32000-2, 12.8.2.2 ) */
-  switch (docMdp) {
-    case 1:
-      canModify = false;
-      canAnnotate = false;
-      canFillForms = false;
-      canAssemble = false;
-    case 2:
-      canModify = false;
-      canAnnotate = false;
-      canAssemble = false;
-    case 3:
-      canModify = false;
-      canAssemble = false;
+  if (docMdp == 1) {
+    /* P 1: no change at all, not even a field or an annotation */
+    canModify = false;
+    canAnnotate = false;
+    canFillForms = false;
+    canAssemble = false;
+  } else if (docMdp == 2) {
+    /* P 2: the fields, the page templates and the signatures */
+    canModify = false;
+    canAnnotate = false;
+    canAssemble = false;
+  } else if (docMdp == 3) {
+    /* P 3: the annotations come back, the contents do not */
+    canModify = false;
+    canAssemble = false;
   }
   return EditorPermissions(
     canPrint: canPrint,
