@@ -5,15 +5,12 @@
    element of the words survives the letters ), and the digits of
    the status field sit on the middle of their frame through the
    bare line box of their style.
-   Lot 456: the framed boxes walk the search bar of the conjugations (
-   ui/shared/search_bar.dart ): no strut, no measured shift, no
-   forced height, the natural line of the font carries the words
-   and the invite on one baseline.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
+import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
@@ -28,25 +25,21 @@ void main() {
             body: Center(
                 child: SizedBox(
                     width: 600,
-                    child: SearchBarTemplate(
+                    child: EditorSearchField(
                       controller: ctl,
                       hint: 'Rechercher dans les commentaires',
                       fill: Colors.white,
                       border: Colors.grey,
                       ink: Colors.black,
-                      muted: Colors.grey,
-                      height: 24,
-                      fontSize: 10.5,
-                      radius: 7,
-                      padH: 8,
-                      iconSize: 11))))));
+                      muted: Colors.grey))))));
     /* lot 441: the invite rides inside the field, no overlay parts
-       the words from it; lot 456: the bar of the conjugations
-       rides the natural line of its font, no strut, no forced
-       height, no lift */
+       the words from it; lot 455: the strut of the lot 439 rides
+       again, the words of the machine of Olivier read low without
+       it, the invite shares the same forced box */
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.strutStyle, isNull);
-    expect(field.style?.height, isNull);
+    expect(field.strutStyle, isNotNull);
+    expect(field.strutStyle!.forceStrutHeight, isTrue);
+    expect(field.style?.height, kInkCenteredHeight);
     expect(field.decoration?.hintText, 'Rechercher dans les commentaires');
     /* the invite and the words share the very baseline of the field:
        the InputDecorator of the framework sits them together, and the
@@ -58,7 +51,7 @@ void main() {
     expect((hint.top - seat.top).abs(), lessThan(0.5));
     expect((hint.height - seat.height).abs(), lessThan(0.5));
     /* the line box of the words centres in the frame */
-    final frame = tester.getRect(find.byType(SearchBarTemplate));
+    final frame = tester.getRect(find.byType(EditorSearchField));
     expect((seat.center.dy - frame.center.dy).abs(), lessThan(0.5));
     /* the first letters walk the invite out, the words keep their
        element and sit where the invite sat */
@@ -90,8 +83,9 @@ void main() {
     expect((words.center.dx - field.center.dx).abs(), lessThan(0.5));
     expect((words.center.dy - field.center.dy).abs(), lessThan(0.5));
     final tf = tester.widget<TextField>(find.byType(TextField));
-    /* lot 456: the digits ride the natural line of the bar too */
-    expect(tf.strutStyle, isNull);
-    expect(tf.style?.height, isNull);
+    /* lot 455: the digits ride the forced strut of the 439 too */
+    expect(tf.strutStyle, isNotNull);
+    expect(tf.strutStyle!.forceStrutHeight, isTrue);
+    expect(tf.style?.height, kInkCenteredHeight);
   });
 }

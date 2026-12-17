@@ -92,15 +92,14 @@ void main() {
   });
 
   test('the spring glides through the short frames of the desktop', () {
-    /* lot 456: one notch of 60 px answered in ~5 ms frames ( the
-       Windows desktop walks its ticker at that rate ): the
-       flywheel pours its impulse once, every step is tiny, the
-       travel monotonic, the exact decay never overshoots */
+    /* one notch of 60 px answered in ~5 ms frames ( the Windows
+       desktop walks its ticker at that rate ): every step is
+       tiny, the travel monotonic, the guard never snaps */
     var pos = 0.0;
-    var vel = 60.0 / kWheelGlideTau;
+    var vel = 0.0;
     const target = 60.0;
     for (var i = 0; i < 300; i++) {
-      final s = wheelGlideStep(pos, vel, 1 / 200);
+      final s = wheelSpringStep(pos, vel, target, 1 / 200);
       pos = s.pos;
       vel = s.vel;
       expect(pos, lessThanOrEqualTo(target + 1e-9));
@@ -129,14 +128,12 @@ void main() {
     expect(viewer.contains('kWheelSettlePx = 0.5'), isTrue);
     expect(viewer.contains('kWheelSettleVel = 8.0'), isTrue);
 
-    /* lot 456: the measured ink of the box walked out, the boxes
-       ride the search bar of the conjugations now */
-    expect(File('lib/shared/box_field.dart').existsSync(), isFalse,
-        reason: 'the old framed box still sits in the tree');
-    expect(File('lib/shared/ink_center.dart').existsSync(), isFalse,
-        reason: 'the ink probe still sits in the tree');
-    final bar = src('lib/pdf_editor/ui/shared/search_bar.dart');
-    expect(bar.contains('class SearchBarTemplate'), isTrue);
+    /* the box lifts the ink the real font of the machine left
+       low, scaled with the text scaler */
+    final box = src('lib/shared/box_field.dart');
+    expect(box.contains('inkCenterShift'), isTrue);
+    expect(box.contains('Transform.translate'), isTrue);
+    expect(box.contains('textScalerOf'), isTrue);
 
     /* the CI answers the branch of the lot */
     final ci = src('.github/workflows/ci.yml');

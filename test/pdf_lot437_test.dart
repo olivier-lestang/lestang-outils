@@ -2,7 +2,7 @@
    Olivier asked for on the screenshots of Acrobat: the ONE badge of
    the app ( shared/ink_badge.dart: semibold 600, a 1 px frame in the
    tone of the family, the words centred on both axes, the compact M
-   of a document tab ) and the ONE search field ( shared/search_bar.dart,
+   of a document tab ) and the ONE search field ( shared/search_field.dart:
    the invite and the words on one line, the caret of the empty active
    box, the frame colour of the comments box ), the digits of the
    status bar centred on both axes by construction, the reply flow of
@@ -21,7 +21,7 @@ import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/comment_thread_view.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/comments_panel.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
-import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
@@ -126,7 +126,7 @@ void main() {
     await tester.pumpWidget(_host(Center(
       child: SizedBox(
         width: 600,
-        child: SearchBarTemplate(
+        child: EditorSearchField(
           controller: ctl,
           focusNode: focus,
           hint: 'Rechercher dans les commentaires',
@@ -134,21 +134,14 @@ void main() {
           border: border,
           ink: Colors.black,
           muted: Colors.grey,
-          height: 24,
-          width: double.infinity,
-          radius: 7,
-          padH: 8,
-          fontSize: 10.5,
-          icon: Icons.search,
-          iconSize: 11,
-          onTap: () => frameTaps++,
+          onFrameTap: () => frameTaps++,
         ),
       ),
     )));
     /* the frame wears the colour the caller passes */
     final frame = tester
         .widgetList<Container>(find.descendant(
-            of: find.byType(SearchBarTemplate),
+            of: find.byType(EditorSearchField),
             matching: find.byType(Container)))
         .firstWhere((c) =>
             c.decoration is BoxDecoration &&
@@ -163,17 +156,21 @@ void main() {
     expect((hint.top - words.top).abs(), lessThan(0.5));
     expect((hint.height - words.height).abs(), lessThan(0.5));
     final field = tester.widget<TextField>(find.byType(TextField));
-    /* lot 456: the bar of the conjugations rides its natural
-       line: no strut, no forced height, no explicit caret ( the
-       words of the machine of Olivier read centred there since
-       the first day ) */
-    expect(field.strutStyle, isNull);
-    expect(field.style?.height, isNull);
-    expect(field.cursorHeight, isNull);
+    /* lot 455: the strut of the lot 439 rides again ( the words of
+       the machine of Olivier read low without it ), every line
+       sits on the same forced box */
+    expect(field.strutStyle, isNotNull);
+    expect(field.strutStyle!.forceStrutHeight, isTrue);
+    expect(field.strutStyle!.height, kInkCenteredHeight);
+    /* lot 438: the line box of the words reads the ink-centred
+       height of the charter */
+    expect(field.style?.height, closeTo(kInkCenteredHeight, 0.001));
+    expect(field.cursorHeight, kSearchCaretDefault);
+    expect(field.cursorHeight, greaterThan(0));
     /* a tap on the frame wakes the field: the caret blinks in an
        empty box */
     await tester.tapAt(
-        tester.getTopLeft(find.byType(SearchBarTemplate)) +
+        tester.getTopLeft(find.byType(EditorSearchField)) +
             const Offset(3, 12));
     await tester.pump();
     expect(frameTaps, 1);
@@ -218,11 +215,13 @@ void main() {
     final hint = tester.getRect(find.text('Rechercher dans le document'));
     expect((hint.top - words.top).abs(), lessThan(0.5));
     expect((hint.height - words.height).abs(), lessThan(0.5));
+    /* the caret of the empty active box reads its own height */
     final field = tester.widget<TextField>(find.byType(TextField));
-    /* lot 456: the title search rides the bar of the conjugations
-       too: no explicit caret, no strut, the natural line */
-    expect(field.cursorHeight, isNull);
-    expect(field.strutStyle, isNull);
+    expect(field.cursorHeight, kTitleSearchCaret);
+    /* lot 455: the strut of the 439 rides the title search too, the
+       words of the machine of Olivier read low without it */
+    expect(field.strutStyle, isNotNull);
+    expect(field.strutStyle!.forceStrutHeight, isTrue);
     /* a tap on the frame wakes the search and the field itself */
     await tester.tapAt(
         tester.getTopLeft(find.byType(TitleSearchBox)) + const Offset(3, 12));
@@ -253,9 +252,10 @@ void main() {
     expect((words.center.dx - field.center.dx).abs(), lessThan(0.5));
     expect((words.center.dy - field.center.dy).abs(), lessThan(0.5));
     final tf = tester.widget<TextField>(find.byType(TextField));
-    /* lot 456: the digits ride the natural line of the bar too */
-    expect(tf.strutStyle, isNull);
-    expect(tf.style?.height, isNull);
+    /* lot 455: the digits ride the forced strut of the 439 too */
+    expect(tf.strutStyle, isNotNull);
+    expect(tf.strutStyle!.forceStrutHeight, isTrue);
+    expect(tf.style?.height, kInkCenteredHeight);
   });
 
   /* ------------------------------------------- the comments panel */
@@ -288,7 +288,7 @@ void main() {
     /* the search box of the panel IS the shared field, with the frame
        colour of the comments */
     final search =
-        tester.widget<SearchBarTemplate>(find.byType(SearchBarTemplate));
+        tester.widget<EditorSearchField>(find.byType(EditorSearchField));
     expect(search.border, threadButtonBorder(false, p));
     expect(search.hint, 'Rechercher dans les commentaires');
     /* the labels of the three filters sit on the middle of their
