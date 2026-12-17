@@ -790,6 +790,61 @@ void ghashBlock(uint8_t y[16], const uint8_t h[16], const uint8_t blk[16]) {
   memcpy(y, z, 16);
 }
 
+/* lot 448: the GHASH above walks 128 bits per block, one branch and
+   sixteen xors for each. The profile of the lot 447 measured 12.7 Mo/s of
+   GHASH alone on the Linux runner ( 2.4 on Windows ) and 94 % of an
+   AES-GCM stream, the counter loop paying the rest. The multiplication is
+   LINEAR in the bits of x, so the table below holds the contribution of
+   each nibble at each of the 32 four bit steps: one block becomes 32
+   lookups and 32 xors of 16 bytes, no branch, no loop of 128.
+   The bitwise routine stays the DEFINITION of the first step, its
+   sixteen rows are minted by it, so the table can never disagree with the
+   routine the smoke vectors pin; a step beyond the first is four of the
+   same shifts with the same reduction. The block is exact, not
+   approximate: every input bit contributes its row and nothing else. */
+void ghashShift1(uint8_t v[16]) {
+  const bool lsb = (v[15] & 1) != 0;
+  for (int k = 15; k > 0; k--)
+    v[k] = (uint8_t)((v[k] >> 1) | ((v[k - 1] & 1) << 7));
+  v[0] = (uint8_t)(v[0] >> 1);
+  if (lsb) v[0] ^= 0xE1;
+}
+
+struct GhashTable {
+  uint8_t row[32][16][16]; /* [step][nibble][byte] */
+};
+
+void buildGhashTable(GhashTable &t, const uint8_t h[16]) {
+  for (int v = 0; v < 16; v++) {
+    uint8_t zero[16];
+    uint8_t blk[16];
+    memset(zero, 0, sizeof zero);
+    memset(blk, 0, sizeof blk);
+    blk[0] = (uint8_t)(v << 4);
+    ghashBlock(zero, h, blk);
+    memcpy(t.row[0][v], zero, 16);
+  }
+  for (int p = 1; p < 32; p++)
+    for (int v = 0; v < 16; v++) {
+      memcpy(t.row[p][v], t.row[p - 1][v], 16);
+      for (int s = 0; s < 4; s++) ghashShift1(t.row[p][v]);
+    }
+}
+
+void ghashBlockFast(const GhashTable &t, uint8_t y[16],
+                    const uint8_t blk[16]) {
+  uint8_t z[16];
+  memset(z, 0, sizeof z);
+  for (int p = 0; p < 32; p++) {
+    const uint8_t b = (uint8_t)(y[p >> 1] ^ blk[p >> 1]);
+    const unsigned nib =
+        (p & 1) != 0 ? (unsigned)(b & 15u) : (unsigned)(b >> 4);
+    const uint8_t *row = t.row[p][nib];
+    for (int k = 0; k < 16; k++) z[k] ^= row[k];
+  }
+  memcpy(y, z, 16);
+}
+
 /* 1 = the tag matches and [out] carries the plaintext, 0 = the tag
    refuses ( a wrong key, a truncated or tampered stream ).
    lot 389: the limits of this decryptor, documented instead of guessed.
@@ -815,18 +870,22 @@ int aesGcmDecrypt(const AesKey &ak, const uint8_t iv[12], const uint8_t *in,
   size_t full = n & ~(size_t)15;
   memset(zero, 0, 16);
   aesEncryptBlock(ak, zero, h);
+  /* lot 448: the table of the four bit steps, built once per call
+     ( the sixteen rows of the first step come from ghashBlock ) */
+  GhashTable gt;
+  buildGhashTable(gt, h);
   memcpy(j0, iv, 12);
   j0[12] = 0;
   j0[13] = 0;
   j0[14] = 0;
   j0[15] = 1;
   memset(y, 0, 16);
-  for (size_t i = 0; i < full; i += 16) ghashBlock(y, h, in + i);
+  for (size_t i = 0; i < full; i += 16) ghashBlockFast(gt, y, in + i);
   if (n > full) {
     uint8_t tail[16];
     memset(tail, 0, 16);
     memcpy(tail, in + full, n - full);
-    ghashBlock(y, h, tail);
+    ghashBlockFast(gt, y, tail);
     pdfcZero(tail, sizeof tail);
   }
   {
@@ -834,7 +893,7 @@ int aesGcmDecrypt(const AesKey &ak, const uint8_t iv[12], const uint8_t *in,
     uint8_t lens[16];
     memset(lens, 0, 16);
     storeBE64(lens + 8, (uint64_t)n * 8);
-    ghashBlock(y, h, lens);
+    ghashBlockFast(gt, y, lens);
     pdfcZero(lens, sizeof lens);
   }
   aesEncryptBlock(ak, j0, mask);
@@ -844,6 +903,7 @@ int aesGcmDecrypt(const AesKey &ak, const uint8_t iv[12], const uint8_t *in,
   pdfcZero(y, sizeof y);
   pdfcZero(h, sizeof h);
   pdfcZero(j0, sizeof j0);
+  pdfcZero(&gt, sizeof gt);
   if (!ok) return 0;
   {
     uint8_t ctr[16];
