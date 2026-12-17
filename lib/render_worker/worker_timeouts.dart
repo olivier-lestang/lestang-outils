@@ -18,9 +18,16 @@ const Duration kRequestTimeoutDefault = Duration(seconds: 70);
 /// whole-file pass walks big buffers, seventy seconds is the floor.
 const Duration kCryptOpenTimeoutBase = Duration(seconds: 70);
 
-/// One extra second per this many bytes of the document ( lot 370 ):
-/// ten megabytes buy one second.
-const int kCryptOpenBytesPerSecond = 10 * 1024 * 1024;
+/// One extra second per this many bytes of the document ( lot 464 ):
+/// one megabyte buys one second. The lot 370 wrote ten, the speed of an
+/// optimised build of a small pass; the clear of a 173 MB AES-GCM
+/// document ran past 85 s in a debug build on 17/12 ( the harness of the
+/// lot 449 measures 14,4 MB/s in an optimised build, and a debug build
+/// with the checked iterators of MSVC walks several times slower ), so the
+/// old ceiling killed the worker while it was clearing the very document
+/// it was about to open. A ceiling never delays a fast pass: it only stops
+/// calling a slow one broken.
+const int kCryptOpenBytesPerSecond = 1 * 1024 * 1024;
 
 /// The cap of the open/crypt timeout ( lot 370 ): ten minutes, a bigger
 /// document is a broken document, not a slow one.
