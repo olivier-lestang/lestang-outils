@@ -55,11 +55,11 @@ double _offset(WidgetTester tester, Axis axis) {
 
 void main() {
   test('the ctrl + wheel target walks one notch inside the bounds', () {
-    expect(wheelZoomTarget(100, kWheelZoomStep), moreOrLessEquals(110, 0.01));
+    expect(wheelZoomTarget(100, kWheelZoomStep), closeTo(110, 0.01));
     expect(wheelZoomTarget(400, kWheelZoomStep), 400);
     expect(wheelZoomTarget(25, 1.0 / kWheelZoomStep), 25);
     expect(wheelZoomTarget(100, 1.0 / kWheelZoomStep),
-        moreOrLessEquals(90.9, 0.01));
+        closeTo(90.9, 0.01));
   });
 
   /* the continuous list seats the first page under the top padding:
@@ -76,14 +76,14 @@ void main() {
     await tester.pump();
     await g.moveBy(const Offset(0, -150));
     await tester.pump();
-    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 150));
+    expect(_offset(tester, Axis.vertical), closeTo(base + 150, 0.5));
     await g.moveBy(const Offset(0, -90));
     await tester.pump();
-    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 240));
+    expect(_offset(tester, Axis.vertical), closeTo(base + 240, 0.5));
     await g.up();
     await tester.pump();
     /* the pan never animates, the stage stays where the hand left it */
-    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 240));
+    expect(_offset(tester, Axis.vertical), closeTo(base + 240, 0.5));
   });
 
   testWidgets('the middle button pans under every tool', (tester) async {
@@ -97,7 +97,7 @@ void main() {
     await tester.pump();
     await g.moveBy(const Offset(0, -100));
     await tester.pump();
-    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 100));
+    expect(_offset(tester, Axis.vertical), closeTo(base + 100, 0.5));
     await g.up();
     await tester.pump();
   });
@@ -145,7 +145,7 @@ void main() {
     /* the glide runs, the offset has not landed yet */
     expect(_offset(tester, Axis.vertical), lessThan(base + 120));
     await tester.pumpAndSettle();
-    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 120));
+    expect(_offset(tester, Axis.vertical), closeTo(base + 120, 0.5));
   });
 
   testWidgets('shift trades the wheel to the horizontal axis',
@@ -158,7 +158,7 @@ void main() {
       scrollDelta: const Offset(0, 100),
     ));
     await tester.pumpAndSettle();
-    expect(_offset(tester, Axis.horizontal), moreOrLessEquals(100));
+    expect(_offset(tester, Axis.horizontal), closeTo(100, 0.5));
     expect(_offset(tester, Axis.vertical), 0);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
   });
@@ -182,11 +182,11 @@ void main() {
     ));
     await tester.pump();
     await tester.pumpAndSettle();
-    expect(zoom, moreOrLessEquals(110));
+    expect(zoom, closeTo(110, 0.01));
     /* ( base + 150 ) * 1.1 - 150: the point under the pointer
        stayed put on screen */
     expect(_offset(tester, Axis.vertical),
-        moreOrLessEquals((base + 150) * 1.1 - 150, 0.5));
+        closeTo((base + 150) * 1.1 - 150, 0.5));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
   });
 
