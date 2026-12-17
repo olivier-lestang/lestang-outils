@@ -526,6 +526,7 @@ const Map<String, String> l10nGenFi = {
     'pdf-open-locked': 'Tiedosto on auki toisessa ohjelmassa.',
     'pdf-open-denied': 'Pääsy tiedostoon evätty.',
     'pdf-open-unreachable': 'Tiedosto on tavoittamaton verkkolevyllä.',
+    'pdf-open-slow': 'Renderöintimoottori ei vastannut.',
     'pdf-sb-readonly': 'Vain luku',
     'pdf-sb-freed': 'Muokkaus käytettävissä',
     'pdf-toast-server-back': 'on taas käytettävissä palvelimella.',

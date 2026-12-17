@@ -526,6 +526,7 @@ const Map<String, String> l10nGenJa = {
     'pdf-open-locked': 'ファイルは別のプログラムで開かれています。',
     'pdf-open-denied': 'ファイルへのアクセスが拒否されました。',
     'pdf-open-unreachable': 'ネットワークディスク上のファイルに到達できません。',
+    'pdf-open-slow': 'レンダリングエンジンが応答しませんでした。',
     'pdf-sb-readonly': '読み取り専用',
     'pdf-sb-freed': '編集できます',
     'pdf-toast-server-back': 'サーバー上のファイルに再びアクセスできます。',
