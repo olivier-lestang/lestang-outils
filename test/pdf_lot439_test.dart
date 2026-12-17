@@ -14,29 +14,16 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/core/style.dart';
-import 'package:lestang_outils/pdf_editor/ui/shared/search_field.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
-import 'package:lestang_outils/shared/ink_center.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the shift of the ink: whole logical pixels, a sane bound, the '
-      'probe of the empty field', () {
-    final style = ts(kFsCaption).copyWith(height: kInkCenteredHeight);
-    const strut = StrutStyle(
-      fontSize: kFsCaption,
-      height: kInkCenteredHeight,
-      forceStrutHeight: true,
-    );
-    final s = inkCenterShift('123', style, strut);
-    expect(s, s.roundToDouble());
-    expect(s.abs(), lessThan(4));
-    /* the empty field probes the glyph the caret rides */
-    expect(inkCenterShift('', style, strut), inkCenterShift('1', style, strut));
-  });
+  /* lot 456: the probe of the ink walked out ( shared/ink_center.dart
+     walked with the framed box it served ), the bar of the
+     conjugations needs no measurement */
 
   testWidgets('the status field rides the bare line box, the digits '
       'keep the middle of the frame', (tester) async {
@@ -57,10 +44,8 @@ void main() {
     expect((words.center.dy - field.center.dy).abs(), lessThan(0.5));
     expect((words.center.dx - field.center.dx).abs(), lessThan(0.5));
     final tf = tester.widget<TextField>(find.byType(TextField));
-    /* lot 455: the strut of this very lot rides again, the words of
-       the machine of Olivier read low without it */
-    expect(tf.strutStyle, isNotNull);
-    expect(tf.strutStyle!.forceStrutHeight, isTrue);
+    /* lot 456: the digits ride the natural line of the bar too */
+    expect(tf.strutStyle, isNull);
   });
 
   testWidgets('the invite of the search field rides inside the field, '
@@ -71,18 +56,24 @@ void main() {
             body: Center(
                 child: SizedBox(
                     width: 600,
-                    child: EditorSearchField(
+                    child: SearchBarTemplate(
                       controller: ctl,
                       hint: 'Rechercher dans les commentaires',
                       fill: Colors.white,
                       border: Colors.grey,
                       ink: Colors.black,
-                      muted: Colors.grey))))));
+                      muted: Colors.grey,
+                      height: 24,
+                      fontSize: 10.5,
+                      radius: 7,
+                      padH: 8,
+                      icon: Icons.search,
+                      iconSize: 11))))));
     /* lot 441: the overlay of the measured shifts walks out, the
        invite lives in the decoration of the field itself */
     expect(
         find.descendant(
-            of: find.byType(EditorSearchField),
+            of: find.byType(SearchBarTemplate),
             matching: find.byType(Transform)),
         findsNothing);
     final field = tester.widget<TextField>(find.byType(TextField));
@@ -97,7 +88,7 @@ void main() {
     expect((hint.top - words.top).abs(), lessThan(0.5));
     expect((hint.height - words.height).abs(), lessThan(0.5));
     /* the line box of the words keeps the middle of the frame */
-    final frame = tester.getRect(find.byType(EditorSearchField));
+    final frame = tester.getRect(find.byType(SearchBarTemplate));
     expect((words.center.dy - frame.center.dy).abs(), lessThan(0.5));
   });
 }
