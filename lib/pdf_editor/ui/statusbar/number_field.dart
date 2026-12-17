@@ -74,23 +74,29 @@ double statusWordShift(String text, double fontSize, FontWeight? weight) {
     ..layout(const ui.ParagraphConstraints(width: 10000));
   final boxes = paragraph.getBoxesForRange(0, words.length,
       boxWidthStyle: ui.BoxWidthStyle.tight);
+  /* lot 457: the WIDTH of the paragraph answers the width of its
+     CONSTRAINT ( the probe lays at 10000 ), the line box of the
+     words is the LONGEST LINE of the engine alone: the first
+     push read the constraint and the shift threw the words
+     10000 px wide away from their frame */
+  final line = paragraph.longestLine;
   var raw = 0.0;
   var left = 0.0;
   var right = 0.0;
-  if (boxes.isNotEmpty) {
+  if (boxes.isNotEmpty && line != null) {
     left = boxes.first.left;
     right = boxes.first.right;
     for (final b in boxes) {
       if (b.left < left) left = b.left;
       if (b.right > right) right = b.right;
     }
-    raw = paragraph.width / 2 - (left + right) / 2;
+    raw = line.width / 2 - (left + right) / 2;
   }
   if (kDebugMode) {
     final key = 'word|$fontSize|$weight';
     if (_told.add(key)) {
       debugPrint('DIAG word shift fs=$fontSize w=$weight '
-          'text="$words" line=${paragraph.width.toStringAsFixed(2)} '
+          'text="$words" line=${line == null ? 0 : line.width.toStringAsFixed(2)} '
           'ink=${left.toStringAsFixed(2)}..${right.toStringAsFixed(2)} '
           'shift=${raw.toStringAsFixed(2)}');
     }
