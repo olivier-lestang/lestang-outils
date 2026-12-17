@@ -126,6 +126,13 @@ const List<String> kAnnotateCommands = [
   'b_fillColor',
   'b_bold',
   'b_italic',
+  /* lot 473: the audit of the ribbon found annotation tools that
+     rode the permissions unasked: the stamp, and the text markup
+     tools of the comment tab */
+  'b_stamp',
+  'b_strike',
+  'b_underline',
+  'b_replaceText',
 ];
 
 /// The commands that CHANGE the contents of the document ( /P bit 4 )
@@ -135,6 +142,26 @@ const List<String> kModifyCommands = [
   'b_ocr',
   'b_cut',
   'b_paste',
+  /* lot 473: the page furniture, the crop, the images inserted into
+     the page, the form fields and the protection dialog all rewrite
+     the document: ISO 32000-1 bit 4 of /P covers them, and so does
+     a certification of any level. Signing a statement is NOT here:
+     ISO 32000-2 12.8.2.2 lets P 2 and P 3 sign, and this editor
+     carries no sign command today, only the field that holds a
+     signature */
+  'b_watermark',
+  'b_pageNumber',
+  'b_addHeader',
+  'b_addFooter',
+  'b_cropPage',
+  'b_imageFromFile',
+  'b_imageClipboard',
+  'b_insertClipboard',
+  'b_textField',
+  'b_checkboxField',
+  'b_dropdownField',
+  'b_signatureField',
+  'b_password',
 ];
 
 /// The commands that ASSEMBLE the document ( /P bit 11 ): the pages
@@ -148,6 +175,10 @@ const List<String> kAssembleCommands = [
   'b_insertPage',
   'b_insertFromFile',
   'b_extractPage',
+  /* lot 473: the ISO names the bookmarks in the bit 11 itself, and a
+     page that moves is an assembly like the page that leaves */
+  'b_movePage',
+  'b_addBookmark',
 ];
 
 /// The commands that take the contents OUT of the document ( /P bit
@@ -159,6 +190,55 @@ const List<String> kExtractCommands = [
 /// The commands that read the text out ( /P bit 5 ).
 const List<String> kCopyCommands = [
   'b_copy',
+];
+
+/// The commands of the ribbon that change NOTHING in the document:
+/// the tools of the view, the panels, the appearance of the
+/// application, the searches, and the exports that only READ the
+/// file. The list is explicit on purpose: the model stays permissive
+/// for a command it does not know ( a reader must never refuse a
+/// button it did not think about ), so every free command is NAMED
+/// here, and test/pdf_ribbon_permissions_test.dart refuses a ribbon
+/// command that is in no list at all.
+const List<String> kFreeRibbonCommands = [
+  'b_hand',
+  'b_select',
+  'b_zoomIn',
+  'b_zoomOut',
+  'b_fitPage',
+  'b_fitWidth',
+  'b_focus',
+  'b_layoutContinuous',
+  'b_layoutSingle',
+  'b_layoutTwo',
+  'b_railV',
+  'b_rulers',
+  'b_themeDark',
+  'b_themeLight',
+  'b_themeSystem',
+  'b_bookmarkPanel',
+  'b_commentList',
+  'b_selectComments',
+  'b_find',
+  'b_replace',
+  'b_guideLines',
+  'b_ocrLangs',
+  'b_setDefault',
+  /* they WRITE another file, they never change this one */
+  'b_merge',
+  'b_split',
+  'b_exportComments',
+];
+
+/// The groups the gates read, in the order the audit walks them: a
+/// command belongs to ONE group, the most specific permission it
+/// needs.
+const List<List<String>> kPermissionCommandGroups = [
+  kAnnotateCommands,
+  kModifyCommands,
+  kAssembleCommands,
+  kExtractCommands,
+  kCopyCommands,
 ];
 
 /// The l10n key of the permission that REFUSES [command], null when

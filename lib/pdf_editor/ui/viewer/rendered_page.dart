@@ -14,7 +14,6 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
