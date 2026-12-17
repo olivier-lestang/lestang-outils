@@ -54,8 +54,14 @@ void main() {
     /* the column answers at least the width of the stage: the
        vertical scrollbar rides its right edge, not the right
        edge of the page column */
-    final bar = tester.getRect(find.ancestor(
-        of: find.byType(ListView), matching: find.byType(Scrollbar)));
+    /* two scrollbars answer the list: the horizontal seat at the
+       window and the vertical one hugging the list. The LAST of
+       the ancestors walks the depth first: the vertical scrollbar,
+       the one that rides the right edge of the window */
+    final bar = tester.getRect(find
+        .ancestor(
+            of: find.byType(ListView), matching: find.byType(Scrollbar))
+        .last);
     expect(bar.right, closeTo(stage.right, 0.5),
         reason: 'stage=$stage bar=$bar');
   });

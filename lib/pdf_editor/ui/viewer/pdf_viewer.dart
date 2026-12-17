@@ -1099,6 +1099,12 @@ class _PdfViewerState extends State<PdfViewer>
                     child: Center(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        /* lot 454: the row asks its own width: the
+                           row fills its seat by default and the
+                           pages hug the left edge of the window, the
+                           Center seats the spread at the exact
+                           middle whenever it asks less than it */
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           for (final page in pages)
                             if (page <= widget.pageCount)
