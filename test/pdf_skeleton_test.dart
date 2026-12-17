@@ -8,6 +8,8 @@ import 'dart:io' show ZLibEncoder;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
     show scanDocInfo;
+import 'package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart'
+    show parseEncrypt;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart';
 
 void main() {
@@ -146,6 +148,77 @@ void main() {
       final i = scanDocInfo(skel);
       expect(i.encrypted, isTrue);
       expect(i.javascript, isFalse);
+    });
+  });
+
+  group('the window of the lot 460', () {
+    test('the offset of the cross-reference section is read', () {
+      const raw = '1 0 obj\n<< >>\nendobj\n'
+          'xref\n0 2\n0000000000 65535 f \n'
+          'trailer\n<< /Size 2 >>\nstartxref\n9\n%%EOF\n';
+      expect(startxrefOf(raw.codeUnits), 9);
+    });
+
+    test('a tail without startxref answers null', () {
+      expect(startxrefOf('not a pdf at all'.codeUnits), isNull);
+      expect(startxrefOf(const <int>[]), isNull);
+    });
+
+    test('the window reaches the dictionary of an xref stream', () {
+      final head = '1 0 obj\n<< /Type /Catalog >>\nendobj\n'
+          .codeUnits;
+      final body = List<int>.filled(200, 65);
+      final dict = ('9 0 obj\n<< /Type /XRef /Size 10 /W [ 1 2 1 ] '
+              '/Encrypt 11 0 R >>\nstream\n')
+          .codeUnits;
+      final end = ('endstream\nendobj\nstartxref\n'
+              '${head.length + body.length}\n%%EOF\n')
+          .codeUnits;
+      final b = [...head, ...body, ...dict, ...body, ...end];
+      /* the window of the lot 250 stops sixteen bytes before the
+         end, the dictionary of the stream never reaches it */
+      final old = scanWindow(b, head: head.length, tail: 16);
+      expect(String.fromCharCodes(old).contains('/Encrypt'), isFalse);
+      final w = scanWindowToXref(b, head: head.length, tail: 16);
+      final skel = pdfSkeleton(String.fromCharCodes(w), w);
+      expect(skel.contains('/Encrypt 11 0 R'), isTrue);
+      expect(scanDocInfo(skel).encrypted, isTrue);
+    });
+
+    test('the object the trailer names is read at its place', () {
+      final head = '1 0 obj\n<< /Type /Catalog >>\nendobj\n'
+          .codeUnits;
+      final object = ('11 0 obj\n<< /Filter /Standard /V 6 /R 7 '
+              '/Length 256 /CF << /StdCF << /AuthEvent /DocOpen '
+              '/Length 32 /CFM /AESV4 >> >> /StmF /StdCF /StrF '
+              '/StdCF /P -1028 /U <00112233> /O <44556677> >>\n'
+              'endobj\n')
+          .codeUnits;
+      final filler = List<int>.filled(300, 32);
+      final xref = ('99 0 obj\n<< /Type /XRef /Size 100 '
+              '/W [ 1 2 1 ] /Encrypt 11 0 R >>\nstream\n')
+          .codeUnits;
+      final end = ('endstream\nendobj\nstartxref\n'
+              '${head.length + object.length + filler.length}\n'
+              '%%EOF\n')
+          .codeUnits;
+      final b = [...head, ...object, ...filler, ...xref, ...end];
+      const trailer = '99 0 obj << /Type /XRef /Encrypt 11 0 R >>';
+      final piece = encryptObjectSkeleton(b, trailer);
+      expect(piece, isNotNull);
+      expect(piece!.contains('/CFM /AESV4'), isTrue);
+      final e = parseEncrypt('$trailer\n$piece');
+      expect(e, isNotNull);
+      expect(e!.dictResolved, isTrue);
+      expect(e.cfm, 'AESV4');
+      expect(e.scheme.name, 'aesGcm');
+    });
+
+    test('a trailer with no reference answers no object', () {
+      final b = 'startxref\n0\n%%EOF\n'.codeUnits;
+      expect(
+          encryptObjectSkeleton(b, '/Encrypt << /Filter /Standard >>'),
+          isNull);
     });
   });
 }

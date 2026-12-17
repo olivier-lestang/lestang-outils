@@ -7,7 +7,7 @@
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart'
-    show openRefusalReasonOf;
+    show openRefusalReasonOf, pdfiumSaysPassword;
 
 void main() {
   test('a skeleton with /Encrypt answers password', () {
@@ -38,5 +38,19 @@ void main() {
         'certificate');
     /* an unresolved /Encrypt reference keeps the password path */
     expect(openRefusalReasonOf('/Type /Catalog /Encrypt 5 0 R'), 'password');
+  });
+
+  test('a refusal of pdfium that names a password answers password',
+      () {
+    /* lot 460: pdfium answers that word on a document it could not
+       authenticate, whatever our window saw; a broken file, a
+       truncated one or a certificate lock say nothing of the sort
+       and keep their own reason */
+    expect(
+        pdfiumSaysPassword(
+            Exception('No password supplied by PasswordProvider.')),
+        isTrue);
+    expect(pdfiumSaysPassword(Exception('bad xref')), isFalse);
+    expect(pdfiumSaysPassword('PdfException: format error'), isFalse);
   });
 }

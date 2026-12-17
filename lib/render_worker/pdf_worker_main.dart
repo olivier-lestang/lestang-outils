@@ -86,7 +86,8 @@ import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_leftovers.dart'
     show sweepCipherLeftovers;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
-    show pdfSkeleton, scanWindow;
+    show encryptObjectSkeleton, pdfSkeleton, scanWindow,
+        scanWindowToXref;
 import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeStrings;
 import 'pdf_worker_protocol.dart';
@@ -101,10 +102,22 @@ import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 /// The latin1 skeleton of the bytes of a refused file: the
 /// bounded window of the lot 250, a giant file stops flooding
 /// the memory of the worker.
+///
+/// Lot 460: the window reaches the cross-reference section, and
+/// the /Encrypt object its dictionary names is read at its place
+/// when the window stops before it. A 173 MiB file saved by Foxit
+/// read 8 MiB + 64 KiB of itself and answered "not encrypted":
+/// the dictionary of its xref stream sat before the compressed
+/// entries of that stream, far outside the tail, so no password
+/// dialog ever opened and pdfium was the only reader left.
 String skeletonOf(String path) {
   final all = File(path).readAsBytesSync();
-  final window = scanWindow(all);
-  return pdfSkeleton(latin1.decode(window), window);
+  final window = scanWindowToXref(all);
+  final skel = pdfSkeleton(latin1.decode(window), window);
+  final enc = parseEncrypt(skel);
+  if (enc != null && enc.dictResolved) return skel;
+  final object = encryptObjectSkeleton(all, skel);
+  return object == null ? skel : '$skel\n$object';
 }
 
 /// The reason of a refused open: a skeleton that carries its
@@ -134,6 +147,13 @@ String openRefusalReasonOf(String skeleton) {
     return 'broken';
   }
 }
+
+/// lot 460: true when the refusal of pdfium names a password. The
+/// message of pdfrx is 'No password supplied by PasswordProvider';
+/// a broken file, a truncated one or a certificate lock say
+/// nothing of the sort, and they keep their own reason.
+bool pdfiumSaysPassword(Object error) =>
+    '$error'.toLowerCase().contains('password');
 
 /// lot 412: true when asking pdfium would only burn the seconds its
 /// authentication stalls on a file it cannot open, an answer our core
@@ -766,6 +786,14 @@ Future<void> runPdfWorker(List<String> args) async {
           reason = openRefusalReasonOf(s ?? skeletonOf(path));
         } catch (_) {
           /* the reason never masks the error of the open */
+        }
+        /* lot 460: pdfium names the cause it met itself: a
+           document that wants a password answers so, whatever our
+           window saw before. The dialog opens on that word alone,
+           and a broken file keeps its own ( its message carries
+           no password ) */
+        if (reason == 'broken' && pdfiumSaysPassword(e)) {
+          reason = 'password';
         }
         return {'ok': false, 'error': '$e',
             'reason': reason};

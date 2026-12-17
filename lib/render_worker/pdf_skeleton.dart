@@ -143,3 +143,95 @@ List<int> scanWindow(List<int> bytes,
   if (bytes.length <= head + tail) return bytes;
   return [...bytes.sublist(0, head), ...bytes.sublist(bytes.length - tail)];
 }
+
+/* -------------------------------------------------------------- *
+ *  lot 460: the window reaches the cross-reference section.       *
+ * -------------------------------------------------------------- */
+
+/// The ceiling a tail dragged to the cross-reference section may
+/// reach: a damaged `startxref` never buys a window the size of
+/// the file.
+const int kScanXrefMaxBytes = 16 * 1024 * 1024;
+
+/// The offset the last `startxref` of the file names, read on its
+/// last two kilobytes. Null when the tail carries none ( a
+/// truncated file ) or a number that points outside the file.
+int? startxrefOf(List<int> bytes, {int window = 2048}) {
+  if (bytes.isEmpty) return null;
+  final from = bytes.length > window ? bytes.length - window : 0;
+  final text = latin1.decode(bytes.sublist(from));
+  String? last;
+  for (final m in RegExp(r'startxref\s+(\d+)').allMatches(text)) {
+    last = m.group(1);
+  }
+  if (last == null) return null;
+  final n = int.tryParse(last);
+  if (n == null || n < 0 || n >= bytes.length) return null;
+  return n;
+}
+
+/// The bytes the trust panel scans, with the cross-reference
+/// section kept ( lot 460 ). A giant file saved by Foxit carries an
+/// xref STREAM, and the dictionary of that stream, the one that
+/// names /Encrypt and /ID, sits BEFORE its compressed entries: on a
+/// scan of 477 pages those entries alone outgrow the 64 KiB tail of
+/// the lot 250. The file then read "not encrypted", no password
+/// dialog opened, and pdfium, the only reader left, refused the
+/// AES-GCM file while the four RestrictedOpen ones asked a password
+/// nobody ever sent.
+List<int> scanWindowToXref(List<int> bytes,
+    {int head = kScanHeadBytes,
+    int tail = kScanTailBytes,
+    int maxTail = kScanXrefMaxBytes}) {
+  final base = scanWindow(bytes, head: head, tail: tail);
+  if (identical(base, bytes)) return bytes;
+  final xref = startxrefOf(bytes);
+  if (xref == null || xref < head) return base;
+  var from = bytes.length - tail;
+  if (xref < from) from = xref;
+  if (bytes.length - from > maxTail) from = bytes.length - maxTail;
+  if (from <= head) return bytes;
+  return [...bytes.sublist(0, head), ...bytes.sublist(from)];
+}
+
+/// The skeleton of the /Encrypt object the trailer names, read at
+/// its place ( lot 460 ). The dictionary above names `N G R`; the
+/// object itself lies BEFORE the cross-reference section, where the
+/// window stops. The search walks back from that section in slices
+/// of four megabytes, so a huge file pays a few megabytes of
+/// comparison and never a decode of the whole. Null when the
+/// skeleton names no reference ( an inline dictionary needs no
+/// second read ) or when no header answers.
+String? encryptObjectSkeleton(List<int> bytes, String skeleton,
+    {int slice = 4 * 1024 * 1024, int keep = 8192}) {
+  final m = RegExp(r'/Encrypt\s+(\d+)\s+(\d+)\s+R')
+      .firstMatch(skeleton);
+  if (m == null) return null;
+  final header = '${m.group(1)} ${m.group(2)} obj'.codeUnits;
+  final xref = startxrefOf(bytes);
+  var to = xref == null ? bytes.length : xref;
+  while (true) {
+    final from = to > slice ? to - slice : 0;
+    var at = -1;
+    for (var i = to - header.length; i >= from; i--) {
+      var same = true;
+      for (var k = 0; k < header.length; k++) {
+        if (bytes[i + k] != header[k]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) {
+        at = i;
+        break;
+      }
+    }
+    if (at >= 0) {
+      final end = at + keep > bytes.length ? bytes.length : at + keep;
+      final piece = bytes.sublist(at, end);
+      return pdfSkeleton(latin1.decode(piece), piece);
+    }
+    if (from == 0) return null;
+    to = from + header.length;
+  }
+}
