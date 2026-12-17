@@ -172,6 +172,7 @@ void main() {
             timeout: const Duration(minutes: 10)),
         isFalse);
   });
+
   test('the queue of the tiles keeps the stage in front ( lot 463 )', () {
     expect(queueIndexFor(const [], 0), 0);
     expect(queueIndexFor(const [2, 2], 0), 0);
