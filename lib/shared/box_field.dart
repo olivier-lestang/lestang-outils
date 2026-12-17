@@ -24,10 +24,21 @@
      - onFrameTap: a tap on the frame wakes the field itself;
      - hideHintOnFocus: the invite leaves as soon as the focus walks
        in, so the caret never sits under the grey words.
+   Lot 454: the line box centred is not the ink centred. The real
+   font of the machine sits its glyphs LOW inside the line box (
+   the story of the lots 436-440 ), the measured probe of
+   ink_center.dart reads the shift back and the box lifts the
+   line the whole pixels the engine really left it low: the
+   words of every field land on the middle of the frame on the
+   machine of the user, a machine whose seat already centres
+   answers zero ( the sub-pixel offsets never move, the glyphs
+   never blur ).
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lestang_outils/core/numerals.dart' show kLatinFont;
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/shared/ink_center.dart';
 
 /// One framed text box, the shared module of the fields.
 class BoxField extends StatefulWidget {
@@ -134,6 +145,25 @@ class _BoxFieldState extends State<BoxField> {
     if (mounted) setState(() => _focused = _focus.hasFocus);
   }
 
+  /* lot 454: the ink lifts already measured, one probe per size
+     and weight ( the paragraph measure is cheap but the build of
+     a field walks often ) */
+  static final Map<String, double> _inkShifts = {};
+
+  /// Lot 454: the whole-pixel lift that puts the INK of the words
+  /// on the middle of the frame, measured under the very size,
+  /// weight and font of the field and scaled with the text scaler
+  /// of the machine.
+  double _inkLift(BuildContext context) {
+    final key = '${widget.fontSize}|${widget.weight.index}';
+    final base = _inkShifts[key] ??= inkCenterShift(
+        '1',
+        ts(widget.fontSize, weight: widget.weight).copyWith(
+            height: kInkCenteredHeight, fontFamily: kLatinFont),
+        null);
+    return base * MediaQuery.textScalerOf(context).scale(1.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     /* the invite answers an empty field the user never activated: the
@@ -163,33 +193,39 @@ class _BoxFieldState extends State<BoxField> {
           /* the Align centres the natural line of the field on the
              height of the frame, whatever the text scaler of the
              system: the line box is never forced taller than the
-             frame, the words never read at the bottom of it */
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: double.infinity,
-              child: TextField(
-                controller: widget.controller,
-                focusNode: _focus,
-                style: ts(widget.fontSize,
-                        weight: widget.weight, color: widget.ink)
-                    .copyWith(height: kInkCenteredHeight),
-                textAlign: widget.textAlign,
-                textAlignVertical: TextAlignVertical.center,
-                cursorHeight: widget.caretH,
-                cursorWidth: widget.caretW,
-                cursorColor: widget.caretColor ?? widget.ink,
-                keyboardType: widget.keyboardType,
-                inputFormatters: widget.inputFormatters,
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  hintText: showHint ? widget.hint : null,
-                  hintStyle: ts(widget.fontSize, color: widget.muted)
+             frame, the words never read at the bottom of it.
+             Lot 454: the line box centred is not the ink centred,
+             the measured lift of _inkLift walks the line the whole
+             pixels the real font of the machine left it low */
+          child: Transform.translate(
+            offset: Offset(0, _inkLift(context)),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: double.infinity,
+                child: TextField(
+                  controller: widget.controller,
+                  focusNode: _focus,
+                  style: ts(widget.fontSize,
+                          weight: widget.weight, color: widget.ink)
                       .copyWith(height: kInkCenteredHeight),
+                  textAlign: widget.textAlign,
+                  textAlignVertical: TextAlignVertical.center,
+                  cursorHeight: widget.caretH,
+                  cursorWidth: widget.caretW,
+                  cursorColor: widget.caretColor ?? widget.ink,
+                  keyboardType: widget.keyboardType,
+                  inputFormatters: widget.inputFormatters,
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    hintText: showHint ? widget.hint : null,
+                    hintStyle: ts(widget.fontSize, color: widget.muted)
+                        .copyWith(height: kInkCenteredHeight),
+                  ),
+                  onChanged: widget.onChanged,
+                  onSubmitted: widget.onSubmitted,
                 ),
-                onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
               ),
             ),
           ),
