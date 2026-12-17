@@ -24,6 +24,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/shared/box_field.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The height of every field of the status bar. Lot 295 read 38,
@@ -102,9 +103,6 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
   FocusNode? _ownFocus;
   TextEditingController? _ownController;
   bool _canceling = false;
-  /* lot 366: the border of the shell reads the focus, the field
-     itself carries no decoration anymore */
-  bool _focused = false;
 
   FocusNode get _focus =>
       widget.focusNode ??
@@ -168,9 +166,6 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
      field never swallows a value the user believed in, except on
      the Escape road, the words already read the state again */
   void _onFocus() {
-    /* lot 366: the shell repaints its border the moment the focus
-       walks in or out */
-    if (mounted) setState(() => _focused = _focus.hasFocus);
     if (_focus.hasFocus) {
       _canceling = false;
       widget.onFocusGained?.call();
@@ -198,113 +193,35 @@ class _StatusNumberFieldState extends State<StatusNumberField> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
-    /* lot 426: the ground and the frame of the charte ( kGray100
-       and kGray400, the accent of the window while the field
-       holds the focus ), the digits centred in the box. The paper
-       of the field stays light in both themes, so the digits walk
-       the black ink of the charte: the light words of the dark
-       chrome would vanish on it. */
-    /* lot 436: the digits read the size of the mockup ( 11.5 px, the
-       .pgval and the .zoomval of the charte ) in semibold, and they
-       carry kInkCenteredHeight: the line box is tall enough for the
-       caps to land on the middle of the frame, the descender space of
-       the font stays under the baseline and pushes nothing ( a line of
-       the whole em box read one pixel low, Olivier counted it ) */
-    final digits = ts(kFsCaption, weight: FontWeight.w600, color: kBlack900)
-        .copyWith(height: kInkCenteredHeight);
-    /* lot 440: NO strut any more: the engine scales the ascent of a
-       forced strut by the height ratio, the baseline of the digits
-       fell under the middle of their frame on the real machine ( the
-       DIAG told it: same measured shift, the invite of the search
-       fields sat right, the words sat low ). The style alone carries
-       the height, the line box of the digits centres in the frame
-       and their ink lands on its middle by construction. */
-    /* lot 366: the frame and the centering split their jobs. The
-       shell draws the border, the box and its center; the field
-       inside keeps a collapsed input ( one line, no padding, no
-       decoration ): its line box wears the very metrics of the
-       words beside it, the center of the shell sits it on the
-       baseline of the labels, whatever the leading of the
-       platform does. The old road ( textAlignVertical inside a
-       decorated InputDecorator ) sat the digits one to two
-       pixels low on Windows. */
-    /* lot 427: the digits walk the WHOLE width of the box. The old
-       road handed the field to an Align: the loose constraints let
-       the editable shrink-wrap its words, the decorator sat that
-       small box on the left of the field and textAlign had no room
-       left to centre anything, so a one digit page read at the left
-       of its frame ( Olivier saw it twice ). The seat below is a
-       TIGHT width, the width of the box minus its two pixels of
-       frame: the editable spans it and the centre of the words is
-       the centre of the field, whatever the number of digits. */
-    return Container(
-      width: widget.width,
+    /* lot 453: the box of the field is the shared BoxField ( the
+       framed text box of the app ): the frame ( the accent while
+       the field holds the focus ), the caret, the digits only
+       keyboard, the words centred in the frame ( textAlign on the
+       horizontal, the Align of the box on the vertical ). The
+       paper of the field stays light in both themes, the digits
+       walk the black ink of the charte: the light words of the
+       dark chrome would vanish on it. */
+    return BoxField(
+      controller: _controller,
+      focusNode: _focus,
+      fill: kGray100,
+      border: kGray400,
+      focusBorder: p.accent,
+      ink: kBlack900,
+      muted: kGray400,
       height: kStatusFieldH,
-      decoration: BoxDecoration(
-        color: kGray100,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: _focused ? p.accent : kGray400),
-      ),
-      /* lot 430: the frame is centred in the bar by the Row of the
-         status bar, the field is centred in the frame by this Center,
-         the digits are centred in the field by textAlign. Each seat
-         answers ONE question, so no padding of a decoration can push
-         the words off the middle again ( Olivier saw them left of
-         their frame, then riding high ). */
-      child: Center(
-        child: SizedBox(
-          width: widget.width - 2,
-          /* lot 437: the seat keeps the WHOLE width of the inner box
-             ( the width minus its two pixels of frame ) and the Center
-             above centres the line box of the digits on the height of
-             the frame: the centre of the words is the centre of the
-             frame on both axes by construction, whatever the padding
-             of a decoration or the leading of the platform */
-          /* lot 440: the digits ride the BARE line box of their style:
-             the strut sat their baseline low ( the engine scales the
-             ascent of a forced strut by the height ratio, the DIAG of
-             the machine of Olivier told it ), the measured shift of
-             the font box centred the empty descent under digits that
-             never descend. The line box centres here, the baseline
-             sits half a cap above its middle, the digits land on the
-             middle of the frame by construction */
-          child: TextField(
-            controller: _controller,
-            focusNode: _focus,
-            textAlign: TextAlign.center,
-            textAlignVertical: TextAlignVertical.center,
-            /* Lot 436: the digits walk the box of their INK alone. The
-               strut of the old road forced a line of the whole font
-               ( ascent, leading, descent ): the box of the field was
-               taller than the digits and its centre sat above their
-               ink, so the numbers read high in their frame however the
-               seats above centred it ( Olivier counted the same defect
-               three times ). The style carries kInkCenteredHeight now
-               ( see the digits above ) and the behaviour stays the
-               DEFAULT one, the flags that drop the first ascent would
-               undo the arithmetic: the box of the line IS the box that
-               puts the caps on the middle, and textAlign does the same
-               work on the horizontal axis. */
-            style: digits,
-            /* lot 440: no strut: the line of an EMPTY field exists
-               through the height of the style, the caret blinks, and
-               the words render through the very path of the invite of
-               the search fields */
-            cursorColor: kBlack900,
-            cursorWidth: kStatusCaretWidth,
-            cursorHeight: kStatusCaret,
-            /* a collapsed input owns no padding and no decorator: the
-               shell above owns the geometry. Lot 366: border none keeps
-               the InputDecorator from drawing its underline under the
-               digits ( it covers the enabled and the focused states ) */
-            decoration: const InputDecoration(
-                isCollapsed: true, border: InputBorder.none),
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onSubmitted: (_) => _focus.unfocus(),
-          ),
-        ),
-      ),
+      width: widget.width,
+      radius: 4,
+      padH: 0,
+      fontSize: kFsCaption,
+      weight: FontWeight.w600,
+      textAlign: TextAlign.center,
+      caretH: kStatusCaret,
+      caretW: kStatusCaretWidth,
+      caretColor: kBlack900,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      onSubmitted: (_) => _focus.unfocus(),
     );
   }
 }

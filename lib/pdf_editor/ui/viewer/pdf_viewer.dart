@@ -124,14 +124,25 @@ const double kWheelSettleVel = 1.0;
 /// not restart ), the guard keeps the float noise from overshooting.
 ({double pos, double vel}) wheelSpringStep(
     double pos, double vel, double target, double dt) {
-  final acc = kWheelSpringK * (target - pos) - kWheelSpringC * vel;
-  final v = vel + acc * dt;
-  var p = pos + v * dt;
-  if (p != target &&
-      (target - pos).sign != 0 &&
-      (target - p).sign != (target - pos).sign) {
-    p = target;
-    return (pos: p, vel: 0.0);
+  if (dt <= 0) return (pos: pos, vel: vel);
+  /* lot 453: the step is cut in slices of at most 1/120 s: a frame
+     of 50 ms ( a hiccup of the machine, the first tick of a new
+     gesture ) integrated in one leap overshot the target and the
+     guard snapped it back, the wheel jerked; in slices the spring
+     glides through the very same frame */
+  const maxStep = 1 / 120.0;
+  final n = (dt / maxStep).ceil();
+  final h = dt / n;
+  final dir = (target - pos).sign;
+  var p = pos;
+  var v = vel;
+  for (var i = 0; i < n; i++) {
+    final acc = kWheelSpringK * (target - p) - kWheelSpringC * v;
+    v += acc * h;
+    p += v * h;
+    if (dir != 0 && (target - p).sign != dir) {
+      return (pos: target, vel: 0.0);
+    }
   }
   return (pos: p, vel: v);
 }
@@ -265,7 +276,11 @@ class _PdfViewerState extends State<PdfViewer>
   double _wheelHv = 0;
   double _wheelVv = 0;
   Ticker? _wheelTicker;
-  Duration _wheelLast = Duration.zero;
+
+  /* lot 453: null until the first tick primed it, the first tick
+     integrates a dt of ZERO ( the leap of 50 ms of the old road
+     snapped the wheel on every new gesture ) */
+  Duration? _wheelLast;
 
   /* lot 452: the ticks since the spring woke, the settle line of the
      design log counts them */
@@ -593,7 +608,7 @@ class _PdfViewerState extends State<PdfViewer>
         'targetV=${_wheelVt.toStringAsFixed(1)}');
     final t = _wheelTicker ??= Ticker(_wheelTick);
     if (!t.isActive) {
-      _wheelLast = Duration.zero;
+      _wheelLast = null;
       _wheelTicks = 0;
       t.start();
     }
@@ -619,8 +634,10 @@ class _PdfViewerState extends State<PdfViewer>
      kill the velocity at the extents, the settle snaps exactly and
      stops the ticker ( a sleeping ticker never schedules frames ) */
   void _wheelTick(Duration elapsed) {
-    final dt =
-        ((elapsed - _wheelLast).inMilliseconds / 1000.0).clamp(0.0, 0.05);
+    final last = _wheelLast;
+    final dt = last == null
+        ? 0.0
+        : ((elapsed - last).inMilliseconds / 1000.0).clamp(0.0, 0.05);
     _wheelLast = elapsed;
     _wheelTicks++;
     var settled = true;
