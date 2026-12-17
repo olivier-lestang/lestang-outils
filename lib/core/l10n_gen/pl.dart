@@ -569,6 +569,7 @@ const Map<String, String> l10nGenPl = {
     'pdf-pages-tool-arrow': 'Strzałka',
     'pdf-pages-tool-highlight': 'Zakreślacz',
     'pdf-pages-tool-freehand': 'Odręczne',
+    'pdf-pages-tool-hand': 'Ręka',
     'pdf-pages-tool-redaction': 'Zaczernienie (nieprzezroczysta czerń, nieodwracalne)',
     'pdf-pages-redaction-help': 'Zaczernienie zakrywa tekst nieprzezroczystą czernią, a eksport rasteryzuje stronę na obraz: to, co znajduje się pod czarnymi polami, zostaje trwale zniszczone w każdej przeglądarce. Pozostałe znaczniki strony zachowują ostrość.',
     'pdf-pages-redaction-ok': 'Zaczernij',

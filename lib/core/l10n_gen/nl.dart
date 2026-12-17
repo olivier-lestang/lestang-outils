@@ -569,6 +569,7 @@ const Map<String, String> l10nGenNl = {
     'pdf-pages-tool-arrow': 'Pijl',
     'pdf-pages-tool-highlight': 'Markeren',
     'pdf-pages-tool-freehand': 'Vrijehand',
+    'pdf-pages-tool-hand': 'Hand',
     'pdf-pages-tool-redaction': 'Redigeren (dekkend zwart, onomkeerbaar)',
     'pdf-pages-redaction-help': 'Redigeren dekt de tekst af met dekkend zwart en de export rasteriseert de pagina tot een afbeelding: wat onder de zwarte vlakken zit, is in elke lezer voorgoed vernietigd. De andere markeringen van de pagina blijven scherp.',
     'pdf-pages-redaction-ok': 'Redigeren',

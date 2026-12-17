@@ -569,6 +569,7 @@ const Map<String, String> l10nGenJa = {
     'pdf-pages-tool-arrow': '矢印',
     'pdf-pages-tool-highlight': 'ハイライト',
     'pdf-pages-tool-freehand': '手描き',
+    'pdf-pages-tool-hand': '手のひらツール',
     'pdf-pages-tool-redaction': '塗りつぶし（不透明な黒、元に戻せない）',
     'pdf-pages-redaction-help': '塗りつぶしはテキストを不透明な黒で覆い、書き出し時にページを画像として再エンコードします：黒い箱の下にある内容は、どのビューアーでも完全に破壊されます。ページの他の注釈は鮮明なまま残ります。',
     'pdf-pages-redaction-ok': '塗りつぶす',
