@@ -16,7 +16,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
@@ -41,7 +40,7 @@ void main() {
                     iconSize: 11,
                     height: kStatusFieldH,
                     radius: 4,
-                    padH: padH))));
+                    padH: padH)))));
     await tester.pumpAndSettle();
     final container =
         tester.widget<AnimatedContainer>(find.byType(AnimatedContainer));
