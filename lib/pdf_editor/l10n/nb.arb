@@ -46,6 +46,7 @@
   "pdf-pages-tool-arrow": "Pil",
   "pdf-pages-tool-highlight": "Utheving",
   "pdf-pages-tool-freehand": "Frihånd",
+  "pdf-pages-tool-hand": "Hånd",
   "pdf-pages-tool-redaction": "Svarteking (dekksvart, uopprettelig)",
   "pdf-pages-redaction-help": "Svarteking dekker teksten med dekksvart, og eksporten rasteriserer siden til et bilde: det under de svarte feltene er ødelagt for godt, i alle lesere. Sidens øvrige merker forblir skarpe.",
   "pdf-pages-redaction-ok": "Svartek",

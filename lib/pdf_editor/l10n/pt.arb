@@ -30,6 +30,7 @@
   "pdf-pages-tool-line": "Linha",
   "pdf-pages-tool-highlight": "Realçar",
   "pdf-pages-tool-freehand": "Mão levantada",
+  "pdf-pages-tool-hand": "Mão",
   "pdf-pages-tool-redaction": "Censurar ( preto opaco, irreversível )",
   "pdf-pages-redaction-help": "A censura cobre o texto com um preto opaco e a exportação volta a codificar a página como imagem: o que fica sob as caixas pretas fica destruído para sempre, em qualquer leitor. As outras anotações da página ficam nítidas.",
   "pdf-pages-redaction-ok": "Censurar",
