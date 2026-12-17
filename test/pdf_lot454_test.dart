@@ -42,29 +42,34 @@ void main() {
   testWidgets('a page narrower than the window reads at its centre',
       (tester) async {
     final tr = Translator('fr');
-    /* the window of the test reads 800 px, the A4 page at 100 %
-       asks 714: the page sits at the middle of the SCREEN ( the
-       old road pinned it to the left edge of the scroll ) */
+    /* the A4 page at 100 % asks 714: the page sits at the middle
+       of the STAGE ( the old road pinned it to the left edge of
+       the scroll ), whatever the width the test bench answers */
     await _pump(tester, _stage(tr));
+    final stage = tester.getRect(find.byType(PdfViewer));
     final page = tester.getRect(find.byKey(const ValueKey('page1')));
     expect(page.width, closeTo(714, 0.5));
-    expect(page.center.dx, closeTo(400, 0.5));
-    /* the column answers the width of the window: the vertical
-       scrollbar rides its right edge, not the right edge of the
-       page column */
+    expect(page.center.dx, closeTo(stage.center.dx, 0.5),
+        reason: 'stage=$stage page=$page');
+    /* the column answers at least the width of the stage: the
+       vertical scrollbar rides its right edge, not the right
+       edge of the page column */
     final bar = tester.getRect(find.ancestor(
         of: find.byType(ListView), matching: find.byType(Scrollbar)));
-    expect(bar.right, closeTo(800, 0.5));
+    expect(bar.right, closeTo(stage.right, 0.5),
+        reason: 'stage=$stage bar=$bar');
   });
 
   testWidgets('the single page reads at the centre of the screen too',
       (tester) async {
     final tr = Translator('fr');
     await _pump(tester, _stage(tr, layout: 0));
+    final stage = tester.getRect(find.byType(PdfViewer));
     final page = tester.getRect(find.byKey(const ValueKey('page1')));
     /* the seats of the page read symmetric ( 8 on each edge ),
-       the page lands on the exact middle */
-    expect(page.center.dx, closeTo(400, 0.5));
+       the page lands on the exact middle of the stage */
+    expect(page.center.dx, closeTo(stage.center.dx, 0.5),
+        reason: 'stage=$stage page=$page');
   });
 
   testWidgets('the continuous list keeps its tiles warm ahead',

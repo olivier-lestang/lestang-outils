@@ -172,6 +172,43 @@ class _BoxFieldState extends State<BoxField> {
     final showHint = widget.hint != null &&
         widget.controller.text.isEmpty &&
         !(widget.hideHintOnFocus && _focused);
+    /* lot 454: the line box centred is not the ink centred: the
+       measured lift of _inkLift walks the line the whole pixels
+       the real font of the machine left it low. A seat that
+       already centres ( the lift reads zero: the test bench, a
+       machine whose font sits its ink on the middle ) builds
+       the field with NO transform at all, the words and the
+       invite keep their untouched shared baseline */
+    final lift = _inkLift(context);
+    final field = Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        width: double.infinity,
+        child: TextField(
+          controller: widget.controller,
+          focusNode: _focus,
+          style: ts(widget.fontSize,
+                  weight: widget.weight, color: widget.ink)
+              .copyWith(height: kInkCenteredHeight),
+          textAlign: widget.textAlign,
+          textAlignVertical: TextAlignVertical.center,
+          cursorHeight: widget.caretH,
+          cursorWidth: widget.caretW,
+          cursorColor: widget.caretColor ?? widget.ink,
+          keyboardType: widget.keyboardType,
+          inputFormatters: widget.inputFormatters,
+          decoration: InputDecoration(
+            isCollapsed: true,
+            border: InputBorder.none,
+            hintText: showHint ? widget.hint : null,
+            hintStyle: ts(widget.fontSize, color: widget.muted)
+                .copyWith(height: kInkCenteredHeight),
+          ),
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+        ),
+      ),
+    );
     final box = Container(
       width: widget.width == double.infinity ? null : widget.width,
       height: widget.height,
@@ -190,45 +227,10 @@ class _BoxFieldState extends State<BoxField> {
           const SizedBox(width: 5),
         ],
         Expanded(
-          /* the Align centres the natural line of the field on the
-             height of the frame, whatever the text scaler of the
-             system: the line box is never forced taller than the
-             frame, the words never read at the bottom of it.
-             Lot 454: the line box centred is not the ink centred,
-             the measured lift of _inkLift walks the line the whole
-             pixels the real font of the machine left it low */
-          child: Transform.translate(
-            offset: Offset(0, _inkLift(context)),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: double.infinity,
-                child: TextField(
-                  controller: widget.controller,
-                  focusNode: _focus,
-                  style: ts(widget.fontSize,
-                          weight: widget.weight, color: widget.ink)
-                      .copyWith(height: kInkCenteredHeight),
-                  textAlign: widget.textAlign,
-                  textAlignVertical: TextAlignVertical.center,
-                  cursorHeight: widget.caretH,
-                  cursorWidth: widget.caretW,
-                  cursorColor: widget.caretColor ?? widget.ink,
-                  keyboardType: widget.keyboardType,
-                  inputFormatters: widget.inputFormatters,
-                  decoration: InputDecoration(
-                    isCollapsed: true,
-                    border: InputBorder.none,
-                    hintText: showHint ? widget.hint : null,
-                    hintStyle: ts(widget.fontSize, color: widget.muted)
-                        .copyWith(height: kInkCenteredHeight),
-                  ),
-                  onChanged: widget.onChanged,
-                  onSubmitted: widget.onSubmitted,
-                ),
-              ),
-            ),
-          ),
+          child: lift == 0
+              ? field
+              : Transform.translate(
+                  offset: Offset(0, lift), child: field),
         ),
         if (widget.tail != null && widget.tail!.isNotEmpty) ...[
           const SizedBox(width: 4),
