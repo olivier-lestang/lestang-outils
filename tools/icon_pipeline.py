@@ -439,8 +439,8 @@ def probe_rgba(rgba, size, role_color):
 # ------------------------------------------------------------------ pipeline
 
 ROLES = {
-    "tools": {"svg": "assets/icon/app-icon.svg", "color": (0x4F, 0xB3, 0xF5)},
-    "editor": {"svg": "assets/icon/app-icon-editor.svg", "color": (0xD2, 0x13, 0x39)},
+    "tools": {"svg": "assets/icon/app-icon.svg", "color": (0x0A, 0x83, 0xFF)},
+    "editor": {"svg": "assets/icon/app-icon-editor.svg", "color": (0xDE, 0x08, 0x00)},
 }
 
 MAC_PNGS = (16, 32, 64, 128, 256, 512, 1024)
