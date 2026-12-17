@@ -1,56 +1,36 @@
-/* Lot 353: the refusal of an open answers its reason. A
-   skeleton that carries its /Encrypt answers 'password',
-   anything else answers 'broken': the parent asks its
-   password dialog for a protected document alone, a file
-   that resists its copy or its parse never wears the mask
-   of a password.
+/* Lot 471: the words of a refused open, pure. A scheme of the
+   standard handler the core does not implement used to answer
+   'password': the box asked for a password no word could ever
+   satisfy. The worker answers 'unsupported', the box names the
+   scheme, and a certificate keeps its own cause ( lot 414 ).
    SPDX-License-Identifier: MIT. */
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/render_worker/pdf_worker_main.dart'
-    show openRefusalReasonOf, pdfiumSaysPassword;
+import 'package:lestang_outils/pdf_editor/screen.dart';
 
 void main() {
-  test('a skeleton with /Encrypt answers password', () {
-    expect(openRefusalReasonOf('/Type /Catalog /Encrypt 5 0 R'),
-        'password');
+  test('an unsupported scheme is not a password ( lot 471 )', () {
+    expect(openRefusalTitleKey('unsupported'), 'pdf-open-refused');
+    expect(openRefusalMessageKey('unsupported'), 'pdf-crypt-unknown');
   });
 
-  test('a plain skeleton answers broken', () {
-    expect(openRefusalReasonOf('/Type /Catalog /Pages 2 0 R'),
-        'broken');
+  test('the certificate keeps its own cause ( lot 414 )', () {
+    expect(openRefusalTitleKey('certificate'), 'pdf-open-refused');
+    expect(openRefusalMessageKey('certificate'), 'pdf-crypt-pubsec');
   });
 
-  test('a text that is no skeleton answers broken', () {
-    expect(openRefusalReasonOf('not a pdf at all'), 'broken');
+  test('a reason without a cause keeps its single statement', () {
+    expect(openRefusalMessageKey('locked'), isNull);
+    expect(openRefusalMessageKey('denied'), isNull);
+    expect(openRefusalMessageKey('timeout'), isNull);
+    expect(openRefusalMessageKey('broken'), isNull);
   });
 
-  test('a certificate-locked handler answers certificate ( lot 373, 414 )', () {
-    /* lot 414: 'locked' is the reason of a COPY the system refused, a
-       certificate lock never wore that word twice: the dialog told the
-       user the file was open in another program */
-    expect(
-        openRefusalReasonOf(
-            '/Type /Catalog /Encrypt << /Filter /Adobe.PPKLite /V 5 /R 6 >>'),
-        'certificate');
-    expect(
-        openRefusalReasonOf(
-            '/Type /Catalog /Encrypt << /Filter /Adobe.PubSec /V 4 /R 4 >>'),
-        'certificate');
-    /* an unresolved /Encrypt reference keeps the password path */
-    expect(openRefusalReasonOf('/Type /Catalog /Encrypt 5 0 R'), 'password');
-  });
-
-  test('a refusal of pdfium that names a password answers password',
-      () {
-    /* lot 460: pdfium answers that word on a document it could not
-       authenticate, whatever our window saw; a broken file, a
-       truncated one or a certificate lock say nothing of the sort
-       and keep their own reason */
-    expect(
-        pdfiumSaysPassword(
-            Exception('No password supplied by PasswordProvider.')),
-        isTrue);
-    expect(pdfiumSaysPassword(Exception('bad xref')), isFalse);
-    expect(pdfiumSaysPassword('PdfException: format error'), isFalse);
+  test('the reasons of the engine keep their word ( lot 462 )', () {
+    expect(openRefusalTitleKey('timeout'), 'pdf-open-slow');
+    expect(openRefusalTitleKey('dead'), 'pdf-open-slow');
+    expect(openRefusalTitleKey('locked'), 'pdf-open-locked');
+    expect(openRefusalTitleKey('denied'), 'pdf-open-denied');
+    expect(openRefusalTitleKey('unreachable'), 'pdf-open-unreachable');
   });
 }

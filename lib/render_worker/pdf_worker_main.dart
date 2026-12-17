@@ -185,6 +185,14 @@ String openRefusalReasonOf(String skeleton) {
     final enc = parseEncrypt(skeleton);
     final f = enc == null ? '' : enc.filter.toUpperCase();
     if (f.contains('PPK') || f.contains('PUBSEC')) return 'certificate';
+    /* lot 471: every other combination the core does not implement (
+       /V 4 with a /CFM /None, a /V 3, a crypt filter nothing maps )
+       answered 'password', and the box asked for a word that no word
+       could ever satisfy: the three attempts of the dialog, then the
+       final refusal. The scheme of the dictionary answers the truth */
+    if (enc != null && enc.scheme == CryptScheme.unknown) {
+      return 'unsupported';
+    }
     return 'password';
   } catch (_) {
     return 'broken';

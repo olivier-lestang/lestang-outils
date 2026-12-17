@@ -867,9 +867,14 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
          the original bytes; a certified file answers its crypt
          report */
       doc.sigStatus = await _sigFactsOf(client, path);
-      final cryptReport = wdoc.crypt;
-      doc.certified =
-          cryptReport != null && cryptReport['certificateLocked'] == true;
+      /* lot 471: a certificate ENCRYPTION is not a certification. The
+         lock badge already names the scheme ( pdf-crypt-pubsec ), and
+         the certified badge is the statement of a /Perms /DocMDP
+         signature ( lot 472 ): an encrypted file that carries none is
+         not certified. The two words answered the one flag, so every
+         file locked by a certificate claimed a certification it never
+         had ( ISO 32000-2, 12.8.2.2: the certification is a signature,
+         the encryption is a lock ). */
       /* lot 332: the state of the open lands as the base of the
          unified history, every op the marks store lands pushes
          its step after itself */
@@ -994,9 +999,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       /* lot 371: the reloaded document reads its signature facts
          again on the original bytes */
       fresh.sigStatus = await _sigFactsOf(client, d.path);
-      final cryptReport = wdoc.crypt;
-      fresh.certified =
-          cryptReport != null && cryptReport['certificateLocked'] == true;
+      /* lot 471: the reload answered the same confusion as the open, see
+         the certified field of _EditorDoc */
       fresh.currentPage =
           d.currentPage.clamp(1, wdoc.pageCount);
       fresh.marks.onOp = () =>
@@ -3209,6 +3213,10 @@ String openRefusalTitleKey(String refusal) {
        of the box says so and the cause rides under it ( the certificate
        scheme of the crypt panel, one key of the seventeen glossaries ) */
     case 'certificate':
+    /* lot 471: the scheme of the standard handler the core does not
+       implement is a refusal of OURS, and the cause under the statement
+       is the name of the scheme, never a password the box would ask */
+    case 'unsupported':
       return 'pdf-open-refused';
     default:
       return 'pdf-open-refused';
@@ -3221,8 +3229,13 @@ String openRefusalTitleKey(String refusal) {
    reader needs the private key of its recipient, which no password
    dialog ever asks. Null for every other reason, the box keeps its
    single statement ( lot 384 ). */
-String? openRefusalMessageKey(String refusal) =>
-    refusal == 'certificate' ? 'pdf-crypt-pubsec' : null;
+String? openRefusalMessageKey(String refusal) => switch (refusal) {
+      'certificate' => 'pdf-crypt-pubsec',
+      /* lot 471: /V 4 /CFM /None, /V 3, an unmapped crypt filter: the
+         box names the scheme it cannot read instead of asking a word */
+      'unsupported' => 'pdf-crypt-unknown',
+      _ => null,
+    };
 
 /* lot 355: the polite cadence of the probe of a read only
    document: ten seconds on the local disk, sixty on a network
