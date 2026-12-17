@@ -575,6 +575,7 @@
   "pdf-open-locked": "檔案已在其他程式中開啟。",
   "pdf-open-denied": "拒絕存取該檔案。",
   "pdf-open-unreachable": "無法存取網路磁碟上的檔案。",
+  "pdf-open-slow": "渲染引擎沒有回應。",
   "pdf-sb-readonly": "唯讀",
   "pdf-sb-freed": "可編輯",
   "pdf-toast-server-back": "伺服器上的檔案已恢復存取。",
