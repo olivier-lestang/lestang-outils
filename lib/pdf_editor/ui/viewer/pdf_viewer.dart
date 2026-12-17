@@ -76,6 +76,19 @@
    speed walks out ), and the page report walks only after the
    stage really moved ( the spring ticks ~400 times a second and
    every tick rebuilt the rects of every page ).
+
+   Lot 457: the wheel sits SEALED above the stage. The tile
+   listeners read the whole seat of their tiles ( the margin under
+   a page, the gutters beside it answered nothing before ), a cran
+   that fell under the cursor in those bands reached the scrollable
+   itself: the native line jump threw the stage a whole 100 px at
+   once ( the log read the rebase of a full cran at every page
+   change, the à-coups rode the page changes ), and the rebase
+   that followed killed the speed of the flywheel mid-burst while
+   its landing target kept walking a gap no dead speed ever
+   closed ( the log read settle ticks=56817 ). The listeners walk
+   OPAQUE now, the rebase abandons its target: every cran reaches
+   the flywheel, the decay of the speed alone carries the stage.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:math' as math;
@@ -751,10 +764,17 @@ class _PdfViewerState extends State<PdfViewer>
          stored velocity never fights the hand that moved the
          stage, the backward hitch of a desynced spring walks out */
       if ((pos.pixels - _wheelVp).abs() > 0.5) {
+        /* lot 457: the rebase abandons the LANDING TARGET too: the
+           old target kept walking its gap with a dead speed, the
+           settle never came and the ticker spun for ever ( the log
+           read settle ticks=56817 ); the next cran re-targets from
+           the new seat */
         pdfViewLog('viewer wheel rebase v '
             'seat=${_wheelVp.toStringAsFixed(1)} '
-            'stage=${pos.pixels.toStringAsFixed(1)}');
+            'stage=${pos.pixels.toStringAsFixed(1)} '
+            'target=${_wheelVt.toStringAsFixed(1)}');
         _wheelVp = pos.pixels;
+        _wheelVt = pos.pixels;
         _wheelVv = 0;
       }
       /* lot 456: the flywheel walks its own speed, the guard keeps
@@ -790,10 +810,14 @@ class _PdfViewerState extends State<PdfViewer>
       /* lot 455: the seat of the horizontal axis rebases the very
          same way */
       if ((pos.pixels - _wheelHp).abs() > 0.5) {
+        /* lot 457: the horizontal rebase abandons its target the
+           very same way */
         pdfViewLog('viewer wheel rebase h '
             'seat=${_wheelHp.toStringAsFixed(1)} '
-            'stage=${pos.pixels.toStringAsFixed(1)}');
+            'stage=${pos.pixels.toStringAsFixed(1)} '
+            'target=${_wheelHt.toStringAsFixed(1)}');
         _wheelHp = pos.pixels;
+        _wheelHt = pos.pixels;
         _wheelHv = 0;
       }
       final dirH = (_wheelHt - _wheelHp).sign;
@@ -1133,7 +1157,18 @@ class _PdfViewerState extends State<PdfViewer>
                     /* lot 450: the wheel listener rides every tile of
                        the list, the deep registration wins the resolver
                        over the native line jumps of the scrollable */
+                    /* lot 457: the listener answers OPAQUE. The seat
+                       of the tile ( the margin under the page, the
+                       gutters beside it ) rode outside the child
+                       before: a cran that fell under the cursor in
+                       those bands reached the scrollable itself and
+                       the native line jump threw the stage a whole
+                       100 px at once ( the log read the rebase of a
+                       full cran at every page change ), the flywheel
+                       died mid-burst and the à-coups rode the page
+                       changes */
                     return Listener(
+                      behavior: HitTestBehavior.opaque,
                       onPointerSignal: _onWheelSignal,
                       child: Center(
                         child: GestureDetector(
@@ -1202,7 +1237,11 @@ class _PdfViewerState extends State<PdfViewer>
                 /* lot 450: the wheel listener rides inside the
                    content, above the padding: the deep registration
                    wins the resolver over the native line jumps */
+                /* lot 457: opaque here too, the padding band around
+                   the pages rode outside the child before, the crans
+                   that fell under it jumped natively */
                 child: Listener(
+                  behavior: HitTestBehavior.opaque,
                   onPointerSignal: _onWheelSignal,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
