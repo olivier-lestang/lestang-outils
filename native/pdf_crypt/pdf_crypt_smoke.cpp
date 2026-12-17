@@ -312,6 +312,75 @@ void testGcm() {
         "an AES-GCM object key is the file key itself");
 }
 
+/* lot 469: the table of the GHASH of a key is built once per pass and
+   kept. Two AES-GCM streams of one file carry the SAME key ( the file
+   key itself, lot 381 ), so the second one answers the cache the first
+   already filled: it must decrypt and authenticate exactly like the
+   first, and a broken tag must still veto the whole pass ( a table that
+   answered the wrong key would hand back a stream the tag accepts ). */
+void testGcmCache() {
+  uint8_t fk[32];
+  for (int i = 0; i < 32; i++) fk[i] = (uint8_t)i;
+  const std::vector<uint8_t> st = unhex(
+      "0102030405060708090a0b0c"
+      "4d8f36b983b4a0c20a82103362768b456e639596fe1e70acd27f984abef73396a9"
+      "a3d8924ec58df8d58cd98aabaf9d33ead7"
+      "1975f9f3b8c4d69dbb207a182c979ff8");
+  const std::string plain =
+      "Hello PDF stream, this is an AES-GCM page content!";
+  std::string raw;
+  raw += "%PDF-1.7\n";
+  raw += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  raw += "2 0 obj\n<< /Type /Pages /Kids [ ] /Count 0 >>\nendobj\n";
+  for (int i = 0; i < 2; i++) {
+    raw += std::to_string(3 + i) + " 0 obj\n<< /Length ";
+    raw += std::to_string(st.size());
+    raw += " >>\nstream\n";
+    raw.append((const char *)st.data(), st.size());
+    raw += "\nendstream\nendobj\n";
+  }
+  raw += "trailer\n<< /Size 5 /Root 1 0 R /Encrypt 9 0 R >>\n";
+  raw += "startxref\n0\n%%EOF\n";
+
+  uint8_t *out = nullptr;
+  size_t outLen = 0;
+  int allClear = 0;
+  int rc = pdfc_decrypt_pdf(8, 32, 1, fk, sizeof fk,
+                            (const uint8_t *)raw.data(), raw.size(), &out,
+                            &outLen, &allClear);
+  std::string text;
+  if (out != nullptr) text.assign((const char *)out, outLen);
+  if (out != nullptr) pdfc_free(out);
+  check(rc == 0, "gcm cache: the pass returns 0");
+  check(allClear == 1, "gcm cache: the pass clears the two streams");
+  const size_t first = text.find(plain);
+  check(first != std::string::npos,
+        "gcm cache: the first stream answers its plaintext");
+  check(first != std::string::npos &&
+            text.find(plain, first + plain.size()) != std::string::npos,
+        "gcm cache: the stream of the cached table answers its plaintext");
+  /* the tag of the SECOND stream no longer authenticates */
+  std::string bad = raw;
+  const size_t s1 = bad.find("stream\n");
+  const size_t s2 = s1 == std::string::npos
+                       ? std::string::npos
+                       : bad.find("stream\n", s1 + 7);
+  check(s2 != std::string::npos, "gcm cache: the fixture carries two streams");
+  if (s2 != std::string::npos) {
+    const size_t tagByte = s2 + 7 + st.size() - 1; /* last byte of the tag */
+    bad[tagByte] = (char)(bad[tagByte] ^ 0x01);
+    out = nullptr;
+    outLen = 0;
+    allClear = 0;
+    rc = pdfc_decrypt_pdf(8, 32, 1, fk, sizeof fk,
+                          (const uint8_t *)bad.data(), bad.size(), &out,
+                          &outLen, &allClear);
+    if (out != nullptr) pdfc_free(out);
+    check(rc == 0, "gcm cache: a broken tag still answers 0");
+    check(allClear == 0, "gcm cache: a broken tag still vetoes the pass");
+  }
+}
+
 /* A tiny encrypted PDF: one AES-128 stream of 1008 bytes ( IV + 992 of
    ciphertext ) and one object with a giant generation. The pass must
    rewrite /Length at the exact width, append a 20-byte-row xref whose
@@ -1390,6 +1459,7 @@ int main() {
   testHash2bVector();
   testObjectKey();
   testGcm();
+  testGcmCache();
   testLengthNames();
   testObjectDecoy();
   testOverstatedSize();
