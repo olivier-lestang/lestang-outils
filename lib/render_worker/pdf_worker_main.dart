@@ -58,6 +58,7 @@ import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart'
     show scanDocInfo;
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
     show
+        CryptScheme,
         EncryptInfo,
         PasswordCheck,
         cryptReport,
