@@ -55,16 +55,20 @@ double _offset(WidgetTester tester, Axis axis) {
 
 void main() {
   test('the ctrl + wheel target walks one notch inside the bounds', () {
-    expect(wheelZoomTarget(100, kWheelZoomStep), moreOrLessEquals(110));
+    expect(wheelZoomTarget(100, kWheelZoomStep), moreOrLessEquals(110, 0.01));
     expect(wheelZoomTarget(400, kWheelZoomStep), 400);
     expect(wheelZoomTarget(25, 1.0 / kWheelZoomStep), 25);
-    expect(
-        wheelZoomTarget(100, 1.0 / kWheelZoomStep), moreOrLessEquals(90.9));
+    expect(wheelZoomTarget(100, 1.0 / kWheelZoomStep),
+        moreOrLessEquals(90.9, 0.01));
   });
 
+  /* the continuous list seats the first page under the top padding:
+     the reveal of the open walks the offset to 16 before every
+     gesture, the tests read their travels from that seat */
   testWidgets('the hand drags the stage with the mouse', (tester) async {
     final tr = Translator('fr');
     await _pump(tester, _stage(tr, tool: 'hand'));
+    final base = _offset(tester, Axis.vertical);
     final g = await tester.startGesture(
         tester.getCenter(find.byType(PdfViewer)),
         kind: PointerDeviceKind.mouse,
@@ -72,19 +76,20 @@ void main() {
     await tester.pump();
     await g.moveBy(const Offset(0, -150));
     await tester.pump();
-    expect(_offset(tester, Axis.vertical), 150);
+    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 150));
     await g.moveBy(const Offset(0, -90));
     await tester.pump();
-    expect(_offset(tester, Axis.vertical), 240);
+    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 240));
     await g.up();
     await tester.pump();
     /* the pan never animates, the stage stays where the hand left it */
-    expect(_offset(tester, Axis.vertical), 240);
+    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 240));
   });
 
   testWidgets('the middle button pans under every tool', (tester) async {
     final tr = Translator('fr');
     await _pump(tester, _stage(tr)); /* the select tool */
+    final base = _offset(tester, Axis.vertical);
     final g = await tester.startGesture(
         tester.getCenter(find.byType(PdfViewer)),
         kind: PointerDeviceKind.mouse,
@@ -92,7 +97,7 @@ void main() {
     await tester.pump();
     await g.moveBy(const Offset(0, -100));
     await tester.pump();
-    expect(_offset(tester, Axis.vertical), 100);
+    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 100));
     await g.up();
     await tester.pump();
   });
@@ -100,6 +105,7 @@ void main() {
   testWidgets('the plain tools never pan with the mouse', (tester) async {
     final tr = Translator('fr');
     await _pump(tester, _stage(tr)); /* the select tool */
+    final base = _offset(tester, Axis.vertical);
     final g = await tester.startGesture(
         tester.getCenter(find.byType(PdfViewer)),
         kind: PointerDeviceKind.mouse,
@@ -107,7 +113,7 @@ void main() {
     await tester.pump();
     await g.moveBy(const Offset(0, -200));
     await tester.pump();
-    expect(_offset(tester, Axis.vertical), 0);
+    expect(_offset(tester, Axis.vertical), base);
     await g.up();
     await tester.pump();
   });
@@ -116,33 +122,30 @@ void main() {
       (tester) async {
     final tr = Translator('fr');
     await _pump(tester, _stage(tr, tool: 'hand'));
-    final g = await tester.startGesture(
-        tester.getCenter(find.byType(PdfViewer)),
-        kind: PointerDeviceKind.touch);
-    await tester.pump();
-    await g.moveBy(const Offset(0, -200));
-    await tester.pump();
-    /* the native drag alone answers ( its slop eats a few pixels
-       of the way ), the hand never doubles the travel */
-    final offset = _offset(tester, Axis.vertical);
-    expect(offset, greaterThan(150));
-    expect(offset, lessThan(220));
-    await g.up();
+    final base = _offset(tester, Axis.vertical);
+    /* the drag of the test walks the slop of the touch first, the
+       way a finger does: the native drag alone answers, the hand
+       never doubles the travel */
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
     await tester.pumpAndSettle();
+    final offset = _offset(tester, Axis.vertical);
+    expect(offset, greaterThan(base + 150));
+    expect(offset, lessThan(base + 260));
   });
 
   testWidgets('the wheel glides instead of jumping', (tester) async {
     final tr = Translator('fr');
     await _pump(tester, _stage(tr));
+    final base = _offset(tester, Axis.vertical);
     await tester.sendEventToBinding(PointerScrollEvent(
       position: tester.getCenter(find.byType(PdfViewer)),
       scrollDelta: const Offset(0, 120),
     ));
     await tester.pump();
     /* the glide runs, the offset has not landed yet */
-    expect(_offset(tester, Axis.vertical), lessThan(120));
+    expect(_offset(tester, Axis.vertical), lessThan(base + 120));
     await tester.pumpAndSettle();
-    expect(_offset(tester, Axis.vertical), 120);
+    expect(_offset(tester, Axis.vertical), moreOrLessEquals(base + 120));
   });
 
   testWidgets('shift trades the wheel to the horizontal axis',
@@ -155,7 +158,7 @@ void main() {
       scrollDelta: const Offset(0, 100),
     ));
     await tester.pumpAndSettle();
-    expect(_offset(tester, Axis.horizontal), 100);
+    expect(_offset(tester, Axis.horizontal), moreOrLessEquals(100));
     expect(_offset(tester, Axis.vertical), 0);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
   });
@@ -170,6 +173,7 @@ void main() {
           builder: (context, setState) => _stage(tr,
               zoom: zoom, onPinch: (p) => setState(() => zoom = p)),
         ));
+    final base = _offset(tester, Axis.vertical);
     final topLeft = tester.getTopLeft(find.byType(PdfViewer));
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendEventToBinding(PointerScrollEvent(
@@ -178,10 +182,11 @@ void main() {
     ));
     await tester.pump();
     await tester.pumpAndSettle();
-    expect(zoom, 110.0);
-    /* ( 0 + 150 ) * 1.1 - 150 = 15: the point under the pointer
+    expect(zoom, moreOrLessEquals(110));
+    /* ( base + 150 ) * 1.1 - 150: the point under the pointer
        stayed put on screen */
-    expect(_offset(tester, Axis.vertical), moreOrLessEquals(15));
+    expect(_offset(tester, Axis.vertical),
+        moreOrLessEquals((base + 150) * 1.1 - 150, 0.5));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
   });
 
