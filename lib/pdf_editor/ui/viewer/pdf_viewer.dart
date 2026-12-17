@@ -58,24 +58,6 @@
    the step of the ~5 ms frames of the desktop ) and it settles
    under looser bounds ( the 0.05 px tail of the lot 451 kept
    the ticker walking ~400 ms after the last notch ).
-
-   Lot 455: the ground answers PLAIN and the pages answer FRAMED.
-   The shadow the stage lent every page walks out, every page wears
-   the plain kGray500 frame of the charte instead ( the sheet of
-   the other readers floats on a shadow, Olivier asked the flat
-   frame on the blue of the window ). The wheel spring SOFTENS
-   ( the pulse of one notch of the lot 451 read ~150 ms: the
-   notches of the end of a burst, spaced by the work of the
-   machine, landed as separate pulses, the glide stopped and
-   walked again; the softer spring stretches the pulse of one
-   notch past the spacing of the late notches and chained crans
-   merge into ONE continuous glide ), the spring reads its OWN
-   seat ( an outside walk of the stage, a correction of the
-   sliver, rebases the seat and kills the speed: the stage never
-   fights the hand that moved it, the backward hitch of a desynced
-   speed walks out ), and the page report walks only after the
-   stage really moved ( the spring ticks ~400 times a second and
-   every tick rebuilt the rects of every page ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
@@ -142,16 +124,12 @@ double wheelZoomTarget(double current, double factor) =>
     pinchTarget(current, factor, kZoomMinPercent, kZoomMaxPercent);
 
 /// Lot 451: the stiffness of the wheel spring. Critically damped, a
-/// spring of stiffness k settles in about 4 / sqrt( k ).
-/// Lot 455: 480 settles in ~180 ms and stretches the pulse of one
-/// notch past the spacing of the late notches of a burst ( the
-/// machine spaces its last crans by 60-140 ms under the work of
-/// the tiles: the pulse of the lot 451 read as a stop between
-/// two crans, the softer spring merges them into one glide ).
-const double kWheelSpringK = 480.0;
+/// spring of stiffness k settles in about 4 / sqrt( k ): 720 settles
+/// in ~150 ms, the duration of the old glide of the lot 211/450.
+const double kWheelSpringK = 720.0;
 
 /// Lot 451: the damping of the wheel spring, critical: c = 2*sqrt(k).
-const double kWheelSpringC = 43.818;
+const double kWheelSpringC = 53.6656;
 
 /// Lot 451: the wheel settles under these bounds ( px and px/s ).
 /// Lot 454: half a pixel and eight px per s. The 0.05 px and
@@ -162,15 +140,6 @@ const double kWheelSpringC = 43.818;
 /// ~150 ms sooner, both stay invisible to the eye.
 const double kWheelSettlePx = 0.5;
 const double kWheelSettleVel = 8.0;
-
-/// Lot 455: the page report walks only after the stage moved this
-/// many pixels. The wheel spring ticks ~400 times a second and the
-/// listener of the controller ran the rects of every page on
-/// every tick: the walk of a glide rebuilt the whole document on
-/// each frame for nothing, the page only changes after a real
-/// travel ( the seat of a page walks ~1000 px at the zoom of the
-/// reader, the epsilon stays a hundred times shorter ).
-const double kReportStep = 8.0;
 
 /// Lot 451: one step of the wheel spring ( pure, the tests walk it ):
 /// semi-implicit Euler on a critically damped spring, the velocity
@@ -201,14 +170,16 @@ const double kReportStep = 8.0;
   return (pos: p, vel: v);
 }
 
-/// Lot 426: the shadow the stage lent every page. Olivier asked
+/// Lot 426: the shadow the stage lends every page. Olivier asked
 /// for a strong one: the sheet reads clearly above the canvas of
 /// the workspace, the way the paper of the other readers does.
-/// Lot 455: the shadow walked out, every page wears the plain
-/// kGray500 frame of the charte instead ( #6B7280, the frame of
-/// the file tabs ), the flat answer Olivier asked for on the blue
-/// of the window.
-const Color kPageFrame = kGray500;
+const List<BoxShadow> kPageShadow = [
+  BoxShadow(
+      color: Color(0x66000000),
+      blurRadius: 18,
+      spreadRadius: 1,
+      offset: Offset(0, 6)),
+];
 
 /// The base width of an A4 page at zoom 100 %.
 const double kPageBaseWidth = 595.0 * 1.2;
@@ -329,17 +300,13 @@ class _PdfViewerState extends State<PdfViewer>
   Offset? _panLast;
   Offset? _wheelZoomFocal;
 
-  /* lot 451: the wheel spring: the moving target, the velocity
-     and the SEAT of each axis ( lot 455: the spring reads its own
-     seat, the jumpTo of the tick writes it back ), the ticker
-     that walks them, the elapsed of its last tick ( the Ticker
-     callback reads the time since its start ) */
+  /* lot 451: the wheel spring: the moving target and the velocity
+     of each axis, the ticker that walks them, the elapsed of its
+     last tick ( the Ticker callback reads the time since its start ) */
   double _wheelHt = 0;
   double _wheelVt = 0;
   double _wheelHv = 0;
   double _wheelVv = 0;
-  double _wheelHp = 0;
-  double _wheelVp = 0;
   Ticker? _wheelTicker;
 
   /* lot 453: null until the first tick primed it, the first tick
@@ -350,13 +317,6 @@ class _PdfViewerState extends State<PdfViewer>
   /* lot 452: the ticks since the spring woke, the settle line of the
      design log counts them */
   int _wheelTicks = 0;
-
-  /* lot 455: the offsets the page report last checked: a travel
-     shorter than kReportStep answers nothing, null forces the
-     next walk ( the zoom, the layout and the count of pages move
-     the rects without moving the offsets ) */
-  double? _reportH;
-  double? _reportV;
 
   @override
   void initState() {
@@ -462,21 +422,6 @@ class _PdfViewerState extends State<PdfViewer>
   void _reportVisible() {
     final cb = widget.onVisiblePage;
     if (cb == null || widget.pageCount <= 0 || _revealInFlight) return;
-    /* lot 455: the walk runs only after the stage really moved
-       ( the spring walks hundreds of ticks a second and every
-       tick rebuilt the rects of every page ), the zoom, the
-       layout and the count of pages reset the anchors: their
-       rects move without the offsets moving */
-    final h = _horizontal.hasClients ? _horizontal.position.pixels : 0.0;
-    final v = _vertical.hasClients ? _vertical.position.pixels : 0.0;
-    if (_reportH != null &&
-        _reportV != null &&
-        (h - _reportH!).abs() < kReportStep &&
-        (v - _reportV!).abs() < kReportStep) {
-      return;
-    }
-    _reportH = h;
-    _reportV = v;
     final i = mostVisiblePage(_pageRects(), _viewport());
     if (i < 0) return;
     final page = widget.layout == 2 ? i + 1 : _spread()[i];
@@ -677,8 +622,6 @@ class _PdfViewerState extends State<PdfViewer>
       _wheelVt = _vertical.hasClients ? _vertical.position.pixels : 0;
       _wheelHv = 0;
       _wheelVv = 0;
-      _wheelHp = _wheelHt;
-      _wheelVp = _wheelVt;
     }
     if (dx != 0 && _horizontal.hasClients) {
       final pos = _horizontal.position;
@@ -738,19 +681,7 @@ class _PdfViewerState extends State<PdfViewer>
     var settled = true;
     if (_vertical.hasClients) {
       final pos = _vertical.position;
-      /* lot 455: the spring reads its OWN seat. An outside walk of
-         the stage ( a correction of the sliver, a travel the
-         caller asked ) rebases the seat and kills the speed: the
-         stored velocity never fights the hand that moved the
-         stage, the backward hitch of a desynced spring walks out */
-      if ((pos.pixels - _wheelVp).abs() > 0.5) {
-        pdfViewLog('viewer wheel rebase v '
-            'seat=${_wheelVp.toStringAsFixed(1)} '
-            'stage=${pos.pixels.toStringAsFixed(1)}');
-        _wheelVp = pos.pixels;
-        _wheelVv = 0;
-      }
-      final s = wheelSpringStep(_wheelVp, _wheelVv, _wheelVt, dt);
+      final s = wheelSpringStep(pos.pixels, _wheelVv, _wheelVt, dt);
       _wheelVv = s.vel;
       var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
       if (p <= pos.minScrollExtent || p >= pos.maxScrollExtent) {
@@ -760,21 +691,11 @@ class _PdfViewerState extends State<PdfViewer>
           _wheelVv.abs() > kWheelSettleVel) {
         settled = false;
       }
-      _wheelVp = p;
       _vertical.jumpTo(p);
     }
     if (_horizontal.hasClients) {
       final pos = _horizontal.position;
-      /* lot 455: the seat of the horizontal axis rebases the very
-         same way */
-      if ((pos.pixels - _wheelHp).abs() > 0.5) {
-        pdfViewLog('viewer wheel rebase h '
-            'seat=${_wheelHp.toStringAsFixed(1)} '
-            'stage=${pos.pixels.toStringAsFixed(1)}');
-        _wheelHp = pos.pixels;
-        _wheelHv = 0;
-      }
-      final s = wheelSpringStep(_wheelHp, _wheelHv, _wheelHt, dt);
+      final s = wheelSpringStep(pos.pixels, _wheelHv, _wheelHt, dt);
       _wheelHv = s.vel;
       var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
       if (p <= pos.minScrollExtent || p >= pos.maxScrollExtent) {
@@ -784,7 +705,6 @@ class _PdfViewerState extends State<PdfViewer>
           _wheelHv.abs() > kWheelSettleVel) {
         settled = false;
       }
-      _wheelHp = p;
       _horizontal.jumpTo(p);
     }
     if (settled) {
@@ -797,14 +717,12 @@ class _PdfViewerState extends State<PdfViewer>
         _vertical.jumpTo(
             _wheelVt.clamp(pos.minScrollExtent, pos.maxScrollExtent));
         _wheelVv = 0;
-        _wheelVp = _vertical.position.pixels;
       }
       if (_horizontal.hasClients) {
         final pos = _horizontal.position;
         _horizontal.jumpTo(
             _wheelHt.clamp(pos.minScrollExtent, pos.maxScrollExtent));
         _wheelHv = 0;
-        _wheelHp = _horizontal.position.pixels;
       }
       _wheelTicker?.stop();
     }
@@ -872,8 +790,6 @@ class _PdfViewerState extends State<PdfViewer>
         old.pageCount != widget.pageCount) {
       /* the page boxes moved under the scroll: the answer walks
          after the frame that laid them out */
-      _reportH = null;
-      _reportV = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _reportVisible();
       });
@@ -1114,11 +1030,9 @@ class _PdfViewerState extends State<PdfViewer>
                             width: box[0] * 1.2 * scale,
                             height: box[1] * 1.2 * scale,
                             margin: const EdgeInsets.only(bottom: 16),
-                            /* lot 455: Border.all is a factory, the
-                               frame never sits inside a const */
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               color: Colors.white,
-                              border: Border.all(color: kPageFrame),
+                              boxShadow: kPageShadow,
                             ),
                             child:
                                 ClipRect(child: widget.pageOf(page)),
@@ -1207,9 +1121,9 @@ class _PdfViewerState extends State<PdfViewer>
                                        spread sits symmetric */
                                     margin: const EdgeInsets
                                         .symmetric(horizontal: 8),
-                                    decoration: BoxDecoration(
+                                    decoration: const BoxDecoration(
                                       color: Colors.white,
-                                      border: Border.all(color: kPageFrame),
+                                      boxShadow: kPageShadow,
                                     ),
                                     child: ClipRect(
                                         child: widget.pageOf(page)),

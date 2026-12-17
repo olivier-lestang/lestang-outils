@@ -44,13 +44,11 @@ void main() {
     final tr = Translator('fr');
     /* the A4 page at 100 % asks 714: the page sits at the middle
        of the STAGE ( the old road pinned it to the left edge of
-       the scroll ), whatever the width the test bench answers.
-       Lot 455: the kGray500 frame takes its 1 px on each side,
-       the content of the page answers 712 */
+       the scroll ), whatever the width the test bench answers */
     await _pump(tester, _stage(tr));
     final stage = tester.getRect(find.byType(PdfViewer));
     final page = tester.getRect(find.byKey(const ValueKey('page1')));
-    expect(page.width, closeTo(712, 0.5));
+    expect(page.width, closeTo(714, 0.5));
     expect(page.center.dx, closeTo(stage.center.dx, 0.5),
         reason: 'stage=$stage page=$page');
     /* the column answers at least the width of the stage: the

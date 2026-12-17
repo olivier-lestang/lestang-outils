@@ -413,11 +413,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
                       : on
                           ? p.accentSoft
                           : Colors.transparent,
-                  /* lot 455: the tiles wear the same kGray500 frame
-                     as the pages of the stage ( #6B7280, the frame
-                     of the file tabs ), the accent still names the
-                     page the stage shows alone */
-                  border: Border.all(color: on ? p.accent : kGray500),
+                  border: Border.all(color: on ? p.accent : p.border),
                 ),
                 child: Stack(children: [
                   Positioned.fill(
