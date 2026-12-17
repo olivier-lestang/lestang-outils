@@ -12,10 +12,29 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart';
 
+/// The folder of the ribbon in the sources, found from the current
+/// directory: flutter test runs from the package root, a tool may run
+/// from elsewhere, and the walk keeps the contract reachable either
+/// way ( a test that cannot read the sources must say it, not pass ).
+Directory? ribbonSourceDir() {
+  var d = Directory.current;
+  for (var i = 0; i < 6; i++) {
+    final c = Directory('${d.path}/lib/pdf_editor/ui/ribbon');
+    if (c.existsSync()) return c;
+    final parent = d.parent;
+    if (parent.path == d.path) break;
+    d = parent;
+  }
+  return null;
+}
+
 /// The command ids the ribbon of the sources carries.
 Set<String> ribbonCommandIds() {
-  final root = Directory('lib/pdf_editor/ui/ribbon');
-  expect(root.existsSync(), isTrue, reason: 'the ribbon folder');
+  final root = ribbonSourceDir();
+  if (root == null) {
+    throw StateError(
+        'the ribbon folder is not reachable from ${Directory.current.path}');
+  }
   final ids = <String>{};
   final re = RegExp("'b_[A-Za-z0-9_]+'");
   for (final e in root.listSync(recursive: true)) {
@@ -27,9 +46,8 @@ Set<String> ribbonCommandIds() {
   }
   return ids;
 }
-
 void main() {
-  final ids = ribbonCommandIds();
+  late final Set<String> ids = ribbonCommandIds();
   final known = <String>{
     ...kFreeRibbonCommands,
     for (final g in kPermissionCommandGroups) ...g,
