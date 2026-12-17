@@ -334,6 +334,14 @@ Future<void> main(List<String> args) async {
   } catch (_) {
     /* the asset stays cold, the home screen loads it on its own */
   }
+  /* lot 451: the image cache keeps 64 MB of decoded bitmaps ( the
+     framework default is 100 MB ): at 370 % one page of the viewer
+     decodes to ~40 MB in the UI isolate, the bitmaps of the old
+     zooms must not pile beside the new one in a debug window */
+  if (!kIsWeb) {
+    PaintingBinding.instance.imageCache.maximumSizeBytes =
+        64 * 1024 * 1024;
+  }
   runApp(LestangOutilsApp(pdfEditor: editorMode));
 
   /* lot 192: the integrity of the binary is checked at the start,

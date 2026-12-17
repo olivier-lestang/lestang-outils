@@ -14,6 +14,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient;
@@ -49,7 +50,19 @@ class RenderedPage extends StatefulWidget {
 class _RenderedPageState extends State<RenderedPage> {
   Future<Uint8List?>? _future;
 
+  /* lot 451: the decoded bitmap of the page as it stands in the
+     image cache. At 370 % one page decodes to ~40 MB in the UI
+     isolate: when the zoom walks, the bitmap of the previous zoom
+     leaves the cache AT ONCE instead of waiting for the LRU budget */
+  MemoryImage? _provider;
+
   String get _key => '${widget.path}|${widget.page}|${widget.scale}';
+
+  void _evictProvider() {
+    final p = _provider;
+    _provider = null;
+    if (p != null) PaintingBinding.instance.imageCache.evict(p);
+  }
 
   @override
   void didUpdateWidget(covariant RenderedPage old) {
@@ -57,8 +70,15 @@ class _RenderedPageState extends State<RenderedPage> {
     if (old.path != widget.path ||
         old.page != widget.page ||
         old.scale != widget.scale) {
+      _evictProvider();
       _future = null;
     }
+  }
+
+  @override
+  void dispose() {
+    _evictProvider();
+    super.dispose();
   }
 
   Future<Uint8List?> _load() {
@@ -87,7 +107,15 @@ class _RenderedPageState extends State<RenderedPage> {
         if (j == null) {
           return const Center(child: Icon(Icons.broken_image));
         }
-        return Image.memory(j, fit: BoxFit.fill, gaplessPlayback: true);
+        /* lot 451: the provider is kept so the bitmap of a replaced
+           tile leaves the image cache at once ( see _evictProvider ) */
+        final old = _provider;
+        final prov = MemoryImage(j);
+        _provider = prov;
+        if (old != null && !identical(old.bytes, j)) {
+          PaintingBinding.instance.imageCache.evict(old);
+        }
+        return Image(image: prov, fit: BoxFit.fill, gaplessPlayback: true);
       },
     );
   }

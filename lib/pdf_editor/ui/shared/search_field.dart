@@ -210,7 +210,6 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
        ink-centred height of the charter, the arithmetic that lands the
        caps and the digits on the middle of the frame */
     const lineH = kInkCenteredHeight;
-    final lineBox = widget.fontSize * kInkCenteredHeight;
     final lineStyle =
         ts(widget.fontSize, color: widget.ink).copyWith(height: lineH);
     final hintBase =
@@ -248,9 +247,18 @@ class _EditorSearchFieldState extends State<EditorSearchField> {
                       ? hintBase
                       : hintBase.copyWith(
                           fontSize: widget.fontSize * fit.scale);
+                  /* lot 451: NO fixed line box any more: the box read
+                     fontSize * kInkCenteredHeight WITHOUT the text
+                     scaler of the system, and a line scaled above it
+                     ( the accessibility zoom of Windows ) was squeezed
+                     into the box and read at the bottom of the frame,
+                     invite included. The field now takes its NATURAL
+                     line height ( the style carries kInkCenteredHeight,
+                     the scaler scales it ) and the Align above
+                     centres it in the frame, whatever the zoom of the
+                     system */
                   return SizedBox(
                     width: c.maxWidth,
-                    height: lineBox,
                     child: TextField(
                       key: _fieldKey,
                       controller: widget.controller,

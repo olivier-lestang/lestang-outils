@@ -2790,7 +2790,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       return const Center(child: MockSpinner(size: 28));
     }
     final scale = 1.2 * _signals.zoom.value / 100.0;
+    /* lot 451: the page rides a key of its own scale, a new zoom gets
+       a fresh state and a fresh render, never the bitmap of the
+       previous zoom stretched in the box */
     final rendered = RenderedPage(
+        key: ValueKey('${d.path}|$page|$scale'),
         client: client,
         path: d.path,
         page: page,
@@ -2806,7 +2810,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
        bitmap behind stays cached */
     return RepaintBoundary(
         child: Stack(children: [
-      rendered,
+      /* lot 451: the bitmap fills the page box ( tight constraints,
+         BoxFit.fill stretches it ): a non-positioned child of the
+         stack kept the intrinsic size of the bitmap, and a bitmap
+         smaller than the box ( a clamp of the worker, a light dpi
+         scale ) left the white of the page bare at the bottom and
+         the right of the content */
+      Positioned.fill(child: rendered),
       /* lot 401: the words of the OCR ride ABOVE the marks:
          the stack stops at the first child that claims, the
          translucent gestures of the marks starve a layer
