@@ -284,12 +284,14 @@ int main() {
   int recW = 0;
   const int frameNeed =
       pdfo_prep_rec(half.data(), 96, 24, 0, 0, 96, 24, nullptr, 0, &recW);
-  PDFO_CHECK(recW == 192);
-  PDFO_CHECK(frameNeed == 3 * 192 * 48);
+  /* lot 467: the ratio of this crop asks for 192 columns, but the
+     max_wh_ratio of resize_norm_img never starts under 320 / 48 */
+  PDFO_CHECK(recW == 320);
+  PDFO_CHECK(frameNeed == 3 * 320 * 48);
   std::vector<float> frame((size_t)frameNeed);
   PDFO_CHECK(pdfo_prep_rec(half.data(), 96, 24, 0, 0, 96, 24,
                            frame.data(), frameNeed, &recW) == frameNeed);
-  const size_t plane = (size_t)192 * 48;
+  const size_t plane = (size_t)320 * 48;
   pdfo_check_near(__LINE__, frame[0], -1.0, "black blue channel");
   pdfo_check_near(__LINE__, frame[plane], -1.0, "black green channel");
   pdfo_check_near(__LINE__, frame[2 * plane], -1.0,
@@ -299,6 +301,13 @@ int main() {
                   "white green channel");
   pdfo_check_near(__LINE__, frame[2 * plane + 191], 1.0,
                   "white red channel");
+  /* lot 467: the pad of the frame is the zero of np.zeros, never
+     the -1 of the ink, so the head reads a blank after the line */
+  pdfo_check_near(__LINE__, frame[192], 0.0, "pad blue channel");
+  pdfo_check_near(__LINE__, frame[plane + 319], 0.0,
+                  "pad green channel");
+  pdfo_check_near(__LINE__, frame[2 * plane + 319], 0.0,
+                  "pad red channel");
   /* lot 442: the cap of the frame, a line twenty times wider than
      high */
   std::vector<unsigned char> longLine((size_t)4000 * 24 * 3, 255);
@@ -396,8 +405,8 @@ int main() {
      the page ends, whatever the page asked for */
   int recapW = 0;
   PDFO_CHECK(pdfo_prep_rec(doc.data(), 1200, 800, 50, 20, 81, 21, nullptr, 0,
-                           &recapW) == 3 * 185 * 48);
-  PDFO_CHECK(recapW == 185);
+                           &recapW) == 3 * 320 * 48);
+  PDFO_CHECK(recapW == 320);
   pdfo_set_rec_max_width(0);
   PDFO_CHECK(pdfo_rec_max_width() == 2048);
 
