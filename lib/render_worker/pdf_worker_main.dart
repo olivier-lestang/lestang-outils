@@ -86,6 +86,8 @@ import 'package:lestang_outils/pdf_format/pdf_pages_model.dart'
    free of dart:io for the web target */
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_leftovers.dart'
     show sweepCipherLeftovers;
+import 'package:lestang_outils/render_worker/open_secret.dart'
+    show readOpenSecret;
 import 'package:lestang_outils/render_worker/pdf_skeleton.dart'
     show cryptMarkerOf, encryptObjectSkeleton, fragmentAround,
         kCryptMarkerTries, pdfSkeleton, scanWindow, scanWindowToXref;
@@ -457,6 +459,10 @@ Future<void> runPdfWorker(List<String> args) async {
          request, the worker never asks the user, the parent owns
          the dialog and the retries */
       final pass = r['pass'];
+      /* lot 474: the password rides a sidecar of raw bytes, read and
+         deleted here, its buffer wiped. The legacy 'pass' field of an
+         older parent stays read, and nothing of either walks a log. */
+      final secret = readOpenSecret(r, inDir.path);
       /* lot 255: a foreign producer can write the /Type of a page
          as a literal string ( PDF-XChange 11 does on its annotated
          pages ): pdfium rejects the whole dictionary, the page
@@ -491,7 +497,7 @@ Future<void> runPdfWorker(List<String> args) async {
          every open. The report and the paths below share this one. */
       EncryptInfo? encOpen;
       PasswordCheck? checkOpen;
-      final pwOpen = pass is String ? pass : '';
+      final pwOpen = secret ?? (pass is String ? pass : '');
       final tReport = DateTime.now();
       try {
         skel = skeletonOfBytes(all, path: path, log: wlog);
@@ -555,8 +561,8 @@ Future<void> runPdfWorker(List<String> args) async {
               'the core owns this open, pdfium was not asked');
         }
         final doc = await PdfDocument.openFile(path,
-            passwordProvider: pass is String && pass.isNotEmpty
-                ? createSimplePasswordProvider(pass)
+            passwordProvider: pwOpen.isNotEmpty
+                ? createSimplePasswordProvider(pwOpen)
                 : null);
         docs[path] = doc;
         wlog('lot 412: pdfium answered $path in '

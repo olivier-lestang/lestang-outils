@@ -71,6 +71,7 @@ import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 import 'pdf_pool_policy.dart';
 import 'pdf_tile_cache.dart';
 import 'pdf_worker_protocol.dart';
+import 'open_secret.dart' show writeOpenSecret;
 import 'render_stats.dart';
 import 'respawn_policy.dart';
 
@@ -602,7 +603,7 @@ class _PdfWorkerShard {
   }
 
   Future<Map<String, dynamic>> _send(Map<String, dynamic> r,
-      {Duration? timeout}) {
+      {Duration? timeout, String? secret}) {
     final id = ++_id;
     r['id'] = id;
     r['token'] = token;
@@ -626,6 +627,14 @@ class _PdfWorkerShard {
     renderDebugLog(b.toString());
     final c = Completer<Map<String, dynamic>>();
     _pending[id] = c;
+    /* lot 474: the password rides a sidecar of RAW bytes, never the JSON
+       of the request. The channel writes its requests to the working
+       folder, so a "pass" field kept the plaintext of the document on
+       the disk, in a copy of the folder, in the page cache of the
+       system. The writer wipes the buffer it encoded, the worker wipes
+       the one it read and deletes the file. */
+    final secretName = writeOpenSecret('$workDir/in', token, id, secret);
+    if (secretName != null) r['passFile'] = secretName;
     File('$workDir/in/${requestFileName(token, id)}')
         .writeAsStringSync(encodeRequest(r));
     /* lot 206ter: a call that waits wakes the fast poll at once */
@@ -708,10 +717,12 @@ class _PdfWorkerShard {
       final r = await _send({
         'cmd': 'open',
         'path': workerPath,
-        /* lot 225: null answers a file without a password, the
-           worker walks its empty first attempt alone */
-        'pass': password,
-      }, timeout: requestTimeoutOf('open', fileBytes: openBytes));
+      },
+          /* lot 474: the password rides its sidecar; null answers a file
+             without a password and the worker walks its empty first
+             attempt alone */
+          secret: password,
+          timeout: requestTimeoutOf('open', fileBytes: openBytes));
       if (r['ok'] != true) {
         /* lot 206quatorzecier: the open that the worker refuses
            tells its error, lot 353: the reason of the worker
