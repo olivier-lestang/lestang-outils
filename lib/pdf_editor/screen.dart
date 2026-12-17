@@ -3198,6 +3198,13 @@ String openRefusalTitleKey(String refusal) {
       return 'pdf-open-denied';
     case 'unreachable':
       return 'pdf-open-unreachable';
+    /* lot 462: the worker that timed out or died answers the engine,
+       never the file. The two reasons answered 'pdf-open-refused'
+       once, so a killed 173 MB open read "the file refuses to open"
+       and the user looked for a fault of his own document */
+    case 'timeout':
+    case 'dead':
+      return 'pdf-open-slow';
     /* lot 414: a certificate lock is a refusals of ours, the statement
        of the box says so and the cause rides under it ( the certificate
        scheme of the crypt panel, one key of the seventeen glossaries ) */
