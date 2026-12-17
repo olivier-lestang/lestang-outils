@@ -979,11 +979,21 @@ class _PdfViewerState extends State<PdfViewer>
       _reported = page;
       return;
     }
-    if (!animate) {
+    /* lot 463: a jump of more than three pages seats AT ONCE. The
+       250 ms travel built every page it crossed ( the cacheExtent of
+       the list ) and asked a render for each one at pri 0: the page
+       the user asked for waited behind dozens of pages flown over
+       ( the log of the 17/12 read 2.0 s for the page 37 and 7.2 s
+       for the page 66 of one travel ). A short step keeps its
+       travel, the eye follows it. */
+    final away = _reported <= 0 ? page : (page - _reported).abs();
+    if (!animate || away > 3) {
+      pdfViewLog('viewer reveal page=$page far=$away road=jump');
       _vertical.jumpTo(target);
       _reported = page;
       return;
     }
+    pdfViewLog('viewer reveal page=$page far=$away road=travel');
     _revealInFlight = true;
     _vertical
         .animateTo(target,
