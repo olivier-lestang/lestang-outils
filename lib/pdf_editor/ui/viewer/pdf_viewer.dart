@@ -18,14 +18,26 @@
    never rebuilds during the travel ), the settle applies the
    target ONCE at the release, a release outside the viewer
    cancels instead of applying the last known focal.
+   Lot 450: the hand tool rides the stage. The drag of the
+   mouse pans both axes at once ( the middle button answers
+   under every tool, the way the big readers do ), the wheel
+   lands on the smooth glide of the shared scroll area instead
+   of the native line jumps, Shift trades the axes, Ctrl +
+   wheel zooms on the point under the pointer, and the touch
+   keeps its native drag with its fling physics ( the docs of
+   ScrollBehavior keep the mouse out of dragDevices on purpose:
+   the hand tool arms the drag, the plain tools never travel
+   the page by accident ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+import 'package:lestang_outils/shared/scroll_area.dart';
 import 'package:lestang_outils/shared/visible_page.dart';
 
 /// Lot 356: the focal correction of one zoom step ( pure, the
@@ -70,6 +82,16 @@ double pinchTarget(double current, double factor,
   return v;
 }
 
+/// Lot 450: one notch of the ctrl + wheel zoom of the mouse: the
+/// step matches the big readers, every turn walks ten percent.
+const double kWheelZoomStep = 1.1;
+
+/// Lot 450: the zoom target of one notch of the ctrl + wheel (
+/// pure, the tests walk it ): the ceiling and the floor of the
+/// status bar answer, the same bounds the pinch reads.
+double wheelZoomTarget(double current, double factor) =>
+    pinchTarget(current, factor, kZoomMinPercent, kZoomMaxPercent);
+
 /// Lot 426: the shadow the stage lends every page. Olivier asked
 /// for a strong one: the sheet reads clearly above the canvas of
 /// the workspace, the way the paper of the other readers does.
@@ -103,6 +125,7 @@ class PdfViewer extends StatefulWidget {
     this.onVisiblePage,
     this.pageSizeOf,
     this.onPinchSettle,
+    this.tool = 'select',
   });
 
   final Translator translator;
@@ -128,6 +151,11 @@ class PdfViewer extends StatefulWidget {
   /// The size of a 1-based page in PDF points [ width, height ],
   /// null when the screen has none ( the A4 box answers there ).
   final List<double> Function(int page)? pageSizeOf;
+  /// Lot 450: the active ribbon tool: 'hand' pans the stage with
+  /// the mouse, every other tool keeps the plain scroll. The
+  /// screen owns the tool, the viewer follows it.
+  final String tool;
+
   /// Lot 360: the settle of an armed trackpad pinch: the zoom
   /// percent the badge announced, applied ONCE at the release (
   /// the travel itself never rebuilds the page tree, the badge
@@ -173,6 +201,16 @@ class _PdfViewerState extends State<PdfViewer> {
   bool _revealInFlight = false;
   final _pinchBadge =
       ValueNotifier<({double percent, double dx, double dy})?>(null);
+
+  /* lot 450: the hand pan of the mouse: the pointer that holds
+     the stage, the spot it last read, the flag that walks the
+     cursor, and the focal point of the last ctrl + wheel zoom (
+     the correction of the offsets reads it once the rebuild laid
+     the new page boxes out ) */
+  bool _panning = false;
+  int? _panPointer;
+  Offset? _panLast;
+  Offset? _wheelZoomFocal;
 
   @override
   void initState() {
@@ -362,6 +400,125 @@ class _PdfViewerState extends State<PdfViewer> {
     widget.onPinchSettle?.call(target);
   }
 
+  /* lot 450: the hand pan of the mouse and the middle button. The
+     docs of ScrollBehavior keep the mouse out of dragDevices on
+     purpose ( a click must select, never travel ), so the drag
+     arms here, under the hand tool or the middle button alone; a
+     touch pointer never passes ( its native drag glides with its
+     fling physics ) */
+  bool _panWanted(PointerEvent e) {
+    if (e.kind != PointerDeviceKind.mouse &&
+        e.kind != PointerDeviceKind.trackpad) {
+      return false;
+    }
+    return (e.buttons & kMiddleMouseButton) != 0 ||
+        (widget.tool == 'hand' && (e.buttons & kPrimaryButton) != 0);
+  }
+
+  void _onPanDown(PointerDownEvent e) {
+    if (!_panWanted(e)) return;
+    setState(() {
+      _panning = true;
+      _panPointer = e.pointer;
+      _panLast = e.localPosition;
+    });
+  }
+
+  void _onPanMove(PointerMoveEvent e) {
+    if (!_panning || e.pointer != _panPointer) return;
+    _panBy(e.localPosition - (_panLast ?? e.localPosition));
+    _panLast = e.localPosition;
+  }
+
+  void _onPanUp(PointerEvent e) {
+    if (!_panning || e.pointer != _panPointer) return;
+    setState(() {
+      _panning = false;
+      _panPointer = null;
+      _panLast = null;
+    });
+  }
+
+  /* the paper travels WITH the hand: the drag walks the content,
+     the offsets read the opposite of the delta, clamped on both
+     axes the way the readers do */
+  void _panBy(Offset delta) {
+    if (_vertical.hasClients) {
+      final pos = _vertical.position;
+      _vertical.jumpTo((pos.pixels - delta.dy)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent));
+    }
+    if (_horizontal.hasClients) {
+      final pos = _horizontal.position;
+      _horizontal.jumpTo((pos.pixels - delta.dx)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent));
+    }
+  }
+
+  /* lot 450: the wheel of the mouse rides the smooth glide of the
+     shared scroll area ( lot 211 ): the listener sits DEEP inside
+     the content, the pointer signal resolver keeps the first
+     registrar, so the stage wins over the native line jumps of
+     the scrollable */
+  void _onWheelSignal(PointerSignalEvent e) {
+    if (e is! PointerScrollEvent) return;
+    GestureBinding.instance.pointerSignalResolver.register(e, _onWheel);
+  }
+
+  /* the resolver picked the stage: Ctrl zooms one notch on the
+     point under the pointer ( the settle of the pinch applies it,
+     the focal walks through the rebuild ), Shift trades the axes
+     the way the editors do, the plain wheel glides both axes */
+  void _onWheel(PointerSignalEvent signal) {
+    final e = signal as PointerScrollEvent;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed) {
+      if (e.scrollDelta.dy == 0) return;
+      final zoomIn = e.scrollDelta.dy < 0;
+      final target = wheelZoomTarget(widget.zoomPercent,
+          zoomIn ? kWheelZoomStep : 1.0 / kWheelZoomStep);
+      if (target != widget.zoomPercent && widget.onPinchSettle != null) {
+        _wheelZoomFocal = _stageLocal(e.position);
+        widget.onPinchSettle!.call(target);
+      }
+      return;
+    }
+    var dx = e.scrollDelta.dx;
+    var dy = e.scrollDelta.dy;
+    if (keyboard.isShiftPressed) {
+      dx += e.scrollDelta.dy;
+      dy = 0;
+    }
+    _flyAxis(_horizontal, dx);
+    _flyAxis(_vertical, dy);
+  }
+
+  /* one axis of the glide: the target clamps to the extents, the
+     reduced motion of the system keeps the instant jump, a new
+     turn of the wheel retargets the running animation */
+  void _flyAxis(ScrollController controller, double delta) {
+    if (delta == 0 || !controller.hasClients) return;
+    final pos = controller.position;
+    final target = (pos.pixels + delta)
+        .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    if ((target - pos.pixels).abs() < 0.001) return;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduce) {
+      controller.jumpTo(target);
+      return;
+    }
+    controller.animateTo(target,
+        duration: kWheelAnim, curve: Curves.easeOut);
+  }
+
+  /* the spot of a global point inside the stage ( the viewport of
+     the two scrolls ), the focal of the ctrl + wheel zoom */
+  Offset _stageLocal(Offset global) {
+    final box = context.findRenderObject();
+    if (box is RenderBox) return box.globalToLocal(global);
+    return Offset.zero;
+  }
+
   /* lot 298: the thumbnail tiles, the page field of the status bar
      and the outline rows all walk goToPage, but the continuous list
      never listened to the page number: the reveal brings the asked
@@ -382,6 +539,28 @@ class _PdfViewerState extends State<PdfViewer> {
       if (widget.layout == 2 && _vertical.hasClients) {
         _revealPage(widget.currentPage);
       }
+    }
+    /* lot 450: the ctrl + wheel zoom keeps the point under the
+       pointer on screen: the focal walks through the rebuild, the
+       offsets read it once the frame laid the new page boxes out */
+    if (old.zoomPercent != widget.zoomPercent &&
+        _wheelZoomFocal != null) {
+      final focal = _wheelZoomFocal!;
+      final factor = widget.zoomPercent / old.zoomPercent;
+      _wheelZoomFocal = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_vertical.hasClients) {
+          final pos = _vertical.position;
+          _vertical.jumpTo(pinchOffset(_vertical.offset, focal.dy,
+              factor, pos.minScrollExtent, pos.maxScrollExtent));
+        }
+        if (_horizontal.hasClients) {
+          final pos = _horizontal.position;
+          _horizontal.jumpTo(pinchOffset(_horizontal.offset, focal.dx,
+              factor, pos.minScrollExtent, pos.maxScrollExtent));
+        }
+      });
     }
     if (old.layout != widget.layout ||
         old.zoomPercent != widget.zoomPercent ||
@@ -460,55 +639,78 @@ class _PdfViewerState extends State<PdfViewer> {
   @override
   Widget build(BuildContext context) {
     final pages = _buildBody(context);
-    /* lot 360: the trackpad pinch zooms the stage at the
-       release of an armed gesture; the empty stage has nothing
-       to zoom */
-    if (widget.onPinchSettle == null || widget.pageCount <= 0) {
-      return pages;
-    }
-    return Listener(
+    /* lot 360: the empty stage has nothing to travel */
+    if (widget.pageCount <= 0) return pages;
+    /* lot 450: the hand tool and the middle button pan the stage
+       under the mouse ( the touch keeps its native drag ): the
+       translucent listener reads every pointer above the pages */
+    Widget stage = Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerPanZoomStart: (e) {
-        _pinchLast = 1.0;
-        _pinchArmed = false;
-        _pinchTarget = null;
-      },
-      onPointerPanZoomUpdate: _onPanZoom,
-      onPointerPanZoomEnd: _onPanZoomEnd,
-      child: Stack(children: [
-        pages,
-        /* lot 360: the badge of the armed pinch. The ValueNotifier
-           walks it: ONLY the badge rebuilds on every update, the
-           page tree under it never moves during the travel, the
-           badge falls at the release */
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ValueListenableBuilder<
-                ({double percent, double dx, double dy})?>(
-              valueListenable: _pinchBadge,
-              builder: (context, badge, _) => badge == null
-                  ? const SizedBox.shrink()
-                  : Stack(children: [
-                      Positioned(
-                        left: badge.dx,
-                        top: badge.dy,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black87,
-                            borderRadius: BorderRadius.circular(6),
+      onPointerDown: _onPanDown,
+      onPointerMove: _onPanMove,
+      onPointerUp: _onPanUp,
+      onPointerCancel: _onPanUp,
+      child: pages,
+    );
+    /* lot 360: the trackpad pinch zooms the stage at the release
+       of an armed gesture; the badge rides the same stack, a
+       stage without a settle hook never sees it */
+    if (widget.onPinchSettle != null) {
+      stage = Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerPanZoomStart: (e) {
+          _pinchLast = 1.0;
+          _pinchArmed = false;
+          _pinchTarget = null;
+        },
+        onPointerPanZoomUpdate: _onPanZoom,
+        onPointerPanZoomEnd: _onPanZoomEnd,
+        child: Stack(children: [
+          stage,
+          /* lot 360: the badge of the armed pinch. The ValueNotifier
+             walks it: ONLY the badge rebuilds on every update, the
+             page tree under it never moves during the travel, the
+             badge falls at the release */
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ValueListenableBuilder<
+                  ({double percent, double dx, double dy})?>(
+                valueListenable: _pinchBadge,
+                builder: (context, badge, _) => badge == null
+                    ? const SizedBox.shrink()
+                    : Stack(children: [
+                        Positioned(
+                          left: badge.dx,
+                          top: badge.dy,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black87,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text('${badge.percent.round()} %',
+                                style: ts(
+                                    kFsLabel, color: Colors.white)),
                           ),
-                          child: Text('${badge.percent.round()} %',
-                              style: ts(
-                                  kFsLabel, color: Colors.white)),
                         ),
-                      ),
-                    ]),
+                      ]),
+              ),
             ),
           ),
-        ),
-      ]),
+        ]),
+      );
+    }
+    /* lot 450: the cursor of the hand: the open hand asks the
+       drag, the closed hand travels, the other tools defer to
+       the layers above the pages */
+    return MouseRegion(
+      cursor: _panning
+          ? SystemMouseCursors.grabbing
+          : widget.tool == 'hand'
+              ? SystemMouseCursors.grab
+              : MouseCursor.defer,
+      child: stage,
     );
   }
 
@@ -559,18 +761,24 @@ class _PdfViewerState extends State<PdfViewer> {
             itemBuilder: (context, i) {
               final page = i + 1;
               final box = _boxOf(page);
-              return Center(
-                child: GestureDetector(
-                  onTap: () => widget.onPage(page),
-                  child: Container(
-                    width: box[0] * 1.2 * scale,
-                    height: box[1] * 1.2 * scale,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      boxShadow: kPageShadow,
+              /* lot 450: the wheel listener rides every tile of
+                 the list, the deep registration wins the resolver
+                 over the native line jumps of the scrollable */
+              return Listener(
+                onPointerSignal: _onWheelSignal,
+                child: Center(
+                  child: GestureDetector(
+                    onTap: () => widget.onPage(page),
+                    child: Container(
+                      width: box[0] * 1.2 * scale,
+                      height: box[1] * 1.2 * scale,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        boxShadow: kPageShadow,
+                      ),
+                      child: ClipRect(child: widget.pageOf(page)),
                     ),
-                    child: ClipRect(child: widget.pageOf(page)),
                   ),
                 ),
               );
@@ -598,30 +806,37 @@ class _PdfViewerState extends State<PdfViewer> {
             thumbVisibility: true,
             child: SingleChildScrollView(
               controller: _vertical,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final page in pages)
-                      if (page <= widget.pageCount)
-                        GestureDetector(
-                          onTap: () => widget.onPage(page),
-                          child: () {
-                            final box = _boxOf(page);
-                            return Container(
-                              width: box[0] * 1.2 * scale,
-                              height: box[1] * 1.2 * scale,
-                              margin: const EdgeInsets.only(right: 16),
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                boxShadow: kPageShadow,
-                              ),
-                              child: ClipRect(child: widget.pageOf(page)),
-                            );
-                          }(),
-                        ),
-                  ],
+              /* lot 450: the wheel listener rides inside the
+                 content, above the padding: the deep registration
+                 wins the resolver over the native line jumps */
+              child: Listener(
+                onPointerSignal: _onWheelSignal,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final page in pages)
+                        if (page <= widget.pageCount)
+                          GestureDetector(
+                            onTap: () => widget.onPage(page),
+                            child: () {
+                              final box = _boxOf(page);
+                              return Container(
+                                width: box[0] * 1.2 * scale,
+                                height: box[1] * 1.2 * scale,
+                                margin: const EdgeInsets.only(right: 16),
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  boxShadow: kPageShadow,
+                                ),
+                                child: ClipRect(
+                                    child: widget.pageOf(page)),
+                              );
+                            }(),
+                          ),
+                    ],
+                  ),
                 ),
               ),
             ),

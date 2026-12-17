@@ -42,7 +42,9 @@ String toolLabelKeyOf(String toolName) {
     case 'select':
       return 'pdf-pages-tool-selection';
     case 'hand':
-      return 'pdf-pages-tool-freehand';
+      /* lot 450: the hand reads its own label, the freehand is
+         the pencil of the drawing tools */
+      return 'pdf-pages-tool-hand';
     case 'text':
       /* lot 310: the tool id stays 'text' on the wire, the label
          answers the typewriter of the readers */

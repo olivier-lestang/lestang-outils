@@ -569,6 +569,7 @@ const Map<String, String> l10nGenSv = {
     'pdf-pages-tool-arrow': 'Pil',
     'pdf-pages-tool-highlight': 'Markering',
     'pdf-pages-tool-freehand': 'Frihand',
+    'pdf-pages-tool-hand': 'Hand',
     'pdf-pages-tool-redaction': 'Svärtning (täckande svart, oåterkalleligt)',
     'pdf-pages-redaction-help': 'Svärtning täcker texten med täckande svart och exporten rastrerar sidan till en bild: det under de svarta fälten är förstört för gott, i alla läsare. Sidans övriga märken förblir skarpa.',
     'pdf-pages-redaction-ok': 'Svärta',

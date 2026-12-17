@@ -286,7 +286,9 @@ class _MarksOverlayState extends State<MarksOverlay> {
           : 1;
       _w = constraints.maxWidth;
       return MouseRegion(
-        cursor: _cursor,
+        /* lot 450: under the hand tool the page never answers
+           with its own cursor, the open hand of the viewer wins */
+        cursor: widget.tool == 'hand' ? MouseCursor.defer : _cursor,
         onHover: _onHover,
         onExit: (_) => _clearHover(),
         child: GestureDetector(

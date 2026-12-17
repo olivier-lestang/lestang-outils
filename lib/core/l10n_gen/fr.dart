@@ -569,6 +569,7 @@ const Map<String, String> l10nGenFr = {
     'pdf-pages-tool-arrow': 'Flèche',
     'pdf-pages-tool-highlight': 'Surlignage',
     'pdf-pages-tool-freehand': 'Main levée',
+    'pdf-pages-tool-hand': 'Main',
     'pdf-pages-tool-redaction': 'Caviarder ( noir opaque, irréversible )',
     'pdf-pages-redaction-help': 'Le caviardage couvre le texte d\'un noir opaque et l\'export ré-encode la page en image : ce qui se trouve sous les boîtes noires est détruit définitivement, dans tout lecteur. Les autres annotations de la page restent nettes.',
     'pdf-pages-redaction-ok': 'Caviarder',

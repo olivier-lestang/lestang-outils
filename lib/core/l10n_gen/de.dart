@@ -560,6 +560,7 @@ const Map<String, String> l10nGenDe = {
     'pdf-pages-tool-line': 'Linie',
     'pdf-pages-tool-highlight': 'Markieren',
     'pdf-pages-tool-freehand': 'Freihand',
+    'pdf-pages-tool-hand': 'Hand',
     'pdf-pages-tool-redaction': 'Schwärzen ( deckendes Schwarz, unwiderruflich )',
     'pdf-pages-redaction-help': 'Das Schwärzen deckt den Text mit deckendem Schwarz ab und der Export codiert die Seite neu als Bild: Was unter den schwarzen Kästen liegt, ist für immer zerstört, in jedem Reader. Die anderen Anmerkungen der Seite bleiben scharf.',
     'pdf-pages-redaction-ok': 'Schwärzen',

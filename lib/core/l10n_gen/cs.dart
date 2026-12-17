@@ -569,6 +569,7 @@ const Map<String, String> l10nGenCs = {
     'pdf-pages-tool-arrow': 'Šipka',
     'pdf-pages-tool-highlight': 'Zvýrazňovač',
     'pdf-pages-tool-freehand': 'Volnou rukou',
+    'pdf-pages-tool-hand': 'Ruka',
     'pdf-pages-tool-redaction': 'Začernění (nepropustná čerň, nevratné)',
     'pdf-pages-redaction-help': 'Začernění přikryje text nepropustnou černí a export rastrová stránku na obrázek: to, co je pod černými poli, je v každé čtečce nenávratně zničeno. Ostatní značky stránky zůstávají ostré.',
     'pdf-pages-redaction-ok': 'Začernit',

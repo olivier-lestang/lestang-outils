@@ -569,6 +569,7 @@ const Map<String, String> l10nGenDa = {
     'pdf-pages-tool-arrow': 'Pil',
     'pdf-pages-tool-highlight': 'Fremhævning',
     'pdf-pages-tool-freehand': 'Frihånd',
+    'pdf-pages-tool-hand': 'Hånd',
     'pdf-pages-tool-redaction': 'Fortoning (dækkende sort, uigenkaldeligt)',
     'pdf-pages-redaction-help': 'Fortoning dækker teksten med dækkende sort, og eksporten rasteriserer siden til et billede: det under de sorte felter er ødelagt for altid, i alle læsere. Sidens øvrige mærker forbliver skarpe.',
     'pdf-pages-redaction-ok': 'Forton',

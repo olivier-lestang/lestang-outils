@@ -46,6 +46,7 @@
   "pdf-pages-tool-arrow": "Nuoli",
   "pdf-pages-tool-highlight": "Korostus",
   "pdf-pages-tool-freehand": "Vapaalla kädellä",
+  "pdf-pages-tool-hand": "Käsi",
   "pdf-pages-tool-redaction": "Mustennus (peittävä musta, peruuttamaton)",
   "pdf-pages-redaction-help": "Mustennus peittää tekstin peittävällä mustalla, ja vienti rasteroi sivun kuvaksi: mustien laatikoiden alla oleva tuhotaan lopullisesti, jokaisessa lukijassa. Sivun muut merkinnät pysyvät terävinä.",
   "pdf-pages-redaction-ok": "Mustenna",

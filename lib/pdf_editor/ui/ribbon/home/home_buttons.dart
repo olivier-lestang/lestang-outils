@@ -33,7 +33,9 @@ const homePaste = RibbonButtonSpec(
 const homeHand = RibbonButtonSpec(
   id: 'b_hand',
   icon: 'hand',
-  labelKey: 'pdf-pages-tool-freehand',
+  /* lot 450: the hand reads its own label, the freehand is the
+     pencil of the drawing tools */
+  labelKey: 'pdf-pages-tool-hand',
 );
 
 /// The spec of the b_select ribbon button.

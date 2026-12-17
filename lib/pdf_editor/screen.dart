@@ -1237,6 +1237,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     pdfViewLog('runCommand $command');
     switch (command) {
       case 'b_hand':
+        /* lot 450: the hand button arms the hand tool, the drag
+           of the mouse pans the stage */
+        _setTool('hand');
+        break;
       case 'b_select':
         _setTool('select');
         break;
@@ -2676,6 +2680,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           child: PdfViewer(
             translator: widget.translator,
             dark: dark,
+            /* lot 450: the viewer follows the active tool, the
+               hand pans the stage with the mouse */
+            tool: s.tool.value,
             layout: s.layout.value,
             zoomPercent: s.zoom.value,
             pageCount: state.pageCount,
