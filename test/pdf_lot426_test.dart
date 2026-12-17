@@ -30,7 +30,7 @@ import 'package:lestang_outils/pdf_editor/ui/titlebar/qat_buttons.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart'
     show kTitleSearchHeight;
 import 'package:lestang_outils/pdf_editor/ui/viewer/pdf_viewer.dart'
-    show PdfViewer, kPageShadow;
+    show PdfViewer, kPageFrame;
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'package:lestang_outils/shared/visible_page.dart';
 
@@ -268,9 +268,11 @@ void main() {
     /* the wash behind the pages, in both themes */
     expect(editorPalette(false).canvas, kBlack33);
     expect(editorPalette(true).canvas, kBlack33);
-    /* the shadow of the pages, strong enough to lift the sheet */
-    expect(kPageShadow, isNotEmpty);
-    expect(kPageShadow.first.blurRadius, greaterThanOrEqualTo(12));
+    /* lot 455: the frame of the pages answers the plain kGray500
+       of the charte ( the shadow of the lot 426 walked out,
+       Olivier asked the flat frame ) */
+    expect(kGray500, const Color(0xFF6B7280));
+    expect(kPageFrame, kGray500);
   });
 
   testWidgets('the status field wears the ground of the charte',

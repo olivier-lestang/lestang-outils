@@ -33,10 +33,20 @@
    machine of the user, a machine whose seat already centres
    answers zero ( the sub-pixel offsets never move, the glyphs
    never blur ).
+   Lot 455: the probe of the lot 454 read the ink of a bare '1'
+   without a strut: a digit without a descender sits HIGH in its
+   line, the words of the invite ( the p and the q of the French )
+   read LOW, the measured lift answered zero on the very machine
+   it was meant to heal. The field returns to the recipe of the
+   lot 439, the one the machine of Olivier confirmed: the field
+   carries its forced strut, the WORDS measure their own ink
+   under the very strut of the field, the INVITE measures its own
+   ink too ( a plain Text carries no strut, the probe walks
+   bare ), and the lift of whichever of the two sits on screen
+   walks the line.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lestang_outils/core/numerals.dart' show kLatinFont;
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/ink_center.dart';
 
@@ -145,24 +155,20 @@ class _BoxFieldState extends State<BoxField> {
     if (mounted) setState(() => _focused = _focus.hasFocus);
   }
 
-  /* lot 454: the ink lifts already measured, one probe per size
-     and weight ( the paragraph measure is cheap but the build of
-     a field walks often ) */
+  /* lot 454: the ink lift of the invite already measured, one
+     probe per size and invite ( the invite never changes, the
+     words of the field walk per build: their paragraph measure
+     stays cheap ) */
   static final Map<String, double> _inkShifts = {};
 
-  /// Lot 454: the whole-pixel lift that puts the INK of the words
-  /// on the middle of the frame, measured under the very size,
-  /// weight and font of the field and scaled with the text scaler
-  /// of the machine.
-  double _inkLift(BuildContext context) {
-    final key = '${widget.fontSize}|${widget.weight.index}';
-    final base = _inkShifts[key] ??= inkCenterShift(
-        '1',
-        ts(widget.fontSize, weight: widget.weight).copyWith(
-            height: kInkCenteredHeight, fontFamily: kLatinFont),
-        null);
-    return base * MediaQuery.textScalerOf(context).scale(1.0);
-  }
+  /// Lot 455: the strut of the field, the one the measured shift
+  /// of the words reads ( the recipe of the lot 439 the machine of
+  /// Olivier confirmed ).
+  StrutStyle get _strut => StrutStyle(
+        fontSize: widget.fontSize,
+        height: kInkCenteredHeight,
+        forceStrutHeight: true,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -172,14 +178,30 @@ class _BoxFieldState extends State<BoxField> {
     final showHint = widget.hint != null &&
         widget.controller.text.isEmpty &&
         !(widget.hideHintOnFocus && _focused);
-    /* lot 454: the line box centred is not the ink centred: the
-       measured lift of _inkLift walks the line the whole pixels
-       the real font of the machine left it low. A seat that
-       already centres ( the lift reads zero: the test bench, a
-       machine whose font sits its ink on the middle ) builds
-       the field with NO transform at all, the words and the
-       invite keep their untouched shared baseline */
-    final lift = _inkLift(context);
+    /* lot 455: the recipe of the lot 439 the machine of Olivier
+       confirmed. The field carries its forced strut, the line
+       box of the words and of the invite reads the ink-centred
+       height of the charter */
+    final strut = _strut;
+    final style = ts(widget.fontSize, weight: widget.weight, color: widget.ink)
+        .copyWith(height: kInkCenteredHeight);
+    final hintStyle = ts(widget.fontSize, color: widget.muted)
+        .copyWith(height: kInkCenteredHeight);
+    /* lot 455: whoever sits on screen measures its OWN ink: the
+       words under the very strut of the field, the invite bare (
+       a plain Text carries no strut: the probe walks without it ),
+       the probe of the lot 454 read a bare '1' and a digit
+       without a descender sits high, its lift answered zero on
+       the machine whose words read low */
+    final shift = showHint
+        ? _inkShifts['${widget.fontSize}|${widget.hint}'] ??=
+            inkCenterShift(widget.hint ?? '', hintStyle, null)
+        : inkCenterShift(widget.controller.text, style, strut);
+    final lift = shift * MediaQuery.textScalerOf(context).scale(1.0);
+    /* lot 454: a seat that already centres ( the lift reads zero:
+       the test bench, a machine whose font sits its ink on the
+       middle ) builds the field with NO transform at all, the
+       words and the invite keep their untouched shared baseline */
     final field = Align(
       alignment: Alignment.centerLeft,
       child: SizedBox(
@@ -187,9 +209,8 @@ class _BoxFieldState extends State<BoxField> {
         child: TextField(
           controller: widget.controller,
           focusNode: _focus,
-          style: ts(widget.fontSize,
-                  weight: widget.weight, color: widget.ink)
-              .copyWith(height: kInkCenteredHeight),
+          style: style,
+          strutStyle: strut,
           textAlign: widget.textAlign,
           textAlignVertical: TextAlignVertical.center,
           cursorHeight: widget.caretH,
@@ -201,8 +222,7 @@ class _BoxFieldState extends State<BoxField> {
             isCollapsed: true,
             border: InputBorder.none,
             hintText: showHint ? widget.hint : null,
-            hintStyle: ts(widget.fontSize, color: widget.muted)
-                .copyWith(height: kInkCenteredHeight),
+            hintStyle: hintStyle,
           ),
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,

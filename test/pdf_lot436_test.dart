@@ -79,9 +79,14 @@ void main() {
     expect(field.cursorHeight, kTitleSearchCaret);
     expect(field.cursorHeight, greaterThan(0));
     expect(field.cursorWidth, kTitleSearchCaretWidth);
-    /* lot 440: the height of the style gives the empty field its
-       line, no strut any more */
-    expect(field.strutStyle, isNull);
+    /* lot 455: the strut of the lot 439 rides again: the probe of
+       the 454 read a bare digit and answered zero on the machine
+       of Olivier ( his words read low there ), the strut seats
+       every line on the same forced box, the caret keeps its own
+       cursorHeight and the empty field keeps its bar */
+    expect(field.strutStyle, isNotNull);
+    expect(field.strutStyle!.forceStrutHeight, isTrue);
+    expect(field.strutStyle!.height, kInkCenteredHeight);
     /* the line of the words puts its caps on the middle of the frame */
     expect(field.style?.height, kInkCenteredHeight);
   });
