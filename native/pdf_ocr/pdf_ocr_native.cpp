@@ -923,14 +923,25 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
   const int y0 = clampInt(cy, 0, h - 1);
   const int w0 = clampInt(cw, 1, w - x0);
   const int h0 = clampInt(ch, 1, h - y0);
-  /* lot 442: the frame IS the line. The crop lands on the height
-     48 and the frame takes the width the ratio of the crop asks
-     for, so no column of the frame is black padding and the line
-     never reads squeezed ( the lot 398 spread a line of nine
-     hundred pixels over 320 columns ). The cap of gRecMaxWidth
-     bounds the memory of one frame. */
-  const int rec = clampInt(dartRound((double)w0 * kRecHeight / h0), 1,
-                           gRecMaxWidth);
+  /* lot 442: the frame IS the line, its width the one the ratio of
+     the crop asks for, never a fixed grid that squeezed a line of
+     nine hundred pixels into 320 columns. Lot 467 walks
+     resize_norm_img of Paddle to the letter: max_wh_ratio starts at
+     rec_image_shape[2] / rec_image_shape[1], the 320 / 48 of the
+     training, so the width never falls UNDER 320 and a short line
+     sits at the LEFT of the frame, the rest of it the np.zeros pad
+     of the reference. That pad is a 0.0 in the -1..1 scale of the
+     head, never the -1 of the ink: it reads as a blank, not as a
+     glyph. imgW = int( imgH * ratio ) truncates like the Python
+     one, resized_w = ceil( imgH * w0 / h0 ) bounds the columns the
+     crop really fills. The cap of gRecMaxWidth bounds the memory
+     of one frame. */
+  const double ratio = (double)w0 / (double)h0;
+  int rec = (int)((double)kRecHeight * ratio);
+  if (rec < kRecMaxWidth) rec = kRecMaxWidth;
+  rec = clampInt(rec, 1, gRecMaxWidth);
+  const int used =
+      clampInt((int)std::ceil((double)kRecHeight * ratio), 1, rec);
   if (recW) *recW = rec;
   const int need = 3 * rec * kRecHeight;
   if (!out) return need;
@@ -938,12 +949,19 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
   const size_t plane = (size_t)rec * kRecHeight;
   for (int y = 0; y < kRecHeight; y++) {
     for (int x = 0; x < rec; x++) {
+      const size_t i = (size_t)y * rec + x;
+      if (x >= used) {
+        out[i] = 0.0f;
+        out[plane + i] = 0.0f;
+        out[2 * plane + i] = 0.0f;
+        continue;
+      }
       double rr = 0.0, gg = 0.0, bb = 0.0;
       sampleBilinear(rgb, w, h,
-                     x0 + (x + 0.5) * (double)w0 / rec - 0.5,
+                     x0 + (x + 0.5) * (double)w0 / used - 0.5,
                      y0 + (y + 0.5) * (double)h0 / kRecHeight - 0.5,
                      rr, gg, bb);
-      normalizeRecPixel(rr, gg, bb, out, plane, (size_t)y * rec + x);
+      normalizeRecPixel(rr, gg, bb, out, plane, i);
     }
   }
   return need;

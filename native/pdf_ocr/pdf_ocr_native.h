@@ -133,8 +133,12 @@ PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
 
 /* The recognition frame: the chunk lands on the height 48 at its
    natural ratio, the frame IS the line ( lot 442 ), its width the
-   one the ratio asks for under the cap of pdfo_set_rec_max_width
-   and never a column of black padding. The scale is the one of
+   one resize_norm_img of Paddle builds ( lot 467 ): int( 48 *
+   max_wh_ratio ) where max_wh_ratio starts at the 320 / 48 of the
+   training, so the width never falls under 320 and a short line
+   sits at the LEFT of the frame, the right of it a zero pad, a 0.0
+   in the -1..1 scale of the head and never the -1 of the ink,
+   under the cap of pdfo_set_rec_max_width. The scale is the one of
    the REC yml ( a RecResizeImg alone, ( v / 255 - 0.5 ) / 0.5 ),
    never the ImageNet statistics of the detector ( lot 423 ). */
 PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,

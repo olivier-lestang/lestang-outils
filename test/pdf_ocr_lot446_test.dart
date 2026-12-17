@@ -51,7 +51,7 @@ void main() {
     expect(
         smoke,
         contains(
-            'PDFO_CHECK(recapW == 185);'),
+            'PDFO_CHECK(recapW == 320);'),
         reason: 'the smoke never reads the width of the next page');
     expect(
         header,
