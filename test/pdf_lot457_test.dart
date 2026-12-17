@@ -139,8 +139,13 @@ void main() {
       }
 
       for (final el in listeners) {
+        /* the listener of the FRAMEWORK Scrollable sits ABOVE
+           the cran listeners of the stage: skip every wheel
+           listener that covers another one, the walk asks the
+           DEEPEST of every seat, the one the resolver hears
+           first */
         final covered =
-            listeners.any((other) => other != el && covers(other, el));
+            listeners.any((other) => other != el && covers(el, other));
         if (covered) continue;
         expect((el.widget as Listener).behavior, HitTestBehavior.opaque,
             reason: 'a wheel listener of the stage reads transparent');
