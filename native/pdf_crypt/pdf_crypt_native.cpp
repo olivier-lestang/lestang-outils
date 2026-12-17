@@ -1113,6 +1113,14 @@ int aesGcmDecrypt(const AesKey &ak, const GhashTable &gt, const uint8_t iv[12],
   pdfcZero(y, sizeof y);
   pdfcZero(j0, sizeof j0);
   if (!ok) return 0;
+#if defined(PDFC_AESNI_CODE)
+  if (pdfcAesNiEnabled()) {
+    /* lot 470: the keystream of the vector core, eight counters a
+       turn, the block 2 of the mode as the first of the run */
+    aesNiCtrXor(ak, iv, in, n, out, 2);
+    return 1;
+  }
+#endif
   {
     uint8_t ctr[16];
     uint8_t ks[16];
