@@ -768,7 +768,14 @@ class _PdfViewerState extends State<PdfViewer>
         p = _wheelVt;
         _wheelVv = 0;
       }
-      if (p <= pos.minScrollExtent || p >= pos.maxScrollExtent) {
+      /* lot 456: the extent kills the speed only when it pushes
+         AGAINST the wall: a wheel seated AT the wall keeps the
+         speed that walks it back inside ( the first tick of the
+         flywheel rides dt zero at the seat, a blind kill left the
+         wheel dead at the left edge and the glide never landed,
+         the spring woke again on its own, the flywheel never ) */
+      if ((p <= pos.minScrollExtent && _wheelVv <= 0) ||
+          (p >= pos.maxScrollExtent && _wheelVv >= 0)) {
         _wheelVv = 0;
       }
       if ((_wheelVt - p).abs() > kWheelSettlePx ||
@@ -797,7 +804,8 @@ class _PdfViewerState extends State<PdfViewer>
         p = _wheelHt;
         _wheelHv = 0;
       }
-      if (p <= pos.minScrollExtent || p >= pos.maxScrollExtent) {
+      if ((p <= pos.minScrollExtent && _wheelHv <= 0) ||
+          (p >= pos.maxScrollExtent && _wheelHv >= 0)) {
         _wheelHv = 0;
       }
       if ((_wheelHt - p).abs() > kWheelSettlePx ||

@@ -110,11 +110,16 @@ class _SearchBarTemplateState extends State<SearchBarTemplate> {
   void initState() {
     super.initState();
     _focus.addListener(_listen);
+    /* lot 456: the words of the editor wake the bar themselves: the
+       invite walks out at the FIRST letter ( the callers of the
+       editor pass no onChanged, the fade belongs to the bar ) */
+    widget.controller.addListener(_listen);
   }
 
   @override
   void dispose() {
     _focus.removeListener(_listen);
+    widget.controller.removeListener(_listen);
     _own.dispose();
     super.dispose();
   }
