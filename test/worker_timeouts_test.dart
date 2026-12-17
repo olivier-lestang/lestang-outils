@@ -15,21 +15,27 @@ void main() {
     expect(requestTimeoutOf('open', fileBytes: -5), const Duration(seconds: 70));
   });
 
-  test('ten megabytes buy one second', () {
+  test('a megabyte buys one second ( lot 464 )', () {
     expect(
-      requestTimeoutOf('open', fileBytes: 10 * 1024 * 1024),
+      requestTimeoutOf('open', fileBytes: 1024 * 1024),
       const Duration(seconds: 71),
     );
     expect(
       requestTimeoutOf('open', fileBytes: 100 * 1024 * 1024),
-      const Duration(seconds: 80),
+      const Duration(seconds: 170),
+    );
+    /* the document of the 17/12: 173 MB, cleared slower than 85 s in a
+       debug build, the old ceiling of 87 s killed it */
+    expect(
+      requestTimeoutOf('open', fileBytes: 173 * 1024 * 1024),
+      const Duration(seconds: 243),
     );
   });
 
   test('five gigabytes stay under the cap', () {
     expect(
       requestTimeoutOf('open', fileBytes: 5 * 1024 * 1024 * 1024),
-      const Duration(seconds: 582),
+      const Duration(minutes: 10),
     );
   });
 
