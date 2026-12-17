@@ -560,6 +560,7 @@ const Map<String, String> l10nGenIt = {
     'pdf-pages-tool-line': 'Linea',
     'pdf-pages-tool-highlight': 'Evidenzia',
     'pdf-pages-tool-freehand': 'A mano libera',
+    'pdf-pages-tool-hand': 'Mano',
     'pdf-pages-tool-redaction': 'Oscurare ( nero opaco, irreversibile )',
     'pdf-pages-redaction-help': 'L\'oscuramento copre il testo con un nero opaco e l\'esportazione ricodifica la pagina come immagine: ciò che sta sotto le caselle nere è distrutto per sempre, in qualsiasi lettore. Le altre annotazioni della pagina restano nitide.',
     'pdf-pages-redaction-ok': 'Oscurare',

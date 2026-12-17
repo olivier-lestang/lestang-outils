@@ -569,6 +569,7 @@ const Map<String, String> l10nGenEn = {
     'pdf-pages-tool-arrow': 'Arrow',
     'pdf-pages-tool-highlight': 'Highlight',
     'pdf-pages-tool-freehand': 'Freehand',
+    'pdf-pages-tool-hand': 'Hand',
     'pdf-pages-tool-redaction': 'Redact ( opaque black, irreversible )',
     'pdf-pages-redaction-help': 'Redaction covers the text with an opaque black and the export rasterises the page into an image: whatever sits under the black boxes is destroyed for good, in every reader. The other marks of the page stay sharp.',
     'pdf-pages-redaction-ok': 'Redact',

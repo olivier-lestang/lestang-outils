@@ -560,6 +560,7 @@ const Map<String, String> l10nGenEs = {
     'pdf-pages-tool-line': 'Línea',
     'pdf-pages-tool-highlight': 'Resaltar',
     'pdf-pages-tool-freehand': 'Mano alzada',
+    'pdf-pages-tool-hand': 'Mano',
     'pdf-pages-tool-redaction': 'Censurar ( negro opaco, irreversible )',
     'pdf-pages-redaction-help': 'La censura cubre el texto con un negro opaco y la exportación vuelve a codificar la página como imagen: lo que queda bajo las cajas negras se destruye para siempre, en cualquier lector. Las demás anotaciones de la página siguen nítidas.',
     'pdf-pages-redaction-ok': 'Censurar',
