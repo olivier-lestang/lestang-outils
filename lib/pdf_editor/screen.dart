@@ -432,6 +432,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
        barrier alone cannot stop a shortcut from opening a file or
        closing a document while the pool is starting. */
     if (_clientFlight.pending != null && !_clientFlight.done) return true;
+    /* lot 491: a busy walk is modal too, but a password or print
+       route above the screen keeps its own keyboard input. */
+    if (_busy && (ModalRoute.of(context)?.isCurrent ?? true)) return true;
     /* lot 326: the debug journal wants the keys of the window as
        well, every key down of the editor answers here, the words
        of a text field included */
@@ -2756,6 +2759,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
          speaks the keyboard rides the key handler already */
       return ClientStartGate<PdfRenderClient>(
         future: _clientFlight.pending,
+        busy: _busy,
+        busyTitle: widget.translator('pdf-status-busy'),
         translator: widget.translator,
         dark: dark,
         child: Listener(

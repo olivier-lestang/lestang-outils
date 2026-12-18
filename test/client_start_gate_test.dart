@@ -1,6 +1,6 @@
 /* Lot 490: the startup barrier reads the one client flight, wears
    the red ring of the HTML mockup and never offers a cancellation or
-   a made-up percentage.
+   a made-up percentage. Lot 491: the same gate serves busy walks.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
@@ -66,5 +66,34 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Éditeur'), findsOneWidget);
+  });
+
+  testWidgets('a busy walk uses the dialog and clears with its flag',
+      (tester) async {
+    Widget host(bool busy) => MaterialApp(
+          home: Scaffold(
+            body: ClientStartGate<String>(
+              future: null,
+              busy: busy,
+              busyTitle: 'Travail en cours...',
+              translator: Translator('fr'),
+              dark: false,
+              child: const Center(child: Text('Éditeur')),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(host(true));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Travail en cours...'), findsOneWidget);
+    expect(find.text('Annuler'), findsNothing);
+    expect(find.textContaining('%'), findsNothing);
+
+    await tester.pumpWidget(host(false));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }
