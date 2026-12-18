@@ -28,6 +28,8 @@ import 'package:lestang_outils/core/pdf_default.dart'
 import 'package:lestang_outils/core/pdf_names.dart';
 import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeBytes;
+import 'package:lestang_outils/render_worker/pdf_client_flight.dart'
+    show ClientStartFlight;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient, renderDebugLog;
 import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
@@ -259,7 +261,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
      hands the rerender to them */
   void _rerender(VoidCallback fn) => setState(fn);
   PdfRenderClient? _client;
-  bool _clientFailed = false;
+  /* lot 490: the start of the pool is one single flight, the gate
+     lives in render_worker/pdf_client_flight.dart */
+  late final _clientFlight =
+      ClientStartFlight<PdfRenderClient>(_startClient);
 
   /* lot 339: the pool of the confined OCR workers of the convert
      tab, one warm worker carries the session, a second spawns
@@ -734,18 +739,30 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     super.dispose();
   }
 
-  Future<PdfRenderClient?> _ensureClient() async {
-    if (_client != null) return _client;
-    if (_clientFailed) return null;
+  /* lot 490: the boot pre-warm and the first open used to race two
+     starts of the pool: the last landing overwrote _client, the
+     documents opened on the first pool kept their sandbox copy there
+     and every render asked to the second pool answered null ( the
+     broken pages of a first open right after the start, fine on the
+     next open ). One flight now: every caller awaits the same start,
+     the failure stays memorized like before, and a start that lands
+     after the close disposes its pool instead of leaking it. */
+  Future<PdfRenderClient?> _startClient() async {
     try {
-      _client = await PdfRenderClient.start();
-      return _client;
+      final c = await PdfRenderClient.start();
+      if (!mounted) {
+        unawaited(c.dispose());
+        return null;
+      }
+      _client = c;
+      return c;
     } catch (_) {
       renderDebugLog('v2 client failed to start');
-      _clientFailed = true;
       return null;
     }
   }
+
+  Future<PdfRenderClient?> _ensureClient() => _clientFlight.call();
 
   /* lot 339: the pool builds on the first OCR walk and never
      throws, the spawns walk inside it ( a refusal answers the
