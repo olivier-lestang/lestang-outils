@@ -40,6 +40,8 @@
 
 #include "pdf_crypt_native.h"
 
+#include "pdfc_env.h"
+
 #if defined(PDFC_TEST_HOOKS)
 /* lot 431: the two seams the smoke builds for itself, the only code of the
    core that exists under -DPDFC_TEST_HOOKS */
@@ -772,10 +774,9 @@ void testObjStm() {
 /* The folder of the temporary files: TMPDIR on the runner, TEMP in a
    Windows shell, the working folder when neither is set. */
 std::string smokeTempDir() {
-  const char *env = std::getenv("TMPDIR");
-  if (env == nullptr || *env == '\0') env = std::getenv("TEMP");
-  if (env == nullptr || *env == '\0') return std::string(".");
-  std::string dir(env);
+  std::string dir = pdfcEnv("TMPDIR");
+  if (dir.empty()) dir = pdfcEnv("TEMP");
+  if (dir.empty()) return std::string(".");
   while (dir.size() > 1 && dir.back() == '/') dir.pop_back();
   return dir;
 }
