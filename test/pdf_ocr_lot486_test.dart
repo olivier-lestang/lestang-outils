@@ -65,7 +65,7 @@ void main() {
 
   test('the harness separates markers from the implied hash opt-in', () {
     expect(ps1, contains(r'[switch]$TraceRecHash'));
-    expect(ps1, contains('if ($TraceRec -or $TraceRecHash)'));
+    expect(ps1, contains('if (\$TraceRec -or \$TraceRecHash)'));
     expect(ps1, contains(r'$env:OCR_TRACE_REC_HASH = "1"'));
     expect(
         ps1,

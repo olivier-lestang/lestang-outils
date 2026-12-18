@@ -31,7 +31,7 @@ void main() {
   test('the layer words land in the pixels of the render', () {
     /* a page of 842 points, a word of two characters at 10 points from
        the left and 42 from the top, ten points high, at 2 px per pt */
-    final raw = PageTextRaw('ab', <List<double>>[
+    const raw = PageTextRaw('ab', <List<double>>[
       <double>[10, 800, 20, 790],
       <double>[20, 800, 30, 790],
     ]);

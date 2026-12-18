@@ -213,10 +213,10 @@ void main() {
 
   test('the harness renders the policy by default', () {
     final ps = File('tools/ocr_diag/run.ps1').readAsStringSync();
-    expect(ps, contains('[int]$Dpi = 0,'),
+    expect(ps, contains('[int]\$Dpi = 0,'),
         reason: 'the harness pins the 300 dpi of the lot 400 by default, so a '
             'measure of the policy never runs');
-    expect(ps, contains('if ($Dpi -gt 0) { $env:OCR_PROBE_DPI = "$Dpi" }'),
+    expect(ps, contains('if (\$Dpi -gt 0) { \$env:OCR_PROBE_DPI = "\$Dpi" }'),
         reason: 'an absent dpi no longer leaves the environment clean, the '
             'probe cannot tell a pinned 300 from the policy');
   });

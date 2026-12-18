@@ -15,7 +15,8 @@
    smaller one at the same height, is the same ink.
    This file pins that ownership, that guard, the reading order and the
    log line that counts boxes and words apart ( a box carries a CHUNK
-   of the line, never a single word ).
+   of the line, never a single word ). Lot 478 renamed the axis helpers
+   for full-width bands; it did not change the ownership rule pinned below.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -28,27 +29,30 @@ void main() {
   final screen =
       File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();
 
-  test('every axis splits the page in one cell per tile ( lot 425 )', () {
-    expect(core, contains('int tileCellStart(int i, int n, int size) {'),
-        reason: 'the cell of a tile is gone, a word of a seam answers in '
-            'two tiles again');
-    expect(core, contains('int tileCellEnd(int i, int n, int size) {'),
-        reason: 'the end of the cell of a tile is gone');
-    expect(core, contains('tileStart(i - 1, n, size) + gDetCap +'),
+  test('every axis splits the page in one cell per band ( lot 425 )', () {
+    expect(
+        core, contains('int axisCellStart(int i, int n, int size, int extent) {'),
+        reason: 'the cell of a band is gone, a word of a seam answers in '
+            'two bands again');
+    expect(
+        core, contains('int axisCellEnd(int i, int n, int size, int extent) {'),
+        reason: 'the end of the cell of a band is gone');
+    expect(core, contains('axisStart(i - 1, n, size, extent) + extent +'),
         reason: 'the first boundary of a cell is no longer the middle of '
-            'the seam its two tiles share');
+            'the seam its two bands share');
     expect(core, contains('return seam / 2;'),
         reason: 'the boundary must sit in the middle of the seam, not on '
             'one of its edges');
     expect(core, contains('if (i >= n - 1) return size;'),
-        reason: 'the last tile must own up to the edge of the page, or '
+        reason: 'the last band must own up to the edge of the page, or '
             'the right strip and the bottom strip have no owner');
   });
 
   test('a box belongs to the cell of its centre ( lot 425 )', () {
-    expect(core,
-        contains('const int cellX0 = tileCellStart(tx, cols, w);'),
-        reason: 'the detection no longer asks for the cell of its tile');
+    expect(
+        core,
+        contains('const int cellX0 = axisCellStart(tx, cols, w, grid.ex);'),
+        reason: 'the detection no longer asks for the cell of its band');
     expect(core, contains('const int cx = page.x + page.w / 2;'),
         reason: 'the centre of the box left the page space');
     expect(

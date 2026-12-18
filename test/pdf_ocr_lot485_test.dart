@@ -74,7 +74,7 @@ void main() {
     expect(noteAt > callAt, isTrue);
     expect(
         probe.contains(
-            "return cause.isEmpty ? 'recognize: refused' : 'recognize: $cause';"),
+            "return cause.isEmpty ? 'recognize: refused' : 'recognize: \$cause';"),
         isTrue);
   });
 }

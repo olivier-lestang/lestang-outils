@@ -59,10 +59,10 @@ void main() {
     expect(pass >= 0 && comment > 0 && sweep > 0, isTrue,
         reason: 'the pass, the comment of the lot 426 or its sweep is '
             'gone from the detection');
-    expect(pass < comment,
+    expect(pass < comment, isTrue,
         reason: 'the sweep of the lot 426 runs first, a union it makes '
             'never catches the copy set aside');
-    expect(pass < sweep,
+    expect(pass < sweep, isTrue,
         reason: 'the union of a line of the lot 426 sees a list the pass '
             'has not widened yet');
   });
