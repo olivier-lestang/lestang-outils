@@ -10,7 +10,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
 import 'package:lestang_outils/shared/dialogs/progress_dialog.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
