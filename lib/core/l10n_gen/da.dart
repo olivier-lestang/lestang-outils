@@ -619,6 +619,8 @@ const Map<String, String> l10nGenDa = {
     'pdf-pass-ok': 'Åbn',
     'pdf-pass-final': 'Tre adgangskoder afvist, dokumentet forbliver lukket.',
     'pdf-status-busy': 'Arbejder...',
+    'pdf-start-title': 'Start',
+    'pdf-start-loading': 'Indlæser motor...',
     'pdf-print-selection': 'Sider der udskrives',
     'pdf-print-all': 'Alle',
     'pdf-print-none': 'Ingen',
