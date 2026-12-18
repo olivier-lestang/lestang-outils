@@ -25,7 +25,8 @@ import 'dart:typed_data' show Uint8List;
 import 'package:ffi/ffi.dart' show malloc;
 import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
 import 'package:lestang_outils/core/native_buffer.dart'
-    show NativeBufferScope, nativeCapacity, nativeCount, nativeProduct,
+    show NativeBufferScope, nativeAllocationBytes, nativeCapacity, nativeCount,
+    nativeProduct,
     nativeView;
 
 import 'ocr_rec_trace.dart'
@@ -397,9 +398,10 @@ NativeRecognizeFn? _lookupRecognize() {
         final rgbP = scope.allocate<ffi.Uint8>(rgb.length);
         final ymlBytes = utf8.encode(yml);
         final ymlP = scope.allocate<ffi.Uint8>(ymlBytes.length + 1);
-        final wordsNeededP = scope.allocate<ffi.Int32>();
-        final textNeededP = scope.allocate<ffi.Int32>();
-        var wordsP = scope.allocate<PdfoWordNative>(kNativeWordsCap);
+        final wordsNeededP = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+        final textNeededP = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+        var wordsP = scope.allocate<PdfoWordNative>(nativeAllocationBytes(
+          kNativeWordsCap, ffi.sizeOf<PdfoWordNative>()));
         var textP = scope.allocate<ffi.Uint8>(kNativeTextCap);
         rgbP.asTypedList(rgb.length).setAll(0, rgb);
         ymlP.asTypedList(ymlBytes.length + 1).setAll(0, ymlBytes);
@@ -425,7 +427,8 @@ NativeRecognizeFn? _lookupRecognize() {
           capWords = nativeCapacity(
               wordsNeededP.value, kNativeWordsMaxCap);
           capText = nativeCapacity(textNeededP.value, kNativeTextMaxCap);
-          wordsP = scope.replace(wordsP, capWords);
+          wordsP = scope.replace(wordsP, nativeAllocationBytes(
+          capWords, ffi.sizeOf<PdfoWordNative>()));
           textP = scope.replace(textP, capText);
           traceOcrStage('page', 'retry', width, height, rc);
           rc = call(rgbP, width, height, ymlP, detFn, _ctxSlot,

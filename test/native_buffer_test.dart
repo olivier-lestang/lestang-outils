@@ -62,7 +62,7 @@ void main() {
     final freed = <int>[];
     ffi.Pointer<ffi.Void> allocate(int byteCount) {
       calls++;
-      if (calls == 3) throw OutOfMemoryError();
+      if (calls == 3) throw const OutOfMemoryError();
       return malloc<ffi.Uint8>(byteCount).cast<ffi.Void>();
     }
 
@@ -75,8 +75,10 @@ void main() {
     expect(() {
       try {
         scope.allocate<ffi.Uint8>(4);
-        scope.allocate<ffi.Uint16>(2);
-        scope.allocate<ffi.Uint32>(1);
+        scope.allocate<ffi.Uint16>(nativeAllocationBytes(
+          2, ffi.sizeOf<ffi.Uint16>()));
+        scope.allocate<ffi.Uint32>(nativeAllocationBytes(
+          1, ffi.sizeOf<ffi.Uint32>()));
       } finally {
         scope.close();
       }
@@ -92,7 +94,7 @@ void main() {
     late ffi.Pointer<ffi.Uint8> oldPointer;
     ffi.Pointer<ffi.Void> allocate(int byteCount) {
       calls++;
-      if (calls == 3) throw OutOfMemoryError();
+      if (calls == 3) throw const OutOfMemoryError();
       return malloc<ffi.Uint8>(byteCount).cast<ffi.Void>();
     }
 

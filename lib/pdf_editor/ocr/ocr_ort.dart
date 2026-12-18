@@ -13,7 +13,7 @@ import 'dart:typed_data' show Float32List, Uint8List;
 
 import 'package:ffi/ffi.dart' show malloc;
 import 'package:lestang_outils/core/native_buffer.dart'
-    show NativeBufferScope, nativeProduct, nativeView;
+    show NativeBufferScope, nativeAllocationBytes, nativeProduct, nativeView;
 
 /* lot 495: hostile runtime answers stay bounded before they size a
    Dart allocation or a typed view. Normal OCR tensors are far below
@@ -446,9 +446,9 @@ class OcrOrt {
     final scope = NativeBufferScope();
     try {
       final logid = scope.own(_newCString('lestang-ocr'));
-      final env = scope.allocate<ffi.Pointer<ffi.Void>>();
-      final allocator = scope.allocate<ffi.Pointer<ffi.Void>>();
-      final mem = scope.allocate<ffi.Pointer<ffi.Void>>();
+      final env = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final allocator = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final mem = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
       env.value = ffi.nullptr;
       allocator.value = ffi.nullptr;
       mem.value = ffi.nullptr;
@@ -511,8 +511,8 @@ class OcrOrt {
     var sessionValue = ffi.nullptr.cast<ffi.Void>();
     try {
       final native = scope.allocate<ffi.Uint8>(model.length);
-      final options = scope.allocate<ffi.Pointer<ffi.Void>>();
-      final session = scope.allocate<ffi.Pointer<ffi.Void>>();
+      final options = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final session = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
       options.value = ffi.nullptr;
       session.value = ffi.nullptr;
       native.asTypedList(model.length).setAll(0, model);
@@ -558,7 +558,7 @@ class OcrOrt {
     final scope = NativeBufferScope();
     var infoValue = ffi.nullptr.cast<ffi.Void>();
     try {
-      final info = scope.allocate<ffi.Pointer<ffi.Void>>();
+      final info = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
       info.value = ffi.nullptr;
       final status = _getTensorTypeAndShape(value, info);
       infoValue = info.value;
@@ -573,7 +573,8 @@ class OcrOrt {
       if (rank < 1 || rank > kOrtMaxDims) {
         throw StateError('the tensor answers the rank $rank');
       }
-      final dims = scope.allocate<ffi.Int64>(rank);
+      final dims = scope.allocate<ffi.Int64>(nativeAllocationBytes(
+          rank, ffi.sizeOf<ffi.Int64>()));
       _check(_getDimensions(info.value, dims, rank));
       final shape = <int>[];
       for (var i = 0; i < rank; i++) {
@@ -584,7 +585,7 @@ class OcrOrt {
         shape.add(d);
       }
       final n = nativeProduct(shape, kOrtMaxTensorBytes ~/ 4);
-      final data = scope.allocate<ffi.Pointer<ffi.Void>>();
+      final data = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
       data.value = ffi.nullptr;
       _check(_getTensorMutableData(value, data));
       final pointer = data.value.cast<ffi.Float>();
@@ -630,8 +631,8 @@ class OrtModelSession {
     final ort = _ort;
     final scope = NativeBufferScope();
     try {
-      final count = scope.allocate<ffi.IntPtr>();
-      final name = scope.allocate<ffi.Pointer<ffi.Uint8>>();
+      final count = scope.allocate<ffi.IntPtr>(ffi.sizeOf<ffi.IntPtr>());
+      final name = scope.allocate<ffi.Pointer<ffi.Uint8>>(ffi.sizeOf<ffi.Pointer<ffi.Uint8>>());
       name.value = ffi.nullptr;
       ort._check(ort._getInputCount(_session, count));
       if (count.value != 1) {
@@ -795,17 +796,20 @@ class OrtModelSession {
     var tensorValue = ffi.nullptr.cast<ffi.Void>();
     var success = false;
     try {
-      final shape = scope.allocate<ffi.Int64>(inputShape.length);
+      final shape = scope.allocate<ffi.Int64>(nativeAllocationBytes(
+          inputShape.length, ffi.sizeOf<ffi.Int64>()));
       for (var i = 0; i < inputShape.length; i++) {
         shape[i] = inputShape[i];
       }
-      final inNames = scope.allocate<ffi.Pointer<ffi.Uint8>>();
-      final inValues = scope.allocate<ffi.Pointer<ffi.Void>>();
-      final tensor = scope.allocate<ffi.Pointer<ffi.Void>>();
+      final inNames = scope.allocate<ffi.Pointer<ffi.Uint8>>(ffi.sizeOf<ffi.Pointer<ffi.Uint8>>());
+      final inValues = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final tensor = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
       final outNames =
-          scope.allocate<ffi.Pointer<ffi.Uint8>>(outputs.length);
+          scope.allocate<ffi.Pointer<ffi.Uint8>>(nativeAllocationBytes(
+          outputs.length, ffi.sizeOf<ffi.Pointer<ffi.Uint8>>()));
       final outValues =
-          scope.allocate<ffi.Pointer<ffi.Void>>(outputs.length);
+          scope.allocate<ffi.Pointer<ffi.Void>>(nativeAllocationBytes(
+          outputs.length, ffi.sizeOf<ffi.Pointer<ffi.Void>>()));
       tensor.value = ffi.nullptr;
       for (var i = 0; i < outputs.length; i++) {
         outValues[i] = ffi.nullptr;

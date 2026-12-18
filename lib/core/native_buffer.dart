@@ -68,11 +68,24 @@ int nativeCapacity(int needed, int maximum) {
   return needed > 0 ? needed : 1;
 }
 
+/// Checked conversion from an element count to an allocation byte count.
+/// Both arguments are concrete at the call site, so sizeOf never receives
+/// a generic type parameter that Dart refuses at compile time.
+int nativeAllocationBytes(int count, int elementSize) {
+  if (count < 0) throw RangeError('the allocation count is negative');
+  if (elementSize < 0) throw RangeError('the element size is negative');
+  if (count == 0 || elementSize == 0) return 0;
+  if (count > 0x7fffffffffffffff ~/ elementSize) {
+    throw const OutOfMemoryError();
+  }
+  return count * elementSize;
+}
+
 /// Byte-count allocation signature used by [NativeBufferScope]. Dart
 /// does not allow a generic type parameter to flow into malloc's
-/// compile-time allocator call, so the scope computes sizeOf<T>() and
-/// this callback stays non-generic. Tests can fail one precise call
-/// without asking the operating system to exhaust real memory.
+/// compile-time allocator call or into `sizeOf`. This callback stays
+/// non-generic. Tests can fail one precise call without asking the
+/// operating system to exhaust real memory.
 typedef NativeAllocate = ffi.Pointer<ffi.Void> Function(int byteCount);
 
 /// Release signature used by [NativeBufferScope].
@@ -98,17 +111,13 @@ class NativeBufferScope {
       <ffi.Pointer<ffi.NativeType>>[];
   bool _closed = false;
 
-  /// Allocates [count] elements of [T] and adds the pointer to the
-  /// scope. If tracking the pointer itself fails, it is released at
-  /// once instead of leaking.
-  ffi.Pointer<T> allocate<T extends ffi.SizedNativeType>([int count = 1]) {
+  /// Allocates [byteCount] bytes for [T] and adds the pointer to the
+  /// scope. Use [nativeAllocationBytes] for an element count. If tracking
+  /// the pointer itself fails, it is released at once instead of leaking.
+  ffi.Pointer<T> allocate<T extends ffi.NativeType>(int byteCount) {
     if (_closed) throw StateError('the native buffer scope is closed');
-    if (count < 0) throw RangeError('the allocation count is negative');
-    final size = ffi.sizeOf<T>();
-    if (size > 0 && count > 0x7fffffffffffffff ~/ size) {
-      throw OutOfMemoryError();
-    }
-    return own<T>(_allocate(count * size).cast<T>());
+    if (byteCount < 0) throw RangeError('the allocation size is negative');
+    return own<T>(_allocate(byteCount).cast<T>());
   }
 
   /// Adopts a pointer allocated elsewhere. If the scope is closed or
@@ -130,11 +139,11 @@ class NativeBufferScope {
   /// Replaces an owned pointer. The old pointer leaves the scope and
   /// is freed BEFORE the new allocation: if that allocation throws,
   /// close() cannot free the old address a second time.
-  ffi.Pointer<T> replace<T extends ffi.SizedNativeType>(
-      ffi.Pointer<T> oldPointer, int count) {
+  ffi.Pointer<T> replace<T extends ffi.NativeType>(
+      ffi.Pointer<T> oldPointer, int byteCount) {
     _owned.removeWhere((p) => p.address == oldPointer.address);
     _free(oldPointer);
-    return allocate<T>(count);
+    return allocate<T>(byteCount);
   }
 
   /// Releases every owned pointer once. A second close is a no-op.
