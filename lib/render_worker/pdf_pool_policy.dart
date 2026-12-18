@@ -25,18 +25,30 @@ int poolSizeFor(int cores) {
 /// page on stage: the requests of the user ( [pri] 0, the page on
 /// stage, and 1, the neighbours of the implicit scrolling ) walk it
 /// even when it carries work, their latency reads the user before
-/// its count. The rail ( [pri] 2 ) walks the calmest shard that
-/// holds the document, and prefers a shard behind the front on a
-/// tie ( lot 429: the front walks first in the loop, an idle front
-/// used to win the equality of the pending count and every
-/// thumbnail landed on the stage ). A dead shard never serves, and
-/// a shard without the
-/// document serves when [able] says it can open that document on
-/// demand ( the lazy flag of the lot 418 ): the shard pays the open
-/// once, then it holds the document like the others. The answer is
-/// -1 when nothing is eligible: the caller keeps its front shard
-/// and lets its render fail, the retries of the tile road cover the
-/// gap of a respawn.
+/// its count.
+///
+/// Lot 475: one document, one shard. The shards that hold the
+/// document walk first, and the rail ( [pri] 2 ) takes the calmest
+/// of them, a shard behind on a tie ( lot 429: the front walks
+/// first in the loop, an idle front used to win the equality of the
+/// pending count and every thumbnail landed on the stage ). A shard
+/// that does not hold the document serves only when no live shard
+/// holds it, and the front opens it then: the first opener owns the
+/// copy, the rail rides on that same copy. Before the lot, three
+/// shards opened the same document, three clear copies in three
+/// processes and three analyses of pdfium for the same pages. The
+/// industry keeps one worker per document ( the worker of pdf.js,
+/// the renderer of Chromium ) and queues the pages inside it; the
+/// pool still serves two documents, two tabs, on two shards. The
+/// price of the lot reads honest: the rail of one document queues
+/// behind the page of the same document, never in front of it ( the
+/// queue of the tiles keeps the stage first, lot 463 ).
+///
+/// A dead shard never serves, and a shard that cannot open the
+/// document ( dead, refused ) leaves the work to the front. The
+/// answer is -1 when nothing is eligible: the caller keeps its front
+/// shard and lets its render fail, the retries of the tile road
+/// cover the gap of a respawn.
 int pickShard({
   required int front,
   required int pri,
@@ -45,43 +57,52 @@ int pickShard({
   required List<int> pending,
   List<bool>? able,
 }) {
-  var best = -1;
-  var bestPending = 0;
-  var bestBehind = false;
-  for (var i = 0;
-      i < hasDoc.length && i < dead.length && i < pending.length;
-      i++) {
-    if (dead[i]) continue;
-    /* lot 418: a live shard that does not hold the document yet may
-       open it on demand ( able ), it serves then like the one that
-       holds it */
-    final holds =
-        hasDoc[i] || (able != null && i < able.length && able[i]);
-    if (!holds) continue;
-    if (pri <= 1 && i == front) return front;
-    if (best < 0) {
-      best = i;
-      bestPending = pending[i];
-      bestBehind = i != front;
-      continue;
-    }
-    if (pending[i] < bestPending) {
-      best = i;
-      bestPending = pending[i];
-      bestBehind = i != front;
-      continue;
-    }
-    /* lot 429: the front walks first in this loop, so an idle front
-       won the equality of the pending count and the rail ( pri 2 )
-       never left the stage. A shard behind takes the tie. */
-    if (pending[i] == bestPending && !bestBehind && i != front) {
-      best = i;
-      bestBehind = true;
-    }
-  }
-  return best;
-}
+  var count = hasDoc.length;
+  if (dead.length < count) count = dead.length;
+  if (pending.length < count) count = pending.length;
 
+  /* the calmest of the shards that serve, over the count the three
+     lists share: [holders] reads the shards that hold the document,
+     the others read the shards that may open it on demand */
+  int calmest(bool holders) {
+    var best = -1;
+    var bestPending = 0;
+    var bestBehind = false;
+    for (var i = 0; i < count; i++) {
+      if (dead[i]) continue;
+      final serves =
+          holders || (able != null && i < able.length && able[i]);
+      if (!serves) continue;
+      if (pri <= 1 && i == front) return front;
+      if (best < 0 || pending[i] < bestPending) {
+        best = i;
+        bestPending = pending[i];
+        bestBehind = i != front;
+        continue;
+      }
+      /* lot 429: the front walks first in this loop, so an idle
+         front won the equality of the pending count and the rail
+         ( pri 2 ) never left the stage. A shard behind takes the
+         tie. */
+      if (pending[i] == bestPending && !bestBehind && i != front) {
+        best = i;
+        bestBehind = true;
+      }
+    }
+    return best;
+  }
+
+  /* lot 475: the holder of the document walks first, whatever the
+     pending count of a colder shard */
+  final holder = calmest(true);
+  if (holder >= 0) return holder;
+  /* no live shard holds it: the front opens the document, and the
+     copy it pays is the only one of the pool */
+  if (front < 0 || front >= count || dead[front]) return calmest(false);
+  if (able == null) return -1;
+  if (front < able.length && able[front]) return front;
+  return calmest(false);
+}
 /// The pages worth prefetching behind the page on stage ( lot
 /// 231 ): the two neighbours of the continuous view, the next
 /// page first ( the scroll walks down most of the time ). The
