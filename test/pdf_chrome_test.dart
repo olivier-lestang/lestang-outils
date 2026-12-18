@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
 
 import 'package:lestang_outils/pdf_editor/pdf_editor.dart';
+import 'package:lestang_outils/shared/mock_spinner.dart';
+import 'package:lestang_outils/shared/palette_editor.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];
@@ -163,8 +165,9 @@ PdfEditorViewState _state({
   bool modified = false,
   bool canUndo = true,
   bool canRedo = true,
+  bool busy = false,
 }) => PdfEditorViewState(
-      busy: false,
+      busy: busy,
       hasDocument: true,
       documentPath: '/tmp/rapport-284.pdf',
       pageCount: 3,
@@ -351,5 +354,24 @@ void main() {
     await tester.tap(find.byIcon(Icons.swap_horiz));
     await tester.pump();
     expect(a.calls, contains('fitWidth'));
+  });
+
+  testWidgets('the busy status wheel keeps the flat mockup red',
+      (tester) async {
+    final tr = Translator('fr');
+    final a = _FakeActions();
+    await _wide(tester);
+    await tester.pumpWidget(_host(PdfStatusBar(
+      translator: tr,
+      dark: true,
+      state: _state(busy: true),
+      actions: a,
+    )));
+
+    final spinner = tester.widget<MockSpinner>(find.byType(MockSpinner));
+    expect(spinner.color, kRedPrimary);
+    expect(spinner.track, editorPalette(true).border);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
   });
 }

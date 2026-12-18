@@ -104,6 +104,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
         recentAdd, recentDecode, recentEncode, recentRemove;
 
 import 'ui/dialogs/file_backstage.dart';
+import 'ui/dialogs/client_start_gate.dart';
 import 'package:lestang_outils/shared/dialogs/dialogs.dart'
     show showSharedConfirm, showSharedMessage;
 import 'ui/dialogs/editor_boxes.dart'
@@ -426,6 +427,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
      focus plumbing of its own. */
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent) return false;
+    /* lot 490: the startup gate is modal for the keyboard too. The
+       HardwareKeyboard handler sits above the widget tree, so the
+       barrier alone cannot stop a shortcut from opening a file or
+       closing a document while the pool is starting. */
+    if (_clientFlight.pending != null && !_clientFlight.done) return true;
     /* lot 326: the debug journal wants the keys of the window as
        well, every key down of the editor answers here, the words
        of a text field included */
@@ -2748,17 +2754,22 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
          forward walks the traded branch again ), the same answer
          as the Ctrl+Z and the Ctrl+Y of the keys; a mouse that
          speaks the keyboard rides the key handler already */
-      return Listener(
-        onPointerDown: (e) {
-          if (_signals.editingText.value) return;
-          final ride = sideRideOf(e.buttons);
-          if (ride < 0) {
-            undoMark();
-          } else if (ride > 0) {
-            redoMark();
-          }
-        },
-        child: shell,
+      return ClientStartGate<PdfRenderClient>(
+        future: _clientFlight.pending,
+        translator: widget.translator,
+        dark: dark,
+        child: Listener(
+          onPointerDown: (e) {
+            if (_signals.editingText.value) return;
+            final ride = sideRideOf(e.buttons);
+            if (ride < 0) {
+              undoMark();
+            } else if (ride > 0) {
+              redoMark();
+            }
+          },
+          child: shell,
+        ),
       );
     });
   }

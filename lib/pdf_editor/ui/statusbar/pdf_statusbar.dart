@@ -61,10 +61,13 @@ class PdfStatusBar extends StatelessWidget {
            with its small wheel and its tooltip word while the
            walk runs */
         if (s.busy) ...[
-          /* lot 423: the wheel of the mockup, one gabarit */
+          /* lot 490: the wheel keeps the flat red of the HTML
+             mockup in both brightnesses; the dark accent is a
+             lighter pink and is not the illustration of the charte.
+             The grey track is the one of the same mockup. */
           Tooltip(
             message: translator('pdf-status-busy'),
-            child: MockSpinner(color: p.accent),
+            child: MockSpinner(color: kRedPrimary, track: p.border),
           ),
           _sep(p),
         ],
