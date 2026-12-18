@@ -11,6 +11,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:image/image.dart' show Image;
 
 import 'ocr_native.dart';
+import 'ocr_rec_trace.dart' show traceOcrStage;
 
 /// One detected text box, in the coordinates of the page.
 class DetBox {
@@ -84,6 +85,7 @@ class OcrEngine {
     }
     final w = page.width;
     final h = page.height;
+    traceOcrStage('rgb', 'begin', w, h, 0);
     final rgb = Uint8List(w * h * 3);
     var i = 0;
     for (var y = 0; y < h; y++) {
@@ -94,6 +96,7 @@ class OcrEngine {
         rgb[i++] = p.b.toInt();
       }
     }
+    traceOcrStage('rgb', 'end', w, h, 0);
     final words = native(rgb, w, h, yml, infer);
     return Future.value(OcrPageResult(
         modelsReady: true,

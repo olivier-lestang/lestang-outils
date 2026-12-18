@@ -68,13 +68,20 @@ class OcrWorkerClient implements OcrPoolWorker {
   @override
   bool get dead => _dead;
 
+  String? _lastRecognizeError;
+
+  /// The cause of the latest null recognize answer, when the channel
+  /// supplied one. The probe writes it into its report instead of
+  /// reducing a crash or a timeout to a generic refusal ( lot 485 ).
+  String? get lastRecognizeError => _lastRecognizeError;
+
   /// Spawns the OCR worker inside the OS sandbox. Throws when no
   /// confinement is available ( fail closed, the lot 191 stance
   /// ): the caller answers its dialog and never walks the models
   /// in the UI process. Lot 350: [pack] names a pinned pack, its
   /// id rides the argv and the worker walks its models, a null
   /// pack answers the socle of the fifty languages.
-  static Future<OcrWorkerClient> start({String? pack}) async {
+  static Future<OcrWorkerClient> start({String? pack, int? detCap}) async {
     /* the working folder lives inside the profile folder of the
        confinement container when the platform offers one, the
        system temp answers the rest */
@@ -90,6 +97,12 @@ class OcrWorkerClient implements OcrPoolWorker {
         workDir: workDir.path, readDirs: const []);
     final argv = [kOcrWorkerArg, workDir.path, token];
     if (pack != null && pack.isNotEmpty) argv.add(pack);
+    /* lot 476: the probe pins the cap of the detector of its worker,
+       a flag the worker strips before it reads the positions above
+       ( the app never passes it ) */
+    if (detCap != null && detCap > 0) {
+      argv.add('$kOcrDetCapFlag$detCap');
+    }
     final proc = await SandboxedProcess.start(profile,
         Platform.resolvedExecutable, argv);
     final client = OcrWorkerClient._(proc, workDir.path, token);
@@ -207,7 +220,25 @@ class OcrWorkerClient implements OcrPoolWorker {
     if (pid == null) return; /* spawned through Process.start */
     final r = await checkSpawnedConfined(pid);
     if (r == null) return;
-    if (r['alive'] != true) {
+    /* lot 488: private bytes alone did not prove which commit counter
+       refused the native allocation. Sample the job and system counters
+       only while a call waits, plus on death, before either early return. */
+    final alive = r['alive'] == true;
+    if (_pending.isNotEmpty || !alive) {
+      final commitMb = r['commitMb'];
+      final jobMemoryLimitMb = r['jobMemoryLimitMb'];
+      final jobPeakMemoryMb = r['jobPeakMemoryMb'];
+      final systemCommitMb = r['systemCommitMb'];
+      final systemCommitLimitMb = r['systemCommitLimitMb'];
+      final systemCommitPeakMb = r['systemCommitPeakMb'];
+      designDebugLog('ocr worker memory: commitMb=$commitMb '
+          'jobMemoryLimitMb=$jobMemoryLimitMb '
+          'jobPeakMemoryMb=$jobPeakMemoryMb '
+          'systemCommitMb=$systemCommitMb '
+          'systemCommitLimitMb=$systemCommitLimitMb '
+          'systemCommitPeakMb=$systemCommitPeakMb alive=$alive');
+    }
+    if (!alive) {
       onDied?.call();
       final exit = r['exitCode'];
       await _die(exit is int ? 'worker died, exit $exit' : 'worker died');
@@ -304,7 +335,11 @@ class OcrWorkerClient implements OcrPoolWorker {
   /// or stays mute: the caller answers its honest dialog.
   @override
   Future<List<OcrWorkerWord>?> recognize(Uint8List jpeg) async {
-    if (_dead) return null;
+    _lastRecognizeError = null;
+    if (_dead) {
+      _lastRecognizeError = 'worker died';
+      return null;
+    }
     final id = ++_id;
     final r = ocrRecognizeCmd();
     r['id'] = id;
@@ -322,12 +357,21 @@ class OcrWorkerClient implements OcrPoolWorker {
     try {
       final res = await c.future.timeout(kOcrCallTimeout);
       if (res['ok'] != true) {
-        designDebugLog('ocr worker: recognize refused: '
-            '${res['error']}');
+        final rawError = res['error'];
+        final error = rawError == null || rawError.toString().isEmpty
+            ? 'refused'
+            : rawError.toString();
+        _lastRecognizeError = error;
+        designDebugLog('ocr worker: recognize refused: $error');
         return null;
       }
       final words = res['words'];
-      if (words is! List) return null;
+      if (words is! List) {
+        _lastRecognizeError = 'malformed response';
+        designDebugLog(
+            'ocr worker: recognize refused: malformed response');
+        return null;
+      }
       final out = <OcrWorkerWord>[];
       for (final w in words) {
         if (w is Map<String, dynamic>) {
@@ -337,6 +381,7 @@ class OcrWorkerClient implements OcrPoolWorker {
       }
       return out;
     } catch (e) {
+      _lastRecognizeError = '$e';
       designDebugLog('ocr worker: recognize failed ( timeout of '
           'the mute worker or dead worker ): $e');
       return null;

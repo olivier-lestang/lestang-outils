@@ -79,7 +79,7 @@ void main() {
     expect(
         smoke,
         contains(
-            'PDFO_CHECK(recW == 2048);'),
+            'PDFO_CHECK(recW == 8000);'),
         reason: 'the smoke lost the cap of the frame');
   });
 

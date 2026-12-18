@@ -26,7 +26,7 @@ void main() {
     expect(
         core,
         contains(
-            'const int kRecFrameCap = 2048;'),
+            'const int kRecFrameCap = 16384;'),
         reason: 'the cap of the frame of the head is gone');
     expect(
         core,
@@ -50,9 +50,9 @@ void main() {
         reason: 'a refusal of the head no longer leaves the segment');
     expect(
         core,
-        contains(
-            'const int stepCap = clampInt(recW / 4 + 16, 16, kRecStepsCap);'),
-        reason: 'the steps of a wide frame stay at the 128 of the 320');
+        contains('logitsLength == steps * classes'),
+        reason: 'the reader still guesses the steps of a wide frame '
+            'instead of reading the real shape of the runtime');
     expect(
         core,
         isNot(contains(
@@ -110,7 +110,7 @@ void main() {
     expect(
         smoke,
         contains(
-            'PDFO_CHECK(recW == 2048);'),
+            'PDFO_CHECK(recW == 8000);'),
         reason: 'the smoke never checks the cap of the frame');
   });
 

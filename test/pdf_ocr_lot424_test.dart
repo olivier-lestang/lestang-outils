@@ -1,6 +1,7 @@
 /* Lot 424: the detector reads the page in tiles, PROVEN by the source
    itself. A 300 dpi A4 scan lands on the core as 2480 by 3507 pixels,
-   and pdfo_prep_det shrinks the longer side under kDetMaxSide ( 1568 ):
+   and pdfo_prep_det shrinks the longer side under gDetCap ( 1568, the
+   kDetCapDefault of the lot 476 ):
    the model then reads the page at 134 dpi, where the eight point lines
    of the general conditions stand ten pixels high and never answer a
    box. The measurement of the 15/12 says the same thing twice: NAPS2 (
@@ -45,7 +46,7 @@ void main() {
         reason: 'the number of tiles of an axis is gone');
     expect(core, contains('int tileStart(int i, int n, int size) {'),
         reason: 'the origin of a tile is gone');
-    expect(core, contains('if (size <= kDetMaxSide) return 1;'),
+    expect(core, contains('if (size <= gDetCap) return 1;'),
         reason: 'a page under the cap must stay one single tile, the path '
             'of the small images and of the smoke never moves');
   });

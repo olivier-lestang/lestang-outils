@@ -19,7 +19,15 @@ namespace {
 
 /* the constants of ppocrv6.dart, the yml configs of the pinned
    PP-OCRv6 small models */
-const int kDetMaxSide = 1568;
+/* lot 476: the cap of ONE inference of the detector, 1568 pixels by
+   default ( lot 398 ). The reference of PaddleOCR never tiles: it
+   hands the page whole to the model and bounds the LONGER side with
+   the max_side_limit of its det yml ( 4000, the value the pinned
+   PP-OCRv6 small ships ). Our tiles stay the default, the probe of
+   the lot 476 measures both on the same page, see pdfo_set_det_cap:
+   the app never moves the cap, the probe alone does. */
+const int kDetCapDefault = 1568;
+int gDetCap = kDetCapDefault;
 const int kDetMultiple = 32;
 const double kDetThreshold = 0.2;
 const double kDetBoxThreshold = 0.45;
@@ -42,14 +50,34 @@ const int kDetMinSideLen = 736;
 const int kDetLongLimit = 4000;
 /* lot 424: the tiles of the detector. A 300 dpi A4 lands on it
    2480 by 3507 pixels and pdfo_prep_det shrinks the longer side
-   under kDetMaxSide, so the model read the page at 134 dpi: the
+   under gDetCap, so the model read the page at 134 dpi: the
    eight point lines stood ten pixels high and never answered a
    box. The tiles cut the page in pieces that each fit under the
    cap, and the seam both neighbours share keeps a word whole. The
    lot 425 gives every box ONE owner, the cell of its centre, see
-   tileCellStart below: the ten pixel tolerance of the lot 424 never
-   matched two answers of a wide line. */
+   axisCellStart below: the ten pixel tolerance of the lot 424 never
+   matched two answers of a wide line. The lot 478 keeps the seam
+   and the cell, and changes the SHAPE of the pieces: bands of the
+   full width of the page, see detGrid below. */
 const int kTileOverlap = 96;
+/* lot 478: the shape of ONE inference. The memory of the runtime
+   walks the AREA of its input and nothing else: the probe of the
+   lot 476 watched a 2496 by 2496 input ( 6.23 megapixels ) refused
+   by the machine where the 1568 by 1568 of the tiles ( 2.46 ) went
+   through, and the square shape has nothing to do with it ( the
+   decoder of the detector is fully convolutional, the area is the
+   cost ). The cap therefore bounds an AREA, the square of gDetCap,
+   and the decoupage keeps the whole WIDTH of the page in one band
+   as long as that area allows it: a printed line is wide and flat,
+   so a band cuts a line only when the line stands taller than the
+   seam ( 96 pixels, 23 points at 300 dpi ), where a column cut
+   every line wider than the cap ( lot 477: the seven words of the
+   invoice, on a line of 1713 pixels ). Two consecutive bands
+   always share the seam, so every line shorter than it sits whole
+   in at least one band. kDetMinBand keeps a page of extreme
+   proportions ( a banner, a plan ) from asking bands of a few
+   pixels: the detector reads nothing under it. */
+const int kDetMinBand = 256;
 /* lot 425: the second guard of the seams. The ownership gives every
    box one tile, but two boxes that straddle the same seam can land in
    two cells with shifted centres; two boxes that cover half of each
@@ -79,10 +107,18 @@ const int kRecInkThreshold = 160;
    words of a line into chunks of bounded aspect, so a table cell
    read through a frame that carried pieces of its neighbours and a
    long line read in pieces. The cap below bounds the memory of one
-   frame ( 2048 is forty two times the height of the line, more
-   than any printed line of an A4 page at 600 dpi ), it is not the
-   width of the model. */
-const int kRecFrameCap = 2048;
+   frame, it is not the width of the model.
+   Lot 480 raises it from the 2048 of the lot 442 ( forty two times
+   the height of the line ) to 16384, which is three hundred and
+   forty times that height: the widest raster this application
+   renders is 4000 pixels ( the max_side_limit of the lot 479 ), so
+   a line of the whole width of the page is read WHOLE down to a
+   glyph twelve pixels high, and no printed line is cut any more.
+   Paddle has no such cap: resize_norm_img builds the frame of the
+   natural aspect of the line, whatever its width. The cap stays as
+   the guard of a degenerate crop ( a rule of 4000 pixels one pixel
+   high would ask 192000 columns of frame ). */
+const int kRecFrameCap = 16384;
 /* lot 428: the gap that makes two COLUMNS of a line, twice the height
    of the line. A word space stays under half of it ( kRecGapRatio
    cuts a word at 18 % ), a table cell of the invoice sits a hundred
@@ -96,26 +132,40 @@ const double kRecColGapRatio = 2.0;
 const double kMean[3] = {0.485, 0.456, 0.406};
 const double kStd[3] = {0.229, 0.224, 0.225};
 
-/* the caps the recognition callback answers under ( lot 442: the
-   steps follow the width of the frame, a line of 2048 pixels
-   answers four times the steps of the 320 of the lot 402 ) */
-const int kRecStepsCap = 512;
-const int kRecClassesCap = 20000;
+/* lot 481: the recognition callback lends the output tensor of the
+   runtime, with its real steps and classes. No output buffer is
+   sized here, so the steps and classes caps of the lots 442 to 480
+   are gone. Only the input frame keeps kRecFrameCap above. */
 
 int clampInt(int v, int lo, int hi) {
   return v < lo ? lo : (v > hi ? hi : v);
 }
 
 /* lot 442: the widest frame the head of this process accepted. It
-   starts at the cap; the first answer the callback REFUSES on a
-   frame wider than kRecMaxWidth drops it to kRecMaxWidth, and the
-   splitter cuts the lines again the way the lot 428 did. A model
-   exported on a fixed 320 therefore keeps working, at the price of
-   the frames of the lot 402, and no page answers a refusal. */
+   starts at the cap; only the EXPLICIT code 4 of a callback that
+   refuses a frame wider than kRecMaxWidth drops it to kRecMaxWidth,
+   and the splitter cuts the lines again the way the lot 428 did. A
+   model exported on a fixed 320 therefore keeps working, at the price
+   of the frames of the lot 402. Lot 482: every other error leaves the
+   cap unchanged and crosses the page instead of becoming a refusal. */
 int gRecMaxWidth = kRecFrameCap;
 
 void setRecFrameCap(int w) {
   gRecMaxWidth = (w <= 0) ? kRecFrameCap : clampInt(w, 1, kRecFrameCap);
+}
+
+/* lot 476: the cap of the detector, the one lever the measure of a
+   page needs. A cap of 0 restores the 1568 of the tiles, the ceiling
+   stays the max_side_limit of the det yml ( 4000 ): a cap under the
+   default never makes a tile smaller than the resolution the models
+   were measured on, a cap over the ceiling never asks the detector
+   for a page the reference itself would refuse. The value is read at
+   every inference, never cached: the probe sets it once, before the
+   first page of a walk. */
+void setDetCap(int cap) {
+  gDetCap = (cap <= 0)
+      ? kDetCapDefault
+      : clampInt(cap, kDetCapDefault, kDetLongLimit);
 }
 
 /* lot 446: the fallback of a frame stays inside ONE page. The lot
@@ -311,6 +361,10 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
 PDFO_EXPORT void pdfo_set_rec_max_width(int w) { setRecFrameCap(w); }
 
 PDFO_EXPORT int pdfo_rec_max_width(void) { return gRecMaxWidth; }
+
+PDFO_EXPORT void pdfo_set_det_cap(int cap) { setDetCap(cap); }
+
+PDFO_EXPORT int pdfo_det_cap(void) { return gDetCap; }
 
 PDFO_EXPORT int pdfo_dict_size(const char* yml) {
   return (int)parseDict(yml).size();
@@ -639,11 +693,20 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
    full width and height ), the smoke and the Dart contract of
    the lot 421 never move. */
 static int prepDetRect(const unsigned char* rgb, int w, int h, int rx,
-                       int ry, int tw, int th, float* out, int cap,
-                       int* pw, int* ph, double* ratio) {
+                       int ry, int tw, int th, int sideLimit, float* out,
+                       int cap, int* pw, int* ph, double* ratio) {
   if (!rgb || w <= 0 || h <= 0 || tw <= 0 || th <= 0) return -2;
-  /* the DetResizeForTest never shrinks past the cap ( the lot 398 ) */
-  double r = (tw >= th) ? (double)kDetMaxSide / tw : (double)kDetMaxSide / th;
+  if (sideLimit <= 0) sideLimit = gDetCap;
+  /* the DetResizeForTest never shrinks past the cap ( the lot 398 ).
+     lot 478: the cap of the SHRINK is the side of the rectangle the
+     caller hands over, never the cap of the area. A band of 2480 by
+     960 pixels under a 1568 cap of area is 2480 wide, and the old
+     line shrank it to 63 % before the tiles had even chosen it: the
+     tiler bounds the area, the prep obeys the rectangle it is given,
+     so a band lands on the model at its native resolution. The whole
+     page call of pdfo_prep_det still passes the cap, its contract
+     never moves. */
+  double r = (tw >= th) ? (double)sideLimit / tw : (double)sideLimit / th;
   if (r > 1.0) r = 1.0;
   /* lot 445: the other half of the DetResizeForTest, the one that
      GROWS. The reference scales a page whose shorter side stands
@@ -666,7 +729,7 @@ static int prepDetRect(const unsigned char* rgb, int w, int h, int rx,
       if (grow > 1.0 && grow > r) r = grow;
     }
   }
-  const int sideCap = r > 1.0 ? kDetLongLimit : kDetMaxSide;
+  const int sideCap = r > 1.0 ? kDetLongLimit : sideLimit;
   const int rw = clampInt(dartRound(tw * r), 1, sideCap);
   const int rh = clampInt(dartRound(th * r), 1, sideCap);
   const int pW = (rw + kDetMultiple - 1) / kDetMultiple * kDetMultiple;
@@ -695,30 +758,109 @@ static int prepDetRect(const unsigned char* rgb, int w, int h, int rx,
 PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
                               float* out, int cap, int* pw, int* ph,
                               double* ratio) {
-  return prepDetRect(rgb, w, h, 0, 0, w, h, out, cap, pw, ph, ratio);
+  return prepDetRect(rgb, w, h, 0, 0, w, h, gDetCap, out, cap, pw, ph,
+                     ratio);
 }
 
-/* lot 424: how many tiles an axis wants: the first one covers the
-   cap, every next one steps back by the seam, so the last one
-   lands on the edge of the page */
-int tileCount(int size) {
-  if (size <= kDetMaxSide) return 1;
-  const int step = kDetMaxSide - kTileOverlap;
+/* lot 478: the grid of the detector over one page. The reference
+   never cuts a page: it bounds its LONG side ( max_side_limit, the
+   4000 of the det yml ) and hands the whole image to the model, so
+   an A4 at 300 dpi asks ONE inference of 2496 by 3520 pixels, 8.79
+   megapixels. That input does not fit in the memory of the machine
+   the lot 476 probe ran on ( 2496 by 2496, 6.23 megapixels, was
+   refused: "ReorderInput ... bad allocation" ), so we cut the page,
+   and we cut it where the text does not run: in BANDS of the full
+   width, because a printed line is wide and flat. A band keeps a
+   line whole as long as the line stands under the seam of 96
+   pixels, and consecutive bands always share kTileOverlap, so every
+   line shorter than the seam sits whole in at least one band. */
+struct DetGrid {
+  int ex; /* the width of a band, in pixels of the page */
+  int ey; /* its height, in pixels of the page */
+  int cols;
+  int rows;
+};
+
+/* how many bands an axis wants: the first one covers its extent,
+   every next one steps back by the seam, so the last one lands on
+   the edge of the page */
+int axisCount(int size, int extent) {
+  if (size <= extent) return 1;
+  const int step = extent - kTileOverlap;
+  if (step <= 0) return 1;
   return (size - kTileOverlap + step - 1) / step;
 }
 
-/* the tiles of an axis share their seams evenly: the first starts
+/* the bands of an axis share their seams evenly: the first starts
    at 0, the last ends on the size, the ones between land at their
-   share of what the cap leaves over */
-int tileStart(int i, int n, int size) {
-  if (n <= 1 || size <= kDetMaxSide) return 0;
-  const int s = dartRound((double)i * (size - kDetMaxSide) / (n - 1));
-  return clampInt(s, 0, size - kDetMaxSide);
+   share of what the extent leaves over */
+int axisStart(int i, int n, int size, int extent) {
+  if (n <= 1 || size <= extent) return 0;
+  const int s = dartRound((double)i * (size - extent) / (n - 1));
+  return clampInt(s, 0, size - extent);
 }
 
-int tileLen(int start, int size) {
-  return clampInt(kDetMaxSide, 1, size - start);
+int axisLen(int start, int size, int extent) {
+  return clampInt(extent, 1, size - start);
 }
+
+/* lot 478: the two extents of one page, from the AREA of the cap and
+   the width of the page. The width takes all the room the reference
+   would give it ( the page, or the max_side_limit of 4000 ), the
+   height takes what the area leaves of that width, rounded DOWN to
+   a multiple of 32 so the detector never reads a band of black
+   padding on its own height. Measured on the pages of the probe: an
+   A4 at 300 dpi ( 2480 by 3507 ) answers 2480 by 960, one column
+   and four bands, 9.5 megapixels instead of the 14.8 of the six
+   square tiles, and the line of 1713 pixels of the invoice now sits
+   in ONE band. */
+static int axisExtent(int size) {
+  /* the page keeps itself while the reference would keep it: its own
+     size under the max_side_limit of 4000, or a sliver over it that
+     no seam would ever separate ( a 4050 pixel page stays one piece,
+     two pieces of 4000 would see 3040 pixels twice ) */
+  if (size <= kDetLongLimit) return size;
+  if (size - kDetLongLimit <= kTileOverlap) return size;
+  /* a page wider or taller than the 4000 of the reference: its pieces
+     share it EVENLY, they never each take the 4000. A 4960 pixel page
+     would otherwise answer two bands of 4000 starting on the 0 and
+     the 960, so 3040 of its pixels would land on the model twice,
+     and a 600 dpi A4 costs 68 megapixels of inference instead of the
+     44 of this rule ( 2528 pixels of band, 2 columns, 18 bands ) */
+  long n = 2;
+  while ((long)size + (long)(n - 1) * kTileOverlap >
+         (long)n * kDetLongLimit) {
+    n++;
+  }
+  long e = ((long)size + (long)(n - 1) * kTileOverlap + (n - 1)) / n;
+  if (e > kDetLongLimit) e = kDetLongLimit;
+  return (int)e;
+}
+
+DetGrid detGrid(int w, int h) {
+  DetGrid g;
+  const long budget = (long)gDetCap * (long)gDetCap;
+  g.ex = axisExtent(w);
+  g.ey = axisExtent(h);
+  if ((long)g.ex * (long)g.ey > budget) {
+    long band = budget / (long)g.ex;
+    band = (band / kDetMultiple) * kDetMultiple;
+    if (band < kDetMinBand) band = kDetMinBand;
+    if (band < (long)g.ey) g.ey = (int)band;
+  }
+  /* a sliver over the area keeps the page whole, the way a sliver
+     over the 4000 of the side does: a 2480 by 1010 page would
+     otherwise answer two bands that see 96 % of the same ink */
+  if (h > g.ey && h - g.ey <= kTileOverlap) g.ey = h;
+  g.cols = axisCount(w, g.ex);
+  g.rows = axisCount(h, g.ey);
+  return g;
+}
+
+/* the side the preparation must obey: every rectangle the grid hands
+   over stands under it on both axes, so its ratio lands on 1.0 and
+   the band reaches the model at the resolution of the page */
+int gridSide(const DetGrid& g) { return g.ex > g.ey ? g.ex : g.ey; }
 
 /* lot 425: the tiles OVERLAP by design ( 656 pixels on the width of
    a 300 dpi A4, 598 on its height ), so the words sitting on a seam
@@ -737,18 +879,23 @@ int tileLen(int start, int size) {
    so a word has exactly one owner and the text layer cannot carry it
    twice, whatever the two tiles answered. Measured on a 2480 by 3507
    page: two columns, one boundary at 1240; three rows, the boundaries
-   at 1269 and 2238. */
-int tileCellStart(int i, int n, int size) {
+   at 1269 and 2238. lot 478 moves the extents the rule reads, never
+   the rule: the same A4 at 300 dpi now answers ONE band column and
+   four bands of 960 pixels, so the boundaries fall on the 904, the
+   1751 and the 2599. */
+int axisCellStart(int i, int n, int size, int extent) {
   if (i <= 0) return 0;
   const int seam =
-      tileStart(i - 1, n, size) + kDetMaxSide + tileStart(i, n, size);
+      axisStart(i - 1, n, size, extent) + extent +
+      axisStart(i, n, size, extent);
   return seam / 2;
 }
 
-int tileCellEnd(int i, int n, int size) {
+int axisCellEnd(int i, int n, int size, int extent) {
   if (i >= n - 1) return size;
   const int seam =
-      tileStart(i, n, size) + kDetMaxSide + tileStart(i + 1, n, size);
+      axisStart(i, n, size, extent) + extent +
+      axisStart(i + 1, n, size, extent);
   return seam / 2;
 }
 
@@ -816,40 +963,61 @@ PdfoBox unionBox(const PdfoBox& a, const PdfoBox& b) {
    on the detector at its own resolution, its ratio brings the
    boxes back to the pixels of the page ( the space the crops and
    the bands below have always walked ). Every box then goes to the
-   cell of its centre, one owner and never two ( lot 425 ) */
+   cell of its centre, one owner and never two ( lot 425 ), and the
+   copy the cell refuses still reaches the line it belongs to when
+   that line answers elsewhere ( lot 477 ) */
 int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
                void* detCtx, std::vector<PdfoBox>* boxes) {
-  const int cols = tileCount(w);
-  const int rows = tileCount(h);
+  /* lot 478: the grid of the page, bands of its full width, see
+     detGrid above */
+  const DetGrid grid = detGrid(w, h);
+  const int cols = grid.cols;
+  const int rows = grid.rows;
+  const int side = gridSide(grid);
+  /* lot 477: the boxes the cell rule refuses, the pass below reads
+     them last. A tile that meets a line only at its own edge answers
+     a box whose centre sits in the cell of the NEIGHBOUR, so the cell
+     drops the only copy that carries the beginning of the line. */
+  std::vector<PdfoBox> deferred;
+  /* lot 478: one input and one box list for the whole page, reused
+     band after band, never one allocation per band. Lot 481: the
+     probability map is BORROWED from the runtime, so no vector of
+     pW * pH floats coexists with its output and its activations.
+     The memory of ONE inference is the input, the output of the
+     runtime and its activations, never the number of bands. */
+  std::vector<float> detIn;
+  std::vector<PdfoBox> tileBoxes;
   for (int ty = 0; ty < rows; ty++) {
     for (int tx = 0; tx < cols; tx++) {
-      const int x0 = tileStart(tx, cols, w);
-      const int y0 = tileStart(ty, rows, h);
-      const int tw = tileLen(x0, w);
-      const int th = tileLen(y0, h);
+      const int x0 = axisStart(tx, cols, w, grid.ex);
+      const int y0 = axisStart(ty, rows, h, grid.ey);
+      const int tw = axisLen(x0, w, grid.ex);
+      const int th = axisLen(y0, h, grid.ey);
       int pW = 0;
       int pH = 0;
       double ratio = 1.0;
-      const int detNeed = prepDetRect(rgb, w, h, x0, y0, tw, th, nullptr, 0,
-                                      &pW, &pH, &ratio);
+      const int detNeed = prepDetRect(rgb, w, h, x0, y0, tw, th, side,
+                                      nullptr, 0, &pW, &pH, &ratio);
       if (detNeed <= 0) return -2;
-      std::vector<float> detIn((size_t)detNeed);
-      if (prepDetRect(rgb, w, h, x0, y0, tw, th, detIn.data(), detNeed, &pW,
-                      &pH, &ratio) != detNeed) {
+      detIn.resize((size_t)detNeed);
+      if (prepDetRect(rgb, w, h, x0, y0, tw, th, side, detIn.data(), detNeed,
+                      &pW, &pH, &ratio) != detNeed) {
         return -2;
       }
-      std::vector<float> prob((size_t)pW * pH);
+      const float* prob = nullptr;
+      int probLength = 0;
       int mW = 0;
       int mH = 0;
-      if (det(detCtx, detIn.data(), pW, pH, prob.data(), (int)prob.size(),
+      if (det(detCtx, detIn.data(), pW, pH, &prob, &probLength,
               &mW, &mH) != 0 ||
-          mW != pW || mH != pH) {
+          mW != pW || mH != pH || prob == nullptr ||
+          probLength != pW * pH) {
         return -3;
       }
-      const int boxNeed = pdfo_boxes_from_map(prob.data(), pW, pH, nullptr, 0);
+      const int boxNeed = pdfo_boxes_from_map(prob, pW, pH, nullptr, 0);
       if (boxNeed < 0) return -2;
-      std::vector<PdfoBox> tileBoxes((size_t)boxNeed);
-      if (boxNeed > 0 && pdfo_boxes_from_map(prob.data(), pW, pH,
+      tileBoxes.resize((size_t)boxNeed);
+      if (boxNeed > 0 && pdfo_boxes_from_map(prob, pW, pH,
                                              tileBoxes.data(),
                                              boxNeed) != boxNeed) {
         return -2;
@@ -858,11 +1026,12 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
          page gives it; a word belongs to the tile whose cell holds
          its centre, so a seam answers once whatever the two tiles
          saw */
-      const int cellX0 = tileCellStart(tx, cols, w);
-      const int cellX1 = tileCellEnd(tx, cols, w);
-      const int cellY0 = tileCellStart(ty, rows, h);
-      const int cellY1 = tileCellEnd(ty, rows, h);
-      for (const PdfoBox& b : tileBoxes) {
+      const int cellX0 = axisCellStart(tx, cols, w, grid.ex);
+      const int cellX1 = axisCellEnd(tx, cols, w, grid.ex);
+      const int cellY0 = axisCellStart(ty, rows, h, grid.ey);
+      const int cellY1 = axisCellEnd(ty, rows, h, grid.ey);
+      for (int bi = 0; bi < boxNeed; bi++) {
+        const PdfoBox& b = tileBoxes[(size_t)bi];
         PdfoBox page;
         page.x = dartRound(b.x / ratio) + x0;
         page.y = dartRound(b.y / ratio) + y0;
@@ -873,6 +1042,12 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
         const int cx = page.x + page.w / 2;
         const int cy = page.y + page.h / 2;
         if (cx < cellX0 || cx >= cellX1 || cy < cellY0 || cy >= cellY1) {
+          /* lot 477: the owner of the centre may be the tile that CUT
+             this box. The copy is kept aside, the pass below merges it
+             into the box of its line when one exists, and drops it the
+             way the cell rule always dropped it when none does: the
+             page never carries the ink twice either way. */
+          deferred.push_back(page);
           continue;
         }
         bool twin = false;
@@ -884,6 +1059,35 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
         }
         if (!twin) boxes->push_back(page);
       }
+    }
+  }
+  /* lot 477: a box the cell refused goes back to the line it belongs
+     to. The first measure of the lot 476 read the invoice of the
+     12/01/19 ( 2480 by 3503 pixels, 300 dpi, cap 1568 ) and showed
+     where the cell rule bites: two columns, the second tile starting
+     on the 912, three rows starting on the 0, the 970 and the 1939,
+     the cells ending on the 1240, the 1269 and the 2238. The line
+     "Notre technicien effectuera le metre le 28/01/19 entre 09:00 et
+     11:00" runs from the 196 to the 1909, the line "Metre valable
+     pour une installation effectuee par nos soins" from the 199 to
+     the 1686: neither fits in the 1568 of a tile, so the tile of the
+     column 0 answers the beginning of the line and the tile of the
+     column 1 answers the end of it, and the two copies carry their
+     centre inside the cell of the column 1. The cell kept the end of
+     the line and threw the beginning away: the dialog read "e metre
+     le 28/01/19 entre 09:00 et 11:00" and "lation effectuee par nos
+     soins", seven words of the layer lost and one word mutilated,
+     measured at 311 words of the 350 of the layer before this pass.
+     The two copies of one line share the band and the ink: the union
+     of them carries the line whole and the rec reads it ONCE. A box
+     the cell refused with no partner is still dropped the way the
+     cell rule always dropped it: nothing of the page enters twice. */
+  for (const PdfoBox& lost : deferred) {
+    for (PdfoBox& kept : *boxes) {
+      if (!sameBand(kept, lost)) continue;
+      if (boxIntersection(kept, lost) <= 0) continue;
+      kept = unionBox(kept, lost);
+      break;
     }
   }
   /* lot 426: the same printed line answered twice, each tile cutting
@@ -991,7 +1195,6 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
   std::vector<PdfoWord> outWords;
   std::string text;
   std::vector<float> recFrame;
-  std::vector<float> logits;
   std::vector<int> idx;
   for (const PdfoBox& b : boxes) {
     /* lot 442: the unclip of pdfo_boxes_from_map already grew the
@@ -1036,21 +1239,38 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
             frameNeed) {
           return -2;
         }
-        /* the steps a frame of this width can answer: the head
-           divides the width by eight in the common exports, by four
-           at worst, so the cap doubles the worst case and
-           kRecStepsCap bounds the buffer of the logits */
-        const int stepCap = clampInt(recW / 4 + 16, 16, kRecStepsCap);
-        if ((int)logits.size() < stepCap * kRecClassesCap) {
-          logits.resize((size_t)stepCap * (size_t)kRecClassesCap);
-        }
+        /* lot 481: the head owns its output tensor. The callback
+           lends its pointer, its length and the real shape, so the
+           steps and the classes need no cap and no retry. The session
+           keeps the tensor alive while this line decodes and releases
+           it before the next inference. */
+        const float* logits = nullptr;
+        int logitsLength = 0;
         int steps = 0;
         int classes = 0;
-        if (rec(recCtx, recFrame.data(), recW, kRecHeight,
-                logits.data(), (int)logits.size(), &steps,
-                &classes) != 0 ||
-            steps <= 0 || classes <= 0 || steps > stepCap ||
-            classes > kRecClassesCap) {
+        /* lot 483: diagnostic metadata only. It describes the crop
+           and the attempt; it never changes preprocessing or decoding. */
+        PdfoRecTrace trace;
+        trace.x = seg.x;
+        trace.y = seg.y;
+        trace.w = seg.w;
+        trace.h = seg.h;
+        trace.attempt = attempt;
+        trace.fallback = (gRecMaxWidth == kRecMaxWidth) ? 1 : 0;
+        const int code = rec(recCtx, recFrame.data(), recW, kRecHeight,
+                             &logits, &logitsLength, &steps, &classes, &trace);
+        const bool lineRead =
+            code == 0 && logits != nullptr && steps > 0 && classes > 0 &&
+            logitsLength == steps * classes;
+        if (!lineRead) {
+          /* lot 482: only the explicit width refusal may lower the
+             frame. A runtime error or a malformed output is not a
+             narrow model: hiding it behind the 320 fallback dropped
+             words while the page still answered success, and the
+             lower cap could spoil every following line. */
+          /* -1 belongs to the short output buffers of the Dart
+             caller. A callback must never trigger that retry. */
+          if (code != 4) return code < 0 && code != -1 ? code : -6;
           refused = true;
           break;
         }
@@ -1096,7 +1316,7 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
         /* lot 443: the score of the line reads the characters the
            CTC kept, never the blanks between them */
         wordOut.score =
-            pdfo_line_confidence(idx.data(), steps, logits.data(), classes);
+            pdfo_line_confidence(idx.data(), steps, logits, classes);
         wordOut.textOff = (int)text.size();
         wordOut.textLen = (int)word.size();
         text += word;

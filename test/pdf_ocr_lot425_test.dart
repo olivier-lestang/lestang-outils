@@ -34,7 +34,7 @@ void main() {
             'two tiles again');
     expect(core, contains('int tileCellEnd(int i, int n, int size) {'),
         reason: 'the end of the cell of a tile is gone');
-    expect(core, contains('tileStart(i - 1, n, size) + kDetMaxSide +'),
+    expect(core, contains('tileStart(i - 1, n, size) + gDetCap +'),
         reason: 'the first boundary of a cell is no longer the middle of '
             'the seam its two tiles share');
     expect(core, contains('return seam / 2;'),
