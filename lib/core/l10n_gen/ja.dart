@@ -619,6 +619,8 @@ const Map<String, String> l10nGenJa = {
     'pdf-pass-ok': '開く',
     'pdf-pass-final': '3つのパスワードが拒否されました。ドキュメントは閉じたままです。',
     'pdf-status-busy': '処理中...',
+    'pdf-start-title': '開始',
+    'pdf-start-loading': 'エンジンを読み込んでいます...',
     'pdf-print-selection': '印刷するページ',
     'pdf-print-all': 'すべて',
     'pdf-print-none': 'なし',

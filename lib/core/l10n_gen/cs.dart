@@ -619,6 +619,8 @@ const Map<String, String> l10nGenCs = {
     'pdf-pass-ok': 'Otevřít',
     'pdf-pass-final': 'Tři hesla odmítnuta, dokument zůstává zavřený.',
     'pdf-status-busy': 'Zpracovávání...',
+    'pdf-start-title': 'Spuštění',
+    'pdf-start-loading': 'Načítání modulu...',
     'pdf-print-selection': 'Strany k tisku',
     'pdf-print-all': 'Vše',
     'pdf-print-none': 'Nic',

@@ -95,6 +95,8 @@
   "pdf-pass-ok": "開啟",
   "pdf-pass-final": "三個密碼均被拒絕，文件保持關閉。",
   "pdf-status-busy": "正在處理...",
+  "pdf-start-title": "啟動",
+  "pdf-start-loading": "正在載入引擎...",
   "pdf-print-selection": "要列印的頁面",
   "pdf-print-all": "全部",
   "pdf-print-none": "無",

@@ -619,6 +619,8 @@ const Map<String, String> l10nGenEl = {
     'pdf-pass-ok': 'Άνοιγμα',
     'pdf-pass-final': 'Τρία συνθηματικά απορρίφθηκαν, το έγγραφο παραμένει κλειστό.',
     'pdf-status-busy': 'Επεξεργασία...',
+    'pdf-start-title': 'Εκκίνηση',
+    'pdf-start-loading': 'Φόρτωση μηχανής...',
     'pdf-print-selection': 'Σελίδες προς εκτύπωση',
     'pdf-print-all': 'Όλες',
     'pdf-print-none': 'Καμία',
