@@ -24,6 +24,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:ffi/ffi.dart' show malloc;
 import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
+import 'package:lestang_outils/core/native_buffer.dart' show nativeView;
 
 import 'ocr_rec_trace.dart'
     show PdfoRecTraceNative, traceOcrRec, traceOcrRecBegin, traceOcrStage;
@@ -310,6 +311,33 @@ int _recTrampoline(
   }
 }
 
+typedef _LastErrorC = ffi.Pointer<ffi.Char> Function();
+typedef _LastErrorD = ffi.Pointer<ffi.Char> Function();
+
+/* lot 492: the reason of the last refusal of the calling thread, in
+   the fixed buffer of the core. Never null, never freed, valid until
+   the next export of the same thread: read it before any other call. */
+String _coreLastError() {
+  try {
+    final p = ffi.DynamicLibrary.process()
+        .lookupFunction<_LastErrorC, _LastErrorD>('pdfo_last_error')();
+    if (p == ffi.nullptr) return '';
+    final bytes = p.cast<ffi.Uint8>();
+    var n = 0;
+    while (n < 160 && bytes[n] != 0) {
+      n++;
+    }
+    return n == 0 ? '' : utf8.decode(nativeView(bytes, n, 160));
+  } catch (_) {
+    return '';
+  }
+}
+
+String _coreDetail() {
+  final e = _coreLastError();
+  return e.isEmpty ? '' : ': $e';
+}
+
 NativeRecognizeFn? _recognizeCache;
 bool _recognizeDone = false;
 
@@ -384,20 +412,27 @@ NativeRecognizeFn? _lookupRecognize() {
         }
         if (rc < 0) {
           throw StateError('the native OCR core answered $rc'
-              '${_lastInferError == null ? '' : ': $_lastInferError'}');
+              '${_lastInferError == null ? '' : ': $_lastInferError'}'
+              '${_coreDetail()}');
         }
-        final textView = textP.asTypedList(capText);
+        /* lot 492: the core caps its answer at the capacity and answers
+           -1 when the buffer is short. Dart verifies it all the same
+           ( defense in depth ): a count above the allocation would read
+           past the buffer, on the retry path too, where capWords is the
+           needWords of the first walk. */
+        final wordsView = nativeView(wordsP, rc, capWords);
         final out = <NativeOcrWord>[];
-        for (var i = 0; i < rc; i++) {
-          final wp = wordsP.elementAt(i).ref;
+        for (var i = 0; i < wordsView.length; i++) {
+          final wp = wordsView[i];
           final off = wp.textOff;
           final len = wp.textLen;
           if (off < 0 || len < 0 || off + len > capText) {
             throw StateError('the native word $i answers the bytes '
                 '$off+$len of a text buffer of $capText');
           }
+          final bytes = nativeView(textP, off + len, capText);
           out.add((
-            text: utf8.decode(textView.sublist(off, off + len)),
+            text: utf8.decode(bytes.sublist(off, off + len)),
             score: wp.score,
             x: wp.x,
             y: wp.y,
