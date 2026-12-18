@@ -106,10 +106,13 @@ class NativeBufferScope {
     return own<T>(_allocate<T>(count));
   }
 
-  /// Adopts a pointer allocated elsewhere. If tracking it fails, the
-  /// scope releases it at once instead of leaking it.
+  /// Adopts a pointer allocated elsewhere. If the scope is closed or
+  /// tracking fails, it releases the pointer at once instead of leaking it.
   ffi.Pointer<T> own<T extends ffi.NativeType>(ffi.Pointer<T> pointer) {
-    if (_closed) throw StateError('the native buffer scope is closed');
+    if (_closed) {
+      _free(pointer);
+      throw StateError('the native buffer scope is closed');
+    }
     try {
       _owned.add(pointer);
     } catch (_) {

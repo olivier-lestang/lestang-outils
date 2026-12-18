@@ -17,7 +17,7 @@ réduits par des gardes et les preuves effectivement exécutées par la CI.
   comportements indéfinis. Ils ne démontrent ni l'absence de canaux
   auxiliaires ni la résistance cryptographique d'un algorithme.
 - Les sanitizers modifient la disposition mémoire et les temps d'exécution.
-  Les vecteurs connue-réponse et les comparaisons entre noyaux restent donc
+  Les vecteurs à réponse connue et les comparaisons entre noyaux restent donc
   exécutés aussi sans sanitizer. Ils font autorité pour les octets produits.
 - Les tampons secrets ne sont jamais écrits dans les journaux de test.
 
@@ -50,7 +50,7 @@ validés, et `inputShape` doit décrire exactement `length` floats. Le status
 d'erreur est libéré dans un `finally`. Les fermetures des sessions et du
 runner sont idempotentes.
 
-### Preuves exécutées
+### Preuves ajoutées
 
 `test/native_buffer_test.dart` injecte une panne au troisième appel
 d'allocation et vérifie que les deux tampons précédents sont libérés. Un

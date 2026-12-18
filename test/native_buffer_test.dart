@@ -117,6 +117,22 @@ void main() {
     expect(freed, hasLength(2));
   });
 
+  test('adopting a pointer on a closed scope releases it once', () {
+    final freed = <int>[];
+    void free(ffi.Pointer<ffi.NativeType> p) {
+      freed.add(p.address);
+      malloc.free(p);
+    }
+
+    final scope = NativeBufferScope(freer: free);
+    scope.close();
+    final pointer = malloc<ffi.Uint8>(4);
+    expect(() => scope.own(pointer), throwsStateError);
+    expect(freed, <int>[pointer.address]);
+    scope.close();
+    expect(freed, hasLength(1));
+  });
+
   test('a successful replacement and a double close are safe', () {
     final freed = <int>[];
     void free(ffi.Pointer<ffi.NativeType> p) {
