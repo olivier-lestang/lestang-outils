@@ -58,7 +58,8 @@ void main() {
   test('the Dart hash is opt in and cannot break inference', () {
     expect(trace, contains('bool _ocrRecTraceEnabled = false;'));
     expect(trace, contains('if (!_ocrRecTraceEnabled) return;'));
-    expect(trace, contains('3 * recW * recH * 4'));
+    expect(trace, contains('nativeProduct([3, recW, recH, 4]'));
+    expect(trace, contains('nativeView(chw.cast<ffi.Uint8>(), count, count)'));
     expect(trace, contains('sha256.convert(bytes)'));
     expect(trace, contains('ocr rec trace: box='));
     expect(trace, contains(r'recW=$recW recH=$recH code=$code steps=$steps'));

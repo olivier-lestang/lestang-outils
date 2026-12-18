@@ -18,7 +18,7 @@ void main() {
   test('the OCR retry uses the owning scope and bounded counts', () {
     final s = File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
     expect(s, contains('final scope = NativeBufferScope();'));
-    expect(s, contains('wordsP = scope.replace(wordsP, capWords);'));
+    expect(s, contains('wordsP = scope.replace(wordsP, nativeAllocationBytes('));
     expect(s, contains('textP = scope.replace(textP, capText);'));
     expect(s, contains('nativeCapacity('));
     expect(s, contains('scope.close();'));
