@@ -20,8 +20,16 @@ void main() {
   final smoke =
       File('native/pdf_crypt/pdf_crypt_smoke.cpp').readAsStringSync();
 
+  /* the comment above the msvc job names the symbol on purpose, so the
+     check reads the command lines only: a YAML line that opens on '#' is
+     prose, every other line is a flag cl would really receive */
+  final commands = ci
+      .split('\n')
+      .where((String line) => !line.trimLeft().startsWith('#'))
+      .join('\n');
+
   test('no harness defines _CRT_SECURE_NO_WARNINGS', () {
-    expect(ci.contains('_CRT_SECURE_NO_WARNINGS'), isFalse,
+    expect(commands.contains('_CRT_SECURE_NO_WARNINGS'), isFalse,
         reason: 'the CI must see the warnings the build of the user sees');
     expect(cmake.contains('_CRT_SECURE_NO_WARNINGS'), isFalse,
         reason: 'the diagnostic that broke the Windows build stays alive');
@@ -54,5 +62,9 @@ void main() {
     expect(smoke.contains('pdfcEnv("TEMP")'), isTrue);
     expect(smoke.contains('std::getenv('), isFalse,
         reason: 'the smoke compiles under the same /W4 /WX on the runner');
+    expect(smoke.contains('_wfopen_s('), isTrue,
+        reason: '_wfopen is the C4996 the first green run found');
+    expect(smoke.contains('_wfopen('), isFalse,
+        reason: 'the wide open answers a handle, not a deprecation');
   });
 }

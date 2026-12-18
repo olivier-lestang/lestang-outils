@@ -798,7 +798,13 @@ std::FILE *smokeOpen(const std::string &path, const char *mode) {
     return nullptr;
   std::wstring m;
   for (const char *c = mode; *c != '\0'; c++) m.push_back((wchar_t)*c);
-  return _wfopen(w.c_str(), m.c_str());
+  /* lot 468: _wfopen carries the same C4996 as getenv, and the smoke now
+     compiles under the same /W4 /WX as the core. The secure twin fills the
+     handle and answers 0 on success: the caller keeps the contract of
+     fopen, a null pointer when the open fails. */
+  std::FILE *f = nullptr;
+  if (_wfopen_s(&f, w.c_str(), m.c_str()) != 0) return nullptr;
+  return f;
 #else
   return std::fopen(path.c_str(), mode);
 #endif
