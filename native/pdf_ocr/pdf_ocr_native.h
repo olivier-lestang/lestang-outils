@@ -234,8 +234,14 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                                   char* textBuf, int textCap,
                                   int* wordsNeeded, int* textNeeded);
 
+/* lot 492: the reason of the last refusal of the calling thread,
+   read after a negative answer. Never freed, never null. */
+PDFO_EXPORT const char* pdfo_last_error(void);
+
 /* Every buffer API walks the same contract: a null buffer
    answers the needed count ( the query ), a short cap answers
    -1, a bad argument answers -2, the success answers the count
-   it wrote. */
+   it wrote. Lot 492: -7 reports an internal exception of the core,
+   the reason stays in pdfo_last_error, and no exception crosses
+   the C boundary any more. */
 #endif

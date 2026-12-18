@@ -34,6 +34,7 @@ const List<String> _exports = <String>[
   'pdfo_set_det_cap',
   'pdfo_det_cap',
   'pdfo_line_confidence',
+  'pdfo_last_error',
 ];
 
 /// The names prefixed by the export macro of [src]: the regex walks
