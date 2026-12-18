@@ -13,7 +13,6 @@ import 'package:lestang_outils/core/l10n.dart';
 
 import 'package:lestang_outils/pdf_editor/pdf_editor.dart';
 import 'package:lestang_outils/shared/mock_spinner.dart';
-import 'package:lestang_outils/shared/palette_editor.dart';
 
 class _FakeActions implements PdfEditorActions {
   final calls = <String>[];
@@ -356,7 +355,7 @@ void main() {
     expect(a.calls, contains('fitWidth'));
   });
 
-  testWidgets('the busy status wheel keeps the flat mockup red',
+  testWidgets('the busy status bar leaves progress to the modal gate',
       (tester) async {
     final tr = Translator('fr');
     final a = _FakeActions();
@@ -368,9 +367,10 @@ void main() {
       actions: a,
     )));
 
-    final spinner = tester.widget<MockSpinner>(find.byType(MockSpinner));
-    expect(spinner.color, kRedPrimary);
-    expect(spinner.track, editorPalette(true).border);
+    expect(find.byType(MockSpinner), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text(tr.t('pdf-status-busy')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });

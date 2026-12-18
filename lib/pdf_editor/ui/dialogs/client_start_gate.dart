@@ -1,20 +1,22 @@
-/* Lot 490: the modal gate of the PDF engine start. The single
-   flight owns the work; this widget only reads its future, so the
-   barrier cannot start a second pool and disappears when that same
-   future lands. The indeterminate ring follows the HTML mockup:
-   the flat charter red on the palette grey track, with no percent
-   invented when the worker exposes none.
+/* Lot 490: the modal gate of the PDF engine start. Lot 491: the
+   same route-less barrier serves every busy walk of the editor, so
+   the status bar never needs a second spinner. The single flight
+   owns the start; this widget only reads its future and the busy
+   flag, without starting a second pool or owning a Navigator route.
+   The indeterminate ring follows the HTML mockup: the flat charter
+   red on the palette grey track, with no percent invented when the
+   worker exposes none.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
+import 'package:lestang_outils/shared/dialogs/progress_dialog.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
-/// Blocks the editor while [future] is running, without owning a
-/// Navigator route: completing the future removes the barrier and no
-/// route can leak when the screen is disposed.
+/// Blocks the editor while [future] is starting or while [busy] is
+/// true. Completing the future or clearing the flag removes the
+/// barrier; no route can leak when the screen is disposed.
 class ClientStartGate<T> extends StatelessWidget {
   const ClientStartGate({
     super.key,
@@ -22,12 +24,27 @@ class ClientStartGate<T> extends StatelessWidget {
     required this.translator,
     required this.dark,
     required this.child,
+    this.busy = false,
+    this.busyTitle,
+    this.busyMessage,
+    this.progress,
+    this.onCancel,
   });
 
   final Future<T?>? future;
   final Translator translator;
   final bool dark;
   final Widget child;
+  final bool busy;
+  final String? busyTitle;
+  final String? busyMessage;
+
+  /// A real rate for a busy walk, never for the engine start.
+  final ValueNotifier<double>? progress;
+
+  /// Optional cancellation for a busy walk. The start deliberately
+  /// ignores it because the engine start is not cancellable here.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +53,22 @@ class ClientStartGate<T> extends StatelessWidget {
       builder: (context, snapshot) {
         final starting =
             snapshot.connectionState == ConnectionState.waiting;
+        final active = starting || busy;
+        final dialog = starting
+            ? ClientStartDialog(translator: translator, dark: dark)
+            : SharedProgressDialog(
+                translator: translator,
+                palette: editorPalette(dark),
+                title: busyTitle ?? translator('pdf-status-busy'),
+                message: busyMessage,
+                progress: progress,
+                onCancel: onCancel,
+                color: kRedPrimary,
+              );
         return Stack(
           children: [
             child,
-            if (starting) ...[
+            if (active) ...[
               const Positioned.fill(
                 child: AbsorbPointer(
                   absorbing: true,
@@ -50,12 +79,7 @@ class ClientStartGate<T> extends StatelessWidget {
                 ),
               ),
               Positioned.fill(
-                child: Center(
-                  child: ClientStartDialog(
-                    translator: translator,
-                    dark: dark,
-                  ),
-                ),
+                child: Center(child: dialog),
               ),
             ],
           ],
@@ -78,43 +102,11 @@ class ClientStartDialog extends StatelessWidget {
   final bool dark;
 
   @override
-  Widget build(BuildContext context) {
-    final p = editorPalette(dark);
-    return AlertDialog(
-      backgroundColor: p.chrome,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kDialogRadius)),
-      titlePadding: kDialogTitlePadding,
-      contentPadding: kDialogContentPadding.copyWith(bottom: 20),
-      title: Text(
-        translator('pdf-start-title'),
-        style: ts(kFsBodyStrong,
-            weight: FontWeight.w700,
-            color: dark ? Colors.white : Colors.black),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Center(
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: CircularProgressIndicator(
-                color: kRedPrimary,
-                backgroundColor: p.border,
-                strokeWidth: 3,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            translator('pdf-start-loading'),
-            textAlign: TextAlign.center,
-            style: ts(kFsBody, color: p.muted),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SharedProgressDialog(
+        translator: translator,
+        palette: editorPalette(dark),
+        title: translator('pdf-start-title'),
+        message: translator('pdf-start-loading'),
+        color: kRedPrimary,
+      );
 }

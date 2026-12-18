@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
-import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'file_meta.dart';
 import 'fit_buttons.dart';
@@ -55,22 +54,6 @@ class PdfStatusBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(children: [
-        /* lot 384: the busy wheel of the bar: the ribbon greys
-           its buttons alone during a heavy walk ( an open, a
-           save ), the user read a frozen app; the bar answers
-           with its small wheel and its tooltip word while the
-           walk runs */
-        if (s.busy) ...[
-          /* lot 490: the wheel keeps the flat red of the HTML
-             mockup in both brightnesses; the dark accent is a
-             lighter pink and is not the illustration of the charte.
-             The grey track is the one of the same mockup. */
-          Tooltip(
-            message: translator('pdf-status-busy'),
-            child: MockSpinner(color: kRedPrimary, track: p.border),
-          ),
-          _sep(p),
-        ],
         /* lot 298: one status bar for the whole editor, whatever
            the stage holds: with a document the tool chip, the file
            meta and the memory counter walk the left side, without
