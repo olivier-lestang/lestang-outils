@@ -340,8 +340,9 @@ void main() {
     expect(smoke, contains('PDFO_CHECK(pdfo_det_cap() == 4000);'));
     final core =
         File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
-    expect(core, contains('PDFO_EXPORT void pdfo_set_det_cap(int cap) { '
-        'setDetCap(cap); }'));
+    /* lot 492: the body wraps in try / catch, the one line is gone */
+    expect(core, contains('PDFO_EXPORT void pdfo_set_det_cap(int cap) {'));
+    expect(core, contains('    setDetCap(cap);'));
   });
 
   test('the harness keeps every document of a run', () {

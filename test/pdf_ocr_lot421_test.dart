@@ -34,6 +34,7 @@ const List<String> _exports = <String>[
   'pdfo_set_det_cap',
   'pdfo_det_cap',
   'pdfo_line_confidence',
+  'pdfo_last_error',
 ];
 
 /// The names prefixed by the export macro of [src]: the regex walks
@@ -92,7 +93,7 @@ void main() {
     /* every name is a contract: the Dart binding looks up
        pdfo_recognize_rgb, the smoke calls the other thirteen. A rename
        without its callers is a dead lot, the count is the alarm. */
-    expect(_exports.length, 14);
+    expect(_exports.length, 15); // lot 492: pdfo_last_error
     expect(_exportedIn(header).length, _exports.length);
   });
 }

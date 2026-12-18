@@ -14,6 +14,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cstdio>
+#include <exception>
 
 namespace {
 
@@ -358,71 +360,167 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
 
 }  // namespace
 
-PDFO_EXPORT void pdfo_set_rec_max_width(int w) { setRecFrameCap(w); }
+namespace {
 
-PDFO_EXPORT int pdfo_rec_max_width(void) { return gRecMaxWidth; }
+/* lot 492: no exception crosses the C boundary. Every export wraps
+   its body in try / catch, and the reason lands here, in a fixed
+   buffer: a std::string would allocate during the unwind, and a
+   second failure inside the handler would terminate the process
+   anyway. thread_local, because two workers are two threads of one
+   process. -7 is the internal exception, -1 stays the short buffer,
+   -2 the bad argument, -5 the dictionary and -6 the inference. */
+thread_local char gPdfoLastError[160] = {0};
 
-PDFO_EXPORT void pdfo_set_det_cap(int cap) { setDetCap(cap); }
+void pdfoClearError() { gPdfoLastError[0] = '\0'; }
 
-PDFO_EXPORT int pdfo_det_cap(void) { return gDetCap; }
+void pdfoFail(const char* where, const char* what) {
+  std::snprintf(gPdfoLastError, sizeof(gPdfoLastError), "%s: %s", where,
+                what != nullptr ? what : "unknown exception");
+}
+
+} // namespace
+
+PDFO_EXPORT void pdfo_set_rec_max_width(int w) {
+  pdfoClearError();
+  try {
+    setRecFrameCap(w);
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_set_rec_max_width", e.what());
+  } catch (...) {
+    pdfoFail("pdfo_set_rec_max_width", "unknown exception");
+  }
+}
+
+PDFO_EXPORT int pdfo_rec_max_width(void) {
+  pdfoClearError();
+  try {
+    return gRecMaxWidth;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_rec_max_width", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_rec_max_width", "unknown exception");
+    return -7;
+  }
+}
+
+PDFO_EXPORT void pdfo_set_det_cap(int cap) {
+  pdfoClearError();
+  try {
+    setDetCap(cap);
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_set_det_cap", e.what());
+  } catch (...) {
+    pdfoFail("pdfo_set_det_cap", "unknown exception");
+  }
+}
+
+PDFO_EXPORT int pdfo_det_cap(void) {
+  pdfoClearError();
+  try {
+    return gDetCap;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_det_cap", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_det_cap", "unknown exception");
+    return -7;
+  }
+}
 
 PDFO_EXPORT int pdfo_dict_size(const char* yml) {
-  return (int)parseDict(yml).size();
+  pdfoClearError();
+  try {
+    return (int)parseDict(yml).size();
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_dict_size", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_dict_size", "unknown exception");
+    return -7;
+  }
 }
 
 PDFO_EXPORT int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
-  if (!yml || i < 0) return -2;
-  const std::vector<std::string> dict = parseDict(yml);
-  if (i >= (int)dict.size()) return -2;
-  const std::string& e = dict[(size_t)i];
-  if (!out) return (int)e.size();
-  if (cap < (int)e.size() + 1) return -1;
-  std::memcpy(out, e.data(), e.size());
-  out[e.size()] = 0;
-  return (int)e.size();
+  pdfoClearError();
+  try {
+    if (!yml || i < 0) return -2;
+    const std::vector<std::string> dict = parseDict(yml);
+    if (i >= (int)dict.size()) return -2;
+    const std::string& e = dict[(size_t)i];
+    if (!out) return (int)e.size();
+    if (cap < (int)e.size() + 1) return -1;
+    std::memcpy(out, e.data(), e.size());
+    out[e.size()] = 0;
+    return (int)e.size();
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_dict_entry", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_dict_entry", "unknown exception");
+    return -7;
+  }
 }
 
 PDFO_EXPORT int pdfo_ctc_decode(const int* idx, int n, const char* yml,
                     char* out, int cap) {
-  if (!idx || n < 0 || !yml) return -2;
-  const std::vector<std::string> dict = loadRecDict(yml);
-  std::string buf;
-  int prev = -1;
-  for (int s = 0; s < n; s++) {
-    const int c = idx[s];
-    if (c == prev) continue;
-    prev = c;
-    if (c == 0) continue;
-    if (c >= 1 && c <= (int)dict.size()) {
-      buf += dict[(size_t)(c - 1)];
+  pdfoClearError();
+  try {
+    if (!idx || n < 0 || !yml) return -2;
+    const std::vector<std::string> dict = loadRecDict(yml);
+    std::string buf;
+    int prev = -1;
+    for (int s = 0; s < n; s++) {
+      const int c = idx[s];
+      if (c == prev) continue;
+      prev = c;
+      if (c == 0) continue;
+      if (c >= 1 && c <= (int)dict.size()) {
+        buf += dict[(size_t)(c - 1)];
+      }
     }
+    if (!out) return (int)buf.size();
+    if (cap < (int)buf.size() + 1) return -1;
+    std::memcpy(out, buf.data(), buf.size());
+    out[buf.size()] = 0;
+    return (int)buf.size();
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_ctc_decode", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_ctc_decode", "unknown exception");
+    return -7;
   }
-  if (!out) return (int)buf.size();
-  if (cap < (int)buf.size() + 1) return -1;
-  std::memcpy(out, buf.data(), buf.size());
-  out[buf.size()] = 0;
-  return (int)buf.size();
 }
 
 PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes) {
-  if (!row || classes <= 0) return 0.0;
-  double maxV = row[0];
-  double sum = 0.0;
-  for (int c = 0; c < classes; c++) {
-    const double v = row[c];
-    sum += v;
-    if (v > maxV) maxV = v;
+  pdfoClearError();
+  try {
+    if (!row || classes <= 0) return 0.0;
+    double maxV = row[0];
+    double sum = 0.0;
+    for (int c = 0; c < classes; c++) {
+      const double v = row[c];
+      sum += v;
+      if (v > maxV) maxV = v;
+    }
+    if (sum > 0.5 && sum < 1.5) {
+      if (maxV < 0.0) return 0.0;
+      if (maxV > 1.0) return 1.0;
+      return maxV;
+    }
+    double esum = 0.0;
+    for (int c = 0; c < classes; c++) {
+      esum += std::exp((double)row[c] - maxV);
+    }
+    return 1.0 / esum;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_step_confidence", e.what());
+    return -1.0;
+  } catch (...) {
+    pdfoFail("pdfo_step_confidence", "unknown exception");
+    return -1.0;
   }
-  if (sum > 0.5 && sum < 1.5) {
-    if (maxV < 0.0) return 0.0;
-    if (maxV > 1.0) return 1.0;
-    return maxV;
-  }
-  double esum = 0.0;
-  for (int c = 0; c < classes; c++) {
-    esum += std::exp((double)row[c] - maxV);
-  }
-  return 1.0 / esum;
 }
 
 /* lot 443: the confidence of a LINE, the rule of rec_postprocess:
@@ -434,257 +532,284 @@ PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes) {
    filter at 0.5 of the Dart side never dropped anything. */
 PDFO_EXPORT double pdfo_line_confidence(const int* idx, int n,
                                         const float* logits, int classes) {
-  if (!idx || n <= 0 || !logits || classes <= 0) return 0.0;
-  double sum = 0.0;
-  int kept = 0;
-  int prev = -1;
-  for (int s = 0; s < n; s++) {
-    const int c = idx[s];
-    if (c == prev) continue;
-    prev = c;
-    if (c == 0) continue;
-    sum += pdfo_step_confidence(&logits[(size_t)s * classes], classes);
-    kept++;
+  pdfoClearError();
+  try {
+    if (!idx || n <= 0 || !logits || classes <= 0) return 0.0;
+    double sum = 0.0;
+    int kept = 0;
+    int prev = -1;
+    for (int s = 0; s < n; s++) {
+      const int c = idx[s];
+      if (c == prev) continue;
+      prev = c;
+      if (c == 0) continue;
+      sum += pdfo_step_confidence(&logits[(size_t)s * classes], classes);
+      kept++;
+    }
+    if (kept <= 0) return 0.0;
+    return sum / kept;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_line_confidence", e.what());
+    return -1.0;
+  } catch (...) {
+    pdfoFail("pdfo_line_confidence", "unknown exception");
+    return -1.0;
   }
-  if (kept <= 0) return 0.0;
-  return sum / kept;
 }
 
 PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
                         PdfoBox* out, int cap) {
-  if (!map || mw <= 0 || mh <= 0) return -2;
-  std::vector<char> seen((size_t)mw * mh, 0);
-  std::vector<PdfoBox> boxes;
-  std::vector<int> stack;
-  for (int y0 = 0; y0 < mh; y0++) {
-    if ((int)boxes.size() >= kDetMaxCandidates) break;
-    for (int x0 = 0; x0 < mw; x0++) {
-      const int s0 = y0 * mw + x0;
-      if (seen[s0] || map[s0] < kDetThreshold) continue;
+  pdfoClearError();
+  try {
+    if (!map || mw <= 0 || mh <= 0) return -2;
+    std::vector<char> seen((size_t)mw * mh, 0);
+    std::vector<PdfoBox> boxes;
+    std::vector<int> stack;
+    for (int y0 = 0; y0 < mh; y0++) {
       if ((int)boxes.size() >= kDetMaxCandidates) break;
-      stack.clear();
-      stack.push_back(s0);
-      seen[s0] = 1;
-      int minX = x0, maxX = x0, minY = y0, maxY = y0;
-      while (!stack.empty()) {
-        const int s = stack.back();
-        stack.pop_back();
-        const int x = s % mw;
-        const int y = s / mw;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-        /* lot 444: the EIGHT neighbours of the pixel, the
-           connectivity of the findContours of OpenCV that the
-           reference walks. Four never join two stems that touch on
-           a corner and the thin glyph of a small size then falls
-           under kDetMinSide, so the box of a whole word never
-           appears. */
-        for (int dy = -1; dy <= 1; dy++) {
-          const int ny = y + dy;
-          if (ny < 0 || ny >= mh) continue;
-          for (int dx = -1; dx <= 1; dx++) {
-            if (dx == 0 && dy == 0) continue;
-            const int nx = x + dx;
-            if (nx < 0 || nx >= mw) continue;
-            const int ns = ny * mw + nx;
-            if (seen[ns] || map[ns] < kDetThreshold) continue;
-            seen[ns] = 1;
-            stack.push_back(ns);
+      for (int x0 = 0; x0 < mw; x0++) {
+        const int s0 = y0 * mw + x0;
+        if (seen[s0] || map[s0] < kDetThreshold) continue;
+        if ((int)boxes.size() >= kDetMaxCandidates) break;
+        stack.clear();
+        stack.push_back(s0);
+        seen[s0] = 1;
+        int minX = x0, maxX = x0, minY = y0, maxY = y0;
+        while (!stack.empty()) {
+          const int s = stack.back();
+          stack.pop_back();
+          const int x = s % mw;
+          const int y = s / mw;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          /* lot 444: the EIGHT neighbours of the pixel, the
+             connectivity of the findContours of OpenCV that the
+             reference walks. Four never join two stems that touch on
+             a corner and the thin glyph of a small size then falls
+             under kDetMinSide, so the box of a whole word never
+             appears. */
+          for (int dy = -1; dy <= 1; dy++) {
+            const int ny = y + dy;
+            if (ny < 0 || ny >= mh) continue;
+            for (int dx = -1; dx <= 1; dx++) {
+              if (dx == 0 && dy == 0) continue;
+              const int nx = x + dx;
+              if (nx < 0 || nx >= mw) continue;
+              const int ns = ny * mw + nx;
+              if (seen[ns] || map[ns] < kDetThreshold) continue;
+              seen[ns] = 1;
+              stack.push_back(ns);
+            }
           }
         }
+        const int bw = maxX - minX + 1;
+        const int bh = maxY - minY + 1;
+        if (bw < kDetMinSide || bh < kDetMinSide) continue;
+        /* lot 444: the score of the box, the box_score_fast of the
+           reference: the mean of the map over the RECTANGLE of the
+           component, never over the pixels it covers. A scribble or
+           a border touches a tenth of its rectangle, the mean falls
+           under kDetBoxThreshold and the box drops, where the mean
+           over the pixels of a component always read 0.9 whatever
+           the shape of the ink. */
+        double boxSum = 0.0;
+        for (int y = minY; y <= maxY; y++) {
+          const float* row = map + (size_t)y * mw;
+          for (int x = minX; x <= maxX; x++) boxSum += row[x];
+        }
+        const double score = boxSum / ((double)bw * (double)bh);
+        if (score < kDetBoxThreshold) continue;
+        PdfoBox raw;
+        raw.x = minX;
+        raw.y = minY;
+        raw.w = bw;
+        raw.h = bh;
+        raw.score = score;
+        boxes.push_back(unclipBox(raw, mw, mh));
       }
-      const int bw = maxX - minX + 1;
-      const int bh = maxY - minY + 1;
-      if (bw < kDetMinSide || bh < kDetMinSide) continue;
-      /* lot 444: the score of the box, the box_score_fast of the
-         reference: the mean of the map over the RECTANGLE of the
-         component, never over the pixels it covers. A scribble or
-         a border touches a tenth of its rectangle, the mean falls
-         under kDetBoxThreshold and the box drops, where the mean
-         over the pixels of a component always read 0.9 whatever
-         the shape of the ink. */
-      double boxSum = 0.0;
-      for (int y = minY; y <= maxY; y++) {
-        const float* row = map + (size_t)y * mw;
-        for (int x = minX; x <= maxX; x++) boxSum += row[x];
-      }
-      const double score = boxSum / ((double)bw * (double)bh);
-      if (score < kDetBoxThreshold) continue;
-      PdfoBox raw;
-      raw.x = minX;
-      raw.y = minY;
-      raw.w = bw;
-      raw.h = bh;
-      raw.score = score;
-      boxes.push_back(unclipBox(raw, mw, mh));
     }
+    sortReadingOrder(boxes);
+    if (!out) return (int)boxes.size();
+    if (cap < (int)boxes.size()) return -1;
+    if (!boxes.empty()) {
+      std::memcpy(out, boxes.data(), boxes.size() * sizeof(PdfoBox));
+    }
+    return (int)boxes.size();
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_boxes_from_map", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_boxes_from_map", "unknown exception");
+    return -7;
   }
-  sortReadingOrder(boxes);
-  if (!out) return (int)boxes.size();
-  if (cap < (int)boxes.size()) return -1;
-  if (!boxes.empty()) {
-    std::memcpy(out, boxes.data(), boxes.size() * sizeof(PdfoBox));
-  }
-  return (int)boxes.size();
 }
 
 PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
                     int cx, int cy, int cw, int ch,
                     PdfoBox* segs, int cap) {
-  if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
-  /* the crop rect, clamped the way cropRect walks */
-  const int x0 = clampInt(cx, 0, w - 1);
-  const int y0 = clampInt(cy, 0, h - 1);
-  const int w0 = clampInt(cw, 1, w - x0);
-  const int h0 = clampInt(ch, 1, h - y0);
-  /* the rows of ink of the crop ( lot 427 ) */
-  std::vector<char> rowInk((size_t)h0, 0);
-  for (int y = 0; y < h0; y++) {
-    for (int x = 0; x < w0; x++) {
-      const unsigned char* p =
-          rgb + (((size_t)(y0 + y) * w + (x0 + x)) * 3);
-      if (p[0] < kRecInkThreshold || p[1] < kRecInkThreshold ||
-          p[2] < kRecInkThreshold) {
-        rowInk[(size_t)y] = 1;
-        break;
-      }
-    }
-  }
-  /* lot 427: the printed lines of the crop. The detector answers
-     ONE box over two printed lines ( a label and its value on two
-     rows, a small block of the header ), and the head then reads a
-     single frame carrying both: the columns of the two lines are
-     the same columns, the runs cut across them and the chunks
-     alternate. The dialog of the 15/12 at 21h39 read "votre
-     vendeur Votre vendeur conseil est service EST CHRISTELLE C."
-     where the page prints one label per row.
-     The rows of ink cut the crop in lines first. The dot of an i,
-     the accent of a capital, leave a band far thinner than the
-     line under them, a few rows apart: they never cut a line in
-     two. */
-  std::vector<std::pair<int, int>> bands;
-  {
-    int s = -1;
-    for (int y = 0; y <= h0; y++) {
-      const bool inked = y < h0 && rowInk[(size_t)y] != 0;
-      if (inked) {
-        if (s < 0) s = y;
-      } else if (s >= 0) {
-        bands.push_back(std::make_pair(s, y - 1));
-        s = -1;
-      }
-    }
-    if (bands.empty()) return 0;
-    std::vector<std::pair<int, int>> folded;
-    for (size_t i = 0; i < bands.size(); i++) {
-      if (!folded.empty()) {
-        const int prevH = folded.back().second - folded.back().first + 1;
-        const int curH = bands[i].second - bands[i].first + 1;
-        const int gapRows = bands[i].first - folded.back().second - 1;
-        const int tall = prevH > curH ? prevH : curH;
-        const int thin = prevH < curH ? prevH : curH;
-        /* a dot or an accent: a band at most half of its neighbour,
-           closer than one line, or a gap under a quarter of it */
-        const bool near = gapRows < tall;
-        const bool piece = 2 * thin < tall;
-        const bool thinGap = 4 * gapRows < tall;
-        if (near && (piece || thinGap)) {
-          folded.back().second = bands[i].second;
-          continue;
-        }
-      }
-      folded.push_back(bands[i]);
-    }
-    bands.swap(folded);
-  }
-  /* the rows every line owns: the middle of the gap it shares with
-     its neighbour, the whole crop for a single line, so the frame
-     of the lot 399 never moves */
-  std::vector<PdfoBox> out;
-  for (size_t i = 0; i < bands.size(); i++) {
-    const int top =
-        (i == 0) ? 0 : (bands[i - 1].second + 1 + bands[i].first) / 2;
-    const int bottom =
-        (i + 1 == bands.size())
-            ? h0
-            : (bands[i].second + 1 + bands[i + 1].first) / 2;
-    const int bandH = bands[i].second - bands[i].first + 1;
-    if (bottom <= top || bandH <= 0) continue;
-    /* the column profile of THIS line */
-    std::vector<char> ink((size_t)w0, 0);
-    for (int y = top; y < bottom; y++) {
+  pdfoClearError();
+  try {
+    if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
+    /* the crop rect, clamped the way cropRect walks */
+    const int x0 = clampInt(cx, 0, w - 1);
+    const int y0 = clampInt(cy, 0, h - 1);
+    const int w0 = clampInt(cw, 1, w - x0);
+    const int h0 = clampInt(ch, 1, h - y0);
+    /* the rows of ink of the crop ( lot 427 ) */
+    std::vector<char> rowInk((size_t)h0, 0);
+    for (int y = 0; y < h0; y++) {
       for (int x = 0; x < w0; x++) {
         const unsigned char* p =
             rgb + (((size_t)(y0 + y) * w + (x0 + x)) * 3);
         if (p[0] < kRecInkThreshold || p[1] < kRecInkThreshold ||
             p[2] < kRecInkThreshold) {
-          ink[(size_t)x] = 1;
+          rowInk[(size_t)y] = 1;
+          break;
         }
       }
     }
-    int gap = (int)std::ceil(bandH * kRecGapRatio);
-    if (gap < 1) gap = 1;
-    /* the word runs of this line */
-    std::vector<int> runStart;
-    std::vector<int> runEnd;
-    int s = -1;
-    int last = -1;
-    for (int x = 0; x < w0; x++) {
-      if (ink[(size_t)x]) {
-        if (s < 0) s = x;
-        last = x;
-      } else if (s >= 0 && x - last >= gap) {
+    /* lot 427: the printed lines of the crop. The detector answers
+       ONE box over two printed lines ( a label and its value on two
+       rows, a small block of the header ), and the head then reads a
+       single frame carrying both: the columns of the two lines are
+       the same columns, the runs cut across them and the chunks
+       alternate. The dialog of the 15/12 at 21h39 read "votre
+       vendeur Votre vendeur conseil est service EST CHRISTELLE C."
+       where the page prints one label per row.
+       The rows of ink cut the crop in lines first. The dot of an i,
+       the accent of a capital, leave a band far thinner than the
+       line under them, a few rows apart: they never cut a line in
+       two. */
+    std::vector<std::pair<int, int>> bands;
+    {
+      int s = -1;
+      for (int y = 0; y <= h0; y++) {
+        const bool inked = y < h0 && rowInk[(size_t)y] != 0;
+        if (inked) {
+          if (s < 0) s = y;
+        } else if (s >= 0) {
+          bands.push_back(std::make_pair(s, y - 1));
+          s = -1;
+        }
+      }
+      if (bands.empty()) return 0;
+      std::vector<std::pair<int, int>> folded;
+      for (size_t i = 0; i < bands.size(); i++) {
+        if (!folded.empty()) {
+          const int prevH = folded.back().second - folded.back().first + 1;
+          const int curH = bands[i].second - bands[i].first + 1;
+          const int gapRows = bands[i].first - folded.back().second - 1;
+          const int tall = prevH > curH ? prevH : curH;
+          const int thin = prevH < curH ? prevH : curH;
+          /* a dot or an accent: a band at most half of its neighbour,
+             closer than one line, or a gap under a quarter of it */
+          const bool near = gapRows < tall;
+          const bool piece = 2 * thin < tall;
+          const bool thinGap = 4 * gapRows < tall;
+          if (near && (piece || thinGap)) {
+            folded.back().second = bands[i].second;
+            continue;
+          }
+        }
+        folded.push_back(bands[i]);
+      }
+      bands.swap(folded);
+    }
+    /* the rows every line owns: the middle of the gap it shares with
+       its neighbour, the whole crop for a single line, so the frame
+       of the lot 399 never moves */
+    std::vector<PdfoBox> out;
+    for (size_t i = 0; i < bands.size(); i++) {
+      const int top =
+          (i == 0) ? 0 : (bands[i - 1].second + 1 + bands[i].first) / 2;
+      const int bottom =
+          (i + 1 == bands.size())
+              ? h0
+              : (bands[i].second + 1 + bands[i + 1].first) / 2;
+      const int bandH = bands[i].second - bands[i].first + 1;
+      if (bottom <= top || bandH <= 0) continue;
+      /* the column profile of THIS line */
+      std::vector<char> ink((size_t)w0, 0);
+      for (int y = top; y < bottom; y++) {
+        for (int x = 0; x < w0; x++) {
+          const unsigned char* p =
+              rgb + (((size_t)(y0 + y) * w + (x0 + x)) * 3);
+          if (p[0] < kRecInkThreshold || p[1] < kRecInkThreshold ||
+              p[2] < kRecInkThreshold) {
+            ink[(size_t)x] = 1;
+          }
+        }
+      }
+      int gap = (int)std::ceil(bandH * kRecGapRatio);
+      if (gap < 1) gap = 1;
+      /* the word runs of this line */
+      std::vector<int> runStart;
+      std::vector<int> runEnd;
+      int s = -1;
+      int last = -1;
+      for (int x = 0; x < w0; x++) {
+        if (ink[(size_t)x]) {
+          if (s < 0) s = x;
+          last = x;
+        } else if (s >= 0 && x - last >= gap) {
+          runStart.push_back(s);
+          runEnd.push_back(last);
+          s = -1;
+          last = -1;
+        }
+      }
+      if (s >= 0) {
         runStart.push_back(s);
         runEnd.push_back(last);
-        s = -1;
-        last = -1;
       }
+      if (runStart.empty()) continue;
+      /* lot 442: the chunk of a line reaches the width of a frame of
+         the head, so a printed line answers ONE segment. The word
+         gaps only split again for a head that fell back on the 320
+         of the lot 402 ( gRecMaxWidth ), and the ceiling keeps a
+         lone word crop whole, where the lot 399 read quotes at score
+         1.0. */
+      int maxChunk =
+          (int)std::floor((double)gRecMaxWidth * bandH / kRecHeight);
+      if (maxChunk < 1) maxChunk = 1;
+      const int columnGap = (int)std::ceil(bandH * kRecColGapRatio);
+      const auto pushChunk = [&](int from, int to) {
+        PdfoBox seg;
+        seg.x = x0 + runStart[(size_t)from];
+        seg.y = y0 + top;
+        seg.w = runEnd[(size_t)to] - runStart[(size_t)from] + 1;
+        seg.h = bottom - top;
+        seg.score = 0.0;
+        out.push_back(seg);
+      };
+      /* lot 428: a run joins the chunk of its line until the frame would
+         grow past its aspect, or until the gap before it is a COLUMN */
+      int chunkFirst = 0;
+      for (int r = 1; r < (int)runStart.size(); r++) {
+        const int gapBefore = runStart[(size_t)r] - runEnd[(size_t)r - 1];
+        const bool wide =
+            runEnd[(size_t)r] - runStart[(size_t)chunkFirst] + 1 > maxChunk;
+        if (!wide && gapBefore <= columnGap) continue;
+        pushChunk(chunkFirst, r - 1);
+        chunkFirst = r;
+      }
+      pushChunk(chunkFirst, (int)runStart.size() - 1);
     }
-    if (s >= 0) {
-      runStart.push_back(s);
-      runEnd.push_back(last);
+    if (!segs) return (int)out.size();
+    if (cap < (int)out.size()) return -1;
+    if (!out.empty()) {
+      std::memcpy(segs, out.data(), out.size() * sizeof(PdfoBox));
     }
-    if (runStart.empty()) continue;
-    /* lot 442: the chunk of a line reaches the width of a frame of
-       the head, so a printed line answers ONE segment. The word
-       gaps only split again for a head that fell back on the 320
-       of the lot 402 ( gRecMaxWidth ), and the ceiling keeps a
-       lone word crop whole, where the lot 399 read quotes at score
-       1.0. */
-    int maxChunk =
-        (int)std::floor((double)gRecMaxWidth * bandH / kRecHeight);
-    if (maxChunk < 1) maxChunk = 1;
-    const int columnGap = (int)std::ceil(bandH * kRecColGapRatio);
-    const auto pushChunk = [&](int from, int to) {
-      PdfoBox seg;
-      seg.x = x0 + runStart[(size_t)from];
-      seg.y = y0 + top;
-      seg.w = runEnd[(size_t)to] - runStart[(size_t)from] + 1;
-      seg.h = bottom - top;
-      seg.score = 0.0;
-      out.push_back(seg);
-    };
-    /* lot 428: a run joins the chunk of its line until the frame would
-       grow past its aspect, or until the gap before it is a COLUMN */
-    int chunkFirst = 0;
-    for (int r = 1; r < (int)runStart.size(); r++) {
-      const int gapBefore = runStart[(size_t)r] - runEnd[(size_t)r - 1];
-      const bool wide =
-          runEnd[(size_t)r] - runStart[(size_t)chunkFirst] + 1 > maxChunk;
-      if (!wide && gapBefore <= columnGap) continue;
-      pushChunk(chunkFirst, r - 1);
-      chunkFirst = r;
-    }
-    pushChunk(chunkFirst, (int)runStart.size() - 1);
+    return (int)out.size();
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_split_band", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_split_band", "unknown exception");
+    return -7;
   }
-  if (!segs) return (int)out.size();
-  if (cap < (int)out.size()) return -1;
-  if (!out.empty()) {
-    std::memcpy(segs, out.data(), out.size() * sizeof(PdfoBox));
-  }
-  return (int)out.size();
 }
 
 /* lot 424: the preparation of ONE rectangle of the page, the
@@ -758,8 +883,17 @@ static int prepDetRect(const unsigned char* rgb, int w, int h, int rx,
 PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
                               float* out, int cap, int* pw, int* ph,
                               double* ratio) {
-  return prepDetRect(rgb, w, h, 0, 0, w, h, gDetCap, out, cap, pw, ph,
-                     ratio);
+  pdfoClearError();
+  try {
+    return prepDetRect(rgb, w, h, 0, 0, w, h, gDetCap, out, cap, pw, ph,
+                       ratio);
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_prep_det", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_prep_det", "unknown exception");
+    return -7;
+  }
 }
 
 /* lot 478: the grid of the detector over one page. The reference
@@ -1122,53 +1256,62 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
 PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
                   int cx, int cy, int cw, int ch,
                   float* out, int cap, int* recW) {
-  if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
-  const int x0 = clampInt(cx, 0, w - 1);
-  const int y0 = clampInt(cy, 0, h - 1);
-  const int w0 = clampInt(cw, 1, w - x0);
-  const int h0 = clampInt(ch, 1, h - y0);
-  /* lot 442: the frame IS the line, its width the one the ratio of
-     the crop asks for, never a fixed grid that squeezed a line of
-     nine hundred pixels into 320 columns. Lot 467 walks
-     resize_norm_img of Paddle to the letter: max_wh_ratio starts at
-     rec_image_shape[2] / rec_image_shape[1], the 320 / 48 of the
-     training, so the width never falls UNDER 320 and a short line
-     sits at the LEFT of the frame, the rest of it the np.zeros pad
-     of the reference. That pad is a 0.0 in the -1..1 scale of the
-     head, never the -1 of the ink: it reads as a blank, not as a
-     glyph. imgW = int( imgH * ratio ) truncates like the Python
-     one, resized_w = ceil( imgH * w0 / h0 ) bounds the columns the
-     crop really fills. The cap of gRecMaxWidth bounds the memory
-     of one frame. */
-  const double ratio = (double)w0 / (double)h0;
-  int rec = (int)((double)kRecHeight * ratio);
-  if (rec < kRecMaxWidth) rec = kRecMaxWidth;
-  rec = clampInt(rec, 1, gRecMaxWidth);
-  const int used =
-      clampInt((int)std::ceil((double)kRecHeight * ratio), 1, rec);
-  if (recW) *recW = rec;
-  const int need = 3 * rec * kRecHeight;
-  if (!out) return need;
-  if (cap < need) return -1;
-  const size_t plane = (size_t)rec * kRecHeight;
-  for (int y = 0; y < kRecHeight; y++) {
-    for (int x = 0; x < rec; x++) {
-      const size_t i = (size_t)y * rec + x;
-      if (x >= used) {
-        out[i] = 0.0f;
-        out[plane + i] = 0.0f;
-        out[2 * plane + i] = 0.0f;
-        continue;
+  pdfoClearError();
+  try {
+    if (!rgb || w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return -2;
+    const int x0 = clampInt(cx, 0, w - 1);
+    const int y0 = clampInt(cy, 0, h - 1);
+    const int w0 = clampInt(cw, 1, w - x0);
+    const int h0 = clampInt(ch, 1, h - y0);
+    /* lot 442: the frame IS the line, its width the one the ratio of
+       the crop asks for, never a fixed grid that squeezed a line of
+       nine hundred pixels into 320 columns. Lot 467 walks
+       resize_norm_img of Paddle to the letter: max_wh_ratio starts at
+       rec_image_shape[2] / rec_image_shape[1], the 320 / 48 of the
+       training, so the width never falls UNDER 320 and a short line
+       sits at the LEFT of the frame, the rest of it the np.zeros pad
+       of the reference. That pad is a 0.0 in the -1..1 scale of the
+       head, never the -1 of the ink: it reads as a blank, not as a
+       glyph. imgW = int( imgH * ratio ) truncates like the Python
+       one, resized_w = ceil( imgH * w0 / h0 ) bounds the columns the
+       crop really fills. The cap of gRecMaxWidth bounds the memory
+       of one frame. */
+    const double ratio = (double)w0 / (double)h0;
+    int rec = (int)((double)kRecHeight * ratio);
+    if (rec < kRecMaxWidth) rec = kRecMaxWidth;
+    rec = clampInt(rec, 1, gRecMaxWidth);
+    const int used =
+        clampInt((int)std::ceil((double)kRecHeight * ratio), 1, rec);
+    if (recW) *recW = rec;
+    const int need = 3 * rec * kRecHeight;
+    if (!out) return need;
+    if (cap < need) return -1;
+    const size_t plane = (size_t)rec * kRecHeight;
+    for (int y = 0; y < kRecHeight; y++) {
+      for (int x = 0; x < rec; x++) {
+        const size_t i = (size_t)y * rec + x;
+        if (x >= used) {
+          out[i] = 0.0f;
+          out[plane + i] = 0.0f;
+          out[2 * plane + i] = 0.0f;
+          continue;
+        }
+        double rr = 0.0, gg = 0.0, bb = 0.0;
+        sampleBilinear(rgb, w, h,
+                       x0 + (x + 0.5) * (double)w0 / used - 0.5,
+                       y0 + (y + 0.5) * (double)h0 / kRecHeight - 0.5,
+                       rr, gg, bb);
+        normalizeRecPixel(rr, gg, bb, out, plane, i);
       }
-      double rr = 0.0, gg = 0.0, bb = 0.0;
-      sampleBilinear(rgb, w, h,
-                     x0 + (x + 0.5) * (double)w0 / used - 0.5,
-                     y0 + (y + 0.5) * (double)h0 / kRecHeight - 0.5,
-                     rr, gg, bb);
-      normalizeRecPixel(rr, gg, bb, out, plane, i);
     }
+    return need;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_prep_rec", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_prep_rec", "unknown exception");
+    return -7;
   }
-  return need;
 }
 
 PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
@@ -1178,175 +1321,191 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                        PdfoWord* words, int wordsCap,
                        char* textBuf, int textCap,
                        int* wordsNeeded, int* textNeeded) {
-  if (wordsNeeded) *wordsNeeded = 0;
-  if (textNeeded) *textNeeded = 0;
-  if (!rgb || w <= 0 || h <= 0 || !yml || !det || !rec) return -2;
-  const std::vector<std::string> dict = loadRecDict(yml);
-  if (dict.size() <= 1) return -5;
-  /* lot 446: a fallback of the frame never outlives the page */
-  const RecCapGuard recCapGuard;
-  (void)recCapGuard;
-  /* lot 424: the detection walks the page in tiles, the boxes
-     come back in the pixels of the page */
-  std::vector<PdfoBox> boxes;
-  const int detEnd = detectPage(rgb, w, h, det, detCtx, &boxes);
-  if (detEnd != 0) return detEnd;
-  /* every box answers its words */
-  std::vector<PdfoWord> outWords;
-  std::string text;
-  std::vector<float> recFrame;
-  std::vector<int> idx;
-  for (const PdfoBox& b : boxes) {
-    /* lot 442: the unclip of pdfo_boxes_from_map already grew the
-       box by the distance the DB postprocess gives its polygon
-       ( kDetUnclipRatio ), so the crop IS the box. The 40 % above
-       and below and the 30 % on the sides of the lot 398 read the
-       glyphs through a frame twice too tall: the band of a line 21
-       pixels high stood 59 pixels, more white than ink, and the
-       head lost the small characters. */
-    const int cx = clampInt(b.x, 0, w - 1);
-    const int cy = clampInt(b.y, 0, h - 1);
-    const int cw = clampInt(b.w, 1, w - cx);
-    const int chh = clampInt(b.h, 1, h - cy);
-    /* lot 442: a callback that refuses the natural width of the
-       line ( a model exported on a fixed 320 ) answers its old
-       frame from now on. The splitter walks again for this box and
-       the marks drop what the wide attempt had written. */
-    const size_t wordsMark = outWords.size();
-    const size_t textMark = text.size();
-    for (int attempt = 0; attempt < 2; attempt++) {
-      const int segNeed =
-          pdfo_split_band(rgb, w, h, cx, cy, cw, chh, nullptr, 0);
-      if (segNeed < 0) return -2;
-      if (segNeed == 0) break;
-      std::vector<PdfoBox> segs((size_t)segNeed);
-      if (pdfo_split_band(rgb, w, h, cx, cy, cw, chh, segs.data(),
-                          segNeed) != segNeed) {
-        return -2;
-      }
-      bool refused = false;
-      for (const PdfoBox& seg : segs) {
-        int recW = 0;
-        const int frameNeed =
-            pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h, nullptr,
-                          0, &recW);
-        if (frameNeed <= 0) return -2;
-        if ((int)recFrame.size() < frameNeed) {
-          recFrame.resize((size_t)frameNeed);
-        }
-        if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
-                          recFrame.data(), frameNeed, &recW) !=
-            frameNeed) {
+  pdfoClearError();
+  try {
+    if (wordsNeeded) *wordsNeeded = 0;
+    if (textNeeded) *textNeeded = 0;
+    if (!rgb || w <= 0 || h <= 0 || !yml || !det || !rec) return -2;
+    const std::vector<std::string> dict = loadRecDict(yml);
+    if (dict.size() <= 1) return -5;
+    /* lot 446: a fallback of the frame never outlives the page */
+    const RecCapGuard recCapGuard;
+    (void)recCapGuard;
+    /* lot 424: the detection walks the page in tiles, the boxes
+       come back in the pixels of the page */
+    std::vector<PdfoBox> boxes;
+    const int detEnd = detectPage(rgb, w, h, det, detCtx, &boxes);
+    if (detEnd != 0) return detEnd;
+    /* every box answers its words */
+    std::vector<PdfoWord> outWords;
+    std::string text;
+    std::vector<float> recFrame;
+    std::vector<int> idx;
+    for (const PdfoBox& b : boxes) {
+      /* lot 442: the unclip of pdfo_boxes_from_map already grew the
+         box by the distance the DB postprocess gives its polygon
+         ( kDetUnclipRatio ), so the crop IS the box. The 40 % above
+         and below and the 30 % on the sides of the lot 398 read the
+         glyphs through a frame twice too tall: the band of a line 21
+         pixels high stood 59 pixels, more white than ink, and the
+         head lost the small characters. */
+      const int cx = clampInt(b.x, 0, w - 1);
+      const int cy = clampInt(b.y, 0, h - 1);
+      const int cw = clampInt(b.w, 1, w - cx);
+      const int chh = clampInt(b.h, 1, h - cy);
+      /* lot 442: a callback that refuses the natural width of the
+         line ( a model exported on a fixed 320 ) answers its old
+         frame from now on. The splitter walks again for this box and
+         the marks drop what the wide attempt had written. */
+      const size_t wordsMark = outWords.size();
+      const size_t textMark = text.size();
+      for (int attempt = 0; attempt < 2; attempt++) {
+        const int segNeed =
+            pdfo_split_band(rgb, w, h, cx, cy, cw, chh, nullptr, 0);
+        if (segNeed < 0) return -2;
+        if (segNeed == 0) break;
+        std::vector<PdfoBox> segs((size_t)segNeed);
+        if (pdfo_split_band(rgb, w, h, cx, cy, cw, chh, segs.data(),
+                            segNeed) != segNeed) {
           return -2;
         }
-        /* lot 481: the head owns its output tensor. The callback
-           lends its pointer, its length and the real shape, so the
-           steps and the classes need no cap and no retry. The session
-           keeps the tensor alive while this line decodes and releases
-           it before the next inference. */
-        const float* logits = nullptr;
-        int logitsLength = 0;
-        int steps = 0;
-        int classes = 0;
-        /* lot 483: diagnostic metadata only. It describes the crop
-           and the attempt; it never changes preprocessing or decoding. */
-        PdfoRecTrace trace;
-        trace.x = seg.x;
-        trace.y = seg.y;
-        trace.w = seg.w;
-        trace.h = seg.h;
-        trace.attempt = attempt;
-        trace.fallback = (gRecMaxWidth == kRecMaxWidth) ? 1 : 0;
-        const int code = rec(recCtx, recFrame.data(), recW, kRecHeight,
-                             &logits, &logitsLength, &steps, &classes, &trace);
-        const bool lineRead =
-            code == 0 && logits != nullptr && steps > 0 && classes > 0 &&
-            logitsLength == steps * classes;
-        if (!lineRead) {
-          /* lot 482: only the explicit width refusal may lower the
-             frame. A runtime error or a malformed output is not a
-             narrow model: hiding it behind the 320 fallback dropped
-             words while the page still answered success, and the
-             lower cap could spoil every following line. */
-          /* -1 belongs to the short output buffers of the Dart
-             caller. A callback must never trigger that retry. */
-          if (code != 4) return code < 0 && code != -1 ? code : -6;
-          refused = true;
-          break;
-        }
-        /* the argmax of every step */
-        idx.assign((size_t)steps, 0);
-        for (int st = 0; st < steps; st++) {
-          const float* row = &logits[(size_t)st * classes];
-          int best = 0;
-          float bestV = row[0];
-          for (int c = 1; c < classes; c++) {
-            const float v = row[c];
-            if (v > bestV) {
-              bestV = v;
-              best = c;
+        bool refused = false;
+        for (const PdfoBox& seg : segs) {
+          int recW = 0;
+          const int frameNeed =
+              pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h, nullptr,
+                            0, &recW);
+          if (frameNeed <= 0) return -2;
+          if ((int)recFrame.size() < frameNeed) {
+            recFrame.resize((size_t)frameNeed);
+          }
+          if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
+                            recFrame.data(), frameNeed, &recW) !=
+              frameNeed) {
+            return -2;
+          }
+          /* lot 481: the head owns its output tensor. The callback
+             lends its pointer, its length and the real shape, so the
+             steps and the classes need no cap and no retry. The session
+             keeps the tensor alive while this line decodes and releases
+             it before the next inference. */
+          const float* logits = nullptr;
+          int logitsLength = 0;
+          int steps = 0;
+          int classes = 0;
+          /* lot 483: diagnostic metadata only. It describes the crop
+             and the attempt; it never changes preprocessing or decoding. */
+          PdfoRecTrace trace;
+          trace.x = seg.x;
+          trace.y = seg.y;
+          trace.w = seg.w;
+          trace.h = seg.h;
+          trace.attempt = attempt;
+          trace.fallback = (gRecMaxWidth == kRecMaxWidth) ? 1 : 0;
+          const int code = rec(recCtx, recFrame.data(), recW, kRecHeight,
+                               &logits, &logitsLength, &steps, &classes, &trace);
+          const bool lineRead =
+              code == 0 && logits != nullptr && steps > 0 && classes > 0 &&
+              logitsLength == steps * classes;
+          if (!lineRead) {
+            /* lot 482: only the explicit width refusal may lower the
+               frame. A runtime error or a malformed output is not a
+               narrow model: hiding it behind the 320 fallback dropped
+               words while the page still answered success, and the
+               lower cap could spoil every following line. */
+            /* -1 belongs to the short output buffers of the Dart
+               caller. A callback must never trigger that retry. */
+            if (code != 4) return code < 0 && code != -1 ? code : -6;
+            refused = true;
+            break;
+          }
+          /* the argmax of every step */
+          idx.assign((size_t)steps, 0);
+          for (int st = 0; st < steps; st++) {
+            const float* row = &logits[(size_t)st * classes];
+            int best = 0;
+            float bestV = row[0];
+            for (int c = 1; c < classes; c++) {
+              const float v = row[c];
+              if (v > bestV) {
+                bestV = v;
+                best = c;
+              }
+            }
+            idx[(size_t)st] = best;
+          }
+          /* the greedy CTC over the dictionary */
+          std::string word;
+          int prev = -1;
+          for (int st = 0; st < steps; st++) {
+            const int c = idx[(size_t)st];
+            if (c == prev) continue;
+            prev = c;
+            if (c == 0) continue;
+            if (c >= 1 && c <= (int)dict.size()) {
+              word += dict[(size_t)(c - 1)];
             }
           }
-          idx[(size_t)st] = best;
+          if (word.empty()) continue;
+          PdfoWord wordOut;
+          /* lot 421: the segments already carry ABSOLUTE page
+             coordinates ( pdfo_split_band adds the clamped x0 / y0 of
+             its crop ), the old `px + ( seg.x - cx )` added the crop
+             offset a SECOND time and slid every word of a box that
+             hugs the left or the top edge to the left or up ( px < 0
+             clamps cx to 0, the difference is then negative ) */
+          wordOut.x = seg.x;
+          wordOut.y = seg.y;
+          wordOut.w = seg.w;
+          wordOut.h = seg.h;
+          /* lot 443: the score of the line reads the characters the
+             CTC kept, never the blanks between them */
+          wordOut.score =
+              pdfo_line_confidence(idx.data(), steps, logits, classes);
+          wordOut.textOff = (int)text.size();
+          wordOut.textLen = (int)word.size();
+          text += word;
+          outWords.push_back(wordOut);
         }
-        /* the greedy CTC over the dictionary */
-        std::string word;
-        int prev = -1;
-        for (int st = 0; st < steps; st++) {
-          const int c = idx[(size_t)st];
-          if (c == prev) continue;
-          prev = c;
-          if (c == 0) continue;
-          if (c >= 1 && c <= (int)dict.size()) {
-            word += dict[(size_t)(c - 1)];
-          }
+        if (!refused) break;
+        /* the wide attempt wrote nothing the page keeps */
+        outWords.resize(wordsMark);
+        text.resize(textMark);
+        if (attempt == 0 && gRecMaxWidth > kRecMaxWidth) {
+          setRecFrameCap(kRecMaxWidth);
+          continue;
         }
-        if (word.empty()) continue;
-        PdfoWord wordOut;
-        /* lot 421: the segments already carry ABSOLUTE page
-           coordinates ( pdfo_split_band adds the clamped x0 / y0 of
-           its crop ), the old `px + ( seg.x - cx )` added the crop
-           offset a SECOND time and slid every word of a box that
-           hugs the left or the top edge to the left or up ( px < 0
-           clamps cx to 0, the difference is then negative ) */
-        wordOut.x = seg.x;
-        wordOut.y = seg.y;
-        wordOut.w = seg.w;
-        wordOut.h = seg.h;
-        /* lot 443: the score of the line reads the characters the
-           CTC kept, never the blanks between them */
-        wordOut.score =
-            pdfo_line_confidence(idx.data(), steps, logits, classes);
-        wordOut.textOff = (int)text.size();
-        wordOut.textLen = (int)word.size();
-        text += word;
-        outWords.push_back(wordOut);
+        /* a crop a healthy head still refuses costs its words, never
+           the page */
+        break;
       }
-      if (!refused) break;
-      /* the wide attempt wrote nothing the page keeps */
-      outWords.resize(wordsMark);
-      text.resize(textMark);
-      if (attempt == 0 && gRecMaxWidth > kRecMaxWidth) {
-        setRecFrameCap(kRecMaxWidth);
-        continue;
-      }
-      /* a crop a healthy head still refuses costs its words, never
-         the page */
-      break;
     }
+    if (wordsNeeded) *wordsNeeded = (int)outWords.size();
+    if (textNeeded) *textNeeded = (int)text.size();
+    if (!words || wordsCap < (int)outWords.size() || !textBuf ||
+        textCap < (int)text.size()) {
+      return -1;
+    }
+    if (!outWords.empty()) {
+      std::memcpy(words, outWords.data(),
+                  outWords.size() * sizeof(PdfoWord));
+    }
+    if (!text.empty()) {
+      std::memcpy(textBuf, text.data(), text.size());
+    }
+    return (int)outWords.size();
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_recognize_rgb", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_recognize_rgb", "unknown exception");
+    return -7;
   }
-  if (wordsNeeded) *wordsNeeded = (int)outWords.size();
-  if (textNeeded) *textNeeded = (int)text.size();
-  if (!words || wordsCap < (int)outWords.size() || !textBuf ||
-      textCap < (int)text.size()) {
-    return -1;
-  }
-  if (!outWords.empty()) {
-    std::memcpy(words, outWords.data(),
-                outWords.size() * sizeof(PdfoWord));
-  }
-  if (!text.empty()) {
-    std::memcpy(textBuf, text.data(), text.size());
-  }
-  return (int)outWords.size();
+}
+
+/* lot 492: the reason of the last refusal of this thread, read
+   by the Dart binding after a negative answer. The pointer stays
+   valid until the next export of the same thread. */
+PDFO_EXPORT const char* pdfo_last_error(void) {
+  return gPdfoLastError;
 }
