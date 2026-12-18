@@ -8,7 +8,8 @@
    itself, one thread and no network. Lot 403: the sessions answer
    the synchronous inference of the native core, the Dart pipeline
    is gone. SPDX-License-Identifier: MIT. */
-import 'dart:typed_data' show Float32List, Uint8List;
+import 'dart:ffi' as ffi;
+import 'dart:typed_data' show Uint8List;
 
 import 'ocr_native.dart';
 import 'ocr_ort.dart';
@@ -70,9 +71,13 @@ class OcrOnnxRunner implements OcrNativeInference {
   }
 
   @override
-  Float32List detSync(Float32List chw, int w, int h) {
-    final out = _det.run(chw, [1, 3, h, w], [_detHead]);
-    final dims = out[0].dims;
+  DetOut detSync(ffi.Pointer<ffi.Float> chw, int w, int h) {
+    /* lot 481: both tensors point at native memory, the input of the
+       core and the output of the runtime, and neither is copied */
+    releaseOutputs();
+    final out =
+        _det.runPointerBorrowed(chw, 3 * w * h, [1, 3, h, w], _detHead);
+    final dims = out.dims;
     if (dims.length != 4 ||
         dims[0] != 1 ||
         dims[1] != 1 ||
@@ -81,13 +86,19 @@ class OcrOnnxRunner implements OcrNativeInference {
       throw StateError('the detection map answers ${dims.join(' x ')}, '
           'the input wanted 1 x 1 x $h x $w');
     }
-    return out[0].data;
+    if (out.length != w * h) {
+      throw StateError('the detection map answers ${out.length} floats, '
+          '${w * h} were wanted');
+    }
+    return (data: out.data, length: out.length);
   }
 
   @override
-  RecOut recSync(Float32List chw, int w, int h) {
-    final out = _rec.run(chw, [1, 3, h, w], [_recHead]);
-    final dims = out[0].dims;
+  RecOut recSync(ffi.Pointer<ffi.Float> chw, int w, int h) {
+    releaseOutputs();
+    final out =
+        _rec.runPointerBorrowed(chw, 3 * w * h, [1, 3, h, w], _recHead);
+    final dims = out.dims;
     int steps, classes;
     if (dims.length == 3) {
       steps = dims[1];
@@ -103,11 +114,28 @@ class OcrOnnxRunner implements OcrNativeInference {
       throw StateError('the recognition head answers $classes '
           'classes, $_recClasses were wanted');
     }
-    return (data: out[0].data, steps: steps, classes: classes);
+    if (out.length != steps * classes) {
+      throw StateError('the recognition head answers ${out.length} '
+          'floats for $steps x $classes');
+    }
+    return (
+      data: out.data,
+      length: out.length,
+      steps: steps,
+      classes: classes,
+    );
   }
 
-  /// Releases the sessions and the environment.
+  /// Releases both borrowed outputs before their sessions are reused.
+  @override
+  void releaseOutputs() {
+    _det.releaseBorrowed();
+    _rec.releaseBorrowed();
+  }
+
+  /// Releases the outputs, the sessions and the environment.
   void close() {
+    releaseOutputs();
     _det.close();
     _rec.close();
     _ort.close();

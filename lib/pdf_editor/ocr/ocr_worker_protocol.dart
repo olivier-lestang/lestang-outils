@@ -20,6 +20,30 @@ export 'package:lestang_outils/core/file_channel/file_channel.dart';
 /// 350 ), an empty tail answers the socle of the fifty languages.
 const String kOcrWorkerArg = '--ocr-worker';
 
+/// Lot 476: the flag that pins the cap of the detector of a worker,
+/// appended by the client AFTER the pack ( the argv of the lots 338b
+/// and 350 keeps its positions, the worker strips the flag before it
+/// reads them ). Only the probe of ocr_probe.dart passes it: the app
+/// never pins a cap, the 1568 of the tiles answers every click.
+const String kOcrDetCapFlag = '--det-cap=';
+
+/// The cap a worker was spawned with, 0 when the argv carries no flag
+/// ( the default of the core, the 1568 of the tiles ).
+int ocrDetCapArg(List<String> args) {
+  for (final a in args) {
+    if (a.startsWith(kOcrDetCapFlag)) {
+      final v = int.tryParse(a.substring(kOcrDetCapFlag.length));
+      if (v != null && v > 0) return v;
+    }
+  }
+  return 0;
+}
+
+/// The argv of a worker without the flags this lot appends, so the
+/// positions of the lots 338b and 350 read as they always did.
+List<String> ocrArgsSansDetCap(List<String> args) =>
+    [for (final a in args) if (!a.startsWith(kOcrDetCapFlag)) a];
+
 /// The name of the binary sidecar of one request: the JPEG bytes
 /// of the page land here before the JSON request that names them,
 /// the worker reads them and deletes both with the answer.

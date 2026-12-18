@@ -133,6 +133,22 @@ class OrtTensor {
   final List<int> dims;
 }
 
+/// One output tensor borrowed from the runtime. The pointer stays
+/// valid until the session releases the OrtValue that owns it.
+class OrtTensorPointer {
+  OrtTensorPointer(this.data, this.length, this.dims);
+
+  /// The floats of the runtime, row major, never copied into Dart.
+  final ffi.Pointer<ffi.Float> data;
+
+  /// The number of floats the dims describe.
+  final int length;
+
+  /// The dims of the tensor, the batch included when the graph
+  /// answers one.
+  final List<int> dims;
+}
+
 /* the native signatures of the entries the runner walks, the index
    of every entry answers the struct OrtApi of the pinned headers */
 
@@ -482,8 +498,19 @@ class OcrOrt {
   }
 
   /// Reads one output value: the dims, the float type and a Dart
-  /// owned copy of the data.
+  /// owned copy of the data. The OCR path walks _readTensorPointer
+  /// instead ( lot 481 ); this entry keeps the old API compatible.
   OrtTensor _readTensor(OrtHandle value) {
+    final borrowed = _readTensorPointer(value);
+    return OrtTensor(
+      Float32List.fromList(borrowed.data.asTypedList(borrowed.length)),
+      borrowed.dims,
+    );
+  }
+
+  /// Reads the tensor the runtime owns without copying its floats.
+  /// The pointer stays valid until the caller releases [value].
+  OrtTensorPointer _readTensorPointer(OrtHandle value) {
     final info = malloc<ffi.Pointer<ffi.Void>>();
     try {
       _check(_getTensorTypeAndShape(value, info));
@@ -514,8 +541,11 @@ class OcrOrt {
           final data = malloc<ffi.Pointer<ffi.Void>>();
           try {
             _check(_getTensorMutableData(value, data));
-            final view = data.value.cast<ffi.Float>().asTypedList(n);
-            return OrtTensor(Float32List.fromList(view), shape);
+            final pointer = data.value.cast<ffi.Float>();
+            if (pointer == ffi.nullptr) {
+              throw StateError('the tensor answers a null data pointer');
+            }
+            return OrtTensorPointer(pointer, n, shape);
           } finally {
             malloc.free(data);
           }
@@ -545,6 +575,10 @@ class OrtModelSession {
   final OrtHandle _session;
   final List<ffi.Pointer<ffi.Uint8>> _inputNames = [];
   final List<ffi.Pointer<ffi.Uint8>> _outputNames = [];
+
+  /// The output lent by the last runPointerBorrowed, null when no
+  /// borrowed float is alive. The worker runs one inference at a time.
+  OrtHandle? _borrowedOutput;
 
   /// The output names of the graph, the recognition head picks
   /// its ctc by name.
@@ -593,24 +627,98 @@ class OrtModelSession {
     _outputNames.clear();
   }
 
-  /// Releases the session and the names of its graph.
+  /// Releases the borrowed output, the session and the names.
   void close() {
+    releaseBorrowed();
     _freeNames();
     _ort._releaseSession(_session);
   }
 
+  /// Releases the output lent by runPointerBorrowed. Its data pointer
+  /// must not be read after this call.
+  void releaseBorrowed() {
+    final value = _borrowedOutput;
+    if (value == null) return;
+    _borrowedOutput = null;
+    _ort._releaseValue(value);
+  }
+
   /// Runs the model on [data] shaped [inputShape] and answers the
-  /// tensors of the [outputs] indexes of the graph.
+  /// tensors of the [outputs] indexes of the graph. The floats are
+  /// COPIED into the memory of the runtime first: a caller that
+  /// already holds them in native memory walks [runPointer] and pays
+  /// no input copy ( lot 479 ), or [runPointerBorrowed] and pays no
+  /// output copy either ( lot 481 ).
   List<OrtTensor> run(
       Float32List data, List<int> inputShape, List<int> outputs) {
+    final native = malloc<ffi.Float>(data.length);
+    try {
+      native.asTypedList(data.length).setAll(0, data);
+      return runPointer(native, data.length, inputShape, outputs);
+    } finally {
+      malloc.free(native);
+    }
+  }
+
+  /// Lot 479: runs the model on the [length] floats of [data], already
+  /// in native memory, and answers Dart owned copies of the [outputs].
+  /// The input tensor POINTS at the bytes of the caller, so a band of
+  /// the detector and a whole A4 page never pay the second input copy
+  /// the lot 338 `run` made. The output copy remains for compatibility;
+  /// the OCR walks [runPointerBorrowed] since lot 481. The input buffer
+  /// belongs to the caller and must outlive the Run, which is synchronous.
+  List<OrtTensor> runPointer(ffi.Pointer<ffi.Float> data, int length,
+      List<int> inputShape, List<int> outputs) {
+    final values = _runPointerHandles(data, length, inputShape, outputs);
+    try {
+      final out = <OrtTensor>[];
+      for (final value in values) {
+        out.add(_ort._readTensor(value));
+      }
+      return out;
+    } finally {
+      for (final value in values) {
+        _ort._releaseValue(value);
+      }
+    }
+  }
+
+  /// Lot 481: runs one output and LENDS its tensor to the caller. The
+  /// input points at [data] as in runPointer, and the output pointer
+  /// points at the floats the runtime allocated for its real shape.
+  /// No Float32List and no native output buffer is built. The pointer
+  /// stays valid until releaseBorrowed, the next borrowed run or close.
+  OrtTensorPointer runPointerBorrowed(ffi.Pointer<ffi.Float> data,
+      int length, List<int> inputShape, int output) {
+    releaseBorrowed();
+    final values = _runPointerHandles(data, length, inputShape, [output]);
+    final value = values[0];
+    try {
+      final out = _ort._readTensorPointer(value);
+      _borrowedOutput = value;
+      return out;
+    } catch (_) {
+      _ort._releaseValue(value);
+      rethrow;
+    }
+  }
+
+  /// Runs the graph and answers its output handles. The caller owns
+  /// them on success; this helper releases them on every failed path.
+  List<OrtHandle> _runPointerHandles(ffi.Pointer<ffi.Float> data,
+      int length, List<int> inputShape, List<int> outputs) {
     final ort = _ort;
     for (final o in outputs) {
       if (o < 0 || o >= _outputNames.length) {
         throw RangeError('the output $o sits outside the graph');
       }
     }
-    final native = malloc<ffi.Float>(data.length);
-    native.asTypedList(data.length).setAll(0, data);
+    if (length <= 0) {
+      throw RangeError('the input answers $length floats');
+    }
+    if (data == ffi.nullptr) {
+      throw ArgumentError('the input answers a null pointer');
+    }
     final shape = malloc<ffi.Int64>(inputShape.length);
     for (var i = 0; i < inputShape.length; i++) {
       shape[i] = inputShape[i];
@@ -620,35 +728,44 @@ class OrtModelSession {
     final tensor = malloc<ffi.Pointer<ffi.Void>>();
     final outNames = malloc<ffi.Pointer<ffi.Uint8>>(outputs.length);
     final outValues = malloc<ffi.Pointer<ffi.Void>>(outputs.length);
+    tensor.value = ffi.nullptr;
+    for (var i = 0; i < outputs.length; i++) {
+      outValues[i] = ffi.nullptr;
+    }
+    var success = false;
     try {
-      ort._check(ort._createTensor(ort._memoryInfo!, native.cast(),
-          data.lengthInBytes, shape, inputShape.length, 1, tensor));
+      /* the bytes of the CALLER, length floats of four bytes each:
+         the runtime reads them, it never owns them ( lot 479 ) */
+      ort._check(ort._createTensor(ort._memoryInfo!, data.cast(),
+          length * 4, shape, inputShape.length, 1, tensor));
       inNames.value = _inputNames[0];
       inValues.value = tensor.value;
       for (var i = 0; i < outputs.length; i++) {
         outNames[i] = _outputNames[outputs[i]];
-        outValues[i] = ffi.nullptr;
       }
       ort._check(ort._run(_session, ffi.nullptr, inNames, inValues, 1,
           outNames, outputs.length, outValues));
-      final out = <OrtTensor>[];
+      final values = <OrtHandle>[];
       for (var i = 0; i < outputs.length; i++) {
-        final t = ort._readTensor(outValues[i]);
-        ort._releaseValue(outValues[i]);
-        outValues[i] = ffi.nullptr;
-        out.add(t);
+        if (outValues[i] == ffi.nullptr) {
+          throw StateError('the runtime answers no output $i');
+        }
+        values.add(outValues[i]);
       }
-      return out;
+      success = true;
+      return values;
     } finally {
       if (tensor.value != ffi.nullptr) {
         ort._releaseValue(tensor.value);
       }
-      for (var i = 0; i < outputs.length; i++) {
-        if (outValues[i] != ffi.nullptr) {
-          ort._releaseValue(outValues[i]);
+      if (!success) {
+        for (var i = 0; i < outputs.length; i++) {
+          if (outValues[i] != ffi.nullptr) {
+            ort._releaseValue(outValues[i]);
+          }
         }
       }
-      malloc.free(native);
+      /* the floats of the caller are never freed here */
       malloc.free(shape);
       malloc.free(inNames);
       malloc.free(inValues);

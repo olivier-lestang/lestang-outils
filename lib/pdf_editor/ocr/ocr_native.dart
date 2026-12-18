@@ -11,16 +11,22 @@
    runtime itself. nativeRecognizeWords() answers null when the
    symbol is absent ( the CI runner, the web target ): the worker
    refuses its build, the pure Dart twins of the lots 335-399 are
-   gone. No allocation crosses the boundary: every call hands its
-   input and output buffers, the malloc of package:ffi carries
-   them, and a callback never throws ( a Dart exception never
-   crosses the FFI boundary, the trampolines answer a code ).
+   gone. Lot 481: the input stays in the native memory of the core
+   and every output is BORROWED from the runtime, so no Float32List
+   copy crosses the boundary. The session keeps each output alive
+   until the next inference or the end of the page, and a callback
+   never throws ( a Dart exception never crosses the FFI boundary,
+   the trampolines answer a code ).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert' show utf8;
 import 'dart:ffi' as ffi;
-import 'dart:typed_data' show Float32List, Uint8List;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:ffi/ffi.dart' show malloc;
+import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
+
+import 'ocr_rec_trace.dart'
+    show PdfoRecTraceNative, traceOcrRec, traceOcrRecBegin, traceOcrStage;
 
 /* PdfoBox of the C header: int x, y, w, h then double score, the
    dart:ffi struct walks the layout of the C ABI */
@@ -67,15 +73,15 @@ final class PdfoWordNative extends ffi.Struct {
   external int textLen;
 }
 
-/* int f(void* ctx, const float* chw, int w, int h, float* out,
-   int outCap, int* outW, int* outH) */
+/* int f(void* ctx, const float* chw, int w, int h,
+   const float** out, int* outLength, int* outW, int* outH) */
 typedef PdfoDetFnC = ffi.Int32 Function(
     ffi.Pointer<ffi.Void>,
     ffi.Pointer<ffi.Float>,
     ffi.Int32,
     ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
+    ffi.Pointer<ffi.Pointer<ffi.Float>>,
+    ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Int32>);
 typedef PdfoDetFnD = int Function(
@@ -83,31 +89,34 @@ typedef PdfoDetFnD = int Function(
     ffi.Pointer<ffi.Float>,
     int,
     int,
-    ffi.Pointer<ffi.Float>,
-    int,
+    ffi.Pointer<ffi.Pointer<ffi.Float>>,
+    ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Int32>);
 
-/* int f(void* ctx, const float* chw, int w, int h, float* out,
-   int outCap, int* steps, int* classes) */
+/* int f(void* ctx, const float* chw, int w, int h,
+   const float** out, int* outLength, int* steps, int* classes,
+   const PdfoRecTrace* trace) */
 typedef PdfoRecFnC = ffi.Int32 Function(
     ffi.Pointer<ffi.Void>,
     ffi.Pointer<ffi.Float>,
     ffi.Int32,
     ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
+    ffi.Pointer<ffi.Pointer<ffi.Float>>,
     ffi.Pointer<ffi.Int32>,
-    ffi.Pointer<ffi.Int32>);
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<PdfoRecTraceNative>);
 typedef PdfoRecFnD = int Function(
     ffi.Pointer<ffi.Void>,
     ffi.Pointer<ffi.Float>,
     int,
     int,
-    ffi.Pointer<ffi.Float>,
-    int,
+    ffi.Pointer<ffi.Pointer<ffi.Float>>,
     ffi.Pointer<ffi.Int32>,
-    ffi.Pointer<ffi.Int32>);
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<PdfoRecTraceNative>);
 
 /* int pdfo_recognize_rgb(const uint8_t* rgb, int w, int h,
    const char* yml, PdfoDetFn det, void* detCtx, PdfoRecFn rec,
@@ -144,23 +153,37 @@ typedef PdfoRecognizeD = int Function(
     ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Int32>);
 
-/// The logits of one recognition frame, row major
-/// [steps][classes].
-typedef RecOut = ({Float32List data, int steps, int classes});
+/// The probability map lent by the detection session.
+typedef DetOut = ({ffi.Pointer<ffi.Float> data, int length});
+
+/// The logits of one recognition frame, row major [steps][classes],
+/// lent by the recognition session.
+typedef RecOut = ({
+  ffi.Pointer<ffi.Float> data,
+  int length,
+  int steps,
+  int classes,
+});
 
 /// The synchronous inference of the two models, the callbacks the
 /// native core calls mid-pipeline: the detection answers the
 /// probability map of its input, the recognition answers the
 /// logits of its frame. The sessions of ocr_onnx.dart implement
-/// it, a callback never awaits.
+/// it, a callback never awaits. Every output is borrowed and stays
+/// valid until releaseOutputs or the next inference.
 abstract class OcrNativeInference {
-  /// The probability map of the detection model over [chw] shaped
-  /// [1, 3, h, w], row major [h][w].
-  Float32List detSync(Float32List chw, int w, int h);
+  /// The probability map of the detection model over the 3 * h * w
+  /// floats [chw] shaped [1, 3, h, w], row major [h][w]. Lot 479:
+  /// the input arrives as the POINTER the core holds. Lot 481: the
+  /// output leaves as the pointer of the runtime, without a copy.
+  DetOut detSync(ffi.Pointer<ffi.Float> chw, int w, int h);
 
-  /// The logits of the recognition model over [chw] shaped
-  /// [1, 3, h, w].
-  RecOut recSync(Float32List chw, int w, int h);
+  /// The logits of the recognition model over the 3 * h * w floats
+  /// [chw] shaped [1, 3, h, w], with their real steps and classes.
+  RecOut recSync(ffi.Pointer<ffi.Float> chw, int w, int h);
+
+  /// Releases every output lent by the two sessions.
+  void releaseOutputs();
 }
 
 /// One recognized word of the native core: the decoded text, the
@@ -189,27 +212,51 @@ final ffi.Pointer<ffi.Void> _ctxSlot =
 final Map<int, OcrNativeInference> _inferByCtx =
     <int, OcrNativeInference>{};
 
+/* lot 476: the reason of the last refusal of a callback. A trampoline
+   can only answer a code, and a bare -3 hid the whole measure of the
+   probe: the exception text lands here, in the design log, and inside
+   the StateError the caller reports, so the report of a page says WHY
+   the models refused and never only that they did. */
+String? _lastInferError;
+
 int _detTrampoline(
     ffi.Pointer<ffi.Void> ctx,
     ffi.Pointer<ffi.Float> chw,
     int w,
     int h,
-    ffi.Pointer<ffi.Float> out,
-    int outCap,
+    ffi.Pointer<ffi.Pointer<ffi.Float>> out,
+    ffi.Pointer<ffi.Int32> outLength,
     ffi.Pointer<ffi.Int32> outW,
     ffi.Pointer<ffi.Int32> outH) {
+  traceOcrStage('det', 'begin', w, h, 0);
   final infer = _inferByCtx[ctx.address];
-  if (infer == null) return -2;
+  if (infer == null) {
+    traceOcrStage('det', 'end', w, h, -2);
+    return -2;
+  }
   try {
-    if (w <= 0 || h <= 0 || outCap < w * h) return -1;
-    final prob = infer.detSync(chw.asTypedList(3 * w * h), w, h);
-    if (prob.length != w * h) return -1;
-    out.asTypedList(w * h).setAll(0, prob);
+    if (w <= 0 || h <= 0) {
+      traceOcrStage('det', 'end', w, h, -1);
+      return -1;
+    }
+    final prob = infer.detSync(chw, w, h);
+    if (prob.length != w * h || prob.data == ffi.nullptr) {
+      traceOcrStage('det', 'end', w, h, -1);
+      return -1;
+    }
+    out.value = prob.data;
+    outLength.value = prob.length;
     outW.value = w;
     outH.value = h;
+    traceOcrStage('det', 'end', w, h, 0);
     return 0;
-  } catch (_) {
-    /* a Dart exception never crosses the FFI boundary */
+  } catch (e) {
+    /* a Dart exception never crosses the FFI boundary, the code -3
+       answers instead and the text of the exception reaches the log
+       and the caller ( lot 476, the first run of the probe ) */
+    _lastInferError = 'detector ${w}x$h: $e';
+    designDebugLog('ocr native: the $_lastInferError');
+    traceOcrStage('det', 'end', w, h, -3);
     return -3;
   }
 }
@@ -219,24 +266,46 @@ int _recTrampoline(
     ffi.Pointer<ffi.Float> chw,
     int w,
     int h,
-    ffi.Pointer<ffi.Float> out,
-    int outCap,
+    ffi.Pointer<ffi.Pointer<ffi.Float>> out,
+    ffi.Pointer<ffi.Int32> outLength,
     ffi.Pointer<ffi.Int32> steps,
-    ffi.Pointer<ffi.Int32> classes) {
+    ffi.Pointer<ffi.Int32> classes,
+    ffi.Pointer<PdfoRecTraceNative> trace) {
+  traceOcrRecBegin(trace, w, h);
   final infer = _inferByCtx[ctx.address];
-  if (infer == null) return -2;
+  if (infer == null) {
+    traceOcrRec(trace, chw, w, h, -2, 0, 0, 0);
+    return -2;
+  }
   try {
-    final r = infer.recSync(chw.asTypedList(3 * w * h), w, h);
+    final r = infer.recSync(chw, w, h);
+    traceOcrStage('rec', 'return', w, h, 0);
     final n = r.steps * r.classes;
-    if (r.steps <= 0 || r.classes <= 0 || r.data.length < n) {
-      return -1;
+    if (r.steps <= 0 ||
+        r.classes <= 0 ||
+        r.length != n ||
+        r.data == ffi.nullptr) {
+      /* -1 is reserved for the short output buffers of the native
+         call. A malformed tensor answers -6 and says what was wrong,
+         instead of disappearing into the old 320 fallback ( lot 482 ). */
+      _lastInferError = 'reader ${w}x$h: malformed output '
+          'steps=${r.steps} classes=${r.classes} length=${r.length} '
+          'null=${r.data == ffi.nullptr}';
+      designDebugLog('ocr native: the $_lastInferError');
+      traceOcrRec(
+          trace, chw, w, h, -6, r.steps, r.classes, r.length);
+      return -6;
     }
-    if (outCap < n) return -1;
-    out.asTypedList(n).setAll(0, r.data);
+    out.value = r.data;
+    outLength.value = r.length;
     steps.value = r.steps;
     classes.value = r.classes;
+    traceOcrRec(trace, chw, w, h, 0, r.steps, r.classes, r.length);
     return 0;
-  } catch (_) {
+  } catch (e) {
+    _lastInferError = 'reader ${w}x$h: $e';
+    designDebugLog('ocr native: the $_lastInferError');
+    traceOcrRec(trace, chw, w, h, -3, 0, 0, 0);
     return -3;
   }
 }
@@ -266,6 +335,7 @@ NativeRecognizeFn? _lookupRecognize() {
         ffi.Pointer.fromFunction<PdfoRecFnC>(_recTrampoline, -3);
     return (Uint8List rgb, int width, int height, String yml,
         OcrNativeInference infer) {
+      traceOcrStage('page', 'begin', width, height, 0);
       if (width <= 0 || height <= 0 ||
           rgb.length != width * height * 3) {
         throw ArgumentError('the page answers ${width}x$height for '
@@ -286,14 +356,18 @@ NativeRecognizeFn? _lookupRecognize() {
         wordsNeededP.value = 0;
         textNeededP.value = 0;
         _inferByCtx[_ctxSlot.address] = infer;
+        /* the refusal of THIS page, never the one of the page before */
+        _lastInferError = null;
         var capWords = kNativeWordsCap;
         var capText = kNativeTextCap;
         var rc = call(rgbP, width, height, ymlP, detFn, _ctxSlot,
             recFn, _ctxSlot, wordsP, capWords, textP, capText,
             wordsNeededP, textNeededP);
+        traceOcrStage('page', 'return', width, height, rc);
         if (rc == -1) {
-          /* the caps fell short, the counts of the refusal size
-             the retry, the pipeline walks a second time */
+          /* Only short output buffers answer -1. The core maps a
+             callback -1 to -6 ( lot 482 ), so an inference error can
+             never trigger this retry. The counts size the second walk. */
           final needWords = wordsNeededP.value;
           final needText = textNeededP.value;
           malloc.free(wordsP);
@@ -302,12 +376,15 @@ NativeRecognizeFn? _lookupRecognize() {
           capText = needText > 0 ? needText : 1;
           wordsP = malloc<PdfoWordNative>(capWords);
           textP = malloc<ffi.Uint8>(capText);
+          traceOcrStage('page', 'retry', width, height, rc);
           rc = call(rgbP, width, height, ymlP, detFn, _ctxSlot,
               recFn, _ctxSlot, wordsP, capWords, textP, capText,
               wordsNeededP, textNeededP);
+          traceOcrStage('page', 'return', width, height, rc);
         }
         if (rc < 0) {
-          throw StateError('the native OCR core answered $rc');
+          throw StateError('the native OCR core answered $rc'
+              '${_lastInferError == null ? '' : ': $_lastInferError'}');
         }
         final textView = textP.asTypedList(capText);
         final out = <NativeOcrWord>[];
@@ -330,6 +407,12 @@ NativeRecognizeFn? _lookupRecognize() {
         }
         return out;
       } finally {
+        try {
+          infer.releaseOutputs();
+        } catch (e) {
+          /* a release failure must not hide the words of the page */
+          designDebugLog('ocr native: the output release answered $e');
+        }
         _inferByCtx.remove(_ctxSlot.address);
         malloc.free(rgbP);
         malloc.free(ymlP);
@@ -342,5 +425,32 @@ NativeRecognizeFn? _lookupRecognize() {
   } catch (_) {
     /* the CI runner carries no native OCR: the worker refuses */
     return null;
+  }
+}
+
+/* lot 476: the cap of ONE inference of the detector, the one lever
+   the measure of a page needed ( see pdfo_set_det_cap of the C
+   header ). The probe of ocr_probe.dart pins it in the worker it
+   spawns, the app never calls the setter: the default of the core,
+   the 1568 of the tiles of the lot 424, answers every click. */
+typedef _DetCapC = ffi.Void Function(ffi.Int32);
+typedef _DetCapD = void Function(int);
+
+bool? _detCapReady;
+
+/// Pins the cap of the detector of the native core, in pixels of one
+/// inference, and answers false when the symbol is absent ( the CI
+/// runner, the web target ) so the caller keeps the default of the
+/// core instead of guessing at it.
+bool setNativeDetCap(int cap) {
+  if (_detCapReady == false) return false;
+  try {
+    ffi.DynamicLibrary.process()
+        .lookupFunction<_DetCapC, _DetCapD>('pdfo_set_det_cap')(cap);
+    _detCapReady = true;
+    return true;
+  } catch (_) {
+    _detCapReady = false;
+    return false;
   }
 }

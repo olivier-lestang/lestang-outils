@@ -107,7 +107,10 @@ std::string ToUtf8(const std::wstring &w) {
    A job per child keeps them independent; a child of a child
    inherits the job of its parent anyway, no active process limit
    is needed. */
-HANDLE MakeJob() {
+HANDLE MakeJob(bool ocr) {
+#ifdef NDEBUG
+  (void)ocr;
+#endif
   HANDLE job = CreateJobObjectW(nullptr, nullptr);
   if (!job) return nullptr;
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION ext = {};
@@ -165,6 +168,10 @@ HANDLE MakeJob() {
 #else
     capMb = eighth < 1024ull ? 1024ull
         : (eighth > 2048ull ? 2048ull : eighth);
+    /* lot 489: only the OCR Debug worker keeps the machine-scaled
+       eighth above the old ceiling. The 1024 MB floor and the
+       GlobalMemoryStatusEx failure fallback stay unchanged. */
+    if (ocr && eighth > 2048ull) capMb = eighth;
 #endif
   } else {
 #ifndef NDEBUG
@@ -573,7 +580,15 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   /* lot 206vingtier: every leg of the refusal tells its call and
      its code, the run reads the exact broken leg of the spawn */
   g_spawnFailure.clear();
-  HANDLE job = MakeJob();
+  /* lot 489: the exact role argument selects the OCR policy. */
+  bool ocr = false;
+  for (const auto &a : args) {
+    if (a == "--ocr-worker") {
+      ocr = true;
+      break;
+    }
+  }
+  HANDLE job = MakeJob(ocr);
   if (job == nullptr) {
     /* lot 259: a MakeJob that names its own refusal ( the limits
        that never landed ) keeps its message, the create failure
@@ -904,6 +919,39 @@ flutter::EncodableMap CheckChild(DWORD pid) {
   const auto it = g_children.find(pid);
   if (it == g_children.end()) return r;
   HANDLE h = it->second.proc;
+  /* lot 488: the dump proved a normal allocation failing near the
+     Debug job ceiling, but process private bytes alone cannot prove
+     which commit counter refused it. Read the job counters while both
+     handles are still valid, including on the death path, and read the
+     system commit beside them. Lot 488 only measures; lot 489 separately
+     changes the OCR Debug ceiling. */
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION jobInfo = {};
+  DWORD jobInfoBytes = 0;
+  if (QueryInformationJobObject(it->second.job,
+                                JobObjectExtendedLimitInformation, &jobInfo,
+                                sizeof(jobInfo), &jobInfoBytes)) {
+    r[flutter::EncodableValue("jobMemoryLimitMb")] =
+        flutter::EncodableValue(static_cast<int64_t>(
+            jobInfo.JobMemoryLimit / (1024ull * 1024ull)));
+    r[flutter::EncodableValue("jobPeakMemoryMb")] =
+        flutter::EncodableValue(static_cast<int64_t>(
+            jobInfo.PeakJobMemoryUsed / (1024ull * 1024ull)));
+  }
+  PERFORMANCE_INFORMATION perf = {};
+  perf.cb = sizeof(perf);
+  if (GetPerformanceInfo(&perf, sizeof(perf)) && perf.PageSize > 0) {
+    const ULONGLONG pageSize = static_cast<ULONGLONG>(perf.PageSize);
+    const ULONGLONG mib = 1024ull * 1024ull;
+    r[flutter::EncodableValue("systemCommitMb")] =
+        flutter::EncodableValue(static_cast<int64_t>(
+            (static_cast<ULONGLONG>(perf.CommitTotal) * pageSize) / mib));
+    r[flutter::EncodableValue("systemCommitLimitMb")] =
+        flutter::EncodableValue(static_cast<int64_t>(
+            (static_cast<ULONGLONG>(perf.CommitLimit) * pageSize) / mib));
+    r[flutter::EncodableValue("systemCommitPeakMb")] =
+        flutter::EncodableValue(static_cast<int64_t>(
+            (static_cast<ULONGLONG>(perf.CommitPeak) * pageSize) / mib));
+  }
   /* the handle answers the first question alone: WAIT_OBJECT_0
      means the child left the stage, WAIT_TIMEOUT that it runs */
   if (WaitForSingleObject(h, 0) != WAIT_TIMEOUT) {

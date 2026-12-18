@@ -53,18 +53,42 @@ typedef struct PdfoWord {
 
 /* The detection inference: reads the normalized CHW BGR input
    ( 3 * w * h floats ), answers the probability map of the SAME
-   w and h, row major. Returns 0 on success. */
+   w and h, row major. Lot 481: the callback lends the pointer and
+   the length of the tensor the runtime owns; they stay valid until
+   the next inference or the end of the page. Returns 0 on success. */
 typedef int (*PdfoDetFn)(void* ctx, const float* chw, int w, int h,
-                        float* out, int outCap, int* outW, int* outH);
+                        const float** out, int* outLength,
+                        int* outW, int* outH);
+
+/* Lot 483: diagnostic metadata of ONE recognition attempt. The
+   optional Dart trace may hash the input and log these fields; they
+   never change preprocessing, inference or decoding. fallback is 1
+   once the page cap has dropped to 320. */
+typedef struct PdfoRecTrace {
+  int x;
+  int y;
+  int w;
+  int h;
+  int attempt;
+  int fallback;
+} PdfoRecTrace;
 
 /* The recognition inference: reads the normalized CHW BGR frame
    ( 3 * 48 * w floats, the natural width of the printed line, lot
-   442 ), answers the logits row major [ steps ][ classes ]. A
-   non-zero refuses the frame: a refusal of a frame wider than 320
-   drops the whole process on the frames of the lot 402 ( see
-   pdfo_set_rec_max_width ). Returns 0 on success. */
+   442 ), answers the logits row major [ steps ][ classes ] through
+   a borrowed pointer, its length and the real shape. No steps or
+   classes cap exists ( lot 481 ). Returns 0 on success. Code 4 is
+   the EXPLICIT width refusal and may take the 320 fallback of the lot
+   402 ( see pdfo_set_rec_max_width ). Lot 482: every other negative
+   code crosses the page unchanged, except -1, reserved for short
+   output buffers, which answers -6. Any other positive code or a
+   malformed successful output answers -6 and never takes that
+   fallback. Lot 483: trace describes the current crop and attempt
+   for diagnostics only. */
 typedef int (*PdfoRecFn)(void* ctx, const float* chw, int w, int h,
-                        float* out, int outCap, int* steps, int* classes);
+                        const float** out, int* outLength,
+                        int* steps, int* classes,
+                        const PdfoRecTrace* trace);
 
 /* The raw entries of the character_dict section of a PaddleOCR
    yml config, the trailing space of use_space_char stays out (
@@ -147,26 +171,61 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
 
 /* lot 442: the widest frame the head of this process accepted. The
    default is the cap of the core, 0 restores it; the core drops it
-   to 320 by itself for a page whose frame a callback refuses, and
-   hands the width of the process back when that page ends ( lot
-   446 ), so the app never calls the setter unless it knows its
-   model takes less than the cap. */
+   to 320 by itself only when a callback explicitly refuses the width
+   with code 4, and hands the width of the process back when that page
+   ends ( lot 446 ), so the app never calls the setter unless it knows its
+   model takes less than the cap.
+   Lot 480: the cap of the core is 16384 columns ( 340 times the
+   height of 48 ), which reads a line of the whole width of the
+   widest raster of the application ( 4000 pixels, the max_side_limit
+   of the lot 479 ) whole down to a glyph of twelve pixels, and the
+   setter clamps to it. Lot 481: the output tensor belongs to the
+   runtime and the core borrows its pointer and its real shape, so
+   neither the steps nor the classes have a cap any more. Lot 482:
+   every other callback error returns unchanged, except the reserved
+   -1, which answers -6 like a malformed successful output; neither
+   takes the 320 fallback. */
 PDFO_EXPORT void pdfo_set_rec_max_width(int w);
 PDFO_EXPORT int pdfo_rec_max_width(void);
+
+/* lot 476: the cap of ONE inference of the detector. The reference of
+   PaddleOCR never tiles, it hands the page whole and bounds only the
+   longer side with the max_side_limit of its det yml ( 4000, the value
+   the pinned PP-OCRv6 small ships ), so the probe of the lot 476 walks
+   the caps on the same page and counts the words each reads. 0
+   restores the default, a value under it clamps up to it, a value over
+   the 4000 clamps down: the app never calls the setter, the probe
+   alone.
+   lot 478: the cap is an AREA, the square of its side. The memory of
+   the runtime walks the area of its input and nothing else ( a 2496 by
+   2496 input, 6.23 megapixels, was refused where the 2.46 of the 1568
+   went through ), so 1568 means "one inference of at most 2.46
+   megapixels", and the shape it is given is a band of the full width
+   of the page, never a square: a printed line is wider than it is
+   tall. A cap of 4000 is the area of the reference ( its
+   max_side_limit squared ) and hands an A4 at 300 dpi to the model
+   whole, exactly the input PaddleOCR asks for. */
+PDFO_EXPORT void pdfo_set_det_cap(int cap);
+PDFO_EXPORT int pdfo_det_cap(void);
 
 /* The whole pipeline: prep, detection, boxes, crops, bands,
    recognition, CTC. The words answer their boxes in the
    coordinates of the page and their bytes inside the text
-   buffer. A page taller or wider than the 1568 pixels of the
-   detector is cut in tiles that overlap by 96 pixels, each tile
-   lands on the model at its own resolution, and every box goes to
+   buffer. A page whose area passes the cap of one inference is cut
+   in BANDS of its full width, seamed by 96 pixels ( lot 478 ), each
+   band lands on the model at the resolution of the page, and every
+   box goes to
    one single owner, the cell of its centre ( lot 424, lot 425 ); two
    partial answers of one printed line become their union ( lot 426 ),
+   the copy the cell refuses rejoins its line instead of leaving the
+   page with the half the owner tile cut away ( lot 477 ),
    and a crop that carries two printed lines answers them one after
    the other ( lot 427 ). The crop of a box IS the box, the unclip
    already carries the margin of its polygon ( lot 442 ), and a crop
-   the head refuses costs its words, never the page, and never the
-   frame of the pages that follow ( lot 446 ). */
+   whose head refuses the width costs its words, never the page, and
+   never the frame of the pages that follow ( lot 446 ).
+   Lot 482: any other callback error fails the page instead of being
+   hidden by the fallback, so a partial text never answers success. */
 PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                                   const char* yml,
                                   PdfoDetFn det, void* detCtx,

@@ -25,8 +25,10 @@ import 'package:image/image.dart' show decodeJpg;
 import 'ocr_assets.dart';
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
-import 'ocr_native.dart' show nativeRecognizeWords;
+import 'ocr_native.dart' show nativeRecognizeWords, setNativeDetCap;
 import 'ocr_onnx.dart';
+import 'ocr_rec_trace.dart'
+    show setOcrRecTraceEnabled, setOcrRecTraceHashEnabled;
 import 'ocr_worker_protocol.dart';
 
 /// One pinned asset as verified bytes: null when the file of the
@@ -48,15 +50,20 @@ Future<Uint8List?> _verifiedAsset(OcrPinnedFile f) async {
 
 /// Reads the requests of the in/ folder, answers in out/, forever.
 Future<void> runOcrWorker(List<String> args) async {
-  final workDir = args.length > 1 && args.first == kOcrWorkerArg
-      ? args[1]
+  /* lot 476: the probe pins the cap of the detector with a flag the
+     client appends AFTER the pack, so the positions below read the
+     argv of the lots 338b and 350 unchanged once the flag leaves */
+  final detCap = ocrDetCapArg(args);
+  final rest = ocrArgsSansDetCap(args);
+  final workDir = rest.length > 1 && rest.first == kOcrWorkerArg
+      ? rest[1]
       : '';
   /* the session token comes with the working directory ( the lot
      191 pattern of the render worker ) */
-  final token = args.length > 2 ? args[2] : '';
+  final token = rest.length > 2 ? rest[2] : '';
   /* lot 350: the 4th argv names a pinned pack, its absence
      walks the socle of the fifty languages */
-  final packArg = args.length > 3 ? args[3] : '';
+  final packArg = rest.length > 3 ? rest[3] : '';
   final pack = packArg.isEmpty ? null : ocrPackNamed(packArg);
   if (workDir.isEmpty) {
     stderr.writeln('usage: $kOcrWorkerArg <workDir> [token]');
@@ -93,6 +100,26 @@ Future<void> runOcrWorker(List<String> args) async {
     exit(1);
   }
   wlog('folders ready');
+  /* lot 476: the probe pinned a cap of the detector, the core takes
+     it before the first page ( 0 restores the 1568 of the tiles, the
+     setter clamps outside the range of the det yml ) */
+  if (detCap > 0) {
+    setNativeDetCap(detCap);
+    wlog('detector cap $detCap, the reference of the det yml');
+  }
+  /* lot 486: markers and the frame hash are separate opt-ins. The lot
+     484 VM died in TypedListBase.setRange during the optimizing JIT,
+     so the cheap markers must not imply the crypto chunk copy. */
+  final recTrace = Platform.environment['OCR_TRACE_REC'] == '1';
+  final recTraceHash = recTrace &&
+      Platform.environment['OCR_TRACE_REC_HASH'] == '1';
+  setOcrRecTraceEnabled(recTrace);
+  setOcrRecTraceHashEnabled(recTraceHash);
+  if (recTrace) {
+    wlog(recTraceHash
+        ? 'recognition trace enabled with frame hash'
+        : 'recognition trace enabled, markers only');
+  }
 
   /* the engine of the worker: built once from the verified
      assets on the first ask, the classes of the recognition head

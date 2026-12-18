@@ -53,6 +53,10 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_pool.dart'
     show OcrWorkerPool;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_client.dart'
     show OcrWorkerClient;
+/* lot 479: the scale of the raster of a page, read from its size and
+   from the two budgets of the reference, never a frozen 300 dpi */
+import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart'
+    show kOcrRasterDpi, ocrRasterScale;
 import 'package:lestang_outils/pdf_editor/ui/dialogs/ocr_languages_dialog.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart'
     show OcrWorkerWord;

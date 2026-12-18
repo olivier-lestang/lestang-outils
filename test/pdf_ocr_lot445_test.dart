@@ -43,7 +43,7 @@ void main() {
     expect(
         core,
         contains(
-            'const int sideCap = r > 1.0 ? kDetLongLimit : kDetMaxSide;'),
+            'const int sideCap = r > 1.0 ? kDetLongLimit : sideLimit;'),
         reason: 'the grown page is clamped to the cap of the tiles');
     expect(
         smoke,

@@ -44,25 +44,37 @@ extension _ScreenOcr on _PdfEditorScreenState {
          like the longest of the two lines, not their sum. The
          order of the answers follows the order of the pages, a
          page without its render never asks the pool */
-      /* lot 400: the render walks at 300 dpi ( 300 pixels every
-         72 points ), the boxes of the words come back in the
-         pixels of that render and map back to the points of
-         the page */
-      const pxPerPt = 300 / 72;
+      /* lot 479: the raster of a page is no longer one 300 dpi for
+         every file ( lot 400 ). It follows the SIZE of the page and
+         the two budgets of the reference ( ocr_raster.dart ): the
+         short side never stands under the 736 of the limit_side_len,
+         the long side never passes the 4000 of the max_side_limit,
+         and the base stays the 300 dpi the reference recommends for
+         a PDF. A scan at 150 dpi, a scan at 600 dpi, an A6 label and
+         an A0 poster all render inside that window, because the dpi
+         of the FILE never enters the walk: a page has a size in
+         points, not a resolution. The boxes of the words come back in
+         the pixels of THAT page, so every page keeps its own scale. */
+      final scales = <int, double>{};
+      /* lot 479: the pool multiplies every scale it asks of its shards
+         by the profile of the machine ( 0,85 on a small one, 0,75 in
+         the energy saver, the lot 242 ): the boxes map back through the
+         scale the raster REALLY has, not through the one we asked */
+      final lighten = client.renderScaleFactor;
       /* lot 400: every answer keeps its page, the words ride the
          document at their boxes once the walk ends */
       final answers =
           <MapEntry<int, Future<List<OcrWorkerWord>?>>>[];
       for (final p in pages) {
-        /* lot 397: 216 dpi, not 144: the glyphs of a scan answer the
-   recognition head at their native height, the crops the 48
-   pixels of the input want, instead of a doubled blur that
-   drops every word under the confidence floor. Lot 399: 300 dpi,
-   the top of the 200-300 dpi the doc recommends for the PDFs:
-   a scan keeps its native pixels, the det boxes land near the
-   48 px of the rec frame and the resize never stretches the gaps
-   between the glyphs into quote strokes */
-final jpeg = await client.renderJpeg(d.path, p, pxPerPt);
+        /* lot 479: the scale of THIS page, asked of the policy of
+           ocr_raster.dart ( the 300 dpi of the lot 399 as its base, the
+           736 of the reference as a floor for a small page, the 4000 of
+           its max_side_limit as a ceiling ) and cached with the answer,
+           so the boxes map back through the raster they were read in */
+        final size = _pageSizeOf(p);
+        final asked = ocrRasterScale(size[0], size[1]);
+        scales[p] = asked * lighten;
+        final jpeg = await client.renderJpeg(d.path, p, asked);
         if (jpeg == null) {
           /* lot 392: a page the render never answered means the
              models were never asked of it ( a copy absent from
@@ -117,7 +129,11 @@ final jpeg = await client.renderJpeg(d.path, p, pxPerPt);
         final kept = ocrKeepConfident(words);
         final placed = <PageOcrWord>[];
         for (final w in kept) {
-          final pw = ocrWordToPage(w, pxPerPt);
+          /* lot 479: the scale of the page of THIS answer, never a
+             global 300 dpi ( the fallback keeps the base of the
+             reference for a page whose render never told ) */
+          final pw = ocrWordToPage(
+              w, scales[answers[i].key] ?? kOcrRasterDpi / 72.0);
           if (pw.text.isNotEmpty) placed.add(pw);
         }
         d.ocrWords[answers[i].key] = placed;

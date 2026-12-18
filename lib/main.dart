@@ -39,6 +39,8 @@ import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_main.dart'
     show runOcrWorker;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_probe.dart'
+    show ocrProbeWanted, runOcrProbe;
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
@@ -134,6 +136,16 @@ Future<void> main(List<String> args) async {
 
   if (args.contains('--pdf-worker')) {
     await runPdfWorker(args);
+    return;
+  }
+
+  /* lot 476: the probe of the OCR, the harness of the measures: it
+     renders the pages of its environment, asks the real models of a
+     confined worker, reads the text layer of the same pages, appends
+     its JSONL and ends the process. The window never opens, no click
+     ever decides of a measure */
+  if (ocrProbeWanted(args, Platform.environment)) {
+    await runOcrProbe();
     return;
   }
 

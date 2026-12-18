@@ -32,15 +32,28 @@ static void pdfo_check_near(int line, double got, double want,
 /* ---- the fakes of the inference ---- */
 
 struct FakeDet {
-  int bx, by, bw, bh;
-  int badDims;
+  int bx = 0, by = 0, bw = 0, bh = 0;
+  /* lot 478: an optional vertical step places the fake box of each
+     call on the ink of its band. Zero keeps the older single box. */
+  int dyPerCall = 0;
+  int badDims = 0;
+  /* lot 478: how many bands the page asked of the detector, and the
+     shape of the last one it handed over */
+  int calls = 0;
+  int lastW = 0;
+  int lastH = 0;
+  /* lot 481: the fake owns the tensor it lends to the core */
+  std::vector<float> out;
 };
 
-static int fake_det(void* ctx, const float* chw, int w, int h, float* out,
-                    int outCap, int* outW, int* outH) {
+static int fake_det(void* ctx, const float* chw, int w, int h,
+                    const float** out, int* outLength,
+                    int* outW, int* outH) {
   (void)chw;
   FakeDet* c = (FakeDet*)ctx;
-  if (outCap < w * h) return 100;
+  c->calls++;
+  c->lastW = w;
+  c->lastH = h;
   if (c->badDims) {
     if (outW) *outW = w - 1;
     if (outH) *outH = h;
@@ -48,41 +61,73 @@ static int fake_det(void* ctx, const float* chw, int w, int h, float* out,
   }
   if (outW) *outW = w;
   if (outH) *outH = h;
-  for (int i = 0; i < w * h; i++) out[i] = 0.0f;
-  for (int y = c->by; y < c->by + c->bh && y < h; y++) {
+  const int boxY = c->by + (c->calls - 1) * c->dyPerCall;
+  c->out.assign((size_t)w * h, 0.0f);
+  for (int y = boxY; y < boxY + c->bh && y < h; y++) {
     for (int x = c->bx; x < c->bx + c->bw && x < w; x++) {
-      out[y * w + x] = 0.9f;
+      c->out[(size_t)y * w + x] = 0.9f;
     }
   }
+  if (out) *out = c->out.data();
+  if (outLength) *outLength = (int)c->out.size();
   return 0;
 }
 
 /* the fake head answers 4 steps of 8 classes: H ( twice, the
    collapse ), i, then the blank. lot 442: it refuses a frame wider
    than the maxW of its context, the way a model exported on a fixed
-   320 does. */
+   320 does. lot 481: it owns the output it lends, so a head of forty
+   classes needs no buffer sized by the dictionary and no retry. */
 struct FakeRec {
-  int maxW;
+  int maxW = 0;
+  int classes = 8;
+  int calls = 0;
+  /* lot 482: a runtime error and a malformed successful output are
+     not width refusals, the smoke proves that neither falls back */
+  int error = 0;
+  int badOutput = 0;
+  /* lot 483: the first two attempts carry the crop metadata */
+  int traceCalls = 0;
+  PdfoRecTrace firstTrace = {};
+  PdfoRecTrace secondTrace = {};
+  std::vector<float> out;
 };
 
-static int fake_rec(void* ctx, const float* chw, int w, int h, float* out,
-                    int outCap, int* steps, int* classes) {
+static int fake_rec(void* ctx, const float* chw, int w, int h,
+                    const float** out, int* outLength,
+                    int* steps, int* classes,
+                    const PdfoRecTrace* trace) {
+  static FakeRec fallback;
   FakeRec* c = (FakeRec*)ctx;
+  if (c == nullptr) c = &fallback;
   (void)chw;
   (void)h;
+  c->calls++;
+  if (trace != nullptr) {
+    if (c->traceCalls == 0) c->firstTrace = *trace;
+    if (c->traceCalls == 1) c->secondTrace = *trace;
+    c->traceCalls++;
+  }
+  if (c->error != 0) return c->error;
+  const int n = c->classes > 0 ? c->classes : 8;
   if (c && c->maxW > 0 && w > c->maxW) return 4;
-  if (outCap < 4 * 8) return 100;
   if (steps) *steps = 4;
-  if (classes) *classes = 8;
+  if (classes) *classes = n;
   static const float rows[4][8] = {
       {0.03f, 0.9f, 0.03f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f},
       {0.03f, 0.9f, 0.03f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f},
       {0.05f, 0.05f, 0.8f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f},
       {0.95f, 0.01f, 0.01f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f},
   };
+  c->out.resize((size_t)4 * n);
   for (int s = 0; s < 4; s++) {
-    for (int c = 0; c < 8; c++) out[s * 8 + c] = rows[s][c];
+    for (int k = 0; k < n; k++) {
+      c->out[s * n + k] = k < 8 ? rows[s][k] : 0.0f;
+    }
   }
+  if (out) *out = c->out.data();
+  if (outLength) *outLength = (int)c->out.size();
+  if (outLength && c->badOutput) *outLength = (int)c->out.size() - 1;
   return 0;
 }
 
@@ -237,7 +282,7 @@ int main() {
   PDFO_CHECK(segs[0].x == 5 && segs[0].w == 56);
   PDFO_CHECK(segs[1].x == 70 && segs[1].w == 26);
   pdfo_set_rec_max_width(0);
-  PDFO_CHECK(pdfo_rec_max_width() == 2048);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
   std::vector<unsigned char> blankImg;
   fill_white(blankImg, 100, 20);
   PDFO_CHECK(pdfo_split_band(blankImg.data(), 100, 20, 0, 0, 100, 20, segs,
@@ -309,11 +354,33 @@ int main() {
   pdfo_check_near(__LINE__, frame[2 * plane + 319], 0.0,
                   "pad red channel");
   /* lot 442: the cap of the frame, a line twenty times wider than
-     high */
+     high. Lot 480: the 4000 pixels of the widest raster of the
+     application are read WHOLE, the frame of the natural aspect asks
+     8000 columns where the 2048 of the lot 442 cut the line in two */
   std::vector<unsigned char> longLine((size_t)4000 * 24 * 3, 255);
   PDFO_CHECK(pdfo_prep_rec(longLine.data(), 4000, 24, 0, 0, 4000, 24,
-                           nullptr, 0, &recW) == 3 * 2048 * 48);
-  PDFO_CHECK(recW == 2048);
+                           nullptr, 0, &recW) == 3 * 8000 * 48);
+  PDFO_CHECK(recW == 8000);
+  /* lot 480: the cap of the process, its setter and the segment of
+     the splitter follow the same 16384, and the setter clamps to it:
+     a rule of 4000 pixels one pixel high, a crop no text ever makes,
+     is the only thing the cap still bounds */
+  pdfo_set_rec_max_width(20000);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
+  pdfo_set_rec_max_width(0);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
+  /* lot 480: a printed line of 4000 pixels answers ONE segment where
+     the 2048 of the lot 442 cut it in six ( the chunk of a line is
+     the frame cap times the height of the line over 48, 682 pixels
+     for a strip 16 pixels high ) */
+  std::vector<unsigned char> longStrip((size_t)4000 * 24 * 3, 255);
+  fill_rect(longStrip, 4000, 0, 4, 4000, 16);
+  PDFO_CHECK(pdfo_split_band(longStrip.data(), 4000, 24, 0, 0, 4000, 24,
+                             nullptr, 0) == 1);
+  PDFO_CHECK(pdfo_split_band(longStrip.data(), 4000, 24, 0, 0, 4000, 24,
+                             segs, 8) == 1);
+  PDFO_CHECK(segs[0].x == 0 && segs[0].w == 4000 && segs[0].y == 0 &&
+             segs[0].h == 24);
 
   /* the detection input: the shorter side of a small page grows to
      the 736 of the reference ( lot 445 ), the result pads to the
@@ -373,12 +440,48 @@ int main() {
     PDFO_CHECK(words[0].w == 81 && words[0].h == 45);
   }
 
+  /* lot 481: a head of forty classes lends its own output although
+     the yml names four entries. The core reads the real shape in ONE
+     call, without a dictionary sized buffer, a classes cap or a
+     retry that would drop the page to the 320 of the lot 402. */
+  std::vector<unsigned char> digitDoc((size_t)1000 * 800 * 3, 255);
+  fill_rect(digitDoc, 1000, 40, 20, 81, 21);
+  FakeDet digitDet;
+  digitDet.bx = 40;
+  digitDet.by = 20;
+  digitDet.bw = 81;
+  digitDet.bh = 21;
+  digitDet.badDims = 0;
+  FakeRec forty;
+  forty.maxW = 0;
+  forty.classes = 40;
+  wordsNeeded = 0;
+  textNeeded = 0;
+  const int digitGot = pdfo_recognize_rgb(
+      digitDoc.data(), 1000, 800, kYmlDigits, fake_det, &digitDet,
+      fake_rec, &forty, words, 8, wordText, (int)sizeof(wordText),
+      &wordsNeeded, &textNeeded);
+  PDFO_CHECK(digitGot == 1);
+  PDFO_CHECK(forty.calls == 1);
+  PDFO_CHECK(forty.traceCalls == 1);
+  PDFO_CHECK(forty.firstTrace.attempt == 0);
+  PDFO_CHECK(forty.firstTrace.fallback == 0);
+  if (digitGot == 1) {
+    PDFO_CHECK(words[0].textLen == 2 && words[0].textOff == 0);
+    PDFO_CHECK(wordText[0] == '0' && wordText[1] == '1');
+    pdfo_check_near(__LINE__, words[0].score, 0.85, "digit score");
+    PDFO_CHECK(forty.firstTrace.x == words[0].x);
+    PDFO_CHECK(forty.firstTrace.y == words[0].y);
+    PDFO_CHECK(forty.firstTrace.w == words[0].w);
+    PDFO_CHECK(forty.firstTrace.h == words[0].h);
+  }
+
   /* lot 442: a head that refuses the natural width of the line (
      the pinned 320 of the lot 402 ) answers the same page, the
      splitter cutting the line again at the width of its frame, and
      the width of the process comes back when the page ends ( lot
      446 ) */
-  PDFO_CHECK(pdfo_rec_max_width() == 2048);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
   std::vector<unsigned char> wideDoc((size_t)1568 * 800 * 3, 255);
   fill_rect(wideDoc, 1568, 20, 10, 1520, 20);
   FakeDet wideDet;
@@ -396,7 +499,12 @@ int main() {
       &narrow, words, 8, wordText, (int)sizeof(wordText), &wordsNeeded,
       &textNeeded);
   PDFO_CHECK(wideGot == 1);
-  PDFO_CHECK(pdfo_rec_max_width() == 2048);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
+  PDFO_CHECK(narrow.traceCalls >= 2);
+  PDFO_CHECK(narrow.firstTrace.attempt == 0);
+  PDFO_CHECK(narrow.firstTrace.fallback == 0);
+  PDFO_CHECK(narrow.secondTrace.attempt == 1);
+  PDFO_CHECK(narrow.secondTrace.fallback == 1);
   if (wideGot == 1) {
     PDFO_CHECK(words[0].w == 1520);
     PDFO_CHECK(wordText[0] == 'H' && wordText[1] == 'i');
@@ -408,7 +516,7 @@ int main() {
                            &recapW) == 3 * 320 * 48);
   PDFO_CHECK(recapW == 320);
   pdfo_set_rec_max_width(0);
-  PDFO_CHECK(pdfo_rec_max_width() == 2048);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
 
   /* a head that refuses EVERY frame costs its words, never the page
      ( the lot 403 died on -4 ) */
@@ -420,6 +528,119 @@ int main() {
                  (int)sizeof(wordText), &wordsNeeded, &textNeeded) == 0);
   PDFO_CHECK(wordsNeeded == 0 && textNeeded == 0);
   pdfo_set_rec_max_width(0);
+
+  /* lot 482: a runtime error is NOT a width refusal. It crosses the
+     API after ONE call, the page does not answer a partial success,
+     and the cap of the following page stays at its natural width */
+  FakeRec broken;
+  broken.error = -3;
+  const int brokenGot = pdfo_recognize_rgb(
+      wideDoc.data(), 1568, 800, kYmlHi, fake_det, &wideDet, fake_rec,
+      &broken, words, 8, wordText, (int)sizeof(wordText), &wordsNeeded,
+      &textNeeded);
+  PDFO_CHECK(brokenGot == -3);
+  PDFO_CHECK(broken.calls == 1);
+  PDFO_CHECK(broken.traceCalls == 1);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
+  PDFO_CHECK(wordsNeeded == 0 && textNeeded == 0);
+
+  /* -1 is reserved for short output buffers in the Dart caller. A
+     callback that answers it is malformed and must not cause a retry. */
+  FakeRec reserved;
+  reserved.error = -1;
+  const int reservedGot = pdfo_recognize_rgb(
+      wideDoc.data(), 1568, 800, kYmlHi, fake_det, &wideDet, fake_rec,
+      &reserved, words, 8, wordText, (int)sizeof(wordText), &wordsNeeded,
+      &textNeeded);
+  PDFO_CHECK(reservedGot == -6);
+  PDFO_CHECK(reserved.calls == 1);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
+  PDFO_CHECK(wordsNeeded == 0 && textNeeded == 0);
+
+  /* a malformed successful output has its own error, never the 320 */
+  FakeRec malformed;
+  malformed.badOutput = 1;
+  const int malformedGot = pdfo_recognize_rgb(
+      wideDoc.data(), 1568, 800, kYmlHi, fake_det, &wideDet, fake_rec,
+      &malformed, words, 8, wordText, (int)sizeof(wordText), &wordsNeeded,
+      &textNeeded);
+  PDFO_CHECK(malformedGot == -6);
+  PDFO_CHECK(malformed.calls == 1);
+  PDFO_CHECK(pdfo_rec_max_width() == 16384);
+  PDFO_CHECK(wordsNeeded == 0 && textNeeded == 0);
+  pdfo_set_rec_max_width(0);
+
+  /* lot 478: the detector reads the page in BANDS of its full width.
+     A 2480 by 3503 page ( an A4 at 300 dpi ) at the default cap of
+     1568 pixels of side answers four bands of 2480 by 960 pixels,
+     where the lot 424 cut it in six square tiles: the area of one
+     inference is the square of the cap in both shapes, 2.46 and 2.38
+     megapixels, but a band carries a printed line of 1713 pixels
+     whole. Every band lands on the model at the resolution of the
+     page: 2496 by 960 pixels of input ( the 16 columns of padding
+     the multiple of 32 asks ) and a ratio of 1.0 */
+  std::vector<unsigned char> a4((size_t)2480 * 3503 * 3, 255);
+  /* the ink of the four bands: the fake answers its box in the
+     coordinates of the band it is handed. The 180 pixel step places
+     the four boxes at page y 20, 1048, 2075 and 3103, each in the
+     cell of its band and outside the 96 pixel seams. The splitter
+     finds a crop to read in each. */
+  fill_rect(a4, 2480, 50, 20, 81, 21);
+  fill_rect(a4, 2480, 50, 1048, 81, 21);
+  fill_rect(a4, 2480, 50, 2075, 81, 21);
+  fill_rect(a4, 2480, 50, 3103, 81, 21);
+  FakeDet bandDet;
+  bandDet.bx = 50;
+  bandDet.by = 20;
+  bandDet.bw = 81;
+  bandDet.bh = 21;
+  bandDet.dyPerCall = 180;
+  wordsNeeded = 0;
+  textNeeded = 0;
+  PDFO_CHECK(pdfo_recognize_rgb(a4.data(), 2480, 3503, kYmlHi, fake_det,
+                                &bandDet, fake_rec, nullptr, words, 8,
+                                wordText, (int)sizeof(wordText),
+                                &wordsNeeded, &textNeeded) == 4);
+  PDFO_CHECK(bandDet.calls == 4);
+  PDFO_CHECK(bandDet.lastW == 2496 && bandDet.lastH == 960);
+
+  /* lot 478: the cap of 4000 pixels of side IS the area of the
+     reference, its max_side_limit squared, and a page under it
+     reaches the model whole, the way PaddleOCR hands it over. The
+     shorter page below answers one band at that cap where it
+     answered two at the default */
+  std::vector<unsigned char> square((size_t)2000 * 2000 * 3, 255);
+  /* the default cap computes two bands starting at 0 and 784. The
+     460 pixel step places the second box at page y 1264, in the cell
+     of the second band and below the seam ending at 1216. At cap
+     4000, only the first ink line remains for the whole page. */
+  fill_rect(square, 2000, 50, 20, 81, 21);
+  fill_rect(square, 2000, 50, 1264, 81, 21);
+  FakeDet squareDet;
+  squareDet.bx = 50;
+  squareDet.by = 20;
+  squareDet.bw = 81;
+  squareDet.bh = 21;
+  squareDet.dyPerCall = 460;
+  wordsNeeded = 0;
+  textNeeded = 0;
+  PDFO_CHECK(pdfo_recognize_rgb(square.data(), 2000, 2000, kYmlHi, fake_det,
+                                &squareDet, fake_rec, nullptr, words, 8,
+                                wordText, (int)sizeof(wordText),
+                                &wordsNeeded, &textNeeded) == 2);
+  PDFO_CHECK(squareDet.calls == 2);
+  PDFO_CHECK(squareDet.lastW == 2016 && squareDet.lastH == 1216);
+  pdfo_set_det_cap(4000);
+  fill_white(square, 2000, 2000);
+  fill_rect(square, 2000, 50, 20, 81, 21);
+  squareDet.calls = 0;
+  PDFO_CHECK(pdfo_recognize_rgb(square.data(), 2000, 2000, kYmlHi, fake_det,
+                                &squareDet, fake_rec, nullptr, words, 8,
+                                wordText, (int)sizeof(wordText),
+                                &wordsNeeded, &textNeeded) == 1);
+  PDFO_CHECK(squareDet.calls == 1);
+  PDFO_CHECK(squareDet.lastW == 2016 && squareDet.lastH == 2016);
+  pdfo_set_det_cap(0);
 
   /* the refusals: the bad arguments and the broken contracts of
      the callbacks answer their codes */
@@ -437,6 +658,24 @@ int main() {
                                 (int)sizeof(wordText), &wordsNeeded,
                                 &textNeeded) == -3);
   det.badDims = 0;
+
+  /* lot 476: the cap of the detector, the one lever the probe of the
+     page measures. The default keeps the 1568 of the tiles, the ceiling
+     is the 4000 of the max_side_limit of the det yml, a cap under the
+     default clamps up and one over the ceiling clamps down: a page
+     never asks the detector for a resolution the models were not
+     measured on, nor for one the reference itself refuses. */
+  PDFO_CHECK(pdfo_det_cap() == 1568);
+  pdfo_set_det_cap(4000);
+  PDFO_CHECK(pdfo_det_cap() == 4000);
+  pdfo_set_det_cap(0);
+  PDFO_CHECK(pdfo_det_cap() == 1568);
+  pdfo_set_det_cap(100);
+  PDFO_CHECK(pdfo_det_cap() == 1568);
+  pdfo_set_det_cap(99999);
+  PDFO_CHECK(pdfo_det_cap() == 4000);
+  pdfo_set_det_cap(0);
+  PDFO_CHECK(pdfo_det_cap() == 1568);
 
   if (g_fails == 0) {
     std::puts("pdfocr smoke OK");

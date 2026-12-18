@@ -1109,6 +1109,15 @@ class PdfRenderClient {
      the dpi scale of the renders read them */
   PowerBudgets _budgets = budgetsFor(MachineTier.standard, null, 2);
 
+  /// Lot 479: the factor the pool multiplies into every scale it asks
+  /// of its shards ( 1,0 on a standard machine, 0,85 on a small one,
+  /// 0,75 in the energy saver, the lot 242 ). A caller that maps the
+  /// PIXELS of an answer back to the points of the page ( the OCR walk
+  /// of screen_ocr.dart, the measure of ocr_probe.dart ) multiplies its
+  /// own scale by it, otherwise its boxes land 15 % off on a machine
+  /// the profile lightens.
+  double get renderScaleFactor => _budgets.dpiScale;
+
   /* lot 244: the memory watch of the pool: a timer reads the free
      ram of the machine every five seconds, a machine under
      pressure trims the tile cache at once */
