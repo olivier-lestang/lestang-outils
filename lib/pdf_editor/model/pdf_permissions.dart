@@ -224,6 +224,11 @@ const List<String> kFreeRibbonCommands = [
   'b_guideLines',
   'b_ocrLangs',
   'b_setDefault',
+  /* the history of the editor: an undo replays the state of the
+     marks, it asks nothing of the file, and a save that would change
+     a locked document still answers its refusal at the save */
+  'b_undo',
+  'b_redo',
   /* they WRITE another file, they never change this one */
   'b_merge',
   'b_split',
