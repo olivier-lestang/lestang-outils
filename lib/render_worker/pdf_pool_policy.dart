@@ -70,8 +70,9 @@ int pickShard({
     var bestBehind = false;
     for (var i = 0; i < count; i++) {
       if (dead[i]) continue;
-      final serves =
-          holders || (able != null && i < able.length && able[i]);
+      final serves = holders
+          ? hasDoc[i]
+          : (able != null && i < able.length && able[i]);
       if (!serves) continue;
       if (pri <= 1 && i == front) return front;
       if (best < 0 || pending[i] < bestPending) {
