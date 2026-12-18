@@ -379,25 +379,26 @@ void pdfoFail(const char* where, const char* what) {
 }
 
 } // namespace
+
 PDFO_EXPORT void pdfo_set_rec_max_width(int w) {
   pdfoClearError();
-  try {   setRecFrameCap(w); 
-  } catch (const std::exception& e) {
+  try {
+   setRecFrameCap(w);
+    } catch (const std::exception& e) {
     pdfoFail("pdfo_set_rec_max_width", e.what());
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_set_rec_max_width", "unknown exception");
   }
 }
 
 PDFO_EXPORT int pdfo_rec_max_width(void) {
   pdfoClearError();
-  try {   return gRecMaxWidth; 
-  } catch (const std::exception& e) {
+  try {
+   return gRecMaxWidth;
+    } catch (const std::exception& e) {
     pdfoFail("pdfo_rec_max_width", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_rec_max_width", "unknown exception");
     return -7;
   }
@@ -405,23 +406,23 @@ PDFO_EXPORT int pdfo_rec_max_width(void) {
 
 PDFO_EXPORT void pdfo_set_det_cap(int cap) {
   pdfoClearError();
-  try {   setDetCap(cap); 
-  } catch (const std::exception& e) {
+  try {
+   setDetCap(cap);
+    } catch (const std::exception& e) {
     pdfoFail("pdfo_set_det_cap", e.what());
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_set_det_cap", "unknown exception");
   }
 }
 
 PDFO_EXPORT int pdfo_det_cap(void) {
   pdfoClearError();
-  try {   return gDetCap; 
-  } catch (const std::exception& e) {
+  try {
+   return gDetCap;
+    } catch (const std::exception& e) {
     pdfoFail("pdfo_det_cap", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_det_cap", "unknown exception");
     return -7;
   }
@@ -435,8 +436,7 @@ PDFO_EXPORT int pdfo_dict_size(const char* yml) {
   } catch (const std::exception& e) {
     pdfoFail("pdfo_dict_size", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_dict_size", "unknown exception");
     return -7;
   }
@@ -458,8 +458,7 @@ PDFO_EXPORT int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
   } catch (const std::exception& e) {
     pdfoFail("pdfo_dict_entry", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_dict_entry", "unknown exception");
     return -7;
   }
@@ -491,8 +490,7 @@ PDFO_EXPORT int pdfo_ctc_decode(const int* idx, int n, const char* yml,
   } catch (const std::exception& e) {
     pdfoFail("pdfo_ctc_decode", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_ctc_decode", "unknown exception");
     return -7;
   }
@@ -523,8 +521,7 @@ PDFO_EXPORT double pdfo_step_confidence(const float* row, int classes) {
   } catch (const std::exception& e) {
     pdfoFail("pdfo_step_confidence", e.what());
     return -1.0;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_step_confidence", "unknown exception");
     return -1.0;
   }
@@ -559,8 +556,7 @@ PDFO_EXPORT double pdfo_line_confidence(const int* idx, int n,
   } catch (const std::exception& e) {
     pdfoFail("pdfo_line_confidence", e.what());
     return -1.0;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_line_confidence", "unknown exception");
     return -1.0;
   }
@@ -650,8 +646,7 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
   } catch (const std::exception& e) {
     pdfoFail("pdfo_boxes_from_map", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_boxes_from_map", "unknown exception");
     return -7;
   }
@@ -818,8 +813,7 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
   } catch (const std::exception& e) {
     pdfoFail("pdfo_split_band", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_split_band", "unknown exception");
     return -7;
   }
@@ -904,8 +898,7 @@ PDFO_EXPORT int pdfo_prep_det(const unsigned char* rgb, int w, int h,
   } catch (const std::exception& e) {
     pdfoFail("pdfo_prep_det", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_prep_det", "unknown exception");
     return -7;
   }
@@ -1324,8 +1317,7 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
   } catch (const std::exception& e) {
     pdfoFail("pdfo_prep_rec", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_prep_rec", "unknown exception");
     return -7;
   }
@@ -1515,8 +1507,7 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
   } catch (const std::exception& e) {
     pdfoFail("pdfo_recognize_rgb", e.what());
     return -7;
-  }
-  catch (...) {
+  } catch (...) {
     pdfoFail("pdfo_recognize_rgb", "unknown exception");
     return -7;
   }

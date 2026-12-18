@@ -93,7 +93,7 @@ void main() {
     /* every name is a contract: the Dart binding looks up
        pdfo_recognize_rgb, the smoke calls the other thirteen. A rename
        without its callers is a dead lot, the count is the alarm. */
-    expect(_exports.length, 14);
+    expect(_exports.length, 15); // lot 492: pdfo_last_error
     expect(_exportedIn(header).length, _exports.length);
   });
 }
