@@ -185,12 +185,12 @@ void main() {
     expect(
         onnx,
         contains(
-            '_det.runPointerBorrowed(chw, 3 * w * h, [1, 3, h, w], _detHead)'),
+            'chw, inputLength, [1, 3, h, w], _detHead)'),
         reason: 'the detector of the worker still walks the copying entry');
     expect(
         onnx,
         contains(
-            '_rec.runPointerBorrowed(chw, 3 * w * h, [1, 3, h, w], _recHead)'),
+            'chw, inputLength, [1, 3, h, w], _recHead)'),
         reason: 'the reader of the worker still walks the copying entry');
     final native = File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
     expect(native, contains('infer.detSync(chw, w, h);'),

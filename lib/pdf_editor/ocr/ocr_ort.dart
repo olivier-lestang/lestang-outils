@@ -12,6 +12,16 @@ import 'dart:io' show Directory, File, Platform;
 import 'dart:typed_data' show Float32List, Uint8List;
 
 import 'package:ffi/ffi.dart' show malloc;
+import 'package:lestang_outils/core/native_buffer.dart'
+    show NativeBufferScope, nativeAllocationBytes, nativeProduct, nativeView;
+
+/* lot 495: hostile runtime answers stay bounded before they size a
+   Dart allocation or a typed view. Normal OCR tensors are far below
+   the 512 MiB ceiling; the worker memory policy remains unchanged. */
+const int kOrtMaxCStringBytes = 64 * 1024;
+const int kOrtMaxDims = 16;
+const int kOrtMaxGraphOutputs = 64;
+const int kOrtMaxTensorBytes = 512 << 20;
 
 /// An opaque handle of the onnxruntime C API.
 typedef OrtHandle = ffi.Pointer<ffi.Void>;
@@ -107,18 +117,33 @@ ffi.DynamicLibrary openOrtLibrary() {
 ffi.Pointer<ffi.Uint8> _newCString(String s) {
   final bytes = utf8.encode(s);
   final p = malloc<ffi.Uint8>(bytes.length + 1);
-  final view = p.asTypedList(bytes.length + 1);
-  view.setAll(0, bytes);
-  view[bytes.length] = 0;
-  return p;
+  try {
+    final view = p.asTypedList(bytes.length + 1);
+    view.setAll(0, bytes);
+    view[bytes.length] = 0;
+    return p;
+  } catch (_) {
+    malloc.free(p);
+    rethrow;
+  }
 }
 
-String _readCString(ffi.Pointer<ffi.Uint8> p) {
+/// Reads a runtime string only through its NUL, never past [capacity].
+/// A missing NUL is a malformed runtime answer, not a reason to scan
+/// the process memory until a chance zero byte.
+String _readCString(ffi.Pointer<ffi.Uint8> p,
+    {int capacity = kOrtMaxCStringBytes}) {
+  if (p == ffi.nullptr) {
+    throw StateError('the onnxruntime answers a null string');
+  }
   var n = 0;
-  while (p[n] != 0) {
+  while (n < capacity && p[n] != 0) {
     n++;
   }
-  return utf8.decode(p.asTypedList(n));
+  if (n == capacity) {
+    throw StateError('the onnxruntime string exceeds $capacity bytes');
+  }
+  return utf8.decode(nativeView(p, n, capacity));
 }
 
 /// One output tensor of a run: the float data and the dims.
@@ -418,26 +443,30 @@ class OcrOrt {
   /* the environment answers, the handles walk out with their
      release on every path */
   void _start() {
-    final logid = _newCString('lestang-ocr');
-    final env = malloc<ffi.Pointer<ffi.Void>>();
-    final allocator = malloc<ffi.Pointer<ffi.Void>>();
-    final mem = malloc<ffi.Pointer<ffi.Void>>();
+    final scope = NativeBufferScope();
     try {
-      _check(_createEnv(2, logid, env));
+      final logid = scope.own(_newCString('lestang-ocr'));
+      final env = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final allocator = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final mem = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      env.value = ffi.nullptr;
+      allocator.value = ffi.nullptr;
+      mem.value = ffi.nullptr;
+      var status = _createEnv(2, logid, env);
       _env = env.value;
+      _check(status);
       _check(_disableTelemetry(_env!));
-      _check(_getAllocator(allocator));
+      status = _getAllocator(allocator);
       _allocator = allocator.value;
-      _check(_createCpuMemoryInfo(0, 0, mem));
+      _check(status);
+      status = _createCpuMemoryInfo(0, 0, mem);
       _memoryInfo = mem.value;
+      _check(status);
     } catch (_) {
       close();
       rethrow;
     } finally {
-      malloc.free(logid);
-      malloc.free(env);
-      malloc.free(allocator);
-      malloc.free(mem);
+      scope.close();
     }
   }
 
@@ -460,40 +489,55 @@ class OcrOrt {
   /// release walks before the throw.
   void _check(OrtStatusPtr status) {
     if (status == ffi.nullptr) return;
-    final code = _getErrorCode(status);
-    final message = _readCString(_getErrorMessage(status));
-    _releaseStatus(status);
-    throw StateError('onnxruntime $code: $message');
+    try {
+      final code = _getErrorCode(status);
+      final message = _readCString(_getErrorMessage(status));
+      throw StateError('onnxruntime $code: $message');
+    } finally {
+      /* the status is released even when reading its message fails */
+      _releaseStatus(status);
+    }
   }
 
   /// Builds one session from the model bytes: one intra thread, the
   /// names of the graph answered by the runtime, the ONNX file
   /// never parses here.
   OrtModelSession sessionFromBytes(Uint8List model) {
-    final native = malloc<ffi.Uint8>(model.length);
-    native.asTypedList(model.length).setAll(0, model);
-    final options = malloc<ffi.Pointer<ffi.Void>>();
-    final session = malloc<ffi.Pointer<ffi.Void>>();
+    if (model.isEmpty) {
+      throw ArgumentError('the ONNX model answers no bytes');
+    }
+    final scope = NativeBufferScope();
+    var optionsValue = ffi.nullptr.cast<ffi.Void>();
+    var sessionValue = ffi.nullptr.cast<ffi.Void>();
     try {
-      _check(_createSessionOptions(options));
+      final native = scope.allocate<ffi.Uint8>(model.length);
+      final options = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final session = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      options.value = ffi.nullptr;
+      session.value = ffi.nullptr;
+      native.asTypedList(model.length).setAll(0, model);
+      var status = _createSessionOptions(options);
+      optionsValue = options.value;
+      _check(status);
       _check(_setIntraOpThreads(options.value, 1));
-      _check(_createSessionFromArray(
-          _env!, native, model.length, options.value, session));
+      status = _createSessionFromArray(
+          _env!, native, model.length, options.value, session);
+      sessionValue = session.value;
+      _check(status);
       _releaseSessionOptions(options.value);
       options.value = ffi.nullptr;
+      optionsValue = ffi.nullptr;
       final s = OrtModelSession._(this, session.value);
       s._loadNames();
       return s;
     } catch (_) {
-      if (options.value != ffi.nullptr) {
-        _releaseSessionOptions(options.value);
+      if (optionsValue != ffi.nullptr) {
+        _releaseSessionOptions(optionsValue);
       }
-      if (session.value != ffi.nullptr) _releaseSession(session.value);
+      if (sessionValue != ffi.nullptr) _releaseSession(sessionValue);
       rethrow;
     } finally {
-      malloc.free(native);
-      malloc.free(options);
-      malloc.free(session);
+      scope.close();
     }
   }
 
@@ -511,52 +555,47 @@ class OcrOrt {
   /// Reads the tensor the runtime owns without copying its floats.
   /// The pointer stays valid until the caller releases [value].
   OrtTensorPointer _readTensorPointer(OrtHandle value) {
-    final info = malloc<ffi.Pointer<ffi.Void>>();
+    final scope = NativeBufferScope();
+    var infoValue = ffi.nullptr.cast<ffi.Void>();
     try {
-      _check(_getTensorTypeAndShape(value, info));
-      try {
-        _check(_getTensorElementType(info.value, _typeOut));
-        if (_typeOut.value != 1) {
-          throw StateError('the tensor answers the type '
-              '${_typeOut.value}, the float 1 was wanted');
-        }
-        _check(_getDimensionsCount(info.value, _countOut));
-        if (_countOut.value < 1) {
-          throw StateError('the tensor answers no dims');
-        }
-        final dims = malloc<ffi.Int64>(_countOut.value);
-        try {
-          _check(_getDimensions(info.value, dims, _countOut.value));
-          var n = 1;
-          final shape = <int>[];
-          for (var i = 0; i < _countOut.value; i++) {
-            final d = dims[i];
-            if (d <= 0) {
-              throw StateError('the tensor answers the dims '
-                  '${shape.join(' x ')}');
-            }
-            shape.add(d);
-            n *= d;
-          }
-          final data = malloc<ffi.Pointer<ffi.Void>>();
-          try {
-            _check(_getTensorMutableData(value, data));
-            final pointer = data.value.cast<ffi.Float>();
-            if (pointer == ffi.nullptr) {
-              throw StateError('the tensor answers a null data pointer');
-            }
-            return OrtTensorPointer(pointer, n, shape);
-          } finally {
-            malloc.free(data);
-          }
-        } finally {
-          malloc.free(dims);
-        }
-      } finally {
-        _releaseTensorInfo(info.value);
+      final info = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      info.value = ffi.nullptr;
+      final status = _getTensorTypeAndShape(value, info);
+      infoValue = info.value;
+      _check(status);
+      _check(_getTensorElementType(info.value, _typeOut));
+      if (_typeOut.value != 1) {
+        throw StateError('the tensor answers the type '
+            '${_typeOut.value}, the float 1 was wanted');
       }
+      _check(_getDimensionsCount(info.value, _countOut));
+      final rank = _countOut.value;
+      if (rank < 1 || rank > kOrtMaxDims) {
+        throw StateError('the tensor answers the rank $rank');
+      }
+      final dims = scope.allocate<ffi.Int64>(nativeAllocationBytes(
+          rank, ffi.sizeOf<ffi.Int64>()));
+      _check(_getDimensions(info.value, dims, rank));
+      final shape = <int>[];
+      for (var i = 0; i < rank; i++) {
+        final d = dims[i];
+        if (d <= 0) {
+          throw StateError('the tensor answers a non-positive dim $d');
+        }
+        shape.add(d);
+      }
+      final n = nativeProduct(shape, kOrtMaxTensorBytes ~/ 4);
+      final data = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      data.value = ffi.nullptr;
+      _check(_getTensorMutableData(value, data));
+      final pointer = data.value.cast<ffi.Float>();
+      if (pointer == ffi.nullptr) {
+        throw StateError('the tensor answers a null data pointer');
+      }
+      return OrtTensorPointer(pointer, n, shape);
     } finally {
-      malloc.free(info);
+      if (infoValue != ffi.nullptr) _releaseTensorInfo(infoValue);
+      scope.close();
     }
   }
 
@@ -580,29 +619,41 @@ class OrtModelSession {
   /// borrowed float is alive. The worker runs one inference at a time.
   OrtHandle? _borrowedOutput;
 
+  /// lot 495: close is idempotent, a repeated worker shutdown never
+  /// releases the same session or name twice.
+  bool _closed = false;
+
   /// The output names of the graph, the recognition head picks
   /// its ctc by name.
   late final List<String> outputNames;
 
   void _loadNames() {
     final ort = _ort;
-    final count = malloc<ffi.IntPtr>();
-    final name = malloc<ffi.Pointer<ffi.Uint8>>();
+    final scope = NativeBufferScope();
     try {
+      final count = scope.allocate<ffi.IntPtr>(ffi.sizeOf<ffi.IntPtr>());
+      final name = scope.allocate<ffi.Pointer<ffi.Uint8>>(ffi.sizeOf<ffi.Pointer<ffi.Uint8>>());
+      name.value = ffi.nullptr;
       ort._check(ort._getInputCount(_session, count));
       if (count.value != 1) {
         throw StateError('the graph answers ${count.value} inputs, '
             'one was wanted');
       }
-      ort._check(
-          ort._getInputName(_session, 0, ort._allocator!, name));
-      _inputNames.add(name.value);
+      final inputStatus =
+          ort._getInputName(_session, 0, ort._allocator!, name);
+      if (name.value != ffi.nullptr) _inputNames.add(name.value);
+      ort._check(inputStatus);
       ort._check(ort._getOutputCount(_session, count));
+      if (count.value < 1 || count.value > kOrtMaxGraphOutputs) {
+        throw StateError('the graph answers ${count.value} outputs');
+      }
       final strings = <String>[];
       for (var i = 0; i < count.value; i++) {
-        ort._check(
-            ort._getOutputName(_session, i, ort._allocator!, name));
-        _outputNames.add(name.value);
+        name.value = ffi.nullptr;
+        final outputStatus =
+            ort._getOutputName(_session, i, ort._allocator!, name);
+        if (name.value != ffi.nullptr) _outputNames.add(name.value);
+        ort._check(outputStatus);
         strings.add(_readCString(name.value));
       }
       outputNames = List.unmodifiable(strings);
@@ -610,8 +661,7 @@ class OrtModelSession {
       _freeNames();
       rethrow;
     } finally {
-      malloc.free(count);
-      malloc.free(name);
+      scope.close();
     }
   }
 
@@ -629,9 +679,17 @@ class OrtModelSession {
 
   /// Releases the borrowed output, the session and the names.
   void close() {
-    releaseBorrowed();
-    _freeNames();
-    _ort._releaseSession(_session);
+    if (_closed) return;
+    _closed = true;
+    try {
+      releaseBorrowed();
+    } finally {
+      try {
+        _freeNames();
+      } finally {
+        _ort._releaseSession(_session);
+      }
+    }
   }
 
   /// Releases the output lent by runPointerBorrowed. Its data pointer
@@ -708,70 +766,92 @@ class OrtModelSession {
   List<OrtHandle> _runPointerHandles(ffi.Pointer<ffi.Float> data,
       int length, List<int> inputShape, List<int> outputs) {
     final ort = _ort;
+    if (_closed) throw StateError('the model session is closed');
+    if (outputs.isEmpty || outputs.length > kOrtMaxGraphOutputs) {
+      throw RangeError('the graph answers ${outputs.length} asked outputs');
+    }
     for (final o in outputs) {
       if (o < 0 || o >= _outputNames.length) {
         throw RangeError('the output $o sits outside the graph');
       }
     }
-    if (length <= 0) {
+    if (length <= 0 || length > kOrtMaxTensorBytes ~/ 4) {
       throw RangeError('the input answers $length floats');
     }
     if (data == ffi.nullptr) {
       throw ArgumentError('the input answers a null pointer');
     }
-    final shape = malloc<ffi.Int64>(inputShape.length);
-    for (var i = 0; i < inputShape.length; i++) {
-      shape[i] = inputShape[i];
+    if (inputShape.isEmpty || inputShape.length > kOrtMaxDims) {
+      throw RangeError('the input answers the rank ${inputShape.length}');
     }
-    final inNames = malloc<ffi.Pointer<ffi.Uint8>>();
-    final inValues = malloc<ffi.Pointer<ffi.Void>>();
-    final tensor = malloc<ffi.Pointer<ffi.Void>>();
-    final outNames = malloc<ffi.Pointer<ffi.Uint8>>(outputs.length);
-    final outValues = malloc<ffi.Pointer<ffi.Void>>(outputs.length);
-    tensor.value = ffi.nullptr;
-    for (var i = 0; i < outputs.length; i++) {
-      outValues[i] = ffi.nullptr;
+    final expected = nativeProduct(inputShape, length);
+    if (expected != length) {
+      throw ArgumentError('the input shape ${inputShape.join(' x ')} '
+          'describes $expected floats, not $length');
     }
+    /* the byte size is checked before it crosses the IntPtr ABI */
+    nativeProduct([length, 4], kOrtMaxTensorBytes);
+    final scope = NativeBufferScope();
+    final outHandles = List<OrtHandle>.filled(outputs.length, ffi.nullptr);
+    var tensorValue = ffi.nullptr.cast<ffi.Void>();
     var success = false;
     try {
+      final shape = scope.allocate<ffi.Int64>(nativeAllocationBytes(
+          inputShape.length, ffi.sizeOf<ffi.Int64>()));
+      for (var i = 0; i < inputShape.length; i++) {
+        shape[i] = inputShape[i];
+      }
+      final inNames = scope.allocate<ffi.Pointer<ffi.Uint8>>(ffi.sizeOf<ffi.Pointer<ffi.Uint8>>());
+      final inValues = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final tensor = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final outNames =
+          scope.allocate<ffi.Pointer<ffi.Uint8>>(nativeAllocationBytes(
+          outputs.length, ffi.sizeOf<ffi.Pointer<ffi.Uint8>>()));
+      final outValues =
+          scope.allocate<ffi.Pointer<ffi.Void>>(nativeAllocationBytes(
+          outputs.length, ffi.sizeOf<ffi.Pointer<ffi.Void>>()));
+      tensor.value = ffi.nullptr;
+      for (var i = 0; i < outputs.length; i++) {
+        outValues[i] = ffi.nullptr;
+      }
       /* the bytes of the CALLER, length floats of four bytes each:
          the runtime reads them, it never owns them ( lot 479 ) */
-      ort._check(ort._createTensor(ort._memoryInfo!, data.cast(),
-          length * 4, shape, inputShape.length, 1, tensor));
+      final tensorStatus = ort._createTensor(ort._memoryInfo!, data.cast(),
+          length * 4, shape, inputShape.length, 1, tensor);
+      tensorValue = tensor.value;
+      ort._check(tensorStatus);
       inNames.value = _inputNames[0];
       inValues.value = tensor.value;
       for (var i = 0; i < outputs.length; i++) {
         outNames[i] = _outputNames[outputs[i]];
       }
-      ort._check(ort._run(_session, ffi.nullptr, inNames, inValues, 1,
-          outNames, outputs.length, outValues));
+      final runStatus = ort._run(_session, ffi.nullptr, inNames, inValues,
+          1, outNames, outputs.length, outValues);
+      for (var i = 0; i < outputs.length; i++) {
+        outHandles[i] = outValues[i];
+      }
+      ort._check(runStatus);
       final values = <OrtHandle>[];
       for (var i = 0; i < outputs.length; i++) {
-        if (outValues[i] == ffi.nullptr) {
+        if (outHandles[i] == ffi.nullptr) {
           throw StateError('the runtime answers no output $i');
         }
-        values.add(outValues[i]);
+        values.add(outHandles[i]);
       }
       success = true;
       return values;
     } finally {
-      if (tensor.value != ffi.nullptr) {
-        ort._releaseValue(tensor.value);
+      if (tensorValue != ffi.nullptr) {
+        ort._releaseValue(tensorValue);
       }
       if (!success) {
-        for (var i = 0; i < outputs.length; i++) {
-          if (outValues[i] != ffi.nullptr) {
-            ort._releaseValue(outValues[i]);
-          }
+        for (final value in outHandles) {
+          if (value != ffi.nullptr) ort._releaseValue(value);
         }
       }
       /* the floats of the caller are never freed here */
-      malloc.free(shape);
-      malloc.free(inNames);
-      malloc.free(inValues);
-      malloc.free(tensor);
-      malloc.free(outNames);
-      malloc.free(outValues);
+      scope.close();
     }
   }
+
 }

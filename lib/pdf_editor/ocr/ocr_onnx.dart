@@ -11,6 +11,9 @@
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
 
+import 'package:lestang_outils/core/native_buffer.dart'
+    show nativeProduct;
+
 import 'ocr_native.dart';
 import 'ocr_ort.dart';
 
@@ -41,6 +44,12 @@ class OcrOnnxRunner implements OcrNativeInference {
   /// dictionary characters and the trailing space.
   final int _recClasses;
 
+  /// lot 495: a repeated close never releases a session twice.
+  bool _closed = false;
+
+  int _inputFloats(int w, int h) =>
+      nativeProduct([3, w, h], kOrtMaxTensorBytes ~/ 4);
+
   /// Builds the two sessions from the model bytes, [recClasses]
   /// pins the classes of [recModel] ( the dictionary characters +
   /// 2, the blank and the space ): a wrong model throws before the
@@ -63,20 +72,28 @@ class OcrOnnxRunner implements OcrNativeInference {
       return OcrOnnxRunner._(
           ort, det, rec, detHead, head, recClasses);
     } catch (_) {
-      rec?.close();
-      det?.close();
-      ort.close();
+      try {
+        rec?.close();
+      } finally {
+        try {
+          det?.close();
+        } finally {
+          ort.close();
+        }
+      }
       rethrow;
     }
   }
 
   @override
   DetOut detSync(ffi.Pointer<ffi.Float> chw, int w, int h) {
+    if (_closed) throw StateError('the OCR runner is closed');
     /* lot 481: both tensors point at native memory, the input of the
        core and the output of the runtime, and neither is copied */
     releaseOutputs();
-    final out =
-        _det.runPointerBorrowed(chw, 3 * w * h, [1, 3, h, w], _detHead);
+    final inputLength = _inputFloats(w, h);
+    final out = _det.runPointerBorrowed(
+        chw, inputLength, [1, 3, h, w], _detHead);
     final dims = out.dims;
     if (dims.length != 4 ||
         dims[0] != 1 ||
@@ -86,18 +103,21 @@ class OcrOnnxRunner implements OcrNativeInference {
       throw StateError('the detection map answers ${dims.join(' x ')}, '
           'the input wanted 1 x 1 x $h x $w');
     }
-    if (out.length != w * h) {
+    final expected = nativeProduct([w, h], kOrtMaxTensorBytes ~/ 4);
+    if (out.length != expected) {
       throw StateError('the detection map answers ${out.length} floats, '
-          '${w * h} were wanted');
+          '$expected were wanted');
     }
     return (data: out.data, length: out.length);
   }
 
   @override
   RecOut recSync(ffi.Pointer<ffi.Float> chw, int w, int h) {
+    if (_closed) throw StateError('the OCR runner is closed');
     releaseOutputs();
-    final out =
-        _rec.runPointerBorrowed(chw, 3 * w * h, [1, 3, h, w], _recHead);
+    final inputLength = _inputFloats(w, h);
+    final out = _rec.runPointerBorrowed(
+        chw, inputLength, [1, 3, h, w], _recHead);
     final dims = out.dims;
     int steps, classes;
     if (dims.length == 3) {
@@ -114,7 +134,9 @@ class OcrOnnxRunner implements OcrNativeInference {
       throw StateError('the recognition head answers $classes '
           'classes, $_recClasses were wanted');
     }
-    if (out.length != steps * classes) {
+    final expected = nativeProduct(
+        [steps, classes], kOrtMaxTensorBytes ~/ 4);
+    if (out.length != expected) {
       throw StateError('the recognition head answers ${out.length} '
           'floats for $steps x $classes');
     }
@@ -133,11 +155,24 @@ class OcrOnnxRunner implements OcrNativeInference {
     _rec.releaseBorrowed();
   }
 
-  /// Releases the outputs, the sessions and the environment.
+  /// Releases the outputs, the sessions and the environment. Every
+  /// handle walks out even when an earlier release fails, and a second
+  /// close answers without touching the native handles again.
   void close() {
-    releaseOutputs();
-    _det.close();
-    _rec.close();
-    _ort.close();
+    if (_closed) return;
+    try {
+      releaseOutputs();
+    } finally {
+      _closed = true;
+      try {
+        _det.close();
+      } finally {
+        try {
+          _rec.close();
+        } finally {
+          _ort.close();
+        }
+      }
+    }
   }
 }

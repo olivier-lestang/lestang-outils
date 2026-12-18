@@ -44,7 +44,8 @@ void main() {
     final hashCallAt = result.indexOf('_hashOcrRecFrame');
     expect(guardAt >= 0 && guardAt < hashCallAt, isTrue);
     final helper = trace.substring(helperAt);
-    expect(helper, contains('asTypedList(3 * recW * recH * 4)'));
+    expect(helper, contains('ocrRecFrameByteCount(recW, recH)'));
+    expect(helper, contains('nativeView(chw.cast<ffi.Uint8>(), count, count)'));
     expect(helper, contains('sha256.convert(bytes)'));
   });
 
