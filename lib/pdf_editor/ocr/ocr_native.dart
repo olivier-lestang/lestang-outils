@@ -25,7 +25,8 @@ import 'dart:typed_data' show Uint8List;
 import 'package:ffi/ffi.dart' show malloc;
 import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
 import 'package:lestang_outils/core/native_buffer.dart'
-    show nativeCount, nativeView;
+    show NativeBufferScope, nativeCapacity, nativeCount, nativeProduct,
+    nativeView;
 
 import 'ocr_rec_trace.dart'
     show PdfoRecTraceNative, traceOcrRec, traceOcrRecBegin, traceOcrStage;
@@ -205,6 +206,11 @@ typedef NativeRecognizeFn = List<NativeOcrWord> Function(
    text never approaches the caps, the pipeline walks once ) */
 const int kNativeWordsCap = 8192;
 const int kNativeTextCap = 1 << 20;
+/* lot 495: only a malformed native count approaches these ceilings.
+   Normal pages keep the first buffers above; the retry can never turn
+   a corrupted count into an unbounded allocation. */
+const int kNativeWordsMaxCap = 1 << 20;
+const int kNativeTextMaxCap = 64 << 20;
 
 /* the ctx the core hands back to the callbacks: the sentinel of
    the inference of ONE call, the worker walks one recognize at a
@@ -242,7 +248,8 @@ int _detTrampoline(
       return -1;
     }
     final prob = infer.detSync(chw, w, h);
-    if (prob.length != w * h || prob.data == ffi.nullptr) {
+    final expected = nativeProduct([w, h], 0x7fffffff);
+    if (prob.length != expected || prob.data == ffi.nullptr) {
       traceOcrStage('det', 'end', w, h, -1);
       return -1;
     }
@@ -282,9 +289,17 @@ int _recTrampoline(
   try {
     final r = infer.recSync(chw, w, h);
     traceOcrStage('rec', 'return', w, h, 0);
-    final n = r.steps * r.classes;
+    var n = -1;
+    if (r.steps > 0 && r.classes > 0) {
+      try {
+        n = nativeProduct([r.steps, r.classes], 0x7fffffff);
+      } catch (_) {
+        /* the malformed answer below keeps the -6 contract */
+      }
+    }
     if (r.steps <= 0 ||
         r.classes <= 0 ||
+        n < 0 ||
         r.length != n ||
         r.data == ffi.nullptr) {
       /* -1 is reserved for the short output buffers of the native
@@ -365,19 +380,27 @@ NativeRecognizeFn? _lookupRecognize() {
     return (Uint8List rgb, int width, int height, String yml,
         OcrNativeInference infer) {
       traceOcrStage('page', 'begin', width, height, 0);
-      if (width <= 0 || height <= 0 ||
-          rgb.length != width * height * 3) {
-        throw ArgumentError('the page answers ${width}x$height for '
-            '${rgb.length} rgb bytes');
-      }
-      final rgbP = malloc<ffi.Uint8>(rgb.length);
-      final ymlBytes = utf8.encode(yml);
-      final ymlP = malloc<ffi.Uint8>(ymlBytes.length + 1);
-      final wordsNeededP = malloc<ffi.Int32>();
-      final textNeededP = malloc<ffi.Int32>();
-      var wordsP = malloc<PdfoWordNative>(kNativeWordsCap);
-      var textP = malloc<ffi.Uint8>(kNativeTextCap);
+      /* lot 495: the scope exists before the FIRST allocation. An
+         allocation failure releases every earlier buffer, and replace
+         forgets the old retry buffer before allocating its successor. */
+      final scope = NativeBufferScope();
+      var active = false;
       try {
+        if (width <= 0 || height <= 0) {
+          throw ArgumentError('the page answers ${width}x$height');
+        }
+        final rgbBytes = nativeProduct([width, height, 3], 0x7fffffff);
+        if (rgb.length != rgbBytes) {
+          throw ArgumentError('the page answers ${width}x$height for '
+              '${rgb.length} rgb bytes, $rgbBytes were wanted');
+        }
+        final rgbP = scope.allocate<ffi.Uint8>(rgb.length);
+        final ymlBytes = utf8.encode(yml);
+        final ymlP = scope.allocate<ffi.Uint8>(ymlBytes.length + 1);
+        final wordsNeededP = scope.allocate<ffi.Int32>();
+        final textNeededP = scope.allocate<ffi.Int32>();
+        var wordsP = scope.allocate<PdfoWordNative>(kNativeWordsCap);
+        var textP = scope.allocate<ffi.Uint8>(kNativeTextCap);
         rgbP.asTypedList(rgb.length).setAll(0, rgb);
         ymlP.asTypedList(ymlBytes.length + 1).setAll(0, ymlBytes);
         /* the NUL closes the yml, the C parser walks a c string */
@@ -385,6 +408,7 @@ NativeRecognizeFn? _lookupRecognize() {
         wordsNeededP.value = 0;
         textNeededP.value = 0;
         _inferByCtx[_ctxSlot.address] = infer;
+        active = true;
         /* the refusal of THIS page, never the one of the page before */
         _lastInferError = null;
         var capWords = kNativeWordsCap;
@@ -396,15 +420,13 @@ NativeRecognizeFn? _lookupRecognize() {
         if (rc == -1) {
           /* Only short output buffers answer -1. The core maps a
              callback -1 to -6 ( lot 482 ), so an inference error can
-             never trigger this retry. The counts size the second walk. */
-          final needWords = wordsNeededP.value;
-          final needText = textNeededP.value;
-          malloc.free(wordsP);
-          malloc.free(textP);
-          capWords = needWords > 0 ? needWords : 1;
-          capText = needText > 0 ? needText : 1;
-          wordsP = malloc<PdfoWordNative>(capWords);
-          textP = malloc<ffi.Uint8>(capText);
+             never trigger this retry. The counts size the second walk
+             and nativeCapacity refuses a corrupted huge count. */
+          capWords = nativeCapacity(
+              wordsNeededP.value, kNativeWordsMaxCap);
+          capText = nativeCapacity(textNeededP.value, kNativeTextMaxCap);
+          wordsP = scope.replace(wordsP, capWords);
+          textP = scope.replace(textP, capText);
           traceOcrStage('page', 'retry', width, height, rc);
           rc = call(rgbP, width, height, ymlP, detFn, _ctxSlot,
               recFn, _ctxSlot, wordsP, capWords, textP, capText,
@@ -427,7 +449,8 @@ NativeRecognizeFn? _lookupRecognize() {
           final wp = wordsP.elementAt(i).ref;
           final off = wp.textOff;
           final len = wp.textLen;
-          if (off < 0 || len < 0 || off + len > capText) {
+          if (off < 0 || len < 0 || len > capText ||
+              off > capText - len) {
             throw StateError('the native word $i answers the bytes '
                 '$off+$len of a text buffer of $capText');
           }
@@ -443,19 +466,16 @@ NativeRecognizeFn? _lookupRecognize() {
         }
         return out;
       } finally {
-        try {
-          infer.releaseOutputs();
-        } catch (e) {
-          /* a release failure must not hide the words of the page */
-          designDebugLog('ocr native: the output release answered $e');
+        if (active) {
+          try {
+            infer.releaseOutputs();
+          } catch (e) {
+            /* a release failure must not hide the words of the page */
+            designDebugLog('ocr native: the output release answered $e');
+          }
+          _inferByCtx.remove(_ctxSlot.address);
         }
-        _inferByCtx.remove(_ctxSlot.address);
-        malloc.free(rgbP);
-        malloc.free(ymlP);
-        malloc.free(wordsNeededP);
-        malloc.free(textNeededP);
-        malloc.free(wordsP);
-        malloc.free(textP);
+        scope.close();
       }
     };
   } catch (_) {

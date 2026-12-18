@@ -9,6 +9,16 @@ import 'dart:ffi' as ffi;
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
+import 'package:lestang_outils/core/native_buffer.dart'
+    show nativeProduct, nativeView;
+
+/* lot 495: the optional hash never turns a malformed frame into an
+   unbounded typed view. A real recognition frame stays below 10 MiB. */
+const int kOcrRecTraceMaxBytes = 256 << 20;
+
+/// The exact CHW byte count, checked before any pointer view is built.
+int ocrRecFrameByteCount(int recW, int recH) =>
+    nativeProduct([3, recW, recH, 4], kOcrRecTraceMaxBytes);
 
 /* PdfoRecTrace of the C header: six int32 fields, in ABI order. */
 final class PdfoRecTraceNative extends ffi.Struct {
@@ -113,7 +123,7 @@ void traceOcrRec(
 
 String _hashOcrRecFrame(
     ffi.Pointer<ffi.Float> chw, int recW, int recH) {
-  final bytes =
-      chw.cast<ffi.Uint8>().asTypedList(3 * recW * recH * 4);
+  final count = ocrRecFrameByteCount(recW, recH);
+  final bytes = nativeView(chw.cast<ffi.Uint8>(), count, count);
   return sha256.convert(bytes).toString();
 }

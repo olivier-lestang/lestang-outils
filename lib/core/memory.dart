@@ -51,27 +51,28 @@ final class _MemoryStatusEx extends ffi.Struct {
 SystemMemory? _windowsMemory() {
   final kernel32 = ffi.DynamicLibrary.open('Kernel32.dll');
   final msvcrt = ffi.DynamicLibrary.open('msvcrt.dll');
-  /* the struct lives in native memory, malloc hands it over like
-     the resident memory of the status bar ( Psapi ), the same road */
-  final status = msvcrt
-      .lookupFunction<
-          ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
-          ffi.Pointer<ffi.Void> Function(int)>('malloc')(
-          ffi.sizeOf<_MemoryStatusEx>())
-      .cast<_MemoryStatusEx>();
-  status.ref.dwLength = ffi.sizeOf<_MemoryStatusEx>();
+  /* lot 495: resolve every entry BEFORE the allocation, then release
+     the structure in finally even when a lookup or the API call fails */
+  final allocate = msvcrt.lookupFunction<
+      ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
+      ffi.Pointer<ffi.Void> Function(int)>('malloc');
+  final free = msvcrt.lookupFunction<
+      ffi.Void Function(ffi.Pointer<ffi.Void>),
+      void Function(ffi.Pointer<ffi.Void>)>('free');
   final globalMemoryStatusEx = kernel32.lookupFunction<
       ffi.Int32 Function(ffi.Pointer<_MemoryStatusEx>),
       int Function(ffi.Pointer<_MemoryStatusEx>)>('GlobalMemoryStatusEx');
-  SystemMemory? out;
-  if (globalMemoryStatusEx(status) != 0) {
-    out = SystemMemory(
+  final status = allocate(ffi.sizeOf<_MemoryStatusEx>())
+      .cast<_MemoryStatusEx>();
+  if (status == ffi.nullptr) return null;
+  try {
+    status.ref.dwLength = ffi.sizeOf<_MemoryStatusEx>();
+    if (globalMemoryStatusEx(status) == 0) return null;
+    return SystemMemory(
         status.ref.ullTotalPhys, status.ref.ullAvailPhys);
+  } finally {
+    free(status.cast());
   }
-  msvcrt.lookupFunction<
-      ffi.Void Function(ffi.Pointer<ffi.Void>),
-      void Function(ffi.Pointer<ffi.Void>)>('free')(status.cast());
-  return out;
 }
 
 /* /proc/meminfo of Linux: MemTotal and MemAvailable, the honest free
@@ -212,13 +213,11 @@ final class _ProcessMemoryCounters extends ffi.Struct {
 /* Working set of this process on Windows: the Windows front end of Flutter
    does not expose dart:developer's ProcessInfo, so psapi is called. */
 int _windowsRss() {
-  final p = ffi.DynamicLibrary.open('msvcrt.dll')
-      .lookupFunction<
-          ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
-          ffi.Pointer<ffi.Void> Function(int)>('malloc')(
-          ffi.sizeOf<_ProcessMemoryCounters>())
-      .cast<_ProcessMemoryCounters>();
-  final free = ffi.DynamicLibrary.open('msvcrt.dll').lookupFunction<
+  final msvcrt = ffi.DynamicLibrary.open('msvcrt.dll');
+  final allocate = msvcrt.lookupFunction<
+      ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
+      ffi.Pointer<ffi.Void> Function(int)>('malloc');
+  final free = msvcrt.lookupFunction<
       ffi.Void Function(ffi.Pointer<ffi.Void>),
       void Function(ffi.Pointer<ffi.Void>)>('free');
   final getCurrentProcess = ffi.DynamicLibrary.open('Kernel32.dll')
@@ -229,13 +228,16 @@ int _windowsRss() {
           ffi.Pointer<_ProcessMemoryCounters>, ffi.Uint32),
       int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<_ProcessMemoryCounters>,
           int)>('GetProcessMemoryInfo');
-  p.ref.cb = ffi.sizeOf<_ProcessMemoryCounters>();
-  var rss = 0;
-  if (getInfo(getCurrentProcess(), p, p.ref.cb) != 0) {
-    rss = p.ref.workingSetSize;
+  final p = allocate(ffi.sizeOf<_ProcessMemoryCounters>())
+      .cast<_ProcessMemoryCounters>();
+  if (p == ffi.nullptr) return 0;
+  try {
+    p.ref.cb = ffi.sizeOf<_ProcessMemoryCounters>();
+    if (getInfo(getCurrentProcess(), p, p.ref.cb) == 0) return 0;
+    return p.ref.workingSetSize;
+  } finally {
+    free(p.cast());
   }
-  free(p.cast());
-  return rss;
 }
 
 /// The resident memory of this process, in bytes, 0 when the
