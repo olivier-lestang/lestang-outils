@@ -16,7 +16,7 @@ void main() {
   final ci = _read('.github/workflows/ci.yml');
 
   test('every export wraps its body in try / catch', () {
-    final chunks = cpp.split(RegExp(r'(?m)^PDFO_EXPORT'));
+    final chunks = cpp.split(RegExp(r'^PDFO_EXPORT', multiLine: true));
     final exports = chunks.skip(1).toList();
     expect(exports.length, 15);
     for (final c in exports) {
