@@ -112,6 +112,20 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
                                          const uint8_t in[16],
                                          uint8_t out[16]);
 
+/* Lot 494: the scheme codes are the ABI with the Dart enum, written as
+   constants rather than read from the position of a value. CryptScheme.code
+   carries the same numbers on the Dart side, and the test of the lot 494
+   compares the two tables. */
+#define PDFC_SCHEME_NONE 0
+#define PDFC_SCHEME_RC4_40 1
+#define PDFC_SCHEME_RC4_128 2
+#define PDFC_SCHEME_AES128 3
+#define PDFC_SCHEME_AES256R5 4
+#define PDFC_SCHEME_AES256R6 5
+#define PDFC_SCHEME_PUBSEC 6
+#define PDFC_SCHEME_UNKNOWN 7
+#define PDFC_SCHEME_AESGCM 8
+
 /* The whole-file decryption pass ( lot 367 ): walks [inLen] bytes of an
    encrypted PDF and writes a decrypted copy into a malloc'd buffer the
    caller releases with pdfc_free. [scheme] is the CryptScheme index of
@@ -168,7 +182,14 @@ PDFC_EXPORT int pdfc_decrypt_pdf_file(
     size_t fileKeyLen, const uint8_t *inPath, size_t inPathLen,
     const uint8_t *outPath, size_t outPathLen, int *allClear);
 
-/* Releases a buffer pdfc_decrypt_pdf malloc'd. */
+/* Releases a buffer pdfc_decrypt_pdf malloc'd.
+   Lot 494: every buffer the core hands to the caller is released by
+   pdfc_free or pdfc_free_secure, never by the free() of the caller. Both
+   sides must share the same C runtime: a core built as a separate DLL with
+   /MD while the runner keeps /MT ( or the reverse ) would hand a pointer to
+   the wrong heap and the release would corrupt it. The runner links the core
+   into its own executable, which keeps the rule true today; keep it if the
+   core ever becomes a DLL. */
 PDFC_EXPORT void pdfc_free(void *p);
 
 /* Lot 390: releases a buffer pdfc_decrypt_pdf malloc'd of [n] bytes and
@@ -359,6 +380,13 @@ PDFC_EXPORT int pdfc_session_decrypt_stream(uint64_t h, int32_t obj,
    unknown or already closed handle ( closing twice is a bug of the
    caller that never walks freed memory ). */
 PDFC_EXPORT int pdfc_session_close(uint64_t h);
+
+/* Lot 494: the promise of the lot 431 made measurable. Answers 1 when
+   the OS took the lock of the pages that hold the key of [h] ( VirtualLock
+   or mlock ), 0 when it refused ( a working set quota, a hardened kernel:
+   the key stays, the promise alone is lost ), -3 for an unknown handle.
+   The report of the worker rides the answer as keyLocked. */
+PDFC_EXPORT int pdfc_session_locked(uint64_t h);
 
 /* Lot 431: the session keeps its key on pages the OS locks ( VirtualLock
    under Windows, mlock elsewhere, MADV_DONTDUMP on Linux when the kernel

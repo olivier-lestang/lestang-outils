@@ -922,13 +922,18 @@ typedef _SessStreamD = int Function(
 typedef _SessCloseC = ffi.Int32 Function(ffi.Uint64);
 typedef _SessCloseD = int Function(int);
 
+/* int pdfc_session_locked(h), lot 494 */
+typedef _SessLockedC = ffi.Int32 Function(ffi.Uint64);
+typedef _SessLockedD = int Function(int);
+
 /// One session of the C++ core, seen from Dart: a handle and the three
 /// calls that use it. The key the handle names never crosses the
 /// boundary, so this object is a name and not a secret: a crash dump of
 /// the isolate carries an integer where the lots before carried the file
 /// key of the document.
 class CryptNativeSession {
-  CryptNativeSession._(this.handle, this._file, this._stream, this._close);
+  CryptNativeSession._(this.handle, this._file, this._stream, this._close,
+      {this.lockedCall});
 
   /// The handle of the core: 0 never reaches an instance, the open
   /// answers null instead.
@@ -939,6 +944,10 @@ class CryptNativeSession {
   final Uint8List? Function(int handle, int obj, int gen, Uint8List raw)
       _stream;
   final int Function(int handle) _close;
+
+  /// lot 494: the read of the lock of the key pages, null when the
+  /// export is absent ( a runner built before this lot ).
+  final int Function(int handle)? lockedCall;
 
   bool _closed = false;
 
@@ -965,6 +974,16 @@ class CryptNativeSession {
     if (_closed || handle == 0) return;
     _closed = true;
     _close(handle);
+  }
+
+  /// lot 494: what the OS answered for the pages of the key. True when
+  /// VirtualLock or mlock took, false when it refused, null when the
+  /// export is absent or the handle is unknown.
+  bool? get keyLocked {
+    final call = lockedCall;
+    if (call == null || _closed) return null;
+    final rc = call(handle);
+    return rc < 0 ? null : rc == 1;
   }
 }
 
@@ -1056,6 +1075,15 @@ CryptNativeSession _sessionFrom(
     _SessStreamD streamCall,
     _SessCloseD closeCall,
     _FreeSecureD secureFree) {
+  /* lot 494: one optional read, shared by the password open and the
+     adopted key, so the two paths cannot drift apart. */
+  int Function(int)? lockedCall;
+  try {
+    lockedCall = _coreLibrary()
+        .lookupFunction<_SessLockedC, _SessLockedD>('pdfc_session_locked');
+  } catch (_) {
+    lockedCall = null;
+  }
   return CryptNativeSession._(
       h,
       (int handle, String inPath, String outPath) {
@@ -1105,7 +1133,7 @@ CryptNativeSession _sessionFrom(
     } finally {
       b.free();
     }
-  }, (int handle) => closeCall(handle));
+  }, (int handle) => closeCall(handle), lockedCall: lockedCall);
 }
 
 /* uint64_t pdfc_session_adopt(scheme, lengthBytes, encryptMetadata, fk,

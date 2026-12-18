@@ -21,20 +21,28 @@ import '../infrastructure/crypt_primitives.dart';
 import '../infrastructure/crypt_primitives_native.dart';
 import 'src/wipe_bytes.dart';
 
-/// The scheme of one /Encrypt dictionary. The order is the ABI: the C++
-/// core of the runner reads `CryptScheme.index` ( lot 374 ), so a value
-/// is APPENDED, never inserted ( lot 382: aesGcm, the /V 6 /R 7
-/// /CFM /AESV4 of ISO/TS 32003, takes the index 8 ).
+/// The scheme of one /Encrypt dictionary. The CODE is the ABI: the C++
+/// core of the runner reads it ( lot 374 ), and since the lot 494 each
+/// value carries its code explicitly, the one of the PDFC_SCHEME_* of
+/// native/pdf_crypt/pdf_crypt_native.h, instead of leaning on the
+/// position of the value. Inserting a value shifts nothing: the test of
+/// the lot 494 compares the two tables. `index` stays the ordinal of the
+/// Dart enum and is not the contract any more.
 enum CryptScheme {
-  none,
-  rc4_40,
-  rc4_128,
-  aes128,
-  aes256R5,
-  aes256R6,
-  pubSec,
-  unknown,
-  aesGcm,
+  none(0),
+  rc4_40(1),
+  rc4_128(2),
+  aes128(3),
+  aes256R5(4),
+  aes256R6(5),
+  pubSec(6),
+  unknown(7),
+  aesGcm(8);
+
+  const CryptScheme(this.code);
+
+  /// The code of the C ABI, explicit ( lot 494 ).
+  final int code;
 }
 
 /// The l10n key of the label of one scheme ( the badge and the panel
@@ -838,7 +846,7 @@ PasswordCheck _checkPasswordOf(EncryptInfo e, String pw) {
          string ( an accented password read PDFDocEncoding on one side
          and UTF-8 on the other, so the desktop refused a file the twin
          opened ) */
-      final r = native(e.scheme.index, e.r, e.lengthBytes, e.p,
+      final r = native(e.scheme.code, e.r, e.lengthBytes, e.p,
           e.encryptMetadata, e.u, e.o, e.ue, e.oe, e.id0,
           passwordBytesFor(e, pw));
       if (r != null) {

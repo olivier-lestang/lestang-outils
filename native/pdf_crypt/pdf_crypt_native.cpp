@@ -4516,6 +4516,18 @@ PDFC_EXPORT int pdfc_session_close(uint64_t h) {
   } catch (...) { return pdfcFail(__func__, -1); }
 }
 
+/* Lot 494: the lock of the key pages, read from the outside. The smoke
+   of the lot 431 proved it through pdfc_test_session_locked; this export
+   answers the app, so the report of a run says whether the OS really locked
+   the pages instead of describing the promise. */
+PDFC_EXPORT int pdfc_session_locked(uint64_t h) {
+  try {
+    std::shared_ptr<PdfcSession> s = pdfcSessionFind(h);
+    if (!s) return -3;
+    return s->locked;
+  } catch (...) { return pdfcFail(__func__, -1); }
+}
+
 #if defined(PDFC_TEST_HOOKS)
 /* The seams of the smoke ( -DPDFC_TEST_HOOKS, the CI only; no build of the
    app defines it ): a way to throw on purpose and a way to read the lock
