@@ -32,6 +32,7 @@
 #include "pdf_crypt_native.h"
 
 #include "pdfc_secure.h"
+#include "pdfc_env.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -796,8 +797,10 @@ bool pdfcAesNiEnabled() {
   static int cached = -1;
   if (cached < 0) {
     bool on = pdfcAesNiSupported();
-    const char *off = std::getenv("PDFC_NO_AESNI");
-    if (off != nullptr && *off != '\0' && *off != '0') on = false;
+    /* lot 468: the variable goes through the reader of pdfc_env.h, getenv
+       raises C4996 under the /WX of windows/CMakeLists.txt */
+    const std::string off = pdfcEnv("PDFC_NO_AESNI");
+    if (!off.empty() && off[0] != '0') on = false;
     cached = on ? 1 : 0;
   }
   return cached == 1;

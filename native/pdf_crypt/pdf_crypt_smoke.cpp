@@ -40,6 +40,8 @@
 
 #include "pdf_crypt_native.h"
 
+#include "pdfc_env.h"
+
 #if defined(PDFC_TEST_HOOKS)
 /* lot 431: the two seams the smoke builds for itself, the only code of the
    core that exists under -DPDFC_TEST_HOOKS */
@@ -772,10 +774,9 @@ void testObjStm() {
 /* The folder of the temporary files: TMPDIR on the runner, TEMP in a
    Windows shell, the working folder when neither is set. */
 std::string smokeTempDir() {
-  const char *env = std::getenv("TMPDIR");
-  if (env == nullptr || *env == '\0') env = std::getenv("TEMP");
-  if (env == nullptr || *env == '\0') return std::string(".");
-  std::string dir(env);
+  std::string dir = pdfcEnv("TMPDIR");
+  if (dir.empty()) dir = pdfcEnv("TEMP");
+  if (dir.empty()) return std::string(".");
   while (dir.size() > 1 && dir.back() == '/') dir.pop_back();
   return dir;
 }
@@ -797,7 +798,13 @@ std::FILE *smokeOpen(const std::string &path, const char *mode) {
     return nullptr;
   std::wstring m;
   for (const char *c = mode; *c != '\0'; c++) m.push_back((wchar_t)*c);
-  return _wfopen(w.c_str(), m.c_str());
+  /* lot 468: _wfopen carries the same C4996 as getenv, and the smoke now
+     compiles under the same /W4 /WX as the core. The secure twin fills the
+     handle and answers 0 on success: the caller keeps the contract of
+     fopen, a null pointer when the open fails. */
+  std::FILE *f = nullptr;
+  if (_wfopen_s(&f, w.c_str(), m.c_str()) != 0) return nullptr;
+  return f;
 #else
   return std::fopen(path.c_str(), mode);
 #endif
