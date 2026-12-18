@@ -4008,10 +4008,13 @@ PDFC_EXPORT int pdfc_aes_ecb_decrypt_block(const uint8_t *key, int keybits,
 static int pdfcDecryptRaw(int scheme, int lengthBytes, int encryptMetadata,
                           const uint8_t *fileKey, size_t fileKeyLen,
                           std::string &raw, uint8_t **outBuf, size_t *outLen,
-                          int *allClear) {
+                          int *allClear, size_t *outCap = nullptr) {
   *outBuf = nullptr;
   *outLen = 0;
   *allClear = 0;
+  /* lot 496: the _ex exports return the real malloc capacity beside the
+     logical length. The old exports keep their ABI and pass nullptr. */
+  if (outCap) *outCap = 0;
   std::string out;
   bool clear = false;
   pdfcDecryptPdfWalk(scheme, lengthBytes, encryptMetadata, fileKey, fileKeyLen,
@@ -4033,6 +4036,8 @@ static int pdfcDecryptRaw(int scheme, int lengthBytes, int encryptMetadata,
   *outBuf = buf;
   *outLen = n;
   *allClear = clear ? 1 : 0;
+  /* an empty answer still owns one malloc'd byte, never zero */
+  if (outCap) *outCap = n > 0 ? n : 1;
   return 0;
 }
 
@@ -4059,6 +4064,29 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
        the allClear flag cannot drift apart between the two entries. */
     return pdfcDecryptRaw(scheme, lengthBytes, encryptMetadata, fileKey,
                           fileKeyLen, raw, outBuf, outLen, allClear);
+  } catch (...) { return pdfcFail(__func__, -1); }
+}
+
+/* lot 496: the same whole-file walk with the actual allocation capacity.
+   The extra output lets Dart validate outLen before asTypedList and wipe
+   exactly the allocation with pdfc_free_secure. The cryptographic walk is
+   the same pdfcDecryptRaw helper; no key, IV, padding or byte changes. */
+PDFC_EXPORT int pdfc_decrypt_pdf_ex(int scheme, int lengthBytes, int encryptMetadata,
+                                    const uint8_t *fileKey, size_t fileKeyLen,
+                                    const uint8_t *in, size_t inLen,
+                                    uint8_t **outBuf, size_t *outLen,
+                                    int *allClear, size_t *outCap) {
+  try {
+    if (outCap) *outCap = 0;
+    if (!fileKey || !in || !outBuf || !outLen || !allClear || !outCap) return -1;
+    *outBuf = nullptr;
+    *outLen = 0;
+    *allClear = 0;
+    if (fileKeyLen == 0 || fileKeyLen > 32 || inLen == 0) return -1;
+    if (scheme < 1 || (scheme > 5 && scheme != 8)) return -1;
+    std::string raw((const char *)in, inLen);
+    return pdfcDecryptRaw(scheme, lengthBytes, encryptMetadata, fileKey,
+                          fileKeyLen, raw, outBuf, outLen, allClear, outCap);
   } catch (...) { return pdfcFail(__func__, -1); }
 }
 
@@ -4454,6 +4482,29 @@ PDFC_EXPORT int pdfc_session_decrypt_pdf(uint64_t h, const uint8_t *inPath,
     if (!pdfcReadWholeFile(inPath, inPathLen, raw)) return -1;
     return pdfcDecryptRaw(s->scheme, s->lengthBytes, s->encryptMetadata,
                           s->fk, s->fkLen, raw, outBuf, outLen, allClear);
+  } catch (...) { return pdfcFail(__func__, -1); }
+}
+
+/* lot 496: session whole-file answer with its real allocation capacity.
+   This export reads the same file and calls the same pdfcDecryptRaw walk
+   as pdfc_session_decrypt_pdf; only the ABI answer gains outCap. */
+PDFC_EXPORT int pdfc_session_decrypt_pdf_ex(uint64_t h, const uint8_t *inPath,
+                                            size_t inPathLen, uint8_t **outBuf,
+                                            size_t *outLen, int *allClear,
+                                            size_t *outCap) {
+  try {
+    if (outBuf) *outBuf = nullptr;
+    if (outLen) *outLen = 0;
+    if (allClear) *allClear = 0;
+    if (outCap) *outCap = 0;
+    if (!inPath || !outBuf || !outLen || !allClear || !outCap) return -1;
+    std::shared_ptr<PdfcSession> s = pdfcSessionFind(h);
+    if (s == nullptr) return -2;
+    std::string raw;
+    if (!pdfcReadWholeFile(inPath, inPathLen, raw)) return -1;
+    return pdfcDecryptRaw(s->scheme, s->lengthBytes, s->encryptMetadata,
+                          s->fk, s->fkLen, raw, outBuf, outLen, allClear,
+                          outCap);
   } catch (...) { return pdfcFail(__func__, -1); }
 }
 

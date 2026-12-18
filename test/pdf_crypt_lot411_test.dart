@@ -32,6 +32,7 @@ const List<String> _kExports = <String>[
   'pdfc_session_open',
   'pdfc_session_decrypt_file',
   'pdfc_session_decrypt_pdf',
+  'pdfc_session_decrypt_pdf_ex', // lot 496
   'pdfc_session_decrypt_stream',
   'pdfc_session_close',
   'pdfc_session_locked', // lot 494

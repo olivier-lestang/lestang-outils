@@ -158,6 +158,16 @@ PDFC_EXPORT int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadat
                                  const uint8_t *in, size_t inLen,
                                  uint8_t **outBuf, size_t *outLen, int *allClear);
 
+/* lot 496: same walk and answers as pdfc_decrypt_pdf, plus *outCap, the
+   actual malloc capacity ( one byte for an empty answer ). Dart requires
+   0 <= *outLen <= *outCap before reading and wipes *outCap bytes. The old
+   export remains unchanged for older callers. */
+PDFC_EXPORT int pdfc_decrypt_pdf_ex(int scheme, int lengthBytes, int encryptMetadata,
+                                    const uint8_t *fileKey, size_t fileKeyLen,
+                                    const uint8_t *in, size_t inLen,
+                                    uint8_t **outBuf, size_t *outLen,
+                                    int *allClear, size_t *outCap);
+
 /* Lot 405: the same whole-file pass, FILE TO FILE. [inPath] and [outPath]
    are UTF-8 paths of [inPathLen] and [outPathLen] bytes ( 1..32767, no
    terminator needed ): the core reads the ciphertext itself, walks it and
@@ -356,6 +366,13 @@ PDFC_EXPORT uint64_t pdfc_session_adopt(int scheme, int lengthBytes,
 PDFC_EXPORT int pdfc_session_decrypt_pdf(uint64_t h, const uint8_t *inPath,
                                          size_t inPathLen, uint8_t **outBuf,
                                          size_t *outLen, int *allClear);
+
+/* lot 496: same session walk as pdfc_session_decrypt_pdf, with the real
+   allocation capacity in *outCap so the caller can bound its copy and wipe. */
+PDFC_EXPORT int pdfc_session_decrypt_pdf_ex(uint64_t h, const uint8_t *inPath,
+                                            size_t inPathLen, uint8_t **outBuf,
+                                            size_t *outLen, int *allClear,
+                                            size_t *outCap);
 
 /* The file to file pass of the lot 405 with the key of [h]: 0 = the
    clear copy is written with *allClear = 1, 1 = the pass refused the
