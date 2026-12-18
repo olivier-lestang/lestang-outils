@@ -24,6 +24,13 @@ String requestFileName(String token, int id) => 'req-$token-$id.json';
 /// The name of the response file of one id inside one session.
 String responseFileName(String token, int id) => 'res-$token-$id.json';
 
+/// The name of the sidecar that carries the password of an open (
+/// lot 474 ): raw bytes, no JSON, no escaping. The JSON of the
+/// request names it, the worker deletes it as soon as it read it, the
+/// plaintext of a protected document never sleeps in the working
+/// folder.
+String secretFileName(String token, int id) => 'sec-$token-$id.bin';
+
 /// The name of the binary payload file of one response ( lot 229 ):
 /// the raw bytes of a tile land in this sidecar file, the JSON
 /// response of the same id lands after them, the reader trusts
