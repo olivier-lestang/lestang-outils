@@ -40,7 +40,7 @@ class ClientStartGate<T> extends StatelessWidget {
           children: [
             child,
             if (starting) ...[
-              Positioned.fill(
+              const Positioned.fill(
                 child: AbsorbPointer(
                   absorbing: true,
                   child: ModalBarrier(

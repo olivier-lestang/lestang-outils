@@ -49,8 +49,10 @@ void main() {
     expect(indicator.value, isNull);
     expect(indicator.color, kRedPrimary);
     expect(indicator.backgroundColor, editorPalette(false).border);
-    final barrier =
-        tester.widget<ModalBarrier>(find.byType(ModalBarrier));
+    final barrier = tester.widget<ModalBarrier>(find.descendant(
+      of: find.byType(ClientStartGate<String>),
+      matching: find.byType(ModalBarrier),
+    ));
     expect(barrier.dismissible, isFalse);
 
     await tester.tapAt(const Offset(4, 4));
