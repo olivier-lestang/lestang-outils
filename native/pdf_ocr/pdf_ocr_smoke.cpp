@@ -33,6 +33,9 @@ static void pdfo_check_near(int line, double got, double want,
 
 struct FakeDet {
   int bx = 0, by = 0, bw = 0, bh = 0;
+  /* lot 478: an optional vertical step places the fake box of each
+     call on the ink of its band. Zero keeps the older single box. */
+  int dyPerCall = 0;
   int badDims = 0;
   /* lot 478: how many bands the page asked of the detector, and the
      shape of the last one it handed over */
@@ -58,8 +61,9 @@ static int fake_det(void* ctx, const float* chw, int w, int h,
   }
   if (outW) *outW = w;
   if (outH) *outH = h;
+  const int boxY = c->by + (c->calls - 1) * c->dyPerCall;
   c->out.assign((size_t)w * h, 0.0f);
-  for (int y = c->by; y < c->by + c->bh && y < h; y++) {
+  for (int y = boxY; y < boxY + c->bh && y < h; y++) {
     for (int x = c->bx; x < c->bx + c->bw && x < w; x++) {
       c->out[(size_t)y * w + x] = 0.9f;
     }
@@ -577,18 +581,20 @@ int main() {
      the multiple of 32 asks ) and a ratio of 1.0 */
   std::vector<unsigned char> a4((size_t)2480 * 3503 * 3, 255);
   /* the ink of the four bands: the fake answers its box in the
-     coordinates of the band it is handed, so the page carries the
-     same line at the four offsets the grid computed ( 0, 848, 1695,
-     2543 ), and the splitter finds a crop to read in each */
+     coordinates of the band it is handed. The 180 pixel step places
+     the four boxes at page y 20, 1048, 2075 and 3103, each in the
+     cell of its band and outside the 96 pixel seams. The splitter
+     finds a crop to read in each. */
   fill_rect(a4, 2480, 50, 20, 81, 21);
-  fill_rect(a4, 2480, 50, 868, 81, 21);
-  fill_rect(a4, 2480, 50, 1715, 81, 21);
-  fill_rect(a4, 2480, 50, 2563, 81, 21);
+  fill_rect(a4, 2480, 50, 1048, 81, 21);
+  fill_rect(a4, 2480, 50, 2075, 81, 21);
+  fill_rect(a4, 2480, 50, 3103, 81, 21);
   FakeDet bandDet;
   bandDet.bx = 50;
   bandDet.by = 20;
   bandDet.bw = 81;
   bandDet.bh = 21;
+  bandDet.dyPerCall = 180;
   wordsNeeded = 0;
   textNeeded = 0;
   PDFO_CHECK(pdfo_recognize_rgb(a4.data(), 2480, 3503, kYmlHi, fake_det,
@@ -604,15 +610,18 @@ int main() {
      shorter page below answers one band at that cap where it
      answered two at the default */
   std::vector<unsigned char> square((size_t)2000 * 2000 * 3, 255);
-  /* the same ink at the two offsets the default cap computes ( 0 and
-     784 ), then at the one offset the cap of 4000 computes ( 0 ) */
+  /* the default cap computes two bands starting at 0 and 784. The
+     460 pixel step places the second box at page y 1264, in the cell
+     of the second band and below the seam ending at 1216. At cap
+     4000, only the first ink line remains for the whole page. */
   fill_rect(square, 2000, 50, 20, 81, 21);
-  fill_rect(square, 2000, 50, 804, 81, 21);
+  fill_rect(square, 2000, 50, 1264, 81, 21);
   FakeDet squareDet;
   squareDet.bx = 50;
   squareDet.by = 20;
   squareDet.bw = 81;
   squareDet.bh = 21;
+  squareDet.dyPerCall = 460;
   wordsNeeded = 0;
   textNeeded = 0;
   PDFO_CHECK(pdfo_recognize_rgb(square.data(), 2000, 2000, kYmlHi, fake_det,
@@ -622,6 +631,8 @@ int main() {
   PDFO_CHECK(squareDet.calls == 2);
   PDFO_CHECK(squareDet.lastW == 2016 && squareDet.lastH == 1216);
   pdfo_set_det_cap(4000);
+  fill_white(square, 2000, 2000);
+  fill_rect(square, 2000, 50, 20, 81, 21);
   squareDet.calls = 0;
   PDFO_CHECK(pdfo_recognize_rgb(square.data(), 2000, 2000, kYmlHi, fake_det,
                                 &squareDet, fake_rec, nullptr, words, 8,
