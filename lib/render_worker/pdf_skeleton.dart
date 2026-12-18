@@ -209,7 +209,7 @@ String? encryptObjectSkeleton(List<int> bytes, String skeleton,
   if (m == null) return null;
   final header = '${m.group(1)} ${m.group(2)} obj'.codeUnits;
   final xref = startxrefOf(bytes);
-  var to = xref == null ? bytes.length : xref;
+  var to = xref ?? bytes.length;
   while (true) {
     final from = to > slice ? to - slice : 0;
     var at = -1;

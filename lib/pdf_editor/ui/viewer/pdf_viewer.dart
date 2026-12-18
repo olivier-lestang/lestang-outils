@@ -703,7 +703,7 @@ class _PdfViewerState extends State<PdfViewer>
         widget.onPinchSettle!.call(target);
         /* lot 452: the design log walks the ctrl + wheel zoom */
         pdfViewLog('viewer wheel ctrl+zoom -> ${target.round()}% '
-            'focal=${_wheelZoomFocal}');
+            'focal=$_wheelZoomFocal');
       }
       return;
     }
