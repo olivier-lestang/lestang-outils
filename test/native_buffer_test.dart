@@ -60,10 +60,10 @@ void main() {
   test('a later allocation failure releases every earlier buffer', () {
     var calls = 0;
     final freed = <int>[];
-    ffi.Pointer<T> allocate<T extends ffi.NativeType>(int count) {
+    ffi.Pointer<ffi.Void> allocate(int byteCount) {
       calls++;
       if (calls == 3) throw OutOfMemoryError();
-      return malloc<T>(count);
+      return malloc<ffi.Uint8>(byteCount).cast<ffi.Void>();
     }
 
     void free(ffi.Pointer<ffi.NativeType> p) {
@@ -90,10 +90,10 @@ void main() {
     var calls = 0;
     final freed = <int>[];
     late ffi.Pointer<ffi.Uint8> oldPointer;
-    ffi.Pointer<T> allocate<T extends ffi.NativeType>(int count) {
+    ffi.Pointer<ffi.Void> allocate(int byteCount) {
       calls++;
       if (calls == 3) throw OutOfMemoryError();
-      return malloc<T>(count);
+      return malloc<ffi.Uint8>(byteCount).cast<ffi.Void>();
     }
 
     void free(ffi.Pointer<ffi.NativeType> p) {

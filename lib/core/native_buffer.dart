@@ -68,17 +68,18 @@ int nativeCapacity(int needed, int maximum) {
   return needed > 0 ? needed : 1;
 }
 
-/// Generic allocation signature used by [NativeBufferScope]. The
-/// injectable form lets tests fail one precise allocation without
-/// asking the operating system to exhaust the real process memory.
-typedef NativeAllocate = ffi.Pointer<T> Function<T extends ffi.NativeType>(
-    int count);
+/// Byte-count allocation signature used by [NativeBufferScope]. Dart
+/// does not allow a generic type parameter to flow into malloc's
+/// compile-time allocator call, so the scope computes sizeOf<T>() and
+/// this callback stays non-generic. Tests can fail one precise call
+/// without asking the operating system to exhaust real memory.
+typedef NativeAllocate = ffi.Pointer<ffi.Void> Function(int byteCount);
 
-/// Generic release signature used by [NativeBufferScope].
+/// Release signature used by [NativeBufferScope].
 typedef NativeFree = void Function(ffi.Pointer<ffi.NativeType> pointer);
 
-ffi.Pointer<T> _defaultAllocate<T extends ffi.NativeType>(int count) =>
-    malloc<T>(count);
+ffi.Pointer<ffi.Void> _defaultAllocate(int byteCount) =>
+    malloc<ffi.Uint8>(byteCount > 0 ? byteCount : 1).cast<ffi.Void>();
 
 void _defaultFree(ffi.Pointer<ffi.NativeType> pointer) => malloc.free(pointer);
 
@@ -100,10 +101,14 @@ class NativeBufferScope {
   /// Allocates [count] elements of [T] and adds the pointer to the
   /// scope. If tracking the pointer itself fails, it is released at
   /// once instead of leaking.
-  ffi.Pointer<T> allocate<T extends ffi.NativeType>(int count) {
+  ffi.Pointer<T> allocate<T extends ffi.SizedNativeType>([int count = 1]) {
     if (_closed) throw StateError('the native buffer scope is closed');
     if (count < 0) throw RangeError('the allocation count is negative');
-    return own<T>(_allocate<T>(count));
+    final size = ffi.sizeOf<T>();
+    if (size > 0 && count > 0x7fffffffffffffff ~/ size) {
+      throw OutOfMemoryError();
+    }
+    return own<T>(_allocate(count * size).cast<T>());
   }
 
   /// Adopts a pointer allocated elsewhere. If the scope is closed or
@@ -125,7 +130,7 @@ class NativeBufferScope {
   /// Replaces an owned pointer. The old pointer leaves the scope and
   /// is freed BEFORE the new allocation: if that allocation throws,
   /// close() cannot free the old address a second time.
-  ffi.Pointer<T> replace<T extends ffi.NativeType>(
+  ffi.Pointer<T> replace<T extends ffi.SizedNativeType>(
       ffi.Pointer<T> oldPointer, int count) {
     _owned.removeWhere((p) => p.address == oldPointer.address);
     _free(oldPointer);
