@@ -29,7 +29,11 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('worker_death');
     try {
       final f = File('${dir.path}/design-debug.log');
-      await f.writeAsString('${List.generate(30, (i) => 'line $i').join('\n')}\n');
+      final b = StringBuffer();
+      for (var i = 0; i < 30; i++) {
+        b.writeln('line $i');
+      }
+      await f.writeAsString(b.toString());
       final tail = readLogTail(f.path, maxLines: 5);
       expect(tail, contains('line 29'));
       expect(tail, contains('line 25'));

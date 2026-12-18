@@ -20,7 +20,7 @@ void main() {
     final exports = chunks.skip(1).toList();
     expect(exports.length, 15);
     for (final c in exports) {
-      if (c.startsWith('const char* pdfo_last_error')) continue;
+      if (c.contains('pdfo_last_error(void)')) continue;
       expect(c, contains('pdfoClearError();'));
       expect(c, contains('try {'));
       expect(c, contains('catch (const std::exception& e)'));
