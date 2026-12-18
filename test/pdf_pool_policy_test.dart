@@ -5,6 +5,8 @@
    the calmest shard that holds the document.
    Lot 418: a shard that does not hold the document yet serves when
    the lazy flag says it can open it on demand.
+   Lot 475: one document, one shard: the holder walks first, and the
+   front opens a document no shard holds yet.
    SPDX-License-Identifier: MIT. */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/render_worker/pdf_pool_policy.dart';
@@ -90,10 +92,10 @@ void main() {
     expect(pick, 2);
   });
 
-  test('a shard without the document serves when it can open it '
-      '( lot 418 )', () {
-    /* the rail has work and the front carries the stage: the cold shard
-       opens the document on demand and serves the thumbnail */
+  test('the rail rides on the holder of the document ( lot 475 )', () {
+    /* lot 418 opened the document on a calm shard behind, and the pool
+       held three copies of it; lot 475 keeps one: the private copy of
+       the front serves the thumbnail, behind the page of the stage */
     final pick = pickShard(
         front: 0,
         pri: 2,
@@ -101,7 +103,42 @@ void main() {
         dead: [false, false, false],
         pending: [6, 0, 2],
         able: [true, true, true]);
+    expect(pick, 0);
+  });
+
+  test('a cold pool opens the document on the front alone ( lot 475 )',
+      () {
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [false, false, false],
+        dead: [false, false, false],
+        pending: [0, 0, 0],
+        able: [true, true, true]);
+    expect(pick, 0);
+  });
+
+  test('a holder behind walks before a colder front ( lot 475 )', () {
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [false, true, false],
+        dead: [false, false, false],
+        pending: [0, 4, 0],
+        able: [true, true, true]);
     expect(pick, 1);
+  });
+
+  test('a front that cannot open leaves the copy to a shard behind '
+      '( lot 475 )', () {
+    final pick = pickShard(
+        front: 0,
+        pri: 2,
+        hasDoc: [false, false, false],
+        dead: [false, false, false],
+        pending: [0, 3, 1],
+        able: [false, true, true]);
+    expect(pick, 2);
   });
 
   test('without the lazy flag a cold shard still never serves '
