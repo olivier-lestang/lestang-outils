@@ -619,6 +619,11 @@ Future<void> runPdfWorker(List<String> args) async {
             final session = (enc != null && opens)
                 ? (adoptCryptSession(enc, fk) ?? openCryptSession(enc, pw))
                 : null;
+            /* lot 494: the report says whether the OS really locked the
+               pages of the key, not only that the core asked for it. */
+            if (crypt != null && session != null) {
+              crypt['keyLocked'] = session.keyLocked;
+            }
             if (opens && session == null) {
               /* lot 431: the core names the exception it trapped, if any: a
                  refused argument and a thrown std::string used to read the

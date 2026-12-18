@@ -35,7 +35,7 @@ void main() {
     /* lot 411: the four exports of the session joined the 23 of the
        lots 367-410 */
     /* lot 431: pdfc_last_error and pdfc_last_error_clear join the 27 */
-    expect(exported.length, 31, reason: 'a forgotten export is a dead lot');
+    expect(exported.length, 32, reason: 'a forgotten export is a dead lot ( lot 494: pdfc_session_locked )');
   });
 
   test('every export of the header resolves in the shared library', () {

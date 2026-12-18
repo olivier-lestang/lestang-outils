@@ -46,7 +46,7 @@ Uint8List objectKeyOf(
     EncryptInfo e, Uint8List fileKey, int objNum, int genNum) {
   final native = nativeObjectKey();
   if (native != null) {
-    final k = native(e.scheme.index, e.lengthBytes, fileKey, objNum, genNum);
+    final k = native(e.scheme.code, e.lengthBytes, fileKey, objNum, genNum);
     if (k != null) return k;
   }
   return objectKeyOfDart(e, fileKey, objNum, genNum);
@@ -178,7 +178,7 @@ DecryptedStream? decryptStreamAuto(
        whole-file pass already did ( decryptPdfBytes ) */
     try {
       final r = native(
-          e.scheme.index, e.lengthBytes, fileKey, objNum, genNum, raw);
+          e.scheme.code, e.lengthBytes, fileKey, objNum, genNum, raw);
       if (r != null) {
         return DecryptedStream(r.content, fallbackUsed: r.fallbackUsed);
       }
@@ -664,7 +664,7 @@ DecryptedPdf decryptPdfBytes(
   if (native == null) return decryptPdfBytesDart(e, fileKey, bytes);
   return decryptPdfBytesWith(
       (EncryptInfo en, Uint8List fk, Uint8List b) => native(
-          en.scheme.index, en.lengthBytes, en.encryptMetadata, fk, b),
+          en.scheme.code, en.lengthBytes, en.encryptMetadata, fk, b),
       e,
       fileKey,
       bytes);
@@ -691,7 +691,7 @@ bool nativeCryptResolved() => nativeDecryptPdf() != null;
   final f = nativeDecryptPdfFile();
   if (f == null) return null;
   return (EncryptInfo e, Uint8List fileKey, String inPath, String outPath) =>
-      f(e.scheme.index, e.lengthBytes, e.encryptMetadata, fileKey, inPath,
+      f(e.scheme.code, e.lengthBytes, e.encryptMetadata, fileKey, inPath,
           outPath);
 }
 
@@ -709,7 +709,7 @@ CryptNativeSession? openCryptSession(EncryptInfo e, String pw) {
     /* lot 390: the bytes of the password are a scratch of THIS entry
        point, zeroed when it answers, the binding's own buffer included */
     return withPasswordScope(() => nativeCryptSessionOpen(
-        e.scheme.index, e.r, e.lengthBytes, e.p, e.encryptMetadata, e.u, e.o,
+        e.scheme.code, e.r, e.lengthBytes, e.p, e.encryptMetadata, e.u, e.o,
         e.ue, e.oe, e.id0, passwordBytesFor(e, pw)));
   } catch (_) {
     /* a binding that throws never masks the twin */
@@ -727,7 +727,7 @@ CryptNativeSession? adoptCryptSession(EncryptInfo e, Uint8List? fileKey) {
   if (fileKey == null || fileKey.isEmpty) return null;
   try {
     return nativeCryptSessionAdopt(
-        e.scheme.index, e.lengthBytes, e.encryptMetadata, fileKey);
+        e.scheme.code, e.lengthBytes, e.encryptMetadata, fileKey);
   } catch (_) {
     /* a binding that throws never masks the fallback */
     return null;
