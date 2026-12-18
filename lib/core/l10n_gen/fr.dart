@@ -619,6 +619,8 @@ const Map<String, String> l10nGenFr = {
     'pdf-pass-ok': 'Ouvrir',
     'pdf-pass-final': 'Trois mots de passe refusés, le document reste fermé.',
     'pdf-status-busy': 'Travail en cours...',
+    'pdf-start-title': 'Démarrage',
+    'pdf-start-loading': 'Chargement du moteur...',
     'pdf-print-selection': 'Pages à imprimer',
     'pdf-print-all': 'Tout',
     'pdf-print-none': 'Aucune',

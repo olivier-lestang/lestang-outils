@@ -95,6 +95,8 @@
   "pdf-pass-ok": "Öppna",
   "pdf-pass-final": "Tre lösenord avvisade, dokumentet förblir stängt.",
   "pdf-status-busy": "Arbetar...",
+  "pdf-start-title": "Start",
+  "pdf-start-loading": "Läser in motorn...",
   "pdf-print-selection": "Sidor att skriva ut",
   "pdf-print-all": "Alla",
   "pdf-print-none": "Inga",

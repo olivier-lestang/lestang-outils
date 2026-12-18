@@ -619,6 +619,8 @@ const Map<String, String> l10nGenFi = {
     'pdf-pass-ok': 'Avaa',
     'pdf-pass-final': 'Kolme salasanaa hylätty, asiakirja pysyy suljettuna.',
     'pdf-status-busy': 'Työstetään...',
+    'pdf-start-title': 'Käynnistys',
+    'pdf-start-loading': 'Moottoria ladataan...',
     'pdf-print-selection': 'Tulostettavat sivut',
     'pdf-print-all': 'Kaikki',
     'pdf-print-none': 'Ei mitään',

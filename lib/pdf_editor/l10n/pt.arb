@@ -95,6 +95,8 @@
   "pdf-pass-ok": "Abrir",
   "pdf-pass-final": "Três palavras-passe recusadas, o documento permanece fechado.",
   "pdf-status-busy": "A processar...",
+  "pdf-start-title": "Início",
+  "pdf-start-loading": "A carregar o motor...",
   "pdf-print-selection": "Páginas a imprimir",
   "pdf-print-all": "Todas",
   "pdf-print-none": "Nenhuma",

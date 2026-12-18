@@ -95,6 +95,8 @@
   "pdf-pass-ok": "Öffnen",
   "pdf-pass-final": "Drei Kennwörter abgelehnt, das Dokument bleibt geschlossen.",
   "pdf-status-busy": "Arbeit läuft...",
+  "pdf-start-title": "Start",
+  "pdf-start-loading": "Motor wird geladen...",
   "pdf-print-selection": "Zu druckende Seiten",
   "pdf-print-all": "Alle",
   "pdf-print-none": "Keine",

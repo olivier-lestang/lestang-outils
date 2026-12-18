@@ -619,6 +619,8 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-pass-ok': '打开',
     'pdf-pass-final': '三个密码均被拒绝，文档保持关闭。',
     'pdf-status-busy': '正在处理...',
+    'pdf-start-title': '启动',
+    'pdf-start-loading': '正在加载引擎...',
     'pdf-print-selection': '要打印的页面',
     'pdf-print-all': '全部',
     'pdf-print-none': '无',
