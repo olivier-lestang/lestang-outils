@@ -6,18 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/native_buffer.dart';
 
 void main() {
-  test('nativeView refuses a negative count', () {
-    final p = malloc<ffi.Uint8>(4);
-    try {
-      expect(() => nativeView(p, -1, 4), throwsStateError);
-    } finally {
-      malloc.free(p);
-    }
+  test('nativeCount refuses a negative or an excessive count', () {
+    expect(() => nativeCount(-1, 4), throwsStateError);
+    expect(() => nativeCount(5, 4), throwsStateError);
+    expect(() => nativeCount(4, 4), returnsNormally);
+    expect(() => nativeCount(0, 4), returnsNormally);
   });
 
   test('nativeView refuses a count above the capacity', () {
     final p = malloc<ffi.Uint8>(4);
     try {
+      expect(() => nativeView(p, -1, 4), throwsStateError);
       expect(() => nativeView(p, 5, 4), throwsStateError);
     } finally {
       malloc.free(p);

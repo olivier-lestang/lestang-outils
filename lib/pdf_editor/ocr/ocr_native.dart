@@ -24,7 +24,8 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:ffi/ffi.dart' show malloc;
 import 'package:lestang_outils/core/design_log.dart' show designDebugLog;
-import 'package:lestang_outils/core/native_buffer.dart' show nativeView;
+import 'package:lestang_outils/core/native_buffer.dart'
+    show nativeCount, nativeView;
 
 import 'ocr_rec_trace.dart'
     show PdfoRecTraceNative, traceOcrRec, traceOcrRecBegin, traceOcrStage;
@@ -420,10 +421,10 @@ NativeRecognizeFn? _lookupRecognize() {
            ( defense in depth ): a count above the allocation would read
            past the buffer, on the retry path too, where capWords is the
            needWords of the first walk. */
-        final wordsView = nativeView(wordsP, rc, capWords);
+        nativeCount(rc, capWords);
         final out = <NativeOcrWord>[];
-        for (var i = 0; i < wordsView.length; i++) {
-          final wp = wordsView[i];
+        for (var i = 0; i < rc; i++) {
+          final wp = wordsP.elementAt(i).ref;
           final off = wp.textOff;
           final len = wp.textLen;
           if (off < 0 || len < 0 || off + len > capText) {

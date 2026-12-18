@@ -46,10 +46,10 @@ void main() {
   });
 
   test('Dart checks every native count against its capacity', () {
-    expect(dart, contains('nativeView(wordsP, rc, capWords)'));
+    expect(dart, contains('nativeCount(rc, capWords)'));
     expect(dart, contains('nativeView(textP, off + len, capText)'));
     expect(dart, contains('pdfo_last_error'));
-    expect(dart, isNot(contains('wordsP.elementAt(i)')));
+    expect(dart, contains('wordsP.elementAt(i).ref'));
   });
 
   test('every bare asTypedList of the binding is whitelisted', () {
