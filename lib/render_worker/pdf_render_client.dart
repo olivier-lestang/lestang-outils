@@ -76,6 +76,8 @@ import 'render_stats.dart';
 import 'respawn_policy.dart';
 
 import 'worker_timeouts.dart';
+import 'package:lestang_outils/core/worker_death.dart'
+    show bundleLogTail;
 
 /* lot 206trezecier: the debug log of the render channel, the
    suggestion of the run: the confined worker cannot write outside
@@ -596,6 +598,14 @@ class _PdfWorkerShard {
       c.complete({'ok': false, 'error': 'sandbox violation'});
     }
     _pending.clear();
+    /* lot 493: the tail of the design log of the bundle joins the death
+       report. The confined worker writes its markers there, next to the
+       executable ( worker_death.dart ). render-debug.log is another file:
+       the report never writes back into the log it reads. */
+    final tail = bundleLogTail();
+    if (tail.isNotEmpty) {
+      renderDebugLog('worker death: the bundle log tail: $tail');
+    }
     await process.kill();
     try {
       Directory(workDir).deleteSync(recursive: true);
