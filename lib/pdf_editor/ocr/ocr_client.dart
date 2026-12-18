@@ -17,6 +17,8 @@ import 'dart:typed_data' show Uint8List;
 import 'package:lestang_outils/core/design_log.dart'
     show designDebugLog;
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/core/worker_death.dart'
+    show bundleLogTail, describeExitCode;
 import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart'
     show markSandboxAlive;
 import 'package:lestang_outils/core/workers.dart' show AppWorkers;
@@ -241,7 +243,9 @@ class OcrWorkerClient implements OcrPoolWorker {
     if (!alive) {
       onDied?.call();
       final exit = r['exitCode'];
-      await _die(exit is int ? 'worker died, exit $exit' : 'worker died');
+      await _die(exit is int
+          ? 'worker died, ${describeExitCode(exit)}'
+          : 'worker died');
       return;
     }
     final inJob = r['inJob'] == true;
@@ -271,6 +275,14 @@ class OcrWorkerClient implements OcrPoolWorker {
       }
     } catch (_) {
       /* the relay never blocks the death */
+    }
+    /* lot 493: the confined worker writes its markers in the design
+       log of the bundle, next to the executable, not in its working
+       folder. Its tail joins the death report: " no marker " becomes
+       an information again, not an absence of proof. */
+    final tail = bundleLogTail();
+    if (tail.isNotEmpty) {
+      designDebugLog('ocr worker: the bundle log tail at death: $tail');
     }
     _dead = true;
     _watch?.cancel();
