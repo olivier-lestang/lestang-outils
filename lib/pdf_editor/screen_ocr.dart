@@ -182,6 +182,104 @@ extension _ScreenOcr on _PdfEditorScreenState {
   }
 
 
+  /// Lot 509: realign the current page or the selected tiles without replacing
+  /// the original page. Rendering is sequential, OCR calls are parallel and
+  /// every valid answer lands in memory as soon as it arrives.
+  Future<void> _runRealign() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final client = await _ensureClient();
+    if (client == null || !mounted || _busy || !identical(_doc, d)) return;
+    final ocr = _ensureOcr();
+    final t = widget.translator;
+    final pages = ocrPagesToWalk(d.sel, d.currentPage);
+    final run = ++_realignRun;
+    final tracker = OcrRealignProgressTracker(pages.length);
+    final progress =
+        ValueNotifier<OcrRealignProgressSnapshot>(tracker.snapshot);
+    final stopwatch = Stopwatch()..start();
+    final walk = OcrRealignWalk(
+      pages: pages,
+      pageSizeOf: _pageSizeOf,
+      renderScaleFactor: client.renderScaleFactor,
+      render: (page, asked) => client.renderJpeg(d.path, page, asked),
+      submit: (page, jpeg, onProgress) =>
+          ocr.realign(page, jpeg, onProgress: onProgress),
+      apply: (page, result, words) {
+        if (!mounted || run != _realignRun || !identical(_doc, d)) return;
+        d.ocrWords[page] = words;
+        d.ocrTexts[page] = result.text;
+        _rerender(() {});
+      },
+      cancelPool: ocr.cancelRealign,
+      tracker: tracker,
+      publish: () {
+        if (mounted && run == _realignRun && identical(_doc, d)) {
+          progress.value = tracker.snapshot;
+        }
+      },
+      isCurrent: () =>
+          mounted && run == _realignRun && identical(_doc, d),
+      log: pdfViewLog,
+    );
+    _realignProgress = progress;
+    _realignCancel = walk.cancel;
+    pdfViewLog('v2 realign start: ${pages.length} page(s) of ${d.pageCount}, '
+        'tiles ${_tilesSelected(d)}, pack ${_ocrPackId ?? 'socle'}');
+    _rerender(() => _busy = true);
+
+    OcrRealignWalkSummary? summary;
+    try {
+      summary = await walk.run();
+    } catch (error) {
+      pdfViewLog('v2 realign walk failed: $error');
+    } finally {
+      stopwatch.stop();
+      if (mounted && identical(_realignProgress, progress)) {
+        _realignProgress = null;
+        _realignCancel = null;
+        _rerender(() => _busy = false);
+        progress.dispose();
+      }
+    }
+    if (summary == null) {
+      pdfViewLog('v2 realign end after ${stopwatch.elapsedMilliseconds} ms: '
+          'walk error');
+    } else {
+      pdfViewLog('v2 realign end in ${stopwatch.elapsedMilliseconds} ms: '
+          '${summary.processed} processed, ${summary.applied} applied, '
+          '${summary.failed} failed, ${summary.rendered} rendered, '
+          'cancelled ${summary.cancelled}');
+    }
+    if (!mounted || run != _realignRun || !identical(_doc, d)) return;
+
+    final body = StringBuffer();
+    if (summary?.cancelled == true) {
+      body.writeln(t('pdf-realign-cancelled'));
+      body.writeln();
+    }
+    if (summary == null) {
+      body.write(t('pdf-ocr-failed'));
+    } else {
+      body.write(t('pdf-realign-summary')
+          .replaceFirst('{processed}', '${summary.processed}')
+          .replaceFirst('{applied}', '${summary.applied}')
+          .replaceFirst('{failed}', '${summary.failed}'));
+    }
+    await showSharedMessage(
+      context,
+      t,
+      title: t('pdf-ribbon-realign'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: SelectableText(body.toString()),
+        ),
+      ),
+    );
+  }
+
+
   Future<void> _ocrLanguages() async {
     final run = await showDialog<bool>(
       context: context,

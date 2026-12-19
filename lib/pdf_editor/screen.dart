@@ -57,6 +57,10 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_pool.dart'
     show OcrWorkerPool;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_client.dart'
     show OcrWorkerClient;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart'
+    show OcrRealignProgressSnapshot, OcrRealignProgressTracker;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_walk.dart'
+    show OcrRealignWalk, OcrRealignWalkSummary;
 /* lot 479: the scale of the raster of a page, read from its size and
    from the two budgets of the reference, never a frozen 300 dpi */
 import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart'
@@ -107,6 +111,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 
 import 'ui/dialogs/file_backstage.dart';
 import 'ui/dialogs/client_start_gate.dart';
+import 'ui/dialogs/realign_progress_dialog.dart';
 import 'package:lestang_outils/shared/dialogs/dialogs.dart'
     show showSharedConfirm, showSharedMessage;
 import 'ui/dialogs/editor_boxes.dart'
@@ -226,6 +231,10 @@ class _EditorDoc {
   /// layer of the viewer reads them where the page printed them.
   final Map<int, List<PageOcrWord>> ocrWords =
       <int, List<PageOcrWord>>{};
+
+  /// Lot 509: the page text returned by realign stays in memory, separately
+  /// from the selectable words. Neither map changes the original PDF bytes.
+  final Map<int, String> ocrTexts = <int, String>{};
 }
 
 /* Lot 311: the temp files of the page walks answer by their
@@ -298,6 +307,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
 
   bool _backstage = false;
   bool _busy = false;
+
+  /// Lot 509: one realign run owns its measured dialog and cancellation door.
+  int _realignRun = 0;
+  ValueNotifier<OcrRealignProgressSnapshot>? _realignProgress;
+  VoidCallback? _realignCancel;
 
   /// Lot 501: temporary wheel mode of the test branch. The status bar
   /// selector changes it without rebuilding the render worker.
@@ -749,6 +763,12 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       d.history.dispose();
       if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
     }
+    /* Invalidate the walk before disposing its notifier and its pool. Late
+       render or OCR answers then fail the run identity check. */
+    _realignRun++;
+    _realignCancel = null;
+    _realignProgress?.dispose();
+    _realignProgress = null;
     unawaited(_client?.dispose());
     unawaited(_ocr?.dispose());
     super.dispose();
@@ -1527,6 +1547,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
          sandbox of the child process */
       case 'b_ocr':
         unawaited(_runOcr());
+        break;
+      /* lot 509: realign reads the page and builds only an in-memory OCR
+         layer, the original bytes, image and marks remain unchanged */
+      case 'b_realign':
+        unawaited(_runRealign());
         break;
       /* lot 349: the languages of the recognition answer their
          own dialog, the block of the croquis of the 10/12 */
@@ -2776,6 +2801,14 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         future: _clientFlight.pending,
         busy: _busy,
         busyTitle: widget.translator('pdf-status-busy'),
+        busyDialog: _realignProgress == null
+            ? null
+            : RealignProgressDialog(
+                translator: widget.translator,
+                dark: dark,
+                progress: _realignProgress!,
+                onCancel: _realignCancel!,
+              ),
         translator: widget.translator,
         dark: dark,
         child: Listener(
