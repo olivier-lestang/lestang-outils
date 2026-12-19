@@ -734,6 +734,7 @@ const Map<String, String> l10nGenDe = {
     'pdf-ribbon-insert-from-file': 'Aus Datei einfügen',
     'pdf-ribbon-clipboard-btn': 'Zwischenablage',
     'pdf-ribbon-image-from-file': 'Aus einer Datei',
+    'pdf-ribbon-image-page': 'Bild als Seite',
     'pdf-ribbon-image-clipboard': 'Aus der Zwischenablage',
     'pdf-ribbon-stamp': 'Stempel',
     'pdf-ribbon-page-number': 'Seitenzahl hinzufügen',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenDe = {
     'pdf-thread-kind-textbox': 'Textfeld',
     'pdf-thread-edited': 'bearbeitet am {date}',
 };
-
