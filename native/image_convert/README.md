@@ -1,4 +1,4 @@
-# The native image conversion core ( lot 512 )
+# The native image conversion core ( lots 512 and 513 )
 
 This module is the shared image conversion core of Lestang Outils, the
 L1 foundation of the cahier des charges of the 19/12: one C core here,
@@ -18,8 +18,16 @@ libjxl and stb_image ) answer everything else.
         imgc_guards.h           the decompression bomb ceilings
         imgc_detect.{h,cpp}     the magic bytes, the cheap dimensions
         imgc_jpeg_scan.{h,cpp}  the segment walk, the bytes after the EOI
+        imgc_meta.{h,cpp}       the EXIF orientation, the ICC presence
+        imgc_orient.{h,cpp}     the EXIF bake, the eight cases of the spec
+        imgc_resample.{h,cpp}   the box filter of the plan
+        imgc_codec.{h,cpp}      the extensible codec registry
+        imgc_codec_stb.{h,cpp}  the built-in stb codec table
+        imgc_stb.{h,cpp}        the vendored stb surface, the warnings stay the vendor's
         imgc_plan.{h,cpp}       the validated plan, reduction only
-        imgc_codec.{h,cpp}      the extensible codec registry ( empty )
+      vendor/
+        stb_image.h             stb v2.34, public domain, untouched
+        stb_image_write.h       stb_image_write v1.19, public domain
 
 ## The ABI
 
@@ -30,6 +38,21 @@ Every export answers through a try/catch: an exception never crosses
 the FFI, it answers IMGC_ERR_INTERNAL. The MSVC job proves the export
 table with dumpbin, the native job with objdump, on every push.
 
+## The pipeline of the lot 513
+
+The vendored stb codecs answer real pixels: stb_image decodes JPEG,
+PNG, BMP, GIF, ICO and TGA, stb_image_write encodes JPEG and PNG. The
+convert rides the plan: the decode answers the raw pixels, the EXIF
+orientation bakes into them ( the probe swaps the dims when the tag
+says so, the EXIF_ROTATED flag says it happened ), the box filter
+shrinks the maxSide ceiling, the re-encode answers the sanitised
+bytes. The sanitisation is by construction: everything the decoder
+ignores never reaches the answer, the bytes after the EOI, the EXIF,
+the GPS and the embedded thumbnails all drop. The capacity probe
+answers first: a null dst with a capacity of 0 runs the pipeline and
+returns the size the encode needs, a short buffer answers
+IMGC_ERR_SHORT_BUFFER with the size through outLen.
+
 ## The honest refusals
 
 - HEIC/HEIF: detected, then refused, the message names the HEVC
@@ -37,19 +60,23 @@ table with dumpbin, the native job with objdump, on every push.
 - The bomb guards ( 32768 px a side, 256 megapixels an area ) refuse
   an image BEFORE any allocation; the probe never refuses, it raises
   IMGC_PROBE_FLAG_OVERSIZE so the UI can answer why.
-- The codec registry stays empty in this lot: every decodable format
-  answers IMGC_ERR_NO_CODEC until the first codec table lands. A
+- The formats without a library yet ( TIFF, WebP, AVIF, JPEG XL )
+  answer IMGC_ERR_NO_CODEC, the message names what lands next. A
   codec that answers nothing never reaches the app.
 
 ## What the probe answers
 
 The format, the dimensions the cheap headers carry ( JPEG, PNG, GIF,
-BMP, WebP, ICO ), the orientation the page import derives from the
-proportions, and the bytes that trail the EOI of a JPEG: a payload
-never shown can hide there, the probe reports the count and whether
-it is all zero padding. The formats whose dimensions need the codec
-walk ( TIFF, AVIF, JXL, HEIC, TGA ) answer the DIMENSIONS_PENDING
-flag.
+BMP, WebP, ICO ), the EFFECTIVE orientation the page import derives
+from the proportions ( a JPEG shot in portrait answers portrait dims
+whatever the reader, the EXIF_ROTATED flag says the bake happened ),
+and the bytes that trail the EOI of a JPEG: a payload never shown can
+hide there, the probe reports the count and whether it is all zero
+padding. The ICC presence rides the HAS_ICC flag ( the APP2 of a JPEG,
+the iCCP of a PNG ): the vendored codecs cannot carry the profile
+through a re-encode yet, the pinned libjpeg-turbo and libpng will.
+The formats whose dimensions need the codec walk ( TIFF, AVIF, JXL,
+HEIC, TGA ) answer the DIMENSIONS_PENDING flag.
 
 ## What the CI proves
 
@@ -58,4 +85,5 @@ leak detection, cross-compiles with mingw in both Windows word
 sizes, links as a DLL and answers its export table through objdump,
 and the MSVC job compiles it with /W4 /WX, runs it and reads the
 export table through dumpbin. The Dart suite pins the source
-contracts in test/image_convert_lot512_test.dart.
+contracts in test/image_convert_lot512_test.dart and
+test/image_convert_lot513_test.dart.

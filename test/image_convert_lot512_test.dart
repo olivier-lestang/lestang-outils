@@ -1,7 +1,7 @@
 /* Lot 512: the source contracts of the native image conversion
-   core. The codecs land in a later lot, this lot pins what must
+   core. After the codecs of the lot 513 landed, this file pins what must
    never drift silently: the ABI surface, the bomb guards, the HEIC
-   royalty refusal, the never-upscale plan, the empty registry and
+   royalty refusal, the never-upscale plan, the honest refusals and
    the CI lines that keep the export table proven on every push.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
@@ -61,13 +61,13 @@ void main() {
     }
   });
 
-  test('the HEIC refusal and the empty registry stay honest', () {
+  test('the HEIC refusal and the honest refusals stay pinned', () {
     expect(detect, contains('IMGC_FMT_HEIC'));
     expect(detect, contains('IMGC_PROBE_FLAG_NO_EOI'));
     expect(detect, contains('TRUEVISION-XFILE.'));
     expect(core, contains('HEVC'));
     expect(core, contains('imgc::guardsPass'));
-    expect(core, contains('the registry of the lot 512 stays'));
+    expect(core, contains('no codec answers this format yet'));
   });
 
   test('the JPEG walk keeps the EOI measurement', () {
