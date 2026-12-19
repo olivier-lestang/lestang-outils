@@ -20,6 +20,7 @@
 #include <psapi.h>
 
 #include <climits>
+#include <cstdint>
 #include <cstdio>
 #include <cwchar>
 #include <filesystem>
@@ -137,10 +138,15 @@ std::string ToUtf8(const std::wstring &w) {
    A job per child keeps them independent; a child of a child
    inherits the job of its parent anyway, no active process limit
    is needed. */
-HANDLE MakeJob(bool ocr) {
+HANDLE MakeJob(bool ocr, uint32_t requestedMb) {
 #ifdef NDEBUG
   (void)ocr;
 #endif
+  if (requestedMb != 0 &&
+      (requestedMb < 64 || requestedMb > 65536)) {
+    g_spawnFailure = "requested memory limit outside 64..65536 MiB";
+    return nullptr;
+  }
   HANDLE job = CreateJobObjectW(nullptr, nullptr);
   if (!job) return nullptr;
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION ext = {};
@@ -208,6 +214,7 @@ HANDLE MakeJob(bool ocr) {
     capMb = 1024ull;
 #endif
   }
+  if (requestedMb != 0) capMb = requestedMb;
   ext.JobMemoryLimit = capMb * 1024 * 1024;
   /* lot 259: the return of the limits is READ. The lot 191 never
      looked at it: a job whose SetInformationJobObject fails in
@@ -689,7 +696,7 @@ bool CanonicalContainerPathUtf8(const std::string &path, std::wstring *out) {
 // 0 and the caller falls back to its in-process path. No
 // unconfined child ever runs.
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
-            const std::string &workDir, bool net) {
+            const std::string &workDir, bool net, uint32_t memoryMb) {
   /* lot 206vingtier: every leg of the refusal tells its call and
      its code, the run reads the exact broken leg of the spawn */
   g_spawnFailure.clear();
@@ -726,7 +733,7 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     return 0;
   }
 
-  HANDLE job = MakeJob(ocr);
+  HANDLE job = MakeJob(ocr, memoryMb);
   if (job == nullptr) {
     /* lot 259: a MakeJob that names its own refusal ( the limits
        that never landed ) keeps its message, the create failure
@@ -1309,6 +1316,7 @@ void HandleCall(
     std::string exe, workDir;
     std::vector<std::string> argv;
     bool net = false;
+    uint32_t memoryMb = 0;
     if (args) {
       for (const auto &kv : *args) {
         const auto *k = std::get_if<std::string>(&kv.first);
@@ -1319,6 +1327,12 @@ void HandleCall(
           if (const auto *v = std::get_if<std::string>(&kv.second)) workDir = *v;
         } else if (*k == "net") {
           if (const auto *v = std::get_if<bool>(&kv.second)) net = *v;
+        } else if (*k == "memoryMb") {
+          if (const auto *v = std::get_if<int>(&kv.second)) {
+            if (*v > 0) memoryMb = static_cast<uint32_t>(*v);
+          } else if (const auto *v = std::get_if<int64_t>(&kv.second)) {
+            if (*v > 0) memoryMb = static_cast<uint32_t>(*v);
+          }
         } else if (*k == "args") {
           if (const auto *v = std::get_if<flutter::EncodableList>(&kv.second)) {
             for (const auto &e : *v) {
@@ -1328,7 +1342,7 @@ void HandleCall(
         }
       }
     }
-    const DWORD pid = Spawn(exe, argv, workDir, net);
+    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb);
     if (pid == 0) {
       /* lot 206vingtier: the refusal carries the leg and the code
          of the native call, the log of the run names the exact
