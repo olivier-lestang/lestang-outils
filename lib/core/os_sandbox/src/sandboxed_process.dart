@@ -11,6 +11,7 @@ import 'sandbox_bundle.dart';
 import 'sandbox_channel.dart';
 import 'sandbox_command.dart';
 import 'sandbox_profile.dart';
+import 'sandbox_limits.dart';
 
 class SandboxedProcess {
   SandboxedProcess._({required this.profile, this.process, this.pid});
@@ -28,7 +29,13 @@ class SandboxedProcess {
      the caller catches the StateError and falls back to the
      in-process path */
   static Future<SandboxedProcess> start(
-      SandboxProfile profile, String exe, List<String> args) async {
+      SandboxProfile profile, String exe, List<String> args,
+      {int? memoryMb}) async {
+    final memory = validateSandboxMemoryMb(memoryMb);
+    if (memory != null && !profile.needsNativeSpawn) {
+      throw StateError(
+          'memoryMb requires the native Windows Job Object sandbox');
+    }
     if (profile.needsNativeSpawn) {
       /* lot 206quinquier: the confined child reads its bundle as a
          copy inside the profile of its container, the exe of the
@@ -46,7 +53,8 @@ class SandboxedProcess {
                 ?? 'the preparation answered null without a reason'} )');
       }
       var pid = await spawnInJob(bundled, args, profile.workDir,
-          netAccess: profile.netAccess);
+          netAccess: profile.netAccess,
+          memoryMb: memory);
       if (pid == null) {
         /* lot 206vingtier: a first refusal rides one short retry:
            the exe of a fresh bundle copy sometimes waits the scan
@@ -55,7 +63,8 @@ class SandboxedProcess {
            fails closed */
         await Future<void>.delayed(const Duration(milliseconds: 400));
         pid = await spawnInJob(bundled, args, profile.workDir,
-            netAccess: profile.netAccess);
+            netAccess: profile.netAccess,
+          memoryMb: memory);
       }
       if (pid != null) {
         return SandboxedProcess._(
