@@ -401,6 +401,44 @@
   "pdf-crypt-p-assemble": "Sätt samman dokument",
   "pdf-crypt-p-hqprint": "Utskrift i hög kvalitet",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Justera igen",
+  "pdf-realign-pages": "{processed} / {total} sidor bearbetade",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · sida {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "{processed} sidor bearbetade · {applied} korrigeringar tillämpade · {failed} fel",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Justering avbruten. Slutförda sidor behålls.",
   "pdf-thread-new": "Ny kommentar",
   "pdf-thread-reply": "Svara",
   "pdf-thread-save": "Spara",

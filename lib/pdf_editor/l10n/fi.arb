@@ -401,6 +401,44 @@
   "pdf-crypt-p-assemble": "Kokoa asiakirja",
   "pdf-crypt-p-hqprint": "Korkealaatuinen tulostus",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Suorista uudelleen",
+  "pdf-realign-pages": "{processed} / {total} sivua käsitelty",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · sivu {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "{processed} sivua käsitelty · {applied} korjausta tehty · {failed} virhettä",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Suoristus peruttu. Valmiit sivut säilytetään.",
   "pdf-thread-new": "Uusi kommentti",
   "pdf-thread-reply": "Vastaa",
   "pdf-thread-save": "Tallenna",

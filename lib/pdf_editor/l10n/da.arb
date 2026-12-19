@@ -401,6 +401,44 @@
   "pdf-crypt-p-assemble": "Saml dokument",
   "pdf-crypt-p-hqprint": "Udskriv i høj kvalitet",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Juster igen",
+  "pdf-realign-pages": "{processed} / {total} sider behandlet",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · side {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "{processed} sider behandlet · {applied} rettelser anvendt · {failed} fejl",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Justering annulleret. Færdige sider bevares.",
   "pdf-thread-new": "Ny kommentar",
   "pdf-thread-reply": "Svar",
   "pdf-thread-save": "Gem",
