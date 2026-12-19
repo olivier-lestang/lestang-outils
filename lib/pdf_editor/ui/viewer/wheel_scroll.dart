@@ -118,12 +118,12 @@ double wheelScrollStep(double current, double target, double dtSeconds) {
 class WheelScrollAxis {
   WheelScrollAxis(
     this.controller, {
-    required TickerProvider vsync,
+    required this.vsync,
     this.onSettled,
-  }) : _vsync = vsync;
+  });
 
   final ScrollController controller;
-  final TickerProvider _vsync;
+  final TickerProvider vsync;
 
   /// The debug hook of the viewer, called once when the axis lands.
   final void Function()? onSettled;
@@ -212,7 +212,7 @@ class WheelScrollAxis {
       late _WheelScrollActivity created;
       created = _WheelScrollActivity(
         position as ScrollPositionWithSingleContext,
-        vsync: _vsync,
+        vsync: vsync,
         onSettled: () => _settled(created),
         onDisposed: () {
           if (identical(_activity, created)) {
@@ -248,9 +248,11 @@ class _WheelScrollActivity extends ScrollActivity {
     required TickerProvider vsync,
     required this.onSettled,
     required this.onDisposed,
-  }) : _ticker = vsync.createTicker(_tick);
+  }) {
+    _ticker = vsync.createTicker(_tick);
+  }
 
-  final Ticker _ticker;
+  late final Ticker _ticker;
   final void Function() onSettled;
   final void Function() onDisposed;
 
