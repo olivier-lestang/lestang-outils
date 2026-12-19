@@ -1332,8 +1332,8 @@ void HandleCall(
           bool validType = true;
           if (const auto *v = std::get_if<int>(&kv.second)) {
             requested = static_cast<int64_t>(*v);
-          } else if (const auto *v = std::get_if<int64_t>(&kv.second)) {
-            requested = *v;
+          } else if (const auto *v64 = std::get_if<int64_t>(&kv.second)) {
+            requested = *v64;
           } else {
             validType = false;
           }
