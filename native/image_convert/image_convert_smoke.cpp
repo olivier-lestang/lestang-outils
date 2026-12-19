@@ -45,8 +45,8 @@ static void put32be(std::vector<unsigned char>& v, unsigned int x) {
 }
 
 static void put32le(std::vector<unsigned char>& v, unsigned int x) {
-  put16le(v, (x >> 16) & 0xFFFFu);
   put16le(v, x & 0xFFFFu);
+  put16le(v, (x >> 16) & 0xFFFFu);
 }
 
 static void putStr(std::vector<unsigned char>& v, const char* s) {
