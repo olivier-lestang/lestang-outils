@@ -734,6 +734,7 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-ribbon-insert-from-file': '從檔案插入',
     'pdf-ribbon-clipboard-btn': '剪貼簿',
     'pdf-ribbon-image-from-file': '來自檔案',
+    'pdf-ribbon-image-page': '將圖像作為頁面插入',
     'pdf-ribbon-image-clipboard': '來自剪貼簿',
     'pdf-ribbon-stamp': '圖章',
     'pdf-ribbon-page-number': '新增頁碼',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-thread-kind-textbox': '文字方塊',
     'pdf-thread-edited': '已於 {date} 修改',
 };
-
