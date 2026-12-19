@@ -5,6 +5,12 @@
    here. The codecs land in a later lot, so the smoke pins the
    refusals of the empty registry too: the bomb guard, the HEIC
    royalty refusal and the NO_CODEC contract.
+   Lot 513: the vendored codecs answer real pixels. The roundtrips
+   run through the registry ( never the stb symbols directly ): the
+   PNG lossless roundtrip, the JPEG tolerance, the EXIF orientation
+   bake, the trailing payload after the EOI that never survives a
+   re-encode, the ICC flags and the honest refusals of the formats
+   without a library yet.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -14,6 +20,7 @@
 
 #include "internal/imgc_guards.h"
 #include "internal/imgc_plan.h"
+#include "internal/imgc_stb.h"
 
 static int g_fails = 0;
 
@@ -73,6 +80,77 @@ static std::vector<unsigned char> jpegSkeleton(int w, int h,
   return v;
 }
 
+/* Lot 513: the segment helpers of the metadata tests. */
+static std::vector<unsigned char> jpegWithApp(
+    const std::vector<unsigned char>& jpg, int marker,
+    const std::vector<unsigned char>& payload) {
+  std::vector<unsigned char> v;
+  put16be(v, 0xFFD8);
+  put8(v, (unsigned int)marker);
+  put16be(v, (unsigned int)(payload.size() + 2));
+  for (int i = 0; i < (int)payload.size(); ++i) {
+    v.push_back(payload[i]);
+  }
+  for (int i = 2; i < (int)jpg.size(); ++i) {
+    v.push_back(jpg[i]);
+  }
+  return v;
+}
+
+static std::vector<unsigned char> exifOrientationPayload(int orientation) {
+  std::vector<unsigned char> p;
+  putStr(p, "Exif");
+  put8(p, 0);
+  put8(p, 0);
+  putStr(p, "II");
+  put16le(p, 0x2A);
+  put32le(p, 8);
+  put16le(p, 1);  /* one entry */
+  put16le(p, 0x0112);  /* the orientation tag */
+  put16le(p, 3);       /* SHORT */
+  put32le(p, 1);       /* one value */
+  put16le(p, (unsigned int)orientation);
+  put16le(p, 0);  /* the pad of the value field */
+  put32le(p, 0);  /* the next IFD walks nowhere */
+  return p;
+}
+
+static std::vector<unsigned char> iccPayload() {
+  std::vector<unsigned char> p;
+  putStr(p, "ICC_PROFILE");
+  put8(p, 0);
+  for (int i = 0; i < 12; ++i) put8(p, 0x42);
+  return p;
+}
+
+/* The gradient the pixel tests encode: every channel walks, the
+   roundtrips answer measurable bytes. */
+static std::vector<unsigned char> gradient(int w, int h) {
+  std::vector<unsigned char> px((size_t)w * (size_t)h * 3u);
+  for (int y = 0; y < h; ++y) {
+    for (int x = 0; x < w; ++x) {
+      unsigned char* p = &px[((size_t)y * (size_t)w + (size_t)x) * 3u];
+      p[0] = (unsigned char)((x * 5) & 0xFF);
+      p[1] = (unsigned char)((y * 8) & 0xFF);
+      p[2] = (unsigned char)((x + y) & 0xFF);
+    }
+  }
+  return px;
+}
+
+/* The worst channel delta of two same-size RGB buffers. */
+static int pixelDeltaMax(const std::vector<unsigned char>& a,
+                         const std::vector<unsigned char>& b) {
+  if (a.size() != b.size()) return 1 << 24;
+  int worst = 0;
+  for (int i = 0; i < (int)a.size(); ++i) {
+    const int d = (int)a[i] - (int)b[i];
+    const int ad = d < 0 ? -d : d;
+    if (ad > worst) worst = ad;
+  }
+  return worst;
+}
+
 static unsigned int crc32Update(unsigned int crc, const unsigned char* p,
                                 int n) {
   for (int i = 0; i < n; ++i) {
@@ -111,6 +189,33 @@ static std::vector<unsigned char> pngFixture(int w, int h) {
   put8(ihdr, 0);
   pngChunk(v, "IHDR", ihdr);
   pngChunk(v, "IEND", std::vector<unsigned char>());
+  return v;
+}
+
+/* A real one-pixel GIF: a global color table of two entries, one
+   image descriptor and a three-code LZW stream ( clear, the pixel,
+   the end ), packed LSB first. */
+static std::vector<unsigned char> gifOnePixel() {
+  std::vector<unsigned char> v;
+  putStr(v, "GIF89a");
+  put16le(v, 1);  /* the logical screen */
+  put16le(v, 1);
+  put8(v, 0x80);  /* a global color table of two entries */
+  put8(v, 0);
+  put8(v, 0);
+  for (int i = 0; i < 6; ++i) put8(v, 0);  /* black, white */
+  put8(v, 0x2C);  /* the image descriptor */
+  put16le(v, 0);
+  put16le(v, 0);
+  put16le(v, 1);
+  put16le(v, 1);
+  put8(v, 0);
+  put8(v, 2);      /* the LZW minimum code size */
+  put8(v, 2);      /* the sub-block: clear, the pixel, the end */
+  put8(v, 0x44);
+  put8(v, 0x01);
+  put8(v, 0);      /* the block terminator */
+  put8(v, 0x3B);   /* the trailer */
   return v;
 }
 
@@ -299,15 +404,13 @@ static void testProbeContainers() {
 
 static void testRefusals() {
   ImgcProbeResult r = ImgcProbeResult();
-  unsigned char scratch[16];
   int w = 0;
   int h = 0;
   int stride = 0;
 
   const std::vector<unsigned char> heic = ftypFixture("heic");
-  IMGC_CHECK(imgc_decode_rgb(heic.data(), (int)heic.size(), scratch,
-                             (int)sizeof(scratch), &w, &h,
-                             &stride) == IMGC_ERR_UNSUPPORTED);
+  IMGC_CHECK(imgc_decode_rgb(heic.data(), (int)heic.size(), nullptr, 0, &w,
+                             &h, &stride) == IMGC_ERR_UNSUPPORTED);
   const char* msg = imgc_last_error();
   IMGC_CHECK(msg != nullptr && std::strstr(msg, "HEVC") != nullptr);
 
@@ -315,21 +418,30 @@ static void testRefusals() {
   IMGC_CHECK(imgc_probe(bomb.data(), (int)bomb.size(), &r) == IMGC_OK);
   IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_OVERSIZE) != 0);
   IMGC_CHECK(r.width == 30000 && r.height == 30000);
-  IMGC_CHECK(imgc_decode_rgb(bomb.data(), (int)bomb.size(), scratch,
-                             (int)sizeof(scratch), &w, &h,
-                             &stride) == IMGC_ERR_BOMB);
+  IMGC_CHECK(imgc_decode_rgb(bomb.data(), (int)bomb.size(), nullptr, 0, &w,
+                             &h, &stride) == IMGC_ERR_BOMB);
 
   const std::vector<unsigned char> avif = ftypFixture("avif");
-  IMGC_CHECK(imgc_decode_rgb(avif.data(), (int)avif.size(), scratch,
-                             (int)sizeof(scratch), &w, &h,
-                             &stride) == IMGC_ERR_NO_CODEC);
-
-  const std::vector<unsigned char> jpg = jpegSkeleton(64, 64, "");
-  IMGC_CHECK(imgc_decode_rgb(jpg.data(), (int)jpg.size(), scratch,
-                             (int)sizeof(scratch), &w, &h,
-                             &stride) == IMGC_ERR_NO_CODEC);
+  IMGC_CHECK(imgc_decode_rgb(avif.data(), (int)avif.size(), nullptr, 0, &w,
+                             &h, &stride) == IMGC_ERR_NO_CODEC);
   msg = imgc_last_error();
   IMGC_CHECK(msg != nullptr && std::strstr(msg, "later lot") != nullptr);
+
+  /* a JPEG skeleton is no JPEG: the codec refuses it, honestly */
+  const std::vector<unsigned char> jpg = jpegSkeleton(64, 64, "");
+  const int need =
+      imgc_decode_rgb(jpg.data(), (int)jpg.size(), nullptr, 0, &w, &h,
+                      &stride);
+  IMGC_CHECK(need == 64 * 64 * 3);
+  std::vector<unsigned char> buf((size_t)need);
+  IMGC_CHECK(imgc_decode_rgb(jpg.data(), (int)jpg.size(), buf.data(),
+                             (int)buf.size(), &w, &h,
+                             &stride) == IMGC_ERR_DECODE);
+  msg = imgc_last_error();
+  IMGC_CHECK(msg != nullptr && std::strstr(msg, "decoder refused") != nullptr);
+  /* a short buffer answers SHORT_BUFFER before the codec walks */
+  IMGC_CHECK(imgc_decode_rgb(jpg.data(), (int)jpg.size(), buf.data(), 16, &w,
+                             &h, &stride) == IMGC_ERR_SHORT_BUFFER);
 
   const unsigned char* notAnImage = (const unsigned char*)"hello world";
   ImgcProbeResult u = ImgcProbeResult();
@@ -381,9 +493,11 @@ static void testConvertAndPlan() {
 
   unsigned char scratch[16];
   int outLen = 0;
+  /* the skeleton decodes nowhere: the pipeline answers the honest
+     decoder refusal */
   IMGC_CHECK(imgc_convert(page.data(), (int)page.size(), &params, scratch,
                           (int)sizeof(scratch), &outLen) ==
-             IMGC_ERR_NO_CODEC);
+             IMGC_ERR_DECODE);
   params.quality = 0;
   IMGC_CHECK(imgc_convert(page.data(), (int)page.size(), &params, scratch,
                           (int)sizeof(scratch), &outLen) ==
@@ -423,6 +537,259 @@ static void testLastError() {
   IMGC_CHECK(std::strlen(imgc_last_error()) == 0);
 }
 
+static void testPngRoundtrip() {
+  const std::vector<unsigned char> pixels = gradient(48, 32);
+  std::vector<unsigned char> png;
+  IMGC_CHECK(imgc::stbEncodePng(pixels.data(), 48, 32, 48 * 3, &png));
+  IMGC_CHECK(png.size() > 8);
+
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(png.data(), (int)png.size(), &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_PNG);
+  IMGC_CHECK(r.width == 48 && r.height == 32);
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_HAS_ICC) == 0);
+
+  /* the capacity probe answers before any allocation of the caller */
+  int w = 0;
+  int h = 0;
+  int stride = 0;
+  const int need =
+      imgc_decode_rgb(png.data(), (int)png.size(), nullptr, 0, &w, &h,
+                      &stride);
+  IMGC_CHECK(need == 48 * 32 * 3);
+  IMGC_CHECK(w == 48 && h == 32 && stride == 48 * 3);
+
+  std::vector<unsigned char> rgb((size_t)need);
+  IMGC_CHECK(imgc_decode_rgb(png.data(), (int)png.size(), rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == need);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) == 0);
+
+  /* a short buffer answers SHORT_BUFFER, never a write past the end */
+  std::vector<unsigned char> shortBuf(16, 0xAA);
+  IMGC_CHECK(imgc_decode_rgb(png.data(), (int)png.size(), shortBuf.data(),
+                             (int)shortBuf.size(), &w, &h,
+                             &stride) == IMGC_ERR_SHORT_BUFFER);
+}
+
+static void testConvertSanitises() {
+  const std::vector<unsigned char> pixels = gradient(48, 32);
+  std::vector<unsigned char> png;
+  IMGC_CHECK(imgc::stbEncodePng(pixels.data(), 48, 32, 48 * 3, &png));
+
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_PNG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+
+  /* PNG to PNG: lossless through the whole pipeline */
+  int outLen = 0;
+  const int pneed = imgc_convert(png.data(), (int)png.size(), &params,
+                                nullptr, 0, &outLen);
+  IMGC_CHECK(pneed > 8);  /* the capacity probe */
+  std::vector<unsigned char> outPng((size_t)pneed);
+  IMGC_CHECK(imgc_convert(png.data(), (int)png.size(), &params, outPng.data(),
+                          (int)outPng.size(), &outLen) == IMGC_OK);
+  int w = 0;
+  int h = 0;
+  int stride = 0;
+  const int rgbNeed = imgc_decode_rgb(outPng.data(), outLen, nullptr, 0, &w,
+                                      &h, &stride);
+  IMGC_CHECK(rgbNeed == 48 * 32 * 3);
+  std::vector<unsigned char> rgb((size_t)rgbNeed);
+  IMGC_CHECK(imgc_decode_rgb(outPng.data(), outLen, rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == rgbNeed);
+  IMGC_CHECK(w == 48 && h == 32);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) == 0);
+
+  /* PNG to JPEG: the dims survive, the pixels stay close */
+  params.targetFormat = IMGC_FMT_JPEG;
+  outLen = 0;
+  const int jneed = imgc_convert(png.data(), (int)png.size(), &params,
+                                nullptr, 0, &outLen);
+  IMGC_CHECK(jneed > 100);
+  std::vector<unsigned char> outJpg((size_t)jneed);
+  IMGC_CHECK(imgc_convert(png.data(), (int)png.size(), &params, outJpg.data(),
+                          (int)outJpg.size(), &outLen) == IMGC_OK);
+  ImgcProbeResult jr = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(outJpg.data(), outLen, &jr) == IMGC_OK);
+  IMGC_CHECK(jr.format == IMGC_FMT_JPEG);
+  IMGC_CHECK(jr.width == 48 && jr.height == 32);
+  IMGC_CHECK(jr.trailingBytes == 0);
+  const int jpgNeed = imgc_decode_rgb(outJpg.data(), outLen, nullptr, 0, &w,
+                                      &h, &stride);
+  IMGC_CHECK(jpgNeed == 48 * 32 * 3);
+  rgb.assign((size_t)jpgNeed, 0);
+  IMGC_CHECK(imgc_decode_rgb(outJpg.data(), outLen, rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == jpgNeed);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) <= 24);
+
+  /* a payload after the EOI never survives a re-encode */
+  std::vector<unsigned char> dirty(outJpg);
+  const char* hidden = "HIDDEN-PAYLOAD";
+  for (int i = 0; i < 13; ++i) dirty.push_back((unsigned char)hidden[i]);
+  ImgcProbeResult dr = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(dirty.data(), (int)dirty.size(), &dr) == IMGC_OK);
+  IMGC_CHECK(dr.trailingBytes == 13);
+  IMGC_CHECK(dr.trailingAllZero == 0);
+  outLen = 0;
+  const int cneed = imgc_convert(dirty.data(), (int)dirty.size(), &params,
+                                nullptr, 0, &outLen);
+  IMGC_CHECK(cneed > 100);
+  std::vector<unsigned char> clean((size_t)cneed);
+  IMGC_CHECK(imgc_convert(dirty.data(), (int)dirty.size(), &params,
+                          clean.data(), (int)clean.size(),
+                          &outLen) == IMGC_OK);
+  ImgcProbeResult cr = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(clean.data(), outLen, &cr) == IMGC_OK);
+  IMGC_CHECK(cr.format == IMGC_FMT_JPEG);
+  IMGC_CHECK(cr.trailingBytes == 0);
+
+  /* WebP decode and encode stay honest: no library rides this lot */
+  params.targetFormat = IMGC_FMT_WEBP;
+  outLen = 0;
+  IMGC_CHECK(imgc_convert(png.data(), (int)png.size(), &params, nullptr, 0,
+                          &outLen) == IMGC_ERR_NO_CODEC);
+  const std::vector<unsigned char> webp = webpLosslessFixture(64, 32);
+  IMGC_CHECK(imgc_decode_rgb(webp.data(), (int)webp.size(), nullptr, 0, &w, &h,
+                             &stride) == IMGC_ERR_NO_CODEC);
+}
+
+static void testExifBake() {
+  const std::vector<unsigned char> pixels = gradient(20, 10);
+  std::vector<unsigned char> jpg;
+  IMGC_CHECK(imgc::stbEncodeJpeg(pixels.data(), 20, 10, 20 * 3, 95, &jpg));
+
+  /* the EXIF tag says a 90 degree rotation: the probe answers the
+     EFFECTIVE dims and the flag says the bake happened */
+  const std::vector<unsigned char> exif =
+      jpegWithApp(jpg, 0xE1, exifOrientationPayload(6));
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(exif.data(), (int)exif.size(), &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_JPEG);
+  IMGC_CHECK(r.width == 10 && r.height == 20);
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_EXIF_ROTATED) != 0);
+  IMGC_CHECK(r.orientation == IMGC_ORIENT_PORTRAIT);
+
+  int w = 0;
+  int h = 0;
+  int stride = 0;
+  const int need = imgc_decode_rgb(exif.data(), (int)exif.size(), nullptr, 0,
+                                   &w, &h, &stride);
+  IMGC_CHECK(need == 10 * 20 * 3);
+  IMGC_CHECK(w == 10 && h == 20);
+  std::vector<unsigned char> upright((size_t)need);
+  IMGC_CHECK(imgc_decode_rgb(exif.data(), (int)exif.size(), upright.data(),
+                             (int)upright.size(), &w, &h,
+                             &stride) == need);
+  /* the case 6 bake: out( x, y ) answers in( y, h - 1 - x ), so the
+     top-left of the answer walks from in( 19, 9 ) = ( 95, 72, 28 ) */
+  IMGC_CHECK(w == 10 && h == 20 && stride == 30);
+  const unsigned char* o = upright.data() + (size_t)19 * 30;
+  const int dr = (int)o[0] - 95;
+  const int dg = (int)o[1] - 72;
+  const int db = (int)o[2] - 28;
+  IMGC_CHECK(dr <= 8 && dr >= -8);
+  IMGC_CHECK(dg <= 8 && dg >= -8);
+  IMGC_CHECK(db <= 8 && db >= -8);
+
+  /* the convert drops the tag: a PNG answer carries upright pixels
+     and no EXIF of its own */
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_PNG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+  int outLen = 0;
+  const int pneed = imgc_convert(exif.data(), (int)exif.size(), &params,
+                                 nullptr, 0, &outLen);
+  IMGC_CHECK(pneed > 8);
+  std::vector<unsigned char> outPng((size_t)pneed);
+  IMGC_CHECK(imgc_convert(exif.data(), (int)exif.size(), &params, outPng.data(),
+                          (int)outPng.size(), &outLen) == IMGC_OK);
+  ImgcProbeResult pr = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(outPng.data(), outLen, &pr) == IMGC_OK);
+  IMGC_CHECK(pr.format == IMGC_FMT_PNG);
+  IMGC_CHECK(pr.width == 10 && pr.height == 20);
+  IMGC_CHECK((pr.flags & IMGC_PROBE_FLAG_EXIF_ROTATED) == 0);
+  const int pngNeed = imgc_decode_rgb(outPng.data(), outLen, nullptr, 0, &w,
+                                      &h, &stride);
+  IMGC_CHECK(pngNeed == 10 * 20 * 3);
+  std::vector<unsigned char> fromPng((size_t)pngNeed);
+  IMGC_CHECK(imgc_decode_rgb(outPng.data(), outLen, fromPng.data(),
+                             (int)fromPng.size(), &w, &h,
+                             &stride) == pngNeed);
+  /* the PNG answers EXACTLY the pixels of the JPEG decode */
+  IMGC_CHECK(pixelDeltaMax(fromPng, upright) == 0);
+}
+
+static void testIccFlags() {
+  const std::vector<unsigned char> pixels = gradient(16, 16);
+  std::vector<unsigned char> jpg;
+  IMGC_CHECK(imgc::stbEncodeJpeg(pixels.data(), 16, 16, 16 * 3, 90, &jpg));
+  const std::vector<unsigned char> withIcc =
+      jpegWithApp(jpg, 0xE2, iccPayload());
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(withIcc.data(), (int)withIcc.size(), &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_JPEG);
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_HAS_ICC) != 0);
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_EXIF_ROTATED) == 0);
+
+  /* a PNG with an iCCP chunk answers the same flag */
+  std::vector<unsigned char> pngIcc;
+  static const unsigned char kPngSig[8] = {0x89, 'P', 'N', 'G', '\r', '\n',
+                                            0x1A, '\n'};
+  for (int i = 0; i < 8; ++i) pngIcc.push_back(kPngSig[i]);
+  std::vector<unsigned char> ihdr;
+  put32be(ihdr, 16);
+  put32be(ihdr, 16);
+  put8(ihdr, 8);
+  put8(ihdr, 2);
+  put8(ihdr, 0);
+  put8(ihdr, 0);
+  put8(ihdr, 0);
+  pngChunk(pngIcc, "IHDR", ihdr);
+  pngChunk(pngIcc, "iCCP", iccPayload());
+  pngChunk(pngIcc, "IEND", std::vector<unsigned char>());
+  IMGC_CHECK(imgc_probe(pngIcc.data(), (int)pngIcc.size(), &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_PNG);
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_HAS_ICC) != 0);
+}
+
+static void testStbMisc() {
+  /* a real one-pixel GIF: the codec answers what the probe promised */
+  const std::vector<unsigned char> gif = gifOnePixel();
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(gif.data(), (int)gif.size(), &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_GIF);
+  IMGC_CHECK(r.width == 1 && r.height == 1);
+  int w = 0;
+  int h = 0;
+  int stride = 0;
+  const int need = imgc_decode_rgb(gif.data(), (int)gif.size(), nullptr, 0, &w,
+                                   &h, &stride);
+  IMGC_CHECK(need == 3);
+  std::vector<unsigned char> rgb((size_t)need);
+  IMGC_CHECK(imgc_decode_rgb(gif.data(), (int)gif.size(), rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == need);
+  IMGC_CHECK(w == 1 && h == 1);
+  IMGC_CHECK(rgb[0] == 0 && rgb[1] == 0 && rgb[2] == 0);
+
+  /* a BMP header without pixels: the codec refuses, honestly */
+  const std::vector<unsigned char> bmp = bmpFixture(320, 240);
+  const int bmpNeed = imgc_decode_rgb(bmp.data(), (int)bmp.size(), nullptr, 0,
+                                      &w, &h, &stride);
+  IMGC_CHECK(bmpNeed == 320 * 240 * 3);
+  std::vector<unsigned char> big((size_t)bmpNeed);
+  IMGC_CHECK(imgc_decode_rgb(bmp.data(), (int)bmp.size(), big.data(),
+                             (int)big.size(), &w, &h,
+                             &stride) == IMGC_ERR_DECODE);
+}
+
 int main() {
   testProbeJpeg();
   testProbeContainers();
@@ -430,6 +797,11 @@ int main() {
   testConvertAndPlan();
   testGuards();
   testLastError();
+  testPngRoundtrip();
+  testConvertSanitises();
+  testExifBake();
+  testIccFlags();
+  testStbMisc();
   if (g_fails == 0) {
     std::printf("imgc smoke: OK\n");
     return 0;
