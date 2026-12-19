@@ -8,15 +8,24 @@
    words alone: the stack of the page stops at the first child
    that claims, the translucent gestures of the marks would
    starve a layer riding below, the blank of the page and the
-   boxes of the marks keep answering the marks overlay.
+   boxes of the marks keep answering the marks overlay. Lot 507:
+   a realigned word rides its affine quad and the gate claims the
+   polygon, not the corners of its bounding rectangle.
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show BoxHitTestResult, RenderProxyBox, SelectedContent;
+import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
-    show PageOcrWord, ocrLayerPositions, ocrLayerStrings;
+    show
+        PageOcrWord,
+        ocrLayerFrame,
+        ocrLayerPositions,
+        ocrLayerReadingOrder,
+        ocrLayerStrings,
+        ocrQuadContains;
 
 /// The invisible selectable words of one page.
 class OcrTextLayer extends StatelessWidget {
@@ -56,16 +65,55 @@ class OcrTextLayer extends StatelessWidget {
       if (placed.isEmpty) return const SizedBox.shrink();
       final sx = c.maxWidth / pdfW;
       final sy = c.maxHeight / pdfH;
+      final order = ocrLayerReadingOrder(placed);
+      final ordered = [for (final i in order) placed[i]];
       /* lot 423: the text of every span, its separator included */
-      final texts = ocrLayerStrings(placed);
+      final texts = ocrLayerStrings(ordered);
+
+      Widget tile(int i) {
+        final frame = ocrLayerFrame(ordered[i]);
+        Widget child = Text(
+          texts[i],
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          style: TextStyle(
+            fontSize: frame.fontSize,
+            height: 1.0,
+            color: Colors.transparent,
+          ),
+        );
+        if (frame.hasQuad) {
+          /* vector_math stores columns: x axis at 0/1, y axis at 4/5. */
+          final matrix = Matrix4.identity();
+          matrix.storage[0] = frame.xAxisX;
+          matrix.storage[1] = frame.xAxisY;
+          matrix.storage[4] = frame.yAxisX;
+          matrix.storage[5] = frame.yAxisY;
+          child = Transform(
+            alignment: Alignment.topLeft,
+            transform: matrix,
+            child: child,
+          );
+        }
+        return Positioned(
+          left: frame.left,
+          top: frame.top,
+          width: frame.width,
+          height: frame.height,
+          child: child,
+        );
+      }
+
       /* lot 401: the gate claims the boxes of the words, the
          boxes of the marks ( padded for their grab handles )
          answer the marks overlay riding below */
       return _WordHitGate(
         rects: [
-          for (final p in placed)
+          for (final p in ordered)
             Rect.fromLTWH(p.left, p.top, p.width, p.height),
         ],
+        quads: [for (final p in ordered) p.quad],
         blocked: [
           for (final m in marks)
             Rect.fromLTWH(m.left * sx - 8, m.top * sy - 8,
@@ -83,24 +131,7 @@ class OcrTextLayer extends StatelessWidget {
           onSelectionChanged: onSelectionChanged,
           child: Stack(
             children: [
-              for (var i = 0; i < placed.length; i++)
-                Positioned(
-                  left: placed[i].left,
-                  top: placed[i].top,
-                  width: placed[i].width,
-                  height: placed[i].height,
-                  child: Text(
-                    texts[i],
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.clip,
-                    style: TextStyle(
-                      fontSize: placed[i].fontSize,
-                      height: 1.0,
-                      color: Colors.transparent,
-                    ),
-                  ),
-                ),
+              for (var i = 0; i < ordered.length; i++) tile(i),
             ],
           ),
         ),
@@ -115,16 +146,21 @@ class OcrTextLayer extends StatelessWidget {
    pointer. The gate rides above the marks but answers the child
    only inside a box of a word that no mark covers: the drag that
    starts on a word sweeps the text, the blank and the marks keep
-   answering the marks overlay. */
+   answering the marks overlay. Lot 507: an inclined word answers
+   inside its quad alone. */
 class _WordHitGate extends SingleChildRenderObjectWidget {
   const _WordHitGate({
     required this.rects,
+    required this.quads,
     required this.blocked,
     super.child,
   });
 
-  /// The boxes of the words, in the coordinates of the layer.
+  /// The bounding boxes of the words, in the coordinates of the layer.
   final List<Rect> rects;
+
+  /// The inclined polygons, null for an ordinary rectangular word.
+  final List<List<double>?> quads;
 
   /// The boxes ( padded ) the marks own, the words under them
   /// answer the marks overlay.
@@ -132,24 +168,28 @@ class _WordHitGate extends SingleChildRenderObjectWidget {
 
   @override
   _RenderWordHitGate createRenderObject(BuildContext context) =>
-      _RenderWordHitGate(rects, blocked);
+      _RenderWordHitGate(rects, quads, blocked);
 
   @override
   void updateRenderObject(
       BuildContext context, covariant _RenderWordHitGate renderObject) {
     renderObject
       ..rects = rects
+      ..quads = quads
       ..blocked = blocked;
   }
 }
 
 class _RenderWordHitGate extends RenderProxyBox {
-  _RenderWordHitGate(this._rects, this._blocked);
+  _RenderWordHitGate(this._rects, this._quads, this._blocked);
 
   List<Rect> _rects;
+  List<List<double>?> _quads;
   List<Rect> _blocked;
 
   set rects(List<Rect> value) => _rects = value;
+
+  set quads(List<List<double>?> value) => _quads = value;
 
   set blocked(List<Rect> value) => _blocked = value;
 
@@ -161,8 +201,12 @@ class _RenderWordHitGate extends RenderProxyBox {
     for (final b in _blocked) {
       if (b.contains(position)) return false;
     }
-    for (final r in _rects) {
-      if (r.contains(position)) {
+    for (var i = 0; i < _rects.length; i++) {
+      final quad = i < _quads.length ? _quads[i] : null;
+      final inside = quad == null
+          ? _rects[i].contains(position)
+          : ocrQuadContains(quad, position.dx, position.dy);
+      if (inside) {
         return child.hitTest(result, position: position);
       }
     }
