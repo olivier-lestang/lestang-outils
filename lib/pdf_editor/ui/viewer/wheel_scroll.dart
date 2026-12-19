@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 
 /// The temporary wheel modes of the lot 501 test branch.
 enum WheelScrollMode {
@@ -302,11 +303,10 @@ class _WheelScrollActivity extends ScrollActivity {
   void _tick(Duration elapsed) {
     if (_disposed) return;
     final timestamp = elapsed.inMicroseconds / 1000000;
-    final dt = _lastElapsed == null
+    final rawDt = _lastElapsed == null
         ? 1 / 60
-        : (timestamp - _lastElapsed!)
-            .clamp(0.0, _kMaxFrameSeconds)
-            .toDouble();
+        : timestamp - _lastElapsed!;
+    final dt = rawDt.clamp(0.0, _kMaxFrameSeconds).toDouble();
     _lastElapsed = timestamp;
     final previous = _position.pixels;
     final next = wheelScrollStep(previous, _target, dt);
@@ -314,6 +314,13 @@ class _WheelScrollActivity extends ScrollActivity {
         next.clamp(_position.minScrollExtent, _position.maxScrollExtent);
     final overscroll = delegate.setPixels(clamped);
     _velocity = dt > 0 ? (_position.pixels - previous) / dt : 0;
+    if (rawDt > 0.05) {
+      pdfViewLog('viewer wheel frame axis=${_position.axis.name} '
+          'dt=${(rawDt * 1000).toStringAsFixed(1)} '
+          'previous=${previous.toStringAsFixed(1)} '
+          'next=${clamped.toStringAsFixed(1)} '
+          'target=${_target.toStringAsFixed(1)}');
+    }
     if (clamped != next || overscroll != 0 || clamped == _target) {
       _finish();
     }
