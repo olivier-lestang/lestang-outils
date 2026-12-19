@@ -734,6 +734,7 @@ const Map<String, String> l10nGenSv = {
     'pdf-ribbon-insert-from-file': 'Infoga från fil',
     'pdf-ribbon-clipboard-btn': 'Urklipp',
     'pdf-ribbon-image-from-file': 'Från en fil',
+    'pdf-ribbon-image-page': 'Bild som sida',
     'pdf-ribbon-image-clipboard': 'Från urklippet',
     'pdf-ribbon-stamp': 'Stämpel',
     'pdf-ribbon-page-number': 'Lägg till sidnummer',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenSv = {
     'pdf-thread-kind-textbox': 'Textruta',
     'pdf-thread-edited': 'redigerad {date}',
 };
-
