@@ -25,7 +25,10 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
 
   final int id;
   Completer<OcrRealignResult?>? gate;
+  Completer<List<OcrWorkerWord>?>? recognizeGate;
   bool crash = false;
+  int activeRecognize = 0;
+  int maxActiveRecognize = 0;
   int realignCalls = 0;
   int cancelCount = 0;
   int disposeCount = 0;
@@ -41,7 +44,19 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
   Future<bool> startEngine() async => true;
 
   @override
-  Future<List<OcrWorkerWord>?> recognize(Uint8List jpeg) async => const [];
+  Future<List<OcrWorkerWord>?> recognize(Uint8List jpeg) async {
+    activeRecognize++;
+    if (activeRecognize > maxActiveRecognize) {
+      maxActiveRecognize = activeRecognize;
+    }
+    try {
+      final pending = recognizeGate;
+      if (pending != null) return await pending.future;
+      return const [];
+    } finally {
+      activeRecognize--;
+    }
+  }
 
   @override
   Future<OcrRealignResult?> realign(Uint8List jpeg,
@@ -123,6 +138,59 @@ void main() {
     expect(script.workers[0].cancelCount, 1);
     expect(script.workers[1].cancelCount, 1);
     await pool.dispose();
+  });
+
+  test('simultaneous ordinary calls reserve ceiling slots before spawning',
+      () async {
+    final script = _Script(ceiling: 2, configure: (worker, _) {
+      worker.recognizeGate = Completer<List<OcrWorkerWord>?>();
+    });
+    final pool = script.build();
+    final calls = [
+      pool.recognize(bytes),
+      pool.recognize(bytes),
+      pool.recognize(bytes),
+    ];
+    await _flush();
+    expect(script.workers.length, 2);
+    for (final worker in script.workers) {
+      worker.recognizeGate!.complete(const []);
+    }
+    final results =
+        await Future.wait(calls).timeout(const Duration(seconds: 1));
+    expect(results.every((words) => words != null), isTrue);
+    expect(script.workers.map((worker) => worker.maxActiveRecognize),
+        everyElement(1));
+    await pool.dispose();
+  });
+
+  test('cancel releases a blocked spawn and the next generation can reuse it',
+      () async {
+    final spawnGate = Completer<OcrPoolWorker>();
+    final worker = _FakeDeskewWorker(1);
+    var spawns = 0;
+    final pool = OcrWorkerPool(spawn: () {
+      spawns++;
+      return spawnGate.future;
+    }, ceiling: 1, memoryPressed: () => false);
+    final first = pool.realign(1, bytes);
+    await _flush();
+    expect(spawns, 1);
+
+    await pool.cancelRealign();
+    expect(await first.timeout(const Duration(seconds: 1)), isNull);
+    final second = pool.realign(2, bytes);
+    await _flush();
+    expect(worker.realignCalls, 0);
+
+    spawnGate.complete(worker);
+    final result = await second.timeout(const Duration(seconds: 1));
+    expect(result, isNotNull);
+    expect(result!.text, 'ok-1');
+    expect(spawns, 1);
+    expect(worker.realignCalls, 1);
+    await pool.dispose();
+    expect(worker.disposeCount, 1);
   });
 
   test('repeated voluntary cancellations never spend the crash budget',

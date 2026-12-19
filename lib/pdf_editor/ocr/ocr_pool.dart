@@ -57,6 +57,7 @@ class _OcrRealignCall {
   int attempts = 0;
   int workerId = -1;
   bool cancelled = false;
+  final Completer<void> cancelSignal = Completer<void>();
   OcrPoolWorker? worker;
   OcrRealignResult? completed;
 }
@@ -66,6 +67,13 @@ class _OcrWaiter {
 
   final _OcrRealignCall call;
   final Completer<OcrPoolWorker?> completer = Completer<OcrPoolWorker?>();
+}
+
+class _OcrRealignDecision {
+  const _OcrRealignDecision(this.worker, this.waiter);
+
+  final OcrPoolWorker? worker;
+  final _OcrWaiter? waiter;
 }
 
 class OcrWorkerPool {
@@ -95,6 +103,11 @@ class OcrWorkerPool {
   /// The live workers of the pool, the first of the list is the
   /// warm one that never idles out.
   final List<OcrPoolWorker> _workers = [];
+
+  /// Starts in flight also occupy a ceiling slot. The slot is reserved
+  /// synchronously before the factory yields, so simultaneous calls cannot
+  /// all observe an empty pool and spawn past the ceiling.
+  int _spawning = 0;
 
   /// The calls each worker carries, the dispatch walks the least
   /// loaded healthy worker.
@@ -227,6 +240,7 @@ class OcrWorkerPool {
     for (final call in List<_OcrRealignCall>.of(_realignCalls)) {
       if (call.completed != null) continue;
       call.cancelled = true;
+      if (!call.cancelSignal.isCompleted) call.cancelSignal.complete();
       final worker = call.worker;
       if (worker != null) workers.add(worker);
     }
@@ -267,41 +281,81 @@ class OcrWorkerPool {
   bool _isCurrent(_OcrRealignCall call) =>
       !_dead && !call.cancelled && call.generation == _realignGeneration;
 
-  Future<OcrPoolWorker?> _acquireRealign(_OcrRealignCall call) async {
-    if (!_isCurrent(call)) return null;
+  Future<_OcrRealignDecision> _acquireRealignDecision(
+      _OcrRealignCall call) async {
+    if (!_isCurrent(call)) return const _OcrRealignDecision(null, null);
     if (_workers.isEmpty) {
-      final worker = await _spawnHeld();
-      if (worker != null && !_isCurrent(call)) {
-        _release(worker);
-        return null;
-      }
-      return worker;
-    }
-    final least = _leastLoaded();
-    if ((_load[least] ?? 0) == 0) {
-      _hold(least);
-      return least;
-    }
-    if (_workers.length < _ceiling) {
-      if (_machinePressed()) {
-        designDebugLog('ocr pool: the machine is pressed, the '
-            'realign call queues');
-      } else {
+      if (_spawning < _ceiling) {
         final worker = await _spawnHeld();
         if (worker != null) {
           if (!_isCurrent(call)) {
             _release(worker);
-            return null;
+            return const _OcrRealignDecision(null, null);
           }
-          return worker;
+          return _OcrRealignDecision(worker, null);
         }
-        if (_dead) return null;
+        if (_dead) return const _OcrRealignDecision(null, null);
+      }
+    } else {
+      final least = _leastLoaded();
+      if ((_load[least] ?? 0) == 0) {
+        _hold(least);
+        return _OcrRealignDecision(least, null);
+      }
+      if (_workers.length + _spawning < _ceiling) {
+        if (_machinePressed()) {
+          designDebugLog('ocr pool: the machine is pressed, the '
+              'realign call queues');
+        } else {
+          final worker = await _spawnHeld();
+          if (worker != null) {
+            if (!_isCurrent(call)) {
+              _release(worker);
+              return const _OcrRealignDecision(null, null);
+            }
+            return _OcrRealignDecision(worker, null);
+          }
+          if (_dead) return const _OcrRealignDecision(null, null);
+        }
       }
     }
-    if (!_isCurrent(call)) return null;
+    if (!_isCurrent(call)) return const _OcrRealignDecision(null, null);
+    /* A refused start with no other start in flight must not leave a
+       waiter behind a pool that will never release a worker. */
+    if (_workers.isEmpty && _spawning == 0) {
+      return const _OcrRealignDecision(null, null);
+    }
     final waiter = _OcrWaiter(call);
     _realignWaiting.add(waiter);
-    return waiter.completer.future;
+    return _OcrRealignDecision(null, waiter);
+  }
+
+  Future<OcrPoolWorker?> _acquireRealign(_OcrRealignCall call) async {
+    var cancelSignalled = false;
+    final pending = _acquireRealignDecision(call);
+    final cancelled = call.cancelSignal.future.then((_) {
+      cancelSignalled = true;
+      return const _OcrRealignDecision(null, null);
+    });
+    /* If cancellation wins while the factory is still starting, the late
+       decision releases its worker instead of leaking a held slot. */
+    unawaited(pending.then((late) {
+      if (!cancelSignalled) return;
+      final worker = late.worker;
+      if (worker != null) _release(worker);
+      final waiter = late.waiter;
+      if (waiter != null) {
+        _realignWaiting.remove(waiter);
+        if (!waiter.completer.isCompleted) waiter.completer.complete(null);
+      }
+    }, onError: (Object _) {}));
+    final decision = await Future.any<_OcrRealignDecision>([
+      pending,
+      cancelled,
+    ]);
+    final waiter = decision.waiter;
+    if (waiter != null) return waiter.completer.future;
+    return decision.worker;
   }
 
   void _pumpRealignAfterDeath() {
@@ -347,27 +401,33 @@ class OcrWorkerPool {
   Future<OcrPoolWorker?> _acquire() async {
     if (_dead) return null;
     if (_workers.isEmpty) {
-      return _spawnHeld();
-    }
-    final least = _leastLoaded();
-    if ((_load[least] ?? 0) == 0) {
-      _hold(least);
-      return least;
-    }
-    /* the pool is busy: the ceiling decides between a fresh
-       spawn under a real backlog and a place in the queue, the
-       pressed machine vetoes the extra and the call queues the
-       same way ( lot 342 ) */
-    if (_workers.length < _ceiling) {
-      if (_machinePressed()) {
-        designDebugLog('ocr pool: the machine is pressed, the '
-            'pool keeps its workers');
-      } else {
+      if (_spawning < _ceiling) {
         final w = await _spawnHeld();
         if (w != null) return w;
         if (_dead) return null;
       }
+    } else {
+      final least = _leastLoaded();
+      if ((_load[least] ?? 0) == 0) {
+        _hold(least);
+        return least;
+      }
+      /* the pool is busy: the ceiling decides between a fresh
+         spawn under a real backlog and a place in the queue, the
+         pressed machine vetoes the extra and the call queues the
+         same way ( lot 342 ) */
+      if (_workers.length + _spawning < _ceiling) {
+        if (_machinePressed()) {
+          designDebugLog('ocr pool: the machine is pressed, the '
+              'pool keeps its workers');
+        } else {
+          final w = await _spawnHeld();
+          if (w != null) return w;
+          if (_dead) return null;
+        }
+      }
     }
+    if (_workers.isEmpty && _spawning == 0) return null;
     final c = Completer<OcrPoolWorker?>();
     _waiting.add(c);
     return c.future;
@@ -379,21 +439,23 @@ class OcrWorkerPool {
     _idleTimer = null;
   }
 
-  Future<OcrPoolWorker?> _spawnHeld() async {
-    final w = await _spawnWorker();
-    if (w == null) return null;
-    _hold(w);
-    return w;
-  }
+  Future<OcrPoolWorker?> _spawnHeld() => _spawnWorker();
 
-  /// Spawns one worker and wires its deaths, null when the pool
-  /// died, the ceiling answered or the factory refused.
+  /// Spawns one held worker and wires its deaths, null when the pool
+  /// died, the ceiling answered or the factory refused. The reservation
+  /// is made before the first await and the worker is held before it is
+  /// exposed, so another call can neither steal it nor exceed the ceiling.
   Future<OcrPoolWorker?> _spawnWorker() async {
-    if (_dead || _workers.length >= _ceiling) return null;
+    if (_dead || _workers.length + _spawning >= _ceiling) return null;
+    _spawning++;
     try {
       final w = await _spawn();
       if (w.dead) {
         _rememberDeath();
+        return null;
+      }
+      if (_dead || _workers.length >= _ceiling) {
+        unawaited(w.dispose());
         return null;
       }
       w.onDied = () => _onDeath(w, false);
@@ -401,11 +463,14 @@ class OcrWorkerPool {
       _workers.add(w);
       _load[w] = 0;
       _workerIds[w] = _nextWorkerId++;
+      _hold(w);
       return w;
     } catch (e) {
       designDebugLog('ocr pool: the spawn refused: $e');
       _teardown('the spawn refused');
       return null;
+    } finally {
+      _spawning--;
     }
   }
 
@@ -507,7 +572,10 @@ class OcrWorkerPool {
     _dead = true;
     _realignGeneration++;
     for (final call in _realignCalls) {
-      if (call.completed == null) call.cancelled = true;
+      if (call.completed == null) {
+        call.cancelled = true;
+        if (!call.cancelSignal.isCompleted) call.cancelSignal.complete();
+      }
     }
     for (final waiter in _realignWaiting) {
       if (!waiter.completer.isCompleted) waiter.completer.complete(null);
