@@ -125,9 +125,10 @@ class RealignUndoState {
       int? sourceId;
       RealignPageBackup? backup;
       if (e.doc == 0 && e.page >= 1 && e.page <= pageIds.length) {
-        sourceId = pageIds[e.page - 1];
+        final sid = pageIds[e.page - 1];
+        sourceId = sid;
         if (normRotation(e.rotation) == 0) {
-          backup = backups[sourceId];
+          backup = backups[sid];
         }
       }
       var id = sourceId;

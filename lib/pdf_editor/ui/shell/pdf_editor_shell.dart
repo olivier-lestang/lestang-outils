@@ -57,6 +57,8 @@ class PdfEditorShell extends StatelessWidget {
     this.pageSizeOf,
     this.onRangeSelect,
     this.onCopyPage,
+    this.onUndoRealign,
+    this.realignUndoablePages = const [],
     this.thumbNamespace,
     this.outlineRows,
     this.onOutlineGo,
@@ -132,6 +134,10 @@ class PdfEditorShell extends StatelessWidget {
   /// Lot 326: the Ctrl drag of a tile asks the screen to copy the
   /// page instead of moving it.
   final void Function(int from, int to)? onCopyPage;
+
+  /// Lot 511: exact realignment undo of the selected thumbnail pages.
+  final ValueChanged<List<int>>? onUndoRealign;
+  final List<int> realignUndoablePages;
 
   /// Lot 326: the file state stamp of the caller, the tiles of the
   /// rail re-key when it changes.
@@ -378,6 +384,11 @@ class PdfEditorShell extends StatelessWidget {
            copies the tile, the stamp keeps the tiles honest */
         onRangeSelect: onRangeSelect,
         onCopyPage: onCopyPage,
+        onUndoRealign: onUndoRealign,
+        canUndoRealign: (page) => realignUndoablePages.contains(page),
+        undoRealignLabel: onUndoRealign == null
+            ? null
+            : translator('pdf-realign-undo'),
         tileNamespace: thumbNamespace,
       );
     }

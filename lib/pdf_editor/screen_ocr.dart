@@ -213,6 +213,8 @@ extension _ScreenOcr on _PdfEditorScreenState {
     var run = 0;
     OcrRealignWalkSummary? summary;
     ValueNotifier<OcrRealignProgressSnapshot>? progress;
+    String? realignSnapshotPath;
+    var realignInstalled = false;
     _rerender(() => _busy = true);
     try {
       final src = await File(d.path).readAsBytes();
@@ -313,6 +315,14 @@ extension _ScreenOcr on _PdfEditorScreenState {
       if (!mounted || run != _realignRun || !identical(_doc, d)) return;
 
       if (replacements.isNotEmpty) {
+        /* Lot 511: keep the exact bytes from before this realignment on
+           disk. The snapshot is temporary and is never the user's original. */
+        final snapshot = File('${Directory.systemTemp.path}/'
+            'lestang-v2-edit-realign-${DateTime.now().microsecondsSinceEpoch}-'
+            '$run.pdf');
+        realignSnapshotPath = snapshot.path;
+        d.realignSnapshotPaths.add(snapshot.path);
+        await snapshot.writeAsBytes(src, flush: true);
         final bytes = await compute(replacePdfPagesWithJpegTask,
             (src, [for (final replacement in replacements.values) replacement]));
         if (!mounted || run != _realignRun || !identical(_doc, d)) return;
@@ -327,6 +337,11 @@ extension _ScreenOcr on _PdfEditorScreenState {
         if (!mounted) return;
         _rerender(() {
           _pageCache.removeWhere((key) => key.startsWith('${d.path}|'));
+          d.realignUndo = d.realignUndo.recordRealign(
+            snapshotPath: snapshot.path,
+            pages: replacements.keys,
+            ocrWords: d.ocrWords,
+          );
           for (final page in replacements.keys) {
             d.ocrWords.remove(page);
           }
@@ -341,6 +356,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
           d.modified = true;
           _syncFromDoc();
         });
+        realignInstalled = true;
         try {
           d.history.push(_stepOf(d), label: t('pdf-ribbon-realign'));
         } catch (error) {
@@ -353,6 +369,10 @@ extension _ScreenOcr on _PdfEditorScreenState {
       pdfViewLog('v2 realign failed: $error');
       if (showResult) summary = null;
     } finally {
+      if (realignSnapshotPath != null && !realignInstalled) {
+        d.realignSnapshotPaths.remove(realignSnapshotPath);
+        unawaited(deleteEditTempFile(realignSnapshotPath!));
+      }
       stopwatch.stop();
       if (progress != null && mounted &&
           identical(_realignProgress, progress)) {
@@ -397,6 +417,47 @@ extension _ScreenOcr on _PdfEditorScreenState {
         ),
       ),
     );
+  }
+
+
+  /// Restores the exact pre-realign pages requested by the user. The
+  /// current PDF remains source 0 and each snapshot becomes an extra
+  /// source of the existing page assembler.
+  Future<void> _undoRealignPages(Iterable<int> requested) async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final pages = requested
+        .where(d.realignUndo.canUndoPage)
+        .toSet()
+        .toList();
+    if (pages.isEmpty) return;
+    final plan = d.realignUndo.restorePlan(pages);
+    if (plan == null) return;
+    _rerender(() => _busy = true);
+    try {
+      final extraSrcs = <Uint8List>[];
+      for (final path in plan.snapshotPaths) {
+        extraSrcs.add(await File(path).readAsBytes());
+      }
+      if (!mounted || !identical(_doc, d)) return;
+      final restoredWords = <int, List<PageOcrWord>>{};
+      for (final page in plan.restoredPages) {
+        final backup =
+            d.realignUndo.backups[d.realignUndo.pageIds[page - 1]]!;
+        restoredWords[page] = cloneRealignOcrWords(backup.ocrWords);
+      }
+      await _applyPlan(
+        plan.pages,
+        extraSrcs: extraSrcs,
+        label: widget.translator('pdf-realign-undo'),
+        busyAlready: true,
+        restoredOcrWords: restoredWords,
+      );
+    } catch (error) {
+      pdfViewLog('v2 realign undo failed: $error');
+    } finally {
+      if (mounted) _rerender(() => _busy = false);
+    }
   }
 
 

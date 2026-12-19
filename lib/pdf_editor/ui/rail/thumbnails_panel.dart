@@ -89,6 +89,9 @@ class ThumbnailsPanel extends StatefulWidget {
     this.onRangeSelect,
     this.onCopyPage,
     this.tileNamespace,
+    this.onUndoRealign,
+    this.canUndoRealign,
+    this.undoRealignLabel,
   });
 
   final bool dark;
@@ -131,6 +134,13 @@ class ThumbnailsPanel extends StatefulWidget {
   /// re-key when it changes: a rebuilt page never rides the
   /// element of the old one.
   final String? tileNamespace;
+
+  /// Lot 511: right click opens the exact realignment undo command.
+  /// The callback receives the selected pages when the tile belongs to
+  /// a multi-selection, and the tapped page otherwise.
+  final ValueChanged<List<int>>? onUndoRealign;
+  final bool Function(int page)? canUndoRealign;
+  final String? undoRealignLabel;
 
   @override
   State<ThumbnailsPanel> createState() => _ThumbnailsPanelState();
@@ -360,6 +370,34 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
     );
   }
 
+  Future<void> _showUndoRealignMenu(int page, Offset position) async {
+    final label = widget.undoRealignLabel;
+    final onUndo = widget.onUndoRealign;
+    if (label == null || onUndo == null || !mounted) return;
+    final selected = widget.pageSelected ?? const <bool>[];
+    final multi = page <= selected.length && selected[page - 1] &&
+        selected.where((s) => s).length > 1;
+    final targets = multi
+        ? [for (var i = 0; i < selected.length; i++) if (selected[i]) i + 1]
+        : [page];
+    final enabled = targets.any(
+        (p) => widget.canUndoRealign?.call(p) ?? false);
+    if (!enabled) return;
+    final choice = await showMenu<int>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+          position.dx, position.dy, position.dx, position.dy),
+      items: [
+        PopupMenuItem<int>(
+          value: page,
+          child: Text(label),
+        ),
+      ],
+    );
+    if (choice != null && mounted) onUndo(targets);
+  }
+
+
   Widget _tile(Palette p, int page, int i, double tileW) {
     final on = page == widget.currentPage;
     final sel = i < (widget.pageSelected?.length ?? 0) &&
@@ -485,6 +523,12 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
             widget.onPage(page);
           }
         },
+        onSecondaryTapDown: widget.onUndoRealign == null
+            ? null
+            : (details) {
+                unawaited(
+                    _showUndoRealignMenu(page, details.globalPosition));
+              },
         child: body,
       ),
     );

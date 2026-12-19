@@ -3,7 +3,9 @@
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/pdf_editor/model/page_undo_stack.dart';
 import 'package:lestang_outils/pdf_editor/model/pages_store.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor/model/realign_undo.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart';
 
@@ -104,6 +106,35 @@ void main() {
     state = state.remap(rotatePlan(identityPlan(4), [true, false, false, false], 1, 90));
     expect(state.pageIds[0], 11);
     expect(state.canUndoPage(1), isFalse);
+  });
+
+  test('history carries the exact realign state and OCR layer', () {
+    final state = _state().recordRealign(
+      snapshotPath: '/tmp/before.pdf',
+      pages: [1],
+      ocrWords: {
+        1: [const PageOcrWord('avant', 1, 2, 30, 4)],
+      },
+    );
+    final snap = PageSnapshot(
+      path: '/tmp/current.pdf',
+      marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
+      selection: const [false],
+      currentPage: 1,
+      savedMarks: 0,
+      modified: true,
+      temp: false,
+      ocrWords: {
+        1: [const PageOcrWord('avant', 1, 2, 30, 4)],
+      },
+      realignUndo: state,
+    );
+    final history = DocHistory();
+    history.base(snap);
+    history.push(snap);
+    final back = history.undo(snap);
+    expect(back!.realignUndo.canUndoPage(1), isTrue);
+    expect(back.ocrWords[1]!.single.text, 'avant');
   });
 
   test('OCR quadrilaterals are copied and invalid selections are refused', () {

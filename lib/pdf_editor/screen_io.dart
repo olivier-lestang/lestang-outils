@@ -249,9 +249,14 @@ extension _ScreenIo on _PdfEditorScreenState {
   }
 
   Future<void> _applyPlan(List<PageRef> plan,
-      {List<Uint8List>? extraSrcs, String label = '', bool busyAlready = false}) async {
+      {List<Uint8List>? extraSrcs,
+      String label = '',
+      bool busyAlready = false,
+      Map<int, List<PageOcrWord>>? restoredOcrWords}) async {
     final d = _doc;
     if (d == null || (_busy && !busyAlready)) return;
+    final previousRealign = d.realignUndo;
+    final previousOcrWords = _copyOcrWordsForHistory(d.ocrWords);
     if (plan.isEmpty) {
       pdfViewLog('v2 page op refused: the plan is empty');
       return;
@@ -283,6 +288,30 @@ extension _ScreenIo on _PdfEditorScreenState {
       if (!mounted) return;
       _rerender(() {
         _pageCache.removeWhere((k) => k.startsWith('${d.path}|'));
+        /* Lot 511: follow the same plan for the selectable OCR layer.
+           A restored snapshot page receives its saved words; an ordinary
+           page keeps its words only when the plan does not rotate it. */
+        final nextOcrWords = <int, List<PageOcrWord>>{};
+        for (var i = 0; i < plan.length; i++) {
+          final e = plan[i];
+          final restored = restoredOcrWords?[i + 1];
+          if (restored != null) {
+            nextOcrWords[i + 1] = cloneRealignOcrWords(restored);
+            continue;
+          }
+          if (e.doc != 0 || normRotation(e.rotation) != 0 ||
+              e.page < 1 || e.page > d.pageCount) {
+            continue;
+          }
+          final words = previousOcrWords[e.page];
+          if (words != null) {
+            nextOcrWords[i + 1] = cloneRealignOcrWords(words);
+          }
+        }
+        d.ocrWords
+          ..clear()
+          ..addAll(nextOcrWords);
+        d.realignUndo = previousRealign.remap(plan);
         /* lot 302: the marks of a page whose plan entry wears a
            rotation follow the quarter turn of the display, before
            the remap renames their page: the sizes of the worker
@@ -330,6 +359,21 @@ extension _ScreenIo on _PdfEditorScreenState {
   }
 
 
+  Map<int, List<PageOcrWord>> _copyOcrWordsForHistory(
+      Map<int, List<PageOcrWord>> source) => {
+        for (final e in source.entries)
+          e.key: cloneRealignOcrWords(e.value),
+      };
+
+
+  void _restoreOcrWords(
+      _EditorDoc d, Map<int, List<PageOcrWord>> source) {
+    d.ocrWords
+      ..clear()
+      ..addAll(_copyOcrWordsForHistory(source));
+  }
+
+
   PageSnapshot _stepOf(_EditorDoc d) => PageSnapshot(
         path: d.path,
         marks: [for (final m in d.marks.marks) m.cloneMark()],
@@ -338,6 +382,8 @@ extension _ScreenIo on _PdfEditorScreenState {
         savedMarks: d.savedMarks,
         modified: d.modified,
         temp: isEditTempFile(d.path),
+        ocrWords: _copyOcrWordsForHistory(d.ocrWords),
+        realignUndo: d.realignUndo,
       );
 
 
@@ -347,6 +393,8 @@ extension _ScreenIo on _PdfEditorScreenState {
     d.currentPage = snap.currentPage.clamp(1, d.pageCount);
     d.modified = snap.modified;
     d.savedMarks = snap.savedMarks;
+    _restoreOcrWords(d, snap.ocrWords);
+    d.realignUndo = snap.realignUndo;
     _syncFromDoc();
   }
 
@@ -388,6 +436,8 @@ extension _ScreenIo on _PdfEditorScreenState {
       d.currentPage = snap.currentPage.clamp(1, w.pageCount);
       d.modified = snap.modified;
       d.savedMarks = snap.savedMarks;
+      _restoreOcrWords(d, snap.ocrWords);
+      d.realignUndo = snap.realignUndo;
       _syncFromDoc();
     });
   }
