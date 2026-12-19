@@ -210,6 +210,7 @@
   "pdf-ribbon-insert-from-file": "Indsæt fra fil",
   "pdf-ribbon-clipboard-btn": "Udklipsholder",
   "pdf-ribbon-image-from-file": "Fra en fil",
+  "pdf-ribbon-image-page": "Billede som side",
   "pdf-ribbon-image-clipboard": "Fra udklipsholderen",
   "pdf-ribbon-stamp": "Stempel",
   "pdf-ribbon-page-number": "Tilføj sidetal",

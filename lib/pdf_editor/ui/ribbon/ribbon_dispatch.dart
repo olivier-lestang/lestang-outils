@@ -99,7 +99,7 @@ bool ribbonEnabled(String id, PdfEditorViewState s) {
     'b_hand', 'b_select', 'b_highlight', 'b_note', 'b_textbox',
     'b_rotateL', 'b_rotateR', 'b_deletePage', 'b_extractPage',
     'b_insertFromFile', 'b_blankPage', 'b_insertClipboard',
-    'b_imageFromFile', 'b_imageClipboard', 'b_stamp', 'b_pageNumber',
+    'b_imageFromFile', 'b_imagePage', 'b_imageClipboard', 'b_stamp', 'b_pageNumber',
     'b_addHeader', 'b_addFooter', 'b_textField', 'b_checkboxField',
     'b_dropdownField', 'b_signatureField', 'b_watermark',
     'b_markRedact', 'b_guideLines', 'b_underline', 'b_strike',

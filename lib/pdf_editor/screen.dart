@@ -23,6 +23,8 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/machine_profile.dart'
     show tileBudgetFor;
 import 'package:lestang_outils/core/memory.dart' show systemMemory;
+import 'package:lestang_outils/core/os_sandbox/image_worker_client.dart';
+import 'package:lestang_outils/pdf_format/pdf_image_page.dart';
 import 'package:lestang_outils/core/pdf_default.dart'
     show registerPdfReader;
 import 'package:lestang_outils/core/pdf_names.dart';
@@ -1500,6 +1502,12 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         break;
       case 'b_insertFromFile':
         unawaited(insertPdf());
+        break;
+      case 'b_imagePage':
+        unawaited(_insertImagePage());
+        break;
+      case 'b_imageFromFile':
+        unawaited(_insertImageMark());
         break;
       case 'b_toJpg':
         unawaited(exportJpeg());
@@ -3306,6 +3314,8 @@ String markToolKey(PdfMarkType type) {
       return 'pdf-tool-cloud';
     case PdfMarkType.polygon:
       return 'pdf-tool-polygon';
+    case PdfMarkType.image:
+      return 'pdf-ribbon-image-from-file';
   }
 }
 

@@ -405,6 +405,52 @@ class _Pdf {
     return _objectAt(e.offset);
   }
 
+  /* lot 500: the JPEG bytes of one image XObject written by
+     buildImageObject. The ASCIIHex layer is undone here, the DCT
+     layer stays encoded so the editor can place the very same JPEG. */
+  List<int>? imageBytes(int num) {
+    final o = object(num);
+    if (o is! _StreamObject) return null;
+    if (pdfNameOf(o.dict['Subtype']) != 'Image') return null;
+    final raw = o.data;
+    final f = o.dict['Filter'];
+    final filters = <String?>[];
+    if (f is List) {
+      for (final x in f) {
+        filters.add(pdfNameOf(x));
+      }
+    } else {
+      filters.add(pdfNameOf(f));
+    }
+    final names = filters.whereType<String>().toList();
+    final dctOnly = names.length == 1 && names[0] == 'DCTDecode';
+    final asciiThenDct = names.length == 2 &&
+        names[0] == 'ASCIIHexDecode' &&
+        names[1] == 'DCTDecode';
+    if (!dctOnly && !asciiThenDct) return null;
+    if (dctOnly) return raw;
+    int digit(int c) {
+      if (c >= 48 && c <= 57) return c - 48;
+      if (c >= 65 && c <= 70) return c - 55;
+      if (c >= 97 && c <= 102) return c - 87;
+      return -1;
+    }
+    final out = <int>[];
+    var high = -1;
+    for (final c in raw) {
+      if (c == 0x3e) break; /* > */
+      final v = digit(c);
+      if (v < 0) continue;
+      if (high < 0) {
+        high = v;
+      } else {
+        out.add(high * 16 + v);
+        high = -1;
+      }
+    }
+    return out;
+  }
+
   /* the objects of one object stream: the header counts the pairs
      ( number, offset ), the bodies start at /First */
   Map<int, dynamic> _objectStream(int num) {
@@ -1166,7 +1212,9 @@ List<MapEntry<int, PdfAnnot>> readAnnotSeats(Uint8List src) {
       if (e is! PdfStampRef) continue;
       final o = pdf.object(e.num);
       if (o is Map<String, dynamic>) {
-        final a = annotFromParsedDict(o, page: i + 1);
+        final a = annotFromParsedDict(o, page: i + 1,
+            imageLoader: (ref) =>
+                ref is PdfStampRef ? pdf.imageBytes(ref.num) : null);
         if (a != null) out.add(MapEntry(e.num, a));
       }
     }
@@ -1200,7 +1248,9 @@ List<PdfSeatNote> readSeatNotes(Uint8List src) {
       if (e is! PdfStampRef) continue;
       final o = pdf.object(e.num);
       if (o is! Map<String, dynamic>) continue;
-      final a = annotFromParsedDict(o, page: i + 1);
+      final a = annotFromParsedDict(o, page: i + 1,
+          imageLoader: (ref) =>
+              ref is PdfStampRef ? pdf.imageBytes(ref.num) : null);
       if (a == null) continue;
       final irt = o['IRT'];
       final flags = o['F'];
@@ -1363,6 +1413,7 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
   final redefs = <int, Map<String, dynamic>>{};
   final annotObjs = <int, String>{};
   final apObjs = <int, String>{};
+  final imageObjs = <int, String>{};
   /* lot 420: the numbers of every annotation of the update come
      first ( the reply points at the object of its parent through
      /IRT, the parent answers its unique name /NM ): one pass of
@@ -1370,6 +1421,7 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
      numbers in order */
   final ordered = touched.toList()..sort();
   final nmNums = <String, int>{};
+  final imageNums = <int, int>{};
   final pageAnnots = <int, List<int>>{};
   for (final page in ordered) {
     final nums = <int>[];
@@ -1377,6 +1429,11 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
       final annotNum = next++;
       /* the appearance of the annotation ( the link carries none ) */
       if (a.subtype != PdfAnnotSubtype.link) next++;
+      if (a.subtype == PdfAnnotSubtype.stamp &&
+          a.imageBytes != null && a.imageBytes!.isNotEmpty &&
+          a.imageWidth > 0 && a.imageHeight > 0) {
+        imageNums[annotNum] = next++;
+      }
       nums.add(annotNum);
       final nm = a.nm;
       if (nm != null && nm.isNotEmpty) nmNums[nm] = annotNum;
@@ -1410,7 +1467,12 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
         /* lot 313: the wide runs reference the embedded fonts,
            the resources of the appearance point at the shared
            objects of the save */
-        apObjs[apNum] = buildAppearanceObject(a, fontNums: fontNums);
+        final imageNum = imageNums[annotNum];
+        if (imageNum != null) {
+          imageObjs[imageNum] = buildImageObject(a);
+        }
+        apObjs[apNum] = buildAppearanceObject(a,
+            fontNums: fontNums, imageNum: imageNum);
       }
       /* lot 420: the object of the parent of a reply, resolved by
          the unique name /NM the update just numbered ( a name the
@@ -1419,7 +1481,8 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
       final pnm = a.parentNm;
       final irt = pnm == null || pnm.isEmpty ? null : nmNums[pnm];
       annotObjs[annotNum] = annotObjectToPdf(a,
-          pageNum: pageNum, apNum: apNum, irtNum: irt);
+          pageNum: pageNum, apNum: apNum, irtNum: irt,
+          imageNum: imageNums[annotNum]);
       seats.add(PdfStampRef(annotNum, 0));
     }
     dict['Annots'] = seats;
@@ -1438,6 +1501,9 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
     out.add(utf8.encode('$num 0 obj\n$body\nendobj\n'));
   }
 
+  for (final e in imageObjs.entries) {
+    objectOut(e.key, e.value);
+  }
   for (final e in apObjs.entries) {
     objectOut(e.key, e.value);
   }
@@ -1459,6 +1525,7 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
     ...redefs.keys,
     ...annotObjs.keys,
     ...apObjs.keys,
+    ...imageObjs.keys,
     for (final f in fontObjs) ...[
       f.type0Num,
       f.cidNum,

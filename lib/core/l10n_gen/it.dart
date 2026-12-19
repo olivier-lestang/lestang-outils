@@ -734,6 +734,7 @@ const Map<String, String> l10nGenIt = {
     'pdf-ribbon-insert-from-file': 'Inserisci da file',
     'pdf-ribbon-clipboard-btn': 'Appunti',
     'pdf-ribbon-image-from-file': 'Da un file',
+    'pdf-ribbon-image-page': 'Immagine come pagina',
     'pdf-ribbon-image-clipboard': 'Dagli appunti',
     'pdf-ribbon-stamp': 'Timbro',
     'pdf-ribbon-page-number': 'Aggiungi numero di pagina',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenIt = {
     'pdf-thread-kind-textbox': 'Zona di testo',
     'pdf-thread-edited': 'modificato il {date}',
 };
-

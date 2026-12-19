@@ -734,6 +734,7 @@ const Map<String, String> l10nGenEn = {
     'pdf-ribbon-insert-from-file': 'Insert from File',
     'pdf-ribbon-clipboard-btn': 'Clipboard',
     'pdf-ribbon-image-from-file': 'From a File',
+    'pdf-ribbon-image-page': 'Image as page',
     'pdf-ribbon-image-clipboard': 'From Clipboard',
     'pdf-ribbon-stamp': 'Stamp',
     'pdf-ribbon-page-number': 'Add page number',

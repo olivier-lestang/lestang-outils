@@ -82,6 +82,9 @@ enum PdfMarkType {
   cloud,
   stamp,
   arrow2,
+  /* lot 500: the JPEG of an inserted photo, painted by its native
+     Stamp annotation and shown by the overlay. */
+  image,
 }
 
 /* the width of the strokes of the outlines, in points */
@@ -139,7 +142,8 @@ bool markRotatable(PdfMarkType t) =>
     t == PdfMarkType.rect ||
     t == PdfMarkType.ellipse ||
     t == PdfMarkType.stamp ||
-    t == PdfMarkType.typewriter;
+    t == PdfMarkType.typewriter ||
+    t == PdfMarkType.image;
 
 /* Lot 340: any angle to its whole degrees 0..359, the handle and
    the file never carry a negative nor a 360. */
@@ -270,6 +274,12 @@ class PdfMarkModel {
   final double lineSpacing;
   final int? fillColor;
 
+  /* lot 500: the JPEG bytes produced by the confined image worker.
+     The dimensions describe the encoded JPEG, not the placed box. */
+  final List<int>? imageBytes;
+  final int imageWidth;
+  final int imageHeight;
+
   /* lot 287: the metadata the export writes on the native
      annotation ( ISO 32000-1 ): the author /T, the creation and
      modification dates /CreationDate and /M ( UTC, the Z form ) */
@@ -310,6 +320,9 @@ class PdfMarkModel {
     this.align = 0,
     this.lineSpacing = 1.0,
     this.fillColor,
+    this.imageBytes,
+    this.imageWidth = 0,
+    this.imageHeight = 0,
     this.rotation = 0,
     this.author,
     this.created,
@@ -343,6 +356,9 @@ class PdfMarkModel {
         align: align,
         lineSpacing: lineSpacing,
         fillColor: fillColor,
+        imageBytes: imageBytes,
+        imageWidth: imageWidth,
+        imageHeight: imageHeight,
         rotation: rotation ?? this.rotation,
         author: author,
         created: created,
@@ -381,6 +397,9 @@ class PdfMarkModel {
         align: align ?? this.align,
         lineSpacing: lineSpacing ?? this.lineSpacing,
         fillColor: fillColor ?? this.fillColor,
+        imageBytes: imageBytes,
+        imageWidth: imageWidth,
+        imageHeight: imageHeight,
         rotation: rotation,
         author: author,
         created: created,
@@ -459,6 +478,9 @@ class PdfMarkModel {
         align: align,
         lineSpacing: lineSpacing,
         fillColor: fillColor,
+        imageBytes: imageBytes,
+        imageWidth: imageWidth,
+        imageHeight: imageHeight,
         rotation: rotation,
         author: author,
         created: created,
@@ -486,6 +508,9 @@ class PdfMarkModel {
         align: align,
         lineSpacing: lineSpacing,
         fillColor: fillColor,
+        imageBytes: imageBytes,
+        imageWidth: imageWidth,
+        imageHeight: imageHeight,
         rotation: rotation,
         author: author,
         created: created,
@@ -549,6 +574,9 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     align: m.align,
     lineSpacing: m.lineSpacing,
     fillColor: m.fillColor,
+    imageBytes: m.imageBytes,
+    imageWidth: m.imageWidth,
+    imageHeight: m.imageHeight,
     rotation: m.rotation,
     author: m.author,
     created: m.created,
@@ -746,6 +774,10 @@ String pdfMarkContent(List<PdfMarkModel> marks,
               encoder);
         }
         break;
+      case PdfMarkType.image:
+        /* the native Stamp annotation paints the JPEG; the legacy
+           page content stream stays without a second decoder. */
+        break;
       case PdfMarkType.redact:
         /* the redaction ( lot 176 ) paints its box in an opaque
            black: no wash, no soft state, the export rasterises
@@ -931,6 +963,9 @@ PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
     align: m.align,
     lineSpacing: m.lineSpacing,
     fillColor: m.fillColor,
+    imageBytes: m.imageBytes,
+    imageWidth: m.imageWidth,
+    imageHeight: m.imageHeight,
     rotation: m.rotation,
     author: m.author,
     created: m.created,

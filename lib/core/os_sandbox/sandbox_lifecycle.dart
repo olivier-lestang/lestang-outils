@@ -35,6 +35,7 @@ const List<String> kSandboxFolderPrefixes = <String>[
   'lestang-render-',
   'lestang-net-',
   'lestang-ocr-',
+  'lestang-image-',
 ];
 
 /// The age past which a folder without a fresh stamp belongs to a run

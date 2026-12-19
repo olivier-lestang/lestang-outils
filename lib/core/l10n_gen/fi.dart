@@ -734,6 +734,7 @@ const Map<String, String> l10nGenFi = {
     'pdf-ribbon-insert-from-file': 'Lisää tiedostosta',
     'pdf-ribbon-clipboard-btn': 'Leikepöytä',
     'pdf-ribbon-image-from-file': 'Tiedostosta',
+    'pdf-ribbon-image-page': 'Kuva sivuna',
     'pdf-ribbon-image-clipboard': 'Leikepöydältä',
     'pdf-ribbon-stamp': 'Leima',
     'pdf-ribbon-page-number': 'Lisää sivunumero',

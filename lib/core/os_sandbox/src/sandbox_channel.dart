@@ -17,6 +17,8 @@
    SPDX-License-Identifier: MIT. */
 import 'package:flutter/services.dart';
 
+import 'sandbox_limits.dart';
+
 const MethodChannel osSandboxChannel = MethodChannel('os_sandbox');
 
 /// lot 206vingtier: the last refusal of the native spawn: the legs
@@ -32,7 +34,8 @@ String? spawnFailure;
 /// side is absent ( other platforms ) or refused the confinement.
 Future<int?> spawnInJob(
     String exe, List<String> args, String workDir,
-    {bool netAccess = false}) async {
+    {bool netAccess = false, int? memoryMb}) async {
+  final memory = validateSandboxMemoryMb(memoryMb);
   spawnFailure = null;
   try {
     final r = await osSandboxChannel.invokeMethod<Map>('spawn', {
@@ -40,6 +43,7 @@ Future<int?> spawnInJob(
       'args': args,
       'workDir': workDir,
       'net': netAccess,
+      'memoryMb': ?memory,
     });
     final pid = r?['pid'];
     if (pid is! int) {

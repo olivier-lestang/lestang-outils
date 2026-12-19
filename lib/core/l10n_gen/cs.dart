@@ -734,6 +734,7 @@ const Map<String, String> l10nGenCs = {
     'pdf-ribbon-insert-from-file': 'Vložit ze souboru',
     'pdf-ribbon-clipboard-btn': 'Schránka',
     'pdf-ribbon-image-from-file': 'Ze souboru',
+    'pdf-ribbon-image-page': 'Obrázek jako stránka',
     'pdf-ribbon-image-clipboard': 'Ze schránky',
     'pdf-ribbon-stamp': 'Razítko',
     'pdf-ribbon-page-number': 'Přidat číslo strany',

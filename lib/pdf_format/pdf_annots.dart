@@ -201,6 +201,13 @@ class PdfAnnot {
   final String? threadRoot;
   final bool threadMarked;
 
+  /* lot 500: the JPEG of an image Stamp. The bytes live in a single
+     image XObject; /LImageRef lets the reader rebuild the mark without
+     decoding the appearance stream. */
+  final List<int>? imageBytes;
+  final int imageWidth;
+  final int imageHeight;
+
   const PdfAnnot({
     required this.subtype,
     required this.page,
@@ -235,6 +242,9 @@ class PdfAnnot {
     this.hasThread = false,
     this.threadRoot,
     this.threadMarked = false,
+    this.imageBytes,
+    this.imageWidth = 0,
+    this.imageHeight = 0,
   });
 
   /// The JSON map of the annotation ( the session of the editor,
@@ -273,6 +283,9 @@ class PdfAnnot {
         'hasThread': hasThread,
         'troot': threadRoot,
         'tmarked': threadMarked,
+        'imageBytes': imageBytes,
+        'imageWidth': imageWidth,
+        'imageHeight': imageHeight,
       };
 
   /// The annotation back from its map, null when the subtype or the
@@ -385,6 +398,9 @@ class PdfAnnot {
       hasThread: m['hasThread'] == true,
       threadRoot: m['troot'] is String ? m['troot'] as String : null,
       threadMarked: m['tmarked'] == true,
+      imageBytes: _imageBytesFromMap(m['imageBytes']),
+      imageWidth: m['imageWidth'] is int ? m['imageWidth'] as int : 0,
+      imageHeight: m['imageHeight'] is int ? m['imageHeight'] as int : 0,
     );
   }
 }
@@ -392,6 +408,16 @@ class PdfAnnot {
 /// Lot 303: the names of a parsed list ( the /LE line ends of an
 /// annotation, /OpenArrow and friends ): every element answers
 /// its text, a list that holds anything else answers null.
+List<int>? _imageBytesFromMap(dynamic raw) {
+  if (raw is! List) return null;
+  final out = <int>[];
+  for (final x in raw) {
+    if (x is! int || x < 0 || x > 255) return null;
+    out.add(x);
+  }
+  return out;
+}
+
 List<String>? _namesOf(dynamic raw) {
   if (raw is! List) return null;
   final out = <String>[];
@@ -407,7 +433,7 @@ List<String>? _namesOf(dynamic raw) {
 /// the parser of the stamper ): null when the dictionary is not an
 /// annotation of a known subtype.
 PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
-    {required int page}) {
+    {required int page, List<int>? Function(dynamic)? imageLoader}) {
   final sub = pdfNameOf(d['Subtype']);
   if (sub == null) return null;
   final st = pdfAnnotSubtypeOf(sub);
@@ -477,6 +503,13 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
   if (rootDict['Root'] is String) {
     threadRoot = pdfDecodedTextString(rootDict['Root'] as String);
   }
+  final imageWidth = d['LImageW'] is num ? (d['LImageW'] as num).toInt() : 0;
+  final imageHeight =
+      d['LImageH'] is num ? (d['LImageH'] as num).toInt() : 0;
+  final imageStamp = st == PdfAnnotSubtype.stamp &&
+      imageWidth > 0 &&
+      imageHeight > 0 &&
+      d['LImageRef'] != null;
   return PdfAnnot(
     subtype: st,
     page: page,
@@ -523,6 +556,11 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     hasThread: isRoot,
     threadRoot: threadRoot,
     threadMarked: rootDict['Marked'] == true,
+    imageBytes: imageStamp && imageLoader != null
+        ? imageLoader(d['LImageRef'])
+        : null,
+    imageWidth: imageStamp ? imageWidth : 0,
+    imageHeight: imageStamp ? imageHeight : 0,
   );
 }
 
@@ -728,7 +766,7 @@ String pdfWinAnsiString(String s) {
 /// under its object number ): the names with their slash, the
 /// strings as literals, the appearance and the page as references.
 String annotObjectToPdf(PdfAnnot a,
-    {required int pageNum, int? apNum, int? irtNum}) {
+    {required int pageNum, int? apNum, int? irtNum, int? imageNum}) {
   final r = a.rect;
   final l = r[0] < r[2] ? r[0] : r[2];
   final b = r[1] < r[3] ? r[1] : r[3];
@@ -832,6 +870,17 @@ String annotObjectToPdf(PdfAnnot a,
   if (a.subtype == PdfAnnotSubtype.freeText) {
     buf.write(' /BS << /W 0 >>');
   }
+  if (imageNum != null &&
+      a.subtype == PdfAnnotSubtype.stamp &&
+      a.imageBytes != null &&
+      a.imageBytes!.isNotEmpty &&
+      a.imageWidth > 0 &&
+      a.imageHeight > 0) {
+    /* private keys of our own writer: the other readers ignore them,
+       the image bytes stay in the single XObject they reference */
+    buf.write(' /LImageRef $imageNum 0 R');
+    buf.write(' /LImageW ${a.imageWidth} /LImageH ${a.imageHeight}');
+  }
   if (apNum != null) buf.write(' /AP << /N $apNum 0 R >>');
   if (a.subtype == PdfAnnotSubtype.link) {
     buf.write(' /Border [ 0 0 0 ]');
@@ -877,7 +926,7 @@ List<double> _defaultColor(PdfAnnotSubtype s) {
 /// resources of the appearance reference them beside the faces
 /// of the base font.
 String buildAppearanceObject(PdfAnnot a,
-    {Map<String, int> fontNums = const {}}) {
+    {Map<String, int> fontNums = const {}, int? imageNum}) {
   final r = a.rect;
   final bl = r[0] < r[2] ? r[0] : r[2];
   final bb = r[1] < r[3] ? r[1] : r[3];
@@ -1042,6 +1091,12 @@ String buildAppearanceObject(PdfAnnot a,
       body = 'q $cr $cg $cb RG 1 w $l $t m $cx $b l $rr $t l S Q';
       break;
     case PdfAnnotSubtype.stamp:
+      if (imageNum != null && a.imageBytes != null &&
+          a.imageBytes!.isNotEmpty && a.imageWidth > 0 && a.imageHeight > 0) {
+        resources = '<< /XObject << /Im0 $imageNum 0 R >> >>';
+        body = 'q ${pdfNum(w)} 0 0 ${pdfNum(h)} ${pdfNum(l)} ${pdfNum(b)} cm /Im0 Do Q';
+        break;
+      }
       resources = '<< /Font << /Helv << /Type /Font '
           '/Subtype /Type1 /BaseFont /Helvetica >> >> >>';
       final fs2 = h * 0.5 < 6 ? 6 : h * 0.5;
@@ -1092,6 +1147,22 @@ String buildAppearanceObject(PdfAnnot a,
       '/Resources $resources /Length ${data.length} >>'
       '\nstream\n';
   return '$head$body\nendstream';
+}
+
+String buildImageObject(PdfAnnot a) {
+  final bytes = a.imageBytes;
+  if (bytes == null || bytes.isEmpty || a.imageWidth <= 0 || a.imageHeight <= 0) {
+    throw ArgumentError('image JPEG incomplete');
+  }
+  final hex = bytes
+      .map((b) => (b & 0xff).toRadixString(16).padLeft(2, '0'))
+      .join();
+  final data = '$hex>';
+  return '<< /Type /XObject /Subtype /Image '
+      '/Width ${a.imageWidth} /Height ${a.imageHeight} '
+      '/ColorSpace /DeviceRGB /BitsPerComponent 8 '
+      '/Filter [/ASCIIHexDecode /DCTDecode] /Length ${data.length} >>\n'
+      'stream\n$data\nendstream';
 }
 
 /* lot 312: the widths of the glyphs of the base font ( the AFM

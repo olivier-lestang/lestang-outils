@@ -734,6 +734,7 @@ const Map<String, String> l10nGenEl = {
     'pdf-ribbon-insert-from-file': 'Εισαγωγή από Αρχείο',
     'pdf-ribbon-clipboard-btn': 'Πρόχειρο',
     'pdf-ribbon-image-from-file': 'Από Αρχείο',
+    'pdf-ribbon-image-page': 'Εικόνα ως σελίδα',
     'pdf-ribbon-image-clipboard': 'Από Πρόχειρο',
     'pdf-ribbon-stamp': 'Σφραγίδα',
     'pdf-ribbon-page-number': 'Προσθήκη αριθμού σελίδας',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenEl = {
     'pdf-thread-kind-textbox': 'Πεδίο κειμένου',
     'pdf-thread-edited': 'τροποποιήθηκε {date}',
 };
-

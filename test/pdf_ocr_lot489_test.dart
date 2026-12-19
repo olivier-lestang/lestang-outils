@@ -19,7 +19,7 @@ void main() {
   final ocrText =
       File('lib/pdf_editor/ocr/ocr_text.dart').readAsStringSync();
 
-  final makeAt = native.indexOf('HANDLE MakeJob(bool ocr) {');
+  final makeAt = native.indexOf('HANDLE MakeJob(bool ocr, uint32_t requestedMb) {');
   final makeEnd = makeAt >= 0
       ? native.indexOf('// Reads the display name', makeAt)
       : -1;
@@ -46,7 +46,7 @@ void main() {
     expect(roleAt >= 0 && roleEnd > roleAt, isTrue);
     final loopAt = role.indexOf('for (const auto &a : args) {');
     final argAt = role.indexOf('if (a == "--ocr-worker") {');
-    final callAt = role.indexOf('HANDLE job = MakeJob(ocr);');
+    final callAt = role.indexOf('HANDLE job = MakeJob(ocr, memoryMb);');
     expect(loopAt >= 0, isTrue);
     expect(argAt > loopAt, isTrue);
     expect(callAt > argAt, isTrue);

@@ -734,6 +734,7 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-ribbon-insert-from-file': '从文件插入',
     'pdf-ribbon-clipboard-btn': '剪贴板',
     'pdf-ribbon-image-from-file': '来自文件',
+    'pdf-ribbon-image-page': '将图像作为页面插入',
     'pdf-ribbon-image-clipboard': '来自剪贴板',
     'pdf-ribbon-stamp': '图章',
     'pdf-ribbon-page-number': '添加页码',

@@ -13,6 +13,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart'
@@ -330,6 +331,43 @@ class _MarksOverlayState extends State<MarksOverlay> {
                 draft: _draft,
                 sx: _sx,
                 sy: _sy,
+                skipImages: true,
+              ),
+              child: const SizedBox.expand(),
+            ),
+            ...[
+              for (final m in widget.marks)
+                if (m.type == PdfMarkType.image &&
+                    m.imageBytes != null && m.imageBytes!.isNotEmpty)
+                  Positioned(
+                    left: m.x * _sx,
+                    top: m.y * _sy,
+                    width: m.w * _sx,
+                    height: m.h * _sy,
+                    child: IgnorePointer(
+                      child: Transform.rotate(
+                        angle: norm360(m.rotation) * math.pi / 180,
+                        alignment: Alignment.center,
+                        child: Opacity(
+                          opacity: m.opacity,
+                          child: Image.memory(
+                            Uint8List.fromList(m.imageBytes!),
+                            fit: BoxFit.fill,
+                            gaplessPlayback: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
+            CustomPaint(
+              painter: _MarksPainter(
+                marks: widget.marks,
+                selected: widget.selected,
+                multi: widget.multi,
+                sx: _sx,
+                sy: _sy,
+                imageFramesOnly: true,
               ),
               child: const SizedBox.expand(),
             ),
@@ -957,9 +995,11 @@ class _MarksPainter extends CustomPainter {
     required this.marks,
     required this.selected,
     required this.multi,
-    required this.draft,
+    this.draft,
     required this.sx,
     required this.sy,
+    this.skipImages = false,
+    this.imageFramesOnly = false,
   });
 
   final List<PdfMarkModel> marks;
@@ -971,18 +1011,25 @@ class _MarksPainter extends CustomPainter {
   final PdfMarkModel? draft;
   final double sx;
   final double sy;
+  final bool skipImages;
+  final bool imageFramesOnly;
 
   @override
   void paint(Canvas canvas, Size size) {
     for (var i = 0; i < marks.length; i++) {
-      _paintMark(canvas, marks[i], i == selected,
-          frame: multi.contains(i));
+      final m = marks[i];
+      if (skipImages && m.type == PdfMarkType.image) continue;
+      if (imageFramesOnly && m.type != PdfMarkType.image) continue;
+      _paintMark(canvas, m, i == selected,
+          frame: multi.contains(i), framesOnly: imageFramesOnly);
     }
-    if (draft != null) _paintMark(canvas, draft!, false, live: true);
+    if (draft != null && !skipImages && !imageFramesOnly) {
+      _paintMark(canvas, draft!, false, live: true);
+    }
   }
 
   void _paintMark(Canvas canvas, PdfMarkModel m, bool isSel,
-      {bool live = false, bool frame = false}) {
+      {bool live = false, bool frame = false, bool framesOnly = false}) {
     /* lot 351: the paint reads the opacity of the mark, the
        live draft keeps its 0.6 of the gesture */
     final paint = Paint()
@@ -1114,6 +1161,11 @@ class _MarksPainter extends CustomPainter {
             canvas, cloudPoints(m.x, m.y, m.w, m.h), paint,
             close: true);
         break;
+      case PdfMarkType.image:
+        /* the JPEG widget of the Stack paints the pixels; the painter
+           keeps the selection frame and the hit test of the mark. */
+        if (!framesOnly) canvas.drawRect(rect, paint);
+        break;
       case PdfMarkType.redact:
         final rp = Paint()
           ..color = const Color(0xff000000)
@@ -1196,6 +1248,10 @@ class _MarksPainter extends CustomPainter {
       old.marks != marks ||
       old.selected != selected ||
       old.multi.length != multi.length ||
-      multi.any(old.multi.contains) ||
-      old.draft != draft;
+      !multi.containsAll(old.multi) ||
+      old.draft != draft ||
+      old.sx != sx ||
+      old.sy != sy ||
+      old.skipImages != skipImages ||
+      old.imageFramesOnly != imageFramesOnly;
 }

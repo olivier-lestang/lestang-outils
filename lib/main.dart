@@ -37,6 +37,10 @@ import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
         spawnEditorWindow, spawnToolsWindow;
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart';
+import 'package:lestang_outils/core/os_sandbox/image_worker_main.dart'
+    show runImageWorker;
+import 'package:lestang_outils/core/os_sandbox/image_worker_protocol.dart'
+    show kImageWorkerArg;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_main.dart'
     show runOcrWorker;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_probe.dart'
@@ -129,6 +133,11 @@ Future<void> main(List<String> args) async {
      relaunched with --ocr-worker, the pinned PP-OCRv6 models and
      the onnxruntime run inside the OS sandbox and the UI process
      keeps its memory flat */
+  if (args.contains(kImageWorkerArg)) {
+    await runImageWorker(args);
+    return;
+  }
+
   if (args.contains('--ocr-worker')) {
     await runOcrWorker(args);
     return;
