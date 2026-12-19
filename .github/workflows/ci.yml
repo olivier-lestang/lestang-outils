@@ -11,9 +11,9 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291 and 311-498
+    # the working branches of the lots 287-291, 311-498 and 512
     # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus]
+    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core]
   pull_request:
     branches: [main]
 
@@ -266,6 +266,22 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             ./pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
+          # lot 512: the native image conversion core: the magic bytes,
+          # the JPEG segment walk with the trailing bytes after the EOI,
+          # the bomb guards and the conversion plan answer their smoke.
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -Wall -Wextra \
+              native/image_convert/image_convert.cpp \
+              native/image_convert/internal/imgc_detect.cpp \
+              native/image_convert/internal/imgc_jpeg_scan.cpp \
+              native/image_convert/internal/imgc_plan.cpp \
+              native/image_convert/internal/imgc_codec.cpp \
+              native/image_convert/image_convert_smoke.cpp \
+              -o imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ./imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
           # lot 498: the portable Windows quoting vectors run on Linux.
           # The MSVC job additionally asks CommandLineToArgvW to parse
           # the same arguments back; no child process is spawned.
@@ -411,6 +427,58 @@ jobs:
               -c native/pdf_ocr/pdf_ocr_deskew_ex.cpp \
               -o pdfo_deskew_ex_win.o >> native.txt 2>&1 && rc=0 || rc=$?
           fi
+          # lot 512: both Windows word sizes compile the five translation
+          # units of the image conversion core, like the other cores.
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/image_convert.cpp \
+              -o imgc_core_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/image_convert.cpp \
+              -o imgc_core_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_detect.cpp \
+              -o imgc_detect_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_detect.cpp \
+              -o imgc_detect_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_jpeg_scan.cpp \
+              -o imgc_jpeg_scan_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_jpeg_scan.cpp \
+              -o imgc_jpeg_scan_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_plan.cpp \
+              -o imgc_plan_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_plan.cpp \
+              -o imgc_plan_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_codec.cpp \
+              -o imgc_codec_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_codec.cpp \
+              -o imgc_codec_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
           # lot 447: the profile harness reads the Windows branch too
           if [ "$rc" -eq 0 ]; then
             x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
@@ -473,6 +541,28 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             echo "the legacy, checked OCR and deskew exports answer the export table"
           fi
+          # lot 512: the image core answers its export table the same
+          # way: the sandboxed worker of a later lot reads the four
+          # names through DynamicLibrary.process().
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX \
+              native/image_convert/image_convert.cpp \
+              native/image_convert/internal/imgc_detect.cpp \
+              native/image_convert/internal/imgc_jpeg_scan.cpp \
+              native/image_convert/internal/imgc_plan.cpp \
+              native/image_convert/internal/imgc_codec.cpp \
+              -o imgc_check.dll >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          for sym in imgc_probe imgc_decode_rgb imgc_convert imgc_last_error; do
+            if ! x86_64-w64-mingw32-objdump -p imgc_check.dll \
+                | grep -qE "[[:space:]]${sym}([[:space:]]|$)"; then
+              echo "::error::the image core exports no ${sym}, DynamicLibrary.process() answers null ( IMGC_EXPORT )"
+              rc=1
+            fi
+          done
+          if [ "$rc" -eq 0 ]; then
+            echo "the image exports answer the export table"
+          fi
           # lot 421: the sanitizers walk the OCR core too ( the crypt core
           # has since the lot 410 ). The crop rects, the box table and the
           # text offsets are the arithmetic a page of a scan exercises.
@@ -502,6 +592,24 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
               ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 512: the segment walk and the dimension reads of the
+          # image core walk offsets a hostile file derives: the probe
+          # smoke runs under the sanitizers too.
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra \
+              native/image_convert/image_convert.cpp \
+              native/image_convert/internal/imgc_detect.cpp \
+              native/image_convert/internal/imgc_jpeg_scan.cpp \
+              native/image_convert/internal/imgc_plan.cpp \
+              native/image_convert/internal/imgc_codec.cpp \
+              native/image_convert/image_convert_smoke.cpp \
+              -o imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              ./imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           tail -40 native.txt
           # the compilation error and the failed check become public
@@ -707,6 +815,48 @@ jobs:
           )
           endlocal
           echo the exports of the OCR core answer the export table of the DLL
+      # lot 512: the image conversion core, cl /W4 /WX: the warnings the
+      # Linux compilers never show redden the job here first. The smoke
+      # runs, then the core answers its export table through dumpbin.
+      - name: Compile and run the image core with MSVC
+        shell: cmd
+        run: |
+          echo ===== the image core and its smoke, cl /W4 /WX >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            native\image_convert\image_convert.cpp ^
+            native\image_convert\internal\imgc_detect.cpp ^
+            native\image_convert\internal\imgc_jpeg_scan.cpp ^
+            native\image_convert\internal\imgc_plan.cpp ^
+            native\image_convert\internal\imgc_codec.cpp ^
+            native\image_convert\image_convert_smoke.cpp /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          imgc_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+      - name: Prove the export table of the image core with dumpbin
+        shell: cmd
+        run: |
+          echo ===== the image core as a DLL, cl /LD >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
+            native\image_convert\image_convert.cpp ^
+            native\image_convert\internal\imgc_detect.cpp ^
+            native\image_convert\internal\imgc_jpeg_scan.cpp ^
+            native\image_convert\internal\imgc_plan.cpp ^
+            native\image_convert\internal\imgc_codec.cpp /Fe:imgc_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== dumpbin /exports imgc_check.dll >> native-msvc.txt
+          dumpbin /exports imgc_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+          set MISSING=
+          setlocal enabledelayedexpansion
+          for %%S in (imgc_probe imgc_decode_rgb imgc_convert imgc_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          if defined MISSING (
+            echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
+            exit /b 1
+          )
+          endlocal
+          echo the exports of the image core answer the export table of the DLL
       - name: Publish the tail of the smoke
         if: always()
         shell: bash
