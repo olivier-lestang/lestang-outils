@@ -246,6 +246,7 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             g++ -std=c++17 -O1 -Wall -Wextra \
               native/pdf_ocr/pdf_ocr_native.cpp \
+              native/pdf_ocr/pdf_ocr_ex.cpp \
               native/pdf_ocr/pdf_ocr_smoke.cpp \
               -o pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
@@ -344,6 +345,16 @@ jobs:
               -c native/pdf_ocr/pdf_ocr_native.cpp \
               -o pdfo_win.o >> native.txt 2>&1 && rc=0 || rc=$?
           fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_ex.cpp \
+              -o pdfo_ex_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_ex.cpp \
+              -o pdfo_ex_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
           # lot 447: the profile harness reads the Windows branch too
           if [ "$rc" -eq 0 ]; then
             x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
@@ -368,6 +379,7 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX \
               native/pdf_ocr/pdf_ocr_native.cpp \
+              native/pdf_ocr/pdf_ocr_ex.cpp \
               -o pdfo_check.dll >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           for sym in pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode \
@@ -400,6 +412,7 @@ jobs:
             g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
               -fno-omit-frame-pointer -Wall -Wextra \
               native/pdf_ocr/pdf_ocr_native.cpp \
+              native/pdf_ocr/pdf_ocr_ex.cpp \
               native/pdf_ocr/pdf_ocr_smoke.cpp \
               -o pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
@@ -553,6 +566,7 @@ jobs:
           echo ===== the OCR core and its smoke, cl /W4 >> native-msvc.txt
           cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX ^
             native\pdf_ocr\pdf_ocr_native.cpp ^
+            native\pdf_ocr\pdf_ocr_ex.cpp ^
             native\pdf_ocr\pdf_ocr_smoke.cpp /Fe:pdfo_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           pdfo_smoke.exe >> native-msvc.txt 2>&1
@@ -563,7 +577,8 @@ jobs:
         run: |
           echo ===== the OCR core as a DLL, cl /LD >> native-msvc.txt
           cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
-            native\pdf_ocr\pdf_ocr_native.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
+            native\pdf_ocr\pdf_ocr_native.cpp ^
+            native\pdf_ocr\pdf_ocr_ex.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports pdfo_check.dll >> native-msvc.txt
           dumpbin /exports pdfo_check.dll >> native-msvc.txt 2>&1

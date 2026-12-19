@@ -60,7 +60,8 @@ void main() {
   final header =
       File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
   final core =
-      File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      (File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+      File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync());
 
   test('the header spells the export macro of both platforms ( lot 421 )',
       () {

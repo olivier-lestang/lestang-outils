@@ -10,7 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 String _read(String path) => File(path).readAsStringSync();
 
 void main() {
-  final cpp = _read('native/pdf_ocr/pdf_ocr_native.cpp');
+  final cpp = _read('native/pdf_ocr/pdf_ocr_native.cpp') +
+      _read('native/pdf_ocr/pdf_ocr_ex.cpp');
   final head = _read('native/pdf_ocr/pdf_ocr_native.h');
   final dart = _read('lib/pdf_editor/ocr/ocr_native.dart');
   final ci = _read('.github/workflows/ci.yml');

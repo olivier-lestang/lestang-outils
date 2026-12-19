@@ -18,6 +18,9 @@ add_executable(${BINARY_NAME}
   "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
   # lot 403: the native OCR core, same walk as the crypt
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_native.cpp"
+  # lot 497: the capacity-checked wrappers share the checked arithmetic
+  # header with the legacy core and must be linked into the same image.
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_ex.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

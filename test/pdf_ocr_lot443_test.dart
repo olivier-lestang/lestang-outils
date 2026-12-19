@@ -14,7 +14,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+  final core = (File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+      File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync());
   final header =
       File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
   final smoke =

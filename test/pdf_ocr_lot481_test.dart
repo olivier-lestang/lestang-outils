@@ -15,7 +15,8 @@ void main() {
   final onnx = File('lib/pdf_editor/ocr/ocr_onnx.dart').readAsStringSync();
   final native = File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
   final core =
-      File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      (File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+      File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync());
   final header =
       File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
   final smoke = File('native/pdf_ocr/pdf_ocr_smoke.cpp').readAsStringSync();

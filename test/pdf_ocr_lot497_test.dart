@@ -22,7 +22,9 @@ const List<String> _checked = <String>[
 
 void main() {
   final header = File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
-  final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+  final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+      File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync();
+  final checked = File('native/pdf_ocr/pdf_ocr_checked.h').readAsStringSync();
   final smoke = File('native/pdf_ocr/pdf_ocr_smoke.cpp').readAsStringSync();
   final dart = File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
@@ -56,7 +58,7 @@ void main() {
   });
 
   test('products and floating to int conversions are checked', () {
-    expect(core, contains('b > ((size_t)-1) / a'),
+    expect(checked, contains('b > ((size_t)-1) / a'),
         reason: 'the multiplication is not checked by division');
     expect(core, contains('pdfoTensorLength(steps, classes, 1, &logitsNeeded)'));
     expect(core, contains('(size_t)probLength != probNeeded'));

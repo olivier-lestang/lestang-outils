@@ -22,6 +22,9 @@ add_executable(${BINARY_NAME} WIN32
   # DynamicLibrary.process(), the onnxruntime rides the two
   # callbacks the core calls mid-pipeline
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_native.cpp"
+  # lot 497: the checked entry points live in their own translation unit
+  # so no connector has to truncate the documented legacy core.
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_ex.cpp"
   # lot 281: the jump list of the taskbar, the Windows door of
   # the lestang/taskbar channel
   "taskbar_jump.cpp"

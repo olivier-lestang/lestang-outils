@@ -7,6 +7,7 @@
    the two callbacks, the core never links onnxruntime.
    SPDX-License-Identifier: MIT. */
 #include "pdf_ocr_native.h"
+#include "pdf_ocr_checked.h"
 
 #include <algorithm>
 #include <climits>
@@ -17,6 +18,8 @@
 #include <vector>
 #include <cstdio>
 #include <exception>
+
+using namespace pdfo_checked;
 
 namespace {
 
@@ -142,56 +145,6 @@ const double kStd[3] = {0.229, 0.224, 0.225};
 
 int clampInt(int v, int lo, int hi) {
   return v < lo ? lo : (v > hi ? hi : v);
-}
-
-/* Lot 497: every product that sizes or indexes a native buffer is
-   computed in size_t and checked by division BEFORE the multiplication.
-   The public lengths stay int for ABI compatibility, so a tensor whose
-   element count cannot be represented by the callback is refused too. */
-bool pdfoSizeMul(size_t a, size_t b, size_t* out) {
-  if (!out || (a != 0 && b > ((size_t)-1) / a)) return false;
-  *out = a * b;
-  return true;
-}
-
-bool pdfoNarrowInt(size_t value, int* out) {
-  if (!out || value > (size_t)INT_MAX) return false;
-  *out = (int)value;
-  return true;
-}
-
-/* d0, d1 and d2 are dimensions in ELEMENTS, never bytes. Keeping the
-   product under INT_MAX also keeps the legacy int indexes representable. */
-bool pdfoTensorLength(int d0, int d1, int d2, size_t* out) {
-  if (d0 <= 0 || d1 <= 0 || d2 <= 0) return false;
-  size_t n = 0;
-  size_t plane = 0;
-  int narrowed = 0;
-  if (!pdfoSizeMul((size_t)d0, (size_t)d1, &plane) ||
-      !pdfoSizeMul(plane, (size_t)d2, &n) ||
-      !pdfoNarrowInt(n, &narrowed) || !out) {
-    return false;
-  }
-  *out = n;
-  return true;
-}
-
-bool pdfoRgbLength(int w, int h, size_t* out) {
-  return pdfoTensorLength(w, h, 3, out);
-}
-
-bool pdfoCapCovers(int cap, size_t needed) {
-  return cap >= 0 && (size_t)cap >= needed;
-}
-
-/* The _ex YAML capacity includes the trailing NUL. The bounded walk is
-   the only read performed before the legacy parser receives the string. */
-bool pdfoCStringWithin(const char* text, int cap) {
-  if (!text || cap <= 0) return false;
-  for (int i = 0; i < cap; i++) {
-    if (text[i] == 0) return true;
-  }
-  return false;
 }
 
 /* lot 442: the widest frame the head of this process accepted. It
@@ -411,25 +364,7 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
 
 }  // namespace
 
-namespace {
 
-/* lot 492: no exception crosses the C boundary. Every export wraps
-   its body in try / catch, and the reason lands here, in a fixed
-   buffer: a std::string would allocate during the unwind, and a
-   second failure inside the handler would terminate the process
-   anyway. thread_local, because two workers are two threads of one
-   process. -7 is the internal exception, -1 stays the short buffer,
-   -2 the bad argument, -5 the dictionary and -6 the inference. */
-thread_local char gPdfoLastError[160] = {0};
-
-void pdfoClearError() { gPdfoLastError[0] = '\0'; }
-
-void pdfoFail(const char* where, const char* what) {
-  std::snprintf(gPdfoLastError, sizeof(gPdfoLastError), "%s: %s", where,
-                what != nullptr ? what : "unknown exception");
-}
-
-} // namespace
 
 PDFO_EXPORT void pdfo_set_rec_max_width(int w) {
   pdfoClearError();
@@ -1549,3 +1484,61 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
           int textOff = 0;
           int textLen = 0;
           if (!pdfoNarrowInt(text.size(), &textOff) ||
+              !pdfoNarrowInt(word.size(), &textLen) ||
+              text.size() > (size_t)(INT_MAX - textLen)) {
+            return -6;
+          }
+          wordOut.textOff = textOff;
+          wordOut.textLen = textLen;
+          text += word;
+          outWords.push_back(wordOut);
+        }
+        if (!refused) break;
+        /* the wide attempt wrote nothing the page keeps */
+        outWords.resize(wordsMark);
+        text.resize(textMark);
+        if (attempt == 0 && gRecMaxWidth > kRecMaxWidth) {
+          setRecFrameCap(kRecMaxWidth);
+          continue;
+        }
+        /* a crop a healthy head still refuses costs its words, never
+           the page */
+        break;
+      }
+    }
+    int wordCount = 0;
+    int textCount = 0;
+    if (wordsCap < 0 || textCap < 0 ||
+        !pdfoNarrowInt(outWords.size(), &wordCount) ||
+        !pdfoNarrowInt(text.size(), &textCount)) {
+      return -2;
+    }
+    if (wordsNeeded) *wordsNeeded = wordCount;
+    if (textNeeded) *textNeeded = textCount;
+    if (!words || !pdfoCapCovers(wordsCap, outWords.size()) || !textBuf ||
+        !pdfoCapCovers(textCap, text.size())) {
+      return -1;
+    }
+    if (!outWords.empty()) {
+      std::memcpy(words, outWords.data(),
+                  outWords.size() * sizeof(PdfoWord));
+    }
+    if (!text.empty()) {
+      std::memcpy(textBuf, text.data(), text.size());
+    }
+    return wordCount;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_recognize_rgb", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_recognize_rgb", "unknown exception");
+    return -7;
+  }
+}
+
+/* lot 492: the reason of the last refusal of this thread, read
+   by the Dart binding after a negative answer. The pointer stays
+   valid until the next export of the same thread. */
+PDFO_EXPORT const char* pdfo_last_error(void) {
+  return gPdfoLastError;
+}
