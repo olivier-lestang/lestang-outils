@@ -949,3 +949,4 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-thread-kind-textbox': '文本框',
     'pdf-thread-edited': '已于 {date} 修改',
 };
+
