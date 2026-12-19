@@ -923,6 +923,7 @@ const Map<String, String> l10nGenFr = {
     'pdf-realign-worker': 'Worker {worker} · page {page}',
     'pdf-realign-summary': '{processed} pages traitées · {applied} corrections appliquées · {failed} échecs',
     'pdf-realign-cancelled': 'Réalignement annulé. Les pages terminées sont conservées.',
+    'pdf-realign-undo': 'Annuler le réalignement',
     'pdf-realign-covered-text': 'Les pages {pages} contiennent du texte ou des traits sous l’image. Les intégrer au JPEG redressé ?',
     'pdf-realign-unsupported': 'Le réalignement ne prend pas en charge les pages {pages} : structure PDF non sûre ou contenu après l’image. Aucune page n’a été modifiée.',
     'pdf-realign-marks': 'Le réalignement des pages marquées ou commentées n’est pas encore disponible. Retirez les marques et commentaires, puis réessayez. Aucune page n’a été modifiée.',

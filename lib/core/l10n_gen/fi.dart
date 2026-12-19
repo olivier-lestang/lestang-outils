@@ -923,6 +923,7 @@ const Map<String, String> l10nGenFi = {
     'pdf-realign-worker': 'Worker {worker} · sivu {page}',
     'pdf-realign-summary': '{processed} sivua käsitelty · {applied} korjausta tehty · {failed} virhettä',
     'pdf-realign-cancelled': 'Suoristus peruttu. Valmiit sivut säilytetään.',
+    'pdf-realign-undo': 'Kumoa suoristus',
     'pdf-realign-covered-text': 'Sivuilla {pages} on tekstiä tai vektoreita kuvan alla. Sisällytetäänkö ne suoristettuun JPEG:ään?',
     'pdf-realign-unsupported': 'Suoristus ei tue sivuja {pages}: PDF-rakenne ei ole turvallisesti korvattavissa tai sisältöä on kuvan jälkeen. Sivuja ei muutettu.',
     'pdf-realign-marks': 'Merkityn tai kommentoidun sivun suoristus ei ole vielä saatavilla. Poista merkinnät ja kommentit ja yritä uudelleen. Sivuja ei muutettu.',

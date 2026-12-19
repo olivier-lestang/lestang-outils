@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Realinhamento cancelado. As páginas concluídas são mantidas.",
+  "pdf-realign-undo": "Desfazer o realinhamento",
   "pdf-realign-covered-text": "As páginas {pages} contêm texto ou traços sob a imagem. Integrá-los no JPEG endireitado?",
   "@pdf-realign-covered-text": {
     "placeholders": {

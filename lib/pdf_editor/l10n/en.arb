@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Realign cancelled. Completed pages are kept.",
+  "pdf-realign-undo": "Undo realignment",
   "pdf-realign-covered-text": "Pages {pages} contain text or vector marks under the image. Bake them into the straightened JPEG?",
   "@pdf-realign-covered-text": {
     "placeholders": {

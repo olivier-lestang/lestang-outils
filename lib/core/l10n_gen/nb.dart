@@ -923,6 +923,7 @@ const Map<String, String> l10nGenNb = {
     'pdf-realign-worker': 'Worker {worker} · side {page}',
     'pdf-realign-summary': '{processed} sider behandlet · {applied} rettelser brukt · {failed} feil',
     'pdf-realign-cancelled': 'Justering avbrutt. Fullførte sider beholdes.',
+    'pdf-realign-undo': 'Angre justering',
     'pdf-realign-covered-text': 'Sidene {pages} inneholder tekst eller vektorer under bildet. Ta dem med i den rettede JPEG-en?',
     'pdf-realign-unsupported': 'Justering støtter ikke sidene {pages}: usikker PDF-struktur eller innhold etter bildet. Ingen sider ble endret.',
     'pdf-realign-marks': 'Justering av sider med merknader eller kommentarer er ikke tilgjengelig ennå. Fjern merknader og kommentarer, og prøv igjen. Ingen sider ble endret.',

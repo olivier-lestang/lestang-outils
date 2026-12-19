@@ -923,6 +923,7 @@ const Map<String, String> l10nGenJa = {
     'pdf-realign-worker': 'ワーカー {worker} · {page} ページ',
     'pdf-realign-summary': '処理ページ：{processed} · 適用した補正：{applied} · 失敗：{failed}',
     'pdf-realign-cancelled': '再整列をキャンセルしました。完了したページは保持されます。',
+    'pdf-realign-undo': '再整列を元に戻す',
     'pdf-realign-covered-text': 'ページ {pages} には画像の下にテキストやベクターがあります。まっすぐにした JPEG に含めますか？',
     'pdf-realign-unsupported': '再整列はページ {pages} をサポートしていません：PDF 構造が安全に置き換えられないか、画像の後に内容があります。ページは変更されていません。',
     'pdf-realign-marks': 'マークやコメントがあるページの再整列はまだ利用できません。マークとコメントを削除してから再試行してください。ページは変更されていません。',

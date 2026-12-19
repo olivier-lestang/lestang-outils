@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "已取消重新對齊。已完成的頁面會保留。",
+  "pdf-realign-undo": "復原重新對齊",
   "pdf-realign-covered-text": "頁面 {pages} 包含影像下方的文字或向量標記。是否將它們合併到校正後的 JPEG？",
   "@pdf-realign-covered-text": {
     "placeholders": {

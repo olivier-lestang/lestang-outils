@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Η ευθυγράμμιση ακυρώθηκε. Οι ολοκληρωμένες σελίδες διατηρούνται.",
+  "pdf-realign-undo": "Αναίρεση ευθυγράμμισης",
   "pdf-realign-covered-text": "Οι σελίδες {pages} περιέχουν κείμενο ή διανύσματα κάτω από την εικόνα. Να ενσωματωθούν στο ευθειασμένο JPEG;",
   "@pdf-realign-covered-text": {
     "placeholders": {

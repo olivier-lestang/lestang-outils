@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Neuausrichtung abgebrochen. Abgeschlossene Seiten bleiben erhalten.",
+  "pdf-realign-undo": "Neuausrichtung rückgängig machen",
   "pdf-realign-covered-text": "Die Seiten {pages} enthalten Text oder Vektoren unter dem Bild. In das begradigte JPEG übernehmen?",
   "@pdf-realign-covered-text": {
     "placeholders": {

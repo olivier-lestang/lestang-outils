@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Justering avbruten. Slutförda sidor behålls.",
+  "pdf-realign-undo": "Ångra justering",
   "pdf-realign-covered-text": "Sidorna {pages} innehåller text eller vektorer under bilden. Baka in dem i den rätade JPEG:en?",
   "@pdf-realign-covered-text": {
     "placeholders": {

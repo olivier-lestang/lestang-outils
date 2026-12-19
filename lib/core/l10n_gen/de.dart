@@ -923,6 +923,7 @@ const Map<String, String> l10nGenDe = {
     'pdf-realign-worker': 'Worker {worker} · Seite {page}',
     'pdf-realign-summary': '{processed} Seiten verarbeitet · {applied} Korrekturen angewendet · {failed} Fehler',
     'pdf-realign-cancelled': 'Neuausrichtung abgebrochen. Abgeschlossene Seiten bleiben erhalten.',
+    'pdf-realign-undo': 'Neuausrichtung rückgängig machen',
     'pdf-realign-covered-text': 'Die Seiten {pages} enthalten Text oder Vektoren unter dem Bild. In das begradigte JPEG übernehmen?',
     'pdf-realign-unsupported': 'Die Neuausrichtung unterstützt die Seiten {pages} nicht: unsichere PDF-Struktur oder Inhalt nach dem Bild. Keine Seite wurde geändert.',
     'pdf-realign-marks': 'Das Neuausrichten von Seiten mit Markierungen oder Kommentaren ist noch nicht verfügbar. Entfernen Sie Markierungen und Kommentare und versuchen Sie es erneut. Keine Seite wurde geändert.',

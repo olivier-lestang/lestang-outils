@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Wyrównywanie anulowane. Ukończone strony zostają zachowane.",
+  "pdf-realign-undo": "Cofnij wyrównywanie",
   "pdf-realign-covered-text": "Strony {pages} zawierają tekst lub wektory pod obrazem. Włączyć je do wyprostowanego JPEG?",
   "@pdf-realign-covered-text": {
     "placeholders": {

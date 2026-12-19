@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Justering annulleret. Færdige sider bevares.",
+  "pdf-realign-undo": "Fortryd justering",
   "pdf-realign-covered-text": "Siderne {pages} indeholder tekst eller vektorer under billedet. Indsætte dem i den rettede JPEG?",
   "@pdf-realign-covered-text": {
     "placeholders": {
