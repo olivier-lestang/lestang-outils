@@ -123,6 +123,8 @@ import 'ui/viewer/marks_overlay.dart';
 import 'model/editor_shortcuts.dart';
 import 'model/marks_store.dart';
 import 'model/pages_assemble.dart' show assemblePagesTask;
+import 'model/realign_undo.dart'
+    show RealignUndoState, cloneRealignOcrWords;
 import 'model/page_undo_stack.dart';
 import 'model/pages_store.dart';
 import 'io/export_tasks.dart';
@@ -153,7 +155,9 @@ class _EditorDoc {
            temps of one tab never leak into another */
         history = DocHistory(
             onDropTemp: (p) => unawaited(deleteEditTempFile(p))),
-        threads = CommentThreadsStore(author: author);
+        threads = CommentThreadsStore(author: author),
+        realignUndo = RealignUndoState(
+            pageIds: List<int>.generate(pageCount, (i) => i + 1));
 
   /* lot 288: the path moves when a page operation rebuilds the
      document into a temp file. Lot 326: a save that adopts its
@@ -174,6 +178,12 @@ class _EditorDoc {
 
   /// Lot 332: the unified undo history of the document.
   final DocHistory history;
+
+  /// Lot 511: stable page identities and exact pre-realign snapshots.
+  /// The set owns every temporary snapshot until this tab closes, even
+  /// when a later history step no longer references one of them.
+  RealignUndoState realignUndo;
+  final Set<String> realignSnapshotPaths = <String>{};
 
   /// Opened through a password ( lot 291 ).
   bool isProtected;
@@ -736,6 +746,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     }
   }
 
+  void _deleteRealignSnapshots(_EditorDoc d) {
+    for (final path in d.realignSnapshotPaths) {
+      unawaited(deleteEditTempFile(path));
+    }
+    d.realignSnapshotPaths.clear();
+  }
+
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
@@ -767,6 +784,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
          the kernel owns that road */
       d.lock?.release();
       d.history.dispose();
+      _deleteRealignSnapshots(d);
       if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
     }
     unawaited(_client?.dispose());
@@ -1111,6 +1129,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       unawaited(deleteDraft(draftPathOf(d.path)));
       _draftKey = null;
       d.history.dispose();
+      _deleteRealignSnapshots(d);
       unawaited(_openAnnots(fresh));
       _syncFromDoc();
       pdfViewLog('reloaded ${d.path} '
@@ -1197,6 +1216,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     /* lot 311: the temps of the closed tab walk off the disk, its
        history and the file it holds when it wears the prefix */
     d.history.dispose();
+    _deleteRealignSnapshots(d);
     if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
     /* lot 321: the closed tab takes its draft along, a save or a
        confirm close ends the story */
@@ -2782,6 +2802,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
            and stamps its tiles with the file state */
         onRangeSelect: _selectPageRange,
         onCopyPage: copyPage,
+        onUndoRealign: (pages) => unawaited(_undoRealignPages(pages)),
+        realignUndoablePages:
+            _doc?.realignUndo.undoablePages ?? const <int>[],
         thumbNamespace: _doc?.path,
         backstage: FileBackstage(
           translator: widget.translator,

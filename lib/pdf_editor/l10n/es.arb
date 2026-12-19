@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Alineación cancelada. Las páginas terminadas se conservan.",
+  "pdf-realign-undo": "Deshacer la realineación",
   "pdf-realign-covered-text": "Las páginas {pages} contienen texto o trazos bajo la imagen. ¿Integrarlos en el JPEG enderezado?",
   "@pdf-realign-covered-text": {
     "placeholders": {

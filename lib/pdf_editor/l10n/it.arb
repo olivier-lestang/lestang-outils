@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Riallineamento annullato. Le pagine completate vengono conservate.",
+  "pdf-realign-undo": "Annulla il riallineamento",
   "pdf-realign-covered-text": "Le pagine {pages} contengono testo o tratti sotto l’immagine. Incorporarli nel JPEG raddrizzato?",
   "@pdf-realign-covered-text": {
     "placeholders": {

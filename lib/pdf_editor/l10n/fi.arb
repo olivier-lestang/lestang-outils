@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Suoristus peruttu. Valmiit sivut säilytetään.",
+  "pdf-realign-undo": "Kumoa suoristus",
   "pdf-realign-covered-text": "Sivuilla {pages} on tekstiä tai vektoreita kuvan alla. Sisällytetäänkö ne suoristettuun JPEG:ään?",
   "@pdf-realign-covered-text": {
     "placeholders": {

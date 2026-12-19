@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Zarovnání zrušeno. Dokončené stránky se zachovají.",
+  "pdf-realign-undo": "Zrušit zarovnání",
   "pdf-realign-covered-text": "Stránky {pages} obsahují text nebo vektory pod obrázkem. Zahrnout je do narovnaného JPEG?",
   "@pdf-realign-covered-text": {
     "placeholders": {

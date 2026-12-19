@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "Opnieuw uitlijnen geannuleerd. Voltooide pagina's blijven behouden.",
+  "pdf-realign-undo": "Opnieuw uitlijnen ongedaan maken",
   "pdf-realign-covered-text": "Pagina’s {pages} bevatten tekst of vectoren onder de afbeelding. Opnemen in de rechtgezette JPEG?",
   "@pdf-realign-covered-text": {
     "placeholders": {

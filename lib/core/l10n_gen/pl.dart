@@ -923,6 +923,7 @@ const Map<String, String> l10nGenPl = {
     'pdf-realign-worker': 'Worker {worker} · strona {page}',
     'pdf-realign-summary': 'Przetworzone strony: {processed} · zastosowane korekty: {applied} · błędy: {failed}',
     'pdf-realign-cancelled': 'Wyrównywanie anulowane. Ukończone strony zostają zachowane.',
+    'pdf-realign-undo': 'Cofnij wyrównywanie',
     'pdf-realign-covered-text': 'Strony {pages} zawierają tekst lub wektory pod obrazem. Włączyć je do wyprostowanego JPEG?',
     'pdf-realign-unsupported': 'Ponowne wyrównanie nie obsługuje stron {pages}: niebezpieczna struktura PDF lub zawartość po obrazie. Żadna strona nie została zmieniona.',
     'pdf-realign-marks': 'Wyrównywanie stron ze znacznikami lub komentarzami nie jest jeszcze dostępne. Usuń znaczniki i komentarze, a następnie spróbuj ponownie. Żadna strona nie została zmieniona.',

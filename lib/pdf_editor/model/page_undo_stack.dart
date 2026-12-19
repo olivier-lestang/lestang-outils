@@ -30,6 +30,9 @@
 
 import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart'
     show PdfMarkModel;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
+    show PageOcrWord;
+import 'realign_undo.dart' show RealignUndoState;
 
 /// One instant of one document: the file on disk owns the bytes,
 /// the snapshot owns the light state around them. [marks] holds
@@ -45,6 +48,8 @@ class PageSnapshot {
     required this.savedMarks,
     required this.modified,
     required this.temp,
+    this.ocrWords = const {},
+    this.realignUndo = const RealignUndoState(),
   });
 
   final String path;
@@ -54,6 +59,12 @@ class PageSnapshot {
   final int savedMarks;
   final bool modified;
   final bool temp;
+
+  /// Lot 511: the selectable OCR layer and the exact realignment
+  /// snapshots ride with the light history state. The PDF bytes stay
+  /// on disk; these maps only name pages and temporary snapshot paths.
+  final Map<int, List<PageOcrWord>> ocrWords;
+  final RealignUndoState realignUndo;
 }
 
 /// The unified undo history of ONE document ( lot 332 ). The

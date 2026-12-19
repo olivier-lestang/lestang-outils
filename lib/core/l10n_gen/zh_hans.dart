@@ -923,6 +923,7 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-realign-worker': 'Worker {worker} · 第 {page} 页',
     'pdf-realign-summary': '已处理页面：{processed} · 已应用校正：{applied} · 失败：{failed}',
     'pdf-realign-cancelled': '已取消重新对齐。已完成的页面会保留。',
+    'pdf-realign-undo': '撤销重新对齐',
     'pdf-realign-covered-text': '页面 {pages} 包含图像下方的文本或矢量标记。是否将它们合并到校正后的 JPEG 中？',
     'pdf-realign-unsupported': '重新对齐不支持页面 {pages}：PDF 结构不安全，或图像后还有内容。没有页面被修改。',
     'pdf-realign-marks': '尚不支持对带标记或注释的页面进行重新对齐。请移除标记和注释后重试。未更改任何页面。',

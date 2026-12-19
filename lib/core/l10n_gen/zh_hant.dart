@@ -923,6 +923,7 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-realign-worker': 'Worker {worker} · 第 {page} 頁',
     'pdf-realign-summary': '已處理頁面：{processed} · 已套用校正：{applied} · 失敗：{failed}',
     'pdf-realign-cancelled': '已取消重新對齊。已完成的頁面會保留。',
+    'pdf-realign-undo': '復原重新對齊',
     'pdf-realign-covered-text': '頁面 {pages} 包含影像下方的文字或向量標記。是否將它們合併到校正後的 JPEG？',
     'pdf-realign-unsupported': '重新對齊不支援頁面 {pages}：PDF 結構不安全，或影像後還有內容。沒有頁面被修改。',
     'pdf-realign-marks': '尚不支援對帶標記或註解的頁面重新對齊。請移除標記和註解後重試。未變更任何頁面。',

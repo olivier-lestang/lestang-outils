@@ -439,6 +439,7 @@
     }
   },
   "pdf-realign-cancelled": "再整列をキャンセルしました。完了したページは保持されます。",
+  "pdf-realign-undo": "再整列を元に戻す",
   "pdf-realign-covered-text": "ページ {pages} には画像の下にテキストやベクターがあります。まっすぐにした JPEG に含めますか？",
   "@pdf-realign-covered-text": {
     "placeholders": {
