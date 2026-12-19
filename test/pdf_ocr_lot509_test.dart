@@ -1,5 +1,6 @@
-/* Lot 509: scripted walks prove sequential rendering, immediate parallel
-   submission, measured counters and cancellation without a native worker.
+/* Lot 509 + 510: scripted walks prove sequential rendering, immediate
+   parallel submission, measured counters and cancellation without a native
+   worker. Realign produces JPEG pixels, never OCR words or text.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
@@ -7,9 +8,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_plan.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_walk.dart';
-import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart';
 
 Future<void> _flush() async {
@@ -18,8 +19,7 @@ Future<void> _flush() async {
   }
 }
 
-OcrRealignResult _result(bool applied, String text,
-    {List<OcrWorkerWord>? words}) {
+OcrRealignResult _result(bool applied) {
   return OcrRealignResult(
     applied: applied,
     status: applied ? 1 : 0,
@@ -29,12 +29,18 @@ OcrRealignResult _result(bool applied, String text,
     inlierZones: 6,
     dispersionDeg: 0.01,
     inlierWeightRatio: 0.95,
-    words: words ??
-        [
-          OcrWorkerWord(text, 0.9, 10, 20, 30, 40,
-              lineId: 0, lineIndex: 0)
-        ],
-    text: text,
+    sourceWidth: 100,
+    sourceHeight: 200,
+    outputWidth: applied ? 101 : 100,
+    outputHeight: applied ? 201 : 200,
+    sourcePageWidthPt: 100,
+    sourcePageHeightPt: 200,
+    outputPageWidthPt: applied ? 101 : 100,
+    outputPageHeightPt: applied ? 201 : 200,
+    dpi: 72,
+    jpegBytes: applied
+        ? Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9])
+        : null,
   );
 }
 
@@ -52,19 +58,19 @@ class _Harness {
         renders[page] = gate;
         return gate.future;
       },
-      submit: (page, jpeg, onProgress) {
+      submit: (page, jpeg, widthPt, heightPt, onProgress) {
         events.add('submit:$page');
         submitted[page] = jpeg;
+        pageSizes[page] = <double>[widthPt, heightPt];
         progress[page] = onProgress;
         final gate = Completer<OcrRealignResult?>();
         answers[page] = gate;
         return gate.future;
       },
-      apply: (page, result, words) {
+      apply: (page, result) {
         events.add('apply:$page');
-        applied.add(page);
         results[page] = result;
-        placed[page] = words;
+        if (result.applied) applied.add(page);
       },
       cancelPool: () {
         cancelCalls++;
@@ -83,6 +89,7 @@ class _Harness {
   final List<String> logs = <String>[];
   final List<int> applied = <int>[];
   final Map<int, double> askedScales = <int, double>{};
+  final Map<int, List<double>> pageSizes = <int, List<double>>{};
   final Map<int, Uint8List> submitted = <int, Uint8List>{};
   final Map<int, Completer<Uint8List?>> renders =
       <int, Completer<Uint8List?>>{};
@@ -91,7 +98,6 @@ class _Harness {
   final Map<int, void Function(OcrRealignPoolProgress)> progress =
       <int, void Function(OcrRealignPoolProgress)>{};
   final Map<int, OcrRealignResult> results = <int, OcrRealignResult>{};
-  final Map<int, List<PageOcrWord>> placed = <int, List<PageOcrWord>>{};
   Completer<void>? cancelGate;
   int cancelCalls = 0;
   int publishes = 0;
@@ -99,30 +105,16 @@ class _Harness {
 }
 
 void main() {
-  test('words keep OCR reading order and scale their quads once', () {
-    final result = _result(true, 'page', words: [
-      OcrWorkerWord('later', 0.9, 20, 0, 10, 10,
-          lineId: 1, lineIndex: 0),
-      OcrWorkerWord('first', 0.95, 10, 0, 10, 10,
-          quad: const [10, 0, 20, 0, 20, 10, 10, 10],
-          lineId: 0,
-          lineIndex: 0),
-      const OcrWorkerWord('drop', 0.1, 0, 0, 5, 5),
-      const OcrWorkerWord('', 0.9, 0, 0, 5, 5,
-          lineId: 0, lineIndex: 1),
-      const OcrWorkerWord('second', 0.8, 15, 0, 5, 5,
-          lineId: 0, lineIndex: 2),
-    ]);
-
-    final words = ocrRealignWordsToPage(result, 2);
-    expect(words.map((w) => w.text), ['first', 'second', 'later']);
-    expect(words[0].quad, const [5, 0, 10, 0, 10, 5, 5, 5]);
-    expect(words[0].lineId, 0);
-    expect(words[0].lineIndex, 0);
-    expect(words[2].lineId, 1);
+  test('each page gets its own realign plan and duplicate ids are refused', () {
+    final plan = ocrRealignPlanOf(100, 200, renderScaleFactor: 0.5);
+    expect(plan.pageWidthPt, 100);
+    expect(plan.pageHeightPt, 200);
+    expect(plan.askedScale, greaterThan(0));
+    expect(() => ocrRealignPlanOf(0, 200), throwsArgumentError);
+    expect(() => _Harness([1, 1]), throwsArgumentError);
   });
 
-  test('render is sequential while OCR and application stay immediate',
+  test('render is sequential while native calls and application stay immediate',
       () async {
     final h = _Harness([1, 2, 3]);
     final running = h.walk.run();
@@ -134,6 +126,7 @@ void main() {
     await _flush();
     expect(h.events, ['render:1', 'submit:1', 'render:2']);
     expect(h.applied, isEmpty);
+    expect(h.pageSizes[1], [100, 200]);
 
     h.renders[2]!.complete(Uint8List.fromList([2]));
     await _flush();
@@ -145,15 +138,15 @@ void main() {
     expect(h.answers.keys, containsAll([1, 2, 3]));
 
     h.progress[1]!(const OcrRealignPoolProgress(
-        pageId: 1, workerId: 1, generation: 0, phase: 'ocr', fraction: 0.25));
+        pageId: 1, workerId: 1, generation: 0, phase: 'estimate', fraction: 0.25));
     h.progress[2]!(const OcrRealignPoolProgress(
-        pageId: 2, workerId: 2, generation: 0, phase: 'ocr', fraction: 0.5));
+        pageId: 2, workerId: 2, generation: 0, phase: 'transform', fraction: 0.5));
     expect(h.tracker.snapshot.fraction, closeTo(0.25, 1e-9));
     expect(h.tracker.snapshot.workers.map((w) => w.workerId), [1, 2]);
     expect(h.publishes, greaterThan(0));
 
     /* Page 2 answers first: it is applied while pages 1 and 3 still wait. */
-    h.answers[2]!.complete(_result(true, 'two'));
+    h.answers[2]!.complete(_result(true));
     await _flush();
     expect(h.applied, [2]);
     expect(h.walk.processed, 1);
@@ -161,14 +154,13 @@ void main() {
     expect(h.walk.failed, 0);
 
     /* A usable answer with applied=false is processed, not failed. */
-    h.answers[1]!.complete(_result(false, 'one'));
+    h.answers[1]!.complete(_result(false));
     await _flush();
-    expect(h.applied, [2, 1]);
+    expect(h.applied, [2]);
+    expect(h.results.containsKey(1), isTrue);
     expect(h.walk.processed, 2);
     expect(h.walk.applied, 1);
     expect(h.walk.failed, 0);
-    expect(h.placed[1]!.single.x,
-        closeTo(10 / (h.askedScales[1]! * 0.5), 1e-9));
 
     h.answers[3]!.complete(null);
     final summary = await running.timeout(const Duration(seconds: 1));
@@ -178,6 +170,31 @@ void main() {
     expect(summary.rendered, 3);
     expect(summary.cancelled, isFalse);
     expect(h.tracker.snapshot.fraction, 1);
+  });
+
+  test('at most four native calls wait before the next render', () async {
+    final h = _Harness([1, 2, 3, 4, 5]);
+    final running = h.walk.run();
+    await _flush();
+    for (var page = 1; page <= 4; page++) {
+      h.renders[page]!.complete(Uint8List.fromList([page]));
+      await _flush();
+    }
+    expect(h.answers.keys, containsAll([1, 2, 3, 4]));
+    expect(h.renders.containsKey(5), isFalse);
+
+    h.answers[1]!.complete(_result(true));
+    await _flush();
+    expect(h.renders.containsKey(5), isTrue);
+    h.renders[5]!.complete(Uint8List.fromList([5]));
+    await _flush();
+    for (final page in [2, 3, 4, 5]) {
+      h.answers[page]!.complete(_result(true));
+    }
+    final summary = await running.timeout(const Duration(seconds: 1));
+    expect(summary.processed, 5);
+    expect(summary.applied, 5);
+    expect(summary.failed, 0);
   });
 
   test('cancel ignores a render and a late answer but keeps applied pages',
@@ -196,8 +213,8 @@ void main() {
     expect(h.events, contains('render:3'));
 
     h.progress[1]!(const OcrRealignPoolProgress(
-        pageId: 1, workerId: 1, generation: 0, phase: 'ocr', fraction: 0.4));
-    h.answers[1]!.complete(_result(true, 'kept'));
+        pageId: 1, workerId: 1, generation: 0, phase: 'estimate', fraction: 0.4));
+    h.answers[1]!.complete(_result(true));
     await _flush();
     expect(h.applied, [1]);
     h.progress[2]!(const OcrRealignPoolProgress(
@@ -213,7 +230,7 @@ void main() {
 
     /* The JPEG of page 3 and the late answer of page 2 arrive after Cancel. */
     h.renders[3]!.complete(Uint8List.fromList([3]));
-    h.answers[2]!.complete(_result(true, 'late'));
+    h.answers[2]!.complete(_result(true));
     await _flush();
     expect(h.answers.containsKey(3), isFalse);
     expect(h.applied, [1]);
@@ -230,7 +247,24 @@ void main() {
     expect(summary.failed, 0);
     expect(summary.rendered, 2);
     expect(h.results.keys, [1]);
-    expect(h.placed.keys, [1]);
+  });
+
+  test('a stale document stops the pool without applying a late answer',
+      () async {
+    final h = _Harness([1]);
+    final running = h.walk.run();
+    await _flush();
+    h.renders[1]!.complete(Uint8List.fromList([1]));
+    await _flush();
+    expect(h.answers.keys, [1]);
+
+    h.current = false;
+    h.answers[1]!.complete(_result(true));
+    final summary = await running.timeout(const Duration(seconds: 1));
+    expect(summary.cancelled, isTrue);
+    expect(summary.applied, 0);
+    expect(h.applied, isEmpty);
+    expect(h.cancelCalls, 1);
   });
 
   test('cancel during the final answer wait is fully awaited', () async {
@@ -284,16 +318,17 @@ void main() {
     expect(h.tracker.snapshot.fraction, 1);
   });
 
-  test('the screen wires the command and only in-memory OCR state', () {
-    final screen =
-        File('lib/pdf_editor/screen.dart').readAsStringSync();
-    final ocr =
-        File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();
+  test('the screen wires inspection, native realign and the PDF writer', () {
+    final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
+    final ocr = File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();
     expect(screen, contains("case 'b_realign':"));
-    expect(screen, contains('final Map<int, String> ocrTexts'));
-    expect(ocr, contains('d.ocrWords[page] = words;'));
-    expect(ocr, contains('d.ocrTexts[page] = result.text;'));
-    expect(ocr, contains('cancelPool: ocr.cancelRealign'));
-    expect(ocr, contains('onProgress: onProgress'));
+    expect(screen, contains('replacePdfPagesWithJpegTask'));
+    expect(ocr, contains('inspectPdfRealignPagesTask'));
+    expect(ocr, contains('ocr.realign('));
+    expect(ocr, contains('pageWidthPt: widthPt'));
+    expect(ocr, contains('replacePdfPagesWithJpegTask'));
+    expect(ocr, contains('pdf-realign-marks'));
+    expect(ocr, contains('d.marks.count'));
+    expect(ocr, isNot(contains('d.ocrTexts')));
   });
 }

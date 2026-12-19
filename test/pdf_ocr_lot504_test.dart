@@ -7,7 +7,7 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_pool.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart';
 
-OcrRealignResult _result(String text) => OcrRealignResult(
+OcrRealignResult _result() => OcrRealignResult(
       applied: true,
       status: 0,
       angleDeg: 1,
@@ -16,8 +16,16 @@ OcrRealignResult _result(String text) => OcrRealignResult(
       inlierZones: 6,
       dispersionDeg: 0,
       inlierWeightRatio: 1,
-      words: const [],
-      text: text,
+      sourceWidth: 100,
+      sourceHeight: 200,
+      outputWidth: 100,
+      outputHeight: 200,
+      sourcePageWidthPt: 100,
+      sourcePageHeightPt: 200,
+      outputPageWidthPt: 100,
+      outputPageHeightPt: 200,
+      dpi: 72,
+      jpegBytes: Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]),
     );
 
 class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
@@ -61,7 +69,9 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
 
   @override
   Future<OcrRealignResult?> realign(Uint8List jpeg,
-      {void Function(OcrRealignProgress progress)? onProgress}) async {
+      {required double pageWidthPt,
+      required double pageHeightPt,
+      void Function(OcrRealignProgress progress)? onProgress}) async {
     realignCalls++;
     onProgress?.call(OcrRealignProgress(id, 'ocr', 0.45));
     if (crash) {
@@ -71,7 +81,7 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
     }
     final pending = gate;
     if (pending != null) return pending.future;
-    return _result('ok-$id');
+    return _result();
   }
 
   @override
@@ -125,9 +135,9 @@ void main() {
     });
     final pool = script.build();
     final calls = [
-      pool.realign(1, bytes),
-      pool.realign(2, bytes),
-      pool.realign(3, bytes),
+      pool.realign(1, bytes, pageWidthPt: 100, pageHeightPt: 200),
+      pool.realign(2, bytes, pageWidthPt: 100, pageHeightPt: 200),
+      pool.realign(3, bytes, pageWidthPt: 100, pageHeightPt: 200),
     ];
     await _flush();
     expect(script.workers.length, 2);
@@ -149,13 +159,13 @@ void main() {
       worker.completeGateOnCancel = false;
     });
     final pool = script.build();
-    final call = pool.realign(7, bytes);
+    final call = pool.realign(7, bytes, pageWidthPt: 100, pageHeightPt: 200);
     await _flush();
     final worker = script.workers.single;
     expect(worker.realignCalls, 1);
 
     await pool.cancelRealign();
-    worker.gate!.complete(_result('late'));
+    worker.gate!.complete(_result());
     expect(await call.timeout(const Duration(seconds: 1)), isNull);
     expect(worker.realignCalls, 1);
     expect(script.workers.length, 1);
@@ -195,20 +205,20 @@ void main() {
       spawns++;
       return spawnGate.future;
     }, ceiling: 1, memoryPressed: () => false);
-    final first = pool.realign(1, bytes);
+    final first = pool.realign(1, bytes, pageWidthPt: 100, pageHeightPt: 200);
     await _flush();
     expect(spawns, 1);
 
     await pool.cancelRealign();
     expect(await first.timeout(const Duration(seconds: 1)), isNull);
-    final second = pool.realign(2, bytes);
+    final second = pool.realign(2, bytes, pageWidthPt: 100, pageHeightPt: 200);
     await _flush();
     expect(worker.realignCalls, 0);
 
     spawnGate.complete(worker);
     final result = await second.timeout(const Duration(seconds: 1));
     expect(result, isNotNull);
-    expect(result!.text, 'ok-1');
+    expect(result!.applied, isTrue);
     expect(spawns, 1);
     expect(worker.realignCalls, 1);
     await pool.dispose();
@@ -222,7 +232,8 @@ void main() {
     });
     final pool = script.build();
     for (var page = 1; page <= 4; page++) {
-      final call = pool.realign(page, bytes);
+      final call = pool.realign(page, bytes,
+          pageWidthPt: 100, pageHeightPt: 200);
       await _flush();
       await pool.cancelRealign();
       expect(await call.timeout(const Duration(seconds: 1)), isNull);
@@ -230,10 +241,10 @@ void main() {
     expect(script.workers.length, 4);
 
     /* The pool is still alive: this immediate page needs one fresh worker. */
-    final last = pool.realign(99, bytes);
+    final last = pool.realign(99, bytes, pageWidthPt: 100, pageHeightPt: 200);
     final result = await last.timeout(const Duration(seconds: 1));
     expect(result, isNotNull);
-    expect(result!.text, 'ok-5');
+    expect(result!.applied, isTrue);
     await pool.dispose();
   });
 
@@ -243,9 +254,9 @@ void main() {
     });
     final pool = script.build();
     final events = <OcrRealignPoolProgress>[];
-    final result = await pool.realign(42, bytes, onProgress: events.add);
+    final result = await pool.realign(42, bytes, pageWidthPt: 100, pageHeightPt: 200, onProgress: events.add);
     expect(result, isNotNull);
-    expect(result!.text, 'ok-2');
+    expect(result!.applied, isTrue);
     expect(script.workers.length, 2);
     expect(events, isNotEmpty);
     expect(events.every((e) => e.pageId == 42), isTrue);

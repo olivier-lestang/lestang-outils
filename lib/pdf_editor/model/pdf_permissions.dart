@@ -141,6 +141,8 @@ const List<String> kAnnotateCommands = [
 const List<String> kModifyCommands = [
   'b_compress',
   'b_ocr',
+  /* lot 510: realign rewrites the page pixels in a temporary working PDF. */
+  'b_realign',
   'b_cut',
   'b_paste',
   /* lot 473: the page furniture, the crop, the images inserted into
@@ -224,9 +226,6 @@ const List<String> kFreeRibbonCommands = [
   'b_replace',
   'b_guideLines',
   'b_ocrLangs',
-  /* lot 508: realign only reads the page and builds an in-memory OCR
-     text layer; the original bytes, image and marks stay unchanged */
-  'b_realign',
   'b_setDefault',
   /* the history of the editor: an undo replays the state of the
      marks, it asks nothing of the file, and a save that would change

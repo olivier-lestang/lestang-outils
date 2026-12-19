@@ -25,15 +25,13 @@ import 'package:lestang_outils/core/memory.dart'
     show processRssBytes, systemMemory;
 
 import 'ocr_assets.dart';
-import 'ocr_deskew_geometry.dart' show ocrRestoreDeskewedWords;
 import 'ocr_deskew_native.dart'
     show DeskewPageCache, nativeDeskew;
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
-import 'ocr_text.dart' show ocrAssignLineIds, ocrPageText;
 import 'ocr_native.dart' show nativeRecognizeWords, setNativeDetCap;
 import 'ocr_onnx.dart';
-import 'ocr_raster.dart' show kOcrRasterMaxSide;
+import 'ocr_realign_plan.dart';
 import 'ocr_rec_trace.dart'
     show setOcrRecTraceEnabled, setOcrRecTraceHashEnabled;
 import 'ocr_worker_protocol.dart';
@@ -207,9 +205,14 @@ Future<void> runOcrWorker(List<String> args) async {
     return {'ok': true, 'classes': dict.length + 1};
   }
 
-  Future<Map<String, dynamic>> realignPage(int id) async {
-    final boot = await buildEngine();
-    if (boot['ok'] != true) return boot;
+  Future<Map<String, dynamic>> realignPage(
+      int id, Map<String, dynamic> r) async {
+    final pageWidthPt = r['pageWidthPt'];
+    final pageHeightPt = r['pageHeightPt'];
+    if (pageWidthPt is! num || pageHeightPt is! num ||
+        !(pageWidthPt > 0) || !(pageHeightPt > 0)) {
+      return {'ok': false, 'error': 'bad realign page size'};
+    }
     final sidecar =
         File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
     Uint8List? jpeg;
@@ -217,12 +220,14 @@ Future<void> runOcrWorker(List<String> args) async {
       jpeg = sidecar.readAsBytesSync();
       sidecar.deleteSync();
     } catch (_) {
-      /* a request without its image answers its error */
+      /* a request without its raster answers its error */
     }
-    if (jpeg == null) return {'ok': false, 'error': 'no image'};
+    final bytes = jpeg;
+    if (bytes == null) return {'ok': false, 'error': 'no image'};
 
     final watch = Stopwatch()..start();
     DeskewPageCache? cache;
+    var completed = false;
     void progress(String phase, double fraction) {
       final map = <String, dynamic>{
         'id': id,
@@ -243,11 +248,22 @@ Future<void> runOcrWorker(List<String> args) async {
     }
 
     try {
-      final page = decodeJpg(jpeg);
+      /* Realign is a pixel road only. It never calls buildEngine and never
+         loads the detection or recognition models of ordinary OCR. */
+      final page = decodeJpg(bytes);
       if (page == null) return {'ok': false, 'error': 'no image'};
       progress('decode', 0.05);
       mark('decode ${page.width}x${page.height}');
 
+      final widthPt = pageWidthPt.toDouble();
+      final heightPt = pageHeightPt.toDouble();
+      final dpiW = page.width * 72.0 / widthPt;
+      final dpiH = page.height * 72.0 / heightPt;
+      if (!(dpiW > 0) || !(dpiH > 0) ||
+          (dpiW - dpiH).abs() > dpiW * 0.02) {
+        return {'ok': false, 'error': 'realign page aspect ratio'};
+      }
+      final dpi = (dpiW + dpiH) / 2.0;
       final rgb = ocrImageRgb(page);
       final native = nativeDeskew();
       if (native == null) {
@@ -258,8 +274,7 @@ Future<void> runOcrWorker(List<String> args) async {
           'max=${options.maxAngleDeg} coarse=${options.coarseStepDeg} '
           'fine=${options.fineStepDeg} margin=${options.marginFraction} '
           'analysisMaxSide=${options.analysisMaxSide}');
-      final estimate =
-          native.estimate(rgb, page.width, page.height, options);
+      final estimate = native.estimate(rgb, page.width, page.height, options);
       progress('estimate', 0.25);
       mark('estimate status=${estimate.status} '
           'angle=${estimate.angleDeg} correction=${estimate.correctionDeg} '
@@ -274,59 +289,70 @@ Future<void> runOcrWorker(List<String> args) async {
       }
 
       final applied = estimate.canApply;
-      var recognitionRgb = rgb;
-      var recognitionWidth = page.width;
-      var recognitionHeight = page.height;
+      var outputWidth = page.width;
+      var outputHeight = page.height;
+      var outputPageWidthPt = widthPt;
+      var outputPageHeightPt = heightPt;
+      var outputName = '';
       if (applied) {
-        final created = native.createCache(
-            rgb, page.width, page.height, estimate.correctionDeg);
-        cache = created;
-        if (created.width > kOcrRasterMaxSide ||
-            created.height > kOcrRasterMaxSide) {
-          throw StateError('the expanded deskew cache exceeds '
-              '$kOcrRasterMaxSide pixels: ${created.width}x${created.height}');
+        progress('prepare', 0.40);
+        final expected =
+            deskewExpandedDimensions(page.width, page.height,
+                estimate.correctionDeg);
+        if (expected[0] > kRealignMaxSide ||
+            expected[1] > kRealignMaxSide ||
+            expected[0] * expected[1] * 3 > kRealignMaxCacheBytes) {
+          throw StateError('realign cache budget');
         }
-        recognitionRgb = created.rgb;
-        recognitionWidth = created.width;
-        recognitionHeight = created.height;
-      }
-      progress('prepare', 0.40);
-      final cacheLabel = cache == null
-          ? 'original'
-          : '${recognitionWidth}x$recognitionHeight';
-      mark('prepare applied=$applied cache=$cacheLabel');
+        final created = native.createCache(
+            rgb, page.width, page.height, estimate.correctionDeg,
+            maxCacheMb: kRealignMaxCacheBytes ~/ (1024 * 1024));
+        cache = created;
+        if (created.width != expected[0] ||
+            created.height != expected[1]) {
+          throw StateError('dimension mismatch: native answered '
+              '${created.width}x${created.height}, expected '
+              '${expected[0]}x${expected[1]}');
+        }
+        outputWidth = created.width;
+        outputHeight = created.height;
+        /* The native resampling keeps the pixels-per-point scale. The canvas
+           grows with the rotated page, so the physical page grows too and the
+           effective DPI stays the planned value. */
+        outputPageWidthPt = outputWidth * 72.0 / dpi;
+        outputPageHeightPt = outputHeight * 72.0 / dpi;
+        final metricsError = validateOcrRealignMetrics(
+          sourceWidth: page.width,
+          sourceHeight: page.height,
+          outputWidth: outputWidth,
+          outputHeight: outputHeight,
+          sourcePageWidthPt: widthPt,
+          sourcePageHeightPt: heightPt,
+          outputPageWidthPt: outputPageWidthPt,
+          outputPageHeightPt: outputPageHeightPt,
+          dpi: dpi,
+        );
+        if (metricsError.isNotEmpty) {
+          throw StateError(metricsError);
+        }
+        mark('prepare applied=true cache=${outputWidth}x$outputHeight');
 
-      progress('ocr', 0.45);
-      final recognized = await engine!.recognizeRgb(
-          recognitionRgb, recognitionWidth, recognitionHeight);
-      progress('ocr', 0.85);
-      mark('ocr words=${recognized.words.length}');
-
-      var words = <OcrWorkerWord>[
-        for (final w in recognized.words)
-          OcrWorkerWord(w.text, w.score, w.box.x, w.box.y, w.box.w, w.box.h),
-      ];
-      words = ocrAssignLineIds(words);
-      /* Text and reading order are frozen in OCR space. Only geometry changes
-         below; recomputing bands on the inclined original would merge lines. */
-      final text = ocrPageText(words);
-      if (applied) {
-        final nativeWords = [
-          for (final w in words)
-            (
-              text: w.text,
-              score: w.score,
-              x: w.x,
-              y: w.y,
-              w: w.w,
-              h: w.h,
-            ),
-        ];
-        final quads = native.transformWords(nativeWords, cache!.toOriginal);
-        words = ocrRestoreDeskewedWords(words, quads);
+        progress('jpeg', 0.65);
+        final outputJpeg = ocrRgbToJpeg(created.rgb, outputWidth, outputHeight,
+            quality: kRealignJpegQuality);
+        if (outputJpeg == null || outputJpeg.length < 4 ||
+            outputJpeg[0] != 0xff || outputJpeg[1] != 0xd8) {
+          throw StateError('jpeg encoding failed');
+        }
+        outputName = ocrRealignOutputName(token, id);
+        File('${outDir.path}/$outputName')
+            .writeAsBytesSync(outputJpeg, flush: true);
+        progress('jpeg', 0.95);
+        mark('jpeg bytes=${outputJpeg.length}');
+      } else {
+        progress('prepare', 0.95);
+        mark('prepare applied=false cache=original');
       }
-      progress('transform', 0.95);
-      mark('transform words=${words.length} textChars=${text.length}');
 
       final result = OcrRealignResult(
         applied: applied,
@@ -337,8 +363,15 @@ Future<void> runOcrWorker(List<String> args) async {
         inlierZones: estimate.inlierZones,
         dispersionDeg: estimate.dispersionDeg,
         inlierWeightRatio: estimate.inlierWeightRatio,
-        words: words,
-        text: text,
+        sourceWidth: page.width,
+        sourceHeight: page.height,
+        outputWidth: outputWidth,
+        outputHeight: outputHeight,
+        sourcePageWidthPt: widthPt,
+        sourcePageHeightPt: heightPt,
+        outputPageWidthPt: outputPageWidthPt,
+        outputPageHeightPt: outputPageHeightPt,
+        dpi: dpi,
         zones: [
           for (final z in estimate.zones)
             OcrDeskewZone(
@@ -352,13 +385,24 @@ Future<void> runOcrWorker(List<String> args) async {
             ),
         ],
       );
-      return {'ok': true, 'realign': result.toMap()};
+      completed = true;
+      return {
+        'ok': true,
+        'realign': result.toMap(),
+        if (outputName.isNotEmpty) 'bin': outputName,
+      };
     } catch (e) {
       wlog('realign id=$id failed elapsedMs=${watch.elapsedMilliseconds}: $e');
       logMemory('realign-failed');
       return {'ok': false, 'error': 'realign: $e'};
     } finally {
       cache?.dispose();
+      if (!completed) {
+        try {
+          final stale = File('${outDir.path}/${ocrRealignOutputName(token, id)}');
+          if (stale.existsSync()) stale.deleteSync();
+        } catch (_) {}
+      }
       wlog('realign id=$id cache released '
           'elapsedMs=${watch.elapsedMilliseconds}');
       logMemory('realign-cache-released');
@@ -381,7 +425,8 @@ Future<void> runOcrWorker(List<String> args) async {
       if (r['deskewV'] != deskewProtocolVersion) {
         return {'ok': false, 'error': 'deskew protocol version'};
       }
-      return realignPage(id);
+      /* No buildEngine here: realign measures and resamples pixels only. */
+      return realignPage(id, r);
     }
     if (cmd == 'recognize') {
       final boot = await buildEngine();

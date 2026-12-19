@@ -8,7 +8,7 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data' show Uint8List;
 
-import 'package:image/image.dart' show Image;
+import 'package:image/image.dart' as img;
 
 import 'ocr_native.dart';
 import 'ocr_rec_trace.dart' show traceOcrStage;
@@ -61,7 +61,7 @@ class OcrPageResult {
 
 /// Converts one decoded image to packed RGB once. The ordinary recognize path
 /// and the deskew worker share this exact conversion and its trace markers.
-Uint8List ocrImageRgb(Image page) {
+Uint8List ocrImageRgb(img.Image page) {
   final w = page.width;
   final h = page.height;
   traceOcrStage('rgb', 'begin', w, h, 0);
@@ -77,6 +77,25 @@ Uint8List ocrImageRgb(Image page) {
   }
   traceOcrStage('rgb', 'end', w, h, 0);
   return rgb;
+}
+
+/// Encodes one packed RGB page as JPEG. The final PDF receives this compressed
+/// stream with /DCTDecode, never the raw RGB bytes of the native cache.
+Uint8List? ocrRgbToJpeg(Uint8List rgb, int width, int height,
+    {int quality = 90}) {
+  if (width <= 0 || height <= 0 || quality < 1 || quality > 100 ||
+      rgb.length != width * height * 3) {
+    return null;
+  }
+  final image = img.Image.fromBytes(
+    width: width,
+    height: height,
+    bytes: rgb.buffer,
+    bytesOffset: rgb.offsetInBytes,
+    numChannels: 3,
+    order: img.ChannelOrder.rgb,
+  );
+  return img.encodeJpg(image, quality: quality);
 }
 
 /// The OCR of one page: the pixels and the yml walk the native
@@ -97,7 +116,7 @@ class OcrEngine {
   /// Recognizes the text of one page image. Throws when the
   /// native core never resolved: the worker refuses its build
   /// first, a silent empty page never walks.
-  Future<OcrPageResult> recognize(Image page) =>
+  Future<OcrPageResult> recognize(img.Image page) =>
       recognizeRgb(ocrImageRgb(page), page.width, page.height);
 
   /// Recognizes packed RGB directly. For realign this is the single resampled

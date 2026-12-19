@@ -1,16 +1,16 @@
-/* Lot 509: the measured walk of non-destructive page realign. Rendering stays
-   sequential, every JPEG is submitted as soon as it answers, and OCR calls run
-   in parallel. Cancellation stops new submissions, ignores an in-flight render
-   and preserves pages already applied. Pure Dart, with scripted tests.
+/* Lot 510: the measured walk of pixel realign. Rendering stays sequential,
+   every JPEG is submitted as soon as it answers, and at most four confined
+   native deskew calls run at once. The screen owns document identity and the
+   run number through [isCurrent]; this class owns submission and cancellation
+   ordering. No OCR words are produced or reprojected here.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:async';
 import 'dart:typed_data' show Uint8List;
 
-import 'ocr_raster.dart' show ocrRealignRasterScale;
+import 'ocr_realign_plan.dart'
+    show kRealignMaxNativeCalls, ocrRealignPlanOf;
 import 'ocr_realign_progress.dart';
-import 'ocr_text.dart'
-    show PageOcrWord, ocrKeepConfident, ocrReadingOrder, ocrWordToPage;
 import 'ocr_worker_protocol.dart' show OcrRealignResult;
 
 typedef OcrRealignRenderPage = Future<Uint8List?> Function(
@@ -19,24 +19,12 @@ typedef OcrRealignRenderPage = Future<Uint8List?> Function(
 typedef OcrRealignSubmitPage = Future<OcrRealignResult?> Function(
     int pageId,
     Uint8List jpeg,
+    double pageWidthPt,
+    double pageHeightPt,
     void Function(OcrRealignPoolProgress progress) onProgress);
 
 typedef OcrRealignApplyPage = void Function(
-    int pageId, OcrRealignResult result, List<PageOcrWord> words);
-
-/// Filters and orders words in OCR space, then maps their existing geometry to
-/// the original page. Line bands are never recomputed after reprojection.
-List<PageOcrWord> ocrRealignWordsToPage(
-    OcrRealignResult result, double pxPerPt) {
-  final kept = ocrKeepConfident(result.words);
-  final ordered = ocrReadingOrder(kept);
-  final placed = <PageOcrWord>[];
-  for (final word in ordered) {
-    final pageWord = ocrWordToPage(word, pxPerPt);
-    if (pageWord.text.isNotEmpty) placed.add(pageWord);
-  }
-  return placed;
-}
+    int pageId, OcrRealignResult result);
 
 /// The honest counters of one completed walk. Cancelled pages that never
 /// answered are absent from processed and failed.
@@ -56,8 +44,9 @@ class OcrRealignWalkSummary {
   final bool cancelled;
 }
 
-/// One realign walk. The screen owns document identity and the run number
-/// through [isCurrent]; this class owns submission and cancellation ordering.
+/// One realign walk. Completed answers are applied immediately; cancellation
+/// stops new submissions and ignores late answers, while pages already applied
+/// stay in the replacement list of the screen.
 class OcrRealignWalk {
   OcrRealignWalk({
     required List<int> pages,
@@ -104,26 +93,44 @@ class OcrRealignWalk {
   int get rendered => _rendered;
   bool get cancelled => _cancelRequested;
 
-  bool get _active =>
-      !_finished && !_cancelRequested && isCurrent();
+  bool get _active {
+    if (!_finished && !_cancelRequested && !isCurrent()) {
+      _requestCancel();
+    }
+    return !_finished && !_cancelRequested;
+  }
 
-  /// Stops new work at once. The run awaits both the pool cancellation and all
-  /// outstanding calls, including when Cancel arrives during the final wait.
-  void cancel() {
+  void _requestCancel() {
     if (_finished || _cancelRequested) return;
     _cancelRequested = true;
     for (final worker in tracker.snapshot.workers) {
       tracker.abandonPage(worker.pageId, worker.workerId);
     }
-    publish();
+    try {
+      publish();
+    } catch (_) {
+      /* A progress sink must not leave the native pool running. */
+    }
     _cancelFuture = _cancelSafely();
   }
+
+  void _log(String message) {
+    try {
+      log(message);
+    } catch (_) {
+      /* Diagnostics are never allowed to change the walk outcome. */
+    }
+  }
+
+  /// Stops new work at once. The run awaits both the pool cancellation and all
+  /// outstanding calls, including when Cancel arrives during the final wait.
+  void cancel() => _requestCancel();
 
   Future<void> _cancelSafely() async {
     try {
       await cancelPool();
     } catch (error) {
-      log('v2 realign cancel failed: $error');
+      _log('v2 realign cancel failed: $error');
     }
   }
 
@@ -135,34 +142,32 @@ class OcrRealignWalk {
   void _failBeforeSubmit(int pageId, String message) {
     if (!_active) return;
     _failed++;
-    log('v2 realign page $pageId: $message');
+    _log('v2 realign page $pageId: $message');
     tracker.completePage(pageId, _pageWorkers[pageId] ?? -1);
     publish();
   }
 
-  Future<void> _consume(int pageId, Future<OcrRealignResult?> answer,
-      double pxPerPt) async {
+  Future<void> _consume(int pageId, Future<OcrRealignResult?> answer) async {
     try {
       final result = await answer;
       if (!_active) return;
       if (result == null) {
         _failed++;
-        log('v2 realign page $pageId: no answer');
+        _log('v2 realign page $pageId: no answer');
       } else {
-        final words = ocrRealignWordsToPage(result, pxPerPt);
-        apply(pageId, result, words);
+        apply(pageId, result);
         if (result.applied) _applied++;
-        log('v2 realign page $pageId: status ${result.status}, '
+        _log('v2 realign page $pageId: status ${result.status}, '
             'applied ${result.applied}, angle '
             '${result.angleDeg.toStringAsFixed(3)}, correction '
             '${result.correctionDeg.toStringAsFixed(3)}, '
             'zones ${result.inlierZones}/${result.validZones}, '
-            'words ${result.words.length}, placed ${words.length}');
+            'jpeg ${result.jpegBytes?.length ?? 0}');
       }
     } catch (error) {
       if (!_active) return;
       _failed++;
-      log('v2 realign page $pageId failed: $error');
+      _log('v2 realign page $pageId failed: $error');
     } finally {
       if (_active) {
         tracker.completePage(pageId, _pageWorkers[pageId] ?? -1);
@@ -182,12 +187,11 @@ class OcrRealignWalk {
         if (size.length < 2) {
           throw ArgumentError('page $pageId has no size');
         }
-        final asked = ocrRealignRasterScale(size[0], size[1],
+        final plan = ocrRealignPlanOf(size[0], size[1],
             renderScaleFactor: renderScaleFactor);
-        final pxPerPt = asked * renderScaleFactor;
         late final Uint8List? jpeg;
         try {
-          jpeg = await render(pageId, asked);
+          jpeg = await render(pageId, plan.askedScale);
         } catch (error) {
           _failBeforeSubmit(pageId, 'render failed: $error');
           continue;
@@ -201,22 +205,40 @@ class OcrRealignWalk {
         }
         _rendered++;
         try {
-          final answer = submit(pageId, bytes, (progress) {
+          final answer = submit(pageId, bytes, plan.pageWidthPt,
+              plan.pageHeightPt, (progress) {
             if (!_active || progress.pageId != pageId) return;
             _pageWorkers[pageId] = progress.workerId;
             tracker.update(progress);
             publish();
           });
-          /* Do not await here: the next render starts while OCR runs. */
-          pending.add(_consume(pageId, answer, pxPerPt));
+          /* Do not await here: the next render starts while deskew runs. */
+          pending.add(_consume(pageId, answer));
         } catch (error) {
           _failBeforeSubmit(pageId, 'submission failed: $error');
+        }
+        /* Four native calls maximum. Waiting for the oldest answer keeps the
+           other calls in flight and bounds the memory of the worker pool. */
+        if (pending.length >= kRealignMaxNativeCalls) {
+          final oldest = pending.removeAt(0);
+          await oldest;
         }
       }
       await _waitForCancel();
       await Future.wait(pending);
       /* Cancel may have arrived while the outstanding calls were awaited. */
       await _waitForCancel();
+    } catch (error) {
+      /* An exception before the final wait must not leave native calls or
+         late answers alive after the screen has abandoned this run. */
+      _requestCancel();
+      await _waitForCancel();
+      try {
+        await Future.wait(pending);
+      } catch (_) {
+        /* Preserve the exception that triggered this cleanup. */
+      }
+      rethrow;
     } finally {
       _finished = true;
     }

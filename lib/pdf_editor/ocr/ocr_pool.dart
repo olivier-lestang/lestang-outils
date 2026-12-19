@@ -166,7 +166,9 @@ class OcrWorkerPool {
   /// successful answer is linearized as completed before a later cancellation;
   /// cancelled active and queued calls never retry.
   Future<OcrRealignResult?> realign(int pageId, Uint8List jpeg,
-      {void Function(OcrRealignPoolProgress progress)? onProgress}) async {
+      {required double pageWidthPt,
+      required double pageHeightPt,
+      void Function(OcrRealignPoolProgress progress)? onProgress}) async {
     if (_dead) return null;
     for (final other in _realignCalls) {
       if (other.generation == _realignGeneration &&
@@ -196,7 +198,10 @@ class OcrWorkerPool {
         call.workerId = _workerIds[worker] ?? -1;
         OcrRealignResult? result;
         try {
-          result = await deskew.realign(jpeg, onProgress: (progress) {
+          result = await deskew.realign(jpeg,
+              pageWidthPt: pageWidthPt,
+              pageHeightPt: pageHeightPt,
+              onProgress: (progress) {
             if (!_isCurrent(call) ||
                 call.worker != worker ||
                 call.completed != null) {

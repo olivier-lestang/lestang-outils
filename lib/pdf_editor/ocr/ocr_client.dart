@@ -202,6 +202,13 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
         final name = f.path.split(RegExp(r'[\\/]')).last;
         final isResponse = name.startsWith(responsePrefix);
         final isProgress = name.startsWith(progressPrefix);
+        final isRealignPayload = name.startsWith('realign-$token-') &&
+            name.endsWith('.jpg');
+        if (isRealignPayload && !isResponse && !isProgress) {
+          /* The worker flushes the JPEG before the JSON response. Never
+             delete it as an unknown file: the response names it below. */
+          continue;
+        }
         if (!isResponse && !isProgress) {
           f.deleteSync();
           continue;
@@ -225,6 +232,40 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
         }
         final id = r['id'];
         if (id is int) {
+          if (r['ok'] != true) {
+            try {
+              final stale = File('${out.path}/${ocrRealignOutputName(token, id)}');
+              if (stale.existsSync()) stale.deleteSync();
+            } catch (_) {}
+          }
+          /* The v2 realign answer names its JPEG sidecar only after the bytes
+             are flushed. Read that exact session file before completing the
+             JSON waiter; a half-written JSON never deletes the sidecar. */
+          final bin = r['bin'];
+          if (r['ok'] == true && bin is String &&
+              r['realign'] is Map<String, dynamic>) {
+            final expected = ocrRealignOutputName(token, id);
+            if (bin != expected) {
+              r['ok'] = false;
+              r['error'] = 'unexpected realign payload';
+            } else {
+              try {
+                final payload = File('${out.path}/$expected');
+                final raw = payload.readAsBytesSync();
+                payload.deleteSync();
+                final realign = r['realign'];
+                if (realign is Map<String, dynamic>) {
+                  realign['jpegBytes'] = raw;
+                } else {
+                  r['ok'] = false;
+                  r['error'] = 'missing realign result';
+                }
+              } catch (e) {
+                r['ok'] = false;
+                r['error'] = 'realign payload: $e';
+              }
+            }
+          }
           _progress.remove(id);
           final c = _pending.remove(id);
           c?.complete(r);
@@ -437,7 +478,9 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
 
   @override
   Future<OcrRealignResult?> realign(Uint8List jpeg,
-      {void Function(OcrRealignProgress progress)? onProgress}) async {
+      {required double pageWidthPt,
+      required double pageHeightPt,
+      void Function(OcrRealignProgress progress)? onProgress}) async {
     _lastRealignError = null;
     if (_dead) {
       _lastRealignError = 'worker died';
@@ -447,7 +490,7 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
     final sidecar = File('$workDir/in/${ocrRequestPayloadName(token, id)}');
     final c = Completer<Map<String, dynamic>>();
     try {
-      final r = ocrRealignCmd();
+      final r = ocrRealignCmd(pageWidthPt, pageHeightPt);
       r['id'] = id;
       r['token'] = token;
       r['v'] = channelProtocolVersion;
@@ -482,7 +525,8 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
       }
       designDebugLog('ocr worker: realign id=$id applied=${result.applied} '
           'status=${result.status} angle=${result.angleDeg} '
-          'correction=${result.correctionDeg} words=${result.words.length}');
+          'correction=${result.correctionDeg} '
+          'jpeg=${result.jpegBytes?.length ?? 0}');
       return result;
     } on TimeoutException {
       _lastRealignError = 'realign timeout';

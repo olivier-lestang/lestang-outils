@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart';
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_plan.dart';
 
 void main() {
   test('an ordinary A4 keeps its historical raster scale', () {
@@ -23,7 +24,7 @@ void main() {
     const angle = 5.0 * math.pi / 180.0;
     final expandedLong = side * (math.cos(angle) + math.sin(angle));
     expect(asked, lessThan(ordinary));
-    expect(asked * expandedLong, closeTo(kOcrRasterMaxSide, 1e-6));
+    expect(asked * expandedLong, closeTo(kRealignMaxSide, 1e-6));
   });
 
   test('the render profile multiplier stays outside the asked scale', () {
@@ -34,7 +35,7 @@ void main() {
     const angle = 5.0 * math.pi / 180.0;
     final expandedLong = side * (math.cos(angle) + math.sin(angle));
     expect(asked * factor * expandedLong,
-        closeTo(kOcrRasterMaxSide, 1e-6));
+        closeTo(kRealignMaxSide, 1e-6));
   });
 
   test('invalid optional inputs leave the ordinary policy untouched', () {
@@ -47,15 +48,18 @@ void main() {
     expect(ocrRealignRasterScale(0, height), kOcrRasterDpi / 72.0);
   });
 
-  test('the worker refuses an expanded cache outside the same budget', () {
+  test('the worker keeps the expanded cache inside the pixel budget', () {
     final source = File('lib/pdf_editor/ocr/ocr_worker_main.dart')
         .readAsStringSync();
-    expect(source, contains("import 'ocr_raster.dart' show kOcrRasterMaxSide;"));
-    expect(source, contains('if (created.width > kOcrRasterMaxSide ||'));
-    expect(source, contains('created.height > kOcrRasterMaxSide) {'));
-    expect(source, contains('cache = created;'));
-    expect(source.indexOf('cache = created;'),
-        lessThan(source.indexOf('if (created.width > kOcrRasterMaxSide ||')));
+    expect(source, contains("import 'ocr_realign_plan.dart';"));
+    expect(source, contains('expected[0] > kRealignMaxSide'));
+    expect(source, contains('expected[1] > kRealignMaxSide'));
+    expect(source, contains('expected[0] * expected[1] * 3 > kRealignMaxCacheBytes'));
+    expect(source, contains('native.estimate('));
+    expect(source, contains('native.createCache('));
+    expect(source, contains('created.width != expected[0]'));
+    expect(source, contains('created.height != expected[1]'));
     expect(source, contains('cache?.dispose();'));
+    expect(source, contains('No buildEngine here: realign measures and resamples pixels only.'));
   });
 }

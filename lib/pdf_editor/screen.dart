@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart'
@@ -72,7 +73,8 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show PageOcrWord, ocrEndKey, ocrKeepConfident, ocrPagesToWalk,
     ocrPageText, ocrWalkEnd, ocrWordToPage;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
-    show readDocMdp, readPageOrigins, readPageRotations, readSignaturesRaw,
+    show inspectPdfRealignPagesTask, readDocMdp, readPageOrigins,
+        readPageRotations, readSignaturesRaw, replacePdfPagesWithJpegTask,
         saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
 
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart'
@@ -232,9 +234,6 @@ class _EditorDoc {
   final Map<int, List<PageOcrWord>> ocrWords =
       <int, List<PageOcrWord>>{};
 
-  /// Lot 509: the page text returned by realign stays in memory, separately
-  /// from the selectable words. Neither map changes the original PDF bytes.
-  final Map<int, String> ocrTexts = <int, String>{};
 }
 
 /* Lot 311: the temp files of the page walks answer by their
@@ -748,6 +747,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     _draftTimer?.cancel();
     _readOnlyProbe?.cancel();
     _strandedProbe?.cancel();
+    /* Invalidate the walk before releasing locks or deleting any temporary
+       file that a render or a confined worker may still be using. */
+    _realignRun++;
+    _realignCancel?.call();
+    _realignCancel = null;
+    _realignProgress?.dispose();
+    _realignProgress = null;
     /* lot 321: the drafts stay on the disk here: the walk of a
        crash needs them at the next start, a clean leave deletes
        them with its save or its close */
@@ -763,12 +769,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       d.history.dispose();
       if (isEditTempFile(d.path)) unawaited(deleteEditTempFile(d.path));
     }
-    /* Invalidate the walk before disposing its notifier and its pool. Late
-       render or OCR answers then fail the run identity check. */
-    _realignRun++;
-    _realignCancel = null;
-    _realignProgress?.dispose();
-    _realignProgress = null;
     unawaited(_client?.dispose());
     unawaited(_ocr?.dispose());
     super.dispose();
@@ -1548,8 +1548,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       case 'b_ocr':
         unawaited(_runOcr());
         break;
-      /* lot 509: realign reads the page and builds only an in-memory OCR
-         layer, the original bytes, image and marks remain unchanged */
+      /* lot 510: realign redresses the pixels in the confined worker and
+         installs one JPEG quality 90 per corrected page in a temporary PDF. */
       case 'b_realign':
         unawaited(_runRealign());
         break;
@@ -2801,7 +2801,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         future: _clientFlight.pending,
         busy: _busy,
         busyTitle: widget.translator('pdf-status-busy'),
-        busyDialog: _realignProgress == null
+        busyDialog: _realignProgress == null || _realignCancel == null
             ? null
             : RealignProgressDialog(
                 translator: widget.translator,

@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_deskew_geometry.dart';
@@ -41,15 +42,21 @@ void main() {
   });
 
   test('the realign command, progress and result have separate contracts', () {
-    expect(ocrRealignCmd(), {'cmd': 'realign', 'deskewV': 1});
+    expect(ocrRealignCmd(595, 842), {
+      'cmd': 'realign',
+      'deskewV': 2,
+      'pageWidthPt': 595.0,
+      'pageHeightPt': 842.0,
+    });
+    expect(ocrRealignOutputName('tok', 7), 'realign-tok-7.jpg');
     expect(ocrProgressFileName('tok', 7), 'prg-tok-7.json');
     expect(responseFileName('tok', 7), 'res-tok-7.json');
     expect(OcrRealignProgress.fromMap(
-        {'id': 7, 'phase': 'ocr', 'fraction': 0.45})!.fraction, 0.45);
+        {'id': 7, 'phase': 'estimate', 'fraction': 0.45})!.fraction, 0.45);
     expect(OcrRealignProgress.fromMap(
-        {'id': 7, 'phase': 'ocr', 'fraction': 1.5}), isNull);
+        {'id': 7, 'phase': 'estimate', 'fraction': 1.5}), isNull);
 
-    const result = OcrRealignResult(
+    final result = OcrRealignResult(
       applied: true,
       status: 0,
       angleDeg: 1.2,
@@ -58,10 +65,17 @@ void main() {
       inlierZones: 5,
       dispersionDeg: 0.1,
       inlierWeightRatio: 0.9,
-      words: [OcrWorkerWord('x', 0.9, 1, 2, 3, 4, lineId: 0, lineIndex: 0)],
-      text: 'x',
+      sourceWidth: 2480,
+      sourceHeight: 3507,
+      outputWidth: 2481,
+      outputHeight: 3508,
+      sourcePageWidthPt: 595,
+      sourcePageHeightPt: 842,
+      outputPageWidthPt: 595.24,
+      outputPageHeightPt: 841.92,
+      dpi: 300,
       zones: [
-        OcrDeskewZone(
+        const OcrDeskewZone(
           angleDeg: 1.2,
           varianceDeg2: 0.01,
           weight: 100,
@@ -71,14 +85,18 @@ void main() {
           inlier: true,
         ),
       ],
+      jpegBytes: Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]),
     );
-    final map = jsonDecode(jsonEncode(result.toMap())) as Map<String, dynamic>;
+    final map = result.toMap();
+    map['jpegBytes'] = result.jpegBytes;
     final back = OcrRealignResult.fromMap(map);
     expect(back, isNotNull);
     expect(back!.applied, isTrue);
-    expect(back.words.single.lineId, 0);
+    expect(back.jpegBytes, result.jpegBytes);
     expect(back.zones.single.weight, 100);
-    expect(back.text, 'x');
+    expect(back.sourceWidth, 2480);
+    expect(map.containsKey('words'), isFalse);
+    expect(map.containsKey('text'), isFalse);
   });
 
   test('reprojection changes geometry but never text or reading order', () {
