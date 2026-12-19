@@ -234,6 +234,46 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                                   char* textBuf, int textCap,
                                   int* wordsNeeded, int* textNeeded);
 
+/* Lot 497: capacity-checked variants of the buffer and tensor exports.
+   Element capacities count int, float or PdfoBox items; rgbCap and the
+   YAML capacities count BYTES, and a YAML capacity includes its NUL.
+   The _ex entry refuses a negative dimension, an overflowing product,
+   a short input capacity or a string without NUL inside its capacity
+   with -2 ( 0.0 for confidence ) BEFORE calling the legacy algorithm.
+   Output capacities keep their legacy meaning. The old exports remain
+   published for ABI compatibility, but new callers must use _ex: an old
+   signature cannot prove how many elements a pointer actually owns.
+   These checks cannot make a malicious native callback trustworthy. */
+PDFO_EXPORT int pdfo_dict_size_ex(const char* yml, int ymlCap);
+PDFO_EXPORT int pdfo_dict_entry_ex(const char* yml, int ymlCap, int i,
+                                   char* out, int cap);
+PDFO_EXPORT int pdfo_ctc_decode_ex(const int* idx, int n, int idxCap,
+                                   const char* yml, int ymlCap,
+                                   char* out, int cap);
+PDFO_EXPORT double pdfo_step_confidence_ex(const float* row, int classes,
+                                           int rowCap);
+PDFO_EXPORT double pdfo_line_confidence_ex(const int* idx, int n, int idxCap,
+                                           const float* logits, int classes,
+                                           int logitsCap);
+PDFO_EXPORT int pdfo_boxes_from_map_ex(const float* map, int mw, int mh,
+                                       int mapCap, PdfoBox* out, int cap);
+PDFO_EXPORT int pdfo_split_band_ex(const unsigned char* rgb, int w, int h,
+                                   int rgbCap, int cx, int cy, int cw, int ch,
+                                   PdfoBox* segs, int cap);
+PDFO_EXPORT int pdfo_prep_det_ex(const unsigned char* rgb, int w, int h,
+                                 int rgbCap, float* out, int cap,
+                                 int* pw, int* ph, double* ratio);
+PDFO_EXPORT int pdfo_prep_rec_ex(const unsigned char* rgb, int w, int h,
+                                 int rgbCap, int cx, int cy, int cw, int ch,
+                                 float* out, int cap, int* recW);
+PDFO_EXPORT int pdfo_recognize_rgb_ex(const unsigned char* rgb, int w, int h,
+                                      int rgbCap, const char* yml, int ymlCap,
+                                      PdfoDetFn det, void* detCtx,
+                                      PdfoRecFn rec, void* recCtx,
+                                      PdfoWord* words, int wordsCap,
+                                      char* textBuf, int textCap,
+                                      int* wordsNeeded, int* textNeeded);
+
 /* lot 492: the reason of the last refusal of the calling thread,
    read after a negative answer. Never freed, never null. */
 PDFO_EXPORT const char* pdfo_last_error(void);

@@ -86,7 +86,7 @@ void main() {
       'const int kRecFrameCap = 16384;',
       'const int kDetCapDefault = 1568;',
       'const double ratio = (double)w0 / (double)h0;',
-      'std::ceil((double)kRecHeight * ratio)',
+      'const double usedNatural = std::ceil(natural);',
       'normalizeRecPixel(rr, gg, bb, out, plane, i);',
       'trace.fallback = (gRecMaxWidth == kRecMaxWidth) ? 1 : 0;',
       'if (code != 4) return code < 0 && code != -1 ? code : -6;',

@@ -10,7 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 String _read(String path) => File(path).readAsStringSync();
 
 void main() {
-  final cpp = _read('native/pdf_ocr/pdf_ocr_native.cpp');
+  final cpp = _read('native/pdf_ocr/pdf_ocr_native.cpp') +
+      _read('native/pdf_ocr/pdf_ocr_ex.cpp');
   final head = _read('native/pdf_ocr/pdf_ocr_native.h');
   final dart = _read('lib/pdf_editor/ocr/ocr_native.dart');
   final ci = _read('.github/workflows/ci.yml');
@@ -18,7 +19,7 @@ void main() {
   test('every export wraps its body in try / catch', () {
     final chunks = cpp.split(RegExp(r'^PDFO_EXPORT', multiLine: true));
     final exports = chunks.skip(1).toList();
-    expect(exports.length, 15);
+    expect(exports.length, 25);
     for (final c in exports) {
       if (c.contains('pdfo_last_error(void)')) continue;
       expect(c, contains('pdfoClearError();'));

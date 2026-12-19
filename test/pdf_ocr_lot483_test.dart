@@ -105,7 +105,7 @@ void main() {
   test('the trace leaves geometry and error contracts unchanged', () {
     expect(core, contains('const int kRecFrameCap = 16384;'));
     expect(core, contains('const double ratio = (double)w0 / (double)h0;'));
-    expect(core, contains('std::ceil((double)kRecHeight * ratio)'));
+    expect(core, contains('const double usedNatural = std::ceil(natural);'));
     expect(
         core, contains('normalizeRecPixel(rr, gg, bb, out, plane, i);'));
     expect(

@@ -7,8 +7,10 @@
    the two callbacks, the core never links onnxruntime.
    SPDX-License-Identifier: MIT. */
 #include "pdf_ocr_native.h"
+#include "pdf_ocr_checked.h"
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -16,6 +18,8 @@
 #include <vector>
 #include <cstdio>
 #include <exception>
+
+using namespace pdfo_checked;
 
 namespace {
 
@@ -360,25 +364,7 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
 
 }  // namespace
 
-namespace {
 
-/* lot 492: no exception crosses the C boundary. Every export wraps
-   its body in try / catch, and the reason lands here, in a fixed
-   buffer: a std::string would allocate during the unwind, and a
-   second failure inside the handler would terminate the process
-   anyway. thread_local, because two workers are two threads of one
-   process. -7 is the internal exception, -1 stays the short buffer,
-   -2 the bad argument, -5 the dictionary and -6 the inference. */
-thread_local char gPdfoLastError[160] = {0};
-
-void pdfoClearError() { gPdfoLastError[0] = '\0'; }
-
-void pdfoFail(const char* where, const char* what) {
-  std::snprintf(gPdfoLastError, sizeof(gPdfoLastError), "%s: %s", where,
-                what != nullptr ? what : "unknown exception");
-}
-
-} // namespace
 
 PDFO_EXPORT void pdfo_set_rec_max_width(int w) {
   pdfoClearError();
@@ -431,7 +417,9 @@ PDFO_EXPORT int pdfo_det_cap(void) {
 PDFO_EXPORT int pdfo_dict_size(const char* yml) {
   pdfoClearError();
   try {
-    return (int)parseDict(yml).size();
+    int count = 0;
+    if (!pdfoNarrowInt(parseDict(yml).size(), &count)) return -2;
+    return count;
   } catch (const std::exception& e) {
     pdfoFail("pdfo_dict_size", e.what());
     return -7;
@@ -446,13 +434,15 @@ PDFO_EXPORT int pdfo_dict_entry(const char* yml, int i, char* out, int cap) {
   try {
     if (!yml || i < 0) return -2;
     const std::vector<std::string> dict = parseDict(yml);
-    if (i >= (int)dict.size()) return -2;
+    if ((size_t)i >= dict.size() || cap < 0) return -2;
     const std::string& e = dict[(size_t)i];
-    if (!out) return (int)e.size();
-    if (cap < (int)e.size() + 1) return -1;
+    int needed = 0;
+    if (!pdfoNarrowInt(e.size(), &needed)) return -2;
+    if (!out) return needed;
+    if (!pdfoCapCovers(cap, e.size() + 1)) return -1;
     std::memcpy(out, e.data(), e.size());
     out[e.size()] = 0;
-    return (int)e.size();
+    return needed;
   } catch (const std::exception& e) {
     pdfoFail("pdfo_dict_entry", e.what());
     return -7;
@@ -475,15 +465,17 @@ PDFO_EXPORT int pdfo_ctc_decode(const int* idx, int n, const char* yml,
       if (c == prev) continue;
       prev = c;
       if (c == 0) continue;
-      if (c >= 1 && c <= (int)dict.size()) {
+      if (c >= 1 && (size_t)(c - 1) < dict.size()) {
         buf += dict[(size_t)(c - 1)];
       }
     }
-    if (!out) return (int)buf.size();
-    if (cap < (int)buf.size() + 1) return -1;
+    int needed = 0;
+    if (cap < 0 || !pdfoNarrowInt(buf.size(), &needed)) return -2;
+    if (!out) return needed;
+    if (!pdfoCapCovers(cap, buf.size() + 1)) return -1;
     std::memcpy(out, buf.data(), buf.size());
     out[buf.size()] = 0;
-    return (int)buf.size();
+    return needed;
   } catch (const std::exception& e) {
     pdfoFail("pdfo_ctc_decode", e.what());
     return -7;
@@ -564,22 +556,22 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
     if (!map || mw <= 0 || mh <= 0) return -2;
     std::vector<char> seen((size_t)mw * mh, 0);
     std::vector<PdfoBox> boxes;
-    std::vector<int> stack;
+    std::vector<size_t> stack;
     for (int y0 = 0; y0 < mh; y0++) {
-      if ((int)boxes.size() >= kDetMaxCandidates) break;
+      if (boxes.size() >= (size_t)kDetMaxCandidates) break;
       for (int x0 = 0; x0 < mw; x0++) {
-        const int s0 = y0 * mw + x0;
+        const size_t s0 = (size_t)y0 * (size_t)mw + (size_t)x0;
         if (seen[s0] || map[s0] < kDetThreshold) continue;
-        if ((int)boxes.size() >= kDetMaxCandidates) break;
+        if (boxes.size() >= (size_t)kDetMaxCandidates) break;
         stack.clear();
         stack.push_back(s0);
         seen[s0] = 1;
         int minX = x0, maxX = x0, minY = y0, maxY = y0;
         while (!stack.empty()) {
-          const int s = stack.back();
+          const size_t s = stack.back();
           stack.pop_back();
-          const int x = s % mw;
-          const int y = s / mw;
+          const int x = (int)(s % (size_t)mw);
+          const int y = (int)(s / (size_t)mw);
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -597,7 +589,7 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
               if (dx == 0 && dy == 0) continue;
               const int nx = x + dx;
               if (nx < 0 || nx >= mw) continue;
-              const int ns = ny * mw + nx;
+              const size_t ns = (size_t)ny * (size_t)mw + (size_t)nx;
               if (seen[ns] || map[ns] < kDetThreshold) continue;
               seen[ns] = 1;
               stack.push_back(ns);
@@ -631,12 +623,14 @@ PDFO_EXPORT int pdfo_boxes_from_map(const float* map, int mw, int mh,
       }
     }
     sortReadingOrder(boxes);
-    if (!out) return (int)boxes.size();
-    if (cap < (int)boxes.size()) return -1;
+    int count = 0;
+    if (cap < 0 || !pdfoNarrowInt(boxes.size(), &count)) return -2;
+    if (!out) return count;
+    if (!pdfoCapCovers(cap, boxes.size())) return -1;
     if (!boxes.empty()) {
       std::memcpy(out, boxes.data(), boxes.size() * sizeof(PdfoBox));
     }
-    return (int)boxes.size();
+    return count;
   } catch (const std::exception& e) {
     pdfoFail("pdfo_boxes_from_map", e.what());
     return -7;
@@ -862,10 +856,15 @@ static int prepDetRect(const unsigned char* rgb, int w, int h, int rx,
   if (pw) *pw = pW;
   if (ph) *ph = pH;
   if (ratio) *ratio = r;
-  const int need = 3 * pW * pH;
+  size_t detLength = 0;
+  int need = 0;
+  if (!pdfoTensorLength(3, pW, pH, &detLength) ||
+      !pdfoNarrowInt(detLength, &need) || cap < 0) {
+    return -2;
+  }
   if (!out) return need;
-  if (cap < need) return -1;
-  const size_t plane = (size_t)pW * pH;
+  if (!pdfoCapCovers(cap, detLength)) return -1;
+  const size_t plane = detLength / 3;
   for (int y = 0; y < pH; y++) {
     for (int x = 0; x < pW; x++) {
       double rr = 0.0, gg = 0.0, bb = 0.0;
@@ -1142,16 +1141,19 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
       int probLength = 0;
       int mW = 0;
       int mH = 0;
+      size_t probNeeded = 0;
+      const bool probShape = pdfoTensorLength(pW, pH, 1, &probNeeded);
       if (det(detCtx, detIn.data(), pW, pH, &prob, &probLength,
               &mW, &mH) != 0 ||
-          mW != pW || mH != pH || prob == nullptr ||
-          probLength != pW * pH) {
+          mW != pW || mH != pH || prob == nullptr || !probShape ||
+          probLength < 0 || (size_t)probLength != probNeeded) {
         return -3;
       }
-      const int boxNeed = pdfo_boxes_from_map(prob, pW, pH, nullptr, 0);
+      const int boxNeed =
+          pdfo_boxes_from_map_ex(prob, pW, pH, probLength, nullptr, 0);
       if (boxNeed < 0) return -2;
       tileBoxes.resize((size_t)boxNeed);
-      if (boxNeed > 0 && pdfo_boxes_from_map(prob, pW, pH,
+      if (boxNeed > 0 && pdfo_boxes_from_map_ex(prob, pW, pH, probLength,
                                              tileBoxes.data(),
                                              boxNeed) != boxNeed) {
         return -2;
@@ -1277,16 +1279,30 @@ PDFO_EXPORT int pdfo_prep_rec(const unsigned char* rgb, int w, int h,
        crop really fills. The cap of gRecMaxWidth bounds the memory
        of one frame. */
     const double ratio = (double)w0 / (double)h0;
-    int rec = (int)((double)kRecHeight * ratio);
+    /* Lot 497: clamp in double BEFORE any floating-to-int conversion.
+       A degenerate but representable crop can ask a ratio far beyond
+       INT_MAX; the old cast was undefined before clampInt could run. */
+    const double natural = (double)kRecHeight * ratio;
+    const double bounded = natural > (double)gRecMaxWidth
+        ? (double)gRecMaxWidth
+        : natural;
+    int rec = (int)bounded;
     if (rec < kRecMaxWidth) rec = kRecMaxWidth;
     rec = clampInt(rec, 1, gRecMaxWidth);
-    const int used =
-        clampInt((int)std::ceil((double)kRecHeight * ratio), 1, rec);
+    const double usedNatural = std::ceil(natural);
+    const int used = usedNatural >= (double)rec
+        ? rec
+        : (usedNatural <= 1.0 ? 1 : (int)usedNatural);
     if (recW) *recW = rec;
-    const int need = 3 * rec * kRecHeight;
+    size_t frameLength = 0;
+    int need = 0;
+    if (!pdfoTensorLength(3, rec, kRecHeight, &frameLength) ||
+        !pdfoNarrowInt(frameLength, &need) || cap < 0) {
+      return -2;
+    }
     if (!out) return need;
-    if (cap < need) return -1;
-    const size_t plane = (size_t)rec * kRecHeight;
+    if (!pdfoCapCovers(cap, frameLength)) return -1;
+    const size_t plane = frameLength / 3;
     for (int y = 0; y < kRecHeight; y++) {
       for (int x = 0; x < rec; x++) {
         const size_t i = (size_t)y * rec + x;
@@ -1376,7 +1392,7 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
               pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h, nullptr,
                             0, &recW);
           if (frameNeed <= 0) return -2;
-          if ((int)recFrame.size() < frameNeed) {
+          if (recFrame.size() < (size_t)frameNeed) {
             recFrame.resize((size_t)frameNeed);
           }
           if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
@@ -1404,9 +1420,12 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
           trace.fallback = (gRecMaxWidth == kRecMaxWidth) ? 1 : 0;
           const int code = rec(recCtx, recFrame.data(), recW, kRecHeight,
                                &logits, &logitsLength, &steps, &classes, &trace);
+          size_t logitsNeeded = 0;
+          const bool logitsShape =
+              pdfoTensorLength(steps, classes, 1, &logitsNeeded);
           const bool lineRead =
-              code == 0 && logits != nullptr && steps > 0 && classes > 0 &&
-              logitsLength == steps * classes;
+              code == 0 && logits != nullptr && logitsShape &&
+              logitsLength >= 0 && (size_t)logitsLength == logitsNeeded;
           if (!lineRead) {
             /* lot 482: only the explicit width refusal may lower the
                frame. A runtime error or a malformed output is not a
@@ -1442,7 +1461,7 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
             if (c == prev) continue;
             prev = c;
             if (c == 0) continue;
-            if (c >= 1 && c <= (int)dict.size()) {
+            if (c >= 1 && (size_t)(c - 1) < dict.size()) {
               word += dict[(size_t)(c - 1)];
             }
           }
@@ -1460,10 +1479,17 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
           wordOut.h = seg.h;
           /* lot 443: the score of the line reads the characters the
              CTC kept, never the blanks between them */
-          wordOut.score =
-              pdfo_line_confidence(idx.data(), steps, logits, classes);
-          wordOut.textOff = (int)text.size();
-          wordOut.textLen = (int)word.size();
+          wordOut.score = pdfo_line_confidence_ex(
+              idx.data(), steps, steps, logits, classes, logitsLength);
+          int textOff = 0;
+          int textLen = 0;
+          if (!pdfoNarrowInt(text.size(), &textOff) ||
+              !pdfoNarrowInt(word.size(), &textLen) ||
+              text.size() > (size_t)(INT_MAX - textLen)) {
+            return -6;
+          }
+          wordOut.textOff = textOff;
+          wordOut.textLen = textLen;
           text += word;
           outWords.push_back(wordOut);
         }
@@ -1480,10 +1506,17 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
         break;
       }
     }
-    if (wordsNeeded) *wordsNeeded = (int)outWords.size();
-    if (textNeeded) *textNeeded = (int)text.size();
-    if (!words || wordsCap < (int)outWords.size() || !textBuf ||
-        textCap < (int)text.size()) {
+    int wordCount = 0;
+    int textCount = 0;
+    if (wordsCap < 0 || textCap < 0 ||
+        !pdfoNarrowInt(outWords.size(), &wordCount) ||
+        !pdfoNarrowInt(text.size(), &textCount)) {
+      return -2;
+    }
+    if (wordsNeeded) *wordsNeeded = wordCount;
+    if (textNeeded) *textNeeded = textCount;
+    if (!words || !pdfoCapCovers(wordsCap, outWords.size()) || !textBuf ||
+        !pdfoCapCovers(textCap, text.size())) {
       return -1;
     }
     if (!outWords.empty()) {
@@ -1493,7 +1526,7 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
     if (!text.empty()) {
       std::memcpy(textBuf, text.data(), text.size());
     }
-    return (int)outWords.size();
+    return wordCount;
   } catch (const std::exception& e) {
     pdfoFail("pdfo_recognize_rgb", e.what());
     return -7;

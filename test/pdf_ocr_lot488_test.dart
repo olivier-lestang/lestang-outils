@@ -133,7 +133,7 @@ void main() {
       'const int kRecMaxWidth = 320;',
       'const int kRecFrameCap = 16384;',
       'const double ratio = (double)w0 / (double)h0;',
-      'std::ceil((double)kRecHeight * ratio)',
+      'const double usedNatural = std::ceil(natural);',
       'if (code != 4) return code < 0 && code != -1 ? code : -6;',
       'if (attempt == 0 && gRecMaxWidth > kRecMaxWidth) {',
       'setRecFrameCap(kRecMaxWidth);',

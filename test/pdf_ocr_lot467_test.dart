@@ -41,7 +41,7 @@ void main() {
     expect(
         core,
         contains(
-            '(int)std::ceil((double)kRecHeight * ratio), 1, rec);'),
+            'const int used = usedNatural >= (double)rec'),
         reason: 'the columns the crop fills are not the ceil of the ratio');
     expect(
         core,

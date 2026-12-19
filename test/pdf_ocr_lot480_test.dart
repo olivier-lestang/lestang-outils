@@ -34,7 +34,7 @@ void main() {
   test('the steps and classes caps are gone', () {
     expect(core, contains('const float* logits = nullptr;'),
         reason: 'the reader still allocates its own logits buffer');
-    expect(core, contains('logitsLength == steps * classes'),
+    expect(core, contains('pdfoTensorLength(steps, classes, 1, &logitsNeeded)'),
         reason: 'the reader does not validate the real shape it borrowed');
     for (final gone in <String>[
       'kRecStepsCap',
@@ -60,7 +60,7 @@ void main() {
     expect(
         core,
         contains(
-            'pdfo_line_confidence(idx.data(), steps, logits, classes);'),
+            'idx.data(), steps, steps, logits, classes, logitsLength);'),
         reason: 'the score still reads a copied logits vector');
     for (final gone in <String>[
       'std::vector<float> prob;',

@@ -14,7 +14,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+  final core = (File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+      File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync());
   final header =
       File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
   final smoke =
@@ -29,7 +30,7 @@ void main() {
     expect(
         core,
         contains(
-            'pdfo_line_confidence(idx.data(), steps, logits, classes);'),
+            'pdfo_line_confidence_ex('),
         reason: 'the word keeps the mean over every step');
     expect(
         core,
