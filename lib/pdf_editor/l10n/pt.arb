@@ -401,6 +401,44 @@
   "pdf-crypt-p-assemble": "Montar o documento",
   "pdf-crypt-p-hqprint": "Impressão de alta qualidade",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Realinhar",
+  "pdf-realign-pages": "{processed} / {total} páginas processadas",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · página {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "{processed} páginas processadas · {applied} correções aplicadas · {failed} falhas",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Realinhamento cancelado. As páginas concluídas são mantidas.",
   "pdf-thread-new": "Novo comentário",
   "pdf-thread-reply": "Responder",
   "pdf-thread-save": "Guardar",

@@ -401,6 +401,44 @@
   "pdf-crypt-p-assemble": "Dokument zusammenfügen",
   "pdf-crypt-p-hqprint": "Druck in hoher Qualität",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Neu ausrichten",
+  "pdf-realign-pages": "{processed} / {total} Seiten verarbeitet",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · Seite {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "{processed} Seiten verarbeitet · {applied} Korrekturen angewendet · {failed} Fehler",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Neuausrichtung abgebrochen. Abgeschlossene Seiten bleiben erhalten.",
   "pdf-thread-new": "Neuer Kommentar",
   "pdf-thread-reply": "Antworten",
   "pdf-thread-save": "Speichern",

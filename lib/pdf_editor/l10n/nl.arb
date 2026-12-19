@@ -401,6 +401,44 @@
   "pdf-crypt-p-assemble": "Document samenvoegen",
   "pdf-crypt-p-hqprint": "Afdrukken in hoge kwaliteit",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Opnieuw uitlijnen",
+  "pdf-realign-pages": "{processed} / {total} pagina's verwerkt",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · pagina {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "{processed} pagina's verwerkt · {applied} correcties toegepast · {failed} fouten",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Opnieuw uitlijnen geannuleerd. Voltooide pagina's blijven behouden.",
   "pdf-thread-new": "Nieuwe opmerking",
   "pdf-thread-reply": "Reageren",
   "pdf-thread-save": "Opslaan",
