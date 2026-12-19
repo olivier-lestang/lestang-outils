@@ -734,6 +734,7 @@ const Map<String, String> l10nGenDa = {
     'pdf-ribbon-insert-from-file': 'Indsæt fra fil',
     'pdf-ribbon-clipboard-btn': 'Udklipsholder',
     'pdf-ribbon-image-from-file': 'Fra en fil',
+    'pdf-ribbon-image-page': 'Billede som side',
     'pdf-ribbon-image-clipboard': 'Fra udklipsholderen',
     'pdf-ribbon-stamp': 'Stempel',
     'pdf-ribbon-page-number': 'Tilføj sidetal',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenDa = {
     'pdf-thread-kind-textbox': 'Tekstboks',
     'pdf-thread-edited': 'redigeret den {date}',
 };
-
