@@ -212,6 +212,9 @@ PdfAnnot _annotFromMark(
     List<List<double>>? inkList,
     List<double>? line,
     List<String>? lineEnds,
+    List<int>? imageBytes,
+    int imageWidth = 0,
+    int imageHeight = 0,
   }) {
     /* lot 420: the root message of a thread rides the annotation of
        its object ( the standard /Contents, /T, the dates, the
@@ -266,6 +269,9 @@ PdfAnnot _annotFromMark(
           ? root.text
           : null,
       threadMarked: root?.marked ?? false,
+      imageBytes: imageBytes,
+      imageWidth: imageWidth,
+      imageHeight: imageHeight,
       rotation: turned ? m.rotation : 0,
       /* lot 351: the opacity of the mark rides as /CA, a full
          paint answers null ( the readers keep their default ) */
@@ -333,6 +339,11 @@ PdfAnnot _annotFromMark(
       return base(PdfAnnotSubtype.polygon,
           vertices:
               toUser(flipPoints(cloudPoints(m.x, m.y, m.w, m.h), pageH)));
+    case PdfMarkType.image:
+      return base(PdfAnnotSubtype.stamp, contents: m.text,
+          imageBytes: m.imageBytes,
+          imageWidth: m.imageWidth,
+          imageHeight: m.imageHeight);
     case PdfMarkType.stamp:
       return base(PdfAnnotSubtype.stamp, contents: m.text);
   }
@@ -435,7 +446,10 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
       {String text = '',
       List<double> points = const [],
       double fontSize = 14,
-      List<PdfMarkRun> runs = const []}) =>
+      List<PdfMarkRun> runs = const [],
+      List<int>? imageBytes,
+      int imageWidth = 0,
+      int imageHeight = 0}) =>
       PdfMarkModel(
         type: type,
         page: a.page,
@@ -464,6 +478,9 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
         created: a.created,
         modified: a.modified,
         runs: runs,
+        imageBytes: imageBytes,
+        imageWidth: imageWidth,
+        imageHeight: imageHeight,
       );
   switch (a.subtype) {
     case PdfAnnotSubtype.freeText:
@@ -513,6 +530,12 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
     case PdfAnnotSubtype.redact:
       return base(PdfMarkType.redact);
     case PdfAnnotSubtype.stamp:
+      if (a.imageBytes != null && a.imageBytes!.isNotEmpty) {
+        return base(PdfMarkType.image,
+            imageBytes: a.imageBytes,
+            imageWidth: a.imageWidth,
+            imageHeight: a.imageHeight);
+      }
       return base(PdfMarkType.stamp, text: a.contents);
     default:
       return null;
@@ -642,6 +665,9 @@ List<Map<String, dynamic>> importAnnotsTask(
            plain maps, the isolate of the import hands them to the
            screen */
         'runs': runsToMaps(m.runs),
+        'ib': m.imageBytes,
+        'iw': m.imageWidth,
+        'ih': m.imageHeight,
       },
     });
   }
