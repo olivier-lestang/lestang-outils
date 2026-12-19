@@ -401,6 +401,44 @@
   "pdf-crypt-p-assemble": "组装文档",
   "pdf-crypt-p-hqprint": "高质量打印",
   "pdf-crypt-aes-gcm": "AES-256（GCM）",
+  "pdf-ribbon-realign": "重新对齐",
+  "pdf-realign-pages": "{processed} / {total} 页已处理",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · 第 {page} 页",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "已处理页面：{processed} · 已应用校正：{applied} · 失败：{failed}",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "已取消重新对齐。已完成的页面会保留。",
   "pdf-thread-new": "新建评论",
   "pdf-thread-reply": "回复",
   "pdf-thread-save": "保存",

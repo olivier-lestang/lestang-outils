@@ -401,6 +401,44 @@
   "pdf-crypt-p-assemble": "Συναρμολόγηση εγγράφου",
   "pdf-crypt-p-hqprint": "Εκτύπωση υψηλής ποιότητας",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Ευθυγράμμιση ξανά",
+  "pdf-realign-pages": "{processed} / {total} σελίδες που υποβλήθηκαν σε επεξεργασία",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · σελίδα {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "Σελίδες που υποβλήθηκαν σε επεξεργασία: {processed} · διορθώσεις που εφαρμόστηκαν: {applied} · σφάλματα: {failed}",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Η ευθυγράμμιση ακυρώθηκε. Οι ολοκληρωμένες σελίδες διατηρούνται.",
   "pdf-thread-new": "Νέο σχόλιο",
   "pdf-thread-reply": "Απάντηση",
   "pdf-thread-save": "Αποθήκευση",
