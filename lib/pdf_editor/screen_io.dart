@@ -162,10 +162,41 @@ extension _ScreenIo on _PdfEditorScreenState {
      the old road pushed every page walk with no label at all and the
      list read "Annuler 2" whatever the user had done ( Olivier saw
      it on a copy and paste of pages ). */
-  Future<void> _applyPlan(List<PageRef> plan,
-      {List<Uint8List>? extraSrcs, String label = ''}) async {
+  Future<void> _insertImagePage() async {
     final d = _doc;
     if (d == null || _busy) return;
+    final f = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'Images',
+          extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'])
+    ]);
+    if (f == null) return;
+    _rerender(() => _busy = true);
+    try {
+      final decoded = await ImageSandboxClient.decodeFile(f.path);
+      final page = buildPdfImagePage(decoded.jpeg, decoded.width, decoded.height);
+      await _applyPlan(
+        insertDocPlan(identityPlan(d.pageCount), d.sel, 1),
+        extraSrcs: [page],
+        label: kOpPageInsert,
+        busyAlready: true,
+      );
+    } catch (e) {
+      pdfViewLog('v2 image page failed: ${e}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              '${widget.translator('pdf-ribbon-image-from-file')} : ${e}'),
+        ));
+      }
+    } finally {
+      if (mounted) _rerender(() => _busy = false);
+    }
+  }
+
+  Future<void> _applyPlan(List<PageRef> plan,
+      {List<Uint8List>? extraSrcs, String label = '', bool busyAlready = false}) async {
+    final d = _doc;
+    if (d == null || (_busy && !busyAlready)) return;
     if (plan.isEmpty) {
       pdfViewLog('v2 page op refused: the plan is empty');
       return;
