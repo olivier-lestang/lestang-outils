@@ -949,3 +949,4 @@ const Map<String, String> l10nGenSv = {
     'pdf-thread-kind-textbox': 'Textruta',
     'pdf-thread-edited': 'redigerad {date}',
 };
+
