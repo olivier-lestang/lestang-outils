@@ -130,6 +130,7 @@ const List<String> kAnnotateCommands = [
      rode the permissions unasked: the stamp, and the text markup
      tools of the comment tab */
   'b_stamp',
+  'b_imageFromFile',
   'b_strike',
   'b_underline',
   'b_replaceText',
@@ -154,7 +155,6 @@ const List<String> kModifyCommands = [
   'b_addHeader',
   'b_addFooter',
   'b_cropPage',
-  'b_imageFromFile',
   'b_imageClipboard',
   'b_insertClipboard',
   'b_textField',
@@ -174,6 +174,7 @@ const List<String> kAssembleCommands = [
   'b_blankPage',
   'b_insertPage',
   'b_insertFromFile',
+  'b_imagePage',
   'b_extractPage',
   /* lot 473: the ISO names the bookmarks in the bit 11 itself, and a
      page that moves is an assembly like the page that leaves */
