@@ -122,15 +122,18 @@ typedef PdfoRecFnD = int Function(
     ffi.Pointer<ffi.Int32>,
     ffi.Pointer<PdfoRecTraceNative>);
 
-/* int pdfo_recognize_rgb(const uint8_t* rgb, int w, int h,
-   const char* yml, PdfoDetFn det, void* detCtx, PdfoRecFn rec,
-   void* recCtx, PdfoWord* words, int wordsCap, char* textBuf,
-   int textCap, int* wordsNeeded, int* textNeeded) */
+/* int pdfo_recognize_rgb_ex(const uint8_t* rgb, int w, int h,
+   int rgbCap, const char* yml, int ymlCap, PdfoDetFn det, void* detCtx,
+   PdfoRecFn rec, void* recCtx, PdfoWord* words, int wordsCap,
+   char* textBuf, int textCap, int* wordsNeeded, int* textNeeded).
+   Lot 497: rgbCap and ymlCap are bytes; ymlCap includes the NUL. */
 typedef PdfoRecognizeC = ffi.Int32 Function(
     ffi.Pointer<ffi.Uint8>,
     ffi.Int32,
     ffi.Int32,
+    ffi.Int32,
     ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
     ffi.Pointer<ffi.NativeFunction<PdfoDetFnC>>,
     ffi.Pointer<ffi.Void>,
     ffi.Pointer<ffi.NativeFunction<PdfoRecFnC>>,
@@ -145,7 +148,9 @@ typedef PdfoRecognizeD = int Function(
     ffi.Pointer<ffi.Uint8>,
     int,
     int,
+    int,
     ffi.Pointer<ffi.Uint8>,
+    int,
     ffi.Pointer<ffi.NativeFunction<PdfoDetFnC>>,
     ffi.Pointer<ffi.Void>,
     ffi.Pointer<ffi.NativeFunction<PdfoRecFnC>>,
@@ -373,7 +378,7 @@ NativeRecognizeFn? _lookupRecognize() {
   try {
     final lib = ffi.DynamicLibrary.process();
     final call = lib
-        .lookupFunction<PdfoRecognizeC, PdfoRecognizeD>('pdfo_recognize_rgb');
+        .lookupFunction<PdfoRecognizeC, PdfoRecognizeD>('pdfo_recognize_rgb_ex');
     final detFn =
         ffi.Pointer.fromFunction<PdfoDetFnC>(_detTrampoline, -3);
     final recFn =
@@ -415,7 +420,8 @@ NativeRecognizeFn? _lookupRecognize() {
         _lastInferError = null;
         var capWords = kNativeWordsCap;
         var capText = kNativeTextCap;
-        var rc = call(rgbP, width, height, ymlP, detFn, _ctxSlot,
+        var rc = call(rgbP, width, height, rgb.length, ymlP,
+            ymlBytes.length + 1, detFn, _ctxSlot,
             recFn, _ctxSlot, wordsP, capWords, textP, capText,
             wordsNeededP, textNeededP);
         traceOcrStage('page', 'return', width, height, rc);
@@ -431,7 +437,8 @@ NativeRecognizeFn? _lookupRecognize() {
           capWords, ffi.sizeOf<PdfoWordNative>()));
           textP = scope.replace(textP, capText);
           traceOcrStage('page', 'retry', width, height, rc);
-          rc = call(rgbP, width, height, ymlP, detFn, _ctxSlot,
+          rc = call(rgbP, width, height, rgb.length, ymlP,
+              ymlBytes.length + 1, detFn, _ctxSlot,
               recFn, _ctxSlot, wordsP, capWords, textP, capText,
               wordsNeededP, textNeededP);
           traceOcrStage('page', 'return', width, height, rc);

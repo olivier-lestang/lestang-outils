@@ -6,6 +6,7 @@
    SPDX-License-Identifier: MIT. */
 #include "pdf_ocr_native.h"
 
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -676,6 +677,136 @@ int main() {
   PDFO_CHECK(pdfo_det_cap() == 4000);
   pdfo_set_det_cap(0);
   PDFO_CHECK(pdfo_det_cap() == 1568);
+
+  /* Lot 497: dynamic parity and refusal proofs for the checked boundary.
+     Every input is synthetic. The same smoke runs without sanitizers for
+     byte parity and with ASan/UBSan for the memory and UB checks. */
+  const int ymlCap = (int)std::strlen(kYmlHi) + 1;
+  PDFO_CHECK(pdfo_dict_size_ex(kYmlHi, ymlCap) == pdfo_dict_size(kYmlHi));
+  char checkedEntry[32];
+  PDFO_CHECK(pdfo_dict_entry_ex(kYmlHi, ymlCap, 1, checkedEntry,
+                                (int)sizeof(checkedEntry)) == 1);
+  PDFO_CHECK(std::strcmp(checkedEntry, "i") == 0);
+  const char unterminated[4] = {'P', 'o', 's', 't'};
+  PDFO_CHECK(pdfo_dict_size_ex(unterminated, 4) == -2);
+  PDFO_CHECK(pdfo_dict_size_ex(kYmlHi, 2) == -2);
+
+  char checkedText[64];
+  PDFO_CHECK(pdfo_ctc_decode_ex(idx, 7, 7, kYmlHi, ymlCap, checkedText,
+                                (int)sizeof(checkedText)) == 3);
+  PDFO_CHECK(std::strcmp(checkedText, "Hi ") == 0);
+  PDFO_CHECK(pdfo_ctc_decode_ex(idx, 7, 6, kYmlHi, ymlCap, checkedText,
+                                (int)sizeof(checkedText)) == -2);
+  pdfo_check_near(__LINE__, pdfo_step_confidence_ex(probs, 3, 3),
+                  pdfo_step_confidence(probs, 3), "checked step parity");
+  PDFO_CHECK(pdfo_step_confidence_ex(probs, 3, 2) == 0.0);
+  pdfo_check_near(__LINE__,
+                  pdfo_line_confidence_ex(kept, 4, 4, &line[0][0], 3, 12),
+                  pdfo_line_confidence(kept, 4, &line[0][0], 3),
+                  "checked line parity");
+  PDFO_CHECK(pdfo_line_confidence_ex(kept, 4, 4, &line[0][0], 3, 11) == 0.0);
+
+  PDFO_CHECK(pdfo_boxes_from_map_ex(map.data(), 32, 32, 32 * 32,
+                                    nullptr, 0) ==
+             pdfo_boxes_from_map(map.data(), 32, 32, nullptr, 0));
+  PDFO_CHECK(pdfo_boxes_from_map_ex(map.data(), 32, 32, 32 * 32 - 1,
+                                    nullptr, 0) == -2);
+  PDFO_CHECK(pdfo_boxes_from_map_ex(map.data(), INT_MAX, INT_MAX, INT_MAX,
+                                    nullptr, 0) == -2);
+
+  PdfoBox checkedSegs[8];
+  const int legacySegs = pdfo_split_band(img.data(), 100, 20, 0, 0, 100, 20,
+                                         segs, 8);
+  const int checkedSegCount = pdfo_split_band_ex(
+      img.data(), 100, 20, (int)img.size(), 0, 0, 100, 20, checkedSegs, 8);
+  PDFO_CHECK(checkedSegCount == legacySegs);
+  for (int i = 0; i < checkedSegCount && i < 8; i++) {
+    PDFO_CHECK(checkedSegs[i].x == segs[i].x && checkedSegs[i].y == segs[i].y &&
+               checkedSegs[i].w == segs[i].w && checkedSegs[i].h == segs[i].h);
+  }
+  PDFO_CHECK(pdfo_split_band_ex(img.data(), 100, 20, (int)img.size() - 1,
+                                0, 0, 100, 20, checkedSegs, 8) == -2);
+
+  int checkedPW = 0, checkedPH = 0;
+  double checkedRatio = 0.0;
+  const int legacyDetNeed = pdfo_prep_det(page.data(), 100, 40, nullptr, 0,
+                                          &pW, &pH, &ratio);
+  const int checkedDetNeed = pdfo_prep_det_ex(
+      page.data(), 100, 40, (int)page.size(), nullptr, 0,
+      &checkedPW, &checkedPH, &checkedRatio);
+  PDFO_CHECK(checkedDetNeed == legacyDetNeed && checkedPW == pW &&
+             checkedPH == pH && checkedRatio == ratio);
+  PDFO_CHECK(pdfo_prep_det_ex(page.data(), 100, 40, (int)page.size() - 1,
+                              nullptr, 0, &checkedPW, &checkedPH,
+                              &checkedRatio) == -2);
+
+  int checkedRecW = 0;
+  const int checkedFrameNeed = pdfo_prep_rec_ex(
+      half.data(), 96, 24, (int)half.size(), 0, 0, 96, 24,
+      nullptr, 0, &checkedRecW);
+  PDFO_CHECK(checkedFrameNeed == frameNeed && checkedRecW == 320);
+  std::vector<float> checkedFrame((size_t)checkedFrameNeed);
+  PDFO_CHECK(pdfo_prep_rec_ex(half.data(), 96, 24, (int)half.size(),
+                              0, 0, 96, 24, checkedFrame.data(),
+                              checkedFrameNeed, &checkedRecW) == frameNeed);
+  PDFO_CHECK(std::memcmp(checkedFrame.data(), frame.data(),
+                         (size_t)frameNeed * sizeof(float)) == 0);
+  /* A query with an extreme ratio must clamp in double and return before
+     reading pixels. The dummy byte is therefore sufficient: no image of
+     this declared size is allocated or accessed. */
+  const int extremeW = INT_MAX / 3;
+  const unsigned char dummyPixel[3] = {0, 0, 0};
+  PDFO_CHECK(pdfo_prep_rec_ex(dummyPixel, extremeW, 1, INT_MAX,
+                              0, 0, extremeW, 1, nullptr, 0,
+                              &checkedRecW) == 3 * 16384 * 48);
+  PDFO_CHECK(checkedRecW == 16384);
+
+  FakeDet legacyDet;
+  legacyDet.bx = 50; legacyDet.by = 20; legacyDet.bw = 81; legacyDet.bh = 21;
+  FakeDet checkedDet = legacyDet;
+  PdfoWord legacyWords[8];
+  PdfoWord checkedWords[8];
+  char legacyText[256];
+  char checkedPageText[256];
+  int legacyWordsNeeded = 0, legacyTextNeeded = 0;
+  int checkedWordsNeeded = 0, checkedTextNeeded = 0;
+  const int legacyCount = pdfo_recognize_rgb(
+      doc.data(), 1200, 800, kYmlHi, fake_det, &legacyDet, fake_rec, nullptr,
+      legacyWords, 8, legacyText, (int)sizeof(legacyText),
+      &legacyWordsNeeded, &legacyTextNeeded);
+  const int checkedCount = pdfo_recognize_rgb_ex(
+      doc.data(), 1200, 800, (int)doc.size(), kYmlHi, ymlCap,
+      fake_det, &checkedDet, fake_rec, nullptr,
+      checkedWords, 8, checkedPageText, (int)sizeof(checkedPageText),
+      &checkedWordsNeeded, &checkedTextNeeded);
+  PDFO_CHECK(checkedCount == legacyCount && checkedCount == 1);
+  PDFO_CHECK(checkedWordsNeeded == legacyWordsNeeded &&
+             checkedTextNeeded == legacyTextNeeded);
+  if (checkedCount == 1 && legacyCount == 1) {
+    PDFO_CHECK(checkedWords[0].x == legacyWords[0].x &&
+               checkedWords[0].y == legacyWords[0].y &&
+               checkedWords[0].w == legacyWords[0].w &&
+               checkedWords[0].h == legacyWords[0].h &&
+               checkedWords[0].textOff == legacyWords[0].textOff &&
+               checkedWords[0].textLen == legacyWords[0].textLen);
+    PDFO_CHECK(std::memcmp(checkedPageText, legacyText,
+                           (size_t)legacyTextNeeded) == 0);
+    pdfo_check_near(__LINE__, checkedWords[0].score, legacyWords[0].score,
+                    "checked recognition score");
+  }
+  const int callsBeforeRefusal = checkedDet.calls;
+  PDFO_CHECK(pdfo_recognize_rgb_ex(
+      doc.data(), 1200, 800, (int)doc.size() - 1, kYmlHi, ymlCap,
+      fake_det, &checkedDet, fake_rec, nullptr, checkedWords, 8,
+      checkedPageText, (int)sizeof(checkedPageText),
+      &checkedWordsNeeded, &checkedTextNeeded) == -2);
+  PDFO_CHECK(checkedDet.calls == callsBeforeRefusal);
+  PDFO_CHECK(pdfo_recognize_rgb_ex(
+      doc.data(), 1200, 800, (int)doc.size(), unterminated, 4,
+      fake_det, &checkedDet, fake_rec, nullptr, checkedWords, 8,
+      checkedPageText, (int)sizeof(checkedPageText),
+      &checkedWordsNeeded, &checkedTextNeeded) == -2);
+  PDFO_CHECK(checkedDet.calls == callsBeforeRefusal);
 
   if (g_fails == 0) {
     std::puts("pdfocr smoke OK");

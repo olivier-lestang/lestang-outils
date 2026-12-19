@@ -117,3 +117,54 @@ un pointeur nul, des capacités nulles ou géantes et une panne de copie Dart.
 Il vérifie la libération unique et la taille effacée. Aucun secret, document personnel, journal sensible ou réseau
 n'entre dans ces preuves. Les résultats d'exécution seront consignés ici après
 le vert de la CI, pas avant.
+
+## Lot 497 : capacités des tampons et formes des tenseurs OCR
+
+### Défaut traité
+
+Plusieurs exports OCR recevaient un pointeur et des dimensions, mais aucune
+capacité indépendante pour le tampon d'entrée. Une dimension négative, un
+produit qui débordait ou une forme de tenseur incohérente pouvait donc devenir
+une lecture hors limites. Le `try/catch` C++ intercepte les exceptions C++; il
+n'intercepte ni une access violation, ni une erreur SEH, ni un stack overflow,
+ni un abort. L'isolation du worker OCR reste donc nécessaire.
+
+### Correction
+
+Dix variantes `_ex` ont été ajoutées sans retirer les anciens exports, afin de
+préserver l'ABI. Les capacités des tableaux d'entiers, de floats et de `PdfoBox`
+s'expriment en éléments. Les capacités RGB et YAML s'expriment en octets; la
+capacité YAML comprend le NUL final. Les wrappers valident les dimensions, les
+capacités et les produits avant d'appeler l'algorithme historique.
+
+`pdfoTensorLength()` calcule les produits en `size_t` avec un contrôle par
+division et refuse un nombre d'éléments qui ne tient pas dans le contrat `int`
+des callbacks. Les index de la carte de probabilités sont désormais des
+`size_t`. Le ratio REC est borné en `double` avant toute conversion en `int`.
+Les offsets et longueurs de texte utilisent un narrowing vérifié. Dart résout
+`pdfo_recognize_rgb_ex` et passe `rgb.length` ainsi que
+`ymlBytes.length + 1`, y compris lors du réessai. Un noyau qui ne publie pas la
+variante `_ex` est refusé au lieu d'être appelé sans capacité.
+
+La géométrie OCR, les modèles PaddlePaddle recommandés, les plafonds mémoire
+mesurés et les règles de décodage ne changent pas. Les anciens exports restent
+donc utilisables par d'anciens appelants, mais ils ne peuvent pas déduire la
+taille réelle d'un pointeur; les nouveaux appelants doivent utiliser `_ex`.
+
+### Preuves dynamiques et limite cryptographique
+
+Le smoke natif compare les anciens appels et les variantes `_ex` sur des images,
+dictionnaires et tenseurs synthétiques. Il vérifie les octets et les scores,
+puis refuse une capacité trop courte, un YAML sans NUL dans sa limite, un produit
+`INT_MAX * INT_MAX`, un ratio REC extrême en requête sans lecture de pixels et
+une entrée RGB invalide avant tout appel du détecteur. La CI exécute ce smoke
+sans sanitizer puis avec ASan/UBSan, et vérifie les tables d'exports MinGW et
+MSVC.
+
+Ces preuves ne changent aucun algorithme cryptographique et n'utilisent aucun
+secret. Les vecteurs à réponse connue exécutés sans sanitizer restent la
+référence pour les octets; ASan/UBSan portent sur les accès mémoire et les
+comportements indéfinis détectés. Comme pour le lot 496, une capacité fournie
+par le même noyau ne protège pas contre un noyau malveillant qui ment sur ses
+propres tampons. La frontière vérifie les appelants et les callbacks factices,
+elle ne prétend pas contenir un processus natif déjà compromis.

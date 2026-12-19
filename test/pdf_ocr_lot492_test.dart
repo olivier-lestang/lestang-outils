@@ -18,7 +18,7 @@ void main() {
   test('every export wraps its body in try / catch', () {
     final chunks = cpp.split(RegExp(r'^PDFO_EXPORT', multiLine: true));
     final exports = chunks.skip(1).toList();
-    expect(exports.length, 15);
+    expect(exports.length, 25);
     for (final c in exports) {
       if (c.contains('pdfo_last_error(void)')) continue;
       expect(c, contains('pdfoClearError();'));

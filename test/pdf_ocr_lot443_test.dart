@@ -29,7 +29,7 @@ void main() {
     expect(
         core,
         contains(
-            'pdfo_line_confidence(idx.data(), steps, logits, classes);'),
+            'pdfo_line_confidence_ex('),
         reason: 'the word keeps the mean over every step');
     expect(
         core,

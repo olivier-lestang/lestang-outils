@@ -97,13 +97,13 @@ void main() {
   test('the core reads the borrowed maps and logits directly', () {
     expect(core, contains('const float* prob = nullptr;'),
         reason: 'the detector has no borrowed map pointer');
-    expect(core, contains('probLength != pW * pH'),
+    expect(core, contains('(size_t)probLength != probNeeded'),
         reason: 'the detector does not validate the borrowed length');
-    expect(core, contains('pdfo_boxes_from_map(prob, pW, pH'),
+    expect(core, contains('pdfo_boxes_from_map_ex(prob, pW, pH'),
         reason: 'the box postprocess still reads a copied map');
     expect(core, contains('const float* logits = nullptr;'),
         reason: 'the reader has no borrowed logits pointer');
-    expect(core, contains('logitsLength == steps * classes'),
+    expect(core, contains('pdfoTensorLength(steps, classes, 1, &logitsNeeded)'),
         reason: 'the reader does not validate steps times classes');
     for (final gone in <String>[
       'std::vector<float> prob;',

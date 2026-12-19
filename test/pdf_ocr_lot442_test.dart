@@ -31,7 +31,7 @@ void main() {
     expect(
         core,
         contains(
-            'const int need = 3 * rec * kRecHeight;'),
+            'pdfoTensorLength(3, rec, kRecHeight, &frameLength)'),
         reason: 'the frame pads a fixed width again');
     expect(
         core,
@@ -41,7 +41,7 @@ void main() {
     expect(
         core,
         contains(
-            'const size_t plane = (size_t)rec * kRecHeight;'),
+            'const size_t plane = frameLength / 3;'),
         reason: 'the plane of the frame is not the frame');
     expect(
         core,
@@ -50,7 +50,7 @@ void main() {
         reason: 'a refusal of the head no longer leaves the segment');
     expect(
         core,
-        contains('logitsLength == steps * classes'),
+        contains('pdfoTensorLength(steps, classes, 1, &logitsNeeded)'),
         reason: 'the reader still guesses the steps of a wide frame '
             'instead of reading the real shape of the runtime');
     expect(

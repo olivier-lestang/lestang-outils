@@ -35,6 +35,16 @@ const List<String> _exports = <String>[
   'pdfo_det_cap',
   'pdfo_line_confidence',
   'pdfo_last_error',
+  'pdfo_dict_size_ex', // lot 497
+  'pdfo_dict_entry_ex', // lot 497
+  'pdfo_ctc_decode_ex', // lot 497
+  'pdfo_step_confidence_ex', // lot 497
+  'pdfo_line_confidence_ex', // lot 497
+  'pdfo_boxes_from_map_ex', // lot 497
+  'pdfo_split_band_ex', // lot 497
+  'pdfo_prep_det_ex', // lot 497
+  'pdfo_prep_rec_ex', // lot 497
+  'pdfo_recognize_rgb_ex', // lot 497
 ];
 
 /// The names prefixed by the export macro of [src]: the regex walks
@@ -89,11 +99,11 @@ void main() {
             'internal, the runner then exports $bare for nothing');
   });
 
-  test('the C API keeps its fourteen names ( lot 421, lot 476 )', () {
+  test('the C API keeps its twenty-five names ( lots 421 to 497 )', () {
     /* every name is a contract: the Dart binding looks up
        pdfo_recognize_rgb, the smoke calls the other thirteen. A rename
        without its callers is a dead lot, the count is the alarm. */
-    expect(_exports.length, 15); // lot 492: pdfo_last_error
+    expect(_exports.length, 25); // lot 497: ten capacity-checked _ex variants
     expect(_exportedIn(header).length, _exports.length);
   });
 }
