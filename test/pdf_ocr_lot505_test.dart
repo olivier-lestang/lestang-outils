@@ -20,7 +20,7 @@ void main() {
     const side = 1000.0;
     final ordinary = ocrRasterScale(side, side);
     final asked = ocrRealignRasterScale(side, side);
-    final angle = 5.0 * math.pi / 180.0;
+    const angle = 5.0 * math.pi / 180.0;
     final expandedLong = side * (math.cos(angle) + math.sin(angle));
     expect(asked, lessThan(ordinary));
     expect(asked * expandedLong, closeTo(kOcrRasterMaxSide, 1e-6));
@@ -31,7 +31,7 @@ void main() {
     const factor = 1.25;
     final asked = ocrRealignRasterScale(side, side,
         renderScaleFactor: factor);
-    final angle = 5.0 * math.pi / 180.0;
+    const angle = 5.0 * math.pi / 180.0;
     final expandedLong = side * (math.cos(angle) + math.sin(angle));
     expect(asked * factor * expandedLong,
         closeTo(kOcrRasterMaxSide, 1e-6));

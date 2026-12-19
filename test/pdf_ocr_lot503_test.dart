@@ -95,7 +95,7 @@ void main() {
 
     final quads = [
       for (var i = 0; i < words.length; i++)
-        DeskewQuad(1.2, 2.2, 5.8, 2.2, 5.8, 6.1, 1.2, 6.1),
+        const DeskewQuad(1.2, 2.2, 5.8, 2.2, 5.8, 6.1, 1.2, 6.1),
     ];
     final restored = ocrRestoreDeskewedWords(words, quads);
     expect(restored.singleWhere((w) => w.text == 'first').x, 1);
@@ -108,7 +108,7 @@ void main() {
     expect(
         () => ocrRestoreDeskewedWords(
             [words.first],
-            [DeskewQuad(double.nan, 0, 1, 0, 1, 1, 0, 1)]),
+            [const DeskewQuad(double.nan, 0, 1, 0, 1, 1, 0, 1)]),
         throwsStateError);
   });
 

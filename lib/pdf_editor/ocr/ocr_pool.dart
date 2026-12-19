@@ -240,7 +240,7 @@ class OcrWorkerPool {
       _load.remove(worker);
       _workerIds.remove(worker);
       if (worker is OcrDeskewWorker) {
-        await worker.cancelRealign();
+        await (worker as OcrDeskewWorker).cancelRealign();
       } else {
         await worker.dispose();
       }

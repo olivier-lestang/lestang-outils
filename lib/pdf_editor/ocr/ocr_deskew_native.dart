@@ -5,7 +5,7 @@
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
 
-import 'package:ffi/ffi.dart' show Utf8;
+import 'package:ffi/ffi.dart' show Utf8, Utf8Pointer;
 import 'package:lestang_outils/core/native_buffer.dart'
     show NativeBufferScope, nativeAllocationBytes, nativeCount, nativeProduct,
     nativeView;
