@@ -734,6 +734,7 @@ const Map<String, String> l10nGenFr = {
     'pdf-ribbon-insert-from-file': 'Insérer depuis un fichier',
     'pdf-ribbon-clipboard-btn': 'Presse-papiers',
     'pdf-ribbon-image-from-file': 'Depuis un fichier',
+    'pdf-ribbon-image-page': 'Image en page',
     'pdf-ribbon-image-clipboard': 'Depuis le presse-papiers',
     'pdf-ribbon-stamp': 'Tampon',
     'pdf-ribbon-page-number': 'Ajouter le numéro de page',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenFr = {
     'pdf-thread-kind-textbox': 'Zone de texte',
     'pdf-thread-edited': 'modifié le {date}',
 };
-
