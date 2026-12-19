@@ -21,10 +21,16 @@ import 'dart:typed_data' show Uint8List;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:image/image.dart' show decodeJpg;
+import 'package:lestang_outils/core/memory.dart'
+    show processRssBytes, systemMemory;
 
 import 'ocr_assets.dart';
+import 'ocr_deskew_geometry.dart' show ocrRestoreDeskewedWords;
+import 'ocr_deskew_native.dart'
+    show DeskewPageCache, nativeDeskew;
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
+import 'ocr_text.dart' show ocrAssignLineIds, ocrPageText;
 import 'ocr_native.dart' show nativeRecognizeWords, setNativeDetCap;
 import 'ocr_onnx.dart';
 import 'ocr_rec_trace.dart'
@@ -47,6 +53,10 @@ Future<Uint8List?> _verifiedAsset(OcrPinnedFile f) async {
     return null;
   }
 }
+
+String _memoryMiB(int? bytes) => bytes == null
+    ? 'unknown'
+    : (bytes / (1024 * 1024)).toStringAsFixed(1);
 
 /// Reads the requests of the in/ folder, answers in out/, forever.
 Future<void> runOcrWorker(List<String> args) async {
@@ -79,6 +89,14 @@ Future<void> runOcrWorker(List<String> args) async {
     } catch (_) {
       /* the log never breaks the worker */
     }
+  }
+
+  void logMemory(String stage) {
+    final memory = systemMemory();
+    wlog('memory stage=$stage rssMiB=${_memoryMiB(processRssBytes())} '
+        'peakRssMiB=${_memoryMiB(ProcessInfo.maxRss)} '
+        'totalMiB=${_memoryMiB(memory?.totalBytes)} '
+        'availableMiB=${_memoryMiB(memory?.availableBytes)}');
   }
 
   wlog('ocr worker up token=$token');
@@ -188,6 +206,159 @@ Future<void> runOcrWorker(List<String> args) async {
     return {'ok': true, 'classes': dict.length + 1};
   }
 
+  Future<Map<String, dynamic>> realignPage(int id) async {
+    final boot = await buildEngine();
+    if (boot['ok'] != true) return boot;
+    final sidecar =
+        File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
+    Uint8List? jpeg;
+    try {
+      jpeg = sidecar.readAsBytesSync();
+      sidecar.deleteSync();
+    } catch (_) {
+      /* a request without its image answers its error */
+    }
+    if (jpeg == null) return {'ok': false, 'error': 'no image'};
+
+    final watch = Stopwatch()..start();
+    DeskewPageCache? cache;
+    void progress(String phase, double fraction) {
+      final map = <String, dynamic>{
+        'id': id,
+        'token': token,
+        'phase': phase,
+        'fraction': fraction,
+      };
+      File('${outDir.path}/${ocrProgressFileName(token, id)}')
+          .writeAsStringSync(jsonEncode(map));
+      wlog('realign id=$id progress phase=$phase fraction=$fraction '
+          'elapsedMs=${watch.elapsedMilliseconds}');
+    }
+
+    void mark(String stage) {
+      wlog('realign id=$id stage=$stage '
+          'elapsedMs=${watch.elapsedMilliseconds}');
+      logMemory('realign-$stage');
+    }
+
+    try {
+      final page = decodeJpg(jpeg);
+      if (page == null) return {'ok': false, 'error': 'no image'};
+      progress('decode', 0.05);
+      mark('decode ${page.width}x${page.height}');
+
+      final rgb = ocrImageRgb(page);
+      final native = nativeDeskew();
+      if (native == null) {
+        return {'ok': false, 'error': 'the native deskew core never resolved'};
+      }
+      final options = native.defaultOptions();
+      wlog('realign id=$id options min=${options.minAngleDeg} '
+          'max=${options.maxAngleDeg} coarse=${options.coarseStepDeg} '
+          'fine=${options.fineStepDeg} margin=${options.marginFraction} '
+          'analysisMaxSide=${options.analysisMaxSide}');
+      final estimate =
+          native.estimate(rgb, page.width, page.height, options);
+      progress('estimate', 0.25);
+      mark('estimate status=${estimate.status} '
+          'angle=${estimate.angleDeg} correction=${estimate.correctionDeg} '
+          'validZones=${estimate.validZones} '
+          'inlierZones=${estimate.inlierZones} '
+          'evaluations=${estimate.angleEvaluations}');
+      for (var i = 0; i < estimate.zones.length; i++) {
+        final z = estimate.zones[i];
+        wlog('realign id=$id zone=$i valid=${z.valid} inlier=${z.inlier} '
+            'lines=${z.lineCount} angle=${z.angleDeg} '
+            'variance=${z.varianceDeg2} weight=${z.weight} score=${z.score}');
+      }
+
+      final applied = estimate.canApply;
+      var recognitionRgb = rgb;
+      var recognitionWidth = page.width;
+      var recognitionHeight = page.height;
+      if (applied) {
+        final created = native.createCache(
+            rgb, page.width, page.height, estimate.correctionDeg);
+        cache = created;
+        recognitionRgb = created.rgb;
+        recognitionWidth = created.width;
+        recognitionHeight = created.height;
+      }
+      progress('prepare', 0.40);
+      final cacheLabel = cache == null
+          ? 'original'
+          : '${recognitionWidth}x$recognitionHeight';
+      mark('prepare applied=$applied cache=$cacheLabel');
+
+      progress('ocr', 0.45);
+      final recognized = await engine!.recognizeRgb(
+          recognitionRgb, recognitionWidth, recognitionHeight);
+      progress('ocr', 0.85);
+      mark('ocr words=${recognized.words.length}');
+
+      var words = <OcrWorkerWord>[
+        for (final w in recognized.words)
+          OcrWorkerWord(w.text, w.score, w.box.x, w.box.y, w.box.w, w.box.h),
+      ];
+      words = ocrAssignLineIds(words);
+      /* Text and reading order are frozen in OCR space. Only geometry changes
+         below; recomputing bands on the inclined original would merge lines. */
+      final text = ocrPageText(words);
+      if (applied) {
+        final nativeWords = [
+          for (final w in words)
+            (
+              text: w.text,
+              score: w.score,
+              x: w.x,
+              y: w.y,
+              w: w.w,
+              h: w.h,
+            ),
+        ];
+        final quads = native.transformWords(nativeWords, cache!.toOriginal);
+        words = ocrRestoreDeskewedWords(words, quads);
+      }
+      progress('transform', 0.95);
+      mark('transform words=${words.length} textChars=${text.length}');
+
+      final result = OcrRealignResult(
+        applied: applied,
+        status: estimate.status,
+        angleDeg: estimate.angleDeg,
+        correctionDeg: estimate.correctionDeg,
+        validZones: estimate.validZones,
+        inlierZones: estimate.inlierZones,
+        dispersionDeg: estimate.dispersionDeg,
+        inlierWeightRatio: estimate.inlierWeightRatio,
+        words: words,
+        text: text,
+        zones: [
+          for (final z in estimate.zones)
+            OcrDeskewZone(
+              angleDeg: z.angleDeg,
+              varianceDeg2: z.varianceDeg2,
+              weight: z.weight,
+              score: z.score,
+              lineCount: z.lineCount,
+              valid: z.valid,
+              inlier: z.inlier,
+            ),
+        ],
+      );
+      return {'ok': true, 'realign': result.toMap()};
+    } catch (e) {
+      wlog('realign id=$id failed elapsedMs=${watch.elapsedMilliseconds}: $e');
+      logMemory('realign-failed');
+      return {'ok': false, 'error': 'realign: $e'};
+    } finally {
+      cache?.dispose();
+      wlog('realign id=$id cache released '
+          'elapsedMs=${watch.elapsedMilliseconds}');
+      logMemory('realign-cache-released');
+    }
+  }
+
   Future<Map<String, dynamic>> handle(
       Map<String, dynamic> r, int id) async {
     /* the version of the channel rides every request, a parent
@@ -200,6 +371,12 @@ Future<void> runOcrWorker(List<String> args) async {
     final cmd = r['cmd'];
     if (cmd == 'ping') return {'ok': true, 'pong': true};
     if (cmd == 'start') return buildEngine();
+    if (cmd == 'realign') {
+      if (r['deskewV'] != deskewProtocolVersion) {
+        return {'ok': false, 'error': 'deskew protocol version'};
+      }
+      return realignPage(id);
+    }
     if (cmd == 'recognize') {
       final boot = await buildEngine();
       if (boot['ok'] != true) return boot;

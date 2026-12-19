@@ -138,15 +138,74 @@ List<List<OcrWorkerWord>> ocrLineBands(List<OcrWorkerWord> words) {
   return bands;
 }
 
+/// Assigns stable line ids and reading indices in the CURRENT coordinate
+/// space. For realign this runs on the deskewed cache before any inverse
+/// transform. The returned list is already in reading order.
+List<OcrWorkerWord> ocrAssignLineIds(List<OcrWorkerWord> words) {
+  final out = <OcrWorkerWord>[];
+  final bands = ocrLineBands(words);
+  for (var lineId = 0; lineId < bands.length; lineId++) {
+    final band = bands[lineId];
+    for (var lineIndex = 0; lineIndex < band.length; lineIndex++) {
+      final w = band[lineIndex];
+      out.add(OcrWorkerWord(
+        w.text,
+        w.score,
+        w.x,
+        w.y,
+        w.w,
+        w.h,
+        quad: w.quad,
+        lineId: lineId,
+        lineIndex: lineIndex,
+      ));
+    }
+  }
+  return out;
+}
+
+/// Reads identified words by lineId then lineIndex. Without a complete set of
+/// identifiers, the historical geometric bands remain the compatibility path.
+List<OcrWorkerWord> ocrReadingOrder(List<OcrWorkerWord> words) {
+  if (words.isNotEmpty &&
+      words.every((w) => w.lineId >= 0 && w.lineIndex >= 0)) {
+    return [...words]
+      ..sort((a, b) {
+        final line = a.lineId.compareTo(b.lineId);
+        if (line != 0) return line;
+        final index = a.lineIndex.compareTo(b.lineIndex);
+        if (index != 0) return index;
+        final x = a.x.compareTo(b.x);
+        return x != 0 ? x : a.y.compareTo(b.y);
+      });
+  }
+  return [for (final band in ocrLineBands(words)) ...band];
+}
+
 /// The text of one page in the reading order: the words the
 /// recognition doubts drop out, the remaining ones read band by
-/// band, one band answers one line. The hyphen at the end of a
-/// line stays: the page printed it, the dehyphenation belongs
-/// to the reader that wants it, the raw text keeps the truth of
-/// the print. Pure, the tests walk it.
+/// band, one band answers one line. Identified realign words keep their
+/// OCR-space lines even after their boxes return to an inclined original.
+/// The hyphen at the end of a line stays: the page printed it, the
+/// dehyphenation belongs to the reader that wants it.
 String ocrPageText(List<OcrWorkerWord> words,
     {double minScore = kOcrMinScore}) {
-  final bands = ocrLineBands(ocrKeepConfident(words, minScore));
+  final confident = ocrKeepConfident(words, minScore);
+  if (confident.isNotEmpty &&
+      confident.every((w) => w.lineId >= 0 && w.lineIndex >= 0)) {
+    final ordered = ocrReadingOrder(confident);
+    final lines = <List<String>>[];
+    var currentLine = -1;
+    for (final w in ordered) {
+      if (lines.isEmpty || currentLine != w.lineId) {
+        lines.add(<String>[]);
+        currentLine = w.lineId;
+      }
+      lines.last.add(nfcCompose(w.text));
+    }
+    return [for (final line in lines) line.join(' ')].join('\n');
+  }
+  final bands = ocrLineBands(confident);
   return [
     for (final band in bands)
       [for (final w in band) nfcCompose(w.text)].join(' ')

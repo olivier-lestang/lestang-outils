@@ -60,12 +60,22 @@ Map<String, dynamic> ocrStartCmd() => {'cmd': 'start'};
 /// of the request, the answer carries the words of the page.
 Map<String, dynamic> ocrRecognizeCmd() => {'cmd': 'recognize'};
 
+/// Lot 503: the deskew request and its own protocol version. The image uses
+/// the same sidecar as recognize; intermediate progress uses separate files.
+const int deskewProtocolVersion = 1;
+Map<String, dynamic> ocrRealignCmd() =>
+    {'cmd': 'realign', 'deskewV': deskewProtocolVersion};
+
+/// Intermediate progress never completes a request. The client removes these
+/// files as it reads them; the final res- response remains the only completion.
+String ocrProgressFileName(String token, int id) => 'prg-$token-$id.json';
+
 /// One recognized word of the worker, its box in the pixels of
 /// the image the parent sent ( the JPEG of the page at its render
 /// scale, the caller maps them into its own frame ).
 class OcrWorkerWord {
-  const OcrWorkerWord(this.text, this.score, this.x, this.y, this.w,
-      this.h);
+  const OcrWorkerWord(this.text, this.score, this.x, this.y, this.w, this.h,
+      {this.quad, this.lineId = -1, this.lineIndex = -1});
 
   /// The decoded text of the word.
   final String text;
@@ -85,8 +95,30 @@ class OcrWorkerWord {
   /// The height of the box, in pixels of the input image.
   final int h;
 
-  Map<String, dynamic> toMap() =>
-      {'text': text, 'score': score, 'x': x, 'y': y, 'w': w, 'h': h};
+  /// Eight coordinates in top-left, top-right, bottom-right, bottom-left
+  /// order when a deskewed box was reprojected. Null for an ordinary rectangle.
+  final List<double>? quad;
+
+  /// OCR-space line identity and reading index. They are computed BEFORE the
+  /// inverse geometric transform and must never be recomputed on original-page
+  /// rectangles, which would merge inclined lines again.
+  final int lineId;
+  final int lineIndex;
+
+  Map<String, dynamic> toMap() {
+    final out = <String, dynamic>{
+      'text': text,
+      'score': score,
+      'x': x,
+      'y': y,
+      'w': w,
+      'h': h,
+    };
+    if (quad != null) out['quad'] = quad;
+    if (lineId >= 0) out['lineId'] = lineId;
+    if (lineIndex >= 0) out['lineIndex'] = lineIndex;
+    return out;
+  }
 
   /// Parses one word of the answer, null when the map misses a
   /// field or wears a wrong type, the walk never throws.
@@ -105,8 +137,228 @@ class OcrWorkerWord {
         h is! int) {
       return null;
     }
-    return OcrWorkerWord(text, score.toDouble(), x, y, w, h);
+    List<double>? quad;
+    final rawQuad = m['quad'];
+    if (rawQuad != null) {
+      if (rawQuad is! List || rawQuad.length != 8) return null;
+      quad = <double>[];
+      for (final v in rawQuad) {
+        if (v is! num || !v.toDouble().isFinite) return null;
+        quad.add(v.toDouble());
+      }
+    }
+    final lineId = m['lineId'];
+    final lineIndex = m['lineIndex'];
+    if ((lineId != null && lineId is! int) ||
+        (lineIndex != null && lineIndex is! int)) {
+      return null;
+    }
+    return OcrWorkerWord(
+      text,
+      score.toDouble(),
+      x,
+      y,
+      w,
+      h,
+      quad: quad,
+      lineId: lineId is int ? lineId : -1,
+      lineIndex: lineIndex is int ? lineIndex : -1,
+    );
   }
+}
+
+/// One zone diagnostic of the robust six-zone consensus.
+class OcrDeskewZone {
+  const OcrDeskewZone({
+    required this.angleDeg,
+    required this.varianceDeg2,
+    required this.weight,
+    required this.score,
+    required this.lineCount,
+    required this.valid,
+    required this.inlier,
+  });
+
+  final double angleDeg;
+  final double varianceDeg2;
+  final double weight;
+  final double score;
+  final int lineCount;
+  final bool valid;
+  final bool inlier;
+
+  Map<String, dynamic> toMap() => {
+        'angleDeg': angleDeg,
+        'varianceDeg2': varianceDeg2,
+        'weight': weight,
+        'score': score,
+        'lineCount': lineCount,
+        'valid': valid,
+        'inlier': inlier,
+      };
+
+  static OcrDeskewZone? fromMap(Map<String, dynamic> m) {
+    final angle = m['angleDeg'];
+    final variance = m['varianceDeg2'];
+    final weight = m['weight'];
+    final score = m['score'];
+    final lines = m['lineCount'];
+    final valid = m['valid'];
+    final inlier = m['inlier'];
+    if (angle is! num ||
+        variance is! num ||
+        weight is! num ||
+        score is! num ||
+        lines is! int ||
+        valid is! bool ||
+        inlier is! bool) {
+      return null;
+    }
+    return OcrDeskewZone(
+      angleDeg: angle.toDouble(),
+      varianceDeg2: variance.toDouble(),
+      weight: weight.toDouble(),
+      score: score.toDouble(),
+      lineCount: lines,
+      valid: valid,
+      inlier: inlier,
+    );
+  }
+}
+
+/// The completed realign answer. A safe positive deskew status still carries
+/// OCR words from the original page, with applied=false and an explicit status.
+class OcrRealignResult {
+  const OcrRealignResult({
+    required this.applied,
+    required this.status,
+    required this.angleDeg,
+    required this.correctionDeg,
+    required this.validZones,
+    required this.inlierZones,
+    required this.dispersionDeg,
+    required this.inlierWeightRatio,
+    required this.words,
+    required this.text,
+    this.zones = const [],
+  });
+
+  final bool applied;
+  final int status;
+  final double angleDeg;
+  final double correctionDeg;
+  final int validZones;
+  final int inlierZones;
+  final double dispersionDeg;
+  final double inlierWeightRatio;
+  final List<OcrWorkerWord> words;
+  final String text;
+  final List<OcrDeskewZone> zones;
+
+  Map<String, dynamic> toMap() => {
+        'applied': applied,
+        'status': status,
+        'angleDeg': angleDeg,
+        'correctionDeg': correctionDeg,
+        'validZones': validZones,
+        'inlierZones': inlierZones,
+        'dispersionDeg': dispersionDeg,
+        'inlierWeightRatio': inlierWeightRatio,
+        'words': [for (final w in words) w.toMap()],
+        'text': text,
+        'zones': [for (final z in zones) z.toMap()],
+      };
+
+  static OcrRealignResult? fromMap(Map<String, dynamic> m) {
+    final applied = m['applied'];
+    final status = m['status'];
+    final angle = m['angleDeg'];
+    final correction = m['correctionDeg'];
+    final validZones = m['validZones'];
+    final inlierZones = m['inlierZones'];
+    final dispersion = m['dispersionDeg'];
+    final weightRatio = m['inlierWeightRatio'];
+    final text = m['text'];
+    final rawWords = m['words'];
+    if (applied is! bool ||
+        status is! int ||
+        angle is! num ||
+        correction is! num ||
+        validZones is! int ||
+        inlierZones is! int ||
+        dispersion is! num ||
+        weightRatio is! num ||
+        text is! String ||
+        rawWords is! List) {
+      return null;
+    }
+    final words = <OcrWorkerWord>[];
+    for (final raw in rawWords) {
+      if (raw is! Map<String, dynamic>) return null;
+      final word = OcrWorkerWord.fromMap(raw);
+      if (word == null) return null;
+      words.add(word);
+    }
+    final zones = <OcrDeskewZone>[];
+    final rawZones = m['zones'];
+    if (rawZones != null) {
+      if (rawZones is! List) return null;
+      for (final raw in rawZones) {
+        if (raw is! Map<String, dynamic>) return null;
+        final zone = OcrDeskewZone.fromMap(raw);
+        if (zone == null) return null;
+        zones.add(zone);
+      }
+    }
+    return OcrRealignResult(
+      applied: applied,
+      status: status,
+      angleDeg: angle.toDouble(),
+      correctionDeg: correction.toDouble(),
+      validZones: validZones,
+      inlierZones: inlierZones,
+      dispersionDeg: dispersion.toDouble(),
+      inlierWeightRatio: weightRatio.toDouble(),
+      words: words,
+      text: text,
+      zones: zones,
+    );
+  }
+}
+
+/// One intermediate worker stage, always inside the zero-to-one page fraction.
+class OcrRealignProgress {
+  const OcrRealignProgress(this.id, this.phase, this.fraction);
+
+  final int id;
+  final String phase;
+  final double fraction;
+
+  static OcrRealignProgress? fromMap(Map<String, dynamic> m) {
+    final id = m['id'];
+    final phase = m['phase'];
+    final fraction = m['fraction'];
+    if (id is! int ||
+        phase is! String ||
+        phase.isEmpty ||
+        fraction is! num) {
+      return null;
+    }
+    final value = fraction.toDouble();
+    if (!value.isFinite || value < 0 || value > 1) return null;
+    return OcrRealignProgress(id, phase, value);
+  }
+}
+
+/// Separate from OcrPoolWorker so every existing fake and ordinary OCR worker
+/// keeps its old interface. OcrWorkerClient implements both interfaces.
+abstract class OcrDeskewWorker {
+  Future<OcrRealignResult?> realign(Uint8List jpeg,
+      {void Function(OcrRealignProgress progress)? onProgress});
+
+  /// Stops native work by killing the confined worker. Completed answers are
+  /// not revoked; the pool prevents any retry of a cancelled generation.
+  Future<void> cancelRealign();
 }
 
 /// The surface the pool of the lot 339 drives: the client of the
