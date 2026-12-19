@@ -1,4 +1,5 @@
 #include "os_sandbox.h"
+#include "win_command_line.h"
 
 #include <flutter/method_call.h>
 #include <flutter/method_channel.h>
@@ -18,11 +19,14 @@
    GetProcessMemoryInfo lives in psapi */
 #include <psapi.h>
 
+#include <climits>
 #include <cstdio>
+#include <cwchar>
 #include <filesystem>
 #include <map>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -79,21 +83,47 @@ HRESULT g_containerFailCode = 0;
    spawn that answered 0 without a word, the whole chain guessed ) */
 std::string g_spawnFailure;
 
+bool TryToWide(const std::string &s, std::wstring *out) {
+  /* Lot 498: the byte count is explicit and the destination owns exactly
+     n wide characters. The old c_str/-1 call included a NUL in n while
+     the string held n-1 characters, so Windows wrote one element past
+     the buffer. Invalid UTF-8 and oversized inputs fail closed. Unlike
+     ToWide below, this form distinguishes a valid empty argument from a
+     conversion failure, which the spawn boundary must refuse. */
+  if (out == nullptr || s.size() > (size_t)INT_MAX) return false;
+  out->clear();
+  if (s.empty()) return true;
+  const int bytes = static_cast<int>(s.size());
+  const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                    s.data(), bytes, nullptr, 0);
+  if (n <= 0) return false;
+  std::wstring w(static_cast<size_t>(n), L'\0');
+  if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), bytes,
+                          w.data(), n) != n) {
+    return false;
+  }
+  *out = std::move(w);
+  return true;
+}
+
 std::wstring ToWide(const std::string &s) {
-  if (s.empty()) return std::wstring();
-  int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
-  if (n <= 1) return std::wstring();
-  std::wstring w(static_cast<size_t>(n) - 1, L'\0');
-  MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, w.data(), n);
-  return w;
+  std::wstring out;
+  return TryToWide(s, &out) ? out : std::wstring();
 }
 
 std::string ToUtf8(const std::wstring &w) {
-  if (w.empty()) return std::string();
-  int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, nullptr, 0, nullptr, nullptr);
-  if (n <= 1) return std::string();
-  std::string s(static_cast<size_t>(n) - 1, '\0');
-  WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, s.data(), n, nullptr, nullptr);
+  /* Same bounded contract as ToWide: no hidden NUL and no write past the
+     string. WC_ERR_INVALID_CHARS refuses an invalid UTF-16 surrogate. */
+  if (w.empty() || w.size() > (size_t)INT_MAX) return std::string();
+  const int wide = static_cast<int>(w.size());
+  const int n = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+                                    w.data(), wide, nullptr, 0, nullptr, nullptr);
+  if (n <= 0) return std::string();
+  std::string s(static_cast<size_t>(n), '\0');
+  if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w.data(), wide,
+                          s.data(), n, nullptr, nullptr) != n) {
+    return std::string();
+  }
   return s;
 }
 
@@ -569,6 +599,89 @@ void PipeReader(HANDLE pipe) {
   ::CloseHandle(pipe);
 }
 
+/* Lot 498: owns one Windows handle on every early return. Copying is
+   forbidden so two guards can never close the same handle. release() is
+   used only when g_children takes ownership of a successfully spawned job. */
+class ScopedHandle {
+ public:
+  explicit ScopedHandle(HANDLE value) : value_(value) {}
+  ~ScopedHandle() {
+    if (value_ != nullptr && value_ != INVALID_HANDLE_VALUE) {
+      CloseHandle(value_);
+    }
+  }
+  ScopedHandle(const ScopedHandle &) = delete;
+  ScopedHandle &operator=(const ScopedHandle &) = delete;
+  HANDLE get() const { return value_; }
+  HANDLE release() {
+    HANDLE value = value_;
+    value_ = nullptr;
+    return value;
+  }
+  void reset(HANDLE value = nullptr) {
+    if (value_ != nullptr && value_ != INVALID_HANDLE_VALUE) {
+      CloseHandle(value_);
+    }
+    value_ = value;
+  }
+
+ private:
+  HANDLE value_;
+};
+
+/* The attribute list has its own Windows destructor, not CloseHandle.
+   This guard covers every return and every C++ exception after the
+   successful initialization. */
+class ScopedAttributeList {
+ public:
+  explicit ScopedAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST value)
+      : value_(value) {}
+  ~ScopedAttributeList() {
+    if (value_ != nullptr) DeleteProcThreadAttributeList(value_);
+  }
+  ScopedAttributeList(const ScopedAttributeList &) = delete;
+  ScopedAttributeList &operator=(const ScopedAttributeList &) = delete;
+
+ private:
+  LPPROC_THREAD_ATTRIBUTE_LIST value_;
+};
+
+/* Resolves the existing path and requires a DESCENDANT of the AppContainer
+   folder, with a case-insensitive Windows comparison. canonical() resolves
+   '..' and reparse points before the comparison; the root itself is not an
+   accepted work directory. This is a boundary check, not a claim that a
+   malicious local process cannot win a later path-replacement race. */
+bool CanonicalContainerPath(const std::wstring &path, std::wstring *out) {
+  if (out == nullptr || path.empty()) return false;
+  const std::wstring root = ContainerDir();
+  if (root.empty()) return false;
+  std::error_code ec;
+  const std::filesystem::path canonicalRoot =
+      std::filesystem::canonical(std::filesystem::path(root), ec);
+  if (ec) return false;
+  const std::filesystem::path candidate =
+      std::filesystem::canonical(std::filesystem::path(path), ec);
+  if (ec) return false;
+  std::wstring rootText = canonicalRoot.wstring();
+  const std::wstring candidateText = candidate.wstring();
+  if (!rootText.empty() && rootText.back() != L'\\' &&
+      rootText.back() != L'/') {
+    rootText.push_back(L'\\');
+  }
+  if (candidateText.size() <= rootText.size() ||
+      _wcsnicmp(candidateText.c_str(), rootText.c_str(), rootText.size()) != 0) {
+    return false;
+  }
+  *out = candidateText;
+  return true;
+}
+
+bool CanonicalContainerPathUtf8(const std::string &path, std::wstring *out) {
+  std::wstring wide;
+  return path.find('\0') == std::string::npos && TryToWide(path, &wide) &&
+      CanonicalContainerPath(wide, out);
+}
+
 // Spawns the child inside the Job Object and the AppContainer ( lot
 // 191 + 204, fail closed ): without the container, without the
 // capability the net profile asks for, when the working tree cannot
@@ -588,6 +701,31 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
       break;
     }
   }
+  std::wstring exePath;
+  std::wstring workPath;
+  std::vector<std::wstring> wideArgs;
+  std::error_code pathError;
+  bool argsValid = true;
+  for (const auto &a : args) {
+    std::wstring wide;
+    if (a.find('\0') != std::string::npos || !TryToWide(a, &wide)) {
+      argsValid = false;
+      break;
+    }
+    wideArgs.push_back(std::move(wide));
+  }
+  const bool validExe = CanonicalContainerPathUtf8(exe, &exePath) &&
+      std::filesystem::is_regular_file(std::filesystem::path(exePath), pathError) &&
+      !pathError;
+  const bool validWorkDir = CanonicalContainerPathUtf8(workDir, &workPath) &&
+      std::filesystem::is_directory(std::filesystem::path(workPath), pathError) &&
+      !pathError;
+  if (!validExe || !validWorkDir || !argsValid) {
+    g_spawnFailure =
+        "the executable, workDir or an argument is invalid UTF-8, contains NUL, or is outside the canonical container boundary";
+    return 0;
+  }
+
   HANDLE job = MakeJob(ocr);
   if (job == nullptr) {
     /* lot 259: a MakeJob that names its own refusal ( the limits
@@ -599,6 +737,7 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     }
     return 0;
   }
+  ScopedHandle jobGuard(job);
   if (!EnsureContainer()) {
     g_spawnFailure = "the container refused (stage " +
                      std::to_string(g_containerFailStage) + ", code " +
@@ -611,12 +750,16 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
                      std::to_string(GetLastError()) + ")";
     return 0;
   }
-  if (kGrantExeTreeEnabled && !GrantExeDirTree(ToWide(exe))) return 0;
-  std::wstring cmd = L"\"" + ToWide(exe) + L"\"";
-  for (const auto &a : args) {
-    cmd += L" \"" + ToWide(a) + L"\"";
+  if (kGrantExeTreeEnabled && !GrantExeDirTree(exePath)) return 0;
+  std::wstring cmd = os_sandbox::QuoteWindowsArg(exePath);
+  for (const auto &a : wideArgs) {
+    cmd += L" " + os_sandbox::QuoteWindowsArg(a);
   }
-  const std::wstring dir = workDir.empty() ? std::wstring() : ToWide(workDir);
+  if (cmd.size() >= 32767) {
+    g_spawnFailure = "the Windows command line exceeds 32767 characters";
+    return 0;
+  }
+  const std::wstring &dir = workPath;
   STARTUPINFOEXW si = {};
   si.StartupInfo.cb = sizeof(si);
   PROCESS_INFORMATION pi = {};
@@ -630,6 +773,7 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
                      std::to_string(GetLastError()) + ")";
     return 0;
   }
+  ScopedAttributeList attrsGuard(attrs);
   SECURITY_CAPABILITIES caps = {};
   caps.AppContainerSid = g_containerSid;
   caps.Capabilities = net ? &g_netCapability : nullptr;
@@ -640,7 +784,6 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
           sizeof(caps), nullptr, nullptr)) {
     g_spawnFailure = "the security capabilities refused (code " +
                      std::to_string(GetLastError()) + ")";
-    DeleteProcThreadAttributeList(attrs);
     return 0;
   }
   /* lot 276: the strict hands of the container open. The witness of
@@ -695,40 +838,47 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   if (!CreatePipe(&pipeRead, &pipeWrite, &inheritable, 0)) {
     g_spawnFailure = "the stderr pipe refused (code " +
                      std::to_string(GetLastError()) + ")";
-    DeleteProcThreadAttributeList(attrs);
     return 0;
   }
+  ScopedHandle pipeReadGuard(pipeRead);
+  ScopedHandle pipeWriteGuard(pipeWrite);
   SetHandleInformation(pipeRead, HANDLE_FLAG_INHERIT, 0);
   si.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
   si.StartupInfo.hStdInput = nullptr;
   si.StartupInfo.hStdOutput = pipeWrite;
   si.StartupInfo.hStdError = pipeWrite;
   const BOOL ok = CreateProcessW(
-      ToWide(exe).c_str(), cmd.data(), nullptr, nullptr, TRUE,
+      exePath.c_str(), cmd.data(), nullptr, nullptr, TRUE,
       EXTENDED_STARTUPINFO_PRESENT, nullptr,
       dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
-  CloseHandle(pipeWrite);
-  DeleteProcThreadAttributeList(attrs);
+  /* Read the error before CloseHandle or a C++ guard can overwrite it. */
+  const DWORD createError = ok ? ERROR_SUCCESS : GetLastError();
+  /* The parent no longer needs its write end. Every other handle stays
+     owned until the child table has taken it, including on exceptions. */
+  pipeWriteGuard.reset();
+  ScopedHandle processGuard(pi.hProcess);
+  ScopedHandle threadGuard(pi.hThread);
   if (!ok) {
     g_spawnFailure = "CreateProcessW refused (code " +
-                     std::to_string(GetLastError()) + ")";
-    CloseHandle(pipeRead);
+                     std::to_string(createError) + ")";
     return 0;
   }
-  std::thread(PipeReader, pipeRead).detach();
+  /* Assign the job before any allocating C++ call. If a later allocation
+     fails, jobGuard closes the job and KILL_ON_JOB_CLOSE terminates the
+     child instead of leaving a process outside the intended lifetime. */
   if (!AssignProcessToJobObject(job, pi.hProcess)) {
     /* fail closed: a process the job refuses is terminated at once */
     const DWORD assign_error = GetLastError();
     TerminateProcess(pi.hProcess, 1);
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-    CloseHandle(job);
     g_spawnFailure = "the job refused the process (code " +
                      std::to_string(assign_error) +
                      ", the child died before its job)";
     return 0;
   }
-  CloseHandle(pi.hThread);
+  threadGuard.reset();
+  std::thread reader(PipeReader, pipeRead);
+  reader.detach();
+  pipeReadGuard.release();
   /* lot 276: the parent reads the strict handle policy of the child
      right after its birth, one line lands in the debug log of the
      run at every spawn: a child that still wears the strict hands
@@ -760,6 +910,8 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     }
   }
   g_children[pi.dwProcessId] = ChildProc{pi.hProcess, job};
+  processGuard.release();
+  jobGuard.release();
   return pi.dwProcessId;
 }
 
@@ -1242,8 +1394,12 @@ void HandleCall(
         }
       }
     }
+    std::wstring canonical;
+    std::error_code ec;
+    const bool allowed = CanonicalContainerPathUtf8(path, &canonical) &&
+        std::filesystem::is_directory(std::filesystem::path(canonical), ec) && !ec;
     result->Success(flutter::EncodableValue(
-        path.empty() ? false : HardenDir(ToWide(path))));
+        allowed ? HardenDir(canonical) : false));
   } else if (call.method_name() == "dirAcl") {
     const auto *args = std::get_if<flutter::EncodableMap>(call.arguments());
     std::string path;
@@ -1259,8 +1415,12 @@ void HandleCall(
        to the Dart side, the client logs it beside its hardening
        and the log of the run compares the real DACL with the
        SID of the token of the child */
+    std::wstring canonical;
+    std::error_code ec;
+    const bool allowed = CanonicalContainerPathUtf8(path, &canonical) &&
+        std::filesystem::is_directory(std::filesystem::path(canonical), ec) && !ec;
     result->Success(flutter::EncodableValue(
-        path.empty() ? std::string() : ReadDirSddl(ToWide(path))));
+        allowed ? ReadDirSddl(canonical) : std::string()));
   } else if (call.method_name() == "checkChild") {
     const auto *args = std::get_if<flutter::EncodableMap>(call.arguments());
     int pid = 0;
