@@ -1,9 +1,20 @@
 /* Lot 511: the thumbnail context menu of the exact realignment undo.
    SPDX-License-Identifier: MIT. */
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/ui/rail/thumbnails_panel.dart';
+
+Future<void> _rightClick(WidgetTester tester, Finder finder) async {
+  final gesture = await tester.startGesture(
+    tester.getCenter(finder),
+    kind: PointerDeviceKind.mouse,
+    buttons: kSecondaryButton,
+  );
+  await gesture.up();
+}
 
 void main() {
   testWidgets('right click restores the selected realigned pages',
@@ -29,7 +40,7 @@ void main() {
         ),
       ),
     );
-    await tester.sendRightClick(find.text('1'));
+    await _rightClick(tester, find.text('1'));
     await tester.pumpAndSettle();
     expect(find.text('Annuler le réalignement'), findsOneWidget);
     await tester.tap(find.text('Annuler le réalignement'));
@@ -58,7 +69,7 @@ void main() {
         ),
       ),
     );
-    await tester.sendRightClick(find.text('1'));
+    await _rightClick(tester, find.text('1'));
     await tester.pumpAndSettle();
     expect(find.text('Annuler le réalignement'), findsNothing);
   });

@@ -371,7 +371,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
     } finally {
       if (realignSnapshotPath != null && !realignInstalled) {
         d.realignSnapshotPaths.remove(realignSnapshotPath);
-        unawaited(deleteEditTempFile(realignSnapshotPath!));
+        unawaited(deleteEditTempFile(realignSnapshotPath));
       }
       stopwatch.stop();
       if (progress != null && mounted &&
