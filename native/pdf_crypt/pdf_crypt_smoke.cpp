@@ -206,6 +206,14 @@ void testBounds() {
   size_t outLen = 0;
   int fallback = 0;
   int allClear = 0;
+  size_t outCap = 99;
+  check(pdfc_decrypt_pdf_ex(3, 16, 1, fk, 33, raw, sizeof raw, &out, &outLen,
+                            &allClear, &outCap) == -1 &&
+            outCap == 0 && out == nullptr && outLen == 0,
+        "lot 496: a refused _ex pass resets every output");
+  check(pdfc_decrypt_pdf_ex(3, 16, 1, fk, sizeof fk, raw, sizeof raw, &out,
+                            &outLen, &allClear, nullptr) == -1,
+        "lot 496: _ex refuses a missing capacity output");
   check(pdfc_decrypt_stream(3, key, 33, raw, 16, &out, &outLen) == -1,
         "pdfc_decrypt_stream answers -1 above a 32 byte key");
   check(pdfc_decrypt_stream(3, key, 0, raw, 16, &out, &outLen) == -1,
@@ -435,6 +443,24 @@ void testWholeFile(bool absurdSize) {
   check(rc == 0, "pdfc_decrypt_pdf returns 0");
   std::string text;
   if (out != nullptr) text.assign((const char *)out, outLen);
+
+  /* lot 496: _ex walks the same fixture and must answer the same bytes.
+     Its capacity is independent from outLen and is the only wipe size. */
+  uint8_t *exOut = nullptr;
+  size_t exLen = 0;
+  size_t exCap = 0;
+  int exClear = 0;
+  const int exRc = pdfc_decrypt_pdf_ex(
+      3, 16, 1, fk, sizeof fk, (const uint8_t *)raw.data(), raw.size(),
+      &exOut, &exLen, &exClear, &exCap);
+  check(exRc == rc && exClear == clear && exLen == outLen,
+        "lot 496: _ex keeps the status, flag and logical length");
+  check(exCap >= exLen && exCap == (exLen > 0 ? exLen : 1),
+        "lot 496: _ex reports the real allocation capacity");
+  std::string exText;
+  if (exOut != nullptr) exText.assign((const char *)exOut, exLen);
+  check(exText == text, "lot 496: _ex and the old export answer identical bytes");
+  if (exOut != nullptr) pdfc_free_secure(exOut, exCap);
   if (out != nullptr) pdfc_free(out);
   if (rc != 0) return;
   if (absurdSize) {
@@ -1410,6 +1436,21 @@ void testSession() {
         "session: the keyed pass writes its copy");
   check(readFile(keyedOut) == viaSession,
         "session: the two exits write the same document");
+
+  outBuf = nullptr;
+  outLen = 0;
+  size_t outCap = 0;
+  allClear = 0;
+  rc = pdfc_session_decrypt_pdf_ex(
+      sh, (const uint8_t *)inPath.data(), inPath.size(), &outBuf, &outLen,
+      &allClear, &outCap);
+  check(rc == 0 && allClear == 1 && outCap >= outLen,
+        "lot 496: the session _ex pass returns its capacity");
+  std::string viaEx;
+  if (outBuf != nullptr) viaEx.assign((const char *)outBuf, outLen);
+  check(viaEx == viaSession,
+        "lot 496: the session _ex pass answers the same clear bytes");
+  if (outBuf != nullptr) pdfc_free_secure(outBuf, outCap);
   /* the life of a handle: one close, then a clean refusal, never a walk of
      freed memory */
 #if defined(PDFC_TEST_HOOKS)

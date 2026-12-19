@@ -13,7 +13,7 @@ import 'package:lestang_outils/core/native_buffer.dart'
     show nativeProduct, nativeView;
 
 /* lot 495: the optional hash never turns a malformed frame into an
-   unbounded typed view. A real recognition frame stays below 10 MiB. */
+   unbounded typed view. The byte product is bounded by kOcrRecTraceMaxBytes. */
 const int kOcrRecTraceMaxBytes = 256 << 20;
 
 /// The exact CHW byte count, checked before any pointer view is built.

@@ -23,6 +23,9 @@
    runner links it into its own executable, where no test can reach
    it ) and hands the path in PDFC_LIB, so the typedefs below meet
    the real symbols on a Linux runner. Unset in the app.
+   lot 496: whole-document _ex exports return the real allocation capacity;
+   stream answers are bounded by their ciphertext. Every native buffer is
+   released on all paths and no untrusted length reaches a secure wipe.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -273,10 +276,9 @@ class _NativeCryptPrimitives implements CryptPrimitives {
       _aes(_dec, key, iv, data);
 }
 
-/* int pdfc_decrypt_pdf(int scheme, int lengthBytes, int encryptMetadata,
-   const uint8_t* fileKey, size_t fileKeyLen, const uint8_t* in, size_t inLen,
-   uint8_t** outBuf, size_t* outLen, int* allClear) */
-typedef _DecryptPdfC = ffi.Int32 Function(
+/* lot 496: the _ex twin adds the real allocation capacity. Keeping a new
+   export preserves the old ABI for older Dart callers. */
+typedef _DecryptPdfExC = ffi.Int32 Function(
     ffi.Int32,
     ffi.Int32,
     ffi.Int32,
@@ -286,8 +288,9 @@ typedef _DecryptPdfC = ffi.Int32 Function(
     ffi.UintPtr,
     ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
     ffi.Pointer<ffi.UintPtr>,
-    ffi.Pointer<ffi.Int32>);
-typedef _DecryptPdfD = int Function(
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.UintPtr>);
+typedef _DecryptPdfExD = int Function(
     int,
     int,
     int,
@@ -297,12 +300,123 @@ typedef _DecryptPdfD = int Function(
     int,
     ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
     ffi.Pointer<ffi.UintPtr>,
-    ffi.Pointer<ffi.Int32>);
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.UintPtr>);
 typedef _FreeC = ffi.Void Function(ffi.Pointer<ffi.Void>);
 typedef _FreeD = void Function(ffi.Pointer<ffi.Void>);
 /* lot 390: void pdfc_free_secure(void* p, size_t n) */
 typedef _FreeSecureC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.UintPtr);
 typedef _FreeSecureD = void Function(ffi.Pointer<ffi.Void>, int);
+
+/// Release callbacks used by the checked native-buffer copies below.
+typedef CryptFreeNative = void Function(ffi.Pointer<ffi.Void> pointer);
+typedef CryptSecureFreeNative = void Function(
+    ffi.Pointer<ffi.Void> pointer, int byteCount);
+
+/// Copy strategy injectable by failure tests. Production callers omit it.
+typedef CryptBufferCopy = Uint8List Function(
+    ffi.Pointer<ffi.Uint8> pointer, int length);
+
+Uint8List _copyCryptBytes(ffi.Pointer<ffi.Uint8> pointer, int length) =>
+    Uint8List.fromList(pointer.asTypedList(length));
+
+/// Absolute sanity bound for a native document allocation. Normal application
+/// files are far below it; the bound rejects corrupted `size_t` metadata before
+/// it can become a huge read or wipe. It is not a defence against a malicious
+/// native core, which already shares the process address space.
+const int kMaxNativeDocumentCapacity = 2 * 1024 * 1024 * 1024;
+
+/// Validates a native logical length against a buffer capacity fixed by Dart.
+/// Keeping this check in one helper makes the fixed-size key buffers and their
+/// failure tests follow the same contract.
+bool cryptFixedLengthValid(int length, int capacity) =>
+    length >= 0 && capacity >= 0 && length <= capacity;
+
+void _releaseCryptDocument(
+    ffi.Pointer<ffi.Uint8> pointer,
+    int capacity,
+    CryptSecureFreeNative? secureFree,
+    CryptFreeNative free,
+) {
+  /* The _ex ABI reports the real allocation capacity. Never use the
+     logical length to wipe: a corrupted length must not become an
+     out-of-bounds write. A non-null document allocation holds at least one
+     byte and must stay below the sanity bound. If its capacity is invalid,
+     plain free is the only memory-safe release left; the caller rejects the
+     answer. This cannot make a malicious native core safe, but it keeps a
+     corrupted metadata value from turning into an out-of-bounds wipe. */
+  if (capacity > 0 &&
+      capacity <= kMaxNativeDocumentCapacity &&
+      secureFree != null) {
+    secureFree(pointer.cast<ffi.Void>(), capacity);
+  } else {
+    free(pointer.cast<ffi.Void>());
+  }
+}
+
+/// Copies a whole-document answer only when `0 <= length <= capacity` and
+/// the separately reported `_ex` capacity passes the absolute sanity bound.
+/// The buffer is released on every path. A bad length is never used for the
+/// wipe. Returns null for a null pointer or inconsistent native metadata.
+Uint8List? copyCryptDocumentBuffer(
+  ffi.Pointer<ffi.Uint8> pointer,
+  int length,
+  int capacity,
+  CryptSecureFreeNative? secureFree,
+  CryptFreeNative free, {
+  CryptBufferCopy? copier,
+}) {
+  if (pointer == ffi.nullptr) return null;
+  final valid = length >= 0 &&
+      capacity > 0 &&
+      capacity <= kMaxNativeDocumentCapacity &&
+      length <= capacity;
+  try {
+    if (!valid) return null;
+    return (copier ?? _copyCryptBytes)(pointer, length);
+  } finally {
+    _releaseCryptDocument(pointer, capacity, secureFree, free);
+  }
+}
+
+void _releaseCryptStream(
+    ffi.Pointer<ffi.Uint8> pointer,
+    int length,
+    int inputLength,
+    CryptSecureFreeNative? secureFree,
+    CryptFreeNative free) {
+  /* Every supported crypt filter produces at most its input size. The
+     allocation itself is exactly length bytes (one for an empty answer),
+     so only a validated length may reach secureFree. */
+  if (length >= 0 && inputLength >= 0 && length <= inputLength) {
+    if (secureFree != null) {
+      secureFree(pointer.cast<ffi.Void>(), length);
+      return;
+    }
+  }
+  free(pointer.cast<ffi.Void>());
+}
+
+/// Copies a decrypted stream bounded by its ciphertext length. Invalid
+/// native metadata is rejected and released with plain free, never with
+/// an untrusted wipe length. Valid clear buffers are wiped before free.
+Uint8List? copyCryptStreamBuffer(
+  ffi.Pointer<ffi.Uint8> pointer,
+  int length,
+  int inputLength,
+  CryptSecureFreeNative? secureFree,
+  CryptFreeNative free, {
+  CryptBufferCopy? copier,
+}) {
+  if (pointer == ffi.nullptr) return null;
+  final valid = length >= 0 && inputLength >= 0 && length <= inputLength;
+  try {
+    if (!valid) return null;
+    return (copier ?? _copyCryptBytes)(pointer, length);
+  } finally {
+    _releaseCryptStream(pointer, length, inputLength, secureFree, free);
+  }
+}
 
 /// The answer of the native whole-file pass.
 typedef PdfcDecryptResult = ({Uint8List bytes, bool allClear});
@@ -330,8 +444,8 @@ PdfcDecryptFn? nativeDecryptPdf() {
 PdfcDecryptFn? _lookupDecryptPdf() {
   try {
     final lib = _coreLibrary();
-    final call =
-        lib.lookupFunction<_DecryptPdfC, _DecryptPdfD>('pdfc_decrypt_pdf');
+    final call = lib.lookupFunction<_DecryptPdfExC, _DecryptPdfExD>(
+        'pdfc_decrypt_pdf_ex');
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
     /* lot 390: the answer of a pass is a decrypted document. The core
        hands it malloc'd and the binding released it with a bare free:
@@ -354,6 +468,7 @@ PdfcDecryptFn? _lookupDecryptPdf() {
         final inP = bufs.bytes(bytes.length);
         final outP = bufs.outBytes();
         final lenP = bufs.outSize();
+        final capP = bufs.outSize();
         final clearP = bufs.outInt();
         fkP.asTypedList(fileKey.length).setAll(0, fileKey);
         inP.asTypedList(bytes.length).setAll(0, bytes);
@@ -361,29 +476,29 @@ PdfcDecryptFn? _lookupDecryptPdf() {
            leave an uninitialised address for the copy below */
         outP.value = ffi.nullptr;
         lenP.value = 0;
+        capP.value = 0;
         clearP.value = 0;
         final rc = call(
             scheme, lengthBytes, encryptMetadata ? 1 : 0, fkP, fileKey.length,
-            inP, bytes.length, outP, lenP, clearP);
+            inP, bytes.length, outP, lenP, clearP, capP);
         /* lot 390: the copy of the ciphertext has done its work, it goes
            back zeroed NOW: a 500 MB document used to hold two copies of
            itself until the end of the call */
         bufs.release(inP);
-        if (rc != 0) return null;
         final n = lenP.value;
+        final capacity = capP.value;
         final p = outP.value;
-        if (p == ffi.nullptr) return null;
-        try {
-          final data = Uint8List.fromList(p.asTypedList(n));
-          return (bytes: data, allClear: clearP.value != 0);
-        } finally {
-          /* lot 374: the malloc'd buffer leaves even when the copy throws */
-          if (freeSecure != null) {
-            freeSecure(p.cast<ffi.Void>(), n);
-          } else {
-            free(p.cast<ffi.Void>());
+        /* lot 496: an error answer is never copied, but a pointer the core
+           nevertheless returned still has to be released. */
+        if (rc != 0) {
+          if (p != ffi.nullptr) {
+            _releaseCryptDocument(p, capacity, freeSecure, free);
           }
+          return null;
         }
+        final data = copyCryptDocumentBuffer(p, n, capacity, freeSecure, free);
+        if (data == null) return null;
+        return (bytes: data, allClear: clearP.value != 0);
       } finally {
         bufs.free();
       }
@@ -594,6 +709,9 @@ CheckPasswordFn? _lookupCheckPassword() {
             id0.length, pwP, pw.length, userP, ownerP, fkP, fkLenP, 32);
         if (rc != 0) return null;
         final n = fkLenP.value;
+        /* lot 496: the core received a 32-byte capacity; its answer must
+           never read beyond that fixed buffer, even if outLen is corrupt. */
+        if (!cryptFixedLengthValid(n, 32)) return null;
         return (
           userOk: userP.value != 0,
           ownerOk: ownerP.value != 0,
@@ -656,7 +774,9 @@ ObjectKeyFn? _lookupObjectKey() {
             genNum, outP, 32, lenP);
         if (rc != 0) return null;
         final n = lenP.value;
-        if (n == 0 || n > 32) return null;
+        /* lot 496: reject negative, empty and over-capacity answers before
+           asTypedList; the output allocation is exactly 32 bytes. */
+        if (n == 0 || !cryptFixedLengthValid(n, 32)) return null;
         return Uint8List.fromList(outP.asTypedList(n));
       } finally {
         bufs.free();
@@ -684,6 +804,13 @@ Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
     final call =
         lib.lookupFunction<_DecStreamC, _DecStreamD>('pdfc_decrypt_stream');
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
+    _FreeSecureD? freeSecure;
+    try {
+      freeSecure =
+          lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    } catch (_) {
+      freeSecure = null;
+    }
     return (int scheme, Uint8List key, Uint8List raw) {
       final bufs = _FfiBuffers();
       try {
@@ -697,16 +824,15 @@ Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
         lenP.value = 0;
         final rc =
             call(scheme, keyP, key.length, inP, raw.length, outP, lenP);
-        if (rc != 0) return null; /* 1 refuses, -1 bad args */
         final n = lenP.value;
         final p = outP.value;
-        if (p == ffi.nullptr) return null;
-        try {
-          return Uint8List.fromList(p.asTypedList(n));
-        } finally {
-          /* lot 374: the malloc'd buffer leaves even when the copy throws */
-          free(p.cast<ffi.Void>());
+        if (rc != 0) {
+          if (p != ffi.nullptr) {
+            _releaseCryptStream(p, n, raw.length, freeSecure, free);
+          }
+          return null; /* 1 refuses, -1 bad args */
         }
+        return copyCryptStreamBuffer(p, n, raw.length, freeSecure, free);
       } finally {
         bufs.free();
       }
@@ -754,6 +880,13 @@ DecStreamAutoFn? _lookupDecryptStreamAuto() {
     final call = lib.lookupFunction<_DecAutoC, _DecAutoD>(
         'pdfc_decrypt_stream_auto');
     final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
+    _FreeSecureD? freeSecure;
+    try {
+      freeSecure =
+          lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    } catch (_) {
+      freeSecure = null;
+    }
     return (int scheme, int lengthBytes, Uint8List fileKey, int objNum,
         int genNum, Uint8List raw) {
       final bufs = _FfiBuffers();
@@ -770,17 +903,17 @@ DecStreamAutoFn? _lookupDecryptStreamAuto() {
         fbP.value = 0;
         final rc = call(scheme, lengthBytes, fkP, fileKey.length, objNum,
             genNum, inP, raw.length, outP, lenP, fbP);
-        if (rc != 0) return null; /* 1 nothing answered, -1 bad args */
         final n = lenP.value;
         final p = outP.value;
-        if (p == ffi.nullptr) return null;
-        try {
-          final data = Uint8List.fromList(p.asTypedList(n));
-          return (content: data, fallbackUsed: fbP.value != 0);
-        } finally {
-          /* lot 374: the malloc'd buffer leaves even when the copy throws */
-          free(p.cast<ffi.Void>());
+        if (rc != 0) {
+          if (p != ffi.nullptr) {
+            _releaseCryptStream(p, n, raw.length, freeSecure, free);
+          }
+          return null; /* 1 nothing answered, -1 bad args */
         }
+        final data = copyCryptStreamBuffer(p, n, raw.length, freeSecure, free);
+        if (data == null) return null;
+        return (content: data, fallbackUsed: fbP.value != 0);
       } finally {
         bufs.free();
       }
@@ -1035,6 +1168,7 @@ CryptNativeSession? nativeCryptSessionOpen(
         lib.lookupFunction<_SessCloseC, _SessCloseD>('pdfc_session_close');
     final secureFree =
         lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
     final bufs = _FfiBuffers();
     try {
       ffi.Pointer<ffi.Uint8> put(List<int> b) {
@@ -1055,7 +1189,7 @@ CryptNativeSession? nativeCryptSessionOpen(
           uP, u.length, oP, o.length, ueP, ue.length, oeP, oe.length, id0P,
           id0.length, pwP, pw.length, userP, ownerP);
       if (h == 0) return null;
-      return _sessionFrom(h, fileCall, streamCall, closeCall, secureFree);
+      return _sessionFrom(h, fileCall, streamCall, closeCall, secureFree, free);
     } finally {
       bufs.free();
     }
@@ -1065,7 +1199,7 @@ CryptNativeSession? nativeCryptSessionOpen(
   }
 }
 
-/// Builds the object around a live handle with the four calls already
+/// Builds the object around a live handle with the calls already
 /// resolved: the password open of the lot 411 and the adopted key of the
 /// lot 432 walk THIS body, so an adoption can never drift from an open on
 /// a closure, a buffer or a wipe.
@@ -1074,7 +1208,8 @@ CryptNativeSession _sessionFrom(
     _SessFileD fileCall,
     _SessStreamD streamCall,
     _SessCloseD closeCall,
-    _FreeSecureD secureFree) {
+    _FreeSecureD secureFree,
+    _FreeD free) {
   /* lot 494: one optional read, shared by the password open and the
      adopted key, so the two paths cannot drift apart. */
   int Function(int)? lockedCall;
@@ -1119,17 +1254,15 @@ CryptNativeSession _sessionFrom(
       fbP.value = 0;
       final rc = streamCall(handle, obj, gen, rawP, raw.length, outP,
           lenP, fbP);
-      if (rc != 0) return null;
       final p = outP.value;
       final n = lenP.value;
-      if (p == ffi.nullptr) return null;
-      try {
-        return Uint8List.fromList(p.asTypedList(n));
-      } finally {
-        /* lot 390: a decrypted /Contents is a secret, the buffer
-           leaves zeroed */
-        secureFree(p.cast<ffi.Void>(), n);
+      if (rc != 0) {
+        if (p != ffi.nullptr) {
+          _releaseCryptStream(p, n, raw.length, secureFree, free);
+        }
+        return null;
       }
+      return copyCryptStreamBuffer(p, n, raw.length, secureFree, free);
     } finally {
       b.free();
     }
@@ -1164,6 +1297,7 @@ CryptNativeSession? nativeCryptSessionAdopt(
         lib.lookupFunction<_SessCloseC, _SessCloseD>('pdfc_session_close');
     final secureFree =
         lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
     final bufs = _FfiBuffers();
     try {
       final fkP = bufs.bytes(fk.length);
@@ -1171,7 +1305,7 @@ CryptNativeSession? nativeCryptSessionAdopt(
       final h = adoptCall(
           scheme, lengthBytes, encryptMetadata ? 1 : 0, fkP, fk.length);
       if (h == 0) return null;
-      return _sessionFrom(h, fileCall, streamCall, closeCall, secureFree);
+      return _sessionFrom(h, fileCall, streamCall, closeCall, secureFree, free);
     } finally {
       bufs.free();
     }
@@ -1181,22 +1315,23 @@ CryptNativeSession? nativeCryptSessionAdopt(
   }
 }
 
-/* int pdfc_session_decrypt_pdf(h, inPath, inPathLen, &outBuf, &outLen,
-   &allClear) */
-typedef _SessPdfC = ffi.Int32 Function(
+/* lot 496: the session _ex twin adds the real allocation capacity. */
+typedef _SessPdfExC = ffi.Int32 Function(
     ffi.Uint64,
     ffi.Pointer<ffi.Uint8>,
     ffi.UintPtr,
     ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
     ffi.Pointer<ffi.UintPtr>,
-    ffi.Pointer<ffi.Int32>);
-typedef _SessPdfD = int Function(
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.UintPtr>);
+typedef _SessPdfExD = int Function(
     int,
     ffi.Pointer<ffi.Uint8>,
     int,
     ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
     ffi.Pointer<ffi.UintPtr>,
-    ffi.Pointer<ffi.Int32>);
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.UintPtr>);
 
 /// lot 433: the WHOLE document in memory, decrypted with the key of a live
 /// session, the ciphertext read by the core. Null when the export is absent
@@ -1211,10 +1346,11 @@ typedef _SessPdfD = int Function(
     int handle, String inPath) {
   try {
     final lib = _coreLibrary();
-    final call =
-        lib.lookupFunction<_SessPdfC, _SessPdfD>('pdfc_session_decrypt_pdf');
+    final call = lib.lookupFunction<_SessPdfExC, _SessPdfExD>(
+        'pdfc_session_decrypt_pdf_ex');
     final freeSecure =
         lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
+    final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
     final inB = utf8.encode(inPath);
     final bufs = _FfiBuffers();
     try {
@@ -1222,20 +1358,29 @@ typedef _SessPdfD = int Function(
       inP.asTypedList(inB.length).setAll(0, inB);
       final outP = bufs.outBytes();
       final lenP = bufs.outSize();
+      final capP = bufs.outSize();
       final clearP = bufs.outInt();
       outP.value = ffi.nullptr;
       lenP.value = 0;
+      capP.value = 0;
       clearP.value = 0;
-      final rc = call(handle, inP, inB.length, outP, lenP, clearP);
+      final rc =
+          call(handle, inP, inB.length, outP, lenP, clearP, capP);
       final buf = outP.value;
       final len = lenP.value;
-      /* a refusal allocates nothing: no pointer to free, no buffer to
-         wipe */
-      if (buf == ffi.nullptr) return null;
-      final bytes = Uint8List(len);
-      if (len > 0) bytes.setAll(0, buf.asTypedList(len));
-      freeSecure(buf.cast<ffi.Void>(), len);
-      if (rc != 0) return null;
+      final capacity = capP.value;
+      /* lot 496: test rc BEFORE the Dart allocation or copy. Every exit
+         releases a returned buffer, and freeSecure always sits in the
+         helper's finally so a Dart copy failure cannot leak clear bytes. */
+      if (rc != 0) {
+        if (buf != ffi.nullptr) {
+          _releaseCryptDocument(buf, capacity, freeSecure, free);
+        }
+        return null;
+      }
+      final bytes =
+          copyCryptDocumentBuffer(buf, len, capacity, freeSecure, free);
+      if (bytes == null) return null;
       return (bytes: bytes, allClear: clearP.value != 0);
     } finally {
       bufs.free();

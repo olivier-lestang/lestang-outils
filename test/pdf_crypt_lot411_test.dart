@@ -32,6 +32,7 @@ const List<String> _kExports = <String>[
   'pdfc_session_open',
   'pdfc_session_decrypt_file',
   'pdfc_session_decrypt_pdf',
+  'pdfc_session_decrypt_pdf_ex', // lot 496
   'pdfc_session_decrypt_stream',
   'pdfc_session_close',
   'pdfc_session_locked', // lot 494
@@ -76,7 +77,14 @@ void main() {
         .allMatches(src)
         .map((RegExpMatch m) => m.group(0)!.replaceAll("'", ''))
         .toSet();
-    expect(looked.toList()..sort(), List<String>.from(_kExports)..sort(),
+    /* The legacy entry remains in _kExports to pin the public header, but
+       lot 496 deliberately resolves only the capacity-checked _ex variant.
+       Keeping the old symbol exported preserves ABI compatibility without
+       requiring a second, unchecked lookup in the Dart binding. */
+    final expected = _kExports
+        .where((String name) => name != 'pdfc_session_decrypt_pdf')
+        .toList();
+    expect(looked.toList()..sort(), expected..sort(),
         reason: 'a name the core does not carry is a lookup that never '
             'resolves, and the session silently keeps the key in Dart');
   });

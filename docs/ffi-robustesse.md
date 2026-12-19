@@ -68,3 +68,52 @@ La CI compile et exécute ces tests Dart. Elle ne prétend pas avoir reproduit
 une exhaustion mémoire réelle du poste Windows. Le confinement du worker OCR,
 sa géométrie, ses plafonds mesurés et les recommandations PaddlePaddle sont
 inchangés.
+
+## Lot 496 : longueurs natives et buffers secrets
+
+### Défaut traité
+
+La copie de `nativeCryptSessionClearBytes` allouait le `Uint8List` avant de
+tester le code de retour, et `freeSecure` n'était pas protégé par un `finally`.
+Une erreur Dart pouvait donc laisser le clair natif alloué et non effacé.
+Plusieurs bindings lisaient aussi `outLen` sans capacité indépendante.
+
+### Correction et justification cryptographique
+
+Les exports `pdfc_decrypt_pdf_ex` et `pdfc_session_decrypt_pdf_ex` appellent
+le même helper `pdfcDecryptRaw` que les anciens exports. Ils ajoutent seulement
+`outCap`, la capacité réelle du malloc. Les anciens exports et leurs ABI
+restent disponibles. Un noyau plus ancien qui ne publie pas `_ex` fait retomber
+l'appelant sur son jumeau Dart, jamais sur une copie non bornée.
+
+Pour un flux, RC4 conserve la longueur, tandis qu'AES-CBC et AES-GCM retirent
+l'IV, le padding ou le tag : le clair ne dépasse donc jamais le chiffré. Pour
+un document entier, cette borne ne suffit pas, car une table xref est ajoutée ;
+la capacité `_ex` est alors obligatoire. Les longueurs négatives ou incohérentes
+sont refusées avant `asTypedList`. Une longueur suspecte ne sert jamais de
+taille d'effacement. Sur un document dont la capacité est valide, `freeSecure`
+reçoit cette capacité dans un `finally`. Une allocation de document non nulle
+doit faire au moins un octet et au plus 2 Gio ; une capacité nulle, négative ou
+géante est rejetée. Si la capacité est invalide, ou si les métadonnées d'un flux
+sont incohérentes, le buffer est libéré par `pdfc_free` du même noyau, sans
+changer d'allocateur C et sans écrire hors limites. Cette borne et la capacité
+`_ex`, qui vient aussi du noyau, détectent des métadonnées incohérentes : elles
+ne protègent pas contre un noyau natif volontairement malveillant, qui partage
+déjà l'espace d'adressage du processus. Les longueurs des clés de fichier et
+d'objet sont également comparées à leurs tampons fixes de 32 octets avant toute
+lecture.
+
+Cela ne modifie ni les clés, ni les IV, ni les algorithmes, ni les octets
+clairs. Le smoke C++ compare l'ancien export et `_ex` sur les mêmes vecteurs
+synthétiques, y compris une session. Les vecteurs publics à réponse connue
+restent exécutés sans sanitizer et font autorité pour les octets. ASan/UBSan
+cherchent les erreurs mémoire et les comportements indéfinis ; ils ne prouvent
+ni l'absence de canaux auxiliaires ni la sécurité d'un algorithme.
+
+### Preuves ajoutées
+
+`test/pdf_crypt_lot496_test.dart` injecte des longueurs négatives ou excessives,
+un pointeur nul, des capacités nulles ou géantes et une panne de copie Dart.
+Il vérifie la libération unique et la taille effacée. Aucun secret, document personnel, journal sensible ou réseau
+n'entre dans ces preuves. Les résultats d'exécution seront consignés ici après
+le vert de la CI, pas avant.
