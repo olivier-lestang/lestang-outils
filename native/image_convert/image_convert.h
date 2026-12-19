@@ -3,11 +3,15 @@
    pin. The core owns the pipeline of the cahier des charges of the
    19/12: the detection by magic bytes, the JPEG segment walk with
    the trailing bytes after the EOI, the guards against the
-   decompression bombs, the validated conversion plan and, in the
-   later lots, the royalty-free codecs ( libjpeg-turbo, libpng +
-   zlib, libwebp, libavif + libaom, libtiff, libjxl and stb_image ).
-   The HEIC family stays out: the HEVC patents ask a royalty the app
-   never pays, an HEIC file answers the explicit refusal.
+   decompression bombs, the validated conversion plan and the
+   royalty-free codecs. The HEIC family stays out: the HEVC patents
+   ask a royalty the app never pays, an HEIC file answers the
+   explicit refusal.
+   Lot 513: the vendored codecs answer real pixels: stb_image ( public
+   domain ) decodes JPEG, PNG, BMP, GIF, ICO and TGA, stb_image_write
+   encodes JPEG and PNG, the EXIF orientation bakes into the pixels
+   and the re-encode drops everything the decoder ignores ( the
+   sanitisation of the cahier des charges, by construction ).
    SPDX-License-Identifier: MIT. */
 #ifndef IMAGE_CONVERT_H
 #define IMAGE_CONVERT_H
@@ -68,17 +72,22 @@ enum ImgcOrientation {
 #define IMGC_PROBE_FLAG_OVERSIZE 2         /* the guards will refuse it */
 #define IMGC_PROBE_FLAG_DIMENSIONS_PENDING 4 /* dims land with the codec */
 #define IMGC_PROBE_FLAG_NO_EOI 8           /* a truncated JPEG */
+#define IMGC_PROBE_FLAG_HAS_ICC 16         /* the profile rides the file */
+#define IMGC_PROBE_FLAG_EXIF_ROTATED 32   /* the dims answer the bake */
 
 /* What imgc_probe reports. The probe allocates nothing: it never
    refuses a big image, it raises IMGC_PROBE_FLAG_OVERSIZE instead,
    the decode refuses it. trailingBytes counts the bytes that trail
    the EOI of a JPEG ( a payload never shown can hide there ), -1
-   answers every other format. */
+   answers every other format. Lot 513: width and height answer the
+   EFFECTIVE dimensions, the EXIF orientation bakes into the pixels
+   from this lot, the dims swap when the tag says so and the
+   EXIF_ROTATED flag says it happened. */
 typedef struct ImgcProbeResult {
   int format;           /* ImgcFormat */
-  int width;            /* 0 while IMGC_PROBE_FLAG_DIMENSIONS_PENDING */
+  int width;            /* effective dims, 0 while DIMENSIONS_PENDING */
   int height;
-  int orientation;      /* ImgcOrientation */
+  int orientation;      /* ImgcOrientation, effective proportions */
   int trailingBytes;    /* JPEG only, -1 for the other formats */
   int trailingAllZero;  /* 1 when every trailing byte is zero padding */
   int flags;
@@ -87,7 +96,10 @@ typedef struct ImgcProbeResult {
 /* What imgc_convert reads. quality answers 1..100, the import default
    of the cahier des charges is 90. maxSide 0 keeps the native size;
    a page ceiling only ever SHRINKS, the core never upscales. keepIcc
-   is the default: the profile crosses the conversion. */
+   is the default: the profile stays; the vendored codecs of the lot
+   513 cannot carry it through a re-encode yet, the pinned
+   libjpeg-turbo and libpng will, the probe answers HAS_ICC so the
+   caller knows what rides the input. */
 typedef struct ImgcConvertParams {
   int targetFormat; /* jpeg, png, webp, avif or jxl */
   int quality;      /* 1..100 */
@@ -96,19 +108,19 @@ typedef struct ImgcConvertParams {
   int reserved[4];  /* zero today, the later lots may read a field */
 } ImgcConvertParams;
 
-/* Probes the bytes: the format, the dimensions the probe of this lot
-   already walks, the orientation and the trailing bytes after the
-   EOI. Returns IMGC_OK, or IMGC_ERR_BAD_ARGS, or IMGC_ERR_UNSUPPORTED
-   when the bytes answer no known signature. */
+/* Probes the bytes: the format, the effective dimensions, the
+   orientation, the trailing bytes after the EOI and the ICC
+   presence. Returns IMGC_OK, or IMGC_ERR_BAD_ARGS, or
+   IMGC_ERR_UNSUPPORTED when the bytes answer no known signature. */
 IMGC_EXPORT int imgc_probe(const unsigned char* data, int len,
                            ImgcProbeResult* out);
 
 /* Decodes to packed RGB, 3 bytes a pixel, row stride width * 3, and
    answers the bytes written. The guards run BEFORE any allocation.
-   When dst is null and dstCap is 0 the call answers the capacity the
-   decode needs instead, a positive count. Returns a negative code on
-   refusal; while the codec registry stays empty every decodable
-   format answers IMGC_ERR_NO_CODEC. */
+   The EXIF orientation bakes into the pixels: the answer is upright
+   in every consumer. When dst is null and dstCap is 0 the call
+   answers the capacity the decode needs instead, a positive count.
+   Returns a negative code on refusal. */
 IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
                                 unsigned char* dst, int dstCap,
                                 int* width, int* height, int* stride);
@@ -116,8 +128,12 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
 /* Converts src to the target format. The sanitisation rides the
    pipeline by construction: everything the decoder ignores never
    reaches the answer, the bytes after the EOI, the EXIF, the GPS and
-   the embedded thumbnails all drop, the orientation is baked into
-   the pixels and the ICC profile stays when keepIcc answers 1. */
+   the embedded thumbnails all drop, the orientation bakes into the
+   pixels and the maxSide only ever shrinks ( the plan ). When dst is
+   null and dstCap is 0 the call runs the pipeline, answers the size
+   of the encode through *outLen and returns it as a positive count;
+   when the buffer is short it answers IMGC_ERR_SHORT_BUFFER and the
+   size through *outLen. */
 IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
                              const ImgcConvertParams* params,
                              unsigned char* dst, int dstCap, int* outLen);
