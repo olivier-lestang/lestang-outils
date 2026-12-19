@@ -514,11 +514,14 @@ jobs:
           [ -f profile.txt ] || exit 0
           d=$(mktemp -d)
           cp profile.txt "$d/profile.txt"
+          # A red run also keeps its failure tail beside the profile. The
+          # old force-push replaced that tail and hid the only diagnosis.
+          cp ci-tail-native.txt "$d/ci-tail-native.txt" 2>/dev/null || true
           cd "$d"
           git init -q .
           git config user.email ci@lestang.invalid
           git config user.name ci
-          git add profile.txt
+          git add .
           git commit -q -m "profile of run $GITHUB_RUN_ID"
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
@@ -668,11 +671,14 @@ jobs:
           [ -f profile-msvc.txt ] || exit 0
           d=$(mktemp -d)
           cp profile-msvc.txt "$d/profile-msvc.txt"
+          # Preserve the failure tail next to the profile instead of
+          # replacing it with a force-push that contains only timings.
+          cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt" 2>/dev/null || true
           cd "$d"
           git init -q .
           git config user.email ci@lestang.invalid
           git config user.name ci
-          git add profile-msvc.txt
+          git add .
           git commit -q -m "msvc profile of run $GITHUB_RUN_ID"
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \

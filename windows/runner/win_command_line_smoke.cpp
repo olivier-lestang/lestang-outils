@@ -24,20 +24,45 @@ void Check(bool condition, int line) {
   }
 }
 
+#ifdef _WIN32
+/* ASCII-only diagnostics keep the CI annotation readable and avoid mixing
+   narrow and wide orientations on the same MSVC stdout stream. */
+std::string DebugWide(const std::wstring &value) {
+  std::string out;
+  for (const wchar_t c : value) {
+    const unsigned int u = static_cast<unsigned int>(c);
+    if (u >= 0x20 && u <= 0x7e && c != L'\\' && c != L'"') {
+      out.push_back(static_cast<char>(u));
+    } else {
+      char escaped[7];
+      std::snprintf(escaped, sizeof(escaped), "\\u%04x", u & 0xffff);
+      out += escaped;
+    }
+  }
+  return out;
+}
+#endif
+
 void CheckRoundTrip(const std::wstring &input, int line) {
 #ifdef _WIN32
-  const std::wstring command = os_sandbox::QuoteWindowsArg(input);
+  /* CommandLineToArgvW parses argv[0], the program name, by different rules:
+     backslashes there are literal. Test the quoted value as argv[1], which
+     is the position where CreateProcessW places every worker argument. */
+  const std::wstring command = os_sandbox::QuoteWindowsArg(L"program.exe") +
+                               L" " + os_sandbox::QuoteWindowsArg(input);
   int count = 0;
   LPWSTR *argv = CommandLineToArgvW(command.c_str(), &count);
   Check(argv != nullptr, line);
   if (argv != nullptr) {
-    /* Keep the failed vector in the public CI annotations. A line number
-       alone cannot distinguish the parser contract from a bad test vector. */
-    if (count != 1 || input != argv[0]) {
-      std::printf("round trip NOT OK line %d, count %d\n", line, count);
-      std::wprintf(L"input=[%ls]\ncommand=[%ls]\n", input.c_str(),
-                   command.c_str());
-      if (count > 0) std::wprintf(L"actual=[%ls]\n", argv[0]);
+    /* Keep the whole failed vector on one public CI annotation line. */
+    if (count != 2 || input != argv[1]) {
+      const std::string actual =
+          count > 1 ? DebugWide(argv[1]) : std::string();
+      std::printf(
+          "round trip NOT OK line %d, count %d, input=[%s], "
+          "command=[%s], actual=[%s]\n",
+          line, count, DebugWide(input).c_str(), DebugWide(command).c_str(),
+          actual.c_str());
       failures++;
     }
     LocalFree(argv);
