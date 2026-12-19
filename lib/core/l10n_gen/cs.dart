@@ -949,3 +949,4 @@ const Map<String, String> l10nGenCs = {
     'pdf-thread-kind-textbox': 'Textové pole',
     'pdf-thread-edited': 'upraveno {date}',
 };
+
