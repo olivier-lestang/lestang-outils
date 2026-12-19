@@ -168,3 +168,47 @@ comportements indéfinis détectés. Comme pour le lot 496, une capacité fourni
 par le même noyau ne protège pas contre un noyau malveillant qui ment sur ses
 propres tampons. La frontière vérifie les appelants et les callbacks factices,
 elle ne prétend pas contenir un processus natif déjà compromis.
+
+## Lot 498 : handles, UTF et chemins du sandbox Windows
+
+### Défaut traité
+
+Plusieurs refus du `Spawn` Windows laissaient le Job Object ouvert. Les
+conversions UTF utilisaient une taille implicite qui pouvait écrire un élément
+au-delà du buffer, la ligne de commande ne respectait pas les règles de quoting
+de Windows, et les chemins acceptés par le sandbox n'étaient pas canonicalisés.
+Une exception C++ après la création du processus pouvait également échapper aux
+nettoyages manuels.
+
+### Correction
+
+`ScopedHandle` donne un propriétaire unique aux handles du job, des pipes et du
+processus. `ScopedAttributeList` libère la liste d'attributs par son API Windows
+dédiée. Le processus rejoint le job avant toute allocation C++ ultérieure; si
+une allocation ou l'insertion dans la table des enfants échouent, la fermeture
+du job applique `KILL_ON_JOB_CLOSE`. Les conversions explicites refusent l'UTF-8
+invalide, y compris pour un argument non vide, et distinguent ce refus d'un
+argument vide valide.
+
+`QuoteWindowsArg` double les barres obliques inverses devant un guillemet ou en
+fin d'argument et échappe les guillemets selon les règles lues par
+`CommandLineToArgvW`. La ligne complète est refusée avant 32 767 caractères.
+Les chemins de l'exécutable, du répertoire de travail, de `hardenDir` et de
+`dirAcl` doivent être des descendants canoniques du dossier du container. Les
+appels Dart légitimes utilisent déjà `createTemp('lestang-render-')` sous cette
+racine et `containerBundleExe()` pour l'exécutable.
+
+### Preuves dynamiques et limites
+
+`win_command_line_smoke.cpp` exécute des vecteurs portables sous Linux. Le job
+MSVC compile le même source avec `/W4 /WX`, le lie à `shell32` et effectue un
+aller-retour réel avec `CommandLineToArgvW`, sans lancer de processus. Les
+contrats Dart vérifient la présence des gardes et des frontières, mais ne
+prétendent pas exécuter les ACL ou AppContainer sous Linux.
+
+La canonicalisation est un durcissement, pas une protection contre une course
+de remplacement de chemin entre le contrôle et l'usage. Les ACL, l'AppContainer,
+la signature et le cycle de vie réel des handles restent à prouver sur le runner
+Windows. Ces changements ne touchent ni aux clés, ni aux algorithmes, ni aux
+octets cryptographiques. Aucun secret, document personnel ou réseau n'entre
+dans les vecteurs.
