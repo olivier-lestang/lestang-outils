@@ -36,7 +36,7 @@ void main() {
     expect(
         core,
         contains(
-            'if ((int)recFrame.size() < frameNeed) {'),
+            'if (recFrame.size() < (size_t)frameNeed) {'),
         reason: 'the frame of the line never grows to its width');
     expect(
         core,
