@@ -190,13 +190,14 @@ PDFO_EXPORT int pdfo_deskew_estimate_rgb_ex(
     const unsigned char* rgb, int width, int height, int stride, int rgbCap,
     const PdfoDeskewOptions* options, PdfoDeskewResult* out);
 
-/* The returned RGB cache belongs to the caller and must be released with
-   pdfo_deskew_free in a finally path after OCR and word transformation.
-   outToDeskewed and outToOriginal each receive six doubles. */
+/* The returned RGB view belongs to outOwner and must be released through
+   outOwner with pdfo_deskew_free in a finally path after OCR and word
+   transformation. outRgb is a borrowed view of outOwner->rgb, never a second
+   allocation. outToDeskewed and outToOriginal each receive six doubles. */
 PDFO_EXPORT int pdfo_deskew_cache_rgb_ex(
     const unsigned char* rgb, int width, int height, int stride, int rgbCap,
     double correctionDeg, int maxCacheMb, unsigned char** outRgb,
-    int* outWidth, int* outHeight, int* outStride, int* outCap,
+    void** outOwner, int* outWidth, int* outHeight, int* outStride, int* outCap,
     double* outToDeskewed, double* outToOriginal);
 
 PDFO_EXPORT int pdfo_deskew_transform_words(

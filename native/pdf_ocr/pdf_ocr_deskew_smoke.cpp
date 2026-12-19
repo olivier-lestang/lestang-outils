@@ -302,6 +302,7 @@ static void testFFI() {
   PDFO_DESKEW_CHECK(std::strlen(pdfo_deskew_last_error()) == 0);
 
   unsigned char* cache = nullptr;
+  void* cacheOwner = nullptr;
   int cacheW = 0;
   int cacheH = 0;
   int cacheStride = 0;
@@ -310,10 +311,14 @@ static void testFFI() {
   double inverse[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
   PDFO_DESKEW_CHECK(pdfo_deskew_cache_rgb_ex(
                         page.data(), width, height, width * 3,
-                        static_cast<int>(page.size()), 0.0, 8, &cache, &cacheW,
-                        &cacheH, &cacheStride, &cacheCap, forward,
-                        inverse) == PDFO_DESKEW_OK);
+                        static_cast<int>(page.size()), 0.0, 8, &cache,
+                        &cacheOwner, &cacheW, &cacheH, &cacheStride, &cacheCap,
+                        forward, inverse) == PDFO_DESKEW_OK);
   PDFO_DESKEW_CHECK(cache != nullptr);
+  PDFO_DESKEW_CHECK(cacheOwner != nullptr);
+  PDFO_DESKEW_CHECK(cacheOwner &&
+                    cache == static_cast<pdfo_deskew::PageCache*>(cacheOwner)
+                                 ->rgb.data());
   PDFO_DESKEW_CHECK(cacheW == width && cacheH == height);
   PDFO_DESKEW_CHECK(cacheCap == static_cast<int>(page.size()));
   PDFO_DESKEW_CHECK(cache &&
@@ -338,7 +343,8 @@ static void testFFI() {
                         page.data(), width, height, width * 3,
                         static_cast<int>(page.size()) - 1, &options,
                         &result) == PDFO_DESKEW_INVALID_ARGUMENT);
-  pdfo_deskew_free(cache);
+  pdfo_deskew_free(cacheOwner);
+  cacheOwner = nullptr;
   cache = nullptr;
 }
 

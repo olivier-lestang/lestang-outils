@@ -10,6 +10,7 @@
 #include <cstring>
 #include <exception>
 #include <limits>
+#include <memory>
 #include <new>
 
 namespace {
@@ -126,10 +127,11 @@ void fromPureEstimate(const pdfo_deskew::Estimate& source,
   }
 }
 
-void clearCacheOutputs(unsigned char** outRgb, int* outWidth, int* outHeight,
-                       int* outStride, int* outCap, double* outToDeskewed,
-                       double* outToOriginal) {
+void clearCacheOutputs(unsigned char** outRgb, void** outOwner, int* outWidth,
+                       int* outHeight, int* outStride, int* outCap,
+                       double* outToDeskewed, double* outToOriginal) {
   if (outRgb) *outRgb = nullptr;
+  if (outOwner) *outOwner = nullptr;
   if (outWidth) *outWidth = 0;
   if (outHeight) *outHeight = 0;
   if (outStride) *outStride = 0;
@@ -209,58 +211,53 @@ PDFO_EXPORT int pdfo_deskew_estimate_rgb_ex(
 PDFO_EXPORT int pdfo_deskew_cache_rgb_ex(
     const unsigned char* rgb, int width, int height, int stride, int rgbCap,
     double correctionDeg, int maxCacheMb, unsigned char** outRgb,
-    int* outWidth, int* outHeight, int* outStride, int* outCap,
+    void** outOwner, int* outWidth, int* outHeight, int* outStride, int* outCap,
     double* outToDeskewed, double* outToOriginal) {
   clearError();
-  clearCacheOutputs(outRgb, outWidth, outHeight, outStride, outCap,
+  clearCacheOutputs(outRgb, outOwner, outWidth, outHeight, outStride, outCap,
                     outToDeskewed, outToOriginal);
-  unsigned char* copy = nullptr;
   try {
     std::size_t needed = 0;
     std::size_t budget = 0;
-    if (!outRgb || !outWidth || !outHeight || !outStride || !outCap ||
-        !outToDeskewed || !outToOriginal || !rgb ||
+    if (!outRgb || !outOwner || !outWidth || !outHeight || !outStride ||
+        !outCap || !outToDeskewed || !outToOriginal || !rgb ||
         !rgbLength(width, height, stride, rgbCap, &needed) ||
         !megabytesToBytes(maxCacheMb, &budget)) {
       setError("pdfo_deskew_cache_rgb_ex", statusMessage(
                                                PDFO_DESKEW_INVALID_ARGUMENT));
       return PDFO_DESKEW_INVALID_ARGUMENT;
     }
-    pdfo_deskew::PageCache cache;
+    std::unique_ptr<pdfo_deskew::PageCache> cache(
+        new (std::nothrow) pdfo_deskew::PageCache());
+    if (!cache) {
+      setError("pdfo_deskew_cache_rgb_ex", "the page cache owner was refused");
+      return PDFO_DESKEW_MEMORY_LIMIT;
+    }
     const int status = pdfo_deskew::makePageCache(
-        rgb, width, height, stride, correctionDeg, budget, &cache);
+        rgb, width, height, stride, correctionDeg, budget, cache.get());
     if (status != PDFO_DESKEW_OK) {
       setError("pdfo_deskew_cache_rgb_ex", statusMessage(status));
       return status;
     }
-    if (cache.bytes() > static_cast<std::size_t>(INT_MAX)) {
+    if (cache->bytes() > static_cast<std::size_t>(INT_MAX)) {
       setError("pdfo_deskew_cache_rgb_ex", "cache exceeds the int capacity");
       return PDFO_DESKEW_MEMORY_LIMIT;
     }
-    copy = static_cast<unsigned char*>(std::malloc(cache.bytes()));
-    if (!copy) {
-      setError("pdfo_deskew_cache_rgb_ex", "malloc refused the page cache");
-      return PDFO_DESKEW_MEMORY_LIMIT;
-    }
-    std::memcpy(copy, cache.rgb.data(), cache.bytes());
-    *outRgb = copy;
-    *outWidth = cache.width;
-    *outHeight = cache.height;
-    *outStride = cache.stride;
-    *outCap = static_cast<int>(cache.bytes());
+    *outRgb = cache->rgb.data();
+    *outWidth = cache->width;
+    *outHeight = cache->height;
+    *outStride = cache->stride;
+    *outCap = static_cast<int>(cache->bytes());
     for (int i = 0; i < 6; ++i) {
-      outToDeskewed[i] = cache.toDeskewed.m[i];
-      outToOriginal[i] = cache.toOriginal.m[i];
+      outToDeskewed[i] = cache->toDeskewed.m[i];
+      outToOriginal[i] = cache->toOriginal.m[i];
     }
-    copy = nullptr;
-    cache.clear();
+    *outOwner = cache.release();
     return PDFO_DESKEW_OK;
   } catch (const std::exception& e) {
-    if (copy) std::free(copy);
     setError("pdfo_deskew_cache_rgb_ex", e.what());
     return PDFO_DESKEW_INTERNAL_ERROR;
   } catch (...) {
-    if (copy) std::free(copy);
     setError("pdfo_deskew_cache_rgb_ex", "unknown exception");
     return PDFO_DESKEW_INTERNAL_ERROR;
   }
@@ -300,7 +297,7 @@ PDFO_EXPORT int pdfo_deskew_transform_words(
 PDFO_EXPORT void pdfo_deskew_free(void* pointer) {
   clearError();
   try {
-    std::free(pointer);
+    delete static_cast<pdfo_deskew::PageCache*>(pointer);
   } catch (...) {
     setError("pdfo_deskew_free", "unknown exception");
   }
