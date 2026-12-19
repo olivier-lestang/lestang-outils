@@ -503,6 +503,13 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
   if (rootDict['Root'] is String) {
     threadRoot = pdfDecodedTextString(rootDict['Root'] as String);
   }
+  final imageWidth = d['LImageW'] is num ? (d['LImageW'] as num).toInt() : 0;
+  final imageHeight =
+      d['LImageH'] is num ? (d['LImageH'] as num).toInt() : 0;
+  final imageStamp = st == PdfAnnotSubtype.stamp &&
+      imageWidth > 0 &&
+      imageHeight > 0 &&
+      d['LImageRef'] != null;
   return PdfAnnot(
     subtype: st,
     page: page,
@@ -549,9 +556,11 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     hasThread: isRoot,
     threadRoot: threadRoot,
     threadMarked: rootDict['Marked'] == true,
-    imageBytes: imageLoader == null ? null : imageLoader(d['LImageRef']),
-    imageWidth: d['LImageW'] is num ? (d['LImageW'] as num).toInt() : 0,
-    imageHeight: d['LImageH'] is num ? (d['LImageH'] as num).toInt() : 0,
+    imageBytes: imageStamp && imageLoader != null
+        ? imageLoader(d['LImageRef'])
+        : null,
+    imageWidth: imageStamp ? imageWidth : 0,
+    imageHeight: imageStamp ? imageHeight : 0,
   );
 }
 
@@ -861,7 +870,12 @@ String annotObjectToPdf(PdfAnnot a,
   if (a.subtype == PdfAnnotSubtype.freeText) {
     buf.write(' /BS << /W 0 >>');
   }
-  if (imageNum != null && a.imageBytes != null && a.imageBytes!.isNotEmpty) {
+  if (imageNum != null &&
+      a.subtype == PdfAnnotSubtype.stamp &&
+      a.imageBytes != null &&
+      a.imageBytes!.isNotEmpty &&
+      a.imageWidth > 0 &&
+      a.imageHeight > 0) {
     /* private keys of our own writer: the other readers ignore them,
        the image bytes stay in the single XObject they reference */
     buf.write(' /LImageRef $imageNum 0 R');

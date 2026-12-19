@@ -39,7 +39,7 @@ const insertImageFromFile = RibbonButtonSpec(
 const insertImagePage = RibbonButtonSpec(
   id: 'b_imagePage',
   icon: 'image',
-  labelKey: 'pdf-ribbon-insert-from-file',
+  labelKey: 'pdf-ribbon-image-page',
 );
 
 /// The spec of the b_imageClipboard ribbon button.

@@ -43,7 +43,7 @@ Future<int?> spawnInJob(
       'args': args,
       'workDir': workDir,
       'net': netAccess,
-      if (memory != null) 'memoryMb': memory,
+      'memoryMb': ?memory,
     });
     final pid = r?['pid'];
     if (pid is! int) {

@@ -20,6 +20,10 @@ class ImageSandboxClient {
   static Future<DecodedImage> decodeFile(String path,
       {ImageSandboxOptions options = const ImageSandboxOptions()}) async {
     options.validate();
+    if (!Platform.isWindows) {
+      throw StateError(
+          'image worker requires the Windows AppContainer sandbox');
+    }
     final source = File(path);
     final sourceLength = await source.length();
     if (sourceLength > options.maxInputBytes) {
@@ -27,18 +31,19 @@ class ImageSandboxClient {
     }
 
     final container = await containerWorkDir();
-    if (container == null && Platform.isWindows) {
+    if (container == null) {
       throw StateError('no AppContainer workDir for the image worker '
           '( $containerWorkDirFailure )');
     }
-    final workDir = await Directory(container ?? Directory.systemTemp.path)
-        .createTemp('lestang-image-');
+    final workDir = await Directory(container).createTemp('lestang-image-');
     SandboxedProcess? process;
     try {
       final inDir = Directory('${workDir.path}/in')..createSync(recursive: true);
       final outDir = Directory('${workDir.path}/out')
         ..createSync(recursive: true);
-      await hardenSandboxDir(workDir.path);
+      if (!await hardenSandboxDir(workDir.path)) {
+        throw StateError('cannot harden the image worker workDir');
+      }
       markSandboxAlive(workDir.path);
       final token = newSessionToken();
       final input = File('${inDir.path}/source-$token.bin');
@@ -48,6 +53,9 @@ class ImageSandboxClient {
       }
 
       final profile = SandboxProfile.forCurrent(workDir: workDir.path);
+      if (profile.kind == SandboxKind.none || !profile.needsNativeSpawn) {
+        throw StateError('image worker requires a confined Windows sandbox');
+      }
       final argv = [
         kImageWorkerArg,
         workDir.path,
@@ -57,7 +65,7 @@ class ImageSandboxClient {
         '${options.maxPixels}',
         '${options.jpegQuality}',
       ];
-      final memory = options.memoryMb ?? (Platform.isWindows ? 2048 : null);
+      final memory = options.memoryMb ?? 2048;
       process = await SandboxedProcess.start(
         profile,
         Platform.resolvedExecutable,
@@ -96,8 +104,18 @@ class ImageSandboxClient {
       if (width is! int || height is! int || width <= 0 || height <= 0) {
         throw StateError('image worker answered invalid dimensions');
       }
+      final w = width;
+      final h = height;
+      if (w > options.maxEdge ||
+          h > options.maxEdge ||
+          w * h > options.maxPixels) {
+        throw StateError('image worker answered dimensions outside the budget');
+      }
       final jpeg = await File('${outDir.path}/img-$token.jpg').readAsBytes();
-      return DecodedImage(Uint8List.fromList(jpeg), width, height);
+      if (jpeg.isEmpty || jpeg.length > options.maxInputBytes) {
+        throw StateError('image worker answered an invalid JPEG payload');
+      }
+      return DecodedImage(Uint8List.fromList(jpeg), w, h);
     } finally {
       await process?.kill();
       try {

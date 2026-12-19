@@ -416,11 +416,19 @@ class _Pdf {
     final f = o.dict['Filter'];
     final filters = <String?>[];
     if (f is List) {
-      for (final x in f) filters.add(pdfNameOf(x));
+      for (final x in f) {
+        filters.add(pdfNameOf(x));
+      }
     } else {
       filters.add(pdfNameOf(f));
     }
-    if (!filters.contains('ASCIIHexDecode')) return raw;
+    final names = filters.whereType<String>().toList();
+    final dctOnly = names.length == 1 && names[0] == 'DCTDecode';
+    final asciiThenDct = names.length == 2 &&
+        names[0] == 'ASCIIHexDecode' &&
+        names[1] == 'DCTDecode';
+    if (!dctOnly && !asciiThenDct) return null;
+    if (dctOnly) return raw;
     int digit(int c) {
       if (c >= 48 && c <= 57) return c - 48;
       if (c >= 65 && c <= 70) return c - 55;

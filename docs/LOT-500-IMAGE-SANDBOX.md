@@ -15,7 +15,7 @@ La seconde action ne crée pas de page. Elle réutilise le modèle de marques, l
 
 Aucun décodage Dart de repli n'est accepté pour une photo importée. Le client `ImageSandboxClient` lance le module partagé `lib/core/os_sandbox` avec l'argument `--image-worker`. Le worker utilise la bibliothèque `image`, applique `bakeOrientation`, contrôle les dimensions et le budget, convertit en RGB puis encode un JPEG. Le parent reçoit uniquement ce JPEG déjà encodé.
 
-Sur Windows, le processus reste dans le Job Object du sandbox et reçoit un plafond mémoire optionnel. Les autres plateformes refusent une limite native demandée au lieu de l'ignorer. Les valeurs par défaut des autres workers ne changent pas.
+Sur Windows, le processus reste dans le Job Object du sandbox et reçoit un plafond mémoire optionnel. Les autres plateformes refusent le worker image au lieu d'utiliser un décodage non confiné. Les valeurs par défaut des autres workers ne changent pas.
 
 ## Annotation image
 
@@ -30,7 +30,7 @@ Les octets ne sont donc pas dupliqués entre l'apparence et le dictionnaire de l
 
 ## Photos très grandes
 
-Les photos de 108 Mpx ou plus sont traitée comme une étape suivante. Les plafonds du worker image sont surchargeables par `ImageSandboxOptions`, et le sandbox accepte un argument optionnel `memoryMb`. Il faudra ensuite choisir ensemble :
+Les photos de 108 Mpx ou plus sont traitées comme une étape suivante. Les plafonds du worker image sont surchargeables par `ImageSandboxOptions`, et le sandbox accepte un argument optionnel `memoryMb`. Il faudra ensuite choisir ensemble :
 
 - la taille maximale avant décodage ;
 - le budget RGBA et le timeout ;

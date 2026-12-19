@@ -1328,11 +1328,21 @@ void HandleCall(
         } else if (*k == "net") {
           if (const auto *v = std::get_if<bool>(&kv.second)) net = *v;
         } else if (*k == "memoryMb") {
+          int64_t requested = 0;
+          bool validType = true;
           if (const auto *v = std::get_if<int>(&kv.second)) {
-            if (*v > 0) memoryMb = static_cast<uint32_t>(*v);
+            requested = static_cast<int64_t>(*v);
           } else if (const auto *v = std::get_if<int64_t>(&kv.second)) {
-            if (*v > 0) memoryMb = static_cast<uint32_t>(*v);
+            requested = *v;
+          } else {
+            validType = false;
           }
+          if (!validType || requested < 64 || requested > 65536) {
+            result->Error("invalid_arguments",
+                          "memoryMb must be an integer between 64 and 65536 MiB");
+            return;
+          }
+          memoryMb = static_cast<uint32_t>(requested);
         } else if (*k == "args") {
           if (const auto *v = std::get_if<flutter::EncodableList>(&kv.second)) {
             for (const auto &e : *v) {

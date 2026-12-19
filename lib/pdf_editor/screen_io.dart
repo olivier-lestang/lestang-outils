@@ -205,11 +205,11 @@ extension _ScreenIo on _PdfEditorScreenState {
       d.modified = true;
       _notifyMarks();
     } catch (e) {
-      pdfViewLog('v2 image annotation failed: ${e}');
+      pdfViewLog('v2 image annotation failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-              '${widget.translator('pdf-ribbon-image-from-file')} : ${e}'),
+              '${widget.translator('pdf-ribbon-image-from-file')} : $e'),
         ));
       }
     } finally {
@@ -236,11 +236,11 @@ extension _ScreenIo on _PdfEditorScreenState {
         busyAlready: true,
       );
     } catch (e) {
-      pdfViewLog('v2 image page failed: ${e}');
+      pdfViewLog('v2 image page failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-              '${widget.translator('pdf-ribbon-image-from-file')} : ${e}'),
+              '${widget.translator('pdf-ribbon-image-page')} : $e'),
         ));
       }
     } finally {

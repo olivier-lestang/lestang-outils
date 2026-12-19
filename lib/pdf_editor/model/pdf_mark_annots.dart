@@ -530,7 +530,10 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
     case PdfAnnotSubtype.redact:
       return base(PdfMarkType.redact);
     case PdfAnnotSubtype.stamp:
-      if (a.imageBytes != null && a.imageBytes!.isNotEmpty) {
+      if (a.imageBytes != null &&
+          a.imageBytes!.isNotEmpty &&
+          a.imageWidth > 0 &&
+          a.imageHeight > 0) {
         return base(PdfMarkType.image,
             imageBytes: a.imageBytes,
             imageWidth: a.imageWidth,

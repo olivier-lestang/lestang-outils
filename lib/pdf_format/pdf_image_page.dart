@@ -61,7 +61,7 @@ Uint8List buildPdfImagePage(
 
   void object(int number, String dictionary, [List<int>? stream]) {
     offsets[number] = out.length;
-    out.add(ascii.encode('${number} 0 obj\n${dictionary}\n'));
+    out.add(ascii.encode('$number 0 obj\n$dictionary\n'));
     if (stream != null) {
       out.add(ascii.encode('stream\n'));
       out.add(stream);
@@ -77,7 +77,7 @@ Uint8List buildPdfImagePage(
       '/MediaBox [0 0 ${_pdfNumber(g.pageWidth)} ${_pdfNumber(g.pageHeight)}] '
       '/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
   object(4,
-      '<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} '
+      '<< /Type /XObject /Subtype /Image /Width $pixelWidth /Height $pixelHeight '
       '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode '
       '/Length ${jpeg.length} >>',
       jpeg);
@@ -93,6 +93,6 @@ Uint8List buildPdfImagePage(
         '${offsets[i].toString().padLeft(10, "0")} 00000 n \n'));
   }
   out.add(ascii.encode('trailer\n<< /Size 6 /Root 1 0 R >>\n'
-      'startxref\n${xref}\n%%EOF\n'));
+      'startxref\n$xref\n%%EOF\n'));
   return Uint8List.fromList(out.takeBytes());
 }

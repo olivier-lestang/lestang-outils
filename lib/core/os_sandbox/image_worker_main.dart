@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:image/image.dart' as img;
-import 'package:lestang_outils/core/image_edge.dart' show imageEdgeOf;
+import 'package:lestang_outils/core/image_edge.dart' show imageDimensionsOf;
 
 import 'image_worker_protocol.dart';
 
@@ -16,23 +16,46 @@ Future<void> runImageWorker(List<String> args) async {
   }
   final workDir = args[1];
   final token = args[2];
-  final maxInput = int.tryParse(args.length > 3 ? args[3] : '') ?? 104857600;
-  final maxEdge = int.tryParse(args.length > 4 ? args[4] : '') ?? 8192;
-  final maxPixels =
-      int.tryParse(args.length > 5 ? args[5] : '') ?? 67108864;
-  final quality = int.tryParse(args.length > 6 ? args[6] : '') ?? 85;
-  final outDir = Directory('${workDir}/out')..createSync(recursive: true);
+  final outDir = Directory('$workDir/out')..createSync(recursive: true);
   final answer = File('${outDir.path}/res-$token.json');
   try {
-    final input = File('${workDir}/in/source-$token.bin');
+    int option(int index, int fallback) {
+      if (args.length <= index) return fallback;
+      final value = int.tryParse(args[index]);
+      if (value == null) {
+        throw ArgumentError.value(args[index], 'image worker argument $index');
+      }
+      return value;
+    }
+
+    final maxInput = option(3, 104857600);
+    final maxEdge = option(4, 8192);
+    final maxPixels = option(5, 67108864);
+    final quality = option(6, 85);
+    if (maxInput <= 0) {
+      throw ArgumentError.value(maxInput, 'maxInputBytes');
+    }
+    if (maxEdge <= 0) throw ArgumentError.value(maxEdge, 'maxEdge');
+    if (maxPixels <= 0) throw ArgumentError.value(maxPixels, 'maxPixels');
+    if (quality < 1 || quality > 100) {
+      throw ArgumentError.value(quality, 'image worker JPEG quality');
+    }
+
+    final input = File('$workDir/in/source-$token.bin');
     if (await input.length() > maxInput) {
       throw StateError('image input exceeds maxInputBytes');
     }
     final bytes = await input.readAsBytes();
-    final declaredEdge = imageEdgeOf(bytes);
-    if (declaredEdge != null && declaredEdge > maxEdge) {
-      throw StateError('image dimensions exceed maxEdge');
+    final dimensions = imageDimensionsOf(bytes);
+    if (dimensions == null) {
+      throw StateError('unsupported or corrupt image header');
     }
+    if (dimensions.width > maxEdge ||
+        dimensions.height > maxEdge ||
+        dimensions.pixels > maxPixels) {
+      throw StateError('image dimensions exceed the budget before decoding');
+    }
+
     final decoded = img.decodeImage(bytes);
     if (decoded == null) {
       throw StateError('unsupported or corrupt image');
@@ -51,6 +74,9 @@ Future<void> runImageWorker(List<String> args) async {
         ? oriented
         : oriented.convert(numChannels: 3);
     final jpeg = img.encodeJpg(rgb, quality: quality);
+    if (jpeg.isEmpty || jpeg.length > maxInput) {
+      throw StateError('encoded JPEG exceeds the output byte budget');
+    }
     final payload = File('${outDir.path}/img-$token.jpg');
     await payload.writeAsBytes(jpeg, flush: true);
     await answer.writeAsString(

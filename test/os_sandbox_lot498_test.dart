@@ -37,7 +37,7 @@ void main() {
   });
 
   test('the job handle has one owner on every spawn refusal', () {
-    expect(spawn, contains('HANDLE job = MakeJob(ocr);'));
+    expect(spawn, contains('HANDLE job = MakeJob(ocr, memoryMb);'));
     expect(spawn, contains('ScopedHandle jobGuard(job);'));
     expect(spawn, contains('jobGuard.release();'));
     expect(spawn, isNot(contains('CloseHandle(job)')));

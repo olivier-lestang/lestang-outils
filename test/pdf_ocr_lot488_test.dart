@@ -26,7 +26,7 @@ void main() {
   final check = checkAt >= 0 && checkEnd > checkAt
       ? native.substring(checkAt, checkEnd)
       : '';
-  final makeAt = native.indexOf('HANDLE MakeJob(bool ocr) {');
+  final makeAt = native.indexOf('HANDLE MakeJob(bool ocr, uint32_t requestedMb) {');
   final makeEnd = native.indexOf('// Reads the display name', makeAt);
   final makeJob = makeAt >= 0 && makeEnd > makeAt
       ? native.substring(makeAt, makeEnd)
@@ -93,7 +93,7 @@ void main() {
     ]) {
       expect(makeJob, contains(pin));
     }
-    expect(native.contains('HANDLE job = MakeJob(ocr);'), isTrue);
+    expect(native.contains('HANDLE job = MakeJob(ocr, memoryMb);'), isTrue);
     expect(makeJob.contains('--ocr-worker'), isFalse);
     expect(makeJob.contains('3974'), isFalse);
   });
