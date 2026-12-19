@@ -16,7 +16,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show BoxHitTestResult, RenderProxyBox, SelectedContent;
-import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show

@@ -96,4 +96,32 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  testWidgets('a busy walk can host its measured dialog', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ClientStartGate<String>(
+            future: null,
+            busy: true,
+            busyDialog: const AlertDialog(
+              content: Text('Progression mesurée'),
+            ),
+            translator: Translator('fr'),
+            dark: false,
+            child: const Center(child: Text('Éditeur')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Progression mesurée'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    final barrier = tester.widget<ModalBarrier>(find.descendant(
+      of: find.byType(ClientStartGate<String>),
+      matching: find.byType(ModalBarrier),
+    ));
+    expect(barrier.dismissible, isFalse);
+  });
 }

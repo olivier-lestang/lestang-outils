@@ -35,3 +35,10 @@ const convertOcrLanguages = RibbonButtonSpec(
   icon: 'ocrLangs',
   labelKey: 'pdf-ribbon-ocr-languages',
 );
+
+/// The spec of the b_realign ribbon button ( lot 508: measured native deskew ).
+const convertRealign = RibbonButtonSpec(
+  id: 'b_realign',
+  icon: 'realign',
+  labelKey: 'pdf-ribbon-realign',
+);

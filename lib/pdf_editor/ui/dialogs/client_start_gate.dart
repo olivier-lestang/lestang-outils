@@ -26,6 +26,7 @@ class ClientStartGate<T> extends StatelessWidget {
     this.busy = false,
     this.busyTitle,
     this.busyMessage,
+    this.busyDialog,
     this.progress,
     this.onCancel,
   });
@@ -37,6 +38,10 @@ class ClientStartGate<T> extends StatelessWidget {
   final bool busy;
   final String? busyTitle;
   final String? busyMessage;
+
+  /// An optional measured dialog for a busy walk. The engine start keeps its
+  /// own indeterminate box, and the historical shared box remains the default.
+  final Widget? busyDialog;
 
   /// A real rate for a busy walk, never for the engine start.
   final ValueNotifier<double>? progress;
@@ -55,15 +60,16 @@ class ClientStartGate<T> extends StatelessWidget {
         final active = starting || busy;
         final dialog = starting
             ? ClientStartDialog(translator: translator, dark: dark)
-            : SharedProgressDialog(
-                translator: translator,
-                palette: editorPalette(dark),
-                title: busyTitle ?? translator('pdf-status-busy'),
-                message: busyMessage,
-                progress: progress,
-                onCancel: onCancel,
-                color: kRedPrimary,
-              );
+            : busyDialog ??
+                SharedProgressDialog(
+                  translator: translator,
+                  palette: editorPalette(dark),
+                  title: busyTitle ?? translator('pdf-status-busy'),
+                  message: busyMessage,
+                  progress: progress,
+                  onCancel: onCancel,
+                  color: kRedPrimary,
+                );
         return Stack(
           children: [
             child,

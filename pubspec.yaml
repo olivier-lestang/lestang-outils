@@ -44,8 +44,6 @@ dependencies:
   # lot 364: the toast of the server come back, the shortcutPolicy
   # dresses the identity of the unpackaged app on Windows
   local_notifier: ^0.1.6
-  # lot 507: affine matrices for inclined OCR text selection
-  vector_math: ^2.4.4
 
 dev_dependencies:
   flutter_test:
