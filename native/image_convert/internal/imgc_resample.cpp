@@ -5,6 +5,8 @@
    SPDX-License-Identifier: MIT. */
 #include "imgc_resample.h"
 
+#include <cstddef>
+
 namespace imgc {
 
 void boxDownscale(const unsigned char* src, int sw, int sh,
