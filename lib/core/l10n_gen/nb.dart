@@ -949,3 +949,4 @@ const Map<String, String> l10nGenNb = {
     'pdf-thread-kind-textbox': 'Tekstboks',
     'pdf-thread-edited': 'redigert {date}',
 };
+
