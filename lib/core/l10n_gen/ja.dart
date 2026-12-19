@@ -734,6 +734,7 @@ const Map<String, String> l10nGenJa = {
     'pdf-ribbon-insert-from-file': 'ファイルから挿入',
     'pdf-ribbon-clipboard-btn': 'クリップボード',
     'pdf-ribbon-image-from-file': 'ファイルから',
+    'pdf-ribbon-image-page': '画像をページとして挿入',
     'pdf-ribbon-image-clipboard': 'クリップボードから',
     'pdf-ribbon-stamp': 'スタンプ',
     'pdf-ribbon-page-number': 'ページ番号を追加',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenJa = {
     'pdf-thread-kind-textbox': 'テキストボックス',
     'pdf-thread-edited': '{date} に編集',
 };
-
