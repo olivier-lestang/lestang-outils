@@ -67,6 +67,25 @@ void main() {
             'with the reason it changes nothing');
   });
 
+  test('realign needs modification permission ( lot 510 )', () {
+    const permissions = EditorPermissions(
+      canPrint: false,
+      canModify: false,
+      canCopy: false,
+      canAnnotate: false,
+      canFillForms: false,
+      canExtract: false,
+      canAssemble: false,
+      canHqPrint: false,
+      owner: false,
+      docMdp: 1,
+    );
+    expect(permissionRefusalKeyOf(permissions, 'b_ocr'),
+        'pdf-crypt-p-modify');
+    expect(permissionRefusalKeyOf(permissions, 'b_realign'),
+        'pdf-crypt-p-modify');
+  });
+
   test('no command is claimed by two groups ( lot 473 )', () {
     final groups = [...kPermissionCommandGroups, kFreeRibbonCommands];
     final seen = <String, int>{};

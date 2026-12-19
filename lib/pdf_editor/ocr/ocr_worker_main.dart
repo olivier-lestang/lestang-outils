@@ -21,12 +21,17 @@ import 'dart:typed_data' show Uint8List;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:image/image.dart' show decodeJpg;
+import 'package:lestang_outils/core/memory.dart'
+    show processRssBytes, systemMemory;
 
 import 'ocr_assets.dart';
+import 'ocr_deskew_native.dart'
+    show DeskewPageCache, nativeDeskew;
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
 import 'ocr_native.dart' show nativeRecognizeWords, setNativeDetCap;
 import 'ocr_onnx.dart';
+import 'ocr_realign_plan.dart';
 import 'ocr_rec_trace.dart'
     show setOcrRecTraceEnabled, setOcrRecTraceHashEnabled;
 import 'ocr_worker_protocol.dart';
@@ -47,6 +52,10 @@ Future<Uint8List?> _verifiedAsset(OcrPinnedFile f) async {
     return null;
   }
 }
+
+String _memoryMiB(int? bytes) => bytes == null
+    ? 'unknown'
+    : (bytes / (1024 * 1024)).toStringAsFixed(1);
 
 /// Reads the requests of the in/ folder, answers in out/, forever.
 Future<void> runOcrWorker(List<String> args) async {
@@ -79,6 +88,14 @@ Future<void> runOcrWorker(List<String> args) async {
     } catch (_) {
       /* the log never breaks the worker */
     }
+  }
+
+  void logMemory(String stage) {
+    final memory = systemMemory();
+    wlog('memory stage=$stage rssMiB=${_memoryMiB(processRssBytes())} '
+        'peakRssMiB=${_memoryMiB(ProcessInfo.maxRss)} '
+        'totalMiB=${_memoryMiB(memory?.totalBytes)} '
+        'availableMiB=${_memoryMiB(memory?.availableBytes)}');
   }
 
   wlog('ocr worker up token=$token');
@@ -188,6 +205,210 @@ Future<void> runOcrWorker(List<String> args) async {
     return {'ok': true, 'classes': dict.length + 1};
   }
 
+  Future<Map<String, dynamic>> realignPage(
+      int id, Map<String, dynamic> r) async {
+    final pageWidthPt = r['pageWidthPt'];
+    final pageHeightPt = r['pageHeightPt'];
+    if (pageWidthPt is! num || pageHeightPt is! num ||
+        !(pageWidthPt > 0) || !(pageHeightPt > 0)) {
+      return {'ok': false, 'error': 'bad realign page size'};
+    }
+    final sidecar =
+        File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
+    Uint8List? jpeg;
+    try {
+      jpeg = sidecar.readAsBytesSync();
+      sidecar.deleteSync();
+    } catch (_) {
+      /* a request without its raster answers its error */
+    }
+    final bytes = jpeg;
+    if (bytes == null) return {'ok': false, 'error': 'no image'};
+
+    final watch = Stopwatch()..start();
+    DeskewPageCache? cache;
+    var completed = false;
+    void progress(String phase, double fraction) {
+      final map = <String, dynamic>{
+        'id': id,
+        'token': token,
+        'phase': phase,
+        'fraction': fraction,
+      };
+      File('${outDir.path}/${ocrProgressFileName(token, id)}')
+          .writeAsStringSync(jsonEncode(map));
+      wlog('realign id=$id progress phase=$phase fraction=$fraction '
+          'elapsedMs=${watch.elapsedMilliseconds}');
+    }
+
+    void mark(String stage) {
+      wlog('realign id=$id stage=$stage '
+          'elapsedMs=${watch.elapsedMilliseconds}');
+      logMemory('realign-$stage');
+    }
+
+    try {
+      /* Realign is a pixel road only. It never calls buildEngine and never
+         loads the detection or recognition models of ordinary OCR. */
+      final page = decodeJpg(bytes);
+      if (page == null) return {'ok': false, 'error': 'no image'};
+      progress('decode', 0.05);
+      mark('decode ${page.width}x${page.height}');
+
+      final widthPt = pageWidthPt.toDouble();
+      final heightPt = pageHeightPt.toDouble();
+      final dpiW = page.width * 72.0 / widthPt;
+      final dpiH = page.height * 72.0 / heightPt;
+      if (!(dpiW > 0) || !(dpiH > 0) ||
+          (dpiW - dpiH).abs() > dpiW * 0.02) {
+        return {'ok': false, 'error': 'realign page aspect ratio'};
+      }
+      final dpi = (dpiW + dpiH) / 2.0;
+      final rgb = ocrImageRgb(page);
+      final native = nativeDeskew();
+      if (native == null) {
+        return {'ok': false, 'error': 'the native deskew core never resolved'};
+      }
+      final options = native.defaultOptions();
+      wlog('realign id=$id options min=${options.minAngleDeg} '
+          'max=${options.maxAngleDeg} coarse=${options.coarseStepDeg} '
+          'fine=${options.fineStepDeg} margin=${options.marginFraction} '
+          'analysisMaxSide=${options.analysisMaxSide}');
+      final estimate = native.estimate(rgb, page.width, page.height, options);
+      progress('estimate', 0.25);
+      mark('estimate status=${estimate.status} '
+          'angle=${estimate.angleDeg} correction=${estimate.correctionDeg} '
+          'validZones=${estimate.validZones} '
+          'inlierZones=${estimate.inlierZones} '
+          'evaluations=${estimate.angleEvaluations}');
+      for (var i = 0; i < estimate.zones.length; i++) {
+        final z = estimate.zones[i];
+        wlog('realign id=$id zone=$i valid=${z.valid} inlier=${z.inlier} '
+            'lines=${z.lineCount} angle=${z.angleDeg} '
+            'variance=${z.varianceDeg2} weight=${z.weight} score=${z.score}');
+      }
+
+      final applied = estimate.canApply;
+      var outputWidth = page.width;
+      var outputHeight = page.height;
+      var outputPageWidthPt = widthPt;
+      var outputPageHeightPt = heightPt;
+      var outputName = '';
+      if (applied) {
+        progress('prepare', 0.40);
+        final expected =
+            deskewExpandedDimensions(page.width, page.height,
+                estimate.correctionDeg);
+        if (expected[0] > kRealignMaxSide ||
+            expected[1] > kRealignMaxSide ||
+            expected[0] * expected[1] * 3 > kRealignMaxCacheBytes) {
+          throw StateError('realign cache budget');
+        }
+        final created = native.createCache(
+            rgb, page.width, page.height, estimate.correctionDeg,
+            maxCacheMb: kRealignMaxCacheBytes ~/ (1024 * 1024));
+        cache = created;
+        if (created.width != expected[0] ||
+            created.height != expected[1]) {
+          throw StateError('dimension mismatch: native answered '
+              '${created.width}x${created.height}, expected '
+              '${expected[0]}x${expected[1]}');
+        }
+        outputWidth = created.width;
+        outputHeight = created.height;
+        /* The native resampling keeps the pixels-per-point scale. The canvas
+           grows with the rotated page, so the physical page grows too and the
+           effective DPI stays the planned value. */
+        outputPageWidthPt = outputWidth * 72.0 / dpi;
+        outputPageHeightPt = outputHeight * 72.0 / dpi;
+        final metricsError = validateOcrRealignMetrics(
+          sourceWidth: page.width,
+          sourceHeight: page.height,
+          outputWidth: outputWidth,
+          outputHeight: outputHeight,
+          sourcePageWidthPt: widthPt,
+          sourcePageHeightPt: heightPt,
+          outputPageWidthPt: outputPageWidthPt,
+          outputPageHeightPt: outputPageHeightPt,
+          dpi: dpi,
+        );
+        if (metricsError.isNotEmpty) {
+          throw StateError(metricsError);
+        }
+        mark('prepare applied=true cache=${outputWidth}x$outputHeight');
+
+        progress('jpeg', 0.65);
+        final outputJpeg = ocrRgbToJpeg(created.rgb, outputWidth, outputHeight,
+            quality: kRealignJpegQuality);
+        if (outputJpeg == null || outputJpeg.length < 4 ||
+            outputJpeg[0] != 0xff || outputJpeg[1] != 0xd8) {
+          throw StateError('jpeg encoding failed');
+        }
+        outputName = ocrRealignOutputName(token, id);
+        File('${outDir.path}/$outputName')
+            .writeAsBytesSync(outputJpeg, flush: true);
+        progress('jpeg', 0.95);
+        mark('jpeg bytes=${outputJpeg.length}');
+      } else {
+        progress('prepare', 0.95);
+        mark('prepare applied=false cache=original');
+      }
+
+      final result = OcrRealignResult(
+        applied: applied,
+        status: estimate.status,
+        angleDeg: estimate.angleDeg,
+        correctionDeg: estimate.correctionDeg,
+        validZones: estimate.validZones,
+        inlierZones: estimate.inlierZones,
+        dispersionDeg: estimate.dispersionDeg,
+        inlierWeightRatio: estimate.inlierWeightRatio,
+        sourceWidth: page.width,
+        sourceHeight: page.height,
+        outputWidth: outputWidth,
+        outputHeight: outputHeight,
+        sourcePageWidthPt: widthPt,
+        sourcePageHeightPt: heightPt,
+        outputPageWidthPt: outputPageWidthPt,
+        outputPageHeightPt: outputPageHeightPt,
+        dpi: dpi,
+        zones: [
+          for (final z in estimate.zones)
+            OcrDeskewZone(
+              angleDeg: z.angleDeg,
+              varianceDeg2: z.varianceDeg2,
+              weight: z.weight,
+              score: z.score,
+              lineCount: z.lineCount,
+              valid: z.valid,
+              inlier: z.inlier,
+            ),
+        ],
+      );
+      completed = true;
+      return {
+        'ok': true,
+        'realign': result.toMap(),
+        if (outputName.isNotEmpty) 'bin': outputName,
+      };
+    } catch (e) {
+      wlog('realign id=$id failed elapsedMs=${watch.elapsedMilliseconds}: $e');
+      logMemory('realign-failed');
+      return {'ok': false, 'error': 'realign: $e'};
+    } finally {
+      cache?.dispose();
+      if (!completed) {
+        try {
+          final stale = File('${outDir.path}/${ocrRealignOutputName(token, id)}');
+          if (stale.existsSync()) stale.deleteSync();
+        } catch (_) {}
+      }
+      wlog('realign id=$id cache released '
+          'elapsedMs=${watch.elapsedMilliseconds}');
+      logMemory('realign-cache-released');
+    }
+  }
+
   Future<Map<String, dynamic>> handle(
       Map<String, dynamic> r, int id) async {
     /* the version of the channel rides every request, a parent
@@ -200,6 +421,13 @@ Future<void> runOcrWorker(List<String> args) async {
     final cmd = r['cmd'];
     if (cmd == 'ping') return {'ok': true, 'pong': true};
     if (cmd == 'start') return buildEngine();
+    if (cmd == 'realign') {
+      if (r['deskewV'] != deskewProtocolVersion) {
+        return {'ok': false, 'error': 'deskew protocol version'};
+      }
+      /* No buildEngine here: realign measures and resamples pixels only. */
+      return realignPage(id, r);
+    }
     if (cmd == 'recognize') {
       final boot = await buildEngine();
       if (boot['ok'] != true) return boot;

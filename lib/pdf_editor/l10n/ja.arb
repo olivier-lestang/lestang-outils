@@ -401,6 +401,61 @@
   "pdf-crypt-p-assemble": "ドキュメントを結合",
   "pdf-crypt-p-hqprint": "高品質で印刷",
   "pdf-crypt-aes-gcm": "AES-256（GCM）",
+  "pdf-ribbon-realign": "再整列",
+  "pdf-realign-pages": "{processed} / {total} ページ処理済み",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "ワーカー {worker} · {page} ページ",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "処理ページ：{processed} · 適用した補正：{applied} · 失敗：{failed}",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "再整列をキャンセルしました。完了したページは保持されます。",
+  "pdf-realign-covered-text": "ページ {pages} には画像の下にテキストやベクターがあります。まっすぐにした JPEG に含めますか？",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "再整列はページ {pages} をサポートしていません：PDF 構造が安全に置き換えられないか、画像の後に内容があります。ページは変更されていません。",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "マークやコメントがあるページの再整列はまだ利用できません。マークとコメントを削除してから再試行してください。ページは変更されていません。",
   "pdf-thread-new": "新規コメント",
   "pdf-thread-reply": "返信",
   "pdf-thread-save": "保存",

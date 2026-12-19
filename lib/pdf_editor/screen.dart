@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart'
@@ -57,6 +58,10 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_pool.dart'
     show OcrWorkerPool;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_client.dart'
     show OcrWorkerClient;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart'
+    show OcrRealignProgressSnapshot, OcrRealignProgressTracker;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_walk.dart'
+    show OcrRealignWalk, OcrRealignWalkSummary;
 /* lot 479: the scale of the raster of a page, read from its size and
    from the two budgets of the reference, never a frozen 300 dpi */
 import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart'
@@ -68,7 +73,8 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show PageOcrWord, ocrEndKey, ocrKeepConfident, ocrPagesToWalk,
     ocrPageText, ocrWalkEnd, ocrWordToPage;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
-    show readDocMdp, readPageOrigins, readPageRotations, readSignaturesRaw,
+    show inspectPdfRealignPagesTask, readDocMdp, readPageOrigins,
+        readPageRotations, readSignaturesRaw, replacePdfPagesWithJpegTask,
         saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
 
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart'
@@ -107,6 +113,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 
 import 'ui/dialogs/file_backstage.dart';
 import 'ui/dialogs/client_start_gate.dart';
+import 'ui/dialogs/realign_progress_dialog.dart';
 import 'package:lestang_outils/shared/dialogs/dialogs.dart'
     show showSharedConfirm, showSharedMessage;
 import 'ui/dialogs/editor_boxes.dart'
@@ -226,6 +233,7 @@ class _EditorDoc {
   /// layer of the viewer reads them where the page printed them.
   final Map<int, List<PageOcrWord>> ocrWords =
       <int, List<PageOcrWord>>{};
+
 }
 
 /* Lot 311: the temp files of the page walks answer by their
@@ -298,6 +306,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
 
   bool _backstage = false;
   bool _busy = false;
+
+  /// Lot 509: one realign run owns its measured dialog and cancellation door.
+  int _realignRun = 0;
+  ValueNotifier<OcrRealignProgressSnapshot>? _realignProgress;
+  VoidCallback? _realignCancel;
 
   /// Lot 501: temporary wheel mode of the test branch. The status bar
   /// selector changes it without rebuilding the render worker.
@@ -734,6 +747,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     _draftTimer?.cancel();
     _readOnlyProbe?.cancel();
     _strandedProbe?.cancel();
+    /* Invalidate the walk before releasing locks or deleting any temporary
+       file that a render or a confined worker may still be using. */
+    _realignRun++;
+    _realignCancel?.call();
+    _realignCancel = null;
+    _realignProgress?.dispose();
+    _realignProgress = null;
     /* lot 321: the drafts stay on the disk here: the walk of a
        crash needs them at the next start, a clean leave deletes
        them with its save or its close */
@@ -1527,6 +1547,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
          sandbox of the child process */
       case 'b_ocr':
         unawaited(_runOcr());
+        break;
+      /* lot 510: realign redresses the pixels in the confined worker and
+         installs one JPEG quality 90 per corrected page in a temporary PDF. */
+      case 'b_realign':
+        unawaited(_runRealign());
         break;
       /* lot 349: the languages of the recognition answer their
          own dialog, the block of the croquis of the 10/12 */
@@ -2776,6 +2801,14 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         future: _clientFlight.pending,
         busy: _busy,
         busyTitle: widget.translator('pdf-status-busy'),
+        busyDialog: _realignProgress == null || _realignCancel == null
+            ? null
+            : RealignProgressDialog(
+                translator: widget.translator,
+                dark: dark,
+                progress: _realignProgress!,
+                onCancel: _realignCancel!,
+              ),
         translator: widget.translator,
         dark: dark,
         child: Listener(

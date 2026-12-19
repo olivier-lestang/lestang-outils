@@ -31,7 +31,11 @@ import 'ocr_worker_protocol.dart';
 /// stays generous.
 const Duration kOcrCallTimeout = Duration(seconds: 120);
 
-class OcrWorkerClient implements OcrPoolWorker {
+/// Deskew adds native estimation and one full-page resampling before OCR.
+/// A timeout kills the child because deleting its request cannot stop native code.
+const Duration kOcrRealignCallTimeout = Duration(seconds: 300);
+
+class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   OcrWorkerClient._(this.process, this.workDir, this.token) {
     Directory('$workDir/in').createSync(recursive: true);
     Directory('$workDir/out').createSync(recursive: true);
@@ -55,6 +59,7 @@ class OcrWorkerClient implements OcrPoolWorker {
   bool _fastPoll = false;
   bool _dead = false;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
+  final Map<int, void Function(OcrRealignProgress)> _progress = {};
 
   /// Called when the watchdog sees the child leave its
   /// confinement: the client is already dead, the caller decides.
@@ -76,6 +81,11 @@ class OcrWorkerClient implements OcrPoolWorker {
   /// supplied one. The probe writes it into its report instead of
   /// reducing a crash or a timeout to a generic refusal ( lot 485 ).
   String? get lastRecognizeError => _lastRecognizeError;
+
+  String? _lastRealignError;
+
+  /// The cause of the latest realign refusal, timeout or malformed answer.
+  String? get lastRealignError => _lastRealignError;
 
   /// Spawns the OCR worker inside the OS sandbox. Throws when no
   /// confinement is available ( fail closed, the lot 191 stance
@@ -175,6 +185,7 @@ class OcrWorkerClient implements OcrPoolWorker {
   }
 
   void _poll() {
+    if (_dead) return;
     final out = Directory('$workDir/out');
     List<File> files;
     try {
@@ -182,21 +193,80 @@ class OcrWorkerClient implements OcrPoolWorker {
     } catch (_) {
       return;
     }
-    final prefix = 'res-$token-';
+    final responsePrefix = 'res-$token-';
+    final progressPrefix = 'prg-$token-';
     for (final f in files) {
       try {
-        /* only the responses of this session are read, a planted
-           file is dropped without a look */
+        /* Only this session's responses and progress are read. A planted file
+           is dropped without a look; a half-written JSON file waits next pass. */
         final name = f.path.split(RegExp(r'[\\/]')).last;
-        if (!name.startsWith(prefix)) {
+        final isResponse = name.startsWith(responsePrefix);
+        final isProgress = name.startsWith(progressPrefix);
+        final isRealignPayload = name.startsWith('realign-$token-') &&
+            name.endsWith('.jpg');
+        if (isRealignPayload && !isResponse && !isProgress) {
+          /* The worker flushes the JPEG before the JSON response. Never
+             delete it as an unknown file: the response names it below. */
+          continue;
+        }
+        if (!isResponse && !isProgress) {
           f.deleteSync();
           continue;
         }
         final r = parseResponse(f.readAsStringSync());
+        if (r == null) continue;
         f.deleteSync();
-        if (r == null || r['token'] != token) continue;
+        if (r['token'] != token) continue;
+        if (isProgress) {
+          final progress = OcrRealignProgress.fromMap(r);
+          if (progress == null) continue;
+          final callback = _progress[progress.id];
+          if (callback != null) {
+            try {
+              callback(progress);
+            } catch (e) {
+              designDebugLog('ocr worker: progress callback failed: $e');
+            }
+          }
+          continue;
+        }
         final id = r['id'];
         if (id is int) {
+          if (r['ok'] != true) {
+            try {
+              final stale = File('${out.path}/${ocrRealignOutputName(token, id)}');
+              if (stale.existsSync()) stale.deleteSync();
+            } catch (_) {}
+          }
+          /* The v2 realign answer names its JPEG sidecar only after the bytes
+             are flushed. Read that exact session file before completing the
+             JSON waiter; a half-written JSON never deletes the sidecar. */
+          final bin = r['bin'];
+          if (r['ok'] == true && bin is String &&
+              r['realign'] is Map<String, dynamic>) {
+            final expected = ocrRealignOutputName(token, id);
+            if (bin != expected) {
+              r['ok'] = false;
+              r['error'] = 'unexpected realign payload';
+            } else {
+              try {
+                final payload = File('${out.path}/$expected');
+                final raw = payload.readAsBytesSync();
+                payload.deleteSync();
+                final realign = r['realign'];
+                if (realign is Map<String, dynamic>) {
+                  realign['jpegBytes'] = raw;
+                } else {
+                  r['ok'] = false;
+                  r['error'] = 'missing realign result';
+                }
+              } catch (e) {
+                r['ok'] = false;
+                r['error'] = 'realign payload: $e';
+              }
+            }
+          }
+          _progress.remove(id);
           final c = _pending.remove(id);
           c?.complete(r);
         }
@@ -210,6 +280,7 @@ class OcrWorkerClient implements OcrPoolWorker {
   /* the watchdog of the lot 191: the child must stay inside its
      job, a violation kills it, a quiet death wakes onDied */
   Future<void> _checkConfined() async {
+    if (_dead) return;
     /* lot 430: the stamp of the live run, one beat per minute ( the
        watchdog walks every three seconds ) */
     final now = DateTime.now();
@@ -221,6 +292,9 @@ class OcrWorkerClient implements OcrPoolWorker {
     final pid = process.pid;
     if (pid == null) return; /* spawned through Process.start */
     final r = await checkSpawnedConfined(pid);
+    /* Cancellation may have killed the worker while this await was pending.
+       A voluntary death must never re-enter the crash path of the pool. */
+    if (_dead) return;
     if (r == null) return;
     /* lot 488: private bytes alone did not prove which commit counter
        refused the native allocation. Sample the job and system counters
@@ -261,6 +335,8 @@ class OcrWorkerClient implements OcrPoolWorker {
   }
 
   Future<void> _die(String error) async {
+    if (_dead) return;
+    _dead = true;
     designDebugLog('ocr worker: the client dies ($error)');
     /* the last words of the child live in its working folder, the
        client relays them before the folder leaves */
@@ -284,7 +360,6 @@ class OcrWorkerClient implements OcrPoolWorker {
     if (tail.isNotEmpty) {
       designDebugLog('ocr worker: the bundle log tail at death: $tail');
     }
-    _dead = true;
     _watch?.cancel();
     _safety?.cancel();
     _pollTimer?.cancel();
@@ -297,6 +372,7 @@ class OcrWorkerClient implements OcrPoolWorker {
       c.complete({'ok': false, 'error': error});
     }
     _pending.clear();
+    _progress.clear();
     AppWorkers.processes--;
     if (AppWorkers.processes < 0) AppWorkers.processes = 0;
     await process.kill();
@@ -401,13 +477,77 @@ class OcrWorkerClient implements OcrPoolWorker {
   }
 
   @override
-  Future<void> dispose() async {
-    if (_watchdog == null &&
-        _watch == null &&
-        _safety == null &&
-        _pollTimer == null) {
-      return;
+  Future<OcrRealignResult?> realign(Uint8List jpeg,
+      {required double pageWidthPt,
+      required double pageHeightPt,
+      void Function(OcrRealignProgress progress)? onProgress}) async {
+    _lastRealignError = null;
+    if (_dead) {
+      _lastRealignError = 'worker died';
+      return null;
     }
-    await _die('worker died');
+    final id = ++_id;
+    final sidecar = File('$workDir/in/${ocrRequestPayloadName(token, id)}');
+    final c = Completer<Map<String, dynamic>>();
+    try {
+      final r = ocrRealignCmd(pageWidthPt, pageHeightPt);
+      r['id'] = id;
+      r['token'] = token;
+      r['v'] = channelProtocolVersion;
+      /* The image lands before the request, exactly as ordinary recognize. */
+      sidecar.writeAsBytesSync(jpeg);
+      _pending[id] = c;
+      if (onProgress != null) _progress[id] = onProgress;
+      File('$workDir/in/${requestFileName(token, id)}')
+          .writeAsStringSync(encodeRequest(r));
+      _schedule();
+      final res = await c.future.timeout(kOcrRealignCallTimeout);
+      if (res['ok'] != true) {
+        final rawError = res['error'];
+        final error = rawError == null || rawError.toString().isEmpty
+            ? 'refused'
+            : rawError.toString();
+        _lastRealignError = error;
+        designDebugLog('ocr worker: realign refused: $error');
+        return null;
+      }
+      final raw = res['realign'];
+      if (raw is! Map<String, dynamic>) {
+        _lastRealignError = 'malformed realign response';
+        designDebugLog('ocr worker: $_lastRealignError');
+        return null;
+      }
+      final result = OcrRealignResult.fromMap(raw);
+      if (result == null) {
+        _lastRealignError = 'malformed realign result';
+        designDebugLog('ocr worker: $_lastRealignError');
+        return null;
+      }
+      designDebugLog('ocr worker: realign id=$id applied=${result.applied} '
+          'status=${result.status} angle=${result.angleDeg} '
+          'correction=${result.correctionDeg} '
+          'jpeg=${result.jpegBytes?.length ?? 0}');
+      return result;
+    } on TimeoutException {
+      _lastRealignError = 'realign timeout';
+      designDebugLog('ocr worker: realign id=$id timed out, killing the child');
+      await _die('realign timeout');
+      return null;
+    } catch (e) {
+      _pending.remove(id);
+      _progress.remove(id);
+      try {
+        if (sidecar.existsSync()) sidecar.deleteSync();
+      } catch (_) {}
+      _lastRealignError = '$e';
+      designDebugLog('ocr worker: realign id=$id failed: $e');
+      return null;
+    }
   }
+
+  @override
+  Future<void> cancelRealign() => _die('realign cancelled');
+
+  @override
+  Future<void> dispose() => _die('worker disposed');
 }

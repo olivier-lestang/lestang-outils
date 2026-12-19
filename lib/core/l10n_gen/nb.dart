@@ -918,6 +918,14 @@ const Map<String, String> l10nGenNb = {
     'pdf-crypt-p-assemble': 'Sett sammen dokument',
     'pdf-crypt-p-hqprint': 'Utskrift i høy kvalitet',
     'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
+    'pdf-ribbon-realign': 'Juster på nytt',
+    'pdf-realign-pages': '{processed} / {total} sider behandlet',
+    'pdf-realign-worker': 'Worker {worker} · side {page}',
+    'pdf-realign-summary': '{processed} sider behandlet · {applied} rettelser brukt · {failed} feil',
+    'pdf-realign-cancelled': 'Justering avbrutt. Fullførte sider beholdes.',
+    'pdf-realign-covered-text': 'Sidene {pages} inneholder tekst eller vektorer under bildet. Ta dem med i den rettede JPEG-en?',
+    'pdf-realign-unsupported': 'Justering støtter ikke sidene {pages}: usikker PDF-struktur eller innhold etter bildet. Ingen sider ble endret.',
+    'pdf-realign-marks': 'Justering av sider med merknader eller kommentarer er ikke tilgjengelig ennå. Fjern merknader og kommentarer, og prøv igjen. Ingen sider ble endret.',
     'pdf-thread-new': 'Ny kommentar',
     'pdf-thread-reply': 'Svar',
     'pdf-thread-save': 'Lagre',
@@ -949,4 +957,3 @@ const Map<String, String> l10nGenNb = {
     'pdf-thread-kind-textbox': 'Tekstboks',
     'pdf-thread-edited': 'redigert {date}',
 };
-

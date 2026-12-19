@@ -8,7 +8,7 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data' show Uint8List;
 
-import 'package:image/image.dart' show Image;
+import 'package:image/image.dart' as img;
 
 import 'ocr_native.dart';
 import 'ocr_rec_trace.dart' show traceOcrStage;
@@ -59,6 +59,45 @@ class OcrPageResult {
   final List<OcrWord> words;
 }
 
+/// Converts one decoded image to packed RGB once. The ordinary recognize path
+/// and the deskew worker share this exact conversion and its trace markers.
+Uint8List ocrImageRgb(img.Image page) {
+  final w = page.width;
+  final h = page.height;
+  traceOcrStage('rgb', 'begin', w, h, 0);
+  final rgb = Uint8List(w * h * 3);
+  var i = 0;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final p = page.getPixel(x, y);
+      rgb[i++] = p.r.toInt();
+      rgb[i++] = p.g.toInt();
+      rgb[i++] = p.b.toInt();
+    }
+  }
+  traceOcrStage('rgb', 'end', w, h, 0);
+  return rgb;
+}
+
+/// Encodes one packed RGB page as JPEG. The final PDF receives this compressed
+/// stream with /DCTDecode, never the raw RGB bytes of the native cache.
+Uint8List? ocrRgbToJpeg(Uint8List rgb, int width, int height,
+    {int quality = 90}) {
+  if (width <= 0 || height <= 0 || quality < 1 || quality > 100 ||
+      rgb.length != width * height * 3) {
+    return null;
+  }
+  final image = img.Image.fromBytes(
+    width: width,
+    height: height,
+    bytes: rgb.buffer,
+    bytesOffset: rgb.offsetInBytes,
+    numChannels: 3,
+    order: img.ChannelOrder.rgb,
+  );
+  return img.encodeJpg(image, quality: quality);
+}
+
 /// The OCR of one page: the pixels and the yml walk the native
 /// core, the onnxruntime answers its two callbacks.
 class OcrEngine {
@@ -77,26 +116,21 @@ class OcrEngine {
   /// Recognizes the text of one page image. Throws when the
   /// native core never resolved: the worker refuses its build
   /// first, a silent empty page never walks.
-  Future<OcrPageResult> recognize(Image page) {
+  Future<OcrPageResult> recognize(img.Image page) =>
+      recognizeRgb(ocrImageRgb(page), page.width, page.height);
+
+  /// Recognizes packed RGB directly. For realign this is the single resampled
+  /// cache; line ids and text are built in this space before reprojection.
+  Future<OcrPageResult> recognizeRgb(Uint8List rgb, int w, int h) {
     final native = nativeRecognizeWords();
     if (native == null) {
       throw StateError('the native OCR core never resolved, the '
           'runner of the desktop links it');
     }
-    final w = page.width;
-    final h = page.height;
-    traceOcrStage('rgb', 'begin', w, h, 0);
-    final rgb = Uint8List(w * h * 3);
-    var i = 0;
-    for (var y = 0; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        final p = page.getPixel(x, y);
-        rgb[i++] = p.r.toInt();
-        rgb[i++] = p.g.toInt();
-        rgb[i++] = p.b.toInt();
-      }
+    if (w <= 0 || h <= 0 || rgb.length != w * h * 3) {
+      throw ArgumentError('the RGB page answers ${rgb.length} bytes for '
+          '${w}x$h');
     }
-    traceOcrStage('rgb', 'end', w, h, 0);
     final words = native(rgb, w, h, yml, infer);
     return Future.value(OcrPageResult(
         modelsReady: true,

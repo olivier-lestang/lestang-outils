@@ -62,3 +62,31 @@ double ocrRasterScale(double widthPt, double heightPt) {
   }
   return scale;
 }
+
+/// Scale asked from the render worker before a deskew cache is created.
+/// The expanded bounding box at [maxAngleDeg] counts in the same 4000-pixel
+/// budget as the ordinary raster. [renderScaleFactor] is the machine profile
+/// multiplier already applied by the render client; the returned value is the
+/// scale to ASK, so callers still map words through asked * factor.
+double ocrRealignRasterScale(double widthPt, double heightPt,
+    {double renderScaleFactor = 1.0, double maxAngleDeg = 5.0}) {
+  final ordinary = ocrRasterScale(widthPt, heightPt);
+  if (!(widthPt > 0) ||
+      !(heightPt > 0) ||
+      !(maxAngleDeg > 0) ||
+      !(renderScaleFactor > 0) ||
+      !renderScaleFactor.isFinite) {
+    return ordinary;
+  }
+  final radians = maxAngleDeg * math.pi / 180.0;
+  final cosine = math.cos(radians).abs();
+  final sine = math.sin(radians).abs();
+  final expandedW = widthPt * cosine + heightPt * sine;
+  final expandedH = widthPt * sine + heightPt * cosine;
+  final expandedLong = math.max(expandedW, expandedH);
+  if (expandedLong <= 0) return ordinary;
+  final actual = ordinary * renderScaleFactor;
+  final largestActual = kOcrRasterMaxSide / expandedLong;
+  if (actual <= largestActual) return ordinary;
+  return largestActual / renderScaleFactor;
+}

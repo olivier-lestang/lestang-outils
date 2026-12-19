@@ -25,6 +25,11 @@ add_executable(${BINARY_NAME} WIN32
   # lot 497: the checked entry points live in their own translation unit
   # so no connector has to truncate the documented legacy core.
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_ex.cpp"
+  # lot 502: lower-edge deskew, robust six-zone consensus and the
+  # single-resampling RGB cache used by the OCR worker
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_cache.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_ex.cpp"
   # lot 281: the jump list of the taskbar, the Windows door of
   # the lestang/taskbar channel
   "taskbar_jump.cpp"

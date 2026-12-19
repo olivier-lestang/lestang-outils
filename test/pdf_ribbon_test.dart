@@ -398,6 +398,7 @@ void main() {
 
     expect(find.text(tr.t('pdf-ribbon-convert-jpeg')), findsOneWidget);
     expect(find.text(tr.t('pdf-ribbon-reduce-size')), findsOneWidget);
+    expect(find.text(tr.t('pdf-ribbon-realign')), findsOneWidget);
     /* lot 349: the languages of the recognition join the strip */
     expect(find.text(tr.t('pdf-ribbon-ocr-languages')), findsOneWidget);
 
@@ -408,6 +409,10 @@ void main() {
     await tester.tap(find.text(tr.t('pdf-ribbon-reduce-size')));
     await tester.pump();
     expect(a.calls, contains('runCommand:b_compress'));
+
+    await tester.tap(find.text(tr.t('pdf-ribbon-realign')));
+    await tester.pump();
+    expect(a.calls, contains('runCommand:b_realign'));
 
     /* lot 349: the tap of the languages walks its own door */
     await tester.tap(find.text(tr.t('pdf-ribbon-ocr-languages')));

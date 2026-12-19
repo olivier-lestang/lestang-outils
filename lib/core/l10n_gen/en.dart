@@ -918,6 +918,14 @@ const Map<String, String> l10nGenEn = {
     'pdf-crypt-p-assemble': 'Assemble document',
     'pdf-crypt-p-hqprint': 'High-quality print',
     'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
+    'pdf-ribbon-realign': 'Realign',
+    'pdf-realign-pages': '{processed} / {total} pages processed',
+    'pdf-realign-worker': 'Worker {worker} · page {page}',
+    'pdf-realign-summary': '{processed} pages processed · {applied} corrections applied · {failed} failures',
+    'pdf-realign-cancelled': 'Realign cancelled. Completed pages are kept.',
+    'pdf-realign-covered-text': 'Pages {pages} contain text or vector marks under the image. Bake them into the straightened JPEG?',
+    'pdf-realign-unsupported': 'Realign does not support pages {pages}: their PDF structure is not safely replaceable or content follows the image. No page was changed.',
+    'pdf-realign-marks': 'Realigning marked or commented pages is not available yet. Remove the marks and comments, then try again. No page was changed.',
     'pdf-thread-new': 'New comment',
     'pdf-thread-reply': 'Reply',
     'pdf-thread-save': 'Save',
@@ -949,4 +957,3 @@ const Map<String, String> l10nGenEn = {
     'pdf-thread-kind-textbox': 'Text box',
     'pdf-thread-edited': 'edited on {date}',
 };
-

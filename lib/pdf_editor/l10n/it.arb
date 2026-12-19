@@ -401,6 +401,61 @@
   "pdf-crypt-p-assemble": "Assembla documento",
   "pdf-crypt-p-hqprint": "Stampa in alta qualità",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Riallinea",
+  "pdf-realign-pages": "{processed} / {total} pagine elaborate",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · pagina {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "{processed} pagine elaborate · {applied} correzioni applicate · {failed} errori",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Riallineamento annullato. Le pagine completate vengono conservate.",
+  "pdf-realign-covered-text": "Le pagine {pages} contengono testo o tratti sotto l’immagine. Incorporarli nel JPEG raddrizzato?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Il riallineamento non supporta le pagine {pages}: struttura PDF non sicura o contenuto dopo l’immagine. Nessuna pagina è stata modificata.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Non è ancora possibile riallineare pagine con segni o commenti. Rimuovi segni e commenti e riprova. Nessuna pagina è stata modificata.",
   "pdf-thread-new": "Nuovo commento",
   "pdf-thread-reply": "Rispondi",
   "pdf-thread-save": "Salva",

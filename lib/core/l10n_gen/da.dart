@@ -918,6 +918,14 @@ const Map<String, String> l10nGenDa = {
     'pdf-crypt-p-assemble': 'Saml dokument',
     'pdf-crypt-p-hqprint': 'Udskriv i høj kvalitet',
     'pdf-crypt-aes-gcm': 'AES-256 (GCM)',
+    'pdf-ribbon-realign': 'Juster igen',
+    'pdf-realign-pages': '{processed} / {total} sider behandlet',
+    'pdf-realign-worker': 'Worker {worker} · side {page}',
+    'pdf-realign-summary': '{processed} sider behandlet · {applied} rettelser anvendt · {failed} fejl',
+    'pdf-realign-cancelled': 'Justering annulleret. Færdige sider bevares.',
+    'pdf-realign-covered-text': 'Siderne {pages} indeholder tekst eller vektorer under billedet. Indsætte dem i den rettede JPEG?',
+    'pdf-realign-unsupported': 'Justering understøtter ikke siderne {pages}: usikker PDF-struktur eller indhold efter billedet. Ingen sider blev ændret.',
+    'pdf-realign-marks': 'Justering af sider med markeringer eller kommentarer er ikke tilgængelig endnu. Fjern markeringer og kommentarer, og prøv igen. Ingen sider blev ændret.',
     'pdf-thread-new': 'Ny kommentar',
     'pdf-thread-reply': 'Svar',
     'pdf-thread-save': 'Gem',
@@ -949,4 +957,3 @@ const Map<String, String> l10nGenDa = {
     'pdf-thread-kind-textbox': 'Tekstboks',
     'pdf-thread-edited': 'redigeret den {date}',
 };
-

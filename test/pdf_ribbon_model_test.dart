@@ -350,6 +350,9 @@ void main() {
     expect(ribbonEnabled('b_undo', _state(busy: true)), isFalse);
     expect(ribbonEnabled('b_select', _state(busy: true)), isFalse);
     expect(ribbonEnabled('b_select', _state(hasDocument: false)), isFalse);
+    expect(ribbonEnabled('b_realign', _state()), isTrue);
+    expect(ribbonEnabled('b_realign', _state(busy: true)), isFalse);
+    expect(ribbonEnabled('b_realign', _state(hasDocument: false)), isFalse);
     /* lot 318: the undo pair reads the real stacks of the state,
        the count of the marks never wakes it */
     expect(ribbonEnabled('b_undo', _state(canUndo: false)), isFalse);
@@ -401,12 +404,14 @@ void main() {
     ribbonHandler('b_find', a, s)!();
     ribbonHandler('b_blankPage', a, s)!();
     ribbonHandler('b_rotateL', a, s)!();
+    ribbonHandler('b_realign', a, s)!();
     ribbonHandler('b_themeDark', a, s)!();
     expect(a.calls, [
       'runCommand:b_undo',
       'runCommand:b_find',
       'runCommand:b_blankPage',
       'runCommand:b_rotateL',
+      'runCommand:b_realign',
       'runCommand:b_themeDark',
     ]);
   });

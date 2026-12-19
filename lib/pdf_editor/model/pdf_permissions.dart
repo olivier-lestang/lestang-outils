@@ -141,6 +141,8 @@ const List<String> kAnnotateCommands = [
 const List<String> kModifyCommands = [
   'b_compress',
   'b_ocr',
+  /* lot 510: realign rewrites the page pixels in a temporary working PDF. */
+  'b_realign',
   'b_cut',
   'b_paste',
   /* lot 473: the page furniture, the crop, the images inserted into

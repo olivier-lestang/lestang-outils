@@ -401,6 +401,61 @@
   "pdf-crypt-p-assemble": "Složit dokument",
   "pdf-crypt-p-hqprint": "Tisk ve vysoké kvalitě",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Znovu zarovnat",
+  "pdf-realign-pages": "{processed} / {total} zpracovaných stránek",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · stránka {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "Zpracované stránky: {processed} · použité opravy: {applied} · chyby: {failed}",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Zarovnání zrušeno. Dokončené stránky se zachovají.",
+  "pdf-realign-covered-text": "Stránky {pages} obsahují text nebo vektory pod obrázkem. Zahrnout je do narovnaného JPEG?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Zarovnání nepodporuje stránky {pages}: nejistá struktura PDF nebo obsah za obrázkem. Žádná stránka nebyla změněna.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Zarovnání stránek se značkami nebo komentáři zatím není dostupné. Odstraňte značky a komentáře a zkuste to znovu. Žádná stránka nebyla změněna.",
   "pdf-thread-new": "Nový komentář",
   "pdf-thread-reply": "Odpovědět",
   "pdf-thread-save": "Uložit",

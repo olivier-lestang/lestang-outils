@@ -182,6 +182,224 @@ extension _ScreenOcr on _PdfEditorScreenState {
   }
 
 
+  /// Lot 510: realign the current page or the selected tiles as pixels. The
+  /// confined worker measures and resamples without loading OCR models; the
+  /// working PDF receives one JPEG quality 90 per corrected page. The original
+  /// file is never overwritten and the temporary document is installed once.
+  Future<void> _runRealign() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final client = await _ensureClient();
+    if (client == null || !mounted || _busy || !identical(_doc, d)) return;
+    final ocr = _ensureOcr();
+    final t = widget.translator;
+    final pages = ocrPagesToWalk(d.sel, d.currentPage);
+    if (pages.isEmpty) return;
+    if (d.marks.count > 0 || d.threads.threads.isNotEmpty) {
+      pdfViewLog('v2 realign refused: marks or comments');
+      await showSharedMessage(
+        context,
+        t,
+        title: t('pdf-ribbon-realign'),
+        content: SizedBox(
+          width: 520,
+          child: SelectableText(t('pdf-realign-marks')),
+        ),
+      );
+      return;
+    }
+    final stopwatch = Stopwatch()..start();
+    var showResult = false;
+    var run = 0;
+    OcrRealignWalkSummary? summary;
+    ValueNotifier<OcrRealignProgressSnapshot>? progress;
+    _rerender(() => _busy = true);
+    try {
+      final src = await File(d.path).readAsBytes();
+      final rawInspections =
+          await compute(inspectPdfRealignPagesTask, (src, pages));
+      if (!mounted || !identical(_doc, d)) return;
+      final unsupported = <int>[];
+      final covered = <int>[];
+      for (final raw in rawInspections) {
+        final page = raw['page'];
+        if (page is! int) throw StateError('bad realign inspection');
+        if (raw['ok'] != true) {
+          unsupported.add(page);
+        } else if (raw['coveredText'] == true) {
+          covered.add(page);
+        }
+      }
+      if (unsupported.isNotEmpty) {
+        pdfViewLog('v2 realign unsupported pages: $unsupported');
+        await showSharedMessage(
+          context,
+          t,
+          title: t('pdf-ribbon-realign'),
+          content: SizedBox(
+            width: 520,
+            child: SelectableText(t('pdf-realign-unsupported')
+                .replaceFirst('{pages}', unsupported.join(', '))),
+          ),
+        );
+        return;
+      }
+      if (covered.isNotEmpty) {
+        final go = await showSharedConfirm(
+          context,
+          t,
+          title: t('pdf-realign-covered-text')
+              .replaceFirst('{pages}', covered.join(', ')),
+          confirm: t('yes'),
+          cancel: t('cancel'),
+        );
+        if (go != true || !mounted || !identical(_doc, d)) return;
+      }
+
+      run = ++_realignRun;
+      final tracker = OcrRealignProgressTracker(pages.length);
+      final progressView = ValueNotifier<OcrRealignProgressSnapshot>(tracker.snapshot);
+      progress = progressView;
+      final replacements = <int, List<dynamic>>{};
+      final walk = OcrRealignWalk(
+        pages: pages,
+        pageSizeOf: _pageSizeOf,
+        renderScaleFactor: client.renderScaleFactor,
+        render: (page, asked) => client.renderJpeg(d.path, page, asked),
+        submit: (page, jpeg, widthPt, heightPt, onProgress) =>
+            ocr.realign(page, jpeg,
+                pageWidthPt: widthPt,
+                pageHeightPt: heightPt,
+                onProgress: onProgress),
+        apply: (page, result) {
+          if (!mounted || run != _realignRun || !identical(_doc, d) ||
+              !result.applied) {
+            return;
+          }
+          final jpeg = result.jpegBytes;
+          if (jpeg == null) {
+            throw StateError('missing realigned JPEG');
+          }
+          replacements[page] = <dynamic>[
+            page,
+            jpeg,
+            result.outputWidth,
+            result.outputHeight,
+            result.outputPageWidthPt,
+            result.outputPageHeightPt,
+            sha256.convert(jpeg).toString(),
+            covered.contains(page),
+          ];
+        },
+        cancelPool: ocr.cancelRealign,
+        tracker: tracker,
+        publish: () {
+          if (mounted && run == _realignRun && identical(_doc, d) &&
+              identical(_realignProgress, progressView)) {
+            progressView.value = tracker.snapshot;
+          }
+        },
+        isCurrent: () =>
+            mounted && run == _realignRun && identical(_doc, d),
+        log: pdfViewLog,
+      );
+      _realignProgress = progressView;
+      _realignCancel = walk.cancel;
+      pdfViewLog('v2 realign start: ${pages.length} page(s) of ${d.pageCount}, '
+          'tiles ${_tilesSelected(d)}, pack ${_ocrPackId ?? 'socle'}');
+      _rerender(() => _busy = true);
+      showResult = true;
+      summary = await walk.run();
+      if (!mounted || run != _realignRun || !identical(_doc, d)) return;
+
+      if (replacements.isNotEmpty) {
+        final bytes = await compute(replacePdfPagesWithJpegTask,
+            (src, [for (final replacement in replacements.values) replacement]));
+        if (!mounted || run != _realignRun || !identical(_doc, d)) return;
+        final tmp = File('${Directory.systemTemp.path}/lestang-v2-edit-'
+            '${DateTime.now().millisecondsSinceEpoch}.pdf');
+        await tmp.writeAsBytes(bytes, flush: true);
+        final opened = await client.open(tmp.path);
+        if (opened == null) {
+          throw StateError('the realigned document was refused by the worker');
+        }
+        unawaited(client.closeDoc(d.path));
+        if (!mounted) return;
+        _rerender(() {
+          _pageCache.removeWhere((key) => key.startsWith('${d.path}|'));
+          for (final page in replacements.keys) {
+            d.ocrWords.remove(page);
+          }
+          /* The new temporary file is locked before the old handle leaves. */
+          final newLock = FileWriteLock.acquire(tmp.path);
+          d.lock?.release();
+          d.lock = newLock;
+          d.path = tmp.path;
+          d.pageCount = opened.pageCount;
+          d.sizes = opened.sizes;
+          d.sizeLabel = _sizeLabel(bytes.length);
+          d.modified = true;
+          _syncFromDoc();
+        });
+        try {
+          d.history.push(_stepOf(d), label: t('pdf-ribbon-realign'));
+        } catch (error) {
+          /* The file is installed; a history failure must not report a failed
+             realign after a successful installation. */
+          pdfViewLog('v2 realign history failed after install: $error');
+        }
+      }
+    } catch (error) {
+      pdfViewLog('v2 realign failed: $error');
+      if (showResult) summary = null;
+    } finally {
+      stopwatch.stop();
+      if (progress != null && mounted &&
+          identical(_realignProgress, progress)) {
+        _realignProgress = null;
+        _realignCancel = null;
+        _rerender(() => _busy = false);
+        progress.dispose();
+      } else if (mounted) {
+        _rerender(() => _busy = false);
+      }
+    }
+    if (!showResult || !mounted || run != _realignRun ||
+        !identical(_doc, d)) {
+      return;
+    }
+    pdfViewLog('v2 realign end in ${stopwatch.elapsedMilliseconds} ms: '
+        '${summary?.processed} processed, ${summary?.applied} applied, '
+        '${summary?.failed} failed, ${summary?.rendered} rendered, '
+        'cancelled ${summary?.cancelled}');
+
+    final body = StringBuffer();
+    if (summary?.cancelled == true) {
+      body.writeln(t('pdf-realign-cancelled'));
+      body.writeln();
+    }
+    if (summary == null) {
+      body.write(t('pdf-ocr-failed'));
+    } else {
+      body.write(t('pdf-realign-summary')
+          .replaceFirst('{processed}', '${summary.processed}')
+          .replaceFirst('{applied}', '${summary.applied}')
+          .replaceFirst('{failed}', '${summary.failed}'));
+    }
+    await showSharedMessage(
+      context,
+      t,
+      title: t('pdf-ribbon-realign'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: SelectableText(body.toString()),
+        ),
+      ),
+    );
+  }
+
+
   Future<void> _ocrLanguages() async {
     final run = await showDialog<bool>(
       context: context,

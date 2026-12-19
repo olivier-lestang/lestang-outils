@@ -21,6 +21,11 @@ add_executable(${BINARY_NAME}
   # lot 497: the capacity-checked wrappers share the checked arithmetic
   # header with the legacy core and must be linked into the same image.
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_ex.cpp"
+  # lot 502: lower-edge deskew, robust six-zone consensus and the
+  # single-resampling RGB cache used by the OCR worker
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_cache.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_ex.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

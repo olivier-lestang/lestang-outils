@@ -918,6 +918,14 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-crypt-p-assemble': '组装文档',
     'pdf-crypt-p-hqprint': '高质量打印',
     'pdf-crypt-aes-gcm': 'AES-256（GCM）',
+    'pdf-ribbon-realign': '重新对齐',
+    'pdf-realign-pages': '{processed} / {total} 页已处理',
+    'pdf-realign-worker': 'Worker {worker} · 第 {page} 页',
+    'pdf-realign-summary': '已处理页面：{processed} · 已应用校正：{applied} · 失败：{failed}',
+    'pdf-realign-cancelled': '已取消重新对齐。已完成的页面会保留。',
+    'pdf-realign-covered-text': '页面 {pages} 包含图像下方的文本或矢量标记。是否将它们合并到校正后的 JPEG 中？',
+    'pdf-realign-unsupported': '重新对齐不支持页面 {pages}：PDF 结构不安全，或图像后还有内容。没有页面被修改。',
+    'pdf-realign-marks': '尚不支持对带标记或注释的页面进行重新对齐。请移除标记和注释后重试。未更改任何页面。',
     'pdf-thread-new': '新建评论',
     'pdf-thread-reply': '回复',
     'pdf-thread-save': '保存',
@@ -949,4 +957,3 @@ const Map<String, String> l10nGenZhHans = {
     'pdf-thread-kind-textbox': '文本框',
     'pdf-thread-edited': '已于 {date} 修改',
 };
-

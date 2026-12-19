@@ -118,6 +118,8 @@ IconData ribbonIcon(String name) {
       return Icons.document_scanner_outlined;
     case 'ocrLangs':
       return Icons.language;
+    case 'realign':
+      return Icons.align_horizontal_center;
     case 'defFmt':
       return Icons.push_pin_outlined;
     /* lot 347: the icons of the format categories of the selected

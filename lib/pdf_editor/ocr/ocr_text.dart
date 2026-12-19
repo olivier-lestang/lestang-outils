@@ -11,6 +11,8 @@
    Pure code, the test suite walks it.
    SPDX-License-Identifier: MIT. */
 
+import 'dart:math' as math;
+
 import 'ocr_worker_protocol.dart' show OcrWorkerWord;
 
 /// The mean softmax score under which a word never enters the
@@ -138,15 +140,74 @@ List<List<OcrWorkerWord>> ocrLineBands(List<OcrWorkerWord> words) {
   return bands;
 }
 
+/// Assigns stable line ids and reading indices in the CURRENT coordinate
+/// space. For realign this runs on the deskewed cache before any inverse
+/// transform. The returned list is already in reading order.
+List<OcrWorkerWord> ocrAssignLineIds(List<OcrWorkerWord> words) {
+  final out = <OcrWorkerWord>[];
+  final bands = ocrLineBands(words);
+  for (var lineId = 0; lineId < bands.length; lineId++) {
+    final band = bands[lineId];
+    for (var lineIndex = 0; lineIndex < band.length; lineIndex++) {
+      final w = band[lineIndex];
+      out.add(OcrWorkerWord(
+        w.text,
+        w.score,
+        w.x,
+        w.y,
+        w.w,
+        w.h,
+        quad: w.quad,
+        lineId: lineId,
+        lineIndex: lineIndex,
+      ));
+    }
+  }
+  return out;
+}
+
+/// Reads identified words by lineId then lineIndex. Without a complete set of
+/// identifiers, the historical geometric bands remain the compatibility path.
+List<OcrWorkerWord> ocrReadingOrder(List<OcrWorkerWord> words) {
+  if (words.isNotEmpty &&
+      words.every((w) => w.lineId >= 0 && w.lineIndex >= 0)) {
+    return [...words]
+      ..sort((a, b) {
+        final line = a.lineId.compareTo(b.lineId);
+        if (line != 0) return line;
+        final index = a.lineIndex.compareTo(b.lineIndex);
+        if (index != 0) return index;
+        final x = a.x.compareTo(b.x);
+        return x != 0 ? x : a.y.compareTo(b.y);
+      });
+  }
+  return [for (final band in ocrLineBands(words)) ...band];
+}
+
 /// The text of one page in the reading order: the words the
 /// recognition doubts drop out, the remaining ones read band by
-/// band, one band answers one line. The hyphen at the end of a
-/// line stays: the page printed it, the dehyphenation belongs
-/// to the reader that wants it, the raw text keeps the truth of
-/// the print. Pure, the tests walk it.
+/// band, one band answers one line. Identified realign words keep their
+/// OCR-space lines even after their boxes return to an inclined original.
+/// The hyphen at the end of a line stays: the page printed it, the
+/// dehyphenation belongs to the reader that wants it.
 String ocrPageText(List<OcrWorkerWord> words,
     {double minScore = kOcrMinScore}) {
-  final bands = ocrLineBands(ocrKeepConfident(words, minScore));
+  final confident = ocrKeepConfident(words, minScore);
+  if (confident.isNotEmpty &&
+      confident.every((w) => w.lineId >= 0 && w.lineIndex >= 0)) {
+    final ordered = ocrReadingOrder(confident);
+    final lines = <List<String>>[];
+    var currentLine = -1;
+    for (final w in ordered) {
+      if (lines.isEmpty || currentLine != w.lineId) {
+        lines.add(<String>[]);
+        currentLine = w.lineId;
+      }
+      lines.last.add(nfcCompose(w.text));
+    }
+    return [for (final line in lines) line.join(' ')].join('\n');
+  }
+  final bands = ocrLineBands(confident);
   return [
     for (final band in bands)
       [for (final w in band) nfcCompose(w.text)].join(' ')
@@ -228,42 +289,135 @@ List<int> ocrPagesToWalk(List<bool> sel, int currentPage) {
 }
 
 /// One OCR word placed on its page: the text the recognition
-/// read, its box in the points of the page ( lot 400 ).
+/// read, its box in the points of the page ( lot 400 ). A realigned word also
+/// carries its quadrilateral and the line identity frozen in OCR space.
 class PageOcrWord {
-  const PageOcrWord(this.text, this.x, this.y, this.w, this.h);
+  const PageOcrWord(this.text, this.x, this.y, this.w, this.h,
+      {this.quad, this.lineId = -1, this.lineIndex = -1});
 
   /// The NFC composed text of the word.
   final String text;
 
-  /// The left edge of the box, in points of the page.
+  /// The left edge of the bounding box, in points of the page.
   final double x;
 
-  /// The top edge of the box, in points of the page.
+  /// The top edge of the bounding box, in points of the page.
   final double y;
 
-  /// The width of the box, in points of the page.
+  /// The width of the bounding box, in points of the page.
   final double w;
 
-  /// The height of the box, in points of the page.
+  /// The height of the bounding box, in points of the page.
   final double h;
+
+  /// Eight coordinates in top-left, top-right, bottom-right, bottom-left
+  /// order. Null keeps the historical axis-aligned selection.
+  final List<double>? quad;
+
+  /// OCR-space line identity and reading index, never recomputed after the
+  /// inverse geometric transform.
+  final int lineId;
+  final int lineIndex;
+}
+
+bool _finiteQuad(List<double>? quad) =>
+    quad != null && quad.length == 8 && quad.every((v) => v.isFinite);
+
+/// Scales a quadrilateral into another coordinate space. An invalid quad or
+/// a non-finite, non-positive scale answers null so the caller keeps its
+/// historical rectangular fallback.
+List<double>? ocrScaleQuad(List<double>? quad, double sx, double sy) {
+  final q = quad;
+  if (q == null ||
+      !_finiteQuad(q) ||
+      !sx.isFinite ||
+      !sy.isFinite ||
+      sx <= 0 ||
+      sy <= 0) {
+    return null;
+  }
+  final out = <double>[];
+  for (var i = 0; i < 8; i += 2) {
+    final x = q[i] * sx;
+    final y = q[i + 1] * sy;
+    if (!x.isFinite || !y.isFinite) return null;
+    out.add(x);
+    out.add(y);
+  }
+  return out;
+}
+
+/// The angle of the top edge, in radians in the page coordinate system whose
+/// y axis points down. Null answers a degenerate or invalid quadrilateral.
+double? ocrQuadAngleRad(List<double>? quad) {
+  final q = quad;
+  if (q == null || !_finiteQuad(q)) return null;
+  final dx = q[2] - q[0];
+  final dy = q[3] - q[1];
+  if (dx == 0 && dy == 0) return null;
+  final angle = math.atan2(dy, dx);
+  return angle.isFinite ? angle : null;
+}
+
+/// Point-in-polygon test for the four corners of an OCR word. The boundary
+/// counts as inside, and an invalid quad never claims the pointer.
+bool ocrQuadContains(List<double>? quad, double x, double y) {
+  final q = quad;
+  if (q == null || !_finiteQuad(q) || !x.isFinite || !y.isFinite) {
+    return false;
+  }
+  var inside = false;
+  for (var i = 0; i < 4; i++) {
+    final j = (i + 1) % 4;
+    final ax = q[2 * i];
+    final ay = q[2 * i + 1];
+    final bx = q[2 * j];
+    final by = q[2 * j + 1];
+    final dx = bx - ax;
+    final dy = by - ay;
+    final cross = (x - ax) * dy - (y - ay) * dx;
+    final dot = (x - ax) * (x - bx) + (y - ay) * (y - by);
+    final tolerance = 1e-9 * (dx.abs() + dy.abs() + 1);
+    if (cross.abs() <= tolerance && dot <= tolerance) return true;
+    if ((ay > y) != (by > y)) {
+      final crossingX = ax + dx * (y - ay) / (by - ay);
+      if (x < crossingX) inside = !inside;
+    }
+  }
+  return inside;
 }
 
 /// Maps one word read on a render of [pxPerPt] pixels per point
 /// back to the points of its page, its text folded by the NFC
 /// composition ( pure, the tests walk it ).
-PageOcrWord ocrWordToPage(OcrWorkerWord w, double pxPerPt) =>
-    PageOcrWord(nfcCompose(w.text), w.x / pxPerPt, w.y / pxPerPt,
-        w.w / pxPerPt, w.h / pxPerPt);
+PageOcrWord ocrWordToPage(OcrWorkerWord w, double pxPerPt) {
+  if (!pxPerPt.isFinite || pxPerPt <= 0) {
+    throw ArgumentError.value(
+        pxPerPt, 'pxPerPt', 'must be finite and strictly positive');
+  }
+  final scale = 1 / pxPerPt;
+  return PageOcrWord(
+    nfcCompose(w.text),
+    w.x * scale,
+    w.y * scale,
+    w.w * scale,
+    w.h * scale,
+    quad: ocrScaleQuad(w.quad, scale, scale),
+    lineId: w.lineId,
+    lineIndex: w.lineIndex,
+  );
+}
 
 /// One word of the selectable layer of a page: the page word and
 /// the box it rides in the pixels of the view ( lot 400 ).
 class OcrLayerWord {
   const OcrLayerWord(this.word, this.left, this.top, this.width,
-      this.height, this.fontSize);
+      this.height, this.fontSize,
+      {this.quad});
 
   final PageOcrWord word;
 
-  /// The box of the word, in pixels of the page view.
+  /// The bounding box of the word, in pixels of the page view.
   final double left;
   final double top;
   final double width;
@@ -272,6 +426,121 @@ class OcrLayerWord {
   /// The size of the invisible glyphs, the height of the
   /// printed line they answer.
   final double fontSize;
+
+  /// The quadrilateral in view pixels, null for an ordinary rectangle.
+  final List<double>? quad;
+
+  int get lineId => word.lineId;
+  int get lineIndex => word.lineIndex;
+}
+
+/// Indices of the layer words in reading order. Complete OCR-space identifiers
+/// survive the inverse transform; ordinary pages keep their historical order.
+List<int> ocrLayerReadingOrder(List<OcrLayerWord> words) {
+  final identified = words.isNotEmpty &&
+      words.every((w) => w.lineId >= 0 && w.lineIndex >= 0);
+  final order = [for (var i = 0; i < words.length; i++) i];
+  if (!identified) return order;
+  order.sort((a, b) {
+    final line = words[a].lineId.compareTo(words[b].lineId);
+    if (line != 0) return line;
+    final index = words[a].lineIndex.compareTo(words[b].lineIndex);
+    if (index != 0) return index;
+    final x = words[a].left.compareTo(words[b].left);
+    return x != 0 ? x : words[a].top.compareTo(words[b].top);
+  });
+  return order;
+}
+
+/// The local text frame and the affine axes that map it onto a word quad.
+/// Ordinary words keep their historical rectangle and font size.
+class OcrLayerFrame {
+  const OcrLayerFrame({
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+    required this.fontSize,
+    required this.hasQuad,
+    required this.angleRad,
+    required this.xAxisX,
+    required this.xAxisY,
+    required this.yAxisX,
+    required this.yAxisY,
+  });
+
+  final double left;
+  final double top;
+  final double width;
+  final double height;
+  final double fontSize;
+  final bool hasQuad;
+  final double angleRad;
+  final double xAxisX;
+  final double xAxisY;
+  final double yAxisX;
+  final double yAxisY;
+}
+
+OcrLayerFrame _plainLayerFrame(OcrLayerWord word) => OcrLayerFrame(
+      left: word.left,
+      top: word.top,
+      width: word.width,
+      height: word.height,
+      fontSize: word.fontSize,
+      hasQuad: false,
+      angleRad: 0,
+      xAxisX: 1,
+      xAxisY: 0,
+      yAxisX: 0,
+      yAxisY: 1,
+    );
+
+/// Builds the affine frame from the top-left, top-right and bottom-left
+/// corners. The native reprojection is affine, including when the viewer
+/// applies different horizontal and vertical scales.
+OcrLayerFrame ocrLayerFrame(OcrLayerWord word) {
+  final q = word.quad;
+  if (q == null || !_finiteQuad(q)) return _plainLayerFrame(word);
+  final left = q[0];
+  final top = q[1];
+  final xx = q[2] - left;
+  final xy = q[3] - top;
+  final yx = q[6] - left;
+  final yy = q[7] - top;
+  final width = math.sqrt(xx * xx + xy * xy);
+  final height = math.sqrt(yx * yx + yy * yy);
+  final angle = ocrQuadAngleRad(q);
+  if (!width.isFinite ||
+      !height.isFinite ||
+      width <= 0 ||
+      height <= 0 ||
+      angle == null) {
+    return _plainLayerFrame(word);
+  }
+  final xAxisX = xx / width;
+  final xAxisY = xy / width;
+  final yAxisX = yx / height;
+  final yAxisY = yy / height;
+  if (!xAxisX.isFinite ||
+      !xAxisY.isFinite ||
+      !yAxisX.isFinite ||
+      !yAxisY.isFinite) {
+    return _plainLayerFrame(word);
+  }
+  return OcrLayerFrame(
+    left: left,
+    top: top,
+    width: width,
+    height: height,
+    fontSize: height * 0.72,
+    hasQuad: true,
+    angleRad: angle,
+    xAxisX: xAxisX,
+    xAxisY: xAxisY,
+    yAxisX: yAxisX,
+    yAxisY: yAxisY,
+  );
 }
 
 /// The text each word of the layer carries, separator included (
@@ -287,6 +556,13 @@ class OcrLayerWord {
 /// the tests walk it.
 List<String> ocrLayerStrings(List<OcrLayerWord> placed) {
   final out = <String>[];
+  final identified = placed.isNotEmpty &&
+      placed.every((w) => w.lineId >= 0 && w.lineIndex >= 0);
+  final order = ocrLayerReadingOrder(placed);
+  final next = List<int>.filled(placed.length, -1);
+  for (var i = 0; i + 1 < order.length; i++) {
+    next[order[i]] = order[i + 1];
+  }
   for (var i = 0; i < placed.length; i++) {
     final a = placed[i];
     final text = a.word.text.trim();
@@ -295,16 +571,22 @@ List<String> ocrLayerStrings(List<OcrLayerWord> placed) {
       continue;
     }
     var closesLine = true;
-    for (var j = 0; j < placed.length; j++) {
-      if (j == i) continue;
-      final b = placed[j];
-      final ca = a.top + a.height / 2.0;
-      final cb = b.top + b.height / 2.0;
-      final tol = (a.height > b.height ? a.height : b.height) / 2.0;
-      if ((ca - cb).abs() > tol) continue;
-      if (b.left > a.left) {
-        closesLine = false;
-        break;
+    if (identified) {
+      final following = next[i];
+      closesLine =
+          following < 0 || placed[following].lineId != a.lineId;
+    } else {
+      for (var j = 0; j < placed.length; j++) {
+        if (j == i) continue;
+        final b = placed[j];
+        final ca = a.top + a.height / 2.0;
+        final cb = b.top + b.height / 2.0;
+        final tol = (a.height > b.height ? a.height : b.height) / 2.0;
+        if ((ca - cb).abs() > tol) continue;
+        if (b.left > a.left) {
+          closesLine = false;
+          break;
+        }
       }
     }
     out.add(closesLine ? '$text\n' : '$text ');
@@ -317,15 +599,38 @@ List<String> ocrLayerStrings(List<OcrLayerWord> placed) {
 /// or an empty box answers nothing ( pure, the tests walk it ).
 List<OcrLayerWord> ocrLayerPositions(List<PageOcrWord> words,
     double boxW, double boxH, double pdfW, double pdfH) {
-  if (words.isEmpty || pdfW <= 0 || pdfH <= 0 || boxW <= 0 ||
+  if (words.isEmpty ||
+      !boxW.isFinite ||
+      !boxH.isFinite ||
+      !pdfW.isFinite ||
+      !pdfH.isFinite ||
+      pdfW <= 0 ||
+      pdfH <= 0 ||
+      boxW <= 0 ||
       boxH <= 0) {
     return const [];
   }
   final sx = boxW / pdfW;
   final sy = boxH / pdfH;
-  return [
-    for (final w in words)
-      OcrLayerWord(w, w.x * sx, w.y * sy, w.w * sx, w.h * sy,
-          w.h * sy * 0.72)
-  ];
+  if (!sx.isFinite || !sy.isFinite || sx <= 0 || sy <= 0) {
+    return const [];
+  }
+  final out = <OcrLayerWord>[];
+  for (final w in words) {
+    final left = w.x * sx;
+    final top = w.y * sy;
+    final width = w.w * sx;
+    final height = w.h * sy;
+    final fontSize = height * 0.72;
+    if (!left.isFinite ||
+        !top.isFinite ||
+        !width.isFinite ||
+        !height.isFinite ||
+        !fontSize.isFinite) {
+      continue;
+    }
+    out.add(OcrLayerWord(w, left, top, width, height, fontSize,
+        quad: ocrScaleQuad(w.quad, sx, sy)));
+  }
+  return out;
 }

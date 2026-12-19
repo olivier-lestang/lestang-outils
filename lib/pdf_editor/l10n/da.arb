@@ -401,6 +401,61 @@
   "pdf-crypt-p-assemble": "Saml dokument",
   "pdf-crypt-p-hqprint": "Udskriv i høj kvalitet",
   "pdf-crypt-aes-gcm": "AES-256 (GCM)",
+  "pdf-ribbon-realign": "Juster igen",
+  "pdf-realign-pages": "{processed} / {total} sider behandlet",
+  "@pdf-realign-pages": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "total": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-worker": "Worker {worker} · side {page}",
+  "@pdf-realign-worker": {
+    "placeholders": {
+        "worker": {
+          "type": "String"
+        },
+        "page": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-summary": "{processed} sider behandlet · {applied} rettelser anvendt · {failed} fejl",
+  "@pdf-realign-summary": {
+    "placeholders": {
+        "processed": {
+          "type": "String"
+        },
+        "applied": {
+          "type": "String"
+        },
+        "failed": {
+          "type": "String"
+        }
+    }
+  },
+  "pdf-realign-cancelled": "Justering annulleret. Færdige sider bevares.",
+  "pdf-realign-covered-text": "Siderne {pages} indeholder tekst eller vektorer under billedet. Indsætte dem i den rettede JPEG?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Justering understøtter ikke siderne {pages}: usikker PDF-struktur eller indhold efter billedet. Ingen sider blev ændret.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Justering af sider med markeringer eller kommentarer er ikke tilgængelig endnu. Fjern markeringer og kommentarer, og prøv igen. Ingen sider blev ændret.",
   "pdf-thread-new": "Ny kommentar",
   "pdf-thread-reply": "Svar",
   "pdf-thread-save": "Gem",
