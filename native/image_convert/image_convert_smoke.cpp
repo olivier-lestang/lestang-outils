@@ -803,8 +803,12 @@ static void testStbMisc() {
   IMGC_CHECK(w == 1 && h == 1);
   IMGC_CHECK(rgb[0] == 0 && rgb[1] == 0 && rgb[2] == 0);
 
-  /* a BMP header without pixels: the codec refuses, honestly */
-  const std::vector<unsigned char> bmp = bmpFixture(320, 240);
+  /* a BMP of an unknown DIB header: the probe answers its dims, the
+     codec refuses the bytes, honestly. A truncated BMP would answer
+     black pixels instead: the stb reads zero-fill past the end of
+     the buffer, a header that walks nowhere is the honest refusal */
+  std::vector<unsigned char> bmp = bmpFixture(320, 240);
+  bmp[14] = 41;  /* the DIB header size matches no DIB of the spec */
   const int bmpNeed = imgc_decode_rgb(bmp.data(), (int)bmp.size(), nullptr, 0,
                                       &w, &h, &stride);
   IMGC_CHECK(bmpNeed == 320 * 240 * 3);
