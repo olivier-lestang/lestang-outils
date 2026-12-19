@@ -69,6 +69,9 @@ extension _ScreenIo on _PdfEditorScreenState {
                     .map((e) => Map<String, dynamic>.from(e))
                     .toList()) ??
                 const [],
+            imageBytes: (m['ib'] as List?)?.whereType<int>().toList(),
+            imageWidth: (m['iw'] as num?)?.toInt() ?? 0,
+            imageHeight: (m['ih'] as num?)?.toInt() ?? 0,
             author: (m['a'] as String?),
             created: (m['cr'] as String?),
             modified: (m['mo'] as String?),
@@ -162,6 +165,58 @@ extension _ScreenIo on _PdfEditorScreenState {
      the old road pushed every page walk with no label at all and the
      list read "Annuler 2" whatever the user had done ( Olivier saw
      it on a copy and paste of pages ). */
+  /* Lot 500: the existing Insert > Image command places the photo as
+     a native Stamp annotation on the current page. The new image page
+     command stays separate: it builds a whole PDF page instead. */
+  Future<void> _insertImageMark() async {
+    final d = _doc;
+    if (d == null || _busy) return;
+    final f = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'Images',
+          extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'])]
+    );
+    if (f == null) return;
+    _rerender(() => _busy = true);
+    try {
+      final decoded = await ImageSandboxClient.decodeFile(f.path);
+      final i = d.currentPage - 1;
+      if (i < 0 || i >= d.sizes.length || d.sizes[i].length < 2) {
+        throw StateError('page image absente');
+      }
+      final pw = d.sizes[i][0], ph = d.sizes[i][1];
+      if (pw <= 0 || ph <= 0 || decoded.width <= 0 || decoded.height <= 0) {
+        throw StateError('dimensions image invalides');
+      }
+      final scale = (pw * 0.8 / decoded.width < ph * 0.8 / decoded.height)
+          ? pw * 0.8 / decoded.width
+          : ph * 0.8 / decoded.height;
+      final w = decoded.width * scale, h = decoded.height * scale;
+      d.marks.add(PdfMarkModel(
+        type: PdfMarkType.image,
+        page: d.currentPage,
+        x: (pw - w) / 2,
+        y: (ph - h) / 2,
+        w: w,
+        h: h,
+        imageBytes: decoded.jpeg,
+        imageWidth: decoded.width,
+        imageHeight: decoded.height,
+      ));
+      d.modified = true;
+      _notifyMarks();
+    } catch (e) {
+      pdfViewLog('v2 image annotation failed: ${e}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              '${widget.translator('pdf-ribbon-image-from-file')} : ${e}'),
+        ));
+      }
+    } finally {
+      if (mounted) _rerender(() => _busy = false);
+    }
+  }
+
   Future<void> _insertImagePage() async {
     final d = _doc;
     if (d == null || _busy) return;
