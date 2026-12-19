@@ -10,7 +10,6 @@ import 'package:lestang_outils/core/numerals.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart';
 import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
-import 'package:lestang_outils/shared/palette.dart' show Palette;
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The measured progress of one realign walk. The notifier is disposed by the

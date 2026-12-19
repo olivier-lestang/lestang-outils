@@ -224,6 +224,9 @@ const List<String> kFreeRibbonCommands = [
   'b_replace',
   'b_guideLines',
   'b_ocrLangs',
+  /* lot 508: realign only reads the page and builds an in-memory OCR
+     text layer; the original bytes, image and marks stay unchanged */
+  'b_realign',
   'b_setDefault',
   /* the history of the editor: an undo replays the state of the
      marks, it asks nothing of the file, and a save that would change
