@@ -31,8 +31,15 @@ void CheckRoundTrip(const std::wstring &input, int line) {
   LPWSTR *argv = CommandLineToArgvW(command.c_str(), &count);
   Check(argv != nullptr, line);
   if (argv != nullptr) {
-    Check(count == 1, line);
-    if (count == 1) Check(input == argv[0], line);
+    /* Keep the failed vector in the public CI annotations. A line number
+       alone cannot distinguish the parser contract from a bad test vector. */
+    if (count != 1 || input != argv[0]) {
+      std::printf("round trip NOT OK line %d, count %d\n", line, count);
+      std::wprintf(L"input=[%ls]\ncommand=[%ls]\n", input.c_str(),
+                   command.c_str());
+      if (count > 0) std::wprintf(L"actual=[%ls]\n", argv[0]);
+      failures++;
+    }
     LocalFree(argv);
   }
 #else
