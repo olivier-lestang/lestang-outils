@@ -33,6 +33,7 @@ import 'ocr_engine.dart';
 import 'ocr_text.dart' show ocrAssignLineIds, ocrPageText;
 import 'ocr_native.dart' show nativeRecognizeWords, setNativeDetCap;
 import 'ocr_onnx.dart';
+import 'ocr_raster.dart' show kOcrRasterMaxSide;
 import 'ocr_rec_trace.dart'
     show setOcrRecTraceEnabled, setOcrRecTraceHashEnabled;
 import 'ocr_worker_protocol.dart';
@@ -280,6 +281,11 @@ Future<void> runOcrWorker(List<String> args) async {
         final created = native.createCache(
             rgb, page.width, page.height, estimate.correctionDeg);
         cache = created;
+        if (created.width > kOcrRasterMaxSide ||
+            created.height > kOcrRasterMaxSide) {
+          throw StateError('the expanded deskew cache exceeds '
+              '$kOcrRasterMaxSide pixels: ${created.width}x${created.height}');
+        }
         recognitionRgb = created.rgb;
         recognitionWidth = created.width;
         recognitionHeight = created.height;
