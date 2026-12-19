@@ -210,7 +210,9 @@ class OcrWorkerPool {
               fraction: progress.fraction,
             ));
           });
-          if (result != null) call.completed = result;
+          /* Cancellation wins while the worker answer is in flight. A late
+             result must not become a completed page or trigger a retry. */
+          if (result != null && _isCurrent(call)) call.completed = result;
         } catch (e) {
           designDebugLog('ocr pool: realign page $pageId failed: $e');
         } finally {

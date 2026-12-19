@@ -32,6 +32,7 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
   int realignCalls = 0;
   int cancelCount = 0;
   int disposeCount = 0;
+  bool completeGateOnCancel = true;
 
   @override
   bool dead = false;
@@ -78,7 +79,9 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
     cancelCount++;
     dead = true;
     final pending = gate;
-    if (pending != null && !pending.isCompleted) pending.complete(null);
+    if (completeGateOnCancel && pending != null && !pending.isCompleted) {
+      pending.complete(null);
+    }
     /* Even a late watchdog notification must be ignored after pool removal. */
     onDied?.call();
   }
@@ -137,6 +140,25 @@ void main() {
     expect(script.workers.length, 2);
     expect(script.workers[0].cancelCount, 1);
     expect(script.workers[1].cancelCount, 1);
+    await pool.dispose();
+  });
+
+  test('a result arriving after cancel is ignored without a retry', () async {
+    final script = _Script(ceiling: 1, configure: (worker, _) {
+      worker.gate = Completer<OcrRealignResult?>();
+      worker.completeGateOnCancel = false;
+    });
+    final pool = script.build();
+    final call = pool.realign(7, bytes);
+    await _flush();
+    final worker = script.workers.single;
+    expect(worker.realignCalls, 1);
+
+    await pool.cancelRealign();
+    worker.gate!.complete(_result('late'));
+    expect(await call.timeout(const Duration(seconds: 1)), isNull);
+    expect(worker.realignCalls, 1);
+    expect(script.workers.length, 1);
     await pool.dispose();
   });
 
