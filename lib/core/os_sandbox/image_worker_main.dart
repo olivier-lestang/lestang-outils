@@ -47,7 +47,10 @@ Future<void> runImageWorker(List<String> args) async {
         width * height > maxPixels) {
       throw StateError('decoded image exceeds the pixel budget');
     }
-    final jpeg = img.encodeJpg(oriented, quality: quality);
+    final rgb = oriented.numChannels == 3
+        ? oriented
+        : oriented.convert(numChannels: 3);
+    final jpeg = img.encodeJpg(rgb, quality: quality);
     final payload = File('${outDir.path}/img-$token.jpg');
     await payload.writeAsBytes(jpeg, flush: true);
     await answer.writeAsString(
