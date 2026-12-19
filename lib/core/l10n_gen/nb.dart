@@ -734,6 +734,7 @@ const Map<String, String> l10nGenNb = {
     'pdf-ribbon-insert-from-file': 'Sett inn fra fil',
     'pdf-ribbon-clipboard-btn': 'Utklippsbrett',
     'pdf-ribbon-image-from-file': 'Fra en fil',
+    'pdf-ribbon-image-page': 'Bilde som side',
     'pdf-ribbon-image-clipboard': 'Fra utklippsbrettet',
     'pdf-ribbon-stamp': 'Stempel',
     'pdf-ribbon-page-number': 'Legg til sidetall',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenNb = {
     'pdf-thread-kind-textbox': 'Tekstboks',
     'pdf-thread-edited': 'redigert {date}',
 };
-
