@@ -1,0 +1,134 @@
+===== analyze.txt ( tail )
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_ui 1.1.7 (1.1.8 available)
+  flutter_svg 2.5.1 (2.6.0 available)
+  http 1.6.0 (1.7.0 available)
+  http_parser 4.1.2 (4.1.3 available)
+  jni 1.2.1 (1.3.0 available)
+  jni_flutter 1.1.0 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.12.0 (1.14.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  pdf 3.13.1 (3.14.0 available)
+  pdf_widget_wrapper 1.0.4 (1.0.5 available)
+  pdfrx 3.2.0 (3.7.1 available)
+  pdfrx_engine 0.10.0 (0.10.7 available)
+  petitparser 7.1.0 (7.3.0 available)
+  printing 5.15.1 (6.0.0 available)
+  qr 3.0.3 (4.0.1 available)
+  screen_retriever 0.4.1 (0.4.2 available)
+  sqlite3 3.9.2 (3.9.3 available)
+  synchronized 3.6.1+1 (3.6.1+3 available)
+  test_api 0.7.14 (0.7.16 available)
+  url_launcher_windows 3.1.6 (3.1.7 available)
+  uuid 4.6.0 (4.7.0 available)
+  vector_graphics_compiler 1.3.8 (1.3.9 available)
+  window_manager 0.7.1 (0.7.2 available)
+  xml 7.0.1 (7.2.0 available)
+Got dependencies!
+33 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing lestang-outils...                                     
+
+   info • The import of 'package:lestang_outils/shared/palette.dart' is unnecessary because all of the used elements are also provided by the import of 'package:lestang_outils/shared/palette_editor.dart'. Try removing the import directive • lib/pdf_editor/ui/dialogs/realign_progress_dialog.dart:13:8 • unnecessary_import
+
+1 issue found. (ran in 16.9s)
+===== test.txt ( les suites en echec )
+1031-02:19 +988: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1032-02:19 +989: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1033-02:19 +990: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1034-02:19 +991: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1035-02:19 +992: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1036-02:19 +993: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1037-02:21 +994: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1038-02:21 +995: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1039-02:21 +996: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1040-02:21 +997: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1041-02:21 +998: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1042-02:21 +999: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1043-02:21 +1000: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1044-02:23 +1001: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1045-02:23 +1002: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1046-02:23 +1003: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1047-02:23 +1004: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1048-02:24 +1005: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1049-02:24 +1006: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1050-02:24 +1007: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1051-02:24 +1008: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1052-02:24 +1009: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1053-02:25 +1010: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1054-02:25 +1011: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1055-02:25 +1012: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1056-02:25 +1013: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1057-02:25 +1014: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1058-02:25 +1015: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1059-02:26 +1016: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1060-02:26 +1016 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1061:02:26 +1016 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_ribbon_permissions_test.dart: every command is classified or named free ( lot 473 ) [E]
+1062-  Expected: empty
+1063-    Actual: ['b_realign']
+1064-  a command that is in no list rides the permissions unasked: classify it, or name it in kFreeRibbonCommands with the reason it changes nothing
+1065-  
+1066-  package:matcher                                     expect
+1067-  package:flutter_test/src/widget_tester.dart 473:18  expect
+1068-  test/pdf_ribbon_permissions_test.dart 64:5          main.<fn>
+1069-  
+1070-02:26 +1017 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1071-02:26 +1018 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1072-02:27 +1019 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1073-02:27 +1020 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1074-02:27 +1021 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1075-02:27 +1022 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1076-02:27 +1023 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1077-02:27 +1024 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1078-02:27 +1025 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1079-02:27 +1026 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1080-02:27 +1027 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1081-02:27 +1028 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1082-02:27 +1029 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1083-02:27 +1030 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1084-02:28 +1031 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1085-02:28 +1032 -1: /home/runner/work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+===== test.txt ( les lignes Expected / Actual )
+1062:  Expected: empty
+1063:    Actual: ['b_realign']
+1064-  a command that is in no list rides the permissions unasked: classify it, or name it in kFreeRibbonCommands with the reason it changes nothing
+1065-  
+1066-  package:matcher                                     expect
+--
+1478:03:36 +1423 -1: Some tests failed.
+1479-
+1480-Failing tests:
+1481-  /home/runner/work/lestang-outils/lestang-outils/test/pdf_ribbon_permissions_test.dart: every command is classified or named free ( lot 473 )
+===== test.txt ( tail )
+03:34 +1402 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_image_mark_test.dart: the incremental reader rebuilds the JPEG without the appearance
+03:34 +1403 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_image_mark_test.dart: the annotation map keeps the image fields
+03:34 +1404 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_edit_temp_test.dart: the prefix tells the temps of the page walks
+03:34 +1405 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_edit_temp_test.dart: the stale walk reads the injected clock
+03:35 +1406 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: the request and response file names carry the token and the id
+03:35 +1407 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: a session token is 32 hex characters and two draws differ
+03:35 +1408 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: a worker doc round trips through its map
+03:35 +1409 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: a malformed response parses to null
+03:35 +1410 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: a request encodes to one json object
+03:35 +1411 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: the priority of a render rides its request
+03:35 +1412 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: the bare ask of a render rides its request
+03:35 +1413 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: the payload file name carries the token and the id
+03:35 +1414 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: the protocol version of the binary channel is 2
+03:35 +1415 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: the pixel budget clamps the scale of a giant page
+03:35 +1416 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_worker_protocol_test.dart: a small page keeps its scale untouched
+03:35 +1417 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_ocr_lot427_test.dart: the rows of ink cut the crop into its lines ( lot 427 )
+03:35 +1418 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_ocr_lot427_test.dart: every line answers its own rows ( lot 427 )
+03:35 +1419 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_ocr_lot427_test.dart: the dot of an i never cuts a line in two ( lot 427 )
+03:35 +1420 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_ocr_lot427_test.dart: the chunks follow the height of their own line ( lot 427 )
+03:35 +1421 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_ocr_lot427_test.dart: the header names the lines of a crop ( lot 427 )
+03:36 +1422 -1: /home/runner/work/lestang-outils/lestang-outils/test/pdf_ocr_lot443_test.dart: the score of a line reads the kept steps ( lot 443 )
+03:36 +1423 -1: Some tests failed.
+
+Failing tests:
+  /home/runner/work/lestang-outils/lestang-outils/test/pdf_ribbon_permissions_test.dart: every command is classified or named free ( lot 473 )
