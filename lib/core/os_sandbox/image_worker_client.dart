@@ -6,7 +6,10 @@ import 'dart:typed_data';
 
 import 'package:lestang_outils/core/file_channel/file_channel.dart'
     show newSessionToken, parseResponse;
-import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/core/os_sandbox/src/sandbox_channel.dart'
+    show containerWorkDir, containerWorkDirFailure, hardenSandboxDir;
+import 'package:lestang_outils/core/os_sandbox/src/sandbox_profile.dart';
+import 'package:lestang_outils/core/os_sandbox/src/sandboxed_process.dart';
 import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart'
     show markSandboxAlive;
 
