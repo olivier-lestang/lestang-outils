@@ -130,6 +130,20 @@ void main() {
     expect(_verticalOffset(tester), closeTo(base + 2 * cran, 0.5));
   });
 
+  test('the impulse lands inside its advertised duration', () {
+    const target = 113.8;
+    const frame = 1 / 60;
+    var position = 0.0;
+    var elapsed = 0.0;
+    while (position != target && elapsed < 0.2) {
+      position = wheelScrollStep(position, target, frame);
+      elapsed += frame;
+    }
+    expect(position, target);
+    expect(elapsed * 1000,
+        lessThanOrEqualTo(kWheelAnimationDuration.inMilliseconds));
+  });
+
   test('the temporary selector and the CI branch are wired', () {
     String src(String p) =>
         File(p).readAsStringSync().replaceAll('\r\n', '\n');
@@ -145,8 +159,6 @@ void main() {
     expect(wheel.contains('position.beginActivity(created)'), isTrue);
     expect(wheel.contains('activity.retarget(target)'), isTrue);
     expect(wheel.contains('shouldIgnorePointer => false'), isTrue);
-    expect(wheel.contains('viewer wheel frame axis='), isTrue);
-    expect(wheel.contains('rawDt > 0.05'), isTrue);
     expect(wheel.contains('.animateTo('), isFalse);
     expect(ci.contains('lot-501-option-a-scroll'), isTrue);
   });

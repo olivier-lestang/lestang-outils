@@ -12,7 +12,6 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 
 /// The temporary wheel modes of the lot 501 test branch.
 enum WheelScrollMode {
@@ -46,8 +45,8 @@ const double kWheelNotchFrac = 0.10;
 /// The OS delta of the reference mouse notch.
 const double kWheelCranRefPx = 100.0;
 
-/// The impulse animation of one axis. The exponential response uses
-/// three time constants in this duration; a new notch changes the target
+/// The impulse animation of one axis. The exponential response lands a
+/// reference notch inside this duration; a new notch changes the target
 /// without restarting the curve or throwing away the current velocity.
 const Duration kWheelAnimationDuration = Duration(milliseconds: 140);
 
@@ -106,7 +105,7 @@ double wheelTarget(
 double wheelScrollStep(double current, double target, double dtSeconds) {
   if (dtSeconds <= 0 || current == target) return current;
   final durationSeconds = kWheelAnimationDuration.inMilliseconds / 1000;
-  final response = 3 / durationSeconds;
+  final response = 6 / durationSeconds;
   final next =
       current + (target - current) * (1 - math.exp(-dtSeconds * response));
   return (target - next).abs() <= kWheelSettleDistance ? target : next;
@@ -314,13 +313,6 @@ class _WheelScrollActivity extends ScrollActivity {
         next.clamp(_position.minScrollExtent, _position.maxScrollExtent);
     final overscroll = delegate.setPixels(clamped);
     _velocity = dt > 0 ? (_position.pixels - previous) / dt : 0;
-    if (rawDt > 0.05) {
-      pdfViewLog('viewer wheel frame axis=${_position.axis.name} '
-          'dt=${(rawDt * 1000).toStringAsFixed(1)} '
-          'previous=${previous.toStringAsFixed(1)} '
-          'next=${clamped.toStringAsFixed(1)} '
-          'target=${_target.toStringAsFixed(1)}');
-    }
     if (clamped != next || overscroll != 0 || clamped == _target) {
       _finish();
     }
