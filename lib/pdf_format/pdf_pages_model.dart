@@ -140,6 +140,9 @@ Map<String, dynamic> markToMap({
   double opacity = 1.0,
   int rotation = 0,
   List<Map<String, dynamic>>? runs,
+  List<int>? imageBytes,
+  int imageWidth = 0,
+  int imageHeight = 0,
 }) =>
     {
       't': type,
@@ -161,6 +164,9 @@ Map<String, dynamic> markToMap({
          with the mark, a restored session keeps them whole */
       'rot': rotation,
       'runs': runs ?? const [],
+      'ib': imageBytes,
+      'iw': imageWidth,
+      'ih': imageHeight,
     };
 
 /// The inverse of [markToMap] with normalised numbers, null when
@@ -191,6 +197,9 @@ Map<String, dynamic>? markFromMap(dynamic m) {
       for (final r in (m['runs'] as List?) ?? const [])
         if (r is Map) Map<String, dynamic>.from(r),
     ],
+    'ib': (m['ib'] as List?)?.whereType<int>().toList(),
+    'iw': (m['iw'] as num?)?.toInt() ?? 0,
+    'ih': (m['ih'] as num?)?.toInt() ?? 0,
   };
 }
 
