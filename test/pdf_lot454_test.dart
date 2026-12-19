@@ -91,23 +91,6 @@ void main() {
         kPageCacheExtent);
   });
 
-  test('the spring glides through the short frames of the desktop', () {
-    /* lot 456: one notch of 60 px answered in ~5 ms frames ( the
-       Windows desktop walks its ticker at that rate ): the
-       flywheel pours its impulse once, every step is tiny, the
-       travel monotonic, the exact decay never overshoots */
-    var pos = 0.0;
-    var vel = 60.0 / kWheelGlideTau;
-    const target = 60.0;
-    for (var i = 0; i < 300; i++) {
-      final s = wheelGlideStep(pos, vel, 1 / 200);
-      pos = s.pos;
-      vel = s.vel;
-      expect(pos, lessThanOrEqualTo(target + 1e-9));
-    }
-    expect(pos, greaterThan(target - 0.5));
-  });
-
   test('the sources carry the wiring of the lot', () {
     String src(String p) =>
         File(p).readAsStringSync().replaceAll('\r\n', '\n');
@@ -123,11 +106,9 @@ void main() {
     /* the tiles stay warm two pages beyond the window */
     expect(viewer.contains('kPageCacheExtent'), isTrue);
     expect(viewer.contains('cacheExtent: kPageCacheExtent'), isTrue);
-    /* the spring reads microseconds and settles under the
-       looser bounds of the lot 454 */
-    expect(viewer.contains('inMicroseconds'), isTrue);
-    expect(viewer.contains('kWheelSettlePx = 0.5'), isTrue);
-    expect(viewer.contains('kWheelSettleVel = 8.0'), isTrue);
+    /* lot 501: the viewer owns no spring ticker. */
+    expect(viewer.contains('WheelScrollAxis'), isTrue);
+    expect(viewer.contains('Ticker('), isFalse);
 
     /* lot 456: the measured ink of the box walked out, the boxes
        ride the search bar of the conjugations now */

@@ -24,7 +24,7 @@ void main() {
     expect(viewer.contains('viewer wheel ctrl+zoom'), isTrue);
     expect(viewer.contains('viewer wheel jump'), isTrue);
     expect(viewer.contains('viewer zoom '), isTrue);
-    expect(viewer.contains('_wheelTicks'), isTrue);
+    expect(viewer.contains('WheelScrollAxis'), isTrue);
 
     /* the rendered page: the render asks, the bytes of the answers,
        the evictions with the budget of the image cache */

@@ -110,45 +110,14 @@ void main() {
     expect(words.center.dy, closeTo(box.center.dy, 0.5));
   });
 
-  test('the flywheel merges two notches into one glide', () {
-    /* lot 456: the flywheel pours each cran as speed, the second
-       notch lands 120 ms after the first: the speed carries across,
-       the glide never walks a cran back, the decay is exact */
-    var pos = 0.0;
-    var vel = 0.0;
-    var target = 0.0;
-    var walked = false;
-    for (var t = 0; t < 1000; t += 5) {
-      if (t == 0 || t == 120) {
-        /* two notches of 100 px, the second lands while the first
-           still glides */
-        target += 100;
-        vel += 100 / kWheelGlideTau;
-      }
-      final s = wheelGlideStep(pos, vel, 5 / 1000);
-      expect(s.pos, greaterThanOrEqualTo(pos - 1e-9),
-          reason: 'a backward step at t=$t');
-      pos = s.pos;
-      vel = s.vel;
-      if (pos < target - kWheelSettlePx) {
-        expect(vel, greaterThan(0.0), reason: 'the glide stops at t=$t');
-        walked = true;
-      }
-    }
-    expect(walked, isTrue, reason: 'the glide never really ran');
-    expect(pos, closeTo(200, kWheelSettlePx + 0.5));
-  });
-
   test('the sources carry the wiring of the lot', () {
     String src(String p) =>
         File(p).readAsStringSync().replaceAll('\r\n', '\n');
 
     final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
-    /* lot 456: the flywheel answers the wheel now ( the spring
-       tokens walked out ), the seat keeps its rebase */
-    expect(viewer.contains('kWheelGlideTau = 0.10'), isTrue);
+    /* lot 501: the wheel controller replaces the flywheel. */
+    expect(viewer.contains('WheelScrollAxis'), isTrue);
     expect(viewer.contains('kWheelSpringK'), isFalse);
-    expect(viewer.contains('rebase'), isTrue);
     /* the page report walks only after a real travel */
     expect(viewer.contains('kReportStep = 8.0'), isTrue);
     /* the flat frame of the charte walks in, the shadow walks out */

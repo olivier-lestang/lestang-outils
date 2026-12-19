@@ -101,7 +101,7 @@ void main() {
 
     /* the wheel of the stage never moves in this lot */
     final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
-    expect(viewer.contains('kWheelGlideTau = 0.10'), isTrue);
+    expect(viewer.contains('WheelScrollAxis'), isTrue);
     expect(viewer.split('onPointerSignal: _onWheelSignal').length, 3);
     expect(viewer.contains('behavior: HitTestBehavior.opaque'), isTrue);
 

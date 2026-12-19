@@ -15,29 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
-import 'package:lestang_outils/pdf_editor/ui/viewer/pdf_viewer.dart';
 
 void main() {
-  test('a long frame does not snap the flywheel', () {
-    /* one 50 ms frame from rest ( a hiccup of the machine ): the
-       substeps glide, the decay never overshoots */
-    const target = 60.0;
-    final s = wheelGlideStep(0, target / kWheelGlideTau, 0.05);
-    expect(s.pos, greaterThan(0));
-    expect(s.pos, lessThan(target));
-    expect(s.vel, greaterThan(0));
-    /* and the glide still travels the whole impulse */
-    var pos = s.pos;
-    var vel = s.vel;
-    for (var i = 0; i < 600; i++) {
-      final r = wheelGlideStep(pos, vel, 1 / 60);
-      pos = r.pos;
-      vel = r.vel;
-      expect(pos, lessThanOrEqualTo(target + 1e-9));
-    }
-    expect(pos, closeTo(target, 0.5));
-  });
-
   testWidgets('the words sit on the middle of the frame', (tester) async {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -110,11 +89,11 @@ void main() {
     expect(number.contains('SearchBarTemplate('), isTrue);
     expect(number.contains('digitsOnly'), isTrue);
 
-    /* the viewer: the flywheel cut in slices, the first tick primed */
+    /* lot 501: the animation duration lives in the wheel controller. */
     final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
-    expect(viewer.contains('maxStep'), isTrue);
-    expect(viewer.contains('Duration? _wheelLast'), isTrue);
-    expect(viewer.contains('kWheelGlideTau'), isTrue);
+    final wheel = src('lib/pdf_editor/ui/viewer/wheel_scroll.dart');
+    expect(wheel.contains('kWheelAnimationDuration'), isTrue);
+    expect(viewer.contains('Ticker('), isFalse);
 
     /* the CI answers the branch of the lot */
     final ci = src('.github/workflows/ci.yml');
