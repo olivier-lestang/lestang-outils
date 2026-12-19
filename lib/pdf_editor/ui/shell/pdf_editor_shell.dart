@@ -20,6 +20,7 @@ import 'package:lestang_outils/pdf_editor/model/comment_threads.dart'
 import 'package:lestang_outils/pdf_editor/model/editor_signals.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor/ui/viewer/wheel_scroll.dart';
 import '../doctabs/doc_tabs.dart';
 import '../rail/side_rail.dart';
 import '../rail/bookmarks_panel.dart';
@@ -69,6 +70,8 @@ class PdfEditorShell extends StatelessWidget {
     this.findTail = '',
     this.onFindChanged,
     this.onFindSubmitted,
+    this.wheelMode,
+    this.onWheelModeChanged,
   });
 
   final Translator translator;
@@ -79,6 +82,10 @@ class PdfEditorShell extends StatelessWidget {
   /// zones of the window subscribe to the aspects they draw.
   final EditorSignals signals;
   final PdfEditorActions actions;
+
+  /// Lot 501: temporary wheel mode selector of the test branch.
+  final WheelScrollMode? wheelMode;
+  final ValueChanged<WheelScrollMode>? onWheelModeChanged;
   final ValueChanged<PdfRibbonTab> onSelectRibbonTab;
   final VoidCallback onOpenFile;
   final bool backstageOpen;
@@ -258,6 +265,8 @@ class PdfEditorShell extends StatelessWidget {
                 dark: dark,
                 state: _live(),
                 actions: actions,
+                wheelMode: wheelMode,
+                onWheelModeChanged: onWheelModeChanged,
               )),
     ]);
     if (backstage == null || !backstageOpen) {

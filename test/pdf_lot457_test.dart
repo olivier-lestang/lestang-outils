@@ -108,18 +108,13 @@ void main() {
     String src(String p) =>
         File(p).readAsStringSync().replaceAll('\r\n', '\n');
 
-    /* the viewer: the sealed wheel and the rebase that abandons its
-       landing target, the flywheel untouched */
+    /* the viewer: the sealed wheel covers the list padding too. */
     final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
     expect(viewer.contains('behavior: HitTestBehavior.opaque'), isTrue);
     expect(viewer.split('onPointerSignal: _onWheelSignal').length, 3);
-    expect(viewer.contains('_wheelVt = pos.pixels'), isTrue,
-        reason: 'the vertical rebase keeps its landing target');
-    expect(viewer.contains('_wheelHt = pos.pixels'), isTrue,
-        reason: 'the horizontal rebase keeps its landing target');
-    expect(viewer.contains('kWheelGlideTau = 0.10'), isTrue);
+    expect(viewer.contains('padding: EdgeInsets.zero'), isTrue);
+    expect(viewer.contains('WheelScrollAxis'), isTrue);
     expect(viewer.contains('kWheelSpringK'), isFalse);
-    expect(viewer.contains('rebase'), isTrue);
     expect(viewer.contains('kReportStep = 8.0'), isTrue);
     expect(viewer.contains('kPageFrame'), isTrue);
 

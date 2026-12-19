@@ -299,6 +299,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   bool _backstage = false;
   bool _busy = false;
 
+  /// Lot 501: temporary wheel mode of the test branch. The status bar
+  /// selector changes it without rebuilding the render worker.
+  WheelScrollMode _wheelMode = WheelScrollMode.impulse;
+
   /// Lot 425: the theme mode of the window, read from the caller at
   /// the boot ( light, dark, system ) and walked by the button.
   String _themeMode = 'system';
@@ -2684,6 +2688,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
         state: state,
         signals: _signals,
         actions: this,
+        wheelMode: _wheelMode,
+        onWheelModeChanged: (mode) =>
+            setState(() => _wheelMode = mode),
         onSelectRibbonTab: (t) => _signals.tab.value = t,
         /* lot 383: the backstage pre-warms the pool too, a recent
            walks the open without the file dialog */
@@ -2812,6 +2819,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
             /* lot 450: the viewer follows the active tool, the
                hand pans the stage with the mouse */
             tool: s.tool.value,
+            wheelMode: _wheelMode,
             layout: s.layout.value,
             zoomPercent: s.zoom.value,
             pageCount: state.pageCount,

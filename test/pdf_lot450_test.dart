@@ -237,11 +237,9 @@ void main() {
     expect(viewer.contains('kMiddleMouseButton'), isTrue);
     expect(viewer.contains('SystemMouseCursors.grabbing'), isTrue);
     expect(viewer.contains('pointerSignalResolver.register'), isTrue);
-    /* lot 451: the per-notch animateTo walked out; lot 456: the
-       wheel glide is a flywheel on a Ticker now */
-    expect(viewer.contains('kWheelAnim'), isFalse);
-    expect(viewer.contains('kWheelGlideTau'), isTrue);
-    expect(viewer.contains('Ticker('), isTrue);
+    /* lot 501: the viewer delegates the wheel to one axis controller. */
+    expect(viewer.contains('WheelScrollAxis'), isTrue);
+    expect(viewer.contains('Ticker('), isFalse);
     expect(viewer.contains('isShiftPressed'), isTrue);
     expect(viewer.contains('isControlPressed'), isTrue);
     expect(viewer.contains('wheelZoomTarget'), isTrue);

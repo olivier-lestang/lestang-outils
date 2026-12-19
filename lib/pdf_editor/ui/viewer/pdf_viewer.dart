@@ -89,13 +89,17 @@
    closed ( the log read settle ticks=56817 ). The listeners walk
    OPAQUE now, the rebase abandons its target: every cran reaches
    the flywheel, the decay of the speed alone carries the stage.
-   SPDX-License-Identifier: MIT. */
 
-import 'dart:math' as math;
+   Lot 501: the mouse wheel lives in wheel_scroll.dart: one retargetable
+   Flutter ScrollActivity per axis, an accumulated impulse target and
+   temporary native, direct and animated comparison modes. The deep opaque
+   listeners cover every tile and margin so the native line jump cannot run
+   in parallel with the custom wheel. The previous viewer-owned flywheel
+   walks out; Ctrl + wheel, Shift, the trackpad and reduced motion stay.
+   SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
@@ -103,6 +107,10 @@ import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'package:lestang_outils/shared/visible_page.dart';
+
+import 'wheel_scroll.dart';
+
+export 'wheel_scroll.dart';
 
 /// Lot 356: the focal correction of one zoom step ( pure, the
 /// tests walk it ): the point at [focal] inside the viewport
@@ -156,52 +164,6 @@ const double kWheelZoomStep = 1.1;
 double wheelZoomTarget(double current, double factor) =>
     pinchTarget(current, factor, kZoomMinPercent, kZoomMaxPercent);
 
-/// Lot 456: the flywheel of the wheel. The design log of the
-/// machine of Olivier answers the truth: the crans of a burst
-/// land every 25-30 ms and the SPRING tracks its walking target
-/// that tightly ( a ramp of 3300 px/s sits under 1 px behind it ),
-/// the stage advanced by the PULSE of each cran, the hitch rode
-/// the very notch, never the glide between them. The flywheel
-/// trades the target spring for a VELOCITY: each cran pours its
-/// dy/tau of speed in the wheel, the position integrates the
-/// speed and the speed decays by exp( -dt/tau ): a burst rides a
-/// constant speed ( the crans blend ), the last cran walks out
-/// into the logarithmic slowdown Olivier asks for. The exact
-/// landing rides the arithmetic itself: one cran of dy pours
-/// dy/tau of speed whose whole tail travels dy, the seat plus
-/// every tail equals the target.
-const double kWheelGlideTau = 0.10;
-
-/// Lot 465: the impulse window of the wheel, the recipe of the
-/// browsers ( Chromium above all, ~200 ms there, Olivier asked
-/// for its contract ): a cran never stacks a free speed anymore,
-/// it lands its queue inside the window. The old tail read
-/// tau * ln( queue / settle ): a cran of 100 px landed in ~0.5 s
-/// and a long burst kept gliding ~0.7 s after its last cran, the
-/// pages decoded under a wheel that never knew when to stop.
-const double kWheelFlight = 0.25;
-
-/// Lot 465: the cran reads the window, the percent-based scrolling
-/// of the browsers: the reference cran ( the 100 px notch of the
-/// machine of Olivier ) walks kWheelNotchFrac of the visible
-/// height of the stage, the delta of the OS rides the ratio. The
-/// feel stays the same on the screen of the author, a smaller
-/// window and a deeper zoom walk the same FRACTION of what they
-/// show ( the raw delta crawled at 370 % zoom: the pixels of the
-/// controller are stage pixels, a cran read 27 px on the screen ).
-const double kWheelNotchFrac = 0.10;
-const double kWheelCranRefPx = 100.0;
-
-/// Lot 451: the wheel settles under these bounds ( px and px/s ).
-/// Lot 454: half a pixel and eight px per s. The 0.05 px and
-/// 1 px per s of the lot 451 kept the ticker walking ~400 ms
-/// after the last notch of a burst, the tail of the glide rode
-/// the moment the next page decoded and read as a hitch on the
-/// last notches of every scroll; these bounds stop the stage
-/// ~150 ms sooner, both stay invisible to the eye.
-const double kWheelSettlePx = 0.5;
-const double kWheelSettleVel = 8.0;
-
 /// Lot 455: the page report walks only after the stage moved this
 /// many pixels. The wheel spring ticks ~400 times a second and the
 /// listener of the controller ran the rects of every page on
@@ -210,46 +172,6 @@ const double kWheelSettleVel = 8.0;
 /// travel ( the seat of a page walks ~1000 px at the zoom of the
 /// reader, the epsilon stays a hundred times shorter ).
 const double kReportStep = 8.0;
-
-/// Lot 465: the tau of the flight that lands its [queue] inside
-/// kWheelFlight ( pure, the tests walk it ): the remaining of the
-/// approach walks e^(-t/tau), the settle bound answers exactly at
-/// the window; a longer queue rides a tighter tau ( the speed per
-/// event is capped by construction, a burst asks the speed of the
-/// hand and never the stacked speed of its whole history ), the
-/// cap of the first day answers a queue already inside the settle
-/// bound: nothing ever rides slower than the 456.
-double flightTauOf(double queue) {
-  if (queue <= kWheelSettlePx) return kWheelGlideTau;
-  final t = kWheelFlight / math.log(queue / kWheelSettlePx);
-  return t < kWheelGlideTau ? t : kWheelGlideTau;
-}
-
-/// Lot 456: one step of the wheel flywheel ( pure, the tests walk
-/// it ): the position integrates the velocity, the velocity decays
-/// by exp( -dt/tau ). Each slice walks the EXACT
-/// integral of the decayed speed ( v*tau*( 1-e^-h/tau ), an Euler
-/// slice overshot by the slice ratio and the guard had to snap ),
-/// the step is cut in slices of at most 1/120 s ( the lot 453 ): a
-/// long frame walks the decay in slices, never in one leap.
-/// Lot 465: the tau of the decay rides the parameter, the impulse
-/// window sets it at every cran; the cap of the first day answers
-/// the default.
-({double pos, double vel}) wheelGlideStep(double pos, double vel,
-    [double dt = 0, double tau = kWheelGlideTau]) {
-  if (dt <= 0) return (pos: pos, vel: vel);
-  const maxStep = 1 / 120.0;
-  final n = (dt / maxStep).ceil();
-  final h = dt / n;
-  var p = pos;
-  var v = vel;
-  for (var i = 0; i < n; i++) {
-    final k = math.exp(-h / tau);
-    p += v * tau * (1 - k);
-    v *= k;
-  }
-  return (pos: p, vel: v);
-}
 
 /// Lot 426: the shadow the stage lent every page. Olivier asked
 /// for a strong one: the sheet reads clearly above the canvas of
@@ -292,6 +214,7 @@ class PdfViewer extends StatefulWidget {
     this.pageSizeOf,
     this.onPinchSettle,
     this.tool = 'select',
+    this.wheelMode = WheelScrollMode.impulse,
   });
 
   final Translator translator;
@@ -322,6 +245,11 @@ class PdfViewer extends StatefulWidget {
   /// screen owns the tool, the viewer follows it.
   final String tool;
 
+  /// Lot 501: the temporary wheel mode of the test branch. The default
+  /// impulse mode owns one short animation per axis; native, direct and
+  /// animated stay available from the status bar selector.
+  final WheelScrollMode wheelMode;
+
   /// Lot 360: the settle of an armed trackpad pinch: the zoom
   /// percent the badge announced, applied ONCE at the release (
   /// the travel itself never rebuilds the page tree, the badge
@@ -334,8 +262,7 @@ class PdfViewer extends StatefulWidget {
   State<PdfViewer> createState() => _PdfViewerState();
 }
 
-class _PdfViewerState extends State<PdfViewer>
-    with SingleTickerProviderStateMixin {
+class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
   /* lot 296: the vertical controller serves the continuous list and
      the single page column ( they never live together ), the
      horizontal one serves the side travel of the single mode */
@@ -379,32 +306,11 @@ class _PdfViewerState extends State<PdfViewer>
   Offset? _panLast;
   Offset? _wheelZoomFocal;
 
-  /* lot 451: the wheel glide: the landing target, the velocity
-     and the SEAT of each axis ( lot 455: the glide reads its own
-     seat, the jumpTo of the tick writes it back; lot 456: the
-     velocity is the flywheel the crans fill ), the ticker that
-     walks them, the elapsed of its last tick ( the Ticker
-     callback reads the time since its start ) */
-  double _wheelHt = 0;
-  double _wheelVt = 0;
-  double _wheelHv = 0;
-  double _wheelVv = 0;
-  double _wheelHp = 0;
-  double _wheelVp = 0;
-  /* lot 465: the tau of the flight of each axis, the impulse
-     window sets it at every cran */
-  double _wheelHtau = kWheelGlideTau;
-  double _wheelVtau = kWheelGlideTau;
-  Ticker? _wheelTicker;
-
-  /* lot 453: null until the first tick primed it, the first tick
-     integrates a dt of ZERO ( the leap of 50 ms of the old road
-     snapped the wheel on every new gesture ) */
-  Duration? _wheelLast;
-
-  /* lot 452: the ticks since the spring woke, the settle line of the
-     design log counts them */
-  int _wheelTicks = 0;
+  /* lot 501: one wheel controller per axis. Each controller owns one
+     retargetable ScrollActivity; the viewer owns no second animation
+     loop and no per-notch animateTo chain. */
+  late final WheelScrollAxis _wheelHorizontal;
+  late final WheelScrollAxis _wheelVertical;
 
   /* lot 455: the offsets the page report last checked: a travel
      shorter than kReportStep answers nothing, null forces the
@@ -418,6 +324,10 @@ class _PdfViewerState extends State<PdfViewer>
     super.initState();
     _pairStart = widget.currentPage;
     _reported = widget.currentPage;
+    _wheelHorizontal = WheelScrollAxis(_horizontal,
+        vsync: this, onSettled: () => _wheelSettled('horizontal'));
+    _wheelVertical = WheelScrollAxis(_vertical,
+        vsync: this, onSettled: () => _wheelSettled('vertical'));
     /* lot 426: every travel of the two scroll zones asks which page
        the stage shows now */
     _vertical.addListener(_reportVisible);
@@ -437,9 +347,10 @@ class _PdfViewerState extends State<PdfViewer>
     _pinchBadge.dispose();
     _vertical.removeListener(_reportVisible);
     _horizontal.removeListener(_reportVisible);
+    _wheelHorizontal.dispose();
+    _wheelVertical.dispose();
     _vertical.dispose();
     _horizontal.dispose();
-    _wheelTicker?.dispose();
     super.dispose();
   }
 
@@ -676,20 +587,23 @@ class _PdfViewerState extends State<PdfViewer>
     }
   }
 
-  /* lot 450: the wheel of the mouse rides the smooth glide of the
-     shared scroll area ( lot 211 ): the listener sits DEEP inside
-     the content, the pointer signal resolver keeps the first
-     registrar, so the stage wins over the native line jumps of
-     the scrollable */
+  /* lot 501: the deepest listener registers first in the pointer signal
+     resolver. A plain mouse notch is sealed here in the custom modes; the
+     native mode and the high-frequency trackpad pan are left to Flutter. */
   void _onWheelSignal(PointerSignalEvent e) {
     if (e is! PointerScrollEvent) return;
+    final keyboard = HardwareKeyboard.instance;
+    final modified = keyboard.isControlPressed || keyboard.isShiftPressed;
+    if (!modified) {
+      if (widget.wheelMode == WheelScrollMode.native) return;
+      if (e.kind == PointerDeviceKind.trackpad) return;
+    }
     GestureBinding.instance.pointerSignalResolver.register(e, _onWheel);
   }
 
-  /* the resolver picked the stage: Ctrl zooms one notch on the
-     point under the pointer ( the settle of the pinch applies it,
-     the focal walks through the rebuild ), Shift trades the axes
-     the way the editors do, the plain wheel glides both axes */
+  /* the resolver picked the stage: Ctrl zooms one notch on the point under
+     the pointer, Shift trades the axes, the plain mouse wheel walks the
+     temporary mode of the two wheel axes. */
   void _onWheel(PointerSignalEvent signal) {
     final e = signal as PointerScrollEvent;
     final keyboard = HardwareKeyboard.instance;
@@ -701,227 +615,49 @@ class _PdfViewerState extends State<PdfViewer>
       if (target != widget.zoomPercent && widget.onPinchSettle != null) {
         _wheelZoomFocal = _stageLocal(e.position);
         widget.onPinchSettle!.call(target);
-        /* lot 452: the design log walks the ctrl + wheel zoom */
         pdfViewLog('viewer wheel ctrl+zoom -> ${target.round()}% '
             'focal=$_wheelZoomFocal');
       }
       return;
     }
-    var dx = e.scrollDelta.dx;
-    var dy = e.scrollDelta.dy;
-    if (keyboard.isShiftPressed) {
-      dx += e.scrollDelta.dy;
-      dy = 0;
-    }
-    /* lot 465: the cran reads the window ( the percent-based
-       scrolling of the browsers ): the delta of the OS rides the
-       ratio of the visible height of the stage, the reference
-       cran keeps the notch of the machine of Olivier whatever the
-       zoom and the size of the window read, the shift trades the
-       axes before the window walks its own cran */
-    if (_horizontal.hasClients) {
-      dx *= _horizontal.position.viewportDimension *
-          kWheelNotchFrac /
-          kWheelCranRefPx;
-    }
-    if (_vertical.hasClients) {
-      dy *= _vertical.position.viewportDimension *
-          kWheelNotchFrac /
-          kWheelCranRefPx;
-    }
-    if (dx == 0 && dy == 0) return;
-    /* lot 451: the reduced motion of the system keeps the instant
-       jump, the wheel otherwise accumulates into the moving target
-       of the spring ( the velocity carries across the notches, the
-       old per-notch animateTo restarted its curve on every notch
-       and chained notches jerked ) */
+
+    final horizontalViewport = _horizontal.hasClients
+        ? _horizontal.position.viewportDimension
+        : _stageW;
+    final verticalViewport = _vertical.hasClients
+        ? _vertical.position.viewportDimension
+        : _stageH;
+    final delta = wheelScrollDelta(
+      e.scrollDelta,
+      viewportWidth: horizontalViewport,
+      viewportHeight: verticalViewport,
+      shiftPressed: keyboard.isShiftPressed,
+      kind: e.kind,
+    );
+    if (delta.dx == 0 && delta.dy == 0) return;
+
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final mode = widget.wheelMode == WheelScrollMode.native
+        ? WheelScrollMode.direct
+        : widget.wheelMode;
     if (reduce) {
-      /* lot 452: the design log walks the reduced motion jump */
-      pdfViewLog('viewer wheel jump dx=$dx dy=$dy (reduced motion)');
-      _wheelJump(dx, dy);
-      return;
+      pdfViewLog('viewer wheel jump dx=${delta.dx} dy=${delta.dy} '
+          '(reduced motion)');
     }
-    if (!(_wheelTicker?.isActive ?? false)) {
-      /* the flywheel sleeps: the targets wake on the current offsets */
-      _wheelHt = _horizontal.hasClients ? _horizontal.position.pixels : 0;
-      _wheelVt = _vertical.hasClients ? _vertical.position.pixels : 0;
-      _wheelHv = 0;
-      _wheelVv = 0;
-      _wheelHp = _wheelHt;
-      _wheelVp = _wheelVt;
-    }
-    /* lot 465: the cran lands its queue inside the impulse window:
-       the queue sets the tau of its own bounded flight, the speed
-       reads queue/tau ( the stacking of the first flywheel walked
-       out, a burst asks the speed of the hand and never the
-       stacked speed of its whole history ), the landing target
-       keeps the accounting for the settle snap */
-    if (dx != 0 && _horizontal.hasClients) {
-      final pos = _horizontal.position;
-      _wheelHt = (_wheelHt + dx)
-          .clamp(pos.minScrollExtent, pos.maxScrollExtent);
-      _wheelHtau = flightTauOf((_wheelHt - _wheelHp).abs());
-      _wheelHv = (_wheelHt - _wheelHp) / _wheelHtau;
-    }
-    if (dy != 0 && _vertical.hasClients) {
-      final pos = _vertical.position;
-      _wheelVt = (_wheelVt + dy)
-          .clamp(pos.minScrollExtent, pos.maxScrollExtent);
-      _wheelVtau = flightTauOf((_wheelVt - _wheelVp).abs());
-      _wheelVv = (_wheelVt - _wheelVp) / _wheelVtau;
-    }
-    /* lot 452: one line per notch, the design log reads the moving
-       target of the spring */
-    pdfViewLog('viewer wheel notch dx=$dx dy=$dy shift='
-        '${keyboard.isShiftPressed} targetH=${_wheelHt.toStringAsFixed(1)} '
-        'targetV=${_wheelVt.toStringAsFixed(1)}');
-    final t = _wheelTicker ??= Ticker(_wheelTick);
-    if (!t.isActive) {
-      _wheelLast = null;
-      _wheelTicks = 0;
-      t.start();
-    }
+    _wheelHorizontal.scrollBy(delta.dx, mode: mode, reducedMotion: reduce);
+    _wheelVertical.scrollBy(delta.dy, mode: mode, reducedMotion: reduce);
+    pdfViewLog('viewer wheel notch mode=${widget.wheelMode.name} '
+        'dx=${delta.dx.toStringAsFixed(1)} '
+        'dy=${delta.dy.toStringAsFixed(1)} shift=${keyboard.isShiftPressed} '
+        'targetH=${_wheelHorizontal.pending.toStringAsFixed(1)} '
+        'targetV=${_wheelVertical.pending.toStringAsFixed(1)}');
   }
 
-  /* lot 451: the reduced motion answers the wheel with the instant
-     jump, clamped on both axes */
-  void _wheelJump(double dx, double dy) {
-    if (dx != 0 && _horizontal.hasClients) {
-      final pos = _horizontal.position;
-      _horizontal.jumpTo((pos.pixels + dx)
-          .clamp(pos.minScrollExtent, pos.maxScrollExtent));
-    }
-    if (dy != 0 && _vertical.hasClients) {
-      final pos = _vertical.position;
-      _vertical.jumpTo((pos.pixels + dy)
-          .clamp(pos.minScrollExtent, pos.maxScrollExtent));
-    }
-  }
-
-  /* lot 451: one tick of the wheel glide on both axes: the flywheel
-     integrates its own speed and decays it ( lot 456 ), the guard
-     and the clamps kill the speed at the extents and at the
-     landing target, the settle snaps exactly and stops the
-     ticker ( a sleeping ticker never schedules frames ) */
-  void _wheelTick(Duration elapsed) {
-    final last = _wheelLast;
-    /* lot 454: the elapsed reads in MICROSECONDS. The desktop
-       frames of Windows walk in ~5 ms, the millisecond
-       truncation shook every step of the spring by a fifth of
-       its dt on that rate */
-    final dt = last == null
-        ? 0.0
-        : ((elapsed - last).inMicroseconds /
-                Duration.microsecondsPerSecond)
-            .clamp(0.0, 0.05);
-    _wheelLast = elapsed;
-    _wheelTicks++;
-    var settled = true;
-    if (_vertical.hasClients) {
-      final pos = _vertical.position;
-      /* lot 455: the spring reads its OWN seat. An outside walk of
-         the stage ( a correction of the sliver, a travel the
-         caller asked ) rebases the seat and kills the speed: the
-         stored velocity never fights the hand that moved the
-         stage, the backward hitch of a desynced spring walks out */
-      if ((pos.pixels - _wheelVp).abs() > 0.5) {
-        /* lot 457: the rebase abandons the LANDING TARGET too: the
-           old target kept walking its gap with a dead speed, the
-           settle never came and the ticker spun for ever ( the log
-           read settle ticks=56817 ); the next cran re-targets from
-           the new seat */
-        pdfViewLog('viewer wheel rebase v '
-            'seat=${_wheelVp.toStringAsFixed(1)} '
-            'stage=${pos.pixels.toStringAsFixed(1)} '
-            'target=${_wheelVt.toStringAsFixed(1)}');
-        _wheelVp = pos.pixels;
-        _wheelVt = pos.pixels;
-        _wheelVv = 0;
-      }
-      /* lot 456: the flywheel walks its own speed, the guard keeps
-         the float of the sliced decay from walking past the
-         landing target */
-      final dirV = (_wheelVt - _wheelVp).sign;
-      final s = wheelGlideStep(_wheelVp, _wheelVv, dt, _wheelVtau);
-      _wheelVv = s.vel;
-      var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
-      if (dirV != 0 && (_wheelVt - p).sign != dirV) {
-        p = _wheelVt;
-        _wheelVv = 0;
-      }
-      /* lot 456: the extent kills the speed only when it pushes
-         AGAINST the wall: a wheel seated AT the wall keeps the
-         speed that walks it back inside ( the first tick of the
-         flywheel rides dt zero at the seat, a blind kill left the
-         wheel dead at the left edge and the glide never landed,
-         the spring woke again on its own, the flywheel never ) */
-      if ((p <= pos.minScrollExtent && _wheelVv <= 0) ||
-          (p >= pos.maxScrollExtent && _wheelVv >= 0)) {
-        _wheelVv = 0;
-      }
-      if ((_wheelVt - p).abs() > kWheelSettlePx ||
-          _wheelVv.abs() > kWheelSettleVel) {
-        settled = false;
-      }
-      _wheelVp = p;
-      _vertical.jumpTo(p);
-    }
-    if (_horizontal.hasClients) {
-      final pos = _horizontal.position;
-      /* lot 455: the seat of the horizontal axis rebases the very
-         same way */
-      if ((pos.pixels - _wheelHp).abs() > 0.5) {
-        /* lot 457: the horizontal rebase abandons its target the
-           very same way */
-        pdfViewLog('viewer wheel rebase h '
-            'seat=${_wheelHp.toStringAsFixed(1)} '
-            'stage=${pos.pixels.toStringAsFixed(1)} '
-            'target=${_wheelHt.toStringAsFixed(1)}');
-        _wheelHp = pos.pixels;
-        _wheelHt = pos.pixels;
-        _wheelHv = 0;
-      }
-      final dirH = (_wheelHt - _wheelHp).sign;
-      final s = wheelGlideStep(_wheelHp, _wheelHv, dt, _wheelHtau);
-      _wheelHv = s.vel;
-      var p = s.pos.clamp(pos.minScrollExtent, pos.maxScrollExtent);
-      if (dirH != 0 && (_wheelHt - p).sign != dirH) {
-        p = _wheelHt;
-        _wheelHv = 0;
-      }
-      if ((p <= pos.minScrollExtent && _wheelHv <= 0) ||
-          (p >= pos.maxScrollExtent && _wheelHv >= 0)) {
-        _wheelHv = 0;
-      }
-      if ((_wheelHt - p).abs() > kWheelSettlePx ||
-          _wheelHv.abs() > kWheelSettleVel) {
-        settled = false;
-      }
-      _wheelHp = p;
-      _horizontal.jumpTo(p);
-    }
-    if (settled) {
-      /* lot 452: the design log reads the landing of the glide */
-      pdfViewLog('viewer wheel settle ticks=$_wheelTicks '
-          'v=${_vertical.hasClients ? _vertical.position.pixels.toStringAsFixed(1) : '-'} '
-          'h=${_horizontal.hasClients ? _horizontal.position.pixels.toStringAsFixed(1) : '-'}');
-      if (_vertical.hasClients) {
-        final pos = _vertical.position;
-        _vertical.jumpTo(
-            _wheelVt.clamp(pos.minScrollExtent, pos.maxScrollExtent));
-        _wheelVv = 0;
-        _wheelVp = _vertical.position.pixels;
-      }
-      if (_horizontal.hasClients) {
-        final pos = _horizontal.position;
-        _horizontal.jumpTo(
-            _wheelHt.clamp(pos.minScrollExtent, pos.maxScrollExtent));
-        _wheelHv = 0;
-        _wheelHp = _horizontal.position.pixels;
-      }
-      _wheelTicker?.stop();
-    }
+  void _wheelSettled(String axis) {
+    if (!mounted) return;
+    pdfViewLog('viewer wheel settle axis=$axis mode=${widget.wheelMode.name} '
+        'v=${_vertical.hasClients ? _vertical.position.pixels.toStringAsFixed(1) : '-'} '
+        'h=${_horizontal.hasClients ? _horizontal.position.pixels.toStringAsFixed(1) : '-'}');
   }
 
   /* the spot of a global point inside the stage ( the viewport of
@@ -940,6 +676,10 @@ class _PdfViewerState extends State<PdfViewer>
   @override
   void didUpdateWidget(PdfViewer old) {
     super.didUpdateWidget(old);
+    if (old.wheelMode != widget.wheelMode) {
+      _wheelHorizontal.reset();
+      _wheelVertical.reset();
+    }
     /* lot 452: the design log walks every zoom change ( the slider,
        the field, the ctrl + wheel and the pinch all land here ) */
     if (old.zoomPercent != widget.zoomPercent) {
@@ -1215,7 +955,7 @@ class _PdfViewerState extends State<PdfViewer>
                 thumbVisibility: true,
                 child: ListView.builder(
                   controller: _vertical,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: EdgeInsets.zero,
                   /* lot 454: the tiles stay warm about two pages
                      beyond the window, the render ask and the
                      bitmap decode of the next page land while it
@@ -1226,37 +966,31 @@ class _PdfViewerState extends State<PdfViewer>
                   itemBuilder: (context, i) {
                     final page = i + 1;
                     final box = _boxOf(page);
-                    /* lot 450: the wheel listener rides every tile of
-                       the list, the deep registration wins the resolver
-                       over the native line jumps of the scrollable */
-                    /* lot 457: the listener answers OPAQUE. The seat
-                       of the tile ( the margin under the page, the
-                       gutters beside it ) rode outside the child
-                       before: a cran that fell under the cursor in
-                       those bands reached the scrollable itself and
-                       the native line jump threw the stage a whole
-                       100 px at once ( the log read the rebase of a
-                       full cran at every page change ), the flywheel
-                       died mid-burst and the à-coups rode the page
-                       changes */
+                    /* lot 501: the opaque listener covers the whole tile,
+                       including its margins and the first/last padding.
+                       The list itself has no padding band where a wheel
+                       event could fall through to the native scrollable. */
                     return Listener(
                       behavior: HitTestBehavior.opaque,
                       onPointerSignal: _onWheelSignal,
-                      child: Center(
-                        child: GestureDetector(
-                          onTap: () => widget.onPage(page),
-                          child: Container(
-                            width: box[0] * 1.2 * scale,
-                            height: box[1] * 1.2 * scale,
-                            margin: const EdgeInsets.only(bottom: 16),
-                            /* lot 455: Border.all is a factory, the
-                               frame never sits inside a const */
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              border: Border.all(color: kPageFrame),
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: i == 0 ? 16 : 0,
+                          bottom: i == widget.pageCount - 1 ? 16 : 0,
+                        ),
+                        child: Center(
+                          child: GestureDetector(
+                            onTap: () => widget.onPage(page),
+                            child: Container(
+                              width: box[0] * 1.2 * scale,
+                              height: box[1] * 1.2 * scale,
+                              margin: const EdgeInsets.only(bottom: 16),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                border: Border.all(color: kPageFrame),
+                              ),
+                              child: ClipRect(child: widget.pageOf(page)),
                             ),
-                            child:
-                                ClipRect(child: widget.pageOf(page)),
                           ),
                         ),
                       ),

@@ -79,50 +79,6 @@ double _cran(WidgetTester tester, Axis axis, double delta) =>
     delta * _viewport(tester, axis) * kWheelNotchFrac / kWheelCranRefPx;
 
 void main() {
-  test('the wheel flywheel travels its whole impulse, no overshoot',
-      () {
-    var pos = 0.0;
-    var vel = 1200.0; /* one notch of 120 px pours 120/tau */
-    const target = 120.0;
-    for (var i = 0; i < 600; i++) {
-      final s = wheelGlideStep(pos, vel, 1 / 60);
-      pos = s.pos;
-      vel = s.vel;
-      /* lot 456: the exact decay never passes the target */
-      expect(pos, lessThanOrEqualTo(target + 1e-9));
-    }
-    expect(pos, closeTo(target, 0.5));
-  });
-
-  test('the chained notches accumulate into the flywheel', () {
-    /* two notches of 60 px, the second one 50 ms after the first:
-       each pours 60/tau of speed in the wheel, the speed never
-       restarts from zero ( the old per-notch animateTo reset its
-       curve on every notch ), the travel is monotonic and lands
-       on the sum */
-    var pos = 0.0;
-    var vel = 60.0 / kWheelGlideTau; /* the first notch */
-    var last = 0.0;
-    for (var i = 0; i < 3; i++) {
-      final s = wheelGlideStep(pos, vel, 1 / 60);
-      pos = s.pos;
-      vel = s.vel;
-      expect(pos, greaterThanOrEqualTo(last - 1e-9));
-      last = pos;
-    }
-    expect(vel, greaterThan(0)); /* the stage is moving */
-    vel += 60.0 / kWheelGlideTau; /* the second notch mid-flight */
-    for (var i = 0; i < 600; i++) {
-      final s = wheelGlideStep(pos, vel, 1 / 60);
-      pos = s.pos;
-      vel = s.vel;
-      expect(pos, lessThanOrEqualTo(120.0 + 1e-9));
-      expect(pos, greaterThanOrEqualTo(last - 1e-9));
-      last = pos;
-    }
-    expect(pos, closeTo(120, 0.5));
-  });
-
   testWidgets('chained wheel notches glide to the accumulated target',
       (tester) async {
     final tr = Translator('fr');
@@ -176,10 +132,11 @@ void main() {
        wheel listener of both layouts, the horizontal scroll of the
        continuous layout */
     final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
-    expect(viewer.contains('kWheelGlideTau'), isTrue);
-    expect(viewer.contains('wheelGlideStep'), isTrue);
+    final wheel = src('lib/pdf_editor/ui/viewer/wheel_scroll.dart');
+    expect(wheel.contains('class WheelScrollAxis'), isTrue);
+    expect(wheel.contains('wheelTarget'), isTrue);
     expect(viewer.contains('kWheelSpringK'), isFalse);
-    expect(viewer.contains('Ticker('), isTrue);
+    expect(viewer.contains('Ticker('), isFalse);
     expect(viewer.contains('pointerSignalResolver.register'), isTrue);
     expect(viewer.split('onPointerSignal: _onWheelSignal').length, 3);
     /* both the two page layout and the continuous one scroll

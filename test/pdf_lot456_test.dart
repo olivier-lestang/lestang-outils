@@ -21,7 +21,6 @@ import 'package:lestang_outils/pdf_editor/ui/rail/comments_panel.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart';
 import 'package:lestang_outils/pdf_editor/ui/statusbar/number_field.dart';
 import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart';
-import 'package:lestang_outils/pdf_editor/ui/viewer/pdf_viewer.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 class _FakeActions implements PdfEditorActions {
@@ -84,35 +83,6 @@ void main() {
     expect(tf.strutStyle, isNull);
   });
 
-  test('the flywheel melts a burst of notches into one glide', () {
-    /* the wheel of the stage: four notches of 100 px, one frame of
-       25 ms between them ( the log of the machine of Olivier read
-       the burst ), the speed never falls between the notches, the
-       seat accumulates the landing */
-    var pos = 0.0;
-    var vel = 0.0;
-    var seat = 0.0;
-    for (var i = 0; i < 4; i++) {
-      vel += 100 / kWheelGlideTau;
-      seat += 100;
-      final s = wheelGlideStep(pos, vel, 0.025);
-      pos = s.pos;
-      vel = s.vel;
-      expect(pos, lessThan(seat));
-    }
-    /* the burst left a living wheel: it glides the rest of the way
-       and never walks back a single crank */
-    expect(vel, greaterThan(0));
-    var guard = 0;
-    while ((seat - pos) > 0.5 && guard++ < 20000) {
-      final s = wheelGlideStep(pos, vel, 1 / 120);
-      expect(s.pos, greaterThanOrEqualTo(pos));
-      pos = s.pos;
-      vel = s.vel;
-    }
-    expect(pos, closeTo(seat, 0.5));
-  });
-
   test('the sources carry the bar of the conjugations and the flywheel',
       () {
     String src(String p) =>
@@ -145,11 +115,10 @@ void main() {
     expect(number.contains('SearchBarTemplate('), isTrue);
     expect(number.contains('digitsOnly'), isTrue);
 
-    /* the viewer: the flywheel, the seat that rebases, no spring */
+    /* the viewer: the wheel controller, no spring or rebase. */
     final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
-    expect(viewer.contains('kWheelGlideTau = 0.10'), isTrue);
-    expect(viewer.contains('wheelGlideStep'), isTrue);
-    expect(viewer.contains('rebase'), isTrue);
+    expect(viewer.contains('WheelScrollAxis'), isTrue);
+    expect(viewer.contains('wheelGlideStep'), isFalse);
     expect(viewer.contains('kWheelSpringK'), isFalse);
 
     /* the CI answers the branch of the lot */
