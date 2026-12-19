@@ -923,6 +923,9 @@ const Map<String, String> l10nGenCs = {
     'pdf-realign-worker': 'Worker {worker} · stránka {page}',
     'pdf-realign-summary': 'Zpracované stránky: {processed} · použité opravy: {applied} · chyby: {failed}',
     'pdf-realign-cancelled': 'Zarovnání zrušeno. Dokončené stránky se zachovají.',
+    'pdf-realign-covered-text': 'Stránky {pages} obsahují text nebo vektory pod obrázkem. Zahrnout je do narovnaného JPEG?',
+    'pdf-realign-unsupported': 'Zarovnání nepodporuje stránky {pages}: nejistá struktura PDF nebo obsah za obrázkem. Žádná stránka nebyla změněna.',
+    'pdf-realign-marks': 'Zarovnání stránek se značkami nebo komentáři zatím není dostupné. Odstraňte značky a komentáře a zkuste to znovu. Žádná stránka nebyla změněna.',
     'pdf-thread-new': 'Nový komentář',
     'pdf-thread-reply': 'Odpovědět',
     'pdf-thread-save': 'Uložit',
@@ -954,4 +957,3 @@ const Map<String, String> l10nGenCs = {
     'pdf-thread-kind-textbox': 'Textové pole',
     'pdf-thread-edited': 'upraveno {date}',
 };
-
