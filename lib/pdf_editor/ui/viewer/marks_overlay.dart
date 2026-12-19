@@ -13,6 +13,7 @@
    SPDX-License-Identifier: MIT. */
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart'
@@ -333,6 +334,28 @@ class _MarksOverlayState extends State<MarksOverlay> {
               ),
               child: const SizedBox.expand(),
             ),
+            ...[
+              for (final m in widget.marks)
+                if (m.type == PdfMarkType.image &&
+                    m.imageBytes != null && m.imageBytes!.isNotEmpty)
+                  Positioned(
+                    left: m.x * _sx,
+                    top: m.y * _sy,
+                    width: m.w * _sx,
+                    height: m.h * _sy,
+                    child: IgnorePointer(
+                      child: Transform.rotate(
+                        angle: norm360(m.rotation) * math.pi / 180,
+                        alignment: Alignment.center,
+                        child: Image.memory(
+                          Uint8List.fromList(m.imageBytes!),
+                          fit: BoxFit.fill,
+                          gaplessPlayback: true,
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
             if (widget.textEditing && _editingMark() != null)
               _inlineTextEditor(p),
             /* lot 316: the format bar of the rich words sits above
@@ -1113,6 +1136,11 @@ class _MarksPainter extends CustomPainter {
         _strokePoints(
             canvas, cloudPoints(m.x, m.y, m.w, m.h), paint,
             close: true);
+        break;
+      case PdfMarkType.image:
+        /* the JPEG widget of the Stack paints the pixels; the painter
+           keeps the selection frame and the hit test of the mark. */
+        canvas.drawRect(rect, paint);
         break;
       case PdfMarkType.redact:
         final rp = Paint()
