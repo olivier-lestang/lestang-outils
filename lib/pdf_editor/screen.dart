@@ -1506,6 +1506,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       case 'b_imagePage':
         unawaited(_insertImagePage());
         break;
+      case 'b_imageFromFile':
+        unawaited(_insertImageMark());
+        break;
       case 'b_toJpg':
         unawaited(exportJpeg());
         break;
@@ -3311,6 +3314,8 @@ String markToolKey(PdfMarkType type) {
       return 'pdf-tool-cloud';
     case PdfMarkType.polygon:
       return 'pdf-tool-polygon';
+    case PdfMarkType.image:
+      return 'pdf-ribbon-image-from-file';
   }
 }
 
