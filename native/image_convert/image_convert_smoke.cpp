@@ -10,7 +10,10 @@
    PNG lossless roundtrip, the JPEG tolerance, the EXIF orientation
    bake, the trailing payload after the EOI that never survives a
    re-encode, the ICC flags and the honest refusals of the formats
-   without a library yet.
+   without a library yet. The APP fixtures ride their FF marker ( a
+   lone E1 desynchronized the segment walk of the first CI run ), a
+   native refusal never sizes an allocation ( allocBuf ) and the test
+   names answer on stderr, so no failure of the smoke stays mute.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -28,9 +31,26 @@ static int g_fails = 0;
   do {                                                                    \
     if (!(condition)) {                                                   \
       std::printf("NOT OK %d: %s\n", __LINE__, #condition);               \
+      std::fflush(stdout);                                                \
       ++g_fails;                                                          \
     }                                                                     \
   } while (0)
+
+/* A native answer never sizes an allocation unchecked: a refusal
+   answers a negative, and a silent (size_t) cast of it terminates
+   the smoke with std::length_error before any buffered NOT OK ever
+   flushes. The guard reports and answers an empty buffer instead:
+   a failed smoke speaks, it never dies mute. */
+static std::vector<unsigned char> allocBuf(int need, int line) {
+  if (need <= 0) {
+    std::printf("NOT OK %d: a native answer of %d never sizes a buffer\n",
+                line, need);
+    std::fflush(stdout);
+    ++g_fails;
+    return std::vector<unsigned char>();
+  }
+  return std::vector<unsigned char>((size_t)need);
+}
 
 static void put8(std::vector<unsigned char>& v, unsigned int x) {
   v.push_back((unsigned char)(x & 0xFFu));
@@ -86,6 +106,10 @@ static std::vector<unsigned char> jpegWithApp(
     const std::vector<unsigned char>& payload) {
   std::vector<unsigned char> v;
   put16be(v, 0xFFD8);
+  /* a JPEG APP segment rides its FF: a lone E1 desynchronizes every
+     segment walk, the probe would answer no EXIF and the decoders
+     would refuse the bytes ( the bug of the first CI run ) */
+  put8(v, 0xFF);
   put8(v, (unsigned int)marker);
   put16be(v, (unsigned int)(payload.size() + 2));
   for (int i = 0; i < (int)payload.size(); ++i) {
@@ -433,7 +457,7 @@ static void testRefusals() {
       imgc_decode_rgb(jpg.data(), (int)jpg.size(), nullptr, 0, &w, &h,
                       &stride);
   IMGC_CHECK(need == 64 * 64 * 3);
-  std::vector<unsigned char> buf((size_t)need);
+  std::vector<unsigned char> buf = allocBuf(need, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(jpg.data(), (int)jpg.size(), buf.data(),
                              (int)buf.size(), &w, &h,
                              &stride) == IMGC_ERR_DECODE);
@@ -559,7 +583,7 @@ static void testPngRoundtrip() {
   IMGC_CHECK(need == 48 * 32 * 3);
   IMGC_CHECK(w == 48 && h == 32 && stride == 48 * 3);
 
-  std::vector<unsigned char> rgb((size_t)need);
+  std::vector<unsigned char> rgb = allocBuf(need, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(png.data(), (int)png.size(), rgb.data(),
                              (int)rgb.size(), &w, &h,
                              &stride) == need);
@@ -588,7 +612,7 @@ static void testConvertSanitises() {
   const int pneed = imgc_convert(png.data(), (int)png.size(), &params,
                                 nullptr, 0, &outLen);
   IMGC_CHECK(pneed > 8);  /* the capacity probe */
-  std::vector<unsigned char> outPng((size_t)pneed);
+  std::vector<unsigned char> outPng = allocBuf(pneed, __LINE__);
   IMGC_CHECK(imgc_convert(png.data(), (int)png.size(), &params, outPng.data(),
                           (int)outPng.size(), &outLen) == IMGC_OK);
   int w = 0;
@@ -597,7 +621,7 @@ static void testConvertSanitises() {
   const int rgbNeed = imgc_decode_rgb(outPng.data(), outLen, nullptr, 0, &w,
                                       &h, &stride);
   IMGC_CHECK(rgbNeed == 48 * 32 * 3);
-  std::vector<unsigned char> rgb((size_t)rgbNeed);
+  std::vector<unsigned char> rgb = allocBuf(rgbNeed, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(outPng.data(), outLen, rgb.data(),
                              (int)rgb.size(), &w, &h,
                              &stride) == rgbNeed);
@@ -610,7 +634,7 @@ static void testConvertSanitises() {
   const int jneed = imgc_convert(png.data(), (int)png.size(), &params,
                                 nullptr, 0, &outLen);
   IMGC_CHECK(jneed > 100);
-  std::vector<unsigned char> outJpg((size_t)jneed);
+  std::vector<unsigned char> outJpg = allocBuf(jneed, __LINE__);
   IMGC_CHECK(imgc_convert(png.data(), (int)png.size(), &params, outJpg.data(),
                           (int)outJpg.size(), &outLen) == IMGC_OK);
   ImgcProbeResult jr = ImgcProbeResult();
@@ -621,7 +645,7 @@ static void testConvertSanitises() {
   const int jpgNeed = imgc_decode_rgb(outJpg.data(), outLen, nullptr, 0, &w,
                                       &h, &stride);
   IMGC_CHECK(jpgNeed == 48 * 32 * 3);
-  rgb.assign((size_t)jpgNeed, 0);
+  rgb = allocBuf(jpgNeed, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(outJpg.data(), outLen, rgb.data(),
                              (int)rgb.size(), &w, &h,
                              &stride) == jpgNeed);
@@ -639,7 +663,7 @@ static void testConvertSanitises() {
   const int cneed = imgc_convert(dirty.data(), (int)dirty.size(), &params,
                                 nullptr, 0, &outLen);
   IMGC_CHECK(cneed > 100);
-  std::vector<unsigned char> clean((size_t)cneed);
+  std::vector<unsigned char> clean = allocBuf(cneed, __LINE__);
   IMGC_CHECK(imgc_convert(dirty.data(), (int)dirty.size(), &params,
                           clean.data(), (int)clean.size(),
                           &outLen) == IMGC_OK);
@@ -681,7 +705,7 @@ static void testExifBake() {
                                    &w, &h, &stride);
   IMGC_CHECK(need == 10 * 20 * 3);
   IMGC_CHECK(w == 10 && h == 20);
-  std::vector<unsigned char> upright((size_t)need);
+  std::vector<unsigned char> upright = allocBuf(need, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(exif.data(), (int)exif.size(), upright.data(),
                              (int)upright.size(), &w, &h,
                              &stride) == need);
@@ -707,7 +731,7 @@ static void testExifBake() {
   const int pneed = imgc_convert(exif.data(), (int)exif.size(), &params,
                                  nullptr, 0, &outLen);
   IMGC_CHECK(pneed > 8);
-  std::vector<unsigned char> outPng((size_t)pneed);
+  std::vector<unsigned char> outPng = allocBuf(pneed, __LINE__);
   IMGC_CHECK(imgc_convert(exif.data(), (int)exif.size(), &params, outPng.data(),
                           (int)outPng.size(), &outLen) == IMGC_OK);
   ImgcProbeResult pr = ImgcProbeResult();
@@ -718,7 +742,7 @@ static void testExifBake() {
   const int pngNeed = imgc_decode_rgb(outPng.data(), outLen, nullptr, 0, &w,
                                       &h, &stride);
   IMGC_CHECK(pngNeed == 10 * 20 * 3);
-  std::vector<unsigned char> fromPng((size_t)pngNeed);
+  std::vector<unsigned char> fromPng = allocBuf(pngNeed, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(outPng.data(), outLen, fromPng.data(),
                              (int)fromPng.size(), &w, &h,
                              &stride) == pngNeed);
@@ -772,7 +796,7 @@ static void testStbMisc() {
   const int need = imgc_decode_rgb(gif.data(), (int)gif.size(), nullptr, 0, &w,
                                    &h, &stride);
   IMGC_CHECK(need == 3);
-  std::vector<unsigned char> rgb((size_t)need);
+  std::vector<unsigned char> rgb = allocBuf(need, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(gif.data(), (int)gif.size(), rgb.data(),
                              (int)rgb.size(), &w, &h,
                              &stride) == need);
@@ -784,28 +808,37 @@ static void testStbMisc() {
   const int bmpNeed = imgc_decode_rgb(bmp.data(), (int)bmp.size(), nullptr, 0,
                                       &w, &h, &stride);
   IMGC_CHECK(bmpNeed == 320 * 240 * 3);
-  std::vector<unsigned char> big((size_t)bmpNeed);
+  std::vector<unsigned char> big = allocBuf(bmpNeed, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(bmp.data(), (int)bmp.size(), big.data(),
                              (int)big.size(), &w, &h,
                              &stride) == IMGC_ERR_DECODE);
 }
 
+/* The test names answer on stderr: it never buffers, so a crash of a
+   future lot reports the test it died in instead of a mute
+   terminate. */
+static void run(const char* name, void (*test)()) {
+  std::fprintf(stderr, "imgc smoke: %s\n", name);
+  test();
+}
+
 int main() {
-  testProbeJpeg();
-  testProbeContainers();
-  testRefusals();
-  testConvertAndPlan();
-  testGuards();
-  testLastError();
-  testPngRoundtrip();
-  testConvertSanitises();
-  testExifBake();
-  testIccFlags();
-  testStbMisc();
+  run("testProbeJpeg", testProbeJpeg);
+  run("testProbeContainers", testProbeContainers);
+  run("testRefusals", testRefusals);
+  run("testConvertAndPlan", testConvertAndPlan);
+  run("testGuards", testGuards);
+  run("testLastError", testLastError);
+  run("testPngRoundtrip", testPngRoundtrip);
+  run("testConvertSanitises", testConvertSanitises);
+  run("testExifBake", testExifBake);
+  run("testIccFlags", testIccFlags);
+  run("testStbMisc", testStbMisc);
   if (g_fails == 0) {
     std::printf("imgc smoke: OK\n");
     return 0;
   }
   std::printf("imgc smoke: %d failed check(s)\n", g_fails);
+  std::fflush(stdout);
   return 1;
 }
