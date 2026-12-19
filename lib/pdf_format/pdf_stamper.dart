@@ -1517,6 +1517,7 @@ Uint8List stampAnnots(Uint8List src, List<PdfAnnot> adds,
     ...redefs.keys,
     ...annotObjs.keys,
     ...apObjs.keys,
+    ...imageObjs.keys,
     for (final f in fontObjs) ...[
       f.type0Num,
       f.cidNum,
