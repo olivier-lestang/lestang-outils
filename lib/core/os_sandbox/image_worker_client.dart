@@ -1,0 +1,107 @@
+/* One-shot client of the confined image worker.
+   The source never reaches the decoder of the UI process. SPDX-License-Identifier: MIT. */
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:lestang_outils/core/file_channel/file_channel.dart'
+    show newSessionToken, parseResponse;
+import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
+import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart'
+    show markSandboxAlive;
+
+import 'image_worker_protocol.dart';
+
+/// Decodes [path] inside the shared OS sandbox and returns a JPEG.
+class ImageSandboxClient {
+  static Future<DecodedImage> decodeFile(String path,
+      {ImageSandboxOptions options = const ImageSandboxOptions()}) async {
+    options.validate();
+    final source = File(path);
+    final sourceLength = await source.length();
+    if (sourceLength > options.maxInputBytes) {
+      throw StateError('image input exceeds maxInputBytes');
+    }
+
+    final container = await containerWorkDir();
+    if (container == null && Platform.isWindows) {
+      throw StateError('no AppContainer workDir for the image worker '
+          '( $containerWorkDirFailure )');
+    }
+    final workDir = await Directory(container ?? Directory.systemTemp.path)
+        .createTemp('lestang-image-');
+    SandboxedProcess? process;
+    try {
+      final inDir = Directory('${workDir.path}/in')..createSync(recursive: true);
+      final outDir = Directory('${workDir.path}/out')
+        ..createSync(recursive: true);
+      await hardenSandboxDir(workDir.path);
+      markSandboxAlive(workDir.path);
+      final token = newSessionToken();
+      final input = File('${inDir.path}/source-$token.bin');
+      await source.copy(input.path);
+      if (await input.length() > options.maxInputBytes) {
+        throw StateError('copied image exceeds maxInputBytes');
+      }
+
+      final profile = SandboxProfile.forCurrent(workDir: workDir.path);
+      final argv = [
+        kImageWorkerArg,
+        workDir.path,
+        token,
+        '${options.maxInputBytes}',
+        '${options.maxEdge}',
+        '${options.maxPixels}',
+        '${options.jpegQuality}',
+      ];
+      final memory = options.memoryMb ?? (Platform.isWindows ? 2048 : null);
+      process = await SandboxedProcess.start(
+        profile,
+        Platform.resolvedExecutable,
+        argv,
+        memoryMb: memory,
+      );
+
+      final answer = File('${outDir.path}/res-$token.json');
+      final deadline = DateTime.now().add(options.timeout);
+      Map<String, dynamic>? response;
+      while (DateTime.now().isBefore(deadline)) {
+        if (await answer.exists()) {
+          try {
+            final parsed = parseResponse(await answer.readAsString());
+            if (parsed != null && parsed['token'] == token) {
+              response = parsed;
+              break;
+            }
+          } catch (_) {
+            // A half-written answer waits for the next pass.
+          }
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      if (response == null) {
+        throw TimeoutException('image worker timeout', options.timeout);
+      }
+      if (response['ok'] != true) {
+        throw StateError(response['error']?.toString() ?? 'image worker failed');
+      }
+      if (response['file'] != 'img-$token.jpg') {
+        throw StateError('image worker answered an invalid payload name');
+      }
+      final width = response['width'];
+      final height = response['height'];
+      if (width is! int || height is! int || width <= 0 || height <= 0) {
+        throw StateError('image worker answered invalid dimensions');
+      }
+      final jpeg = await File('${outDir.path}/img-$token.jpg').readAsBytes();
+      return DecodedImage(Uint8List.fromList(jpeg), width, height);
+    } finally {
+      await process?.kill();
+      try {
+        workDir.deleteSync(recursive: true);
+      } catch (_) {
+        // The lifecycle sweep removes a folder left by a killed worker.
+      }
+    }
+  }
+}
