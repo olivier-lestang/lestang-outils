@@ -734,6 +734,7 @@ const Map<String, String> l10nGenNl = {
     'pdf-ribbon-insert-from-file': 'Uit bestand invoegen',
     'pdf-ribbon-clipboard-btn': 'Klembord',
     'pdf-ribbon-image-from-file': 'Uit een bestand',
+    'pdf-ribbon-image-page': 'Afbeelding als pagina',
     'pdf-ribbon-image-clipboard': 'Uit het klembord',
     'pdf-ribbon-stamp': 'Stempel',
     'pdf-ribbon-page-number': 'Paginanummer toevoegen',
@@ -948,4 +949,3 @@ const Map<String, String> l10nGenNl = {
     'pdf-thread-kind-textbox': 'Tekstvak',
     'pdf-thread-edited': 'bewerkt op {date}',
 };
-
