@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "Opnieuw uitlijnen geannuleerd. Voltooide pagina's blijven behouden.",
+  "pdf-realign-covered-text": "Pagina’s {pages} bevatten tekst of vectoren onder de afbeelding. Opnemen in de rechtgezette JPEG?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Opnieuw uitlijnen ondersteunt pagina’s {pages} niet: onveilige PDF-structuur of inhoud na de afbeelding. Geen pagina is gewijzigd.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Het uitlijnen van pagina’s met markeringen of opmerkingen is nog niet beschikbaar. Verwijder de markeringen en opmerkingen en probeer het opnieuw. Er is geen pagina gewijzigd.",
   "pdf-thread-new": "Nieuwe opmerking",
   "pdf-thread-reply": "Reageren",
   "pdf-thread-save": "Opslaan",

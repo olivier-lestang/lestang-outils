@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "Neuausrichtung abgebrochen. Abgeschlossene Seiten bleiben erhalten.",
+  "pdf-realign-covered-text": "Die Seiten {pages} enthalten Text oder Vektoren unter dem Bild. In das begradigte JPEG übernehmen?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Die Neuausrichtung unterstützt die Seiten {pages} nicht: unsichere PDF-Struktur oder Inhalt nach dem Bild. Keine Seite wurde geändert.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Das Neuausrichten von Seiten mit Markierungen oder Kommentaren ist noch nicht verfügbar. Entfernen Sie Markierungen und Kommentare und versuchen Sie es erneut. Keine Seite wurde geändert.",
   "pdf-thread-new": "Neuer Kommentar",
   "pdf-thread-reply": "Antworten",
   "pdf-thread-save": "Speichern",

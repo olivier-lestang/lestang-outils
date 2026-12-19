@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "Zarovnání zrušeno. Dokončené stránky se zachovají.",
+  "pdf-realign-covered-text": "Stránky {pages} obsahují text nebo vektory pod obrázkem. Zahrnout je do narovnaného JPEG?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Zarovnání nepodporuje stránky {pages}: nejistá struktura PDF nebo obsah za obrázkem. Žádná stránka nebyla změněna.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Zarovnání stránek se značkami nebo komentáři zatím není dostupné. Odstraňte značky a komentáře a zkuste to znovu. Žádná stránka nebyla změněna.",
   "pdf-thread-new": "Nový komentář",
   "pdf-thread-reply": "Odpovědět",
   "pdf-thread-save": "Uložit",

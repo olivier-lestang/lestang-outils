@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "Réalignement annulé. Les pages terminées sont conservées.",
+  "pdf-realign-covered-text": "Les pages {pages} contiennent du texte ou des traits sous l’image. Les intégrer au JPEG redressé ?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Le réalignement ne prend pas en charge les pages {pages} : structure PDF non sûre ou contenu après l’image. Aucune page n’a été modifiée.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Le réalignement des pages marquées ou commentées n’est pas encore disponible. Retirez les marques et commentaires, puis réessayez. Aucune page n’a été modifiée.",
   "pdf-thread-new": "Nouveau commentaire",
   "pdf-thread-reply": "Répondre",
   "pdf-thread-save": "Enregistrer",

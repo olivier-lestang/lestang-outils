@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "已取消重新对齐。已完成的页面会保留。",
+  "pdf-realign-covered-text": "页面 {pages} 包含图像下方的文本或矢量标记。是否将它们合并到校正后的 JPEG 中？",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "重新对齐不支持页面 {pages}：PDF 结构不安全，或图像后还有内容。没有页面被修改。",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "尚不支持对带标记或注释的页面进行重新对齐。请移除标记和注释后重试。未更改任何页面。",
   "pdf-thread-new": "新建评论",
   "pdf-thread-reply": "回复",
   "pdf-thread-save": "保存",

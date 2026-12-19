@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "Alineación cancelada. Las páginas terminadas se conservan.",
+  "pdf-realign-covered-text": "Las páginas {pages} contienen texto o trazos bajo la imagen. ¿Integrarlos en el JPEG enderezado?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "La realineación no admite las páginas {pages}: estructura PDF no segura o contenido después de la imagen. No se modificó ninguna página.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Aún no se puede realinear páginas con marcas o comentarios. Elimine las marcas y comentarios y vuelva a intentarlo. No se modificó ninguna página.",
   "pdf-thread-new": "Nuevo comentario",
   "pdf-thread-reply": "Responder",
   "pdf-thread-save": "Guardar",

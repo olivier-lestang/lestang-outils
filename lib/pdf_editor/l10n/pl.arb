@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "Wyrównywanie anulowane. Ukończone strony zostają zachowane.",
+  "pdf-realign-covered-text": "Strony {pages} zawierają tekst lub wektory pod obrazem. Włączyć je do wyprostowanego JPEG?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Ponowne wyrównanie nie obsługuje stron {pages}: niebezpieczna struktura PDF lub zawartość po obrazie. Żadna strona nie została zmieniona.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Wyrównywanie stron ze znacznikami lub komentarzami nie jest jeszcze dostępne. Usuń znaczniki i komentarze, a następnie spróbuj ponownie. Żadna strona nie została zmieniona.",
   "pdf-thread-new": "Nowy komentarz",
   "pdf-thread-reply": "Odpowiedz",
   "pdf-thread-save": "Zapisz",

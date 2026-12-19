@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "Justering avbruten. Slutförda sidor behålls.",
+  "pdf-realign-covered-text": "Sidorna {pages} innehåller text eller vektorer under bilden. Baka in dem i den rätade JPEG:en?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "Justering stöder inte sidorna {pages}: osäker PDF-struktur eller innehåll efter bilden. Inga sidor ändrades.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Justering av sidor med markeringar eller kommentarer är inte tillgänglig ännu. Ta bort markeringar och kommentarer och försök igen. Inga sidor ändrades.",
   "pdf-thread-new": "Ny kommentar",
   "pdf-thread-reply": "Svara",
   "pdf-thread-save": "Spara",

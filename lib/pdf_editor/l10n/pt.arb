@@ -439,6 +439,23 @@
     }
   },
   "pdf-realign-cancelled": "Realinhamento cancelado. As páginas concluídas são mantidas.",
+  "pdf-realign-covered-text": "As páginas {pages} contêm texto ou traços sob a imagem. Integrá-los no JPEG endireitado?",
+  "@pdf-realign-covered-text": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-unsupported": "O realinhamento não oferece suporte às páginas {pages}: estrutura PDF não segura ou conteúdo após a imagem. Nenhuma página foi alterada.",
+  "@pdf-realign-unsupported": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pdf-realign-marks": "Ainda não é possível realinhar páginas com marcas ou comentários. Remova as marcas e comentários e tente novamente. Nenhuma página foi alterada.",
   "pdf-thread-new": "Novo comentário",
   "pdf-thread-reply": "Responder",
   "pdf-thread-save": "Guardar",
