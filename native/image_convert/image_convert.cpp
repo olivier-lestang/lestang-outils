@@ -277,9 +277,8 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
     const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
     if (!decoder || !encoder) {
       setError("imgc_convert: the decode or the encode of this format "
-               "lands with its library ( the vendored stb answers "
-               "JPEG and PNG, the WebP, AVIF and JPEG XL libraries "
-               "follow )");
+               "lands with its library ( the vendored stb answers JPEG "
+               "and PNG, the WebP, AVIF and JPEG XL libraries follow )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {
