@@ -9,14 +9,19 @@
    plan, the core shrinks the image to it and never upscales.
    Lot 516: one more entry again, the target format of the
    conversion tool, and the answer reports the trailing weight
-   of the input.
+   of the input. Lot 520: the resize road rides the same worker:
+   the argv carries the mode and its values, the worker decodes,
+   resizes and encodes in process, the native core owns every
+   pixel walk.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:lestang_outils/image_convert/image_convert_client.dart'
-    show ImageConvertClient, ImageConvertRequest,
-        imgcProbeFlagDimensionsPending, imgcProbeFlagOversize;
+    show ImageConvertClient, ImageConvertRequest, ImageResizeRequest,
+        imgcProbeFlagDimensionsPending, imgcProbeFlagOversize,
+        imgcResizeColorLinear, imgcResizeColorSrgb, imgcResizeFilterAuto,
+        imgcResizeFilterLanczos3, imgcResizeNone, imgcResizePaper;
 
 import 'image_worker_protocol.dart';
 
@@ -46,6 +51,12 @@ Future<void> runImageWorker(List<String> args) async {
     final quality = option(6, 85);
     final convertMaxSide = option(7, 0);
     final targetFormat = option(8, 1);
+    final resizeMode = option(9, 0);
+    final resizeValue = option(10, 0);
+    final resizeValue2 = option(11, 0);
+    final resizeValue3 = option(12, 0);
+    final resizeFilter = option(13, 0);
+    final resizeColorSpace = option(14, 0);
     if (maxInput <= 0) {
       throw ArgumentError.value(maxInput, 'maxInputBytes');
     }
@@ -59,6 +70,27 @@ Future<void> runImageWorker(List<String> args) async {
     }
     if (!kImageWorkerTargets.contains(targetFormat)) {
       throw ArgumentError.value(targetFormat, 'image worker targetFormat');
+    }
+    if (resizeMode < imgcResizeNone || resizeMode > imgcResizePaper) {
+      throw ArgumentError.value(resizeMode, 'image worker resizeMode');
+    }
+    if (resizeValue < 0) {
+      throw ArgumentError.value(resizeValue, 'image worker resizeValue');
+    }
+    if (resizeValue2 < 0) {
+      throw ArgumentError.value(resizeValue2, 'image worker resizeValue2');
+    }
+    if (resizeValue3 < 0) {
+      throw ArgumentError.value(resizeValue3, 'image worker resizeValue3');
+    }
+    if (resizeFilter < imgcResizeFilterAuto ||
+        resizeFilter > imgcResizeFilterLanczos3) {
+      throw ArgumentError.value(resizeFilter, 'image worker resizeFilter');
+    }
+    if (resizeColorSpace < imgcResizeColorSrgb ||
+        resizeColorSpace > imgcResizeColorLinear) {
+      throw ArgumentError.value(
+          resizeColorSpace, 'image worker resizeColorSpace');
     }
 
     final input = File('$workDir/in/source-$token.bin');
@@ -83,14 +115,50 @@ Future<void> runImageWorker(List<String> args) async {
       throw StateError('image dimensions exceed the budget before decoding');
     }
 
-    final out = client.convert(bytes,
-        ImageConvertRequest(
-            targetFormat: targetFormat,
-            quality: quality,
-            maxSide: convertMaxSide));
-    final answerInfo = client.probe(out);
-    final width = answerInfo.width;
-    final height = answerInfo.height;
+    Uint8List out;
+    int width;
+    int height;
+    if (resizeMode != imgcResizeNone) {
+      /* Lot 520: the resize road of the conversion tool: decode,
+         resize, encode, one confined process, the native core
+         owns every pixel walk and the UI never sees a raw pixel. */
+      final decoded = client.decodeRgb(bytes);
+      if (decoded.width > maxEdge ||
+          decoded.height > maxEdge ||
+          decoded.width * decoded.height > maxPixels) {
+        throw StateError('decoded image exceeds the pixel budget');
+      }
+      final resized = client.resizeRgb(
+          decoded,
+          ImageResizeRequest(
+              mode: resizeMode,
+              value: resizeValue,
+              value2: resizeValue2,
+              value3: resizeValue3,
+              filter: resizeFilter,
+              colorSpace: resizeColorSpace));
+      if (resized.width > maxEdge ||
+          resized.height > maxEdge ||
+          resized.width * resized.height > maxPixels) {
+        throw StateError('resized image exceeds the pixel budget');
+      }
+      out = client.encodeRgb(
+          resized.rgb,
+          resized.width,
+          resized.height,
+          ImageConvertRequest(targetFormat: targetFormat, quality: quality));
+      width = resized.width;
+      height = resized.height;
+    } else {
+      out = client.convert(bytes,
+          ImageConvertRequest(
+              targetFormat: targetFormat,
+              quality: quality,
+              maxSide: convertMaxSide));
+      final answerInfo = client.probe(out);
+      width = answerInfo.width;
+      height = answerInfo.height;
+    }
     if (width <= 0 ||
         height <= 0 ||
         width > maxEdge ||
