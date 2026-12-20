@@ -107,8 +107,10 @@ void main() {
     for (final pin in <String>[
       'lot-512-image-convert-core',
       'imgc_check.dll',
-      // lot 518: imgc_encode_rgb joins the exported names
+      // lot 518: imgc_encode_rgb joins the exported names, lot 519
+      // answers the resize twins
       'imgc_probe imgc_decode_rgb imgc_convert imgc_encode_rgb '
+      'imgc_resize_plan imgc_resize_rgb '
       'imgc_last_error',
       'native/image_convert/image_convert_smoke.cpp',
     ]) {

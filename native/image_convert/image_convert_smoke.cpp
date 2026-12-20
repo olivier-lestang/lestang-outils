@@ -18,6 +18,11 @@
    roundtrip answers the exact pixels through the registry, the
    JPEG answers its signature and dims, and the refusals mirror
    the ones imgc_convert answers.
+   Lot 519: the resize answers its smoke: the pure plan pins every
+   mode ( the percent, one side, the fit box, the paper with its
+   automatic orientation ), the box halves answer exact averages,
+   the lanczos identity answers the pixels back and the honest
+   refusals mirror the contracts of the exports.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -922,6 +927,219 @@ static void testEncodeRgb() {
                              &scratchLen) == IMGC_ERR_BAD_ARGS);
 }
 
+/* Lot 519: the resize smoke. The plan is pure math, the pixels answer
+   synthetic fixtures: the box halves carry exact averages, the
+   lanczos identity answers the pixels back, the enlargements keep a
+   uniform image uniform and the refusals mirror the exports. */
+static void testResizePlan() {
+  int w = 0;
+  int h = 0;
+  ImgcResizeParams p = ImgcResizeParams();
+  p.mode = IMGC_RESIZE_PERCENT;
+  p.value = 50;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 2000 && h == 1500);
+  p.value = 100;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 4000 && h == 3000);
+  /* the enlargement answers an honest ask */
+  p.value = 200;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 8000 && h == 6000);
+  /* one side decides, the other keeps the ratio */
+  p.mode = IMGC_RESIZE_TARGET_WIDTH;
+  p.value = 1234;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 1234 && h == 926);
+  p.mode = IMGC_RESIZE_TARGET_HEIGHT;
+  p.value = 600;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 800 && h == 600);
+  /* the fit box answers the smaller scale */
+  p.mode = IMGC_RESIZE_FIT_BOX;
+  p.value = 1000;
+  p.value2 = 2000;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 1000 && h == 750);
+  p.value = 8000;
+  p.value2 = 8000;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 8000 && h == 6000);
+  /* the long side reads the larger side of the source */
+  p.mode = IMGC_RESIZE_LONG_SIDE;
+  p.value = 1200;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 1200 && h == 900);
+  /* the paper answers its points and dpi, a landscape scan lands on
+     the landscape paper */
+  p.mode = IMGC_RESIZE_PAPER;
+  p.value = 600;
+  p.value2 = 800;
+  p.value3 = 72;
+  IMGC_CHECK(imgc_resize_plan(3000, 4000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 600 && h == 800);
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 800 && h == 600);
+  /* no mode answers the native size */
+  p.mode = IMGC_RESIZE_NONE;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) == IMGC_OK);
+  IMGC_CHECK(w == 4000 && h == 3000);
+  /* the honest refusals */
+  p.mode = IMGC_RESIZE_PERCENT;
+  p.value = 0;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  p.value = 1001;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  p.mode = IMGC_RESIZE_FIT_BOX;
+  p.value = 100;
+  p.value2 = 0;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  p.mode = IMGC_RESIZE_PAPER;
+  p.value = 595;
+  p.value2 = 842;
+  p.value3 = 0;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  p.mode = 99;
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, &p, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  IMGC_CHECK(imgc_resize_plan(4000, 3000, nullptr, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  IMGC_CHECK(imgc_resize_plan(0, 3000, &p, &w, &h) == IMGC_ERR_BAD_ARGS);
+}
+
+static void testResizeRgb() {
+  /* a hand-built 4x4 with known bytes: the box halves answer exact */
+  std::vector<unsigned char> four(4 * 4 * 3);
+  for (int y = 0; y < 4; ++y) {
+    for (int x = 0; x < 4; ++x) {
+      unsigned char* q = &four[((size_t)y * 4 + (size_t)x) * 3u];
+      q[0] = (unsigned char)(x * 40);
+      q[1] = (unsigned char)(y * 60);
+      q[2] = (unsigned char)(x + y);
+    }
+  }
+  ImgcResizeParams p = ImgcResizeParams();
+  p.mode = IMGC_RESIZE_PERCENT;
+  p.value = 50;  /* the automatic box answers the frank reduction */
+  int outLen = 0;
+  int w = 0;
+  int h = 0;
+  const int need = imgc_resize_rgb(four.data(), 4, 4, 12, &p, nullptr,
+                                  0, &outLen, &w, &h);
+  IMGC_CHECK(need == 2 * 2 * 3);  /* the capacity probe */
+  IMGC_CHECK(w == 2 && h == 2);
+  std::vector<unsigned char> half = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_resize_rgb(four.data(), 4, 4, 12, &p, half.data(),
+                             (int)half.size(), &outLen, &w, &h) ==
+             IMGC_OK);
+  IMGC_CHECK(outLen == need && w == 2 && h == 2);
+  /* the exact averages of the 2x2 blocks the box walks */
+  const unsigned char expected[12] = {20, 30, 1, 100, 30, 3,
+                                      20, 150, 3, 100, 150, 5};
+  for (int i = 0; i < 12; ++i) {
+    IMGC_CHECK(half[(size_t)i] == expected[(size_t)i]);
+  }
+  /* the identity answers the pixels back through lanczos */
+  const std::vector<unsigned char> pixels = gradient(48, 32);
+  p.value = 100;
+  const int ineed = imgc_resize_rgb(pixels.data(), 48, 32, 48 * 3, &p,
+                                   nullptr, 0, &outLen, &w, &h);
+  IMGC_CHECK(ineed == 48 * 32 * 3);
+  IMGC_CHECK(w == 48 && h == 32);
+  std::vector<unsigned char> same = allocBuf(ineed, __LINE__);
+  IMGC_CHECK(imgc_resize_rgb(pixels.data(), 48, 32, 48 * 3, &p,
+                             same.data(), (int)same.size(), &outLen,
+                             &w, &h) == IMGC_OK);
+  IMGC_CHECK(pixelDeltaMax(same, pixels) == 0);
+  /* an enlargement keeps a uniform image uniform */
+  std::vector<unsigned char> uni(8 * 6 * 3, 137);
+  p.value = 200;
+  const int uneed = imgc_resize_rgb(uni.data(), 8, 6, 24, &p, nullptr,
+                                   0, &outLen, &w, &h);
+  IMGC_CHECK(uneed == 16 * 12 * 3);
+  IMGC_CHECK(w == 16 && h == 12);
+  std::vector<unsigned char> big = allocBuf(uneed, __LINE__);
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 24, &p, big.data(),
+                             (int)big.size(), &outLen, &w, &h) ==
+             IMGC_OK);
+  bool uniform = true;
+  for (int i = 0; i < (int)big.size(); ++i) {
+    if (big[(size_t)i] != 137) uniform = false;
+  }
+  IMGC_CHECK(uniform);
+  /* the linear road keeps a uniform image uniform too */
+  p.value = 50;
+  p.colorSpace = IMGC_RESIZE_COLOR_LINEAR;
+  const int lneed = imgc_resize_rgb(uni.data(), 8, 6, 24, &p, nullptr,
+                                   0, &outLen, &w, &h);
+  IMGC_CHECK(lneed == 4 * 3 * 3);
+  std::vector<unsigned char> lin = allocBuf(lneed, __LINE__);
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 24, &p, lin.data(),
+                             (int)lin.size(), &outLen, &w, &h) ==
+             IMGC_OK);
+  bool linUniform = true;
+  for (int i = 0; i < (int)lin.size(); ++i) {
+    const int d = (int)lin[(size_t)i] - 137;
+    if (d < -1 || d > 1) linUniform = false;
+  }
+  IMGC_CHECK(linUniform);
+  p.colorSpace = IMGC_RESIZE_COLOR_SRGB;
+  /* a short buffer answers SHORT_BUFFER, never a write */
+  std::vector<unsigned char> small(6, 0xAA);
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 24, &p, small.data(),
+                             (int)small.size(), &outLen, &w, &h) ==
+             IMGC_ERR_SHORT_BUFFER);
+  IMGC_CHECK(outLen == 4 * 3 * 3);
+  /* the honest refusals */
+  unsigned char tiny[16];
+  IMGC_CHECK(imgc_resize_rgb(nullptr, 8, 6, 24, &p, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 25, &p, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  p.filter = 7;
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 24, &p, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  p.filter = IMGC_RESIZE_FILTER_LANCZOS3;
+  p.colorSpace = 9;
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 24, &p, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  p.colorSpace = IMGC_RESIZE_COLOR_SRGB;
+  p.mode = IMGC_RESIZE_PERCENT;
+  p.value = 0;
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 24, &p, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  /* the bomb guards refuse the target and the input BEFORE any read */
+  p.mode = IMGC_RESIZE_TARGET_WIDTH;
+  p.value = 40000;
+  IMGC_CHECK(imgc_resize_rgb(pixels.data(), 48, 32, 48 * 3, &p, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BOMB);
+  IMGC_CHECK(imgc_resize_rgb(tiny, 40000, 40000, 120000, &p, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BOMB);
+  /* the intermediate of the pass answers the same ceiling */
+  p.value = 30000;
+  IMGC_CHECK(imgc_resize_rgb(tiny, 30000, 2240, 90000, &p, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BOMB);
+  /* null params and null outs answer BAD_ARGS */
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 24, nullptr, tiny,
+                             (int)sizeof(tiny), &outLen, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+  IMGC_CHECK(imgc_resize_rgb(uni.data(), 8, 6, 24, &p, tiny,
+                             (int)sizeof(tiny), nullptr, &w, &h) ==
+             IMGC_ERR_BAD_ARGS);
+}
+
 /* The test names answer on stderr: it never buffers, so a crash of a
    future lot reports the test it died in instead of a mute
    terminate. */
@@ -943,6 +1161,8 @@ int main() {
   run("testIccFlags", testIccFlags);
   run("testStbMisc", testStbMisc);
   run("testEncodeRgb", testEncodeRgb);
+  run("testResizePlan", testResizePlan);
+  run("testResizeRgb", testResizeRgb);
   if (g_fails == 0) {
     std::printf("imgc smoke: OK\n");
     return 0;

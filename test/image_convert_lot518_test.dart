@@ -64,7 +64,9 @@ void main() {
     expect(ci, contains('lot-518-realign-image-core'));
     expect(
         ci,
+        // lot 519: the resize twins join the exported names
         contains('imgc_probe imgc_decode_rgb imgc_convert imgc_encode_rgb '
+            'imgc_resize_plan imgc_resize_rgb '
             'imgc_last_error'));
   });
 }

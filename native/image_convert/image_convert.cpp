@@ -12,6 +12,9 @@
    Lot 518: imgc_encode_rgb answers the realignment: the
    deskewed pixels of the confined worker ride the same encoder
    table, the same guards and the same honest refusals.
+   Lot 519: imgc_resize_plan and imgc_resize_rgb answer the
+   resize: the plan is pure math, the resample runs the bomb
+   guards on the input and the target before any allocation.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -434,6 +437,133 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
     return IMGC_ERR_INTERNAL;
   } catch (...) {
     setError("imgc_encode_rgb: an unexpected exception crossed the export");
+    return IMGC_ERR_INTERNAL;
+  }
+}
+
+/* Lot 519: the pure target plan of the resize tool. No pixel walks:
+   the caller asks the dimensions before it decodes, the tool answers
+   its preview with the same math the resize runs. */
+IMGC_EXPORT int imgc_resize_plan(int srcWidth, int srcHeight,
+                                 const ImgcResizeParams* params,
+                                 int* outWidth, int* outHeight) {
+  try {
+    setError("");
+    if (!params || !outWidth || !outHeight || srcWidth <= 0 ||
+        srcHeight <= 0) {
+      setError("imgc_resize_plan: a null argument, or a non-positive "
+               "side");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    long long tw = 0;
+    long long th = 0;
+    const int prc =
+        imgc::resizeTarget(srcWidth, srcHeight, *params, &tw, &th);
+    if (prc != IMGC_OK) {
+      setError("imgc_resize_plan: the params answer no honest resize "
+               "( a percent 1..1000, a positive side, box or paper )");
+      return prc;
+    }
+    *outWidth = (int)tw;
+    *outHeight = (int)th;
+    return IMGC_OK;
+  } catch (const std::exception& e) {
+    setError(e.what());
+    return IMGC_ERR_INTERNAL;
+  } catch (...) {
+    setError("imgc_resize_plan: an unexpected exception crossed the "
+             "export");
+    return IMGC_ERR_INTERNAL;
+  }
+}
+
+/* The bytes of the intermediate of the horizontal pass stay under
+   the same ceiling as the pixels of the answer: 768 MiB, the RGB
+   budget of the area guard. */
+static const long long kImgcMaxResizeIntermediateBytes = 805306368;
+
+/* Lot 519: the resize of packed RGB, the pixel road of the tool. The
+   worker chains decodeRgb, resize_rgb and encodeRgb in process: one
+   decoder, one resampler, one encoder. */
+IMGC_EXPORT int imgc_resize_rgb(const unsigned char* rgb, int width,
+                                int height, int stride,
+                                const ImgcResizeParams* params,
+                                unsigned char* dst, int dstCap,
+                                int* outLen, int* outWidth,
+                                int* outHeight) {
+  try {
+    setError("");
+    if (!rgb || !params || !outLen || !outWidth || !outHeight ||
+        width <= 0 || height <= 0) {
+      setError("imgc_resize_rgb: a null argument, or a non-positive "
+               "side");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    *outLen = 0;
+    if (params->filter < IMGC_RESIZE_FILTER_AUTO ||
+        params->filter > IMGC_RESIZE_FILTER_LANCZOS3 ||
+        params->colorSpace < IMGC_RESIZE_COLOR_SRGB ||
+        params->colorSpace > IMGC_RESIZE_COLOR_LINEAR) {
+      setError("imgc_resize_rgb: the filter and the colour space "
+               "answer their pinned ordinals");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (stride != width * 3) {
+      setError("imgc_resize_rgb: the stride answers the packed row, "
+               "width * 3");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (!imgc::guardsPass(width, height)) {
+      setError("imgc_resize_rgb: the bomb guards refuse the input "
+               "BEFORE any allocation ( see imgc_guards.h )");
+      return IMGC_ERR_BOMB;
+    }
+    long long tw = 0;
+    long long th = 0;
+    const int prc = imgc::resizeTarget(width, height, *params, &tw, &th);
+    if (prc != IMGC_OK) {
+      setError("imgc_resize_rgb: the params answer no honest resize "
+               "( a percent 1..1000, a positive side, box or paper )");
+      return prc;
+    }
+    if (!imgc::guardsPass(tw, th)) {
+      setError("imgc_resize_rgb: the bomb guards refuse the target "
+               "BEFORE any allocation ( see imgc_guards.h )");
+      return IMGC_ERR_BOMB;
+    }
+    const long long intermediate =
+        tw * (long long)height * 3 * 4;  /* the float triples */
+    if (intermediate > kImgcMaxResizeIntermediateBytes) {
+      setError("imgc_resize_rgb: the intermediate of the horizontal "
+               "pass stays under the same ceiling as the answer");
+      return IMGC_ERR_BOMB;
+    }
+    if ((!dst && dstCap != 0) || dstCap < 0) {
+      setError("imgc_resize_rgb: dst answers null only with a capacity "
+               "of 0, the capacity probe of the resize");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    const long long need = tw * th * 3;
+    *outLen = (int)need;
+    *outWidth = (int)tw;
+    *outHeight = (int)th;
+    if (!dst && dstCap == 0) {
+      return (int)need;  /* the capacity probe */
+    }
+    if (need > (long long)dstCap) {
+      setError("imgc_resize_rgb: the output buffer is short, outLen "
+               "answers the size the resize needs");
+      return IMGC_ERR_SHORT_BUFFER;
+    }
+    imgc::resampleRgb(rgb, width, height, (int)tw, (int)th,
+                      params->filter, params->colorSpace, dst);
+    return IMGC_OK;
+  } catch (const std::exception& e) {
+    setError(e.what());
+    return IMGC_ERR_INTERNAL;
+  } catch (...) {
+    setError("imgc_resize_rgb: an unexpected exception crossed the "
+             "export");
     return IMGC_ERR_INTERNAL;
   }
 }
