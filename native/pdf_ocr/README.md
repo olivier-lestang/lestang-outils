@@ -1,0 +1,46 @@
+# native/pdf_ocr ( the OCR core, the lots 402 to 523 )
+
+The C++ twin of the OCR pipeline: the detection prep, the band
+splitter, the recognition prep, the argmax and the CTC decode,
+then the deskew with its cache. The core never links
+onnxruntime: the inference rides the two callbacks the host
+passes, so the audit reads the whole pixel work line by line.
+
+## Layout
+
+    native/pdf_ocr/
+      pdf_ocr_native.h / .cpp        the legacy core ( det, rec, CTC )
+      pdf_ocr_ex.cpp                 the capacity-checked wrappers ( lot 497 )
+      pdf_ocr_checked.h              the checked arithmetic
+      pdf_ocr_deskew.cpp / .h        the angle estimate, the six-zone consensus ( lot 502 )
+      pdf_ocr_deskew_cache.cpp       the single-resampling RGB cache, lanczos3 ( lot 523 )
+      pdf_ocr_deskew_ex.cpp          the checked deskew exports
+      pdf_ocr_smoke.cpp              the deterministic smoke, synthetic fakes
+      pdf_ocr_deskew_smoke.cpp       the deskew smoke
+
+## The deskew
+
+The lower edge answers the angle, the six zones vote their
+consensus ( lot 502 ), the pixels ride ONE lanczos3 resampling
+( lot 523, the LUT of six taps, the window of the sinc ): the
+bilinear of the detector stays pinned to the reference cv2
+INTER_LINEAR ( the angle must not move ), only the resampling of
+the cache gained the sharper window.
+
+```mermaid
+flowchart TD
+    A["the RGB lines of the scan"] --> B["the lower edge, the six zones vote"]
+    B --> C{"|angle| <= maxAngleDeg ?"}
+    C -- "no" --> Z["the honest refusal, no byte is built"]
+    C -- "yes" --> D["deskewExpandedDimensions: the sides of the rotation"]
+    D --> E["the lanczos3 cache: one pass, six taps, the LUT"]
+    E --> F["the deskewed RGB, the words ride the boxes transform"]
+```
+
+The exports walk `PDFO_EXPORT` and the `_ex` wrappers carry the
+checked lengths ( lot 497 ): an untrusted length never reaches an
+allocation. The CI compiles and runs the smoke with g++ and with
+MSVC `cl /W4`, and proves the export table with dumpbin on every
+push.
+
+SPDX-License-Identifier: MIT

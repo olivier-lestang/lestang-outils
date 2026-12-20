@@ -26,6 +26,11 @@ add_executable(${BINARY_NAME}
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_cache.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_ex.cpp"
+  # lot 524: the native save policy ( the rules of the saves with a
+  # security incidence live in C++, the rule of Olivier ), linked
+  # into the runner and resolved by Dart on
+  # DynamicLibrary.process()
+  "${CMAKE_SOURCE_DIR}/../native/pdf_policy/pdf_policy.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

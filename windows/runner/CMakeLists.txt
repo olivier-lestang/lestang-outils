@@ -44,6 +44,11 @@ add_executable(${BINARY_NAME} WIN32
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_plan.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_resample.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_stb.cpp"
+  # lot 524: the native save policy ( the rules of the saves with a
+  # security incidence live in C++, the rule of Olivier ), linked
+  # into the runner and resolved by Dart on
+  # DynamicLibrary.process()
+  "${CMAKE_SOURCE_DIR}/../native/pdf_policy/pdf_policy.cpp"
   # lot 281: the jump list of the taskbar, the Windows door of
   # the lestang/taskbar channel
   "taskbar_jump.cpp"
