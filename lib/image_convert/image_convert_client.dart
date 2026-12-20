@@ -580,11 +580,6 @@ class ImageConvertClient {
     }
   }
 
-  /// Lot 518: encodes packed RGB, the output road of the realignment.
-  /// the realignment output: the deskewed pixels ride the one encoder
-  /// of the app. The capacity probe answers first, then one guarded
-  /// allocation, then the encode. maxSide never walks: the raw encode
-  /// keeps the native size, the ceiling of a plan rides imgc_convert.
   /// Lot 530: the pure capacity plan of the raw encode. The
   /// conservative output bound answers before the allocation, the
   /// encode runs once.
@@ -617,6 +612,11 @@ class ImageConvertClient {
     }
   }
 
+  /// Lot 518: encodes packed RGB, the output road of the realignment.
+  /// the realignment output: the deskewed pixels ride the one encoder
+  /// of the app. The capacity probe answers first, then one guarded
+  /// allocation, then the encode. maxSide never walks: the raw encode
+  /// keeps the native size, the ceiling of a plan rides imgc_convert.
   Uint8List encodeRgb(Uint8List rgb, int width, int height,
       ImageConvertRequest request) {
     final plan = encodePlan(rgb, width, height, request);
