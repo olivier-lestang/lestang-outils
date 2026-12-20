@@ -1,10 +1,17 @@
 /* Decoder entry point of the confined image worker.
-   No image bytes are decoded by the UI process. SPDX-License-Identifier: MIT. */
+   No image bytes are decoded by the UI process. Lot 514: the decode
+   walks the native image conversion core through its Dart facade,
+   the EXIF orientation bakes into the pixels, the re-encode drops
+   everything the decoder ignored ( the bytes after the EOI, the
+   EXIF, the GPS ) and the package:image decode of the worker is
+   gone. The protocol, the argv and the answers never changed.
+   SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:image/image.dart' as img;
-import 'package:lestang_outils/core/image_edge.dart' show imageDimensionsOf;
+import 'package:lestang_outils/image_convert/image_convert_client.dart'
+    show ImageConvertClient, ImageConvertRequest, imgcFmtJpeg,
+        imgcProbeFlagDimensionsPending, imgcProbeFlagOversize;
 
 import 'image_worker_protocol.dart';
 
@@ -46,23 +53,30 @@ Future<void> runImageWorker(List<String> args) async {
       throw StateError('image input exceeds maxInputBytes');
     }
     final bytes = await input.readAsBytes();
-    final dimensions = imageDimensionsOf(bytes);
-    if (dimensions == null) {
+
+    /* The native core answers the probe and the decode, the guards
+       refuse a bomb BEFORE any allocation. */
+    final client = ImageConvertClient.open();
+    final info = client.probe(bytes);
+    if ((info.flags & imgcProbeFlagDimensionsPending) != 0 ||
+        info.width <= 0 ||
+        info.height <= 0) {
       throw StateError('unsupported or corrupt image header');
     }
-    if (dimensions.width > maxEdge ||
-        dimensions.height > maxEdge ||
-        dimensions.pixels > maxPixels) {
+    if ((info.flags & imgcProbeFlagOversize) != 0 ||
+        info.width > maxEdge ||
+        info.height > maxEdge ||
+        info.width * info.height > maxPixels) {
       throw StateError('image dimensions exceed the budget before decoding');
     }
 
-    final decoded = img.decodeImage(bytes);
-    if (decoded == null) {
-      throw StateError('unsupported or corrupt image');
-    }
-    final oriented = img.bakeOrientation(decoded);
-    final width = oriented.width;
-    final height = oriented.height;
+    final jpeg = client.convert(
+        bytes,
+        ImageConvertRequest(
+            targetFormat: imgcFmtJpeg, quality: quality));
+    final answerInfo = client.probe(jpeg);
+    final width = answerInfo.width;
+    final height = answerInfo.height;
     if (width <= 0 ||
         height <= 0 ||
         width > maxEdge ||
@@ -70,10 +84,6 @@ Future<void> runImageWorker(List<String> args) async {
         width * height > maxPixels) {
       throw StateError('decoded image exceeds the pixel budget');
     }
-    final rgb = oriented.numChannels == 3
-        ? oriented
-        : oriented.convert(numChannels: 3);
-    final jpeg = img.encodeJpg(rgb, quality: quality);
     if (jpeg.isEmpty || jpeg.length > maxInput) {
       throw StateError('encoded JPEG exceeds the output byte budget');
     }

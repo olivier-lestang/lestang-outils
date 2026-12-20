@@ -30,6 +30,20 @@ add_executable(${BINARY_NAME} WIN32
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_cache.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_ex.cpp"
+  # lot 514: the image conversion core ( the probe, the guards, the
+  # plan, the EXIF orientation bake, the box resample and the
+  # vendored stb codecs ), linked into the runner so the confined
+  # image worker resolves imgc_* on DynamicLibrary.process()
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/image_convert.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec_stb.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_detect.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_jpeg_scan.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_meta.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_orient.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_plan.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_resample.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_stb.cpp"
   # lot 281: the jump list of the taskbar, the Windows door of
   # the lestang/taskbar channel
   "taskbar_jump.cpp"
@@ -76,3 +90,4 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
