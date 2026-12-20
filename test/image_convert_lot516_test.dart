@@ -56,7 +56,7 @@ void main() {
       "'image worker targetFormat'",
       'imageWorkerExtOf(targetFormat)',
       "'trailing': info.trailingBytes,",
-      "'file': 'img-$token.$ext',",
+      r"'file': 'img-$token.$ext',",
     ]) {
       expect(worker, contains(pin));
     }
