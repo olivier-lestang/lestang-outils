@@ -1,4 +1,4 @@
-/* Lot 526: the vendored libwebp WebP codec. The entries follow the
+/* Lot 527: the vendored libwebp WebP codec. The entries follow the
    exact contract of the stb ones of the lot 513: the decode answers
    the packed RGB and the dims, the SHORT_BUFFER probe answers them
    too, the encode answers the size through outLen and never writes

@@ -65,7 +65,7 @@ add_executable(${BINARY_NAME} WIN32
   "runner.exe.manifest"
 )
 
-# lot 526: the vendored libwebp answers the WebP encode and decode of
+# lot 527: the vendored libwebp answers the WebP encode and decode of
 # the image core. The third party C sources compile in their own
 # static library: the /W4 /WX of apply_standard_settings never ride
 # the vendor, and the GLOB keeps the tree the CI copies untouched
@@ -105,7 +105,7 @@ target_link_libraries(${BINARY_NAME} PRIVATE "userenv.lib" "onecoreuap.lib")
 # lot 212: the identity of the standalone editor window, its
 # property store and its relaunch ride the propsys of the shell
 target_link_libraries(${BINARY_NAME} PRIVATE "propsys.lib")
-# lot 526: the vendored libwebp answers the WebP route of the image
+# lot 527: the vendored libwebp answers the WebP route of the image
 # conversion core ( the treatment of the files of the tool stays in
 # C++ and C, the rule of Olivier )
 target_link_libraries(${BINARY_NAME} PRIVATE imgc_webp_vendor)

@@ -1,4 +1,4 @@
-/* Lot 526: the vendored libwebp WebP codec table. The WebP line of
+/* Lot 527: the vendored libwebp WebP codec table. The WebP line of
    the cahier des charges closes here: the vendored libwebp ( v1.6.0,
    BSD, the COPYING rides its root ) answers the decode and the encode
    of the format, behind the registered codecs and before the built-in

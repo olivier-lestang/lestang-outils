@@ -11,7 +11,7 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291, 311-526
+    # the working branches of the lots 287-291, 311-527
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -26,7 +26,8 @@ on:
         lot-523-realign-sharp-lean,
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
-        lot-526-case-blind-test]
+        lot-526-case-blind-test,
+        lot-527-webp-codec]
   pull_request:
     branches: [main]
 
@@ -299,7 +300,7 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             ./pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
-          # lot 526: the vendored libwebp answers WebP. The third party
+          # lot 527: the vendored libwebp answers WebP. The third party
           # sources compile as C with gcc: no -Wall of ours rides the
           # vendor, and no WEBP_HAVE_* or WEBP_USE_* define rides the
           # build, so every SSE2/SSE41/AVX2/NEON file of the vendor
@@ -607,7 +608,7 @@ jobs:
               -c native/image_convert/internal/imgc_stb.cpp \
               -o imgc_stb_win.o >> native.txt 2>&1 && rc=0 || rc=$?
           fi
-          # lot 526: the WebP codec unit answers both Windows word
+          # lot 527: the WebP codec unit answers both Windows word
           # sizes too. The -c compile reads only the headers of the
           # vendor, the objects of the library never link here.
           if [ "$rc" -eq 0 ]; then
@@ -687,7 +688,7 @@ jobs:
           # lot 512: the image core answers its export table the same
           # way: the sandboxed worker of a later lot reads the seven
           # names through DynamicLibrary.process().
-          # lot 526: the vendored libwebp rides the DLL of the image
+          # lot 527: the vendored libwebp rides the DLL of the image
           # core too, compiled as C by the mingw gcc of the runner.
           if [ "$rc" -eq 0 ]; then
             mkdir -p webp_win_obj
@@ -755,7 +756,7 @@ jobs:
           # lot 512: the segment walk and the dimension reads of the
           # image core walk offsets a hostile file derives: the probe
           # smoke runs under the sanitizers too.
-          # lot 526: the vendored libwebp walks under the sanitizers
+          # lot 527: the vendored libwebp walks under the sanitizers
           # too, compiled as C with the same flags as the core.
           if [ "$rc" -eq 0 ]; then
             mkdir -p webp_san_obj
@@ -994,12 +995,12 @@ jobs:
       # lot 512: the image conversion core, cl /W4 /WX: the warnings the
       # Linux compilers never show redden the job here first. The smoke
       # runs, then the core answers its export table through dumpbin.
-      # lot 526: the vendored libwebp compiles as C, without /W4: the
+      # lot 527: the vendored libwebp compiles as C, without /W4: the
       # third party sources never answer the warning policy of the core.
       - name: Compile and run the image core with MSVC
         shell: cmd
         run: |
-          echo ===== the vendored libwebp of the lot 526, cl without /W4 >> native-msvc.txt
+          echo ===== the vendored libwebp of the lot 527, cl without /W4 >> native-msvc.txt
           if not exist webpobj mkdir webpobj
           setlocal enabledelayedexpansion
           for /f "delims=" %%F in ('dir /s /b native\image_convert\vendor\libwebp\*.c') do (

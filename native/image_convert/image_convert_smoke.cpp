@@ -23,7 +23,7 @@
    automatic orientation ), the box halves answer exact averages,
    the lanczos identity answers the pixels back and the honest
    refusals mirror the contracts of the exports.
-   Lot 526: the vendored libwebp answers WebP: the lossless roundtrip
+   Lot 527: the vendored libwebp answers WebP: the lossless roundtrip
    answers the exact pixels through the registry, the lossy encode
    answers the RIFF/VP8 signature, the convert rides the WebP route of
    the pipeline and a header without a payload keeps the honest
@@ -687,7 +687,7 @@ static void testConvertSanitises() {
   IMGC_CHECK(cr.format == IMGC_FMT_JPEG);
   IMGC_CHECK(cr.trailingBytes == 0);
 
-  /* Lot 526: the vendored libwebp answers the WebP route of the
+  /* Lot 527: the vendored libwebp answers the WebP route of the
      convert, the probe of the answer reads the dims back */
   params.targetFormat = IMGC_FMT_WEBP;
   outLen = 0;
@@ -852,7 +852,7 @@ static void testStbMisc() {
 /* Lot 518: the encode of packed RGB, the output road of the
    realignment. The refusals mirror the convert road, the capacity
    probe answers before any allocation of the caller. */
-/* Lot 526: the vendored libwebp answers its own smoke. The lossless
+/* Lot 527: the vendored libwebp answers its own smoke. The lossless
    roundtrip through the internal wrapper answers the exact pixels
    byte for byte, the lossy encode of imgc_encode_rgb answers the
    RIFF/VP8 signature, the dims and close pixels, a short buffer
@@ -995,7 +995,7 @@ static void testEncodeRgb() {
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
                              scratch, (int)sizeof(scratch),
                              &scratchLen) == IMGC_ERR_BAD_ARGS);
-  /* lot 526: WebP answers the vendored libwebp now, AVIF keeps the
+  /* lot 527: WebP answers the vendored libwebp now, AVIF keeps the
      honest NO_CODEC of the later lot */
   params.targetFormat = IMGC_FMT_AVIF;
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,

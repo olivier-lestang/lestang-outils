@@ -15,7 +15,7 @@
    Lot 519: imgc_resize_plan and imgc_resize_rgb answer the
    resize: the plan is pure math, the resample runs the bomb
    guards on the input and the target before any allocation.
-   Lot 526: the vendored libwebp answers WebP: the decode and the
+   Lot 527: the vendored libwebp answers WebP: the decode and the
    encode of the format ride the codec registry through the vendor
    table, the AVIF and JPEG XL libraries keep their honest refusals.
    SPDX-License-Identifier: MIT. */
