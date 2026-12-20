@@ -7,6 +7,9 @@
    gone. The protocol and the answers never changed. Lot 515: the
    argv carries one more entry, the import ceiling of the pure
    plan, the core shrinks the image to it and never upscales.
+   Lot 516: one more entry again, the target format of the
+   conversion tool, and the answer reports the trailing weight
+   of the input.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -42,6 +45,7 @@ Future<void> runImageWorker(List<String> args) async {
     final maxPixels = option(5, 67108864);
     final quality = option(6, 85);
     final convertMaxSide = option(7, 0);
+    final targetFormat = option(8, 1);
     if (maxInput <= 0) {
       throw ArgumentError.value(maxInput, 'maxInputBytes');
     }
@@ -52,6 +56,9 @@ Future<void> runImageWorker(List<String> args) async {
     }
     if (convertMaxSide < 0) {
       throw ArgumentError.value(convertMaxSide, 'image worker convertMaxSide');
+    }
+    if (!kImageWorkerTargets.contains(targetFormat)) {
+      throw ArgumentError.value(targetFormat, 'image worker targetFormat');
     }
 
     final input = File('$workDir/in/source-$token.bin');
@@ -76,12 +83,12 @@ Future<void> runImageWorker(List<String> args) async {
       throw StateError('image dimensions exceed the budget before decoding');
     }
 
-    final jpeg = client.convert(bytes,
+    final out = client.convert(bytes,
         ImageConvertRequest(
-            targetFormat: imgcFmtJpeg,
+            targetFormat: targetFormat,
             quality: quality,
             maxSide: convertMaxSide));
-    final answerInfo = client.probe(jpeg);
+    final answerInfo = client.probe(out);
     final width = answerInfo.width;
     final height = answerInfo.height;
     if (width <= 0 ||
@@ -91,18 +98,20 @@ Future<void> runImageWorker(List<String> args) async {
         width * height > maxPixels) {
       throw StateError('decoded image exceeds the pixel budget');
     }
-    if (jpeg.isEmpty || jpeg.length > maxInput) {
-      throw StateError('encoded JPEG exceeds the output byte budget');
+    if (out.isEmpty || out.length > maxInput) {
+      throw StateError('the encoded image exceeds the output byte budget');
     }
-    final payload = File('${outDir.path}/img-$token.jpg');
-    await payload.writeAsBytes(jpeg, flush: true);
+    final ext = imageWorkerExtOf(targetFormat);
+    final payload = File('${outDir.path}/img-$token.$ext');
+    await payload.writeAsBytes(out, flush: true);
     await answer.writeAsString(
         jsonEncode({
           'token': token,
           'ok': true,
           'width': width,
           'height': height,
-          'file': 'img-$token.jpg',
+          'trailing': info.trailingBytes,
+          'file': 'img-$token.$ext',
         }),
         flush: true);
   } catch (e) {
