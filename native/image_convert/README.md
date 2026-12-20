@@ -1,4 +1,4 @@
-# The native image conversion core ( lots 512 and 513 )
+# The native image conversion core ( lots 512, 513 and 526 )
 
 This module is the shared image conversion core of Lestang Outils, the
 L1 foundation of the cahier des charges of the 19/12: one C core here,
@@ -23,11 +23,13 @@ libjxl and stb_image ) answer everything else.
         imgc_resample.{h,cpp}   the box filter of the plan
         imgc_codec.{h,cpp}      the extensible codec registry
         imgc_codec_stb.{h,cpp}  the built-in stb codec table
+        imgc_codec_webp.{h,cpp} the vendored libwebp WebP table ( lot 526 )
         imgc_stb.{h,cpp}        the vendored stb surface, the warnings stay the vendor's
         imgc_plan.{h,cpp}       the validated plan, reduction only
       vendor/
         stb_image.h             stb v2.34, public domain, untouched
         stb_image_write.h       stb_image_write v1.19, public domain
+        libwebp/                libwebp v1.6.0, BSD ( COPYING ), the WebP codec
 
 ## The ABI
 
@@ -60,9 +62,22 @@ IMGC_ERR_SHORT_BUFFER with the size through outLen.
 - The bomb guards ( 32768 px a side, 256 megapixels an area ) refuse
   an image BEFORE any allocation; the probe never refuses, it raises
   IMGC_PROBE_FLAG_OVERSIZE so the UI can answer why.
-- The formats without a library yet ( TIFF, WebP, AVIF, JPEG XL )
-  answer IMGC_ERR_NO_CODEC, the message names what lands next. A
-  codec that answers nothing never reaches the app.
+- The formats without a library yet ( TIFF, AVIF, JPEG XL ) answer
+  IMGC_ERR_NO_CODEC, the message names what lands next. A codec that
+  answers nothing never reaches the app. The vendored libwebp answers
+  WebP since the lot 526.
+
+## The WebP route of the lot 526
+
+The vendored libwebp ( v1.6.0, BSD, the COPYING rides its root )
+answers the WebP decode and the encode through the codec registry,
+behind the registered tables and before the built-in stb. The encode
+answers the quality knob of the ABI ( 1..100, the lossy engine ), the
+ICC profile never rides a WebP answer of this build. The vendor
+compiles as C, scalar ( no SIMD define ), in every job of the CI: gcc
+on Linux, the mingw gcc for the DLL of the export table, ASAN/UBSAN
+for the sanitizer walk and cl without /W4 on the MSVC job. The Dart
+suite pins the contracts in test/image_convert_lot526_test.dart.
 
 ## What the probe answers
 
@@ -85,5 +100,6 @@ leak detection, cross-compiles with mingw in both Windows word
 sizes, links as a DLL and answers its export table through objdump,
 and the MSVC job compiles it with /W4 /WX, runs it and reads the
 export table through dumpbin. The Dart suite pins the source
-contracts in test/image_convert_lot512_test.dart and
-test/image_convert_lot513_test.dart.
+contracts in test/image_convert_lot512_test.dart,
+test/image_convert_lot513_test.dart and
+test/image_convert_lot526_test.dart.

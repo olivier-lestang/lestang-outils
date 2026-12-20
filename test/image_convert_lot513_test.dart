@@ -77,7 +77,9 @@ void main() {
     expect(core, contains('no codec answers this format yet'));
     expect(core, contains('HEVC'));
     expect(core, contains('IMGC_ERR_BOMB'));
-    expect(core, contains('the WebP, AVIF and JPEG XL libraries follow'));
+    // lot 526: the vendored libwebp answers WebP, the AVIF and JPEG
+    // XL libraries keep the honest follow of the later lots
+    expect(core, contains('the vendored libwebp answers WebP'));
     expect(jpegScan, contains('jpegAppSegment'));
   });
 
