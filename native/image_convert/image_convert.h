@@ -15,6 +15,10 @@
    Lot 518: imgc_encode_rgb answers the realignment: the deskewed
    pixels of the confined worker ride the one encoder of the app,
    the entry the pure Dart encoder of the deskew road retired.
+   Lot 519: imgc_resize_plan and imgc_resize_rgb answer the resize
+   tool: the aspect ratio survives every mode, the enlargement is an
+   honest ask bounded by the bomb guards, the box and lanczos3
+   filters resample in sRGB or in linear light.
    SPDX-License-Identifier: MIT. */
 #ifndef IMAGE_CONVERT_H
 #define IMAGE_CONVERT_H
@@ -111,6 +115,38 @@ typedef struct ImgcConvertParams {
   int reserved[4];  /* zero today, the later lots may read a field */
 } ImgcConvertParams;
 
+/* Lot 519: the resize request of the tool. The plan keeps the
+   aspect ratio on every road: one value decides, the other side
+   follows. The enlargement is an honest ask here, the import
+   ceiling of imgc_convert stays reduction only, and the bomb
+   guards bound the target. */
+#define IMGC_RESIZE_NONE 0
+#define IMGC_RESIZE_PERCENT 1
+#define IMGC_RESIZE_TARGET_WIDTH 2
+#define IMGC_RESIZE_TARGET_HEIGHT 3
+#define IMGC_RESIZE_FIT_BOX 4
+#define IMGC_RESIZE_LONG_SIDE 5
+#define IMGC_RESIZE_PAPER 6
+#define IMGC_RESIZE_FILTER_AUTO 0
+#define IMGC_RESIZE_FILTER_BOX 1
+#define IMGC_RESIZE_FILTER_LANCZOS3 2
+#define IMGC_RESIZE_COLOR_SRGB 0
+#define IMGC_RESIZE_COLOR_LINEAR 1
+
+/* The params of the resize: value, value2 and value3 answer the
+   numbers of the mode ( the percent, a side in pixels, the fit
+   box, the paper points and its dpi ), the filter and the colour
+   space answer their pinned ordinals. */
+typedef struct ImgcResizeParams {
+  int mode;
+  int value;
+  int value2;
+  int value3;
+  int filter;
+  int colorSpace;
+  int reserved[2];
+} ImgcResizeParams;
+
 /* Probes the bytes: the format, the effective dimensions, the
    orientation, the trailing bytes after the EOI and the ICC
    presence. Returns IMGC_OK, or IMGC_ERR_BAD_ARGS, or
@@ -154,6 +190,29 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
                                 int height, int stride,
                                 const ImgcConvertParams* params,
                                 unsigned char* dst, int dstCap, int* outLen);
+
+/* Lot 519: the pure target plan of the resize, no pixel walks. The
+   tool asks its preview the same math the resize runs: the aspect
+   ratio survives every mode ( the percent, one side, the fit box,
+   the paper with its dpi and its automatic orientation ), the
+   enlargement answers an honest ask and the bomb guards of the
+   caller bound the answer. Returns IMGC_OK or IMGC_ERR_BAD_ARGS. */
+IMGC_EXPORT int imgc_resize_plan(int srcWidth, int srcHeight,
+                                 const ImgcResizeParams* params,
+                                 int* outWidth, int* outHeight);
+
+/* Lot 519: the resize of packed RGB. The plan runs first, then the
+   bomb guards refuse the input AND the target BEFORE any
+   allocation, and the intermediate of the horizontal pass answers
+   the same ceiling as the pixels of the answer. When dst is null
+   and dstCap is 0 the call answers the capacity the resize needs
+   instead, a positive count, and the target dims answer through
+   outWidth and outHeight. */
+IMGC_EXPORT int imgc_resize_rgb(const unsigned char* rgb, int width,
+                                int height, int stride,
+                                const ImgcResizeParams* params,
+                                unsigned char* dst, int dstCap,
+                                int* outLen, int* outWidth, int* outHeight);
 
 /* The message of the last error of THIS thread, "" after a success. */
 IMGC_EXPORT const char* imgc_last_error(void);
