@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Solo lectura",
   "pdf-sb-freed": "Edición disponible",
   "pdf-toast-server-back": "vuelve a estar accesible en el servidor.",
-  "pdf-reload-ask": "Retomar la edición recarga el archivo del disco, las anotaciones sin guardar de la sesión se pierden."
+  "pdf-reload-ask": "Retomar la edición recarga el archivo del disco, las anotaciones sin guardar de la sesión se pierden.",
+  "image-convert": "Conversión de imágenes",
+  "imgc-pick": "Elegir imágenes…",
+  "imgc-folder": "Carpeta de salida…",
+  "imgc-format": "Formato de salida",
+  "imgc-quality": "Calidad",
+  "imgc-convert": "Convertir",
+  "imgc-none": "Ninguna imagen elegida.",
+  "imgc-running": "Convirtiendo…",
+  "imgc-trailing": "bytes ocultos eliminados: {n}",
+  "imgc-done": "convertido"
 }
