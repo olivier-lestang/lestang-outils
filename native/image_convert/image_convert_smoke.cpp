@@ -34,6 +34,12 @@
    carries the RGB through the YUV planes ), the lossy encode answers
    the ftyp/avif signature, the real decoder refuses the header
    without a payload and JPEG XL keeps the honest NO_CODEC.
+   Lot 528: the vendored libjxl answers JPEG XL the same way: the
+   lossless roundtrip answers the exact pixels through the registry
+   ( the quality 100 of the ABI answers the distance 0.0 of the
+   spec ), the lossy encode answers the 0xFF 0x0A codestream
+   signature, the real decoder refuses a codestream that walks
+   nowhere and every encodable format answers its encoder.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -1014,6 +1020,83 @@ static void testAvifCodec() {
                              &stride) == IMGC_ERR_DECODE);
 }
 
+static void testJxlCodec() {
+  const std::vector<unsigned char> pixels = gradient(48, 32);
+
+  /* the lossless roundtrip of the ABI: the quality 100 answers the
+     distance 0.0 of the JPEG XL spec, byte exact */
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_JXL;
+  params.quality = 100;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+  int outLen = 0;
+  const int need = imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                                   nullptr, 0, &outLen);
+  IMGC_CHECK(need > 30);
+  std::vector<unsigned char> jxl = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             jxl.data(), (int)jxl.size(),
+                             &outLen) == IMGC_OK);
+  IMGC_CHECK(outLen == need);
+  /* the raw codestream answers the 0xFF 0x0A signature of the spec */
+  IMGC_CHECK(jxl.size() > 12 && jxl[0] == 0xFF && jxl[1] == 0x0A);
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(jxl.data(), outLen, &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_JXL);
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_DIMENSIONS_PENDING) != 0);
+  int w = 0;
+  int h = 0;
+  int stride = 0;
+  const int dneed = imgc_decode_rgb(jxl.data(), outLen, nullptr, 0, &w, &h,
+                                    &stride);
+  IMGC_CHECK(dneed == 48 * 32 * 3);
+  std::vector<unsigned char> rgb = allocBuf(dneed, __LINE__);
+  IMGC_CHECK(imgc_decode_rgb(jxl.data(), outLen, rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == dneed);
+  IMGC_CHECK(w == 48 && h == 32);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) == 0);
+
+  /* the lossy encode: the dims answer and the pixels stay close at
+     the quality 90 of the plan, the distance 1.0 of the spec */
+  params.quality = 90;
+  const int lneed = imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                                    nullptr, 0, &outLen);
+  IMGC_CHECK(lneed > 30);
+  std::vector<unsigned char> lossy = allocBuf(lneed, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             lossy.data(), (int)lossy.size(),
+                             &outLen) == IMGC_OK);
+  IMGC_CHECK(outLen == lneed);
+  IMGC_CHECK(imgc_decode_rgb(lossy.data(), outLen, nullptr, 0, &w, &h,
+                             &stride) == 48 * 32 * 3);
+  rgb = allocBuf(48 * 32 * 3, __LINE__);
+  IMGC_CHECK(imgc_decode_rgb(lossy.data(), outLen, rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == 48 * 32 * 3);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) <= 48);
+
+  /* a short buffer answers SHORT_BUFFER through outLen, never a
+     write past the end */
+  std::vector<unsigned char> small(16, 0xAA);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             small.data(), (int)small.size(),
+                             &outLen) == IMGC_ERR_SHORT_BUFFER);
+  IMGC_CHECK(outLen == lneed);
+
+  /* a codestream that walks nowhere keeps the refusal of the real
+     decoder */
+  std::vector<unsigned char> fake;
+  put8(fake, 0xFF);
+  put8(fake, 0x0A);
+  for (int k = 0; k < 10; ++k) put8(fake, 0x00);
+  std::vector<unsigned char> fakeBuf(48 * 32 * 3, 0);
+  IMGC_CHECK(imgc_decode_rgb(fake.data(), (int)fake.size(), fakeBuf.data(),
+                             (int)fakeBuf.size(), &w, &h,
+                             &stride) == IMGC_ERR_DECODE);
+}
+
 static void testEncodeRgb() {
   const std::vector<unsigned char> pixels = gradient(48, 32);
   ImgcConvertParams params = ImgcConvertParams();
@@ -1081,14 +1164,10 @@ static void testEncodeRgb() {
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
                              scratch, (int)sizeof(scratch),
                              &scratchLen) == IMGC_ERR_BAD_ARGS);
-  /* lot 528: libavif answers the encode now, JPEG XL keeps the
-     honest NO_CODEC of the later lot */
-  params.targetFormat = IMGC_FMT_JXL;
-  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
-                             scratch, (int)sizeof(scratch),
-                             &scratchLen) == IMGC_ERR_NO_CODEC);
-  const char* msg = imgc_last_error();
-  IMGC_CHECK(msg != nullptr && std::strstr(msg, "later lot") != nullptr);
+  /* lot 528: libjxl answers the encode now too, every encodable
+     format rides its vendored encoder, the NO_CODEC refusal of the
+     encode keeps its guard honest without a format left to prove
+     it ( the dedicated testJxlCodec walks the JPEG XL route ) */
   params.targetFormat = IMGC_FMT_JPEG;
   params.maxSide = 400;
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
@@ -1348,6 +1427,7 @@ int main() {
   run("testStbMisc", testStbMisc);
   run("testWebpCodec", testWebpCodec);
   run("testAvifCodec", testAvifCodec);
+  run("testJxlCodec", testJxlCodec);
   run("testEncodeRgb", testEncodeRgb);
   run("testResizePlan", testResizePlan);
   run("testResizeRgb", testResizeRgb);

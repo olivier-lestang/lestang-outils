@@ -2,11 +2,13 @@
    behind the registered tables, the finders never change shape.
    Lot 527: the vendored libwebp WebP table answers between the two.
    Lot 528: the vendored libavif AVIF table answers behind the webp
-   one, the JPEG XL library keeps its honest later lot.
+   one, the vendored libjxl JPEG XL table answers behind the avif
+   one, only the TIFF decoder keeps its honest later lot.
    SPDX-License-Identifier: MIT. */
 #include "imgc_codec.h"
 
 #include "imgc_codec_avif.h"
+#include "imgc_codec_jxl.h"
 #include "imgc_codec_webp.h"
 
 namespace imgc {
@@ -42,6 +44,12 @@ const Codec* findDecoder(int format) {
     const Codec* c = avifTable() + i;
     if (c->format == format && c->decode) return c;
   }
+  /* Lot 528: the vendored libjxl answers JPEG XL behind the avif
+     table. */
+  for (int i = 0; i < jxlCount(); ++i) {
+    const Codec* c = jxlTable() + i;
+    if (c->format == format && c->decode) return c;
+  }
   for (int i = 0; i < builtinCount(); ++i) {
     const Codec* c = builtinTable() + i;
     if (c->format == format && c->decode) return c;
@@ -64,6 +72,12 @@ const Codec* findEncoder(int format) {
      table. */
   for (int i = 0; i < avifCount(); ++i) {
     const Codec* c = avifTable() + i;
+    if (c->format == format && c->encode) return c;
+  }
+  /* Lot 528: the vendored libjxl answers JPEG XL behind the avif
+     table. */
+  for (int i = 0; i < jxlCount(); ++i) {
+    const Codec* c = jxlTable() + i;
     if (c->format == format && c->encode) return c;
   }
   for (int i = 0; i < builtinCount(); ++i) {

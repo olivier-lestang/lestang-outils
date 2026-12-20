@@ -509,7 +509,12 @@ if (JPEGXL_ENABLE_PLUGINS)
 endif ()
 
 # Binary tools
-add_subdirectory(tools)
+# lot 528: the vendored tree carries no tools, the EXISTS guard keeps
+# the configure honest ( the same guard the vendored libaom carries
+# for its test folder ).
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/CMakeLists.txt")
+  add_subdirectory(tools)
+endif()
 
 
 macro(list_test_targets out dir)

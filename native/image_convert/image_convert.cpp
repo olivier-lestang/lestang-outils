@@ -18,6 +18,8 @@
    Lot 527: the vendored libwebp answers WebP: the decode and the
    encode of the format ride the codec registry through the vendor
    table, the AVIF and JPEG XL libraries keep their honest refusals.
+   Lot 528: the vendored libavif and libjxl answer AVIF and JPEG XL
+   the same way, only the TIFF decoder keeps its honest later lot.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -167,10 +169,10 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
       info.height = ph;
     } else if (!codec) {
       setError("imgc_decode_rgb: no codec answers this format yet, "
-               "the TIFF and JPEG XL decoders land with their "
-               "libraries ( the vendored stb answers JPEG, PNG, BMP, "
-               "GIF, ICO and TGA, the vendored libwebp answers WebP, "
-               "the vendored libavif answers AVIF )");
+               "the TIFF decoder lands with its library ( the vendored "
+               "stb answers JPEG, PNG, BMP, GIF, ICO and TGA, the "
+               "vendored libwebp answers WebP, the vendored libavif "
+               "answers AVIF, the vendored libjxl answers JPEG XL )");
       return IMGC_ERR_NO_CODEC;
     }
     /* Lot 513: the orientation bakes into the pixels, the answer is
@@ -308,8 +310,9 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
     if (!decoder || !encoder) {
       setError("imgc_convert: the decode or the encode of this format "
                "lands with its library ( the vendored stb answers JPEG "
-               "and PNG, the vendored libwebp answers WebP, the AVIF "
-               "and JPEG XL libraries follow )");
+               "and PNG, the vendored libwebp answers WebP, the "
+               "vendored libavif answers AVIF, the vendored libjxl "
+               "answers JPEG XL, the TIFF library follows )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {
@@ -427,11 +430,11 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
     }
     const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
     if (!encoder) {
-      setError("imgc_encode_rgb: no encoder answers this format yet, "
-               "the JPEG XL encoder lands with its library in a "
-               "later lot ( the vendored stb answers JPEG and PNG, "
-               "the vendored libwebp answers WebP, the vendored "
-               "libavif answers AVIF )");
+      setError("imgc_encode_rgb: no encoder answers this format, "
+               "every encodable format answers its vendored encoder "
+               "( the vendored stb answers JPEG and PNG, the vendored "
+               "libwebp answers WebP, the vendored libavif answers "
+               "AVIF, the vendored libjxl answers JPEG XL )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {
