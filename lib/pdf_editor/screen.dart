@@ -87,10 +87,11 @@ import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
         saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
 
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart'
-    show EditorPermissions, editorPermissionsOf, permissionRefusalKeyOf,
-        saveRefusalKeyOf;
+    show EditorPermissions, editorPermissionsOf, permissionRefusalKeyOf;
+import 'package:lestang_outils/pdf_editor/model/save_policy.dart'
+    show savePolicyOf;
 import 'package:lestang_outils/pdf_editor/model/signature_status.dart'
-    show needsIncrementalSave, sigStatusOf;
+    show sigStatusOf;
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
     show PdfFontException, PdfTtfFont, PdfTextEncoder, pdfCp1252;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'
@@ -1685,25 +1686,30 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   Future<void> save() async {
     final d = _doc;
     if (d == null || _busy) return;
-    /* lot 472: a document the /P of its /Encrypt or the /Perms of
-       its certification locks does not write: the reason answers
-       before a single byte is built */
-    final why = saveRefusalKeyOf(d.perm,
-        content: d.modified, marks: d.marks.count != d.savedMarks);
-    if (why != null) {
-      pdfViewLog('save refused by the permissions ( ${d.perm.docMdp} )'
-          ': ${d.path}');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${widget.translator('pdf-crypt-perms-title')}'
-                ' : ${widget.translator(why)}')));
+    /* lot 524: the save asks one question, the policy answers
+       before a single byte is built: the rules with a security
+       incidence live in the native core ( native/pdf_policy ),
+       the pure Dart twin walks the same clauses when the symbols
+       are absent, the words of the refusal answer the user */
+    final policy = savePolicyOf(
+        perm: d.perm,
+        sigStatus: d.sigStatus,
+        certified: d.certified,
+        protected: d.isProtected,
+        contentChanged: d.modified,
+        marksChanged: d.marks.count != d.savedMarks);
+    if (!policy.allowed) {
+      if (policy.protectedRefusal) {
+        await _protectedSaveRefused();
+      } else {
+        pdfViewLog('save refused by the permissions ( ${d.perm.docMdp} )'
+            ': ${d.path}');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text('${widget.translator('pdf-crypt-perms-title')}'
+                  ' : ${widget.translator(policy.refusalKey!)}')));
+        }
       }
-      return;
-    }
-    /* lot 355: the protected files answer an honest no, the
-       complete rewrite cannot recalculate the encryption */
-    if (d.isProtected) {
-      await _protectedSaveRefused();
       return;
     }
     final base = d.name;
@@ -1727,7 +1733,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
        INCREMENTAL save here ( append-only, /Prev, the second /ID
        regenerates ): the signature of the original never breaks */
     final dateTz = pdfAnnotDateTz(DateTime.now());
-    final incremental = needsIncrementalSave(d.sigStatus, d.certified);
+    final incremental = policy.incremental;
     final saved = incremental
         ? await compute(stampSaveInfoTask, (bytes, dateTz))
         : await compute(saveRewriteTask, (bytes, dateTz));
@@ -2238,25 +2244,30 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   Future<void> exportAnnotated() async {
     final d = _doc;
     if (d == null || _busy) return;
-    /* lot 472: a document the /P of its /Encrypt or the /Perms of
-       its certification locks does not write: the reason answers
-       before a single byte is built */
-    final why = saveRefusalKeyOf(d.perm,
-        content: d.modified, marks: d.marks.count != d.savedMarks);
-    if (why != null) {
-      pdfViewLog('save refused by the permissions ( ${d.perm.docMdp} )'
-          ': ${d.path}');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${widget.translator('pdf-crypt-perms-title')}'
-                ' : ${widget.translator(why)}')));
+    /* lot 524: the save asks one question, the policy answers
+       before a single byte is built: the rules with a security
+       incidence live in the native core ( native/pdf_policy ),
+       the pure Dart twin walks the same clauses when the symbols
+       are absent, the words of the refusal answer the user */
+    final policy = savePolicyOf(
+        perm: d.perm,
+        sigStatus: d.sigStatus,
+        certified: d.certified,
+        protected: d.isProtected,
+        contentChanged: d.modified,
+        marksChanged: d.marks.count != d.savedMarks);
+    if (!policy.allowed) {
+      if (policy.protectedRefusal) {
+        await _protectedSaveRefused();
+      } else {
+        pdfViewLog('save refused by the permissions ( ${d.perm.docMdp} )'
+            ': ${d.path}');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text('${widget.translator('pdf-crypt-perms-title')}'
+                  ' : ${widget.translator(policy.refusalKey!)}')));
+        }
       }
-      return;
-    }
-    /* lot 355: the protected files answer an honest no, the
-       complete rewrite cannot recalculate the encryption */
-    if (d.isProtected) {
-      await _protectedSaveRefused();
       return;
     }
     final t = widget.translator;
@@ -2277,7 +2288,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
        file only accepts the INCREMENTAL save here too, the
        signature rides the annotated copy unbroken */
     final dateTz = pdfAnnotDateTz(DateTime.now());
-    final incremental = needsIncrementalSave(d.sigStatus, d.certified);
+    final incremental = policy.incremental;
     bytes = incremental
         ? await compute(stampSaveInfoTask, (bytes, dateTz))
         : await compute(saveRewriteTask, (bytes, dateTz));

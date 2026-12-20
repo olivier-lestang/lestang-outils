@@ -1,3 +1,29 @@
+# lot 524: the text of the sources answers one line ending
+# everywhere. The checkout of a Windows machine with autocrlf
+# true rewrote the blobs LF into CRLF in the working tree and
+# the pins of the tests ( the comment headers of the lots ) read
+# the bytes of the worktree, so a pin written on Linux answered
+# a different text on Windows ( the lot 521 refused the header of
+# image_convert_client.dart on the machine of Olivier while the
+# CI stayed green ). The attributes pin the normalisation at the
+# source: every text file of the repository checks out LF
+# whatever the autocrlf of the developer says, git normalises at
+# the commit, and the byte pins of the lots read the same bytes
+# on every machine.
+*.arb text eol=lf
+*.cpp text eol=lf
+*.dart text eol=lf
+*.h text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+# the one CRLF file of the repository: the header comment of
+# screen_ocr.dart rides the line endings of the editor of its
+# time, its blob is CRLF and the pins of its comment read CRLF
+# on every machine ( the -text sits AFTER the *.dart rule above,
+# the later line wins in a gitattributes, and the -text rules of
+# the lot 337 below keep winning over the *.yml above for the
+# same reason )
+lib/pdf_editor/screen_ocr.dart -text
 # the OCR assets answer byte pins in the tests ( lot 337, lot
 # 338 ): the sizes and the sha256 of the pinned files must read
 # the same on every machine, git never converts their line
