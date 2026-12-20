@@ -134,8 +134,10 @@ void main() {
       'AVIF_CODEC_AOM=1',
       'if not exist aom_build\\aom.lib',
       'copy /y aom_build\\aom.lib libaom.lib',
-      'libaom.lib /Fe:imgc_smoke.exe',
-      'libaom.lib /Fe:imgc_check.dll',
+      'libaom.lib jxl_build\\lib\\jxl.lib jxl_build\\lib\\jxl_cms.lib',
+      'jxl_build\\third_party\\highway\\hwy.lib jxl_build\\third_party\\brotli\\brotlienc.lib',
+      '/Fe:imgc_smoke.exe',
+      '/Fe:imgc_check.dll',
       '-DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++',
       '@avif.rsp',
       'AOM_TARGET_CPU=generic',
@@ -155,6 +157,9 @@ void main() {
       'native/image_convert/internal/imgc_codec_jxl.cpp',
       'jxl_build\\lib\\jxl.lib',
       'brotlienc.lib',
+      '--parallel 2 --target jxl',
+      '/DJXL_STATIC_DEFINE',
+      '-DJXL_STATIC_DEFINE',
     ]) {
       expect(ci, contains(pin));
     }

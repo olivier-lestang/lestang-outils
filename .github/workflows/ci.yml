@@ -353,6 +353,8 @@ jobs:
           # build, the tools, the examples and the tests never build ),
           # only the jxl target walks the link, the codec needs the
           # encoder and the decoder of the one archive.
+          # --parallel 2 caps the memory: the big jxl sources ate the
+          # 16 GB of the runner, --parallel alone earned the exit 143.
           if [ "$rc" -eq 0 ]; then
             cmake -S native/image_convert/vendor/libjxl -B jxl_build \
               -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
@@ -365,7 +367,7 @@ jobs:
               -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
               -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
               -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
-            cmake --build jxl_build --parallel --target jxl >> native.txt 2>&1 || rc=1
+            cmake --build jxl_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
           fi
           # lot 512: the native image conversion core: the magic bytes,
           # the JPEG segment walk with the trailing bytes after the EOI,
@@ -841,10 +843,11 @@ jobs:
               -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
               -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
               -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
-            cmake --build jxl_win_build --parallel --target jxl >> native.txt 2>&1 || rc=1
+            # --parallel 2, same memory cap as the native build.
+            cmake --build jxl_win_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
           fi
           if [ "$rc" -eq 0 ]; then
-            x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX \
+            x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX -DJXL_STATIC_DEFINE \
               -I native/image_convert/vendor/libwebp \
               -I native/image_convert/vendor/libavif/include \
               -I jxl_win_build/lib/include \
@@ -977,7 +980,8 @@ jobs:
               -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
               -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
               -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
-            cmake --build jxl_san_build --parallel --target jxl >> native.txt 2>&1 || rc=1
+            # --parallel 2, same memory cap as the native build.
+            cmake --build jxl_san_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
           fi
           if [ "$rc" -eq 0 ]; then
             g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
@@ -1325,7 +1329,7 @@ jobs:
           echo ===== what the jxl_build really answers >> native-msvc.txt
           dir /s /b jxl_build\*.lib >> native-msvc.txt 2>&1
           echo ===== the image core and its smoke, cl /W4 /WX >> native-msvc.txt
-          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX /DJXL_STATIC_DEFINE ^
             /I native\image_convert\vendor\libwebp ^
             /I native\image_convert\vendor\libavif\include ^
             /I jxl_build\lib\include ^
@@ -1351,7 +1355,7 @@ jobs:
         shell: cmd
         run: |
           echo ===== the image core as a DLL, cl /LD >> native-msvc.txt
-          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
+          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX /DJXL_STATIC_DEFINE ^
             /I native\image_convert\vendor\libwebp ^
             /I native\image_convert\vendor\libavif\include ^
             /I jxl_build\lib\include ^
