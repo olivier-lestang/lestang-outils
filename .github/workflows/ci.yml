@@ -272,14 +272,16 @@ jobs:
             native/pdf_crypt/pdf_crypt_smoke.cpp \
             -o pdfc_smoke > native.txt 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
-            ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            # lot 528: the watchdog of the executions, a hung
+            # binary dies at three minutes instead of eating the job.
+            timeout 180 ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 470: the same smoke through the TABLES of AES, the core
           # the vector one replaces. The oracle of the lot 470 is this
           # run: the vectors of FIPS-197 answer the same bytes whether
           # the AES-NI bit of the runner is set or forced off.
           if [ "$rc" -eq 0 ]; then
-            PDFC_NO_AESNI=1 ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            PDFC_NO_AESNI=1 timeout 180 ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 402: the native OCR core walks the same way, the
           # C++ twin of the pure Dart pipeline answers its smoke
@@ -292,7 +294,7 @@ jobs:
               -o pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 502: the deskew estimator, weighted consensus, cache and
           # checked FFI run their own deterministic synthetic smoke.
@@ -305,7 +307,7 @@ jobs:
               -o pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 527: the vendored libwebp answers WebP. The third party
           # sources compile as C with gcc: no -Wall of ours rides the
@@ -412,7 +414,7 @@ jobs:
               -o imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 524: the native save policy and its smoke, the truth
           # table of the save decisions pins the rules the saves of
@@ -424,7 +426,7 @@ jobs:
               -o pdfp_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfp_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfp_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 525: the native XMP update and its smoke, the three
           # fields of the honesty ( the producer, the two dates ) pin
@@ -437,7 +439,7 @@ jobs:
               -o pdfx_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfx_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfx_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 498: the portable Windows quoting vectors run on Linux.
           # The MSVC job additionally asks CommandLineToArgvW to parse
@@ -448,7 +450,7 @@ jobs:
               -o win_cmd_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./win_cmd_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./win_cmd_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 406: the same two cores, with _WIN32 defined, the Windows
           # headers of mingw and -DNOMINMAX ( the definition the runner
@@ -473,7 +475,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 432: the inflate of the core against zlib itself. The
           # reader decodes every /FlateDecode stream of a document it
@@ -494,7 +496,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 447: the profile of the core, a harness that measures
           # every primitive through the public exports only ( no new
@@ -509,13 +511,13 @@ jobs:
               -o pdfc_profile >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfc_profile > profile.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfc_profile > profile.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 470: the same profile through the tabular core, so the
           # two tables ride the same log and the gain of the vector core
           # is a number anyone reads
           if [ "$rc" -eq 0 ]; then
-            PDFC_NO_AESNI=1 ./pdfc_profile > profile-tables.txt 2>&1 && rc=0 || rc=$?
+            PDFC_NO_AESNI=1 timeout 180 ./pdfc_profile > profile-tables.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ -f profile.txt ]; then
             cat profile.txt >> native.txt
@@ -906,7 +908,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 502: the resampling and every synthetic edge walk also run
           # under ASAN and UBSAN, with leak detection on the FFI cache.
@@ -921,7 +923,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 512: the segment walk and the dimension reads of the
           # image core walk offsets a hostile file derives: the probe
@@ -1025,7 +1027,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           tail -40 native.txt
           # the compilation error and the failed check become public
