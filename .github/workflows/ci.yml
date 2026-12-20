@@ -34,6 +34,9 @@ on:
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
+    # lot 528: the healthy run answers in six minutes, the job
+    # cancels itself at twenty instead of hanging on the runner.
+    timeout-minutes: 20
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -230,6 +233,10 @@ jobs:
   # A compilation error or a false check reddens the run.
   native:
     runs-on: ubuntu-latest
+    # lot 528: the healthy run answers in sixteen minutes ( the
+    # libjxl builds eat most of it ), the job cancels itself at
+    # forty-five instead of hanging on the runner.
+    timeout-minutes: 45
     # lot 405: the tail of a red run lands in a comment of the pull
     # request ( see the last step ): the token of the run needs the
     # comments of the pull request. lot 409: and the branch ci-log-native
@@ -1129,6 +1136,10 @@ jobs:
   # harnesses finally share one warning set.
   native-msvc:
     runs-on: windows-latest
+    # lot 528: the healthy run answers in eight minutes ( the
+    # serial NMake build of libjxl eats most of it ), the job
+    # cancels itself at thirty instead of hanging on the runner.
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
