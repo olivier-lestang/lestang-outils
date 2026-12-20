@@ -547,9 +547,10 @@ class ImageConvertClient {
     }
   }
 
-  /// Converts the bytes. The capacity probe runs the whole pipeline
-  /// once, the guarded allocation follows, and the answer owns its
-  /// bytes: everything the decoder ignored never reached it.
+  /// Converts the bytes. The plan answers the target dims and a
+  /// conservative bound first, one guarded allocation follows, and
+  /// the answer owns its bytes: everything the decoder ignored
+  /// never reached it.
   Uint8List convert(Uint8List bytes, ImageConvertRequest request) {
     _validateConvert(request);
     final plan = convertPlan(bytes, request);
@@ -614,9 +615,10 @@ class ImageConvertClient {
 
   /// Lot 518: encodes packed RGB, the output road of the realignment.
   /// the realignment output: the deskewed pixels ride the one encoder
-  /// of the app. The capacity probe answers first, then one guarded
-  /// allocation, then the encode. maxSide never walks: the raw encode
-  /// keeps the native size, the ceiling of a plan rides imgc_convert.
+  /// of the app. The plan answers the conservative bound first, then
+  /// one guarded allocation, then the encode. maxSide never walks:
+  /// the raw encode keeps the native size, the ceiling of a plan
+  /// rides imgc_convert.
   Uint8List encodeRgb(Uint8List rgb, int width, int height,
       ImageConvertRequest request) {
     final plan = encodePlan(rgb, width, height, request);
