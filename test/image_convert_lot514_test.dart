@@ -75,7 +75,9 @@ void main() {
     expect(worker, contains(r'img-$token.$ext'));
     expect(worker, contains(r'res-$token.json'));
     expect(worker, contains('kImageWorkerArg'));
-    expect(worker, contains('imgcFmtJpeg'));
+    // Lot 516: the target format rides the argv, the worker validates it.
+    expect(worker, contains('kImageWorkerTargets'));
+    expect(worker, contains('targetFormat: targetFormat'));
   });
 
   test('the runner links the image core into the executable', () {
