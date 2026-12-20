@@ -5,6 +5,10 @@
    plain rewrite. The loop walks the whole input space and proves
    the mode and the reason never disagree. The pins answer on
    stderr, no failure of the smoke stays mute.
+   Lot 525: the realign decision answers its own pins, the clauses
+   of the direct DCT road: the shape of the image dictionary, the
+   /Decode array of the inverted scans, the soft masks, the aspect
+   drift and the worst-case expanded cache.
    SPDX-License-Identifier: MIT. */
 #include "pdf_policy.h"
 
@@ -122,6 +126,42 @@ int main() {
   }
   pin("the mode and the reason agree on the whole input space",
       inconsistent, 0);
+  /* lot 525: the realign decision. The facts of a clean scan: the
+     bare /DCTDecode full-page image of the NAPS2 shape ( 2480 x
+     3507 on an A4 ) answers the direct road */
+  pin("a clean scan answers the direct road",
+      pdfp_realign_direct_eligible(1, 0, 0, 0, 0, 0, 1, 2480, 3507,
+          595.0, 842.0, 4000, 64LL * 1024 * 1024, 5.0), 1);
+  /* the /Decode array of the inverted scans never takes the road */
+  pin("the /Decode array answers the ordinary render",
+      pdfp_realign_direct_eligible(1, 0, 1, 0, 0, 0, 1, 2480, 3507,
+          595.0, 842.0, 4000, 64LL * 1024 * 1024, 5.0), 0);
+  /* the shape clauses: the array filter, the decode parms, the
+     masks and the missing span */
+  pin("the array filter answers the ordinary render",
+      pdfp_realign_direct_eligible(0, 0, 0, 0, 0, 0, 1, 2480, 3507,
+          595.0, 842.0, 4000, 64LL * 1024 * 1024, 5.0), 0);
+  pin("the decode parms answer the ordinary render",
+      pdfp_realign_direct_eligible(1, 1, 0, 0, 0, 0, 1, 2480, 3507,
+          595.0, 842.0, 4000, 64LL * 1024 * 1024, 5.0), 0);
+  pin("the soft mask answers the ordinary render",
+      pdfp_realign_direct_eligible(1, 0, 0, 1, 0, 0, 1, 2480, 3507,
+          595.0, 842.0, 4000, 64LL * 1024 * 1024, 5.0), 0);
+  pin("the stencil mask answers the ordinary render",
+      pdfp_realign_direct_eligible(1, 0, 0, 0, 0, 1, 1, 2480, 3507,
+          595.0, 842.0, 4000, 64LL * 1024 * 1024, 5.0), 0);
+  pin("the missing span answers the ordinary render",
+      pdfp_realign_direct_eligible(1, 0, 0, 0, 0, 0, 0, 2480, 3507,
+          595.0, 842.0, 4000, 64LL * 1024 * 1024, 5.0), 0);
+  /* the aspect drift: an image that does not read like the page
+     answers the ordinary render */
+  pin("the aspect drift answers the ordinary render",
+      pdfp_realign_direct_eligible(1, 0, 0, 0, 0, 0, 1, 2480, 3507,
+          595.0, 1000.0, 4000, 64LL * 1024 * 1024, 5.0), 0);
+  /* the budgets: a giant scan answers the ordinary render */
+  pin("the giant scan answers the ordinary render",
+      pdfp_realign_direct_eligible(1, 0, 0, 0, 0, 0, 1, 4000, 4000,
+          400.0, 400.0, 4000, 1024 * 1024, 5.0), 0);
   if (g_fail != 0) {
     std::fprintf(stderr, "NOT OK the save policy smoke failed\n");
     return 1;
