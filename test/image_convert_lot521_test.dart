@@ -58,7 +58,7 @@ void main() {
       'zh-Hant',
       'ja',
     ]) {
-      final arb = File('lib/core/l10n/' + lang + '.arb')
+      final arb = File('lib/core/l10n/$lang.arb')
           .readAsStringSync();
       expect(arb, contains('"imgc-resize":'));
       expect(arb, contains('"imgc-resize-linear":'));
