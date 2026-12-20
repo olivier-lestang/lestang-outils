@@ -27,6 +27,9 @@ void main() {
       File('native/image_convert/vendor/libaom/LICENSE').readAsStringSync();
   final aomPatents =
       File('native/image_convert/vendor/libaom/PATENTS').readAsStringSync();
+  final aomCmake =
+      File('native/image_convert/vendor/libaom/CMakeLists.txt')
+          .readAsStringSync();
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
   final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
   final readme = File('native/image_convert/README.md').readAsStringSync();
@@ -76,13 +79,19 @@ void main() {
       'aom_build/libaom.a',
       'aom_build\\libaom.lib',
       '@avif.rsp',
+      'AOM_TARGET_CPU=generic',
+      'CONFIG_LIBYUV=0',
     ]) {
       expect(ci, contains(pin));
     }
     expect(cmake, contains('imgc_avif_vendor'));
     expect(cmake, contains('vendor/libavif/src/*.c'));
+    expect(cmake, contains('AOM_TARGET_CPU "generic"'));
+    expect(cmake, contains('CONFIG_LIBYUV "0"'));
+    expect(aomCmake,
+        contains('if(EXISTS "\${AOM_ROOT}/test/test.cmake")'));
     expect(cmake,
-        contains('add_subdirectory("${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom"'));
+        contains('add_subdirectory("\${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom"'));
     expect(readme, contains('libavif v1.4.2'));
     expect(readme, contains('lots 512, 513, 527 and 528'));
   });

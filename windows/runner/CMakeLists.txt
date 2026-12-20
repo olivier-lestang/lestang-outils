@@ -98,6 +98,11 @@ set(ENABLE_TOOLS OFF CACHE BOOL "" FORCE)
 set(ENABLE_TESTS OFF CACHE BOOL "" FORCE)
 set(ENABLE_DOCS OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+# lot 528: the generic target cpu answers the scalar build, no yasm
+# and no nasm ever rides a machine, the third party libyuv stays out
+# of the vendor ( its scaling never rides the codec ).
+set(AOM_TARGET_CPU "generic" CACHE STRING "" FORCE)
+set(CONFIG_LIBYUV "0" CACHE STRING "" FORCE)
 add_subdirectory("${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom"
   "${CMAKE_BINARY_DIR}/aom_build")
 file(GLOB IMGC_AVIF_VENDOR_SOURCES

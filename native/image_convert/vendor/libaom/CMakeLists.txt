@@ -81,7 +81,13 @@ include("${AOM_ROOT}/av1/av1.cmake")
 include("${AOM_ROOT}/cmake/aom_install.cmake")
 include("${AOM_ROOT}/cmake/sanitizers.cmake")
 include("${AOM_ROOT}/cmake/util.cmake")
-include("${AOM_ROOT}/test/test.cmake")
+# lot 528: the vendored tree of the tool carries no test/ folder (
+# the tests, the docs and the examples stay out of the vendor ), the
+# include rides behind an existence guard here, the upstream tree
+# keeps it unconditional.
+if(EXISTS "${AOM_ROOT}/test/test.cmake")
+  include("${AOM_ROOT}/test/test.cmake")
+endif()
 
 list(APPEND AOM_RTCD_SOURCES
             "${AOM_CONFIG_DIR}/config/aom_dsp_rtcd.h"
