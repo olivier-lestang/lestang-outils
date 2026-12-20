@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: 832e6025f74e51132ff90b32092285420ae9697d)/* The hand over of the system files ( lot 178 ): the filter of
+/* The hand over of the system files ( lot 178 ): the filter of
    the arguments and the single instance read like the models of
    the core, the keys of the registry stay on the machine of the
    user ( reg.exe answers there ).

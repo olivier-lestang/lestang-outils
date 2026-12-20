@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: 4a33544a4eebbede71bc1da3d916458f8129cd2f)/* Lot 523: the sharp, lean realign. The inspection answers the raw
+/* Lot 523: the sharp, lean realign. The inspection answers the raw
    DCT span of a page it proved to be one bare /DCTDecode image, the
    slice task validates the announced JPEG before the walk feeds the
    deskew worker with the ORIGINAL bytes ( no render, no q80 tile

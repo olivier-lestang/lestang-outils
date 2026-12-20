@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: f071a87bb4d66f9178adc7974ace822b07877b56)/* Lot 525: the native XMP update, the /Decode guard of the direct
+/* Lot 525: the native XMP update, the /Decode guard of the direct
    road and the bare render of the realign. The save keeps the
    metadata honest: the words the readers that prefer the XMP flow
    display ( Acrobat first ) answer the same producer and the same
