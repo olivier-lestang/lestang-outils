@@ -1015,8 +1015,12 @@ jobs:
           )
           endlocal
           dir /s /b webpobj\*.obj > webp.rsp
-          lib /nologo /out:libwebp_ms.lib @webp.rsp >> native-msvc.txt 2>&1
-          if errorlevel 1 exit /b 1
+          for /f %%C in ('find /c /v "" ^< webp.rsp') do set OBJCOUNT=%%C
+          echo ===== the vendor answers %OBJCOUNT% objects, the link reads webp.rsp >> native-msvc.txt
+          if "%OBJCOUNT%"=="0" (
+            echo ::error::the vendor compiled no object, the webp.rsp answers empty
+            exit /b 1
+          )
           echo ===== the image core and its smoke, cl /W4 /WX >> native-msvc.txt
           cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
             /I native\image_convert\vendor\libwebp ^
@@ -1031,7 +1035,7 @@ jobs:
             native\image_convert\internal\imgc_codec_stb.cpp ^
             native\image_convert\internal\imgc_codec_webp.cpp ^
             native\image_convert\internal\imgc_stb.cpp ^
-            native\image_convert\image_convert_smoke.cpp libwebp_ms.lib /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
+            native\image_convert\image_convert_smoke.cpp @webp.rsp /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           imgc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
@@ -1052,7 +1056,7 @@ jobs:
             native\image_convert\internal\imgc_resample.cpp ^
             native\image_convert\internal\imgc_codec_stb.cpp ^
             native\image_convert\internal\imgc_codec_webp.cpp ^
-            native\image_convert\internal\imgc_stb.cpp libwebp_ms.lib /Fe:imgc_check.dll >> native-msvc.txt 2>&1
+            native\image_convert\internal\imgc_stb.cpp @webp.rsp /Fe:imgc_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports imgc_check.dll >> native-msvc.txt
           dumpbin /exports imgc_check.dll >> native-msvc.txt 2>&1

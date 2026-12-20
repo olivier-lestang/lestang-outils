@@ -75,7 +75,7 @@ void main() {
       'native/image_convert/internal/imgc_codec_webp.cpp',
       'gcc -O1 -I native/image_convert/vendor/libwebp',
       'x86_64-w64-mingw32-gcc -O1 -I native/image_convert/vendor/libwebp',
-      'libwebp_ms.lib',
+      '@webp.rsp',
       'webp_san_obj',
       'vendor\\libwebp\\*.c',
     ]) {
