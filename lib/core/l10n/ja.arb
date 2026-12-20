@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "読み取り専用",
   "pdf-sb-freed": "編集できます",
   "pdf-toast-server-back": "サーバー上のファイルに再びアクセスできます。",
-  "pdf-reload-ask": "編集を再開するとディスクからファイルが再読み込みされ、保存していないセッションの注釈は失われます。"
+  "pdf-reload-ask": "編集を再開するとディスクからファイルが再読み込みされ、保存していないセッションの注釈は失われます。",
+  "image-convert": "画像変換",
+  "imgc-pick": "画像を選択…",
+  "imgc-folder": "出力フォルダー…",
+  "imgc-format": "出力形式",
+  "imgc-quality": "品質",
+  "imgc-convert": "変換",
+  "imgc-none": "画像が選択されていません。",
+  "imgc-running": "変換中…",
+  "imgc-trailing": "末尾の不要バイトを削除：{n}",
+  "imgc-done": "変換済み"
 }

@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Alleen lezen",
   "pdf-sb-freed": "Bewerken beschikbaar",
   "pdf-toast-server-back": "is weer bereikbaar op de server.",
-  "pdf-reload-ask": "Het terugkrijgen van de bewerking herlaadt het bestand van de schijf, niet-opgeslagen aantekeningen van de sessie gaan verloren."
+  "pdf-reload-ask": "Het terugkrijgen van de bewerking herlaadt het bestand van de schijf, niet-opgeslagen aantekeningen van de sessie gaan verloren.",
+  "image-convert": "Afbeeldingen converteren",
+  "imgc-pick": "Afbeeldingen kiezen…",
+  "imgc-folder": "Uitvoermap…",
+  "imgc-format": "Uitvoerformaat",
+  "imgc-quality": "Kwaliteit",
+  "imgc-convert": "Converteren",
+  "imgc-none": "Geen afbeelding gekozen.",
+  "imgc-running": "Converteren…",
+  "imgc-trailing": "achtergebleven bytes verwijderd: {n}",
+  "imgc-done": "geconverteerd"
 }

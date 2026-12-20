@@ -55,6 +55,7 @@ import 'package:lestang_outils/features/maps/tile_store.dart' show tileStore;
 import 'package:lestang_outils/features/taskbar/taskbar_install.dart';
 import 'package:lestang_outils/features/tools/info.dart';
 import 'package:lestang_outils/features/tools/password.dart';
+import 'package:lestang_outils/features/tools/image_convert.dart';
 import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
 import 'package:lestang_outils/pdf_editor/screen.dart'
@@ -1128,6 +1129,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return QrScreen(translator);
       case 'password':
         return PasswordScreen(translator);
+      case 'image-convert':
+        return ImageConvertScreen(translator);
       case 'settings':
         return SettingsScreen(_language, _theme, _catOrder, _catHidden,
             (l) async {
@@ -1231,6 +1234,7 @@ class SidePanel extends StatelessWidget {
           'search' => const Icon(Icons.search),
           'shortcuts' => const Icon(Icons.bookmarks),
           'password' => const Icon(Icons.key),
+          'image-convert' => const Icon(Icons.image),
           'settings' => settingsIcon(),
           'info' => infoIcon(),
           'licenses' => const Icon(Icons.copyright_outlined),

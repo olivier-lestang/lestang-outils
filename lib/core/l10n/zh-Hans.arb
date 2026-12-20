@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "只读",
   "pdf-sb-freed": "可编辑",
   "pdf-toast-server-back": "服务器上的文件已恢复访问。",
-  "pdf-reload-ask": "恢复编辑会从磁盘重新加载文件，会话中未保存的注释将丢失。"
+  "pdf-reload-ask": "恢复编辑会从磁盘重新加载文件，会话中未保存的注释将丢失。",
+  "image-convert": "图像转换",
+  "imgc-pick": "选择图像…",
+  "imgc-folder": "输出文件夹…",
+  "imgc-format": "输出格式",
+  "imgc-quality": "质量",
+  "imgc-convert": "转换",
+  "imgc-none": "未选择图像。",
+  "imgc-running": "正在转换…",
+  "imgc-trailing": "已清除尾部字节：{n}",
+  "imgc-done": "已转换"
 }

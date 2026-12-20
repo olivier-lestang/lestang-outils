@@ -71,10 +71,13 @@ void main() {
     expect(worker, isNot(contains('image_edge')));
     expect(worker, contains('ImageConvertClient.open()'));
     expect(worker, contains('exceed the budget before decoding'));
-    expect(worker, contains(r'img-$token.jpg'));
+    // Lot 516: the payload name carries the target format now.
+    expect(worker, contains(r'img-$token.$ext'));
     expect(worker, contains(r'res-$token.json'));
     expect(worker, contains('kImageWorkerArg'));
-    expect(worker, contains('imgcFmtJpeg'));
+    // Lot 516: the target format rides the argv, the worker validates it.
+    expect(worker, contains('kImageWorkerTargets'));
+    expect(worker, contains('targetFormat: targetFormat'));
   });
 
   test('the runner links the image core into the executable', () {

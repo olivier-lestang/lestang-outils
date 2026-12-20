@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Sola lettura",
   "pdf-sb-freed": "Modifica disponibile",
   "pdf-toast-server-back": "è di nuovo accessibile sul server.",
-  "pdf-reload-ask": "Riprendere la modifica ricarica il file dal disco, le annotazioni non salvate della sessione vanno perse."
+  "pdf-reload-ask": "Riprendere la modifica ricarica il file dal disco, le annotazioni non salvate della sessione vanno perse.",
+  "image-convert": "Conversione di immagini",
+  "imgc-pick": "Scegli immagini…",
+  "imgc-folder": "Cartella di destinazione…",
+  "imgc-format": "Formato di destinazione",
+  "imgc-quality": "Qualità",
+  "imgc-convert": "Converti",
+  "imgc-none": "Nessuna immagine scelta.",
+  "imgc-running": "Conversione in corso…",
+  "imgc-trailing": "byte in coda eliminati: {n}",
+  "imgc-done": "convertito"
 }

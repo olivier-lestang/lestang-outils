@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Skrivebeskyttet",
   "pdf-sb-freed": "Redigering tilgængelig",
   "pdf-toast-server-back": "er igen tilgængelig på serveren.",
-  "pdf-reload-ask": "At genvinde redigeringen genindlæser filen fra disken, ugemte anmærkninger fra sessionen går tabt."
+  "pdf-reload-ask": "At genvinde redigeringen genindlæser filen fra disken, ugemte anmærkninger fra sessionen går tabt.",
+  "image-convert": "Billedkonvertering",
+  "imgc-pick": "Vælg billeder…",
+  "imgc-folder": "Outputmap…",
+  "imgc-format": "Outputformat",
+  "imgc-quality": "Kvalitet",
+  "imgc-convert": "Konvertér",
+  "imgc-none": "Intet billede valgt.",
+  "imgc-running": "Konverterer…",
+  "imgc-trailing": "efterfølgende bytes fjernet: {n}",
+  "imgc-done": "konverteret"
 }

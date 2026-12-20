@@ -2,6 +2,9 @@
    The source never reaches the decoder of the UI process. Lot 515:
    the argv hands the ceiling of the import plan to the worker
    behind the quality, the core shrinks to it and never upscales.
+   Lot 516: the conversion tool walks the same sandbox, the argv
+   carries the target format and the answer rides with the
+   trailing weight the probe of the input reported.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:io';
@@ -18,9 +21,24 @@ import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart'
 
 import 'image_worker_protocol.dart';
 
-/// Decodes [path] inside the shared OS sandbox and returns a JPEG.
+/// The confined image worker: one sandbox, one decoder, one encoder,
+/// every conversion road of the application walks it.
 class ImageSandboxClient {
+  /// The JPEG road of the PDF pages ( lot 500 ): the answer always
+  /// rides a JPEG whatever the input was.
   static Future<DecodedImage> decodeFile(String path,
+      {ImageSandboxOptions options = const ImageSandboxOptions()}) async {
+    if (options.targetFormat != kImageWorkerJpeg) {
+      throw ArgumentError.value(options.targetFormat, 'targetFormat');
+    }
+    final answer = await convertFile(path, options: options);
+    return DecodedImage(answer.bytes, answer.width, answer.height);
+  }
+
+  /// The conversion road of the tool ( lot 516 ): the target format
+  /// of the options names the answer, the trailing weight of the
+  /// input rides along ( -1 when its format carries none ).
+  static Future<ImageConvertAnswer> convertFile(String path,
       {ImageSandboxOptions options = const ImageSandboxOptions()}) async {
     options.validate();
     if (!Platform.isWindows) {
@@ -68,6 +86,7 @@ class ImageSandboxClient {
         '${options.maxPixels}',
         '${options.jpegQuality}',
         '${options.convertMaxSide}',
+        '${options.targetFormat}',
       ];
       final memory = options.memoryMb ?? 2048;
       process = await SandboxedProcess.start(
@@ -98,9 +117,11 @@ class ImageSandboxClient {
         throw TimeoutException('image worker timeout', options.timeout);
       }
       if (response['ok'] != true) {
-        throw StateError(response['error']?.toString() ?? 'image worker failed');
+        throw StateError(
+            response['error']?.toString() ?? 'image worker failed');
       }
-      if (response['file'] != 'img-$token.jpg') {
+      final ext = imageWorkerExtOf(options.targetFormat);
+      if (response['file'] != 'img-$token.$ext') {
         throw StateError('image worker answered an invalid payload name');
       }
       final width = response['width'];
@@ -115,11 +136,13 @@ class ImageSandboxClient {
           w * h > options.maxPixels) {
         throw StateError('image worker answered dimensions outside the budget');
       }
-      final jpeg = await File('${outDir.path}/img-$token.jpg').readAsBytes();
-      if (jpeg.isEmpty || jpeg.length > options.maxInputBytes) {
-        throw StateError('image worker answered an invalid JPEG payload');
+      final out = await File('${outDir.path}/img-$token.$ext').readAsBytes();
+      if (out.isEmpty || out.length > options.maxInputBytes) {
+        throw StateError('image worker answered an invalid payload');
       }
-      return DecodedImage(Uint8List.fromList(jpeg), w, h);
+      final trailing = response['trailing'];
+      return ImageConvertAnswer(
+          Uint8List.fromList(out), w, h, trailing is int ? trailing : -1);
     } finally {
       await process?.kill();
       try {

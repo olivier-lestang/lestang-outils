@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Vain luku",
   "pdf-sb-freed": "Muokkaus käytettävissä",
   "pdf-toast-server-back": "on taas käytettävissä palvelimella.",
-  "pdf-reload-ask": "Muokkauksen palautus lataa tiedoston uudelleen levyltä, tallentamattomat istunnon huomautukset katoavat."
+  "pdf-reload-ask": "Muokkauksen palautus lataa tiedoston uudelleen levyltä, tallentamattomat istunnon huomautukset katoavat.",
+  "image-convert": "Kuvien muunto",
+  "imgc-pick": "Valitse kuvia…",
+  "imgc-folder": "Tulostekansio…",
+  "imgc-format": "Tulostemuoto",
+  "imgc-quality": "Laatu",
+  "imgc-convert": "Muunna",
+  "imgc-none": "Ei valittua kuvaa.",
+  "imgc-running": "Muunnetaan…",
+  "imgc-trailing": "lopun ylimääräiset tavut poistettu: {n}",
+  "imgc-done": "muunnettu"
 }

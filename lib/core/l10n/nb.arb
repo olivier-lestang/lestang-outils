@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Skrivebeskyttet",
   "pdf-sb-freed": "Redigering tilgjengelig",
   "pdf-toast-server-back": "er igjen tilgjengelig på serveren.",
-  "pdf-reload-ask": "Å gjenopprette redigeringen laster filen på nytt fra disken, ulagrede merknader fra økten går tapt."
+  "pdf-reload-ask": "Å gjenopprette redigeringen laster filen på nytt fra disken, ulagrede merknader fra økten går tapt.",
+  "image-convert": "Bildekonvertering",
+  "imgc-pick": "Velg bilder…",
+  "imgc-folder": "Utmappe…",
+  "imgc-format": "Utformat",
+  "imgc-quality": "Kvalitet",
+  "imgc-convert": "Konverter",
+  "imgc-none": "Ingen bilder valgt.",
+  "imgc-running": "Konverterer…",
+  "imgc-trailing": "etterfølgende bytes fjernet: {n}",
+  "imgc-done": "konvertert"
 }
