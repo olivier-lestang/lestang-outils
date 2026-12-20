@@ -318,6 +318,7 @@ jobs:
           # the bomb guards and the conversion plan answer their smoke.
           if [ "$rc" -eq 0 ]; then
             g++ -std=c++17 -O1 -Wall -Wextra \
+              -I native/image_convert/vendor/libwebp \
               native/image_convert/image_convert.cpp \
               native/image_convert/internal/imgc_detect.cpp \
               native/image_convert/internal/imgc_jpeg_scan.cpp \
@@ -699,6 +700,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX \
+              -I native/image_convert/vendor/libwebp \
               native/image_convert/image_convert.cpp \
               native/image_convert/internal/imgc_detect.cpp \
               native/image_convert/internal/imgc_jpeg_scan.cpp \
@@ -769,6 +771,7 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
               -fno-omit-frame-pointer -Wall -Wextra \
+              -I native/image_convert/vendor/libwebp \
               native/image_convert/image_convert.cpp \
               native/image_convert/internal/imgc_detect.cpp \
               native/image_convert/internal/imgc_jpeg_scan.cpp \
@@ -1016,6 +1019,7 @@ jobs:
           if errorlevel 1 exit /b 1
           echo ===== the image core and its smoke, cl /W4 /WX >> native-msvc.txt
           cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            /I native\image_convert\vendor\libwebp ^
             native\image_convert\image_convert.cpp ^
             native\image_convert\internal\imgc_detect.cpp ^
             native\image_convert\internal\imgc_jpeg_scan.cpp ^
@@ -1037,6 +1041,7 @@ jobs:
         run: |
           echo ===== the image core as a DLL, cl /LD >> native-msvc.txt
           cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
+            /I native\image_convert\vendor\libwebp ^
             native\image_convert\image_convert.cpp ^
             native\image_convert\internal\imgc_detect.cpp ^
             native\image_convert\internal\imgc_jpeg_scan.cpp ^
