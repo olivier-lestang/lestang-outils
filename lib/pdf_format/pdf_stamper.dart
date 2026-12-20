@@ -2138,7 +2138,7 @@ Uint8List stampSaveInfo(Uint8List src, String modDate) {
   if (metaRef is! PdfStampRef) return null;
   final meta = pdf.object(metaRef.num);
   if (meta is! _StreamObject) return null;
-  final text = utf8.decode(meta.data, allowInvalid: true);
+  final text = utf8.decode(meta.data, allowMalformed: true);
   /* the wrapper of every packet of the XMP specification, the
      wild streams of the world answer null here */
   if (!text.contains('x:xmpmeta')) return null;
