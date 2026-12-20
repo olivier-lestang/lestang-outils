@@ -85,6 +85,6 @@ void main() {
     expect(cmake, contains('imgc_webp_vendor'));
     expect(cmake, contains('vendor/libwebp/*.c'));
     expect(readme, contains('libwebp v1.6.0'));
-    expect(readme, contains('lots 512, 513 and 527'));
+    expect(readme, contains('lots 512, 513, 527 and 528'));
   });
 }

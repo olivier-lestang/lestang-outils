@@ -755,8 +755,10 @@ jobs:
             done
           fi
           # lot 528: the vendored libaom walks the mingw toolchain
-          # through its own cmake, the files of libavif ride the
-          # direct gcc of the runner.
+          # through its own cmake, single threaded ( the mingw of
+          # the runner carries no winpthreads, the encoder of the
+          # tool walks maxThreads 1 anyway ), the files of libavif
+          # ride the direct gcc of the runner.
           if [ "$rc" -eq 0 ]; then
             cmake -S native/image_convert/vendor/libaom -B aom_win_build \
               -DCMAKE_SYSTEM_NAME=Windows \
@@ -765,6 +767,7 @@ jobs:
               -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres \
               -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
               -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 \
+              -DCONFIG_MULTITHREAD=0 \
               -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF \
               -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native.txt 2>&1 || rc=1
             cmake --build aom_win_build --parallel >> native.txt 2>&1 || rc=1
@@ -1178,11 +1181,11 @@ jobs:
           if errorlevel 1 exit /b 1
           echo ===== what the aom_build really answers >> native-msvc.txt
           dir /s /b aom_build\*.lib >> native-msvc.txt 2>&1
-          if not exist aom_build\libaom.lib (
-            echo ::error::the aom_build answers no libaom.lib, the dir search said so
+          if not exist aom_build\aom.lib (
+            echo ::error::the aom_build answers no aom.lib, the dir search said so
             exit /b 1
           )
-          copy /y aom_build\libaom.lib libaom.lib >> native-msvc.txt 2>&1
+          copy /y aom_build\aom.lib libaom.lib >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== the vendored libavif of the lot 528, cl without /W4 >> native-msvc.txt
           set AVIFVN=0
