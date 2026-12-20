@@ -334,7 +334,18 @@ jobs:
               gcc -O1 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
                 -I native/image_convert/vendor/libavif/include \
                 -I native/image_convert/vendor/libaom \
+                -I native/image_convert/vendor/libyuv/include \
                 -c "$f" -o "avif_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libyuv answers the scaling the decode
+          # of libavif reads through its scale.c, the C++ files of the
+          # vendor ride the direct g++ here.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p yuv_obj
+            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
+              g++ -O1 -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "yuv_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
             done
           fi
           # lot 512: the native image conversion core: the magic bytes,
@@ -359,6 +370,7 @@ jobs:
               native/image_convert/image_convert_smoke.cpp \
               webp_obj/*.o \
               avif_obj/*.o \
+              yuv_obj/*.o \
               aom_build/libaom.a \
               -lpthread \
               -o imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
@@ -765,7 +777,17 @@ jobs:
                 -DAVIF_CODEC_AOM_DECODE=1 \
                 -I native/image_convert/vendor/libavif/include \
                 -I native/image_convert/vendor/libaom \
+                -I native/image_convert/vendor/libyuv/include \
                 -c "$f" -o "avif_win_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libyuv walks the mingw toolchain of
+          # the runner too.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p yuv_win_obj
+            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
+              x86_64-w64-mingw32-g++ -O1 -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "yuv_win_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
             done
           fi
           if [ "$rc" -eq 0 ]; then
@@ -786,6 +808,7 @@ jobs:
               native/image_convert/internal/imgc_stb.cpp \
               webp_win_obj/*.o \
               avif_win_obj/*.o \
+              yuv_win_obj/*.o \
               aom_win_build/libaom.a \
               -o imgc_check.dll >> native.txt 2>&1 && rc=0 || rc=$?
           fi
@@ -863,7 +886,18 @@ jobs:
                 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
                 -I native/image_convert/vendor/libavif/include \
                 -I native/image_convert/vendor/libaom \
+                -I native/image_convert/vendor/libyuv/include \
                 -c "$f" -o "avif_san_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libyuv walks under the sanitizers
+          # too, the same flags as the core.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p yuv_san_obj
+            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
+              g++ -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+                -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "yuv_san_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
             done
           fi
           if [ "$rc" -eq 0 ]; then
@@ -886,6 +920,7 @@ jobs:
               native/image_convert/image_convert_smoke.cpp \
               webp_san_obj/*.o \
               avif_san_obj/*.o \
+              yuv_san_obj/*.o \
               aom_san_build/libaom.a \
               -lpthread \
               -o imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
@@ -1147,6 +1182,7 @@ jobs:
             cl /nologo /O2 /DNOMINMAX /DAVIF_CODEC_AOM_ENCODE=1 /DAVIF_CODEC_AOM_DECODE=1 ^
               /I native\image_convert\vendor\libavif\include ^
               /I native\image_convert\vendor\libaom ^
+              /I native\image_convert\vendor\libyuv\include ^
               /c "native\image_convert\vendor\libavif\src\%%F" /Fo:avifobj_%%~nF.obj >> native-msvc.txt 2>&1
             if errorlevel 1 exit /b 1
             >>avif.rsp echo avifobj_%%~nF.obj
@@ -1155,6 +1191,22 @@ jobs:
           echo ===== the libavif vendor answers %AVIFVN% objects, the link reads avif.rsp >> native-msvc.txt
           if "%AVIFVN%"=="0" (
             echo ::error::the libavif vendor compiled no object, the avif.rsp answers empty
+            exit /b 1
+          )
+          echo ===== the vendored libyuv of the lot 528, cl without /W4 >> native-msvc.txt
+          set YUVVN=0
+          if exist yuv.rsp del yuv.rsp
+          for /f "delims=" %%F in ('dir /b native\image_convert\vendor\libyuv\source\*.cc') do (
+            cl /nologo /O2 /DNOMINMAX /EHsc /std:c++17 ^
+              /I native\image_convert\vendor\libyuv\include ^
+              /c "native\image_convert\vendor\libyuv\source\%%F" /Fo:yuvobj_%%~nF.obj >> native-msvc.txt 2>&1
+            if errorlevel 1 exit /b 1
+            >>yuv.rsp echo yuvobj_%%~nF.obj
+            set /a YUVVN+=1
+          )
+          echo ===== the libyuv vendor answers %YUVVN% objects, the link reads yuv.rsp >> native-msvc.txt
+          if "%YUVVN%"=="0" (
+            echo ::error::the libyuv vendor compiled no object, the yuv.rsp answers empty
             exit /b 1
           )
           echo ===== the image core and its smoke, cl /W4 /WX >> native-msvc.txt
@@ -1173,7 +1225,7 @@ jobs:
             native\image_convert\internal\imgc_codec_webp.cpp ^
             native\image_convert\internal\imgc_codec_avif.cpp ^
             native\image_convert\internal\imgc_stb.cpp ^
-            native\image_convert\image_convert_smoke.cpp @webp.rsp @avif.rsp aom_build\libaom.lib /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
+            native\image_convert\image_convert_smoke.cpp @webp.rsp @avif.rsp @yuv.rsp aom_build\libaom.lib /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           imgc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
@@ -1196,7 +1248,7 @@ jobs:
             native\image_convert\internal\imgc_codec_stb.cpp ^
             native\image_convert\internal\imgc_codec_webp.cpp ^
             native\image_convert\internal\imgc_codec_avif.cpp ^
-            native\image_convert\internal\imgc_stb.cpp @webp.rsp @avif.rsp aom_build\libaom.lib /Fe:imgc_check.dll >> native-msvc.txt 2>&1
+            native\image_convert\internal\imgc_stb.cpp @webp.rsp @avif.rsp @yuv.rsp aom_build\libaom.lib /Fe:imgc_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports imgc_check.dll >> native-msvc.txt
           dumpbin /exports imgc_check.dll >> native-msvc.txt 2>&1

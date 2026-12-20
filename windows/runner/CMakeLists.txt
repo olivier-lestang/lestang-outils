@@ -113,7 +113,18 @@ target_compile_definitions(imgc_avif_vendor PRIVATE
   AVIF_CODEC_AOM_ENCODE=1 AVIF_CODEC_AOM_DECODE=1)
 target_include_directories(imgc_avif_vendor PUBLIC
   "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libavif/include"
-  "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom")
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libyuv/include")
+
+# lot 528: the vendored libyuv answers the scaling the decode of
+# libavif reads through its scale.c, the C++ files of the vendor
+# compile with the plain settings of the vendors, no /W4 ever rides
+# them.
+file(GLOB IMGC_YUV_VENDOR_SOURCES
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libyuv/source/*.cc")
+add_library(imgc_yuv_vendor STATIC ${IMGC_YUV_VENDOR_SOURCES})
+target_include_directories(imgc_yuv_vendor PUBLIC
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libyuv/include")
 
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
@@ -150,7 +161,7 @@ target_link_libraries(${BINARY_NAME} PRIVATE imgc_webp_vendor)
 # lot 528: the vendored libavif and libaom answer the AVIF route of
 # the image conversion core ( the treatment of the files stays in
 # C++ and C, the rule of Olivier )
-target_link_libraries(${BINARY_NAME} PRIVATE imgc_avif_vendor aom)
+target_link_libraries(${BINARY_NAME} PRIVATE imgc_avif_vendor imgc_yuv_vendor aom)
 # lot 410: the exports of the core reach the export table of this
 # executable through __declspec(dllexport) ( the PDFC_EXPORT of the
 # header ), which is what DynamicLibrary.process() reads on Windows: the

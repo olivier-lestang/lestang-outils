@@ -33,6 +33,7 @@ libjxl and stb_image ) answer everything else.
         libwebp/                libwebp v1.6.0, BSD ( COPYING ), the WebP codec
         libavif/                libavif v1.4.2, BSD-2-Clause, the AVIF container ( lot 528 )
         libaom/                 libaom, BSD + the AOMedia patent license, the AV1 codec ( lot 528 )
+        libyuv/                 libyuv 1994, BSD + patent grant, the scaling of the AVIF decode ( lot 528 )
 
 ## The ABI
 
@@ -90,7 +91,10 @@ The vendored libavif ( v1.4.2, BSD-2-Clause, the LICENSE rides its
 root ) drives the AVIF container and the vendored libaom ( the AV1
 codec of the AOMedia consortium, BSD with its royalty free patent
 license, the LICENSE and the PATENTS ride its root ) answers the
-encode and the decode behind it. The quality knob of the ABI rides
+encode and the decode behind it, the vendored libyuv ( version 1994
+  of the 20/12/2026, BSD with its patent grant, the LICENSE and the
+  PATENTS ride its root ) answers the scaling of the tiles the decode
+  walks through. The quality knob of the ABI rides
 the avif encoder: the quality 100 answers the lossless of the AVIF
 spec ( the identity matrix carries the RGB through the YUV planes,
 byte exact ), the qualities under 100 answer the lossy BT709 4:2:0.

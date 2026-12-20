@@ -30,6 +30,8 @@ void main() {
   final aomCmake =
       File('native/image_convert/vendor/libaom/CMakeLists.txt')
           .readAsStringSync();
+  final yuvLicense =
+      File('native/image_convert/vendor/libyuv/LICENSE').readAsStringSync();
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
   final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
   final readme = File('native/image_convert/README.md').readAsStringSync();
@@ -38,6 +40,7 @@ void main() {
     expect(avifLicense, contains('Copyright 2019 Joe Drago'));
     expect(aomLicense, contains('Alliance for Open Media'));
     expect(aomPatents, contains('Alliance for Open Media Patent License 1.0'));
+    expect(yuvLicense, contains('Copyright 2011 The LibYuv Project Authors'));
   });
 
   test('the codec table answers through the registry', () {
@@ -81,6 +84,10 @@ void main() {
       '@avif.rsp',
       'AOM_TARGET_CPU=generic',
       'CONFIG_LIBYUV=0',
+      'yuv_obj/*.o',
+      'yuv_win_obj/*.o',
+      'yuv_san_obj/*.o',
+      '@yuv.rsp',
     ]) {
       expect(ci, contains(pin));
     }
@@ -90,9 +97,12 @@ void main() {
     expect(cmake, contains('CONFIG_LIBYUV "0"'));
     expect(aomCmake,
         contains('if(EXISTS "\${AOM_ROOT}/test/test.cmake")'));
+    expect(cmake, contains('imgc_yuv_vendor'));
+    expect(cmake, contains('vendor/libyuv/source/*.cc'));
     expect(cmake,
         contains('add_subdirectory("\${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom"'));
     expect(readme, contains('libavif v1.4.2'));
+    expect(readme, contains('libyuv 1994'));
     expect(readme, contains('lots 512, 513, 527 and 528'));
   });
 }
