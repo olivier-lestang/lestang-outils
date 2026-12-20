@@ -2068,10 +2068,11 @@ Uint8List stampSaveInfo(Uint8List src, String modDate) {
                 filter.any((f) => pdfNameOf(f) == 'FlateDecode'));
         final iso = xmpIsoDateOfPdfDate(modDate);
         if (flate && iso != null) {
-          var flow = meta.data;
-          if (filter != null) {
-            flow = Uint8List.fromList(ZLibCodec().decode(flow));
-          }
+          /* the reader of the stream already undid the flate of
+             the filter: the flow walks in decoded, a second pass
+             would cook the bytes twice and the honest save would
+             answer the bytes of always */
+          final flow = meta.data;
           final xmp =
               pdfXmpUpdate(flow, producer: kSaveProducer, modifyDate: iso);
           if (xmp != null) {
