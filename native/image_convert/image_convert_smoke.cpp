@@ -1037,7 +1037,8 @@ static void testResizeRgb() {
                              (int)half.size(), &outLen, &w, &h) ==
              IMGC_OK);
   IMGC_CHECK(outLen == need && w == 2 && h == 2);
-  const unsigned char expected[12] = {40, 30, 1, 100, 0, 3,
+  /* the exact averages of the 2x2 blocks the box walks */
+  const unsigned char expected[12] = {20, 30, 1, 100, 30, 3,
                                       20, 150, 3, 100, 150, 5};
   for (int i = 0; i < 12; ++i) {
     IMGC_CHECK(half[(size_t)i] == expected[(size_t)i]);
