@@ -34,9 +34,12 @@ void main() {
       } finally {
         upper.deleteSync();
       }
-      /* a path mangled in every case exists on Windows alone ( its file
-         system keeps no case ); Linux keeps the case and answers null */
-      if (Platform.isWindows) {
+      /* a path mangled in every case exists on the machines whose file
+         system keeps no case ( Windows, the default volume of macOS ),
+         Linux and a case sensitive volume answer null: the machine
+         itself answers the question, never the name of the platform */
+      final caseBlind = File(pdf.path.toUpperCase()).existsSync();
+      if (caseBlind) {
         expect(pdfFromArguments([pdf.path.toUpperCase()]),
             pdf.path.toUpperCase());
       } else {
