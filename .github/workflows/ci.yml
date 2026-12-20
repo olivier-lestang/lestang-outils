@@ -26,7 +26,7 @@ on:
         lot-523-realign-sharp-lean,
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
-        lot-526-webp-codec]
+        lot-526-case-blind-test]
   pull_request:
     branches: [main]
 
