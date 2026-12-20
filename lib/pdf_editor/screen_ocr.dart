@@ -222,18 +222,21 @@ extension _ScreenOcr on _PdfEditorScreenState {
           await compute(inspectPdfRealignPagesTask, (src, pages));
       if (!mounted || !identical(_doc, d)) return;
       final unsupported = <int>[];
+      final unsupportedReasons = <int, String>{};
       final covered = <int>[];
       for (final raw in rawInspections) {
         final page = raw['page'];
         if (page is! int) throw StateError('bad realign inspection');
         if (raw['ok'] != true) {
           unsupported.add(page);
+          unsupportedReasons[page] = '${raw['reason']}'.trim();
         } else if (raw['coveredText'] == true) {
           covered.add(page);
         }
       }
       if (unsupported.isNotEmpty) {
-        pdfViewLog('v2 realign unsupported pages: $unsupported');
+        pdfViewLog('v2 realign unsupported pages: $unsupported, '
+            'reasons: $unsupportedReasons');
         await showSharedMessage(
           context,
           t,
