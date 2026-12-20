@@ -296,8 +296,15 @@ extension _ScreenOcr on _PdfEditorScreenState {
           continue;
         }
         if (offset <= 0 || length <= 0) continue;
-        if (!ocrRealignDirectEligible(imageWidth, imageHeight,
-            widthPt.toDouble(), heightPt.toDouble())) {
+        /* lot 525: the gate walks the native policy core, the
+           /Decode table of an inverted scan answers the ordinary
+           render instead of a negative slice */
+        if (!realignDirectRoadEligible(
+            imageHasDecode: raw['imageHasDecode'] == true,
+            imageWidth: imageWidth,
+            imageHeight: imageHeight,
+            pageWidthPt: widthPt.toDouble(),
+            pageHeightPt: heightPt.toDouble())) {
           continue;
         }
         direct[page] = <int>[offset, length, imageWidth, imageHeight];
@@ -327,7 +334,9 @@ extension _ScreenOcr on _PdfEditorScreenState {
             pdfViewLog('v2 realign page $page: direct jpeg refused, '
                 'the ordinary render answers');
           }
-          return client.renderJpeg(d.path, page, asked);
+          /* lot 525: the realign asks the bare page, the live
+             /Annots of the replaced pages never cook twice */
+          return client.renderJpeg(d.path, page, asked, annotations: false);
         },
         submit: (page, jpeg, widthPt, heightPt, onProgress) =>
             ocr.realign(page, jpeg,

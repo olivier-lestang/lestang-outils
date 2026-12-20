@@ -17,6 +17,14 @@
    incremental save ( the lot 371, the signature of the original
    never breaks ), a plain file answers the complete rewrite of
    the lot 348.
+   Lot 525: the realign decision walks the same core. The direct
+   DCT road of the lot 523 reads the ORIGINAL bytes of an
+   embedded scan, so the facts of the image dictionary are a
+   matter of integrity, not of preference: the /Decode array (
+   the inverted scans of some drivers ), the soft masks and the
+   filter shape all answer here, in the native table, and the
+   Dart twin of ocr_realign_plan.dart walks the same clauses
+   when the symbol is absent.
    SPDX-License-Identifier: MIT. */
 #ifndef PDF_POLICY_H
 #define PDF_POLICY_H
@@ -70,5 +78,23 @@ PDFP_EXPORT int pdfp_save_policy(int sigStatus, int certified,
 PDFP_EXPORT int pdfp_save_reason(int sigStatus, int certified,
     int encrypted, int docMdp, int canModify, int canAnnotate,
     int contentChanged, int marksChanged);
+
+/* Lot 525: the direct DCT road of the realign, the decision table
+   of the lot 523 in the native core. The facts of the image
+   dictionary the inspection of the stamper collected walk in (
+   the bare /DCTDecode filter, the absent /DecodeParms, the
+   /Decode array the inverted scans carry, the soft masks, the
+   raw span ), the image and the page answer the budget clauses (
+   the aspect of the image must read like the page, the
+   worst-case expanded cache stays inside the side and byte
+   budgets of the render road, the exact expanded dimensions of
+   the native cache ). One answers when every clause passes, zero
+   answers the ordinary render. */
+PDFP_EXPORT int pdfp_realign_direct_eligible(
+    int filterBareDct, int hasDecodeParms, int hasDecodeArray,
+    int hasSMask, int hasMask, int isImageMask, int hasSpan,
+    int imageWidth, int imageHeight,
+    double pageWidthPt, double pageHeightPt,
+    int maxSide, long long maxCacheBytes, double maxCorrectionDeg);
 
 #endif /* PDF_POLICY_H */

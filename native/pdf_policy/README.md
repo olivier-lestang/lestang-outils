@@ -1,4 +1,4 @@
-# native/pdf_policy ( lot 524 )
+# native/pdf_policy ( lots 524 and 525 )
 
 The native save policy: the decision table every save of the
 editor walks before a single byte is built. The rule of the lot
@@ -54,6 +54,34 @@ flowchart TD
     D -- "no" --> W["REWRITE, reason NONE"]
 ```
 
+## Lot 525: the realign decision
+
+The direct DCT road of the realign ( lot 523 ) walks here too:
+`pdfp_realign_direct_eligible` answers whether one page the
+inspection proved to be a single full-page image feeds the
+deskew worker with its ORIGINAL bytes. The facts of the image
+dictionary ( the bare /DCTDecode filter, the absent decode
+parms, the /Decode array the inverted scans carry, the soft
+masks, the stencil masks, the raw span ) and the budgets of the
+render road ( the aspect drift, the worst-case expanded cache
+inside the side and byte budgets ) live in C++: the treatment
+of the PDF files never walks in Dart, the rule of Olivier. The
+Dart twin of `lib/pdf_editor/ocr/ocr_realign_plan.dart` (
+`realignDirectRoadEligible` ) falls back on the pure gate of
+the lot 523 when the symbol does not resolve, the contract test
+proves the two agree.
+
+```mermaid
+flowchart TD
+    A["one inspected page"] --> B{"bare DCT, no parms, no decode, no masks, span ?"}
+    B -- "no" --> R["ordinary render"]
+    B -- "yes" --> C{"the aspect reads like the page ?"}
+    C -- "no" --> R
+    C -- "yes" --> D{"the expanded cache fits the budgets ?"}
+    D -- "no" --> R
+    D -- "yes" --> W["direct DCT road"]
+```
+
 ## The wiring
 
 The app links `pdf_policy.cpp` into its runner (
@@ -63,6 +91,8 @@ The app links `pdf_policy.cpp` into its runner (
 `pdfp_save_reason` on `DynamicLibrary.process()`. The CI builds
 the core as a shared library and hands it in `PDFP_LIB` to the
 test suite, compiles and runs the smoke with g++ and with MSVC
-`cl /W4 /WX`, and proves the export table with dumpbin.
+`cl /W4 /WX`, and proves the export table with dumpbin. The
+gate of the realign reads `pdfp_realign_direct_eligible` the
+same way ( `lib/pdf_editor/ocr/ocr_realign_plan.dart` ).
 
 SPDX-License-Identifier: MIT

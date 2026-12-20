@@ -40,6 +40,8 @@ import 'package:crypto/crypto.dart';
 import 'package:lestang_outils/pdf_format/pdf_annots.dart';
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
 import 'package:lestang_outils/pdf_format/pdf_names.dart';
+import 'package:lestang_outils/pdf_format/pdf_xmp.dart'
+    show pdfXmpUpdate, xmpIsoDateOfPdfDate;
 
 import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeBytes;
@@ -2009,6 +2011,13 @@ Map<String, dynamic>? readInfoDict(Uint8List src) {
 /// object at the end of the file, the trailer carries /Prev and a
 /// second /ID regenerated from [modDate]. This is the save a signed
 /// or certified file accepts ( the decision of Olivier, 12/12 ).
+/// Lot 525: when the catalog owns an XMP /Metadata stream the same
+/// honesty walks there ( the Producer, the ModifyDate and the
+/// MetadataDate of the flow, the words the readers that prefer the
+/// XMP display, Acrobat first ) through the native core of
+/// pdf_xmp.dart: the treatment of the PDF files lives in C++, the
+/// rule of Olivier. The files without XMP answer their bytes of
+/// always.
 Uint8List stampSaveInfo(Uint8List src, String modDate) {
   try {
     final pdf = _Pdf.parse(src);
@@ -2033,13 +2042,70 @@ Uint8List stampSaveInfo(Uint8List src, String modDate) {
     out.add(src);
     final at = out.length;
     out.add(utf8.encode('$num 0 obj\n${_writeDict(dict)}\nendobj\n'));
-    /* the single row of the update, the chain keeps its elders */
+    /* lot 525: the XMP flow of the catalog answers the same
+       honesty as /Info. Only a catalog that owns a /Metadata
+       stream ( /Type /Metadata ) walks here: the flow decodes (
+       the flate of the writers, the plain bytes of the hand-made
+       files ), the native core of pdf_xmp.dart updates the three
+       fields the readers that prefer the XMP display ( Acrobat
+       first ), and the update lands as a new /Metadata object
+       plus a copy of the catalog that points at it. A file without
+       XMP, an exotic filter, a date that does not parse: the
+       answer stays bit-identical to the lot 324, the honest save
+       never guesses an XML. */
+    final rowOffsets = <int>[at];
+    var rootOut = _writeValue(pdf.trailer['Root']);
+    final catalog = _resolveDict(pdf, pdf.trailer['Root']);
+    final metaRef = catalog == null ? null : catalog['Metadata'];
+    if (metaRef is PdfStampRef) {
+      final meta = pdf.object(metaRef.num);
+      if (meta is _StreamObject &&
+          pdfNameOf(meta.dict['Type']) == 'Metadata') {
+        final filter = meta.dict['Filter'];
+        final flate = filter == null ||
+            pdfNameOf(filter) == 'FlateDecode' ||
+            (filter is List &&
+                filter.any((f) => pdfNameOf(f) == 'FlateDecode'));
+        final iso = xmpIsoDateOfPdfDate(modDate);
+        if (flate && iso != null) {
+          var flow = meta.data;
+          if (filter != null) {
+            flow = Uint8List.fromList(ZLibCodec().decode(flow));
+          }
+          final xmp =
+              pdfXmpUpdate(flow, producer: kSaveProducer, modifyDate: iso);
+          if (xmp != null) {
+            final metaNum = num + 1;
+            final catNum = num + 2;
+            final packed =
+                Uint8List.fromList(ZLibCodec(level: 9).encode(xmp));
+            final metaAt = out.length;
+            out.add(utf8.encode(
+                '$metaNum 0 obj\n<< /Type /Metadata /Subtype /XML '
+                '/Length ${packed.length} /Filter /FlateDecode >>\n'
+                'stream\n'));
+            out.add(packed);
+            out.add(utf8.encode('\nendstream\nendobj\n'));
+            rowOffsets.add(metaAt);
+            final catAt = out.length;
+            final newCatalog = Map<String, dynamic>.from(catalog!);
+            newCatalog['Metadata'] = PdfStampRef(metaNum, 0);
+            out.add(utf8.encode(
+                '$catNum 0 obj\n${_writeDict(newCatalog)}\nendobj\n'));
+            rowOffsets.add(catAt);
+            rootOut = '$catNum 0 R';
+          }
+        }
+      }
+    }
     final xrefAt = out.length;
-    final size = num + 1 > pdf.size ? num + 1 : pdf.size;
-    final buf = StringBuffer('xref\n$num 1\n');
-    buf.write('${at.toString().padLeft(10, '0')} 00000 n \n');
-    buf.write('trailer\n<< /Size $size '
-        '/Root ${_writeValue(pdf.trailer['Root'])}');
+    final rows = rowOffsets.length;
+    final size = num + rows > pdf.size ? num + rows : pdf.size;
+    final buf = StringBuffer('xref\n$num $rows\n');
+    for (final o in rowOffsets) {
+      buf.write('${o.toString().padLeft(10, '0')} 00000 n \n');
+    }
+    buf.write('trailer\n<< /Size $size /Root $rootOut');
     /* lot 371: the incremental save regenerates the second /ID at
        every save ( the first keeps the identity of the original ) */
     buf.write(' /ID ${_updateId(pdf.trailer, src, modDate)} /Info $num 0 R');
@@ -2641,6 +2707,7 @@ class PdfRealignPageInspection {
     this.jpegLength = 0,
     this.imageWidth = 0,
     this.imageHeight = 0,
+    this.imageHasDecode = false,
   });
 
   final int page;
@@ -2659,6 +2726,11 @@ class PdfRealignPageInspection {
   final int imageWidth;
   final int imageHeight;
 
+  /* Lot 525: the image carries a /Decode table ( the inversion
+     array of the scanned negatives ): the direct road of the
+     realign refuses the raw slice, the ordinary render answers. */
+  final bool imageHasDecode;
+
   Map<String, dynamic> toMap() => {
         'page': page,
         'ok': ok,
@@ -2670,6 +2742,7 @@ class PdfRealignPageInspection {
         'jpegLength': jpegLength,
         'imageWidth': imageWidth,
         'imageHeight': imageHeight,
+        'imageHasDecode': imageHasDecode,
       };
 
   static PdfRealignPageInspection? fromMap(Map<String, dynamic> m) {
@@ -2687,6 +2760,7 @@ class PdfRealignPageInspection {
     final jpegLength = m['jpegLength'];
     final imageWidth = m['imageWidth'];
     final imageHeight = m['imageHeight'];
+    final imageHasDecode = m['imageHasDecode'];
     return PdfRealignPageInspection(
       page: page,
       ok: ok,
@@ -2698,6 +2772,7 @@ class PdfRealignPageInspection {
       jpegLength: jpegLength is int ? jpegLength : 0,
       imageWidth: imageWidth is int ? imageWidth : 0,
       imageHeight: imageHeight is int ? imageHeight : 0,
+      imageHasDecode: imageHasDecode is bool ? imageHasDecode : false,
     );
   }
 }
@@ -3012,6 +3087,7 @@ PdfRealignPageInspection _inspectRealignPage(
     var jpegLength = 0;
     var imageWidthPx = 0;
     var imageHeightPx = 0;
+    var imageHasDecode = false;
     for (var i = 0; i < tokens.length; i++) {
       if (tokens[i].text != 'Do') continue;
       if (candidate >= 0 || i < 8 || tokens[i - 1].name == false ||
@@ -3057,7 +3133,12 @@ PdfRealignPageInspection _inspectRealignPage(
          ( never an array, never decode parms ) with its raw span
          pinned by the parser answers the original bytes of the scan:
          no render, no q80 tile between the scan and the deskew.
-         Every other filter keeps the ordinary render. */
+         Every other filter keeps the ordinary render. Lot 525:
+         the span answers even when the image carries a /Decode
+         table ( the inverted scans ), the realign gate reads the
+         flag and refuses the slice, the words of the inspection
+         stay whole. */
+      imageHasDecode = image.dict['Decode'] != null;
       if (pdfNameOf(image.dict['Filter']) == 'DCTDecode' &&
           image.dict['DecodeParms'] == null &&
           image.srcStart >= 0 && image.srcLen > 0) {
@@ -3110,6 +3191,7 @@ PdfRealignPageInspection _inspectRealignPage(
       jpegLength: jpegLength,
       imageWidth: imageWidthPx,
       imageHeight: imageHeightPx,
+      imageHasDecode: imageHasDecode,
     );
   } catch (e) {
     return _realignFailure(page, '$e');

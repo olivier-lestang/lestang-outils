@@ -67,9 +67,11 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_walk.dart'
     show OcrRealignWalk, OcrRealignWalkSummary;
 /* Lot 523: the direct DCT road of the realign reads the budgets and the
    eligibility gate of the plan, the quality of the final JPEG reads the
-   90 of the road as its default. */
+   90 of the road as its default. Lot 525: the gate of the direct road
+   walks the native policy core, the /Decode guard of the inverted scans
+   answers there. */
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_plan.dart'
-    show kRealignJpegQuality, ocrRealignDirectEligible;
+    show kRealignJpegQuality, realignDirectRoadEligible;
 /* lot 479: the scale of the raster of a page, read from its size and
    from the two budgets of the reference, never a frozen 300 dpi */
 import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart'

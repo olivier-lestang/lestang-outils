@@ -31,6 +31,11 @@ add_executable(${BINARY_NAME}
   # into the runner and resolved by Dart on
   # DynamicLibrary.process()
   "${CMAKE_SOURCE_DIR}/../native/pdf_policy/pdf_policy.cpp"
+  # lot 525: the native XMP update of the save ( the metadata flow
+  # of the catalog lives in C++ like every treatment of the PDF
+  # files, the rule of Olivier ), linked into the runner and
+  # resolved by Dart on DynamicLibrary.process()
+  "${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 
