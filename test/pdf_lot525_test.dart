@@ -1,4 +1,4 @@
-/* Lot 525: the native XMP update, the /Decode guard of the direct
+successfully downloaded text file (SHA: f071a87bb4d66f9178adc7974ace822b07877b56)/* Lot 525: the native XMP update, the /Decode guard of the direct
    road and the bare render of the realign. The save keeps the
    metadata honest: the words the readers that prefer the XMP flow
    display ( Acrobat first ) answer the same producer and the same
@@ -485,7 +485,7 @@ void main() {
     expect(ci, contains(r'export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"'));
     expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
     expect(ci, contains('lot-525-xmp-native-decode-guard'));
-    expect(ci, contains('311-525'));
+    expect(ci, contains('311-526'));
     final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
     expect(win,
         contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"'));

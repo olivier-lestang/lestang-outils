@@ -1,4 +1,4 @@
-/* Lot 523: the sharp, lean realign. The inspection answers the raw
+successfully downloaded text file (SHA: 4a33544a4eebbede71bc1da3d916458f8129cd2f)/* Lot 523: the sharp, lean realign. The inspection answers the raw
    DCT span of a page it proved to be one bare /DCTDecode image, the
    slice task validates the announced JPEG before the walk feeds the
    deskew worker with the ORIGINAL bytes ( no render, no q80 tile
@@ -198,9 +198,9 @@ void main() {
     expect(dialog, contains('const List<int> kRealignQualityChoices ='));
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     expect(ci, contains('lot-523-realign-sharp-lean'));
-    /* the lot 524 moved the comment of the branch list to its own
+    /* the lot 526 moved the comment of the branch list to its own
        ceiling, the pin walks with the living comment */
-    expect(ci, contains('311-525'));
+    expect(ci, contains('311-526'));
   });
 
   testWidgets('the options dialog answers the chosen quality',
