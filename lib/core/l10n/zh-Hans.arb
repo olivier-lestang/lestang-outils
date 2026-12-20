@@ -589,5 +589,20 @@
   "imgc-none": "未选择图像。",
   "imgc-running": "正在转换…",
   "imgc-trailing": "已清除尾部字节：{n}",
-  "imgc-done": "已转换"
+  "imgc-done": "已转换",
+  "imgc-resize": "调整大小",
+  "imgc-resize-none": "无",
+  "imgc-resize-percent": "百分比",
+  "imgc-resize-width": "宽度",
+  "imgc-resize-height": "高度",
+  "imgc-resize-fit": "适应框",
+  "imgc-resize-long": "长边",
+  "imgc-resize-paper": "纸张",
+  "imgc-resize-filter": "滤镜",
+  "imgc-resize-auto": "自动",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "颜色",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "线性光"
 }
