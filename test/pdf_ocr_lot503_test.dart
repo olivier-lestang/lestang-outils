@@ -42,11 +42,12 @@ void main() {
   });
 
   test('the realign command, progress and result have separate contracts', () {
-    expect(ocrRealignCmd(595, 842), {
+    expect(ocrRealignCmd(595, 842, 90), {
       'cmd': 'realign',
       'deskewV': 2,
       'pageWidthPt': 595.0,
       'pageHeightPt': 842.0,
+      'quality': 90,
     });
     expect(ocrRealignOutputName('tok', 7), 'realign-tok-7.jpg');
     expect(ocrProgressFileName('tok', 7), 'prg-tok-7.json');

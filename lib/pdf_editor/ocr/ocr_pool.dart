@@ -35,6 +35,7 @@ import 'package:lestang_outils/core/memory.dart'
 import 'ocr_client.dart' show OcrWorkerClient;
 import 'ocr_machine.dart';
 import 'ocr_realign_progress.dart' show OcrRealignPoolProgress;
+import 'ocr_realign_plan.dart' show kRealignJpegQuality;
 import 'ocr_worker_protocol.dart';
 
 /// The calm that kills the extras: the first worker stays warm
@@ -168,6 +169,7 @@ class OcrWorkerPool {
   Future<OcrRealignResult?> realign(int pageId, Uint8List jpeg,
       {required double pageWidthPt,
       required double pageHeightPt,
+      int quality = kRealignJpegQuality,
       void Function(OcrRealignPoolProgress progress)? onProgress}) async {
     if (_dead) return null;
     for (final other in _realignCalls) {
@@ -201,6 +203,7 @@ class OcrWorkerPool {
           result = await deskew.realign(jpeg,
               pageWidthPt: pageWidthPt,
               pageHeightPt: pageHeightPt,
+              quality: quality,
               onProgress: (progress) {
             if (!_isCurrent(call) ||
                 call.worker != worker ||

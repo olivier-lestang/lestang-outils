@@ -65,6 +65,11 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart'
     show OcrRealignProgressSnapshot, OcrRealignProgressTracker;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_walk.dart'
     show OcrRealignWalk, OcrRealignWalkSummary;
+/* Lot 523: the direct DCT road of the realign reads the budgets and the
+   eligibility gate of the plan, the quality of the final JPEG reads the
+   90 of the road as its default. */
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_plan.dart'
+    show kRealignJpegQuality, ocrRealignDirectEligible;
 /* lot 479: the scale of the raster of a page, read from its size and
    from the two budgets of the reference, never a frozen 300 dpi */
 import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart'
@@ -77,7 +82,8 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     ocrPageText, ocrWalkEnd, ocrWordToPage;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show inspectPdfRealignPagesTask, readDocMdp, readPageOrigins,
-        readPageRotations, readSignaturesRaw, replacePdfPagesWithJpegTask,
+        readPageRotations, readSignaturesRaw, realignDirectJpegTask,
+        replacePdfPagesWithJpegTask,
         saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
 
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart'
@@ -117,6 +123,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 import 'ui/dialogs/file_backstage.dart';
 import 'ui/dialogs/client_start_gate.dart';
 import 'ui/dialogs/realign_progress_dialog.dart';
+import 'ui/dialogs/realign_options_dialog.dart';
 import 'package:lestang_outils/shared/dialogs/dialogs.dart'
     show showSharedConfirm, showSharedMessage;
 import 'ui/dialogs/editor_boxes.dart'
@@ -1816,6 +1823,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
      an isolate, the result goes through the save dialog. */
   int _dpi = 150;
   int _quality = 80;
+
+  /* Lot 523: the JPEG quality of the realign answers its own fold-out
+     menu before every walk, the 90 of the road keeps the default. */
+  int _realignQuality = kRealignJpegQuality;
 
   @override
   Future<void> optimize() => exportCompressed();

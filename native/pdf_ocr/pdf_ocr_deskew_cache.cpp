@@ -7,6 +7,7 @@
 #include <cmath>
 #include <limits>
 #include <new>
+#include <vector>
 
 namespace pdfo_deskew {
 namespace {
@@ -46,22 +47,90 @@ double sourceChannel(const unsigned char* rgb, int width, int height,
              static_cast<std::size_t>(x) * 3 + channel];
 }
 
+/* Lot 523: the lanczos3 sample of the deskew cache. The quality window
+   of the shared resample kernel ( the lanczos3 of imgc_resample, lot
+   519 ) answers the redressement too: the bilinear face of the lot 502
+   mixed four neighbours and smoothed one pixel into four, the windowed
+   sinc keeps the ink of the lines. The weights depend on the
+   fractional part of the source coordinate alone, so a fixed LUT of
+   4096 steps answers both axes and no trigonometry walks the pixel
+   loop. Taps outside the image read the white of the canvas and the
+   weights keep their normalization: the edges bleed white exactly like
+   the lot 502. */
+const int kDeskewLanczosSteps = 4096;
+const int kDeskewLanczosTaps = 6;
+
+double deskewSinc(double x) {
+  if (x > -1e-12 && x < 1e-12) return 1.0;
+  return std::sin(kPi * x) / (kPi * x);
+}
+
+double deskewLanczos3(double x) {
+  const double ax = x < 0.0 ? -x : x;
+  if (ax >= 3.0) return 0.0;
+  return deskewSinc(x) * deskewSinc(x / 3.0);
+}
+
+const double* deskewLanczosLut() {
+  static const std::vector<double> lut = []() {
+    std::vector<double> table(static_cast<std::size_t>(
+        kDeskewLanczosTaps * kDeskewLanczosSteps));
+    for (int step = 0; step < kDeskewLanczosSteps; ++step) {
+      const double f = static_cast<double>(step) /
+          static_cast<double>(kDeskewLanczosSteps - 1);
+      double weights[kDeskewLanczosTaps];
+      double sum = 0.0;
+      for (int tap = 0; tap < kDeskewLanczosTaps; ++tap) {
+        weights[tap] =
+            deskewLanczos3(static_cast<double>(tap - 2) - f);
+        sum += weights[tap];
+      }
+      if (sum == 0.0) sum = 1.0;
+      for (int tap = 0; tap < kDeskewLanczosTaps; ++tap) {
+        table[static_cast<std::size_t>(tap) * kDeskewLanczosSteps +
+              step] = weights[tap] / sum;
+      }
+    }
+    return table;
+  }();
+  return lut.data();
+}
+
 void sampleRgb(const unsigned char* rgb, int width, int height, int stride,
                double x, double y, unsigned char* out) {
+  if (x < 0.0) x = 0.0;
+  if (y < 0.0) y = 0.0;
+  if (x > static_cast<double>(width - 1)) {
+    x = static_cast<double>(width - 1);
+  }
+  if (y > static_cast<double>(height - 1)) {
+    y = static_cast<double>(height - 1);
+  }
   const int x0 = static_cast<int>(std::floor(x));
   const int y0 = static_cast<int>(std::floor(y));
-  const double fx = x - x0;
-  const double fy = y - y0;
+  const int fx = static_cast<int>((x - x0) * kDeskewLanczosSteps);
+  const int fy = static_cast<int>((y - y0) * kDeskewLanczosSteps);
+  const int fxIndex =
+      fx >= kDeskewLanczosSteps ? kDeskewLanczosSteps - 1 : fx;
+  const int fyIndex =
+      fy >= kDeskewLanczosSteps ? kDeskewLanczosSteps - 1 : fy;
+  const double* lut = deskewLanczosLut();
   for (int channel = 0; channel < 3; ++channel) {
-    const double top =
-        sourceChannel(rgb, width, height, stride, x0, y0, channel) * (1.0 - fx) +
-        sourceChannel(rgb, width, height, stride, x0 + 1, y0, channel) * fx;
-    const double bottom =
-        sourceChannel(rgb, width, height, stride, x0, y0 + 1, channel) *
-            (1.0 - fx) +
-        sourceChannel(rgb, width, height, stride, x0 + 1, y0 + 1, channel) * fx;
-    out[channel] = static_cast<unsigned char>(
-        clampByte(top * (1.0 - fy) + bottom * fy));
+    double sum = 0.0;
+    for (int ty = 0; ty < kDeskewLanczosTaps; ++ty) {
+      const double wy = lut[static_cast<std::size_t>(ty) *
+                                kDeskewLanczosSteps + fyIndex];
+      if (wy == 0.0) continue;
+      const int sy = y0 - 2 + ty;
+      for (int tx = 0; tx < kDeskewLanczosTaps; ++tx) {
+        const double wx = lut[static_cast<std::size_t>(tx) *
+                                    kDeskewLanczosSteps + fxIndex];
+        if (wx == 0.0) continue;
+        sum += sourceChannel(rgb, width, height, stride,
+                             x0 - 2 + tx, sy, channel) * (wx * wy);
+      }
+    }
+    out[channel] = static_cast<unsigned char>(clampByte(sum));
   }
 }
 

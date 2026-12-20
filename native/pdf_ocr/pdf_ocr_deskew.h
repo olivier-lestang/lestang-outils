@@ -127,9 +127,11 @@ struct PageCache {
   void clear();
 };
 
-/* One bilinear resampling into an expanded white canvas. The expanded
-   bounds keep all four source corners; maxCacheBytes is checked before
-   allocation and multiplication overflows are refused. */
+/* One lanczos3 resampling into an expanded white canvas ( lot 523: the
+   quality window of the shared resize kernel replaces the bilinear face
+   of the lot 502 ). The expanded bounds keep all four source corners;
+   maxCacheBytes is checked before allocation and multiplication
+   overflows are refused. */
 int makePageCache(const unsigned char* rgb, int width, int height,
                   int stride, double correctionDeg,
                   std::size_t maxCacheBytes, PageCache* out);
