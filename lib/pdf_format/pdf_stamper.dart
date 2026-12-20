@@ -2857,11 +2857,22 @@ PdfRealignPageInspection _inspectRealignPage(
     if (annots is PdfStampRef || (annots is List && annots.isNotEmpty)) {
       return _realignFailure(page, 'annotations', widthPt: widthPt, heightPt: heightPt);
     }
-    /* A page /Group carries transparency. The JPEG replacement has no
-       transparency group and the writer must not silently erase it. */
+    /* Lot 522: a page /Group carries transparency, but NAPS2 marks
+       every scan with a plain group over DeviceRGB, a group an opaque
+       full-page JPEG cannot see: that shape answers inert and the
+       writer erases it. Every other group keeps its refusal. */
     if (dict.containsKey('Group')) {
-      return _realignFailure(page, 'transparency group',
-          widthPt: widthPt, heightPt: heightPt);
+      final group = _realignMap(pdf, dict['Group']);
+      final shape = group == null ? null : pdfNameOf(group['S']);
+      final cs = group == null ? null : pdfNameOf(group['CS']);
+      final inert = shape == 'Transparency' &&
+          (cs == 'DeviceRGB' || cs == 'DeviceGray') &&
+          !group.containsKey('I') &&
+          !group.containsKey('K');
+      if (!inert) {
+        return _realignFailure(page, 'transparency group',
+            widthPt: widthPt, heightPt: heightPt);
+      }
     }
     final content = _realignContent(pdf, dict);
     if (content == null) {
