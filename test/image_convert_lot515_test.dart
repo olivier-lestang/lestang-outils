@@ -101,10 +101,9 @@ void main() {
     expect(worker, contains('final convertMaxSide = option(7, 0);'));
     expect(worker, contains('maxSide: convertMaxSide'));
     expect(worker, contains("'image worker convertMaxSide'"));
-    expect(
-        worker,
-        contains('Lot 515: the argv carries one more entry, the import '
-            'ceiling of the pure plan'));
+    expect(worker,
+        contains('argv carries one more entry, the import ceiling of '
+            'the pure'));
   });
 
   test('the import of the editor walks the plan', () {
