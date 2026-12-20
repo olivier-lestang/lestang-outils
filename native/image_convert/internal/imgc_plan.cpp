@@ -6,8 +6,9 @@
    under it together, and the orientation follows the proportions
    of the target, the automatic portrait or landscape of the import.
    Lot 519: resizeTarget answers the resize tool on the same page:
-   the aspect ratio survives every mode, the enlargement answers an
-   honest ask and the caller bounds the answer with the guards.
+   the aspect ratio survives every mode, and
+   the enlargement answers an honest ask, the caller bounds the
+   answer with the guards.
    SPDX-License-Identifier: MIT. */
 #include "imgc_plan.h"
 

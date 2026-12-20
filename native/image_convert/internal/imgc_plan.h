@@ -24,8 +24,9 @@ int buildPlan(const ImgcProbeResult& info,
               const ImgcConvertParams& params, Plan* out);
 
 /* Lot 519: the pure resize target of a validated request: the
-   aspect ratio survives every mode, the enlargement answers an
-   honest ask, the caller bounds the answer with the bomb guards. */
+   aspect ratio survives every mode, and
+   the enlargement answers an honest ask, the caller bounds the
+   answer with the bomb guards. */
 int resizeTarget(int srcW, int srcH, const ImgcResizeParams& params,
                  long long* outW, long long* outH);
 
