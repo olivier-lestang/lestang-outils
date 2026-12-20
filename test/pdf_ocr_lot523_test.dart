@@ -61,13 +61,12 @@ Uint8List _scanPdf(
   object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
   object(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] '
       '/Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>');
-  final content = 'q\n200 0 0 100 0 0 cm\n/Im1 Do\nQ\n';
+  const content = 'q\n200 0 0 100 0 0 cm\n/Im1 Do\nQ\n';
   object(4, '<< /Length ${latin1.encode(content).length} >>',
       Uint8List.fromList(latin1.encode(content)));
   object(5, '<< /Type /XObject /Subtype /Image /Width 4 /Height 2 '
       '/ColorSpace /DeviceRGB /BitsPerComponent 8 $filter '
       '/Length ${jpeg.length} >>', jpeg);
-  final top = orphan ? 8 : 6;
   if (orphan) {
     object(6, '<< /Type /XObject /Subtype /Image /Width 4 /Height 2 '
         '/OrphanMarker (ORPHANSCAN) /ColorSpace /DeviceRGB '
@@ -76,10 +75,18 @@ Uint8List _scanPdf(
   if (info) {
     object(7, '<< /Producer (KeepMeProducer) >>');
   }
+  /* the xref rows cover every seat up to the highest number written
+     ( a gap answers a free row, the walk of the rewrite never
+     guesses ); the no-root test writes the orphan without the info
+     object, the seat 7 stays free */
+  final top = info ? 8 : (orphan ? 7 : 6);
   final xrefAt = out.length;
   ascii('xref\n0 $top\n0000000000 65535 f \n');
   for (var number = 1; number < top; number++) {
-    ascii('${offsets[number]!.toString().padLeft(10, '0')} 00000 n \n');
+    final at = offsets[number];
+    ascii(at == null
+        ? '0000000000 65535 f \n'
+        : '${at.toString().padLeft(10, '0')} 00000 n \n');
   }
   final trailerDict = info
       ? '<< /Size $top /Root 1 0 R /Info 7 0 R >>'
@@ -203,7 +210,7 @@ void main() {
           onPressed: () async {
             answered = await showDialog<int>(
               context: context,
-              builder: (dialog) => RealignOptionsDialog(
+              builder: (dialog) => const RealignOptionsDialog(
                   t: _Echo.t, initialQuality: 90),
             );
           },

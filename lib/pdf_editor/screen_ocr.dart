@@ -267,7 +267,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
       final quality = await showDialog<int>(
         context: context,
         builder: (dialog) => RealignOptionsDialog(
-            t: t, initialQuality: _realignQuality),
+            t: t.t, initialQuality: _realignQuality),
       );
       if (quality == null || !mounted || !identical(_doc, d)) return;
       _realignQuality = quality;
