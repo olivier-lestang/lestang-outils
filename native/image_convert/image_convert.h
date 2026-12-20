@@ -19,6 +19,10 @@
    tool: the aspect ratio survives every mode, the enlargement is an
    honest ask bounded by the bomb guards, the box and lanczos3
    filters resample in sRGB or in linear light.
+   Lot 530: imgc_convert_plan and imgc_encode_rgb_plan answer the
+   capacity BEFORE the pixels: the target dims and a conservative
+   output bound, the facade allocates once and the double walk of
+   the capacity probe retires.
    SPDX-License-Identifier: MIT. */
 #ifndef IMAGE_CONVERT_H
 #define IMAGE_CONVERT_H
@@ -152,7 +156,7 @@ typedef struct ImgcResizeParams {
    presence. Returns IMGC_OK, or IMGC_ERR_BAD_ARGS, or
    IMGC_ERR_UNSUPPORTED when the bytes answer no known signature. */
 IMGC_EXPORT int imgc_probe(const unsigned char* data, int len,
-                           ImgcProbeResult* out);
+                           ImgcProbeResult* out) noexcept;
 
 /* Decodes to packed RGB, 3 bytes a pixel, row stride width * 3, and
    answers the bytes written. The guards run BEFORE any allocation.
@@ -162,7 +166,7 @@ IMGC_EXPORT int imgc_probe(const unsigned char* data, int len,
    Returns a negative code on refusal. */
 IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
                                 unsigned char* dst, int dstCap,
-                                int* width, int* height, int* stride);
+                                int* width, int* height, int* stride) noexcept;
 
 /* Converts src to the target format. The sanitisation rides the
    pipeline by construction: everything the decoder ignores never
@@ -175,7 +179,16 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
    size through *outLen. */
 IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
                              const ImgcConvertParams* params,
-                             unsigned char* dst, int dstCap, int* outLen);
+                             unsigned char* dst, int dstCap, int* outLen) noexcept;
+
+/* Lot 530: the pure capacity plan of the conversion, no pixel walks.
+   The caller asks the target dims and a conservative output bound
+   BEFORE the allocation, the encode answers once into the buffer
+   the plan sized. Returns IMGC_OK or a negative refusal. */
+IMGC_EXPORT int imgc_convert_plan(const unsigned char* src, int srcLen,
+                                  const ImgcConvertParams* params,
+                                  int* outWidth, int* outHeight,
+                                  int* outMaxBytes) noexcept;
 
 /* Lot 518: the encode of packed RGB, the output road of the
    realignment ( the deskewed pixels of the confined worker ride
@@ -189,7 +202,16 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
 IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
                                 int height, int stride,
                                 const ImgcConvertParams* params,
-                                unsigned char* dst, int dstCap, int* outLen);
+                                unsigned char* dst, int dstCap, int* outLen) noexcept;
+
+/* Lot 530: the pure capacity plan of the raw encode, no pixel walks.
+   The caller asks the conservative output bound BEFORE the
+   allocation, the encode answers once into the buffer the plan
+   sized. Returns IMGC_OK or a negative refusal. */
+IMGC_EXPORT int imgc_encode_rgb_plan(const unsigned char* rgb, int width,
+                                     int height, int stride,
+                                     const ImgcConvertParams* params,
+                                     int* outMaxBytes) noexcept;
 
 /* Lot 519: the pure target plan of the resize, no pixel walks. The
    tool asks its preview the same math the resize runs: the aspect
@@ -199,7 +221,7 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
    caller bound the answer. Returns IMGC_OK or IMGC_ERR_BAD_ARGS. */
 IMGC_EXPORT int imgc_resize_plan(int srcWidth, int srcHeight,
                                  const ImgcResizeParams* params,
-                                 int* outWidth, int* outHeight);
+                                 int* outWidth, int* outHeight) noexcept;
 
 /* Lot 519: the resize of packed RGB. The plan runs first, then the
    bomb guards refuse the input AND the target BEFORE any
@@ -212,9 +234,9 @@ IMGC_EXPORT int imgc_resize_rgb(const unsigned char* rgb, int width,
                                 int height, int stride,
                                 const ImgcResizeParams* params,
                                 unsigned char* dst, int dstCap,
-                                int* outLen, int* outWidth, int* outHeight);
+                                int* outLen, int* outWidth, int* outHeight) noexcept;
 
 /* The message of the last error of THIS thread, "" after a success. */
-IMGC_EXPORT const char* imgc_last_error(void);
+IMGC_EXPORT const char* imgc_last_error(void) noexcept;
 
 #endif

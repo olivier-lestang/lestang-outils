@@ -64,7 +64,8 @@ void main() {
     expect(
         ci,
         // lot 519: the resize twins join the exported names
-        contains('imgc_probe imgc_decode_rgb imgc_convert imgc_encode_rgb '
+        contains('imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan '
+            'imgc_encode_rgb imgc_encode_rgb_plan '
             'imgc_resize_plan imgc_resize_rgb '
             'imgc_last_error'));
   });

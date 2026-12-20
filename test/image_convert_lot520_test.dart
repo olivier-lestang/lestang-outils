@@ -88,7 +88,8 @@ void main() {
     expect(ci, contains('lot-520-resize-worker'));
     expect(
         ci,
-        contains('imgc_probe imgc_decode_rgb imgc_convert imgc_encode_rgb '
+        contains('imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan '
+            'imgc_encode_rgb imgc_encode_rgb_plan '
             'imgc_resize_plan imgc_resize_rgb '
             'imgc_last_error'));
   });

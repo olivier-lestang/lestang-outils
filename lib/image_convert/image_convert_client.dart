@@ -19,7 +19,8 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:ffi/ffi.dart' show Utf8, Utf8Pointer;
 import 'package:lestang_outils/core/native_buffer.dart'
-    show NativeBufferScope, nativeCapacity, nativeCount, nativeView;
+    show NativeBufferScope, nativeCapacity, nativeCount, nativeProduct,
+        nativeView;
 
 /* The formats of the core, the ordinals of ImgcFormat. The HEIC
    entry names the honest royalty refusal, no HEVC decoder rides. */
@@ -210,6 +211,24 @@ class ImageResizePlan {
   final int height;
 }
 
+/* The pure capacity plan of one conversion: the target dims and the
+   conservative output bound the caller allocates once. */
+class ImageConvertPlan {
+  const ImageConvertPlan(this.width, this.height, this.maxBytes);
+
+  final int width;
+  final int height;
+  final int maxBytes;
+}
+
+/* The pure capacity plan of one raw encode: the conservative output
+   bound the caller allocates once. */
+class ImageEncodePlan {
+  const ImageEncodePlan(this.maxBytes);
+
+  final int maxBytes;
+}
+
 /* One packed RGB answer: three bytes a pixel, stride width * 3. */
 class ImageConvertPixels {
   const ImageConvertPixels(this.rgb, this.width, this.height, this.stride);
@@ -309,14 +328,47 @@ typedef _ResizeD = int Function(
 typedef _LastErrorC = ffi.Pointer<ffi.Uint8> Function();
 typedef _LastErrorD = ffi.Pointer<ffi.Uint8> Function();
 
+typedef _ConvertPlanC = ffi.Int32 Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Pointer<ImgcConvertParamsNative>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+typedef _ConvertPlanD = int Function(
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ImgcConvertParamsNative>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+
+typedef _EncodePlanC = ffi.Int32 Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ImgcConvertParamsNative>,
+    ffi.Pointer<ffi.Int32>);
+typedef _EncodePlanD = int Function(
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    int,
+    int,
+    ffi.Pointer<ImgcConvertParamsNative>,
+    ffi.Pointer<ffi.Int32>);
+
 class ImageConvertClient {
   ImageConvertClient._(this._probe, this._decodeRgb, this._convert,
-      this._encodeRgb, this._resizePlan, this._resizeRgb, this._lastError);
+      this._convertPlan, this._encodeRgb, this._encodePlan,
+      this._resizePlan, this._resizeRgb, this._lastError);
 
   final _ProbeD _probe;
   final _DecodeD _decodeRgb;
   final _ConvertD _convert;
+  final _ConvertPlanD _convertPlan;
   final _EncodeD _encodeRgb;
+  final _EncodePlanD _encodePlan;
   final _ResizePlanD _resizePlan;
   final _ResizeD _resizeRgb;
   final _LastErrorD _lastError;
@@ -326,7 +378,9 @@ class ImageConvertClient {
     late final _ProbeD probe;
     late final _DecodeD decode;
     late final _ConvertD convert;
+    late final _ConvertPlanD convertPlan;
     late final _EncodeD encode;
+    late final _EncodePlanD encodePlan;
     late final _ResizePlanD resizePlan;
     late final _ResizeD resize;
     late final _LastErrorD lastError;
@@ -334,7 +388,11 @@ class ImageConvertClient {
       probe = lib.lookupFunction<_ProbeC, _ProbeD>('imgc_probe');
       decode = lib.lookupFunction<_DecodeC, _DecodeD>('imgc_decode_rgb');
       convert = lib.lookupFunction<_ConvertC, _ConvertD>('imgc_convert');
+      convertPlan =
+          lib.lookupFunction<_ConvertPlanC, _ConvertPlanD>('imgc_convert_plan');
       encode = lib.lookupFunction<_EncodeC, _EncodeD>('imgc_encode_rgb');
+      encodePlan =
+          lib.lookupFunction<_EncodePlanC, _EncodePlanD>('imgc_encode_rgb_plan');
       resizePlan =
           lib.lookupFunction<_ResizePlanC, _ResizePlanD>('imgc_resize_plan');
       resize = lib.lookupFunction<_ResizeC, _ResizeD>('imgc_resize_rgb');
@@ -344,8 +402,8 @@ class ImageConvertClient {
       throw StateError('the runner exports no image conversion core, the '
           'lot 514 links it into the executable: $e');
     }
-    return ImageConvertClient._(
-        probe, decode, convert, encode, resizePlan, resize, lastError);
+    return ImageConvertClient._(probe, decode, convert, convertPlan,
+        encode, encodePlan, resizePlan, resize, lastError);
   }
 
   String _error() {
@@ -356,6 +414,37 @@ class ImageConvertClient {
 
   void _refuse(int code, String operation) {
     throw ImageConvertException(code, '$operation: ${_error()}');
+  }
+
+  void _validateConvert(ImageConvertRequest request) {
+    if (request.quality < 1 || request.quality > 100) {
+      throw ArgumentError.value(request.quality, 'quality');
+    }
+    if (request.maxSide < 0) {
+      throw ArgumentError.value(request.maxSide, 'maxSide');
+    }
+  }
+
+  void _validateEncode(ImageConvertRequest request) {
+    _validateConvert(request);
+    if (request.maxSide != 0) {
+      throw ArgumentError.value(request.maxSide, 'maxSide');
+    }
+  }
+
+  ffi.Pointer<ImgcConvertParamsNative> _convertParams(
+      NativeBufferScope scope, ImageConvertRequest request) {
+    final params = scope.allocate<ImgcConvertParamsNative>(
+        ffi.sizeOf<ImgcConvertParamsNative>());
+    final p = params.ref;
+    p.targetFormat = request.targetFormat;
+    p.quality = request.quality;
+    p.maxSide = request.maxSide;
+    p.keepIcc = request.keepIcc ? 1 : 0;
+    for (var i = 0; i < 4; i++) {
+      p.reserved[i] = 0;
+    }
+    return params;
   }
 
   /// Probes the bytes: the format, the effective dims, the trailing
@@ -432,44 +521,54 @@ class ImageConvertClient {
   /// Converts the bytes. The capacity probe runs the whole pipeline
   /// once, the guarded allocation follows, and the answer owns its
   /// bytes: everything the decoder ignored never reached it.
-  Uint8List convert(Uint8List bytes, ImageConvertRequest request) {
-    if (request.quality < 1 || request.quality > 100) {
-      throw ArgumentError.value(request.quality, 'quality');
-    }
-    if (request.maxSide < 0) {
-      throw ArgumentError.value(request.maxSide, 'maxSide');
-    }
+  /// Lot 530: the pure capacity plan of the conversion, no pixel
+  /// walks. The target dims and the conservative output bound answer
+  /// before the allocation, the encode runs once.
+  ImageConvertPlan convertPlan(Uint8List bytes, ImageConvertRequest request) {
+    _validateConvert(request);
     final scope = NativeBufferScope();
     try {
       final src = scope.allocate<ffi.Uint8>(bytes.length);
       nativeView(src, bytes.length, bytes.length).setAll(0, bytes);
-      final params = scope.allocate<ImgcConvertParamsNative>(
-          ffi.sizeOf<ImgcConvertParamsNative>());
-      final p = params.ref;
-      p.targetFormat = request.targetFormat;
-      p.quality = request.quality;
-      p.maxSide = request.maxSide;
-      p.keepIcc = request.keepIcc ? 1 : 0;
-      for (var i = 0; i < 4; i++) {
-        p.reserved[i] = 0;
+      final params = _convertParams(scope, request);
+      final outWidth = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final outHeight = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final outMaxBytes = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final rc = _convertPlan(src, bytes.length, params, outWidth,
+          outHeight, outMaxBytes);
+      if (rc != imgcOk) _refuse(rc, 'imgc_convert_plan');
+      final w = outWidth.value;
+      final h = outHeight.value;
+      final maxBytes = outMaxBytes.value;
+      if (w <= 0 || h <= 0 || maxBytes <= 0) {
+        throw StateError('the native convert plan answered $w x $h, '
+            '$maxBytes bytes');
       }
+      return ImageConvertPlan(w, h, maxBytes);
+    } finally {
+      scope.close();
+    }
+  }
+
+  Uint8List convert(Uint8List bytes, ImageConvertRequest request) {
+    _validateConvert(request);
+    final plan = convertPlan(bytes, request);
+    final scope = NativeBufferScope();
+    try {
+      final src = scope.allocate<ffi.Uint8>(bytes.length);
+      nativeView(src, bytes.length, bytes.length).setAll(0, bytes);
+      final params = _convertParams(scope, request);
       final outLen = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
-      final need = _convert(src, bytes.length, params, ffi.nullptr, 0, outLen);
-      if (need < 0) _refuse(need, 'imgc_convert');
-      var capacity = nativeCapacity(need, 0x7fffffff);
+      var capacity = nativeCapacity(plan.maxBytes, 0x7fffffff);
       var dst = scope.allocate<ffi.Uint8>(capacity);
       var done = _convert(src, bytes.length, params, dst, capacity, outLen);
-      if (done != imgcOk && done != imgcErrShortBuffer) {
-        _refuse(done, 'imgc_convert');
-      }
       if (done == imgcErrShortBuffer) {
-        /* the buffer answered short: the probe of the capacity and
-           the encode disagreed, the bounded retry follows */
+        /* the plan and the encode disagreed: the bounded retry follows */
         capacity = nativeCapacity(outLen.value, 0x7fffffff);
         dst = scope.replace<ffi.Uint8>(dst, capacity);
         done = _convert(src, bytes.length, params, dst, capacity, outLen);
-        if (done != imgcOk) _refuse(done, 'imgc_convert');
       }
+      if (done != imgcOk) _refuse(done, 'imgc_convert');
       final size = outLen.value;
       nativeCount(size, capacity);
       if (size <= 0) {
@@ -480,56 +579,64 @@ class ImageConvertClient {
       scope.close();
     }
   }
+
   /// Lot 518: encodes packed RGB, the output road of the realignment.
   /// the realignment output: the deskewed pixels ride the one encoder
   /// of the app. The capacity probe answers first, then one guarded
   /// allocation, then the encode. maxSide never walks: the raw encode
   /// keeps the native size, the ceiling of a plan rides imgc_convert.
-  Uint8List encodeRgb(Uint8List rgb, int width, int height,
+  /// Lot 530: the pure capacity plan of the raw encode. The
+  /// conservative output bound answers before the allocation, the
+  /// encode runs once.
+  ImageEncodePlan encodePlan(Uint8List rgb, int width, int height,
       ImageConvertRequest request) {
-    if (request.quality < 1 || request.quality > 100) {
-      throw ArgumentError.value(request.quality, 'quality');
+    _validateEncode(request);
+    if (width <= 0 || height <= 0) {
+      throw ArgumentError.value(width, 'width');
     }
-    if (request.maxSide != 0) {
-      throw ArgumentError.value(request.maxSide, 'maxSide');
-    }
-    if (width <= 0 || height <= 0 || rgb.length != width * height * 3) {
+    final expected = nativeProduct(<int>[width, height, 3], 0x7fffffff);
+    if (rgb.length != expected) {
       throw ArgumentError.value(rgb.length, 'rgb');
     }
     final scope = NativeBufferScope();
     try {
       final src = scope.allocate<ffi.Uint8>(rgb.length);
       nativeView(src, rgb.length, rgb.length).setAll(0, rgb);
-      final params = scope.allocate<ImgcConvertParamsNative>(
-          ffi.sizeOf<ImgcConvertParamsNative>());
-      final p = params.ref;
-      p.targetFormat = request.targetFormat;
-      p.quality = request.quality;
-      p.maxSide = request.maxSide;
-      p.keepIcc = request.keepIcc ? 1 : 0;
-      for (var i = 0; i < 4; i++) {
-        p.reserved[i] = 0;
+      final params = _convertParams(scope, request);
+      final outMaxBytes = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final rc = _encodePlan(src, width, height, width * 3, params,
+          outMaxBytes);
+      if (rc != imgcOk) _refuse(rc, 'imgc_encode_rgb_plan');
+      final maxBytes = outMaxBytes.value;
+      if (maxBytes <= 0) {
+        throw StateError('the native encode plan answered $maxBytes bytes');
       }
+      return ImageEncodePlan(maxBytes);
+    } finally {
+      scope.close();
+    }
+  }
+
+  Uint8List encodeRgb(Uint8List rgb, int width, int height,
+      ImageConvertRequest request) {
+    final plan = encodePlan(rgb, width, height, request);
+    final scope = NativeBufferScope();
+    try {
+      final src = scope.allocate<ffi.Uint8>(rgb.length);
+      nativeView(src, rgb.length, rgb.length).setAll(0, rgb);
+      final params = _convertParams(scope, request);
       final outLen = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
-      final need = _encodeRgb(
-          src, width, height, width * 3, params, ffi.nullptr, 0, outLen);
-      if (need < 0) _refuse(need, 'imgc_encode_rgb');
-      var capacity = nativeCapacity(need, 0x7fffffff);
+      var capacity = nativeCapacity(plan.maxBytes, 0x7fffffff);
       var dst = scope.allocate<ffi.Uint8>(capacity);
-      var done = _encodeRgb(
-          src, width, height, width * 3, params, dst, capacity, outLen);
-      if (done != imgcOk && done != imgcErrShortBuffer) {
-        _refuse(done, 'imgc_encode_rgb');
-      }
+      var done = _encodeRgb(src, width, height, width * 3, params, dst,
+          capacity, outLen);
       if (done == imgcErrShortBuffer) {
-        /* the buffer answered short: the probe of the capacity and
-           the encode disagreed, the bounded retry follows */
         capacity = nativeCapacity(outLen.value, 0x7fffffff);
         dst = scope.replace<ffi.Uint8>(dst, capacity);
-        done = _encodeRgb(
-            src, width, height, width * 3, params, dst, capacity, outLen);
-        if (done != imgcOk) _refuse(done, 'imgc_encode_rgb');
+        done = _encodeRgb(src, width, height, width * 3, params, dst,
+            capacity, outLen);
       }
+      if (done != imgcOk) _refuse(done, 'imgc_encode_rgb');
       final size = outLen.value;
       nativeCount(size, capacity);
       if (size <= 0) {
@@ -614,11 +721,12 @@ class ImageConvertClient {
       ImageConvertPixels pixels, ImageResizeRequest request) {
     if (pixels.width <= 0 ||
         pixels.height <= 0 ||
-        pixels.rgb.length != pixels.width * pixels.height * 3 ||
+        pixels.rgb.length != nativeProduct(<int>[pixels.width, pixels.height, 3], 0x7fffffff) ||
         pixels.stride != pixels.width * 3) {
       throw ArgumentError.value(pixels.rgb.length, 'rgb');
     }
     _validateResize(request);
+    final plan = resizePlan(pixels.width, pixels.height, request);
     final scope = NativeBufferScope();
     try {
       final src = scope.allocate<ffi.Uint8>(pixels.rgb.length);
@@ -628,18 +736,15 @@ class ImageConvertClient {
       final outLen = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
       final outWidth = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
       final outHeight = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
-      final need = _resizeRgb(src, pixels.width, pixels.height,
-          pixels.width * 3, params, ffi.nullptr, 0, outLen, outWidth,
-          outHeight);
-      if (need < 0) _refuse(need, 'imgc_resize_rgb');
-      var capacity = nativeCapacity(need, 0x7fffffff);
+      var capacity = nativeCapacity(
+          nativeProduct(<int>[plan.width, plan.height, 3], 0x7fffffff),
+          0x7fffffff);
       var dst = scope.allocate<ffi.Uint8>(capacity);
       var done = _resizeRgb(src, pixels.width, pixels.height,
           pixels.width * 3, params, dst, capacity, outLen, outWidth,
           outHeight);
       if (done == imgcErrShortBuffer) {
-        /* the capacity probe and the resize disagreed: the probe
-           answers again, the guard bounds the retry */
+        /* the capacity plan and the resize disagreed: the bounded retry follows */
         capacity = nativeCapacity(outLen.value, 0x7fffffff);
         dst = scope.replace<ffi.Uint8>(dst, capacity);
         done = _resizeRgb(src, pixels.width, pixels.height,
@@ -651,7 +756,8 @@ class ImageConvertClient {
       nativeCount(size, capacity);
       final w = outWidth.value;
       final h = outHeight.value;
-      if (size <= 0 || w <= 0 || h <= 0 || size != w * h * 3) {
+      if (size <= 0 || w <= 0 || h <= 0 ||
+          size != nativeProduct(<int>[w, h, 3], 0x7fffffff)) {
         throw StateError('the native resize answered $w x $h, '
             '$size bytes: not packed RGB');
       }
@@ -661,9 +767,10 @@ class ImageConvertClient {
       scope.close();
     }
   }
+
+  }
 }
 
-ImageConvertClient? _imageConvertCache;
 bool _imageConvertDone = false;
 
 /// Null when the runner does not export the image conversion core,

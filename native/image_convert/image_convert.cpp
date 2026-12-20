@@ -24,7 +24,7 @@
 #include "image_convert.h"
 
 #include <exception>
-#include <string>
+#include <limits>
 #include <vector>
 
 #include "internal/imgc_codec.h"
@@ -35,11 +35,24 @@
 #include "internal/imgc_plan.h"
 #include "internal/imgc_resample.h"
 
+/* Lot 530: the conservative headroom of every plan bound. The raw
+   RGB of the target plus 1 MiB covers the headers of every codec
+   of the registry, the bound never sizes a second walk. */
+static const long long kImgcPlanHeadroomBytes = 1048576;
+
 namespace {
 
-thread_local std::string g_lastError;
+thread_local char g_lastError[256] = {};
 
-void setError(const char* message) { g_lastError = message; }
+void setError(const char* message) noexcept {
+  if (message == nullptr) message = "";
+  int i = 0;
+  while (i + 1 < (int)sizeof(g_lastError) && message[i] != '\0') {
+    g_lastError[i] = message[i];
+    ++i;
+  }
+  g_lastError[i] = '\0';
+}
 
 void detectInto(const unsigned char* data, int len, ImgcProbeResult* info) {
   *info = ImgcProbeResult();
@@ -78,16 +91,12 @@ int exifOrientationOf(const ImgcProbeResult& info, const unsigned char* src,
 
 }  // namespace
 
-IMGC_EXPORT const char* imgc_last_error(void) {
-  try {
-    return g_lastError.c_str();
-  } catch (...) {
-    return "";
-  }
+IMGC_EXPORT const char* imgc_last_error(void) noexcept {
+  return g_lastError;
 }
 
 IMGC_EXPORT int imgc_probe(const unsigned char* data, int len,
-                           ImgcProbeResult* out) {
+                           ImgcProbeResult* out) noexcept {
   try {
     setError("");
     if (!data || len < 0 || !out) {
@@ -117,7 +126,7 @@ IMGC_EXPORT int imgc_probe(const unsigned char* data, int len,
 
 IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
                                 unsigned char* dst, int dstCap,
-                                int* width, int* height, int* stride) {
+                                int* width, int* height, int* stride) noexcept {
   try {
     setError("");
     if (!src || srcLen < 0 || !width || !height || !stride) {
@@ -252,7 +261,7 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
 
 IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
                              const ImgcConvertParams* params,
-                             unsigned char* dst, int dstCap, int* outLen) {
+                             unsigned char* dst, int dstCap, int* outLen) noexcept {
   try {
     setError("");
     if (!src || srcLen < 0 || !params || !outLen) {
@@ -392,7 +401,7 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
 IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
                                 int height, int stride,
                                 const ImgcConvertParams* params,
-                                unsigned char* dst, int dstCap, int* outLen) {
+                                unsigned char* dst, int dstCap, int* outLen) noexcept {
   try {
     setError("");
     if (!rgb || !params || !outLen || width <= 0 || height <= 0) {
@@ -478,7 +487,7 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
    its preview with the same math the resize runs. */
 IMGC_EXPORT int imgc_resize_plan(int srcWidth, int srcHeight,
                                  const ImgcResizeParams* params,
-                                 int* outWidth, int* outHeight) {
+                                 int* outWidth, int* outHeight) noexcept {
   try {
     setError("");
     if (!params || !outWidth || !outHeight || srcWidth <= 0 ||
@@ -522,7 +531,7 @@ IMGC_EXPORT int imgc_resize_rgb(const unsigned char* rgb, int width,
                                 const ImgcResizeParams* params,
                                 unsigned char* dst, int dstCap,
                                 int* outLen, int* outWidth,
-                                int* outHeight) {
+                                int* outHeight) noexcept {
   try {
     setError("");
     if (!rgb || !params || !outLen || !outWidth || !outHeight ||
@@ -599,3 +608,173 @@ IMGC_EXPORT int imgc_resize_rgb(const unsigned char* rgb, int width,
     return IMGC_ERR_INTERNAL;
   }
 }
+/* Lot 530: the pure capacity plan of the conversion. No pixel walks:
+   the caller asks the target dims and a conservative output bound
+   before it allocates, the encode answers once into the buffer the
+   plan sized. The bound covers the raw RGB of the target plus the
+   headers of every codec of the registry, the bomb guards already
+   refused the input and the target. */
+IMGC_EXPORT int imgc_convert_plan(const unsigned char* src, int srcLen,
+                                  const ImgcConvertParams* params,
+                                  int* outWidth, int* outHeight,
+                                  int* outMaxBytes) noexcept {
+  try {
+    setError("");
+    if (!src || srcLen < 0 || !params || !outWidth || !outHeight ||
+        !outMaxBytes) {
+      setError("imgc_convert_plan: a null argument, or a negative "
+               "length");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    *outWidth = 0;
+    *outHeight = 0;
+    *outMaxBytes = 0;
+    const bool encodable = params->targetFormat == IMGC_FMT_JPEG ||
+                           params->targetFormat == IMGC_FMT_PNG ||
+                           params->targetFormat == IMGC_FMT_WEBP ||
+                           params->targetFormat == IMGC_FMT_AVIF ||
+                           params->targetFormat == IMGC_FMT_JXL;
+    if (!encodable) {
+      setError("imgc_convert_plan: the target answers one of the five "
+               "encodable formats");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (params->quality < 1 || params->quality > 100) {
+      setError("imgc_convert_plan: the quality answers 1..100");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (params->maxSide < 0) {
+      setError("imgc_convert_plan: maxSide answers 0 or a positive "
+               "ceiling");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    ImgcProbeResult info;
+    detectInto(src, srcLen, &info);
+    if (info.format == IMGC_FMT_UNKNOWN) {
+      setError("imgc_convert_plan: the bytes answer no known "
+               "signature");
+      return IMGC_ERR_UNSUPPORTED;
+    }
+    if (info.format == IMGC_FMT_HEIC) {
+      setError("imgc_convert_plan: the HEIC family answers the "
+               "royalty refusal, no HEVC decoder rides this core");
+      return IMGC_ERR_UNSUPPORTED;
+    }
+    if (info.width > 0 && info.height > 0 &&
+        !imgc::guardsPass(info.width, info.height)) {
+      setError("imgc_convert_plan: the bomb guards refuse the image "
+               "BEFORE any allocation ( see imgc_guards.h )");
+      return IMGC_ERR_BOMB;
+    }
+    imgc::Plan plan;
+    const int prc = imgc::buildPlan(info, *params, &plan);
+    if (prc != IMGC_OK) {
+      setError("imgc_convert_plan: the plan refuses the request "
+               "( the target, the quality or the ceiling )");
+      return prc;
+    }
+    if (!imgc::guardsPass(plan.targetW, plan.targetH)) {
+      setError("imgc_convert_plan: the bomb guards refuse the target "
+               "BEFORE any allocation ( see imgc_guards.h )");
+      return IMGC_ERR_BOMB;
+    }
+    const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
+    if (!encoder) {
+      setError("imgc_convert_plan: no encoder of the registry answers "
+               "the target format");
+      return IMGC_ERR_NO_CODEC;
+    }
+    const long long rawBytes =
+        (long long)plan.targetW * (long long)plan.targetH * 3;
+    const long long bound = rawBytes + kImgcPlanHeadroomBytes;
+    if (bound > std::numeric_limits<int>::max()) {
+      setError("imgc_convert_plan: the conservative bound crosses the "
+               "int ceiling of the ABI");
+      return IMGC_ERR_BOMB;
+    }
+    *outWidth = plan.targetW;
+    *outHeight = plan.targetH;
+    *outMaxBytes = (int)bound;
+    return IMGC_OK;
+  } catch (const std::exception& e) {
+    setError(e.what());
+    return IMGC_ERR_INTERNAL;
+  } catch (...) {
+    setError("imgc_convert_plan: an unexpected exception crossed the "
+             "export");
+    return IMGC_ERR_INTERNAL;
+  }
+}
+
+/* Lot 530: the pure capacity plan of the raw encode. No pixel
+   walks: the caller asks the conservative output bound before it
+   allocates, the encode answers once into the buffer the plan
+   sized. The bound covers the raw RGB of the pixels plus the
+   headers of every codec of the registry, the bomb guards already
+   refused the pixels. */
+IMGC_EXPORT int imgc_encode_rgb_plan(const unsigned char* rgb, int width,
+                                     int height, int stride,
+                                     const ImgcConvertParams* params,
+                                     int* outMaxBytes) noexcept {
+  try {
+    setError("");
+    if (!rgb || !params || !outMaxBytes || width <= 0 || height <= 0) {
+      setError("imgc_encode_rgb_plan: a null argument, or a "
+               "non-positive dimension");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    *outMaxBytes = 0;
+    const bool encodable = params->targetFormat == IMGC_FMT_JPEG ||
+                           params->targetFormat == IMGC_FMT_PNG ||
+                           params->targetFormat == IMGC_FMT_WEBP ||
+                           params->targetFormat == IMGC_FMT_AVIF ||
+                           params->targetFormat == IMGC_FMT_JXL;
+    if (!encodable) {
+      setError("imgc_encode_rgb_plan: the target answers one of the "
+               "five encodable formats");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (params->quality < 1 || params->quality > 100) {
+      setError("imgc_encode_rgb_plan: the quality answers 1..100");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (params->maxSide != 0) {
+      setError("imgc_encode_rgb_plan: maxSide answers 0 alone, the "
+               "ceiling of a plan belongs to imgc_convert");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (!imgc::guardsPass(width, height)) {
+      setError("imgc_encode_rgb_plan: the bomb guards refuse the "
+               "pixels BEFORE any allocation ( see imgc_guards.h )");
+      return IMGC_ERR_BOMB;
+    }
+    if (stride != width * 3) {
+      setError("imgc_encode_rgb_plan: the stride answers the packed "
+               "row, width * 3");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
+    if (!encoder) {
+      setError("imgc_encode_rgb_plan: no encoder of the registry "
+               "answers the target format");
+      return IMGC_ERR_NO_CODEC;
+    }
+    const long long rawBytes = (long long)width * (long long)height * 3;
+    const long long bound = rawBytes + kImgcPlanHeadroomBytes;
+    if (bound > std::numeric_limits<int>::max()) {
+      setError("imgc_encode_rgb_plan: the conservative bound crosses "
+               "the int ceiling of the ABI");
+      return IMGC_ERR_BOMB;
+    }
+    *outMaxBytes = (int)bound;
+    return IMGC_OK;
+  } catch (const std::exception& e) {
+    setError(e.what());
+    return IMGC_ERR_INTERNAL;
+  } catch (...) {
+    setError("imgc_encode_rgb_plan: an unexpected exception crossed "
+             "the export");
+    return IMGC_ERR_INTERNAL;
+  }
+}
+
