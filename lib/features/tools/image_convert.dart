@@ -19,7 +19,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/os_sandbox/image_worker_client.dart'
     show ImageSandboxClient;
 import 'package:lestang_outils/core/os_sandbox/image_worker_protocol.dart'
-    show ImageConvertAnswer, ImageSandboxOptions, imageWorkerExtOf;
+    show ImageSandboxOptions, imageWorkerExtOf;
 import 'package:lestang_outils/core/style.dart'
     show kFsBody, kFsCaption, kFsLabel;
 import 'package:lestang_outils/image_convert/image_convert_client.dart'
@@ -41,10 +41,10 @@ const List<(int, String)> _targets = <(int, String)>[
    answer of the conversion ( the weight after, the trailing
    weight the probe eliminated, or the refusal of the core ). */
 class _ImgcRow {
-  _ImgcRow(this.name, this.before);
+  _ImgcRow(this.name);
 
   final String name;
-  final int before;
+  int before = 0;
   int after = -1;
   int trailing = -1;
   String error = '';
@@ -118,7 +118,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
     });
     final ext = imageWorkerExtOf(_target);
     for (final path in List<String>.of(_paths)) {
-      final row = _ImgcRow(_baseOf(path), 0);
+      final row = _ImgcRow(_baseOf(path));
       try {
         row.before = await File(path).length();
         final answer = await ImageSandboxClient.convertFile(path,

@@ -15,7 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:lestang_outils/image_convert/image_convert_client.dart'
-    show ImageConvertClient, ImageConvertRequest, imgcFmtJpeg,
+    show ImageConvertClient, ImageConvertRequest,
         imgcProbeFlagDimensionsPending, imgcProbeFlagOversize;
 
 import 'image_worker_protocol.dart';
