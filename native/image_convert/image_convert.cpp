@@ -146,8 +146,8 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
     }
     const imgc::Codec* codec = imgc::findDecoder(info.format);
     if (!codec) {
-      setError("imgc_decode_rgb: no codec answers this format yet, the "
-               "TIFF, AVIF and JPEG XL decoders land with their "
+      setError("imgc_decode_rgb: no codec answers this format yet, "
+               "the TIFF, AVIF and JPEG XL decoders land with their "
                "libraries ( the vendored stb answers JPEG, PNG, BMP, "
                "GIF, ICO and TGA, the vendored libwebp answers WebP )");
       return IMGC_ERR_NO_CODEC;
