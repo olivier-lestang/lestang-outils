@@ -1005,19 +1005,24 @@ jobs:
         run: |
           echo ===== the vendored libwebp of the lot 527, cl without /W4 >> native-msvc.txt
           if not exist webpobj mkdir webpobj
+          if exist webp.rsp del webp.rsp
           setlocal enabledelayedexpansion
+          set VN=0
           for /f "delims=" %%F in ('dir /s /b native\image_convert\vendor\libwebp\*.c') do (
             set "N=%%F"
             set "N=!N:\=.!"
             set "N=!N:native.image_convert.vendor.libwebp.=!"
             cl /nologo /O2 /DNOMINMAX /I native\image_convert\vendor\libwebp /c "%%F" /Fo:webpobj\!N!.obj >> native-msvc.txt 2>&1
             if errorlevel 1 exit /b 1
+            >>webp.rsp echo webpobj\!N!.obj
+            set /a VN+=1
           )
-          endlocal
-          dir /s /b webpobj\*.obj > webp.rsp
-          for /f %%C in ('find /c /v "" ^< webp.rsp') do set OBJCOUNT=%%C
-          echo ===== the vendor answers %OBJCOUNT% objects, the link reads webp.rsp >> native-msvc.txt
-          if "%OBJCOUNT%"=="0" (
+          echo ===== the vendor answers %VN% objects, the link reads webp.rsp >> native-msvc.txt
+          echo ===== what webpobj really holds >> native-msvc.txt
+          dir webpobj >> native-msvc.txt 2>&1
+          echo ===== what webp.rsp really holds >> native-msvc.txt
+          type webp.rsp >> native-msvc.txt 2>&1
+          if "%VN%"=="0" (
             echo ::error::the vendor compiled no object, the webp.rsp answers empty
             exit /b 1
           )
