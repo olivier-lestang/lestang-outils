@@ -589,5 +589,20 @@
   "imgc-none": "Kein Bild gewählt.",
   "imgc-running": "Konvertierung läuft…",
   "imgc-trailing": "angehängte Bytes entfernt: {n}",
-  "imgc-done": "konvertiert"
+  "imgc-done": "konvertiert",
+  "imgc-resize": "Größenänderung",
+  "imgc-resize-none": "Keine",
+  "imgc-resize-percent": "Prozent",
+  "imgc-resize-width": "Breite",
+  "imgc-resize-height": "Höhe",
+  "imgc-resize-fit": "Einpassen",
+  "imgc-resize-long": "Längste Seite",
+  "imgc-resize-paper": "Papier",
+  "imgc-resize-filter": "Filter",
+  "imgc-resize-auto": "Automatisch",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "Farben",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "Linear (Licht)"
 }
