@@ -767,10 +767,9 @@ class ImageConvertClient {
       scope.close();
     }
   }
-
-  }
 }
 
+ImageConvertClient? _imageConvertCache;
 bool _imageConvertDone = false;
 
 /// Null when the runner does not export the image conversion core,
