@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Lecture seule",
   "pdf-sb-freed": "Édition disponible",
   "pdf-toast-server-back": "est de nouveau accessible sur le serveur.",
-  "pdf-reload-ask": "Reprendre l’édition recharge le fichier du disque, les annotations non enregistrées de la séance seront perdues."
+  "pdf-reload-ask": "Reprendre l’édition recharge le fichier du disque, les annotations non enregistrées de la séance seront perdues.",
+  "image-convert": "Conversion d’images",
+  "imgc-pick": "Choisir des images…",
+  "imgc-folder": "Dossier de sortie…",
+  "imgc-format": "Format de sortie",
+  "imgc-quality": "Qualité",
+  "imgc-convert": "Convertir",
+  "imgc-none": "Aucune image choisie.",
+  "imgc-running": "Conversion en cours…",
+  "imgc-trailing": "octets traînants éliminés : {n}",
+  "imgc-done": "converti"
 }
