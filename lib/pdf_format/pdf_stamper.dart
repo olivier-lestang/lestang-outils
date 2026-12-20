@@ -2053,7 +2053,13 @@ Uint8List stampSaveInfo(Uint8List src, String modDate) {
       final metaNum = num + 1;
       final bytes = utf8.encode(xmp.$2);
       offsets[metaNum] = out.length;
+      /* the stream opens at its own object header: the row of the
+         seat names the '9 0 obj' the readers parse, a bare
+         dictionary would leave the /Metadata of the catalog
+         pointing at bytes no reader resolves ( the rewrite would
+         drop the packet as an object that never parses ) */
       out.add(utf8.encode(
+          '$metaNum 0 obj\n'
           '<< /Type /Metadata /Subtype /XML /Length ${bytes.length} >>'
           '\nstream\n'));
       out.add(bytes);
@@ -2188,7 +2194,11 @@ String _xmpDateOf(String modDate) {
     }
   }
   final d = digits.toString().padRight(14, '0');
-  final tail = s.substring(end).trim();
+  var tail = s.substring(end).trim();
+  /* the offset of the D: form closes on a quote ( +01'00' ): the
+     W3C form ends at the minutes, the closing quote never answers
+     a colon of its own */
+  if (tail.endsWith("'")) tail = tail.substring(0, tail.length - 1);
   final zone = tail.startsWith('Z')
       ? 'Z'
       : (tail.startsWith('+') || tail.startsWith('-'))
