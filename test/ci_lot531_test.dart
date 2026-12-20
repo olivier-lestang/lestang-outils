@@ -27,6 +27,14 @@ void main() {
     expect(ci, contains('ci-log-native-mingw'));
   });
 
+  test('the moved install steps answer their new homes', () {
+    // the inflate fuzz links zlib on the linux half, the cross
+    // compiler of the lot 406 keeps its own runner
+    expect(ci, contains('Install the zlib of the inflate fuzz'));
+    expect(ci, contains('Install the Windows cross compiler'));
+    expect(ci, contains('Cross-compile the native cores with mingw'));
+  });
+
   test('the vendored cmake trees ride the actions cache', () {
     expect(ci, contains('actions/cache@v4'));
     expect(
