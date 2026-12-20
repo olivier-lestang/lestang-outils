@@ -1,4 +1,6 @@
-/* Options and answers of the confined image worker.
+/* Options and answers of the confined image worker. Lot 515:
+   the options carry the ceiling of the import plan, the argv
+   hands it to the worker behind the quality.
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 
@@ -16,6 +18,7 @@ class ImageSandboxOptions {
     this.maxPixels = 67108864,
     this.timeout = const Duration(seconds: 60),
     this.jpegQuality = 85,
+    this.convertMaxSide = 0,
     this.memoryMb,
   });
 
@@ -24,6 +27,11 @@ class ImageSandboxOptions {
   final int maxPixels;
   final Duration timeout;
   final int jpegQuality;
+
+  /// 0 keeps the native size: a positive value only ever shrinks
+  /// ( the import ceiling of the pure plan, lot 515 ), the native
+  /// core never upscales.
+  final int convertMaxSide;
 
   /// Null keeps 2048 MiB on Windows and no explicit cap elsewhere.
   final int? memoryMb;
@@ -39,6 +47,9 @@ class ImageSandboxOptions {
     }
     if (jpegQuality < 1 || jpegQuality > 100) {
       throw ArgumentError.value(jpegQuality, 'jpegQuality');
+    }
+    if (convertMaxSide < 0) {
+      throw ArgumentError.value(convertMaxSide, 'convertMaxSide');
     }
     validateSandboxMemoryMb(memoryMb);
   }
