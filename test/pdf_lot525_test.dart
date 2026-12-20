@@ -41,8 +41,8 @@ String _description({
   if (withXmpNs) b.write(' xmlns:xmp="http://ns.adobe.com/xap/1.0/"');
   if (withPdfNs) b.write(' xmlns:pdf="http://ns.adobe.com/pdf/1.3/"');
   b.write('>\n');
-  if (withModify) b.write('<xmp:ModifyDate>1999</xmp:ModifyDate>\n');
-  if (withMetadata) b.write('<xmp:MetadataDate>1999</xmp:MetadataDate>\n');
+  if (withModify) b.write('<xmp:ModifyDate>1111</xmp:ModifyDate>\n');
+  if (withMetadata) b.write('<xmp:MetadataDate>1111</xmp:MetadataDate>\n');
   if (withProducer) b.write('<pdf:Producer>Old Tool</pdf:Producer>\n');
   b.write('</rdf:Description>\n</rdf:RDF>');
   return b.toString();
@@ -194,7 +194,7 @@ void main() {
     expect(s, contains('<xmp:ModifyDate>$_iso</xmp:ModifyDate>'));
     expect(s, contains('<xmp:MetadataDate>$_iso</xmp:MetadataDate>'));
     expect(s, contains('<pdf:Producer>$kSaveProducer</pdf:Producer>'));
-    expect(s.contains('1999'), isFalse);
+    expect(s.contains('1111'), isFalse);
     expect(s.contains('Old Tool'), isFalse);
   });
 
@@ -248,13 +248,13 @@ void main() {
         'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
         '<rdf:Description rdf:about="" '
         'xmlns:xmp="http://ns.adobe.com/xap/1.0/">\n'
-        '<xmp:ModifyDate>1999\n</rdf:Description>\n</rdf:RDF>');
+        '<xmp:ModifyDate>1111\n</rdf:Description>\n</rdf:RDF>');
     final out =
         pdfXmpUpdateTwin(flow, producer: kSaveProducer, modifyDate: _iso);
     expect(out, isNotNull);
     final s = utf8.decode(out!);
     expect(s, contains('<xmp:MetadataDate>$_iso</xmp:MetadataDate>'));
-    expect(s, contains('<xmp:ModifyDate>1999'));
+    expect(s, contains('<xmp:ModifyDate>1111'));
     expect(s.contains('<xmp:ModifyDate>$_iso'), isFalse);
   });
 

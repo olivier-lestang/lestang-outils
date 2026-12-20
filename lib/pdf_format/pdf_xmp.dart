@@ -288,7 +288,7 @@ Uint8List? pdfXmpUpdate(Uint8List xmp,
    honest answer never guesses a moment. */
 String? xmpIsoDateOfPdfDate(String pdfDate) {
   final m = RegExp(
-          r"^D?(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:([Zz+-])(\d{2})?'?(\d{2})?'?)?$")
+          r"^D?:?(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:([Zz+-])(\d{2})?'?(\d{2})?'?)?$")
       .firstMatch(pdfDate.trim());
   if (m == null) return null;
   final tz = m[7];
