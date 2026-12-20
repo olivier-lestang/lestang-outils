@@ -28,6 +28,12 @@
    answers the RIFF/VP8 signature, the convert rides the WebP route of
    the pipeline and a header without a payload keeps the honest
    refusal of the real decoder.
+   Lot 528: the vendored libavif answers AVIF: the lossless roundtrip
+   answers the exact pixels through the registry ( the quality 100
+   of the ABI is the lossless of the AVIF spec, the identity matrix
+   carries the RGB through the YUV planes ), the lossy encode answers
+   the ftyp/avif signature, the real decoder refuses the header
+   without a payload and JPEG XL keeps the honest NO_CODEC.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -460,11 +466,15 @@ static void testRefusals() {
   IMGC_CHECK(imgc_decode_rgb(bomb.data(), (int)bomb.size(), nullptr, 0, &w,
                              &h, &stride) == IMGC_ERR_BOMB);
 
+  /* lot 528: libavif answers the decode now, a header without a
+     payload is the refusal of the real decoder, the honest
+     NO_CODEC belongs to the formats without a library ( TIFF,
+     JPEG XL ) */
   const std::vector<unsigned char> avif = ftypFixture("avif");
   IMGC_CHECK(imgc_decode_rgb(avif.data(), (int)avif.size(), nullptr, 0, &w,
-                             &h, &stride) == IMGC_ERR_NO_CODEC);
+                             &h, &stride) == IMGC_ERR_DECODE);
   msg = imgc_last_error();
-  IMGC_CHECK(msg != nullptr && std::strstr(msg, "later lot") != nullptr);
+  IMGC_CHECK(msg != nullptr && std::strstr(msg, "refused") != nullptr);
 
   /* a JPEG skeleton is no JPEG: the codec refuses it, honestly */
   const std::vector<unsigned char> jpg = jpegSkeleton(64, 64, "");
@@ -705,7 +715,7 @@ static void testConvertSanitises() {
   IMGC_CHECK(wr.width == 48 && wr.height == 32);
   /* a header without a payload stays a refusal: the real decoder of
      the vendor answers IMGC_ERR_DECODE, the honest NO_CODEC belongs
-     to the formats without a library ( AVIF, JPEG XL ) */
+     to the formats without a library ( TIFF, JPEG XL ) */
   const std::vector<unsigned char> webp = webpLosslessFixture(64, 32);
   std::vector<unsigned char> webpBuf(64 * 32 * 3, 0);
   IMGC_CHECK(imgc_decode_rgb(webp.data(), (int)webp.size(), webpBuf.data(),
@@ -928,6 +938,82 @@ static void testWebpCodec() {
                              &stride) == IMGC_ERR_DECODE);
 }
 
+static void testAvifCodec() {
+  const std::vector<unsigned char> pixels = gradient(48, 32);
+
+  /* the lossless roundtrip of the ABI: the quality 100 is the
+     lossless of the AVIF spec ( the identity matrix carries the
+     RGB through the YUV planes ), byte exact */
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_AVIF;
+  params.quality = 100;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+  int outLen = 0;
+  const int need = imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                                   nullptr, 0, &outLen);
+  IMGC_CHECK(need > 30);
+  std::vector<unsigned char> avif = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             avif.data(), (int)avif.size(),
+                             &outLen) == IMGC_OK);
+  IMGC_CHECK(outLen == need);
+  IMGC_CHECK(avif.size() > 12 && avif[4] == 'f' && avif[5] == 't' &&
+             avif[6] == 'y' && avif[7] == 'p' && avif[8] == 'a' &&
+             avif[9] == 'v' && avif[10] == 'i' && avif[11] == 'f');
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(avif.data(), outLen, &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_AVIF);
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_DIMENSIONS_PENDING) != 0);
+  int w = 0;
+  int h = 0;
+  int stride = 0;
+  const int dneed = imgc_decode_rgb(avif.data(), outLen, nullptr, 0, &w, &h,
+                                    &stride);
+  IMGC_CHECK(dneed == 48 * 32 * 3);
+  std::vector<unsigned char> rgb = allocBuf(dneed, __LINE__);
+  IMGC_CHECK(imgc_decode_rgb(avif.data(), outLen, rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == dneed);
+  IMGC_CHECK(w == 48 && h == 32);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) == 0);
+
+  /* the lossy encode: the dims answer and the pixels stay close at
+     the quality 90 of the plan */
+  params.quality = 90;
+  const int lneed = imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                                    nullptr, 0, &outLen);
+  IMGC_CHECK(lneed > 30);
+  std::vector<unsigned char> lossy = allocBuf(lneed, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             lossy.data(), (int)lossy.size(),
+                             &outLen) == IMGC_OK);
+  IMGC_CHECK(outLen == lneed);
+  IMGC_CHECK(imgc_decode_rgb(lossy.data(), outLen, nullptr, 0, &w, &h,
+                             &stride) == 48 * 32 * 3);
+  rgb = allocBuf(48 * 32 * 3, __LINE__);
+  IMGC_CHECK(imgc_decode_rgb(lossy.data(), outLen, rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == 48 * 32 * 3);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) <= 48);
+
+  /* a short buffer answers SHORT_BUFFER through outLen, never a
+     write past the end */
+  std::vector<unsigned char> small(16, 0xAA);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             small.data(), (int)small.size(),
+                             &outLen) == IMGC_ERR_SHORT_BUFFER);
+  IMGC_CHECK(outLen == lneed);
+
+  /* a header without a payload keeps the refusal of the real
+     decoder */
+  const std::vector<unsigned char> fake = ftypFixture("avif");
+  std::vector<unsigned char> fakeBuf(48 * 32 * 3, 0);
+  IMGC_CHECK(imgc_decode_rgb(fake.data(), (int)fake.size(), fakeBuf.data(),
+                             (int)fakeBuf.size(), &w, &h,
+                             &stride) == IMGC_ERR_DECODE);
+}
+
 static void testEncodeRgb() {
   const std::vector<unsigned char> pixels = gradient(48, 32);
   ImgcConvertParams params = ImgcConvertParams();
@@ -995,9 +1081,9 @@ static void testEncodeRgb() {
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
                              scratch, (int)sizeof(scratch),
                              &scratchLen) == IMGC_ERR_BAD_ARGS);
-  /* lot 527: WebP answers the vendored libwebp now, AVIF keeps the
+  /* lot 528: libavif answers the encode now, JPEG XL keeps the
      honest NO_CODEC of the later lot */
-  params.targetFormat = IMGC_FMT_AVIF;
+  params.targetFormat = IMGC_FMT_JXL;
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
                              scratch, (int)sizeof(scratch),
                              &scratchLen) == IMGC_ERR_NO_CODEC);
@@ -1261,6 +1347,7 @@ int main() {
   run("testIccFlags", testIccFlags);
   run("testStbMisc", testStbMisc);
   run("testWebpCodec", testWebpCodec);
+  run("testAvifCodec", testAvifCodec);
   run("testEncodeRgb", testEncodeRgb);
   run("testResizePlan", testResizePlan);
   run("testResizeRgb", testResizeRgb);

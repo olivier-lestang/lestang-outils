@@ -147,9 +147,10 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
     const imgc::Codec* codec = imgc::findDecoder(info.format);
     if (!codec) {
       setError("imgc_decode_rgb: no codec answers this format yet, "
-               "the TIFF, AVIF and JPEG XL decoders land with their "
+               "the TIFF and JPEG XL decoders land with their "
                "libraries ( the vendored stb answers JPEG, PNG, BMP, "
-               "GIF, ICO and TGA, the vendored libwebp answers WebP )");
+               "GIF, ICO and TGA, the vendored libwebp answers WebP, "
+               "the vendored libavif answers AVIF )");
       return IMGC_ERR_NO_CODEC;
     }
     /* Lot 513: the orientation bakes into the pixels, the answer is
@@ -407,9 +408,10 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
     const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
     if (!encoder) {
       setError("imgc_encode_rgb: no encoder answers this format yet, "
-               "the AVIF and JPEG XL encoders land with their "
-               "libraries in a later lot ( the vendored stb answers "
-               "JPEG and PNG, the vendored libwebp answers WebP )");
+               "the JPEG XL encoder lands with its library in a "
+               "later lot ( the vendored stb answers JPEG and PNG, "
+               "the vendored libwebp answers WebP, the vendored "
+               "libavif answers AVIF )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {
