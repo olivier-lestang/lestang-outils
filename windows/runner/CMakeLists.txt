@@ -110,7 +110,7 @@ file(GLOB IMGC_AVIF_VENDOR_SOURCES
 list(FILTER IMGC_AVIF_VENDOR_SOURCES EXCLUDE REGEX "codec_(avm|dav1d|libgav1|rav1e|svt)\\.c$")
 add_library(imgc_avif_vendor STATIC ${IMGC_AVIF_VENDOR_SOURCES})
 target_compile_definitions(imgc_avif_vendor PRIVATE
-  AVIF_CODEC_AOM_ENCODE=1 AVIF_CODEC_AOM_DECODE=1)
+  AVIF_CODEC_AOM=1 AVIF_CODEC_AOM_ENCODE=1 AVIF_CODEC_AOM_DECODE=1)
 target_include_directories(imgc_avif_vendor PUBLIC
   "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libavif/include"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom"

@@ -331,7 +331,7 @@ jobs:
             for f in $(find native/image_convert/vendor/libavif/src -maxdepth 1 -name '*.c' \
               ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
               ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
-              gcc -O1 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
+              gcc -O1 -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
                 -I native/image_convert/vendor/libavif/include \
                 -I native/image_convert/vendor/libaom \
                 -I native/image_convert/vendor/libyuv/include \
@@ -773,7 +773,7 @@ jobs:
             for f in $(find native/image_convert/vendor/libavif/src -maxdepth 1 -name '*.c' \
               ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
               ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
-              x86_64-w64-mingw32-gcc -O1 -DAVIF_CODEC_AOM_ENCODE=1 \
+              x86_64-w64-mingw32-gcc -O1 -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 \
                 -DAVIF_CODEC_AOM_DECODE=1 \
                 -I native/image_convert/vendor/libavif/include \
                 -I native/image_convert/vendor/libaom \
@@ -883,7 +883,7 @@ jobs:
               ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
               ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
               gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
-                -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
+                -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
                 -I native/image_convert/vendor/libavif/include \
                 -I native/image_convert/vendor/libaom \
                 -I native/image_convert/vendor/libyuv/include \
@@ -1175,11 +1175,23 @@ jobs:
           if errorlevel 1 exit /b 1
           cmake --build aom_build --parallel >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
+          echo ===== what the aom_build really answers >> native-msvc.txt
+          dir /s /b aom_build\*.lib >> native-msvc.txt 2>&1
+          set "AOMLIB=aom_build\libaom.lib"
+          if not exist aom_build\libaom.lib (
+            set "AOMLIB="
+            for /f "delims=" %%L in ('dir /s /b aom_build\libaom.lib 2^>nul') do set "AOMLIB=%%L"
+          )
+          if not defined AOMLIB (
+            echo ::error::the aom_build answers no libaom.lib, the dir search said so
+            exit /b 1
+          )
+          > aomlib.txt echo %AOMLIB%
           echo ===== the vendored libavif of the lot 528, cl without /W4 >> native-msvc.txt
           set AVIFVN=0
           if exist avif.rsp del avif.rsp
           for /f "delims=" %%F in ('dir /b native\image_convert\vendor\libavif\src\*.c ^| findstr /v /i /c:"codec_avm" /c:"codec_dav1d" /c:"codec_libgav1" /c:"codec_rav1e" /c:"codec_svt"') do (
-            cl /nologo /O2 /DNOMINMAX /DAVIF_CODEC_AOM_ENCODE=1 /DAVIF_CODEC_AOM_DECODE=1 ^
+            cl /nologo /O2 /DNOMINMAX /DAVIF_CODEC_AOM=1 /DAVIF_CODEC_AOM_ENCODE=1 /DAVIF_CODEC_AOM_DECODE=1 ^
               /I native\image_convert\vendor\libavif\include ^
               /I native\image_convert\vendor\libaom ^
               /I native\image_convert\vendor\libyuv\include ^
@@ -1225,7 +1237,7 @@ jobs:
             native\image_convert\internal\imgc_codec_webp.cpp ^
             native\image_convert\internal\imgc_codec_avif.cpp ^
             native\image_convert\internal\imgc_stb.cpp ^
-            native\image_convert\image_convert_smoke.cpp @webp.rsp @avif.rsp @yuv.rsp aom_build\libaom.lib /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
+            native\image_convert\image_convert_smoke.cpp @webp.rsp @avif.rsp @yuv.rsp "%AOMLIB%" /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           imgc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
@@ -1234,6 +1246,12 @@ jobs:
         shell: cmd
         run: |
           echo ===== the image core as a DLL, cl /LD >> native-msvc.txt
+          set "AOMLIB="
+          set /p AOMLIB=<aomlib.txt
+          if not defined AOMLIB (
+            echo ::error::the aomlib.txt answers no aom library
+            exit /b 1
+          )
           cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
             /I native\image_convert\vendor\libwebp ^
             /I native\image_convert\vendor\libavif\include ^
@@ -1248,7 +1266,7 @@ jobs:
             native\image_convert\internal\imgc_codec_stb.cpp ^
             native\image_convert\internal\imgc_codec_webp.cpp ^
             native\image_convert\internal\imgc_codec_avif.cpp ^
-            native\image_convert\internal\imgc_stb.cpp @webp.rsp @avif.rsp @yuv.rsp aom_build\libaom.lib /Fe:imgc_check.dll >> native-msvc.txt 2>&1
+            native\image_convert\internal\imgc_stb.cpp @webp.rsp @avif.rsp @yuv.rsp "%AOMLIB%" /Fe:imgc_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports imgc_check.dll >> native-msvc.txt
           dumpbin /exports imgc_check.dll >> native-msvc.txt 2>&1

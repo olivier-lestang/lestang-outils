@@ -58,6 +58,9 @@ void main() {
     expect(core, contains('the TIFF and JPEG XL decoders land with their'));
     expect(core, contains('the JPEG XL encoder lands with its library in a'));
     expect(core, contains('the vendored libavif answers AVIF'));
+    // the dimensions of the AVIF ride the SHORT_BUFFER probe of its
+    // codec, the decode reads them BEFORE any allocation
+    expect(core, contains('the dimensions of AVIF ride inside its codec'));
   });
 
   test('the smoke proves the real AVIF pipeline', () {
@@ -80,7 +83,10 @@ void main() {
       'avif_win_obj/*.o',
       'avif_san_obj/*.o',
       'aom_build/libaom.a',
-      'aom_build\\libaom.lib',
+      'AVIF_CODEC_AOM=1',
+      'if not exist aom_build\\libaom.lib',
+      'aomlib.txt',
+      '"%AOMLIB%"',
       '@avif.rsp',
       'AOM_TARGET_CPU=generic',
       'CONFIG_LIBYUV=0',
@@ -95,6 +101,7 @@ void main() {
     expect(cmake, contains('vendor/libavif/src/*.c'));
     expect(cmake, contains('AOM_TARGET_CPU "generic"'));
     expect(cmake, contains('CONFIG_LIBYUV "0"'));
+    expect(cmake, contains('AVIF_CODEC_AOM=1'));
     expect(aomCmake,
         contains('if(EXISTS "\${AOM_ROOT}/test/test.cmake")'));
     expect(cmake, contains('imgc_yuv_vendor'));

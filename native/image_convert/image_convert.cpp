@@ -139,13 +139,33 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
                "BEFORE any allocation ( see imgc_guards.h )");
       return IMGC_ERR_BOMB;
     }
-    if (info.width <= 0 || info.height <= 0) {
-      setError("imgc_decode_rgb: the dimensions of this format land "
-               "with its codec, in a later lot");
-      return IMGC_ERR_NO_CODEC;
-    }
     const imgc::Codec* codec = imgc::findDecoder(info.format);
-    if (!codec) {
+    if (info.width <= 0 || info.height <= 0) {
+      if (!codec) {
+        setError("imgc_decode_rgb: the dimensions of this format land "
+                 "with its codec, in a later lot");
+        return IMGC_ERR_NO_CODEC;
+      }
+      /* Lot 528: the dimensions of AVIF ride inside its codec, the
+         SHORT_BUFFER probe reads them BEFORE any allocation, the bomb
+         guards follow on the real dims. */
+      int pw = 0;
+      int ph = 0;
+      int ps = 0;
+      if (codec->decode(src, srcLen, nullptr, 0, &pw, &ph, &ps) !=
+          IMGC_ERR_SHORT_BUFFER) {
+        setError("imgc_decode_rgb: the decoder refused the bytes, "
+                 "they violate the format");
+        return IMGC_ERR_DECODE;
+      }
+      if (!imgc::guardsPass(pw, ph)) {
+        setError("imgc_decode_rgb: the bomb guards refuse the image "
+                 "BEFORE any allocation ( see imgc_guards.h )");
+        return IMGC_ERR_BOMB;
+      }
+      info.width = pw;
+      info.height = ph;
+    } else if (!codec) {
       setError("imgc_decode_rgb: no codec answers this format yet, "
                "the TIFF and JPEG XL decoders land with their "
                "libraries ( the vendored stb answers JPEG, PNG, BMP, "
