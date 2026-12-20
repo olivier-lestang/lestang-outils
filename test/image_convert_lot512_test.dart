@@ -107,7 +107,9 @@ void main() {
     for (final pin in <String>[
       'lot-512-image-convert-core',
       'imgc_check.dll',
-      'imgc_probe imgc_decode_rgb imgc_convert imgc_last_error',
+      // lot 518: imgc_encode_rgb joins the exported names
+      'imgc_probe imgc_decode_rgb imgc_convert imgc_encode_rgb '
+      'imgc_last_error',
       'native/image_convert/image_convert_smoke.cpp',
     ]) {
       expect(ci, contains(pin));

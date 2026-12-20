@@ -6,6 +6,9 @@
    no package:image decode rides the worker anymore, the EXIF
    orientation bakes into the pixels and the re-encode drops
    everything the decoder ignored.
+   Lot 518: encodeRgb answers the realignment: the deskewed pixels
+   of the confined OCR worker ride the one encoder of the app
+   through this facade, the pure Dart encoder of the road retired.
    SPDX-License-Identifier: MIT. */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
@@ -190,16 +193,29 @@ typedef _ConvertD = int Function(
     ffi.Pointer<ffi.Uint8>,
     int,
     ffi.Pointer<ffi.Int32>);
+typedef _EncodeC = ffi.Int32 Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ImgcConvertParamsNative>,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Pointer<ffi.Int32>);
+typedef _EncodeD = int Function(ffi.Pointer<ffi.Uint8>, int, int, int,
+    ffi.Pointer<ImgcConvertParamsNative>, ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Int32>);
 typedef _LastErrorC = ffi.Pointer<ffi.Uint8> Function();
 typedef _LastErrorD = ffi.Pointer<ffi.Uint8> Function();
 
 class ImageConvertClient {
   ImageConvertClient._(this._probe, this._decodeRgb, this._convert,
-      this._lastError);
+      this._encodeRgb, this._lastError);
 
   final _ProbeD _probe;
   final _DecodeD _decodeRgb;
   final _ConvertD _convert;
+  final _EncodeD _encodeRgb;
   final _LastErrorD _lastError;
 
   static ImageConvertClient open() {
@@ -207,18 +223,20 @@ class ImageConvertClient {
     late final _ProbeD probe;
     late final _DecodeD decode;
     late final _ConvertD convert;
+    late final _EncodeD encode;
     late final _LastErrorD lastError;
     try {
       probe = lib.lookupFunction<_ProbeC, _ProbeD>('imgc_probe');
       decode = lib.lookupFunction<_DecodeC, _DecodeD>('imgc_decode_rgb');
       convert = lib.lookupFunction<_ConvertC, _ConvertD>('imgc_convert');
+      encode = lib.lookupFunction<_EncodeC, _EncodeD>('imgc_encode_rgb');
       lastError =
           lib.lookupFunction<_LastErrorC, _LastErrorD>('imgc_last_error');
     } catch (e) {
       throw StateError('the runner exports no image conversion core, the '
           'lot 514 links it into the executable: $e');
     }
-    return ImageConvertClient._(probe, decode, convert, lastError);
+    return ImageConvertClient._(probe, decode, convert, encode, lastError);
   }
 
   String _error() {
@@ -347,6 +365,66 @@ class ImageConvertClient {
       nativeCount(size, capacity);
       if (size <= 0) {
         throw StateError('the native convert answered $size bytes');
+      }
+      return Uint8List.fromList(nativeView(dst, size, capacity));
+    } finally {
+      scope.close();
+    }
+  }
+  /// Lot 518: encodes packed RGB, the output road of the realignment.
+  /// the realignment output: the deskewed pixels ride the one encoder
+  /// of the app. The capacity probe answers first, then one guarded
+  /// allocation, then the encode. maxSide never walks: the raw encode
+  /// keeps the native size, the ceiling of a plan rides imgc_convert.
+  Uint8List encodeRgb(Uint8List rgb, int width, int height,
+      ImageConvertRequest request) {
+    if (request.quality < 1 || request.quality > 100) {
+      throw ArgumentError.value(request.quality, 'quality');
+    }
+    if (request.maxSide != 0) {
+      throw ArgumentError.value(request.maxSide, 'maxSide');
+    }
+    if (width <= 0 || height <= 0 || rgb.length != width * height * 3) {
+      throw ArgumentError.value(rgb.length, 'rgb');
+    }
+    final scope = NativeBufferScope();
+    try {
+      final src = scope.allocate<ffi.Uint8>(rgb.length);
+      nativeView(src, rgb.length, rgb.length).setAll(0, rgb);
+      final params = scope.allocate<ImgcConvertParamsNative>(
+          ffi.sizeOf<ImgcConvertParamsNative>());
+      final p = params.ref;
+      p.targetFormat = request.targetFormat;
+      p.quality = request.quality;
+      p.maxSide = request.maxSide;
+      p.keepIcc = request.keepIcc ? 1 : 0;
+      for (var i = 0; i < 4; i++) {
+        p.reserved[i] = 0;
+      }
+      final outLen = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final need = _encodeRgb(
+          src, width, height, width * 3, params, ffi.nullptr, 0, outLen);
+      if (need < 0) _refuse(need, 'imgc_encode_rgb');
+      var capacity = nativeCapacity(need, 0x7fffffff);
+      var dst = scope.allocate<ffi.Uint8>(capacity);
+      var done = _encodeRgb(
+          src, width, height, width * 3, params, dst, capacity, outLen);
+      if (done != imgcOk && done != imgcErrShortBuffer) {
+        _refuse(done, 'imgc_encode_rgb');
+      }
+      if (done == imgcErrShortBuffer) {
+        /* the buffer answered short: the probe of the capacity and
+           the encode disagreed, the bounded retry follows */
+        capacity = nativeCapacity(outLen.value, 0x7fffffff);
+        dst = scope.replace<ffi.Uint8>(dst, capacity);
+        done = _encodeRgb(
+            src, width, height, width * 3, params, dst, capacity, outLen);
+        if (done != imgcOk) _refuse(done, 'imgc_encode_rgb');
+      }
+      final size = outLen.value;
+      nativeCount(size, capacity);
+      if (size <= 0) {
+        throw StateError('the native encode answered $size bytes');
       }
       return Uint8List.fromList(nativeView(dst, size, capacity));
     } finally {

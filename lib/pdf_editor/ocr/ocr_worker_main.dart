@@ -12,6 +12,9 @@
    a machine that never clicks the OCR button never pays the
    models, and a refusal stays cached ( a missing onnxruntime
    never reloads the weights on every click ).
+   Lot 518: the realignment rides the shared image core: the sidecar
+   decodes through the one decoder of the app and the deskewed answer
+   encodes through its one encoder.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert' show jsonEncode, utf8;
@@ -23,6 +26,8 @@ import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:image/image.dart' show decodeJpg;
 import 'package:lestang_outils/core/memory.dart'
     show processRssBytes, systemMemory;
+import 'package:lestang_outils/image_convert/image_convert_client.dart'
+    show ImageConvertRequest, imageConvertNative;
 
 import 'ocr_assets.dart';
 import 'ocr_deskew_native.dart'
@@ -249,9 +254,16 @@ Future<void> runOcrWorker(List<String> args) async {
 
     try {
       /* Realign is a pixel road only. It never calls buildEngine and never
-         loads the detection or recognition models of ordinary OCR. */
-      final page = decodeJpg(bytes);
-      if (page == null) return {'ok': false, 'error': 'no image'};
+         loads the detection or recognition models of ordinary OCR. Lot
+         518: the sidecar decodes through the shared image core, the
+         one decoder of the app, and the deskewed answer rides its
+         encoder. */
+      final core = imageConvertNative();
+      if (core == null) {
+        return {'ok': false, 'error': 'the image conversion core never '
+            'resolved'};
+      }
+      final page = core.decodeRgb(bytes);
       progress('decode', 0.05);
       mark('decode ${page.width}x${page.height}');
 
@@ -264,7 +276,7 @@ Future<void> runOcrWorker(List<String> args) async {
         return {'ok': false, 'error': 'realign page aspect ratio'};
       }
       final dpi = (dpiW + dpiH) / 2.0;
-      final rgb = ocrImageRgb(page);
+      final rgb = page.rgb;
       final native = nativeDeskew();
       if (native == null) {
         return {'ok': false, 'error': 'the native deskew core never resolved'};
@@ -338,9 +350,9 @@ Future<void> runOcrWorker(List<String> args) async {
         mark('prepare applied=true cache=${outputWidth}x$outputHeight');
 
         progress('jpeg', 0.65);
-        final outputJpeg = ocrRgbToJpeg(created.rgb, outputWidth, outputHeight,
-            quality: kRealignJpegQuality);
-        if (outputJpeg == null || outputJpeg.length < 4 ||
+        final outputJpeg = core.encodeRgb(created.rgb, outputWidth,
+            outputHeight, ImageConvertRequest(quality: kRealignJpegQuality));
+        if (outputJpeg.length < 4 ||
             outputJpeg[0] != 0xff || outputJpeg[1] != 0xd8) {
           throw StateError('jpeg encoding failed');
         }
