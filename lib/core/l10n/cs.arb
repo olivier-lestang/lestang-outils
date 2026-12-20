@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Jen ke čtení",
   "pdf-sb-freed": "Úpravy dostupné",
   "pdf-toast-server-back": "je na serveru opět dostupný.",
-  "pdf-reload-ask": "Získání úprav znovu načte soubor z disku, neuložené poznámky relace propadnou."
+  "pdf-reload-ask": "Získání úprav znovu načte soubor z disku, neuložené poznámky relace propadnou.",
+  "image-convert": "Převod obrázků",
+  "imgc-pick": "Vybrat obrázky…",
+  "imgc-folder": "Výstupní složka…",
+  "imgc-format": "Výstupní formát",
+  "imgc-quality": "Kvalita",
+  "imgc-convert": "Převést",
+  "imgc-none": "Nebyl vybrán žádný obrázek.",
+  "imgc-running": "Převádění…",
+  "imgc-trailing": "odstraněné bajty na konci souboru: {n}",
+  "imgc-done": "převeden"
 }
