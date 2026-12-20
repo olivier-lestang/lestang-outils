@@ -37,6 +37,7 @@ add_executable(${BINARY_NAME} WIN32
   "${CMAKE_SOURCE_DIR}/../native/image_convert/image_convert.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec_stb.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec_webp.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_detect.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_jpeg_scan.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_meta.cpp"
@@ -63,6 +64,18 @@ add_executable(${BINARY_NAME} WIN32
   "Runner.rc"
   "runner.exe.manifest"
 )
+
+# lot 527: the vendored libwebp answers the WebP encode and decode of
+# the image core. The third party C sources compile in their own
+# static library: the /W4 /WX of apply_standard_settings never ride
+# the vendor, and the GLOB keeps the tree the CI copies untouched
+# ( the scalar build, no WEBP_HAVE_* define ).
+enable_language(C)
+file(GLOB_RECURSE IMGC_WEBP_VENDOR_SOURCES
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libwebp/*.c")
+add_library(imgc_webp_vendor STATIC ${IMGC_WEBP_VENDOR_SOURCES})
+target_include_directories(imgc_webp_vendor PUBLIC
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libwebp")
 
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
@@ -92,6 +105,10 @@ target_link_libraries(${BINARY_NAME} PRIVATE "userenv.lib" "onecoreuap.lib")
 # lot 212: the identity of the standalone editor window, its
 # property store and its relaunch ride the propsys of the shell
 target_link_libraries(${BINARY_NAME} PRIVATE "propsys.lib")
+# lot 527: the vendored libwebp answers the WebP route of the image
+# conversion core ( the treatment of the files of the tool stays in
+# C++ and C, the rule of Olivier )
+target_link_libraries(${BINARY_NAME} PRIVATE imgc_webp_vendor)
 # lot 410: the exports of the core reach the export table of this
 # executable through __declspec(dllexport) ( the PDFC_EXPORT of the
 # header ), which is what DynamicLibrary.process() reads on Windows: the

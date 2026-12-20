@@ -23,6 +23,11 @@
    automatic orientation ), the box halves answer exact averages,
    the lanczos identity answers the pixels back and the honest
    refusals mirror the contracts of the exports.
+   Lot 527: the vendored libwebp answers WebP: the lossless roundtrip
+   answers the exact pixels through the registry, the lossy encode
+   answers the RIFF/VP8 signature, the convert rides the WebP route of
+   the pipeline and a header without a payload keeps the honest
+   refusal of the real decoder.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -30,6 +35,7 @@
 #include <cstring>
 #include <vector>
 
+#include "internal/imgc_codec_webp.h"
 #include "internal/imgc_guards.h"
 #include "internal/imgc_plan.h"
 #include "internal/imgc_stb.h"
@@ -294,7 +300,7 @@ static std::vector<unsigned char> bmpFixture(int w, int h) {
 
 static std::vector<unsigned char> webpLosslessFixture(int w, int h) {
   std::vector<unsigned char> payload;
-  put8(payload, 0x2E);  /* the lossless signature byte */
+  put8(payload, 0x2F);  /* the lossless signature byte of the spec */
   put32le(payload, (unsigned int)(((h - 1) << 14) | (w - 1)));
   std::vector<unsigned char> v;
   putStr(v, "RIFF");
@@ -681,14 +687,30 @@ static void testConvertSanitises() {
   IMGC_CHECK(cr.format == IMGC_FMT_JPEG);
   IMGC_CHECK(cr.trailingBytes == 0);
 
-  /* WebP decode and encode stay honest: no library rides this lot */
+  /* Lot 527: the vendored libwebp answers the WebP route of the
+     convert, the probe of the answer reads the dims back */
   params.targetFormat = IMGC_FMT_WEBP;
   outLen = 0;
-  IMGC_CHECK(imgc_convert(png.data(), (int)png.size(), &params, nullptr, 0,
-                          &outLen) == IMGC_ERR_NO_CODEC);
+  const int wneed = imgc_convert(png.data(), (int)png.size(), &params, nullptr,
+                                 0, &outLen);
+  IMGC_CHECK(wneed > 30);  /* RIFF....WEBP, the capacity probe */
+  std::vector<unsigned char> outWebp = allocBuf(wneed, __LINE__);
+  IMGC_CHECK(imgc_convert(png.data(), (int)png.size(), &params,
+                          outWebp.data(), (int)outWebp.size(),
+                          &outLen) == IMGC_OK);
+  IMGC_CHECK(outLen > 30 && outLen <= wneed);
+  ImgcProbeResult wr = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(outWebp.data(), outLen, &wr) == IMGC_OK);
+  IMGC_CHECK(wr.format == IMGC_FMT_WEBP);
+  IMGC_CHECK(wr.width == 48 && wr.height == 32);
+  /* a header without a payload stays a refusal: the real decoder of
+     the vendor answers IMGC_ERR_DECODE, the honest NO_CODEC belongs
+     to the formats without a library ( AVIF, JPEG XL ) */
   const std::vector<unsigned char> webp = webpLosslessFixture(64, 32);
-  IMGC_CHECK(imgc_decode_rgb(webp.data(), (int)webp.size(), nullptr, 0, &w, &h,
-                             &stride) == IMGC_ERR_NO_CODEC);
+  std::vector<unsigned char> webpBuf(64 * 32 * 3, 0);
+  IMGC_CHECK(imgc_decode_rgb(webp.data(), (int)webp.size(), webpBuf.data(),
+                             (int)webpBuf.size(), &w, &h,
+                             &stride) == IMGC_ERR_DECODE);
 }
 
 static void testExifBake() {
@@ -830,6 +852,82 @@ static void testStbMisc() {
 /* Lot 518: the encode of packed RGB, the output road of the
    realignment. The refusals mirror the convert road, the capacity
    probe answers before any allocation of the caller. */
+/* Lot 527: the vendored libwebp answers its own smoke. The lossless
+   roundtrip through the internal wrapper answers the exact pixels
+   byte for byte, the lossy encode of imgc_encode_rgb answers the
+   RIFF/VP8 signature, the dims and close pixels, a short buffer
+   answers SHORT_BUFFER through outLen and the truncated fixture keeps
+   the honest IMGC_ERR_DECODE of the real decoder. */
+static void testWebpCodec() {
+  const std::vector<unsigned char> pixels = gradient(48, 32);
+
+  /* the lossless roundtrip: byte exact through the wrapper */
+  std::vector<unsigned char> lossless;
+  IMGC_CHECK(imgc::webpEncodeLosslessRgb(pixels.data(), 48, 32, 48 * 3,
+                                         &lossless));
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(lossless.data(), (int)lossless.size(), &r) ==
+             IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_WEBP);
+  IMGC_CHECK(r.width == 48 && r.height == 32);
+  int w = 0;
+  int h = 0;
+  int stride = 0;
+  const int need = imgc_decode_rgb(lossless.data(), (int)lossless.size(),
+                                   nullptr, 0, &w, &h, &stride);
+  IMGC_CHECK(need == 48 * 32 * 3);
+  std::vector<unsigned char> rgb = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_decode_rgb(lossless.data(), (int)lossless.size(),
+                             rgb.data(), (int)rgb.size(), &w, &h,
+                             &stride) == need);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) == 0);
+
+  /* the lossy encode of the ABI: the signature, the dims, the pixels
+     stay close at the quality 90 of the plan */
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_WEBP;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+  int outLen = 0;
+  const int wneed = imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                                    nullptr, 0, &outLen);
+  IMGC_CHECK(wneed > 30);
+  std::vector<unsigned char> webp = allocBuf(wneed, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             webp.data(), (int)webp.size(), &outLen) ==
+             IMGC_OK);
+  IMGC_CHECK(outLen == wneed);
+  IMGC_CHECK(webp.size() > 16 && webp[0] == 'R' && webp[1] == 'I' &&
+             webp[2] == 'F' && webp[3] == 'F');
+  ImgcProbeResult pr = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(webp.data(), outLen, &pr) == IMGC_OK);
+  IMGC_CHECK(pr.format == IMGC_FMT_WEBP);
+  IMGC_CHECK(pr.width == 48 && pr.height == 32);
+  const int lneed = imgc_decode_rgb(webp.data(), outLen, nullptr, 0, &w, &h,
+                                    &stride);
+  IMGC_CHECK(lneed == 48 * 32 * 3);
+  rgb = allocBuf(lneed, __LINE__);
+  IMGC_CHECK(imgc_decode_rgb(webp.data(), outLen, rgb.data(),
+                             (int)rgb.size(), &w, &h, &stride) == lneed);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) <= 32);
+
+  /* a short buffer answers SHORT_BUFFER through outLen, never a
+     write past the end */
+  std::vector<unsigned char> small(16, 0xAA);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             small.data(), (int)small.size(), &outLen) ==
+             IMGC_ERR_SHORT_BUFFER);
+  IMGC_CHECK(outLen == wneed);
+
+  /* the truncated fixture keeps its honest refusal */
+  const std::vector<unsigned char> fake = webpLosslessFixture(64, 32);
+  std::vector<unsigned char> fakeBuf(64 * 32 * 3, 0);
+  IMGC_CHECK(imgc_decode_rgb(fake.data(), (int)fake.size(), fakeBuf.data(),
+                             (int)fakeBuf.size(), &w, &h,
+                             &stride) == IMGC_ERR_DECODE);
+}
+
 static void testEncodeRgb() {
   const std::vector<unsigned char> pixels = gradient(48, 32);
   ImgcConvertParams params = ImgcConvertParams();
@@ -897,7 +995,9 @@ static void testEncodeRgb() {
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
                              scratch, (int)sizeof(scratch),
                              &scratchLen) == IMGC_ERR_BAD_ARGS);
-  params.targetFormat = IMGC_FMT_WEBP;
+  /* lot 527: WebP answers the vendored libwebp now, AVIF keeps the
+     honest NO_CODEC of the later lot */
+  params.targetFormat = IMGC_FMT_AVIF;
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
                              scratch, (int)sizeof(scratch),
                              &scratchLen) == IMGC_ERR_NO_CODEC);
@@ -1160,6 +1260,7 @@ int main() {
   run("testExifBake", testExifBake);
   run("testIccFlags", testIccFlags);
   run("testStbMisc", testStbMisc);
+  run("testWebpCodec", testWebpCodec);
   run("testEncodeRgb", testEncodeRgb);
   run("testResizePlan", testResizePlan);
   run("testResizeRgb", testResizeRgb);

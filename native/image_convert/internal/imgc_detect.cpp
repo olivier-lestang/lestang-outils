@@ -4,6 +4,9 @@
    the later codecs refine ride the DIMENSIONS_PENDING flag ( TIFF,
    AVIF, JXL, HEIC and TGA ): the probe of this lot reads the cheap
    headers only ( JPEG, PNG, GIF, BMP, WebP and ICO ).
+   Lot 527: the vendored libwebp answers the real bytes: the VP8L
+   signature of the spec is 0x2F, the synthetic fixture of the lot
+   512 rode a 0x2E the probe mirrored, the real encoder revealed it.
    SPDX-License-Identifier: MIT. */
 #include "imgc_detect.h"
 
@@ -142,7 +145,7 @@ void detect(const unsigned char* data, int len, ImgcProbeResult* out) {
                               ((long long)data[25] << 16));
       if ((data[16] & 0x02) != 0) out->flags |= IMGC_PROBE_FLAG_ANIMATED;
     } else if (std::memcmp(data + 12, "VP8L", 4) == 0 && len >= 25 &&
-               data[20] == 0x2E) {
+               data[20] == 0x2F) {  /* the lossless signature of the spec */
       const unsigned int bits = le32(data + 21);
       out->width = dimFromLL(1 + (long long)(bits & 0x3FFFu));
       out->height = dimFromLL(1 + (long long)((bits >> 14) & 0x3FFFu));

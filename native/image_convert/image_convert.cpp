@@ -15,6 +15,9 @@
    Lot 519: imgc_resize_plan and imgc_resize_rgb answer the
    resize: the plan is pure math, the resample runs the bomb
    guards on the input and the target before any allocation.
+   Lot 527: the vendored libwebp answers WebP: the decode and the
+   encode of the format ride the codec registry through the vendor
+   table, the AVIF and JPEG XL libraries keep their honest refusals.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -143,10 +146,10 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
     }
     const imgc::Codec* codec = imgc::findDecoder(info.format);
     if (!codec) {
-      setError("imgc_decode_rgb: no codec answers this format yet, the "
-               "TIFF, WebP, AVIF and JPEG XL decoders land with their "
+      setError("imgc_decode_rgb: no codec answers this format yet, "
+               "the TIFF, AVIF and JPEG XL decoders land with their "
                "libraries ( the vendored stb answers JPEG, PNG, BMP, "
-               "GIF, ICO and TGA )");
+               "GIF, ICO and TGA, the vendored libwebp answers WebP )");
       return IMGC_ERR_NO_CODEC;
     }
     /* Lot 513: the orientation bakes into the pixels, the answer is
@@ -284,7 +287,8 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
     if (!decoder || !encoder) {
       setError("imgc_convert: the decode or the encode of this format "
                "lands with its library ( the vendored stb answers JPEG "
-               "and PNG, the WebP, AVIF and JPEG XL libraries follow )");
+               "and PNG, the vendored libwebp answers WebP, the AVIF "
+               "and JPEG XL libraries follow )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {
@@ -403,9 +407,9 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
     const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
     if (!encoder) {
       setError("imgc_encode_rgb: no encoder answers this format yet, "
-               "the WebP, AVIF and JPEG XL encoders land with their "
+               "the AVIF and JPEG XL encoders land with their "
                "libraries in a later lot ( the vendored stb answers "
-               "JPEG and PNG )");
+               "JPEG and PNG, the vendored libwebp answers WebP )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {
