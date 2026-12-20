@@ -327,7 +327,10 @@ extension _ScreenOcr on _PdfEditorScreenState {
             pdfViewLog('v2 realign page $page: direct jpeg refused, '
                 'the ordinary render answers');
           }
-          return client.renderJpeg(d.path, page, asked);
+          /* lot 525: the page renders bare, its annotations stay
+             live in the replaced page, a cooked layer would
+             answer twice */
+          return client.renderJpeg(d.path, page, asked, annotations: false);
         },
         submit: (page, jpeg, widthPt, heightPt, onProgress) =>
             ocr.realign(page, jpeg,

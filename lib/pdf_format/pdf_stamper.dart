@@ -2009,6 +2009,10 @@ Map<String, dynamic>? readInfoDict(Uint8List src) {
 /// object at the end of the file, the trailer carries /Prev and a
 /// second /ID regenerated from [modDate]. This is the save a signed
 /// or certified file accepts ( the decision of Olivier, 12/12 ).
+/// Lot 525: when the catalog carries an XMP packet the save
+/// patches its three tags of the tool ( pdf:Producer,
+/// xmp:ModifyDate, xmp:MetadataDate ), the words of the author
+/// never move, a packet without the tags keeps its bytes.
 Uint8List stampSaveInfo(Uint8List src, String modDate) {
   try {
     final pdf = _Pdf.parse(src);
@@ -2025,21 +2029,70 @@ Uint8List stampSaveInfo(Uint8List src, String modDate) {
        order, the absent ones walk in at the end */
     dict['Producer'] = kSaveProducer;
     dict['ModDate'] = modDate;
+    /* lot 525: the XMP of the catalog walks with the /Info when
+       the file carries one ( Acrobat and the browsers display it
+       first ): only the tags of the tool move, the words of the
+       author never do */
+    final xmp = _xmpSaveAppend(pdf, modDate);
     var num = pdf.size;
     for (final e in pdf.xref.keys) {
       if (e >= num) num = e + 1;
     }
     final out = BytesBuilder(copy: false);
     out.add(src);
-    final at = out.length;
+    final offsets = <int, int>{};
+    offsets[num] = out.length;
     out.add(utf8.encode('$num 0 obj\n${_writeDict(dict)}\nendobj\n'));
-    /* the single row of the update, the chain keeps its elders */
+    var size = num + 1 > pdf.size ? num + 1 : pdf.size;
+    if (xmp != null) {
+      /* the patched packet rides a new stream object at a free
+         seat, the revised catalog answers at its OWN seat: the
+         newest xref row overrides the elder, the original bytes
+         never move ( the same redef rule as the annots ) */
+      final catNum = xmp.$1;
+      final metaNum = num + 1;
+      final bytes = utf8.encode(xmp.$2);
+      offsets[metaNum] = out.length;
+      out.add(utf8.encode(
+          '<< /Type /Metadata /Subtype /XML /Length ${bytes.length} >>'
+          '\nstream\n'));
+      out.add(bytes);
+      out.add(utf8.encode('\nendstream\nendobj\n'));
+      final cat = Map<String, dynamic>.from(xmp.$3);
+      cat['Metadata'] = PdfStampRef(metaNum, 0);
+      offsets[catNum] = out.length;
+      out.add(utf8.encode('$catNum 0 obj\n${_writeDict(cat)}\nendobj\n'));
+      if (metaNum + 1 > size) size = metaNum + 1;
+    }
+    /* the rows of the update, the chain keeps its elders: the
+       sections group the consecutive seats ( the same walk as the
+       annots ), the catalog override names the seat the file
+       already owns */
     final xrefAt = out.length;
-    final size = num + 1 > pdf.size ? num + 1 : pdf.size;
-    final buf = StringBuffer('xref\n$num 1\n');
-    buf.write('${at.toString().padLeft(10, '0')} 00000 n \n');
+    final nums = offsets.keys.toList()..sort();
+    final sections = <List<int>>[];
+    var start = -2;
+    var count = 0;
+    for (final n in nums) {
+      if (n != start + count) {
+        if (count > 0) sections.add([start, count]);
+        start = n;
+        count = 0;
+      }
+      count++;
+    }
+    sections.add([start, count]);
+    final buf = StringBuffer('xref\n');
+    for (final s in sections) {
+      buf.write('${s[0]} ${s[1]}\n');
+      for (var n = s[0]; n < s[0] + s[1]; n++) {
+        buf.write(
+            '${offsets[n]!.toString().padLeft(10, '0')} 00000 n \n');
+      }
+    }
     buf.write('trailer\n<< /Size $size '
         '/Root ${_writeValue(pdf.trailer['Root'])}');
+
     /* lot 371: the incremental save regenerates the second /ID at
        every save ( the first keeps the identity of the original ) */
     buf.write(' /ID ${_updateId(pdf.trailer, src, modDate)} /Info $num 0 R');
@@ -2052,6 +2105,98 @@ Uint8List stampSaveInfo(Uint8List src, String modDate) {
        with the words of the original producer */
     return src;
   }
+}
+
+/* Lot 525: the XMP of the catalog, the honest save of the
+   metadata of the tool. The /Info says the producer and the
+   moment, but the readers that walk the XMP first ( Acrobat, the
+   browsers, the indexers ) answer the words of the packet: a
+   file born under another tool kept saying its old producer in
+   its properties while the /Info told the truth. The patch
+   replaces ONLY the three tags of the tool inside the packet:
+   pdf:Producer, xmp:ModifyDate and xmp:MetadataDate; the words of
+   the author ( the title, the author, the CreateDate, the
+   rights ) never move, an absent tag stays absent, the save
+   never invents structure. The answer names ( the seat of the
+   catalog, the patched text, the catalog of the file ) or null
+   when nothing rides: a file without a packet, a catalog inside
+   an object stream, a stream that does not read like XMP, all
+   answer null and the save never breaks on a metadata. */
+(int, String, Map<String, dynamic>)? _xmpSaveAppend(
+    _Pdf pdf, String modDate) {
+  final rootRef = pdf.trailer['Root'];
+  if (rootRef is! PdfStampRef) return null;
+  /* the revised catalog lands at its own seat, a catalog the
+     newest table holds inside an object stream ( a compressed
+     child, rare but legal ) never answers here: the override
+     would name a seat the classic rows of the file never held */
+  final seat = pdf.xref[rootRef.num];
+  if (seat == null || seat.objstmNum != 0) return null;
+  final root = pdf.object(rootRef.num);
+  if (root is! Map<String, dynamic>) return null;
+  final metaRef = root['Metadata'];
+  if (metaRef is! PdfStampRef) return null;
+  final meta = pdf.object(metaRef.num);
+  if (meta is! _StreamObject) return null;
+  final text = utf8.decode(meta.data, allowInvalid: true);
+  /* the wrapper of every packet of the XMP specification, the
+     wild streams of the world answer null here */
+  if (!text.contains('x:xmpmeta')) return null;
+  final patched = _xmpSavePatch(text, modDate);
+  if (patched == null) return null;
+  return (rootRef.num, patched, root);
+}
+
+/* The three tags of the tool: the first occurrence of each answers,
+   a packet never carries two. Null when the packet holds none of
+   them: the save keeps the bytes of the file. */
+String? _xmpSavePatch(String xmp, String modDate) {
+  final when = _xmpDateOf(modDate);
+  var out = xmp;
+  var changed = false;
+  for (final e in <(String, String)>[
+    ('xmp:ModifyDate', when),
+    ('xmp:MetadataDate', when),
+    ('pdf:Producer', kSaveProducer),
+  ]) {
+    final open = '<${e.$1}>';
+    final close = '</${e.$1}>';
+    final a = out.indexOf(open);
+    if (a < 0) continue;
+    final b = out.indexOf(close, a);
+    if (b < 0) continue;
+    out = out.substring(0, a + open.length) + e.$2 + out.substring(b);
+    changed = true;
+  }
+  return changed ? out : null;
+}
+
+/* The D: moment of the annots walks to the W3C form the XMP asks:
+   D:20261220143312+01'00' answers 2026-12-20T14:33:12+01:00, a Z
+   answers Z, a wild string answers the UTC of its digits ( the
+   save never throws on a date ). */
+String _xmpDateOf(String modDate) {
+  var s = modDate;
+  if (s.startsWith('D:')) s = s.substring(2);
+  var end = 0;
+  final digits = StringBuffer();
+  for (var i = 0; i < s.length && digits.length < 14; i++) {
+    final c = s.codeUnitAt(i);
+    if (c >= 0x30 && c <= 0x39) {
+      digits.write(s[i]);
+      end = i + 1;
+    }
+  }
+  final d = digits.toString().padRight(14, '0');
+  final tail = s.substring(end).trim();
+  final zone = tail.startsWith('Z')
+      ? 'Z'
+      : (tail.startsWith('+') || tail.startsWith('-'))
+          ? tail.replaceAll("'", ':')
+          : 'Z';
+  return '${d.substring(0, 4)}-${d.substring(4, 6)}-${d.substring(6, 8)}'
+      'T${d.substring(8, 10)}:${d.substring(10, 12)}:${d.substring(12, 14)}'
+      '$zone';
 }
 
 /// The save info in a background isolate ( the same doctrine as
@@ -3058,8 +3203,14 @@ PdfRealignPageInspection _inspectRealignPage(
          pinned by the parser answers the original bytes of the scan:
          no render, no q80 tile between the scan and the deskew.
          Every other filter keeps the ordinary render. */
+      /* Lot 525: a /Decode array ( the inverted greys of some
+         scanners, the remapped ranges of a producer ) never rides
+         the slice: the raw JPEG answers the pixels BEFORE the
+         remap, the ordinary render applies it. The gate keeps the
+         honest road of the render. */
       if (pdfNameOf(image.dict['Filter']) == 'DCTDecode' &&
           image.dict['DecodeParms'] == null &&
+          image.dict['Decode'] == null &&
           image.srcStart >= 0 && image.srcLen > 0) {
         jpegOffset = image.srcStart;
         jpegLength = image.srcLen;
