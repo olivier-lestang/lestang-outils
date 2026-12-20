@@ -589,5 +589,20 @@
   "imgc-none": "Geen afbeelding gekozen.",
   "imgc-running": "Converteren…",
   "imgc-trailing": "achtergebleven bytes verwijderd: {n}",
-  "imgc-done": "geconverteerd"
+  "imgc-done": "geconverteerd",
+  "imgc-resize": "Formaat wijzigen",
+  "imgc-resize-none": "Geen",
+  "imgc-resize-percent": "Percentage",
+  "imgc-resize-width": "Breedte",
+  "imgc-resize-height": "Hoogte",
+  "imgc-resize-fit": "Passen binnen",
+  "imgc-resize-long": "Langste zijde",
+  "imgc-resize-paper": "Papier",
+  "imgc-resize-filter": "Filter",
+  "imgc-resize-auto": "Automatisch",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "Kleuren",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "Lineair licht"
 }
