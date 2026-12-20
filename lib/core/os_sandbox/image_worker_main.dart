@@ -16,6 +16,7 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data' show Uint8List;
 
 import 'package:lestang_outils/image_convert/image_convert_client.dart'
     show ImageConvertClient, ImageConvertRequest, ImageResizeRequest,
