@@ -43,7 +43,7 @@ void main() {
   test('the facade keeps the resize honest', () {
     expect(facade, contains('ImageResizePlan resizePlan('));
     expect(facade, contains('ImageConvertPixels resizeRgb('));
-    expect(facade, contains('the capacity probe and the resize disagreed'));
+    expect(facade, contains('the capacity plan and the resize disagreed'));
     expect(facade, contains('p.mode = request.mode;'));
     expect(facade, contains('the native resize answered'));
   });
@@ -88,7 +88,8 @@ void main() {
     expect(ci, contains('lot-520-resize-worker'));
     expect(
         ci,
-        contains('imgc_probe imgc_decode_rgb imgc_convert imgc_encode_rgb '
+        contains('imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan '
+            'imgc_encode_rgb imgc_encode_rgb_plan '
             'imgc_resize_plan imgc_resize_rgb '
             'imgc_last_error'));
   });

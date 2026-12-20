@@ -186,6 +186,6 @@ void main() {
     expect(readme, contains('libyuv 1994'));
     expect(readme, contains('libjxl 0.13.0'));
     expect(readme, contains('The JPEG XL route of the lot 528'));
-    expect(readme, contains('lots 512, 513, 527 and 528'));
+    expect(readme, contains('lots 512, 513, 527, 528 and 530'));
   });
 }

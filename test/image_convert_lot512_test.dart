@@ -38,7 +38,7 @@ void main() {
       'IMGC_EXPORT int imgc_probe(',
       'IMGC_EXPORT int imgc_decode_rgb(',
       'IMGC_EXPORT int imgc_convert(',
-      'IMGC_EXPORT const char* imgc_last_error(void);',
+      'IMGC_EXPORT const char* imgc_last_error(void) noexcept;',
       '#define IMGC_ERR_UNSUPPORTED -3',
       '#define IMGC_ERR_BOMB -4',
       '#define IMGC_ERR_NO_CODEC -7',
@@ -109,7 +109,8 @@ void main() {
       'imgc_check.dll',
       // lot 518: imgc_encode_rgb joins the exported names, lot 519
       // answers the resize twins
-      'imgc_probe imgc_decode_rgb imgc_convert imgc_encode_rgb '
+      'imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan '
+      'imgc_encode_rgb imgc_encode_rgb_plan '
       'imgc_resize_plan imgc_resize_rgb '
       'imgc_last_error',
       'native/image_convert/image_convert_smoke.cpp',

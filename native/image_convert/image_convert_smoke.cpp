@@ -40,6 +40,9 @@
    spec ), the lossy encode answers the 0xFF 0x0A codestream
    signature, the real decoder refuses a codestream that walks
    nowhere and every encodable format answers its encoder.
+   Lot 530: the plan twins answer the capacity before the pixels: the
+   convert and the raw encode ask their bound first, the facade
+   allocates once, the double walk of the capacity probe retires.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -567,6 +570,81 @@ static void testConvertAndPlan() {
                           &outLen) == IMGC_ERR_BAD_ARGS);
 }
 
+static void testConvertPlan() {
+  const std::vector<unsigned char> page = jpegSkeleton(600, 800, "");
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_JPEG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+  int outWidth = 0;
+  int outHeight = 0;
+  int outMaxBytes = 0;
+  IMGC_CHECK(imgc_convert_plan(page.data(), (int)page.size(), &params,
+                               &outWidth, &outHeight, &outMaxBytes) ==
+             IMGC_OK);
+  IMGC_CHECK(outWidth == 600);
+  IMGC_CHECK(outHeight == 800);
+  IMGC_CHECK(outMaxBytes > 600 * 800 * 3);
+  IMGC_CHECK(outMaxBytes <= 600 * 800 * 3 + (1 << 20));
+
+  params.maxSide = 400;
+  IMGC_CHECK(imgc_convert_plan(page.data(), (int)page.size(), &params,
+                               &outWidth, &outHeight, &outMaxBytes) ==
+             IMGC_OK);
+  IMGC_CHECK(outWidth == 300);
+  IMGC_CHECK(outHeight == 400);
+
+  params.quality = 0;
+  IMGC_CHECK(imgc_convert_plan(page.data(), (int)page.size(), &params,
+                               &outWidth, &outHeight, &outMaxBytes) ==
+             IMGC_ERR_BAD_ARGS);
+  params.quality = 90;
+  params.targetFormat = IMGC_FMT_TIFF;
+  IMGC_CHECK(imgc_convert_plan(page.data(), (int)page.size(), &params,
+                               &outWidth, &outHeight, &outMaxBytes) ==
+             IMGC_ERR_BAD_ARGS);
+  params.targetFormat = IMGC_FMT_JPEG;
+
+  IMGC_CHECK(imgc_convert_plan(nullptr, (int)page.size(), &params,
+                               &outWidth, &outHeight, &outMaxBytes) ==
+             IMGC_ERR_BAD_ARGS);
+}
+
+static void testEncodePlan() {
+  const int w = 64;
+  const int h = 48;
+  std::vector<unsigned char> rgb((size_t)w * h * 3, 0x40);
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_PNG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+  int outMaxBytes = 0;
+  IMGC_CHECK(imgc_encode_rgb_plan(rgb.data(), w, h, w * 3, &params,
+                                  &outMaxBytes) == IMGC_OK);
+  IMGC_CHECK(outMaxBytes > w * h * 3);
+  IMGC_CHECK(outMaxBytes <= w * h * 3 + (1 << 20));
+
+  params.maxSide = 100;
+  IMGC_CHECK(imgc_encode_rgb_plan(rgb.data(), w, h, w * 3, &params,
+                                  &outMaxBytes) == IMGC_ERR_BAD_ARGS);
+  params.maxSide = 0;
+
+  params.quality = 0;
+  IMGC_CHECK(imgc_encode_rgb_plan(rgb.data(), w, h, w * 3, &params,
+                                  &outMaxBytes) == IMGC_ERR_BAD_ARGS);
+  params.quality = 90;
+  params.targetFormat = IMGC_FMT_TIFF;
+  IMGC_CHECK(imgc_encode_rgb_plan(rgb.data(), w, h, w * 3, &params,
+                                  &outMaxBytes) == IMGC_ERR_BAD_ARGS);
+  params.targetFormat = IMGC_FMT_PNG;
+
+  IMGC_CHECK(imgc_encode_rgb_plan(rgb.data(), w, h, w * 3 - 1, &params,
+                                  &outMaxBytes) == IMGC_ERR_BAD_ARGS);
+  IMGC_CHECK(imgc_encode_rgb_plan(nullptr, w, h, w * 3, &params,
+                                  &outMaxBytes) == IMGC_ERR_BAD_ARGS);
+}
 static void testGuards() {
   IMGC_CHECK(imgc::guardsPass(2480, 3507));  /* an A4 at 300 dpi */
   IMGC_CHECK(imgc::guardsPass(12000, 9000)); /* a 108 Mpx sensor */
@@ -1418,6 +1496,8 @@ int main() {
   run("testProbeContainers", testProbeContainers);
   run("testRefusals", testRefusals);
   run("testConvertAndPlan", testConvertAndPlan);
+  run("testConvertPlan", testConvertPlan);
+  run("testEncodePlan", testEncodePlan);
   run("testGuards", testGuards);
   run("testLastError", testLastError);
   run("testPngRoundtrip", testPngRoundtrip);

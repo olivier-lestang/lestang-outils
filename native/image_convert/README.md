@@ -1,4 +1,4 @@
-# The native image conversion core ( lots 512, 513, 527 and 528 )
+# The native image conversion core ( lots 512, 513, 527, 528 and 530 )
 
 This module is the shared image conversion core of Lestang Outils, the
 L1 foundation of the cahier des charges of the 19/12: one C core here,
@@ -39,12 +39,21 @@ libjxl and stb_image ) answer everything else.
 
 ## The ABI
 
-Four exports cross the FFI: imgc_probe ( the metadata ), imgc_decode_rgb
-( the pixels, packed RGB ), imgc_convert ( the re-encode ) and
-imgc_last_error ( the message of the last refusal of the thread ).
-Every export answers through a try/catch: an exception never crosses
-the FFI, it answers IMGC_ERR_INTERNAL. The MSVC job proves the export
-table with dumpbin, the native job with objdump, on every push.
+Nine exports cross the FFI: imgc_probe ( the metadata ),
+imgc_decode_rgb ( the pixels, packed RGB ), imgc_convert ( the
+re-encode ), imgc_convert_plan ( the pure capacity plan of the
+conversion ), imgc_encode_rgb ( the raw encode ),
+imgc_encode_rgb_plan ( the pure capacity plan of the raw encode ),
+imgc_resize_plan ( the pure target plan of the resize ),
+imgc_resize_rgb ( the resize itself ) and imgc_last_error ( the
+message of the last refusal of the thread ). Every export answers
+through a try/catch: an exception never crosses the FFI, it answers
+IMGC_ERR_INTERNAL. The plans never walk pixels, they answer the
+target dims and a conservative bound, the facade allocates once and
+the capacity probe of the encode retires. The message of
+imgc_last_error lives in a fixed thread_local buffer of 256 bytes,
+so the error road itself never allocates. The MSVC job proves the
+export table with dumpbin, the native job with objdump, on every push.
 
 ## The pipeline of the lot 513
 
