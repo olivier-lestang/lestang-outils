@@ -406,8 +406,10 @@ void main() {
       expect(flow, contains('<xmp:MetadataDate>$_iso</xmp:MetadataDate>'));
       expect(flow.contains('Stale Producer 9.0'), isFalse);
       /* the original bytes never move: the info of the fixture and
-         its old flow stay, the update adds no stale word */
-      expect('Stale Producer 9.0'.allMatches(text).length, 2);
+         its old flow stay, the update adds no stale word ( the
+         flate of the fixture keeps its old flow compressed, only
+         the plain words of the info answer the count ) */
+      expect('Stale Producer 9.0'.allMatches(text).length, flate ? 1 : 2);
       /* the second save walks the chain: the catalog of the update
          answers and its metadata updates again */
       const second = "D:20261221090000+01'00'";
