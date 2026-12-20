@@ -5,8 +5,12 @@
    drops it by construction and the probe REPORTS it so the import
    UI answers it. The walk is bounds-checked at every marker: a
    truncated or hostile file answers flags, never a read past len.
+   Lot 513: the same walk answers the APP1 of the EXIF and the APP2
+   of the ICC profile through jpegAppSegment.
    SPDX-License-Identifier: MIT. */
 #include "imgc_jpeg_scan.h"
+
+#include <cstring>
 
 namespace imgc {
 
@@ -143,6 +147,45 @@ int jpegTrailingAfterEoi(const unsigned char* data, int len, int* trailing,
   }
   *allZero = zero;
   return 1;
+}
+
+const unsigned char* jpegAppSegment(const unsigned char* data, int len,
+                                    int appMarker, const char* signature,
+                                    int signatureLen, int* payloadLen) {
+  if (!data || !signature || signatureLen < 0 || len < 4) return nullptr;
+  if (data[0] != 0xFF || data[1] != 0xD8) return nullptr;
+  int i = 2;
+  while (i + 1 < len) {
+    if (data[i] != 0xFF) return nullptr;
+    const int marker = data[i + 1];
+    if (marker == 0xFF) {
+      ++i;
+      continue;
+    }
+    if (standalone(marker)) {
+      i += 2;
+      continue;
+    }
+    const int seg = segmentLength(data, len, i);
+    if (seg < 0) return nullptr;
+    if (marker == appMarker && seg >= 4 + signatureLen &&
+        i + seg <= len) {
+      const unsigned char* payload = data + i + 4;
+      const int payloadBytes = seg - 4;
+      if (std::memcmp(payload, signature, (size_t)signatureLen) == 0) {
+        if (payloadLen) *payloadLen = payloadBytes;
+        return payload;
+      }
+    }
+    if (marker == 0xDA) {
+      const int next = nextMarkerAfterSos(data, len, i + seg);
+      if (next < 0) return nullptr;
+      i = next;
+      continue;
+    }
+    i += seg;
+  }
+  return nullptr;
 }
 
 }  // namespace imgc

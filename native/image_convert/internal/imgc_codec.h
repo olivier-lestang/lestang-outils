@@ -3,9 +3,10 @@
    libavif + libaom, libtiff, libjxl and stb_image ); they land lot
    by lot and the registry keeps the decode and the encode of a
    format behind one pointer: imgc_decode_rgb and imgc_convert never
-   change shape when a table arrives. The registry of THIS lot stays
-   empty on purpose: the smoke pins the NO_CODEC refusals, a codec
-   that answers nothing never reaches the app.
+   change shape when a table arrives.
+   Lot 513: the built-in table answers first party codecs of the
+   build ( the vendored stb ); a format with no registered table and
+   no built-in entry answers the honest IMGC_ERR_NO_CODEC.
    SPDX-License-Identifier: MIT. */
 #ifndef IMGC_CODEC_H
 #define IMGC_CODEC_H
@@ -28,6 +29,10 @@ struct Codec {
 void registerCodec(const Codec* codec);
 const Codec* findDecoder(int format);
 const Codec* findEncoder(int format);
+
+/* The built-in codecs of the build ( imgc_codec_stb.h ). */
+const Codec* builtinTable();
+int builtinCount();
 
 }  // namespace imgc
 

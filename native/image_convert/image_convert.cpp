@@ -1,19 +1,28 @@
 /* Lot 512: the exported surface of the image conversion core. Every
    export answers through a try/catch: an exception never crosses the
    FFI, it answers IMGC_ERR_INTERNAL and a message. The refusals are
-   the contract of this lot: the HEIC family answers the royalty
-   refusal, the bombs answer the guard refusal BEFORE any allocation,
-   and the empty registry answers the honest NO_CODEC.
+   the contract: the HEIC family answers the royalty refusal, the
+   bombs answer the guard refusal BEFORE any allocation.
+   Lot 513: the pipeline rides behind the codec pointers: the decode
+   answers the raw pixels, the EXIF orientation bakes into them, the
+   box filter shrinks the plan and the re-encode answers the
+   sanitised bytes. Everything the decoder ignored never reaches the
+   answer: the bytes after the EOI, the EXIF, the GPS and the
+   embedded thumbnails all drop, by construction.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
 #include <exception>
 #include <string>
+#include <vector>
 
 #include "internal/imgc_codec.h"
 #include "internal/imgc_detect.h"
 #include "internal/imgc_guards.h"
+#include "internal/imgc_meta.h"
+#include "internal/imgc_orient.h"
 #include "internal/imgc_plan.h"
+#include "internal/imgc_resample.h"
 
 namespace {
 
@@ -25,6 +34,35 @@ void detectInto(const unsigned char* data, int len, ImgcProbeResult* info) {
   *info = ImgcProbeResult();
   info->trailingBytes = -1;
   imgc::detect(data, len, info);
+  /* Lot 513: the probe answers the EFFECTIVE dims. The EXIF
+     orientation of a JPEG bakes into the pixels from this lot, the
+     sides swap when the tag says so ( 5..8 ) and the ICC presence
+     rides its own flag. */
+  if (info->format == IMGC_FMT_JPEG) {
+    const int orientation = imgc::jpegExifOrientation(data, len);
+    if (orientation >= 5 && orientation <= 8) {
+      const int w = info->width;
+      info->width = info->height;
+      info->height = w;
+      info->flags |= IMGC_PROBE_FLAG_EXIF_ROTATED;
+      info->orientation = imgc::orientationOf(info->width, info->height);
+    }
+    if (imgc::jpegHasIccProfile(data, len)) {
+      info->flags |= IMGC_PROBE_FLAG_HAS_ICC;
+    }
+  } else if (info->format == IMGC_FMT_PNG) {
+    if (imgc::pngHasIccProfile(data, len)) {
+      info->flags |= IMGC_PROBE_FLAG_HAS_ICC;
+    }
+  }
+}
+
+int exifOrientationOf(const ImgcProbeResult& info, const unsigned char* src,
+                      int srcLen) {
+  if (info.format != IMGC_FMT_JPEG) return 1;
+  const int o = imgc::jpegExifOrientation(src, srcLen);
+  if (o < 1 || o > 8) return 1;
+  return o;
 }
 
 }  // namespace
@@ -99,11 +137,18 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
     }
     const imgc::Codec* codec = imgc::findDecoder(info.format);
     if (!codec) {
-      setError("imgc_decode_rgb: the decoder of this format lands in "
-               "a later lot ( the registry of the lot 512 stays "
-               "empty )");
+      setError("imgc_decode_rgb: no codec answers this format yet, the "
+               "TIFF, WebP, AVIF and JPEG XL decoders land with their "
+               "libraries ( the vendored stb answers JPEG, PNG, BMP, "
+               "GIF, ICO and TGA )");
       return IMGC_ERR_NO_CODEC;
     }
+    /* Lot 513: the orientation bakes into the pixels, the answer is
+       upright in every consumer ( the cahier des charges ). */
+    const int orientation = exifOrientationOf(info, src, srcLen);
+    const bool rotated = orientation >= 5;
+    const int rawW = rotated ? info.height : info.width;
+    const int rawH = rotated ? info.width : info.height;
     const long long needed =
         (long long)info.width * (long long)info.height * 3;
     if (!dst && dstCap == 0) {
@@ -121,7 +166,48 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
                "the capacity with a null dst first");
       return IMGC_ERR_SHORT_BUFFER;
     }
-    return codec->decode(src, srcLen, dst, dstCap, width, height, stride);
+    if (orientation == 1) {
+      int rw = 0;
+      int rh = 0;
+      int rs = 0;
+      const int rc = codec->decode(src, srcLen, dst, dstCap, &rw, &rh, &rs);
+      if (rc < 0) {
+        setError("imgc_decode_rgb: the decoder refused the bytes, they "
+                 "violate the format");
+        return rc;
+      }
+      if (rw != info.width || rh != info.height) {
+        setError("imgc_decode_rgb: the decoded dims disagree with the "
+                 "probe, the file contradicts itself");
+        return IMGC_ERR_DECODE;
+      }
+      *width = rw;
+      *height = rh;
+      *stride = rs;
+      return rc;
+    }
+    std::vector<unsigned char> raw(
+        (size_t)((long long)rawW * (long long)rawH * 3));
+    int rw = 0;
+    int rh = 0;
+    int rs = 0;
+    const int rc =
+        codec->decode(src, srcLen, raw.data(), (int)raw.size(), &rw, &rh, &rs);
+    if (rc < 0) {
+      setError("imgc_decode_rgb: the decoder refused the bytes, they "
+               "violate the format");
+      return rc;
+    }
+    if (rw != rawW || rh != rawH) {
+      setError("imgc_decode_rgb: the decoded dims disagree with the "
+               "probe, the file contradicts itself");
+      return IMGC_ERR_DECODE;
+    }
+    imgc::orientRgb(raw.data(), rawW, rawH, orientation, dst);
+    *width = info.width;
+    *height = info.height;
+    *stride = info.width * 3;
+    return (int)needed;
   } catch (const std::exception& e) {
     setError(e.what());
     return IMGC_ERR_INTERNAL;
@@ -140,6 +226,7 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
       setError("imgc_convert: a null argument, or a negative length");
       return IMGC_ERR_BAD_ARGS;
     }
+    *outLen = 0;
     const bool encodable = params->targetFormat == IMGC_FMT_JPEG ||
                            params->targetFormat == IMGC_FMT_PNG ||
                            params->targetFormat == IMGC_FMT_WEBP ||
@@ -178,35 +265,85 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
       return IMGC_ERR_BOMB;
     }
     imgc::Plan plan;
-    const int rc = imgc::buildPlan(info, *params, &plan);
-    if (rc != IMGC_OK) {
-      setError(rc == IMGC_ERR_NO_CODEC
+    const int prc = imgc::buildPlan(info, *params, &plan);
+    if (prc != IMGC_OK) {
+      setError(prc == IMGC_ERR_NO_CODEC
                    ? "imgc_convert: the dimensions of this format land "
                      "with its codec, in a later lot"
                    : "imgc_convert: the plan refused the params");
-      return rc;
+      return prc;
     }
     const imgc::Codec* decoder = imgc::findDecoder(info.format);
     const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
     if (!decoder || !encoder) {
-      setError("imgc_convert: the decode or the encode of this pair "
-               "lands in a later lot ( the registry of the lot 512 "
-               "stays empty )");
+      setError("imgc_convert: the decode or the encode of this format "
+               "lands with its library ( the vendored stb answers JPEG "
+               "and PNG, the WebP, AVIF and JPEG XL libraries follow )");
       return IMGC_ERR_NO_CODEC;
     }
-    if (!dst || dstCap < 0) {
-      setError("imgc_convert: dst never answers null, the pipeline of "
-               "the first codec lot owns the capacity probe");
+    if ((!dst && dstCap != 0) || dstCap < 0) {
+      setError("imgc_convert: dst answers null only with a capacity of "
+               "0, the capacity probe of the pipeline");
       return IMGC_ERR_BAD_ARGS;
     }
-    /* The decode, the orientation bake, the resample and the encode
-       ride behind the two pointers above from the lot of
-       libjpeg-turbo. The registry of this lot stays empty, so this
-       line never runs before that lot: the refusals above are the
-       contract the smoke pins. */
-    setError("imgc_convert: the codec pipeline lands with the first "
-             "codec, in a later lot");
-    return IMGC_ERR_NO_CODEC;
+    /* The pipeline: decode, orientation bake, box resample, encode.
+       The sanitisation needs no step of its own: everything the
+       decoder ignores never reaches the answer. */
+    const int orientation = exifOrientationOf(info, src, srcLen);
+    const bool rotated = orientation >= 5;
+    const int rawW = rotated ? info.height : info.width;
+    const int rawH = rotated ? info.width : info.height;
+    std::vector<unsigned char> raw(
+        (size_t)((long long)rawW * (long long)rawH * 3));
+    int rw = 0;
+    int rh = 0;
+    int rs = 0;
+    int rc = decoder->decode(src, srcLen, raw.data(), (int)raw.size(), &rw,
+                             &rh, &rs);
+    if (rc < 0) {
+      setError("imgc_convert: the decoder refused the bytes, they "
+               "violate the format");
+      return rc;
+    }
+    if (rw != rawW || rh != rawH) {
+      setError("imgc_convert: the decoded dims disagree with the probe, "
+               "the file contradicts itself");
+      return IMGC_ERR_DECODE;
+    }
+    std::vector<unsigned char> upright;
+    const unsigned char* pixels = raw.data();
+    if (orientation != 1) {
+      upright.resize((size_t)((long long)info.width * info.height * 3));
+      imgc::orientRgb(raw.data(), rawW, rawH, orientation, upright.data());
+      pixels = upright.data();
+    }
+    /* The plan only shrinks ( never upscales ), the box filter owns
+       the maxSide ceiling of the import. */
+    std::vector<unsigned char> small;
+    if (plan.targetW != info.width || plan.targetH != info.height) {
+      small.resize((size_t)((long long)plan.targetW * plan.targetH * 3));
+      imgc::boxDownscale(pixels, info.width, info.height, small.data(),
+                         plan.targetW, plan.targetH);
+      pixels = small.data();
+    }
+    int encoded = 0;
+    rc = encoder->encode(pixels, plan.targetW, plan.targetH,
+                         plan.targetW * 3, params, dst, dstCap, &encoded);
+    if (rc == IMGC_ERR_SHORT_BUFFER) {
+      *outLen = encoded;
+      if (!dst && dstCap == 0) {
+        return encoded;  /* the capacity probe */
+      }
+      setError("imgc_convert: the output buffer is short, outLen "
+               "answers the size the encode needs");
+      return IMGC_ERR_SHORT_BUFFER;
+    }
+    if (rc != IMGC_OK) {
+      setError("imgc_convert: the encoder refused the pixels");
+      return rc;
+    }
+    *outLen = encoded;
+    return IMGC_OK;
   } catch (const std::exception& e) {
     setError(e.what());
     return IMGC_ERR_INTERNAL;

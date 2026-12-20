@@ -16,6 +16,15 @@ int jpegDimensions(const unsigned char* data, int len, int* w, int* h);
 int jpegTrailingAfterEoi(const unsigned char* data, int len,
                          int* trailing, int* allZero);
 
+/* Lot 513: answers the payload of the first segment of the asked
+   marker ( 0xE1, 0xE2... ) whose payload starts with signature, or
+   null. The payload pointer borrows data, payloadLen answers the
+   payload bytes ( the length field included in the walk, excluded of
+   the answer ). */
+const unsigned char* jpegAppSegment(const unsigned char* data, int len,
+                                     int appMarker, const char* signature,
+                                     int signatureLen, int* payloadLen);
+
 }  // namespace imgc
 
 #endif
