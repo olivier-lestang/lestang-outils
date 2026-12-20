@@ -1,31 +1,20 @@
 /* Lot 289: the export tasks of the v2 editor. The raster exports
    ( compressed PDF, PDF/A, JPEG series ) render their pages as
    JPEGs through the sandbox worker, then these top level tasks
-   assemble or re-encode the bytes in a background isolate: a
-   compute call carries only sendable values, so every message is
-   a record of plain lists.
+   assemble the bytes in a background isolate: a compute call
+   carries only sendable values, so every message is a record of
+   plain lists. Lot 517: the re-encode at the chosen quality left
+   for the confined image worker of the shared module, the pure
+   Dart re-encode of the lot 289 is gone, these tasks assemble
+   their inputs only.
    SPDX-License-Identifier: MIT. */
 
 import 'dart:typed_data';
 
-import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart' as pdfx;
 import 'package:pdf/widgets.dart' as pw;
 
 import 'pdf_pdfa.dart';
-
-/// Re-encodes the JPEGs of the worker at [quality]: the worker
-/// encodes its renders at 80, a quality of 80 keeps the bytes as
-/// they are. [args] = ( the JPEGs, the quality 10..100 ).
-Future<List<Uint8List>> qualityTask((List<Uint8List>, int) args) async {
-  final (jpegs, quality) = args;
-  if (quality == 80) return jpegs;
-  return [
-    for (final j in jpegs)
-      Uint8List.fromList(
-          img.encodeJpg(img.decodeJpg(j)!, quality: quality)),
-  ];
-}
 
 /// Assembles one raster page per source page into a compressed PDF:
 /// [args] = ( the JPEG of every page, the [ width, height ] in points

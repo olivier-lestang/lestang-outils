@@ -2329,7 +2329,16 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     if (dir == null) return;
     setState(() => _busy = true);
     try {
-      final jpegs = await _exportJpegs(d);
+      /* lot 517: the tiles the rail selected answer the export, every
+         page otherwise ( the DPI and the quality of the backstage keep
+         their seats ) */
+      final picked = <int>[
+        for (var i = 0; i < d.sel.length; i++)
+          if (d.sel[i]) i + 1,
+      ];
+      final jpegs = picked.isEmpty
+          ? await _exportJpegs(d)
+          : await _exportJpegs(d, pages: picked);
       if (jpegs == null || jpegs.isEmpty) return;
       final taken = <String>{};
       try {

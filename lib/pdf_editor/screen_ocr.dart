@@ -492,10 +492,14 @@ extension _ScreenOcr on _PdfEditorScreenState {
   }
 
 
-  /// Renders every page of [d] as a JPEG at the chosen DPI and
-  /// re-encodes at the chosen quality in an isolate. When the
-  /// document carries marks, the annotated copy answers instead.
-  Future<List<Uint8List>?> _exportJpegs(_EditorDoc d) async {
+  /// Renders the pages of [d] as JPEGs at the chosen DPI, the pages
+  /// of [pages] when the selection answers, every page otherwise.
+  /// Lot 517: the re-encode of the renders walks the confined image
+  /// worker, the native core answers the chosen quality and drops
+  /// everything the decoder ignored ( the bytes after the EOI ),
+  /// the pure Dart task of the lot 289 is gone. When the document
+  /// carries marks, the annotated copy answers instead.
+  Future<List<Uint8List>?> _exportJpegs(_EditorDoc d, {List<int>? pages}) async {
     final client = await _ensureClient();
     if (client == null) return null;
     var path = d.path;
@@ -512,15 +516,38 @@ extension _ScreenOcr on _PdfEditorScreenState {
     }
     try {
       final scale = _dpi / 72.0;
-      final raw = <Uint8List>[];
-      for (var p = 1; p <= d.pageCount; p++) {
-        final jpeg = await client.renderJpeg(path, p, scale);
-        if (jpeg == null) return null;
-        raw.add(jpeg);
+      final walk = pages ?? [for (var p = 1; p <= d.pageCount; p++) p];
+      final jpegs = <Uint8List>[];
+      for (final p in walk) {
+        final raw = await client.renderJpeg(path, p, scale);
+        if (raw == null) return null;
+        jpegs.add(await _recompressJpeg(raw));
       }
-      return await compute(qualityTask, (raw, _quality));
+      return jpegs;
     } finally {
       if (opened) unawaited(client.closeDoc(path));
+    }
+  }
+
+  /// Lot 517: one rendered page walks the confined image worker for
+  /// its re-encode: the native core answers the chosen quality, the
+  /// source bytes of the render never meet a decoder of the UI
+  /// process. The temp file leaves the disk once the answer rode
+  /// back.
+  Future<Uint8List> _recompressJpeg(Uint8List raw) async {
+    final src = File('${Directory.systemTemp.path}/lestang-v2-exp-'
+        '${DateTime.now().microsecondsSinceEpoch}.jpg');
+    try {
+      await src.writeAsBytes(raw, flush: true);
+      final answer = await ImageSandboxClient.convertFile(src.path,
+          options: ImageSandboxOptions(jpegQuality: _quality));
+      return answer.bytes;
+    } finally {
+      try {
+        src.deleteSync();
+      } catch (_) {
+        /* the temp sweep removes a file a locked answer left */
+      }
     }
   }
 
