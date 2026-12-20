@@ -5,6 +5,8 @@ import 'dart:typed_data' show Uint8List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_pool.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart';
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_plan.dart'
+    show kRealignJpegQuality;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart';
 
 OcrRealignResult _result() => OcrRealignResult(
@@ -71,6 +73,7 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
   Future<OcrRealignResult?> realign(Uint8List jpeg,
       {required double pageWidthPt,
       required double pageHeightPt,
+      int quality = kRealignJpegQuality,
       void Function(OcrRealignProgress progress)? onProgress}) async {
     realignCalls++;
     onProgress?.call(OcrRealignProgress(id, 'ocr', 0.45));

@@ -54,8 +54,7 @@ void main() {
     expect(worker, contains('final page = core.decodeRgb(bytes);'));
     expect(worker, contains('final rgb = page.rgb;'));
     expect(worker, contains('core.encodeRgb(created.rgb, outputWidth,'));
-    expect(worker,
-        contains('ImageConvertRequest(quality: kRealignJpegQuality)'));
+    expect(worker, contains('ImageConvertRequest(quality: quality)'));
     expect(worker, isNot(contains('ocrRgbToJpeg')));
     expect(engine, isNot(contains('ocrRgbToJpeg')));
   });

@@ -261,6 +261,50 @@ extension _ScreenOcr on _PdfEditorScreenState {
         if (go != true || !mounted || !identical(_doc, d)) return;
       }
 
+      /* Lot 523: the JPEG quality of the corrected pages answers its
+         own fold-out menu before the walk starts, the 90 of the road
+         keeps the default. */
+      final quality = await showDialog<int>(
+        context: context,
+        builder: (dialog) => RealignOptionsDialog(
+            t: t.t, initialQuality: _realignQuality),
+      );
+      if (quality == null || !mounted || !identical(_doc, d)) return;
+      _realignQuality = quality;
+      /* Lot 523: the direct DCT road. A page the inspection proved to
+         be one bare /DCTDecode full-page image feeds the deskew worker
+         with its ORIGINAL bytes: no render, no q80 tile between the
+         scan and the redressement, the same number of JPEG generations
+         as NAPS2. The eligibility gates mirror the worker ( the aspect
+         of the image must read like the page, the worst-case expanded
+         cache stays inside the budgets of the render road ); a slice
+         that fails the probe falls back to the ordinary render inside
+         the walk. */
+      final direct = <int, List<int>>{};
+      for (final raw in rawInspections) {
+        final page = raw['page'];
+        if (raw['ok'] != true || page is! int) continue;
+        final offset = raw['jpegOffset'];
+        final length = raw['jpegLength'];
+        final imageWidth = raw['imageWidth'];
+        final imageHeight = raw['imageHeight'];
+        final widthPt = raw['widthPt'];
+        final heightPt = raw['heightPt'];
+        if (offset is! int || length is! int ||
+            imageWidth is! int || imageHeight is! int ||
+            widthPt is! num || heightPt is! num) {
+          continue;
+        }
+        if (offset <= 0 || length <= 0) continue;
+        if (!ocrRealignDirectEligible(imageWidth, imageHeight,
+            widthPt.toDouble(), heightPt.toDouble())) {
+          continue;
+        }
+        direct[page] = <int>[offset, length, imageWidth, imageHeight];
+      }
+      pdfViewLog('v2 realign direct road: ${direct.keys.toList()} '
+          'of ${pages.length} page(s)');
+
       run = ++_realignRun;
       final tracker = OcrRealignProgressTracker(pages.length);
       final progressView = ValueNotifier<OcrRealignProgressSnapshot>(tracker.snapshot);
@@ -270,11 +314,26 @@ extension _ScreenOcr on _PdfEditorScreenState {
         pages: pages,
         pageSizeOf: _pageSizeOf,
         renderScaleFactor: client.renderScaleFactor,
-        render: (page, asked) => client.renderJpeg(d.path, page, asked),
+        render: (page, asked) async {
+          final slice = direct[page];
+          if (slice != null) {
+            final bytes = await compute(realignDirectJpegTask,
+                (d.path, slice[0], slice[1], slice[2], slice[3]));
+            if (bytes != null) {
+              pdfViewLog('v2 realign page $page: direct jpeg, '
+                  '${bytes.length} bytes of the embedded scan');
+              return bytes;
+            }
+            pdfViewLog('v2 realign page $page: direct jpeg refused, '
+                'the ordinary render answers');
+          }
+          return client.renderJpeg(d.path, page, asked);
+        },
         submit: (page, jpeg, widthPt, heightPt, onProgress) =>
             ocr.realign(page, jpeg,
                 pageWidthPt: widthPt,
                 pageHeightPt: heightPt,
+                quality: _realignQuality,
                 onProgress: onProgress),
         apply: (page, result) {
           if (!mounted || run != _realignRun || !identical(_doc, d) ||

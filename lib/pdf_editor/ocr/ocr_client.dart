@@ -23,6 +23,7 @@ import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart'
     show markSandboxAlive;
 import 'package:lestang_outils/core/workers.dart' show AppWorkers;
 
+import 'ocr_realign_plan.dart' show kRealignJpegQuality;
 import 'ocr_worker_protocol.dart';
 
 /// The timeout of one recognize call: the engine builds on the
@@ -480,6 +481,7 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   Future<OcrRealignResult?> realign(Uint8List jpeg,
       {required double pageWidthPt,
       required double pageHeightPt,
+      int quality = kRealignJpegQuality,
       void Function(OcrRealignProgress progress)? onProgress}) async {
     _lastRealignError = null;
     if (_dead) {
@@ -490,7 +492,7 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
     final sidecar = File('$workDir/in/${ocrRequestPayloadName(token, id)}');
     final c = Completer<Map<String, dynamic>>();
     try {
-      final r = ocrRealignCmd(pageWidthPt, pageHeightPt);
+      final r = ocrRealignCmd(pageWidthPt, pageHeightPt, quality);
       r['id'] = id;
       r['token'] = token;
       r['v'] = channelProtocolVersion;

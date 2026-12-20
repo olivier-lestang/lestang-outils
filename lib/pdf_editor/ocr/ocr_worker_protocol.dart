@@ -11,6 +11,8 @@
 
 import 'dart:typed_data' show Uint8List;
 
+import 'ocr_realign_plan.dart' show kRealignJpegQuality;
+
 export 'package:lestang_outils/core/file_channel/file_channel.dart';
 
 /// The argument that runs the confined OCR worker, the main of
@@ -63,10 +65,11 @@ Map<String, dynamic> ocrRecognizeCmd() => {'cmd': 'recognize'};
 /// Lot 503: the deskew request and its own protocol version. The image uses
 /// the same sidecar as recognize; intermediate progress uses separate files.
 const int deskewProtocolVersion = 2;
-Map<String, dynamic> ocrRealignCmd(
-        double pageWidthPt, double pageHeightPt) =>
+Map<String, dynamic> ocrRealignCmd(double pageWidthPt,
+        double pageHeightPt, int quality) =>
     {'cmd': 'realign', 'deskewV': deskewProtocolVersion,
-     'pageWidthPt': pageWidthPt, 'pageHeightPt': pageHeightPt};
+     'pageWidthPt': pageWidthPt, 'pageHeightPt': pageHeightPt,
+     'quality': quality};
 
 /// The JPEG quality 90 answered by the confined worker for one applied page.
 String ocrRealignOutputName(String token, int id) =>
@@ -421,6 +424,7 @@ abstract class OcrDeskewWorker {
   Future<OcrRealignResult?> realign(Uint8List jpeg,
       {required double pageWidthPt,
       required double pageHeightPt,
+      int quality = kRealignJpegQuality,
       void Function(OcrRealignProgress progress)? onProgress});
 
   /// Stops native work by killing the confined worker. Completed answers are

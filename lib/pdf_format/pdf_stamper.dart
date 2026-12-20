@@ -2263,6 +2263,63 @@ int? _docMdpLevelOf(_Pdf pdf, Map<String, dynamic> sig) {
 }
 
 
+/* Lot 523: the reachable set of the rewrite. The walk starts at the
+   trailer roots ( /Root, /Info ) and follows every indirect reference
+   of the parsed graph, the object streams included through their
+   children. A file without a root, an empty answer or any surprise
+   answers null: the caller then keeps every object and the rewrite
+   stays the copy-everything of the lot 300, never a guess. */
+Set<int>? _rewriteReachable(_Pdf pdf) {
+  try {
+    final root = pdf.trailer['Root'];
+    final info = pdf.trailer['Info'];
+    final roots = <int>[
+      if (root is PdfStampRef) root.num,
+      if (info is PdfStampRef) info.num,
+    ];
+    if (roots.isEmpty) return null;
+    final seen = <int>{};
+    final stack = <int>[...roots];
+    while (stack.isNotEmpty) {
+      final num = stack.removeLast();
+      if (!seen.add(num)) continue;
+      dynamic parsed;
+      try {
+        parsed = pdf.object(num);
+      } catch (_) {
+        /* an object that never parses never blocks the walk: the pass
+           one of the rewrite already refused to copy it */
+        continue;
+      }
+      _rewriteWalkValue(parsed, stack);
+    }
+    if (seen.length < 2) return null;
+    return seen;
+  } catch (_) {
+    return null;
+  }
+}
+
+/* The value walk of the reachability sweep: dictionaries, arrays and
+   streams answer their children, the raw bytes of a stream never hide a
+   reference ( the operators name resources, the dictionaries carry the
+   refs ). */
+void _rewriteWalkValue(dynamic value, List<int> stack) {
+  final work = <dynamic>[value];
+  while (work.isNotEmpty) {
+    final v = work.removeLast();
+    if (v is PdfStampRef) {
+      stack.add(v.num);
+    } else if (v is _StreamObject) {
+      work.add(v.dict);
+    } else if (v is Map<String, dynamic>) {
+      work.addAll(v.values);
+    } else if (v is List) {
+      work.addAll(v);
+    }
+  }
+}
+
 /* Lot 300: the compressed save, the full rewrite Foxit and
    PDF-XChange perform on their own saves. The objects of the
    latest version of the xref chain land in a fresh file: the
@@ -2379,6 +2436,24 @@ Uint8List compressPdfTask(Uint8List src, {String? idSeed}) {
         ends[num] = s + 6;
       }
       gens[num] = e.gen;
+    }
+
+    /* Lot 523: the orphans drop away. The pages a realign replaced
+       leave their original images unreferenced: a rewrite that copies
+       every live object of the xref carries megabytes of dead weight
+       ( the 10,9 Mo save of the 20/12 held 4,61 Mo of scans no page
+       drew ). The keep set walks the references of the latest graph
+       from the trailer roots; anything the walk never reaches never
+       copies. The walk stays conservative: a file without a root, or
+       any surprise on the way, answers null and every object keeps
+       its seat, the rewrite never guesses. The children of the
+       object streams keep their seats too: their parent re-emits its
+       decoded pairs unchanged below, and the dead weight of a save
+       never sits inside an object stream, it sits in the image
+       streams the plain rows own. */
+    final keep = _rewriteReachable(pdf);
+    if (keep != null) {
+      ends.removeWhere((objectNum, end) => !keep.contains(objectNum));
     }
 
     /* pass 2: the bodies. The plain objects copy first, their
@@ -2562,6 +2637,10 @@ class PdfRealignPageInspection {
     required this.coveredText,
     required this.widthPt,
     required this.heightPt,
+    this.jpegOffset = 0,
+    this.jpegLength = 0,
+    this.imageWidth = 0,
+    this.imageHeight = 0,
   });
 
   final int page;
@@ -2571,6 +2650,15 @@ class PdfRealignPageInspection {
   final double widthPt;
   final double heightPt;
 
+  /* Lot 523: the direct DCT road. A page the inspection proved to be
+     exactly one bare /DCTDecode full-page image answers the raw span of
+     its embedded JPEG here; every other shape keeps the zeros and the
+     ordinary render answers. */
+  final int jpegOffset;
+  final int jpegLength;
+  final int imageWidth;
+  final int imageHeight;
+
   Map<String, dynamic> toMap() => {
         'page': page,
         'ok': ok,
@@ -2578,6 +2666,10 @@ class PdfRealignPageInspection {
         'coveredText': coveredText,
         'widthPt': widthPt,
         'heightPt': heightPt,
+        'jpegOffset': jpegOffset,
+        'jpegLength': jpegLength,
+        'imageWidth': imageWidth,
+        'imageHeight': imageHeight,
       };
 
   static PdfRealignPageInspection? fromMap(Map<String, dynamic> m) {
@@ -2591,6 +2683,10 @@ class PdfRealignPageInspection {
         covered is! bool || w is! num || h is! num) {
       return null;
     }
+    final jpegOffset = m['jpegOffset'];
+    final jpegLength = m['jpegLength'];
+    final imageWidth = m['imageWidth'];
+    final imageHeight = m['imageHeight'];
     return PdfRealignPageInspection(
       page: page,
       ok: ok,
@@ -2598,6 +2694,10 @@ class PdfRealignPageInspection {
       coveredText: covered,
       widthPt: w.toDouble(),
       heightPt: h.toDouble(),
+      jpegOffset: jpegOffset is int ? jpegOffset : 0,
+      jpegLength: jpegLength is int ? jpegLength : 0,
+      imageWidth: imageWidth is int ? imageWidth : 0,
+      imageHeight: imageHeight is int ? imageHeight : 0,
     );
   }
 }
@@ -2908,6 +3008,10 @@ PdfRealignPageInspection _inspectRealignPage(
     }
 
     var candidate = -1;
+    var jpegOffset = 0;
+    var jpegLength = 0;
+    var imageWidthPx = 0;
+    var imageHeightPx = 0;
     for (var i = 0; i < tokens.length; i++) {
       if (tokens[i].text != 'Do') continue;
       if (candidate >= 0 || i < 8 || tokens[i - 1].name == false ||
@@ -2949,6 +3053,19 @@ PdfRealignPageInspection _inspectRealignPage(
         return _realignFailure(page, 'image object',
             widthPt: widthPt, heightPt: heightPt);
       }
+      /* Lot 523: the direct DCT road. The bare /DCTDecode filter
+         ( never an array, never decode parms ) with its raw span
+         pinned by the parser answers the original bytes of the scan:
+         no render, no q80 tile between the scan and the deskew.
+         Every other filter keeps the ordinary render. */
+      if (pdfNameOf(image.dict['Filter']) == 'DCTDecode' &&
+          image.dict['DecodeParms'] == null &&
+          image.srcStart >= 0 && image.srcLen > 0) {
+        jpegOffset = image.srcStart;
+        jpegLength = image.srcLen;
+      }
+      imageWidthPx = imageWidth;
+      imageHeightPx = imageHeight;
       candidate = i;
     }
     if (candidate < 0) {
@@ -2989,6 +3106,10 @@ PdfRealignPageInspection _inspectRealignPage(
       coveredText: coveredText,
       widthPt: widthPt,
       heightPt: heightPt,
+      jpegOffset: jpegOffset,
+      jpegLength: jpegLength,
+      imageWidth: imageWidthPx,
+      imageHeight: imageHeightPx,
     );
   } catch (e) {
     return _realignFailure(page, '$e');
@@ -3019,7 +3140,54 @@ List<Map<String, dynamic>> inspectPdfRealignPagesTask(
   ];
 }
 
-List<int>? _jpegSize(Uint8List bytes) {
+/* Lot 523: the probe of the direct DCT road. The slice must open like
+   the JPEG the inspection announced: the same SOF walk the writer
+   reads, a grayscale or a three-component frame, the exact announced
+   size. Anything else answers false and the caller walks the ordinary
+   render, never a refusal the user reads. */
+bool realignDirectJpegValid(Uint8List bytes, int width, int height) {
+  final probe = _jpegProbe(bytes);
+  if (probe == null) return false;
+  if (probe[0] != width || probe[1] != height) return false;
+  return probe[2] == 1 || probe[2] == 3;
+}
+
+/* Lot 523: the direct DCT road reads the ORIGINAL embedded bytes of a
+   page the inspection proved. The read and the probe walk a compute
+   isolate, the UI thread never touches the file. A slice that moved
+   ( the file changed under the run ), or that does not open like the
+   announced JPEG, answers null: the caller falls back to the ordinary
+   render. Top level, the path and the announced span walk in, the JPEG
+   bytes walk out. */
+Uint8List? realignDirectJpegTask((String, int, int, int, int) args) {
+  final path = args.$1;
+  final offset = args.$2;
+  final length = args.$3;
+  final width = args.$4;
+  final height = args.$5;
+  if (offset < 0 || length <= 0 || width <= 0 || height <= 0) {
+    return null;
+  }
+  try {
+    final handle = File(path).openSync();
+    try {
+      handle.setPositionSync(offset);
+      final bytes = handle.readSync(length);
+      if (bytes.length != length) return null;
+      if (!realignDirectJpegValid(bytes, width, height)) return null;
+      return bytes;
+    } finally {
+      handle.closeSync();
+    }
+  } catch (_) {
+    return null;
+  }
+}
+
+/* Lot 523: the SOF walk answers the size AND the component count: the
+   direct DCT road feeds a grayscale or a three-component frame to the
+   shared decoder, anything else falls back to the ordinary render. */
+List<int>? _jpegProbe(Uint8List bytes) {
   if (bytes.length < 4 || bytes[0] != 0xff || bytes[1] != 0xd8) return null;
   const sof = <int>{
     0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7,
@@ -3039,15 +3207,22 @@ List<int>? _jpegSize(Uint8List bytes) {
     if (i + 2 > bytes.length) break;
     final length = (bytes[i] << 8) | bytes[i + 1];
     if (length < 2 || i + length > bytes.length) break;
-    if (sof.contains(marker) && length >= 7) {
+    if (sof.contains(marker) && length >= 8) {
       final height = (bytes[i + 3] << 8) | bytes[i + 4];
       final width = (bytes[i + 5] << 8) | bytes[i + 6];
-      if (width > 0 && height > 0) return <int>[width, height];
+      final components = bytes[i + 7];
+      if (width > 0 && height > 0) return <int>[width, height, components];
       return null;
     }
     i += length;
   }
   return null;
+}
+
+List<int>? _jpegSize(Uint8List bytes) {
+  final probe = _jpegProbe(bytes);
+  if (probe == null) return null;
+  return <int>[probe[0], probe[1]];
 }
 
 Uint8List replacePdfPagesWithJpeg(

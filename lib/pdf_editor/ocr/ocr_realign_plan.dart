@@ -18,6 +18,37 @@ const int kRealignMaxCacheBytes = 64 * 1024 * 1024;
 /// At most four confined native deskew calls run at once.
 const int kRealignMaxNativeCalls = 4;
 
+/// Lot 523: the widest correction the default deskew grid can answer
+/// ( the maxAngleDeg of the core options ): the direct DCT road checks
+/// its worst-case expanded cache against it.
+const double kRealignMaxCorrectionDeg = 5.0;
+
+/// Lot 523: the direct DCT road of a page whose embedded scan answers
+/// the pixels itself. The image must read like the page ( the worker
+/// refuses a 2 percent aspect drift, the gate keeps a margin under it )
+/// and the worst-case expanded cache must stay inside the side and byte
+/// budgets of the render road, or the honest render answers.
+bool ocrRealignDirectEligible(int imageWidth, int imageHeight,
+    double pageWidthPt, double pageHeightPt) {
+  if (imageWidth <= 0 || imageHeight <= 0 ||
+      !(pageWidthPt > 0) || !(pageHeightPt > 0)) {
+    return false;
+  }
+  final dpiW = imageWidth * 72.0 / pageWidthPt;
+  final dpiH = imageHeight * 72.0 / pageHeightPt;
+  if (!(dpiW > 0) || !(dpiH > 0) ||
+      (dpiW - dpiH).abs() > dpiW * 0.015) {
+    return false;
+  }
+  final expanded = deskewExpandedDimensions(
+      imageWidth, imageHeight, kRealignMaxCorrectionDeg);
+  if (expanded[0] > kRealignMaxSide || expanded[1] > kRealignMaxSide ||
+      expanded[0] * expanded[1] * 3 > kRealignMaxCacheBytes) {
+    return false;
+  }
+  return true;
+}
+
 /// One page render plan. pageWidthPt and pageHeightPt are the PDF points of
 /// the source page; askedScale is sent to the confined render worker.
 class OcrRealignPlan {

@@ -218,6 +218,14 @@ Future<void> runOcrWorker(List<String> args) async {
         !(pageWidthPt > 0) || !(pageHeightPt > 0)) {
       return {'ok': false, 'error': 'bad realign page size'};
     }
+    /* Lot 523: the final JPEG answers the quality the user chose in
+       the fold-out menu of the screen; anything but a sane int keeps
+       the 90 of the road. */
+    final rawQuality = r['quality'];
+    final quality = rawQuality is int && rawQuality >= 10 &&
+            rawQuality <= 100
+        ? rawQuality
+        : kRealignJpegQuality;
     final sidecar =
         File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
     Uint8List? jpeg;
@@ -351,7 +359,7 @@ Future<void> runOcrWorker(List<String> args) async {
 
         progress('jpeg', 0.65);
         final outputJpeg = core.encodeRgb(created.rgb, outputWidth,
-            outputHeight, ImageConvertRequest(quality: kRealignJpegQuality));
+            outputHeight, ImageConvertRequest(quality: quality));
         if (outputJpeg.length < 4 ||
             outputJpeg[0] != 0xff || outputJpeg[1] != 0xd8) {
           throw StateError('jpeg encoding failed');
@@ -360,7 +368,7 @@ Future<void> runOcrWorker(List<String> args) async {
         File('${outDir.path}/$outputName')
             .writeAsBytesSync(outputJpeg, flush: true);
         progress('jpeg', 0.95);
-        mark('jpeg bytes=${outputJpeg.length}');
+        mark('jpeg bytes=${outputJpeg.length} quality=$quality');
       } else {
         progress('prepare', 0.95);
         mark('prepare applied=false cache=original');
