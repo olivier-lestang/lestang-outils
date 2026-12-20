@@ -1,7 +1,11 @@
 /* Lot 512: the codec registry. Lot 513: the built-in stb table answers
    behind the registered tables, the finders never change shape.
+   Lot 526: the vendored libwebp WebP table answers between the two,
+   the AVIF and JPEG XL libraries keep their honest later lot.
    SPDX-License-Identifier: MIT. */
 #include "imgc_codec.h"
+
+#include "imgc_codec_webp.h"
 
 namespace imgc {
 
@@ -24,6 +28,12 @@ const Codec* findDecoder(int format) {
     const Codec* c = g_codecs[i];
     if (c->format == format && c->decode) return c;
   }
+  /* Lot 526: the vendored libwebp answers WebP behind the registered
+     tables and before the built-in stb of the lot 513. */
+  for (int i = 0; i < webpCount(); ++i) {
+    const Codec* c = webpTable() + i;
+    if (c->format == format && c->decode) return c;
+  }
   for (int i = 0; i < builtinCount(); ++i) {
     const Codec* c = builtinTable() + i;
     if (c->format == format && c->decode) return c;
@@ -34,6 +44,12 @@ const Codec* findDecoder(int format) {
 const Codec* findEncoder(int format) {
   for (int i = 0; i < g_codecCount; ++i) {
     const Codec* c = g_codecs[i];
+    if (c->format == format && c->encode) return c;
+  }
+  /* Lot 526: the vendored libwebp answers WebP behind the registered
+     tables and before the built-in stb of the lot 513. */
+  for (int i = 0; i < webpCount(); ++i) {
+    const Codec* c = webpTable() + i;
     if (c->format == format && c->encode) return c;
   }
   for (int i = 0; i < builtinCount(); ++i) {
