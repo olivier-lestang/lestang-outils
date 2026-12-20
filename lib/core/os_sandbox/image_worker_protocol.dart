@@ -2,7 +2,11 @@
    the options carry the ceiling of the import plan, the argv
    hands it to the worker behind the quality. Lot 516: the target
    format of the conversion tool rides the same argv and the
-   answer carries the trailing weight of the input.
+   answer carries the trailing weight of the input. Lot 520: the
+   resize request of the conversion tool rides the same options:
+   the mode, its values, the filter and the colour space walk the
+   argv, the worker chains decode, resize and encode in its
+   sandbox.
    SPDX-License-Identifier: MIT. */
 import 'dart:typed_data';
 
@@ -22,6 +26,12 @@ class ImageSandboxOptions {
     this.jpegQuality = 85,
     this.convertMaxSide = 0,
     this.targetFormat = 1,
+    this.resizeMode = 0,
+    this.resizeValue = 0,
+    this.resizeValue2 = 0,
+    this.resizeValue3 = 0,
+    this.resizeFilter = 0,
+    this.resizeColorSpace = 0,
     this.memoryMb,
   });
 
@@ -40,6 +50,28 @@ class ImageSandboxOptions {
   /// native core ( 1 the JPEG of the PDF roads, lot 516 opens png,
   /// webp, avif and jxl to the conversion tool ).
   final int targetFormat;
+
+  /// The resize mode of the conversion tool ( lot 520 ): 0 keeps
+  /// the plain conversion road, the ordinals of ImgcResizeParams
+  /// name the others ( the percent, one side, the fit box, the
+  /// long side, the paper with its dpi ).
+  final int resizeMode;
+
+  /// The values of the resize mode: the percent, a side in pixels,
+  /// the fit box, the paper points and its dpi.
+  final int resizeValue;
+
+  /// The second value of the mode: the fit box, the paper height.
+  final int resizeValue2;
+
+  /// The third value of the mode: the dpi of the paper.
+  final int resizeValue3;
+
+  /// The resample filter: 0 auto, 1 the exact box, 2 lanczos3.
+  final int resizeFilter;
+
+  /// The colour space of the mix: 0 sRGB, 1 the linear light.
+  final int resizeColorSpace;
 
   /// Null keeps 2048 MiB on Windows and no explicit cap elsewhere.
   final int? memoryMb;
@@ -61,6 +93,24 @@ class ImageSandboxOptions {
     }
     if (!kImageWorkerTargets.contains(targetFormat)) {
       throw ArgumentError.value(targetFormat, 'targetFormat');
+    }
+    if (resizeMode < 0 || resizeMode > 6) {
+      throw ArgumentError.value(resizeMode, 'resizeMode');
+    }
+    if (resizeValue < 0) {
+      throw ArgumentError.value(resizeValue, 'resizeValue');
+    }
+    if (resizeValue2 < 0) {
+      throw ArgumentError.value(resizeValue2, 'resizeValue2');
+    }
+    if (resizeValue3 < 0) {
+      throw ArgumentError.value(resizeValue3, 'resizeValue3');
+    }
+    if (resizeFilter < 0 || resizeFilter > 2) {
+      throw ArgumentError.value(resizeFilter, 'resizeFilter');
+    }
+    if (resizeColorSpace < 0 || resizeColorSpace > 1) {
+      throw ArgumentError.value(resizeColorSpace, 'resizeColorSpace');
     }
     validateSandboxMemoryMb(memoryMb);
   }

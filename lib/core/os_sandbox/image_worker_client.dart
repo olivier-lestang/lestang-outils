@@ -4,7 +4,10 @@
    behind the quality, the core shrinks to it and never upscales.
    Lot 516: the conversion tool walks the same sandbox, the argv
    carries the target format and the answer rides with the
-   trailing weight the probe of the input reported.
+   trailing weight the probe of the input reported. Lot 520: the
+   argv carries the resize request of the conversion tool too,
+   six entries behind the target format, the worker resizes in
+   its sandbox.
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:io';
@@ -87,6 +90,12 @@ class ImageSandboxClient {
         '${options.jpegQuality}',
         '${options.convertMaxSide}',
         '${options.targetFormat}',
+        '${options.resizeMode}',
+        '${options.resizeValue}',
+        '${options.resizeValue2}',
+        '${options.resizeValue3}',
+        '${options.resizeFilter}',
+        '${options.resizeColorSpace}',
       ];
       final memory = options.memoryMb ?? 2048;
       process = await SandboxedProcess.start(

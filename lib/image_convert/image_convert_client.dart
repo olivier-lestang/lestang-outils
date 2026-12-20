@@ -9,6 +9,10 @@
    Lot 518: encodeRgb answers the realignment: the deskewed pixels
    of the confined OCR worker ride the one encoder of the app
    through this facade, the pure Dart encoder of the road retired.
+   Lot 520: resizePlan and resizeRgb answer the resize on the
+   shared road of the conversion tool and of the PDF editor: the
+   pure plan and the separable resample of the core ride the same
+   facade, no pixel walk ever crosses the UI process.
    SPDX-License-Identifier: MIT. */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
@@ -57,6 +61,21 @@ const int imgcOrientPortrait = 1;
 const int imgcOrientLandscape = 2;
 const int imgcOrientSquare = 3;
 
+/* The resize modes, the filters and the colour spaces of the core,
+   the ordinals of ImgcResizeParams. */
+const int imgcResizeNone = 0;
+const int imgcResizePercent = 1;
+const int imgcResizeTargetWidth = 2;
+const int imgcResizeTargetHeight = 3;
+const int imgcResizeFitBox = 4;
+const int imgcResizeLongSide = 5;
+const int imgcResizePaper = 6;
+const int imgcResizeFilterAuto = 0;
+const int imgcResizeFilterBox = 1;
+const int imgcResizeFilterLanczos3 = 2;
+const int imgcResizeColorSrgb = 0;
+const int imgcResizeColorLinear = 1;
+
 /* The probe result, the exact mirror of ImgcProbeResult. */
 final class ImgcProbeResultNative extends ffi.Struct {
   @ffi.Int32()
@@ -86,6 +105,24 @@ final class ImgcConvertParamsNative extends ffi.Struct {
   @ffi.Int32()
   external int keepIcc;
   @ffi.Array(4)
+  external ffi.Array<ffi.Int32> reserved;
+}
+
+/* The resize params, the exact mirror of ImgcResizeParams. */
+final class ImgcResizeParamsNative extends ffi.Struct {
+  @ffi.Int32()
+  external int mode;
+  @ffi.Int32()
+  external int value;
+  @ffi.Int32()
+  external int value2;
+  @ffi.Int32()
+  external int value3;
+  @ffi.Int32()
+  external int filter;
+  @ffi.Int32()
+  external int colorSpace;
+  @ffi.Array(2)
   external ffi.Array<ffi.Int32> reserved;
 }
 
@@ -141,6 +178,36 @@ class ImageConvertRequest {
   final int quality;
   final int maxSide;
   final bool keepIcc;
+}
+
+/* One resize the caller asks of the core: the plan keeps the
+   aspect ratio on every road, the enlargement answers an honest
+   ask bounded by the bomb guards. */
+class ImageResizeRequest {
+  const ImageResizeRequest({
+    this.mode = imgcResizeNone,
+    this.value = 0,
+    this.value2 = 0,
+    this.value3 = 0,
+    this.filter = imgcResizeFilterAuto,
+    this.colorSpace = imgcResizeColorSrgb,
+  });
+
+  final int mode;
+  final int value;
+  final int value2;
+  final int value3;
+  final int filter;
+  final int colorSpace;
+}
+
+/* The pure target plan of one resize: the preview of the tool
+   answers with the same math the resize runs. */
+class ImageResizePlan {
+  const ImageResizePlan(this.width, this.height);
+
+  final int width;
+  final int height;
 }
 
 /* One packed RGB answer: three bytes a pixel, stride width * 3. */
@@ -205,17 +272,53 @@ typedef _EncodeC = ffi.Int32 Function(
 typedef _EncodeD = int Function(ffi.Pointer<ffi.Uint8>, int, int, int,
     ffi.Pointer<ImgcConvertParamsNative>, ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Int32>);
+typedef _ResizePlanC = ffi.Int32 Function(
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ImgcResizeParamsNative>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+typedef _ResizePlanD = int Function(
+    int,
+    int,
+    ffi.Pointer<ImgcResizeParamsNative>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+typedef _ResizeC = ffi.Int32 Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ImgcResizeParamsNative>,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
+typedef _ResizeD = int Function(
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    int,
+    int,
+    ffi.Pointer<ImgcResizeParamsNative>,
+    ffi.Pointer<ffi.Uint8>,
+    int,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>);
 typedef _LastErrorC = ffi.Pointer<ffi.Uint8> Function();
 typedef _LastErrorD = ffi.Pointer<ffi.Uint8> Function();
 
 class ImageConvertClient {
   ImageConvertClient._(this._probe, this._decodeRgb, this._convert,
-      this._encodeRgb, this._lastError);
+      this._encodeRgb, this._resizePlan, this._resizeRgb, this._lastError);
 
   final _ProbeD _probe;
   final _DecodeD _decodeRgb;
   final _ConvertD _convert;
   final _EncodeD _encodeRgb;
+  final _ResizePlanD _resizePlan;
+  final _ResizeD _resizeRgb;
   final _LastErrorD _lastError;
 
   static ImageConvertClient open() {
@@ -224,19 +327,25 @@ class ImageConvertClient {
     late final _DecodeD decode;
     late final _ConvertD convert;
     late final _EncodeD encode;
+    late final _ResizePlanD resizePlan;
+    late final _ResizeD resize;
     late final _LastErrorD lastError;
     try {
       probe = lib.lookupFunction<_ProbeC, _ProbeD>('imgc_probe');
       decode = lib.lookupFunction<_DecodeC, _DecodeD>('imgc_decode_rgb');
       convert = lib.lookupFunction<_ConvertC, _ConvertD>('imgc_convert');
       encode = lib.lookupFunction<_EncodeC, _EncodeD>('imgc_encode_rgb');
+      resizePlan =
+          lib.lookupFunction<_ResizePlanC, _ResizePlanD>('imgc_resize_plan');
+      resize = lib.lookupFunction<_ResizeC, _ResizeD>('imgc_resize_rgb');
       lastError =
           lib.lookupFunction<_LastErrorC, _LastErrorD>('imgc_last_error');
     } catch (e) {
       throw StateError('the runner exports no image conversion core, the '
           'lot 514 links it into the executable: $e');
     }
-    return ImageConvertClient._(probe, decode, convert, encode, lastError);
+    return ImageConvertClient._(
+        probe, decode, convert, encode, resizePlan, resize, lastError);
   }
 
   String _error() {
@@ -427,6 +536,127 @@ class ImageConvertClient {
         throw StateError('the native encode answered $size bytes');
       }
       return Uint8List.fromList(nativeView(dst, size, capacity));
+    } finally {
+      scope.close();
+    }
+  }
+
+  void _validateResize(ImageResizeRequest request) {
+    if (request.mode < imgcResizeNone || request.mode > imgcResizePaper) {
+      throw ArgumentError.value(request.mode, 'mode');
+    }
+    if (request.value < 0) {
+      throw ArgumentError.value(request.value, 'value');
+    }
+    if (request.value2 < 0) {
+      throw ArgumentError.value(request.value2, 'value2');
+    }
+    if (request.value3 < 0) {
+      throw ArgumentError.value(request.value3, 'value3');
+    }
+    if (request.filter < imgcResizeFilterAuto ||
+        request.filter > imgcResizeFilterLanczos3) {
+      throw ArgumentError.value(request.filter, 'filter');
+    }
+    if (request.colorSpace < imgcResizeColorSrgb ||
+        request.colorSpace > imgcResizeColorLinear) {
+      throw ArgumentError.value(request.colorSpace, 'colorSpace');
+    }
+  }
+
+  ffi.Pointer<ImgcResizeParamsNative> _resizeParams(
+      NativeBufferScope scope, ImageResizeRequest request) {
+    final params = scope.allocate<ImgcResizeParamsNative>(
+        ffi.sizeOf<ImgcResizeParamsNative>());
+    final p = params.ref;
+    p.mode = request.mode;
+    p.value = request.value;
+    p.value2 = request.value2;
+    p.value3 = request.value3;
+    p.filter = request.filter;
+    p.colorSpace = request.colorSpace;
+    for (var i = 0; i < 2; i++) {
+      p.reserved[i] = 0;
+    }
+    return params;
+  }
+
+  /// Lot 520: the pure target plan of the resize, no pixel walks.
+  /// The preview of the tool answers with the same math the resize
+  /// runs: the ratio survives every mode, the enlargement answers
+  /// an honest ask.
+  ImageResizePlan resizePlan(
+      int srcWidth, int srcHeight, ImageResizeRequest request) {
+    if (srcWidth <= 0 || srcHeight <= 0) {
+      throw ArgumentError.value(srcWidth, 'srcWidth');
+    }
+    _validateResize(request);
+    final scope = NativeBufferScope();
+    try {
+      final params = _resizeParams(scope, request);
+      final outWidth = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final outHeight = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final rc =
+          _resizePlan(srcWidth, srcHeight, params, outWidth, outHeight);
+      if (rc != imgcOk) _refuse(rc, 'imgc_resize_plan');
+      return ImageResizePlan(outWidth.value, outHeight.value);
+    } finally {
+      scope.close();
+    }
+  }
+
+  /// Lot 520: resizes packed RGB, the shared road of the
+  /// conversion tool and of the PDF editor. The capacity probe
+  /// answers first, then one guarded allocation, then the resize;
+  /// a short buffer answers one bounded retry. The answer owns its
+  /// bytes and its dims.
+  ImageConvertPixels resizeRgb(
+      ImageConvertPixels pixels, ImageResizeRequest request) {
+    if (pixels.width <= 0 ||
+        pixels.height <= 0 ||
+        pixels.rgb.length != pixels.width * pixels.height * 3 ||
+        pixels.stride != pixels.width * 3) {
+      throw ArgumentError.value(pixels.rgb.length, 'rgb');
+    }
+    _validateResize(request);
+    final scope = NativeBufferScope();
+    try {
+      final src = scope.allocate<ffi.Uint8>(pixels.rgb.length);
+      nativeView(src, pixels.rgb.length, pixels.rgb.length)
+          .setAll(0, pixels.rgb);
+      final params = _resizeParams(scope, request);
+      final outLen = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final outWidth = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final outHeight = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final need = _resizeRgb(src, pixels.width, pixels.height,
+          pixels.width * 3, params, ffi.nullptr, 0, outLen, outWidth,
+          outHeight);
+      if (need < 0) _refuse(need, 'imgc_resize_rgb');
+      var capacity = nativeCapacity(need, 0x7fffffff);
+      var dst = scope.allocate<ffi.Uint8>(capacity);
+      var done = _resizeRgb(src, pixels.width, pixels.height,
+          pixels.width * 3, params, dst, capacity, outLen, outWidth,
+          outHeight);
+      if (done == imgcErrShortBuffer) {
+        /* the capacity probe and the resize disagreed: the probe
+           answers again, the guard bounds the retry */
+        capacity = nativeCapacity(outLen.value, 0x7fffffff);
+        dst = scope.replace<ffi.Uint8>(dst, capacity);
+        done = _resizeRgb(src, pixels.width, pixels.height,
+            pixels.width * 3, params, dst, capacity, outLen, outWidth,
+            outHeight);
+      }
+      if (done != imgcOk) _refuse(done, 'imgc_resize_rgb');
+      final size = outLen.value;
+      nativeCount(size, capacity);
+      final w = outWidth.value;
+      final h = outHeight.value;
+      if (size <= 0 || w <= 0 || h <= 0 || size != w * h * 3) {
+        throw StateError('the native resize answered $w x $h, '
+            '$size bytes: not packed RGB');
+      }
+      final rgb = Uint8List.fromList(nativeView(dst, size, capacity));
+      return ImageConvertPixels(rgb, w, h, w * 3);
     } finally {
       scope.close();
     }
