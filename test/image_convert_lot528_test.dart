@@ -91,6 +91,7 @@ void main() {
       '-DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++',
       '@avif.rsp',
       'AOM_TARGET_CPU=generic',
+      'CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded',
       'CONFIG_LIBYUV=0',
       'yuv_obj/*.o',
       'yuv_win_obj/*.o',
