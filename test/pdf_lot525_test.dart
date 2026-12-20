@@ -110,7 +110,7 @@ Uint8List _scanPagePdf({bool decode = false, bool arrayFilter = false}) {
 /// One tiny PDF whose catalog owns a /Metadata stream: the XMP flow
 /// carries the words of a stale producer, plain or flate.
 Uint8List _xmpPdf({bool flate = false}) {
-  final xmp = '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+  const xmp = '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
       '<x:xmpmeta xmlns:x="adobe:ns:meta/">\n'
       '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
       '<rdf:Description rdf:about="" '

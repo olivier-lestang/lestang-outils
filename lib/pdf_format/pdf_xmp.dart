@@ -177,7 +177,7 @@ Uint8List? pdfXmpUpdateTwin(Uint8List xmp,
      duplicate element, a namespace nobody declares leaves the
      field alone */
   if (wantDate && (fields & kPdfxModifyDate) == 0 &&
-      out.indexOf('<xmp:ModifyDate>') < 0) {
+      !out.contains('<xmp:ModifyDate>')) {
     final at = _descriptionAfter(
         out, 'xmlns:xmp="http://ns.adobe.com/xap/1.0/"');
     if (at >= 0) {
@@ -187,7 +187,7 @@ Uint8List? pdfXmpUpdateTwin(Uint8List xmp,
     }
   }
   if (wantDate && (fields & kPdfxMetadataDate) == 0 &&
-      out.indexOf('<xmp:MetadataDate>') < 0) {
+      !out.contains('<xmp:MetadataDate>')) {
     final at = _descriptionAfter(
         out, 'xmlns:xmp="http://ns.adobe.com/xap/1.0/"');
     if (at >= 0) {
@@ -197,7 +197,7 @@ Uint8List? pdfXmpUpdateTwin(Uint8List xmp,
     }
   }
   if (wantProducer && (fields & kPdfxProducer) == 0 &&
-      out.indexOf('<pdf:Producer>') < 0) {
+      !out.contains('<pdf:Producer>')) {
     final at = _descriptionAfter(
         out, 'xmlns:pdf="http://ns.adobe.com/pdf/1.3/"');
     if (at >= 0) {
@@ -258,21 +258,20 @@ Uint8List? pdfXmpUpdate(Uint8List xmp,
           xmp, producer: producer, modifyDate: modifyDate);
     }
     final need = lenBuf.value;
-    if (need > 0) {
-      outBuf = malloc<ffi.Uint8>(need);
-      rc = f(inBuf, xmp.length, prodBuf, prodBytes.length, dateBuf,
-          dateBytes.length, outBuf, need, lenBuf, fieldsBuf);
-      if (rc != _kOk) {
-        return pdfXmpUpdateTwin(
-            xmp, producer: producer, modifyDate: modifyDate);
-      }
+    if (need == 0) return null;
+    final dst = malloc<ffi.Uint8>(need);
+    outBuf = dst;
+    rc = f(inBuf, xmp.length, prodBuf, prodBytes.length, dateBuf,
+        dateBytes.length, dst, need, lenBuf, fieldsBuf);
+    if (rc != _kOk) {
+      return pdfXmpUpdateTwin(
+          xmp, producer: producer, modifyDate: modifyDate);
     }
     /* the XMP is public text, no secret rides these buffers, the
        plain free answers ( the doctrine of the lot 390 stays
        the law of the crypt buffers, not here ) */
     if (fieldsBuf.value == 0) return null;
-    if (need == 0) return null;
-    return Uint8List.fromList(outBuf.asTypedList(need));
+    return Uint8List.fromList(dst.asTypedList(need));
   } finally {
     if (inBuf != null) malloc.free(inBuf);
     if (prodBuf != null) malloc.free(prodBuf);
