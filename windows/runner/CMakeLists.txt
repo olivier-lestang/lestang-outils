@@ -104,8 +104,84 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 # of the vendor ( its scaling never rides the codec ).
 set(AOM_TARGET_CPU "generic" CACHE STRING "" FORCE)
 set(CONFIG_LIBYUV "0" CACHE STRING "" FORCE)
+# lot 529: the cmake of libaom writes its Windows flags ( the _WIN32_WINNT
+# 0x0601 floor of Windows 7, _CRT_SECURE_NO_WARNINGS, /std:c11, /W3, /wd4996
+# and /MP ) into the GLOBAL cache flag variables, CMAKE_C_FLAGS_DEBUG and
+# its friends, with CACHE FORCE. Every target of the runner build reads them
+# back at generation time, the runner itself included, and the Windows 7
+# floor hides the AppContainer and the mitigation policies of the sandbox
+# from the Windows headers: main.cpp and os_sandbox.cpp stop compiling. The
+# app never targets anything older than Windows 10. The runner flags come
+# back after the vendor, the C additions ride again on the targets of the
+# aom build alone.
+# lot 529: the vendors never install into the bundle: the staging pair
+# of the root CMakeLists points the fallback prefix of the install
+# scripts at a quarantine folder of the build tree, the vendors drop
+# their libs, their headers and their man pages there. The builtin
+# CMAKE_SKIP_INSTALL_RULES proved a no-op on a subdirectory scope here
+# ( the vendor scripts kept their rules, the vendored libavif honours
+# the builtin by remapping it to its own SKIP_INSTALL_ALL ), the fix
+# rides the vendor: the docs of the vendored brotli are whole again,
+# its unguarded man rule finds the four pages it installs and the
+# INSTALL step of the build walks.
+get_cmake_property(_imgc_flag_vars VARIABLES)
+list(FILTER _imgc_flag_vars INCLUDE REGEX "^CMAKE_(C|CXX)_FLAGS")
+# lot 529: the configures before this lot let the vendor tokens pile up in
+# the cache ( the polluting set of the aom_configure of the vendor: the
+# Windows 7 floor, the CRT guard, its two std switches, its W3, its wd4996
+# and its MP ), they ride out here once, the fresh checkouts never carry
+# them, the runner keeps the switches of the project ( its stdcpp20, not
+# the c++17 of the vendor ).
+foreach(_imgc_flag_var ${_imgc_flag_vars})
+  foreach(_imgc_junk
+      "-D_WIN32_WINNT=0x0601"
+      "-D_CRT_SECURE_NO_WARNINGS"
+      "/std:c11"
+      "/std:c++17"
+      "/W3"
+      "/wd4996"
+      "/MP")
+    string(REPLACE "${_imgc_junk}" "" _imgc_clean "${${_imgc_flag_var}}")
+    set(${_imgc_flag_var} "${_imgc_clean}")
+  endforeach()
+  string(STRIP "${${_imgc_flag_var}}" _imgc_clean)
+  set(${_imgc_flag_var} "${_imgc_clean}" CACHE STRING "" FORCE)
+endforeach()
+foreach(_imgc_flag_var ${_imgc_flag_vars})
+  set(_imgc_flag_saved_${_imgc_flag_var} "${${_imgc_flag_var}}")
+endforeach()
 add_subdirectory("${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom"
   "${CMAKE_BINARY_DIR}/aom_build")
+foreach(_imgc_flag_var ${_imgc_flag_vars})
+  set(_imgc_flag_now "${${_imgc_flag_var}}")
+  set(_imgc_flag_was "${_imgc_flag_saved_${_imgc_flag_var}}")
+  if(NOT "${_imgc_flag_now}" STREQUAL "${_imgc_flag_was}")
+    set(${_imgc_flag_var} "${_imgc_flag_was}" CACHE STRING "" FORCE)
+  endif()
+endforeach()
+# lot 529: the vendor remembers the flags it added in its own AOM_C_FLAGS
+# cache and never re-adds them on the configures that follow, the delta of
+# the flags is not observable either way: the exact list of the
+# aom_configure of the vendor ( its Windows 7 floor inside the aom build,
+# its CRT guard, its C11, its W3, its wd4996 and its MP ) rides on the
+# compiling targets of the aom build alone at every configure, the runner
+# never sees it and the vendor keeps the settings its own cmake chose.
+set(_imgc_aom_c_flags
+    "-D_WIN32_WINNT=0x0601"
+    "-D_CRT_SECURE_NO_WARNINGS"
+    "/std:c11"
+    "/W3"
+    "/wd4996"
+    "/MP")
+list(REMOVE_DUPLICATES _imgc_aom_c_flags)
+get_directory_property(_imgc_aom_targets
+  DIRECTORY "${CMAKE_BINARY_DIR}/aom_build" BUILDSYSTEM_TARGETS)
+foreach(_imgc_aom_target ${_imgc_aom_targets})
+  get_target_property(_imgc_aom_type ${_imgc_aom_target} TYPE)
+  if(_imgc_aom_type MATCHES "^(STATIC_LIBRARY|OBJECT_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|EXECUTABLE)$")
+    target_compile_options(${_imgc_aom_target} PRIVATE ${_imgc_aom_c_flags})
+  endif()
+endforeach()
 file(GLOB IMGC_AVIF_VENDOR_SOURCES
   "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libavif/src/*.c")
 list(FILTER IMGC_AVIF_VENDOR_SOURCES EXCLUDE REGEX "codec_(avm|dav1d|libgav1|rav1e|svt)\\.c$")
@@ -166,6 +242,10 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
+
+# lot 529: the app never targets anything older than Windows 10, the floor
+# rides on the runner alone, the vendors keep their own.
+target_compile_definitions(${BINARY_NAME} PRIVATE "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
 
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.

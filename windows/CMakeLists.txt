@@ -81,6 +81,17 @@ if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
   set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
 endif()
 
+# Lot 529: the vendors of the codecs under the runner ( the aom, the jxl,
+# the brotli and the highway ) write their install rules below the plain
+# CMAKE_INSTALL_PREFIX. Every rule of the bundle below bakes its
+# DESTINATION at generate time from the prefix of this line, the raw
+# $<TARGET_FILE_DIR:...> of the bundle left in the prefix cannot name a
+# folder on Windows at install time ( the angle brackets ), the INSTALL
+# step of the build dies on the first vendor entry. Every configure starts
+# over from the bundle, the end of this file leaves a staging folder of
+# the build tree in the cache for the vendors.
+set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "" FORCE)
+
 set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 
@@ -127,3 +138,9 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release
   COMPONENT Runtime)
+
+# Lot 529: the second half of the pair above. Every rule of the bundle
+# above has baked its DESTINATION already, the cache now holds the folder
+# where the install rules of the vendors stage at install time, the
+# bundle never consumes them and the folder rides inside the build tree.
+set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/imgc_vendor_stage" CACHE PATH "" FORCE)
