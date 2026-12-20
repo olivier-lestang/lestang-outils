@@ -17,6 +17,8 @@ void main() {
       File('native/image_convert/internal/imgc_codec.cpp').readAsStringSync();
   final core =
       File('native/image_convert/image_convert.cpp').readAsStringSync();
+  final detect =
+      File('native/image_convert/internal/imgc_detect.cpp').readAsStringSync();
   final smoke =
       File('native/image_convert/image_convert_smoke.cpp').readAsStringSync();
   final copying =
@@ -61,6 +63,10 @@ void main() {
     expect(smoke, contains("webp[0] == 'R' && webp[1] == 'I'"));
     expect(smoke, contains('IMGC_ERR_DECODE'));
     expect(smoke, contains('params.targetFormat = IMGC_FMT_AVIF;'));
+    // lot 527: the real VP8L signature of the spec, the synthetic
+    // 0x2E of the lot 512 mirror answered no real encoder
+    expect(detect, contains('data[20] == 0x2F'));
+    expect(smoke, contains('put8(payload, 0x2F)'));
   });
 
   test('the CI and the runner keep the vendor proven', () {

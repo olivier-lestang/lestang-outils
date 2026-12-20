@@ -300,7 +300,7 @@ static std::vector<unsigned char> bmpFixture(int w, int h) {
 
 static std::vector<unsigned char> webpLosslessFixture(int w, int h) {
   std::vector<unsigned char> payload;
-  put8(payload, 0x2E);  /* the lossless signature byte */
+  put8(payload, 0x2F);  /* the lossless signature byte of the spec */
   put32le(payload, (unsigned int)(((h - 1) << 14) | (w - 1)));
   std::vector<unsigned char> v;
   putStr(v, "RIFF");
