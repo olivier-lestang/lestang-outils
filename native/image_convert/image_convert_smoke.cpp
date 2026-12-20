@@ -14,6 +14,10 @@
    lone E1 desynchronized the segment walk of the first CI run ), a
    native refusal never sizes an allocation ( allocBuf ) and the test
    names answer on stderr, so no failure of the smoke stays mute.
+   Lot 518: the encode of packed RGB rides its own smoke: the PNG
+   roundtrip answers the exact pixels through the registry, the
+   JPEG answers its signature and dims, and the refusals mirror
+   the ones imgc_convert answers.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -812,7 +816,107 @@ static void testStbMisc() {
   const int bmpNeed = imgc_decode_rgb(bmp.data(), (int)bmp.size(), nullptr, 0,
                                       &w, &h, &stride);
   IMGC_CHECK(bmpNeed == 320 * 240 * 3);
-  std::vector<unsigned char> big = allocBuf(bmpNeed, __LINE__);
+  std::vector<unsigned/* Lot 518: the encode of packed RGB, the output road of the
+   realignment. The refusals mirror the convert road, the capacity
+   probe answers before any allocation of the caller. */
+static void testEncodeRgb() {
+  const std::vector<unsigned char> pixels = gradient(48, 32);
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_PNG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+
+  /* PNG: the lossless roundtrip answers the exact pixels */
+  int outLen = 0;
+  const int pneed = imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                                    nullptr, 0, &outLen);
+  IMGC_CHECK(pneed > 8);  /* the capacity probe */
+  std::vector<unsigned char> png = allocBuf(pneed, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             png.data(), (int)png.size(), &outLen) ==
+             IMGC_OK);
+  IMGC_CHECK(outLen == pneed);
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(png.data(), outLen, &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_PNG);
+  IMGC_CHECK(r.width == 48 && r.height == 32);
+  int w = 0;
+  int h = 0;
+  int stride = 0;
+  const int need = imgc_decode_rgb(png.data(), outLen, nullptr, 0, &w, &h,
+                                   &stride);
+  IMGC_CHECK(need == 48 * 32 * 3);
+  std::vector<unsigned char> rgb = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_decode_rgb(png.data(), outLen, rgb.data(),
+                             (int)rgb.size(), &w, &h,
+                             &stride) == need);
+  IMGC_CHECK(pixelDeltaMax(rgb, pixels) == 0);
+
+  /* JPEG: the signature of the realignment output answers */
+  params.targetFormat = IMGC_FMT_JPEG;
+  outLen = 0;
+  const int jneed = imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                                    nullptr, 0, &outLen);
+  IMGC_CHECK(jneed > 100);
+  std::vector<unsigned char> jpg = allocBuf(jneed, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             jpg.data(), (int)jpg.size(), &outLen) ==
+             IMGC_OK);
+  IMGC_CHECK(outLen == jneed);
+  IMGC_CHECK(jpg.size() > 2 && jpg[0] == 0xFF && jpg[1] == 0xD8);
+  ImgcProbeResult jr = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(jpg.data(), outLen, &jr) == IMGC_OK);
+  IMGC_CHECK(jr.format == IMGC_FMT_JPEG);
+  IMGC_CHECK(jr.width == 48 && jr.height == 32);
+  IMGC_CHECK(jr.trailingBytes == 0);
+
+  /* a short buffer answers SHORT_BUFFER through outLen, never a
+     write past the end */
+  std::vector<unsigned char> small(16, 0xAA);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             small.data(), (int)small.size(), &outLen) ==
+             IMGC_ERR_SHORT_BUFFER);
+  IMGC_CHECK(outLen == jneed);
+
+  /* the honest refusals */
+  unsigned char scratch[16];
+  int scratchLen = 0;
+  params.targetFormat = IMGC_FMT_GIF;
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             scratch, (int)sizeof(scratch),
+                             &scratchLen) == IMGC_ERR_BAD_ARGS);
+  params.targetFormat = IMGC_FMT_WEBP;
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             scratch, (int)sizeof(scratch),
+                             &scratchLen) == IMGC_ERR_NO_CODEC);
+  const char* msg = imgc_last_error();
+  IMGC_CHECK(msg != nullptr && std::strstr(msg, "later lot") != nullptr);
+  params.targetFormat = IMGC_FMT_JPEG;
+  params.maxSide = 400;
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, &params,
+                             scratch, (int)sizeof(scratch),
+                             &scratchLen) == IMGC_ERR_BAD_ARGS);
+  params.maxSide = 0;
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3 + 1, &params,
+                             scratch, (int)sizeof(scratch),
+                             &scratchLen) == IMGC_ERR_BAD_ARGS);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 0, 32, 0, &params, scratch,
+                             (int)sizeof(scratch),
+                             &scratchLen) == IMGC_ERR_BAD_ARGS);
+  /* the bomb guard refuses the dims BEFORE the encoder reads a pixel */
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 40000, 40000, 40000 * 3,
+                             &params, scratch, (int)sizeof(scratch),
+                             &scratchLen) == IMGC_ERR_BOMB);
+  IMGC_CHECK(imgc_encode_rgb(nullptr, 48, 32, 48 * 3, &params, scratch,
+                             (int)sizeof(scratch),
+                             &scratchLen) == IMGC_ERR_BAD_ARGS);
+  IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, nullptr,
+                             scratch, (int)sizeof(scratch),
+                             &scratchLen) == IMGC_ERR_BAD_ARGS);
+}
+
+ char> big = allocBuf(bmpNeed, __LINE__);
   IMGC_CHECK(imgc_decode_rgb(bmp.data(), (int)bmp.size(), big.data(),
                              (int)big.size(), &w, &h,
                              &stride) == IMGC_ERR_DECODE);
@@ -838,6 +942,7 @@ int main() {
   run("testExifBake", testExifBake);
   run("testIccFlags", testIccFlags);
   run("testStbMisc", testStbMisc);
+  run("testEncodeRgb", testEncodeRgb);
   if (g_fails == 0) {
     std::printf("imgc smoke: OK\n");
     return 0;

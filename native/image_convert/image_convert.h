@@ -12,6 +12,9 @@
    encodes JPEG and PNG, the EXIF orientation bakes into the pixels
    and the re-encode drops everything the decoder ignores ( the
    sanitisation of the cahier des charges, by construction ).
+   Lot 518: imgc_encode_rgb answers the realignment: the deskewed
+   pixels of the confined worker ride the one encoder of the app,
+   the entry the pure Dart encoder of the deskew road retired.
    SPDX-License-Identifier: MIT. */
 #ifndef IMAGE_CONVERT_H
 #define IMAGE_CONVERT_H
@@ -137,6 +140,20 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
 IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
                              const ImgcConvertParams* params,
                              unsigned char* dst, int dstCap, int* outLen);
+
+/* Lot 518: the encode of packed RGB, the output road of the
+   realignment ( the deskewed pixels of the confined worker ride
+   the one encoder of the app ). The pixels come from a trusted
+   resampler of the app itself, so no decode walks, but the
+   guards still run BEFORE any allocation and the target obeys
+   the same contract as imgc_convert. maxSide answers 0 alone,
+   the ceiling of a plan belongs to imgc_convert. When dst is
+   null and dstCap is 0 the call answers the capacity the encode
+   needs instead, a positive count. */
+IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
+                                int height, int stride,
+                                const ImgcConvertParams* params,
+                                unsigned char* dst, int dstCap, int* outLen);
 
 /* The message of the last error of THIS thread, "" after a success. */
 IMGC_EXPORT const char* imgc_last_error(void);
