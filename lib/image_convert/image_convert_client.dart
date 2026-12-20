@@ -715,10 +715,10 @@ class ImageConvertClient {
   }
 
   /// Lot 520: resizes packed RGB, the shared road of the
-  /// conversion tool and of the PDF editor. The capacity probe
-  /// answers first, then one guarded allocation, then the resize;
-  /// a short buffer answers one bounded retry. The answer owns its
-  /// bytes and its dims.
+  /// conversion tool and of the PDF editor. The plan answers the
+  /// target dims first, then one guarded allocation, then the
+  /// resize; a short buffer answers one bounded retry. The answer
+  /// owns its bytes and its dims.
   ImageConvertPixels resizeRgb(
       ImageConvertPixels pixels, ImageResizeRequest request) {
     if (pixels.width <= 0 ||
