@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Skrivskyddad",
   "pdf-sb-freed": "Redigering tillgänglig",
   "pdf-toast-server-back": "är åter tillgänglig på servern.",
-  "pdf-reload-ask": "Att återfå redigeringen läser om filen från disken, osparade anteckningar från sessionen går förlorade."
+  "pdf-reload-ask": "Att återfå redigeringen läser om filen från disken, osparade anteckningar från sessionen går förlorade.",
+  "image-convert": "Bildkonvertering",
+  "imgc-pick": "Välj bilder…",
+  "imgc-folder": "Utmatningsmapp…",
+  "imgc-format": "Utmatningsformat",
+  "imgc-quality": "Kvalitet",
+  "imgc-convert": "Konvertera",
+  "imgc-none": "Ingen bild vald.",
+  "imgc-running": "Konverterar…",
+  "imgc-trailing": "efterföljande byte borttagna: {n}",
+  "imgc-done": "konverterad"
 }
