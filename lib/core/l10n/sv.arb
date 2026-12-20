@@ -589,5 +589,20 @@
   "imgc-none": "Ingen bild vald.",
   "imgc-running": "Konverterar…",
   "imgc-trailing": "efterföljande byte borttagna: {n}",
-  "imgc-done": "konverterad"
+  "imgc-done": "konverterad",
+  "imgc-resize": "Ändra storlek",
+  "imgc-resize-none": "Ingen",
+  "imgc-resize-percent": "Procent",
+  "imgc-resize-width": "Bredd",
+  "imgc-resize-height": "Höjd",
+  "imgc-resize-fit": "Anpassa till",
+  "imgc-resize-long": "Längsta sidan",
+  "imgc-resize-paper": "Papper",
+  "imgc-resize-filter": "Filter",
+  "imgc-resize-auto": "Automatisk",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "Färger",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "Linjärt ljus"
 }

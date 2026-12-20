@@ -589,5 +589,20 @@
   "imgc-none": "Δεν επιλέχθηκε εικόνα.",
   "imgc-running": "Μετατροπή σε εξέλιξη…",
   "imgc-trailing": "αφαιρέθηκαν bytes στο τέλος: {n}",
-  "imgc-done": "μετατράπηκε"
+  "imgc-done": "μετατράπηκε",
+  "imgc-resize": "Αλλαγή μεγέθους",
+  "imgc-resize-none": "Καμία",
+  "imgc-resize-percent": "Ποσοστό",
+  "imgc-resize-width": "Πλάτος",
+  "imgc-resize-height": "Ύψος",
+  "imgc-resize-fit": "Προσαρμογή σε",
+  "imgc-resize-long": "Μεγαλύτερη πλευρά",
+  "imgc-resize-paper": "Χαρτί",
+  "imgc-resize-filter": "Φίλτρο",
+  "imgc-resize-auto": "Αυτόματο",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "Χρώματα",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "Γραμμικό φως"
 }

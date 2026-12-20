@@ -589,5 +589,20 @@
   "imgc-none": "Intet billede valgt.",
   "imgc-running": "Konverterer…",
   "imgc-trailing": "efterfølgende bytes fjernet: {n}",
-  "imgc-done": "konverteret"
+  "imgc-done": "konverteret",
+  "imgc-resize": "Ændr størrelse",
+  "imgc-resize-none": "Ingen",
+  "imgc-resize-percent": "Procent",
+  "imgc-resize-width": "Bredde",
+  "imgc-resize-height": "Højde",
+  "imgc-resize-fit": "Tilpas til",
+  "imgc-resize-long": "Længste side",
+  "imgc-resize-paper": "Papir",
+  "imgc-resize-filter": "Filter",
+  "imgc-resize-auto": "Automatisk",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "Farver",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "Lineært lys"
 }

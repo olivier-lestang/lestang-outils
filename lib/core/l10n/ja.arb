@@ -589,5 +589,20 @@
   "imgc-none": "画像が選択されていません。",
   "imgc-running": "変換中…",
   "imgc-trailing": "末尾の不要バイトを削除：{n}",
-  "imgc-done": "変換済み"
+  "imgc-done": "変換済み",
+  "imgc-resize": "サイズ変更",
+  "imgc-resize-none": "なし",
+  "imgc-resize-percent": "パーセント",
+  "imgc-resize-width": "幅",
+  "imgc-resize-height": "高さ",
+  "imgc-resize-fit": "枠に合わせる",
+  "imgc-resize-long": "長い辺",
+  "imgc-resize-paper": "用紙",
+  "imgc-resize-filter": "フィルター",
+  "imgc-resize-auto": "自動",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "色",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "リニア光"
 }

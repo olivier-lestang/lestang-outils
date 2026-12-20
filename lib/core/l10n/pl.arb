@@ -589,5 +589,20 @@
   "imgc-none": "Nie wybrano żadnego obrazu.",
   "imgc-running": "Konwertowanie…",
   "imgc-trailing": "usunięte zbędne bajty: {n}",
-  "imgc-done": "przekonwertowany"
+  "imgc-done": "przekonwertowany",
+  "imgc-resize": "Zmiana rozmiaru",
+  "imgc-resize-none": "Brak",
+  "imgc-resize-percent": "Procent",
+  "imgc-resize-width": "Szerokość",
+  "imgc-resize-height": "Wysokość",
+  "imgc-resize-fit": "Dopasuj do",
+  "imgc-resize-long": "Dłuższy bok",
+  "imgc-resize-paper": "Papier",
+  "imgc-resize-filter": "Filtr",
+  "imgc-resize-auto": "Automatyczny",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "Kolory",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "Światło liniowe"
 }

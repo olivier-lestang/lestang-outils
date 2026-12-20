@@ -589,5 +589,20 @@
   "imgc-none": "Nebyl vybrán žádný obrázek.",
   "imgc-running": "Převádění…",
   "imgc-trailing": "odstraněné bajty na konci souboru: {n}",
-  "imgc-done": "převeden"
+  "imgc-done": "převeden",
+  "imgc-resize": "Změna velikosti",
+  "imgc-resize-none": "Žádná",
+  "imgc-resize-percent": "Procenta",
+  "imgc-resize-width": "Šířka",
+  "imgc-resize-height": "Výška",
+  "imgc-resize-fit": "Přizpůsobit",
+  "imgc-resize-long": "Delší strana",
+  "imgc-resize-paper": "Papír",
+  "imgc-resize-filter": "Filtr",
+  "imgc-resize-auto": "Automatický",
+  "imgc-resize-box": "Box",
+  "imgc-resize-lanczos": "Lanczos",
+  "imgc-resize-color": "Barvy",
+  "imgc-resize-srgb": "sRGB",
+  "imgc-resize-linear": "Lineární světlo"
 }
