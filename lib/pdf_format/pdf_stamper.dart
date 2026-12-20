@@ -2865,7 +2865,8 @@ PdfRealignPageInspection _inspectRealignPage(
       final group = _realignMap(pdf, dict['Group']);
       final shape = group == null ? null : pdfNameOf(group['S']);
       final cs = group == null ? null : pdfNameOf(group['CS']);
-      final inert = shape == 'Transparency' &&
+      final inert = group != null &&
+          shape == 'Transparency' &&
           (cs == 'DeviceRGB' || cs == 'DeviceGray') &&
           !group.containsKey('I') &&
           !group.containsKey('K');
