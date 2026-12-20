@@ -9,6 +9,9 @@
    sanitised bytes. Everything the decoder ignored never reaches the
    answer: the bytes after the EOI, the EXIF, the GPS and the
    embedded thumbnails all drop, by construction.
+   Lot 518: imgc_encode_rgb answers the realignment: the
+   deskewed pixels of the confined worker ride the same encoder
+   table, the same guards and the same honest refusals.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -349,6 +352,88 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
     return IMGC_ERR_INTERNAL;
   } catch (...) {
     setError("imgc_convert: an unexpected exception crossed the export");
+    return IMGC_ERR_INTERNAL;
+  }
+}
+
+IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
+                                int height, int stride,
+                                const ImgcConvertParams* params,
+                                unsigned char* dst, int dstCap, int* outLen) {
+  try {
+    setError("");
+    if (!rgb || !params || !outLen || width <= 0 || height <= 0) {
+      setError("imgc_encode_rgb: a null argument, or a non-positive side");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    *outLen = 0;
+    const bool encodable = params->targetFormat == IMGC_FMT_JPEG ||
+                           params->targetFormat == IMGC_FMT_PNG ||
+                           params->targetFormat == IMGC_FMT_WEBP ||
+                           params->targetFormat == IMGC_FMT_AVIF ||
+                           params->targetFormat == IMGC_FMT_JXL;
+    if (!encodable) {
+      setError("imgc_encode_rgb: the target format is not encodable, "
+               "the tool answers JPEG, PNG, WebP, AVIF and JPEG XL");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (params->quality < 1 || params->quality > 100) {
+      setError("imgc_encode_rgb: the quality answers 1..100, the plan "
+               "of the realignment chose 90");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (params->maxSide != 0) {
+      setError("imgc_encode_rgb: the raw encode keeps the native size, "
+               "the ceiling of a plan walks imgc_convert");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (!imgc::guardsPass(width, height)) {
+      setError("imgc_encode_rgb: the bomb guards refuse the pixels "
+               "BEFORE any allocation ( see imgc_guards.h )");
+      return IMGC_ERR_BOMB;
+    }
+    if (stride != width * 3) {
+      setError("imgc_encode_rgb: the stride answers the packed row, "
+               "width * 3");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
+    if (!encoder) {
+      setError("imgc_encode_rgb: no encoder answers this format yet, "
+               "the WebP, AVIF and JPEG XL encoders land with their "
+               "libraries in a later lot ( the vendored stb answers "
+               "JPEG and PNG )");
+      return IMGC_ERR_NO_CODEC;
+    }
+    if ((!dst && dstCap != 0) || dstCap < 0) {
+      setError("imgc_encode_rgb: dst answers null only with a capacity "
+               "of 0, the capacity probe of the encode");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    int encoded = 0;
+    const int erc =
+        encoder->encode(rgb, width, height, stride, params, dst, dstCap,
+                        &encoded);
+    if (erc == IMGC_ERR_SHORT_BUFFER) {
+      *outLen = encoded;
+      if (!dst && dstCap == 0) {
+        return encoded;  /* the capacity probe */
+      }
+      setError("imgc_encode_rgb: the output buffer is short, outLen "
+               "answers the size the encode needs");
+      return IMGC_ERR_SHORT_BUFFER;
+    }
+    if (erc != IMGC_OK) {
+      setError("imgc_encode_rgb: the encoder refused the pixels");
+      return erc;
+    }
+    *outLen = encoded;
+    return IMGC_OK;
+  } catch (const std::exception& e) {
+    setError(e.what());
+    return IMGC_ERR_INTERNAL;
+  } catch (...) {
+    setError("imgc_encode_rgb: an unexpected exception crossed the export");
     return IMGC_ERR_INTERNAL;
   }
 }

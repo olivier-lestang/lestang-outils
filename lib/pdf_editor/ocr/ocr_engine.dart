@@ -60,7 +60,8 @@ class OcrPageResult {
 }
 
 /// Converts one decoded image to packed RGB once. The ordinary recognize path
-/// and the deskew worker share this exact conversion and its trace markers.
+/// walks this exact conversion and its trace markers; the realignment of
+/// lot 518 decodes through the shared image core instead.
 Uint8List ocrImageRgb(img.Image page) {
   final w = page.width;
   final h = page.height;
@@ -77,25 +78,6 @@ Uint8List ocrImageRgb(img.Image page) {
   }
   traceOcrStage('rgb', 'end', w, h, 0);
   return rgb;
-}
-
-/// Encodes one packed RGB page as JPEG. The final PDF receives this compressed
-/// stream with /DCTDecode, never the raw RGB bytes of the native cache.
-Uint8List? ocrRgbToJpeg(Uint8List rgb, int width, int height,
-    {int quality = 90}) {
-  if (width <= 0 || height <= 0 || quality < 1 || quality > 100 ||
-      rgb.length != width * height * 3) {
-    return null;
-  }
-  final image = img.Image.fromBytes(
-    width: width,
-    height: height,
-    bytes: rgb.buffer,
-    bytesOffset: rgb.offsetInBytes,
-    numChannels: 3,
-    order: img.ChannelOrder.rgb,
-  );
-  return img.encodeJpg(image, quality: quality);
 }
 
 /// The OCR of one page: the pixels and the yml walk the native
