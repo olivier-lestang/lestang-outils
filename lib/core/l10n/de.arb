@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Schreibgeschützt",
   "pdf-sb-freed": "Bearbeitung verfügbar",
   "pdf-toast-server-back": "ist auf dem Server wieder erreichbar.",
-  "pdf-reload-ask": "Die Bearbeitung zurückzunehmen lädt die Datei neu von der Festplatte, die ungespeicherten Anmerkungen der Sitzung gehen verloren."
+  "pdf-reload-ask": "Die Bearbeitung zurückzunehmen lädt die Datei neu von der Festplatte, die ungespeicherten Anmerkungen der Sitzung gehen verloren.",
+  "image-convert": "Bildkonvertierung",
+  "imgc-pick": "Bilder wählen…",
+  "imgc-folder": "Ausgabeordner…",
+  "imgc-format": "Ausgabeformat",
+  "imgc-quality": "Qualität",
+  "imgc-convert": "Konvertieren",
+  "imgc-none": "Kein Bild gewählt.",
+  "imgc-running": "Konvertierung läuft…",
+  "imgc-trailing": "angehängte Bytes entfernt: {n}",
+  "imgc-done": "konvertiert"
 }
