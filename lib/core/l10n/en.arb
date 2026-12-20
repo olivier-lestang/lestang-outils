@@ -579,5 +579,15 @@
   "pdf-sb-readonly": "Read only",
   "pdf-sb-freed": "Editing available",
   "pdf-toast-server-back": "is reachable again on the server.",
-  "pdf-reload-ask": "Taking the edit back reloads the file from the disk, the unsaved annotations of the session walk out."
+  "pdf-reload-ask": "Taking the edit back reloads the file from the disk, the unsaved annotations of the session walk out.",
+  "image-convert": "Image conversion",
+  "imgc-pick": "Choose images…",
+  "imgc-folder": "Output folder…",
+  "imgc-format": "Output format",
+  "imgc-quality": "Quality",
+  "imgc-convert": "Convert",
+  "imgc-none": "No image chosen.",
+  "imgc-running": "Converting…",
+  "imgc-trailing": "trailing bytes removed: {n}",
+  "imgc-done": "converted"
 }
