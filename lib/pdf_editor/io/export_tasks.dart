@@ -5,7 +5,7 @@
    carries only sendable values, so every message is a record of
    plain lists. Lot 517: the re-encode at the chosen quality left
    for the confined image worker of the shared module, the pure
-   Dart qualityTask of the lot 289 is gone, these tasks assemble
+   Dart re-encode of the lot 289 is gone, these tasks assemble
    their inputs only.
    SPDX-License-Identifier: MIT. */
 
