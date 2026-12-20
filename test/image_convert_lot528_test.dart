@@ -1,10 +1,10 @@
-/* Lot 528: the source contracts of the vendored libavif AVIF codec.
-   The pins keep the vendor honest: the AVIF encode and decode answer
-   through the codec registry behind the vendored libaom, the vendor
-   of libaom reads its own cmake in every job of the CI, the files of
-   libavif compile as plain C everywhere, the runner links the two
-   static libraries and the JPEG XL format keeps its honest
-   IMGC_ERR_NO_CODEC refusal until its own wave.
+/* Lot 528: the source contracts of the vendored libavif AVIF and
+   libjxl JPEG XL codecs. The pins keep the vendors honest: the AVIF
+   and JPEG XL encode and decode answer through the codec registry
+   behind the vendored libaom, the vendor of libaom reads its own
+   cmake in every job of the CI, the files of libavif compile as
+   plain C everywhere, the vendor of libjxl reads its own cmake too
+   and the runner links the static libraries of the four vendors.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -32,15 +32,39 @@ void main() {
           .readAsStringSync();
   final yuvLicense =
       File('native/image_convert/vendor/libyuv/LICENSE').readAsStringSync();
+  final jxlHeader = File('native/image_convert/internal/imgc_codec_jxl.h')
+      .readAsStringSync();
+  final jxlCodec = File('native/image_convert/internal/imgc_codec_jxl.cpp')
+      .readAsStringSync();
+  final jxlLicense =
+      File('native/image_convert/vendor/libjxl/LICENSE').readAsStringSync();
+  final jxlPatents =
+      File('native/image_convert/vendor/libjxl/PATENTS').readAsStringSync();
+  final brotliLicense = File(
+          'native/image_convert/vendor/libjxl/third_party/brotli/LICENSE')
+      .readAsStringSync();
+  final highwayLicense = File(
+          'native/image_convert/vendor/libjxl/third_party/highway/LICENSE')
+      .readAsStringSync();
+  final skcmsLicense = File(
+          'native/image_convert/vendor/libjxl/third_party/skcms/LICENSE')
+      .readAsStringSync();
+  final jxlCmake = File('native/image_convert/vendor/libjxl/CMakeLists.txt')
+      .readAsStringSync();
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
   final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
   final readme = File('native/image_convert/README.md').readAsStringSync();
 
-  test('the vendored libavif and libaom stay pinned and licensed', () {
+  test('the vendored libavif, libaom, libyuv and libjxl stay licensed', () {
     expect(avifLicense, contains('Copyright 2019 Joe Drago'));
     expect(aomLicense, contains('Alliance for Open Media'));
     expect(aomPatents, contains('Alliance for Open Media Patent License 1.0'));
     expect(yuvLicense, contains('Copyright 2011 The LibYuv Project Authors'));
+    expect(jxlLicense, contains('Copyright (c) the JPEG XL Project Authors'));
+    expect(jxlPatents, contains('Additional IP Rights Grant'));
+    expect(brotliLicense, contains('Brotli Authors'));
+    expect(highwayLicense, contains('Apache License'));
+    expect(skcmsLicense, contains('Google Inc.'));
   });
 
   test('the codec table answers through the registry', () {
@@ -53,14 +77,30 @@ void main() {
     expect(codec, contains('AVIF_MATRIX_COEFFICIENTS_IDENTITY'));
     expect(registry, contains('avifTable()'));
     expect(registry, contains('avifCount()'));
-    // the TIFF and the JPEG XL lines keep their honest refusals, the
-    // messages name what landed and what still waits
-    expect(core, contains('the TIFF and JPEG XL decoders land with their'));
-    expect(core, contains('the JPEG XL encoder lands with its library in a'));
+    // the lot 528 moved the AVIF and the JPEG XL lines to their
+    // vendored codecs, only the TIFF line keeps its refusal
+    expect(core, contains('the TIFF decoder lands with its library'));
+    expect(core,
+        contains('every encodable format answers its vendored encoder'));
     expect(core, contains('the vendored libavif answers AVIF'));
+    expect(core, contains('the vendored libjxl answers JPEG XL'));
+    expect(core, contains('the TIFF library follows'));
     // the dimensions of the AVIF ride the SHORT_BUFFER probe of its
     // codec, the decode reads them BEFORE any allocation
     expect(core, contains('the dimensions of AVIF ride inside its codec'));
+  });
+
+  test('the JPEG XL codec table answers through the registry', () {
+    expect(jxlHeader, contains('const Codec* jxlTable()'));
+    expect(jxlHeader, contains('int jxlCount()'));
+    expect(jxlCodec, contains('IMGC_FMT_JXL'));
+    expect(jxlCodec, contains('libjxl JPEG XL ( vendored )'));
+    expect(jxlCodec, contains('JxlDecoderSetImageOutBuffer'));
+    expect(jxlCodec, contains('JxlEncoderProcessOutput'));
+    expect(jxlCodec, contains('JxlEncoderSetFrameLossless'));
+    expect(jxlCodec, contains('JxlColorEncodingSetToSRGB'));
+    expect(registry, contains('jxlTable()'));
+    expect(registry, contains('jxlCount()'));
   });
 
   test('the smoke proves the real AVIF pipeline', () {
@@ -68,6 +108,14 @@ void main() {
     expect(smoke, contains("avif[4] == 'f' && avif[5] == 't'"));
     expect(smoke, contains('params.targetFormat = IMGC_FMT_JXL;'));
     expect(smoke, contains('params.targetFormat = IMGC_FMT_AVIF;'));
+    expect(smoke, contains('IMGC_ERR_DECODE'));
+  });
+
+  test('the smoke proves the real JPEG XL pipeline', () {
+    expect(smoke, contains('testJxlCodec'));
+    expect(smoke, contains("jxl[0] == 0xFF && jxl[1] == 0x0A"));
+    expect(smoke, contains('params.targetFormat = IMGC_FMT_JXL;'));
+    expect(smoke, contains('run("testJxlCodec", testJxlCodec);'));
     expect(smoke, contains('IMGC_ERR_DECODE'));
   });
 
@@ -97,6 +145,16 @@ void main() {
       'yuv_win_obj/*.o',
       'yuv_san_obj/*.o',
       '@yuv.rsp',
+      'cmake -S native/image_convert/vendor/libjxl -B jxl_build',
+      'jxl_win_build',
+      'jxl_san_build',
+      'jxl_build/lib/libjxl.a',
+      'libhwy.a',
+      '--target jxl',
+      'JPEGXL_ENABLE_SKCMS=ON',
+      'native/image_convert/internal/imgc_codec_jxl.cpp',
+      'jxl_build\\lib\\jxl.lib',
+      'brotlienc.lib',
     ]) {
       expect(ci, contains(pin));
     }
@@ -111,8 +169,18 @@ void main() {
     expect(cmake, contains('vendor/libyuv/source/*.cc'));
     expect(cmake,
         contains('add_subdirectory("\${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libaom"'));
+    expect(cmake,
+        contains('add_subdirectory("\${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libjxl"'));
+    expect(cmake, contains('imgc_codec_jxl.cpp'));
+    expect(cmake,
+        contains('jxl jxl_cms hwy brotlienc brotlidec brotlicommon'));
+    expect(cmake, contains('JPEGXL_ENABLE_SKCMS ON'));
+    expect(jxlCmake,
+        contains('if(EXISTS "\${CMAKE_CURRENT_SOURCE_DIR}/tools/CMakeLists.txt")'));
     expect(readme, contains('libavif v1.4.2'));
     expect(readme, contains('libyuv 1994'));
+    expect(readme, contains('libjxl 0.13.0'));
+    expect(readme, contains('The JPEG XL route of the lot 528'));
     expect(readme, contains('lots 512, 513, 527 and 528'));
   });
 }
