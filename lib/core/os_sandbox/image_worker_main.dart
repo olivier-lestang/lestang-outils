@@ -3,7 +3,7 @@
    walks the native image conversion core through its Dart facade,
    the EXIF orientation bakes into the pixels, the re-encode drops
    everything the decoder ignored ( the bytes after the EOI, the
-   EXIF, the GPS ) and the package:image decode of the worker is
+   EXIF, the GPS ) and the pure Dart decode of the worker is
    gone. The protocol, the argv and the answers never changed.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
