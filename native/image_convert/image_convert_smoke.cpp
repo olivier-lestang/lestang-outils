@@ -816,7 +816,13 @@ static void testStbMisc() {
   const int bmpNeed = imgc_decode_rgb(bmp.data(), (int)bmp.size(), nullptr, 0,
                                       &w, &h, &stride);
   IMGC_CHECK(bmpNeed == 320 * 240 * 3);
-  std::vector<unsigned/* Lot 518: the encode of packed RGB, the output road of the
+  std::vector<unsigned char> big = allocBuf(bmpNeed, __LINE__);
+  IMGC_CHECK(imgc_decode_rgb(bmp.data(), (int)bmp.size(), big.data(),
+                             (int)big.size(), &w, &h,
+                             &stride) == IMGC_ERR_DECODE);
+}
+
+/* Lot 518: the encode of packed RGB, the output road of the
    realignment. The refusals mirror the convert road, the capacity
    probe answers before any allocation of the caller. */
 static void testEncodeRgb() {
@@ -914,12 +920,6 @@ static void testEncodeRgb() {
   IMGC_CHECK(imgc_encode_rgb(pixels.data(), 48, 32, 48 * 3, nullptr,
                              scratch, (int)sizeof(scratch),
                              &scratchLen) == IMGC_ERR_BAD_ARGS);
-}
-
- char> big = allocBuf(bmpNeed, __LINE__);
-  IMGC_CHECK(imgc_decode_rgb(bmp.data(), (int)bmp.size(), big.data(),
-                             (int)big.size(), &w, &h,
-                             &stride) == IMGC_ERR_DECODE);
 }
 
 /* The test names answer on stderr: it never buffers, so a crash of a
