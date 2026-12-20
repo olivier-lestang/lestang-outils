@@ -4,7 +4,9 @@
    the EXIF orientation bakes into the pixels, the re-encode drops
    everything the decoder ignored ( the bytes after the EOI, the
    EXIF, the GPS ) and the pure Dart decode of the worker is
-   gone. The protocol, the argv and the answers never changed.
+   gone. The protocol and the answers never changed. Lot 515: the
+   argv carries one more entry, the import ceiling of the pure
+   plan, the core shrinks the image to it and never upscales.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -39,6 +41,7 @@ Future<void> runImageWorker(List<String> args) async {
     final maxEdge = option(4, 8192);
     final maxPixels = option(5, 67108864);
     final quality = option(6, 85);
+    final convertMaxSide = option(7, 0);
     if (maxInput <= 0) {
       throw ArgumentError.value(maxInput, 'maxInputBytes');
     }
@@ -46,6 +49,9 @@ Future<void> runImageWorker(List<String> args) async {
     if (maxPixels <= 0) throw ArgumentError.value(maxPixels, 'maxPixels');
     if (quality < 1 || quality > 100) {
       throw ArgumentError.value(quality, 'image worker JPEG quality');
+    }
+    if (convertMaxSide < 0) {
+      throw ArgumentError.value(convertMaxSide, 'image worker convertMaxSide');
     }
 
     final input = File('$workDir/in/source-$token.bin');
@@ -70,10 +76,11 @@ Future<void> runImageWorker(List<String> args) async {
       throw StateError('image dimensions exceed the budget before decoding');
     }
 
-    final jpeg = client.convert(
-        bytes,
+    final jpeg = client.convert(bytes,
         ImageConvertRequest(
-            targetFormat: imgcFmtJpeg, quality: quality));
+            targetFormat: imgcFmtJpeg,
+            quality: quality,
+            maxSide: convertMaxSide));
     final answerInfo = client.probe(jpeg);
     final width = answerInfo.width;
     final height = answerInfo.height;

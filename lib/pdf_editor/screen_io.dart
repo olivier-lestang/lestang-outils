@@ -178,7 +178,14 @@ extension _ScreenIo on _PdfEditorScreenState {
     if (f == null) return;
     _rerender(() => _busy = true);
     try {
-      final decoded = await ImageSandboxClient.decodeFile(f.path);
+      /* Lot 515: the import walks the pure plan of the module, the
+         screen owns no codec logic anymore: JPEG quality 90, the
+         ICC profile kept, the ceiling of the pages on stage, the
+         core shrinks to it and never upscales. */
+      final plan = importPlanForPointSizes(d.sizes);
+      final decoded = await ImageSandboxClient.decodeFile(f.path,
+          options: ImageSandboxOptions(
+              jpegQuality: plan.quality, convertMaxSide: plan.maxSide));
       final i = d.currentPage - 1;
       if (i < 0 || i >= d.sizes.length || d.sizes[i].length < 2) {
         throw StateError('page image absente');
@@ -227,7 +234,14 @@ extension _ScreenIo on _PdfEditorScreenState {
     if (f == null) return;
     _rerender(() => _busy = true);
     try {
-      final decoded = await ImageSandboxClient.decodeFile(f.path);
+      /* Lot 515: the import walks the pure plan of the module, the
+         screen owns no codec logic anymore: JPEG quality 90, the
+         ICC profile kept, the ceiling of the pages on stage, the
+         core shrinks to it and never upscales. */
+      final plan = importPlanForPointSizes(d.sizes);
+      final decoded = await ImageSandboxClient.decodeFile(f.path,
+          options: ImageSandboxOptions(
+              jpegQuality: plan.quality, convertMaxSide: plan.maxSide));
       final page = buildPdfImagePage(decoded.jpeg, decoded.width, decoded.height);
       await _applyPlan(
         insertDocPlan(identityPlan(d.pageCount), d.sel, 1),

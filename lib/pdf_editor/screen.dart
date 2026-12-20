@@ -25,6 +25,9 @@ import 'package:lestang_outils/core/machine_profile.dart'
     show tileBudgetFor;
 import 'package:lestang_outils/core/memory.dart' show systemMemory;
 import 'package:lestang_outils/core/os_sandbox/image_worker_client.dart';
+import 'package:lestang_outils/core/os_sandbox/image_worker_protocol.dart'
+    show ImageSandboxOptions;
+import 'package:lestang_outils/image_convert/image_convert_plan.dart';
 import 'package:lestang_outils/pdf_format/pdf_image_page.dart';
 import 'package:lestang_outils/core/pdf_default.dart'
     show registerPdfReader;

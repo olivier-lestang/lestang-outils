@@ -1,5 +1,8 @@
 /* One-shot client of the confined image worker.
-   The source never reaches the decoder of the UI process. SPDX-License-Identifier: MIT. */
+   The source never reaches the decoder of the UI process. Lot 515:
+   the argv hands the ceiling of the import plan to the worker
+   behind the quality, the core shrinks to it and never upscales.
+   SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -64,6 +67,7 @@ class ImageSandboxClient {
         '${options.maxEdge}',
         '${options.maxPixels}',
         '${options.jpegQuality}',
+        '${options.convertMaxSide}',
       ];
       final memory = options.memoryMb ?? 2048;
       process = await SandboxedProcess.start(
