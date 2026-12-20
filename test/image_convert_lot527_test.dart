@@ -2,7 +2,8 @@
    The pins keep the vendor honest: the WebP encode and decode answer
    through the codec registry, the vendor compiles as C in every job
    of the CI, the runner links its static library and the AVIF and
-   JPEG XL formats keep their honest IMGC_ERR_NO_CODEC refusals.
+   JPEG XL format keeps its honest IMGC_ERR_NO_CODEC refusal, the
+   lot 528 moves the AVIF line to the vendored libavif.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -52,8 +53,8 @@ void main() {
     expect(registry, contains('webpCount()'));
     // the AVIF and JPEG XL lines of the cahier des charges keep their
     // honest refusals, the messages name what landed and what follows
-    expect(core, contains('the TIFF, AVIF and JPEG XL decoders'));
-    expect(core, contains('the AVIF and JPEG XL encoders'));
+    expect(core, contains('the TIFF and JPEG XL decoders land with their'));
+    expect(core, contains('the JPEG XL encoder lands with its library in a'));
     expect(core, contains('the vendored libwebp answers WebP'));
   });
 
@@ -62,7 +63,7 @@ void main() {
     expect(smoke, contains('webpEncodeLosslessRgb'));
     expect(smoke, contains("webp[0] == 'R' && webp[1] == 'I'"));
     expect(smoke, contains('IMGC_ERR_DECODE'));
-    expect(smoke, contains('params.targetFormat = IMGC_FMT_AVIF;'));
+    expect(smoke, contains('params.targetFormat = IMGC_FMT_JXL;'));
     // lot 527: the real VP8L signature of the spec, the synthetic
     // 0x2E of the lot 512 mirror answered no real encoder
     expect(detect, contains('data[20] == 0x2F'));
