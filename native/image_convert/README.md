@@ -25,6 +25,7 @@ libjxl and stb_image ) answer everything else.
         imgc_codec_stb.{h,cpp}  the built-in stb codec table
         imgc_codec_webp.{h,cpp} the vendored libwebp WebP table ( lot 527 )
         imgc_codec_avif.{h,cpp} the vendored libavif AVIF table ( lot 528 )
+        imgc_codec_jxl.{h,cpp}  the vendored libjxl JPEG XL table ( lot 528 )
         imgc_stb.{h,cpp}        the vendored stb surface, the warnings stay the vendor's
         imgc_plan.{h,cpp}       the validated plan, reduction only
       vendor/
@@ -34,6 +35,7 @@ libjxl and stb_image ) answer everything else.
         libavif/                libavif v1.4.2, BSD-2-Clause, the AVIF container ( lot 528 )
         libaom/                 libaom, BSD + the AOMedia patent license, the AV1 codec ( lot 528 )
         libyuv/                 libyuv 1994, BSD + patent grant, the scaling of the AVIF decode ( lot 528 )
+        libjxl/                 libjxl 0.13.0, BSD-style + the patent grant, the JPEG XL codec ( lot 528 )
 
 ## The ABI
 
@@ -66,11 +68,12 @@ IMGC_ERR_SHORT_BUFFER with the size through outLen.
 - The bomb guards ( 32768 px a side, 256 megapixels an area ) refuse
   an image BEFORE any allocation; the probe never refuses, it raises
   IMGC_PROBE_FLAG_OVERSIZE so the UI can answer why.
-- The formats without a library yet ( TIFF, JPEG XL ) answer
-  IMGC_ERR_NO_CODEC, the message names what lands next. A codec that
-  answers nothing never reaches the app. The vendored libwebp answers
-  WebP since the lot 527, the vendored libavif answers AVIF since the
-  lot 528.
+- The formats without a library yet ( TIFF ) answer IMGC_ERR_NO_CODEC,
+  the message names what lands next. A codec that answers nothing
+  never reaches the app. The vendored libwebp answers WebP since the
+  lot 527, the vendored libavif answers AVIF and the vendored libjxl
+  answers JPEG XL since the lot 528, every encodable format answers
+  its vendored encoder.
 
 ## The WebP route of the lot 527
 
@@ -108,6 +111,21 @@ plain C in
 every job: gcc on Linux, the mingw gcc for the DLL of the export
 table, the sanitizer walk and cl without /W4 on the MSVC job. The
 Dart suite pins the contracts in test/image_convert_lot528_test.dart.
+
+## The JPEG XL route of the lot 528
+
+The vendored libjxl ( v0.13.0, the BSD-style license of the JPEG XL
+Project Authors, the LICENSE and the PATENTS ride its root ) answers
+the JPEG XL decode and the encode through the codec registry, behind
+the avif table and before the built-in stb. The highway, brotli and
+skcms of its third_party ride its own cmake, the tools, the examples
+and the tests never build, the link walks the jxl archive and the
+vendors behind it. The quality knob of the ABI rides the jxl encoder:
+the quality 100 answers the distance 0.0 of the spec ( the lossless
+keeps the original profile, byte exact ), the qualities under 100
+answer the sRGB distance, a tenth per step under 100. The ICC profile
+never rides a JPEG XL answer of this build. The Dart suite pins the
+contracts in test/image_convert_lot528_test.dart.
 
 ## What the probe answers
 

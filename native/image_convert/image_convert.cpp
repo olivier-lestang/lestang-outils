@@ -170,9 +170,10 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
     } else if (!codec) {
       setError("imgc_decode_rgb: no codec answers this format yet, "
                "the TIFF decoder lands with its library ( the vendored "
-               "stb answers JPEG, PNG, BMP, GIF, ICO and TGA, the "
-               "vendored libwebp answers WebP, the vendored libavif "
-               "answers AVIF, the vendored libjxl answers JPEG XL )");
+               "stb answers JPEG, PNG, BMP, GIF, ICO and TGA, "
+               "the vendored libwebp answers WebP, "
+               "the vendored libavif answers AVIF, "
+               "the vendored libjxl answers JPEG XL )");
       return IMGC_ERR_NO_CODEC;
     }
     /* Lot 513: the orientation bakes into the pixels, the answer is
@@ -310,9 +311,10 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
     if (!decoder || !encoder) {
       setError("imgc_convert: the decode or the encode of this format "
                "lands with its library ( the vendored stb answers JPEG "
-               "and PNG, the vendored libwebp answers WebP, the "
-               "vendored libavif answers AVIF, the vendored libjxl "
-               "answers JPEG XL, the TIFF library follows )");
+               "and PNG, the vendored libwebp answers WebP, "
+               "the vendored libavif answers AVIF, "
+               "the vendored libjxl answers JPEG XL, "
+               "the TIFF library follows )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {
@@ -432,9 +434,10 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
     if (!encoder) {
       setError("imgc_encode_rgb: no encoder answers this format, "
                "every encodable format answers its vendored encoder "
-               "( the vendored stb answers JPEG and PNG, the vendored "
-               "libwebp answers WebP, the vendored libavif answers "
-               "AVIF, the vendored libjxl answers JPEG XL )");
+               "( the vendored stb answers JPEG and PNG, "
+               "the vendored libwebp answers WebP, "
+               "the vendored libavif answers AVIF, "
+               "the vendored libjxl answers JPEG XL )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {

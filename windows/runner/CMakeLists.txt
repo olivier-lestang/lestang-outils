@@ -39,6 +39,7 @@ add_executable(${BINARY_NAME} WIN32
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec_stb.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec_webp.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec_avif.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_codec_jxl.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_detect.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_jpeg_scan.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_meta.cpp"
@@ -126,6 +127,32 @@ add_library(imgc_yuv_vendor STATIC ${IMGC_YUV_VENDOR_SOURCES})
 target_include_directories(imgc_yuv_vendor PUBLIC
   "${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libyuv/include")
 
+# lot 528: the vendored libjxl answers the JPEG XL route of the
+# image core. libjxl reads its own cmake ( the highway, brotli and
+# skcms of its third_party ride the build, the tools, the examples
+# and the tests never build, the vendored root CMakeLists carries
+# the EXISTS guard of the missing tools folder ), the runner links
+# the jxl archive and the vendors behind it, the /W4 /WX of
+# apply_standard_settings never ride the vendor.
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_TOOLS OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_BENCHMARK OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_FUZZERS OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_JNI OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_SJPEG OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_OPENEXR OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_VIEWERS OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_PLUGINS OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_DOXYGEN OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_MANPAGES OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_DEVTOOLS OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_TCMALLOC OFF CACHE BOOL "" FORCE)
+set(JPEGXL_WARNINGS_AS_ERRORS OFF CACHE BOOL "" FORCE)
+set(JPEGXL_ENABLE_SKCMS ON CACHE BOOL "" FORCE)
+add_subdirectory("${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libjxl"
+  "${CMAKE_BINARY_DIR}/jxl_build")
+
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
@@ -161,7 +188,7 @@ target_link_libraries(${BINARY_NAME} PRIVATE imgc_webp_vendor)
 # lot 528: the vendored libavif and libaom answer the AVIF route of
 # the image conversion core ( the treatment of the files stays in
 # C++ and C, the rule of Olivier )
-target_link_libraries(${BINARY_NAME} PRIVATE imgc_avif_vendor imgc_yuv_vendor aom)
+target_link_libraries(${BINARY_NAME} PRIVATE imgc_avif_vendor imgc_yuv_vendor aom jxl jxl_cms hwy brotlienc brotlidec brotlicommon)
 # lot 410: the exports of the core reach the export table of this
 # executable through __declspec(dllexport) ( the PDFC_EXPORT of the
 # header ), which is what DynamicLibrary.process() reads on Windows: the
