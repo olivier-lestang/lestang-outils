@@ -518,9 +518,6 @@ class ImageConvertClient {
     }
   }
 
-  /// Converts the bytes. The capacity probe runs the whole pipeline
-  /// once, the guarded allocation follows, and the answer owns its
-  /// bytes: everything the decoder ignored never reached it.
   /// Lot 530: the pure capacity plan of the conversion, no pixel
   /// walks. The target dims and the conservative output bound answer
   /// before the allocation, the encode runs once.
@@ -550,6 +547,9 @@ class ImageConvertClient {
     }
   }
 
+  /// Converts the bytes. The capacity probe runs the whole pipeline
+  /// once, the guarded allocation follows, and the answer owns its
+  /// bytes: everything the decoder ignored never reached it.
   Uint8List convert(Uint8List bytes, ImageConvertRequest request) {
     _validateConvert(request);
     final plan = convertPlan(bytes, request);
