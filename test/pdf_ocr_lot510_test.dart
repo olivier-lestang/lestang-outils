@@ -58,7 +58,7 @@ Uint8List _scanPdf(
       '/Contents 4 0 R$groupDict$extra >>');
   final before = coveredText ? 'BT /F1 12 Tf (covered) Tj ET\n' : '';
   final clip = clipping ? 'q\n0 0 200 100 re W n\nQ\n' : '';
-  final content = '${before}${clip}0 0 0 RG\n'
+  final content = '$before${clip}0 0 0 RG\n'
       'q\n200 0 0 100 0 0 cm\n/Im1 Do\nQ\n';
   final contentBytes = Uint8List.fromList(latin1.encode(content));
   object(4, '<< /Length ${contentBytes.length} >>', contentBytes);

@@ -11,7 +11,7 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291, 311-527
+    # the working branches of the lots 287-291, 311-528
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -27,13 +27,16 @@ on:
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
         lot-526-case-blind-test,
-        lot-527-webp-codec]
+        lot-527-webp-codec, lot-528-avif-jxl-codec]
   pull_request:
     branches: [main]
 
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
+    # lot 528: the healthy run answers in six minutes, the job
+    # cancels itself at twenty instead of hanging on the runner.
+    timeout-minutes: 20
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -230,6 +233,10 @@ jobs:
   # A compilation error or a false check reddens the run.
   native:
     runs-on: ubuntu-latest
+    # lot 528: the healthy run answers in sixteen minutes ( the
+    # libjxl builds eat most of it ), the job cancels itself at
+    # forty-five instead of hanging on the runner.
+    timeout-minutes: 45
     # lot 405: the tail of a red run lands in a comment of the pull
     # request ( see the last step ): the token of the run needs the
     # comments of the pull request. lot 409: and the branch ci-log-native
@@ -265,14 +272,16 @@ jobs:
             native/pdf_crypt/pdf_crypt_smoke.cpp \
             -o pdfc_smoke > native.txt 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
-            ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            # lot 528: the watchdog of the executions, a hung
+            # binary dies at three minutes instead of eating the job.
+            timeout 180 ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 470: the same smoke through the TABLES of AES, the core
           # the vector one replaces. The oracle of the lot 470 is this
           # run: the vectors of FIPS-197 answer the same bytes whether
           # the AES-NI bit of the runner is set or forced off.
           if [ "$rc" -eq 0 ]; then
-            PDFC_NO_AESNI=1 ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            PDFC_NO_AESNI=1 timeout 180 ./pdfc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 402: the native OCR core walks the same way, the
           # C++ twin of the pure Dart pipeline answers its smoke
@@ -285,7 +294,7 @@ jobs:
               -o pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 502: the deskew estimator, weighted consensus, cache and
           # checked FFI run their own deterministic synthetic smoke.
@@ -298,7 +307,7 @@ jobs:
               -o pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 527: the vendored libwebp answers WebP. The third party
           # sources compile as C with gcc: no -Wall of ours rides the
@@ -313,12 +322,70 @@ jobs:
                 -o "webp_obj/$(echo "$f" | tr '/' '_').o" >> native.txt 2>&1 || rc=1
             done
           fi
+          # lot 528: the vendored libaom answers its own cmake ( the
+          # rtcd and the config headers are generated by its build,
+          # the raw cc of the webp vendor cannot read this tree ),
+          # the files of libavif ride the direct gcc with the aom
+          # defines of its codec table.
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libaom -B aom_build \
+              -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+              -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 \
+              -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF \
+              -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native.txt 2>&1 || rc=1
+            cmake --build aom_build --parallel >> native.txt 2>&1 || rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p avif_obj
+            for f in $(find native/image_convert/vendor/libavif/src -maxdepth 1 -name '*.c' \
+              ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
+              ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
+              gcc -O1 -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
+                -I native/image_convert/vendor/libavif/include \
+                -I native/image_convert/vendor/libaom \
+                -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "avif_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libyuv answers the scaling the decode
+          # of libavif reads through its scale.c, the C++ files of the
+          # vendor ride the direct g++ here.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p yuv_obj
+            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
+              g++ -O1 -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "yuv_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libjxl answers its own cmake ( the
+          # highway, brotli and skcms of its third_party ride the
+          # build, the tools, the examples and the tests never build ),
+          # only the jxl target walks the link, the codec needs the
+          # encoder and the decoder of the one archive.
+          # --parallel 2 caps the memory: the big jxl sources ate the
+          # 16 GB of the runner, --parallel alone earned the exit 143.
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libjxl -B jxl_build \
+              -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_TESTING=OFF \
+              -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
+              -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF \
+              -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF \
+              -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF \
+              -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF \
+              -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
+              -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
+              -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
+            cmake --build jxl_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
+          fi
           # lot 512: the native image conversion core: the magic bytes,
           # the JPEG segment walk with the trailing bytes after the EOI,
           # the bomb guards and the conversion plan answer their smoke.
           if [ "$rc" -eq 0 ]; then
             g++ -std=c++17 -O1 -Wall -Wextra \
               -I native/image_convert/vendor/libwebp \
+              -I native/image_convert/vendor/libavif/include \
+              -I jxl_build/lib/include \
               native/image_convert/image_convert.cpp \
               native/image_convert/internal/imgc_detect.cpp \
               native/image_convert/internal/imgc_jpeg_scan.cpp \
@@ -329,13 +396,25 @@ jobs:
               native/image_convert/internal/imgc_resample.cpp \
               native/image_convert/internal/imgc_codec_stb.cpp \
               native/image_convert/internal/imgc_codec_webp.cpp \
+              native/image_convert/internal/imgc_codec_avif.cpp \
+              native/image_convert/internal/imgc_codec_jxl.cpp \
               native/image_convert/internal/imgc_stb.cpp \
               native/image_convert/image_convert_smoke.cpp \
               webp_obj/*.o \
+              avif_obj/*.o \
+              yuv_obj/*.o \
+              aom_build/libaom.a \
+              jxl_build/lib/libjxl.a \
+              jxl_build/lib/libjxl_cms.a \
+              jxl_build/third_party/highway/libhwy.a \
+              jxl_build/third_party/brotli/libbrotlienc.a \
+              jxl_build/third_party/brotli/libbrotlidec.a \
+              jxl_build/third_party/brotli/libbrotlicommon.a \
+              -lpthread \
               -o imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./imgc_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 524: the native save policy and its smoke, the truth
           # table of the save decisions pins the rules the saves of
@@ -347,7 +426,7 @@ jobs:
               -o pdfp_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfp_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfp_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 525: the native XMP update and its smoke, the three
           # fields of the honesty ( the producer, the two dates ) pin
@@ -360,7 +439,7 @@ jobs:
               -o pdfx_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfx_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfx_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 498: the portable Windows quoting vectors run on Linux.
           # The MSVC job additionally asks CommandLineToArgvW to parse
@@ -371,7 +450,7 @@ jobs:
               -o win_cmd_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./win_cmd_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./win_cmd_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 406: the same two cores, with _WIN32 defined, the Windows
           # headers of mingw and -DNOMINMAX ( the definition the runner
@@ -396,7 +475,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 432: the inflate of the core against zlib itself. The
           # reader decodes every /FlateDecode stream of a document it
@@ -417,7 +496,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 447: the profile of the core, a harness that measures
           # every primitive through the public exports only ( no new
@@ -432,13 +511,13 @@ jobs:
               -o pdfc_profile >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
-            ./pdfc_profile > profile.txt 2>&1 && rc=0 || rc=$?
+            timeout 180 ./pdfc_profile > profile.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 470: the same profile through the tabular core, so the
           # two tables ride the same log and the gain of the vector core
           # is a number anyone reads
           if [ "$rc" -eq 0 ]; then
-            PDFC_NO_AESNI=1 ./pdfc_profile > profile-tables.txt 2>&1 && rc=0 || rc=$?
+            PDFC_NO_AESNI=1 timeout 180 ./pdfc_profile > profile-tables.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ -f profile.txt ]; then
             cat profile.txt >> native.txt
@@ -624,6 +703,21 @@ jobs:
               -c native/image_convert/internal/imgc_codec_webp.cpp \
               -o imgc_codec_webp_win.o >> native.txt 2>&1 && rc=0 || rc=$?
           fi
+          # lot 528: the AVIF codec unit answers both Windows word
+          # sizes too, the -c compile reads only the headers of the
+          # vendors.
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -I native/image_convert/vendor/libavif/include \
+              -c native/image_convert/internal/imgc_codec_avif.cpp \
+              -o imgc_codec_avif_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -I native/image_convert/vendor/libavif/include \
+              -c native/image_convert/internal/imgc_codec_avif.cpp \
+              -o imgc_codec_avif_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
           # lot 447: the profile harness reads the Windows branch too
           if [ "$rc" -eq 0 ]; then
             x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
@@ -698,9 +792,74 @@ jobs:
                 -c "$f" -o "webp_win_obj/$(echo "$f" | tr '/' '_').o" >> native.txt 2>&1 || rc=1
             done
           fi
+          # lot 528: the vendored libaom walks the mingw toolchain
+          # through its own cmake, single threaded ( the mingw of
+          # the runner carries no winpthreads, the encoder of the
+          # tool walks maxThreads 1 anyway ), the files of libavif
+          # ride the direct gcc of the runner.
           if [ "$rc" -eq 0 ]; then
-            x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX \
+            cmake -S native/image_convert/vendor/libaom -B aom_win_build \
+              -DCMAKE_SYSTEM_NAME=Windows \
+              -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
+              -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+              -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres \
+              -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+              -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 \
+              -DCONFIG_MULTITHREAD=0 \
+              -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF \
+              -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native.txt 2>&1 || rc=1
+            cmake --build aom_win_build --parallel >> native.txt 2>&1 || rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p avif_win_obj
+            for f in $(find native/image_convert/vendor/libavif/src -maxdepth 1 -name '*.c' \
+              ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
+              ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
+              x86_64-w64-mingw32-gcc -O1 -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 \
+                -DAVIF_CODEC_AOM_DECODE=1 \
+                -I native/image_convert/vendor/libavif/include \
+                -I native/image_convert/vendor/libaom \
+                -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "avif_win_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libyuv walks the mingw toolchain of
+          # the runner too.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p yuv_win_obj
+            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
+              x86_64-w64-mingw32-g++ -O1 -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "yuv_win_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libjxl walks the mingw toolchain
+          # through its own cmake, only the jxl target walks the link
+          # ( the jxl_threads runner needs the winpthreads the mingw of
+          # the runner carries no more than the aom encoder did ).
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libjxl -B jxl_win_build \
+              -DCMAKE_SYSTEM_NAME=Windows \
+              -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
+              -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+              -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres \
+              -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_TESTING=OFF \
+              -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
+              -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF \
+              -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF \
+              -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF \
+              -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF \
+              -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
+              -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
+              -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
+            # --parallel 2, same memory cap as the native build.
+            cmake --build jxl_win_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX -DJXL_STATIC_DEFINE \
               -I native/image_convert/vendor/libwebp \
+              -I native/image_convert/vendor/libavif/include \
+              -I jxl_win_build/lib/include \
               native/image_convert/image_convert.cpp \
               native/image_convert/internal/imgc_detect.cpp \
               native/image_convert/internal/imgc_jpeg_scan.cpp \
@@ -711,8 +870,19 @@ jobs:
               native/image_convert/internal/imgc_resample.cpp \
               native/image_convert/internal/imgc_codec_stb.cpp \
               native/image_convert/internal/imgc_codec_webp.cpp \
+              native/image_convert/internal/imgc_codec_avif.cpp \
+              native/image_convert/internal/imgc_codec_jxl.cpp \
               native/image_convert/internal/imgc_stb.cpp \
               webp_win_obj/*.o \
+              avif_win_obj/*.o \
+              yuv_win_obj/*.o \
+              aom_win_build/libaom.a \
+              jxl_win_build/lib/libjxl.a \
+              jxl_win_build/lib/libjxl_cms.a \
+              jxl_win_build/third_party/highway/libhwy.a \
+              jxl_win_build/third_party/brotli/libbrotlienc.a \
+              jxl_win_build/third_party/brotli/libbrotlidec.a \
+              jxl_win_build/third_party/brotli/libbrotlicommon.a \
               -o imgc_check.dll >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           for sym in imgc_probe imgc_decode_rgb imgc_convert imgc_encode_rgb imgc_resize_plan imgc_resize_rgb imgc_last_error; do
@@ -738,7 +908,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 502: the resampling and every synthetic edge walk also run
           # under ASAN and UBSAN, with leak detection on the FFI cache.
@@ -753,7 +923,7 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 512: the segment walk and the dimension reads of the
           # image core walk offsets a hostile file derives: the probe
@@ -768,10 +938,66 @@ jobs:
                 -o "webp_san_obj/$(echo "$f" | tr '/' '_').o" >> native.txt 2>&1 || rc=1
             done
           fi
+          # lot 528: the vendored libaom and the files of libavif walk
+          # under the sanitizers too, their own cmake and the direct
+          # gcc carry the same flags.
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libaom -B aom_san_build \
+              -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=OFF \
+              -DCMAKE_C_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
+              -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 \
+              -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF \
+              -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native.txt 2>&1 || rc=1
+            cmake --build aom_san_build --parallel >> native.txt 2>&1 || rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p avif_san_obj
+            for f in $(find native/image_convert/vendor/libavif/src -maxdepth 1 -name '*.c' \
+              ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
+              ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
+              gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+                -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
+                -I native/image_convert/vendor/libavif/include \
+                -I native/image_convert/vendor/libaom \
+                -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "avif_san_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libyuv walks under the sanitizers
+          # too, the same flags as the core.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p yuv_san_obj
+            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
+              g++ -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+                -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "yuv_san_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libjxl walks under the sanitizers
+          # too, its own cmake carries the flags of the core.
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libjxl -B jxl_san_build \
+              -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_TESTING=OFF \
+              -DCMAKE_C_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
+              -DCMAKE_CXX_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
+              -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
+              -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF \
+              -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF \
+              -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF \
+              -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF \
+              -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
+              -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
+              -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
+            # --parallel 2, same memory cap as the native build.
+            cmake --build jxl_san_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
+          fi
           if [ "$rc" -eq 0 ]; then
             g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
               -fno-omit-frame-pointer -Wall -Wextra \
               -I native/image_convert/vendor/libwebp \
+              -I native/image_convert/vendor/libavif/include \
+              -I jxl_san_build/lib/include \
               native/image_convert/image_convert.cpp \
               native/image_convert/internal/imgc_detect.cpp \
               native/image_convert/internal/imgc_jpeg_scan.cpp \
@@ -782,14 +1008,26 @@ jobs:
               native/image_convert/internal/imgc_resample.cpp \
               native/image_convert/internal/imgc_codec_stb.cpp \
               native/image_convert/internal/imgc_codec_webp.cpp \
+              native/image_convert/internal/imgc_codec_avif.cpp \
+              native/image_convert/internal/imgc_codec_jxl.cpp \
               native/image_convert/internal/imgc_stb.cpp \
               native/image_convert/image_convert_smoke.cpp \
               webp_san_obj/*.o \
+              avif_san_obj/*.o \
+              yuv_san_obj/*.o \
+              aom_san_build/libaom.a \
+              jxl_san_build/lib/libjxl.a \
+              jxl_san_build/lib/libjxl_cms.a \
+              jxl_san_build/third_party/highway/libhwy.a \
+              jxl_san_build/third_party/brotli/libbrotlienc.a \
+              jxl_san_build/third_party/brotli/libbrotlidec.a \
+              jxl_san_build/third_party/brotli/libbrotlicommon.a \
+              -lpthread \
               -o imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              ./imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
+              timeout 180 ./imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           tail -40 native.txt
           # the compilation error and the failed check become public
@@ -900,6 +1138,10 @@ jobs:
   # harnesses finally share one warning set.
   native-msvc:
     runs-on: windows-latest
+    # lot 528: the healthy run answers in eight minutes ( the
+    # serial NMake build of libjxl eats most of it ), the job
+    # cancels itself at thirty instead of hanging on the runner.
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -1026,9 +1268,84 @@ jobs:
             echo ::error::the vendor compiled no object, the webp.rsp answers empty
             exit /b 1
           )
+          echo ===== the vendored libaom of the lot 528, its own cmake reads the perl of Git >> native-msvc.txt
+          set "PATH=C:\Program Files\Git\usr\bin;%PATH%"
+          cmake -S native\image_convert\vendor\libaom -B aom_build ^
+            -G "NMake Makefiles" ^
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF ^
+            -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
+            -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF ^
+            -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          cmake --build aom_build --parallel >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== what the aom_build really answers >> native-msvc.txt
+          dir /s /b aom_build\*.lib >> native-msvc.txt 2>&1
+          if not exist aom_build\aom.lib (
+            echo ::error::the aom_build answers no aom.lib, the dir search said so
+            exit /b 1
+          )
+          copy /y aom_build\aom.lib libaom.lib >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== the vendored libavif of the lot 528, cl without /W4 >> native-msvc.txt
+          set AVIFVN=0
+          if exist avif.rsp del avif.rsp
+          for /f "delims=" %%F in ('dir /b native\image_convert\vendor\libavif\src\*.c ^| findstr /v /i /c:"codec_avm" /c:"codec_dav1d" /c:"codec_libgav1" /c:"codec_rav1e" /c:"codec_svt"') do (
+            cl /nologo /O2 /DNOMINMAX /DAVIF_CODEC_AOM=1 /DAVIF_CODEC_AOM_ENCODE=1 /DAVIF_CODEC_AOM_DECODE=1 ^
+              /I native\image_convert\vendor\libavif\include ^
+              /I native\image_convert\vendor\libaom ^
+              /I native\image_convert\vendor\libyuv\include ^
+              /c "native\image_convert\vendor\libavif\src\%%F" /Fo:avifobj_%%~nF.obj >> native-msvc.txt 2>&1
+            if errorlevel 1 exit /b 1
+            >>avif.rsp echo avifobj_%%~nF.obj
+            set /a AVIFVN+=1
+          )
+          echo ===== the libavif vendor answers %AVIFVN% objects, the link reads avif.rsp >> native-msvc.txt
+          if "%AVIFVN%"=="0" (
+            echo ::error::the libavif vendor compiled no object, the avif.rsp answers empty
+            exit /b 1
+          )
+          echo ===== the vendored libyuv of the lot 528, cl without /W4 >> native-msvc.txt
+          set YUVVN=0
+          if exist yuv.rsp del yuv.rsp
+          for /f "delims=" %%F in ('dir /b native\image_convert\vendor\libyuv\source\*.cc') do (
+            cl /nologo /O2 /DNOMINMAX /EHsc /std:c++17 ^
+              /I native\image_convert\vendor\libyuv\include ^
+              /c "native\image_convert\vendor\libyuv\source\%%F" /Fo:yuvobj_%%~nF.obj >> native-msvc.txt 2>&1
+            if errorlevel 1 exit /b 1
+            >>yuv.rsp echo yuvobj_%%~nF.obj
+            set /a YUVVN+=1
+          )
+          echo ===== the libyuv vendor answers %YUVVN% objects, the link reads yuv.rsp >> native-msvc.txt
+          if "%YUVVN%"=="0" (
+            echo ::error::the libyuv vendor compiled no object, the yuv.rsp answers empty
+            exit /b 1
+          )
+          echo ===== the vendored libjxl of the lot 528, its own cmake answers the multithreaded runtime of the core >> native-msvc.txt
+          cmake -S native\image_convert\vendor\libjxl -B jxl_build ^
+            -G "NMake Makefiles" ^
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF ^
+            -DBUILD_TESTING=OFF ^
+            -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF ^
+            -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF ^
+            -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF ^
+            -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF ^
+            -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF ^
+            -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF ^
+            -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF ^
+            -DJPEGXL_ENABLE_SKCMS=ON ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          cmake --build jxl_build --target jxl >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== what the jxl_build really answers >> native-msvc.txt
+          dir /s /b jxl_build\*.lib >> native-msvc.txt 2>&1
           echo ===== the image core and its smoke, cl /W4 /WX >> native-msvc.txt
-          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX /DJXL_STATIC_DEFINE ^
             /I native\image_convert\vendor\libwebp ^
+            /I native\image_convert\vendor\libavif\include ^
+            /I jxl_build\lib\include ^
             native\image_convert\image_convert.cpp ^
             native\image_convert\internal\imgc_detect.cpp ^
             native\image_convert\internal\imgc_jpeg_scan.cpp ^
@@ -1039,8 +1356,10 @@ jobs:
             native\image_convert\internal\imgc_resample.cpp ^
             native\image_convert\internal\imgc_codec_stb.cpp ^
             native\image_convert\internal\imgc_codec_webp.cpp ^
+            native\image_convert\internal\imgc_codec_avif.cpp ^
+            native\image_convert\internal\imgc_codec_jxl.cpp ^
             native\image_convert\internal\imgc_stb.cpp ^
-            native\image_convert\image_convert_smoke.cpp @webp.rsp /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
+            native\image_convert\image_convert_smoke.cpp @webp.rsp @avif.rsp @yuv.rsp libaom.lib jxl_build\lib\jxl.lib jxl_build\lib\jxl_cms.lib jxl_build\third_party\highway\hwy.lib jxl_build\third_party\brotli\brotlienc.lib jxl_build\third_party\brotli\brotlidec.lib jxl_build\third_party\brotli\brotlicommon.lib /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           imgc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
@@ -1049,8 +1368,10 @@ jobs:
         shell: cmd
         run: |
           echo ===== the image core as a DLL, cl /LD >> native-msvc.txt
-          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
+          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX /DJXL_STATIC_DEFINE ^
             /I native\image_convert\vendor\libwebp ^
+            /I native\image_convert\vendor\libavif\include ^
+            /I jxl_build\lib\include ^
             native\image_convert\image_convert.cpp ^
             native\image_convert\internal\imgc_detect.cpp ^
             native\image_convert\internal\imgc_jpeg_scan.cpp ^
@@ -1061,7 +1382,9 @@ jobs:
             native\image_convert\internal\imgc_resample.cpp ^
             native\image_convert\internal\imgc_codec_stb.cpp ^
             native\image_convert\internal\imgc_codec_webp.cpp ^
-            native\image_convert\internal\imgc_stb.cpp @webp.rsp /Fe:imgc_check.dll >> native-msvc.txt 2>&1
+            native\image_convert\internal\imgc_codec_avif.cpp ^
+            native\image_convert\internal\imgc_codec_jxl.cpp ^
+            native\image_convert\internal\imgc_stb.cpp @webp.rsp @avif.rsp @yuv.rsp libaom.lib jxl_build\lib\jxl.lib jxl_build\lib\jxl_cms.lib jxl_build\third_party\highway\hwy.lib jxl_build\third_party\brotli\brotlienc.lib jxl_build\third_party\brotli\brotlidec.lib jxl_build\third_party\brotli\brotlicommon.lib /Fe:imgc_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports imgc_check.dll >> native-msvc.txt
           dumpbin /exports imgc_check.dll >> native-msvc.txt 2>&1

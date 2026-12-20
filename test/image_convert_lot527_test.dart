@@ -1,8 +1,9 @@
 /* Lot 527: the source contracts of the vendored libwebp WebP codec.
    The pins keep the vendor honest: the WebP encode and decode answer
    through the codec registry, the vendor compiles as C in every job
-   of the CI, the runner links its static library and the AVIF and
-   JPEG XL formats keep their honest IMGC_ERR_NO_CODEC refusals.
+   of the CI, the runner links its static library and the lot 528
+   moved the AVIF and the JPEG XL lines to the vendored libavif and
+   libjxl.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -50,10 +51,11 @@ void main() {
     expect(codec, contains('libwebp WebP ( vendored )'));
     expect(registry, contains('webpTable()'));
     expect(registry, contains('webpCount()'));
-    // the AVIF and JPEG XL lines of the cahier des charges keep their
-    // honest refusals, the messages name what landed and what follows
-    expect(core, contains('the TIFF, AVIF and JPEG XL decoders'));
-    expect(core, contains('the AVIF and JPEG XL encoders'));
+    // the lot 528 moved the AVIF and the JPEG XL lines to their
+    // vendored codecs, only the TIFF line keeps its refusal
+    expect(core, contains('the TIFF decoder lands with its library'));
+    expect(core,
+        contains('every encodable format answers its vendored encoder'));
     expect(core, contains('the vendored libwebp answers WebP'));
   });
 
@@ -62,7 +64,7 @@ void main() {
     expect(smoke, contains('webpEncodeLosslessRgb'));
     expect(smoke, contains("webp[0] == 'R' && webp[1] == 'I'"));
     expect(smoke, contains('IMGC_ERR_DECODE'));
-    expect(smoke, contains('params.targetFormat = IMGC_FMT_AVIF;'));
+    expect(smoke, contains('run("testWebpCodec", testWebpCodec);'));
     // lot 527: the real VP8L signature of the spec, the synthetic
     // 0x2E of the lot 512 mirror answered no real encoder
     expect(detect, contains('data[20] == 0x2F'));
@@ -84,6 +86,6 @@ void main() {
     expect(cmake, contains('imgc_webp_vendor'));
     expect(cmake, contains('vendor/libwebp/*.c'));
     expect(readme, contains('libwebp v1.6.0'));
-    expect(readme, contains('lots 512, 513 and 527'));
+    expect(readme, contains('lots 512, 513, 527 and 528'));
   });
 }

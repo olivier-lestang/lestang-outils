@@ -18,6 +18,8 @@
    Lot 527: the vendored libwebp answers WebP: the decode and the
    encode of the format ride the codec registry through the vendor
    table, the AVIF and JPEG XL libraries keep their honest refusals.
+   Lot 528: the vendored libavif and libjxl answer AVIF and JPEG XL
+   the same way, only the TIFF decoder keeps its honest later lot.
    SPDX-License-Identifier: MIT. */
 #include "image_convert.h"
 
@@ -139,17 +141,39 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
                "BEFORE any allocation ( see imgc_guards.h )");
       return IMGC_ERR_BOMB;
     }
-    if (info.width <= 0 || info.height <= 0) {
-      setError("imgc_decode_rgb: the dimensions of this format land "
-               "with its codec, in a later lot");
-      return IMGC_ERR_NO_CODEC;
-    }
     const imgc::Codec* codec = imgc::findDecoder(info.format);
-    if (!codec) {
+    if (info.width <= 0 || info.height <= 0) {
+      if (!codec) {
+        setError("imgc_decode_rgb: the dimensions of this format land "
+                 "with its codec, in a later lot");
+        return IMGC_ERR_NO_CODEC;
+      }
+      /* Lot 528: the dimensions of AVIF ride inside its codec, the
+         SHORT_BUFFER probe reads them BEFORE any allocation, the bomb
+         guards follow on the real dims. */
+      int pw = 0;
+      int ph = 0;
+      int ps = 0;
+      if (codec->decode(src, srcLen, nullptr, 0, &pw, &ph, &ps) !=
+          IMGC_ERR_SHORT_BUFFER) {
+        setError("imgc_decode_rgb: the decoder refused the bytes, "
+                 "they violate the format");
+        return IMGC_ERR_DECODE;
+      }
+      if (!imgc::guardsPass(pw, ph)) {
+        setError("imgc_decode_rgb: the bomb guards refuse the image "
+                 "BEFORE any allocation ( see imgc_guards.h )");
+        return IMGC_ERR_BOMB;
+      }
+      info.width = pw;
+      info.height = ph;
+    } else if (!codec) {
       setError("imgc_decode_rgb: no codec answers this format yet, "
-               "the TIFF, AVIF and JPEG XL decoders land with their "
-               "libraries ( the vendored stb answers JPEG, PNG, BMP, "
-               "GIF, ICO and TGA, the vendored libwebp answers WebP )");
+               "the TIFF decoder lands with its library ( the vendored "
+               "stb answers JPEG, PNG, BMP, GIF, ICO and TGA, "
+               "the vendored libwebp answers WebP, "
+               "the vendored libavif answers AVIF, "
+               "the vendored libjxl answers JPEG XL )");
       return IMGC_ERR_NO_CODEC;
     }
     /* Lot 513: the orientation bakes into the pixels, the answer is
@@ -287,8 +311,10 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
     if (!decoder || !encoder) {
       setError("imgc_convert: the decode or the encode of this format "
                "lands with its library ( the vendored stb answers JPEG "
-               "and PNG, the vendored libwebp answers WebP, the AVIF "
-               "and JPEG XL libraries follow )");
+               "and PNG, the vendored libwebp answers WebP, "
+               "the vendored libavif answers AVIF, "
+               "the vendored libjxl answers JPEG XL, "
+               "the TIFF library follows )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {
@@ -406,10 +432,12 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
     }
     const imgc::Codec* encoder = imgc::findEncoder(params->targetFormat);
     if (!encoder) {
-      setError("imgc_encode_rgb: no encoder answers this format yet, "
-               "the AVIF and JPEG XL encoders land with their "
-               "libraries in a later lot ( the vendored stb answers "
-               "JPEG and PNG, the vendored libwebp answers WebP )");
+      setError("imgc_encode_rgb: no encoder answers this format, "
+               "every encodable format answers its vendored encoder "
+               "( the vendored stb answers JPEG and PNG, "
+               "the vendored libwebp answers WebP, "
+               "the vendored libavif answers AVIF, "
+               "the vendored libjxl answers JPEG XL )");
       return IMGC_ERR_NO_CODEC;
     }
     if ((!dst && dstCap != 0) || dstCap < 0) {

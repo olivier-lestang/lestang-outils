@@ -1,10 +1,14 @@
 /* Lot 512: the codec registry. Lot 513: the built-in stb table answers
    behind the registered tables, the finders never change shape.
-   Lot 527: the vendored libwebp WebP table answers between the two,
-   the AVIF and JPEG XL libraries keep their honest later lot.
+   Lot 527: the vendored libwebp WebP table answers between the two.
+   Lot 528: the vendored libavif AVIF table answers behind the webp
+   one, the vendored libjxl JPEG XL table answers behind the avif
+   one, only the TIFF decoder keeps its honest later lot.
    SPDX-License-Identifier: MIT. */
 #include "imgc_codec.h"
 
+#include "imgc_codec_avif.h"
+#include "imgc_codec_jxl.h"
 #include "imgc_codec_webp.h"
 
 namespace imgc {
@@ -34,6 +38,18 @@ const Codec* findDecoder(int format) {
     const Codec* c = webpTable() + i;
     if (c->format == format && c->decode) return c;
   }
+  /* Lot 528: the vendored libavif answers AVIF behind the webp
+     table. */
+  for (int i = 0; i < avifCount(); ++i) {
+    const Codec* c = avifTable() + i;
+    if (c->format == format && c->decode) return c;
+  }
+  /* Lot 528: the vendored libjxl answers JPEG XL behind the avif
+     table. */
+  for (int i = 0; i < jxlCount(); ++i) {
+    const Codec* c = jxlTable() + i;
+    if (c->format == format && c->decode) return c;
+  }
   for (int i = 0; i < builtinCount(); ++i) {
     const Codec* c = builtinTable() + i;
     if (c->format == format && c->decode) return c;
@@ -50,6 +66,18 @@ const Codec* findEncoder(int format) {
      tables and before the built-in stb of the lot 513. */
   for (int i = 0; i < webpCount(); ++i) {
     const Codec* c = webpTable() + i;
+    if (c->format == format && c->encode) return c;
+  }
+  /* Lot 528: the vendored libavif answers AVIF behind the webp
+     table. */
+  for (int i = 0; i < avifCount(); ++i) {
+    const Codec* c = avifTable() + i;
+    if (c->format == format && c->encode) return c;
+  }
+  /* Lot 528: the vendored libjxl answers JPEG XL behind the avif
+     table. */
+  for (int i = 0; i < jxlCount(); ++i) {
+    const Codec* c = jxlTable() + i;
     if (c->format == format && c->encode) return c;
   }
   for (int i = 0; i < builtinCount(); ++i) {

@@ -2829,12 +2829,16 @@ List<_RealignToken> _realignTokens(String source) {
       continue;
     }
     if (c == 0x25) {
-      while (i < b.length && b[i] != 10 && b[i] != 13) i++;
+      while (i < b.length && b[i] != 10 && b[i] != 13) {
+        i++;
+      }
       continue;
     }
     if (c == 0x2f) {
       final start = ++i;
-      while (i < b.length && !_realignDelimiter(b[i])) i++;
+      while (i < b.length && !_realignDelimiter(b[i])) {
+        i++;
+      }
       out.add(_RealignToken(String.fromCharCodes(b, start, i), name: true));
       continue;
     }
@@ -2845,7 +2849,9 @@ List<_RealignToken> _realignTokens(String source) {
     }
     if (c == 0x3c) {
       i++;
-      while (i < b.length && b[i] != 0x3e) i++;
+      while (i < b.length && b[i] != 0x3e) {
+        i++;
+      }
       if (i < b.length) i++;
       out.add(const _RealignToken('string', string: true));
       continue;
@@ -2872,7 +2878,9 @@ List<_RealignToken> _realignTokens(String source) {
       continue;
     }
     final start = i;
-    while (i < b.length && !_realignDelimiter(b[i])) i++;
+    while (i < b.length && !_realignDelimiter(b[i])) {
+      i++;
+    }
     if (i == start) {
       i++;
       continue;
@@ -3073,10 +3081,10 @@ PdfRealignPageInspection _inspectRealignPage(
         final state = _realignMap(pdf, value);
         if (state == null) continue;
         final ca = state['ca'];
-        final CA = state['CA'];
+        final caStroke = state['CA'];
         final bm = state['BM'];
         if ((ca is num && ca.toDouble() < 0.999) ||
-            (CA is num && CA.toDouble() < 0.999) ||
+            (caStroke is num && caStroke.toDouble() < 0.999) ||
             (bm is PdfStampName && bm.name != 'Normal')) {
           return _realignFailure(page, 'transparency', widthPt: widthPt, heightPt: heightPt);
         }
@@ -3282,7 +3290,9 @@ List<int>? _jpegProbe(Uint8List bytes) {
       i++;
       continue;
     }
-    while (i < bytes.length && bytes[i] == 0xff) i++;
+    while (i < bytes.length && bytes[i] == 0xff) {
+      i++;
+    }
     if (i >= bytes.length) break;
     final marker = bytes[i++];
     if (marker == 0xd9 || marker == 0xda) break;
@@ -3377,22 +3387,22 @@ Uint8List replacePdfPagesWithJpeg(
     dict.remove('Group');
     dict['Resources'] = <String, dynamic>{
       'ProcSet': <PdfStampName>[
-        PdfStampName('PDF'),
-        PdfStampName('ImageB'),
-        PdfStampName('ImageC'),
+        const PdfStampName('PDF'),
+        const PdfStampName('ImageB'),
+        const PdfStampName('ImageC'),
       ],
       'XObject': <String, dynamic>{'RealignIm': imageRef},
     };
     redefs[pageObject] = dict;
     streams[imageNumber] = (
       <String, dynamic>{
-        'Type': PdfStampName('XObject'),
-        'Subtype': PdfStampName('Image'),
+        'Type': const PdfStampName('XObject'),
+        'Subtype': const PdfStampName('Image'),
         'Width': replacement.width,
         'Height': replacement.height,
-        'ColorSpace': PdfStampName('DeviceRGB'),
+        'ColorSpace': const PdfStampName('DeviceRGB'),
         'BitsPerComponent': 8,
-        'Filter': PdfStampName('DCTDecode'),
+        'Filter': const PdfStampName('DCTDecode'),
         'Length': replacement.jpeg.length,
       },
       replacement.jpeg,
