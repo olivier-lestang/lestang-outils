@@ -65,9 +65,11 @@ bool avifEncodeRgb(const unsigned char* rgb, int width, int height,
                                               : AVIF_PIXEL_FORMAT_YUV420);
   if (image == nullptr) return false;
   image->yuvRange = AVIF_RANGE_FULL;
-  image->matrixCoefficients = lossless
+  /* the matrix coefficients of the vendor ride an untagged enum, the
+     explicit cast keeps the honest /W4 /WX of the MSVC job quiet */
+  image->matrixCoefficients = (avifMatrixCoefficients)(lossless
                                   ? AVIF_MATRIX_COEFFICIENTS_IDENTITY
-                                  : AVIF_MATRIX_COEFFICIENTS_BT709;
+                                  : AVIF_MATRIX_COEFFICIENTS_BT709);
   bool ok = false;
   {
     avifRGBImage rgbImage;
@@ -84,7 +86,7 @@ bool avifEncodeRgb(const unsigned char* rgb, int width, int height,
       if (encoder != nullptr) {
         encoder->maxThreads = 1;
         encoder->quality = quality;
-        avifRWData output = AVIF_DATA_NONE;
+        avifRWData output = AVIF_DATA_EMPTY;
         if (avifEncoderWrite(encoder, image, &output) == AVIF_RESULT_OK) {
           out->assign(output.data, output.data + output.size);
           ok = true;
