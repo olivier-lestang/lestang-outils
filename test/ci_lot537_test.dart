@@ -26,7 +26,7 @@ void main() {
   });
 
   test('the floor of the house answers the packages of the band', () {
-    expect(floor, contains('build-essential g++ cmake pkg-config perl xz-utils unzip'));
+    expect(floor, contains('build-essential g++ cmake pkg-config perl xz-utils unzip jq'));
     expect(floor, contains('libgtk-3-dev libx11-dev libxi-dev ccache zlib1g-dev'));
     expect(floor, contains('g++-mingw-w64-x86-64 g++-mingw-w64-i686'));
   });
