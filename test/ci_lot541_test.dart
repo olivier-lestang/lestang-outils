@@ -22,9 +22,10 @@ void main() {
     expect(ci, contains(r'linux_total=2'));
     /* the lone shard of the old fallback never comes back */
     expect(ci, isNot(contains('linux_total=1')));
-    /* the GitHub fallback keeps its eight shards, once in the
-       route of the pc, once in the walk of the fallback */
-    expect('linux_shards=[0,1,2,3,4,5,6,7]'.allMatches(ci).length, 2);
+    /* the GitHub fallback keeps its eight shards: once in the
+       route of the pc, once in the walk of the fallback, and once
+       in the sandbox-native route of lot 542 */
+    expect('linux_shards=[0,1,2,3,4,5,6,7]'.allMatches(ci).length, 3);
   });
 
   test('the branch of the lot answers on every push', () {
