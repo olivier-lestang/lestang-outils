@@ -11,7 +11,7 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291, 311-537
+    # the working branches of the lots 287-291, 311-538
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -27,7 +27,7 @@ on:
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
         lot-526-case-blind-test,
-        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor]
+        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build]
   pull_request:
     branches: [main]
 
@@ -57,7 +57,9 @@ jobs:
     needs: runners
     # lot 536: the repo is public, a stranger never runs a job
     # on the machines of the house
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # lot 538: the variable CI_LINUX answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_LINUX != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # lot 536: the probe walks eight shards to the GitHub runners
     # and to the PC of the house, one whole-suite job to the
     # MacBook: one agent never answers a sequential band of
@@ -109,7 +111,12 @@ jobs:
             sudo apt-get update
             # lot 533: ccache walks the same install, the shared
             # libraries of the suite ride the compiler cache
-            sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+            # lot 538: the native hook of cnativeapi asks a compiler
+            # of C at the first walk of the suite, the GitHub runner
+            # never answers clang out of the box and the fallback of
+            # the band died at the run 50840721581, the house of WSL
+            # walks its own toolchain and never pays the install
+            sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache clang
           fi
         timeout-minutes: 3
       # lot 533: the three compiles of the step below ride the
@@ -333,7 +340,9 @@ jobs:
   # sum of the two.
   native-linux:
     needs: runners
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # lot 538: the variable CI_LINUX answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_LINUX != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # lot 536: the PC of the house answers this half behind the
     # heartbeat probe, the GitHub runners walk the fallback
     runs-on: ${{ fromJson(needs.runners.outputs.native_linux) }}
@@ -722,7 +731,9 @@ jobs:
   # road for the crypt core and the lot 421 for the OCR core.
   native-asan:
     needs: runners
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # lot 538: the variable CI_LINUX answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_LINUX != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # lot 536: the PC of the house answers this half behind the
     # heartbeat probe, the GitHub runners walk the fallback
     runs-on: ${{ fromJson(needs.runners.outputs.native_linux) }}
@@ -1033,7 +1044,9 @@ jobs:
   # the sum.
   native-mingw:
     needs: runners
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # lot 538: the variable CI_LINUX answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_LINUX != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # lot 536: the PC of the house answers this half behind the
     # heartbeat probe, the GitHub runners walk the fallback
     runs-on: ${{ fromJson(needs.runners.outputs.native_linux) }}
@@ -1560,7 +1573,9 @@ jobs:
   # harnesses finally share one warning set.
   native-msvc:
     needs: runners
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # lot 538: the variable CI_WINDOWS answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_WINDOWS != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # lot 536: the PC of the house answers this half behind the
     # heartbeat probe, the GitHub runners walk the fallback
     runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
@@ -1972,6 +1987,7 @@ jobs:
     outputs:
       macos: ${{ steps.filter.outputs.macos }}
       macostest: ${{ steps.filter.outputs.macostest }}
+      windows: ${{ steps.filter.outputs.windows }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
@@ -1992,6 +2008,16 @@ jobs:
             macostest:
               - 'lib/**'
               - 'test/**'
+              - 'assets/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - '.github/workflows/ci.yml'
+            # lot 538: the build of the Windows app answers its own
+            # filter, the suite never wakes the build and the
+            # build never wakes the suite
+            windows:
+              - 'windows/**'
+              - 'lib/**'
               - 'assets/**'
               - 'pubspec.yaml'
               - 'pubspec.lock'
@@ -2055,7 +2081,16 @@ jobs:
           else
             echo "::warning::the PC walks stale ( ${win} minutes ), the Linux and Windows bands answer the GitHub runners"
           fi
-          if [ "$mac" -lt 15 ]; then
+          # lot 538: the hand of the operator walks above the probe,
+          # the variable CI_ROUTE of the repository ( pc, mac or
+          # github ) forces the bands to a chosen fleet, the absent
+          # variable answers the walk of the heartbeats alone. A
+          # forced route to a sleeping machine queues honestly: the
+          # hand says the machine answers, the queue waits for it
+          route="${{ vars.CI_ROUTE }}"
+          if [ "$route" = github ]; then
+            echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
+          elif [ "$route" = pc ] || [ "$route" = mac ] || [ "$mac" -lt 15 ]; then
             echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
           else
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
@@ -2065,13 +2100,13 @@ jobs:
           # of the repository walks to true when they answer, a
           # fresh branch without a Linux runner would queue the
           # shards forever
-          if [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; then
+          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
             echo 'linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
-          elif [ "$mac" -lt 15 ]; then
+          elif [ "$route" = mac ] || { [ -z "$route" ] && [ "$mac" -lt 15 ]; }; then
             echo 'linux=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
@@ -2099,10 +2134,17 @@ jobs:
             echo "- the Linux band walks ${linux_band}"
             echo "- the native halves walk ${native_band} and ${windows_band}"
           } >> "$GITHUB_STEP_SUMMARY"
+          # lot 538: the hand of the operator answers the summary
+          # too, the forced walk never stays silent
+          if [ -n "$route" ]; then
+            echo "The hand of the operator walks the bands to ${route}." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   macos-build:
     needs: [changes, runners]
-    if: needs.changes.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # lot 538: the variable CI_MACOS answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_MACOS != 'false' && needs.changes.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # the arm64 runner builds the debug app in a handful of
     # minutes, the job cancels itself at thirty instead of
@@ -2226,7 +2268,9 @@ jobs:
   # its fifteen-minute guard
   macos-test:
     needs: [changes, runners]
-    if: needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # lot 538: the variable CI_MACOS answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_MACOS != 'false' && needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # lot 534: the plumbing steps die at three minutes, the
     # tests answer their seven, the whole job cancels itself at
@@ -2403,3 +2447,80 @@ jobs:
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-macos-test
         timeout-minutes: 3
+
+
+  # lot 538: the Windows app answers the CI at last: the suite
+  # walks under Linux and macOS, the native halves compile the
+  # kernels, nobody ever built the whole app of windows/. The
+  # debug build proves the Dart tree, the plugins and the CMake
+  # of the lot 529 on a real Windows kernel, the same walk the
+  # macOS band answers for its half. The action of Flutter reads
+  # its manifest with jq: the GitHub runners answer it
+  # preinstalled, the house of Windows answers jq on the PATH
+  # of its service or the job dies at the guard ( the same
+  # floor the band of WSL answered in the lot 537 ), the first
+  # run of the house downloads the SDK of Flutter in the cache
+  # of the runner, the walk answers once
+  windows-build:
+    needs: [changes, runners]
+    if: vars.CI_WINDOWS != 'false' && needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # lot 536: the PC of the house answers this band behind the
+    # heartbeat probe, the GitHub runners walk the fallback
+    runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
+    # the cold GitHub runner answers in a quarter of an hour (
+    # the SDK and the CMake walk the first run ), the job
+    # cancels itself at fortyfive instead of hanging
+    timeout-minutes: 45
+    # lot 538: the tail of a red build rides the ci-log
+    # branch, the token of the run needs the write
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      # the same SDK as the other bands, the cache answers the
+      # pub store of the second run
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - name: Build the Windows app in debug
+        # lot 538: the tee of cmd answers the console and the tail
+        # at once, a red pub get never dies in silence ( the tee of
+        # PowerShell lost the last words of the run 50837884352,
+        # the shell of the native halves never loses a byte ), the
+        # doctor walks first: the toolchain of the machine answers
+        # the tail even when the build dies without a word
+        shell: cmd
+        run: |
+          flutter doctor -v > windows-build.txt 2>&1
+          flutter pub get >> windows-build.txt 2>&1
+          if errorlevel 1 exit /b 1
+          flutter build windows --debug >> windows-build.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type windows-build.txt
+      - name: Publish the failure tail on the ci-log branch
+        # lot 538: the step speaks PowerShell like the ping of
+        # the PC ( the git of the service answers the clone and
+        # the push of the heartbeat ), the tail rides the
+        # branch and the message carries the id of the run
+        if: failure()
+        continue-on-error: true
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-Not (Test-Path windows-build.txt)) { exit 0 }
+          $d = Join-Path $env:RUNNER_TEMP "windows-build-tail"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          New-Item -ItemType Directory -Path $d | Out-Null
+          Get-Content windows-build.txt -Tail 160 |
+            Set-Content (Join-Path $d "ci-tail-windows-build.txt")
+          Set-Location $d
+          git init -q .
+          git config user.email "ci@lestang.invalid"
+          git config user.name "ci"
+          git add ci-tail-windows-build.txt
+          git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
