@@ -56,9 +56,11 @@ void main() {
     expect(hb, contains('ping-windows'));
     expect(hb, contains('runs-on: [self-hosted, Windows]'));
     expect(hb, contains('runner-heartbeat-win'));
-    /* the runner of Windows speaks PowerShell by default, the
-       ping answers bash like the MacBook */
-    expect(hb, contains('shell: bash'));
+    /* the runner of Windows speaks PowerShell by default and
+       the PATH of its service never carries the bash of Git,
+       the ping answers the bash of Git for Windows by its full
+       road */
+    expect(hb, contains(r"C:\Program Files\Git\bin\bash.exe {0}"));
   });
 
   test('the branch of the lot answers on every push', () {

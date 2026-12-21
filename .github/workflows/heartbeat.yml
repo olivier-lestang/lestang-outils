@@ -63,9 +63,12 @@ jobs:
     steps:
       - name: Push the heartbeat commit
         timeout-minutes: 3
-        # the runner of Windows speaks PowerShell by default,
-        # the walk of the ping answers bash like the MacBook
-        shell: bash
+        # lot 536: the runner of Windows speaks PowerShell by
+        # default and the PATH of its service never carries the
+        # bash of Git ( the installer walks only Git\cmd ), the
+        # ping answers the bash of Git for Windows by its full
+        # road
+        shell: 'C:\Program Files\Git\bin\bash.exe {0}'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
