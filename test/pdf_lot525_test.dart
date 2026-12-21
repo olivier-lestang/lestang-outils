@@ -485,7 +485,7 @@ void main() {
     expect(ci, contains(r'export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"'));
     expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
     expect(ci, contains('lot-525-xmp-native-decode-guard'));
-    expect(ci, contains('311-531'));
+    expect(ci, contains('311-532'));
     final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
     expect(win,
         contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"'));

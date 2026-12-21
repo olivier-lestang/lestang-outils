@@ -1,9 +1,9 @@
 /* Lot 531: the source contracts of the fast CI. The pins keep the
    build honest: the native job answers its g++ and sanitizer half
    and its mingw half on two parallel runners instead of one
-   sequential job, the cmake trees of the vendored libaom and
-   libjxl ride the actions cache keyed on the hash of the vendor
-   sources, the duplicate runs of a push and its pull request die
+   sequential job, the vendored compiles ride the compiler cache
+   of the lot 532 keyed on the whole native tree, the duplicate
+   runs of a push and its pull request die
    on the concurrency rail, the SDK of the analyzer rides the
    cache and the macOS build walks the arm64 runner behind its
    path filter.
@@ -28,29 +28,35 @@ void main() {
   });
 
   test('the moved install steps answer their new homes', () {
-    // the inflate fuzz links zlib on the linux half, the cross
-    // compiler of the lot 406 keeps its own runner
+    // the inflate fuzz links zlib on the sanitizer half since
+    // the lot 532 moved it, the cross compiler of the lot 406
+    // keeps its own runner
     expect(ci, contains('Install the zlib of the inflate fuzz'));
     expect(ci, contains('Install the Windows cross compiler'));
     expect(ci, contains('Cross-compile the native cores with mingw'));
   });
 
-  test('the vendored cmake trees ride the actions cache', () {
+  test('the vendored compiles ride the compiler cache', () {
+    // the lot 532 moves the raw tree caches to ccache: a hit
+    // replays the exact preprocessed bytes, a miss compiles and
+    // stores, the key walks the whole native tree and the three
+    // native jobs never share a store
     expect(ci, contains('actions/cache@v4'));
     expect(
         ci,
         contains(
-            r"key: native-vendors-linux-${{ hashFiles('native/image_convert/vendor/**') }}"));
+            r"key: native-ccache-linux-${{ hashFiles('native/**') }}"));
     expect(
         ci,
         contains(
-            r"key: native-vendors-mingw-${{ hashFiles('native/image_convert/vendor/**') }}"));
-    expect(ci, contains('restore-keys: native-vendors-linux-'));
-    expect(ci, contains('restore-keys: native-vendors-mingw-'));
-    // the linux half caches its sanitizer trees too, the mingw
-    // half never restores a tree of the native toolchain
-    expect(ci, contains('aom_san_build\n            jxl_san_build'));
-    expect(ci, contains('aom_win_build\n            jxl_win_build'));
+            r"key: native-ccache-asan-${{ hashFiles('native/**') }}"));
+    expect(
+        ci,
+        contains(
+            r"key: native-ccache-mingw-${{ hashFiles('native/**') }}"));
+    expect(ci, contains('restore-keys: native-ccache-linux-'));
+    expect(ci, contains('restore-keys: native-ccache-asan-'));
+    expect(ci, contains('restore-keys: native-ccache-mingw-'));
   });
 
   test('the duplicate runs die on the concurrency rail', () {
@@ -79,7 +85,8 @@ void main() {
 
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-531-ci-parallel-native'));
-    // the ceiling of the living comment, the pin walks with it
-    expect(ci, contains('311-531'));
+    // the ceiling of the living comment, the pin walks with it,
+    // the lot 532 moves it the same way
+    expect(ci, contains('311-532'));
   });
 }
