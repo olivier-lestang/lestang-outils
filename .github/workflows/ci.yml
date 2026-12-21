@@ -2466,6 +2466,10 @@ jobs:
     # the SDK and the CMake walk the first run ), the job
     # cancels itself at fortyfive instead of hanging
     timeout-minutes: 45
+    # lot 538: the tail of a red build rides the ci-log
+    # branch, the token of the run needs the write
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       # the same SDK as the other bands, the cache answers the
@@ -2475,7 +2479,37 @@ jobs:
           channel: stable
           flutter-version: 3.50.1
           cache: true
-      - name: Build the Windows app in debug
+            - name: Build the Windows app in debug
+        # lot 538: the tee answers the console and the tail at
+        # once, a red pub get never dies in silence
+        shell: powershell
         run: |
-          flutter pub get
-          flutter build windows --debug
+          flutter pub get 2>&1 | Tee-Object -FilePath windows-build.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter build windows --debug 2>&1 | Tee-Object -FilePath windows-build.txt -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish the failure tail on the ci-log branch
+        # lot 538: the step speaks PowerShell like the ping of
+        # the PC ( the git of the service answers the clone and
+        # the push of the heartbeat ), the tail rides the
+        # branch and the message carries the id of the run
+        if: failure()
+        continue-on-error: true
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-Not (Test-Path windows-build.txt)) { exit 0 }
+          $d = Join-Path $env:RUNNER_TEMP "windows-build-tail"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          New-Item -ItemType Directory -Path $d | Out-Null
+          Get-Content windows-build.txt -Tail 80 |
+            Set-Content (Join-Path $d "ci-tail-windows-build.txt")
+          Set-Location $d
+          git init -q .
+          git config user.email "ci@lestang.invalid"
+          git config user.name "ci"
+          git add ci-tail-windows-build.txt
+          git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+

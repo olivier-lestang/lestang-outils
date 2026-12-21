@@ -30,6 +30,9 @@ void main() {
        run */
     expect(ci, contains('flutter-version: 3.50.1'));
     expect(ci, contains('    timeout-minutes: 45'));
+    /* the tail of a red build rides the ci-log branch, the
+       same honesty as the native halves */
+    expect(ci, contains('ci-log-windows-build'));
   });
 
   test('the bands answer the variables of the repository', () {
@@ -47,9 +50,9 @@ void main() {
 
   test('the hand of the operator walks above the probe', () {
     expect(ci, contains(r'route="${{ vars.CI_ROUTE }}"'));
-    expect(ci, contains('[ "$route" = pc ]'));
-    expect(ci, contains('[ "$route" = mac ]'));
-    expect(ci, contains('[ "$route" = github ]'));
+    expect(ci, contains(r'[ "$route" = pc ]'));
+    expect(ci, contains(r'[ "$route" = mac ]'));
+    expect(ci, contains(r'[ "$route" = github ]'));
     /* the forced walk never stays silent, the summary answers
        the hand too */
     expect(ci, contains(r'The hand of the operator walks the bands to ${route}.'));
