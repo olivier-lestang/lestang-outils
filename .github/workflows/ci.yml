@@ -2479,7 +2479,7 @@ jobs:
           channel: stable
           flutter-version: 3.50.1
           cache: true
-            - name: Build the Windows app in debug
+      - name: Build the Windows app in debug
         # lot 538: the tee answers the console and the tail at
         # once, a red pub get never dies in silence
         shell: powershell
