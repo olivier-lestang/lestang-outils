@@ -98,6 +98,17 @@ void main() {
 
   test('the warm cache keeps a bounded number of tiles', () async {
     final store = TileStore.instance;
+    /* lot 532: the suite walks in two shards and the split of a
+       shard cut this file between the store test above and this
+       one: the shard of this test never ran the ensure of the
+       store, the first request then awaited the real ( missing )
+       tiles.db and the build of the index 0 answered after the
+       six hundred nine others, its value 610 stayed in the cache
+       instead of the eviction. The ensure here settles the
+       database before the requests, every build answers in the
+       order of its request whatever the shard that runs this
+       test. */
+    await store.ensure();
     var built = 0;
     for (var i = 0; i < 610; i++) {
       store.request('gk', 1, i, 0, () => built += 1);
@@ -111,6 +122,10 @@ void main() {
 
   test('the tiles of a view die with the view ( lot 165 )', () async {
     final store = TileStore.instance;
+    /* lot 532: the same guard as the warm cache test above, the
+       split of a shard moves with the lots and this test never
+       rides the shard of a neighbour */
+    await store.ensure();
     store.request('vue-1', 2, 1, 1, () => 'tile-1');
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(store.cached('vue-1', 2, 1, 1), 'tile-1');
@@ -129,6 +144,10 @@ void main() {
 
   test('the vertex budget bounds the warm cache ( lot 165 )', () async {
     final store = TileStore.instance;
+    /* lot 532: the same guard as the warm cache test above, a
+       first request on a store never ensured awaits the real
+       tiles.db instead of building in order */
+    await store.ensure();
     /* tiles of 400k vertices each: three exceed the budget of 1.2M,
        a plain count of entries would keep them all */
     for (var i = 0; i < 6; i++) {
