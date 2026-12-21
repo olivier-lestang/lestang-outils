@@ -135,7 +135,8 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -147,7 +148,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -157,7 +158,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -167,7 +168,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 0 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -339,7 +349,8 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -351,7 +362,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -361,7 +372,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -371,7 +382,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 1 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -541,7 +561,8 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -553,7 +574,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -563,7 +584,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -573,7 +594,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 2 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -743,7 +773,8 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -755,7 +786,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -765,7 +796,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -775,7 +806,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 3 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -945,7 +985,8 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -957,7 +998,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -967,7 +1008,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -977,7 +1018,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 4 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -1147,7 +1197,8 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -1159,7 +1210,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -1169,7 +1220,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -1179,7 +1230,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 5 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -1349,7 +1409,8 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -1361,7 +1422,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -1371,7 +1432,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -1381,7 +1442,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 6 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -1551,7 +1621,8 @@ jobs:
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -1563,7 +1634,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -1573,7 +1644,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -1583,7 +1654,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 7 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -3498,7 +3578,8 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
-      - run: |
+      - name: Compile the dylibs of the shards
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
@@ -3509,7 +3590,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
@@ -3517,7 +3598,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
@@ -3525,7 +3606,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 0 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -3659,7 +3749,8 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
-      - run: |
+      - name: Compile the dylibs of the shards
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
@@ -3670,7 +3761,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
@@ -3678,7 +3769,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
@@ -3686,7 +3777,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 1 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -3821,7 +3921,8 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
-      - run: |
+      - name: Compile the dylibs of the shards
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
@@ -3832,7 +3933,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
@@ -3840,7 +3941,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
@@ -3848,7 +3949,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 2 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -3982,7 +4092,8 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
-      - run: |
+      - name: Compile the dylibs of the shards
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
@@ -3993,7 +4104,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
@@ -4001,7 +4112,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
@@ -4009,7 +4120,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 3 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -4143,7 +4263,8 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
-      - run: |
+      - name: Compile the dylibs of the shards
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
@@ -4154,7 +4275,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
@@ -4162,7 +4283,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
@@ -4170,7 +4291,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 4 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -4304,7 +4434,8 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
-      - run: |
+      - name: Compile the dylibs of the shards
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
@@ -4315,7 +4446,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
@@ -4323,7 +4454,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
@@ -4331,7 +4462,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 5 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -4465,7 +4605,8 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
-      - run: |
+      - name: Compile the dylibs of the shards
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
@@ -4476,7 +4617,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
@@ -4484,7 +4625,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
@@ -4492,7 +4633,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 6 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
@@ -4626,7 +4776,8 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
-      - run: |
+      - name: Compile the dylibs of the shards
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
@@ -4637,7 +4788,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
@@ -4645,7 +4796,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
           clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
@@ -4653,7 +4804,16 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone,
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
           flutter test -r expanded --total-shards 8 --shard-index 7 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public

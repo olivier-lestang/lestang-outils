@@ -55,4 +55,16 @@ void main() {
     /* the ceiling of the living comment, the pin walks with it */
     expect(ci, contains('311-534'));
   });
+
+  test('the compiles and the tests answer separate steps', () {
+    /* the first run of the band redened under the cap: the step
+       that compiled the cores and ran the tests walked over three
+       minutes cold. The lot splits it: the compiles answer their
+       own step, the tests walk under their cap alone, and the
+       paths of the libraries ride GITHUB_ENV between the two */
+    expect(ci, contains('Compile the shared libraries of the shards'));
+    expect(ci, contains('Compile the dylibs of the shards'));
+    expect(ci, contains('Run the shard of the suite'));
+    expect(ci, isNot(contains('export PDFC_LIB=')));
+  });
 }

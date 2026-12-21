@@ -482,7 +482,9 @@ void main() {
     expect(stamper,
         contains("import 'package:lestang_outils/pdf_format/pdf_xmp.dart'"));
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
-    expect(ci, contains(r'export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"'));
+    /* the lot 534 moved the path to GITHUB_ENV, the compiles and
+       the tests answer separate steps */
+    expect(ci, contains(r'"PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"'));
     expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
     expect(ci, contains('lot-525-xmp-native-decode-guard'));
     expect(ci, contains('311-534'));

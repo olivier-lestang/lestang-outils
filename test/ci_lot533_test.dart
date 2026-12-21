@@ -27,9 +27,11 @@ void main() {
     /* the three dylibs compile with clang++, the FFI tests read
        the paths of the same variables as the Linux shards */
     expect(ci, contains('clang++ -std=c++17 -O1 -fPIC -dynamiclib'));
-    expect(ci, contains(r'export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"'));
-    expect(ci, contains(r'export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"'));
-    expect(ci, contains(r'export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"'));
+    /* the lot 534 moved the paths to GITHUB_ENV, the compiles
+       and the tests answer separate steps */
+    expect(ci, contains(r'"PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"'));
+    expect(ci, contains(r'"PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"'));
+    expect(ci, contains(r'"PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"'));
     /* a red shard answers its own branch */
     expect(ci, contains('ci-log-macos-test'));
   });
