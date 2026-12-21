@@ -1,6 +1,9 @@
-/* Lot 534: the source contracts of the eight shards and the
-   three-minute steps. The pins keep the build honest: the two
-   bands walk eight shards each, the plumbing steps of a test
+/* Lot 534: the source contracts of the shards and the
+   three-minute steps. The pins keep the build honest: the
+   Linux band walks eight shards, the macOS band walks five
+   ( the fleet of GitHub hands five macOS runners at most and
+   the queue of the band answers one wave ), the plumbing
+   steps of a test
    job die at three minutes instead of hanging the runner, and
    the heavy work keeps its guard of five: the tests of a shard
    answer their five like the SDK ( a cold download on a version
@@ -31,9 +34,14 @@ void main() {
     expect(ci, contains('flutter analyze --no-fatal-infos'));
   });
 
-  test('the macOS band walks eight shards too', () {
+  /* lot 534: the fleet of GitHub hands five macOS runners at
+     most, eight shards walked two waves behind the queue, the
+     five shards answer one wave under the same caps */
+  test('the macOS band walks five shards', () {
     expect(ci, contains('  macos-test-0:'));
-    expect(ci, contains('  macos-test-7:'));
+    expect(ci, contains('  macos-test-4:'));
+    expect(ci, isNot(contains('  macos-test-5:')));
+    expect(ci, contains('--total-shards 5 --shard-index 4'));
     expect(ci, contains('ci-log-macos-test'));
   });
 
