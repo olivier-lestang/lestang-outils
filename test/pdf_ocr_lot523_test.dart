@@ -200,8 +200,8 @@ void main() {
     expect(ci, contains('lot-523-realign-sharp-lean'));
     /* the lot 526 moved the comment of the branch list to its own
        ceiling, the pin walks with the living comment, the lot 531
-       moved it the same way */
-    expect(ci, contains('311-531'));
+       moved it the same way, the lot 532 moves it again */
+    expect(ci, contains('311-532'));
   });
 
   testWidgets('the options dialog answers the chosen quality',

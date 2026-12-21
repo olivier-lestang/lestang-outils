@@ -11,7 +11,7 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291, 311-531
+    # the working branches of the lots 287-291, 311-532
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -27,7 +27,7 @@ on:
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
         lot-526-case-blind-test,
-        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native]
+        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards]
   pull_request:
     branches: [main]
 
@@ -43,7 +43,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  analyze-and-test:
+  # lot 532: the Dart suite walks two shards on two runners, the
+  # suite grew past fifteen hundred tests and its run rode a
+  # single job: each shard answers its half in parallel. The
+  # analyzer walks the shard 0 only, the shard 1 answers its
+  # half of the suite with the minute the analyzer saves, a red
+  # analyzer never hides the tests of the other shard.
+  analyze-and-test-0:
     runs-on: ubuntu-latest
     # lot 528: the healthy run answers in six minutes, the job
     # cancels itself at twenty instead of hanging on the runner.
@@ -140,7 +146,7 @@ jobs:
             exit 1
           }
           export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
-          flutter test -r expanded > test.txt 2>&1 && rc=0 || rc=$?
+          flutter test -r expanded --total-shards 2 --shard-index 0 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
@@ -192,7 +198,7 @@ jobs:
             exit 0
           fi
           {
-            echo '### analyze-and-test: la fin des sorties'
+            echo '### analyze-and-test-0: la fin des sorties'
             for f in analyze.txt test.txt; do
               if [ -f "$f" ]; then
                 echo "```  $f"
@@ -234,7 +240,183 @@ jobs:
           git config user.email ci@lestang.invalid
           git config user.name ci
           git add ci-tail.txt
-          git commit -q -m "analyze tail of run $GITHUB_RUN_ID"
+          git commit -q -m "analyze tail of run $GITHUB_RUN_ID shard 0"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-analyze
+
+
+  # lot 532: the second shard of the suite, the twin of the job
+  # above without the analyzer: --total-shards 2 walks the whole
+  # suite exactly once across the two shards, no test answers
+  # twice and none stays behind.
+  analyze-and-test-1:
+    runs-on: ubuntu-latest
+    # lot 528: the healthy run answers in six minutes, the job
+    # cancels itself at twenty instead of hanging on the runner.
+    timeout-minutes: 20
+    # lot 405: same channel as the native job below, the analyzer and the
+    # tests answer their failure in a comment of the pull request
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # housekeeping of the lot 224 push: checkout v5 walks
+      # node 24, the runner deprecates the node 20 of v4
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          # lot 531: the SDK archive and the pub cache ride the
+          # actions cache of the runner, the download of the
+          # tarball answers once instead of once a run
+          cache: true
+      # the native assets of the desktop ( window_manager ) ask the
+      # GTK, X11 and Xi development packages of the runner
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+      # lot 402: the onnxruntime download of the lot 338 walked the
+      # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
+      # the native OCR core and its smoke answer the audit now, the
+      # runner keeps its minutes
+      - run: flutter pub get
+      # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
+      # a stale map_traits.g.dart fails the run before the analyzer
+      - run: python3 tools/maps/gen_traits.py --check
+      # lot 294: the station icons are committed as vector svg assets,
+      # a stale or malformed svg set fails the run before the analyzer
+      - run: python3 tools/maps/extract_station_icons.py --check
+      # the github reporter turns every failed test into an annotation of
+      # the run: the file, the line and the expected/actual sit in the
+      # checks page, nobody downloads the logs ( same rule as Analyze )
+      - run: |
+          # lot 410: the core as a SHARED library, so the Dart typedefs of
+          # crypt_primitives_native.dart meet the real symbols on the runner
+          # ( the app links the core into its executable, where no test can
+          # reach it ). Every test that used to bail out on the runner (
+          # nativeObjectKey() == null ) now runs natively.
+          g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            -o "$RUNNER_TEMP/libpdfc.so" || {
+            echo "::error::le noyau natif refuse de se construire en librairie partagee"
+            exit 1
+          }
+          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          # lot 524: the save policy core as a shared library too, the
+          # contract test of the Dart twin meets pdfp_save_policy and
+          # pdfp_save_reason on the runner, like PDFC_LIB above
+          g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_policy/pdf_policy.cpp \
+            -o "$RUNNER_TEMP/libpdfp.so" || {
+            echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
+            exit 1
+          }
+          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          # lot 525: the XMP core as a shared library too, the
+          # contract test of the Dart twin meets pdfx_update_metadata
+          # on the runner, the same walk as PDFP_LIB above
+          g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_xmp/pdf_xmp.cpp \
+            -o "$RUNNER_TEMP/libpdfx.so" || {
+            echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
+            exit 1
+          }
+          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
+          flutter test -r expanded --total-shards 2 --shard-index 1 > test.txt 2>&1 && rc=0 || rc=$?
+          tail -40 test.txt
+          # the failing test and its expected/actual become public
+          # annotations of the run ( 10 max ), no log download
+          grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          exit $rc
+      # lot 340: one step answers ten annotations at most, the
+      # lines 11 to 20 of the failures of the tests land here,
+      # the tail of the diagnosis never stays behind the cap
+      - name: Annotate the tail of the test failures
+        if: always()
+        run: |
+          grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+      # lot 349: the widget failures throw exceptions without any
+      # Expected/Actual pair, the first lines after every [E] ride
+      # the annotations the same public way
+      - name: Annotate the exception of the first failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+      - name: Annotate the exception of the second failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+      # lot 401: the probes of the layer test answer their own
+      # annotation, the reason of the expect never stays behind the
+      # window of the exception
+      - name: Annotate the probes of the layer test
+        if: always()
+        run: |
+          grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+      # lot 405: the annotation of a step stops at ten lines, and the
+      # reason of a red suite is often below. A red run comments its own
+      # pull request with the tail of the analyzer and the tests
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### analyze-and-test-1: la fin des sorties'
+            for f in test.txt; do
+              if [ -f "$f" ]; then
+                echo "```  $f"
+                tail -60 "$f"
+                echo '```'
+              fi
+            done
+          } > ci-tail.md
+          gh pr comment "$pr" --body-file ci-tail.md || true
+      # lot 407: the comment above answers nothing when the token or the
+      # CLI says no, and nobody reads the log of a run from a phone. The
+      # tail also rides a branch of its own: the diagnosis is a file read
+      # from the API, no log, no comment, no scope to guess
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== test.txt ( les suites en echec )"
+            # lot 430: the exception of a widget test prints ABOVE its
+            # [E] line, one line of context lost it ( the run 49821344469
+            # read "Test failed. See exception logs above" and the
+            # exception sat outside the window ). Thirty lines above, the
+            # stack stays below.
+            grep -n -B30 -A24 '\[E\]' test.txt 2>/dev/null | head -320 || true
+            echo "===== test.txt ( les lignes Expected / Actual )"
+            grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
+            echo "===== test.txt ( tail )"
+            tail -25 test.txt 2>/dev/null || true
+          } > ci-tail.txt || true
+          d=$(mktemp -d)
+          cp ci-tail.txt "$d/ci-tail.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail.txt
+          git commit -q -m "analyze tail of run $GITHUB_RUN_ID shard 1"
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-analyze
@@ -252,9 +434,11 @@ jobs:
   # sum of the two.
   native-linux:
     runs-on: ubuntu-latest
-    # lot 531: the healthy run answers in about nine minutes ( the
-    # libjxl and the sanitizer builds eat most of it ), the job
-    # cancels itself at thirty instead of hanging on the runner.
+    # lot 531: the healthy run answers in about nine minutes, the
+    # job cancels itself at thirty instead of hanging on the
+    # runner. lot 532: the sanitizer suite of the lots 410 and
+    # 421 walks its own runner below, the g++ half keeps the
+    # smokes and the profiles.
     timeout-minutes: 30
     # lot 405: the tail of a red run lands in a comment of the pull
     # request ( see the last step ): the token of the run needs the
@@ -264,34 +448,48 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    # lot 532: the store of the compiles never crosses the size
+    # guard, the compression halves the bytes of the road
+    env:
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPRESS: '1'
     steps:
       - uses: actions/checkout@v5
-      # lot 531: the cmake trees of the vendored libaom and libjxl
-      # ride the actions cache, keyed on the hash of the vendor
-      # sources: the vendors move only on a vendoring lot, an
-      # unchanged vendor answers an up-to-date tree and the build
-      # steps finish in seconds, the smokes keep linking and
-      # running on every run.
-      - name: Restore the vendored cmake trees
-        uses: actions/cache@v4
-        with:
-          path: |
-            aom_build
-            jxl_build
-            aom_san_build
-            jxl_san_build
-          key: native-vendors-linux-${{ hashFiles('native/image_convert/vendor/**') }}
-          restore-keys: native-vendors-linux-
-      # lot 531: the inflate fuzz of the core links zlib, the
-      # mingw compilers moved to the native-mingw job below
-      - name: Install the zlib of the inflate fuzz
+      # lot 532: the compiles of the job ride ccache instead of
+      # the raw tree caches of the lot 531: a restored tree
+      # answered seconds of build, a STALE tree could skip a
+      # rebuild the flags changed under, ccache replays only the
+      # exact preprocessed bytes it stored. The key walks the
+      # WHOLE native tree ( the vendor sources and the cores ),
+      # an unchanged file answers its stored object whatever the
+      # tree around it did, a changed file recompiles alone.
+      - name: Install the compiler cache
         run: |
           sudo apt-get update
-          sudo apt-get install -y zlib1g-dev
+          sudo apt-get install -y ccache
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: native-ccache-linux-${{ hashFiles('native/**') }}
+          restore-keys: native-ccache-linux-
       - name: Compile and run the native crypt core
         run: |
           # the run of the shell stops on a false command, the pattern
           # [cmd] && rc=0 || rc=$? captures the code instead
+          # lot 532: the compiler cache rides a symlink farm ahead of
+          # the PATH: every plain gcc and g++ call of the steps below
+          # answers ccache without a prefix on each line ( ccache
+          # reads the name of the link, finds the real compiler
+          # behind it and replays or stores the exact preprocessed
+          # bytes ), the cmake of the vendors answers the launcher
+          # flags instead, cmake calls the compilers by their
+          # absolute path
+          mkdir -p "$HOME/ccache-bin"
+          for c in gcc g++; do
+            ln -sf "$(command -v ccache)" "$HOME/ccache-bin/$c"
+          done
+          export PATH="$HOME/ccache-bin:$PATH"
           # lot 432: the probes of the lot 431 only exist under
           # PDFC_TEST_HOOKS, and this job never defined it: the two
           # probes were compiled by no machine before this line.
@@ -357,6 +555,7 @@ jobs:
           # defines of its codec table.
           if [ "$rc" -eq 0 ]; then
             cmake -S native/image_convert/vendor/libaom -B aom_build \
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
               -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
               -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 \
               -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF \
@@ -394,6 +593,7 @@ jobs:
           # 16 GB of the runner, --parallel alone earned the exit 143.
           if [ "$rc" -eq 0 ]; then
             cmake -S native/image_convert/vendor/libjxl -B jxl_build \
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
               -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
               -DBUILD_TESTING=OFF \
               -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
@@ -480,42 +680,6 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             timeout 180 ./win_cmd_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
-          # lot 410: the same core under ASAN and UBSAN. The buffer walks
-          # of the decryption and the object table read offsets a parser
-          # derives from the file: a red sanitizer is a real overflow, not
-          # a warning. Leaks answer too ( the smoke frees every answer ).
-          if [ "$rc" -eq 0 ]; then
-            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
-              -fno-omit-frame-pointer -Wall -Wextra -DPDFC_TEST_HOOKS \
-              native/pdf_crypt/pdf_crypt_native.cpp \
-              native/pdf_crypt/pdf_crypt_smoke.cpp \
-              -o pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          if [ "$rc" -eq 0 ]; then
-            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              timeout 180 ./pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          # lot 432: the inflate of the core against zlib itself. The
-          # reader decodes every /FlateDecode stream of a document it
-          # did not write, and the smoke only read valid streams
-          # written by hand. The fuzz deflates the same payloads with
-          # every level and every strategy of zlib, in both formats,
-          # and checks the exact bytes; it then cuts a valid stream at
-          # every step and checks that a cut stream is REFUSED or
-          # answers a PREFIX of the clear, never a clear of the wrong
-          # length and never past the cap the caller gave. Under ASAN
-          # and UBSAN, like the smoke above.
-          if [ "$rc" -eq 0 ]; then
-            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
-              -fno-omit-frame-pointer -Wall -Wextra -DPDFC_TEST_HOOKS \
-              native/pdf_crypt/pdf_crypt_native.cpp \
-              native/pdf_crypt/pdfc_inflate_fuzz.cpp \
-              -lz -o pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          if [ "$rc" -eq 0 ]; then
-            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              timeout 180 ./pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
           # lot 447: the profile of the core, a harness that measures
           # every primitive through the public exports only ( no new
           # export, the count of the lot 410 test stays 31 ). It prints
@@ -543,140 +707,6 @@ jobs:
           if [ -f profile-tables.txt ]; then
             echo '===== the same profile through the tables ( PDFC_NO_AESNI=1 )' >> native.txt
             cat profile-tables.txt >> native.txt
-          fi
-          # lot 421: the sanitizers walk the OCR core too ( the crypt core
-          # has since the lot 410 ). The crop rects, the box table and the
-          # text offsets are the arithmetic a page of a scan exercises.
-          if [ "$rc" -eq 0 ]; then
-            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
-              -fno-omit-frame-pointer -Wall -Wextra \
-              native/pdf_ocr/pdf_ocr_native.cpp \
-              native/pdf_ocr/pdf_ocr_ex.cpp \
-              native/pdf_ocr/pdf_ocr_smoke.cpp \
-              -o pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          if [ "$rc" -eq 0 ]; then
-            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              timeout 180 ./pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          # lot 502: the resampling and every synthetic edge walk also run
-          # under ASAN and UBSAN, with leak detection on the FFI cache.
-          if [ "$rc" -eq 0 ]; then
-            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
-              -fno-omit-frame-pointer -Wall -Wextra \
-              native/pdf_ocr/pdf_ocr_deskew.cpp \
-              native/pdf_ocr/pdf_ocr_deskew_cache.cpp \
-              native/pdf_ocr/pdf_ocr_deskew_ex.cpp \
-              native/pdf_ocr/pdf_ocr_deskew_smoke.cpp \
-              -o pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          if [ "$rc" -eq 0 ]; then
-            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              timeout 180 ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          # lot 512: the segment walk and the dimension reads of the
-          # image core walk offsets a hostile file derives: the probe
-          # smoke runs under the sanitizers too.
-          # lot 527: the vendored libwebp walks under the sanitizers
-          # too, compiled as C with the same flags as the core.
-          if [ "$rc" -eq 0 ]; then
-            mkdir -p webp_san_obj
-            for f in $(find native/image_convert/vendor/libwebp -name '*.c' | sort); do
-              gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
-                -I native/image_convert/vendor/libwebp -c "$f" \
-                -o "webp_san_obj/$(echo "$f" | tr '/' '_').o" >> native.txt 2>&1 || rc=1
-            done
-          fi
-          # lot 528: the vendored libaom and the files of libavif walk
-          # under the sanitizers too, their own cmake and the direct
-          # gcc carry the same flags.
-          if [ "$rc" -eq 0 ]; then
-            cmake -S native/image_convert/vendor/libaom -B aom_san_build \
-              -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=OFF \
-              -DCMAKE_C_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
-              -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 \
-              -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF \
-              -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native.txt 2>&1 || rc=1
-            cmake --build aom_san_build --parallel >> native.txt 2>&1 || rc=1
-          fi
-          if [ "$rc" -eq 0 ]; then
-            mkdir -p avif_san_obj
-            for f in $(find native/image_convert/vendor/libavif/src -maxdepth 1 -name '*.c' \
-              ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
-              ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
-              gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
-                -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
-                -I native/image_convert/vendor/libavif/include \
-                -I native/image_convert/vendor/libaom \
-                -I native/image_convert/vendor/libyuv/include \
-                -c "$f" -o "avif_san_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
-            done
-          fi
-          # lot 528: the vendored libyuv walks under the sanitizers
-          # too, the same flags as the core.
-          if [ "$rc" -eq 0 ]; then
-            mkdir -p yuv_san_obj
-            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
-              g++ -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
-                -I native/image_convert/vendor/libyuv/include \
-                -c "$f" -o "yuv_san_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
-            done
-          fi
-          # lot 528: the vendored libjxl walks under the sanitizers
-          # too, its own cmake carries the flags of the core.
-          if [ "$rc" -eq 0 ]; then
-            cmake -S native/image_convert/vendor/libjxl -B jxl_san_build \
-              -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=OFF \
-              -DBUILD_TESTING=OFF \
-              -DCMAKE_C_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
-              -DCMAKE_CXX_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
-              -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
-              -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF \
-              -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF \
-              -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF \
-              -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF \
-              -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
-              -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
-              -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
-            # --parallel 2, same memory cap as the native build.
-            cmake --build jxl_san_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
-          fi
-          if [ "$rc" -eq 0 ]; then
-            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
-              -fno-omit-frame-pointer -Wall -Wextra \
-              -I native/image_convert/vendor/libwebp \
-              -I native/image_convert/vendor/libavif/include \
-              -I jxl_san_build/lib/include \
-              native/image_convert/image_convert.cpp \
-              native/image_convert/internal/imgc_detect.cpp \
-              native/image_convert/internal/imgc_jpeg_scan.cpp \
-              native/image_convert/internal/imgc_plan.cpp \
-              native/image_convert/internal/imgc_codec.cpp \
-              native/image_convert/internal/imgc_meta.cpp \
-              native/image_convert/internal/imgc_orient.cpp \
-              native/image_convert/internal/imgc_resample.cpp \
-              native/image_convert/internal/imgc_codec_stb.cpp \
-              native/image_convert/internal/imgc_codec_webp.cpp \
-              native/image_convert/internal/imgc_codec_avif.cpp \
-              native/image_convert/internal/imgc_codec_jxl.cpp \
-              native/image_convert/internal/imgc_stb.cpp \
-              native/image_convert/image_convert_smoke.cpp \
-              webp_san_obj/*.o \
-              avif_san_obj/*.o \
-              yuv_san_obj/*.o \
-              aom_san_build/libaom.a \
-              jxl_san_build/lib/libjxl.a \
-              jxl_san_build/lib/libjxl_cms.a \
-              jxl_san_build/third_party/highway/libhwy.a \
-              jxl_san_build/third_party/brotli/libbrotlienc.a \
-              jxl_san_build/third_party/brotli/libbrotlidec.a \
-              jxl_san_build/third_party/brotli/libbrotlicommon.a \
-              -lpthread \
-              -o imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          if [ "$rc" -eq 0 ]; then
-            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              timeout 180 ./imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           tail -40 native.txt
           # the compilation error and the failed check become public
@@ -775,6 +805,310 @@ jobs:
             HEAD:refs/heads/ci-log-native
 
 
+  # lot 532: the sanitizer suite of the old native job walks its
+  # own runner: the ASAN and UBSAN vendor builds and the five
+  # sanitizer executions answered half of the wall of the lot
+  # 531 run on ONE runner with the smokes and the profiles, the
+  # suite keeps every execution ( the wall of the CI answers the
+  # longer half, never the sum ), the sanitizers never trim: a
+  # red sanitizer is a real overflow, the lot 410 walked this
+  # road for the crypt core and the lot 421 for the OCR core.
+  native-asan:
+    runs-on: ubuntu-latest
+    # lot 532: a cold run answers in about twenty minutes ( the
+    # sanitizer vendor builds compile once and ride the cache ),
+    # a warm run answers in about ten, the job cancels itself
+    # at thirty instead of hanging on the runner.
+    timeout-minutes: 30
+    # same channel as the halves of the lot 531: a red run
+    # answers its own pull request and the ci-log-native-asan
+    # branch needs the WRITE of the contents
+    permissions:
+      contents: write
+      pull-requests: write
+    # lot 532: the store of the compiles never crosses the size
+    # guard, the compression halves the bytes of the road
+    env:
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPRESS: '1'
+    steps:
+      - uses: actions/checkout@v5
+      # lot 532: the compiles of the suite ride ccache, the key
+      # walks the whole native tree like the halves above
+      - name: Install the compiler cache
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: native-ccache-asan-${{ hashFiles('native/**') }}
+          restore-keys: native-ccache-asan-
+      # lot 531: the inflate fuzz of the core links zlib, the
+      # suite of the lot 532 walks its own runner, the fuzz moved
+      # with it
+      - name: Install the zlib of the inflate fuzz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zlib1g-dev
+      - name: Compile and run the sanitizer suite
+        run: |
+          # the rc pattern of the halves, the run stops on a false
+          # command, the pattern captures the code instead
+          # lot 532: the compiler cache rides a symlink farm ahead of
+          # the PATH: every plain gcc and g++ call of the steps below
+          # answers ccache without a prefix on each line ( ccache
+          # reads the name of the link, finds the real compiler
+          # behind it and replays or stores the exact preprocessed
+          # bytes ), the cmake of the vendors answers the launcher
+          # flags instead, cmake calls the compilers by their
+          # absolute path
+          mkdir -p "$HOME/ccache-bin"
+          for c in gcc g++; do
+            ln -sf "$(command -v ccache)" "$HOME/ccache-bin/$c"
+          done
+          export PATH="$HOME/ccache-bin:$PATH"
+          rc=0
+          # lot 410: the same core under ASAN and UBSAN. The buffer walks
+          # of the decryption and the object table read offsets a parser
+          # derives from the file: a red sanitizer is a real overflow, not
+          # a warning. Leaks answer too ( the smoke frees every answer ).
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra -DPDFC_TEST_HOOKS \
+              native/pdf_crypt/pdf_crypt_native.cpp \
+              native/pdf_crypt/pdf_crypt_smoke.cpp \
+              -o pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 180 ./pdfc_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 432: the inflate of the core against zlib itself. The
+          # reader decodes every /FlateDecode stream of a document it
+          # did not write, and the smoke only read valid streams
+          # written by hand. The fuzz deflates the same payloads with
+          # every level and every strategy of zlib, in both formats,
+          # and checks the exact bytes; it then cuts a valid stream at
+          # every step and checks that a cut stream is REFUSED or
+          # answers a PREFIX of the clear, never a clear of the wrong
+          # length and never past the cap the caller gave. Under ASAN
+          # and UBSAN, like the smoke above.
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra -DPDFC_TEST_HOOKS \
+              native/pdf_crypt/pdf_crypt_native.cpp \
+              native/pdf_crypt/pdfc_inflate_fuzz.cpp \
+              -lz -o pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 180 ./pdfc_fuzz >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 421: the sanitizers walk the OCR core too ( the crypt core
+          # has since the lot 410 ). The crop rects, the box table and the
+          # text offsets are the arithmetic a page of a scan exercises.
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra \
+              native/pdf_ocr/pdf_ocr_native.cpp \
+              native/pdf_ocr/pdf_ocr_ex.cpp \
+              native/pdf_ocr/pdf_ocr_smoke.cpp \
+              -o pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 180 ./pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 502: the resampling and every synthetic edge walk also run
+          # under ASAN and UBSAN, with leak detection on the FFI cache.
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra \
+              native/pdf_ocr/pdf_ocr_deskew.cpp \
+              native/pdf_ocr/pdf_ocr_deskew_cache.cpp \
+              native/pdf_ocr/pdf_ocr_deskew_ex.cpp \
+              native/pdf_ocr/pdf_ocr_deskew_smoke.cpp \
+              -o pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 180 ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 512: the segment walk and the dimension reads of the
+          # image core walk offsets a hostile file derives: the probe
+          # smoke runs under the sanitizers too.
+          # lot 527: the vendored libwebp walks under the sanitizers
+          # too, compiled as C with the same flags as the core.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p webp_san_obj
+            for f in $(find native/image_convert/vendor/libwebp -name '*.c' | sort); do
+              gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+                -I native/image_convert/vendor/libwebp -c "$f" \
+                -o "webp_san_obj/$(echo "$f" | tr '/' '_').o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libaom and the files of libavif walk
+          # under the sanitizers too, their own cmake and the direct
+          # gcc carry the same flags.
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libaom -B aom_san_build \
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+              -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=OFF \
+              -DCMAKE_C_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
+              -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 \
+              -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF \
+              -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native.txt 2>&1 || rc=1
+            cmake --build aom_san_build --parallel >> native.txt 2>&1 || rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p avif_san_obj
+            for f in $(find native/image_convert/vendor/libavif/src -maxdepth 1 -name '*.c' \
+              ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
+              ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
+              gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+                -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 -DAVIF_CODEC_AOM_DECODE=1 \
+                -I native/image_convert/vendor/libavif/include \
+                -I native/image_convert/vendor/libaom \
+                -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "avif_san_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libyuv walks under the sanitizers
+          # too, the same flags as the core.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p yuv_san_obj
+            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
+              g++ -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+                -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "yuv_san_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libjxl walks under the sanitizers
+          # too, its own cmake carries the flags of the core.
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libjxl -B jxl_san_build \
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+              -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_TESTING=OFF \
+              -DCMAKE_C_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
+              -DCMAKE_CXX_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
+              -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
+              -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF \
+              -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF \
+              -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF \
+              -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF \
+              -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
+              -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
+              -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
+            # --parallel 2, same memory cap as the native build.
+            cmake --build jxl_san_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra \
+              -I native/image_convert/vendor/libwebp \
+              -I native/image_convert/vendor/libavif/include \
+              -I jxl_san_build/lib/include \
+              native/image_convert/image_convert.cpp \
+              native/image_convert/internal/imgc_detect.cpp \
+              native/image_convert/internal/imgc_jpeg_scan.cpp \
+              native/image_convert/internal/imgc_plan.cpp \
+              native/image_convert/internal/imgc_codec.cpp \
+              native/image_convert/internal/imgc_meta.cpp \
+              native/image_convert/internal/imgc_orient.cpp \
+              native/image_convert/internal/imgc_resample.cpp \
+              native/image_convert/internal/imgc_codec_stb.cpp \
+              native/image_convert/internal/imgc_codec_webp.cpp \
+              native/image_convert/internal/imgc_codec_avif.cpp \
+              native/image_convert/internal/imgc_codec_jxl.cpp \
+              native/image_convert/internal/imgc_stb.cpp \
+              native/image_convert/image_convert_smoke.cpp \
+              webp_san_obj/*.o \
+              avif_san_obj/*.o \
+              yuv_san_obj/*.o \
+              aom_san_build/libaom.a \
+              jxl_san_build/lib/libjxl.a \
+              jxl_san_build/lib/libjxl_cms.a \
+              jxl_san_build/third_party/highway/libhwy.a \
+              jxl_san_build/third_party/brotli/libbrotlienc.a \
+              jxl_san_build/third_party/brotli/libbrotlidec.a \
+              jxl_san_build/third_party/brotli/libbrotlicommon.a \
+              -lpthread \
+              -o imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 180 ./imgc_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          tail -40 native.txt
+          # the compilation error and the failed check become public
+          # annotations of the run, nobody downloads the logs ( lot 381:
+          # a workflow command is ::error::text, the space the fixup of the
+          # lot 380 left before the colons made the line plain text )
+          grep -E 'error|NOT OK' native.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
+          grep -E 'warning:' native.txt | head -10 | while IFS= read -r l; do echo "::warning::$l"; done || true
+          {
+            echo "## native sanitizer smoke"
+            echo '```'
+            cat native.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      # lot 405: the reason of a red suite answers its own pull
+      # request too, the diagnosis is one comment away
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### native-asan: la fin de la sortie'
+            echo '```'
+            tail -60 native.txt 2>/dev/null || true
+            echo '```'
+          } > native-tail.md
+          gh pr comment "$pr" --body-file native-tail.md || true
+      # lot 409: the comment above answers nothing when the token or the
+      # CLI says no, and nobody reads the log of a run from a phone. The
+      # tail also rides a branch of its own, like the analyzer: the
+      # diagnosis is a file read from the API, no log to download, no
+      # comment to find
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== native.txt ( le compilateur et le smoke )"
+            tail -80 native.txt 2>/dev/null || true
+            echo "===== les erreurs"
+            grep -n -B2 -A6 'error' native.txt 2>/dev/null | head -120 || true
+          } > ci-tail-native.txt || true
+          d=$(mktemp -d)
+          cp ci-tail-native.txt "$d/ci-tail-native.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail-native.txt
+          git commit -q -m "asan tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-native-asan
+
   # lot 531: the mingw half of the old native job walks its own
   # runner: the -c reads of the two word sizes, the DLLs and the
   # objdump export tables answer in PARALLEL with the g++ half
@@ -792,6 +1126,11 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    # lot 532: the store of the compiles never crosses the size
+    # guard, the compression halves the bytes of the road
+    env:
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPRESS: '1'
     steps:
       - uses: actions/checkout@v5
       # lot 406: the runner of Windows compiles the two cores with MSVC
@@ -806,23 +1145,32 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-mingw-w64-x86-64 \
-            g++-mingw-w64-i686 zlib1g-dev
-      # lot 531: the cmake trees of the mingw vendors ride the
-      # cache too, their own key: a cross build never restores a
-      # tree of the native toolchain and the other way around.
-      - name: Restore the mingw vendored cmake trees
+            g++-mingw-w64-i686 zlib1g-dev ccache
+      # lot 532: the compiles of the cross job ride ccache like
+      # the linux halves above, their own key: a cross compile
+      # never replays an entry of the native toolchain and the
+      # other way around, the install answered the apt step of
+      # the cross compiler above
+      - name: Restore the compiler cache
         uses: actions/cache@v4
         with:
-          path: |
-            aom_win_build
-            jxl_win_build
-          key: native-vendors-mingw-${{ hashFiles('native/image_convert/vendor/**') }}
-          restore-keys: native-vendors-mingw-
+          path: ~/.cache/ccache
+          key: native-ccache-mingw-${{ hashFiles('native/**') }}
+          restore-keys: native-ccache-mingw-
       - name: Cross-compile the native cores with mingw
         run: |
           # lot 531: the job walks the mingw half of the old
           # native job alone, the rc pattern starts at zero here
           rc=0
+          # lot 532: the compiler cache rides the symlink farm here
+          # too, the four cross compilers answer it beside the plain
+          # gcc and g++ of the vendor loops
+          mkdir -p "$HOME/ccache-bin"
+          for c in gcc g++ x86_64-w64-mingw32-gcc x86_64-w64-mingw32-g++ \
+              i686-w64-mingw32-gcc i686-w64-mingw32-g++; do
+            ln -sf "$(command -v ccache)" "$HOME/ccache-bin/$c"
+          done
+          export PATH="$HOME/ccache-bin:$PATH"
           # lot 406: the same two cores, with _WIN32 defined, the Windows
           # headers of mingw and -DNOMINMAX ( the definition the runner
           # hangs on the target ). No link, no run: a syntax error, a type
@@ -1106,6 +1454,7 @@ jobs:
           # ride the direct gcc of the runner.
           if [ "$rc" -eq 0 ]; then
             cmake -S native/image_convert/vendor/libaom -B aom_win_build \
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
               -DCMAKE_SYSTEM_NAME=Windows \
               -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
               -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
@@ -1145,6 +1494,7 @@ jobs:
           # the runner carries no more than the aom encoder did ).
           if [ "$rc" -eq 0 ]; then
             cmake -S native/image_convert/vendor/libjxl -B jxl_win_build \
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
               -DCMAKE_SYSTEM_NAME=Windows \
               -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
               -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
