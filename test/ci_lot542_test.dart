@@ -45,6 +45,20 @@ void main() {
     expect(smoke, contains('hostile identifiers are refused'));
   });
 
+  test('the sandbox fleet does not send Linux tests to macOS', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final start = ci.indexOf('# lot 542: the sandbox-native chantier');
+    final end = ci.indexOf('elif [ "\$route" = pc ] || {', start);
+    expect(start, greaterThanOrEqualTo(0));
+    expect(end, greaterThan(start));
+    final route = ci.substring(start, end);
+    expect(route, contains('github.event.pull_request.head.ref'));
+    expect(route, contains('linux=["ubuntu-latest"]'));
+    expect(route, contains('native_linux=["self-hosted","LinuxVM"]'));
+    expect(route, contains('windows=["windows-latest"]'));
+    expect(route, isNot(contains('linux=["self-hosted","macOS"]')));
+  });
+
   test('the corpus manifest starts without unreviewed hostile fixtures', () {
     final manifest = File('test/corpus/manifest.json').readAsStringSync();
     expect(manifest, contains('"version": 1'));

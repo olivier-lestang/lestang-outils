@@ -2141,7 +2141,23 @@ jobs:
           # forced route to a sleeping machine queues honestly: the
           # hand says the machine answers, the queue waits for it
           route="${{ vars.CI_ROUTE }}"
-          if [ "$route" = github ]; then
+          # lot 542: the sandbox-native chantier has a fixed fleet.
+          # The MacBook hosts macOS and its Linux VM hosts native Linux.
+          # The Dart suite stays on x64 GitHub because the VM is arm64
+          # and has no stable Flutter Linux arm64 SDK. Windows stays on
+          # GitHub even when the operator route variable names the PC.
+          sandbox_route=false
+          if [ "${{ github.ref_name }}" = 'lot-542-macos-native-sandbox' ] || \
+             [ "${{ github.event.pull_request.head.ref }}" = 'lot-542-macos-native-sandbox' ]; then
+            sandbox_route=true
+          fi
+          if [ "$sandbox_route" = true ]; then
+            if [ "$mac" -lt 15 ]; then
+              echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
+            else
+              echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
+            fi
+          elif [ "$route" = github ]; then
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
           elif [ "$route" = pc ] || [ "$route" = mac ] || [ "$mac" -lt 15 ]; then
             echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
@@ -2159,7 +2175,17 @@ jobs:
           # the agents of WSL alone: a band never walks to a machine
           # whose tools never speak it ( the SDK of Flutter never
           # answered linux-arm64 )
-          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
+          if [ "$sandbox_route" = true ]; then
+            echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+            if [ "$vm" -lt 15 ]; then
+              echo 'native_linux=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
+            else
+              echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+            fi
+            echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
+            echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
+            echo 'linux_total=8' >> "$GITHUB_OUTPUT"
+          elif [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
             echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
@@ -2630,4 +2656,3 @@ jobs:
           git add ci-tail-windows-build.txt
           git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
-
