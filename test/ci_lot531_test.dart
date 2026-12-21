@@ -86,8 +86,8 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-531-ci-parallel-native'));
     // the ceiling of the living comment, the pin walks with it,
-    // the lot 532 moved it the same way, the lot 533 moves it
-    // again
-    expect(ci, contains('311-533'));
+    // the lot 533 moved it again, the lot 534 moves it once
+    // more
+    expect(ci, contains('311-534'));
   });
 }

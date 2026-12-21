@@ -1,12 +1,13 @@
 /* Lot 533: the source contracts of the macOS suite. The pins keep
-   the build honest: the Dart suite answers its two shards on the
-   macOS runner beside the build of the lot 531 ( the tests read
+   the build honest: the Dart suite answers its eight shards on the
+   macOS runner ( the lot 534 moved them from two ) beside the
+   build of the lot 531 ( the tests read
    the three dylibs the FFI boundary meets on the third platform ),
    the build keeps its path filter without the tests ( a lot of
    tests never wakes the dearest runner for its build ), the clang
    dialect reads the C++ cores on the Apple machine, and the Linux
-   band walks four shards with the compiler cache of the shared
-   libraries.
+   band walks eight shards ( the lot 534 moved them from four )
+   with the compiler cache of the shared libraries.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -15,12 +16,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
-  test('the Dart suite answers its two macOS shards', () {
+  test('the Dart suite answers its eight macOS shards', () {
     expect(ci, contains('  macos-test-0:'));
     expect(ci, contains('  macos-test-1:'));
     expect(ci, contains('runs-on: macos-latest'));
-    expect(ci, contains('--total-shards 2 --shard-index 0'));
-    expect(ci, contains('--total-shards 2 --shard-index 1'));
+    // the lot 534 moved the two shards of this lot to eight, an
+    // eighth answers under the cap of three minutes
+    expect(ci, contains('--total-shards 8 --shard-index 0'));
+    expect(ci, contains('--total-shards 8 --shard-index 1'));
     /* the three dylibs compile with clang++, the FFI tests read
        the paths of the same variables as the Linux shards */
     expect(ci, contains('clang++ -std=c++17 -O1 -fPIC -dynamiclib'));
@@ -47,10 +50,11 @@ void main() {
     expect(ci, contains('clang++ -std=c++17 -Wall -Wextra -fsyntax-only'));
   });
 
-  test('the Linux band walks four shards', () {
+  test('the Linux band walks eight shards', () {
+    // the lot 534 moved the four shards of this lot to eight
     expect(ci, contains('  analyze-and-test-2:'));
     expect(ci, contains('  analyze-and-test-3:'));
-    expect(ci, contains('--total-shards 4 --shard-index 3'));
+    expect(ci, contains('--total-shards 8 --shard-index 3'));
   });
 
   test('the shared libs of the band ride the compiler cache', () {
@@ -62,7 +66,8 @@ void main() {
 
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-533-ci-macos-tests'));
-    /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-533'));
+    /* the ceiling of the living comment, the pin walks with it,
+       the lot 534 moves it the same way */
+    expect(ci, contains('311-534'));
   });
 }
