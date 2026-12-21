@@ -42,7 +42,9 @@ void main() {
 
   test('the test shards answer the macostest filter, the build does not', () {
     expect(ci, contains(r'macostest: ${{ steps.filter.outputs.macostest }}'));
-    expect(ci, contains("if: needs.changes.outputs.macostest == 'true'"));
+    /* lot 538: the variable CI_MACOS answers false to silence
+       the band, the pin walks with the prefix */
+    expect(ci, contains("if: vars.CI_MACOS != 'false' && needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"));
     /* the build of the lot 531 loses test/: a lot of tests never
        wakes the dearest runner for its build */
     expect(ci,

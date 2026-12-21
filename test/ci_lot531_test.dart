@@ -80,7 +80,9 @@ void main() {
     expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.macos) }}'));
     expect(ci, contains('dorny/paths-filter@v3'));
     expect(ci, contains('needs: [changes, runners]'));
-    expect(ci, contains("if: needs.changes.outputs.macos == 'true'"));
+    /* lot 538: the variable CI_MACOS answers false to silence
+       the band, the pin walks with the prefix */
+    expect(ci, contains("if: vars.CI_MACOS != 'false' && needs.changes.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"));
     expect(ci, contains('cocoapods-macos-'));
     expect(ci, contains('flutter build macos --debug'));
     expect(ci, contains('ci-log-macos'));
