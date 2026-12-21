@@ -45,16 +45,17 @@ concurrency:
 jobs:
   # lot 534: the Dart suite walks eight shards on eight runners,
   # an eighth answers in about a minute and the wall of the tests
-  # stays under five minutes. EVERY step of the test jobs dies at
-  # three minutes instead of hanging the job, the SDK keeps its
-  # guard of five ( a cold download on a version bump never
+  # stays under five minutes. The plumbing steps die at three
+  # minutes instead of hanging the job, the tests answer their
+  # five like the SDK ( a cold download on a version bump never
   # reddens the band ), and the whole job cancels itself at ten.
   # The analyzer walks the shard 0 only, a red analyzer never
   # hides the tests of the other shards.
   analyze-and-test-0:
     runs-on: ubuntu-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue.
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue.
     timeout-minutes: 10
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
@@ -173,7 +174,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -184,7 +186,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -291,8 +293,9 @@ jobs:
   # twice and none stays behind.
   analyze-and-test-1:
     runs-on: ubuntu-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue.
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue.
     timeout-minutes: 10
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
@@ -387,7 +390,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -398,7 +402,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -503,8 +507,9 @@ jobs:
   # twice and none stays behind.
   analyze-and-test-2:
     runs-on: ubuntu-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue.
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue.
     timeout-minutes: 10
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
@@ -599,7 +604,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -610,7 +616,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -715,8 +721,9 @@ jobs:
   # twice and none stays behind.
   analyze-and-test-3:
     runs-on: ubuntu-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue.
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue.
     timeout-minutes: 10
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
@@ -811,7 +818,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -822,7 +830,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -927,8 +935,9 @@ jobs:
   # twice and none stays behind.
   analyze-and-test-4:
     runs-on: ubuntu-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue.
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue.
     timeout-minutes: 10
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
@@ -1023,7 +1032,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -1034,7 +1044,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -1139,8 +1149,9 @@ jobs:
   # twice and none stays behind.
   analyze-and-test-5:
     runs-on: ubuntu-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue.
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue.
     timeout-minutes: 10
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
@@ -1235,7 +1246,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -1246,7 +1258,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -1351,8 +1363,9 @@ jobs:
   # twice and none stays behind.
   analyze-and-test-6:
     runs-on: ubuntu-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue.
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue.
     timeout-minutes: 10
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
@@ -1447,7 +1460,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -1458,7 +1472,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -1563,8 +1577,9 @@ jobs:
   # twice and none stays behind.
   analyze-and-test-7:
     runs-on: ubuntu-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue.
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue.
     timeout-minutes: 10
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
@@ -1659,7 +1674,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -1670,7 +1686,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -3545,9 +3561,9 @@ jobs:
   # lot 534: the suite of Dart answers the third platform in
   # eight shards: an eighth of the suite answers under the cap of
   # three minutes, the wall of the macOS tests stays under five,
-  # and every step of the job dies at three minutes instead of
-  # hanging the runner ( the SDK keeps its guard of five, a cold
-  # download never reddens the band ). The three dylibs the FFI
+  # and the plumbing steps of the job die at three minutes, the
+  # tests answer their five ( the SDK keeps its guard of five, a
+  # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
   # every job of this file. The shards answer the macostest
@@ -3556,8 +3572,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue
     timeout-minutes: 10
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
@@ -3578,13 +3595,28 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
       - name: Compile the dylibs of the shards
         run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
@@ -3592,7 +3624,7 @@ jobs:
           }
           echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
@@ -3600,7 +3632,7 @@ jobs:
           }
           echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
@@ -3611,7 +3643,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -3622,7 +3655,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -3716,9 +3749,9 @@ jobs:
   # lot 534: the suite of Dart answers the third platform in
   # eight shards: an eighth of the suite answers under the cap of
   # three minutes, the wall of the macOS tests stays under five,
-  # and every step of the job dies at three minutes instead of
-  # hanging the runner ( the SDK keeps its guard of five, a cold
-  # download never reddens the band ). The three dylibs the FFI
+  # and the plumbing steps of the job die at three minutes, the
+  # tests answer their five ( the SDK keeps its guard of five, a
+  # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
   # every job of this file. The shards answer the macostest
@@ -3727,8 +3760,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue
     timeout-minutes: 10
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
@@ -3749,13 +3783,28 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
       - name: Compile the dylibs of the shards
         run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
@@ -3763,7 +3812,7 @@ jobs:
           }
           echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
@@ -3771,7 +3820,7 @@ jobs:
           }
           echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
@@ -3782,7 +3831,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -3793,7 +3843,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -3888,9 +3938,9 @@ jobs:
   # lot 534: the suite of Dart answers the third platform in
   # eight shards: an eighth of the suite answers under the cap of
   # three minutes, the wall of the macOS tests stays under five,
-  # and every step of the job dies at three minutes instead of
-  # hanging the runner ( the SDK keeps its guard of five, a cold
-  # download never reddens the band ). The three dylibs the FFI
+  # and the plumbing steps of the job die at three minutes, the
+  # tests answer their five ( the SDK keeps its guard of five, a
+  # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
   # every job of this file. The shards answer the macostest
@@ -3899,8 +3949,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue
     timeout-minutes: 10
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
@@ -3921,13 +3972,28 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
       - name: Compile the dylibs of the shards
         run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
@@ -3935,7 +4001,7 @@ jobs:
           }
           echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
@@ -3943,7 +4009,7 @@ jobs:
           }
           echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
@@ -3954,7 +4020,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -3965,7 +4032,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4059,9 +4126,9 @@ jobs:
   # lot 534: the suite of Dart answers the third platform in
   # eight shards: an eighth of the suite answers under the cap of
   # three minutes, the wall of the macOS tests stays under five,
-  # and every step of the job dies at three minutes instead of
-  # hanging the runner ( the SDK keeps its guard of five, a cold
-  # download never reddens the band ). The three dylibs the FFI
+  # and the plumbing steps of the job die at three minutes, the
+  # tests answer their five ( the SDK keeps its guard of five, a
+  # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
   # every job of this file. The shards answer the macostest
@@ -4070,8 +4137,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue
     timeout-minutes: 10
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
@@ -4092,13 +4160,28 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
       - name: Compile the dylibs of the shards
         run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
@@ -4106,7 +4189,7 @@ jobs:
           }
           echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
@@ -4114,7 +4197,7 @@ jobs:
           }
           echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
@@ -4125,7 +4208,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -4136,7 +4220,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4230,9 +4314,9 @@ jobs:
   # lot 534: the suite of Dart answers the third platform in
   # eight shards: an eighth of the suite answers under the cap of
   # three minutes, the wall of the macOS tests stays under five,
-  # and every step of the job dies at three minutes instead of
-  # hanging the runner ( the SDK keeps its guard of five, a cold
-  # download never reddens the band ). The three dylibs the FFI
+  # and the plumbing steps of the job die at three minutes, the
+  # tests answer their five ( the SDK keeps its guard of five, a
+  # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
   # every job of this file. The shards answer the macostest
@@ -4241,8 +4325,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue
     timeout-minutes: 10
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
@@ -4263,13 +4348,28 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
       - name: Compile the dylibs of the shards
         run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
@@ -4277,7 +4377,7 @@ jobs:
           }
           echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
@@ -4285,7 +4385,7 @@ jobs:
           }
           echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
@@ -4296,7 +4396,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -4307,7 +4408,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4401,9 +4502,9 @@ jobs:
   # lot 534: the suite of Dart answers the third platform in
   # eight shards: an eighth of the suite answers under the cap of
   # three minutes, the wall of the macOS tests stays under five,
-  # and every step of the job dies at three minutes instead of
-  # hanging the runner ( the SDK keeps its guard of five, a cold
-  # download never reddens the band ). The three dylibs the FFI
+  # and the plumbing steps of the job die at three minutes, the
+  # tests answer their five ( the SDK keeps its guard of five, a
+  # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
   # every job of this file. The shards answer the macostest
@@ -4412,8 +4513,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue
     timeout-minutes: 10
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
@@ -4434,13 +4536,28 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
       - name: Compile the dylibs of the shards
         run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
@@ -4448,7 +4565,7 @@ jobs:
           }
           echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
@@ -4456,7 +4573,7 @@ jobs:
           }
           echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
@@ -4467,7 +4584,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -4478,7 +4596,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4572,9 +4690,9 @@ jobs:
   # lot 534: the suite of Dart answers the third platform in
   # eight shards: an eighth of the suite answers under the cap of
   # three minutes, the wall of the macOS tests stays under five,
-  # and every step of the job dies at three minutes instead of
-  # hanging the runner ( the SDK keeps its guard of five, a cold
-  # download never reddens the band ). The three dylibs the FFI
+  # and the plumbing steps of the job die at three minutes, the
+  # tests answer their five ( the SDK keeps its guard of five, a
+  # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
   # every job of this file. The shards answer the macostest
@@ -4583,8 +4701,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue
     timeout-minutes: 10
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
@@ -4605,13 +4724,28 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
       - name: Compile the dylibs of the shards
         run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
@@ -4619,7 +4753,7 @@ jobs:
           }
           echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
@@ -4627,7 +4761,7 @@ jobs:
           }
           echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
@@ -4638,7 +4772,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -4649,7 +4784,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4743,9 +4878,9 @@ jobs:
   # lot 534: the suite of Dart answers the third platform in
   # eight shards: an eighth of the suite answers under the cap of
   # three minutes, the wall of the macOS tests stays under five,
-  # and every step of the job dies at three minutes instead of
-  # hanging the runner ( the SDK keeps its guard of five, a cold
-  # download never reddens the band ). The three dylibs the FFI
+  # and the plumbing steps of the job die at three minutes, the
+  # tests answer their five ( the SDK keeps its guard of five, a
+  # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
   # every job of this file. The shards answer the macostest
@@ -4754,8 +4889,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
-    # lot 534: the steps die at three minutes, the whole job
-    # cancels itself at ten: a sick runner never eats the queue
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their five, the whole job cancels itself at
+    # ten: a sick runner never eats the queue
     timeout-minutes: 10
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
@@ -4776,13 +4912,28 @@ jobs:
         timeout-minutes: 5
       - run: flutter pub get
         timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
       - name: Compile the dylibs of the shards
         run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
@@ -4790,7 +4941,7 @@ jobs:
           }
           echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
@@ -4798,7 +4949,7 @@ jobs:
           }
           echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
@@ -4809,7 +4960,8 @@ jobs:
       # lot 534: the compiles and the tests answer separate steps,
       # the first run of the band redened under the cap: the step
       # that compiled the cores and ran the tests walked over
-      # three minutes cold. Each step walks under its cap alone,
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
       - name: Run the shard of the suite
@@ -4820,7 +4972,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 3
+        timeout-minutes: 5
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
