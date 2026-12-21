@@ -5,10 +5,10 @@
    the queue of the band answers one wave ), the plumbing
    steps of a test
    job die at three minutes instead of hanging the runner, and
-   the heavy work keeps its guard of five: the tests of a shard
-   answer their five like the SDK ( a cold download on a version
-   bump never reddens the band ), the whole job cancels at ten,
-   the wall of the tests stays under five. The compiles and the
+   the heavy work keeps its guards: the tests of a shard answer
+   their seven ( the slow shard of Linux and the cold fifths of
+   macOS walked over five, the runs said it ), the SDK keeps its
+   five, the whole job cancels at twelve. The compiles and the
    tests answer separate steps, the paths of the libraries ride
    GITHUB_ENV, and the dylibs of macOS compile behind the
    compiler cache like the Linux band.
@@ -47,17 +47,19 @@ void main() {
 
   test('the plumbing steps die at three minutes', () {
     expect(ci, contains('        timeout-minutes: 3'));
-    /* the job cancels itself at ten: a sick runner never eats
-       the queue, the builds keep their own guards */
-    expect(ci, contains('    timeout-minutes: 10'));
+    /* the job cancels itself at twelve: a sick runner never
+       eats the queue, the builds keep their own guards */
+    expect(ci, contains('    timeout-minutes: 12'));
     expect(ci, isNot(contains('timeout-minutes: 20')));
   });
 
-  test('the tests and the SDK keep their guard of five', () {
-    /* the measure of the run 50779292882 said it: an eighth of
-       the suite with its startup walks over three minutes, the
-       cap of three killed the whole band. The tests answer
-       their five like the cold download of the SDK */
+  test('the tests answer their seven, the SDK keeps its five', () {
+    /* the measure of the runs said it: the shard 3 of Linux and
+       the cold fifths of macOS walk over five minutes of tests,
+       the cap of five killed them, the seventh minute answers */
+    expect(ci, contains('        timeout-minutes: 7'));
+    /* the SDK keeps its five on its cold day, a version bump
+       never reddens the band */
     expect(ci, contains('        timeout-minutes: 5'));
     /* the natives and the macOS build keep their half hour, the
        cold sanitizer build needs it */

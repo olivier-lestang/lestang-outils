@@ -48,18 +48,21 @@ jobs:
   # macOS runners at most, eight shards walked two waves behind
   # the queue, five answer one. An eighth answers in about a
   # minute and the wall of the tests
-  # stays under five minutes. The plumbing steps die at three
+  # answers its seven when the shard runs slow: the measure of
+  # the runs said it, the shard 3 of Linux and the cold fifths
+  # of macOS walked over five. The plumbing steps die at three
   # minutes instead of hanging the job, the tests answer their
-  # five like the SDK ( a cold download on a version bump never
-  # reddens the band ), and the whole job cancels itself at ten.
+  # seven, the SDK keeps its five ( a cold download on a version
+  # bump never reddens the band ), and the whole job cancels
+  # itself at twelve.
   # The analyzer walks the shard 0 only, a red analyzer never
   # hides the tests of the other shards.
   analyze-and-test-0:
     runs-on: ubuntu-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue.
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -189,7 +192,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -297,9 +300,9 @@ jobs:
   analyze-and-test-1:
     runs-on: ubuntu-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue.
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -405,7 +408,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -511,9 +514,9 @@ jobs:
   analyze-and-test-2:
     runs-on: ubuntu-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue.
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -619,7 +622,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -725,9 +728,9 @@ jobs:
   analyze-and-test-3:
     runs-on: ubuntu-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue.
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -833,7 +836,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -939,9 +942,9 @@ jobs:
   analyze-and-test-4:
     runs-on: ubuntu-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue.
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -1047,7 +1050,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -1153,9 +1156,9 @@ jobs:
   analyze-and-test-5:
     runs-on: ubuntu-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue.
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -1261,7 +1264,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -1367,9 +1370,9 @@ jobs:
   analyze-and-test-6:
     runs-on: ubuntu-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue.
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -1475,7 +1478,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -1581,9 +1584,9 @@ jobs:
   analyze-and-test-7:
     runs-on: ubuntu-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue.
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -1689,7 +1692,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -3563,9 +3566,9 @@ jobs:
 
   # lot 534: the suite of Dart answers the third platform in
   # five shards: a fifth of the suite answers under the cap of
-  # three minutes, the wall of the macOS tests stays under five,
+  # three minutes, the wall of the macOS tests answers its seven,
   # and the plumbing steps of the job die at three minutes, the
-  # tests answer their five ( the SDK keeps its guard of five, a
+  # tests answer their seven ( the SDK keeps its guard of five, a
   # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
@@ -3576,9 +3579,9 @@ jobs:
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue
+    timeout-minutes: 12
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -3658,7 +3661,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -3751,9 +3754,9 @@ jobs:
 
   # lot 534: the suite of Dart answers the third platform in
   # five shards: a fifth of the suite answers under the cap of
-  # three minutes, the wall of the macOS tests stays under five,
+  # three minutes, the wall of the macOS tests answers its seven,
   # and the plumbing steps of the job die at three minutes, the
-  # tests answer their five ( the SDK keeps its guard of five, a
+  # tests answer their seven ( the SDK keeps its guard of five, a
   # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
@@ -3764,9 +3767,9 @@ jobs:
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue
+    timeout-minutes: 12
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -3846,7 +3849,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -3940,9 +3943,9 @@ jobs:
 
   # lot 534: the suite of Dart answers the third platform in
   # five shards: a fifth of the suite answers under the cap of
-  # three minutes, the wall of the macOS tests stays under five,
+  # three minutes, the wall of the macOS tests answers its seven,
   # and the plumbing steps of the job die at three minutes, the
-  # tests answer their five ( the SDK keeps its guard of five, a
+  # tests answer their seven ( the SDK keeps its guard of five, a
   # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
@@ -3953,9 +3956,9 @@ jobs:
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue
+    timeout-minutes: 12
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -4035,7 +4038,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4128,9 +4131,9 @@ jobs:
 
   # lot 534: the suite of Dart answers the third platform in
   # five shards: a fifth of the suite answers under the cap of
-  # three minutes, the wall of the macOS tests stays under five,
+  # three minutes, the wall of the macOS tests answers its seven,
   # and the plumbing steps of the job die at three minutes, the
-  # tests answer their five ( the SDK keeps its guard of five, a
+  # tests answer their seven ( the SDK keeps its guard of five, a
   # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
@@ -4141,9 +4144,9 @@ jobs:
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue
+    timeout-minutes: 12
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -4223,7 +4226,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4316,9 +4319,9 @@ jobs:
 
   # lot 534: the suite of Dart answers the third platform in
   # five shards: a fifth of the suite answers under the cap of
-  # three minutes, the wall of the macOS tests stays under five,
+  # three minutes, the wall of the macOS tests answers its seven,
   # and the plumbing steps of the job die at three minutes, the
-  # tests answer their five ( the SDK keeps its guard of five, a
+  # tests answer their seven ( the SDK keeps its guard of five, a
   # cold download never reddens the band ). The three dylibs the FFI
   # tests read compile with clang++ ( the compiler of the machine
   # ), and a red shard answers its comment and its branch like
@@ -4329,9 +4332,9 @@ jobs:
     if: needs.changes.outputs.macostest == 'true'
     runs-on: macos-latest
     # lot 534: the plumbing steps die at three minutes, the
-    # tests answer their five, the whole job cancels itself at
-    # ten: a sick runner never eats the queue
-    timeout-minutes: 10
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue
+    timeout-minutes: 12
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -4411,7 +4414,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 5
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
