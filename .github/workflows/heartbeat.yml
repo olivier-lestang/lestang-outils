@@ -2,12 +2,13 @@ name: heartbeat
 
 on:
   schedule:
-    # lot 535: the GitHub cron answers one minute at most, the
-    # thirty seconds of the poll answer the runner of the house
-    # by itself, this workflow feeds the probe of ci.yml: the
-    # MacBook answers an empty commit every minute, the macOS
-    # band walks to the house when the answer stays fresh
-    - cron: '* * * * *'
+    # lot 536: the GitHub cron keeps a five-minute floor ( the
+    # one-minute walk of the lot 535 never fired ), the thirty
+    # seconds of the poll answer the runner of the house by
+    # itself, this workflow feeds the probe of ci.yml: the
+    # MacBook answers an empty commit every five minutes, the
+    # macOS band walks to the house when the answer stays fresh
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 concurrency:

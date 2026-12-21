@@ -1992,7 +1992,7 @@ jobs:
   runners:
     # lot 535: the MacBook of the house answers the macOS band,
     # the heartbeat workflow of the same lot pushes an empty
-    # commit every minute when the machine answers. The lot 536
+    # commit every five minutes when the machine answers. The lot 536
     # walks the three bands behind the same probe: the PC of the
     # house answers the Linux and Windows bands ( the branch
     # runner-heartbeat-win ), the MacBook answers the macOS band
@@ -2026,18 +2026,18 @@ jobs:
             win=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
           echo "the MacBook answers ${mac} minutes, the PC answers ${win} minutes"
-          if [ "$mac" -lt 6 ]; then
+          if [ "$mac" -lt 15 ]; then
             echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
           else
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
           fi
-          if [ "$win" -lt 6 ]; then
+          if [ "$win" -lt 15 ]; then
             echo 'linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
-          elif [ "$mac" -lt 6 ]; then
+          elif [ "$mac" -lt 15 ]; then
             echo 'linux=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"

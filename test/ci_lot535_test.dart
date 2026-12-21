@@ -3,9 +3,10 @@
    answers the macOS band ( the build and the whole suite )
    behind the heartbeat probe, the probe walks the band to the
    house when the last answer of the branch runner-heartbeat
-   stays under six minutes and to the GitHub runners when it
+   stays under fifteen minutes and to the GitHub runners when it
    stales, the heartbeat workflow answers an empty commit every
-   minute ( the GitHub cron walks one minute at most, the
+   five minutes ( the GitHub cron keeps a five-minute
+   floor, the one-minute walk of the lot 535 never fired, the
    thirty seconds answer the poll of the runner by itself ), the
    pull requests of the forks never wake the machines of the
    house ( the repo is public, a stranger never runs a job on
@@ -32,7 +33,7 @@ void main() {
     /* the branch without an answer walks the fallback */
     expect(ci, contains('mac=999'));
     expect(ci, contains('win=999'));
-    expect(ci, contains('-lt 6'));
+    expect(ci, contains('-lt 15'));
   });
 
   test('the macOS band walks behind the probe', () {
@@ -57,8 +58,8 @@ void main() {
     expect(ci, contains("needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"));
   });
 
-  test('the heartbeat answers one minute at most', () {
-    expect(hb, contains("cron: '* * * * *'"));
+  test('the heartbeat answers five minutes at most', () {
+    expect(hb, contains("cron: '*/5 * * * *'"));
     expect(hb, contains('runs-on: [self-hosted, macOS]'));
     expect(hb, contains('ping-macos'));
     expect(hb, contains('runner-heartbeat'));
