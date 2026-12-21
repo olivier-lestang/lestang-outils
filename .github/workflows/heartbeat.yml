@@ -52,7 +52,13 @@ jobs:
     # the probe of ci.yml walks the Linux and Windows bands to
     # the PC when the answer stays fresh
     runs-on: [self-hosted, Windows]
-    if: github.repository == 'olivier-lestang/lestang-outils'
+    # lot 536: the ping never walks alone, the Windows agent
+    # alone would freshen the branch, the probe would walk the
+    # Linux band to a machine without a Linux runner and the
+    # shards would queue forever, the variable WSL_READY of the
+    # repository walks to true when the agents answer Idle on
+    # the page of the runners
+    if: github.repository == 'olivier-lestang/lestang-outils' && vars.WSL_READY == 'true'
     timeout-minutes: 3
     steps:
       - name: Push the heartbeat commit

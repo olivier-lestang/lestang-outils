@@ -66,4 +66,19 @@ void main() {
     /* the ceiling of the living comment, the pin walks with it */
     expect(ci, contains('311-536'));
   });
+
+  test('the fallback never walks in silence, the ping waits for the agents', () {
+    /* the stale machine answers a warning annotation, the
+       summary of the run tells where every band walked */
+    expect(ci, contains('::warning::the MacBook walks stale'));
+    expect(ci, contains('::warning::the PC walks stale'));
+    expect(ci, contains('::notice::the MacBook answers'));
+    expect(ci, contains('## The bands of the house'));
+    expect(ci, contains('GITHUB_STEP_SUMMARY'));
+    /* the Linux and Windows bands walk to the PC only when the
+       agents of WSL answer Idle, the ping of the PC waits for
+       the same variable */
+    expect(ci, contains('vars.WSL_READY'));
+    expect(hb, contains("vars.WSL_READY == 'true'"));
+  });
 }

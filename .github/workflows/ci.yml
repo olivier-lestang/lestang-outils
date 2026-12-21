@@ -2026,12 +2026,30 @@ jobs:
             win=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
           echo "the MacBook answers ${mac} minutes, the PC answers ${win} minutes"
+          # lot 536: the fallback never walks in silence, the
+          # stale machine answers a warning annotation, the
+          # fresh machine answers a notice
+          if [ "$mac" -lt 15 ]; then
+            echo "::notice::the MacBook answers ${mac} minutes, the macOS band walks to the house"
+          else
+            echo "::warning::the MacBook walks stale ( ${mac} minutes ), the macOS band answers the GitHub runners"
+          fi
+          if [ "$win" -lt 15 ]; then
+            echo "::notice::the PC answers ${win} minutes, the Linux and Windows bands wait for the agents of WSL"
+          else
+            echo "::warning::the PC walks stale ( ${win} minutes ), the Linux and Windows bands answer the GitHub runners"
+          fi
           if [ "$mac" -lt 15 ]; then
             echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
           else
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
           fi
-          if [ "$win" -lt 15 ]; then
+          # lot 536: the PC answers the Linux band only when the
+          # agents of WSL answer Idle too, the variable WSL_READY
+          # of the repository walks to true when they answer, a
+          # fresh branch without a Linux runner would queue the
+          # shards forever
+          if [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; then
             echo 'linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
@@ -2050,6 +2068,21 @@ jobs:
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
           fi
+          # lot 536: the summary of the run tells where every
+          # band walked, the grep reads the answers of the probe
+          macos_band=$(grep '^macos=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          linux_band=$(grep '^linux=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          native_band=$(grep '^native_linux=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          windows_band=$(grep '^windows=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          {
+            echo '## The bands of the house'
+            echo ''
+            echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes."
+            echo ''
+            echo "- the macOS band walks ${macos_band}"
+            echo "- the Linux band walks ${linux_band}"
+            echo "- the native halves walk ${native_band} and ${windows_band}"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   macos-build:
     needs: [changes, runners]
