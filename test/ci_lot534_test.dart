@@ -1,16 +1,16 @@
 /* Lot 534: the source contracts of the shards and the
    three-minute steps. The pins keep the build honest: the
-   Linux band walks eight shards, the macOS band walks five
-   ( the fleet of GitHub hands five macOS runners at most and
-   the queue of the band answers one wave ), the plumbing
+   Linux band walks eight shards, the macOS band answers one job
+   ( the lot 535: five jobs on one agent answered five setups
+   and a sequential band, the Dart runner walks its own
+   concurrency on the cores of the machine ), the plumbing
    steps of a test
    job die at three minutes instead of hanging the runner, and
    the heavy work keeps its guards: the tests of a shard
    answer their guard ( the runs said it: the slow shard of
-   Linux walked over five, the cold shard 2 of macOS walked
-   over seven on the GitHub runners ), the SDK keeps its five,
-   the whole job cancels at twelve on Linux and at fourteen on
-   the macOS fallback. The compiles and the
+   Linux walked over five, the SDK keeps its five,
+   the whole job cancels at twelve on Linux and at eighteen
+   on the macOS fallback. The compiles and the
    tests answer separate steps, the paths of the libraries ride
    GITHUB_ENV, and the dylibs of macOS compile behind the
    compiler cache like the Linux band.
@@ -36,15 +36,16 @@ void main() {
     expect(ci, contains('flutter analyze --no-fatal-infos'));
   });
 
-  /* lot 534: the fleet of GitHub hands five macOS runners at
-     most, eight shards walked two waves behind the queue, the
-     five shards answer one wave under the same caps */
-  test('the macOS band walks five shards', () {
-    expect(ci, contains('  macos-test-0:'));
-    expect(ci, contains('  macos-test-4:'));
-    expect(ci, isNot(contains('  macos-test-5:')));
-    expect(ci, contains('--total-shards 5 --shard-index 4'));
+  /* lot 535: five jobs on one agent answered five setups and
+     a sequential band, one job answers the whole suite, the
+     Dart runner walks its own concurrency on the cores of the
+     machine */
+  test('the macOS band answers one job', () {
+    expect(ci, contains('  macos-test:'));
+    expect(ci, isNot(contains('  macos-test-0:')));
+    expect(ci, isNot(contains('--total-shards 5 --shard-index')));
     expect(ci, contains('ci-log-macos-test'));
+    expect(ci, contains('flutter test -r expanded > test.txt'));
   });
 
   test('the plumbing steps die at three minutes', () {
@@ -61,12 +62,11 @@ void main() {
        the cap of five killed them, the seventh minute answers
        on the Linux band */
     expect(ci, contains('        timeout-minutes: 7'));
-    /* the lot 535: the cold shard 2 of macOS walked over the
-       seven on the GitHub runners, the fallback keeps its nine
-       and its fourteen until the MacBook of the house takes
-       the band */
-    expect(ci, contains('        timeout-minutes: 9'));
-    expect(ci, contains('    timeout-minutes: 14'));
+    /* the lot 535: the GitHub fallback walks the whole suite
+       in one job, the tests answer their fifteen and the job
+       its eighteen */
+    expect(ci, contains('        timeout-minutes: 15'));
+    expect(ci, contains('    timeout-minutes: 18'));
     /* the SDK keeps its five on its cold day, a version bump
        never reddens the band */
     expect(ci, contains('        timeout-minutes: 5'));
@@ -82,7 +82,7 @@ void main() {
        answer their own step, the tests walk under their guard,
        and the paths of the libraries ride GITHUB_ENV */
     expect(ci, contains('Compile the shared libraries of the shards'));
-    expect(ci, contains('Compile the dylibs of the shards'));
+    expect(ci, contains('Compile the dylibs of the suite'));
     expect(ci, contains('Run the shard of the suite'));
     expect(ci, isNot(contains('export PDFC_LIB=')));
   });
