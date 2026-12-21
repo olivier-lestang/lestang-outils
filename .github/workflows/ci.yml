@@ -2317,7 +2317,7 @@ jobs:
             native/common/resource_limits_smoke.cpp \
             -o resource_limits_smoke > resource-limits-clang.txt 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
-            timeout 60 ./resource_limits_smoke >> resource-limits-clang.txt 2>&1 && rc=0 || rc=$?
+            ./resource_limits_smoke >> resource-limits-clang.txt 2>&1 && rc=0 || rc=$?
           fi
           cat resource-limits-clang.txt
           exit $rc

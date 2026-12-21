@@ -61,6 +61,6 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-538-ci-windows-build'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-541'));
+    expect(ci, contains('311-542'));
   });
 }
