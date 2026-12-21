@@ -8,9 +8,13 @@
    route ( the queue of a band never stays a surprise again,
    the leftover of the lot 539, the list of the runners of the
    API asks the administration the token of the run never
-   carries ), and the ephemeral runners of GitHub silence their
+   carries ), the ephemeral runners of GitHub silence their
    Defender for the walk ( the machines of the house never
-   touch the step, the watch of the PC keeps its eyes open ).
+   touch the step, the watch of the PC keeps its eyes open ),
+   and the pin of X64 keeps the bands of the PC on the agents
+   of WSL ( the VM of the MacBook shared the Linux name and
+   stole a band its tools never speak, the night of the 21
+   December 2026 answers the story ).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -65,6 +69,20 @@ void main() {
         'if: runner.environment == \'github-hosted\'\n        shell: powershell\n        run: Set-MpPreference -DisableRealtimeMonitoring \$true'
             .allMatches(ci).length,
         2);
+  });
+
+  test('the pin of X64 keeps the bands of the PC on the agents of WSL', () {
+    /* the VM of the MacBook walks ARM64 and shared the Linux
+       name, the re-registration answered the labels of the
+       system: a band never walks to a machine whose tools
+       never speak it, the two outputs of the route pin the
+       X64 beside the Linux */
+    expect(ci, contains(r'linux=["self-hosted","Linux","X64"]'));
+    expect(ci, contains(r'native_linux=["self-hosted","Linux","X64"]'));
+    /* the VM keeps its own name for the fallback of the
+       native halves, the route of the mac never changes */
+    expect(ci, contains(r'native_linux=["self-hosted","LinuxVM"]'));
+    expect(ci, contains(r'native_linux=["ubuntu-latest"]'));
   });
 
   test('the branch of the lot answers on every push', () {

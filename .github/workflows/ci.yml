@@ -2131,9 +2131,15 @@ jobs:
           # of the repository walks to true when they answer, a
           # fresh branch without a Linux runner would queue the
           # shards forever
+          # lot 540: the VM of the MacBook walks ARM64 and shared the
+          # Linux name ( the re-registration answered the labels of
+          # the system ), the pin of X64 keeps the bands of the PC on
+          # the agents of WSL alone: a band never walks to a machine
+          # whose tools never speak it ( the SDK of Flutter never
+          # answered linux-arm64 )
           if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
-            echo 'linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
-            echo 'native_linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
+            echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
+            echo 'native_linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
