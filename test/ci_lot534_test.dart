@@ -5,10 +5,12 @@
    the queue of the band answers one wave ), the plumbing
    steps of a test
    job die at three minutes instead of hanging the runner, and
-   the heavy work keeps its guards: the tests of a shard answer
-   their seven ( the slow shard of Linux and the cold fifths of
-   macOS walked over five, the runs said it ), the SDK keeps its
-   five, the whole job cancels at twelve. The compiles and the
+   the heavy work keeps its guards: the tests of a shard
+   answer their guard ( the runs said it: the slow shard of
+   Linux walked over five, the cold shard 2 of macOS walked
+   over seven on the GitHub runners ), the SDK keeps its five,
+   the whole job cancels at twelve on Linux and at fourteen on
+   the macOS fallback. The compiles and the
    tests answer separate steps, the paths of the libraries ride
    GITHUB_ENV, and the dylibs of macOS compile behind the
    compiler cache like the Linux band.
@@ -53,11 +55,18 @@ void main() {
     expect(ci, isNot(contains('timeout-minutes: 20')));
   });
 
-  test('the tests answer their seven, the SDK keeps its five', () {
+  test('the tests answer their guard, the SDK keeps its five', () {
     /* the measure of the runs said it: the shard 3 of Linux and
        the cold fifths of macOS walk over five minutes of tests,
-       the cap of five killed them, the seventh minute answers */
+       the cap of five killed them, the seventh minute answers
+       on the Linux band */
     expect(ci, contains('        timeout-minutes: 7'));
+    /* the lot 535: the cold shard 2 of macOS walked over the
+       seven on the GitHub runners, the fallback keeps its nine
+       and its fourteen until the MacBook of the house takes
+       the band */
+    expect(ci, contains('        timeout-minutes: 9'));
+    expect(ci, contains('    timeout-minutes: 14'));
     /* the SDK keeps its five on its cold day, a version bump
        never reddens the band */
     expect(ci, contains('        timeout-minutes: 5'));

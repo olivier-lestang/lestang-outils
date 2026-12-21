@@ -1,6 +1,7 @@
 /* Lot 533: the source contracts of the macOS suite. The pins keep
-   the build honest: the Dart suite answers its eight shards on the
-   macOS runner ( the lot 534 moved them from two ) beside the
+   the build honest: the Dart suite answers its five shards on the
+   MacBook of the house ( the lot 534 moved them from two, the
+   lot 535 walks them behind the heartbeat probe ) beside the
    build of the lot 531 ( the tests read
    the three dylibs the FFI boundary meets on the third platform ),
    the build keeps its path filter without the tests ( a lot of
@@ -16,14 +17,16 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
-  test('the Dart suite answers its eight macOS shards', () {
+  test('the Dart suite answers its five macOS shards', () {
     expect(ci, contains('  macos-test-0:'));
     expect(ci, contains('  macos-test-1:'));
-    expect(ci, contains('runs-on: macos-latest'));
-    // the lot 534 moved the two shards of this lot to eight, an
-    // eighth answers under the cap of three minutes
-    expect(ci, contains('--total-shards 8 --shard-index 0'));
-    expect(ci, contains('--total-shards 8 --shard-index 1'));
+    /* the lot 535: the MacBook of the house answers the band
+       behind the heartbeat probe, the pin walks with it */
+    expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.macos) }}'));
+    // the lot 534 moved the two shards of this lot to five, a
+    // fifth answers under the cap of nine minutes
+    expect(ci, contains('--total-shards 5 --shard-index 0'));
+    expect(ci, contains('--total-shards 5 --shard-index 1'));
     /* the three dylibs compile with clang++, the FFI tests read
        the paths of the same variables as the Linux shards */
     expect(ci, contains('clang++ -std=c++17 -O1 -fPIC -dynamiclib'));

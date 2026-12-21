@@ -3446,10 +3446,42 @@ jobs:
   # proves the Dart tree, the plugins and the pods.
   # lot 533: the suite answers the kernels below ( the dylibs of
   # the macos-test shards ), the build here proves the app tree.
-  macos-build:
+  runners:
+    # lot 535: the MacBook of the house answers the macOS band,
+    # the heartbeat workflow of the same lot pushes an empty
+    # commit every minute when the machine answers, this probe
+    # reads the age of the last answer: the fresh heartbeat
+    # walks the band to the house, the stale one walks the
+    # GitHub runners of the fallback
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
-    runs-on: macos-latest
+    if: needs.changes.outputs.macos == 'true' || needs.changes.outputs.macostest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      macos: ${{ steps.probe.outputs.macos }}
+    steps:
+      - name: Probe the age of the heartbeat
+        id: probe
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          age=999
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat" \
+              --jq .commit.committer.date 2>/dev/null); then
+            age=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          echo "the heartbeat of the MacBook answers ${age} minutes old"
+          if [ "$age" -lt 6 ]; then
+            echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  macos-build:
+    needs: [changes, runners]
+    if: needs.changes.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # the arm64 runner builds the debug app in a handful of
     # minutes, the job cancels itself at thirty instead of
     # hanging on the runner
@@ -3575,13 +3607,16 @@ jobs:
   # every job of this file. The shards answer the macostest
   # filter alone: a lot of tests never wakes the build.
   macos-test-0:
-    needs: changes
-    if: needs.changes.outputs.macostest == 'true'
-    runs-on: macos-latest
+    needs: [changes, runners]
+    if: needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # lot 534: the plumbing steps die at three minutes, the
     # tests answer their seven, the whole job cancels itself at
-    # twelve: a sick runner never eats the queue
-    timeout-minutes: 12
+    # twelve: a sick runner never eats the queue. The lot 535 walks the band to the
+    # MacBook of the house: the cold runners of GitHub walked
+    # the shard 2 over seven, the fallback keeps its nine and
+    # its fourteen
+    timeout-minutes: 14
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -3661,7 +3696,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 7
+        timeout-minutes: 9
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -3763,13 +3798,16 @@ jobs:
   # every job of this file. The shards answer the macostest
   # filter alone: a lot of tests never wakes the build.
   macos-test-1:
-    needs: changes
-    if: needs.changes.outputs.macostest == 'true'
-    runs-on: macos-latest
+    needs: [changes, runners]
+    if: needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # lot 534: the plumbing steps die at three minutes, the
     # tests answer their seven, the whole job cancels itself at
-    # twelve: a sick runner never eats the queue
-    timeout-minutes: 12
+    # twelve: a sick runner never eats the queue. The lot 535 walks the band to the
+    # MacBook of the house: the cold runners of GitHub walked
+    # the shard 2 over seven, the fallback keeps its nine and
+    # its fourteen
+    timeout-minutes: 14
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -3849,7 +3887,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 7
+        timeout-minutes: 9
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -3952,13 +3990,16 @@ jobs:
   # every job of this file. The shards answer the macostest
   # filter alone: a lot of tests never wakes the build.
   macos-test-2:
-    needs: changes
-    if: needs.changes.outputs.macostest == 'true'
-    runs-on: macos-latest
+    needs: [changes, runners]
+    if: needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # lot 534: the plumbing steps die at three minutes, the
     # tests answer their seven, the whole job cancels itself at
-    # twelve: a sick runner never eats the queue
-    timeout-minutes: 12
+    # twelve: a sick runner never eats the queue. The lot 535 walks the band to the
+    # MacBook of the house: the cold runners of GitHub walked
+    # the shard 2 over seven, the fallback keeps its nine and
+    # its fourteen
+    timeout-minutes: 14
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -4038,7 +4079,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 7
+        timeout-minutes: 9
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4140,13 +4181,16 @@ jobs:
   # every job of this file. The shards answer the macostest
   # filter alone: a lot of tests never wakes the build.
   macos-test-3:
-    needs: changes
-    if: needs.changes.outputs.macostest == 'true'
-    runs-on: macos-latest
+    needs: [changes, runners]
+    if: needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # lot 534: the plumbing steps die at three minutes, the
     # tests answer their seven, the whole job cancels itself at
-    # twelve: a sick runner never eats the queue
-    timeout-minutes: 12
+    # twelve: a sick runner never eats the queue. The lot 535 walks the band to the
+    # MacBook of the house: the cold runners of GitHub walked
+    # the shard 2 over seven, the fallback keeps its nine and
+    # its fourteen
+    timeout-minutes: 14
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -4226,7 +4270,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 7
+        timeout-minutes: 9
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -4328,13 +4372,16 @@ jobs:
   # every job of this file. The shards answer the macostest
   # filter alone: a lot of tests never wakes the build.
   macos-test-4:
-    needs: changes
-    if: needs.changes.outputs.macostest == 'true'
-    runs-on: macos-latest
+    needs: [changes, runners]
+    if: needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # lot 534: the plumbing steps die at three minutes, the
     # tests answer their seven, the whole job cancels itself at
-    # twelve: a sick runner never eats the queue
-    timeout-minutes: 12
+    # twelve: a sick runner never eats the queue. The lot 535 walks the band to the
+    # MacBook of the house: the cold runners of GitHub walked
+    # the shard 2 over seven, the fallback keeps its nine and
+    # its fourteen
+    timeout-minutes: 14
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -4414,7 +4461,7 @@ jobs:
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
-        timeout-minutes: 7
+        timeout-minutes: 9
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
