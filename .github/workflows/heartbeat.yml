@@ -65,21 +65,20 @@ jobs:
         timeout-minutes: 3
         # lot 536: the runner of Windows speaks PowerShell by
         # default and the PATH of its service never carries the
-        # bash of Git ( the installer walks only Git\cmd ), the
-        # ping answers the bash of Git for Windows by its full
-        # road
-        shell: 'C:\Program Files\Git\bin\bash.exe {0}'
+        # bash of Git ( the installer walks only Git\cmd and the
+        # full road of a drive answers the refusal of the host
+        # itself ), the ping of the PC answers the PowerShell of
+        # Windows, the same walk with another tongue
+        shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          d="$RUNNER_TEMP/heartbeat"
-          rm -rf "$d"
-          git clone -q --depth 1 \
-            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$d"
-          cd "$d"
+          $d = Join-Path $env:RUNNER_TEMP "heartbeat"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          git clone -q --depth 1 "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git" $d
+          Set-Location $d
           git checkout -q -B runner-heartbeat-win
           git config user.name heartbeat
           git config user.email "heartbeat@users.noreply.github.com"
-          git commit -q --allow-empty \
-            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git commit -q --allow-empty -m "heartbeat $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
           git push -q -f origin runner-heartbeat-win

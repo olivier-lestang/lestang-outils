@@ -56,11 +56,15 @@ void main() {
     expect(hb, contains('ping-windows'));
     expect(hb, contains('runs-on: [self-hosted, Windows]'));
     expect(hb, contains('runner-heartbeat-win'));
-    /* the runner of Windows speaks PowerShell by default and
-       the PATH of its service never carries the bash of Git,
-       the ping answers the bash of Git for Windows by its full
-       road */
-    expect(hb, contains(r"C:\Program Files\Git\bin\bash.exe {0}"));
+    /* lot 536: the runner of Windows speaks PowerShell by
+       default and the PATH of its service never carries the
+       bash of Git ( the installer walks only Git\cmd and the
+       full road of a drive answers the refusal of the host
+       itself ), the ping of the PC answers the PowerShell of
+       Windows */
+    expect(hb, contains('shell: powershell'));
+    expect(hb, contains(r'Join-Path $env:RUNNER_TEMP "heartbeat"'));
+    expect(hb, contains(r"heartbeat $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"));
   });
 
   test('the branch of the lot answers on every push', () {
