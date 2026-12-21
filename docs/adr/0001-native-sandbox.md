@@ -1,0 +1,23 @@
+# ADR 0001: Native sandbox and worker boundaries
+
+- Status: Proposed
+- Date: 2026-12-21
+- Context: Lestang Outils
+
+## Decision
+
+The application keeps Flutter and Dart in the interactive runner. Security boundaries for untrusted PDF, OCR, deskew, and image data live in native C++ workers. Dart keeps only the Flutter channel and thin orchestration clients.
+
+macOS uses an App Sandboxed headless helper instead of `sandbox-exec` and generated Seatbelt profiles. Linux uses Landlock, seccomp BPF, and unprivileged namespaces, with Bubblewrap only as a non-setuid launcher when needed. Windows remains the resource-limit compatibility reference.
+
+## Consequences
+
+- A missing mandatory security backend fails closed for untrusted input.
+- An unavailable optional resource limit produces a diagnostic and never causes a silent in-process fallback.
+- Memory policy is never more restrictive than the Windows reference for the same build and role.
+- Native workers emit structured English logs and UTC JSON measurements without file contents or secrets.
+- Dart twin implementations are removed only after the corresponding native path is validated.
+
+## Review
+
+Review the application/worker/native-core boundaries at the end of every lot. Record platform-specific exceptions in new ADRs rather than dispersing conditions through the cores.
