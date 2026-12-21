@@ -56,10 +56,15 @@ void main() {
   });
 
   test('the ephemeral Windows runners silence their Defender', () {
-    /* two steps, the native half and the build, the machines of
-       the house never walk them */
+    /* two steps, the native half and the build, the gate rides
+       each silencing alone ( the total of the gates walks with
+       the lot 537 ), the machines of the house never run
+       them */
     expect('Set-MpPreference -DisableRealtimeMonitoring \$true'.allMatches(ci).length, 2);
-    expect("if: runner.environment == 'github-hosted'".allMatches(ci).length, 2);
+    expect(
+        'if: runner.environment == \'github-hosted\'\n        shell: powershell\n        run: Set-MpPreference -DisableRealtimeMonitoring \$true'
+            .allMatches(ci).length,
+        2);
   });
 
   test('the branch of the lot answers on every push', () {
