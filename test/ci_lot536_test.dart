@@ -1,0 +1,69 @@
+/* Lot 536: the source contracts of the three bands. The pins
+   keep the build honest: the probe of the runners job walks
+   the three bands behind the heartbeats of the house ( the
+   MacBook answers the branch runner-heartbeat, the PC answers
+   the branch runner-heartbeat-win ), the PC answers the Linux
+   band in eight shards and the Windows band, the MacBook
+   answers the Linux band in one whole-suite job when the PC
+   sleeps ( one agent never answers a sequential band of
+   setups, the Dart runner walks its own concurrency on the
+   cores of the machine ), the GitHub runners answer the last
+   resort, the matrix of the Linux band reads the shards of
+   the probe, and the numbered jobs of the lot 534 answer one
+   matrix.
+   SPDX-License-Identifier: MIT. */
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final ci = File('.github/workflows/ci.yml').readAsStringSync();
+  final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
+
+  test('the probe walks the three bands', () {
+    expect(ci, contains(r'native_linux: ${{ steps.probe.outputs.native_linux }}'));
+    expect(ci, contains(r'windows: ${{ steps.probe.outputs.windows }}'));
+    expect(ci, contains(r'linux_shards: ${{ steps.probe.outputs.linux_shards }}'));
+    expect(ci, contains(r'linux_total: ${{ steps.probe.outputs.linux_total }}'));
+    /* the branches without an answer walk the fallback */
+    expect(ci, contains('mac=999'));
+    expect(ci, contains('win=999'));
+    expect(ci, contains('commits/runner-heartbeat-win'));
+  });
+
+  test('the matrix of the Linux band reads the shards of the probe', () {
+    expect(ci, contains('  analyze-and-test:'));
+    expect(ci, isNot(contains('  analyze-and-test-0:')));
+    expect(ci, contains(r'shard: ${{ fromJson(needs.runners.outputs.linux_shards) }}'));
+    expect(ci, contains(r'name: analyze-and-test-${{ matrix.shard }}'));
+    expect(ci, contains(r'--total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }}'));
+    expect(ci, contains('fail-fast: false'));
+    /* the analyzer walks the shard 0 only */
+    expect(ci, contains('if: matrix.shard == 0'));
+    /* the whole-suite job of the MacBook answers its twenty and
+       its fifteen */
+    expect(ci, contains('    timeout-minutes: 20'));
+    expect(ci, contains('        timeout-minutes: 15'));
+  });
+
+  test('the native halves walk behind the probe', () {
+    expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.native_linux) }}'));
+    expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.windows) }}'));
+    expect(ci, contains('needs: runners'));
+  });
+
+  test('the heartbeat of the PC answers its own branch', () {
+    expect(hb, contains('ping-windows'));
+    expect(hb, contains('runs-on: [self-hosted, Windows]'));
+    expect(hb, contains('runner-heartbeat-win'));
+    /* the runner of Windows speaks PowerShell by default, the
+       ping answers bash like the MacBook */
+    expect(hb, contains('shell: bash'));
+  });
+
+  test('the branch of the lot answers on every push', () {
+    expect(ci, contains('lot-536-three-bands'));
+    /* the ceiling of the living comment, the pin walks with it */
+    expect(ci, contains('311-536'));
+  });
+}
