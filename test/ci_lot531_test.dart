@@ -40,11 +40,11 @@ void main() {
     expect(
         ci,
         contains(
-            "key: native-vendors-linux-${{ hashFiles('native/image_convert/vendor/**') }}"));
+            r"key: native-vendors-linux-${{ hashFiles('native/image_convert/vendor/**') }}"));
     expect(
         ci,
         contains(
-            "key: native-vendors-mingw-${{ hashFiles('native/image_convert/vendor/**') }}"));
+            r"key: native-vendors-mingw-${{ hashFiles('native/image_convert/vendor/**') }}"));
     expect(ci, contains('restore-keys: native-vendors-linux-'));
     expect(ci, contains('restore-keys: native-vendors-mingw-'));
     // the linux half caches its sanitizer trees too, the mingw
